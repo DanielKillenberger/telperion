@@ -14,10 +14,10 @@ const HEIGHTS: [f64; 2] = [4.0, 12.0];
 /// one shall not change. Of a large tree a window round its middle is compared.
 fn is_the_tree_it_is(name: &str, recipe: &str) {
     let family = params::parse(&serde_json::from_str(recipe).unwrap()).unwrap();
-    is_the_tree(name, family, SUNS[0]);
+    is_the_tree(name, family, &SUNS[..1]);
 }
 
-fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
+fn is_the_tree(name: &str, family: Family, suns: &[Sun]) {
     let Some(subject) = Subject::of(family) else {
         return;
     };
@@ -25,37 +25,43 @@ fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
         max_heroes: 0,
         ..TierPolicy::default()
     };
-    let scene = under(sun);
-    let mut forest = subject.stood(0.0, alone, scene);
+    let scenes: Vec<_> = suns.iter().map(|&sun| under(sun)).collect();
+    let mut forest = subject.stood(0.0, alone, scenes[0]);
     let mut wrong = Vec::new();
     for heights in HEIGHTS {
         let distance = heights * subject.tall();
-        let close = subject.close_up(scene, distance);
-        let [empty, full] = subject
-            .views(scene, distance, (SCREEN, 1.0))
-            .map(|view| view.middle(SCREEN, close.side));
-        let full = Shown::of(&empty, &full);
-        // The cover and the colour, over the truth's cover and brightest colour.
-        let truth = &close.shown;
-        let brightest = truth.colour.into_iter().fold(0.0, f64::max);
-        let look = |shown: &Shown| {
-            let [r, g, b] = shown.colour.map(|c| c / brightest);
-            [shown.hides / truth.hides, r, g, b]
-        };
-        let [meant, near] = [truth, &full].map(look);
+        let window = (subject.window(distance), 1.0);
+        let views = subject.views(&scenes, distance, window);
+        let held = scenes.iter().zip(views).map(|(&scene, [empty, full])| {
+            let close = subject.close_up(scene, distance);
+            let [empty, full] = [empty, full].map(|view| view.middle(close.side));
+            let full = Shown::of(&empty, &full);
+            (close, empty, full)
+        });
+        let held: Vec<_> = held.collect();
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let seen = drawn(&mut forest, subject.tall(), distance).middle(SCREEN, close.side);
-            let seen = look(&Shown::of(&empty, &seen));
-            let off = [0, 1, 2, 3].map(|i| {
-                let most = meant[i].max(near[i]);
-                (seen[i] - most).max(0.0) + (seen[i] - meant[i].min(near[i])).min(0.0)
-            });
-            println!(
-                "{name} {distance:.0} m x{coarser}: {seen:.2?} for {meant:.2?} and {near:.2?}"
-            );
-            if off[0].abs() > 0.1 || off[1..].iter().any(|c| c.abs() > 0.2) {
-                wrong.push((distance, coarser, off));
+            let seen = drawn_under(&mut forest, &subject, distance, &scenes);
+            for ((sun, (close, empty, full)), seen) in suns.iter().zip(&held).zip(seen) {
+                // The cover and the colour, over the truth's cover and brightest
+                // colour.
+                let truth = &close.shown;
+                let brightest = truth.colour.into_iter().fold(0.0, f64::max);
+                let look = |shown: &Shown| {
+                    let [r, g, b] = shown.colour.map(|c| c / brightest);
+                    [shown.hides / truth.hides, r, g, b]
+                };
+                let [meant, near] = [truth, full].map(look);
+                let seen = look(&Shown::of(empty, &seen.middle(close.side)));
+                let off = [0, 1, 2, 3].map(|i| {
+                    let most = meant[i].max(near[i]);
+                    (seen[i] - most).max(0.0) + (seen[i] - meant[i].min(near[i])).min(0.0)
+                });
+                let at = format!("{distance:.0} m {} x{coarser}", sun.0);
+                println!("{name} {at}: {seen:.2?} for {meant:.2?} and {near:.2?}");
+                if off[0].abs() > 0.1 || off[1..].iter().any(|c| c.abs() > 0.2) {
+                    wrong.push((at, off));
+                }
             }
         }
     }
@@ -106,11 +112,8 @@ fn a_far_italian_cypress_is_the_tree_it_is() {
 #[test]
 fn a_far_cherry_in_blossom_shows_its_twigs() {
     let sargent = params::parse(&serde_json::from_str(recipe!("sargent-cherry")).unwrap()).unwrap();
-    for sun in SUNS {
-        let yoshino = Preset::YoshinoCherry.parameters();
-        is_the_tree(&format!("sargent {}", sun.0), sargent.clone(), sun);
-        is_the_tree(&format!("yoshino {}", sun.0), yoshino, sun);
-    }
+    is_the_tree("sargent", sargent, &SUNS);
+    is_the_tree("yoshino", Preset::YoshinoCherry.parameters(), &SUNS);
 }
 
 /// Its twigs give way to wider ones as one walks away from it, and no step of
@@ -146,7 +149,7 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
 /// twice in one place all eight leave it and the mean does not.
 #[test]
 fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
-    if pollster::block_on(Gpu::request(None)).is_err() {
+    if super::lent::gpu().is_none() {
         return;
     }
     const BIRCHES: u32 = 8;

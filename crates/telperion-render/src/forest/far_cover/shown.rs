@@ -1,6 +1,7 @@
 //! What hides the sky in a picture: how much of it, how bright and of what
 //! colour.
 use crate::Still;
+use std::rc::Rc;
 
 type Picture = Vec<[f64; 3]>;
 
@@ -18,28 +19,31 @@ pub(super) fn linear(still: &Still) -> Picture {
 
 /// What a forest looks like, and the same in black: where nothing sways,
 /// `WindActivity` paints every leaf and twig all but black.
-pub(super) struct Seen<P = Picture> {
-    pub(super) lit: P,
-    pub(super) black: P,
+pub(super) struct Seen {
+    /// Its width and height in pixels.
+    pub(super) size: [u32; 2],
+    pub(super) lit: Picture,
+    pub(super) black: Rc<Picture>,
     /// The black one of the very petals `lit` shows, if `black` shows finer.
-    pub(super) petals: Option<P>,
+    pub(super) petals: Option<Rc<Picture>>,
 }
 
 impl Seen {
-    fn each(&self, of: impl Fn(&Picture) -> Picture) -> Self {
+    fn each(&self, size: [u32; 2], of: impl Fn(&Picture) -> Picture) -> Self {
         Self {
+            size,
             lit: of(&self.lit),
-            black: of(&self.black),
-            petals: self.petals.as_ref().map(of),
+            black: Rc::new(of(&self.black)),
+            petals: self.petals.as_ref().map(|petals| Rc::new(of(petals))),
         }
     }
 
-    /// The square in the middle of a `screen`, so many pixels a side.
-    pub(super) fn middle(&self, screen: [u32; 2], side: u32) -> Self {
-        let [wide, high] = screen.map(|v| v as usize);
-        let side = side as usize;
+    /// The square in its middle, so many pixels a side.
+    pub(super) fn middle(&self, side: u32) -> Self {
+        let [wide, high] = self.size.map(|v| v as usize);
+        let (square, side) = ([side; 2], side as usize);
         assert!(side <= high.min(wide));
-        self.each(|picture| {
+        self.each(square, |picture| {
             let rows = picture.chunks_exact(wide).skip((high - side) / 2);
             let row = |row: &[[f64; 3]]| row[(wide - side) / 2..][..side].to_vec();
             rows.take(side).flat_map(row).collect()
@@ -49,7 +53,7 @@ impl Seen {
     /// A square picture `by` times smaller, `side` pixels a side: each the
     /// mean of those in its place.
     pub(super) fn smaller(&self, by: usize, side: usize) -> Self {
-        self.each(|picture| {
+        self.each([side as u32; 2], |picture| {
             let mut out = vec![[0.0; 3]; side * side];
             for (y, row) in picture.chunks_exact(by * side).enumerate() {
                 for (x, pixel) in row.iter().enumerate() {
