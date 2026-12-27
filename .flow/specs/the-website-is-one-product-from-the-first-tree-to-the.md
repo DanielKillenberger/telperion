@@ -24,6 +24,12 @@ After this, a visitor who has never heard of Telperion finds a tree they like, m
 - **R9 Accessible.** Keyboard reaches everything with a visible focus, contrast meets WCAG 2.2 AA, controls have names for screen readers, an automated accessibility check runs on every page without serious findings.
 - **R10 Links keep working.** Every existing address, shared tree link and social preview opens the same tree or page as before; the router's tests stay and grow.
 - **R11 Not slower.** The first useful picture on explore and on a tree page comes no later than today, measured before and after on the same machine, and the script a first visit loads does not grow by more than 5 %.
+- **R12 One continuous workspace.** The owner asked that “the exploration and tree builder should move seamlessly from one to another.” A picture opens into that live tree in place, with immediate shaping, no reload, blank or change of frame. More like this puts neighbours beside the current tree, including hand edits, and the walk continues from there. Known trees work the same way. Back restores the sheet, trees and scroll position. This holds on phones, on cold shared links and with reduced motion.
+
+- **R13 One explorer.** The owner added, “the website also needs clean transition between exploration and the tree studio for one tree. The nav bar just having "known trees" doesn't make sense imo. And explore should also contain "known trees"? like once we have hundreds of official species etc. you'd want to explore known and unknown stuff.” The menu is Explore, Landscape, Use it, About. Explore mixes known and unnamed trees by default, with either alone on request, the same mood filters and cards, search by common or botanical name, and a known species view at the existing address. Known trees lead to new neighbours, and unknown trees name their nearest measured relatives where available. Opening Shape preserves the live tree, camera, age and light without regrowing. Closing and returning to the sheet are part of the same visit. Show the trip with a hand edit in an uncut clip.
+
+- **R14 Follow a tree through the visit.** Begin opening the picture on click and bring the figure in after the tree settles. After shaping, show the changed tree on its own card with Undo. Include claimed trees in Explore. Show what the Shape values measure. Use Dusk for the sheet and the live tree, with a brief breeze on the lead tree when motion is welcome. Give every caption its own space below the tree. Bring the smaller trees to a common ground line and fill about three quarters of their cells, keeping the whole crown visible. Lift the shadows on the sheet without changing the light. Plant the visitor’s tree in the sunlit meadow beside the river and keep the valley controls to one slim bar.
+- **R15 Portable imports.** Remove the two module name collisions in Studio. Check tracked paths and extensionless imports for names that collide on a case-insensitive disk.
 
 ## Boundaries
 
@@ -40,6 +46,10 @@ After this, a visitor who has never heard of Telperion finds a tree they like, m
 - Exploring anywhere in the tree space is the site's main promise; the known species are landmarks in it (owner, 26 Dec 2026).
 - It builds on the second landing of 27 Dec 2026 (#447 and #454), which holds the explorer's new opening sheet.
 - The site goes live by itself after a merge, so the owner sees the finished pages before it merges.
+
+## Evidence
+
+[Site map and results](../evidence/the-website-is-one-product-from-the-first-tree-to-the/RESULT.md)
 
 ## Open Questions
 
