@@ -1,5 +1,6 @@
 import { presetById, type Family } from "telperion";
 import { PARAMETERS, type Parameter } from "telperion/internal/parameters";
+import { blendRows } from "@telperion/render/bindings";
 import { presetToParams } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { readRow, type Value } from "@telperion/render/rows";
@@ -45,41 +46,35 @@ export function differences(vertices: Family[]): Trait[] {
   return traits.sort((a, b) => b.swing - a.swing);
 }
 
+/** What a blend of these species needs, read once: how they differ, and each
+ *  one's rows as the core's blend takes them (`blendRows`). */
 export function spaceOf(vertices: Family[]) {
-  return { base: vertices[0], traits: differences(vertices) };
+  return {
+    base: vertices[0],
+    traits: differences(vertices),
+    rows: Float64Array.from(vertices.flatMap(tree => PARAMETERS.map(row => Number(readRow(tree, row.path) ?? NaN)))),
+  };
 }
 
 export function space(ids: string[]) {
   return spaceOf(ids.map(id => presetToParams(presetById(id)).family));
 }
 
-// Angles are bounded extents, RGB is linear reflectance. Interpolate in
-// catalogue units. Switches and optional presence follow the strongest
-// vertex (first wins ties). Blend present numbers over their own mass.
-export function interpolate({ row, values }: Trait, weights: number[]): Value {
-  const winner = values[weights.indexOf(Math.max(...weights))];
-  if (typeof winner !== "number") return winner;
-  let sum = 0, mass = 0;
-  for (const [i, v] of values.entries()) {
-    if (typeof v !== "number") continue;
-    sum += weights[i] * (v - winner);
-    mass += weights[i];
-  }
-  const value = winner + sum / mass;
-  return row.kind === "count" || row.path === "/age" ? Math.round(value) : value;
-}
+const KEYS = PARAMETERS.map(row => row.path.slice(1).split("/"));
 
-export function blend({ base, traits }: ReturnType<typeof spaceOf>, weights: number[], seed: number): GrowerParams {
-  // Clone once per point, then write the catalogue pointers into that copy.
+/** The tree at `weights` between the species of a space, by the core's own
+ *  blend. Needs the renderer's module (`loadModule`). */
+export function blend({ base, rows }: ReturnType<typeof spaceOf>, weights: number[], seed: number): GrowerParams {
+  const mixed = blendRows(rows, Float64Array.from(weights));
+  // Clone once per point, then write the rows that moved into that copy.
   const family = structuredClone(base);
-  for (const trait of traits) {
-    const keys = trait.row.path.slice(1).split("/");
-    const key = keys.pop()!;
+  for (const [i, value] of mixed.entries()) {
+    if (Object.is(value, rows[i])) continue;
+    const keys = KEYS[i], last = keys.length - 1;
     let parent = family as unknown as Record<string, unknown>;
-    for (const part of keys) parent = parent[part] as Record<string, unknown>;
-    const value = interpolate(trait, weights);
-    if (value === undefined) delete parent[key];
-    else parent[key] = value;
+    for (let k = 0; k < last; k++) parent = parent[keys[k]] as Record<string, unknown>;
+    if (Number.isNaN(value)) delete parent[keys[last]];
+    else parent[keys[last]] = PARAMETERS[i].kind === "switch" ? value !== 0 : value;
   }
   return { family, seed, preset: base };
 }
