@@ -90,10 +90,9 @@ export class LandscapeWorkerPool {
   /** Replaces the worker with the most spare memory once all have too much. */
   private relieve(): void {
     if (this.slots.filter(slot => slot.replacing).length >= MOVES) return;
-    const stay = this.slots.filter(slot => slot.holds.size && !slot.replacing);
-    if (stay.reduce((sum, { spare }) => sum + spare, 0) <= SPARE) return;
-    const most = stay.filter(slot => slot.movable).sort((a, b) => b.spare - a.spare)[0];
-    void most?.replace();
+    const movable = this.slots.filter(slot => slot.movable);
+    if (movable.reduce((sum, { spare }) => sum + spare, 0) <= SPARE) return;
+    void movable.sort((a, b) => b.spare - a.spare)[0].replace();
   }
 
   get size(): number {

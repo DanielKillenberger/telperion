@@ -142,6 +142,24 @@ it("replaces the worker with the most room, once all together have too much", as
   expect(types(olds[1]).at(-1)).toBe("lend");
 });
 
+it("counts no room of a worker that keeps its trees", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(2);
+  for (const id of [0, 1]) void pool.stepTree(id, "{}", 1);
+  TestWorker.spare = 801 * 1024 * 1024;
+  workers[0].finish(0);
+  workers[2].finish(0);
+  await vi.waitFor(() => expect(types(workers[2])).toEqual(["start", "take"]));
+  fail(workers[2], 1, 0);
+  await vi.waitFor(() => expect(workers[2].ended).toBe(true));
+  // Tree 0 stays for good. The other worker has little to give back.
+  TestWorker.spare = 1024 * 1024;
+  workers[1].finish(0);
+  expect(workers.length).toBe(3);
+  warn.mockRestore();
+});
+
 it("ends a move when the worker that lends its trees crashes", async () => {
   const { pool, old, next } = await swollen();
   next.finish(0);
