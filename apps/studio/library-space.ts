@@ -4,9 +4,9 @@
 
 import { PRESETS, type Family } from "telperion";
 import { presetToParams } from "@telperion/render/family";
+import { loadModule, openTree } from "@telperion/render/module";
 import { validateFamily } from "../../library/schema";
 import { newer, OVERLAP_MS, watch, type Card, type Summary } from "./library-live";
-import { hydrate } from "../../library/hydrate";
 
 export interface Species { id: string; name: string; family: Family; library: boolean }
 
@@ -15,13 +15,17 @@ export const BUILTINS: readonly Species[] = PRESETS.map(tree =>
 
 const BUILTIN_IDS = new Set(BUILTINS.map(s => s.id));
 
-/** A Library card as a species, or nothing when this build would refuse its family. */
+/** A Library card as a species, or nothing, and a warning, when this build
+ *  refuses its family. The renderer's module has started. */
 export function admit(card: Card): Species | null {
   try {
-    const family = hydrate(structuredClone(card.family_json) as Family);
+    const family = openTree(card.family_json);
     validateFamily(family);
     return { id: card.id, name: String(card.common_name), family, library: true };
-  } catch { return null; }
+  } catch (error) {
+    console.warn(`Library tree ${card.id} could not be opened`, error);
+    return null;
+  }
 }
 
 /** One store of species. `follow` keeps it current while something shows it. */
@@ -40,7 +44,7 @@ export function librarySpace(get?: typeof fetch, page?: Parameters<typeof watch>
   /** Reads the cards since `from`. From zero it replaces what is held, so a
    *  tree removed from the Library leaves the store in the same step. */
   async function load(from: number, signal: AbortSignal) {
-    const cards = await newer({ families: "1" }, from, signal, get);
+    const [cards] = await Promise.all([newer({ families: "1" }, from, signal, get), loadModule()]);
     if (signal.aborted) return;
     const whole = from <= 0;
     const known = whole ? new Set<string>() : seen;

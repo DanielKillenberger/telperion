@@ -8,7 +8,7 @@ use super::rng::{
     add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
 };
 use super::traits::{Traits, GRAVITY};
-use crate::math::Transcendental;
+use crate::math::{sort_by, Transcendental};
 
 /// Hardware-sqrt `hypot` for normal finite magnitudes, falling back to `hypot_fixed`
 /// near overflow/underflow limits (`<= 1 ULP`, deterministic IEEE `f64`).
@@ -680,7 +680,7 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
             diffs.push((m_post[i] - m_pre[i]).abs() / m_pre[i]);
         }
     }
-    diffs.sort_by(|a, b| a.total_cmp(b));
+    sort_by(&mut diffs, f64::total_cmp);
     let pct = |p: f64| -> f64 {
         if diffs.is_empty() {
             0.0

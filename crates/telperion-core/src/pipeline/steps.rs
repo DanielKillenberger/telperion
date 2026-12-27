@@ -208,7 +208,8 @@ struct Tree<'a> {
     /// The share of the tree its leaves make up, each as large as its mesh:
     /// how much wider than a group of leaves one of twigs is.
     leafy: f64,
-    /// The samples all of it covers from overhead, of `Cover::above`.
+    /// The samples all of it covers from overhead, of `Cover::above`; of a
+    /// bare tree, which is not held to them, none.
     above: f64,
 }
 
@@ -226,8 +227,9 @@ impl<'a> Tree<'a> {
         // Off the axes, in case the tree stands in rows along them.
         let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, cover::CLOSE);
         let mut covers = [empty.clone(), empty.above(cover::QUICK)];
-        for cover in &mut covers {
-            wood::cover_whole(curve, cover);
+        wood::cover_whole(curve, &mut covers[0]);
+        if crowns.iter().any(Option::is_some) {
+            wood::cover_whole(curve, &mut covers[1]);
         }
         let bare = covers[0].area();
         crowns.iter().flatten().for_each(|c| c.cover(&mut covers));

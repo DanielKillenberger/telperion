@@ -9,7 +9,7 @@
 #[cfg(feature = "geometry")]
 use super::{CanopyParams, Instances};
 use crate::{
-    math::Vec3,
+    math::{sort_by, Vec3},
     tree::{NodeKind, Tree},
 };
 
@@ -82,7 +82,7 @@ fn cells(positions: &[Vec3], owners: &[u32], neighbours: usize) -> Vec<Option<Ce
             .map(|(o, c)| (c.distance(centre), *c - centre, *o))
             .filter(|(d, _, _)| *d > 1e-9)
             .collect();
-        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        sort_by(&mut near, |a, b| a.0.total_cmp(&b.0));
         near.truncate(neighbours);
         let walls = near
             .iter()

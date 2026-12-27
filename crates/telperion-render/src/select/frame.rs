@@ -751,7 +751,7 @@ mod tests {
             f.skeleton.seed = 1;
             f.bloom.flowering = 1.0;
             let bloom = f.applied().bloom;
-            let organ = pipeline::build(&f, Request::mesh())
+            let organ = pipeline::build(&f, Request::drawn())
                 .expect(id)
                 .outputs
                 .organ

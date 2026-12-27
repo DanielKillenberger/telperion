@@ -21,7 +21,7 @@ impl Bindings {
         let entry = |binding, ty| BindGroupLayoutEntry {
             binding,
             ty,
-            visibility: ShaderStages::VERTEX_FRAGMENT,
+            visibility: ShaderStages::VERTEX_FRAGMENT | ShaderStages::COMPUTE,
             count: None,
         };
         [

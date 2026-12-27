@@ -4,20 +4,21 @@
  * A sight object is made once from a built tree's own output and holds two
  * things. What is small (leaves, flowers, fruit, thin wood) is a grid of how
  * much it hides a metre (./crown), and the light left along a line is
- * exp(-sum of density times length). Limbs of 5 cm radius and up are segments
- * in a hierarchy of spheres (./limbs), each compared with the width of the
- * cone the target fills from the eye; the one that covers most of it counts,
- * so the segments of one limb are not counted twice.
+ * exp(-sum of density times length), read along the middle line or, where the
+ * target is wide beside a cell, along five rays over it. Limbs of 5 cm radius
+ * and up are segments in a hierarchy of spheres (./limbs), each compared with
+ * the width of the cone the target fills from the eye; the one that covers
+ * most of it counts, so the segments of one limb are not counted twice.
  *
  * A query reads typed arrays and allocates nothing; no Wasm is loaded, so it
  * runs in a page, a worker or Node alike. Wind is not in it: the answer is
  * for the tree at rest, and a tree that is cut or built again needs a new
  * sight object. */
 import type { TreeOutput } from "../browser/core";
-import { crown, dim, type Crown } from "./crown";
+import { coarser, crown, dim, type Crown } from "./crown";
 import { drawnPieces } from "./drawn";
 import { HIDDEN } from "./forest";
-import { AXES, LIGHT, limbs, shade, type Limbs, type Line } from "./limbs";
+import { AXES, LIGHT, limbs, NODE, shade, type Limbs, type Line } from "./limbs";
 import { shadeStretched } from "./stretched";
 
 export { SightForest } from "./forest";
@@ -54,8 +55,10 @@ export class Sight implements Seen {
   /** An upright cylinder about all that hides: its axis' x and z, its foot,
    * its top and its radius. */
   readonly bounds: Float64Array;
+  private readonly coarse: Uint8ClampedArray;
   constructor(private readonly crown: Crown, private readonly limbs: Limbs) {
     this.bounds = around(crown, limbs);
+    this.coarse = coarser(crown);
   }
 
   visible(eye: Point, target: Point, radius: number): number {
@@ -73,20 +76,26 @@ export class Sight implements Seen {
     if (!Number.isFinite(line[0] + line[1] + line[2] + line[3] * line[3] + line[4] * line[4] + line[5] * line[5])) throw RangeError("sight: eye and target are finite points");
     if (!(line[6] >= 0 && line[6] < Infinity)) throw RangeError("sight: radius is a length in metres");
     line[LIGHT] = 1;
-    dim(this.crown, line);
+    dim(this.crown, this.coarse, line, stretched);
+    // What the crown hides, no limb needs to be looked for.
+    if (line[LIGHT] <= HIDDEN) return line[LIGHT];
     if (stretched) shadeStretched(this.limbs, line);
     else shade(this.limbs, line);
     return line[LIGHT];
   }
 }
 
-/** The cylinder about the crown's filled cells and the limbs' spheres. */
+/** The cylinder about the crown's filled cells and the limbs' ends. A cell
+ * counts with the seven it is one with in the coarser grid, whose
+ * half diagonal seen from above is the ball's radius. */
 function around({ cell, origin, side, bytes }: Crown, { nodes, next }: Limbs): Float64Array {
   const balls: [number, number, number, number][] = [];
   bytes.forEach((byte, i) => {
-    if (byte) balls.push([origin[0] + (i % side[0] + 0.5) * cell, origin[1] + (Math.floor(i / side[0]) % side[1] + 0.5) * cell, origin[2] + (Math.floor(i / side[0] / side[1]) + 0.5) * cell, cell * Math.sqrt(3) / 2]);
+    if (byte) balls.push([origin[0] + (i % side[0] | 1) * cell, origin[1] + (Math.floor(i / side[0]) % side[1] | 1) * cell, origin[2] + (Math.floor(i / side[0] / side[1]) | 1) * cell, cell * Math.SQRT2]);
   });
-  for (let i = 0, k = 0; i < next.length; i++, k += nodes.length / next.length) if (next[i] === i + 1) balls.push([nodes[k], nodes[k + 1], nodes[k + 2], nodes[k + 3]]);
+  for (let i = 0, k = 0; i < next.length; i++, k += NODE) if (next[i] === i + 1) for (const t of [0, 1]) {
+    balls.push([nodes[k + 4] + t * nodes[k + 7], nodes[k + 5] + t * nodes[k + 8], nodes[k + 6] + t * nodes[k + 9], nodes[k + 11] + t * nodes[k + 12]]);
+  }
   const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
   for (const ball of balls) for (let a = 0; a < 3; a++) {
     lo[a] = Math.min(lo[a], ball[a] - ball[3]);
@@ -114,10 +123,10 @@ const ORIGIN: Point = { x: 0, y: 0, z: 0 };
 const UPRIGHT: Rotation = { x: 0, y: 0, z: 0, w: 1 };
 
 /** A tree where a scene places it, answering in the world's space. It holds
- * the instance's transform and shares the model's sight object. */
+ * the instance's transform and shares the model's sight object. `m` goes from
+ * the world to tree space: nine numbers of rotation over scale by rows, the
+ * position, the least scale, and the scale along each of the tree's axes. */
 export class PlacedSight implements SightBlocker {
-  /** World to tree space: nine numbers of rotation over scale by rows, the
-   * position, the least scale, and the scale along each of the tree's axes. */
   private readonly m = new Float64Array(16);
   constructor(private readonly sight: Sight, position?: Point, rotation?: Rotation, scale?: number | Point) {
     this.set(position, rotation, scale);

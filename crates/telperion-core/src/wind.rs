@@ -25,6 +25,8 @@ use math::{clamp_vec, saturate_vec, Quat, V3};
 mod body;
 mod branch;
 mod carry;
+#[cfg(test)]
+mod chain_tests;
 mod contact;
 mod damage;
 mod grid;

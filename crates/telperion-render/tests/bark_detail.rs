@@ -73,7 +73,7 @@ fn relief_moves_the_light_while_every_wood_mesh_byte_holds() {
 #[test]
 fn curve_points_are_refused_before_upload_when_only_their_binding_limit_is_exceeded() {
     let family = common::ordinary();
-    let mut tree = mesh::build(&family).unwrap();
+    let mut tree = mesh::drawn(&family).unwrap();
     tree.foliage.instances.leaves.clear();
     // The points are bound in two slices: a binding under half their bytes
     // cannot hold them, though every buffer fits the device.
@@ -117,7 +117,7 @@ fn bark_contrast(
 ) -> Vec<f64> {
     let mut family = preset.parameters();
     family.skeleton.seed = 7;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_view(View::Bare);
@@ -167,7 +167,7 @@ fn bark_contrast(
 fn young_furrows_are_dormant_without_ridges_and_on_fully_mature_wood() {
     let Some(gpu) = common::gpu() else { return };
     let family = Preset::OregonWhiteOak.parameters();
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_view(View::Bare);

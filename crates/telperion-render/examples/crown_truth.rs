@@ -45,7 +45,7 @@ fn draw(dir: &Path, scale: u32, species: &[&str]) -> Result<(), Box<dyn std::err
     for &id in species {
         let mut family = Preset::from_id(id).ok_or("no preset")?.parameters();
         family.skeleton.seed = 1;
-        renderer.submit(&mesh::build(&family)?)?;
+        renderer.submit(&mesh::drawn(&family)?)?;
         renderer.set_family(&family);
         renderer.pin_curve_viewport(Some(SIZE));
         for (name, camera) in views(&renderer) {

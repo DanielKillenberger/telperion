@@ -13,7 +13,7 @@ crate::catalogue::rows! {
     #[derive(Debug, Clone, Copy, PartialEq)]
     #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
     pub struct RootTraits in "/traits/roots" {
-        /// Share of stem bending capacity carried by surface lateral roots; dormant at zero.
+        /// Share of stem bending capacity the species strives to carry on surface lateral roots; dormant at zero. A tree whose `coarseRootRatio` cannot pay for it gets the share its wood affords, and its measures say how much is missing.
         pub plate: f64 = "plate" "-" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 374, check: value(Site::Traits, 0, "plate"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

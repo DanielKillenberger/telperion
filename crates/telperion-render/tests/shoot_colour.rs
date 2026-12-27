@@ -28,7 +28,7 @@ fn birchlike() -> MaterialParams {
 fn a_row_with_no_shoot_radius_draws_the_bark_whatever_shoot_colour_it_states() {
     let Some(gpu) = common::gpu() else { return };
     let family = common::ordinary();
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     let camera = telperion_render::hero_pose(tree.bounds, 1.0, telperion_render::GROUND_REACH);

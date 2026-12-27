@@ -356,6 +356,42 @@ fn steps_alone_are_the_steps_asked_for_beside_the_whole_tree() {
     }
 }
 
+/// The package asks for no tables, and the engines and the Studio do.
+#[test]
+fn a_curve_without_its_tables_makes_the_same_tree() {
+    // Lobes and a trunk's buttresses widen the wood's box.
+    let mut spruce = aged(Preset::NorwaySpruce, Some(12.0), 0);
+    spruce.surface.cambial_fluting = 0.5;
+    for family in [spruce, aged(Preset::OregonWhiteOak, Some(20.0), 0)] {
+        let built = |wood, curve_tables| {
+            let request = Request {
+                wood,
+                curve: true,
+                curve_tables,
+                motion: true,
+                bark_ages: true,
+                steps: Some(StepsRequest::default()),
+                ..Request::default()
+            };
+            pipeline::build(&family, request).unwrap().outputs
+        };
+        for wood in [true, false] {
+            let (with, without) = (built(wood, true), built(wood, false));
+            let (full, bare) = (with.curve.unwrap(), without.curve.unwrap());
+            assert!(!full.collars.is_empty() && !full.fillets.is_empty());
+            assert!(bare.clusters.is_empty() && bare.fillets.is_empty());
+            assert_eq!(full.bounds(), bare.bounds());
+            assert!(full.points == bare.points && full.runs == bare.runs);
+            assert!(with.steps == without.steps && with.twigs == without.twigs);
+            assert!(with.motion == without.motion && with.motion_rig == without.motion_rig);
+            assert_eq!(
+                with.wood.map(|w| format!("{w:?}")),
+                without.wood.map(|w| format!("{w:?}"))
+            );
+        }
+    }
+}
+
 #[test]
 fn a_step_is_whole_and_says_what_each_vertex_is() {
     let g = grown(&aged(Preset::YoshinoCherry, Some(12.0), 0));

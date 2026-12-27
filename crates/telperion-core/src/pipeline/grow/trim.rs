@@ -13,6 +13,7 @@ use super::solid::Solid;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use super::twig_steer::{leaf_persistence, node_spacing};
 use super::twigs::{append_carried_twigs, bears_by};
+use crate::math::sort_by;
 use crate::tree::Tree;
 use crate::Result;
 
@@ -60,7 +61,7 @@ impl Arena {
     /// Adds `ends`, the shorter where a twig has two.
     fn end_twigs(&mut self, ends: Vec<TwigEnd>) {
         self.twig_ends.extend(ends);
-        self.twig_ends.sort_by(|a, b| {
+        sort_by(&mut self.twig_ends, |a, b| {
             let run = (a.seg, a.run).cmp(&(b.seg, b.run));
             run.then(a.length.total_cmp(&b.length))
         });

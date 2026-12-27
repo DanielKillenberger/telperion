@@ -20,6 +20,9 @@ The wind solver lets a piece bend only when it is one straight run at least ten 
 
 ## Decision Context
 - Found while the bending of stubs was repaired. The host kept it out of that change on 26 Dec 2026.
+- Builder, 27 Dec 2026: the ten radii stand because a piece shorter than five times its thickness does not bend as a beam (`pushing-moves-branches-not-only-twigs`). That is a fact about a limb's length and girth, not about how it is swept, so it holds for the whole chain.
+- Builder: the pieces are read as one branch with one hinge. A hinge for each would bend too little: a push turns only the piece it touches.
+- Builder: a chain is made of short pieces only, each going on as the thickest run that starts where the last one ends. A short piece that ends in a long fine shoot is left as it is: that shoot is a twig by the rule of 23 Dec 2026.
 
 ## Open Questions
 - None.

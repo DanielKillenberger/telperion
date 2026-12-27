@@ -12,7 +12,7 @@ use super::{
 };
 use crate::{
     foliage::{Element, Instances},
-    math::Vec3,
+    math::{sort_by, Vec3},
     pipeline::foliage::margin::Cutout,
     surface::Curve,
 };
@@ -90,7 +90,7 @@ pub(super) struct Stamp<'a> {
 impl<'a> Stamp<'a> {
     fn new(element: &Element, indices: &[u32], cut: Option<Cutout<'a>>) -> Self {
         let mut drawn = indices.to_vec();
-        drawn.sort_unstable();
+        sort_by(&mut drawn, u32::cmp);
         drawn.dedup();
         let points: Vec<Vec3> = drawn
             .iter()
