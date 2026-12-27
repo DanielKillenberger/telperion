@@ -36,3 +36,7 @@
 
 The server's memory peaked at 2.7 GB for all its processes, its card use at 1,553 MiB.
 
+
+**A mending after the third trial.** Its olive and Joshua tree fail, for a mix of two starts stood worse than either alone. A mix is now tried beside its parts (5f605dbf2). The trial's trees are judged as they were made.
+
+**The three of R3, drawn by lot (`shuf`) of the six the owner accepted on 24 Dec 2026, before any was made:** para-rubber-tree, chinese-windmill-palm, umbrella-thorn-acacia. The accepted trees of all three are taken out of the starts while they are made, and the maker is not told. Each is made once.
