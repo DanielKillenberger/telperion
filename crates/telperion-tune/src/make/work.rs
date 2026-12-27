@@ -13,7 +13,7 @@ use super::parts::{self, Part};
 use super::starts::{self, Start};
 use super::sweep::{self, Sweep};
 use super::tint::Wanted;
-use super::{causes, record, solve, tint, views};
+use super::{causes, numbers, record, solve, tint, views};
 use super::{Maker, Making, Step, AGAIN, FIRST, LOOKS, SEEDS, STEPS};
 use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
@@ -111,7 +111,7 @@ impl Maker<'_> {
             &self.shop.room,
         )?;
         let picture = views::save(&image, &made.join("begin.jpg"))?;
-        let aims = aims::of_sheet(&target);
+        let aims = numbers::of_sheet(&target);
         let mut making = Making {
             slug: slug.clone(),
             made,
@@ -191,7 +191,7 @@ impl Maker<'_> {
             starts::flowering(&mut family, flowers);
             starts::petals(&mut family, text(args, "flower_colour")?)?;
         }
-        let mut aims = aims::of_sheet(&making.target);
+        let mut aims = numbers::of_sheet(&making.target);
         aims::lay(&mut aims, &args["seen"])?;
         making.aims = aims;
         making.from = from;

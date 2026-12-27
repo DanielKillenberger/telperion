@@ -1,0 +1,190 @@
+//! What a target sheet's numbers ask of a tree: each a range about the size of
+//! a tree that stands alone at the age asked.
+use serde_json::Value;
+
+use super::aims::Aim;
+
+/// The aim a number of a target sheet makes, the first of each aim counting.
+/// A share of the height stands before metres where the trees measured were
+/// pruned from below.
+const SHEET: [(&str, &str); 11] = [
+    ("height_m", "height_m"),
+    ("crown_width_m", "crown_width_m"),
+    ("crown_width_share", "crown_width_height_ratio"),
+    ("trunk_diameter_m", "trunk_m"),
+    ("clear_trunk_open_share", "clear_share"),
+    ("clear_trunk_open_m", "clear_trunk_m"),
+    ("stem_count", "stems"),
+    ("limb_angle_low_deg", "limb_low_deg"),
+    ("limb_angle_middle_deg", "limb_middle_deg"),
+    ("limb_angle_high_deg", "limb_high_deg"),
+    ("leaf_length_m", "leaf_length_m"),
+];
+/// Words of a context that say a leaf's length is not one blade's.
+const NO_BLADE: [&str; 4] = ["whole", "frond", "bipinnate", "rachis"];
+/// Words that say an angle is a frond's or a leaf stalk's, which no measure
+/// reads: it is judged by eye.
+const NO_LIMB: &str = "not limbs";
+/// The narrowest range, as a share of its middle: one plant beside another.
+const NARROWEST: f64 = 0.15;
+/// The same of a count, which one of two seeds may miss by one.
+const HALF_A_STEM: f64 = 0.5;
+/// What is open of a range that states one end: a share of the most it says,
+/// or a multiple of the least.
+const FROM_MOST: f64 = 0.4;
+/// The same of a trunk or a crown: such a figure is told of the greatest old
+/// ones and only bounds a common tree's.
+const FROM_GREATEST: f64 = 0.15;
+const FROM_LEAST: f64 = 2.5;
+/// What no tree of a forest tells of one that stands alone, as the maker's
+/// does: at one height a trunk in the open is 3.2 times as thick (median of 10
+/// species whose sheets hold both) and its crown 2.5 times as wide (of 16).
+const ALONE: [&str; 2] = ["trunk_m", "crown_width_m"];
+/// How much a share or an angle read off one photograph counts beside a
+/// number, and a size of the grown plant beside one near the age asked. The
+/// height counts whole: the others are measured against it.
+const WEAK: f64 = 0.5;
+
+/// The range of one number: about the middle of the trees measured where the
+/// sheet has it, wide enough for two plants of a kind. A size known only of the
+/// grown plant stands for the age asked as it is: for the 34 species whose
+/// sheets hold both, trees measured near that age are 0.98 times as high as the
+/// middle of the grown range, and for 8 others 0.66 times a source's maximum
+/// (medians, 27 Dec 2026).
+fn range(name: &str, field: &Value) -> Option<[f64; 2]> {
+    let end = |name: &str| field[name].as_f64();
+    let (low, high) = match (end("low"), end("high")) {
+        (Some(low), Some(high)) => (low, high),
+        (None, Some(high)) if ALONE.contains(&name) => (FROM_GREATEST * high, high),
+        (None, Some(high)) => (FROM_MOST * high, high),
+        (Some(low), None) => (low, FROM_LEAST * low),
+        (None, None) => return None,
+    };
+    let (middle, half) = match end("aim") {
+        Some(aim) => (aim, (aim - low).min(high - aim)),
+        None => ((low + high) / 2.0, (high - low) / 2.0),
+    };
+    let least = match field["unit"] == "count" {
+        true => HALF_A_STEM,
+        false => NARROWEST * middle.abs(),
+    };
+    let half = half.max(least);
+    (high > 0.0).then_some([middle - half, middle + half])
+}
+
+/// The aims a target sheet's `numbers` support.
+pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
+    let numbers = &sheet["numbers"];
+    let mut aims: Vec<Aim> = Vec::new();
+    for (number, name) in SHEET {
+        let field = &numbers[number];
+        let context = field["context"].as_str().unwrap_or_default();
+        let blade = name != "leaf_length_m" || !NO_BLADE.iter().any(|w| context.contains(w));
+        let limb = !context.contains(NO_LIMB);
+        let clear = name == "clear_trunk_m" && aims.iter().any(|a| a.name == "clear_share");
+        let other = field["at_age"] == false && field["unit"] == "m";
+        let crowded = field["grown"] == "forest" && ALONE.contains(&name);
+        // Their width says less than this one's proportions.
+        let wide = other && name == "crown_width_m" && numbers["crown_width_share"].is_object();
+        let Some([low, high]) =
+            range(name, field).filter(|_| blade && limb && !clear && !wide && !crowded)
+        else {
+            continue;
+        };
+        let read = field["basis"] == "photograph" && field["unit"] != "count";
+        aims.push(Aim {
+            name: name.into(),
+            low,
+            high,
+            weight: match read || (other && name != "height_m") {
+                true => WEAK,
+                false => 1.0,
+            },
+            from: field["source"].as_str().unwrap_or("the sheet").into(),
+            estimate: field["at_age"] == false && field["unit"] == "m" && name != "leaf_length_m",
+        });
+    }
+    aims
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use serde_json::json;
+
+    use super::super::aims::{record, table};
+    use super::*;
+    use crate::measure::Flat;
+
+    fn aims(numbers: Value) -> BTreeMap<String, [f64; 3]> {
+        let all = of_sheet(&json!({"numbers": numbers}));
+        let each = all.into_iter().map(|a| (a.name, [a.low, a.high, a.weight]));
+        each.collect()
+    }
+
+    fn near(held: [f64; 3], wanted: [f64; 3]) -> bool {
+        held.iter().zip(wanted).all(|(h, w)| (h - w).abs() < 1e-9)
+    }
+
+    #[test]
+    fn a_number_is_fitted_about_the_middle_of_the_trees_measured() {
+        let held = aims(json!({
+            "height_m": {"low": 27., "high": 36., "aim": 30., "unit": "m", "at_age": true},
+            "crown_width_m": {"low": 10., "high": 20., "unit": "m", "at_age": false},
+            "trunk_diameter_m": {"low": null, "high": 0.5, "unit": "m", "at_age": true},
+            "stem_count": {"low": 1, "high": 1, "unit": "count", "basis": "photograph"},
+            "limb_angle_low_deg": null}));
+        assert!(near(held["height_m"], [25.5, 34.5, 1.0]), "{held:?}");
+        assert!(near(held["crown_width_m"], [10.0, 20.0, 0.5]), "{held:?}");
+        assert!(near(held["trunk_m"], [0.075, 0.5, 1.0]), "{held:?}");
+        assert!(near(held["stems"], [0.5, 1.5, 1.0]), "{held:?}");
+        assert_eq!(held.len(), 4);
+    }
+
+    #[test]
+    fn a_share_stands_for_the_metres_and_a_frond_is_no_blade_and_no_limb() {
+        let held = aims(json!({
+            "clear_trunk_open_m": {"low": 1., "high": 20., "aim": 4., "unit": "m"},
+            "clear_trunk_open_share": {"low": 0.05, "high": 0.2, "unit": "share"},
+            "limb_angle_low_deg": {"low": 90, "high": 125, "context": "fronds, not limbs"},
+            "leaf_length_m": {"low": 0.3, "high": 0.6, "unit": "m", "context": "whole leaf"}}));
+        assert_eq!(held.keys().collect::<Vec<_>>(), ["clear_share"]);
+    }
+
+    #[test]
+    fn a_width_of_some_grown_plant_gives_way_to_the_photographs_proportions() {
+        let share = json!({"low": 0.4, "high": 0.6, "unit": "share", "basis": "photograph"});
+        let mut width = json!({"low": 2.0, "high": 4.0, "unit": "m", "at_age": false});
+        let numbers = |w: &Value| json!({"crown_width_m": w, "crown_width_share": share});
+        assert_eq!(aims(numbers(&width)).len(), 1);
+        width["at_age"] = json!(true);
+        assert_eq!(aims(numbers(&width)).len(), 2);
+    }
+
+    #[test]
+    fn a_height_known_of_the_grown_plant_alone_is_told_as_an_estimate() {
+        let mut height = json!({"low": 5., "high": 8., "unit": "m", "at_age": false});
+        let told = |height: &Value| {
+            let aims = of_sheet(&json!({"numbers": {"height_m": height}}));
+            let is = Flat::from([("height_m".to_string(), Some(6.0))]);
+            assert_eq!([aims[0].low, aims[0].high], [5.0, 8.0]);
+            (
+                table(&aims, &is),
+                record(&aims, &is)["height_m"]["estimate"] == true,
+            )
+        };
+        let (text, kept) = told(&height);
+        assert!(text.contains("estimate") && kept, "{text}");
+        height["at_age"] = json!(true);
+        let (text, kept) = told(&height);
+        assert!(!text.contains("estimate") && !kept, "{text}");
+    }
+
+    #[test]
+    fn a_tree_that_stands_alone_takes_no_width_from_a_forest() {
+        let size = json!({"low": 0.2, "high": 0.5, "unit": "m", "at_age": true, "grown": "forest"});
+        let held = aims(json!({"height_m": size, "crown_width_m": size, "trunk_diameter_m": size}));
+        assert_eq!(held.keys().collect::<Vec<_>>(), ["height_m"]);
+    }
+}
