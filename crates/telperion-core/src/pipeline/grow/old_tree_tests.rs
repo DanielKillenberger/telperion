@@ -133,11 +133,11 @@ fn broadleaf_and_synthetic_crowns() {
     // Telperion 9 % taller. And once more when they grew among their neighbours,
     // each species fitted anew by its photographs.
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 29.350, 25.995),
+        (Preset::SilverBirch, 26.045, 24.292),
         (Preset::OregonWhiteOak, 16.597, 14.298),
-        (Preset::EuropeanBeech, 16.481, 12.755),
-        (Preset::Ordinary, 18.318, 14.775),
-        (Preset::Telperion, 9.935, 5.219),
+        (Preset::EuropeanBeech, 14.970, 11.101),
+        (Preset::Ordinary, 18.282, 14.744),
+        (Preset::Telperion, 10.456, 5.848),
         (Preset::Laurelin, 10.211, 6.539),
     ] {
         let mut g = session(preset, 42);

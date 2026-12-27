@@ -74,19 +74,14 @@ fn sample_unshaped(
                     tree.nodes[n].radius * flare(tree.nodes[n].position.y) * r_bound_scale > 0.02
                 }));
         let offset = if parent_smoothed {
-            let mut parent_samples = Vec::new();
-            sample_unshaped(
-                tree,
-                height,
-                params,
-                extra,
-                paths,
-                parent,
-                distance,
-                &mut parent_samples,
-            );
-            let node_offset = parent_samples.len() - bearer.len();
-            parent_samples[socket_k + node_offset].p - tree.nodes[bearer[socket_k]].position
+            let line = paths.line(run.parent, || {
+                let mut own = Vec::new();
+                sample_unshaped(
+                    tree, height, params, extra, paths, parent, distance, &mut own,
+                );
+                own.iter().map(|s| s.p).collect()
+            });
+            line[socket_k + line.len() - bearer.len()] - tree.nodes[bearer[socket_k]].position
         } else if parent.trunk {
             Vec3::ZERO
         } else {

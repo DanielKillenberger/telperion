@@ -1,8 +1,11 @@
 use super::{filled, reserved};
 use crate::{
+    math::Vec3,
     tree::{BudFate, NodeKind, Tree},
     Error, Result,
 };
+use std::sync::OnceLock;
+
 pub(super) struct Run {
     pub start: usize,
     pub end: usize,
@@ -26,8 +29,19 @@ pub(super) struct Paths {
     /// Topological owning `Paths::runs` index for every `Tree` node when
     /// `track_nodes` is enabled; empty (zero allocation) otherwise.
     pub node_to_path: Vec<usize>,
+    /// Where each run that bears others is drawn, once one has asked.
+    lines: OnceLock<Vec<OnceLock<Vec<Vec3>>>>,
 }
 impl Paths {
+    /// Where run `id` is drawn, ring by ring, sampled by the first branch
+    /// that asks and read by all the others on it.
+    pub fn line(&self, id: usize, sampled: impl FnOnce() -> Vec<Vec3>) -> &[Vec3] {
+        let lines = self
+            .lines
+            .get_or_init(|| self.runs.iter().map(|_| OnceLock::new()).collect());
+        lines[id].get_or_init(sampled)
+    }
+
     /// Map sample indices to bearing edges once per run. A buried foot
     /// precedes the trunk's first node. Root runs have no path nodes.
     pub fn straight_edges(&self, id: usize, samples: usize) -> impl Fn(usize) -> bool + '_ {
@@ -64,6 +78,7 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
         } else {
             Vec::new()
         },
+        lines: OnceLock::new(),
     };
     if n < 2 {
         return Ok(result);
