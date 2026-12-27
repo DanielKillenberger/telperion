@@ -23,7 +23,19 @@ use crate::stage::Stage;
 /// `work` over every item on as many threads as the machine offers, the
 /// answers in the items' order.
 pub fn each<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    each_on(
+        std::thread::available_parallelism().map_or(1, |n| n.get()),
+        items,
+        work,
+    )
+}
+
+/// `each` on `threads` threads.
+pub fn each_on<T: Sync, R: Send>(
+    threads: usize,
+    items: &[T],
+    work: impl Fn(&T) -> R + Sync,
+) -> Vec<R> {
     let (next, done) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
     std::thread::scope(|scope| {
         for _ in 0..threads.min(items.len()) {

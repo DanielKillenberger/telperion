@@ -324,6 +324,54 @@ fn breast_height_counts_every_continuation_system_crossing_it() {
     assert_eq!(stems(&forked(2.0, 1.0, true)), 2);
     // And a lateral crossing the plane is no system: it is read by none.
     assert_eq!(stems(&forked(1.0, 4.0, false)), 1);
+    // Where laterals alone reach it, the thickest of them is measured.
+    let mut low = forked(0.5, 4.0, false);
+    low.nodes[2].stem = false;
+    low.nodes[2].shoot.bud_fate = BudFate::Lateral;
+    let m = measure(&low, &[], &e, 0, &Instances::default()).unwrap();
+    assert!((m["dbh_m"]["value"].as_f64().unwrap() - 0.4).abs() < 1e-9);
+}
+#[test]
+fn a_tall_palms_short_fronds_are_its_limbs() {
+    let (_, e, _) = fixture();
+    let mut palm = forked(1.0, 1.1, false);
+    palm.nodes[2].position.y = 40.;
+    palm.nodes[3].position.x = 1.0;
+    let m = measure(&palm, &[0., 40., 0.], &e, 0, &Instances::default()).unwrap();
+    assert_eq!(m["limb_angle_deg"]["limbs"], 1, "{}", m["limb_angle_deg"]);
+}
+#[test]
+fn a_limb_stands_as_a_photograph_shows_it() {
+    let (_, e, _) = fixture();
+    let read = |out: f64, up: f64| {
+        let mut tree = forked(1.0, 4.0, false);
+        let foot = tree.nodes[1].position;
+        tree.nodes[3].position = foot;
+        (tree.nodes[3].position.x, tree.nodes[3].position.y) = (foot.x + out, foot.y + up);
+        let m = measure(&tree, &[0., 4., 0.], &e, 0, &Instances::default()).unwrap();
+        m["limb_angle_deg"]["low"].as_f64().unwrap()
+    };
+    let slanting = 55f64.to_radians();
+    assert!((read(2.0 * slanting.sin(), 2.0 * slanting.cos()) - 42.3).abs() < 0.1);
+    assert!((read(2.0, 0.0) - 90.0).abs() < 1e-6);
+    assert!(read(0.0, 2.0).abs() < 1e-6);
+}
+/// Only wood as thin as a twig is asked how far it hangs, the longer counting more.
+#[test]
+fn twigs_hang_as_far_as_their_thin_wood_points_down() {
+    let (_, e, _) = fixture();
+    let read = |radius: f64, down: f64| {
+        let mut tree = forked(1.0, 4.0, false);
+        let foot = tree.nodes[1].position;
+        let tip = &mut tree.nodes[3];
+        (tip.parent, tip.radius) = (Some(1), radius);
+        tip.position = Vec3::new(foot.x + 1.0, foot.y - down, foot.z);
+        let m = measure(&tree, &[0., 4., 0.], &e, 0, &Instances::default()).unwrap();
+        m["twig_hang_deg"]["value"].as_f64()
+    };
+    assert!((read(0.004, 1.0).unwrap() - 45.0).abs() < 1e-6);
+    assert!((read(0.004, -1.0).unwrap() + 45.0).abs() < 1e-6);
+    assert_eq!(read(0.05, 1.0), None);
 }
 /// A shrub's stems begin as side shoots at the ground; the thickest of them at
 /// breast height is the one reported, and a limb on one of them is not.
@@ -422,6 +470,12 @@ fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
     thin.nodes[3].base_radius = 0.05;
     assert_eq!(stems(&thin)["value"], 1);
     assert_eq!(stems(&thin)["from"], 1.0);
+    // At the foot a shrub's thinner canes count too, down to a quarter.
+    let mut shrub = forked(0.1, 4.0, false);
+    shrub.nodes[3].radius = 0.07;
+    shrub.nodes[3].start_radius = 0.07;
+    let shrub = stems(&shrub);
+    assert_eq!((&shrub["foot"], &shrub["canes"]), (&json!(1), &json!(2)));
 }
 #[test]
 fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {

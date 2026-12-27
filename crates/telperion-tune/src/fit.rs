@@ -14,13 +14,25 @@ use crate::session::{self, Session};
 use crate::{measure, pictures, sheet};
 
 pub fn wire(s: &Session, family: &Family) -> Value {
-    let mut specimen = pictures::seeded(family, s.brief.seeds[0]);
+    encoded(pictures::seeded(family, s.brief.seeds[0]))
+}
+
+/// `specimen` as every reader of a family file takes it.
+pub fn encoded(mut specimen: Family) -> Value {
     // The unlimited budget is usize::MAX on both targets. The native
     // sentinel rounds in JavaScript and cannot be decoded by wasm32.
     if specimen.canopy.max_instances == usize::MAX {
         specimen.canopy.max_instances = u32::MAX as usize;
     }
     params::metadata(&specimen)
+}
+
+/// `family` with the wire's word for no limit read as none.
+pub fn unlimited(mut family: Family) -> Family {
+    if family.canopy.max_instances == u32::MAX as usize {
+        family.canopy.max_instances = usize::MAX;
+    }
+    family
 }
 
 /// The family in the wire file at `path`, as `wire` writes it. A row the
@@ -39,9 +51,7 @@ pub fn unwire(path: &Path) -> Result<Family, Refusal> {
         let why = format!("states no {first}, one of {} rows missing", unstated.len());
         return Err(bad(why).admits(json!({"rows": unstated})));
     }
-    if family.canopy.max_instances == u32::MAX as usize {
-        family.canopy.max_instances = usize::MAX;
-    }
+    family = unlimited(family);
     // A specimen's seed is not its species': the brief states the seeds.
     family.skeleton.seed = Family::default().skeleton.seed;
     Ok(family)

@@ -108,7 +108,7 @@ Why this Mac fails them is not looked for here.
 
 ## Joined with master
 
-Rebased onto `fcd436e76` and joined with `e2431ef2a` on 27 Dec 2026. One conflict was real: a frond's axis follows its bent stalk and now also skips the slivers master skips. The 12 shipped presets' artifacts have the digests of `e2431ef2a`, and the sword and the male fern, two seeds each, look as before to the eye.
+Rebased onto `fcd436e76` and joined with `e2431ef2a` on 27 Dec 2026, and with `65d3cf8a4` on 28 Dec, where only a generated list conflicted. One conflict was real: a frond's axis follows its bent stalk and now also skips the slivers master skips. The 12 shipped presets' artifacts have the digests of both, and the sword and the male fern, two seeds each, look as before to the eye.
 
 ## Gaps left
 
