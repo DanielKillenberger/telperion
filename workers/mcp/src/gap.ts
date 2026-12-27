@@ -177,8 +177,8 @@ async function place(env: Env, gap: Gap, proof: Proof, draft: ReturnType<typeof 
 }
 
 /** The way through the form: its link with what is known filled in, what the link could not hold
- *  by the name of its box, and what is left to the user. */
-function byForm(env: Env, { values }: Gap, subject: Subject, reason: Reason, wrong: string) {
+ *  by the name of its box, and what is left to the user. A `body` holds all of it already, under the same names. */
+function byForm(env: Env, { values }: Gap, subject: Subject, reason: Reason, wrong: string, body = false) {
   const at = values === false ? "" : opened(subject), tree = title(subject.name, 100), paste: Record<string, string> = {};
   const link = (fields: object) => formLink(repository(env), "1-tree", { title: `Cannot be grown yet: ${tree}`, tree, ...fields });
   let filled = {};
@@ -186,10 +186,11 @@ function byForm(env: Env, { values }: Gap, subject: Subject, reason: Reason, wro
     if (fits(link({ ...filled, [box]: text }))) filled = { ...filled, ...(text && { [box]: text }) };
     else paste[BOX[box]] = text;
   }
-  return { form: link(filled), paste, next: [
+  const left = Object.keys(paste).map(box => `"${box}"`).join(" and ");
+  return { form: link(filled), ...(left && !body && { paste }), next: [
     "Give the user the link in `form`. It opens our form on GitHub, filled in as far as a link can.",
     `There they choose "${reason}" under "${BOX.reason}", because GitHub fills no choice from a link.`,
-    ...(Object.keys(paste).length ? ["They paste each text in `paste` into the box it is named after."] : []),
+    ...(left ? [`The link could not hold ${left}: they copy it from \`${body ? "body" : "paste"}\`, where it stands under that name, into that box.`] : []),
     ...(at ? [] : [`They fill in "${BOX.address}" themselves, because the form asks for it.`]),
   ].join(" ") };
 }
@@ -206,9 +207,9 @@ export async function fileGap(env: Env, gap: Gap, proof: Proof, who: string): Pr
     return { status: said.status, filed: false, notes: said.notes,
       next: "Supply what is missing, growing and drawing the tries with try_parameters on the tree as it is now, and call again." };
   }
-  const draft = issue(gap, proof), reason = reasonOf(gap), way = byForm(env, gap, proof.subject, reason, exactly(gap));
+  const draft = issue(gap, proof), reason = reasonOf(gap), way = byForm(env, gap, proof.subject, reason, exactly(gap), true);
   const byHand = (why: string) => ({ status: "engine_change", filed: false, why, reason, ...draft, ...way,
-    next: `${way.next} They paste \`body\` into the box "${BOX.details}".` });
+    next: `${way.next} They paste all of \`body\` into the box "${BOX.details}".` });
   if (!env.GITHUB_TOKEN) return byHand("This server has no GitHub credential.");
   const work = async () => await place(env, gap, proof, draft, who) ?? byHand("Today's number of issues is used up.");
   try {

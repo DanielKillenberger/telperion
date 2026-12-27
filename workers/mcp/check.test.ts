@@ -199,16 +199,18 @@ describe("file_engine_gap", () => {
     await use("try_parameters", TRY);
     expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "engine_change", filed: false,
       why: "This server has no GitHub credential.", title: expect.any(String), body: expect.stringContaining("A leaf stalk that twists.") });
-    // What the link cannot hold comes with the name of its box, since the form asks for it.
-    const { form, next, paste } = await use("file_engine_gap", { ...GAP, missing: "樹".repeat(900) });
+    // What the link cannot hold is named, and stands in the text once: a reply has a limit too.
+    const long = await use("file_engine_gap", { ...GAP, missing: "樹".repeat(900) }), { form, next } = long;
     expect(fits(form)).toBe(true);
-    expect(paste).toEqual({ [BOX.wrong]: "樹".repeat(900) });
-    expect(next).toContain("`paste`");
+    expect(new URL(form).searchParams.has("wrong")).toBe(false);
+    expect(next).toContain(`could not hold "${BOX.wrong}": they copy it from \`body\``);
+    expect(JSON.stringify(long).split("樹".repeat(900))).toHaveLength(2);
+    expect(long.body).toContain(`### ${BOX.wrong}\n\n樹`);
     expect(new URL(form).searchParams.get("tree")).toBeTruthy();
     for (const words of ["No setting for it", BOX.reason, BOX.details]) expect(next).toContain(words);
     const hidden = await use("file_engine_gap", { ...GAP, values: false });
     expect(new URL(hidden.form).searchParams.has("address")).toBe(false);
-    expect(hidden).toMatchObject({ paste: {}, next: expect.stringContaining(`They fill in "${BOX.address}" themselves`) });
+    expect(hidden).toMatchObject({ next: expect.stringContaining(`They fill in "${BOX.address}" themselves`) });
     const down = await bench({}, { GITHUB_TOKEN: "t" });
     vi.stubGlobal("fetch", async () => new Response("", { status: 502 }));
     await down.use("try_parameters", TRY);

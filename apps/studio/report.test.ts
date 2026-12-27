@@ -85,7 +85,7 @@ describe("a report of a tree that cannot be grown", () => {
   it("shows the other ways from the form and from Studio", () => {
     const form = formOf("1-tree.yml");
     for (const link of [wish(""), broken(seen(beech)).split("&")[0]]) expect(form).toContain(`(${link})`);
-    expect(fields(broken(seen(everything))).address).toContain("copy it from the top");
+    expect(fields(broken(seen(everything))).address).toMatch(/^The address is too long for a link\. Started from: European beech, Age: 40 years, Seed: 42, Version: [^,]+, commit abc$/);
     expect(fields(wish("A fig")).want).toContain("A fig");
     same(fields(broken(seen(edited))).address, edited);
   });
