@@ -97,6 +97,9 @@ describe("the explorer's tools", () => {
     const { host, log } = fakeStudio();
     expect(await refusal(host, "claim_tree", { name: "Lantern", finder: "Mira" })).toContain("not-a-find");
     await go(host, "find_new_tree");
+    // Another licence than the library's is refused, and nothing of the call is kept.
+    expect(await refusal(host, "claim_tree", { name: "Lantern", finder: "Mira", licence: "CC BY 4.0", confirm: true })).toContain("cannot have another licence");
+    expect([host.draft().common_name, log.published, log.sent]).toEqual(["", 0, []]);
     expect(await go(host, "claim_tree", { name: "Lantern" })).toMatchObject({ status: "incomplete_draft", missing_fields: ["author"] });
     expect(await go(host, "claim_tree", { name: "Lantern", finder: "Mira" })).toMatchObject({ status: "ready_to_publish" });
     expect([log.published, log.sent.length]).toEqual([1, 0]);

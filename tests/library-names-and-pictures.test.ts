@@ -91,7 +91,7 @@ it("refuses such a name on the server, whoever sends it", async () => {
 
 it("refuses it on the page before anything is sent, beside its field and in plain words", async () => {
   const send = vi.fn();
-  const fields = { common_name: "Red lantern", author: "Mira", licence: "CC BY 4.0", scientific_name: "", tags: [], summary: "", notes: "", sources: [], citations: {} };
+  const fields = { common_name: "Red lantern", author: "Mira", scientific_name: "", tags: [], summary: "", notes: "", sources: [], citations: {} };
   for (const [field, at] of [["common_name", "name"], ["author", "author"], ["scientific_name", "species"]] as const)
     for (const [name, words] of [[LINKS[0], "cannot hold a link"], [HIDDEN[0], "nobody can see"]]) {
       const error = await publish(OPENING_PARAMS, { ...fields, [field]: name }, "", new AbortController().signal,

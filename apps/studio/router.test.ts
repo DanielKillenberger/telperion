@@ -453,6 +453,16 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(restoredBase.params.family.surface.flareRadius).toBe(libraryBaseline.family.surface.flareRadius);
   });
 
+  it("opens the Studio at /studio, with nothing to say about it", () => {
+    for (const path of ["/studio", "/studio/"]) {
+      const { route, params, warning } = decodeRoute(path, "");
+      expect(warning).toBeNull();
+      expect(route.mode === "tree" && route.presetId).toBe(DEFAULT_PRESET_ID);
+      expect(params).toEqual(OPENING_PARAMS);
+    }
+    expect(decodeRoute("/studio/extra", "").warning).toContain("Unknown route");
+  });
+
   it("falls back to default tree with a dismissible warning on unknown presets, nested routes, and invalid traits", () => {
     const badPreset = decodeRoute("/tree/unicorn-pine", "");
     expect(badPreset.warning).toContain("Unknown tree preset: unicorn-pine");

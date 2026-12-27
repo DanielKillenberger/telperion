@@ -50,10 +50,10 @@ export function opening(): Promise<Opening> {
 }
 
 /** A tree as it was found, which is also what a changed control is told from. */
-export function asFound({ family, seed }: GrowerParams): GrowerParams {
+export function asFound({ family, seed, library, from }: GrowerParams): GrowerParams {
   const found: Family = structuredClone(family);
   found.skeleton.seed = seed;
-  return { family: found, seed, preset: structuredClone(found) };
+  return { family: found, seed, preset: structuredClone(found), from: library ?? from };
 }
 
 /** Whether two trees differ in nothing but their seed and age. */
@@ -112,6 +112,8 @@ export const isUnnamed = (params: GrowerParams) => !params.library && sameKind(p
 
 /** The open tree as a find of its own, at the seed and age it stands at, to go on from. */
 export function standing(find: Find | null, params: GrowerParams): Find {
+  // With a card it is the library's, however it was found, and a walk from it begins there.
+  if (params.library) find = null;
   if (find && isFindKey(find.key) && params.seed === find.params.seed && params.family.age === find.params.family.age) return find;
   // A tree of the library keeps its card, which says whose it is, until somebody shapes it.
   const own = params.library && sameKind(params, { ...params, family: params.preset }) ? params : ownTree(params);
