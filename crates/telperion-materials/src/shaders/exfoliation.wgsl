@@ -64,7 +64,7 @@ fn peel_age(key: vec2f) -> f32 {
 }
 
 fn bark_network(p: vec3<f32>, stretch: vec3<f32>, shedding: bool) -> BarkCell {
-    let base = floor(p);
+    let base = vec3i(floor(p));
     var first = 4096.0;
     var second = 4096.0;
     var nearest = vec3(0.0);
@@ -73,7 +73,8 @@ fn bark_network(p: vec3<f32>, stretch: vec3<f32>, shedding: bool) -> BarkCell {
     for (var z = -1; z <= 1; z++) {
         for (var y = -1; y <= 1; y++) {
             for (var x = -1; x <= 1; x++) {
-                let id = base + vec3(f32(x), f32(y), f32(z));
+                // In whole numbers, as `bark_beside` steps.
+                let id = vec3f(base + vec3i(x, y, z));
                 // Two hashes carry the site: where it stands in its own cell,
                 // how big a cell it keeps, and what the plate around it is.
                 var jitter: vec3f;
