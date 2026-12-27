@@ -323,7 +323,10 @@ fn a_far_tree_of_many_is_as_full(
                                 wrong.push((at.clone(), to));
                             }
                         };
-                        held(filled, [cover, true_cover].map(|c| c + ahead));
+                        // What many truly are was not asked, so their mean has
+                        // the full trees alone to go by.
+                        let by_truth = if lead.is_some() { cover } else { true_cover };
+                        held(filled, [cover, by_truth].map(|c| c + ahead));
                         if lead.is_some() {
                             held(&finest[0], [cover, true_cover]);
                         }
