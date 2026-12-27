@@ -37,6 +37,9 @@ pub struct Section {
     pub across: Vec3,
     pub corners: [[f64; 2]; 2],
     pub flatness: f64,
+    /// How far the run is packed into its cell: none of it for a round peg,
+    /// which keeps its size wherever it stands.
+    pub packed: f64,
     /// Inside the trunk, on the bark and at the outer end.
     pub rings: [SectionRing; 3],
 }
@@ -86,9 +89,7 @@ impl Section {
     /// fan, from its centre to its rim, may span two. The end stands out as
     /// far as the three together need to cover the cell, up to `whole`, the
     /// reach it has unworn; a cell broader than that covers is drawn narrower.
-    /// A round peg is not wrapped on the trunk and keeps its size, and a base
-    /// between the two is held clear by the share it is `packed`.
-    pub(crate) fn clear(&mut self, swing: f64, whole: f64, packed: f64) {
+    pub(crate) fn clear(&mut self, swing: f64, whole: f64) {
         let turn = self.turn();
         if turn <= 0. {
             return;
@@ -107,16 +108,16 @@ impl Section {
         (inside.scale, on.scale) = (broad, broad);
         end.scale = end.scale.max(broad - tangent).min(2. * tangent).min(broad);
         for (ring, round) in self.rings.iter_mut().zip(round) {
-            ring.reach = (1. - packed) * round.reach + packed * ring.reach;
-            ring.scale = (1. - packed) * round.scale + packed * ring.scale;
+            ring.reach = self.packed * ring.reach + (1. - self.packed) * round.reach;
+            ring.scale = self.packed * ring.scale + (1. - self.packed) * round.scale;
         }
     }
 
     /// Stand the run, which leaves its stem's axis at `from`, on wood drawn
     /// wider by `more` metres at a height, whichever way that axis runs. The
     /// ring on the bark starts from its narrowest there, so no edge hangs off
-    /// it, and the outer end stands out from its widest. A wider trunk is
-    /// turned round less by the same metres.
+    /// it, and the outer end stands out from its widest. A round peg moves out
+    /// whole. A wider trunk is turned round less by the same metres.
     pub(crate) fn widen(&mut self, from: Vec3, more: impl Fn(f64) -> f64) {
         let tall = self.corners[0][1].abs().max(self.corners[1][1].abs());
         let under = |ring: &SectionRing| {
@@ -127,7 +128,9 @@ impl Section {
         };
         let [_, on, end] = &self.rings;
         let ([a, b], [c, d]) = (under(on), under(end));
-        let (least, most) = (a.min(b), a.max(b).max(c).max(d));
+        let whole = (1. - self.packed) * more(from.y);
+        let least = self.packed * a.min(b) + whole;
+        let most = self.packed * a.max(b).max(c).max(d) + whole;
         let turned = on.reach / (on.reach + most);
         self.rings[1].reach += least;
         self.rings[2].reach += most;

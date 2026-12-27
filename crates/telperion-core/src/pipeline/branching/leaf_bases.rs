@@ -430,10 +430,11 @@ fn section(
         across: base.axis.cross(base.radial),
         corners,
         flatness: p.leaf_base_flatness * packed,
+        packed,
         rings: [ring(emerges / 2., 1.), ring(emerges, 1.), ring(reach, wear)],
     };
     let whole = emerges + p.leaf_base_length * base.establishment;
-    drawn.clear(base.swing, ring(whole, 1.).reach, packed);
+    drawn.clear(base.swing, ring(whole, 1.).reach);
     drawn
 }
 
