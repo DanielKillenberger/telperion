@@ -23,6 +23,8 @@ const FORK_SLOT_M: f64 = 0.40;
 const MIN_FORK_D_M: f64 = 0.25;
 const MIN_ROOT_RADIUS_M: f64 = 1e-5;
 const STATION_EPS_M: f64 = 1e-5;
+/// How far out the collar station lies, in trunk radii.
+const COLLAR_AT: f64 = 0.90;
 const ROOT_SALT_SEED: u64 = 0x524F_4F54_5345_4544;
 
 /// Fixed age-independent metric step size used by both `PlanPath` integration and emitted
@@ -375,7 +377,7 @@ fn build_with_reach_scale(
     };
     let zrt_scale = (2.5 * r_ref).max(1e-6);
     let ridge_scale = zrt_scale * (0.20 + 0.80 * roots.exposure);
-    let d_collar = 0.90 * r0;
+    let d_collar = COLLAR_AT * r0;
     let d_anchor = if (r_wood - r0).abs() == 0.0 {
         0.14 * r0
     } else {
@@ -834,10 +836,11 @@ pub(crate) fn layout_roots_on_ground(
         .iter()
         .filter(|s| s.height_b >= MIN_ROOT_RADIUS_M)
         .count();
-    let fits_budget = |cand: &[RootRun]| -> bool {
+    let fits = |cand: &[RootRun], wood: f64| -> bool {
         cand.iter().filter(|r| r.parent.is_none()).count() == expected_primaries
-            && roots_volume(cand, &ground_y) <= v_cap
+            && roots_volume(cand, &ground_y) <= wood
     };
+    let fits_budget = |cand: &[RootRun]| fits(cand, v_cap);
 
     let build = |roots: &RootTraits, reach_scale, anchor_scale| {
         build_with_reach_scale(
@@ -887,6 +890,25 @@ pub(crate) fn layout_roots_on_ground(
     };
     let no_reach = 1e-8_f64;
     let collars = build(&bare, no_reach, 0.0)?;
+
+    // From the roots of the least wood that pays for a reach, what lies past the
+    // collar draws in to it, and only then are the collars bare.
+    let distal_wood = roots_volume(&min_distal, &ground_y);
+    let least = if distal_wood <= roots_volume(&min_anchor, &ground_y) {
+        let fits_least = |cand: &[RootRun]| fits(cand, distal_wood);
+        most(tiny_reach, min_distal, fits_least, |reach| {
+            build(roots, reach, 1.0)
+        })?
+    } else {
+        min_anchor
+    };
+    let drawn = |size| drawn_in(&least, &collars, COLLAR_AT * r0, size);
+    // At a size of zero the stations coincide, and the mesh refuses the tree.
+    let smallest = 1e-3_f64;
+    let gone = drawn(smallest);
+    if fits_budget(&gone) {
+        return most(smallest, gone, fits_budget, |size| Ok(drawn(size)));
+    }
     if fits_budget(&collars) {
         return most(0.0, collars, fits_budget, |anchor| {
             build(&bare, no_reach, anchor)
@@ -943,12 +965,44 @@ fn thinned(
             s.position.y = lerp(soil, s.position.y, size);
             s.radius *= size;
         }
-        for i in 1..run.samples.len() {
-            let before = run.samples[i - 1];
-            run.samples[i].along = before.along + before.position.distance(run.samples[i].position);
-        }
+        measure_along(run);
     }
     runs
+}
+
+/// `runs` on the way to bare: at a `size` of zero all that lies past each collar is
+/// the end of the bare root in `collars`. A fork nearer the axis than `d_collar`
+/// draws in to its own start.
+fn drawn_in(runs: &[RootRun], collars: &[RootRun], d_collar: f64, size: f64) -> Vec<RootRun> {
+    let mut runs = runs.to_vec();
+    for i in 0..runs.len() {
+        let run = &mut runs[i];
+        let bare = &collars[run.parent.map_or(i, |p| p as usize)].samples;
+        let (collar, mut end) = (bare[bare.len() - 2].position, bare[bare.len() - 1]);
+        let mut from = 0;
+        if run.parent.is_none() {
+            let off = |s: &RootSample| s.position.distance(collar);
+            let nearest = (0..run.samples.len())
+                .min_by(|&a, &b| off(&run.samples[a]).total_cmp(&off(&run.samples[b])));
+            from = nearest.unwrap_or(0) + 1;
+        } else if run.samples[0].along <= d_collar {
+            end = run.samples[0];
+        }
+        for s in &mut run.samples[from..] {
+            s.position = end.position + (s.position - end.position) * size;
+            s.radius = lerp(end.radius, s.radius, size);
+        }
+        measure_along(run);
+    }
+    runs
+}
+
+/// Sets each sample's way along the run anew from the first one's.
+fn measure_along(run: &mut RootRun) {
+    for i in 1..run.samples.len() {
+        let before = run.samples[i - 1];
+        run.samples[i].along = before.along + before.position.distance(run.samples[i].position);
+    }
 }
 
 #[cfg(test)]

@@ -119,6 +119,46 @@ fn the_plate_passes_stations_and_forks_of_the_plan_without_a_jump() {
     walk(4000, 2e-3, |t| girth(0.3 + 0.4 * t));
 }
 
+/// A station of the plan just past the collar makes the shortest root twice the
+/// volume of a bare collar. Where the wood no longer pays for it, the root goes
+/// by degree and leaves no wood unused.
+#[test]
+fn the_last_short_root_goes_without_a_jump() {
+    let mut willow = Preset::WeepingWillow.parameters();
+    willow.age = 20.0;
+    willow.traits.roots.count = 12.0;
+    let mut tree = build(&willow, Request::default()).unwrap().skeleton.tree;
+    // The station 0.13 m out lies 0.05 mm past the collar.
+    tree.nodes[0].radius = (0.13 - 5e-5) / 0.9;
+    tree.nodes[0].start_radius = tree.nodes[0].radius;
+    let wood = shoot_volume(&tree);
+    walk(2000, 2e-2, |t| {
+        let ratio = 0.3 * (-1.5 * t).exp_fixed();
+        let out = laid(&tree, &willow.traits.roots, ratio);
+        let share = out[1] / (ratio * wood);
+        assert!(
+            share > 0.98 && share <= 1.0,
+            "{share} of the wood at {ratio}"
+        );
+        out
+    });
+
+    // Drawn in as far as it goes, just before the collars are bare, it still meshes.
+    let lay = |ratio| layout_roots(&tree, &willow.traits.roots, ratio, &Collar::WOOD, 7).unwrap();
+    let (mut bare, mut short) = (0.0, 0.3);
+    for _ in 0..40 {
+        let mid = 0.5 * (bare + short);
+        if lay(mid)[0].collar.unwrap().reach < 1e-6 {
+            bare = mid;
+        } else {
+            short = mid;
+        }
+    }
+    let mut drawn = tree.clone();
+    drawn.roots = lay(short);
+    crate::pipeline::from_tree(&willow, &mut drawn, Request::mesh(), 0.0).unwrap();
+}
+
 #[test]
 fn a_tree_without_wood_for_roots_has_none() {
     let (tree, roots) = oak();

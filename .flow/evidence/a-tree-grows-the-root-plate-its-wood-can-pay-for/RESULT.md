@@ -35,10 +35,24 @@ Of the 5,372 points once refused, 5,367 grow. Five fail for another reason: B193
 
 The first version thinned the last step's roots as they stood. On the cherry the plate fell from 0.24 to 0.08 with more wood: a station of the root's plan had entered a root 0.1 mm long and multiplied its volume. The plate now rests on bare collars without station or fork.
 
+## The old border, measured and repaired
+
+27 Dec 2026, omarchy, after the merge with `087aa58b9`. Eight species, ages 10, 25 and 50, ten seeds each: 240 trees, each brought to its own old border through `coarseRootRatio`, then again with six stouter trunks each (1 to 3 times as thick), and all of it with `forking` at 3. The foot's outline is what stands over the soil.
+
+| At the old border | Trees | Volume dropped, before | Outline moved over 1 cm, before | Volume dropped, now | Outline moved, now |
+|---|---|---|---|---|---|
+| As grown | 240 | 0 | 1 (4 cm) | 0 | 0 |
+| Stouter trunks | 1,440 | 7 (11 to 60 %) | 16 (up to 1.26 m) | 0 | 3 (up to 1.2 m) |
+| Stouter, `forking` 3 | 1,440 | 9 (up to 61 %) | 16 (up to 18 cm) | 0 | 2 (up to 4 cm) |
+
+A drop is more than 0.1 %. It came where a station of the root's plan lay within the last 0.1 mm of root: that root holds twice the wood of a bare collar. It was visible, so it is repaired: what lies past the collar now draws in to the bare root by degree (`drawn_in`), and only then do the collars take over. Nothing above the old border changes. `the_last_short_root_goes_without_a_jump` was red before (54 % of the wood used) and is green now. It also meshes the last drawn-in root, because a first version drew it in to nothing and the mesh refused the tree.
+
+The recount above was made before this repair and not repeated. The repair acts only between the old border and the bare collars. Ten trees with such a station, meshed at 13 amounts of wood across that range, were all built.
+
 ## Weak points
 
 - Reach gives way before the plate, as before this change. So a tree that misses its plate by 1 % already shows no roots on the ground.
-- At the old border the volume can still drop, where a station or a fork stood in the last short root: bare collars may not use all the wood. Plate and collars do not move there. Not measured how often.
+- Where a root's plan has a station just past the collar, its reach can still change at once with the volume unchanged: 3 of 1,440 stout trunks at the old border, by 3 cm, 4 cm and 1.2 m. The law that shortens the reach does this and is older than this change; trees that grow today depend on it, so it stays (R2).
 - `most` halves 16 times, so a plate is exact to about 0.005 % of the size asked for, and coarser for a tiny share. Below about 1.5e-5 of the size a tree gets no root.
 - `PARAMETERS_REVISION` moved, because two parameter texts did. A Studio page open across a release must reload before it publishes to the library.
 
