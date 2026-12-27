@@ -30,18 +30,19 @@ The question was put to a session that knew neither the host's verdicts nor its 
 
 No tree the host turned down came out ready. Asked for faults in place of parts, the same kind of session faulted all thirteen.
 
-Then the makers themselves were asked, six species made afresh at 97d76856b, their own trees before them. All six agree with the host:
+Then the makers themselves were asked, six species made afresh at 97d76856b and the rowan at 9649cde3d, their own trees before them. All seven agree with the host:
 
 | Species | Own time, s | New tokens | The maker's belief |
 |---|---|---|---|
 | lombardy-poplar | 98 | 37,587 | ready |
+| european-rowan | 115, waits not taken off | 33,732 | ready |
 | silk-floss-tree | 75 | 31,649 | not reached: thorns, swollen trunk |
 | western-hemlock | 206 | 28,600 | second look: crown and bark off |
 | london-plane | 155 | 42,511 | not reached: no sharp-edged flakes of bark |
 | joshua-tree | 135 | 42,994 | second look: bark off, two crown widths far off |
 | english-yew | 291 | 27,977 | second look: habit, crown and bark off, three numbers far off |
 
-Two more trials would be needed to know how often a maker is too kind to its own tree: six is few. The yew came from half a spruce and half a lime, both heavy: two looks filled its time.
+How often a maker is too kind to its own tree is not known: seven is few. The yew came from half a spruce and half a lime, both heavy: two looks filled its time.
 
 ## What stood in the way, counted
 
