@@ -48,7 +48,13 @@ impl Beech {
     }
 
     fn in_debt(&self) -> Vec<bool> {
-        in_debt(&self.arena, &self.summer, self.n_sap, &self.traits)
+        in_debt(
+            &self.arena,
+            &self.summer,
+            self.r_ls,
+            self.n_sap,
+            &self.traits,
+        )
     }
 
     /// The segments that `base` carries, itself first.
@@ -163,34 +169,50 @@ fn a_leafless_shoot_is_kept_by_its_live_tip() {
     assert!(t.in_debt()[end]);
 }
 
-/// Leaves that would not be worth building are held while they pay the upkeep
-/// of the limb and the ring it lays down; under that, the limb is in debt. Its
-/// fine wood counts as it is, so with half of it cut away the same leaves pay.
+/// A limb with leaves only at its far end, as well lit as the tree's mean, and
+/// a long bare way to them is given up; on a fifth of that way the same leaves
+/// stay.
 #[test]
-fn a_limb_holds_leaves_it_would_not_build_again() {
+fn a_limb_leafy_only_at_its_far_end_is_given_up() {
     let mut t = Beech::grown();
     let base = t.best_limb();
-    let build = t.traits.break_even_c(0., t.r_ls, t.n_sap);
     let limb = t.limb(base);
-    let leaf: f64 = limb.iter().map(|&i| t.arena.seg_leaf_area(i)).sum();
-    let hold = |t: &Beech| {
-        let ring = |i: usize| t.arena.segs[i].sapwood * t.arena.segs[i].length / t.n_sap;
-        let costs = |&i: &usize| {
-            upkeep(&t.arena, i, &t.traits).iter().sum::<f64>() + ring(i) * t.traits.c_wood_cr()
-        };
-        limb.iter().map(costs).sum::<f64>() / leaf
-    };
-    let holds = |t: &mut Beech, each: f64| {
-        limb.iter().for_each(|&i| t.summer.p_mid[i] = each);
+    let far = |t: &Beech, i: usize| t.arena.segs[i].path_len - t.arena.segs[base].path_len;
+    let end = limb.iter().map(|&i| far(&t, i)).fold(0., f64::max);
+    let near = |i: &usize| far(&t, *i) < 0.8 * end;
+    let bare: Vec<_> = limb.iter().copied().filter(near).collect();
+    bare.iter().for_each(|&i| t.strip(i));
+    let leaf: Vec<_> = (0..t.arena.segs.len())
+        .map(|i| t.arena.seg_leaf_area(i))
+        .collect();
+    let earned: f64 = leaf.iter().zip(&t.summer.p_mid).map(|(a, p)| a * p).sum();
+    let mean = earned / leaf.iter().sum::<f64>();
+    assert!(limb.iter().map(|&i| leaf[i]).sum::<f64>() > 0.);
+    limb.iter().for_each(|&i| t.summer.p_mid[i] = mean);
+    assert!(!t.in_debt()[base]);
+    for &i in &bare {
+        t.arena.segs[i].length *= 5.;
+    }
+    assert!(t.in_debt()[base]);
+}
+
+/// The same poor limb stays on a tree that is as poor, and goes from one that
+/// does well elsewhere.
+#[test]
+fn a_shaded_limb_goes_only_where_the_rest_does_better() {
+    let mut t = Beech::grown();
+    let base = t.best_limb();
+    let limb = t.limb(base);
+    let full = t.summer.p_mid.clone();
+    let mut kept = |on: &[usize], by: f64| {
+        t.summer.p_mid.clone_from(&full);
+        on.iter().for_each(|&i| t.summer.p_mid[i] *= by);
         !t.in_debt()[base]
     };
-    let whole = hold(&t);
-    assert!(1.01 * whole < build);
-    assert!(holds(&mut t, 1.01 * whole));
-    assert!(!holds(&mut t, 0.9 * whole));
-    t.arena.cohorts.iter_mut().for_each(|c| c.wood_vol *= 0.5);
-    let cut = hold(&t);
-    assert!(cut < whole && holds(&mut t, 0.5 * (cut + whole)));
+    let all: Vec<_> = (0..full.len()).collect();
+    let shade = (1..100).map(|k| f64::from(k) / 100.);
+    let least = shade.into_iter().find(|&by| kept(&all, by)).unwrap();
+    assert!(!kept(&limb, least), "{least}");
 }
 
 /// Part of a leaf life's year is a part of the shoots, each whole: a bearer

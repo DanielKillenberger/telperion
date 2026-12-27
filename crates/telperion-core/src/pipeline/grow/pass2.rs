@@ -537,7 +537,7 @@ pub fn run_pass2b_turnover(
         left = main_stem_left(arena, &summer.lean_shed);
         &left
     };
-    let in_debt = super::limb_account::in_debt(arena, summer, n_sap, traits);
+    let in_debt = super::limb_account::in_debt(arena, summer, r_ls, n_sap, traits);
     let mut detached_count = 0usize;
     let mut live_count = 0usize;
     for i in 0..n {
