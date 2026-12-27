@@ -16,7 +16,9 @@
 extern "C" {
 #endif
 
-#define TELPERION_ABI_VERSION 1u
+/* Compare with telperion_abi_version() before any other call: a library of another
+ * version has other functions and other structs than this header. */
+#define TELPERION_ABI_VERSION 2u
 #define TELPERION_LIMB_NONE 0xFFFFFFFFu
 #define TELPERION_CUT_MAX_PLANES 8u
 #define TELPERION_TWIG_SLOTS 8u
@@ -86,10 +88,10 @@ typedef struct TelperionCutOutcome {
     double removed_reserve;
 } TelperionCutOutcome;
 
-/* Current summer crown summary in tree-local growth coordinates (metres). */
+/* The crown as it stands in summer, in tree-local Y-up metres. */
 typedef struct TelperionCrownSummary {
     double center[3];
-    double radius;
+    double radius;                 /* Of the round crown fitted to the leaves: single shoots reach further */
     double half_height;
     double leaf_area;
     double extinction_k;
@@ -401,58 +403,71 @@ typedef struct TelperionFractureEvent {
 uint32_t telperion_abi_version(void);
 const char* telperion_last_error(void);
 
-/* ---- Presets & 463-float parameter space ---- */
-uint32_t telperion_param_count(void);
+/* ---- Families: a tree's parameters, by name ---- */
+/*
+ * A family is every parameter of a tree, and here it is text: the JSON object that the
+ * Studio, npm and the Library use. docs/parameters.md lists the parameters by path. A
+ * family that is passed in is that object: { "age": 40, "skeleton": { "seed": 7, ... }, ... }.
+ * A parameter it leaves out has the "ordinary" preset's value, so a tree somebody saved
+ * goes through telperion_family_open first, which knows what older trees left out.
+ *
+ * An unknown parameter, a value out of range or an empty family is refused with
+ * TELPERION_ERR_INVALID_ARG, and telperion_last_error() names it. A refusal writes none
+ * of the outputs.
+ *
+ * A family that is handed out is whole and bare. Free it with telperion_text_free.
+ */
 uint32_t telperion_preset_count(void);
 TelperionStatus telperion_preset_info(uint32_t index, TelperionPresetInfo* out_info);
-TelperionStatus telperion_preset_params(uint32_t preset_index, float* out_params, uint32_t len);
-TelperionStatus telperion_preset_params_by_id(const char* preset_id, float* out_params, uint32_t len);
-TelperionStatus telperion_params_default(float* out_params, uint32_t len);
-TelperionStatus telperion_params_blend(
-    const float* params_a,
-    const float* params_b,
-    uint32_t len,
-    float t,
-    float* out_params
-);
-/**
- * Parses a Family JSON document through telperion_core::params::parse and writes
- * its parameters into out_params in catalogue order (len == telperion_param_count()).
- *
- * The document is one of:
- *   - a bare family object: { "age": 40, "skeleton": { "seed": 7, ... }, ... }
+TelperionStatus telperion_preset_family(const char* preset_id, char** out_family);
+/*
+ * Opens a saved tree, as npm's `open` does: its family with today's parameters, its seed and
+ * its age. Each output may be NULL. `document` is one of:
+ *   - a bare family object
  *   - a Studio, tune or MCP export, or a Library submission, with the family
  *     object under "family"
  *   - a Library entry (GET /api/trees/:id), with the family object under "family_json"
- *
- * A parameter the family leaves out keeps the "ordinary" preset's value.
- * An unknown parameter or field, a value out of range, an empty family, or a
- * "seed" or "age" beside the family that differs from its own is refused with
- * TELPERION_ERR_INVALID_ARG, a null json_utf8 or out_params with
- * TELPERION_ERR_NULL_PTR. A refusal writes none of the outputs.
- *
- * out_seed and out_age_years may be NULL. out_seed receives /skeleton/seed exactly;
- * its float in out_params is exact only up to 2^24. out_age_years receives /age in
- * whole years, at least 1 unless the family's age is 0.
+ * A tree saved with 0.6.0 or later opens, and so do the Library's older ones. Refused by name:
+ * a document that is not a whole tree, a newer one, an age that is not in whole years, and a
+ * "seed" or "age" beside the family that differs from its own.
  */
-TelperionStatus telperion_params_from_json(
-    const char* json_utf8,
-    float* out_params,
-    uint32_t len,
+TelperionStatus telperion_family_open(
+    const char* document,
+    char** out_family,
     uint32_t* out_seed,
-    uint32_t* out_age_years
+    uint32_t* out_age
 );
-/**
- * Refuses parameters that telperion_session_create would refuse, and also a switch
- * other than 0 or 1 or a count that is not whole, which it would convert. Presets,
- * blends and telperion_params_from_json always write parameters that pass.
+/*
+ * `family` with some parameters changed, all of them at once. `rows` is a JSON object of
+ * paths and values: { "/canopy/scatter": 40, "/bloom/florets": 3 }. A switch is true or
+ * false, or 1 or 0. null leaves an optional parameter unset.
  */
-TelperionStatus telperion_params_validate(const float* params, uint32_t len);
+TelperionStatus telperion_family_change(const char* family, const char* rows, char** out_family);
+/*
+ * The family `t` of the way from family_a to family_b, t in [0, 1], at family_a's seed.
+ * Its age is theirs blended, to the nearest year.
+ */
+TelperionStatus telperion_family_blend(
+    const char* family_a,
+    const char* family_b,
+    double t,
+    char** out_family
+);
+void telperion_text_free(char* text);
 
 /* ---- GrowthSession lifecycle ---- */
+/*
+ * A tree of no years yet, from a family or from a preset's name. `seed` and `max_age` stand
+ * in for the family's own; max_age is the greatest age in years it can reach, at least 1.
+ */
 TelperionStatus telperion_session_create(
-    const float* params,
-    uint32_t param_len,
+    const char* family,
+    uint32_t seed,
+    uint32_t max_age,
+    TelperionSession** out_session
+);
+TelperionStatus telperion_session_create_preset(
+    const char* preset_id,
     uint32_t seed,
     uint32_t max_age,
     TelperionSession** out_session
@@ -461,11 +476,6 @@ void telperion_session_free(TelperionSession* session);
 TelperionStatus telperion_session_step_year(
     TelperionSession* session,
     uint32_t years,
-    uint32_t* out_committed_age
-);
-TelperionStatus telperion_session_grow_to(
-    TelperionSession* session,
-    double age,
     uint32_t* out_committed_age
 );
 uint32_t telperion_session_age(const TelperionSession* session);
@@ -626,7 +636,7 @@ TelperionStatus telperion_mesh_exfoliation(const TelperionMesh* mesh, float out[
 /** Inner-periderm linear reflectance RGB and exposure in [0,1]. All zero when dormant. */
 TelperionStatus telperion_mesh_inner_bark(const TelperionMesh* mesh, float out[4]);
 
-TelperionStatus telperion_mesh_material_params_v2(
+TelperionStatus telperion_mesh_material_params(
     const TelperionMesh* mesh,
     TelperionUnifiedMaterialParams* out_params
 );
@@ -697,11 +707,17 @@ TelperionStatus telperion_wind_apply_strike(
     float cut_depth_m,
     TelperionStrikeResult* out_result
 );
+/*
+ * Moves the tree to `seconds`, a clock that runs on. The wind blows toward
+ * direction_degrees: 0 is +X and 90 is +Z, as in npm. That is the world's X and Z where
+ * telperion_wind_set_body_motion says how the tree is turned, and the tree's own before.
+ * Strength and gust are tuned for 0 to 1; more blows harder.
+ */
 TelperionStatus telperion_wind_step(
     TelperionWindSolver* solver,
     float seconds,
     float strength,
-    float direction_rad,
+    float direction_degrees,
     float gust
 );
 TelperionStatus telperion_wind_limb_poses(
@@ -737,7 +753,7 @@ TelperionStatus telperion_wind_deform_point(
 );
 /*
  * Borrowed per-limb twig poses, in limb order beside telperion_wind_limb_poses
- * (same count; valid until the solver is next stepped, reset or freed).
+ * (same count; valid until the solver is next stepped or freed).
  */
 TelperionStatus telperion_wind_twig_poses(
     const TelperionWindSolver* solver,
@@ -765,7 +781,6 @@ TelperionStatus telperion_wind_deform_twig_point(
     float out_pos[3],
     float out_quat[4]
 );
-TelperionStatus telperion_wind_reset(TelperionWindSolver* solver);
 /*
  * Isolates simulation to `limb_ids[0..count]` for a detached branch or felled trunk.
  * Pass `cut_limb_id != TELPERION_LIMB_NONE` and `cut_s` in [0, 1] to truncate the

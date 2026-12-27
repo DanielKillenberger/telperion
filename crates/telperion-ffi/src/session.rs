@@ -2,14 +2,15 @@
 //! crown summary, and single-pipeline mesh construction.
 
 use crate::{
-    ffi_guard, ffi_value, map_core_error, mesh::TelperionMesh, params::family_from_params,
-    FfiResult, TelperionStatus, TELPERION_CUT_HALF_SPACE, TELPERION_CUT_MAX_PLANES,
-    TELPERION_CUT_ORIENTED_BOX, TELPERION_CUT_PLANES,
+    ffi_guard, ffi_value, map_core_error, mesh::TelperionMesh, FfiResult, TelperionStatus,
+    TELPERION_CUT_HALF_SPACE, TELPERION_CUT_MAX_PLANES, TELPERION_CUT_ORIENTED_BOX,
+    TELPERION_CUT_PLANES,
 };
+use std::ffi::c_char;
 use telperion_core::{
     environment::{Cut, Occluder, Solid},
     mesh::GrowthSession,
-    Detail,
+    Detail, Family,
 };
 
 pub struct TelperionSession {
@@ -186,38 +187,53 @@ impl TelperionCutRegion {
     }
 }
 
+/// Hands out a session for `family` at the seed and greatest age asked for.
+///
 /// # Safety
-/// `params` must point to `param_len` readable floats; `out_session` must be null or writable.
+/// `out` must be null or writable.
+unsafe fn begin(
+    family: impl FnOnce() -> FfiResult<Family>,
+    seed: u32,
+    max_age: u32,
+    out: *mut *mut TelperionSession,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if out.is_null() {
+            return Err((TelperionStatus::ErrNullPtr, "out_session is null".into()));
+        }
+        let mut family = family()?;
+        family.skeleton.seed = seed;
+        family.age = f64::from(max_age);
+        let inner = GrowthSession::begin(family).map_err(map_core_error)?;
+        unsafe { *out = Box::into_raw(Box::new(TelperionSession { inner })) };
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `family` must be null or a NUL-terminated string; `out_session` must be null or writable.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_session_create(
-    params: *const f32,
-    param_len: u32,
+    family: *const c_char,
     seed: u32,
     max_age: u32,
     out_session: *mut *mut TelperionSession,
 ) -> TelperionStatus {
-    ffi_guard(|| {
-        if params.is_null() || out_session.is_null() {
-            return Err((
-                TelperionStatus::ErrNullPtr,
-                "params or out_session is null".into(),
-            ));
-        }
-        let slice = unsafe { std::slice::from_raw_parts(params, param_len as usize) };
-        let mut family = family_from_params(slice)?;
-        family.skeleton.seed = seed;
-        if max_age > 0 {
-            family.age = f64::from(max_age);
-        } else {
-            family.age = family.age.round().max(1.0);
-        }
-        let inner = GrowthSession::begin(family).map_err(map_core_error)?;
-        let boxed = Box::new(TelperionSession { inner });
-        unsafe {
-            *out_session = Box::into_raw(boxed);
-        }
-        Ok(())
-    })
+    let read = || unsafe { crate::family::family(family, "family") };
+    unsafe { begin(read, seed, max_age, out_session) }
+}
+
+/// # Safety
+/// `preset_id` must be null or a NUL-terminated string; `out_session` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_session_create_preset(
+    preset_id: *const c_char,
+    seed: u32,
+    max_age: u32,
+    out_session: *mut *mut TelperionSession,
+) -> TelperionStatus {
+    let read = || unsafe { crate::family::preset(preset_id) };
+    unsafe { begin(read, seed, max_age, out_session) }
 }
 
 /// # Safety
@@ -253,29 +269,6 @@ pub unsafe extern "C" fn telperion_session_step_year(
         } else {
             s.inner.grow_to(f64::from(target)).map_err(map_core_error)?
         };
-        if !out_committed_age.is_null() {
-            unsafe {
-                *out_committed_age = committed;
-            }
-        }
-        Ok(())
-    })
-}
-
-/// # Safety
-/// `session` must be null or a live mutable handle; `out_committed_age` must be null or writable.
-#[no_mangle]
-pub unsafe extern "C" fn telperion_session_grow_to(
-    session: *mut TelperionSession,
-    age: f64,
-    out_committed_age: *mut u32,
-) -> TelperionStatus {
-    ffi_guard(|| {
-        if session.is_null() {
-            return Err((TelperionStatus::ErrNullPtr, "session is null".into()));
-        }
-        let s = unsafe { &mut *session };
-        let committed = s.inner.grow_to(age).map_err(map_core_error)?;
         if !out_committed_age.is_null() {
             unsafe {
                 *out_committed_age = committed;
@@ -398,9 +391,11 @@ pub unsafe extern "C" fn telperion_session_crown_summary(
         }
         let s = unsafe { &*session };
         let cs = s.inner.crown_summary();
+        // The grower's own axes have Z up.
+        let [x, y, z] = cs.center;
         unsafe {
             *out_summary = TelperionCrownSummary {
-                center: cs.center,
+                center: [x, z, -y],
                 radius: cs.radius,
                 half_height: cs.half_height,
                 leaf_area: cs.leaf_area,

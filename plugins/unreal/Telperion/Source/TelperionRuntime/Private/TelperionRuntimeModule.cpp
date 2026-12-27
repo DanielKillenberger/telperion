@@ -9,6 +9,7 @@
 #include "Runtime/Launch/Resources/Version.h"
 #include "ShaderCore.h"
 #include "TelperionDefaultMaterials.h"
+#include "TelperionFamily.h"
 #include "TelperionTreeComponent.h"
 #include "TelperionYearBuild.h"
 #include "UObject/Package.h"
@@ -49,16 +50,10 @@ void FTelperionRuntimeModule::StartupModule()
     }
 #endif
 
-    const uint32 AbiVersion = telperion_abi_version();
-    if (AbiVersion != TELPERION_ABI_VERSION)
+    if (TelperionFamily::LibraryFits())
     {
-        UE_LOG(LogTelperion, Error, TEXT("Telperion FFI ABI mismatch: runtime=%u, header=%u"),
-            AbiVersion, TELPERION_ABI_VERSION);
-    }
-    else
-    {
-        UE_LOG(LogTelperion, Log, TEXT("TelperionRuntime initialized (ABI v%u, %u parameters, %u presets)."),
-            AbiVersion, telperion_param_count(), telperion_preset_count());
+        UE_LOG(LogTelperion, Log, TEXT("TelperionRuntime initialized (interface version %u, %u presets)."),
+            telperion_abi_version(), telperion_preset_count());
     }
 #if WITH_EDITOR
     // LoadingPhase is PostConfigInit so /Plugin/Telperion shader mapping is registered early;

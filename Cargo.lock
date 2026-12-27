@@ -985,6 +985,7 @@ dependencies = [
  "serde_json",
  "telperion-core",
  "telperion-materials",
+ "telperion-wasm",
 ]
 
 [[package]]
