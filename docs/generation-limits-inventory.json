@@ -3744,6 +3744,12 @@
     "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) in emitted_aspect."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Keeps a subnormal reach above zero once the bare collars take 1e-8 of it, so no root is lost to underflow; it limits no reach."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps.rs",
     "site": "const COARSEST : f64 = 1 . 0 / 8 . 0 ;",
     "classification": "algorithm",
