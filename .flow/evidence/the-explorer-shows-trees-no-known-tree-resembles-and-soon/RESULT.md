@@ -36,9 +36,18 @@ Drawn by the explorer itself on the card, each sheet asked for the moment the la
 | | Distance, middle tree | Under 1.5 |
 |---|---|---|
 | Today | 1.27 | 90 of 120 |
-| New | 2.25 | 2 of 120 |
+| New, ten sheets | 2.25 | 2 of 120 |
+| New, ten more | 2.28 | 2 of 120 |
 
 The two are 1.31 and 1.4. By eye one or two of twelve are thin or nearly bare; before the sheet weighed how full a tree looks, about 35 of 120 were (host). Why crowns were bare: needles were drawn a fraction of a millimetre wide, and a leaf of many leaflets was given the size of a single small one. Both follow plants now. The sheet weighs the share of its picture a tree's leaves fill, read from where they stand, and forbids nothing.
+
+**Read as a known kind, sheet by sheet.** Ten more sheets (the second row of numbers, `ten-new-sheets.jpg`, one sheet a row) looked at tile by tile, colour set aside, strictly: a tree counts when a passer-by could name it. One pair of eyes, the builder's.
+
+| Sheet | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Of twelve | 1 | 1 | 0 | 2 | 2 | 0 | 1 | 2 | 2 | 1 |
+
+Twelve of 120: umbrella thorns (sheets 2, 4 twice), cedars (7, 9), a flat-tiered crown of the tropics (1), a flowering cherry and a beech (5), an oak in autumn and a blue cedar (8), a birch (9), a blue spruce (10). **At most one of twelve holds on six sheets of ten, not on four.** Their numbers lie mostly between 1.6 and 3: the likeness measures structure, and a passer-by goes by outline.
 
 Colours come from pigments (`apps/studio/explore/pigments.ts`), drawn over their width; two trees in a hundred have a colour no pigment gives.
 
@@ -53,8 +62,9 @@ The same machine, shared, at a load of 20 to 25 threads. Every sheet asked for a
 | Today, computer, 10 sheets | 0.8 s | 15.1 s | 0.5 s |
 | New, computer, 10 sheets | 0.3 s (longest 6.3) | 6.6 s (3.1 to 11.1) | 1.3 s |
 | Today, phone size, page slowed 4 times | 1.9 s | 34.2 s | 1.6 s |
+| New, computer, 10 more, at a load of about 40 | 0.1 s (longest 1.1) | 4.6 s (3.3 to 9.3) | 2.0 s |
 | New, phone size, 4 sheets | 2.2 s (longest 2.5) | 16.5 s | 1.6 s |
 
 **Met:** the first tree. **Not met:** twelve within 4 s in the middle, and the page never still for longer than 0.3 s. Played through on the measured times of 116 trees without other load, twelve take about 3.5 s; no quiet run has shown it. The page stands still while a very large tree is handed to the renderer, about 9 ms a megabyte; one tree in seven is over 35 MB. `a-very-large-tree-does-not-stop-the-studio` takes that up.
 
-Memory over ten sheets stays level: on the card 337 MB after the first, 333 after the fifth, 468 after the tenth; all processes together 1.15, 1.80 and 1.64 GB (between 1.12 and 2.46, by which trees grow just then), where the explorer before took 1.26 to 1.76. At phone size 0.94 to 1.27 GB.
+Memory, all processes together, after the first, fifth and tenth sheet: 1.15, 1.80 and 1.64 GB in one run of ten sheets, 0.98, 1.51 and 2.07 GB in the next, where the explorer before took 1.26 to 1.76. On the card 337, 333 and 468 MB, then 257, 399 and 411 MB. At phone size 0.94 to 1.27 GB. The second run rose almost from sheet to sheet, nearly all of it in the page's own process; whether that is garbage waiting to be collected or memory that is kept is **open**. The sheet itself keeps nothing: its own code with stand-in workers, over 15 sheets and 184 trees, holds no old tree once garbage is collected, and its script memory stays at 21 MB.

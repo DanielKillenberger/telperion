@@ -63,7 +63,7 @@ export const ofMood = (mood: Mood, from: number): Source => ({
   trees: numbers(from, mood.rows), first: [], size: SHEET, goesOn: true, fits: mood.grown, strange: true, bar: 0.45, yields: 0.15,
   async soon() {
     const [{ finds }] = await Promise.all([opening(), loadModule()]);
-    return finds.filter(find => mood.grown(find.glance) && mood.rows(fromRecipe(find.recipe).family)).slice(0, SHEET / 2)
+    return finds.filter(find => OPENING_KEYS.includes(find.key) && mood.grown(find.glance) && mood.rows(fromRecipe(find.recipe).family)).slice(0, SHEET / 2)
       .map(({ key, glance }) => ({ ...picture(key), glance }));
   },
 });

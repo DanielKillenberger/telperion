@@ -4,7 +4,7 @@ title: A very large tree does not stop the Studio
 after: the-explorer-shows-trees-no-known-tree-resembles-and-soon
 ---
 
-# A very large tree does not stop the Studio
+# A very large tree does not stop the Studio, and a sheet stands in four seconds
 
 ## Goal
 
@@ -18,6 +18,8 @@ One tree of 195 MB with 1.7 million curve points, natively, on a loaded machine:
 
 Read in the code: near trees of a landscape are already made ready off the page's thread and placed on the card in pieces (`forest/near_pack.rs`, `forest/hero_pool/place.rs`). The Studio's stage does not use it.
 
+The explorer's sheets of twelve new trees stood in 6.6 s in the middle of ten sheets (3.1 to 11.1 s) on a machine at load 25; the aim was 4 s. While a large tree arrives no other tree of the sheet is drawn, so part of that wait is this same stop; how large a part is not measured.
+
 Not tried: how much of `submit_inner` can be made ready in the worker as it is.
 
 ## Acceptance Criteria
@@ -26,6 +28,7 @@ Not tried: how much of `submit_inner` can be made ready in the worker as it is.
 - **R2:** The picture of a tree is the same as before, for a small, a large and a flowering tree.
 - **R3:** The first picture of a small tree comes no later than before.
 - **R4:** Memory while a large tree arrives does not rise above what it is today.
+- **R5:** Twelve new trees of the explorer stand within 4 s in the middle of ten sheets, on this machine when it is quiet.
 
 ## Boundaries
 
@@ -34,7 +37,7 @@ Not tried: how much of `submit_inner` can be made ready in the worker as it is.
 
 ## Decision Context
 
-- 27 Dec 2026: found while the explorer's sheets were made faster.
+- 27 Dec 2026: found while the explorer's sheets were made faster. The same day the host moved that work's two missed aims here: no stop over 0.3 s, and twelve trees in 4 s.
 
 ## Open Questions
 

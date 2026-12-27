@@ -1,6 +1,6 @@
 /* Makes the explorer's opening sheet again: `npm run finds:build`.
  *
- * Reads the 24 recipes in apps/site-assets/finds/finds.json, grows and draws
+ * Reads the recipes in apps/site-assets/finds/finds.json, grows and draws
  * each with the generator and renderer of this checkout, and writes the
  * pictures and the measures back, with what tells a tree from the known ones. Run it whenever the generator changes a tree:
  * apps/studio/explore/opening.test.ts says when. The command builds that

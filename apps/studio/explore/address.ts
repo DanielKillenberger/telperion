@@ -2,7 +2,7 @@
  * every step since. It holds a tree in a few characters, and whoever opens it
  * goes the same way to the same tree.
  *
- *   o07                       one of the opening sheet
+ *   o07                       one of the trees drawn ahead
  *   c_1k9x2-ab3d              a number of the endless sheet, and its era
  *   1k9x2-ab3d                one of the sheet as it was before, between known trees
  *   t_beech                   a known tree, or one of the library by its id
@@ -16,7 +16,10 @@ import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/par
 import { ERA } from "./space";
 import { far, KEEPS, near, type Keep } from "./steps";
 
-export const OPENING_KEYS = Array.from({ length: 24 }, (_, i) => "o" + String(i + 1).padStart(2, "0"));
+/** The trees drawn ahead (`npm run finds:build`). */
+export const DRAWN_KEYS = Array.from({ length: 48 }, (_, i) => "o" + String(i + 1).padStart(2, "0"));
+/** The ones a visit opens on. The 24 before them did so once, and their addresses still lead to them. */
+export const OPENING_KEYS = DRAWN_KEYS.slice(24);
 export const keyOf = (n: number) => "c_" + n.toString(36) + "-" + ERA;
 
 /** The number in an endless sheet's key, the era it was made in, and whether it
@@ -27,7 +30,7 @@ export function numberOf(key: string): { n: number; era: string; between: boolea
   return digits && n <= 0xffff_ffff ? { n, era, between: !causes } : null;
 }
 
-const isOrigin = (key: string) => OPENING_KEYS.includes(key) || numberOf(key) !== null || /^[tr]_[\w-]+$/.test(key);
+const isOrigin = (key: string) => DRAWN_KEYS.includes(key) || numberOf(key) !== null || /^[tr]_[\w-]+$/.test(key);
 const base64 = (text: string) => btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 /** Where a tree of the library, a known one or one made by hand starts a walk. */
 export const fromEntry = (id: string) => "t_" + id;

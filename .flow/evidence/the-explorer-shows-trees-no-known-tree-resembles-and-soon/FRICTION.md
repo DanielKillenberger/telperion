@@ -41,3 +41,11 @@ Bark colours and leaf shapes were drawn from one sequence of numbers, so a new b
 ## 27 Dec 2026, through the day: three shells of a scratch page
 
 A scratch page outside the repository needs the workspace's aliases by hand (`@telperion/render/*`, its bindings, the Studio's folders), found one failed run at a time. Cost: about 15 minutes. What would remove it: one exported alias list that `vite.workspace.ts` and scratch servers both read whole. And cargo's lock on the build directory made a vitest run wait until it timed out once: two minutes.
+
+## 27 Dec 2026, about 14:40: the live checks need a built site and a library
+
+`explore.mjs` and `first-visit.mjs` ask for a site with its local library behind it, not the development server. Building it, preparing the library and finding a free port were steps by hand. Cost: about 10 minutes. What would remove it: one command that builds, prepares, serves and runs the checks that are named.
+
+## 27 Dec 2026, about 14:55: a slot on the card that gave nothing
+
+Two runs met the time limit set for them, and `timeout` ended the readers of their output with them, so neither left a word. Cost: a slot of 5 minutes. An earlier run began beside its own check for free memory on the card, not after it, and drew with 1 GB free where 2 GB were asked. What removes both, done in the scratch scripts: a run that checks the card itself before it starts, and writes to a file. What would remove it for all: the browser checks in the repository doing the same.
