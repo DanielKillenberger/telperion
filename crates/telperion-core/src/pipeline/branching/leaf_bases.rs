@@ -385,14 +385,17 @@ fn section(
     reach: f64,
     wear: f64,
 ) -> Section {
-    let lean = base.radial.dot(base.heading);
-    let upright = base.axis.dot(base.heading);
     let packed = base.packed(p);
+    let (lean, upright) = (base.radial.dot(base.heading), base.axis.dot(base.heading));
     let lift = packed * (base.bark - base.girth) * upright / lean.max(LEAN);
     let behind = (1. - packed) * BEHIND * reach;
+    // A cell's outline lies on the bark; a peg's stands square to its heading.
+    let (sin, cos) = ((1. - packed) * upright.atan2_fixed(lean)).sin_cos_fixed();
+    let axis = base.axis * cos - base.radial * sin;
+    let radial = base.radial * cos + base.axis * sin;
     let ring = |along: f64, scale: f64| SectionRing {
-        reach: along * lean + behind,
-        rise: along * upright + lift,
+        reach: along * radial.dot(base.heading) + lift * sin + behind,
+        rise: along * axis.dot(base.heading) + lift * cos,
         scale,
     };
     // A cell is an angle round the axis, to the bit the one its stem shares.
@@ -405,9 +408,9 @@ fn section(
     };
     Section {
         node,
-        origin: base.from - base.radial * behind,
-        axis: base.axis,
-        radial: base.radial,
+        origin: base.from - radial * behind,
+        axis,
+        radial,
         across: base.axis.cross(base.radial),
         corners,
         flatness: p.leaf_base_flatness * packed,

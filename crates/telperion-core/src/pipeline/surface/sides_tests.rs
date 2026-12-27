@@ -209,6 +209,6 @@ fn a_capped_wood_asks_each_run_about_itself() {
     let traced = curve::traced_with_extra(&tree, 24.0, &p, extra, false, 0.0, false).unwrap();
     let rings = drawn_from_with_extra(&traced, &tree, 24.0, &capped, extra, false).unwrap();
     assert_ne!(rings.order, own.order, "the cap turns the ranking round");
-    let faces = faces_with_extra(&rings, &tree, 24.0, &capped, extra).unwrap();
+    let faces = faces_with_extra(&rings, &tree, 24.0, &p, extra).unwrap();
     assert_eq!(rings.into_mesh(faces).dropped, 2 * 4);
 }

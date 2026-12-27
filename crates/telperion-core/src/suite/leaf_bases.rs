@@ -271,6 +271,21 @@ fn a_peg_keeps_every_pitch() {
         let wood = telperion_core::pipeline::build(&f, telperion_core::pipeline::Request::mesh());
         assert_eq!(wood.unwrap().outputs.wood.unwrap().dropped, 0);
         let base = branching::leaf_bases(&tree, &f.canopy)[0];
+        if width == 0. {
+            // Round about its heading, whichever way that points.
+            let peg = base.girth * f.canopy.leaf_base_radius * base.establishment;
+            let (shape, turn) = (tree.sections[0], std::f64::consts::TAU / 16.);
+            for ring in &shape.rings[1..] {
+                for (sin, cos) in (0..16).map(|k| (f64::from(k) * turn).sin_cos()) {
+                    let out = shape.vertex(ring, cos, sin) - shape.centre(ring);
+                    let square = out - base.heading * out.dot(base.heading);
+                    assert!(
+                        (square.length() / peg - 1.).abs() < 0.04,
+                        "a peg at {pitch}"
+                    );
+                }
+            }
+        }
         base.heading
             .dot(base.axis)
             .clamp(-1., 1.)

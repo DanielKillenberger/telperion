@@ -363,8 +363,13 @@ pub(super) fn wood(
 ) -> Result<(Faces, f64)> {
     let start = (request.clock)();
     tag::at(tag::FACES);
-    let (wood_params, wood_extra) = wood_surface_params(input, request);
-    let faces = surface::faces_with_extra(rings, tree, input.height, &wood_params, wood_extra)?;
+    // A run is asked again at the sides it was swept with: the tree's own
+    // where the wood is drawn from its curve, whatever the cap.
+    let (params, extra) = match request.curve || request.motion {
+        true => (input.params, input.extra),
+        false => wood_surface_params(input, request),
+    };
+    let faces = surface::faces_with_extra(rings, tree, input.height, &params, extra)?;
     Ok((faces, (request.clock)() - start))
 }
 

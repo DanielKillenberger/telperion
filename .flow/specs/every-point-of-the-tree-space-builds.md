@@ -61,7 +61,11 @@ The slowest tree took 170 s on one thread beside other work, the largest 2.5 GB;
 
 **A boot between peg and lattice.** The date palm was drawn at widths 0, 0.05, 0.1, 0.3, 0.6 and 0.805. The peg gets smaller up to about 0.1 and grows into the boot from there. It never jumps, but it is not steadily larger. That is known and stays (host, 27 Dec 2026). A date palm of 5 years changes slightly; from 6 years on it is as before.
 
-**A peg is a boot seen from far behind.** A boot widens outward, since it is an angle round the stem's axis. A peg must not: on a thin stem it would grow many times as broad as it is. So its outline is centred 32 times its reach behind the stem, less the more it is packed, and widens by under 4 %. That needs no second shape and no change in the shaders. A peg also keeps every pitch, since the 15 degrees a boot is held clear of the axis come in by degree too (review, round 1).
+**A peg is a boot seen from far behind.** A boot widens outward, since it is an angle round the stem's axis. A peg must not: on a thin stem it would grow many times as broad as it is. So its outline is centred 32 times its reach behind the stem, less the more it is packed, and widens by under 4 %. That needs no second shape and no change in the shaders. A peg also keeps every pitch, since the 15 degrees a boot is held clear of the axis come in by degree too (review, round 1). Its outline stands square to the way it points, where a boot's lies on the bark; along the stem it would else be a flat sheet (review, round 2).
+
+**Round pegs far away stay too broad (review, round 2; declined, host, 27 Dec 2026).** The far wood takes an upper bound for the girth of a base, up to 41 % above that of a round peg. It already does so for every flat boot, and no shipped palm has round pegs. The exact girth would change the date palm in the distance.
+
+**A grown tree stored by another version (review, round 2; declined).** A palm with round pegs grown by an older version and clothed again by this one would get a second set of bases. Nothing keeps a grown tree across versions. What is saved is parameters: `params::saved::open` returns a `Family`, and the browser package, Studio's saved Looks and the native session all start from those and grow the tree again. `executor::expand`, which takes a grown tree, is called only by tests.
 
 ## Open Questions
 
