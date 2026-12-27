@@ -57,3 +57,16 @@ The server's memory peaked at 2.7 GB for all its processes, its card use at 1,55
 | joshua-tree | a broom of thin twigs | in part, mended since |
 
 "Yes" is the builder's judgement from the rows' meaning, not a sweep, but for the olive, plane, Joshua tree and palm, which were made again.
+
+**The three of R3, 27 Dec 2026, 22:57 to 23:01, at e2daf14e8: not met.**
+
+| Species | Own time, s | Wait for the card, s | New tokens | The blind judge took | Severe faults of the new tree |
+|---|---|---|---|---|---|
+| para-rubber-tree | 133 | 7 | 35,892 | the accepted | bare twigs through the crown; leaflets short and broad; bright green; tiers |
+| chinese-windmill-palm | 137 | 7 | 38,212 | the accepted | fatal: straps in place of round fans; trunk smooth, thick and bent; mop crown |
+| umbrella-thorn-acacia | 163 | 17 | 38,090 | the accepted | fatal: leaves read as simple; one trunk through the crown; no umbrella |
+
+- The acacia's leaves are the maker's fault: it was never asked how long one leaflet is, and took the length of a cherry's leaf. Mended after (a7dc6f0e0).
+- The palm had only a date palm to begin from: the one start with fans was the accepted tree withheld.
+- The accepted trees have severe faults to this judge too: 2 to 3 major ones each, none fatal.
+- Both of a pair stood at the sheet's age. The owner accepted the acacia at 115 years and the palm at 17, not at the 60 and 35 drawn here.
