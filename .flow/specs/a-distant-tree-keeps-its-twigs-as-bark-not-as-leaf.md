@@ -1,0 +1,57 @@
+---
+id: a-distant-tree-keeps-its-twigs-as-bark-not-as-leaf
+title: A distant tree keeps its twigs as bark, not as leaf
+---
+
+## Goal
+A tree in our forest looks the same from afar as it does near: its thin twigs stay twigs, in the colour of its bark, and its leaves keep their own size. Today a distant tree with many twigs and few leaves turns into a leafy one with large, pale leaves.
+
+## What was measured (27 Dec 2026)
+Beyond a certain distance the forest leaves out every twig under 14 mm radius (`thinnest_far`, `crates/telperion-render/src/forest/curve_arena/pack.rs`) and widens the leaves until they hide as much sky as leaves and missing twigs did together (`Bearer::of`, `crates/telperion-render/src/forest/tree/blossom.rs`; `crown_levels`, `crates/telperion-core/src/pipeline/steps/levels.rs`).
+
+- Thin twig area over leaf area, by tree: an old lantern-shaped tree with few leaves 2.63, big sagebrush 0.51, American witch hazel 0.22, hawthorn 0.12, umbrella thorn 0.11.
+- The lantern tree at 14 m: twigs 11.1 m2, leaves 4.2 m2, so its leaves are drawn as 12.4 m2.
+- A trial that keeps one twig in four, four times as wide and in its own bark, brings back the true picture for the lantern tree and the umbrella thorn. On sagebrush four times is too coarse: the widening needs a limit.
+- Two simpler answers were tried and fail: letting the leaves carry only part of the twigs (a share of 0.5 still draws the sagebrush as a leafy bush), and drawing every twig (the lantern tree goes from 421 runs to 21,287, the cypress from 169 to 224,306).
+- The Italian cypress at 68 m is this same fault, found from a run: its twigs hide 4,180 of the 4,266 samples the whole tree hides, its leaves stand for them, and no leaf may be drawn more than about 20 times as wide (`solved`, `steps/solve.rs`). At that width its groups of 0.14, 0.27 and 0.54 m hide 4,109, 2,959 and 2,068 samples: the wider the group, the barer the tree. At 68 m the two widest are drawn.
+
+## Acceptance Criteria
+- R1: A distant tree's leaves are widened only for leaves that are not drawn. No twig area goes into leaf area anywhere.
+- R2: Distant twigs are the tree's own, chosen from what it grew, drawn wider in their own bark so that they hide the sky the left-out ones hid. The widening has a limit; beyond it more twigs are kept.
+- R3: Further out the twigs get fewer and wider in steps that do not show while walking.
+- R4: The rule is one, for every tree by its own twig and leaf areas. No species and no kind of tree is named.
+- R5: A test compares the distant tree with the full tree from the same camera, in covered sky and in colour, for the five trees above, and fails on today's code.
+- R6: The Italian cypress at 68 m: the cause is found from a run. It is repaired here when it is the same rule, or gets its own spec when it is not.
+- R7: Memory and time per frame for the Landscape page's forest are measured before and after on the same machine. A cost over 5 % is brought to the host before review.
+- R8: The live pages are checked in a browser, streaming included.
+- R9: Before and after pictures of the five trees and of the forest page are shown to the owner before the merge.
+
+## Boundaries
+- No pictures of trees and no stand-ins: distant trees come from the growth itself.
+- The steps for Three.js (`buildThreeSteps`) are looked at only where they share the rule.
+
+## Decision Context
+### The rule
+Two crowns, two sums. Leaves are solved against leaves, twigs against twigs, and neither knows of the other.
+
+1. **Leaves.** Each group of leaves is one leaf, as wide as makes all groups hide what all leaves hide by themselves. No wood enters the sum. `Bearer`, `ClusterSpan::for_twigs` and the `near` width go.
+2. **Twigs.** A twig is a run the far tree leaves out (`thinnest_far`, under 14 mm). Twigs are parted into boxes by halving, as leaves are. In each box the longest twig stays where it is and takes the width of all: half its width `h = Σ rᵢ lᵢ / L`, for the box's twigs of radius `rᵢ` and length `lᵢ` and its own length `L`. The core already gathers twigs so for the steps (`steps/wood.rs`), and the forest reads the same code. All sticks of one size are then widened by one factor, until they and the thick wood hide what all the wood hides.
+3. **The limit.** A stick may be at most 1/12 of its box in half width. A box is split on screen before it is 11 pixels wide, so a stick is never wider than two pixels there. A box whose stick would be thicker is halved, so more twigs are kept.
+4. **Steps.** The boxes come in four sizes, each twice the last, the finest 1/32 of the tree's longest side. With `S` the smooth step from 8 to 11 pixels, a stick of box size `s` is drawn `(1 − S(s·p)) · S(2s·p)` as wide at `p` pixels a metre. Because `2s·p ≥ 11` wherever `s·p > 8`, at most two sizes are ever drawn at once and their widths add up to one, so the hidden sky does not change while one hands over to the next. The finest never splits, the widest never gives way.
+5. **Near trees.** A tree among the near ones draws its own twigs as its detail glides in. Where such a twig of the stick's mean radius `r` would be drawn `d` wide (`ribbon.wgsl`), the tree's sticks are drawn `max(0, 1 − d/r)` as wide beside them. So the two add up at every point of the glide, and a near tree whose twigs are too thin to be drawn keeps its sticks. A sapling, whose far wood holds every twig, follows the same line.
+6. **Bark.** A stick carries two widths: the mean radius of its twigs, by which its bark's age and colour are read as on any wood, and the half width it is drawn with, which is the true one: no least width is added, so what it hides is what its twigs did.
+
+### What it costs
+A stick is 16 bytes: two ends in 16 bits an axis within the box of all twigs, its limb, its two widths and its sky. It lies behind the tree's other points, so the card needs no new buffer. At 1/32 of the tree the finest size has about 4,000 sticks on a 20-year tree of the Landscape page, all four about 6,000: under 100 KB a tree. Each size is a job of its own, and a picture asks only for the sizes some part of the tree is drawn in, one or two far off, so the others are not even counted.
+
+### Why not
+- **Limit how much twig a leaf may carry:** tried, still draws bark as leaf.
+- **Draw every twig:** tried, 50 to 1,300 times the runs.
+- **Give the twigs to the leaves' groups and draw them there in bark colour:** shares their selection, but needs a third leaf material and loses the bark's own shading.
+- **#428 is not touched:** it cuts the near wood of the Three.js forest from the tree's surface. This change adds a reader of the gathering in `steps/wood.rs` and leaves what the Three.js steps draw as it is.
+
+- Asked for by the host on 27 Dec 2026 from a fault found while filming trees from across the whole tree space.
+- A distant tree is never a stand-in (owner, 22 Dec 2026).
+
+## Open Questions
+- How many steps of twig grouping are needed. Proposed: four, as above; to be confirmed by the measurements in RESULT.md.

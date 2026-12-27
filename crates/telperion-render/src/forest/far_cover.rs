@@ -19,6 +19,7 @@ use telperion_core::{
 };
 
 mod blossom;
+mod twigs;
 
 const DISTANCES: [f64; 4] = [25.0, 50.0, 100.0, 200.0];
 /// The sun behind the eye and ahead of it: azimuth and elevation in degrees.
@@ -86,20 +87,22 @@ fn hidden(empty: &Seen, full: &Seen, seen: &Seen) -> [f64; 2] {
     ]
 }
 
-/// The mean colour of what hides the sky, for that of `full`.
-fn colour(empty: &Seen, full: &Seen, seen: &Seen) -> [f64; 3] {
-    let mean = |of: &Seen| {
-        let (mut sum, mut hides) = ([0.0; 3], 0.0);
-        for i in sky(empty) {
-            let lost = of.lost(empty, i);
-            hides += lost;
-            for c in 0..3 {
-                sum[c] += of.lit[i][c] - empty.lit[i][c] * (1.0 - lost);
-            }
+/// The mean colour of what hides the sky.
+fn mean(empty: &Seen, of: &Seen) -> [f64; 3] {
+    let (mut sum, mut hides) = ([0.0; 3], 0.0);
+    for i in sky(empty) {
+        let lost = of.lost(empty, i);
+        hides += lost;
+        for c in 0..3 {
+            sum[c] += of.lit[i][c] - empty.lit[i][c] * (1.0 - lost);
         }
-        sum.map(|sum| sum / hides)
-    };
-    let (seen, full) = (mean(seen), mean(full));
+    }
+    sum.map(|sum| sum / hides)
+}
+
+/// The same, for that of `full`.
+fn colour(empty: &Seen, full: &Seen, seen: &Seen) -> [f64; 3] {
+    let (seen, full) = (mean(empty, seen), mean(empty, full));
     [0, 1, 2].map(|c| seen[c] / full[c])
 }
 
