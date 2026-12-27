@@ -44,3 +44,19 @@ Owner, 27 Dec 2026, after the explorer went live: "exploration page is a bit slo
 ## Outcome
 
 27 Dec 2026, measured in `.flow/evidence/the-explorer-shows-trees-no-known-tree-resembles-and-soon/RESULT.md`. R1, R2, R5, R6 and R7 are met. R3 is met but for the count by eye: 4 of 10 sheets have two trees that read as a known kind; the host kept the choice. R4 is met for the first tree and for memory, not for twelve trees in 4 s nor for a page that never stands still over 0.3 s. What is missed goes on in `a-very-large-tree-does-not-stop-the-studio`.
+
+Landed on master in #459 (`fcd436e76`), 27 Dec 2026. The memory reading there is one run of fifteen sheets; a longer one on that master, and with it the page's share of the card's mapping window, is s-2687's.
+
+## Friction
+
+What the builder reported, and what became of each. Those marked "not taken up" have no spec; the host decides whether one is wanted.
+
+- A squashed parent branch made a merge conflict of a clean merge. Solved by hand once; not taken up.
+- Drawing the curves of a tree that stores water takes up to ten times its growing. Open spec `a-tree-that-stores-water-is-sampled-once`.
+- The shell guard refuses scratch files written by redirection. A local setup matter, no spec.
+- Times were taken beside other people's work, so the aim of 4 s could not be judged. Its aim in `a-very-large-tree-does-not-stop-the-studio` asks for a quiet machine.
+- Bark colours and leaf shapes shared one sequence of numbers, so a colour moved every leaf. Fixed: colours have their own.
+- A scratch page outside the repository needs the workspace's aliases by hand. Not taken up.
+- The live browser checks need a site built, a local library prepared and a free port, all by hand. Not taken up.
+- Two runs on the card ended at their time limit without a word, and one began before its own check for free memory. The builder's mistakes; a run now should check first and write to a file. Not taken up in the repository's checks.
+- The card's mapping window (256 MiB for all processes) was full with several jobs on it and a run lost its device. Not taken up: the browser checks could read its free part before they start.
