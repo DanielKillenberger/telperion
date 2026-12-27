@@ -41,7 +41,7 @@ Verified defects this resolves on `master` (`fbb85fe70`):
      - Yoshino Cherry macro close-up at spring bloom (proving zero spiky clusters!), full summer leaf, and staggered autumn.
      - Japanese Maple and Oregon White Oak across **Spring flush → Summer → Mid-Autumn (staggered sunlit crimson/gold over green interior!) → Late-Autumn partial shed → Bare Winter** + evergreen Norway Spruce remaining green in winter.
    - Inspect every proof image directly and verify no regression in FPS, memory, or Wasm/Three.js artifact size budgets.
-   - Pass narrow guards (`generation_limit_guard`, `compile_size`), affected core/render/FFI/node tests, and the local gate (`telperion-heavy 8 --threads 4 -- python3 scripts/gate.py`).
+   - Pass narrow guards (`generation_limit_guard`, `compile_size`), affected core/render/FFI/node tests, and the local gate (`python3 scripts/gate.py`).
 
 ## Boundaries
 

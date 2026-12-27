@@ -1,0 +1,34 @@
+name: Examples
+
+# The README's import table and its examples, for a change to those pages
+# alone, which starts no run of tests.yml. On its own, because tests.yml is an
+# input of every suite's receipt. The package job there runs the same check.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'README.md'
+      - 'docs/imports.md'
+      - 'docs/sight.md'
+      - '.github/workflows/examples.yml'
+  pull_request:
+    paths:
+      - 'README.md'
+      - 'docs/imports.md'
+      - 'docs/sight.md'
+      - '.github/workflows/examples.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --ignore-scripts
+      - name: Write the package's declarations
+        run: npx tsc -p tsconfig.build.json && npx tsc -p tsconfig.three.json && node scripts/build-declarations.mjs
+      - name: Compile the examples and compare the site's table
+        run: node scripts/test-tarball.mjs

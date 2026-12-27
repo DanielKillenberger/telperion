@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { access, appendFile, readFile, rm, writeFile } from 'node:fs/promises';
+import { appendFile, readFile, readlink } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -8,11 +8,9 @@ import { promisify } from 'node:util';
  *
  *   node scripts/gpu-row.mjs <rows.jsonl> -- <probe command...>
  *
- * The row holds ${XDG_RUNTIME_DIR}/telperion-heavy.lock from before its
- * first sample to after its last, so no `telperion-heavy` job is admitted
- * meanwhile; it lets it go while it waits. It starts only when no other
- * `telperion-heavy-*` unit runs and no process whose command line names
- * telperion is on the card. While the
+ * It starts only when no process whose command line names telperion, and no
+ * program cargo built, is on the card; else it names them and stops, without
+ * a row. While the
  * probe runs it samples `nvidia-smi --query-compute-apps` every 250 ms; a
  * process that appears on the card, was not there at the start and is not
  * in the probe's process tree is foreign, and makes the row `valid: false`,
@@ -26,10 +24,6 @@ import { promisify } from 'node:util';
  */
 const run = promisify(execFile);
 const SAMPLE_MS = 250;
-const WAIT_MS = 5_000;
-const RUNTIME = process.env.XDG_RUNTIME_DIR ?? '/tmp';
-/** Marks a heavy unit whose row is still waiting to start: it holds no GPU work. */
-const waiting = (/** @type {string} */ unit) => `${RUNTIME}/${unit}.row-waiting`;
 
 /** @typedef {{ pid: number, mib: number, command: string }} App */
 
@@ -53,6 +47,12 @@ async function commandOf(/** @type {number} */ pid) {
   return raw.replaceAll('\0', ' ').trim().slice(0, 160) || '(exited before read)';
 }
 
+/** Whether a process on the card is a Telperion one: a probe started as
+ * `target/ci/examples/frames` names it nowhere, but lies where cargo built it. */
+async function telperion(/** @type {App} */ { pid, command }) {
+  return command.includes('telperion') || (await readlink(`/proc/${pid}/exe`).catch(() => '')).includes('/target/');
+}
+
 /** The card's memory and use, and every process on it. */
 async function gpuState() {
   const { stdout } = await run('nvidia-smi', [
@@ -74,67 +74,6 @@ async function descends(/** @type {number} */ pid, /** @type {number} */ root) {
     at = parent;
   }
   return false;
-}
-
-/** The `telperion-heavy-*` unit this row runs in, if any. */
-async function ownUnit() {
-  return (await readFile('/proc/self/cgroup', 'latin1')).match(/telperion-heavy-\d+\.scope/)?.[0];
-}
-
-/**
- * Other `telperion-heavy-*` units than the one this row runs in, less rows
- * still waiting to start, so two admitted rows never wait on each other.
- */
-async function otherHeavyUnits(/** @type {string | undefined} */ own) {
-  const { stdout } = await run('systemctl', [
-    '--user', 'list-units', '--plain', '--no-legend', 'telperion-heavy-*',
-  ]);
-  const units = stdout.split('\n').map(l => l.split(' ')[0]).filter(u => u && u !== own);
-  const idle = await Promise.all(units.map(u => access(waiting(u)).then(() => true, () => false)));
-  return units.filter((_, i) => !idle[i]);
-}
-
-/** Takes the heavy lock; resolves once it is held, with the call that lets it go. */
-async function lock() {
-  const path = `${RUNTIME}/telperion-heavy.lock`;
-  const holder = spawn('flock', [path, 'sh', '-c', 'echo held; exec cat >/dev/null'], {
-    stdio: ['pipe', 'pipe', 'inherit'],
-  });
-  await new Promise((resolve, reject) => {
-    holder.stdout.once('data', resolve);
-    holder.once('exit', code => reject(new Error(`flock exited ${code} before the lock was held`)));
-  });
-  return () => holder.stdin.end();
-}
-
-/** What keeps a row from starting: other heavy units and telperion processes on the card. */
-async function busy(/** @type {string | undefined} */ own) {
-  const ours = (await apps()).filter(a => a.command.includes('telperion'));
-  return [...(await otherHeavyUnits(own)), ...ours.map(a => `pid ${a.pid}`)];
-}
-
-/**
- * Takes the lock once the card is quiet. While it is not, the lock is let
- * go and the row's unit marked waiting, and the lock is taken again to
- * check once more; the mark is cleared under the lock before the row
- * starts.
- */
-async function quietLock(/** @type {string | undefined} */ own) {
-  if (own) await writeFile(waiting(own), '');
-  for (let waited = 0; ; waited += WAIT_MS) {
-    const release = await lock();
-    const blocking = await busy(own);
-    if (!blocking.length) {
-      if (own) await rm(waiting(own), { force: true });
-      return release;
-    }
-    release();
-    if (waited % 30_000 === 0) {
-      const at = new Date().toTimeString().slice(0, 8);
-      console.error(`gpu-row: waiting for ${blocking.join(', ')} ${at}`);
-    }
-    await new Promise(r => setTimeout(r, WAIT_MS));
-  }
 }
 
 /**
@@ -188,25 +127,25 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.error('usage: node scripts/gpu-row.mjs <rows.jsonl> -- <probe command...>');
     process.exit(2);
   }
-  const own = await ownUnit();
-  const release = await quietLock(own).finally(() => own && rm(waiting(own), { force: true }));
-  try {
-    const start = await gpuState();
-    const result = await probe(command, new Set(start.apps.map(a => a.pid)));
-    const measured = parse(result.out);
-    const row = {
-      command: command.join(' '),
-      exit: result.exit,
-      valid: result.exit === 0 && measured !== null && result.foreign.length === 0,
-      foreign: result.foreign,
-      gpu_start: start,
-      gpu_end: result.end,
-      probe: measured,
-    };
-    await appendFile(rows, `${JSON.stringify(row)}\n`);
-    console.error(`gpu-row: valid ${row.valid}, exit ${row.exit}, ${row.foreign.length} foreign`);
-    process.exitCode = result.exit;
-  } finally {
-    release();
+  const start = await gpuState();
+  const ours = await Promise.all(start.apps.map(telperion));
+  const busy = start.apps.filter((_, i) => ours[i]);
+  if (busy.length) {
+    console.error(`gpu-row: not started, on the card: ${busy.map(a => `pid ${a.pid} ${a.command}`).join('; ')}`);
+    process.exit(1);
   }
+  const result = await probe(command, new Set(start.apps.map(a => a.pid)));
+  const measured = parse(result.out);
+  const row = {
+    command: command.join(' '),
+    exit: result.exit,
+    valid: result.exit === 0 && measured !== null && result.foreign.length === 0,
+    foreign: result.foreign,
+    gpu_start: start,
+    gpu_end: result.end,
+    probe: measured,
+  };
+  await appendFile(rows, `${JSON.stringify(row)}\n`);
+  console.error(`gpu-row: valid ${row.valid}, exit ${row.exit}, ${row.foreign.length} foreign`);
+  process.exitCode = result.exit;
 }

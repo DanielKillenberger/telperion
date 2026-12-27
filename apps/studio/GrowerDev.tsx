@@ -50,7 +50,7 @@ import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, PairTop, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
-import { Explorer, transfer, useExplorer, Weights } from "./Explorer";
+import { Explorer, mixture, transfer, useExplorer, Weights } from "./Explorer";
 import { Dock, Icon, type StageControls } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
 import { summary } from "./environment";
@@ -59,6 +59,7 @@ import { useEnvironment, type EnvironmentSession } from "./environment-session";
 import { changed, controls } from "@telperion/render/panel";
 import { humanCheck } from "./HumanCheck";
 import { unchanged } from "./add-tree";
+import { ReportDialog } from "./Report";
 import { LibraryCard, LibraryDialog, type Hold, type LibraryMode } from "./Library";
 import { entryOf, libraryTree, sourceTree } from "./trees";
 import { focusCarving, plantedTree, portraitFor, remoteKey, showCarving, type RemoteTree } from "./planted-tree";
@@ -89,6 +90,9 @@ import "./phone.css";
  *  Another tree is a choice, not a notch, and is built at once. */
 const BUILD_LIVE_MS = 80;
 const BUILD_SETTLE_MS = 250;
+
+/** The release and the commit this page was built from. */
+declare const __TELPERION_BUILD__: string;
 
 export const tabs = STUDIO_TABS;
 
@@ -656,6 +660,8 @@ export function GrowerDev() {
   const draft = useDraft();
   const [library, setLibrary] = useState<LibraryMode | null>(null);
   const closeLibrary = useCallback(() => setLibrary(null), []);
+  const [reporting, setReporting] = useState(false);
+  const closeReport = useCallback(() => setReporting(false), []);
   const [publishAsk, setPublishAsk] = useState(0);
   const [live, setLive] = useState(false);
   const fitting = live || !!fit.session;
@@ -1131,6 +1137,7 @@ export function GrowerDev() {
     <button className="accent add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>
     <a href="/grove">Grove</a>
     <a href="/landscape" aria-label="Valley Landscape">Landscape</a>
+    <a href="/use" title="Use the trees in your own project">Use it</a>
     <ShareButton onBeforeCopy={flushShareUrl} />
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
       disabled={!ready || two.asked !== null || measuring || refused} onClick={() => { phone.open(null); enterTwoTrees(); }}>
@@ -1141,6 +1148,7 @@ export function GrowerDev() {
       <Icon name="download"/><span>Export .glb</span>
     </button>
   </>;
+  const stuck = <button className="stuck" onClick={() => { phone.open(null); setReporting(true); }}>Can’t get the tree you want? <b>Tell us</b></button>;
   const credit = <a className="credit" href="https://killenberger.com" target="_blank" rel="noopener noreferrer">
     Built by Daniel Killenberger <span aria-hidden="true">↗</span>
   </a>;
@@ -1223,6 +1231,7 @@ export function GrowerDev() {
     <LibraryDialog mode={library} open={setLibrary} close={closeLibrary} params={params} citations={fit.citations} draft={draft}
       ask={publishAsk} blend={exploring ? explorer.names : null} hold={hold}
       session={fitting} make={own ? () => setLibrary("add") : sculpt}
+      report={() => { setLibrary(null); setReporting(true); }}
       select={next => {
         showLibraryTree(next);
         if (mobile) setOpen(false);
@@ -1232,6 +1241,11 @@ export function GrowerDev() {
         if (exploring) setTab("Trees");
         showLibraryTree(next);
       }}/>
+    <ReportDialog open={reporting} close={closeReport} seen={{
+      params: displayedAge === params.family.age ? params : { ...params, family: { ...params.family, age: displayedAge } },
+      blend: exploring && explorer.params ? { ids: explorer.ids, weights: explorer.weights, says: mixture(explorer) } : null,
+      scene: isolated ? null : sceneChip, version: __TELPERION_BUILD__,
+    }}/>
     <aside className="glass" id="drawer" hidden={!open || paired} aria-label="Tree tools" tabIndex={mobile ? -1 : undefined}
       data-covers data-pulls>
       {mobile && <SheetHead title="Edit" onClose={phone.close}/>}
@@ -1306,6 +1320,7 @@ export function GrowerDev() {
           <Telemetry stats={frameStats} timing={timing} measuring={measuring} run={runTiming}/>
         </div>
       </div>
+      {stuck}
     </aside>
     {paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
       ? { at: phone, two, onChoose: chooseTwoTrees, onStudio: returnToStudioFromPair, onBeforeCopy: flushShareUrl } : undefined}/>
@@ -1316,6 +1331,7 @@ export function GrowerDev() {
         menu={<>
           {exploring && <Breadcrumbs items={breadcrumbs} onAction={action => { phone.open(null); handleBreadcrumb(action); }}/>}
           <nav aria-label="More of Telperion">{links}</nav>
+          {stuck}
           {credit}
         </>}/>
       : exploring ? explorer.params && <Weights weights={explorer.weights}/> : <Dock key={loadAttempt} {...stageControls}/>}

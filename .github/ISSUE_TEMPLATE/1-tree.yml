@@ -1,0 +1,43 @@
+name: A tree that cannot be grown
+description: You want a tree, real or imaginary, and cannot get it.
+title: "Cannot be grown yet: "
+labels: ["cannot be grown yet"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Some trees cannot be grown yet. Your report shows us what to build next. You need to know nothing about botany or about our settings.
+        We try to grow your tree ourselves and answer here. It may wait before we get to it.
+  - type: input
+    id: tree
+    attributes:
+      label: Which tree is it?
+      description: Its name, or a few words if you do not know the name.
+      placeholder: A baobab, or the old olive tree in our village
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong or missing?
+      description: What does the real tree have that ours does not?
+      placeholder: The trunk stays thin. The real one is as wide as a car is long.
+    validations:
+      required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: A photograph, or a page that shows the tree
+      description: |
+        This helps us most. To add a photograph of your own, drag it into this box, or click the line about adding files below it. If the photograph is not yours, paste the address of the page it is on. For an imaginary tree, a drawing is just as good.
+  - type: input
+    id: address
+    attributes:
+      label: Your tree in Tree Studio
+      description: The address that opens it. Tree Studio fills this in. Leave it empty if you came straight here.
+  - type: textarea
+    id: details
+    attributes:
+      label: From Tree Studio
+      description: Tree Studio fills this in. If it asked you to paste something into this box, do it here. Otherwise leave it as it is.
+      render: text

@@ -17,6 +17,10 @@ The npm package.
 - **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
 - **`plateElongation` now shapes every bark.** It said how much longer a plate is than wide, and only peeling bark listened. All other bark drew plates 4.44 times as long as wide whatever the row said. 3.44 draws that, and is the new default.
 
+### Not in the npm package
+
+- **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.
