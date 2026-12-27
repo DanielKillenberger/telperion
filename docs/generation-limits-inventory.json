@@ -8155,12 +8155,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": ". clamp ( 0 . , 1 . )",
-    "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: a piece gives by the share of it below the joined sheet, whole or none beyond; a share of one piece."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
     "site": "for _ in 0 . . = TURNS {",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: repeats the solve until the bend has settled; it grows nothing."

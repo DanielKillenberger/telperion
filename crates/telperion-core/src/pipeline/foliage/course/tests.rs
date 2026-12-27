@@ -35,11 +35,11 @@ fn course_converges_to_closed_form_at_zero() {
             for (sag, wander) in [(1e-9, 0.), (0., 1e-9)] {
                 let p = stalk(arch, sag, wander);
                 let from = foot(high, lean);
-                let course = Course::of(from, &p, GIRTH, None, 7).unwrap();
+                let course = Course::of(from, &p, GIRTH, 7).unwrap();
                 for t in stations() {
                     let (at, run) = rachis(from.0, from.1, from.2, &p, GIRTH, t);
-                    let [on, along, _] = course.at(t);
-                    let off = (at.distance(on), run.distance(along));
+                    let [on, along, lift] = course.at(t);
+                    let off = (at.distance(on), run.distance(along) + lift.distance(from.2));
                     assert!(
                         off.0 < 1e-6 && off.1 < 1e-5,
                         "arch {arch} from {high} m at {lean}°, {t}: {off:?}"
@@ -55,38 +55,10 @@ fn course_converges_to_closed_form_at_zero() {
 #[test]
 fn the_heaviest_blade_hangs_straight_down() {
     for lean in [5., 70., 150.] {
-        let course = Course::of(foot(2., lean), &stalk(0., 50., 0.), GIRTH, None, 1).unwrap();
+        let course = Course::of(foot(2., lean), &stalk(0., 50., 0.), GIRTH, 1).unwrap();
         for t in stations().filter(|t| *t > 0.8) {
             let [_, run, _] = course.at(t);
             assert!(run.y < -0.999, "{lean}°, {t}: {run:?}");
-        }
-    }
-}
-
-/// Leaflets joined into one sheet are drawn once for every frond, so the
-/// stalk bends below the sheet and keeps the sheet's own arch within it.
-#[test]
-fn joined_frond_bases_follow_the_stalk_course() {
-    let (from, sheet) = (foot(1., 30.), 0.4);
-    let own = |[_, run, face]: [Vec3; 3], v: Vec3| {
-        Vec3::new(v.dot(run), v.dot(face), v.dot(run.cross(face)))
-    };
-    for arch in [-0.3, 0., 0.3] {
-        let still = stalk(arch, 0., 0.);
-        let mean = |t: f64| {
-            let (at, run) = rachis(from.0, from.1, from.2, &still, GIRTH, t);
-            [at, run, (from.2 - run * run.dot(from.2)).normalized()]
-        };
-        let course = Course::of(from, &stalk(arch, 2., 4.), GIRTH, Some(sheet), 3).unwrap();
-        let (end, was) = (course.at(1.), mean(1.));
-        assert!(end[0].distance(was[0]) > 0.03, "the petiole is not bent");
-        for t in stations().filter(|t| *t >= sheet) {
-            let stood = own(end, course.at(t)[0] - end[0]);
-            let drawn = own(was, mean(t)[0] - was[0]);
-            assert!(
-                stood.distance(drawn) < 1e-9,
-                "{arch} {t}: {stood:?} {drawn:?}"
-            );
         }
     }
 }

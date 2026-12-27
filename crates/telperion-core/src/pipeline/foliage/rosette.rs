@@ -363,16 +363,6 @@ fn emerged(at: Vec3, radial: Vec3, pitch: f64, (p, girth): (&CanopyParams, f64))
     at + Vec3::new(radial.x, 0., radial.z) * (climb * sin / cos) + Vec3::Y * climb
 }
 
-/// The share of its stalk a frond's joined sheet starts at: the costa as the
-/// shared sheet draws it, `sheet` segments of a mature frond at this one's
-/// length, back from the last segment (`joined`).
-fn petiole(p: &CanopyParams, (count, sheet): (usize, usize), split: Option<Split>) -> f64 {
-    use super::leaflet::station;
-    let (last, length) = station(count - 1, count, p, split);
-    let run = 1. - station(0, sheet, p, None).0;
-    (last - run * length).max(0.)
-}
-
 /// One frond as placement draws it: the rosette it stands in and its
 /// stem's key, the apex's own whole rows, the frond, the whole leaflets it
 /// carries, the table they are drawn by and the stalk they stand on.
@@ -401,7 +391,8 @@ pub(super) fn placed<'t>(
         false => Vec::new(),
     };
     let p = *p;
-    let sheet = (super::joined::sheeted(&p) > 0.).then(|| super::joined::whole(&p).0);
+    // Every frond of a joined leaf draws one sheet, which takes no course.
+    let stiff = super::joined::sheeted(&p) > 0.;
     all.into_iter().flat_map(move |rosette| {
         let (stem, node) = (stem_key(tree, &rosette), stem_node(tree, &rosette));
         let at = apex(&p, node);
@@ -415,19 +406,18 @@ pub(super) fn placed<'t>(
                 let table = placement(&frond.canopy, key);
                 let girth = super::rachis::girth(&table, &at);
                 let from = (frond.at, frond.heading, frame(frond.heading).0);
-                let count = frond_leaflets(&at, frond.canopy.leaflet_count, key);
-                let sheet = sheet.map(|sheet| petiole(&table, (count, sheet), frond.split));
+                let course = match stiff {
+                    true => None,
+                    false => Course::of(from, &table, girth, key),
+                };
                 Placed {
                     rosette,
                     stem,
                     apex: at,
                     frond,
-                    count,
+                    count: frond_leaflets(&at, frond.canopy.leaflet_count, key),
                     table,
-                    stalk: Stalk {
-                        girth,
-                        course: Course::of(from, &table, girth, sheet, key),
-                    },
+                    stalk: Stalk { girth, course },
                 }
             })
     })
@@ -580,11 +570,12 @@ fn joined(
     let girth = stalk.girth;
     let rows = leaflets(point, heading, (p, Some(stalk)), count, split);
     let end = rows.last().expect("a frond has a segment");
-    let (_, length) = station(count - 1, count, &p, split);
-    // The costa's share of the rachis, and the share it starts at.
+    let (last, length) = station(count - 1, count, &p, split);
+    // The costa as the shared sheet draws it, `sheet` segments of a mature
+    // frond at this one's length, and the share of the rachis it starts at.
     let run = 1. - station(0, sheet, &p, None).0;
     let costa = p.rachis_length * run * length;
-    let first = petiole(&p, (count, sheet), split);
+    let first = (last - run * length).max(0.);
     // What carries a point `off` the hinge a third of the costa's bark: the
     // roll, the bend and the size together stay within it.
     let bark = super::leaflet::radius(girth, first) / 3.;

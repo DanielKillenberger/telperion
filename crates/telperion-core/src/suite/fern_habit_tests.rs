@@ -231,13 +231,19 @@ fn stem_burial_metres_are_independent_of_supernatural_scale() {
     let _turn = crate::one_tree::turn();
     let top = |scale: f64, burial: f64| {
         let mut f = habit(1, 0.0, 0.0);
-        (f.supernatural.scale, f.canopy.stem_burial) = (scale, burial);
+        (f.supernatural.enabled, f.supernatural.scale) = (true, scale);
+        f.canopy.stem_burial = burial;
         let grown = pipeline::build(&f, Request::default()).unwrap();
         let nodes = grown.skeleton.tree.nodes;
         let stem = nodes.iter().filter(|n| n.stem);
         stem.map(|n| n.position.y).fold(f64::MIN, f64::max)
     };
     for scale in [0.5, 1.0, 2.0] {
+        let grown = top(scale, 0.0) / top(1.0, 0.0);
+        assert!(
+            (grown - scale).abs() < 0.01,
+            "drawn at {grown}, not {scale}"
+        );
         let sunk = top(scale, 0.0) - top(scale, 0.3);
         assert!((sunk - 0.3).abs() < 1e-9, "scale {scale}: {sunk}");
     }
@@ -277,4 +283,18 @@ fn stem_burial_is_dormant_without_rosettes() {
     });
     assert!(none.len() > 1000);
     assert!(none == deep, "the row moved a tree without a rosette");
+}
+
+/// A joined leaf is one sheet that every frond of the plant draws, so its
+/// stalk neither sags nor winds away from it.
+#[test]
+fn a_joined_blade_keeps_its_stalk_stiff() {
+    let _turn = crate::one_tree::turn();
+    let [still, moved] = [(0.0, 0.0), (2.0, 4.0)].map(|(sag, wander)| {
+        let mut f = habit(1, sag, wander);
+        f.canopy.pinna_continuation = 0.0;
+        (stalks(&f), leaves(&f))
+    });
+    assert!(!still.1.is_empty());
+    assert!(still == moved, "a joined blade left its sheet");
 }

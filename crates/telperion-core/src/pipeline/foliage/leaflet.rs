@@ -322,8 +322,8 @@ pub(crate) fn leaflets(
                 course: Some(course),
                 ..
             }) => {
-                let [at, run, face] = course.at(t);
-                lift = face;
+                let [at, run, own] = course.at(t);
+                lift = own;
                 (at, run)
             }
             Some(Stalk { girth, .. }) => rachis(point, heading, lift, &p, *girth, t),

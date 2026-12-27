@@ -793,7 +793,7 @@ How far into the soil a rosette's stem has been drawn, as the roots of a ground 
 
 ### `/canopy/frondSag`
 
-How far the weight of a frond's blade bends its stalk: the weight times the length squared, over the stalk's stiffness at its foot. The stalk is stiffest there and thins to its tip, so it rises, arches over and hangs at the end, and a frond that leans far bends more than one that stands. It is the same for a large and a small frond of one build. Leaflets joined into one blade (`leafletJoin`) hold the stalk stiff within the blade, and it bends below it. At zero the stalk holds its arch.
+How far the weight of a frond's blade bends its stalk: the weight times the length squared, over the stalk's stiffness at its foot. The stalk is stiffest there and thins to its tip, so it rises, arches over and hangs at the end, and a frond that leans far bends more than one that stands. It is the same for a large and a small frond of one build. A frond joined into one blade (`leafletJoin`) stays stiff. At zero the stalk holds its arch.
 
 - real, ratio, [0, 50], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -803,7 +803,7 @@ How far the weight of a frond's blade bends its stalk: the weight times the leng
 
 ### `/canopy/frondWander`
 
-How unevenly a frond's stalk grows: the most any stretch of it turns to one side, up or down and about itself, in radians over a whole length. Each frond draws its own from its own key, so its stalk winds and its blade shows its top, its edge and its underside. At zero it grows straight.
+How unevenly a frond's stalk grows: the most any stretch of it turns to one side, up or down and about itself, in radians over a whole length. Each frond draws its own from its own key, so its stalk winds and its blade shows its top, its edge and its underside. A frond joined into one blade (`leafletJoin`) grows straight. At zero every stalk does.
 
 - real, rad, [0, 10], default 0
 - read by plan, expand; removed growth path: as the direct build

@@ -712,9 +712,9 @@ crate::catalogue::rows! {
         /// its foot. The stalk is stiffest there and thins to its tip, so it
         /// rises, arches over and hangs at the end, and a frond that leans
         /// far bends more than one that stands. It is the same for a large
-        /// and a small frond of one build. Leaflets joined into one blade
-        /// (`leafletJoin`) hold the stalk stiff within the blade, and it
-        /// bends below it. At zero the stalk holds its arch.
+        /// and a small frond of one build. A frond joined into
+        /// one blade (`leafletJoin`) stays stiff. At zero the stalk holds
+        /// its arch.
         #[cfg_attr(feature = "json", serde(default))]
         pub frond_sag: f64 = "frondSag" "ratio"
             Bounds::closed(0.0, 50.0) => [Plan, Expand] {
@@ -729,7 +729,8 @@ crate::catalogue::rows! {
         /// turns to one side, up or down and about itself, in radians over
         /// a whole length. Each frond draws its own from its own key, so its
         /// stalk winds and its blade shows its top, its edge and its
-        /// underside. At zero it grows straight.
+        /// underside. A frond joined into one blade (`leafletJoin`) grows
+        /// straight. At zero every stalk does.
         #[cfg_attr(feature = "json", serde(default))]
         pub frond_wander: f64 = "frondWander" "rad"
             Bounds::closed(0.0, 10.0) => [Plan, Expand] {

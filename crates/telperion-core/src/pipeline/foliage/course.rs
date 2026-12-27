@@ -36,11 +36,13 @@ const SPURTS: usize = 4;
 pub(crate) struct Course {
     way: Way,
     girth: f64,
-    /// Where the arch alone meets the ground: its foot, its rows and the
-    /// same solve without the two causes. `leaflet::rachis` lays the arch
-    /// down where it touches and the solve a piece at a time, so the course
-    /// is moved by what is between them.
-    arch: Option<(Frame, CanopyParams, Way)>,
+    /// The foot and the rows, whose arch alone the course is measured from.
+    foot: Frame,
+    rows: CanopyParams,
+    /// The same solve without the two causes, where the arch meets the
+    /// ground: `leaflet::rachis` lays the arch down where it touches and the
+    /// solve a piece at a time, so the course is moved by what is between.
+    solved: Option<Way>,
 }
 
 /// A point, a direction there and the blade's upper side.
@@ -161,16 +163,9 @@ impl Way {
 
 impl Course {
     /// The course of a frond that leaves `foot`, `girth` its radius there.
-    /// Leaflets joined into one sheet hold the stalk to its arch from share
-    /// `sheet` on. None where it neither wandered
+    /// None where it neither wandered
     /// nor sags.
-    pub(super) fn of(
-        foot: Frame,
-        p: &CanopyParams,
-        girth: f64,
-        sheet: Option<f64>,
-        key: u32,
-    ) -> Option<Self> {
+    pub(super) fn of(foot: Frame, p: &CanopyParams, girth: f64, key: u32) -> Option<Self> {
         if (p.frond_wander <= 0. && p.frond_sag <= 0.) || p.rachis_length <= 0. {
             return None;
         }
@@ -180,18 +175,14 @@ impl Course {
             .collect();
         let load = p.frond_sag / (weight.iter().sum::<f64>() * p.rachis_length.powi(2));
         // How far each piece gives, and what it turned by as it grew.
-        let loose = |i: usize| match sheet {
-            Some(from) => (from * STEPS as f64 - (i + 1) as f64).clamp(0., 1.),
-            None => 1.,
-        };
         let give: Vec<f64> = (0..STEPS)
             .map(|i| {
                 let thick = radius(girth, middle(i)) / girth.max(crate::pipeline::FINEST);
-                loose(i) * load * chord(p, i).0 / thick.powi(4)
+                load * chord(p, i).0 / thick.powi(4)
             })
             .collect();
         let growth: Vec<_> = (0..STEPS)
-            .map(|i| grew(key, middle(i)).map(|g| g * p.frond_wander * SHARE * loose(i)))
+            .map(|i| grew(key, middle(i)).map(|g| g * p.frond_wander * SHARE))
             .collect();
         // Each piece's bend, the weight past it times its arm, both in the
         // frame the piece before it left, and the share the ground carries.
@@ -230,26 +221,40 @@ impl Course {
         Some(Self {
             way: laid?.way(p),
             girth,
-            arch: meets.map(|_| (foot, *p, lay(foot, p, girth, |_, _| [0.; 3]).way(p))),
+            foot,
+            rows: *p,
+            solved: meets.map(|_| lay(foot, p, girth, |_, _| [0.; 3]).way(p)),
         })
     }
 
-    /// Share `t`: the point, the stalk's direction and its blade's upper side.
+    /// Share `t`: the point, the stalk's direction, and the frond's own lift
+    /// (`rosette::frame`), both turned from where the arch alone has them as
+    /// the stalk is turned from the arch.
     pub(super) fn at(&self, t: f64) -> [Vec3; 3] {
-        let [mut at, mut run, face] = self.way.at(t);
-        if let Some(((point, heading, lift), p, solved)) = &self.arch {
-            let (on, along) = rachis(*point, *heading, *lift, p, self.girth, t);
-            let [from, was, _] = solved.at(t);
-            at += on - from;
-            run = match run + along - was {
-                n if n.length_squared() > 1e-12 => n.normalized(),
-                _ => run,
-            };
-        }
+        let [mut at, run, face] = self.way.at(t);
+        let (point, heading, lift) = self.foot;
+        let (on, along) = rachis(point, heading, lift, &self.rows, self.girth, t);
+        let still = match &self.solved {
+            Some(solved) => {
+                let [from, was, face] = solved.at(t);
+                at += on - from;
+                axes(was, face)
+            }
+            None => axes(along, lift),
+        };
         // Between two pieces that lie the ease would dip into the ground.
         at.y = at.y.max(radius(self.girth, t));
-        [at, run, (face - run * run.dot(face)).normalized()]
+        let now = axes(run, face);
+        let turned = |v: Vec3| (0..3).fold(Vec3::ZERO, |sum, k| sum + now[k] * still[k].dot(v));
+        [at, turned(along), turned(lift)]
     }
+}
+
+/// The three axes square to each other of a stalk on `run`, its blade's
+/// upper side toward `face`.
+fn axes(run: Vec3, face: Vec3) -> [Vec3; 3] {
+    let face = (face - run * run.dot(face)).normalized();
+    [run, face, run.cross(face)]
 }
 
 /// `run` laid along the ground, rising by `rise` of its length: the way it
