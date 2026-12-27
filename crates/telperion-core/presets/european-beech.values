@@ -233,11 +233,11 @@
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.52
 /traits/form/heightScale = 40.0
-/traits/form/shootMaxM = 0.6
+/traits/form/shootMaxM = 0.64
 /traits/form/apicalControl = 0.05
 /traits/form/branchReadiness = 4.45
 /traits/form/paStepBranch = 0.28
-/traits/form/paAgingRate = 0.02
+/traits/form/paAgingRate = 0.024
 /traits/form/insertionPaSlope = 0.32
 /traits/form/lateralAngleTarget = 0.2
 /traits/form/lateralPitchHi = 0.1

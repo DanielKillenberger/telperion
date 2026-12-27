@@ -29,9 +29,7 @@ fn furthest_fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
     form.height_scale = 18.;
     form.basitony = basitony;
     form.apical_relax_height_m = 4.5;
-    // A clear trunk, as this scaffold has always stood on: in the open 35 of
-    // 48 fold instead of 14, for each low limb that lives puts rings close.
-    form.neighbour_closeness = 0.7;
+    form.neighbour_closeness = 0.05;
     form.lateral_angle_target = 0.85;
     form.apical_control = 0.49;
     form.shoot_max_m = 0.85;

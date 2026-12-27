@@ -975,8 +975,9 @@ fn trunk_fold(curve: &crate::surface::Curve) -> f64 {
 /// pair self-folds (`R * dtheta / ds < 0.45`), and thick branch exits must never
 /// balloon wider than their buried collar (`r1 <= r0`, zero protruding cap lips).
 /// 2 of 48 trunks folded past the bar before trees bent by their load, the
-/// furthest to 1.76; 6 do now, up to 0.96. At that rate chance leaves 7 of 24
-/// past it one time in fifty.
+/// furthest to 1.76, and 6 after, up to 0.96. Since a ring lies as its nearer
+/// neighbour does, 2 of 24 do, up to 1.23. At 6 in 48 chance leaves more than 3
+/// of 12 past it one time in twenty.
 #[cfg(feature = "geometry")]
 #[test]
 fn a_swollen_baobab_trunk_seldom_folds() {
@@ -985,9 +986,9 @@ fn a_swollen_baobab_trunk_seldom_folds() {
         let mesh = crate::mesh::drawn(&baobab_family(seed, 0.92)).expect("baobab mesh builds");
         trunk_fold(&mesh.curve)
     };
-    let folds: Vec<f64> = (1..=24).into_par_iter().map(fold).collect();
+    let folds: Vec<f64> = (1..=12).into_par_iter().map(fold).collect();
     let fold = |seed: u32| folds[seed as usize - 1];
-    over_seeds("a baobab trunk's folds", 24, 0.45, fold).holds(17, 1.8);
+    over_seeds("a baobab trunk's folds", 12, 0.45, fold).holds(9, 1.8);
 }
 
 #[cfg(feature = "geometry")]

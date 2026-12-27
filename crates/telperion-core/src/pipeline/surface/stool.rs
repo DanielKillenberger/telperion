@@ -122,7 +122,7 @@ pub(super) fn smooth_thick_centerline(
         1
     };
     let end = samples.len() - 1;
-    if start >= end || !samples[start..end].iter().any(|s| s.r > 0.035) {
+    if start >= end || !samples[start..end].iter().any(|s| s.r > 0.02) {
         return;
     }
     let s_lo = samples[start - 1].d;
@@ -171,7 +171,7 @@ pub(super) fn smooth_thick_centerline(
             let p_0 = orig[i - (start - 1)].1;
             let r_0 = orig[i - (start - 1)].2;
             let avail = (s_i - s_lo).min(s_hi - s_i);
-            let alpha_p = smoothstep(0.035, 0.085, r_0) * pass_w;
+            let alpha_p = smoothstep(0.02, 0.06, r_0) * pass_w;
             if !is_pinned && alpha_p > 0.0 {
                 let h = (win_scale * r_0).min(avail);
                 if h > 1e-5 {
@@ -202,7 +202,7 @@ pub(super) fn smooth_thick_centerline(
         }
         // Preserve the pre-smoothing branch-exit ceiling through every radius-smoothing
         // pass so filtering never re-inflates `samples[1].r` above what `branch_run`
-        // blended, while staying strictly continuous across the 0.035 m smoothing onset.
+        // blended, while staying strictly continuous across the 0.02 m smoothing onset.
         if let Some(cap) = exit_cap {
             if samples[1].r > cap {
                 samples[1].r = cap;
