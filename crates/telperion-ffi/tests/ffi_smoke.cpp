@@ -413,24 +413,22 @@ int main() {
     std::printf("=== Telperion C++ FFI Smoke Harness (ABI v%u) ===\n", telperion_abi_version());
     CHECK(telperion_abi_version() == TELPERION_ABI_VERSION, "ABI version match");
 
-    const uint32_t param_count = telperion_param_count();
-    CHECK(param_count >= 400u, "catalogue parameter buffer populated");
     CHECK(telperion_preset_count() >= 8u, "preset catalogue populated");
 
     // 1. Tree creation & incremental year growth + continuous preset blending check.
-    std::vector<float> oak_params(param_count);
-    std::vector<float> spruce_params(param_count);
-    std::vector<float> blend_params(param_count);
-    CHECK(telperion_preset_params_by_id("oregon-white-oak", oak_params.data(), param_count) == TELPERION_OK,
-          "load oak params");
-    CHECK(telperion_preset_params_by_id("norway-spruce", spruce_params.data(), param_count) == TELPERION_OK,
-          "load spruce params");
-    CHECK(telperion_params_blend(oak_params.data(), spruce_params.data(), param_count, 0.35f, blend_params.data()) ==
-              TELPERION_OK,
-          "blend oak-spruce params");
+    char* oak = nullptr;
+    char* spruce = nullptr;
+    char* blend = nullptr;
+    CHECK(telperion_preset_family("oregon-white-oak", &oak) == TELPERION_OK, "the oak's family");
+    CHECK(telperion_preset_family("norway-spruce", &spruce) == TELPERION_OK, "the spruce's family");
+    CHECK(telperion_family_blend(oak, spruce, 0.35, &blend) == TELPERION_OK, "blend oak and spruce");
+    CHECK(std::strcmp(blend, oak) != 0 && std::strcmp(blend, spruce) != 0, "a blend is neither parent");
+    telperion_text_free(blend);
+    telperion_text_free(spruce);
+    telperion_text_free(oak);
 
     TelperionSession* session = nullptr;
-    CHECK(telperion_session_create(oak_params.data(), param_count, 42u, 22u, &session) == TELPERION_OK,
+    CHECK(telperion_session_create_preset("oregon-white-oak", 42u, 22u, &session) == TELPERION_OK,
           "create session");
     uint32_t age = 0;
     CHECK(telperion_session_step_year(session, 10u, &age) == TELPERION_OK && age == 10u, "step to age 10");
@@ -493,31 +491,19 @@ int main() {
             },
             "metrics": { "height": 5.1 }, "provenance": { "rows": {} }
         })";
-        std::vector<float> custom_params(param_count);
-        std::vector<float> ordinary_params(param_count);
+        char* family = nullptr;
         uint32_t json_seed = 0u;
         uint32_t json_age = 0u;
-        CHECK(telperion_params_from_json(custom_json, custom_params.data(), param_count, &json_seed, &json_age) ==
-                  TELPERION_OK,
-              "parse custom family JSON");
+        CHECK(telperion_family_read(custom_json, &family, &json_seed, &json_age) == TELPERION_OK,
+              "read custom family JSON");
         CHECK(json_seed == 4000000007u && json_age == 12u, "exact JSON seed and age");
-        CHECK(telperion_preset_params_by_id("ordinary", ordinary_params.data(), param_count) == TELPERION_OK,
-              "load ordinary params");
-        uint32_t moved_rows = 0u;
-        for (uint32_t i = 0u; i < param_count; ++i) {
-            const bool both_unset = std::isnan(custom_params[i]) && std::isnan(ordinary_params[i]);
-            if (!both_unset && custom_params[i] != ordinary_params[i]) {
-                ++moved_rows;
-            }
-        }
-        CHECK(moved_rows == 8u, "exactly the JSON's rows differ from the ordinary family");
+        CHECK(std::strstr(family, "\"petalLength\":0.021") != nullptr, "a stated number is kept as stated");
 
         TelperionSession* custom_session = nullptr;
         TelperionMesh* custom_mesh = nullptr;
         TelperionWoodView custom_wood{};
         TelperionFoliageView custom_foliage{};
-        CHECK(telperion_session_create(custom_params.data(), param_count, json_seed, json_age, &custom_session) ==
-                  TELPERION_OK,
+        CHECK(telperion_session_create(family, json_seed, json_age, &custom_session) == TELPERION_OK,
               "create custom-parameter session");
         CHECK(telperion_session_step_year(custom_session, json_age, nullptr) == TELPERION_OK, "grow custom tree");
         CHECK(telperion_session_build_mesh(custom_session, 12.0, 0.0f, 1.0f, 0u, &custom_mesh) == TELPERION_OK,
@@ -527,14 +513,17 @@ int main() {
         CHECK(custom_wood.vertex_count > 100u && custom_foliage.leaf_count > 0u && custom_foliage.organ_count > 0u,
               "custom tree has wood, leaves and flowers");
 
-        const std::vector<float> loaded = custom_params;
-        CHECK(telperion_params_validate(loaded.data(), param_count) == TELPERION_OK, "loaded parameters are valid");
-        CHECK(telperion_params_from_json(R"({"canopy": {"scater": 12}})", custom_params.data(), param_count,
-                                         nullptr, nullptr) == TELPERION_ERR_INVALID_ARG,
+        char* changed = nullptr;
+        CHECK(telperion_family_change(family, R"({"/bloom/florets": 4, "/canopy/scatter": 12})", &changed) ==
+                  TELPERION_OK && std::strcmp(changed, family) != 0,
+              "change two parameters by name");
+        telperion_text_free(changed);
+        changed = nullptr;
+        CHECK(telperion_family_change(family, R"({"/canopy/scater": 12})", &changed) == TELPERION_ERR_INVALID_ARG,
               "refuse an unknown parameter");
         CHECK(std::strstr(telperion_last_error(), "/canopy/scater") != nullptr, "refusal names the parameter");
-        CHECK(std::memcmp(custom_params.data(), loaded.data(), param_count * sizeof(float)) == 0,
-              "refusal leaves the parameters alone");
+        CHECK(changed == nullptr, "refusal hands out nothing");
+        telperion_text_free(family);
         TelperionStalkParams stalk{};
         TelperionOrganSeatView seats{};
         const float* falls = nullptr;
@@ -672,7 +661,7 @@ int main() {
     //    Uses a dedicated mature felled oak (age 28) whose primary and upper-crown secondary
     //    scaffolds have full mature lever arms.
     TelperionSession* felled_session = nullptr;
-    CHECK(telperion_session_create(oak_params.data(), param_count, 42u, 28u, &felled_session) == TELPERION_OK,
+    CHECK(telperion_session_create_preset("oregon-white-oak", 42u, 28u, &felled_session) == TELPERION_OK,
           "create felled oak session");
     uint32_t felled_age = 0u;
     CHECK(telperion_session_step_year(felled_session, 28u, &felled_age) == TELPERION_OK && felled_age == 28u,
@@ -892,11 +881,8 @@ int main() {
                        leaf_elem.normals, leaf_elem.indices, true);
     verify_ue5_wood_bitangent(wood);
 
-    std::vector<float> cherry_params(param_count);
-    CHECK(telperion_preset_params_by_id("yoshino-cherry", cherry_params.data(), param_count) == TELPERION_OK,
-          "load cherry params");
     TelperionSession* cherry_session = nullptr;
-    CHECK(telperion_session_create(cherry_params.data(), param_count, 42u, 20u, &cherry_session) == TELPERION_OK,
+    CHECK(telperion_session_create_preset("yoshino-cherry", 42u, 20u, &cherry_session) == TELPERION_OK,
           "create cherry session");
     uint32_t cherry_age = 0u;
     CHECK(telperion_session_step_year(cherry_session, 14u, &cherry_age) == TELPERION_OK && cherry_age == 14u,
@@ -924,7 +910,7 @@ int main() {
     //    & Exact Cantilever Math Proof (collar, midpoint, off-axis bark, child attachment,
     //    tip, underground root anchor, and rigid leaf blade).
     TelperionSession* oak40_session = nullptr;
-    CHECK(telperion_session_create(oak_params.data(), param_count, 42u, 45u, &oak40_session) == TELPERION_OK,
+    CHECK(telperion_session_create_preset("oregon-white-oak", 42u, 45u, &oak40_session) == TELPERION_OK,
           "create age-40 oak session");
     uint32_t oak40_age = 0u;
     CHECK(telperion_session_step_year(oak40_session, 40u, &oak40_age) == TELPERION_OK && oak40_age == 40u,
@@ -995,12 +981,12 @@ int main() {
 
     // Warm up 10 frames, then time 120 consecutive O(N_limbs) frames.
     for (int step = 1; step <= 10; ++step) {
-        CHECK(telperion_wind_step(oak40_solver, step / 60.0f, 0.75f, 0.35f, 0.7f) == TELPERION_OK, "warmup step");
+        CHECK(telperion_wind_step(oak40_solver, step / 60.0f, 0.75f, 20.0f, 0.7f) == TELPERION_OK, "warmup step");
     }
     const auto t_start = std::chrono::steady_clock::now();
     constexpr int kBenchFrames = 120;
     for (int step = 11; step < 11 + kBenchFrames; ++step) {
-        CHECK(telperion_wind_step(oak40_solver, step / 60.0f, 0.75f, 0.35f, 0.7f) == TELPERION_OK, "bench step");
+        CHECK(telperion_wind_step(oak40_solver, step / 60.0f, 0.75f, 20.0f, 0.7f) == TELPERION_OK, "bench step");
         const TelperionLimbPose* poses = nullptr;
         uint32_t pcount = 0u;
         CHECK(telperion_wind_limb_poses(oak40_solver, &poses, &pcount) == TELPERION_OK, "bench poses");
@@ -1096,11 +1082,11 @@ int main() {
     //    leaf) + volumetric sky_visibility & girth-gated trunk displacement attributes.
     TelperionWoodAttributesView oak40_wood_attrs{};
     TelperionFoliageAttributesView oak40_foliage_attrs{};
-    TelperionUnifiedMaterialParams oak40_mat_v2{};
+    TelperionUnifiedMaterialParams oak40_mat{};
     CHECK(telperion_mesh_wood_attributes(oak40_mesh, &oak40_wood_attrs) == TELPERION_OK, "oak40 wood attributes");
     CHECK(telperion_mesh_foliage_attributes(oak40_mesh, &oak40_foliage_attrs) == TELPERION_OK,
           "oak40 foliage attributes");
-    CHECK(telperion_mesh_material_params_v2(oak40_mesh, &oak40_mat_v2) == TELPERION_OK, "oak40 material params v2");
+    CHECK(telperion_mesh_material_params(oak40_mesh, &oak40_mat) == TELPERION_OK, "oak40 material params");
     CHECK(telperion_mesh_leaf_frames(oak40_mesh) != nullptr && telperion_mesh_leaf_frames(nullptr) == nullptr,
           "leaf sheet frames belong to the shared element");
     CHECK(telperion_mesh_leaf_pivots(oak40_mesh) != nullptr && telperion_mesh_leaf_pivots(nullptr) == nullptr,
@@ -1126,7 +1112,7 @@ int main() {
     CHECK(oak40_foliage_attrs.total_count == oak40_foliage.total_count &&
               oak40_foliage_attrs.sky_visibility != nullptr,
           "foliage attributes align 1:1 with foliage instances");
-    CHECK(oak40_mat_v2.bark_param_hash != 0ull && oak40_mat_v2.leaf_param_hash != 0ull,
+    CHECK(oak40_mat.bark_param_hash != 0ull && oak40_mat.leaf_param_hash != 0ull,
           "deterministic Path B parameter hashes are non-zero");
 
     float min_wood_sky = 1.0f, max_wood_sky = 0.0f, max_wood_r = 0.0f;
@@ -1159,7 +1145,7 @@ int main() {
     TelperionBakedMapsView bark_v{}, oak_leaf_v{};
     CHECK(telperion_baked_maps_view(oak_bark_maps, &bark_v) == TELPERION_OK, "view oak bark maps");
     CHECK(telperion_baked_maps_view(oak_leaf_maps, &oak_leaf_v) == TELPERION_OK, "view oak leaf maps");
-    CHECK(bark_v.edge == 1024u && bark_v.mip_count == 11u && bark_v.param_hash == oak40_mat_v2.bark_param_hash,
+    CHECK(bark_v.edge == 1024u && bark_v.mip_count == 11u && bark_v.param_hash == oak40_mat.bark_param_hash,
           "canonical 1024^2 bark atlas with 11 mips and matching hash");
     CHECK(bark_v.total_bytes == 5592404u && bark_v.atlas_a != nullptr && bark_v.atlas_b != nullptr,
           "exact packed RGBA8 mip chain layout");
@@ -1204,11 +1190,8 @@ int main() {
     CHECK(oak_lobes == 5u, "oregon-white-oak 1024^2 FFI SDF atlas resolves exact 5-lobe blade outline");
 
     // Bake Japanese Maple (age 20) 1024^2 SDF palmate leaf atlas and verify 7-ray blade cutout.
-    std::vector<float> maple_params(param_count);
-    CHECK(telperion_preset_params_by_id("japanese-maple", maple_params.data(), param_count) == TELPERION_OK,
-          "load japanese-maple params");
     TelperionSession* maple_session = nullptr;
-    CHECK(telperion_session_create(maple_params.data(), param_count, 42u, 20u, &maple_session) == TELPERION_OK,
+    CHECK(telperion_session_create_preset("japanese-maple", 42u, 20u, &maple_session) == TELPERION_OK,
           "create maple session");
     uint32_t maple_age = 0u;
     CHECK(telperion_session_step_year(maple_session, 20u, &maple_age) == TELPERION_OK && maple_age == 20u,
@@ -1402,11 +1385,11 @@ int main() {
             return n;
         };
         for (int k = 0; k < 120; ++k) {
-            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.8f, 0.6f, 0.5f) == TELPERION_OK, "wind step");
+            CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.8f, 34.0f, 0.5f) == TELPERION_OK, "wind step");
         }
         const uint32_t in_wind = whipped();
         CHECK(in_wind > 0u && max_flex(nullptr) > 0.0f, "wind whips the twigs");
-        CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 0.6f, 0.5f) == TELPERION_OK, "calm step");
+        CHECK(telperion_wind_step(twig_solver, ++frame / 60.0f, 0.0f, 34.0f, 0.5f) == TELPERION_OK, "calm step");
         CHECK(whipped() == 0u && max_flex(nullptr) == 0.0f, "a calm step stills the twigs with no reset");
         std::printf("[6b] Twig brush-flex OK: limbs=%u, held flex=%.1f cm over %u sampled vertices, "
                     "slot freed after %d frames, %u limbs' twigs whipped in wind and still a calm step later\n",

@@ -1,5 +1,4 @@
 use crate::*;
-use std::ffi::CString;
 use std::ptr;
 
 /// The highest vertex of the wood `session` is drawn with.
@@ -25,15 +24,8 @@ unsafe fn wood_top(session: *const TelperionSession) -> f32 {
 #[test]
 fn the_wood_mesh_ends_where_the_session_was_cut() {
     unsafe {
-        let n = telperion_param_count();
-        let mut params = vec![0.0f32; n as usize];
-        let id = CString::new("yoshino-cherry").unwrap();
-        let read = telperion_preset_params_by_id(id.as_ptr(), params.as_mut_ptr(), n);
-        assert_eq!(read, TelperionStatus::Ok);
-        let mut session: *mut TelperionSession = ptr::null_mut();
-        let made = telperion_session_create(params.as_ptr(), n, 7, 26, &mut session);
-        assert_eq!(made, TelperionStatus::Ok);
-        let grown = telperion_session_grow_to(session, 26., ptr::null_mut());
+        let session = test_support::session("yoshino-cherry", &[], 7, 26);
+        let grown = telperion_session_step_year(session, 26, ptr::null_mut());
         assert_eq!(grown, TelperionStatus::Ok);
 
         let height = 0.6 * wood_top(session);

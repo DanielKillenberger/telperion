@@ -2,6 +2,7 @@
 //! engine, rigged wood/foliage/collider mesh buffers, and always-physical
 //! `WindSolver` to Unreal Engine 5 and native C/C++ consumers.
 
+mod family;
 mod materials;
 mod mesh;
 mod params;
@@ -17,11 +18,15 @@ use std::ffi::{c_char, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use telperion_core::Error;
 
+pub use family::{
+    telperion_family_blend, telperion_family_change, telperion_family_read,
+    telperion_preset_family, telperion_text_free,
+};
 pub use materials::{
     telperion_bake_bark_maps, telperion_bake_leaf_maps, telperion_baked_maps_free,
     telperion_baked_maps_view, telperion_mesh_blade_variation, telperion_mesh_exfoliation,
     telperion_mesh_inner_bark, telperion_mesh_leaf_back_pubescence, telperion_mesh_leaf_phase,
-    telperion_mesh_leaf_pose_params, telperion_mesh_material_params_v2, TelperionBakedMaps,
+    telperion_mesh_leaf_pose_params, telperion_mesh_material_params, TelperionBakedMaps,
     TelperionBakedMapsView, TelperionUnifiedMaterialParams,
 };
 pub use mesh::{
@@ -37,16 +42,11 @@ pub use mesh::{
     TelperionFoliageView, TelperionMaterialInfo, TelperionMesh, TelperionProceduralPbrInfo,
     TelperionWoodAttributesView, TelperionWoodGrowthView, TelperionWoodView,
 };
-pub use params::{
-    telperion_param_count, telperion_params_blend, telperion_params_default,
-    telperion_params_from_json, telperion_params_validate, telperion_preset_count,
-    telperion_preset_info, telperion_preset_params, telperion_preset_params_by_id,
-    TelperionPresetInfo,
-};
+pub use params::{telperion_preset_count, telperion_preset_info, TelperionPresetInfo};
 pub use session::{
     telperion_session_add_cut, telperion_session_age, telperion_session_build_mesh,
     telperion_session_build_seasonal_mesh, telperion_session_create,
-    telperion_session_crown_summary, telperion_session_free, telperion_session_grow_to,
+    telperion_session_create_preset, telperion_session_crown_summary, telperion_session_free,
     telperion_session_season_state, telperion_session_set_obstacles, telperion_session_step_year,
     TelperionCrownSummary, TelperionCutOutcome, TelperionCutRegion, TelperionObstacle,
     TelperionSeasonState, TelperionSession,
@@ -61,10 +61,10 @@ pub use wind::{
     telperion_wind_deform_point, telperion_wind_free, telperion_wind_isolate_limbs,
     telperion_wind_limb_count, telperion_wind_limb_damage, telperion_wind_limb_info,
     telperion_wind_limb_poses, telperion_wind_limb_sample, telperion_wind_pick_limb,
-    telperion_wind_reset, telperion_wind_set_body_motion, telperion_wind_set_contacts,
-    telperion_wind_step, telperion_wind_take_fractures, TelperionBodyMotion, TelperionContact,
-    TelperionFractureEvent, TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo,
-    TelperionLimbPose, TelperionStrikeResult, TelperionWindSolver,
+    telperion_wind_set_body_motion, telperion_wind_set_contacts, telperion_wind_step,
+    telperion_wind_take_fractures, TelperionBodyMotion, TelperionContact, TelperionFractureEvent,
+    TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo, TelperionLimbPose,
+    TelperionStrikeResult, TelperionWindSolver,
 };
 pub use wind::{
     telperion_wind_deform_twig_point, telperion_wind_twig_poses, telperion_wind_twig_slots,
@@ -75,7 +75,7 @@ pub use wood_levels::{
     telperion_mesh_wood_level, telperion_mesh_wood_level_count, TelperionWoodLevel,
 };
 
-pub const TELPERION_ABI_VERSION: u32 = 1;
+pub const TELPERION_ABI_VERSION: u32 = 2;
 pub const TELPERION_LIMB_NONE: u32 = u32::MAX;
 pub const TELPERION_TWIG_SLOTS: usize = 8;
 pub const TELPERION_CUT_MAX_PLANES: usize = 8;
@@ -175,7 +175,11 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
 #[cfg(test)]
 mod cut_tests;
 #[cfg(test)]
+mod family_tests;
+#[cfg(test)]
 mod season_tests;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

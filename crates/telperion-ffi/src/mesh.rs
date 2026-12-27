@@ -1227,24 +1227,24 @@ pub unsafe extern "C" fn telperion_mesh_procedural_pbr(
 /// (`4 * vertex_count` floats: `[parent_along, parent_angle_rad, parent_radius, parent_share]`).
 ///
 /// # Safety
-/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_vertex_count` must be writable.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_mesh_wood_contacts(
     mesh: *const TelperionMesh,
     out_ptr: *mut *const f32,
-    out_count: *mut u32,
+    out_vertex_count: *mut u32,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        if mesh.is_null() || out_ptr.is_null() || out_count.is_null() {
+        if mesh.is_null() || out_ptr.is_null() || out_vertex_count.is_null() {
             return Err((
                 TelperionStatus::ErrNullPtr,
-                "mesh, out_ptr, or out_count is null".into(),
+                "mesh, out_ptr, or out_vertex_count is null".into(),
             ));
         }
         let m = unsafe { &*mesh };
         unsafe {
             *out_ptr = ptr_or_null(&m.wood_parent_contacts);
-            *out_count = (m.wood_parent_contacts.len() / 4) as u32;
+            *out_vertex_count = (m.wood_parent_contacts.len() / 4) as u32;
         }
         Ok(())
     })
@@ -1255,24 +1255,24 @@ pub unsafe extern "C" fn telperion_mesh_wood_contacts(
 /// carry none.
 ///
 /// # Safety
-/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_count` must be writable.
+/// `mesh` must be null or a valid `TelperionMesh` handle; `out_ptr` and `out_vertex_count` must be writable.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_mesh_wood_relief_shares(
     mesh: *const TelperionMesh,
     out_ptr: *mut *const f32,
-    out_count: *mut u32,
+    out_vertex_count: *mut u32,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        if mesh.is_null() || out_ptr.is_null() || out_count.is_null() {
+        if mesh.is_null() || out_ptr.is_null() || out_vertex_count.is_null() {
             return Err((
                 TelperionStatus::ErrNullPtr,
-                "mesh, out_ptr, or out_count is null".into(),
+                "mesh, out_ptr, or out_vertex_count is null".into(),
             ));
         }
         let m = unsafe { &*mesh };
         unsafe {
             *out_ptr = ptr_or_null(&m.wood_relief_shares);
-            *out_count = m.wood_relief_shares.len() as u32;
+            *out_vertex_count = m.wood_relief_shares.len() as u32;
         }
         Ok(())
     })
@@ -1444,14 +1444,14 @@ pub struct TelperionWoodGrowthView {
 }
 
 /// # Safety
-/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
+/// Mesh must be valid and out_view writable, or null. Borrowed until mesh free.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_mesh_foliage_growth(
     mesh: *const TelperionMesh,
-    out: *mut TelperionFoliageGrowthView,
+    out_view: *mut TelperionFoliageGrowthView,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out.as_mut() }) else {
+        let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out_view.as_mut() }) else {
             return Err((
                 TelperionStatus::ErrNullPtr,
                 "null foliage growth argument".into(),
@@ -1472,14 +1472,14 @@ pub unsafe extern "C" fn telperion_mesh_foliage_growth(
 }
 
 /// # Safety
-/// Mesh must be valid and out writable, or null. Borrowed until mesh free.
+/// Mesh must be valid and out_view writable, or null. Borrowed until mesh free.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_mesh_wood_growth(
     mesh: *const TelperionMesh,
-    out: *mut TelperionWoodGrowthView,
+    out_view: *mut TelperionWoodGrowthView,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out.as_mut() }) else {
+        let (Some(m), Some(view)) = (unsafe { mesh.as_ref() }, unsafe { out_view.as_mut() }) else {
             return Err((
                 TelperionStatus::ErrNullPtr,
                 "null wood growth argument".into(),
