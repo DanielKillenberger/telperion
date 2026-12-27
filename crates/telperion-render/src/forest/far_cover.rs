@@ -218,20 +218,22 @@ impl Subject {
         Whole { bare, tree }
     }
 
-    /// How much sky it hides, as `spread` has it, on a picture so large that
-    /// every petal and twig fills pixels of its own.
-    fn truth(&self, scene: SceneRow) -> f64 {
-        let (_, full) = self.bounds_on(scene, DISTANCES[0], ([3840, 3240], 4.0));
-        full.spread(DISTANCES[0]) / 16.0
+    /// How much sky it hides from there, on a picture so large that every petal
+    /// and twig fills pixels of its own. One from closer by would not do: it
+    /// shows another side of the crown, up to 8 % less of a Sargent cherry at
+    /// 25 m than at 200 m.
+    fn truth(&self, scene: SceneRow, distance: f64) -> f64 {
+        let larger = (4.0 * distance / DISTANCES[0]).round();
+        let side = (1.15 * self.across() * metre(distance) * larger).round() as u32;
+        let (_, full) = self.bounds_on(scene, distance, ([side; 2], larger));
+        full.hides / (larger * larger)
     }
 
     /// A window round its middle as seen from there, drawn so much larger that
     /// a twig is no wider than it is, and brought down to its size again.
     fn close_up(&self, scene: SceneRow, distance: f64) -> CloseUp {
-        let size = self.tree.bounds.max - self.tree.bounds.min;
-        let across = size.x.hypot(size.z).max(size.y);
         let metre = metre(distance);
-        let side = 2 * (0.5 * metre * (1.2 * across).min(TRUE[0])).round() as u32;
+        let side = 2 * (0.5 * metre * (1.2 * self.across()).min(TRUE[0])).round() as u32;
         let larger = (TRUE[1] / metre).ceil() as u32;
         let screen = ([side * larger; 2], f64::from(larger));
         let views = self.views(scene, distance, screen);
@@ -244,6 +246,12 @@ impl Subject {
 
     fn tall(&self) -> f64 {
         self.tree.bounds.max.y
+    }
+
+    /// The most it is wide or high.
+    fn across(&self) -> f64 {
+        let size = self.tree.bounds.max - self.tree.bounds.min;
+        size.x.hypot(size.z).max(size.y)
     }
 }
 
@@ -325,7 +333,10 @@ fn past_its_bar(
     // was less than of the tree on a picture four times larger.
     let most = if blossoms { 1.08 } else { 1.05 };
     let finest = [0.95..=most, 0.8..=1.2];
-    let truth = blossoms.then(|| subject.truth(under(SUNS[0])));
+    // At 25 m the full tree itself covers 1.08 to 1.15 of that one: its twigs
+    // are drawn a pixel wide, and wider than they are.
+    let larger = |&d: &f64| (blossoms && d > 25.0).then(|| subject.truth(under(SUNS[0]), d));
+    let truths: Vec<_> = distances.iter().map(larger).collect();
     for &sun in suns {
         let scene = under(sun);
         let mut ways = [("near", policy), ("far", alone)]
@@ -382,10 +393,8 @@ fn past_its_bar(
                             (0..3).for_each(|c| read(&at, [hue[c], true_hue[c]], &own));
                         }
                     }
-                    // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
-                    // its twigs are drawn a pixel wide, and wider than they are.
-                    if let Some(truth) = truth.filter(|_| distance > 25.0) {
-                        let cover = shown.spread(distance) / truth;
+                    if let Some(truth) = truths[d] {
+                        let cover = shown.hides / truth;
                         println!("{at}: {cover:.3} of the larger picture");
                         assert!(cover.is_finite(), "{at}: neither picture shows it");
                         read(&at, [cover; 2], &(0.93..=1.02));
@@ -448,12 +457,14 @@ fn a_far_japanese_maple_is_as_full_as_the_tree_it_is() {
 
 /// From 85 to 120 m its mesh turns into a coarser one, and at half that in the
 /// detail a forest begins with. One tree strays there by up to a twelfth from a
-/// side, so three are asked.
+/// side, so three are asked. The full tree drops its thin twigs from 50 m on and
+/// covers 0.94 of what it truly does, where the far one draws them gathered: so
+/// it may be like either, as in `past_its_bar`.
 #[test]
 fn a_japanese_maple_stays_as_full_while_its_leaves_change_shape() {
     const TREES: u32 = 3;
     let ways = [(60.0, COARSER), (85.0, 1.0), (100.0, 1.0), (120.0, 1.0)];
-    let mut full = [0.0; 4];
+    let mut covers = [[0.0; 2]; 4];
     let scene = under(SUNS[0]);
     for seed in 0..TREES {
         let mut family = Preset::JapaneseMaple.parameters();
@@ -463,15 +474,19 @@ fn a_japanese_maple_stays_as_full_while_its_leaves_change_shape() {
             return;
         };
         let mut forest = subject.stood(0.0, TierPolicy::default(), scene);
-        for ((distance, coarser), full) in ways.into_iter().zip(&mut full) {
+        for ((distance, coarser), covers) in ways.into_iter().zip(&mut covers) {
             let (bare, whole) = subject.bounds(scene, distance);
             forest.coarser = coarser;
             let seen = drawn(&mut forest, subject.tall(), distance);
-            *full += Shown::of(&bare, &seen).beside(&whole).hides / f64::from(TREES);
+            let truly = subject.close_up(scene, distance).beside(&bare, &seen);
+            let full = Shown::of(&bare, &seen).beside(&whole);
+            covers[0] += full.hides / f64::from(TREES);
+            covers[1] += truly.hides / f64::from(TREES);
         }
     }
+    println!("{ways:?}, of the full tree and truly: {covers:.3?}");
     assert!(
-        full.iter().all(|c| (0.95..=1.05).contains(c)),
-        "{ways:?}: {full:.3?}"
+        !covers.iter().any(|&to| astray(&(0.95..=1.05), to)),
+        "{ways:?}: {covers:.3?}"
     );
 }

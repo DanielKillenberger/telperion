@@ -26,10 +26,11 @@ fn covers(subject: &Subject) -> Covers {
     DISTANCES.map(at).to_vec()
 }
 
-/// The mean of eight, the preset's own seed among them: a pine by itself covers
+/// The mean of sixteen, the preset's own seed among them: a pine by itself covers
 /// 0.95 to 1.04 at 100 m as a forest begins, and the shipped one lay 0.0002
 /// over the bar. Over 48 pines the mean was 1.0015 before twigs kept their way
-/// round their limb, and 1.0006 after.
+/// round their limb, and 1.0006 after. Since twigs are drawn gathered, 32 average
+/// 1.029 at 25 m and 1.031 at 200 m, where eight reach 1.037 by chance.
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
     let pine = |seed: Option<u32>| {
@@ -42,7 +43,7 @@ fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
         return;
     };
     let mut all = vec![covers(&own)];
-    all.extend((1..8).map(|seed| covers(&pine(Some(seed)).expect("the card answered before"))));
+    all.extend((1..16).map(|seed| covers(&pine(Some(seed)).expect("the card answered before"))));
     println!("{all:.3?}");
     let lead = |d: usize| {
         [0, 1].map(|c| all.iter().map(|of| of[d][c]).sum::<f64>() / all.len() as f64 - all[0][d][c])

@@ -21,7 +21,9 @@ fn sargent() -> Family {
 /// trees', and most Sargent cherries missed one, the most of them by less than
 /// half of it, while past 50 m the groups stood for the twigs left out too and
 /// hid 1.08 of what the tree hides on average. Those twigs have strips of
-/// their own since, so these limits are due to be measured anew.
+/// their own since, and the larger picture is taken from where the tree is
+/// seen: against the sun none of eight misses a bar now, so these limits are
+/// wider than they need be.
 ///
 /// `most` is what four such trees' furthest readings average over by chance
 /// one time in twenty, a reading of 1 lying at its bar, as eight of them stood
@@ -50,7 +52,8 @@ fn a_far_sargent_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
     far_sargent_cherries_go_no_further(SUNS[0], 1.55);
 }
 
-/// 5 of 8, at 1.29, give or take 0.52; since then 6, at 1.26.
+/// 5 of 8, at 1.29, give or take 0.52; then 6, at 1.26; none since the twigs
+/// have strips and the picture its place.
 #[test]
 fn a_far_sargent_cherry_is_as_full_against_the_sun() {
     far_sargent_cherries_go_no_further(SUNS[1], 1.71);
