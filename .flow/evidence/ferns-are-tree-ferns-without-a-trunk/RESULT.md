@@ -106,6 +106,10 @@ The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on 
 
 Why this Mac fails them is not looked for here.
 
+## Joined with master
+
+Rebased onto `fcd436e76` and joined with `e2431ef2a` on 27 Dec 2026. One conflict was real: a frond's axis follows its bent stalk and now also skips the slivers master skips. The 12 shipped presets' artifacts have the digests of `e2431ef2a`, and the sword and the male fern, two seeds each, look as before to the eye.
+
 ## Gaps left
 
 | Gap | Kind | Where |
