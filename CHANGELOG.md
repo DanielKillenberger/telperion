@@ -17,6 +17,10 @@ Tree Studio.
 - **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
 
+The landscape page.
+
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.5 GB once the last tree stood; two seconds later it now holds about 1 GB, measured on a Mac without the graphics process, which also holds what is on the card. It still needs about 7.9 GB while the trees grow. No tree changes. A tree you walk up to is grown again for its full mesh, so the slowest takes about 1.9 s where it took 1.0 s.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.

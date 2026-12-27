@@ -10,8 +10,8 @@ import { chromium } from 'playwright';
 const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', VIEWS = 'high,ground,plant', PROFILE } = process.env;
 const [width, height] = SIZE.split('x').map(Number);
 const browser = await chromium.launch({ headless: true, args: [
-  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan',
-  '--disable-vulkan-surface', '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
+  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', ...process.platform === 'darwin'
+    ? ['--use-angle=metal', '--enable-gpu'] : ['--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface'], '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding',
 ] });
 const errors = [];
@@ -88,6 +88,7 @@ async function watch({ view, seconds, plant }) {
         const id = 100000 + i, json = wire(family), far = 10 + i, a = facing + ((i % 7) - 3) * 0.16;
         await pool.stepTree(id, json, family.age);
         const { age, packed } = await pool.packYear(id, { fullWood: false, passing: false, hero: false });
+        pool.rest(id);
         const [x, z] = [ex + far * Math.cos(a), ez + far * Math.sin(a)];
         const next = bench.frames.length, begun = performance.now();
         placed.set(renderer.addPackedTree(packed, json, x, ey - 1.7, z, i), { id, age });

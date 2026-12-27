@@ -1,6 +1,6 @@
 /* Where the browser's memory goes on the landscape page once its trees stand:
  * by process, by Wasm module and in the page's own JavaScript heap. A
- * measurement, run by hand: 1,024 trees take 14 GB.
+ * measurement, run by hand: 1,024 trees take 13 GB while they grow.
  * `GROW=1` opens the page as a visitor does, growing every year, and weighs it
  * two seconds after the last tree stands. On a Mac a process weighs what
  * `footprint` says; its card has no memory of its own, so the graphics process

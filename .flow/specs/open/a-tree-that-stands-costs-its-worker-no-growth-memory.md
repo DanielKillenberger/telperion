@@ -32,7 +32,8 @@ Measured by `a-growing-forest-never-copies-itself-whole` (#397, 26 Dec 2026, lan
 
 - The builder of #397 proposed both halves: let go of a settled tree's growth data, and replace a worker after its largest moment.
 - `our-renderer-draws-unique-trees-inside-a-three-js-game` R7 asks for the same 1.5 GB and builds on this.
+- A tree is grown again from its seed, not from a small kept state (builder, 27 Dec 2026): 73 ms at the median and 0.8 s at most, against a second form of the tree to keep right. Only its family and each year's neighbour crowns are kept.
+- On a Mac memory is the sum of `footprint` over the browser's processes without the graphics process, which also holds the card's memory there.
+- Still open: R7. The live check fails its two frame-time limits on the MacBook, on master as well; it must pass on the owner's desk before this closes.
 
-## Open Questions
-
-- Whether a tree that must grow on is grown again from its seed or from a small kept state. R1's table decides; growing again costs the tree's whole growing time, which is unknown at this scale.
+Result: `.flow/evidence/a-tree-that-stands-costs-its-worker-no-growth-memory/RESULT.md`
