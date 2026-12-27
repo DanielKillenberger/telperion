@@ -237,14 +237,19 @@ copied to their side. On the page's own thread, median of three, milliseconds, W
 | spruce, top off | 30.7 / 31.2 | 7.4 / 8.5 | 58.6 / 74.7 | 42.5 / 53.2 |
 | spruce, one side off | 98.4 / 97.4 | 7.3 / 7.9 | 67.1 / 92.8 | 42.8 / 53.2 |
 
-## Joined with master fcd436e76 (27 Dec 2026, on ece55a450)
+## Joined with master e2431ef2a (28 Dec 2026, on 9f4f71ca1)
 
 | Check | Result |
 |---|---|
-| Uncut: `artifact_digest`, 12 presets, seeds 1 and 42, against fcd436e76 | 24 of 24 identical |
-| Uncut: pictures of 12 presets, seed 1, 1200 x 900, against fcd436e76 | 11 identical; Telperion differs by one level on 0.0001 % of its pixels, as it does from run to run |
+| Uncut: `artifact_digest`, 12 presets, seeds 1 and 42, against e2431ef2a | 24 of 24 identical |
+| Uncut: pictures of 12 presets, seed 1, 1200 x 900, against e2431ef2a | 12 identical |
 | The nine accepted cuts against the frozen pictures | 5 identical; four differ on at most 0.02 % of their pixels, by up to 14 of 255 levels, where bark is thinner than a pixel (#460) |
-| Thin cut limbs: pine and spruce sawn down one side, from 1.2 and 6 m | all four pictures looked at in full size, every face is wood |
+| Thin cut limbs, on ece55a450: pine and spruce sawn down one side, from 1.2 and 6 m | all four pictures looked at in full size, every face is wood |
 
 Under #460 a shoot thinner than a pixel is lit as a whole round. A cut face is left out
 of that and keeps its own side however thin its limb is.
+
+Sizes against master, bytes: `telperion.wasm` 1,693,644 to 1,734,147 (+2.4 %, 538,508
+to 549,391 as Brotli), `presets.js` 136,491 to 141,320 (+3.5 %), the renderer's module
+4,795,107 to 4,966,980 (+3.6 %, 1,163,962 to 1,207,726 as Brotli). Measured on
+677dcf985 against fcd436e76.
