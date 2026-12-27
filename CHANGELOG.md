@@ -31,7 +31,7 @@ Tree Studio.
 
 The landscape page.
 
-- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.5 GB once the last tree stood; two seconds later it now holds about 1 GB, measured on a Mac without the graphics process, which also holds what is on the card. It still needs about 7.9 GB while the trees grow. No tree changes. A tree is grown again for its full mesh each time you come near it, so the slowest takes about 1.9 s where it took 1.0 s.
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.5 GB once the last tree stood; two seconds later it now holds about 1 GB, measured on a Mac without the graphics process, which also holds what is on the card. It still needs about 7.9 GB while the trees grow. No tree changes. A tree is grown again for its full mesh each time you come near it, so the slowest takes about 1.9 s where it took 1.0 s. The grove page grows its trees on the same workers, so the same holds there; its memory was not measured.
 
 ## 0.6.2
 

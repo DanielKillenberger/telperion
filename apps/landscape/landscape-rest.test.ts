@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { loadModule } from "@telperion/render/module";
+import { WebTreeWorker } from "@telperion/render/bindings";
 import { presetById } from "telperion/presets";
 import { wire } from "telperion/internal/wire";
 import { ForestGrowth, growthMetrics, type GrowthRenderer } from "./landscape-growth";
@@ -96,3 +97,22 @@ it("shows a tree felled while its last year is out at that year", async () => {
   growth.stop();
   pool.dispose();
 });
+
+it("refines a tree grown whole, and let go since, as the worker that grew it would", async () => {
+  await inlineWorkers();
+  const pool = new LandscapeWorkerPool(1);
+  const keeps = new WebTreeWorker();
+  for (const [id, preset] of (["silver-birch", "european-beech", "oregon-white-oak", "norway-spruce"] as const).entries()) {
+    const family = presetById(preset);
+    family.skeleton.seed = 60 + id;
+    family.age = 18;
+    const json = wire(family);
+    const packed = await pool.growPacked(id, json);
+    expect(Buffer.from(packed).equals(keeps.growPacked(id, json)), preset).toBe(true);
+    const { bytes, age } = await pool.refineHero(id);
+    expect(Buffer.from(bytes).equals(keeps.refineHero(id)), preset).toBe(true);
+    expect(age).toBe(keeps.currentAge(id));
+  }
+  keeps.free();
+  pool.dispose();
+}, 60_000);
