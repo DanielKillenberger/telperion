@@ -197,7 +197,7 @@
 /traits/form/sympodialAbort = 0.37
 /traits/form/phyllotaxisRad = 1.67
 /traits/form/lateralPlanarity = 0.18
-/traits/form/crownClearFrac = 0.8
+/traits/form/neighbourCloseness = 0.4
 /traits/form/budStockPerM = 32
 /traits/form/budDecayRate = 0.03
 /traits/form/fineShootLenM = 0.075

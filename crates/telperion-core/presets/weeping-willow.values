@@ -28,8 +28,7 @@
 /traits/form/limbLift = 0.2
 /traits/form/twigRadialScale = 0.92
 /traits/form/primaryRadiusM = 0.016
-/traits/form/crownClearFrac = 0.48
-/traits/form/crownClearStrength = 8.0
+/traits/form/neighbourCloseness = 0.35
 /traits/form/budStockPerM = 6.0
 /traits/form/fineShootLenM = 0.085
 /traits/form/fineShootLeafM2 = 0.034

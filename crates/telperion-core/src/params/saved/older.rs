@@ -157,7 +157,6 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/apicalRelax", 0.0),
     ("/traits/form/apicalRelaxHeightM", 0.0),
     ("/traits/form/sympodialOrderDecay", 0.0),
-    ("/traits/form/crownClearStrength", 0.0),
     ("/traits/form/oppositeBranching", 0.0),
     ("/traits/form/basitony", 0.0),
     ("/traits/form/basalStoolSpread", 0.0),
@@ -185,3 +184,9 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/element/marginRoll", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
+
+/// The closeness whose wood clears a trunk about as far as the rule that held
+/// it bare up to the share `bare` of its height, by `strength`.
+pub(super) fn closeness(bare: f64, strength: f64) -> f64 {
+    (bare * (0.5 + strength / 12.0)).min(1.0)
+}

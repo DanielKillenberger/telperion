@@ -64,8 +64,7 @@ pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.55;
     f.traits.form.whorl_strength = 0.0;
     f.traits.form.lateral_planarity = 0.25;
-    f.traits.form.crown_clear_frac = 0.68;
-    f.traits.form.crown_clear_strength = 12.0;
+    f.traits.form.neighbour_closeness = 0.6;
     f
 }
 
@@ -90,8 +89,7 @@ fn stone_pine_family(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.whorl_strength = 0.35;
     f.traits.form.lateral_planarity = 0.50;
-    f.traits.form.crown_clear_frac = 0.68;
-    f.traits.form.crown_clear_strength = 12.0;
+    f.traits.form.neighbour_closeness = 0.6;
     f
 }
 
@@ -116,8 +114,7 @@ fn cedar_of_lebanon_family(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.50;
     f.traits.form.whorl_strength = 0.55;
     f.traits.form.lateral_planarity = 0.85;
-    f.traits.form.crown_clear_frac = 0.16;
-    f.traits.form.crown_clear_strength = 2.0;
+    f.traits.form.neighbour_closeness = 0.1;
     f
 }
 
@@ -142,8 +139,7 @@ fn umbrella_acacia_family(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.whorl_strength = 0.0;
     f.traits.form.lateral_planarity = 0.60;
-    f.traits.form.crown_clear_frac = 0.52;
-    f.traits.form.crown_clear_strength = 12.0;
+    f.traits.form.neighbour_closeness = 0.5;
     f
 }
 
@@ -534,13 +530,13 @@ fn basitony_and_crown_arrest_compose_cleanly() {
     let mc = ModelConstants::default();
     let mut f0 = umbrella_acacia_family(7, 0.0);
     f0.traits.form.basitony = 0.65;
-    f0.traits.form.crown_clear_frac = 0.20;
+    f0.traits.form.neighbour_closeness = 0.2;
     let g0 = grow_closed_loop(&f0.traits.to_traits(), &mc, 7, 45);
     let m0 = measure_crown(&g0);
 
     let mut f = umbrella_acacia_family(7, 0.85);
     f.traits.form.basitony = 0.65;
-    f.traits.form.crown_clear_frac = 0.20;
+    f.traits.form.neighbour_closeness = 0.2;
     let g = grow_closed_loop(&f.traits.to_traits(), &mc, 7, 45);
     assert!(g.alive);
     assert!(g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9);
@@ -837,66 +833,6 @@ fn opposite_branching_preserves_180_pairing_under_ceiling_flattening() {
             dot(p0, p1)
         );
     }
-}
-
-#[test]
-fn basitony_secondary_trunks_retain_summit_crowns_under_strong_clearing() {
-    use super::arena::{Arena, FLAG_ALIVE, FLAG_TERMINAL_ALIVE};
-    use super::light::LightField;
-    use super::pass2::run_pass2a_summer;
-
-    let mc = ModelConstants::default();
-    let mut t = Preset::OregonWhiteOak.parameters().traits.to_traits();
-    t.apical_relax_height_m = 8.0;
-    t.crown_arrest = 1.0;
-    t.basitony = 1.0;
-    t.crown_clear_frac = 0.60;
-    t.crown_clear_strength = 12.0;
-
-    let seg = |parent: u32, order: u8, b: [f32; 3], tip: [f32; 3]| Segment {
-        parent,
-        key: u64::from(order) + 100,
-        drive: 0.0,
-        recruitment: 1.0,
-        base: b,
-        tip,
-        heading: [0.0, 0.0, 1.0],
-        side: [1.0, 0.0, 0.0],
-        length: 1.0,
-        path_len: f64::from(tip[2]),
-        section: 1e-2,
-        sapwood: 1e-2,
-        pa: 0.1,
-        peak_distal_leaf: 1.0,
-        dormant_buds: 0.0,
-        cohort_start: 0,
-        cohort_len: 0,
-        birth_year: 0,
-        debt_years: 0,
-        order,
-        flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
-        wound: 0,
-    };
-    let mut arena = Arena {
-        segs: vec![
-            seg(u32::MAX, 0, [0.0, 0.0, 0.0], [0.0, 0.0, 9.5]),
-            seg(0, 1, [0.0, 0.0, 0.2], [0.5, 0.0, 8.5]),
-            seg(1, 2, [0.5, 0.0, 8.0], [1.5, 0.0, 8.3]),
-        ],
-        cohorts: Vec::new(),
-        storage: Vec::new(),
-        scars: Vec::new(),
-        root_frames: Vec::new(),
-        reiter: vec![0.0, 1.0, 0.0],
-        ..Arena::default()
-    };
-    let light = LightField::build(&[], t.extinction_k);
-    let summer = run_pass2a_summer(&mut arena, &light, 9.5, 0.3, 20.0, &t, &mc);
-    let mult = summer.clear_mult_reiter_seg(2, 8.3, 9.5, false, 0.0, 0.0, &t);
-    assert!(
-        (mult - 1.0).abs() < 1e-12,
-        "summit lateral on secondary trunk must not inherit collar fork_z: mult={mult}"
-    );
 }
 
 #[test]

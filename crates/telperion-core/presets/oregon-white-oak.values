@@ -197,7 +197,7 @@
 /traits/form/sympodialAbort = 0.48
 /traits/form/acrotonyStart = 0.54
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.44
+/traits/form/neighbourCloseness = 0.45
 /traits/form/budStockPerM = 85.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.042
@@ -218,7 +218,6 @@
 /traits/form/apicalRelax = 1.0
 /traits/form/apicalRelaxHeightM = 14.0
 /traits/form/sympodialOrderDecay = 0.95
-/traits/form/crownClearStrength = 12.0
 
 /material/leafFormVariation = 0.83
 /material/leafChromaVariation = 0.64

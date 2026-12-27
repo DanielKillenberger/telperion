@@ -122,8 +122,7 @@ fn digest(g: &GrowthSession) -> u64 {
     h
 }
 
-/// Isolate the dormant relaxation response on the retuned families. Keep
-/// historical clear fractions where needed to stay below the old 4.2 m ceiling.
+/// Isolate the dormant relaxation response on the retuned families, in the open.
 #[test]
 fn no_relaxation_grows_the_tree_it_grew_before() {
     crate::pins::hold(PINS.map(|(preset, age, was)| {
@@ -137,15 +136,10 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
         assert_eq!(t.apical_relax, expected, "{preset:?}");
         t.apical_relax = 0.;
         t.crown_arrest = 0.;
-        t.crown_clear_frac = match preset {
-            Preset::EuropeanBeech | Preset::Telperion | Preset::Laurelin => 0.26,
-            Preset::SilverBirch => 0.2,
-            _ => t.crown_clear_frac,
-        };
+        t.neighbour_closeness = 0.;
         let g = grown(t, age);
         let h = height(&g);
         assert_eq!(t.matured(h, &ModelConstants::default()), t);
-        assert!(t.crown_clear_frac * h < 4.2, "{preset:?} clears {h}");
         (format!("{preset:?} at {age}"), was, digest(&g))
     }));
 }
@@ -202,31 +196,49 @@ fn relaxation_broadens_the_mature_crown_and_spares_the_young_leader() {
     }
 }
 
-/// A tall tree sheds its laterals up to `crownClearFrac` of its height, well
-/// past the 4.2 m the multiplier once stopped at, and sheds none at zero.
+/// Neighbours clear a trunk: with every step towards a dense wood fewer leaves
+/// hang on the lower half of the tree, on most seeds, and hardly any are left
+/// low down at the end.
 #[test]
-fn a_tall_tree_clears_its_bole_above_four_metres() {
-    for preset in [Preset::NorwaySpruce, Preset::SilverBirch] {
-        let mut band = [0.; 2];
-        for (kept, clear) in band.iter_mut().zip([0., 0.7]) {
+fn the_closer_the_wood_the_barer_the_trunk() {
+    for preset in [
+        Preset::ScotsPine,
+        Preset::EuropeanBeech,
+        Preset::OregonWhiteOak,
+        Preset::NorwaySpruce,
+    ] {
+        let low = |seed: u64, closeness: f64| {
             let mut t = traits(preset);
-            t.crown_clear_frac = clear;
-            // Isolate pruning from shoots hanging into the measured band.
-            t.twig_droop_lo = 0.;
-            t.twig_droop_hi = 0.;
-            let g = grown(t, 80);
+            t.neighbour_closeness = closeness;
+            let g = grown_seed(t, 60, seed);
             let h = height(&g);
-            assert!(h > 12., "{preset:?} {clear}: {h}");
-            *kept = foliage(&g, 4.2, 8.).0;
-            eprintln!("{preset:?} {clear}: {h:.3} m, {kept:.2} m2 between 4.2 and 8 m");
-        }
-        assert!(band[1] < 0.1 * band[0], "{preset:?}: {band:?}");
+            foliage(&g, 0., h / 4.).0 / foliage(&g, 0., h).0
+        };
+        let mean = [0., 0.3, 0.6, 1.].map(|closeness| {
+            let seeds = 1..=6;
+            seeds.map(|seed| low(seed, closeness)).sum::<f64>() / 6.
+        });
+        eprintln!("{preset:?}: share of the leaves on the lowest quarter {mean:.4?}");
+        assert!(mean.is_sorted_by(|a, b| a >= b), "{preset:?}: {mean:?}");
+        assert!(mean[3] < 0.3 * mean[0], "{preset:?}: {mean:?}");
     }
-    let mut t = traits(Preset::NorwaySpruce);
-    t.crown_clear_frac = 0.;
-    assert_eq!(t.clear_be_mult(1., 30., false, 0.), 1.);
-    t.crown_clear_frac = 0.7;
-    assert!(t.clear_be_mult(12., 30., false, 0.) > 1.5);
+}
+
+/// Side shade makes the leader stronger and keeps the wind off, by as much as
+/// it takes of the sky and by nothing in the open.
+#[test]
+fn a_leader_answers_the_shade_at_its_side_and_not_the_open() {
+    let mc = ModelConstants::default();
+    let t = traits(Preset::ScotsPine);
+    assert_eq!(t.shaded(0., &mc), t);
+    assert_eq!(mc.sheltered(0.).wind_drag_pa, mc.wind_drag_pa);
+    let half = t.shaded(0.5, &mc).apical_control;
+    assert!((half - 0.5 * (t.apical_control + mc.lam_clamp_hi)).abs() < 1e-12);
+    assert_eq!(mc.sheltered(0.5).wind_drag_pa, 0.5 * mc.wind_drag_pa);
+    let mut open = t;
+    open.neighbour_closeness = 0.;
+    assert_eq!(grown(open, 20).last_light().taken_from_stem(5.), 0.);
+    assert!(grown(t, 20).last_light().taken_from_stem(5.) > 0.1);
 }
 
 const DORMANT_PRESETS: [Preset; 11] = [
@@ -250,31 +262,23 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
     let mc = ModelConstants::default();
     let oak = traits(Preset::OregonWhiteOak);
     assert!(oak.apical_relax > 0.0 && oak.apical_relax_height_m > 0.0);
-    assert!(oak.sympodial_order_decay > 0.0 && oak.crown_clear_strength > 0.0);
+    assert!(oak.sympodial_order_decay > 0.0);
     for preset in DORMANT_PRESETS {
         let mut t = traits(preset);
         let expected = match preset {
-            Preset::YoshinoCherry => (6.5, 0.53, 12.),
-            Preset::EuropeanBeech => (10.3, 0., 11.),
-            Preset::JapaneseMaple => (5.7, 0., 8.),
-            Preset::NorwaySpruce => (0., 0., 6.),
-            Preset::ScotsPine => (0., 0.36, 12.),
-            Preset::Laurelin => (0., 0., 12.),
-            Preset::WeepingWillow => (0., 0., 8.),
-            _ => (0., 0., 0.),
+            Preset::YoshinoCherry => (6.5, 0.53),
+            Preset::EuropeanBeech => (10.3, 0.),
+            Preset::JapaneseMaple => (5.7, 0.),
+            Preset::ScotsPine => (0., 0.36),
+            _ => (0., 0.),
         };
         assert_eq!(
-            (
-                t.apical_relax_height_m,
-                t.sympodial_order_decay,
-                t.crown_clear_strength
-            ),
+            (t.apical_relax_height_m, t.sympodial_order_decay),
             expected,
             "{preset:?}"
         );
         t.apical_relax_height_m = 0.;
         t.sympodial_order_decay = 0.;
-        t.crown_clear_strength = 0.;
         t.crown_arrest = 0.;
         // Bit-identical `matured` against height_scale even when apical_relax > 0.
         for h in [3.0, 12.0, 28.0] {
@@ -287,20 +291,6 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
                 legacy_lam.to_bits(),
                 "{preset:?} at h={h}"
             );
-        }
-        // Bit-identical `clear_be_mult` against the legacy 1 + (3 - 1.2*d*ba)*u^2 law.
-        for (z, h, drive) in [(1.0, 16.0, 0.0f32), (2.0, 24.0, 0.7f32)] {
-            let got = t.clear_be_mult(z, h, false, drive);
-            let expected = if t.crown_clear_frac <= 0.0
-                || t.crown_clear_frac * h <= 0.25
-                || z >= t.crown_clear_frac * h
-            {
-                1.0
-            } else {
-                let u = (1.0 - (z.max(0.0) / (t.crown_clear_frac * h))).clamp(0.0, 1.0);
-                1.0 + (3.0 - 1.2 * f64::from(drive) * t.branch_activity()) * u * u
-            };
-            assert_eq!(got.to_bits(), expected.to_bits(), "{preset:?} at z={z}");
         }
     }
     // Pin the four post-fn-384 presets alongside the seven in `PINS`, at their shipped settings.
@@ -465,51 +455,6 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
         assert!(h > prev_h, "decay={decay}: {h} <= {prev_h}");
         prev_h = h;
     }
-
-    // 3a. R3 analytic linearity in crownClearStrength at closely spaced steps.
-    let mut base_r3 = traits(Preset::OregonWhiteOak);
-    base_r3.crown_clear_frac = 0.38;
-    let u: f64 = 1.0 - (2.0 / (0.38 * 16.0));
-    let mut prev_mult: Option<f64> = None;
-    for step in 0..=24 {
-        let strength = f64::from(step) * 0.5;
-        let mut t = base_r3;
-        t.crown_clear_strength = strength;
-        let mult = t.clear_be_mult(2.0, 16.0, false, 0.5);
-        assert_eq!(t.clear_be_mult(2.0, 16.0, true, 0.5), 1.0);
-        assert_eq!(t.clear_be_mult(7.0, 16.0, false, 0.5), 1.0);
-        if let Some(prev) = prev_mult {
-            assert!(
-                ((mult - prev) - 0.5 * u * u).abs() < 1e-12,
-                "strength={strength}"
-            );
-        }
-        prev_mult = Some(mult);
-    }
-
-    // 3b. R3 grown clear-bole fraction rises monotonically with crownClearStrength.
-    let mut prev_cb_frac = 0.0;
-    for strength in [0.0, 4.0, 8.0, 12.0] {
-        let mut t = synthetic_decurrent_oak_family().traits.to_traits();
-        t.crown_clear_strength = strength;
-        let g = grown(t, 80);
-        let h = height(&g);
-        let (cb, _, _) = crown_stats(&g);
-        let frac = cb / h;
-        eprintln!(
-            "R3 strength={strength}: h={h:.2}m cb={cb:.2}m ({:.1}%)",
-            frac * 100.0
-        );
-        assert!(
-            frac >= prev_cb_frac,
-            "strength={strength}: {frac} < {prev_cb_frac}"
-        );
-        prev_cb_frac = frac;
-    }
-    assert!(
-        prev_cb_frac >= 0.20,
-        "expected >= 20% clear bole at strength 12, got {prev_cb_frac}"
-    );
 }
 
 fn synthetic_decurrent_oak_family() -> crate::Family {
@@ -536,7 +481,7 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.sympodial_abort = 0.50;
     f.acrotony_start = 0.52;
     f.twig_radial_scale = 0.0;
-    f.crown_clear_frac = 0.42;
+    f.neighbour_closeness = 0.5;
     f.bud_stock_per_m = 60.0;
     f.bud_decay_rate = 0.025;
     f.fine_shoot_leaf_m2 = 0.045;
@@ -546,7 +491,6 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.apical_relax = 1.0;
     f.apical_relax_height_m = 10.0;
     f.sympodial_order_decay = 0.85;
-    f.crown_clear_strength = 12.0;
     fam
 }
 
@@ -626,7 +570,7 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
     );
 
     let mut no_r3 = t;
-    no_r3.crown_clear_strength = 0.0;
+    no_r3.neighbour_closeness = 0.0;
     let g_r3_1 = grown_seed(no_r3, 80, 1);
     let g_r3_7 = grown_seed(no_r3, 80, 7);
     let cb_r3_1 = crown_stats(&g_r3_1).0 / height(&g_r3_1);

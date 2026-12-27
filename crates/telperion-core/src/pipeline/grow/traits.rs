@@ -80,7 +80,7 @@ impl GrowthTraits {
             bough_upturn: f.bough_upturn,
             upturn_half_m: f.upturn_half_m,
             twig_radial_scale: f.twig_radial_scale,
-            crown_clear_frac: f.crown_clear_frac,
+            neighbour_closeness: f.neighbour_closeness,
             primary_radius_m: f.primary_radius_m,
             secondary_growth: f.secondary_growth,
             cauline_frac: f.cauline_frac,
@@ -99,7 +99,6 @@ impl GrowthTraits {
             apical_relax: f.apical_relax,
             apical_relax_height_m: f.apical_relax_height_m,
             sympodial_order_decay: f.sympodial_order_decay,
-            crown_clear_strength: f.crown_clear_strength,
             opposite_branching: f.opposite_branching,
             basitony: f.basitony,
             basal_stool_spread: f.basal_stool_spread,
@@ -213,6 +212,17 @@ impl Default for ModelConstants {
     }
 }
 
+impl ModelConstants {
+    /// The constants in a year in which what stands around took the share
+    /// `taken` of the sky from the stem: it takes as much of the wind.
+    pub(super) fn sheltered(&self, taken: f64) -> Self {
+        Self {
+            wind_drag_pa: self.wind_drag_pa * (1.0 - taken),
+            ..*self
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Traits {
     pub rho_dry: f64,
@@ -266,7 +276,7 @@ pub struct Traits {
     pub bough_upturn: f64,
     pub upturn_half_m: f64,
     pub twig_radial_scale: f64,
-    pub crown_clear_frac: f64,
+    pub neighbour_closeness: f64,
     pub primary_radius_m: f64,
     pub secondary_growth: f64,
     pub cauline_frac: f64,
@@ -285,7 +295,6 @@ pub struct Traits {
     pub apical_relax: f64,
     pub apical_relax_height_m: f64,
     pub sympodial_order_decay: f64,
-    pub crown_clear_strength: f64,
     pub opposite_branching: f64,
     pub basitony: f64,
     pub basal_stool_spread: f64,
@@ -427,8 +436,7 @@ impl Traits {
         }
         let leaves = self.break_even_c(0.0, r_ls, n_sap);
         let wood = path_sap * self.path_unit_cost(n_sap);
-        // `cost` may be raised by crown clearing or lowered by a credit;
-        // either falls on both parts alike.
+        // `cost` may be lowered by a credit, which falls on both parts alike.
         let own = cost * leaves / (leaves + wood);
         ((earned - own) / (cost - own)).clamp(0.0, 1.0)
     }

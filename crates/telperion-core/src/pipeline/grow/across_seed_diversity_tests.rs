@@ -164,7 +164,7 @@ fn print_n16_diversity_diagnostics() {
             })
             .collect();
         eprintln!(
-            "seed {:2}: drive={:+.3} z_vigor={:+.3} z_apical={:+.3} z_habit={:+.3} z_clear={:+.3}",
+            "seed {:2}: drive={:+.3} z_vigor={:+.3} z_apical={:+.3} z_habit={:+.3} z_stand={:+.3}",
             seed,
             root_drive(seed),
             zs[0],
@@ -373,7 +373,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     lo.lateral_angle_target = -1.5;
     lo.lateral_pitch_hi = -1.5;
     lo.insertion_rad = 0.05;
-    lo.crown_clear_frac = 0.0;
+    lo.neighbour_closeness = 0.0;
 
     let mut hi = base;
     hi.shoot_max_m = 5.0;
@@ -385,7 +385,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     hi.lateral_angle_target = 1.5;
     hi.lateral_pitch_hi = 1.5;
     hi.insertion_rad = 2.5;
-    hi.crown_clear_frac = 0.8;
+    hi.neighbour_closeness = 1.0;
 
     let mut near_lo = base;
     near_lo.shoot_max_m = 0.06;
@@ -397,7 +397,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     near_lo.lateral_angle_target = -1.48;
     near_lo.lateral_pitch_hi = -1.48;
     near_lo.insertion_rad = 0.06;
-    near_lo.crown_clear_frac = 0.01;
+    near_lo.neighbour_closeness = 0.01;
 
     let mut near_hi = base;
     near_hi.shoot_max_m = 4.95;
@@ -409,7 +409,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     near_hi.lateral_angle_target = 1.48;
     near_hi.lateral_pitch_hi = 1.48;
     near_hi.insertion_rad = 2.48;
-    near_hi.crown_clear_frac = 0.79;
+    near_hi.neighbour_closeness = 0.99;
 
     let mut adj_lo = base;
     adj_lo.shoot_max_m = 0.05_f64.next_up();
@@ -421,7 +421,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     adj_lo.lateral_angle_target = (-1.5_f64).next_up();
     adj_lo.lateral_pitch_hi = (-1.5_f64).next_up();
     adj_lo.insertion_rad = 0.05_f64.next_up();
-    adj_lo.crown_clear_frac = 0.0_f64.next_up();
+    adj_lo.neighbour_closeness = 0.0_f64.next_up();
 
     let mut adj_hi = base;
     adj_hi.shoot_max_m = 5.0_f64.next_down();
@@ -433,7 +433,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
     adj_hi.lateral_angle_target = 1.5_f64.next_down();
     adj_hi.lateral_pitch_hi = 1.5_f64.next_down();
     adj_hi.insertion_rad = 2.5_f64.next_down();
-    adj_hi.crown_clear_frac = 0.8_f64.next_down();
+    adj_hi.neighbour_closeness = 1.0_f64.next_down();
 
     for seed in 1u64..=64 {
         // Exact endpoints stay dormant (bit-identical).
@@ -447,7 +447,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
         assert_eq!(t_lo.lateral_angle_target, -1.5);
         assert_eq!(t_lo.lateral_pitch_hi, -1.5);
         assert_eq!(t_lo.insertion_rad, 0.05);
-        assert_eq!(t_lo.crown_clear_frac, 0.0);
+        assert_eq!(t_lo.neighbour_closeness, 0.0);
 
         let t_hi = *GrowthSession::begin(hi, mc, seed).traits();
         assert_eq!(t_hi.shoot_max_m, 5.0);
@@ -459,7 +459,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
         assert_eq!(t_hi.lateral_angle_target, 1.5);
         assert_eq!(t_hi.lateral_pitch_hi, 1.5);
         assert_eq!(t_hi.insertion_rad, 2.5);
-        assert_eq!(t_hi.crown_clear_frac, 0.8);
+        assert_eq!(t_hi.neighbour_closeness, 1.0);
 
         // Near-endpoint and IEEE-754 adjacent interior inputs never overshoot
         // declared catalogue bounds (including seed 26 `0.05_f64.next_up()`).
@@ -516,9 +516,9 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
                 t.insertion_rad
             );
             assert!(
-                (0.0..=0.8).contains(&t.crown_clear_frac),
-                "{label} seed={seed} crown_clear_frac={}",
-                t.crown_clear_frac
+                (0.0..=1.0).contains(&t.neighbour_closeness),
+                "{label} seed={seed} neighbour_closeness={}",
+                t.neighbour_closeness
             );
         }
     }
@@ -527,7 +527,7 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
 #[test]
 fn a_tip_extends_evenly_as_its_heading_crosses_vertical() {
     use super::light::LightField;
-    use super::pass2::run_pass2a_summer_clearing;
+    use super::pass2::run_pass2a_summer;
     use super::sinks::{build_sink_candidates, SinkKind};
 
     let mc = ModelConstants::default();
@@ -558,7 +558,7 @@ fn a_tip_extends_evenly_as_its_heading_crosses_vertical() {
         let hz = (1.0 - hxy * hxy).sqrt();
         arena.segs[lat_idx].heading = [hxy as f32, 0.0, hz as f32];
         let summer =
-            run_pass2a_summer_clearing(&mut arena, &light, 4.0, r_ls, n_sap, 1.0, 0.0, &tr, &mc);
+            run_pass2a_summer(&mut arena, &light, 4.0, r_ls, n_sap, &tr, &mc);
         let g = summer.tip_g(lat_idx, &arena, &tr, &mc);
         let cands = build_sink_candidates(
             &arena, &summer, &n_cap, &shoots, &light, 4.0, r_ls, n_sap, 6, 1.0, 100.0, &tr, &mc,
@@ -963,42 +963,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
         run_whorl_opp1(0.166_666_566_7),
         run_whorl_opp1(0.166_666_766_7),
         "seed=93 yr=3: carried phase jumped across whorl walk while recruited node count stayed constant"
-    );
-}
-
-#[test]
-fn clear_extra_fades_continuously_across_clear_bole_threshold() {
-    use super::light::LightField;
-    use super::pass2::run_pass2a_summer_clearing;
-
-    let mc = ModelConstants::default();
-    let mut tr = Preset::OregonWhiteOak.parameters().traits.to_traits();
-    tr.crown_clear_frac = 0.25;
-    let sess = GrowthSession::begin(tr, mc, 15);
-    let mut arena = sess.arena().clone();
-    let light: LightField = sess.last_light().clone();
-    let r_ls = tr.r_ls(1.0, &mc);
-    let n_sap = tr.n_sap(1, &mc);
-
-    // At z = 0.10 m, sweep `z_clear = crown_clear_frac * h_tree` across 0.25 m with
-    // full `clear_extra = 6.5`: the extra contribution must fade smoothly from 0 with
-    // no discontinuous jump past the base `clear_be_mult` step.
-    let summer =
-        run_pass2a_summer_clearing(&mut arena, &light, 1.0, r_ls, n_sap, 1.0, 6.5, &tr, &mc);
-    let below_extra =
-        summer.clear_mult(0.10, 0.999, false, 0.0, &tr) - tr.clear_be_mult(0.10, 0.999, false, 0.0);
-    let just_above_extra =
-        summer.clear_mult(0.10, 1.001, false, 0.0, &tr) - tr.clear_be_mult(0.10, 1.001, false, 0.0);
-    let mature_extra =
-        summer.clear_mult(0.10, 4.0, false, 0.0, &tr) - tr.clear_be_mult(0.10, 4.0, false, 0.0);
-    assert_eq!(below_extra, 0.0);
-    assert!(
-        just_above_extra < 1e-4,
-        "clear_extra jumped across z_clear=0.25 m: {just_above_extra}"
-    );
-    assert!(
-        mature_extra > 4.0,
-        "clear_extra must remain active at mature heights (got {mature_extra})"
     );
 }
 

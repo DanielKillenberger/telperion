@@ -19,7 +19,7 @@ fn rosemary() -> Family {
     t.apical_control = 0.26;
     t.tropism = 3.;
     t.branch_readiness = 3.2;
-    t.crown_clear_frac = 0.;
+    t.neighbour_closeness = 0.0;
     t.primary_radius_m = 0.0025;
     t.fine_shoot_len_m = 0.042;
     t.fine_shoot_leaf_m2 = 0.012;

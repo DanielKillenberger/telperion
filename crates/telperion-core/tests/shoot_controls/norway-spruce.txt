@@ -124,7 +124,7 @@
 /traits/form/boughUpturn = 0.58
 /traits/form/upturnHalfM = 1.4
 /traits/form/twigRadialScale = 1.0
-/traits/form/crownClearFrac = 0.0
+/traits/form/neighbourCloseness = 0.0
 /traits/form/primaryRadiusM = 0.012
 /traits/form/budStockPerM = 4.0
 /traits/form/budDecayRate = 0.08

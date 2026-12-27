@@ -86,7 +86,7 @@ All under `/traits/form/` unless a group is written. `docs/parameters.md` has ea
 | Height, leader against side limbs | `heightScale` `shootMaxM` `apicalControl` `apicalRelax` |
 | Low or many forks | `sympodialAbort` `sympodialOrderDecay` `apicalControl` `branchReadiness` |
 | How steeply limbs leave and end | `insertionRad` `lateralAngleTarget` `lateralPitchHi` `shootOrthotropy` `boughUpturn` |
-| Clear trunk | `crownClearFrac` `crownClearStrength` |
+| Bare trunk, narrow crown | `neighbourCloseness` |
 | Several stems at the foot | `basitony` `basalStoolSpread` `basalBudRelease` `basalDecumbency` |
 | Straight or winding wood | `wanderRadPerM` (young) `wanderHi` (old) `tropism` |
 | Twigs: number, length, hang | `twigForkProb` `fineShootLenM` `twigReachM` `twigDroopLo` `twigDroopHi` |

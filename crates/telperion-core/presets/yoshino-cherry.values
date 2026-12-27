@@ -42,7 +42,7 @@
 /traits/form/sympodialAbort = 0.25
 /traits/form/phyllotaxisRad = 2.51327412
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.675
+/traits/form/neighbourCloseness = 0.6
 /traits/form/budStockPerM = 60.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.032
@@ -54,7 +54,6 @@
 /traits/form/sympodialOrderDecay = 0.53
 /traits/form/apicalRelaxHeightM = 6.5
 /traits/form/crownArrest = 0.28
-/traits/form/crownClearStrength = 12.0
 
 # The cited rows, and no other physiology row moved: the rest are the default
 # family's, because no measurement of this species was found for them.

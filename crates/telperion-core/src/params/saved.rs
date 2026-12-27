@@ -25,7 +25,11 @@ pub const REVISION: u64 = 1;
 /// and writes the new row. So `/material/plateElongation` will carry over where
 /// the stated bark peels and become 3.44 where it does not, and a tree that
 /// states the new name is taken as written.
-const STEPS: &[(u64, fn(&mut Value))] = &[(1, drop_retired), (1, answer_younger)];
+const STEPS: &[(u64, fn(&mut Value))] = &[
+    (1, drop_retired),
+    (1, answer_younger),
+    (REVISION, stand_in_a_wood),
+];
 
 /// Every parameter gone so far that shaped its tree went before 0.6.0.
 const OLDER: &str = "Trees saved with 0.6.0 or later open; for one from 0.5.0 or earlier see \
@@ -215,6 +219,34 @@ fn drop_retired(tree: &mut Value) {
                 skeleton.remove(name);
             }
         }
+    }
+}
+
+/// A tree once stated how high its trunk was bare and how hard that was
+/// kept, and now how closely it grew among neighbours: it takes the wood that
+/// comes nearest to its trunk. A value out of the old rows' range stays, and
+/// `open` refuses it by name.
+fn stand_in_a_wood(tree: &mut Value) {
+    const BARE: &str = "/traits/form/crownClearFrac";
+    const STRENGTH: &str = "/traits/form/crownClearStrength";
+    let (Some(bare), strength) = (number(tree, BARE), tree.pointer(STRENGTH)) else {
+        return;
+    };
+    // A tree from before the strength had none.
+    let strength = strength.map_or(Some(0.0), Value::as_f64);
+    let Some(strength) = strength.filter(|s| (0.0..=12.0).contains(s)) else {
+        return;
+    };
+    if !(0.0..=0.8).contains(&bare) {
+        return;
+    }
+    if let Some(form) = group(tree, "/traits/form") {
+        form.remove("crownClearFrac");
+        form.remove("crownClearStrength");
+    }
+    if tree.pointer("/traits/form/neighbourCloseness").is_none() {
+        let closeness = older::closeness(bare, strength);
+        answer(tree, "/traits/form/neighbourCloseness", closeness);
     }
 }
 

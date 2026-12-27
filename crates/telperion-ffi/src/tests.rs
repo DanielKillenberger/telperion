@@ -41,7 +41,7 @@ fn abi_version_presets_and_463_float_blend_roundtrip() {
         assert_ne!(oak, blended);
 
         // Exact f32 endpoint rounding regression: 0.8_f64 as f32 widens to 0.800000011920929_f64
-        // (e.g. Scots pine's crownClearFrac = 0.8) and must round-trip cleanly, while 0.81 is refused.
+        // (a top angle at its bound) and must round-trip cleanly, while a value past it is refused.
         let clear_idx = telperion_core::catalogue::entries()
             .position(|e| e.path().ends_with("/crownClearFrac"))
             .expect("crownClearFrac catalogue entry");
@@ -1607,8 +1607,8 @@ fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
         (r#"{"age": -1}"#, "age = -1"),
         (r#"{"bloom": {"petalNotch": 40}}"#, "bloom petal notch"),
         (
-            r#"{"traits": {"form": {"crownClearFrac": 0.81}}}"#,
-            "crownClearFrac = 0.81",
+            r#"{"traits": {"form": {"neighbourCloseness": 1.01}}}"#,
+            "neighbourCloseness = 1.01",
         ),
         (
             r#"{"family": {"age": 12}, "canopy": {"scatter": 1}}"#,

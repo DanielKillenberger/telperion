@@ -23,7 +23,7 @@ fn check_scaffolds(strength: f64, focus: f64, basitony: f64) {
         form.height_scale = 18.;
         form.basitony = basitony;
         form.apical_relax_height_m = 4.5;
-        form.crown_clear_frac = 0.30;
+        form.neighbour_closeness = 0.30;
         form.lateral_angle_target = 0.85;
         form.apical_control = 0.49;
         form.shoot_max_m = 0.85;

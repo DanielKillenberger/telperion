@@ -34,7 +34,7 @@ fn common_hazel(seed: u32, basitony: f64) -> Family {
     f.traits.form.apical_control = 0.34;
     f.traits.form.branch_readiness = 3.2;
     f.traits.form.sympodial_abort = 0.25;
-    f.traits.form.crown_clear_frac = 0.0;
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.lateral_planarity = 0.15;
     f.traits.form.basitony = basitony;
     f

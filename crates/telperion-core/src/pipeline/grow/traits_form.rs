@@ -123,9 +123,9 @@ crate::catalogue::rows! {
             wire: 342, check: value(Site::Traits, 22, "twigRadialScale"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Lower-bole self-pruning clear-trunk share of tree height.
-        pub crown_clear_frac: f64 = "crownClearFrac" "-" Bounds::closed(0.0, 0.8) => [Grow] {
-            wire: 343, check: value(Site::Traits, 23, "crownClearFrac"), growth: Growth::Same,
+        /// How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
+        pub neighbour_closeness: f64 = "neighbourCloseness" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 466, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
@@ -224,12 +224,6 @@ crate::catalogue::rows! {
             wire: 389, check: value(Site::Traits, 41, "sympodialOrderDecay"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.
-        #[cfg_attr(feature = "json", serde(default))]
-        pub crown_clear_strength: f64 = "crownClearStrength" "-" Bounds::closed(0.0, 12.0) => [Grow] {
-            wire: 390, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
-            blend: Blend::Linear, dial: TRAIT,
-        },
         /// Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub opposite_branching: f64 = "oppositeBranching" "share" Bounds::closed(0.0, 1.0) => [Grow] {
@@ -302,7 +296,7 @@ impl Default for FormTraits {
             bough_upturn: 0.0,
             upturn_half_m: 1.0,
             twig_radial_scale: 0.0,
-            crown_clear_frac: 0.21,
+            neighbour_closeness: 0.4,
             primary_radius_m: 0.006,
             secondary_growth: 1.0,
             cauline_frac: 1.0,
@@ -321,7 +315,6 @@ impl Default for FormTraits {
             apical_relax: 0.0,
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,
-            crown_clear_strength: 0.0,
             opposite_branching: 0.0,
             basitony: 0.0,
             basal_stool_spread: 0.0,
