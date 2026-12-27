@@ -948,3 +948,6 @@ pub(crate) fn layout_roots_on_ground(
 #[cfg(test)]
 #[path = "roots_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "geometry", feature = "json"))]
+mod plate_tests;
