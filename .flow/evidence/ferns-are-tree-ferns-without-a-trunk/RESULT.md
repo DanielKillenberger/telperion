@@ -45,7 +45,13 @@ The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on 
 
 ## The card's tests
 
-`gate.py --device` on `5af46d2ff`: 661 passed, 13 failed. The same 13 fail on the base `490291c00` in a checkout of its own, on this Mac, so this change breaks none of them; their cause is not looked for here. They are `exfoliation_reaches…`, `thin_stem_peeling…`, `cambial_maturity…`, `a_frame_of_samples…`, `signed_coverage…`, `grazing_trunks…`, `bark_distance`'s `resolved_scales…`, `the_eye_and_the_stamens…`, `the_mask_shows_the_flowers…`, `shadow_blocks_transmission…`, `eight_unique_mixed_trees…` and the two `far_cover` trees.
+`gate.py --device` is red on this Mac, on `69ec77c21` with 662 passed and 15 failed. The base `490291c00`, in a checkout of its own:
+
+- **13 of the 15 fail there too.** Twelve are `exfoliation_reaches…`, `thin_stem_peeling…`, `cambial_maturity…`, `a_frame_of_samples…`, `signed_coverage…`, `grazing_trunks…`, `bark_distance`'s `resolved_scales…`, `the_eye_and_the_stamens…`, `the_mask_shows_the_flowers…`, `shadow_blocks_transmission…` and the two `a_far_…` trees. The thirteenth, `a_birch_whose_detail…`, reads the same 1.0518 against 1.05 on both; the run on `5af46d2ff` had cut it off at 120 s.
+- **Two failed once and pass alone, 3 of 3 here and 5 of 5 on the base:** `a_pair_shares_light…` and `a_fork_socket_occludes…`. Each compares two drawings of one picture byte for byte, and other parts ran beside it. Their failure was not seen on the base.
+- `eight_unique_mixed_trees…` comes and goes on both: it passed in this run and failed in the one on `5af46d2ff`.
+
+Why this Mac fails them is not looked for here.
 
 ## Gaps left
 
