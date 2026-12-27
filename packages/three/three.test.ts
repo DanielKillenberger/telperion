@@ -159,6 +159,17 @@ it("numbers the blades of a placement by the vertices they share", () => {
   expect(Array.from({ length: 7 }, (_, v) => along[3 * v + 2])).toEqual([0, 0, 0, 0, 1, 1, 1]);
 });
 
+it("starts each tree's bark where its seed puts it", () => {
+  const willow = PRESETS.find(p => p.id === "weeping-willow")!;
+  const [one, two, again] = [1, 2, 1].map(seed => {
+    const { diagnostics } = engine.build({ ...willow, skeleton: { ...willow.skeleton, seed }, age: 3 }, { surface: true });
+    engine.release();
+    return diagnostics.barkPlace;
+  });
+  expect(again).toEqual(one);
+  expect(two).not.toEqual(one);
+});
+
 describe("buildThreeTree refuses what it cannot draw", () => {
   const family = PRESETS[0] as Family;
   const chunk = () => ({

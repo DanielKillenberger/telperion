@@ -10,6 +10,8 @@ A pull request that passed `scripts/gate.py` does not fail on GitHub for a check
 
 No product behaviour, budget or accepted value changes.
 
+> **R1 to R4 withdrawn, 27 Dec 2026:** GitHub's green Tests run is now what a pull request rests on (owner), so the local gate need not repeat these two checks. R5 to R9 stand.
+
 ## Acceptance Criteria
 
 - **R1:** The gate runs `tests.yml`'s C++ harness commands (build `telperion-ffi`, compile `ffi_smoke.cpp`, run it) when the commit can affect them, decided by the same keys and receipts as its other suites.

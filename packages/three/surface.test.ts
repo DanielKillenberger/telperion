@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PRESETS, TreeEngine } from "telperion";
+import { ShaderLib, type Material, type Mesh, type Vector2, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { PRESETS, TreeEngine, type Diagnostics } from "telperion";
 import { bare, dress } from "./surface";
+import { buildThreeTree } from "./three";
 
 /* The maps from the engine and their life as shared textures, with a worker
  * that answers on this thread. The real one runs in three-light.mjs. */
@@ -66,4 +68,19 @@ it("says why the maps could not be baked and asks again for the next tree", asyn
   await again.ready;
   expect(asked).toHaveLength(2);
   again.dispose();
+});
+
+it("starts the bark of a tree at its own place, and of one stored without a place where it did", async () => {
+  const engine = await TreeEngine.create(), oak = { ...PRESETS.find(p => p.id === "oregon-white-oak")!, age: 3 };
+  const output = engine.build(oak, { surface: true }), { barkPlace, ...stored } = output.diagnostics;
+  engine.dispose();
+  const start = (diagnostics: Diagnostics) => {
+    const tree = buildThreeTree({ ...output, diagnostics }, oak), { vertexShader, fragmentShader } = ShaderLib.physical;
+    const shader = { vertexShader, fragmentShader, uniforms: {} as Record<string, { value: Vector2 }> };
+    ((tree.children[0] as Mesh).material as Material).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    tree.dispose();
+    return shader.uniforms.barkPlace.value.toArray();
+  };
+  expect(start(output.diagnostics)).toEqual(barkPlace);
+  expect(start(stored as Diagnostics)).toEqual([0, 0]);
 });

@@ -981,6 +981,19 @@ pub fn bark_relief_cpu(radius: f32, ridge: f32) -> f32 {
         * (0.67 + 0.33 * smoothstep(2.5, 20.0, ratio))
 }
 
+/// `bark_bend` of `material_math.wgsl`.
+fn bark_bend_cpu([ax, ay, bx, by]: [f32; 4]) -> [f32; 4] {
+    let k = 8.377_58;
+    let bent = |s: f32, z: f32, o: f32| {
+        [
+            s + 0.02 * (k * (z + 0.31 * s) + o).sin(),
+            z - 0.015 * (k * (s - 0.41 * z) + o).sin(),
+        ]
+    };
+    let ([ax, ay], [bx, by]) = (bent(ax, ay, 0.3), bent(bx, by, 2.1));
+    [ax, ay, bx, by]
+}
+
 /// CPU parity mirror of `material_math.wgsl::bark_coords_collar`.
 #[inline]
 pub fn bark_coords_collar_cpu(
@@ -1003,12 +1016,12 @@ pub fn bark_coords_collar_cpu(
     let around_y = arc_y / tile[0] + 0.114 * drift + macro_wx;
     let run = along / tile[1] + 0.19 * drift + macro_wy;
     let skew = 0.32 * (0.36 / tile[0]);
-    let mut uv = [
+    let mut uv = bark_bend_cpu([
         around_x,
         run + skew * arc_y,
         around_y + 0.37,
         run - skew * arc_x + 0.57,
-    ];
+    ]);
     let warp = clamp01(flow) * smoothstep(0.035, 0.12, radius);
     if warp > 0.001 {
         let phase_a = arc_x * 3.4 - arc_y * 2.6 + along * 1.9;

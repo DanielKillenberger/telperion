@@ -75,6 +75,10 @@ export interface Diagnostics {
   surfaceChunks: number;
   /** The longest way along the wood from its foot, in metres. */
   surfaceAlong: number;
+  /** Where the tree's bark starts on its species' map, by its seed: a share of
+   * a turn round the wood and metres along it, to be added to what `barkChart`
+   * says, so that the trees of a species carry their marks apart. */
+  barkPlace: [turn: number, rise: number];
   /** What the bark's and the leaf's maps are baked from (`TreeOutput.maps`). */
   maps: MapInputs;
   /** The box every packed leaf position is quantised against. */

@@ -32,6 +32,20 @@ fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
     );
 }
 
+// The turn and the metres one lane of a forest tree's row carries
+// (`FarWindState::new`).
+fn bark_place(word: f32) -> vec2f {
+    let turn = floor(word / 4096.0);
+    return vec2f(turn / 4096.0, (word - 4096.0 * turn) / 512.0);
+}
+
+// A tree's own place on its species' bark (`inputs::bark_place`): the turn
+// round the wood and the metres along it that its seed adds.
+fn bark_placed(charts: BarkCharts, place: vec2f) -> BarkCharts {
+    let own = vec3f(place.y, 6.28318530718 * place.x, 0.0);
+    return BarkCharts(charts.child + own, charts.parent + own, charts.share);
+}
+
 // The share a normal's component carries (`pack_low`).
 fn unpack_low(word: f32) -> f32 {
     return f32(bitcast<u32>(word) & 127u) * (1.0 / 127.0);
