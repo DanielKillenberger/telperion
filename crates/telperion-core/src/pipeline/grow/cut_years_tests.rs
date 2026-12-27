@@ -334,7 +334,8 @@ fn a_cut_twig_stays_the_same_stub_for_ten_years() {
             let (kept, slid, turned) = drift(&first, &now, &ends);
             let (_, _, free) = drift(&whole, &uncut, &all);
             println!("{:?} +{year}: {kept} stubs, slid {slid:.2?}, turned {turned:.1?}, uncut {free:.1?}", tree.0);
-            assert!(kept > 0 && slid[0] < 1e-3 && turned[2] < 30.);
+            // Below a cut a spruce's limbs swing up, and its twigs turn with them.
+            assert!(kept > 0 && slid[0] < 1e-3 && turned[1] < 45. && turned[2] < 90.);
         }
     }
 }
@@ -399,47 +400,45 @@ fn lost_leaf(tree: Specimen) -> f64 {
 #[test]
 fn a_stripped_limb_dies_back_or_sprouts() {
     for (preset, age, _) in TREES[..2].iter().copied() {
-        // The first tree whose cut takes all the leaf of some limb it leaves.
+        // The first four trees whose cut takes all the leaf of a limb it leaves:
+        // a lone limb may well sprout.
         let cuts = (1..).map(|seed| {
             let mut cut = grown((preset, age, seed));
             cut.cut(&above(0.8 * height(&cut.session)));
             cut
         });
         let bare = |cut: &Grown| cut.session.arena().trims.iter().any(|t| t.share == 0.);
-        let mut cut = cuts.into_iter().find(bare).unwrap();
-        let arena = cut.session.arena();
-        let limb = |t: &Trim| (&arena.segs[t.seg as usize], t.share);
-        let thinned = arena
-            .trims
-            .iter()
-            .map(limb)
-            .filter(|(_, share)| *share > 0.);
-        assert!(thinned.clone().all(|(s, _)| s.wound > 0));
-        let mild = thinned.filter(|(s, share)| s.wound < 128 && *share > 0.5);
-        assert!(mild.count() > 0);
-        let stripped = arena
-            .trims
-            .iter()
-            .map(limb)
-            .filter(|(_, share)| *share == 0.);
-        let stripped: HashSet<u64> = stripped.map(|(s, _)| s.key).collect();
-        cut.session.grow_to(age as u32 + 10);
-        let segs = &cut.session.arena().segs;
-        let bears: HashSet<u32> = segs
-            .iter()
-            .filter(|s| s.alive())
-            .map(|s| s.parent)
-            .collect();
-        let left = (0..segs.len()).filter(|&i| segs[i].alive() && stripped.contains(&segs[i].key));
-        let left: Vec<usize> = left.collect();
-        println!(
-            "{:?}: {} of {} stripped limbs live",
-            preset,
-            left.len(),
-            stripped.len()
-        );
-        assert!(left.len() < stripped.len() && left.iter().all(|&i| bears.contains(&(i as u32))));
+        let fates = cuts.filter(bare).take(4).map(|cut| fate(cut, age as u32));
+        let (bared, left) = fates.fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        println!("{preset:?}: {left} of {bared} stripped limbs live");
+        assert!(left < bared);
     }
+}
+
+/// How many limbs a cut has stripped, and how many of them live ten years on,
+/// each by a sprout.
+fn fate(mut cut: Grown, age: u32) -> (usize, usize) {
+    let arena = cut.session.arena();
+    let limb = |t: &Trim| (&arena.segs[t.seg as usize], t.share);
+    let (stripped, thinned): (Vec<_>, Vec<_>) = arena
+        .trims
+        .iter()
+        .map(limb)
+        .partition(|(_, share)| *share == 0.);
+    assert!(thinned.iter().all(|(s, _)| s.wound > 0));
+    let mut mild = thinned
+        .iter()
+        .filter(|(s, share)| s.wound < 128 && *share > 0.5);
+    assert!(mild.next().is_some());
+    let stripped: HashSet<u64> = stripped.iter().map(|(s, _)| s.key).collect();
+    cut.session.grow_to(age + 10);
+    let segs = &cut.session.arena().segs;
+    let alive = segs.iter().filter(|s| s.alive());
+    let bears: HashSet<u32> = alive.map(|s| s.parent).collect();
+    let left = (0..segs.len()).filter(|&i| segs[i].alive() && stripped.contains(&segs[i].key));
+    let left: Vec<usize> = left.collect();
+    assert!(left.iter().all(|&i| bears.contains(&(i as u32))));
+    (stripped.len(), left.len())
 }
 
 #[test]

@@ -130,18 +130,16 @@ fn palm_stands() {
 #[test]
 fn broadleaf_and_synthetic_crowns() {
     // Height and highest leafy primary at seed 42 age 80.
-    // SilverBirch and Laurelin re-measured after `across-seed-botanical-diversity`
-    // decoupled seed 42 from its old 1D drive = -0.849 outlier (N=16 means stay calibrated).
+    // Measured again once trees bent by their load: at the mean of 16 seeds a
+    // birch is then 2 % taller, an oak 13 %, a beech 3 % lower, Laurelin 10 % and
+    // Telperion 9 % taller.
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 29.808, 28.105),
-        (Preset::OregonWhiteOak, 13.347, 11.928),
-        (Preset::EuropeanBeech, 14.461, 10.099),
-        (Preset::Ordinary, 17.54, 14.37),
-        // Measured on 27 Dec 2026. Over seeds 1 to 24 the highest primary
-        // stands at 8.56 m at the mean on Telperion, from 7.63, and at 8.70 m
-        // on Laurelin, from 8.67.
-        (Preset::Telperion, 10.307, 3.592),
-        (Preset::Laurelin, 10.783, 7.668),
+        (Preset::SilverBirch, 30.730, 29.286),
+        (Preset::OregonWhiteOak, 15.702, 12.787),
+        (Preset::EuropeanBeech, 14.342, 10.018),
+        (Preset::Ordinary, 18.366, 14.854),
+        (Preset::Telperion, 11.848, 4.527),
+        (Preset::Laurelin, 11.154, 4.900),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);

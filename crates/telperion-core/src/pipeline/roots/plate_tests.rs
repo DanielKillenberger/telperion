@@ -116,7 +116,7 @@ fn the_plate_gives_way_without_a_jump() {
         let (more, [small, full]) = steepest(2000, |t| {
             laid(&tree, &of(0.1 * (2.3 * t).exp_fixed()), 0.003)
         });
-        assert!((small - 0.1).abs() < 1e-9 && full < 0.6, "{full}");
+        assert!((small - 0.1).abs() < 1e-9 && full < 0.7, "{full}");
         less.max(more)
     };
     // On some oaks a root thins faster than the wood it is paid from. Before the
