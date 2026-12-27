@@ -124,13 +124,6 @@ struct CloseUp {
     shown: Shown,
 }
 
-impl CloseUp {
-    /// The window as a screen of its own.
-    fn window(&self) -> ([u32; 2], f64) {
-        ([self.side; 2], 1.0)
-    }
-}
-
 impl Subject {
     fn grown(preset: Preset, age: f64) -> Option<Self> {
         let mut family = preset.parameters();

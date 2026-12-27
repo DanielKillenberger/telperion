@@ -86,7 +86,10 @@ impl Facing {
             sum += of(*lean) * (to - from);
             from = *to;
         }
-        sum / from
+        match from > 0.0 {
+            true => sum / from,
+            false => 0.0,
+        }
     }
 }
 
@@ -95,7 +98,8 @@ impl Facing {
 /// its needles do between them. None for a leaf whose coarsest mesh is made of
 /// its finest one's corners, which keep their own.
 pub fn blade_normals(element: &Element) -> Vec<(u32, Vec3)> {
-    let Some(coarsest) = element.levels.first() else {
+    let drawn = element.levels.first().filter(|l| !l.indices.is_empty());
+    let Some(coarsest) = drawn else {
         return Vec::new();
     };
     let mesh = Mesh::of(element, coarsest, false);

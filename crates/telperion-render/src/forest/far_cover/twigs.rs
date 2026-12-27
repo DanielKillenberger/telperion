@@ -30,7 +30,10 @@ fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
     for heights in HEIGHTS {
         let distance = heights * subject.tall();
         let close = subject.close_up(scene, distance);
-        let (empty, full) = subject.bounds_on(scene, distance, close.window());
+        let [empty, full] = subject
+            .views(scene, distance, (SCREEN, 1.0))
+            .map(|view| view.middle(SCREEN, close.side));
+        let full = Shown::of(&empty, &full);
         // The cover and the colour, over the truth's cover and brightest colour.
         let truth = &close.shown;
         let brightest = truth.colour.into_iter().fold(0.0, f64::max);
@@ -41,7 +44,7 @@ fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
         let [meant, near] = [truth, &full].map(look);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let seen = drawn_on(&mut forest, subject.tall(), distance, close.window());
+            let seen = drawn(&mut forest, subject.tall(), distance).middle(SCREEN, close.side);
             let seen = look(&Shown::of(&empty, &seen));
             let off = [0, 1, 2, 3].map(|i| {
                 let most = meant[i].max(near[i]);

@@ -3,6 +3,7 @@
 //! does with `levels.rs`' leaves. The gathering is the steps' own: in each box
 //! the longest twig stays where it is and takes the width of all of them.
 use super::{
+    boxes::deep,
     cover::{Cover, PASSING, QUICK},
     solved,
     wood::{cover_runs, Gather, Sticks, Stretch},
@@ -90,29 +91,39 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
             tips: true,
         };
         let most = size * THIN;
-        let sticks = Sticks::gathered(&twigs, gather, most);
-        let drawn = |wide: f64| {
-            sticks.wide(1.0).map(move |s| TwigStick {
-                half: widened(s.half, wide, most),
-                ..s
-            })
-        };
-        wide = solved(whole, &under, wide, &|wide, cover| {
-            drawn(wide).for_each(|s| cover.stroke(s.ends[0], s.ends[1], [s.half; 2]));
-        });
-        TwigLevel {
-            size,
-            behind: size * leafy,
-            sticks: drawn(wide).collect(),
+        let mut thin = most;
+        loop {
+            let sticks = Sticks::gathered(&twigs, gather, thin);
+            let drawn = |wide: f64| sticks.wide(1.0).map(move |s| widened(s, wide, most));
+            let found = solved(whole, &under, wide, &|wide, cover| {
+                drawn(wide).for_each(|s| cover.stroke(s.ends[0], s.ends[1], [s.half; 2]));
+            });
+            // Were a stick for many twigs held back by the limit, its box
+            // would hide too little: more of them are kept.
+            if most / found >= thin {
+                wide = found;
+                break TwigLevel {
+                    size,
+                    behind: size * leafy,
+                    sticks: drawn(found).collect(),
+                };
+            }
+            let half = thin / 2.0;
+            thin = half.max(most / found);
         }
     };
     (0..LEVELS).map(level).collect()
 }
 
-/// `half` a width, `wide` times as much but no more than `most`. One that is
-/// more by itself, as a twig alone in its box may be, stays as it is.
-fn widened(half: f64, wide: f64, most: f64) -> f64 {
-    (half * wide).min(most.max(half))
+/// `stick` drawn `wide` times as wide but with no more than `most` for half its
+/// width, or twice that deep in shade, as its box is. One that has more by
+/// itself, as a twig alone in its box may, stays as it is.
+fn widened(stick: TwigStick, wide: f64, most: f64) -> TwigStick {
+    let most = most * deep(std::iter::once(stick.sky));
+    TwigStick {
+        half: (stick.half * wide).min(most.max(stick.half)),
+        ..stick
+    }
 }
 
 /// The area of all leaves of `foliage`, one side of each, in square metres. A
@@ -128,7 +139,11 @@ pub fn leaf_area(foliage: &Foliage) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{mesh, presets::Preset};
+    use crate::{
+        mesh,
+        presets::Preset,
+        surface::{CurvePoint, CurveRun},
+    };
 
     const UNDER: f64 = 0.014;
 
@@ -167,10 +182,66 @@ mod tests {
 
     #[test]
     fn a_twig_alone_in_its_box_is_widened_to_the_limit_or_not_at_all() {
+        let half = |half: f64, wide: f64, sky: f64| {
+            let stick = TwigStick {
+                ends: [Vec3::ZERO, Vec3::Y],
+                half,
+                radius: half,
+                sky,
+                run: 0,
+            };
+            widened(stick, wide, 0.0104).half
+        };
         let near = |a: f64, b: f64| (a - b).abs() < 1e-12;
-        assert!(near(widened(0.010, 1.5, 0.0104), 0.0104));
-        assert!(near(widened(0.012, 1.5, 0.0104), 0.012));
-        assert!(near(widened(0.012, 0.5, 0.0104), 0.006));
+        assert!(near(half(0.010, 1.5, 1.0), 0.0104));
+        assert!(near(half(0.012, 1.5, 1.0), 0.012));
+        assert!(near(half(0.012, 0.5, 1.0), 0.006));
+        assert!(near(half(0.010, 1.5, 0.125), 0.015), "in shade");
+    }
+
+    /// Pairs of twigs side by side, each pair in a box of its own and as one
+    /// stick just within the limit, among stubs that ask for wider sticks.
+    #[test]
+    fn twigs_that_one_at_the_limit_cannot_stand_for_are_kept() {
+        let mut curve = Curve::default();
+        let mut stand = |x: f64, foot: f64, tall: f64, radius: f64| {
+            let first = curve.points.len() as u32;
+            curve.points.extend([foot, foot + tall].map(|y| CurvePoint {
+                centre: Vec3::new(x, y, 0.0),
+                radius,
+                along: y,
+                normal: Vec3::X,
+                binormal: Vec3::Z,
+                sky_visibility: 1.0,
+            }));
+            curve.runs.push(CurveRun {
+                first,
+                count: 2,
+                trunk: first == 0,
+                aerial: false,
+                root: false,
+                cut: false,
+                parent: 0,
+                section: None,
+                largest_radius: radius,
+            });
+        };
+        // Four metres of trunk, so boxes of an eighth of a metre.
+        stand(0.0, 0.0, 4.0, 0.03);
+        for k in 0..12 {
+            let (foot, aside) = (0.2 + 0.3 * f64::from(k), 0.007 * f64::from(k));
+            for x in [0.4, 0.44] {
+                stand(x + aside, foot, 0.06, 0.005);
+            }
+            for x in [0.4, 0.7, 1.0, 1.3] {
+                for stub in [0.0, 0.02, 0.04] {
+                    stand(-x - aside - stub, foot, 0.03, 0.005);
+                }
+            }
+        }
+        let finest = &twig_levels(&curve, UNDER, 1.0, false)[0];
+        let long = |s: &&TwigStick| s.ends[0].distance(s.ends[1]) > 0.05;
+        assert_eq!(finest.sticks.iter().filter(long).count(), 24);
     }
 
     #[test]
@@ -200,7 +271,7 @@ mod tests {
         {
             let run = &curve.runs[stick.run as usize];
             assert!(run.largest_radius < UNDER);
-            let foot = |p: &crate::surface::CurvePoint| p.centre == stick.ends[0];
+            let foot = |p: &CurvePoint| p.centre == stick.ends[0];
             assert!(curve.run_points(run).iter().any(foot));
             assert!(stick.half >= 0.0 && stick.radius < UNDER);
         }
