@@ -41,6 +41,8 @@ struct FTelperionDraftSettings
     bool bStaticWood = true;
     bool bCoarseWood = true;
     bool bShadowPieces = false;
+    /** Rays cast the shadows, so the wood they meet has to be the wood that is drawn. A year grown before a switch still fits. */
+    bool bRayTracedShadows = false;
     bool bCpuPose = false;
     /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
     const UStaticMesh* OwnLeafMesh = nullptr;

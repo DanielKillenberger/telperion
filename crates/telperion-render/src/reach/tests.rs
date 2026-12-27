@@ -15,7 +15,7 @@ fn a_module_carries_what_its_stages_call_and_no_more() {
         crate::shader_tests::check(name, &cut).unwrap();
         let [whole, module] = [&source, &cut].map(|s| naga::front::wgsl::parse_str(s).unwrap());
         assert_eq!(entries(&whole), entries(&module), "{name}");
-        assert!(cut.len() < source.len(), "{name} kept every comment");
+        assert!(!cut.contains("//"), "{name} kept a comment");
         for (_, function) in module.functions.iter() {
             let called = function.name.as_deref().unwrap();
             let uses = cut
