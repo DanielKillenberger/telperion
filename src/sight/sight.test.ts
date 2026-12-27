@@ -42,6 +42,18 @@ describe("the answer against true rays", () => {
     expect(createSight(cherry).visible(eye, crown, 0.4)).toBeLessThan(createSight({ ...cherry, organ: undefined }).visible(eye, crown, 0.4));
     holds(cherry, 0.9, 0.07);
   });
+  // Over five other seeds and 0.6 m, read along the middle line alone as before
+  // 27 Dec 2026, a halved birch gave 0.106 and 89 %, an oak 0.117 and 91 %; now
+  // 0.056 and 95 %, 0.064 and 95 %.
+  it.each([["silver-birch", 0.88], ["oregon-white-oak", 0.9]])("holds for a ball wider than a small %s's cells", (id, agree) => {
+    const half = at(0.5, 0.5, 0.5), all = [1, 2, 3].map(seed => {
+      const tree = grow(id, undefined, seed), placed = new PlacedSight(createSight(tree), undefined, undefined, 0.5);
+      return score(truth(tree, leaf, { lines: 300, rays: 96, radius: 0.6, scale: half }), (eye, target, radius) => placed.visible(eye, target, radius), 0.6);
+    });
+    const mean = (of: "agree" | "error") => all.reduce((sum, one) => sum + one[of], 0) / all.length;
+    expect(mean("error")).toBeLessThanOrEqual(0.085);
+    expect(mean("agree")).toBeGreaterThanOrEqual(agree);
+  });
   it("counts no flower at the stalk a cluster hangs from", () => {
     const family = structuredClone(presetById("yoshino-cherry"));
     Object.assign(family, { age: 8 });
@@ -190,13 +202,30 @@ describe("placed trees", () => {
       for (const other of seen) expect(other).toBeCloseTo(seen[0], 4);
     });
   });
+  it("read a limb grown in many steps as the one straight limb it is", () => {
+    const limb = (ys: number[], bend = 0): Sight => createSight({
+      foliage: { ...birch.foliage!, leaves: new Uint32Array(0) },
+      structure: {
+        ...birch.structure!,
+        values: Float64Array.from(ys.flatMap((y, i) => [i % 2 ? bend : 0, y, 0, 0.3 - 0.02 * y, 0.3 - 0.02 * (ys[i - 1] ?? y), 0])),
+        topology: Uint32Array.from(ys.flatMap((_, i) => [i ? i - 1 : 0xffffffff, 0, 0])),
+      },
+    });
+    const whole = limb([0, 8]), steps = limb([0, 1, 2.5, 3, 4.4, 6, 7, 8]), crooked = limb([0, 1, 2, 3, 4, 5, 6, 7, 8], 0.4);
+    for (const y of [0.5, 2.7, 5, 7.9, 8.3]) for (const x of [0, 0.3, 0.6]) {
+      const ask = (sight: Sight) => sight.visible(at(x, y, -6), at(x, y, 6), 0.5);
+      expect(ask(steps)).toBeCloseTo(ask(whole), 9);
+    }
+    expect(steps.bounds).toEqual(whole.bounds);
+    // A bend is not cut off: the line past the straight limb meets the crook.
+    expect(whole.visible(at(0.55, 3, -6), at(0.55, 3, 6), 0.05)).toBe(1);
+    expect(crooked.visible(at(0.55, 3, -6), at(0.55, 3, 6), 0.05)).toBeLessThan(0.5);
+  });
   // The mean of five birches, the preset's own seed first: one tree on a few
-  // lines misses these bars by chance (of 25, 15 did). Measured on 26 Dec 2026:
-  // 0.113 at half the height, where the unscaled trees miss the same lines by
-  // 0.110 (docs/sight.md says why), and 0.043 at twice, where they miss by
-  // 0.041. A stretched ball taken for a round one misses by 0.126 at half, and
-  // no worse at twice: there the test beside one limb tells them apart.
-  it.each([[0.5, 40, 0.12, 0.007], [2, 100, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, lines, error, worse) => {
+  // lines misses these bars by chance. Measured on 27 Dec 2026: 0.056 at half
+  // the height, where the unscaled trees miss the same lines by 0.064, and
+  // 0.038 at twice, where they miss by 0.041.
+  it.each([[0.5, 40, 0.07, 0.007], [2, 100, 0.042, 0.003]])("hide a ball as true rays say at %s times the height", (y, lines, error, worse) => {
     const birches = [birch, ...[1, 2, 3, 4].map(seed => grow("silver-birch", undefined, seed))];
     const got = birches.map(tree => stretched(entry, tree, leaf, y, 0.6, { lines, rays: 192 }));
     const mean = (of: "scaled" | "unscaled") => got.reduce((sum, one) => sum + one[of].error, 0) / got.length;
