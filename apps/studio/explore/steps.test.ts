@@ -116,6 +116,7 @@ describe("a walk's address", () => {
     const shaped = { ...mine, family: near(mine, [], 2).family }, on = standing(null, shaped);
     expect(on.key).toMatch(/^r_/);
     expect(on.params.library).toBeUndefined();
+    expect(on.params.from).toBe(mine.library);
     expect(text(on.params)).toBe(text(shaped));
     expect(tagsFor(["Found-In-Explorer", "found-in-explorer", "Crooked"], shaped)).toEqual(["Crooked"]);
     // Shaped until it is a known tree again, it is that tree.

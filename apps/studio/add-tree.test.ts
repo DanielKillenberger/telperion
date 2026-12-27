@@ -7,7 +7,10 @@ import { data } from "../../tests/fixtures/library-env";
 import { claim, maker, origin, remember, trouble, unchanged } from "./add-tree";
 import { transfer } from "./Explorer";
 import { publish, Refused } from "./publish";
-import { entryOf } from "./trees";
+import { asFound } from "./explore/finds";
+import { fromKept } from "./explore/kept";
+import { far, near } from "./explore/steps";
+import { entryOf, recipe } from "./trees";
 import { blend, spaceOf } from "./tree-space";
 
 // The core blends, in the renderer's module.
@@ -77,6 +80,12 @@ describe("adding a tree", () => {
     expect(origin({ ...beech, library: { ...library, licence: "CC BY 4.0" } }, null).notes).toBe("Started from Copper oak by Alba (CC BY 4.0).");
     expect(claim({ ...beech, seed: 9, library: { ...library, licence: "CC BY 4.0" } }, "Lantern", "Mira"))
       .toMatchObject({ common_name: "Lantern", author: "Mira", notes: "Started from Copper oak by Alba (CC BY 4.0).", sources: ["https://telperion.test/?tree=1"] });
+    // So does a tree some steps on from it, claimed or shaped by hand.
+    const theirs = { ...beech, library: { ...library, licence: "CC BY 4.0" } }, on = far(near(theirs, [], 3), [], 5, 4);
+    expect(on.library).toBeUndefined();
+    for (const next of [on, { ...on, seed: 9 }, asFound(on), fromKept({ key: "t_1", recipe: recipe(on), seed: 9, age: 9, picture: "", at: 1, from: on.from }).params])
+      for (const { notes, sources } of [claim(next, "Lantern", "Mira"), origin(next, null)])
+        expect({ notes, sources }).toEqual({ notes: "Started from Copper oak by Alba (CC BY 4.0).", sources: ["https://telperion.test/?tree=1"] });
     expect(claim(beech, "Lantern", "Mira")).toMatchObject({ notes: "Found in the explorer.", sources: [] });
     const { notes, sources } = origin({ ...beech, library }, null);
     expect(provenance({ notes, sources, citations: {} })).toMatchObject({ notes: "Started from Copper oak by Alba (CC0 1.0).", sources: ["https://telperion.test/?tree=1"] });

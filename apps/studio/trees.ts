@@ -96,7 +96,7 @@ export const entryOf = (tree: GrowerParams): GrowerParams =>
   ({ ...tree, family: structuredClone(tree.preset), seed: tree.preset.skeleton.seed });
 
 /** The address of the library entry a tree was opened from, or nothing. */
-export const entryUrl = ({ library }: GrowerParams) => library ? new URL("/?tree=" + library.id, location.origin).href : "";
+export const entryUrl = ({ library }: Pick<GrowerParams, "library">) => library ? new URL("/?tree=" + library.id, location.origin).href : "";
 
 export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
   const id = new URLSearchParams(search).get("tree");

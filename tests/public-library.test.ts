@@ -58,7 +58,7 @@ it("adds every tree under one licence, refuses another, and leaves what is store
     expect(response.status).toBe(201);
     expect(await (await call("trees/" + (await response.json()).id)).json()).toMatchObject({ licence: "CC0 1.0", author: "@alba" });
   }
-  for (const licence of ["CC BY 4.0", "CC BY-SA 4.0", "MIT", 7]) {
+  for (const licence of ["CC BY 4.0", "CC BY-SA 4.0", "MIT", 7, null, ["CC0"], { toString: null }]) {
     const response = await post({ ...data, licence });
     expect(response.status).toBe(400);
     expect((await response.json()).error).toBe("Every tree added to the library is free for anyone to use (CC0 1.0), so it cannot have another licence");

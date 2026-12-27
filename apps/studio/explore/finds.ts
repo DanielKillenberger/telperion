@@ -50,10 +50,10 @@ export function opening(): Promise<Opening> {
 }
 
 /** A tree as it was found, which is also what a changed control is told from. */
-export function asFound({ family, seed }: GrowerParams): GrowerParams {
+export function asFound({ family, seed, library, from }: GrowerParams): GrowerParams {
   const found: Family = structuredClone(family);
   found.skeleton.seed = seed;
-  return { family: found, seed, preset: structuredClone(found) };
+  return { family: found, seed, preset: structuredClone(found), from: library ?? from };
 }
 
 /** Whether two trees differ in nothing but their seed and age. */

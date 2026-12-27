@@ -29,8 +29,8 @@ export function remember({ author }: Maker, store: () => Storage = () => localSt
 export function origin(params: GrowerParams, blend: string[] | null): Pick<Draft, "scientific_name" | "tags" | "notes" | "sources"> {
   const mixed = blend ? `Blended from ${blend.join(", ")}` : params.blend;
   if (mixed) return { scientific_name: "", tags: ["blend"], notes: mixed + ".", sources: [] };
-  const { library } = params;
-  if (library) return { scientific_name: "", tags: [], notes: `Started from ${library.name} by ${library.author} (${library.licence}).`, sources: [entryUrl(params)] };
+  const library = params.library ?? params.from;
+  if (library) return { scientific_name: "", tags: [], notes: `Started from ${library.name} by ${library.author} (${library.licence}).`, sources: [entryUrl({ library })] };
   const id = sourceTree(params)?.id, base = PRESETS.find(tree => tree.id === id);
   if (!base) return { scientific_name: "", tags: [], notes: "", sources: [] };
   // A real species' note is its scientific name, two words; a legend's is not.
@@ -39,7 +39,7 @@ export function origin(params: GrowerParams, blend: string[] | null): Pick<Draft
 
 /** What claiming a find says of it. One grown on from a library tree names that tree and its licence. */
 export function claim(params: GrowerParams, common_name: string, author: string): Fields {
-  const { notes, sources } = params.library ? origin(params, null) : { notes: "Found in the explorer.", sources: [] };
+  const { notes, sources } = params.library ?? params.from ? origin(params, null) : { notes: "Found in the explorer.", sources: [] };
   return { common_name, author, tags: [FIND], scientific_name: "", summary: "", notes, sources, citations: {} };
 }
 

@@ -81,7 +81,7 @@ export const LICENCE = "CC0 1.0";
 
 /** Whoever names another licence is told so, and never given this one unasked. */
 export function free(licence: unknown) {
-  if (licence !== undefined && licence !== "" && !/^cc0([ -]1\.0)?$/i.test(String(licence)))
+  if (licence !== undefined && licence !== "" && !(typeof licence === "string" && /^cc0([ -]1\.0)?$/i.test(licence)))
     throw new Refusal(`Every tree added to the library is free for anyone to use (${LICENCE}), so it cannot have another licence`);
   return LICENCE;
 }
