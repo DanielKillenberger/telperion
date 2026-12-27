@@ -9,7 +9,7 @@ use telperion_core::Family;
 
 use super::aims::{read, Aim};
 use super::alike::{likest, APART};
-use super::free::{absent, measured, whole_blades};
+use super::free::{absent, measured, texture, whole_blades};
 use super::room::Room;
 use super::sweep::{grown, mean, nodes, shapes, Known, Row};
 use crate::measure::Flat;
@@ -65,7 +65,8 @@ const BETTER: usize = 3;
 const IDLE: usize = 24;
 /// What moving away from the start costs, a row's whole range squared.
 const HOME: f64 = 1.0;
-/// How far a row moved by hand gives way beside one that was not.
+/// How far a row moved by hand, or of the crown's texture, gives way beside
+/// another.
 const HELD: f64 = 0.25;
 
 pub struct Solved {
@@ -110,7 +111,7 @@ pub fn solve(
         .collect();
     let ease: Vec<f64> = (moving.iter())
         .map(|r| {
-            if held.contains(r.entry.path()) {
+            if held.contains(r.entry.path()) || texture(r.entry.path()) {
                 HELD
             } else {
                 1.0

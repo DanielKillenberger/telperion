@@ -47,6 +47,13 @@ pub fn measured(path: &str, family: &Family) -> bool {
     path.starts_with("/traits/form/") || path == LENGTH || (fronds && path.starts_with("/canopy/"))
 }
 
+/// Whether the row says how twigs carry the leaves. That is the crown's texture:
+/// a photograph shows it and hardly any measure does, and leaves spread metres
+/// from their wood to close a crown are a haze.
+pub fn texture(path: &str) -> bool {
+    path.starts_with("/traits/form/twig")
+}
+
 /// `changes`, and the blade's width in proportion where they change its length.
 /// A needle shortened to a scale keeps its width, up to half its length.
 pub fn whole_blades(mut changes: Vec<Change>, family: &Family) -> Vec<Change> {
