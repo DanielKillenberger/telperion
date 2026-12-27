@@ -4,7 +4,7 @@
 //! bright too.
 use std::{cell::LazyCell, ops::RangeInclusive};
 
-use super::curve_arena::twigs::OWN_ALONE;
+use super::curve_arena::twigs::{TwigSpan, OWN_ALONE};
 use super::{
     foliage_select::{coarsest, drawn_pages, NEARER},
     renderer::COARSER,
@@ -129,8 +129,14 @@ impl Whole {
     fn views(&mut self, tall: f64, distance: f64, screen: ([u32; 2], f64)) -> [Seen; 2] {
         let bare = drawn_on(&mut self.bare, tall, distance, screen);
         NEARER.set(1e4);
+        // Its near wood is packed as it is first drawn.
+        OWN_ALONE.set(true);
         let whole = drawn_on(&mut self.tree, tall, distance, screen);
+        OWN_ALONE.set(false);
         NEARER.set(1.0);
+        let mut near = self.tree.hero_pool.slots_mut();
+        let wood = near.next().and_then(|slot| slot.detail_curve);
+        assert!(wood.unwrap().twigs == TwigSpan::default(), "gathered twigs");
         [bare, whole]
     }
 
