@@ -31,6 +31,7 @@ mod wood;
 
 use cover::Cover;
 use crown::{Crown, Pieces};
+pub use facing::blade_normals;
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use solve::{solved, Widths};
 pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick};

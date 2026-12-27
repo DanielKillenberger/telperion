@@ -429,6 +429,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         return Err(invalid("trailing bytes in packed tree wire payload"));
     }
     // Trees without any runs use identity (ID 0) for leaf placements.
+    twigs::valid(&twigs, &points)?;
     let owned = |crown: &PackedFoliage| {
         let leaves = crown.leaves.iter().map(|l| l.shape);
         let mut shapes = leaves.chain(crown.nodes.iter().map(|n| n.shape));
@@ -446,7 +447,6 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     {
         return Err(invalid("invalid packed tree limb ownership"));
     }
-    twigs::valid(&twigs, &points)?;
     let own = points.len() - twigs.rows();
     validate_curve(&points[..own], &segments)?;
     validate_wood(wood_vertices.len(), &wood_indices)?;

@@ -11,7 +11,8 @@ use super::{
 use std::f64::consts::PI;
 
 use crate::{
-    math::Vec3, mesh::Foliage, pipeline::grow::spray::element_optical_area, surface::Curve,
+    foliage::enlarged, math::Vec3, mesh::Foliage, pipeline::grow::spray::element_optical_area,
+    surface::Curve,
 };
 
 /// One twig that stands for all in its box.
@@ -80,8 +81,7 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
         true => leaves / (leaves + seen),
         false => 0.0,
     };
-    // The most the twigs of a size are widened by, which their boxes allow for.
-    let (mut wide, mut most) = (1.0, 1.0);
+    let mut wide = 1.0;
     let level = |k: usize| {
         let size = across * FINEST * f64::from(1 << k);
         let gather = Gather {
@@ -89,30 +89,40 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
             parted: true,
             tips: true,
         };
-        let sticks = loop {
-            let sticks = Sticks::gathered(&twigs, gather, size * THIN / most);
-            wide = solved(whole, &under, wide, &|wide, cover| {
-                sticks.cover(wide, cover);
-            });
-            if wide <= most {
-                break sticks;
-            }
-            most = 1.02 * wide;
+        let most = size * THIN;
+        let sticks = Sticks::gathered(&twigs, gather, most);
+        let drawn = |wide: f64| {
+            sticks.wide(1.0).map(move |s| TwigStick {
+                half: widened(s.half, wide, most),
+                ..s
+            })
         };
+        wide = solved(whole, &under, wide, &|wide, cover| {
+            drawn(wide).for_each(|s| cover.stroke(s.ends[0], s.ends[1], [s.half; 2]));
+        });
         TwigLevel {
             size,
             behind: size * leafy,
-            sticks: sticks.wide(wide).collect(),
+            sticks: drawn(wide).collect(),
         }
     };
     (0..LEVELS).map(level).collect()
 }
 
-/// The area of all leaves of `foliage`, one side of each, in square metres.
+/// `half` a width, `wide` times as much but no more than `most`. One that is
+/// more by itself, as a twig alone in its box may be, stays as it is.
+fn widened(half: f64, wide: f64, most: f64) -> f64 {
+    (half * wide).min(most.max(half))
+}
+
+/// The area of all leaves of `foliage`, one side of each, in square metres. A
+/// share of a crown stands for all of it, each leaf drawn the larger.
 pub fn leaf_area(foliage: &Foliage) -> f64 {
     let placed = &foliage.instances;
     let sizes = placed.leaves.iter().map(|&l| placed.reference.scale(l));
-    element_optical_area(&foliage.element) * sizes.map(|s| s * s).sum::<f64>()
+    let grown = f64::from(enlarged(placed.source_prefix, placed.overlap));
+    let area = element_optical_area(&foliage.element) * grown * grown;
+    area * sizes.map(|s| s * s).sum::<f64>()
 }
 
 #[cfg(test)]
@@ -153,6 +163,32 @@ mod tests {
             let widest = level.sticks.iter().map(|s| s.half).fold(0.0, f64::max);
             assert!(widest <= most.max(UNDER), "{widest} of {most}");
         }
+    }
+
+    #[test]
+    fn a_twig_alone_in_its_box_is_widened_to_the_limit_or_not_at_all() {
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-12;
+        assert!(near(widened(0.010, 1.5, 0.0104), 0.0104));
+        assert!(near(widened(0.012, 1.5, 0.0104), 0.012));
+        assert!(near(widened(0.012, 0.5, 0.0104), 0.006));
+    }
+
+    #[test]
+    fn a_share_of_a_crown_has_the_leaf_area_of_all() {
+        let mut f = Preset::SilverBirch.parameters();
+        f.age = 8.0;
+        let mut foliage = mesh::drawn(&f).unwrap().foliage;
+        foliage.instances.overlap = 0.0;
+        let whole = leaf_area(&foliage);
+        let held = foliage.instances.leaves.len();
+        let mut n = 0;
+        foliage.instances.leaves.retain(|_| {
+            n += 1;
+            n % 4 == 0
+        });
+        foliage.instances.source_prefix = foliage.instances.leaves.len() as f32 / held as f32;
+        let ratio = leaf_area(&foliage) / whole;
+        assert!((0.95..1.05).contains(&ratio), "{ratio}");
     }
 
     #[test]

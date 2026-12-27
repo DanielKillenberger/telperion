@@ -16,7 +16,7 @@ fn next_foliage_page_gen() -> u64 {
 use telperion_core::{
     foliage::{Element, Reference},
     mesh,
-    steps::{crown_levels, CrownLevels, CrownRequest},
+    steps::{blade_normals, crown_levels, CrownLevels, CrownRequest},
 };
 
 use super::{
@@ -78,37 +78,47 @@ struct BucketGpu {
 }
 
 impl ElementBucket {
-    fn from_element(element: &Element) -> Result<Self> {
+    fn from_element(element: &Element, blossom: bool) -> Result<Self> {
         let (raw_levels, raw_index_data) = drawn_levels(element)?;
         let vertex_count = element.positions.len() as u32;
-        let (levels, disjoint_mask, staging) =
-            if !raw_index_data.is_empty() && !element.positions.is_empty() {
-                let positions = foliage::positions(element);
-                let normals = foliage::normals(element);
-                let coords =
-                    buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
-                let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
-                let bundle = build_morph_bundle(
-                    &positions,
-                    &normals,
-                    &coords,
-                    sections,
-                    &raw_levels,
-                    &raw_index_data,
-                );
-                let levels = bundle.levels;
-                let disjoint_mask = bundle.disjoint_mask;
-                let staging = BucketStaging {
-                    positions,
-                    normals,
-                    coords: foliage::coordinates(element),
-                    indices: bundle.indices,
-                    morph_targets: bundle.targets,
-                };
-                (levels, disjoint_mask, Some(staging))
+        let (levels, disjoint_mask, staging) = if !raw_index_data.is_empty()
+            && !element.positions.is_empty()
+        {
+            let positions = foliage::positions(element);
+            let mut normals = foliage::normals(element);
+            // A flower's petals lie as they are.
+            let leaning = if blossom {
+                Vec::new()
             } else {
-                (raw_levels, 0, None)
+                blade_normals(element)
             };
+            for (v, n) in leaning {
+                normals[3 * v as usize..][..3].copy_from_slice(&[n.x, n.y, n.z].map(|c| c as f32));
+            }
+            let coords =
+                buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
+            let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+            let bundle = build_morph_bundle(
+                &positions,
+                &normals,
+                &coords,
+                sections,
+                &raw_levels,
+                &raw_index_data,
+            );
+            let levels = bundle.levels;
+            let disjoint_mask = bundle.disjoint_mask;
+            let staging = BucketStaging {
+                positions,
+                normals,
+                coords: foliage::coordinates(element),
+                indices: bundle.indices,
+                morph_targets: bundle.targets,
+            };
+            (levels, disjoint_mask, Some(staging))
+        } else {
+            (raw_levels, 0, None)
+        };
         let coarsest_range = levels
             .first()
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
@@ -122,7 +132,7 @@ impl ElementBucket {
             sphere,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
-            blossom: false,
+            blossom,
             staging,
             gpu: None,
         })
@@ -519,10 +529,7 @@ impl FoliageArena {
                 limit: self.hard_limit,
             });
         }
-        let bucket = ElementBucket {
-            blossom,
-            ..ElementBucket::from_element(element)?
-        };
+        let bucket = ElementBucket::from_element(element, blossom)?;
         let id = self.buckets.len() as u32;
         self.buckets.push(bucket);
         self.bucket_map.insert(key, id);
@@ -1253,7 +1260,7 @@ mod tests {
             let mut bare = elem.clone();
             bare.anatomy = None;
             for (tag, cur_elem) in [("with-anatomy", elem), ("without-anatomy", &bare)] {
-                let bucket = ElementBucket::from_element(cur_elem).expect("element bucket");
+                let bucket = ElementBucket::from_element(cur_elem, false).expect("element bucket");
 
                 if expect_quad {
                     assert_eq!(

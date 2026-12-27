@@ -26,6 +26,41 @@ pub(super) struct Seen<P = Picture> {
 }
 
 impl Seen {
+    fn each(&self, of: impl Fn(&Picture) -> Picture) -> Self {
+        Self {
+            lit: of(&self.lit),
+            black: of(&self.black),
+            petals: self.petals.as_ref().map(of),
+        }
+    }
+
+    /// The square in the middle of a `screen`, so many pixels a side.
+    pub(super) fn middle(&self, screen: [u32; 2], side: u32) -> Self {
+        let [wide, high] = screen.map(|v| v as usize);
+        let side = side as usize;
+        assert!(side <= high.min(wide));
+        self.each(|picture| {
+            let rows = picture.chunks_exact(wide).skip((high - side) / 2);
+            let row = |row: &[[f64; 3]]| row[(wide - side) / 2..][..side].to_vec();
+            rows.take(side).flat_map(row).collect()
+        })
+    }
+
+    /// A square picture `by` times smaller, `side` pixels a side: each the
+    /// mean of those in its place.
+    pub(super) fn smaller(&self, by: usize, side: usize) -> Self {
+        self.each(|picture| {
+            let mut out = vec![[0.0; 3]; side * side];
+            for (y, row) in picture.chunks_exact(by * side).enumerate() {
+                for (x, pixel) in row.iter().enumerate() {
+                    let at = &mut out[y / by * side + x / by];
+                    (0..3).for_each(|c| at[c] += pixel[c] / (by * by) as f64);
+                }
+            }
+            out
+        })
+    }
+
     /// How much of the sky at pixel `i` what `lit` shows hides.
     fn lost(&self, empty: &Seen, i: usize) -> f64 {
         let black = self.petals.as_ref().unwrap_or(&self.black);
