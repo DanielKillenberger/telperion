@@ -186,7 +186,7 @@ jobs:
       - id: package
         if: github.event_name == 'pull_request'
         run: |
-          if node scripts/ci-key.mjs --paths package | xargs git diff-tree --quiet HEAD^1 HEAD --; then
+          if node scripts/ci-key.mjs --paths package | xargs git diff-tree -r --quiet HEAD^1 HEAD --; then
             echo same=true | tee -a "$GITHUB_OUTPUT"
           fi
 
