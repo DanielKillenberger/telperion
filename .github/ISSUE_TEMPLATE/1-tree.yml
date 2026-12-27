@@ -1,13 +1,17 @@
 name: A tree that cannot be grown
-description: You want a tree, real or imaginary, and cannot get it.
+description: You tried to grow a tree, and you can say what stops it.
 title: "Cannot be grown yet: "
 labels: ["cannot be grown yet"]
 body:
   - type: markdown
     attributes:
       value: |
-        Some trees cannot be grown yet. Your report shows us what to build next. You need to know nothing about botany or about our settings.
-        We try to grow your tree ourselves and answer here. It may wait before we get to it.
+        Some trees cannot be grown yet. To change that, we need to know what stops this one. So please try first: open [Tree Studio](https://telperion.killenberger.com) and get as close to your tree as you can. The tab **All Traits** shows every setting and has a search.
+
+        - **You only miss a tree, and do not know what stops it?** [Tell us which one](https://github.com/DanielKillenberger/telperion/issues/new?template=3-idea.yml). That is enough.
+        - **It stops with an error, or the tree comes out broken?** [Tell us what broke](https://github.com/DanielKillenberger/telperion/issues/new?template=2-broken.yml).
+
+        We test what you write and answer here. It may wait before we get to it.
   - type: input
     id: tree
     attributes:
@@ -16,12 +20,38 @@ body:
       placeholder: A baobab, or the old olive tree in our village
     validations:
       required: true
+  - type: dropdown
+    id: reason
+    attributes:
+      label: What stops it?
+      description: |
+        Choose one. If there are several, write one report for each.
+        - **No setting for it:** the tree has something that no setting makes.
+        - **A setting does the wrong thing:** you change it, and the tree does something else, or nothing.
+        - **A setting stops too early:** it does the right thing, but you cannot turn it far enough.
+      options:
+        - No setting for it
+        - A setting does the wrong thing
+        - A setting stops too early
+    validations:
+      required: true
   - type: textarea
     id: wrong
     attributes:
-      label: What is wrong or missing?
-      description: What does the real tree have that ours does not?
-      placeholder: The trunk stays thin. The real one is as wide as a car is long.
+      label: What exactly?
+      description: |
+        - **No setting for it:** which part of the tree is it, and what does it do on the real tree?
+        - **A setting does the wrong thing:** which setting, what should it do, and what does it do?
+        - **A setting stops too early:** which setting, and what value does the tree need?
+      placeholder: Root flare stops at 8. The roots of this fig need about 15.
+    validations:
+      required: true
+  - type: textarea
+    id: address
+    attributes:
+      label: The closest tree you reached
+      description: The address that opens it in Tree Studio. Tree Studio fills this in. If you came straight here, copy it from the top of your browser. Leave out the address of a gift, because everyone can read this report.
+      placeholder: https://telperion.killenberger.com/tree/european-beech
     validations:
       required: true
   - type: textarea
@@ -30,14 +60,9 @@ body:
       label: A photograph, or a page that shows the tree
       description: |
         This helps us most. To add a photograph of your own, drag it into this box, or click the line about adding files below it. If the photograph is not yours, paste the address of the page it is on. For an imaginary tree, a drawing is just as good.
-  - type: input
-    id: address
-    attributes:
-      label: Your tree in Tree Studio
-      description: The address that opens it. Tree Studio fills this in. Leave it empty if you came straight here.
   - type: textarea
     id: details
     attributes:
       label: From Tree Studio
-      description: Tree Studio fills this in. If it asked you to paste something into this box, do it here. Otherwise leave it as it is.
+      description: Tree Studio fills this in. If your AI asked you to paste something here, do that. Otherwise leave it as it is.
       render: text
