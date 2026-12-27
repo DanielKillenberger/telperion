@@ -295,6 +295,27 @@ mod tests {
     }
 
     #[test]
+    fn needles_round_a_twig_and_scars_round_a_palm_are_found() {
+        for (cause, row) in [
+            (
+                "needles radiate all round the twig, ours lie in feather rows",
+                "/canopy/leafSplay",
+            ),
+            (
+                "old leaf scars run as rings round the palm trunk",
+                "/canopy/leafBases",
+            ),
+            (
+                "dead old fronds hang below the crown",
+                "/canopy/skirtFronds",
+            ),
+        ] {
+            let told = asked(cause, &mut BTreeSet::new());
+            assert!(told.contains(row), "{cause}: {told}");
+        }
+    }
+
+    #[test]
     fn a_row_is_explained_once() {
         let mut said = BTreeSet::new();
         let first = asked("limbs stand too steep", &mut said);
