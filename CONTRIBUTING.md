@@ -6,7 +6,7 @@ Everyone is invited. Come and explore it with me, and add what you find. You do 
 
 ## Add the tree you found, or the species you made
 
-Open [Tree Studio](https://telperion.killenberger.com). Under **Blend** you can wander between species, and under **Sculpt** you can shape a tree. When you like what you see, choose **Add to library**. Your tree appears in the library at once, under the name you give, and everyone can open it.
+Open [Tree Studio](https://telperion.killenberger.com). Open a tree on the sheet and choose **Claim this tree** to name it. Under **Known trees → Blend** you can wander between species, and under **Sculpt** you can shape a tree. When you like what you see, choose **Add to library**. Your tree appears in the library at once, under the name you give, and everyone can open it.
 
 Your own AI can explore with you. Under **AI Fit**, choose **Start live session** and connect Claude, ChatGPT or another one. It shapes the tree while you watch and can fill in the form for the library. You add the tree yourself.
 

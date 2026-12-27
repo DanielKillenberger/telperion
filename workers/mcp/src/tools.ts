@@ -122,7 +122,7 @@ export const TOOLS = [
       confirm: { type: "boolean", description: "Publish now where no human check is configured." } },
     [], { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true }),
   tool("try_parameters", "Try parameters at their ends",
-    "Grow the live tree, off the page, with each named parameter alone at both its ends and at two values between, and report what each changed: whether the shape differs, height, spread, trunk, leaves. With draw it also returns one picture of the tree as it is and with that parameter at each end, in the current view and camera, which takes the page for a moment. Adds no timeline step. Takes a while: it answers with status running and how far it is; call it again with the same paths until status is done.",
+    "Grow the live tree, off the page, with each named parameter alone at both its ends and at two values between, and report what each changed: whether the shape differs, whether it is still a tree at all, height, spread, trunk, leaves. With draw it also returns one picture of the tree as it is and with that parameter at each end, in the current view and camera, which takes the page for a moment. Adds no timeline step. Takes a while: it answers with status running and how far it is; call it again with the same paths until status is done.",
     { paths: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 12, description: "Row paths from search_parameters." },
       draw: text("One of the paths, to see both its ends: the one that comes nearest.") }, ["paths"], read),
   tool("check_tree", "Find what differs and what to try",

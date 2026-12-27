@@ -13,6 +13,8 @@ import type { Case } from "../../../workers/mcp/src/judge";
 import { SCREENSHOT_MAX, type Image } from "../../../workers/mcp/src/protocol";
 import { points, type Specimen, type Tried } from "../../../workers/mcp/src/rules";
 import type { Orbit } from "@telperion/render/orbit";
+import { glance, looksOf } from "../explore/looks";
+import { stands, type Metrics } from "../explore/stands";
 import { entryUrl } from "../trees";
 import type { Host } from "./mcp-tools";
 import { changes } from "./tools";
@@ -35,7 +37,7 @@ export interface Bench {
 /** Builds a family without drawing it and measures it. `rest` lets the builder's memory go. */
 export interface Meter { measure(wire: string): Promise<Record<string, unknown>>; rest(): void }
 
-type Measured = { shape: string; numbers: Specimen };
+type Measured = { shape: string; numbers: Specimen; metrics: Metrics };
 type Grown = Measured | { refused: string };
 /** Work that outlives a call: started once for its key, then read by calling again. */
 interface Job<T> { key: string; stage: string; work: Promise<void>; done: boolean; result?: T; error?: Error }
@@ -45,13 +47,19 @@ const PATIENCE_MS = 18_000;
 const KEYS = { height_m: "height_m", crown_width_m: "crown_width_m", crown_base_m: "crown_base_m", dbh_m: "dbh_m", leaf_area_m2: "leaf_area_m2",
   leaves: "retained_instances" } as const;
 
-function read(metrics: Record<string, unknown>): Measured {
+function read(metrics: Metrics): Measured {
   const at = (key: string, part = "value") => {
     const v = (metrics[key] as Record<string, unknown> | undefined)?.[part];
     return typeof v === "number" ? v : null;
   };
   const numbers = Object.fromEntries(Object.entries(KEYS).map(([name, key]) => [name, at(key)]));
-  return { shape: String(metrics.geometry), numbers: { ...numbers, stems: at("dbh_m", "stems"), leaf_length_m: at("foliage_length_m", "median") } as Specimen };
+  return { metrics, shape: String(metrics.geometry), numbers: { ...numbers, stems: at("dbh_m", "stems"), leaf_length_m: at("foliage_length_m", "median") } as Specimen };
+}
+
+/** What the explorer's two rules say of a tree: whether it is one, and which looks it would lead a sheet with. */
+function said(params: GrowerParams, { metrics }: Measured) {
+  const { stands: tree, why } = stands(metrics);
+  return { is_a_tree: tree, ...(why && { why }), looks: looksOf(glance(toFamily(params), metrics)) };
 }
 
 const SEED = "/skeleton/seed";
@@ -172,14 +180,15 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
       drawn.add(key);
       picture = job.result;
     }
-    const result = { status: "done", start: start.numbers,
+    const result = { status: "done", start: { ...start.numbers, ...said(params, start) },
       ...(picture && { picture: `Top left the tree as it is, then ${nearest} at each of its ends that grows, lowest first.` }), rows: paths.map(path => {
       const known = row(path)!, { found, moved } = tries(params, path);
       return { path, now: readRow(params.family, path), bounds: known.bounds, ...(known.dormant && { asleep_when: known.dormant }), moved,
         ...(!found.length && { note: "It has no upper bound, so its ends cannot be tried." }),
         ...(known.drawn && moved === "nothing" && { note: "The drawing reads it: name it in draw to see both ends." }),
         tries: found.map(({ value, got }) => "refused" in got ? { value, refused: got.refused }
-          : { value, same_as_start: got.shape === start.shape, height_m: got.numbers.height_m, crown_width_m: got.numbers.crown_width_m, leaves: got.numbers.leaves }) };
+          : { value, same_as_start: got.shape === start.shape, height_m: got.numbers.height_m, crown_width_m: got.numbers.crown_width_m, leaves: got.numbers.leaves,
+            ...(!stands(got.metrics).stands && { no_tree: stands(got.metrics).why }) }) };
     }) };
     return { result, picture };
   }

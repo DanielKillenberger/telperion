@@ -1,4 +1,5 @@
 import { assignChannel, draft, giftSession, giftAsset, giftState, landscapeGifts, mint, plant, plantedGift, removeGift, TOKEN } from "../../library/gifts";
+import { FIND, HAS_TAG, isMark } from "../../library/claim";
 import { admin, loopback, publish, trusted, type Env } from "../../library/publish";
 import { Refusal } from "../../library/schema";
 import { CORE_VERSION, PARAMETERS_REVISION } from "../../src/browser/parameters.generated";
@@ -42,7 +43,9 @@ async function browse(url: URL, { DB }: Env) {
   const families = params.get("families") === "1";
   const q = params.get("q"), tier = params.get("tier"), tag = params.get("tag");
   if (tier) { conditions.push("tier=?"); args.push(tier); }
-  if (tag) { conditions.push("EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value=?)"); args.push(tag); }
+  if (tag) { conditions.push(HAS_TAG); args.push(tag); }
+  // Finds have a shelf of their own: a search for a species never ends at an invented one.
+  if (tag !== FIND && !isMark(tag ?? "")) { conditions.push("NOT " + HAS_TAG); args.push(FIND); }
   if (q) {
     conditions.push("instr(lower(common_name || ' ' || scientific_name || ' ' || author),lower(?))>0");
     args.push(q);
@@ -59,11 +62,12 @@ async function browse(url: URL, { DB }: Env) {
 
 /** What a watcher needs to learn that the Library changed: one query, no cards. */
 async function summary({ DB }: Env) {
-  const row = await DB.prepare(`SELECT COUNT(*) AS total, MAX(created_at) AS latest
-    FROM trees WHERE status='published'`).first();
-  const total = Number(row?.total ?? 0);
+  const row = await DB.prepare(`SELECT COUNT(*) AS total, MAX(created_at) AS latest, SUM(${HAS_TAG}) AS finds
+    FROM trees WHERE status='published'`).bind(FIND).first();
+  const finds = Number(row?.finds ?? 0);
+  const total = Number(row?.total ?? 0) - finds;
   const latestCreatedAt = row?.latest == null ? null : Number(row.latest);
-  return Response.json({ total, latestCreatedAt, revision: total + ":" + (latestCreatedAt ?? "") },
+  return Response.json({ total, finds, latestCreatedAt, revision: `${total}+${finds}:${latestCreatedAt ?? ""}` },
     { headers: { "Cache-Control": "no-store" } });
 }
 

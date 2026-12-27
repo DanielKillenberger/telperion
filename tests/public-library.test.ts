@@ -14,6 +14,7 @@ import { submission, validateFamily } from "../library/schema";
 import { applyPatch, branch } from "../apps/studio/fit/tools";
 import { OPENING_PARAMS } from "@telperion/render/params";
 import { sameSecret } from "../library/publish";
+import { FIND, mark } from "../library/claim";
 import { data, family, image, local } from "./fixtures/library-env";
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -229,13 +230,13 @@ it.each([["admin", {}, bearer], ["local batch", { TELPERION_LOCAL_BATCH_PUBLISH:
 it("summarises the Library in one query and serves only what is newer", async () => {
   const { post, call, sql } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
   const summary = async () => (await call("trees/summary")).json();
-  expect(await summary()).toEqual({ total: 0, latestCreatedAt: null, revision: "0:" });
+  expect(await summary()).toEqual({ total: 0, latestCreatedAt: null, finds: 0, revision: "0+0:" });
   const clock = vi.spyOn(Date, "now");
   for (let i = 1; i <= 60; i++) { clock.mockReturnValue(i * 1000); await post({ ...data, common_name: "Tree " + i }); }
-  expect(await summary()).toEqual({ total: 60, latestCreatedAt: 60000, revision: "60:60000" });
+  expect(await summary()).toEqual({ total: 60, latestCreatedAt: 60000, finds: 0, revision: "60+0:60000" });
   expect((await call("trees/summary")).headers.get("Cache-Control")).toBe("no-store");
   sql.exec("UPDATE trees SET status='hidden' WHERE common_name='Tree 60'");
-  expect(await summary()).toEqual({ total: 59, latestCreatedAt: 59000, revision: "59:59000" });
+  expect(await summary()).toEqual({ total: 59, latestCreatedAt: 59000, finds: 0, revision: "59+0:59000" });
   const fresh = await (await call("trees?since=57000")).json();
   expect(fresh.cards.map((c: { common_name: string }) => c.common_name)).toEqual(["Tree 59", "Tree 58", "Tree 57"]);
   expect(fresh.cards[0]).not.toHaveProperty("family_json");
@@ -247,6 +248,50 @@ it("summarises the Library in one query and serves only what is newer", async ()
   expect(rest.cursor).toBeNull();
   for (const bad of ["since=-1", "since=abc", "since=1e9", "since=" + "9".repeat(17)])
     expect((await call("trees?" + bad)).status).toBe(400);
+});
+
+it("keeps a claimed find off the species shelf and knows the same tree again", async () => {
+  const { post, call } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
+  const cards = async (query: string) => (await (await call("trees" + query)).json()).cards as { id: string; tags_json?: unknown }[];
+  await post();
+  const forged = "find-" + "0".repeat(24);
+  const find = { ...data, common_name: "Lantern", tags: ["windswept", FIND, forged, "find"] };
+  const first = await post(find);
+  expect(first.status).toBe(201);
+  const { id } = await first.json() as { id: string };
+  const own = await mark(data.family);
+  // Its own mark is worked out here; the one that was sent finds nothing.
+  expect((await cards("?tag=" + own)).map(card => card.id)).toEqual([id]);
+  expect(await cards("?tag=" + forged)).toEqual([]);
+  expect((await cards("?tag=" + FIND)).map(card => card.id)).toEqual([id]);
+  expect((await cards("")).map(card => card.id)).not.toContain(id);
+  expect(await cards("?q=lantern")).toEqual([]);
+  expect(await (await call("trees/summary")).json()).toMatchObject({ total: 1, finds: 1 });
+  // Claimed at another age or under another name, it is still that tree.
+  const older = { ...find, common_name: "Mine", age: 90, family: { ...data.family, age: 90 } };
+  const again = await post(older);
+  expect(again.status).toBe(409);
+  expect(await again.json()).toEqual({ error: "Somebody has claimed this tree", id });
+  // Another seed is a sibling, and a plain tree is never asked about.
+  const sibling = structuredClone(find);
+  sibling.family.skeleton.seed = sibling.seed = 4242;
+  expect((await post(sibling)).status).toBe(201);
+  expect((await post()).status).toBe(201);
+});
+
+it("lets one of two claims made at the same moment stand", async () => {
+  const { post, sql } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
+  const find = { ...data, tags: [FIND] };
+  const both = await Promise.all([post(find), post(find)]);
+  const lost = both.find(response => response.status !== 201)!;
+  expect(both.filter(response => response.status === 201)).toHaveLength(1);
+  // The other is told either way, whether the winner's picture was stored already or not.
+  expect([409, 503]).toContain(lost.status);
+  // While a claim is not published nobody has claimed the tree, and nobody else can.
+  sql.exec("UPDATE trees SET status='reserved'");
+  const during = await post(find);
+  expect(during.status).toBe(503);
+  expect((await during.json()).error).toBe("Somebody is claiming this tree at this moment");
 });
 
 it("empties a local Library for either credential and nothing else", async () => {
