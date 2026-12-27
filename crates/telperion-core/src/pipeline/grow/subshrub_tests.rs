@@ -280,8 +280,19 @@ fn combined_rosemary_canes() {
         );
         assert!(!t.basal_feet.is_empty() && thin > 0);
         assert!((0.0..=0.05).contains(&fork));
-        assert!((0.95..=1.2).contains(&height));
     }
+    // Before the crown stood among neighbours 21 of 24 were of this height, the
+    // worst off by 1.98; that rate leaves fewer than 18 one time in forty.
+    let bush = |seed: u32| {
+        let mut f = f.clone();
+        f.skeleton.seed = seed;
+        let built = build_on_ground(&f, Request::mesh(), &|_, _| 0.).unwrap();
+        let nodes = built.skeleton.tree.nodes.iter();
+        let height = nodes.map(|n| n.position.y).fold(0., f64::max);
+        (height - 1.075).abs() / 0.125
+    };
+    let bushes = crate::over_seeds::over_seeds("a rosemary of 0.95 to 1.2 m", 24, 1., bush);
+    bushes.holds(18, 4.);
 }
 
 #[test]

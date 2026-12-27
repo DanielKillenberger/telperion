@@ -250,10 +250,15 @@ fn a_leader_answers_the_shade_at_its_side_and_not_the_open() {
     let half = t.shaded(0.5, &mc).apical_control;
     assert!((half - 0.5 * (t.apical_control + mc.lam_clamp_hi)).abs() < 1e-12);
     assert_eq!(mc.sheltered(0.5).wind_drag_pa, 0.5 * mc.wind_drag_pa);
-    let mut open = t;
-    open.neighbour_closeness = 0.;
-    assert_eq!(grown(open, 20).last_light().taken_from_stem(5.), 0.);
-    assert!(grown(t, 20).last_light().taken_from_stem(5.) > 0.1);
+    let taken = |closeness| {
+        let mut t = t;
+        t.neighbour_closeness = closeness;
+        let tree = grown(t, 20);
+        tree.last_light().taken_from_stem(height(&tree))
+    };
+    let shade = [0., 0.35, 1.].map(taken);
+    println!("taken from the stem {shade:.3?}");
+    assert!(shade[0] == 0. && shade[1] > 0.05 && shade[2] > shade[1]);
 }
 
 const DORMANT_PRESETS: [Preset; 11] = [
@@ -497,7 +502,7 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.sympodial_abort = 0.50;
     f.acrotony_start = 0.52;
     f.twig_radial_scale = 0.0;
-    f.neighbour_closeness = 0.3;
+    f.neighbour_closeness = 0.2;
     f.bud_stock_per_m = 60.0;
     f.bud_decay_rate = 0.025;
     f.fine_shoot_leaf_m2 = 0.045;

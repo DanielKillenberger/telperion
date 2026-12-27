@@ -166,11 +166,9 @@
 /traits/form/whorlStrength = 0.8
 /traits/form/lateralPlanarity = 0.6
 /traits/form/shootOrthotropy = 0.2
-/traits/form/boughUpturn = 0.0
 /traits/form/upturnHalfM = 2.0
 /traits/form/twigRadialScale = 0.6
 /traits/form/twigReachM = 0.42
-/traits/form/neighbourCloseness = 0.15
 /traits/form/primaryRadiusM = 0.009
 /traits/form/budStockPerM = 45.0
 /traits/form/budDecayRate = 0.08

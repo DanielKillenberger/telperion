@@ -213,9 +213,9 @@ fn every_row_has_its_own_rank_on_the_wire() {
         (440, "/canopy/caulineStemShare"),
         (441, "/traits/form/shootOrthotropy"),
         (442, "/canopy/leafSplay"),
-        (466, "/traits/wood/limbMoeShare"),
-        (467, "/traits/wood/creepRatio"),
-        (468, "/traits/wood/reactionStrain"),
+        (468, "/traits/wood/limbMoeShare"),
+        (469, "/traits/wood/creepRatio"),
+        (470, "/traits/wood/reactionStrain"),
     ] {
         assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");
     }

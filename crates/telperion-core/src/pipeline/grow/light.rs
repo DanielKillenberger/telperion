@@ -786,6 +786,7 @@ impl LightField {
                 rays13: false,
             };
         }
+        low[2] = low[2].min(0);
         let size = [
             (high[0] - low[0] + 1) as usize,
             (high[1] - low[1] + 1) as usize,

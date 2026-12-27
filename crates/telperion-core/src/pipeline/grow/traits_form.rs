@@ -220,43 +220,43 @@ crate::catalogue::rows! {
         /// Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub opposite_branching: f64 = "oppositeBranching" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 396, check: value(Site::Traits, 42, "oppositeBranching"), growth: Growth::Same,
+            wire: 396, check: value(Site::Traits, 41, "oppositeBranching"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub basitony: f64 = "basitony" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 400, check: value(Site::Traits, 43, "basitony"), growth: Growth::Same,
+            wire: 400, check: value(Site::Traits, 42, "basitony"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub crown_arrest: f64 = "crownArrest" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 401, check: value(Site::Traits, 44, "crownArrest"), growth: Growth::Same,
+            wire: 401, check: value(Site::Traits, 43, "crownArrest"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil.
         #[cfg_attr(feature = "json", serde(default))]
         pub basal_stool_spread: f64 = "basalStoolSpread" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 430, check: value(Site::Traits, 45, "basalStoolSpread"), growth: Growth::Same,
+            wire: 430, check: value(Site::Traits, 44, "basalStoolSpread"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub basal_bud_release: f64 = "basalBudRelease" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 433, check: value(Site::Traits, 46, "basalBudRelease"), growth: Growth::Same,
+            wire: 433, check: value(Site::Traits, 45, "basalBudRelease"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub basal_decumbency: f64 = "basalDecumbency" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 434, check: value(Site::Traits, 47, "basalDecumbency"), growth: Growth::Same,
+            wire: 434, check: value(Site::Traits, 46, "basalDecumbency"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Tendency for upper lateral buds and extending shoots to turn toward the sky.
         #[cfg_attr(feature = "json", serde(default))]
         pub shoot_orthotropy: f64 = "shootOrthotropy" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 441, check: value(Site::Traits, 48, "shootOrthotropy"), growth: Growth::Same,
+            wire: 441, check: value(Site::Traits, 47, "shootOrthotropy"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }

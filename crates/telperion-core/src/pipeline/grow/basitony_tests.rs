@@ -33,6 +33,8 @@ fn river_birch_family(seed: u32, basitony: f64) -> Family {
     f.traits.form.pa_aging_rate = 0.006;
     f.traits.form.apical_control = 0.69;
     f.traits.form.branch_readiness = 4.8;
+    // Light reaches the foot of a clump that stands in the open.
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.basitony = basitony;
     f
 }
@@ -256,7 +258,7 @@ fn basitony_walk_on_river_birch_is_continuous_and_tall() {
 #[test]
 fn across_seed_diversity_for_birch_hazel_and_olive() {
     let mc = ModelConstants::default();
-    let seeds = [1u32, 7, 13, 42];
+    let seeds: Vec<u32> = (1..=16).collect();
 
     for (label, builder) in [
         (
@@ -307,7 +309,7 @@ fn across_seed_diversity_for_birch_hazel_and_olive() {
             all_heights.extend_from_slice(&m.basal_heights);
             first_az.push(m.basal_azimuths[0]);
         }
-        // Across 4 seeds, emergence heights and azimuths must diverge organically (never clones).
+        // Across the seeds, emergence heights and azimuths must diverge organically (never clones).
         let h_span = mean_heights
             .iter()
             .copied()

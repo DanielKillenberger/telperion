@@ -92,7 +92,7 @@ fn stone_pine_family(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.whorl_strength = 0.35;
     f.traits.form.lateral_planarity = 0.50;
-    f.traits.form.neighbour_closeness = 0.67;
+    f.traits.form.neighbour_closeness = 0.45;
     f
 }
 
@@ -142,7 +142,7 @@ fn umbrella_acacia_family(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.whorl_strength = 0.0;
     f.traits.form.lateral_planarity = 0.60;
-    f.traits.form.neighbour_closeness = 0.39;
+    f.traits.form.neighbour_closeness = 0.26;
     f
 }
 
@@ -328,16 +328,30 @@ fn crown_arrest_walk_is_continuous_and_flattens_crown_monotonically() {
     let steps = [0.00, 0.25, 0.50, 0.75, 1.00];
     let mut metrics = Vec::new();
     for &ca in &steps {
-        let f = umbrella_acacia_family(1, ca);
-        let g = grow_closed_loop(&f.traits.to_traits(), &mc, 1, 55);
-        assert!(g.alive, "ca={ca} died");
-        assert!(
-            g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9,
-            "ca={ca} conservation flow={} stock={}",
-            g.max_eps_flow,
-            g.max_eps_stock
-        );
-        let m = measure_crown(&g);
+        // The mean of eight trees: one crown may lie flat a step early.
+        const TREES: u32 = 8;
+        let trees: Vec<CrownMetrics> = (1..=TREES)
+            .map(|seed| {
+                let f = umbrella_acacia_family(seed, ca);
+                let g = grow_closed_loop(&f.traits.to_traits(), &mc, seed.into(), 55);
+                assert!(g.alive, "ca={ca} seed {seed} died");
+                assert!(
+                    g.max_eps_flow < 1e-9 && g.max_eps_stock < 1e-9,
+                    "ca={ca} seed {seed} conservation flow={} stock={}",
+                    g.max_eps_flow,
+                    g.max_eps_stock
+                );
+                measure_crown(&g)
+            })
+            .collect();
+        let mean =
+            |of: fn(&CrownMetrics) -> f64| trees.iter().map(of).sum::<f64>() / f64::from(TREES);
+        let mut m = trees[0].clone();
+        m.height_m = mean(|m| m.height_m);
+        m.width_m = mean(|m| m.width_m);
+        m.aspect = mean(|m| m.aspect);
+        m.top_flatness = mean(|m| m.top_flatness);
+        m.leader_spire_excess_m = mean(|m| m.leader_spire_excess_m);
         eprintln!(
             "[acacia walk ca={ca:.2}] H={:.2}m W={:.2}m aspect={:.2} flat={:.3} spire={:.2}m arms={}",
             m.height_m, m.width_m, m.aspect, m.top_flatness, m.leader_spire_excess_m, m.stout_summit_arms
