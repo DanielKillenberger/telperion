@@ -1026,9 +1026,10 @@ export function GrowerDev() {
       explore.leave(event.state?.origin ?? null);
       // Panel changes keep Undo. Equal scenes on different trees (often
       // two empty clearings) do not share their edits.
+      const remote = remoteKey(route);
       const sameTree = studio && route.mode === "tree" && decoded.route.mode === "tree"
-        && find?.key === event.state?.origin?.key && route.presetId === decoded.route.presetId
-        && remoteKey(route) === remoteKey(decoded.route) && route.look === decoded.route.look;
+        && find?.key === event.state?.origin?.key && remote === remoteKey(decoded.route)
+        && (remote !== null || (route.presetId === decoded.route.presetId && route.look === decoded.route.look));
       const environment = event.state?.environment;
       if (!sameTree || !environment || JSON.stringify(environment) !== JSON.stringify(envRef.current?.environment)) {
         envRef.current?.restore(environment);

@@ -180,20 +180,26 @@ const cases = {
     await at.close();
   },
   async 'Back from Sculpt to the same scene keeps Undo'() {
-    const at = await studio('/tree/european-beech/scene'), { page } = at;
-    await at.stands('European beech');
-    const button = name => page.getByRole('button', { name, exact: true });
-    await button('Obstacles & Pruning').click();
-    await button('Wall').click();
-    await button('Place beside the tree').click();
-    await page.locator('.env-chip').first().waitFor();
-    await at.rests();
-    await page.locator('.task').selectOption('Sculpt');
-    await at.rests();
-    await page.goBack();
-    await button('Undo scene edit').click();
-    await page.locator('.env-chip').first().waitFor({ state: 'hidden' });
-    await at.close();
+    for (const [path, name] of [
+      ['/tree/european-beech/scene', 'European beech'],
+      ['/tree/gift/g1?tab=scene', GIFT.recipientName],
+      ['/?tree=alder&tab=scene', LIBRARY[0].common_name],
+    ]) {
+      const at = await studio(path), { page } = at;
+      await at.stands(name);
+      const button = name => page.getByRole('button', { name, exact: true });
+      await button('Obstacles & Pruning').click();
+      await button('Wall').click();
+      await button('Place beside the tree').click();
+      await page.locator('.env-list li').first().waitFor();
+      await at.rests();
+      await page.locator('.task').selectOption('Sculpt');
+      await at.rests();
+      await page.goBack();
+      await button('Undo scene edit').click();
+      await page.locator('.env-list li').first().waitFor({ state: 'hidden' });
+      await at.close();
+    }
   },
   async 'Studio resumes the edited tree after Explore and a visit to another page'() {
     const at = await studio('/'), { page } = at;

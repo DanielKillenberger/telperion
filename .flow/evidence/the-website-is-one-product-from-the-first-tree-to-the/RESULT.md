@@ -55,15 +55,15 @@ The first part of the library walkthrough opened the form and changed European b
 
 Two additional browser tests failed on the fourth review head. Back across Explore could bring the previous tree's wall into an empty scene through Undo. A slow renderer could apply Studio light to the sheet after leaving Studio. Both passed with Undo confined to the current tree and pending light cleared on entering Explore. The separate check for retaining Undo across panels on one tree passed too.
 
+A gift address has a gift ID without a preset. Comparing its default decoded preset with the actual gift preset lost Undo on the fifth review head. The browser test now places a wall, changes panels, goes Back and undoes the wall on a preset, a gift and a library tree. All three passed with the remote ID taking precedence. The test checks the wall itself because a gift still carries its carving.
+
 ## First picture
 
-Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake, Studio navigation and third review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
+Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake, Studio navigation and fifth review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
 
 | Address | Before median | After median | Before JS | After JS, largest visit |
 | --- | ---: | ---: | ---: | ---: |
-| / | 193 ms | 175 ms | 1,088,681 | 1,103,838 |
-| /find/o25 | 328 ms | 234 ms | 1,149,887 | 1,103,838 |
+| / | 188 ms | 159 ms | 1,088,681 | 1,104,058 |
+| /find/o25 | 245 ms | 180 ms | 1,149,887 | 1,165,264 |
 
-The largest script increase was 1.40% rounded up. A later chunk on the shared page can fall outside the counting window. Even including its 61,206 bytes gives 1,165,044 bytes, 1.32% over the original shared page.
-
-The machine was busy. Explore took 183, 202, 193, 172 and 196 ms before, then 138, 175, 984, 155 and 409 ms after. Shared visits took 283, 378, 328, 313 and 1207 ms before, then 205, 257, 234, 258 and 196 ms after. The medians improved. The slowest Explore picture took much longer. In previous sets one or two shared visits also took over a second after the change. Ten separate visits between those sets did not reproduce that delay. The cause remains unclear. These samples say nothing about GPU speed or a public network.
+The largest script increase was 1.42% rounded up. Explore took 208, 188, 192, 171 and 185 ms before, then 196, 171, 158, 159 and 150 ms after. Shared visits took 287, 245, 229, 236 and 274 ms before, then 180, 164, 170, 198 and 236 ms after. The medians improved. This was a busy machine. Previous sets included one Explore picture at 984 ms and shared visits over one second on both versions. Ten separate visits did not reproduce the latter delay. The cause remains unclear. These samples say nothing about GPU speed or a public network.
