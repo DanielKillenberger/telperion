@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use telperion_core::{
     foliage::{Element, FoliageUnit, Instances},
-    pipeline::{self, Request},
+    pipeline::{self, Detail, Request},
     tree::{BudFate, NodeKind, Tree},
     Family,
 };
@@ -35,6 +35,18 @@ pub fn measure(
     element: &Element,
     pre_cull: usize,
     kept: &Instances,
+) -> Result<Value, String> {
+    measure_leaves(tree, wood, element, pre_cull, kept, 1)
+}
+/// `measure` with every `stride`th leaf measured for its own size, hang and
+/// area; where the crown stands is read off every leaf all the same.
+fn measure_leaves(
+    tree: &Tree,
+    wood: &[f32],
+    element: &Element,
+    pre_cull: usize,
+    kept: &Instances,
+    stride: usize,
 ) -> Result<Value, String> {
     if tree.nodes.iter().any(|n| {
         !n.position.is_finite()
@@ -181,6 +193,12 @@ pub fn measure(
         Some(height) => form::equal_stems(tree, &axis, ground, height),
         None => missing("no height"),
     };
+    m["limb_angle_deg"] = match m["height_m"]["value"].as_f64().filter(|h| *h > 0.) {
+        Some(height) => form::limb_angle(tree, &axis, &order, height),
+        None => missing("no height"),
+    };
+    m["twig_hang_deg"] = form::twig_hang(tree);
+    m["clear_trunk_m"] = form::clear_trunk(kept, ground);
     m["branch_count"] = scalar(lengths.len().saturating_sub(1), "estimated");
     m["branch_order"] = scalar(json!(histogram), "estimated");
     m["branch_lengths_m"] = scalar(json!(&lengths[1..]), "estimated");
@@ -220,7 +238,8 @@ pub fn measure(
         lengths,
         widths,
         hangs,
-    } = leaves::sizes(element, kept, 1)?;
+    } = leaves::sizes(element, kept, stride)?;
+    let (area, projected) = (area * stride as f64, projected * stride as f64);
     if !area.is_finite() {
         return Err("non_finite: total area".into());
     }
@@ -312,6 +331,7 @@ pub(crate) fn stems_at_breast(tree: &Tree) -> Vec<f64> {
     // The widest structural edge each system crosses breast height on, up or
     // down, keyed by that system.
     let mut dbh = BTreeMap::<usize, f64>::new();
+    let mut widest = 0_f64;
     for (i, n) in tree
         .nodes
         .iter()
@@ -324,6 +344,7 @@ pub(crate) fn stems_at_breast(tree: &Tree) -> Vec<f64> {
         let b = n.position.y - ground;
         if (a <= 1.3 && b > 1.3) || (b <= 1.3 && a > 1.3) {
             let d = 2. * (n.start_radius + (n.radius - n.start_radius) * (1.3 - a) / (b - a));
+            widest = widest.max(d);
             if let Some(system) = stem[i] {
                 let at = dbh.entry(system).or_default();
                 *at = at.max(d);
@@ -333,7 +354,12 @@ pub(crate) fn stems_at_breast(tree: &Tree) -> Vec<f64> {
     // A multi-stemmed tree has no single diameter at breast height, and the
     // forester's convention is to record the largest stem and say how many
     // stems there were. One stem is that same rule with the count at one.
-    dbh.into_values().collect()
+    let mut diameters: Vec<f64> = dbh.into_values().collect();
+    // Where limbs alone reach breast height, the thickest is what is measured.
+    if diameters.is_empty() && widest > 0. {
+        diameters.push(widest);
+    }
+    diameters
 }
 
 pub fn compare(profile: &Value, metrics: &Value) -> Result<(bool, Value), String> {
@@ -430,6 +456,61 @@ pub fn specimen(family: &Family) -> Result<Specimen, String> {
         leaves: leaves.instances,
         build_ms: o.stages.total_ms,
     })
+}
+
+/// The leaves whose own size is measured where a thousand trees are compared.
+const SAMPLE: usize = 1500;
+
+/// `specimen` for a search, which grows a tree to read a dozen numbers: the
+/// wood is not meshed, so its height is its nodes', and a sample of the leaves
+/// stands for all of them in size, hang and area. `detail` may leave out the
+/// finest twigs of a heavy tree, which carry none of what is read.
+pub fn outline(family: &Family, detail: Detail) -> Result<Specimen, String> {
+    let request = Request {
+        leaves: true,
+        leaves_drawn: false,
+        detail,
+        ..Request::default()
+    };
+    let built = pipeline::build(family, request).map_err(|e| e.to_string())?;
+    let (tree, o) = (built.skeleton.tree, built.outputs);
+    let (Some(leaves), Some(element)) = (o.leaves, o.element) else {
+        return Err("the request left an output out".into());
+    };
+    let node = |n: &telperion_core::tree::Node| [n.position.x, n.position.y, n.position.z];
+    let nodes: Vec<f32> = tree.nodes.iter().flat_map(node).map(|v| v as f32).collect();
+    let stride = leaves.instances.len().div_ceil(SAMPLE).max(1);
+    let kept = &leaves.instances;
+    let mut metrics = measure_leaves(&tree, &nodes, &element, leaves.placed, kept, stride)?;
+    if let Some(area) = metrics["leaf_area_m2"]["value"].as_f64() {
+        metrics["foliage_area_m2"] = scalar(area * blades(&element), "measured");
+    }
+    Ok(Specimen {
+        metrics,
+        ground: tree.nodes.first().map_or(0.0, |n| n.position.y),
+        leaves: leaves.instances,
+        build_ms: o.stages.total_ms,
+    })
+}
+
+/// How many times the area of the one blade `leaf_area_m2` counts a placement
+/// draws: a spray holds many needles and a frond many leaflets.
+fn blades(element: &Element) -> f64 {
+    let area = |indices: &[u32]| -> f64 {
+        let at = |i: u32| element.positions[i as usize];
+        let each = indices.as_chunks::<3>().0.iter();
+        each.map(|[a, b, c]| (at(*b) - at(*a)).cross(at(*c) - at(*a)).length())
+            .sum()
+    };
+    let Some(anatomy) = &element.anatomy else {
+        return 1.;
+    };
+    let one = area(&element.indices[anatomy.indices.clone()]);
+    if one > 0. {
+        area(&element.indices) / one
+    } else {
+        1.
+    }
 }
 
 /// The share of the stem's bending its roots carry, and by how much that is less

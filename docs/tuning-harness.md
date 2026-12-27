@@ -5,7 +5,7 @@ grows, grows the tree at every seed of the session, measures it, draws it and
 keeps the step, so a caller can go back. It decides nothing. The caller, the
 host session of a species run or the owner at a terminal, reads the reply,
 looks at the sheet and chooses the next step. The code is
-`crates/telperion-tune`; it calls no model, no network and no other program.
+`crates/telperion-tune`; it calls no model, no network and no program but itself.
 
 ```sh
 cargo build --profile ci -p telperion-tune     # target/ci/tune
@@ -34,7 +34,6 @@ iter/<n>/       point.values  the point, in the preset value-file grammar
                 metrics.json  every seed's metrics, their mean and spread, the targets
                 sheet.png, whole.png, strip.png, and each view `eval` drew
 sweep/          one strip per swept row
-search/<k>/     what a search tried, and its sheet
 ```
 
 The brief is a JSON file. Every field is optional; a field it does not have
@@ -102,31 +101,10 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 `tune check --set PATH=V [--session S] [--source S]` runs a patch's checks
 alone and grows nothing.
 
-## Several rows together
+## A whole tree
 
-`tune search` tries several rows at once and `tune pick` makes one of its
-candidates the next iteration; `docs/tuning-search.md` is the page a session
-works by. A search opens with each row alone, at both ends of its range and
-at two values between, then fills the ranges evenly from a seed, so one
-command line gives one result. It changes neither HEAD nor the iterations;
-`search/<k>/` holds `search.json`, every try with its values, mean metrics
-and shape, and `sheet.png`. What to vary and what to
-show both come in as data: the rows by `--row`, and with `--offer 3,0,17` the
-tries by their index in `search.json`, in place of the choice made here.
-With `--gap` the tries that moved one row alone
-are kept as iterations beside HEAD, their ends drawn, as
-`scripts/tree-check/gap.py` reads them. A physiology row is refused, with a
-source too. The sampling is `crates/telperion-core/examples/species_search`,
-which knows no session.
-
-A colour named without its channel (`/material/bark`) is one row of a search:
-its three channels times one share, 1 being today's.
-
-A search wants the plant's habit in the brief, five metrics that say how many
-stems lead, how they lean, where the first fork is, where the crown is widest
-and its shape, and refuses one that leaves any out (`no-habit`). A try that
-loses one of them the session's first tree met is not offered (`astray` counts
-them), and picking one is refused (`habit-lost`).
+`tune` steps one tree by hand. A tree of a named species from its photographs
+and its measured ranges is the maker's work: `tune serve`, `docs/tree-maker.md`.
 
 ## What a patch refuses
 
@@ -168,10 +146,10 @@ The metrics are the core's own (`crates/telperion-core/examples/species_metrics`
 taken of the tree at each seed at the brief's age: `height_m`,
 `crown_width_m`, `dbh_m`, `crown_base_m`, `leaf_area_m2`, `branch_count`,
 `crown_open_share` (the share of the crown's outline no leaf stands in, seen
-from two sides), `leaf_hang_deg` (how far the middle leaf points below
+from two sides), `twig_hang_deg` (how far the thin twigs point below level), `leaf_hang_deg` (how far the middle leaf points below
 level), `equal_stems` (stems at least half as thick as the thickest at half
 the height, their mean lean from upright as `.lean_deg`, and those at the
-foot as `.foot`),
+foot as `.foot` and, down to a quarter as thick, as `.canes`),
 `root_plate` (the plate the roots got, and as `.short_by` how much less that
 is than the species strives for, where `coarseRootRatio` cannot pay for it),
 the foliage length and width as `.min`, `.median` and `.max`, and the rest
@@ -195,8 +173,7 @@ references, the current tree and its parent in the top row, the current tree
 at every seed below, every tree under one camera so a size that moved reads
 as moved. The reply's `tiles` gives each tile's label and rectangle. `bark`
 is the trunk at breast height from two metres and `crown` the upper crown
-close up. A pick's sheet sets the session's first tree, marked 0, above the new
-one, both at every seed.
+close up.
 
 Without a hardware GPU adapter every command that draws exits `1` with
 `no-adapter`; `--metrics-only` (and `eval` with no `--views`) still runs

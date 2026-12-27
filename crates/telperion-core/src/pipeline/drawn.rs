@@ -80,7 +80,10 @@ pub(super) fn outputs(
             let mut prepared = stage::prepare(tree, &inputs.plan, prepare, prepare.leaves)?;
             // Here the element is drawn; the taper before it only measures.
             let mates = prepared.axis.mates();
-            let drawn = |e| super::foliage::complete(e, mates);
+            let drawn = |e| match request.leaves_drawn {
+                true => super::foliage::complete(e, mates),
+                false => e,
+            };
             prepared.element = prepared.element.map(drawn);
             let seat = match (seats, request.wood) {
                 (false, _) => Ok(Seat::Free),
@@ -607,7 +610,8 @@ fn organ(
     prepared: &Prepared,
     field: Option<Instances>,
 ) -> Result<(Option<crate::mesh::Foliage>, Vec<f32>)> {
-    if !request.leaves || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
+    let wanted = request.leaves && request.leaves_drawn;
+    if !wanted || (tree.blooms.is_empty() && tree.wood_blooms.is_empty()) {
         return Ok((None, Vec::new()));
     }
     let element = foliage::bloom_element(&inputs.bloom)?;
