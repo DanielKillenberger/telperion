@@ -24,13 +24,24 @@ Trees of one species no longer carry the same bark marks. You change no code and
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
 - **A tree with too little wood for its root plate now grows.** It used to fail with `root plate section modulus exceeds coarseRootRatio biomass budget`. It now gets the root plate its `coarseRootRatio` pays for. A tree that already grew keeps the same roots.
 
+**Line of sight is right through small trees and shrubs too.** You change no code.
+
+- **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
+- **Answers change where the ball is wide beside the crown.** Through a small tree the share in view moves by 0.05 to 0.18 on average, on single lines by more than half. A ball of 0.4 m behind a grown birch, beech or spruce is answered as before, to 0.002 on average. If your game compares the share with a threshold you tuned closely, look at it again.
+- **A query costs about the same or less.** With a ball of 0.4 m or more it takes a third less time or better through a spruce; the dearest case measured, that ball behind an oak at half size, takes 8 to 9 % more. A model's sight object grows by up to 13 %, about 33 KB, and a date palm's shrinks from 1.7 to 0.5 MB.
+
+### A saved tree opens as it was
+
+- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
+- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
+
 ### The Norway spruce is as full as a healthy one in the open
 
 You change no code and no saved family. A tree from `presetById("norway-spruce")` looks different; a family you saved keeps its own values.
 
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
-- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB.
+- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB. A forest of 11 spruces of 3 to 60 years holds 728 MB with `finest: 0.07` where it held 515, 41 % more, and 364 MB with 0.2 where it held 300, 21 % more.
 - **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
 
 ### Fixed

@@ -1,7 +1,7 @@
 //! The mesh a piece is made of: an element at its coarsest, in parts.
 use crate::{
     foliage::{Element, Level},
-    math::Vec3,
+    math::{sort_by, Vec3},
 };
 
 /// One level of an element with only the vertices it draws, part after part
@@ -37,7 +37,8 @@ impl Mesh {
 
     fn drawn(element: &Element, indices: &[u32], ripe: bool) -> Self {
         let mut drawn = parts(&element.positions, indices);
-        drawn.sort_by_key(|(_, part)| skin(element, part[0]) != ripe);
+        let late = |part: &[u32]| skin(element, part[0]) != ripe;
+        sort_by(&mut drawn, |a, b| late(&a.1).cmp(&late(&b.1)));
         let mut own = vec![u32::MAX; element.positions.len()];
         let mut sources = Vec::new();
         let mut indices = Vec::new();
@@ -138,11 +139,11 @@ fn outer(positions: &[Vec3], indices: &[u32]) -> Vec<u32> {
         .flat_map(|&[a, b, c]| [[a, b], [b, c], [c, a]])
         .map(|[a, b]| [a.min(b), a.max(b)])
         .collect();
-    edges.sort_unstable();
+    sort_by(&mut edges, <[u32; 2]>::cmp);
     let single = edges.chunk_by(|a, b| a == b).filter(|same| same.len() == 1);
     let outline: Vec<u32> = single.flat_map(|edge| edge[0]).collect();
     let mut inside: Vec<u32> = indices.to_vec();
-    inside.sort_unstable();
+    sort_by(&mut inside, u32::cmp);
     inside.dedup();
     inside.retain(|v| !outline.contains(v));
     for v in inside {
@@ -187,6 +188,6 @@ fn parts(positions: &[Vec3], indices: &[u32]) -> Vec<(f64, Vec<u32>)> {
         held.extend(t);
     }
     of.retain(|(_, held)| !held.is_empty());
-    of.sort_by(|a, b| b.0.total_cmp(&a.0));
+    sort_by(&mut of, |a, b| b.0.total_cmp(&a.0));
     of
 }

@@ -151,8 +151,8 @@ impl WebTreeWorker {
         self.pack_tree(spec_id, false, false, false)
     }
 
-    /// A step and its coarse `TreeMesh` in one call, for a caller that
-    /// packs on the render thread. The crown waits in `takeCrownJson`.
+    /// A step and its coarse `TreeMesh` in one call. The crown waits in
+    /// `takeCrownJson`.
     #[wasm_bindgen(js_name = advanceTreeCoarse)]
     pub fn advance_tree_coarse(
         &mut self,

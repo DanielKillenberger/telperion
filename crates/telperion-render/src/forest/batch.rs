@@ -16,7 +16,10 @@ use std::sync::LazyLock;
 use crate::{
     buffer::Owned,
     device::Gpu,
-    forest::arena::{ElementBucket, FOREST_WOOD_VERTEX_FLOATS},
+    forest::{
+        arena::{ElementBucket, FOREST_WOOD_VERTEX_FLOATS},
+        foliage_select::DRAW_SLOT_BYTES,
+    },
     pass::{depth_only_prepass_pipeline, depth_pipeline, lit_pipeline, Depth, Stage, Surface},
     shaders,
 };
@@ -26,6 +29,9 @@ const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 ];
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
+    /// Every leaf placed and shaded at once.
+    #[cfg(test)]
+    pub(crate) test_one_round: bool,
     grid: crate::wind::grid::Bindings,
     pub(super) pack_foliage: crate::later::Later<wgpu::ComputePipeline>,
     pub(super) pack_foliage_layout: wgpu::BindGroupLayout,
@@ -126,12 +132,18 @@ impl ForestBatch {
         };
         let pack_foliage = compute("forest pack foliage", &pack_foliage_layout, "pack_foliage");
 
+        // The leaves' records are worked out of them too.
+        let every_stage = wgpu::ShaderStages::VERTEX_FRAGMENT | wgpu::ShaderStages::COMPUTE;
         let table_layout = layout(
             "forest tables",
             &[
-                storage_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
-                storage_entry(1, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
-                storage_entry(2, wgpu::ShaderStages::VERTEX, true),
+                storage_entry(0, every_stage, true),
+                storage_entry(1, every_stage, true),
+                storage_entry(
+                    2,
+                    wgpu::ShaderStages::VERTEX | wgpu::ShaderStages::COMPUTE,
+                    true,
+                ),
             ],
         );
         let foliage_draw_layout = layout(
@@ -152,6 +164,7 @@ impl ForestBatch {
                 storage_entry(3, wgpu::ShaderStages::VERTEX, true),
                 storage_entry(4, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
                 storage_entry(5, wgpu::ShaderStages::FRAGMENT, true),
+                storage_entry(6, wgpu::ShaderStages::VERTEX_FRAGMENT, true),
             ],
         );
         let shadow_foliage_batch_layout = layout(
@@ -259,6 +272,8 @@ impl ForestBatch {
         );
 
         Self {
+            #[cfg(test)]
+            test_one_round: false,
             grid,
             pack_foliage,
             pack_foliage_layout,
@@ -279,6 +294,10 @@ impl ForestBatch {
             felt_module,
             flower_module,
         }
+    }
+
+    pub(super) fn table_layout(&self) -> &wgpu::BindGroupLayout {
+        &self.table_layout
     }
 
     /// States the optional programs a frame of these trees draws through, so
@@ -356,6 +375,7 @@ impl ForestBatch {
         morph_targets: &wgpu::Buffer,
         clusters: &wgpu::Buffer,
         sheets: &wgpu::Buffer,
+        records: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("forest foliage draw"),
@@ -374,7 +394,7 @@ impl ForestBatch {
                     resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
                         buffer: starts,
                         offset: 0,
-                        size: wgpu::BufferSize::new(size_of::<[u32; 4]>() as u64),
+                        size: wgpu::BufferSize::new(DRAW_SLOT_BYTES),
                     }),
                 },
                 wgpu::BindGroupEntry {
@@ -388,6 +408,10 @@ impl ForestBatch {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: sheets.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: records.as_entire_binding(),
                 },
             ],
         })
@@ -447,12 +471,12 @@ struct Blades<const N: usize> {
 }
 
 /// The stage that shades a flower where `leaves` shades a leaf.
-fn flowers(leaves: Stage) -> Stage {
+fn flowers((leaves, depth): (Stage, Depth)) -> (Stage, Depth) {
     let fragment = match leaves.fragment {
         "fragment_fade" => "flower_fade",
         _ => "flower",
     };
-    Stage { fragment, ..leaves }
+    (Stage { fragment, ..leaves }, depth)
 }
 
 impl<const N: usize> Blades<N> {
@@ -484,7 +508,7 @@ impl<const N: usize> Blades<N> {
         let plain = build(module, stages);
         let flower = {
             let (build, module) = (build.clone(), flower.clone());
-            let own = stages.map(|(stage, depth)| (flowers(stage), depth));
+            let own = stages.map(flowers);
             crate::later::OnDemand::new(Box::new(move || build(&module, own)))
         };
         let felt: crate::later::OnDemand<_> = if let Some(module) = felt {
@@ -528,9 +552,12 @@ impl<const N: usize> Blades<N> {
 }
 
 struct Plain {
+    /// Where the leaves are, before any of them is shaded.
+    leaf_depth: crate::later::Later<wgpu::RenderPipeline>,
     wood_plain: [crate::later::Later<wgpu::RenderPipeline>; 2],
     wood_peeling: crate::later::OnDemand<[crate::later::Later<wgpu::RenderPipeline>; 2]>,
-    blades: Blades<2>,
+    /// Shaded at once, where the depth is already theirs, and in a fade.
+    blades: Blades<3>,
 }
 
 impl Plain {
@@ -599,14 +626,27 @@ impl Plain {
             crate::later::OnDemand::new(Box::new(move || diagnostic))
         };
 
+        let leaf_groups = [
+            scene_layout,
+            table_layout,
+            shadow_layout,
+            foliage_draw_layout,
+        ];
+        let leaf_depth = depth_only_prepass_pipeline(
+            gpu,
+            &leaf_groups.map(Some),
+            foliage_mod,
+            surface.samples,
+            &crate::foliage::vertex_layout(),
+            Stage {
+                vertex: "vertex",
+                fragment: "fragment_depth",
+            },
+            "forest foliage depth",
+        );
         let blades = Blades::new(
             gpu,
-            [
-                scene_layout,
-                table_layout,
-                shadow_layout,
-                foliage_draw_layout,
-            ],
+            leaf_groups,
             surface,
             foliage_mod,
             flower_mod,
@@ -614,10 +654,12 @@ impl Plain {
             // Of two leaves equally near, the later one is seen.
             [
                 (Stage::LIT, Depth::SurfaceLe),
+                (Stage::LIT, Depth::Seen),
                 (lit_fade_stage, Depth::Surface),
             ],
         );
         Self {
+            leaf_depth,
             wood_plain,
             wood_peeling,
             blades,

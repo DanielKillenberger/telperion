@@ -34,6 +34,8 @@ mod growing;
 /// Two trees on the one canvas, and the clock a page holds them at.
 mod pair;
 mod ready;
+/// Saved trees, opened for the page.
+mod saved;
 /// The timing protocol as a page runs it, kept beside this file rather than in
 /// it so neither outgrows the project's line rule.
 mod session;

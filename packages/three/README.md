@@ -77,7 +77,7 @@ import { ThreeForest } from "telperion/forest";
 
 // A few grown trees are the models; each planted tree is one of them somewhere. A model is a preset with an age and a
 // seed: const family = presetById("norway-spruce"); family.age = 25; family.skeleton.seed = 3;
-const models = families.map(family => ({ family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) }));
+const models = families.map(family => ({ family, output: engine.build(family, { surface: "limbs", foliage: true, steps: { finest: 0.07 } }) }));
 const forest = new ThreeForest(models, { shadowLayer: 1 }); // { tsl } for WebGPURenderer
 scene.add(forest);
 sun.shadow.camera.layers.enable(1);
@@ -128,9 +128,10 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 
   In the example page's forest, 330 m wide, seen from 60 m up, no edge shows then with one map of 4096², and a frame takes 2 ms more.
 - **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 30 instead of 23 ms looking across, and 65 instead of 40 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
-- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 51, 123 and 232 MB of the page's memory at 0.07, and 24, 59 and 111 MB at 0.2. So `finest: 0.07` doubles what a spruce of 25 years takes, 51 MB against 24. 31 models took 1.46 GB, against 549 MB for 11, and twice as long to load.
-- **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 208 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 580 MB.
-- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years then takes 470 instead of 230 MB.
+- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 51, 123 and 232 MB of the page's memory at 0.07, and 24, 59 and 111 MB at 0.2. So `finest: 0.07` doubles what a spruce of 25 years takes, 51 MB against 24. 31 models took 2.16 GB, against 728 MB for 11, and two and a half times as long to load.
+- **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 330 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 780 MB.
+- **Only the wood it draws.** `surface: "limbs"` builds the trunk and the branches at least 1 cm in radius; the thinner wood comes gathered with the steps. With `surface: true` the forest looks the same and holds the same once it is made, but the outputs take up to twice the memory until you let go of them. A tree drawn alone needs `surface: true`: `buildThreeTree` of a `"limbs"` output lacks the thin twigs.
+- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years with its whole wood then takes 470 instead of 230 MB.
 - **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: half a second to a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest.
 
   ```ts

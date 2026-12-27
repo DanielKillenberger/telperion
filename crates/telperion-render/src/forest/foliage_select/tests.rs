@@ -367,6 +367,109 @@ fn foliage_selector_clamps_overflow_and_retries_cleanly() {
     );
 }
 
+/// How many pixels are more than eight steps of 255 apart.
+fn apart(a: &[u8], b: &[u8]) -> usize {
+    let pixels = a.chunks(4).zip(b.chunks(4));
+    let differ = |(a, b): &(&[u8], &[u8])| a.iter().zip(*b).any(|(a, b)| a.abs_diff(*b) > 8);
+    pixels.filter(differ).count()
+}
+
+/// The same but for the last bit: the two are worked out in different stages.
+#[test]
+fn a_leaf_without_a_record_is_drawn_as_one_with() {
+    let cam = Camera {
+        position: Vec3::new(0.0, 4.0, 9.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let picture = |records: Option<u64>| {
+        let mut forest = single_oak_forest()?;
+        forest.foliage_selector.steady.test_records = records;
+        let still = forest.render(&cam, 640, 480).expect("render");
+        let room = forest.foliage_selector.steady.record_room();
+        Some((still.rgba, room, still.stats.instances))
+    };
+    let Some((all, room, drawn)) = picture(None) else {
+        return;
+    };
+    assert!(
+        drawn > 1000 && room >= drawn,
+        "{drawn} leaves, {room} records"
+    );
+    for few in [1, 777] {
+        let (some, room, _) = picture(Some(few)).unwrap();
+        assert_eq!(u64::from(room), few);
+        let apart = apart(&all, &some);
+        assert!(apart < 30, "{few} records of {drawn} change {apart} pixels");
+    }
+}
+
+/// A picture drawn again only for its records asks for no more leaves than
+/// before: a forest that stands would otherwise keep a quarter more.
+#[test]
+fn room_for_the_records_leaves_the_drawn_leaves_theirs() {
+    let Some(mut forest) = single_oak_forest() else {
+        return;
+    };
+    let cam = Camera {
+        position: Vec3::new(0.0, 4.0, 9.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let mut sizes = |records: Option<u64>| {
+        forest.foliage_selector.steady.test_records = records;
+        forest.render(&cam, 640, 480).expect("render");
+        let steady = &forest.foliage_selector.steady;
+        let drawn = u64::from(steady.read_unclamped_demand(forest.gpu()));
+        (steady.out_packed_capacity(), steady.record_room(), drawn)
+    };
+    let (leaves, records, drawn) = sizes(Some(1));
+    assert_eq!(records, 1);
+    assert!(drawn * 5 / 4 > leaves, "{drawn} drawn of {leaves}");
+    let (after, records, _) = sizes(None);
+    assert!(u64::from(records) >= drawn, "{records} records of {drawn}");
+    assert_eq!(after, leaves, "room for leaves, after and before");
+}
+
+/// Two crowns in one place: every leaf has another exactly as near, with
+/// its own samples cut out.
+#[test]
+fn shading_after_the_depth_changes_no_pixel() {
+    let cam = Camera {
+        position: Vec3::new(0.0, 4.0, 14.0),
+        target: Vec3::new(0.0, 4.5, 0.0),
+        field_of_view: FIELD_OF_VIEW,
+        near: 0.2,
+        far: 400.0,
+    };
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.age = 18.0;
+    let built = mesh::drawn(&family).expect("the tree grows");
+    for samples in [4, 1] {
+        let picture = |one_round: bool| {
+            let mut forest = ForestRenderer::with_samples(test_gpu()?, STILL_FORMAT, samples);
+            forest.batch.test_one_round = one_round;
+            for _ in 0..2 {
+                let place = TreePlacement::new(Vec3::ZERO, 0.0);
+                forest.add_tree(&built, &family, place).expect("room");
+            }
+            let still = forest.render(&cam, 640, 480).expect("render");
+            Some((still.rgba, still.stats.draw_calls))
+        };
+        let Some((two, calls)) = picture(false) else {
+            return;
+        };
+        let (one, fewer) = picture(true).unwrap();
+        assert!(fewer < calls, "{fewer} and {calls} draws");
+        let apart = apart(&one, &two);
+        assert!(apart == 0, "{apart} pixels at {samples} samples");
+    }
+}
+
 #[test]
 fn foliage_selector_refuses_demand_beyond_device_storage_limit_with_oversize() {
     let Some(mut forest) = single_oak_forest() else {

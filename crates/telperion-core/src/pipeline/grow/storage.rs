@@ -4,7 +4,7 @@
 use super::arena::{Arena, Segment};
 use super::mechanics::TrialSeg;
 use super::traits::Traits;
-use crate::math::Transcendental;
+use crate::math::{sort_by, Transcendental};
 use crate::pipeline::roots::Collar;
 
 /// Oven-dry density of storage parenchyma, kg/m3. Six baobabs measured 90
@@ -208,5 +208,5 @@ pub(super) fn tissue(
             healing: years / (years + 2.),
         });
     }
-    tree.callus.sort_unstable_by_key(|c| c.node);
+    sort_by(&mut tree.callus, |a, b| a.node.cmp(&b.node));
 }

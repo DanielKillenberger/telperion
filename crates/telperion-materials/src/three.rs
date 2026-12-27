@@ -45,21 +45,14 @@ const STALK_STAGE: &str = "
 pub fn files() -> Result<[(&'static str, String); 6], String> {
     let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
     let [glsl, wgsl] = written(&source, 't', &mut Names::default())?;
-    let light =
-        format!("export const LIGHT_GLSL = `{glsl}`;\nexport const LIGHT_WGSL = `{wgsl}`;\n");
+    let light = constant("LIGHT_GLSL", &glsl) + &constant("LIGHT_WGSL", &wgsl);
     let source = format!("{RACHIS}\n{STALK}\n{ORGAN}\n{STALK_ENTRY}\n{STALK_STAGE}");
     let [glsl, wgsl] = written(&source, 's', &mut Names::default())?;
-    let stalk =
-        format!("export const STALK_GLSL = `{glsl}`;\nexport const STALK_WGSL = `{wgsl}`;\n");
+    let stalk = constant("STALK_GLSL", &glsl) + &constant("STALK_WGSL", &wgsl);
     let mut names = Names::default();
     let plain = written(&bark_source(false), 'b', &mut names)?;
     let marked = written(&bark_source(true), 'b', &mut names)?;
-    let bark = |text: &str| {
-        headed(
-            "three_bark.wgsl",
-            &format!("export const BARK = `{text}`;\n"),
-        )
-    };
+    let bark = |text: &str| headed("three_bark.wgsl", &constant("BARK", text));
     let marks = |k: usize| headed("three_bark.wgsl", &marks(&plain[k], &marked[k]));
     Ok([
         (
@@ -75,6 +68,12 @@ pub fn files() -> Result<[(&'static str, String); 6], String> {
         ("packages/three/marks-glsl.generated.ts", marks(0)),
         ("packages/three/marks-wgsl.generated.ts", marks(1)),
     ])
+}
+
+/// A shader's text as a constant. Its type is written out, or the declarations
+/// the package ships would hold the whole text once more.
+fn constant(name: &str, text: &str) -> String {
+    format!("export const {name}: string = `{text}`;\n")
 }
 
 /// `marked` told from `plain`: the lines the two share by the first and one

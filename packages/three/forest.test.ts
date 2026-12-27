@@ -3,6 +3,7 @@ import { Box3, type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveC
 import { TreeEngine, presetById } from "telperion";
 import { buildThreeTree } from "telperion/three";
 import { ThreeForest, type ForestModel, type ForestOptions, type ForestQuality } from "telperion/forest";
+import { limbsOf } from "./limbs";
 
 /* What the forest chooses to draw. Its speed and look are measured on its
  * example page (apps/three-forest). */
@@ -231,6 +232,25 @@ describe("a forest", () => {
     forest.update(camera, HEIGHT);
     expect(shown(forest).filter(isCell).length).toBeGreaterThan(0);
     forest.dispose();
+  });
+
+  it.each(["norway-spruce", "oregon-white-oak", "yoshino-cherry"])("gets the same limbs of a %s from a surface of limbs alone", id => {
+    const family = structuredClone(presetById(id));
+    family.age = 15;
+    const rest = { foliage: true, steps: true, motion: true };
+    const whole = engine.build(family, { surface: true, ...rest }), kept = engine.build(family, { surface: "limbs", ...rest });
+    const { under } = whole.steps!.twigs!, size = ({ surface }: typeof whole) => surface!.chunks.reduce((n, c) => n + c.indices.length, 0);
+    const limbs = limbsOf(whole.surface!.chunks, under);
+    expect(limbs.length).toBeGreaterThan(0);
+    expect(limbsOf(kept.surface!.chunks, under)).toEqual(limbs);
+    expect(size(kept)).toBe(limbs.reduce((n, c) => n + c.indices.length, 0));
+    expect(size(kept)).toBeLessThan(size(whole) / 2);
+    expect(kept.surface!.bounds).toEqual(whole.surface!.bounds);
+    expect([kept.foliage, kept.organ, kept.steps]).toEqual([whole.foliage, whole.organ, whole.steps]);
+  });
+
+  it("is refused limbs without the steps that draw the rest", () => {
+    expect(() => engine.build(models[0].family, { surface: "limbs", foliage: true })).toThrow("steps");
   });
 
   it("refuses a model without steps by name", () => {

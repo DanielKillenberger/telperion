@@ -35,7 +35,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     for seed in 1..=OAKS {
         let mut family = preset.parameters();
         family.skeleton.seed = seed;
-        let tree = mesh::build(&family).unwrap();
+        let tree = mesh::drawn(&family).unwrap();
         renderer.submit(&tree).unwrap();
         renderer.set_material(family.material);
         for (distance, errors) in [2, 4].into_iter().zip(&mut errors) {

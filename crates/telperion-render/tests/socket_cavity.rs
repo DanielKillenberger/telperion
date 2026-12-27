@@ -65,7 +65,7 @@ fn a_fork_socket_occludes_sun_and_sky_without_relief() {
     for seed in 1..=8 {
         let mut family = Preset::OregonWhiteOak.parameters();
         family.skeleton.seed = seed;
-        let tree = mesh::build(&family).unwrap();
+        let tree = mesh::drawn(&family).unwrap();
         renderer.submit_at(&tree, Level::Chosen).unwrap();
         let camera = at_the_fork(&tree.curve);
         for (name, scene, before, after) in &mut sums {

@@ -350,7 +350,9 @@ At 80 years seeds 1 and 2 stand 27.3 and 33.6 m high, where they stood 35.1 and 
 
 ### Stubs a cut leaves
 
-A stub should bend under the hand. On the fuller spruce 20 of 1,018 stubs over 24 seeds, 24 to 135 mm long, do not: they fork close to the foot, so they are several short pieces, and the wind solver hinges only a single piece ten radii long. Every other stub turns. The test counts the stiff ones (at most 4 in 24) and asks more of the rest than before: 5 of 6 spruces must pass the bar outright, where it was 2 of 6, and 23 of 24 do. The host writes the follow-up, "a chain of short pieces bends as one beam".
+A stub should bend under the hand. On the fuller spruce 14 of 1,018 stubs over 24 seeds do not, on 9 of the 24 trees. They fork close to the foot, so they are several short pieces, and the wind solver gives them no hinge. Every other stub turns. Since #430 a chain of short pieces bends as one beam, which freed 6 of the 20 that were stiff before it. A stub that forks is not a chain, so the rest stay.
+
+The test counts the stiff ones (at most 4 in 24) and asks more of the rest than before: 5 of 6 spruces must pass the bar outright, where it was 2 of 6. 23 of 24 do, and the last misses it by 7 %. Without the count no bound would hold: on two trees a stub turns 0.00 degrees.
 
 ### Size
 
@@ -358,4 +360,4 @@ The most a spruce's geometry may weigh in `organic_twigs.rs` was set by measurin
 
 ### A needle's mesh and the number of shoots
 
-One millionth of the way from the spruce to any other species, its leaf count falls by 4 %. One row does it: `/element/axialSegments` goes from 5 to 6 at once, being a whole number. A tree's shoots are its leaf area over one needle's area, and that area is read off the mesh, which five sections cut 4 % smaller. The old spruce had the step too, hidden by the leaf it did not draw. `apps/studio/tree-space-walk.test.ts` lists it beside the same kind of step in other species. Not mended here: a leaf's area should come from its outline, so that how finely it is drawn never changes how many a tree carries. That touches every tree.
+One millionth of the way from the spruce to eight of the other species, its leaf count falls by 4 % (the Scots pine's needle has fewer sections and changes nothing; the palm's count is a larger step of its own). One row does it: `/element/axialSegments` goes from 5 to 6 at once, being a whole number. A tree's shoots are its leaf area over one needle's area, and that area is read off the mesh, which five sections cut 4 % smaller. The old spruce had the step too, hidden by the leaf it did not draw. `apps/studio/tree-space-walk.test.ts` lists it beside the same kind of step in other species. Not mended here: a leaf's area should come from its outline, so that how finely it is drawn never changes how many a tree carries. That touches every tree, and is the spec `a-leaf-s-area-comes-from-its-outline-not-from-its-mesh`.

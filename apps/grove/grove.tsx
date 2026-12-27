@@ -20,6 +20,8 @@ import {
   type ForestFrameStats,
   type HudMetrics,
 } from "@telperion/render/metrics";
+import { LandscapeWorkerPool } from "../landscape/landscape-pool";
+import { GroveForest, type GroveTree } from "./grove-forest";
 import { cameraPresetsForScale, type CameraPresetId, type ForestScale } from "./grove-camera";
 import { GroveHud, type TierMode } from "./grove-hud";
 import "./grove.css";
@@ -59,11 +61,6 @@ const CLASSIC_GROVE: readonly Omit<GroveTreeSpec, "ageScale">[] = [
 
 const MAX_PIXEL_RATIO = 1.5;
 const GRID_SPACING_M = 15.5;
-const BATCH_BUDGET_MS = 32;
-
-function nextFrame(): Promise<void> {
-  return new Promise((resolve) => requestAnimationFrame(() => resolve()));
-}
 
 function mulberry32(seed: number): () => number {
   let state = seed >>> 0;
@@ -143,6 +140,18 @@ function buildForestLayout(scale: ForestScale, seedEpoch: number): ForestLayout 
   return { trees: specs, halfExtent, heroFocus: heroOak.pos };
 }
 
+/** The rows a tree of the layout grows from, and where it stands. */
+function groveTree(spec: GroveTreeSpec): GroveTree {
+  const family = presetById(spec.presetId);
+  family.skeleton.seed = spec.seed;
+  if (spec.ageScale !== 1.0) family.age = Math.max(10, Math.round(family.age * spec.ageScale));
+  const [x, y, z] = spec.pos;
+  return {
+    family: wire(family), age: family.age, label: spec.label,
+    placement: [x, y, z, (spec.yawDeg * Math.PI) / 180],
+  };
+}
+
 function sceneJson(sunAzimuth: number, windStrength: number): string {
   return JSON.stringify({
     sunAzimuth,
@@ -168,7 +177,8 @@ function GroveViewer() {
   const sunRef = useRef<number>(132);
   const tierRef = useRef<TierMode>("auto");
   const windTimeRef = useRef<number>(0);
-  const buildTokenRef = useRef<number>(0);
+  const poolRef = useRef<LandscapeWorkerPool | null>(null);
+  const forestRef = useRef<GroveForest | null>(null);
   const seedEpochRef = useRef<number>(0);
 
   const [error, setError] = useState<string | null>(null);
@@ -199,11 +209,14 @@ function GroveViewer() {
     renderer.setCamera(eye[0], eye[1], eye[2], cam.target[0], cam.target[1], cam.target[2]);
   }, []);
 
+  /** Grows a forest in the workers and shows each tree as it arrives, in
+   * `creating` where the renderer is still starting. */
   const populateForest = useCallback(
-    async (scale: ForestScale, seedEpoch: number, resetCamera: boolean) => {
-      const renderer = rendererRef.current;
-      if (!renderer) return;
-      const token = ++buildTokenRef.current;
+    async (scale: ForestScale, seedEpoch: number, resetCamera: boolean, creating?: Promise<WebForestRenderer>) => {
+      const renderer = creating ?? rendererRef.current;
+      const pool = poolRef.current;
+      if (!renderer || !pool) return;
+      forestRef.current?.stop();
       const layout = buildForestLayout(scale, seedEpoch);
       const presets = cameraPresetsForScale(scale, layout.halfExtent, layout.heroFocus);
       setCameraPresets(presets);
@@ -212,53 +225,26 @@ function GroveViewer() {
         syncCamera(cameraFromPose(presets.establishing.pose));
       }
 
-      renderer.clear();
+      rendererRef.current?.clear();
       setTotalLeaves(0);
-      let leavesSum = 0;
       const total = layout.trees.length;
-
-      let i = 0;
-      while (i < total) {
-        const batchStart = performance.now();
-        let addedInBatch = 0;
-        while (i < total) {
-          const spec = layout.trees[i];
-          const family = presetById(spec.presetId);
-          family.skeleton.seed = spec.seed;
-          if (spec.ageScale !== 1.0 && typeof family.age === "number") {
-            family.age = Math.max(10, Math.round(family.age * spec.ageScale));
-          }
-          try {
-            const added = JSON.parse(
-              renderer.addTree(
-                wire(family),
-                spec.pos[0],
-                spec.pos[1],
-                spec.pos[2],
-                (spec.yawDeg * Math.PI) / 180,
-              ),
-            ) as { leaves: number };
-            leavesSum += added.leaves;
-          } catch (e) {
-            setError(e instanceof Error ? e.message : String(e));
-            setProgress(null);
-            return;
-          }
-          i += 1;
-          addedInBatch += 1;
-          if (scale === 8 || (addedInBatch >= 1 && performance.now() - batchStart >= BATCH_BUDGET_MS)) {
-            break;
-          }
-        }
-
-        const lastSpec = layout.trees[Math.min(i - 1, total - 1)];
-        setTotalLeaves(leavesSum);
-        setProgress({ current: i, total, label: lastSpec.label });
-        await nextFrame();
-        if (buildTokenRef.current !== token || rendererRef.current !== renderer) return;
+      if (!creating) setProgress({ current: 0, total, label: `Growing ${total} trees…` });
+      const forest = new GroveForest(pool, layout.trees.map(groveTree));
+      forestRef.current = forest;
+      let current = 0;
+      let bears = 0;
+      try {
+        await forest.plant(Promise.resolve(renderer), ({ label }, leaves) => {
+          current += 1;
+          setTotalLeaves(bears += leaves);
+          setProgress({ current, total, label });
+        });
+        if (forestRef.current === forest) setProgress(null);
+      } catch (e) {
+        if (forestRef.current !== forest) return;
+        setError(e instanceof Error ? e.message : String(e));
+        setProgress(null);
       }
-
-      if (buildTokenRef.current === token) setProgress(null);
     },
     [syncCamera],
   );
@@ -280,12 +266,18 @@ function GroveViewer() {
       renderer?.resize(w, h);
     };
 
+    const pool = new LandscapeWorkerPool();
+    poolRef.current = pool;
+
     const start = async () => {
-      try {
-        await loadModule();
-        if (disposed) return;
+      const creating = loadModule().then(() => {
+        if (disposed) throw Error("The page is closed.");
         resizeCanvas();
-        const created = (await WebForestRenderer.create(canvas)) as WebForestRenderer;
+        return WebForestRenderer.create(canvas) as Promise<WebForestRenderer>;
+      });
+      void populateForest(8, 0, true, creating);
+      try {
+        const created = await creating;
         if (disposed) {
           created.dispose();
           created.free();
@@ -299,12 +291,13 @@ function GroveViewer() {
 
         observer = new ResizeObserver(resizeCanvas);
         observer.observe(canvas);
-        void populateForest(8, 0, true);
 
         let lastMs = performance.now();
         let lastPresentedMs = lastMs;
         let emaDt = 16.7;
         let lastHudMs = lastMs;
+
+        const fail = (reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason));
 
         const tick = (now: number) => {
           if (disposed || !renderer) return;
@@ -325,6 +318,7 @@ function GroveViewer() {
           }
 
           try {
+            forestRef.current?.refine(renderer, fail);
             const stats = JSON.parse(renderer.draw()) as ForestFrameStats;
             if (!stats.skipped) {
               const presentedDtMs = Math.max(0.1, now - lastPresentedMs);
@@ -354,7 +348,10 @@ function GroveViewer() {
     void start();
     return () => {
       disposed = true;
-      buildTokenRef.current += 1;
+      forestRef.current?.stop();
+      forestRef.current = null;
+      pool.dispose();
+      if (poolRef.current === pool) poolRef.current = null;
       cancelAnimationFrame(rafId);
       observer?.disconnect();
       if (renderer) {

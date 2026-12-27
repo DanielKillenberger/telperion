@@ -105,6 +105,9 @@ pub enum Depth {
     /// A surface whose depth a prepass already wrote: it shades only where it
     /// is the nearest, and writes nothing (fn-208, host decision 7).
     Prepassed,
+    /// A cut-out whose own depth a round before wrote: it shades the samples
+    /// that hold exactly that, and writes nothing.
+    Seen,
     Additive,
 }
 
@@ -161,6 +164,7 @@ pub fn pass_depth_only<'encoder>(
     encoder: &'encoder mut wgpu::CommandEncoder,
     label: &'static str,
     depth: &wgpu::TextureView,
+    load: wgpu::LoadOp<f32>,
     timestamps: Option<wgpu::RenderPassTimestampWrites<'_>>,
 ) -> wgpu::RenderPass<'encoder> {
     encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -169,7 +173,7 @@ pub fn pass_depth_only<'encoder>(
         depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
             view: depth,
             depth_ops: Some(wgpu::Operations {
-                load: wgpu::LoadOp::Clear(1.0),
+                load,
                 store: wgpu::StoreOp::Store,
             }),
             stencil_ops: None,
@@ -254,6 +258,17 @@ impl Stage {
     };
 }
 
+/// A leaf covers a pixel's samples one by one, or all of its one.
+fn sampled(label: &str, samples: u32) -> wgpu::PipelineCompilationOptions<'static> {
+    wgpu::PipelineCompilationOptions {
+        constants: match label.contains("foliage") && samples == 1 {
+            true => &[("single_sample", 1.)],
+            false => &[],
+        },
+        ..Default::default()
+    }
+}
+
 /// The lit pipeline shape through the given entry points.
 #[allow(clippy::too_many_arguments)]
 pub fn lit_pipeline(
@@ -290,14 +305,7 @@ pub fn lit_pipeline(
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: if label.contains("foliage") && surface.samples == 1 {
-                        wgpu::PipelineCompilationOptions {
-                            constants: &[("single_sample", 1.)],
-                            ..Default::default()
-                        }
-                    } else {
-                        Default::default()
-                    },
+                    compilation_options: sampled(label, surface.samples),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: surface.format,
                         blend: (depth == Depth::Additive).then_some(wgpu::BlendState {
@@ -326,6 +334,7 @@ pub fn lit_pipeline(
                     depth_write_enabled: Some(matches!(depth, Depth::Surface | Depth::SurfaceLe)),
                     depth_compare: Some(match depth {
                         Depth::Surface => wgpu::CompareFunction::Less,
+                        Depth::Seen => wgpu::CompareFunction::Equal,
                         Depth::SurfaceLe | Depth::Behind | Depth::Additive | Depth::Prepassed => {
                             wgpu::CompareFunction::LessEqual
                         }
@@ -379,14 +388,7 @@ pub fn prepass_pipeline(
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: if label.contains("foliage") && surface.samples == 1 {
-                        wgpu::PipelineCompilationOptions {
-                            constants: &[("single_sample", 1.)],
-                            ..Default::default()
-                        }
-                    } else {
-                        Default::default()
-                    },
+                    compilation_options: sampled(label, surface.samples),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: surface.format,
                         blend: None,
@@ -451,7 +453,7 @@ pub fn depth_only_prepass_pipeline(
                 fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: Default::default(),
+                    compilation_options: sampled(label, samples),
                     targets: &[],
                 }),
                 primitive: wgpu::PrimitiveState {
