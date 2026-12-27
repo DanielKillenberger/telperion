@@ -247,6 +247,8 @@ impl Maker<'_> {
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
         aims.extend(kept.iter().filter(untold).cloned());
         let (rows, heavy) = (&self.shop.rows, making.heavy);
+        // A heavy tree's rounds take several times as long.
+        let time = time * if heavy { 2 } else { 1 };
         let solved = making.timed("solve", |_| {
             let seeds = &SEEDS[..2];
             solve::solve(&family, &aims, rows, &known, held, seeds, heavy, room, time)
