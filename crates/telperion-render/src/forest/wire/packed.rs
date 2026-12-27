@@ -27,7 +27,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 12;
+const VERSION: u32 = 13;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -67,18 +67,12 @@ impl<'a> WireElement<&'a [u8]> {
 }
 
 impl WireElement<()> {
-    /// The receiving forest interns the element as it decodes it, so the
-    /// key is that of the element without its section metadata.
     pub(super) fn write(w: &mut Writer, element: &Element) -> Result<()> {
-        let bare = Element {
-            anatomy: None,
-            ..element.clone()
-        };
-        let (h1, h2) = element_hash(&bare);
+        let (h1, h2) = element_hash(element);
         w.out.extend_from_slice(&h1.to_le_bytes());
         w.out.extend_from_slice(&h2.to_le_bytes());
-        let mut e = Writer::new(256 + 24 * bare.positions.len() + 8 * bare.indices.len());
-        write_element(&mut e, &bare)?;
+        let mut e = Writer::new(256 + 24 * element.positions.len() + 8 * element.indices.len());
+        write_element(&mut e, element)?;
         write_array(w, &e.out)
     }
 }
@@ -100,8 +94,7 @@ impl<B: AsRef<[u8]>> WireElement<B> {
         (h1 ^ (bytes.len() as u64), h2)
     }
 
-    /// The element, without the section metadata a worker's mesh never
-    /// carried. Verifies that it is the one its key names.
+    /// The element. Verifies that it is the one its key names.
     pub(crate) fn decode(&self) -> Result<Element> {
         let mut r = Reader::new(self.bytes.as_ref());
         let element = read_element(&mut r)?;
@@ -664,14 +657,13 @@ mod tests {
             let bytes = encode_packed_tree(&tree, &element).expect("encode");
             let wire = decode_packed_tree(&bytes).expect("decode");
             assert_eq!(wire.tree, tree);
-            let bare = Element {
-                anatomy: None,
-                ..element
-            };
-            assert_eq!(wire.element.decode().unwrap(), bare);
-            assert_eq!(wire.element.key, element_hash(&bare));
+            // Whole, so that a tree sent here draws the leaves one grown here
+            // does: they change shape by the sections in `anatomy`.
+            assert!(element.anatomy.is_some());
+            assert_eq!(wire.element.decode().unwrap(), element);
+            assert_eq!(wire.element.key, element_hash(&element));
             // The same tree encodes to the same bytes, whoever packs it.
-            let again = encode_packed_tree(&wire.tree, &bare).expect("encode");
+            let again = encode_packed_tree(&wire.tree, &element).expect("encode");
             assert_eq!(again, bytes);
         }
     }
@@ -795,10 +787,7 @@ mod tests {
         // Forged element_key mismatching the supplied element bytes is refused.
         let mut forged = bytes.clone();
         // Flip the first byte of element_key (right before element byte length).
-        let (h1, _) = element_hash(&Element {
-            anatomy: None,
-            ..element.clone()
-        });
+        let (h1, _) = element_hash(&element);
         let needle = h1.to_le_bytes();
         let pos = forged
             .windows(8)

@@ -666,7 +666,10 @@ impl ForestRenderer {
                 } else {
                     prewarm_enter
                 };
-                if pressed || c.norm_px >= threshold {
+                // Without a glide the detail would come in at once, so it
+                // waits for the line every other tree is drawn near from.
+                let glides = self.policy.hero_ramp > 0.0;
+                if pressed || (glides && c.norm_px >= threshold) {
                     tier = ForestTier::Hero;
                     prefix = None;
                 }
