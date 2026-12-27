@@ -78,7 +78,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
 .gift-check { display: flex; gap: 10px; align-items: flex-start; color: var(--muted); font-size: 14px; }
 .gift-check input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--warm); }
 
-.gift-certificate { text-align: center; max-height: calc(100dvh - 40px); }
+.gift-certificate { text-align: center; max-height: calc(100% - 40px); }
 .gift-certificate img { width: min(100%, 320px, 34dvh); height: auto; border-radius: 14px; margin: 8px auto; display: block; }
 .gift-eyebrow { margin: 0 0 4px; color: var(--warm); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
 .gift-dedication { font-style: italic; }
@@ -99,7 +99,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
 .gift-opening { top: 50%; transform: translate(-50%, -50%); padding: 12px 18px; font-size: 16px; }
 .gift-busy[role="status"]::before {
   content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%;
-  border: 2px solid var(--bud)55; border-top-color: currentColor; animation: gift-spin .85s linear infinite;
+  border: 2px solid color-mix(in srgb, currentColor 33%, transparent); border-top-color: currentColor; animation: gift-spin .85s linear infinite;
 }
 @keyframes gift-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) {
@@ -118,7 +118,7 @@ body { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; overflo
   .gift-busy:not(.gift-opening) { top: calc(max(8px, env(safe-area-inset-top)) + 44px); }
   .gift-busy:has(+ .gift-certificate) { top: max(8px, env(safe-area-inset-top)); }
   .gift-busy + .gift-certificate {
-    max-height: calc(100dvh - max(8px, env(safe-area-inset-top)) - 44px - max(12px, env(safe-area-inset-bottom)));
+    max-height: calc(100% - max(8px, env(safe-area-inset-top)) - 44px - max(12px, env(safe-area-inset-bottom)));
   }
   .gift-card:not(.gift-certificate) {
     bottom: max(8px, env(safe-area-inset-bottom)); max-height: 50dvh; padding: 10px 12px;
