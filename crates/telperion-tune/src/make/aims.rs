@@ -144,6 +144,9 @@ const SHEET: [(&str, &str); 11] = [
 ];
 /// Words of a context that say a leaf's length is not one blade's.
 const NO_BLADE: [&str; 4] = ["whole", "frond", "bipinnate", "rachis"];
+/// Words that say an angle is a frond's or a leaf stalk's, which no measure
+/// reads: it is judged by eye.
+const NO_LIMB: &str = "not limbs";
 /// The narrowest range, as a share of its middle: one plant beside another.
 const NARROWEST: f64 = 0.15;
 /// The same of a count, which one of two seeds may miss by one.
@@ -199,12 +202,14 @@ pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
         let field = &numbers[number];
         let context = field["context"].as_str().unwrap_or_default();
         let blade = name != "leaf_length_m" || !NO_BLADE.iter().any(|w| context.contains(w));
+        let limb = !context.contains(NO_LIMB);
         let clear = name == "clear_trunk_m" && aims.iter().any(|a| a.name == "clear_share");
         let other = field["at_age"] == false && field["unit"] == "m";
         let crowded = field["grown"] == "forest" && ALONE.contains(&name);
         // Their width says less than this one's proportions.
         let wide = other && name == "crown_width_m" && numbers["crown_width_share"].is_object();
-        let Some([low, high]) = range(name, field).filter(|_| blade && !clear && !wide && !crowded)
+        let Some([low, high]) =
+            range(name, field).filter(|_| blade && limb && !clear && !wide && !crowded)
         else {
             continue;
         };
@@ -358,10 +363,11 @@ mod tests {
     }
 
     #[test]
-    fn a_clear_share_stands_for_the_metres_and_a_whole_leaf_is_no_blade() {
+    fn a_share_stands_for_the_metres_and_a_frond_is_no_blade_and_no_limb() {
         let held = aims(json!({
             "clear_trunk_open_m": {"low": 1., "high": 20., "aim": 4., "unit": "m"},
             "clear_trunk_open_share": {"low": 0.05, "high": 0.2, "unit": "share"},
+            "limb_angle_low_deg": {"low": 90, "high": 125, "context": "fronds, not limbs"},
             "leaf_length_m": {"low": 0.3, "high": 0.6, "unit": "m", "context": "whole leaf"}}));
         assert_eq!(held.keys().collect::<Vec<_>>(), ["clear_share"]);
     }
