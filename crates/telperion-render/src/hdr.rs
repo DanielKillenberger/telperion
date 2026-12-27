@@ -75,7 +75,8 @@ pub(crate) struct Hdr {
     composite: Later<wgpu::RenderPipeline>,
     /// What that pass reads through at more than one sample.
     layered: Option<wgpu::BindGroupLayout>,
-    veil: std::sync::OnceLock<veil::Veil>,
+    /// The sunlit air's programs, stated by the first scene with fog.
+    veil: crate::later::OnDemand<veil::Veil>,
     targets: Option<Targets>,
     depth_generation: u64,
     pub(super) resolved_for_glow: std::sync::atomic::AtomicBool,
@@ -254,16 +255,34 @@ impl Hdr {
             layout,
             composite_layout,
             sampler,
-            veil: Default::default(),
+            veil: {
+                let gpu = gpu.clone();
+                crate::later::OnDemand::new(Box::new(move || veil::Veil::new(&gpu, output.samples)))
+            },
             targets: None,
             depth_generation: 0,
             resolved_for_glow: std::sync::atomic::AtomicBool::new(false),
         }
     }
 
+    /// What a frame is finished through, in air this foggy.
     #[cfg(any(test, target_arch = "wasm32"))]
-    pub(crate) fn programs(&self) -> [&dyn crate::later::Needed; 4] {
-        [&self.extract, &self.down, &self.up, &self.composite]
+    pub(crate) fn programs(&self, fog: f64) -> crate::later::Needs<'_> {
+        let mut needs: crate::later::Needs<'_> =
+            vec![&self.extract, &self.down, &self.up, &self.composite];
+        if fog > 0.0 {
+            needs.extend([
+                &self.veil.march as &dyn crate::later::Needed,
+                &self.veil.apply,
+            ]);
+        }
+        needs
+    }
+
+    /// States the sunlit air's programs, where a frame will draw them.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn expect_fog(&self) {
+        std::sync::LazyLock::force(&self.veil);
     }
 
     /// What a caller makes its targets for.

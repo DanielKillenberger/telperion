@@ -3,7 +3,7 @@
 //! them up front kept a first visit waiting 16 s, most of it one after
 //! another on the browser's device process. Here a program is only stated:
 //! natively it is made where it is first set. A page asks the browser for the
-//! ones its next frame needs (`Needs`), in the background and side by side,
+//! ones its next frame needs (`Needs`), in the background (`programs::ask`),
 //! and draws that frame when they are there.
 use std::{
     ops::Deref,
@@ -125,6 +125,47 @@ impl Later<wgpu::ComputePipeline> {
     ) -> Self {
         Self::new(gpu, label, state)
     }
+
+    /// `entry` of `module`, under `layout` or the one its shader states.
+    pub(crate) fn entry(
+        gpu: &Gpu,
+        label: &'static str,
+        layout: Option<wgpu::PipelineLayout>,
+        module: &Module,
+        entry: &'static str,
+    ) -> Self {
+        let module = module.clone();
+        Self::compute(
+            gpu,
+            label,
+            Box::new(move |told| {
+                told(&wgpu::ComputePipelineDescriptor {
+                    label: Some(label),
+                    layout: layout.as_ref(),
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    cache: None,
+                })
+            }),
+        )
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+impl<P: Kind> Stated<P> {
+    /// Asks the browser for it now; what is returned fills it in, or says
+    /// why the browser refused.
+    fn ask(self: Arc<Self>) -> impl std::future::Future<Output = std::result::Result<(), String>> {
+        let mut asked = None;
+        (self.state)(&mut |stated| asked = Some(P::ask(&self.gpu.device, stated)));
+        let asked = asked.expect("a program states itself");
+        async move {
+            let made = asked.await.map_err(crate::programs::rejection)?;
+            let _ = self.made.set(made);
+            Ok(())
+        }
+    }
 }
 
 impl<P: Kind> Later<P> {
@@ -138,7 +179,13 @@ impl<P: Kind> Later<P> {
             asked: OnceLock::new(),
         }));
         if gpu.up_front {
+            #[cfg(not(target_arch = "wasm32"))]
             later.get();
+            #[cfg(target_arch = "wasm32")]
+            {
+                let stated = later.0.clone();
+                crate::programs::request(gpu, label, move || stated.ask());
+            }
         }
         later
     }
@@ -186,16 +233,15 @@ impl<P: Kind> Needed for Later<P> {
             return Ok(true);
         }
         let refusal = self.0.asked.get_or_init(|| {
-            let mut asked = None;
-            (self.0.state)(&mut |stated| asked = Some(P::ask(&self.0.gpu.device, stated)));
-            let (asked, stated) = (asked.expect("a program states itself"), self.0.clone());
             let refusal = std::rc::Rc::<OnceLock<String>>::default();
-            let told = refusal.clone();
-            wasm_bindgen_futures::spawn_local(async move {
-                match asked.await {
-                    Ok(made) => drop(stated.made.set(made)),
-                    Err(error) => drop(told.set(crate::programs::rejection(error))),
-                }
+            let (stated, told) = (self.0.clone(), refusal.clone());
+            crate::programs::ask(&self.0.gpu, move || {
+                let asked = stated.ask();
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Err(reason) = asked.await {
+                        let _ = told.set(reason);
+                    }
+                });
             });
             refusal
         });
@@ -213,7 +259,7 @@ impl<P: Kind> Needed for Later<P> {
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) type Needs<'a> = Vec<&'a dyn Needed>;
 
-/// Whether every one of `needs` is made, all of them asked for at once.
+/// Whether every one of `needs` is made, each asked for where none did yet.
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn ready(needs: &Needs<'_>) -> crate::Result<bool> {
     let mut all = true;
