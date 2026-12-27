@@ -12,7 +12,7 @@ Order after the first batch: 13, 9, 8, 14, 15, 16, 18, 20, 12, 7, 6, 5, 11, 10, 
 
 Nine species whose pilots the owner called good enough, and the teak, stand in their batches too. The proposal is to grow them again on the frozen engine and only check them; the host decides.
 
-**Ages to decide first.** For six species the age asked for is younger than the form everyone knows, so the sheet's text and its photographs show different plants: Socotra dragon blood tree (120 years: one stem without a branch; the umbrella is 300 and more), Joshua tree (80), Madagascar baobab (150), great basin bristlecone pine (250), giant sequoia (150) and New Zealand kauri (120). Either the age goes up or the tree is built young; the host decides before they are built.
+**Ages changed.** Three species were asked for at an age at which they do not look like the tree everyone knows, and the host raised it on 27 Dec 2026; each sheet gives the reason and its sources. Socotra dragon blood tree: 410 years instead of 120. Joshua tree: 150 instead of 80. Great basin bristlecone pine: 4,000 instead of 250, since the only trustworthy text on its known form speaks of trees of that class. The Madagascar baobab (150), giant sequoia (150) and New Zealand kauri (120) stay, and are built young.
 
 Ferns are not among the 191.
 
@@ -109,7 +109,7 @@ Best start: scots-pine.
 | 159 | Japanese red pine | scots-pine | several crooked trunks from low down; low limbs shed early even in the open; flat layers; grey plates at the foot, thin orange bark above | B C |
 | 160 | Swiss stone pine | scots-pine | slow and narrow; dense column, limbs turn up and stay to the ground; needles in fives, held for years | C |
 | 59 | Aleppo pine | scots-pine | leader gives way, trunk often leans; open crown of fine needles; dead thin twigs stay below it; cones stay for years | C W D |
-| 136 | Great Basin bristlecone pine | scots-pine | at 250 years still young: a dense slow cone with limbs to the ground, like a spruce; needles held for decades, so shoots are hanging bottle brushes. The twisted dead wood comes only after a thousand years | C G B |
+| 136 | Great Basin bristlecone pine | scots-pine | at 4,000 years bark and living wood remain only in one strip, limbs die and stay as bare pale wood; very slow; needles held for decades clothe the shoots like brushes | C G B |
 | 8 | Mountain mugo pine | scots-pine | no leader; many stems from the foot, the outer ones curve along the ground and turn up; closed dome, green to the soil | C |
 | 132 | Alpine krummholz pine | scots-pine | stems lie along the ground for metres, bare, fork again and again, and only the ends turn up; an even cover; snow and wind keep it low | W C D |
 
@@ -266,10 +266,10 @@ Best start: red-frangipani and para-rubber-tree.
 | 65 | African baobab | oregon-white-oak | trunk of several stems grown together, storage high; stout limbs taper fast; bare for much of the year; hand leaves | A |
 | 127 | Madagascar baobab | para-rubber-tree | smooth pillar, limbs only at the top, few and level; the known photographs show trees of several hundred years | A |
 | 183 | Silk floss tree | para-rubber-tree | green swollen trunk with stout spines; limbs level; large pink flowers on bare wood | S |
-| 61 | Socotra dragon blood tree | red-frangipani | at the 120 years asked for still one unbranched stem with one leaf star, by the only study read; the known umbrella is 300 years and more: forks in two after each flowering, all branches to one height, leaves only at the ends | nothing |
+| 61 | Socotra dragon blood tree | red-frangipani | one unbranched stem for over a hundred years, then forks in two after each flowering, all branches to one height, leaves only at the ends | nothing |
 | 62 | Socotra cucumber tree | red-frangipani | swollen trunk without order, few short thin shoots at the top with small leaves | nothing |
 | 63 | Quiver tree | red-frangipani | forks in two again and again; leaf stars at the ends; smooth branches, trunk bark splits into sharp gold plates | P |
-| 64 | Joshua tree | red-frangipani | at 80 years small and little forked; forks after flowering, arms unequal and bent; sword leaves at the ends, dead ones stay as a coat below | nothing |
+| 64 | Joshua tree | red-frangipani | forks after flowering, arms unequal and bent; sword leaves at the ends, dead ones stay as a coat below | nothing |
 | 90 | Red frangipani | red-frangipani | accepted pilot: grow again and check only | nothing |
 
 ## 13 Umbrellas and wide flowering crowns of warm countries
