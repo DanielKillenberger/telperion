@@ -2,16 +2,16 @@
 //! light they take.
 //!
 //! The tree stands in the middle of a round gap in a level wood. It is the one
-//! that got ahead, so the wood stays a little below its top; the wood's leaves
-//! fill its upper half evenly. The closer the wood, the narrower the gap, and
-//! the higher up the stem the light from the side is gone.
+//! that got ahead: the wood reaches half its height, and its crown spreads in
+//! the light above. The wood's leaves fill its upper half evenly. The closer
+//! the wood, the narrower the gap, and the less light comes in from the side.
 use super::light::CELL;
 use super::rng::V3;
 
 /// The gap's radius at closeness 1, as a share of the tree's height.
 const GAP: f64 = 0.15;
 /// The wood's height as a share of the tree's.
-const TOP: f64 = 0.7;
+const TOP: f64 = 0.5;
 /// Where the wood's leaves begin, as a share of its height.
 const BASE: f64 = 0.5;
 /// Square metres of leaf over each square metre of ground.
@@ -92,19 +92,19 @@ mod tests {
 
     #[test]
     fn a_ray_pays_for_the_leaf_above_where_it_leaves_the_gap() {
-        // 20 m tall, closeness 0.5: a gap of 6 m, leaves from 7 to 14 m.
-        let wood = Wood::around(20.0, 0.5, 0.5).unwrap();
+        // 20 m tall, closeness 1: a gap of 3 m, leaves from 5 to 10 m.
+        let wood = Wood::around(20.0, 1.0, 0.5).unwrap();
         assert_eq!(wood.depth([0.0; 3], UP), 0.0, "straight up is open");
         assert_eq!(wood.depth([7.0, 0.0, 0.0], UP), 2.5, "under the wood");
-        // At 45 degrees a ray from the foot leaves at 6 m, below every leaf.
+        // At 45 degrees a ray from the foot leaves at 3 m, below every leaf.
         let slant = 2.0_f64.sqrt();
         assert!((wood.depth([0.0; 3], at(45.0)) - 2.5 * slant).abs() < 1e-12);
-        // From 4.5 m it leaves at 10.5 m, halfway up the leaves.
+        // From 4.5 m it leaves at 7.5 m, halfway up the leaves.
         assert!((wood.depth([0.0, 0.0, 4.5], at(45.0)) - 1.25 * slant).abs() < 1e-12);
         assert_eq!(wood.depth([0.0, 0.0, 8.0], at(45.0)), 0.0, "over the wood");
         // From the gap's near edge it leaves at once, from the far one late.
-        assert!(wood.depth([5.9, 0.0, 9.0], at(45.0)) > 0.0);
-        assert_eq!(wood.depth([-5.9, 0.0, 9.0], at(45.0)), 0.0);
+        assert!(wood.depth([2.9, 0.0, 8.0], at(45.0)) > 0.0);
+        assert_eq!(wood.depth([-2.9, 0.0, 8.0], at(45.0)), 0.0);
     }
 
     #[test]

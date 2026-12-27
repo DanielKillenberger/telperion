@@ -323,8 +323,10 @@ impl LightField {
             high[0] = high[0].saturating_add(1);
             low[1] = low[1].saturating_sub(1);
             high[1] = high[1].saturating_add(1);
-            low[2] = low[2].min(0);
         }
+        // Down to the ground: what hangs below the lowest leaf still stands in
+        // the shade of the crown.
+        low[2] = low[2].min(0);
 
         let size = [
             (high[0] - low[0] + 1) as usize,

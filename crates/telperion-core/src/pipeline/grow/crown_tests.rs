@@ -570,9 +570,7 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
     let mut open = t;
     open.neighbour_closeness = 0.0;
     let [no_r1, no_r2, open] = [no_r1, no_r2, open].map(mean);
-    eprintln!(
-        "ablation: {h:.2} m, {wide:.3} wide; {no_r1:.3?} {no_r2:.3?} {open:.3?}"
-    );
+    eprintln!("ablation: {h:.2} m, {wide:.3} wide; {no_r1:.3?} {no_r2:.3?} {open:.3?}");
     assert!(no_r1[0] > h + 1.5 && no_r1[1] < wide - 0.1, "a tall spire");
     assert!(no_r2[0] < 10.0, "a low bush");
     assert!(open[1] > wide + 0.1, "a wide crown");
