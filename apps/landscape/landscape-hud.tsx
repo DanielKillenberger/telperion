@@ -7,7 +7,7 @@ export const LANDSCAPE_DENSITIES: readonly LandscapeDensity[] = [64, 256, 512, 1
 
 export type LandscapeMood = "golden" | "mist" | "noon";
 export const LANDSCAPE_MOODS: readonly { id: LandscapeMood; label: string; shortLabel: string }[] = [
-  { id: "golden", label: "Golden Hour", shortLabel: "Golden" },
+  { id: "golden", label: "Warm sun", shortLabel: "Warm sun" },
   { id: "mist", label: "Morning Mist", shortLabel: "Mist" },
   { id: "noon", label: "Clear Noon", shortLabel: "Noon" },
 ];
@@ -19,7 +19,7 @@ export interface TourChapter {
 }
 
 export const TOUR_CHAPTERS: readonly TourChapter[] = [
-  { id: "aerial", label: "Wide Aerial", timeS: 0 },
+  { id: "aerial", label: "Valley View", timeS: 0 },
   { id: "descent", label: "Ridge Descent", timeS: 8 },
   { id: "creek", label: "Creekside", timeS: 16 },
   { id: "finale", label: "Crane Finale", timeS: 24 },

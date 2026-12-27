@@ -46,7 +46,7 @@ function audit() {
     // Scrolled out of its panel: only its size can be judged.
     if (c.right - c.left < 2 || c.bottom - c.top < 2) continue;
     if (c.left < -0.5 || c.right > W + 0.5 || c.top < -0.5 || c.bottom > H + 0.5) wrong.push(`${name(el)} runs off the screen`);
-    if (el.scrollWidth > el.clientWidth + 1 && el.matches('button') && !el.matches('.phone-name')) wrong.push(`${name(el)} is cut off`);
+    if (el.scrollWidth > el.clientWidth + 1 && el.matches('button')) wrong.push(`${name(el)} is cut off`);
     if (el.closest('.sheet') && !el.closest('.breadcrumbs') && r.right > c.right + 1) wrong.push(`${name(el)} is cut off by its sheet`);
     boxes.push([el, c]);
   }
@@ -69,17 +69,19 @@ function audit() {
 }
 
 /** How much of the screen the controls cover, and the height they leave. */
-async function cover() {
+async function cover(state) {
   const { covered: read } = await import('/apps/studio/Phone.tsx');
   const canvas = document.querySelector('.gd-canvas');
   let on = 0, all = 0;
-  for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) { all++; if (document.elementFromPoint(x, y) !== canvas) on++; }
+  // Only the two resting layouts assert coverage. Keep the same 2px
+  // sampling there, and check the frame and every target on every sheet.
+  if (state === 'rest' || state === 'pair') for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) { all++; if (document.elementFromPoint(x, y) !== canvas) on++; }
   const main = document.querySelector('main').getBoundingClientRect();
-  const top = document.querySelector('.phone-top')?.getBoundingClientRect().bottom - main.top || 0;
+  const top = document.querySelector('.workspace-title, .phone-top')?.getBoundingClientRect().bottom - main.top || 0;
   const low = [...document.querySelectorAll('.phone-foot, aside:not([hidden])')].map(el => el.getBoundingClientRect());
   const foot = Math.min(main.height, ...low.filter(r => r.left < 0.3 * innerWidth).map(r => r.top - main.top));
   const insets = read(document.querySelector('main'));
-  return { covered: +(100 * on / all).toFixed(1), frame: +(100 * (foot - top) / main.height).toFixed(1),
+  return { covered: all ? +(100 * on / all).toFixed(1) : null, frame: +(100 * (foot - top) / main.height).toFixed(1),
     told: +(100 * (main.height - insets.top - insets.bottom) / main.height).toFixed(1) };
 }
 
@@ -97,15 +99,15 @@ try {
     page.on('crash', () => console.error('the page crashed'));
     page.on('console', msg => { if (msg.type() === 'error' && !/favicon|401|404|Failed to load/.test(msg.text())) errors.push(msg.text()); });
     if (!gpu) await page.route('**/telperion-render*.wasm*', () => new Promise(() => {}));
-    const rested = () => page.waitForFunction(() => document.querySelector('.phone-name span')?.textContent.includes('year')
+    const rested = () => page.waitForFunction(() => document.querySelector('.gd-canvas[data-built=true]')
       && !document.querySelector('.progress'), null, { timeout: 60_000 });
     const look = async (state, { checks = true } = {}) => {
       await page.waitForTimeout(gpu ? 700 : 280);
       if (shots) await page.screenshot({ path: `${shots}/${size}-${state}.png` });
       if (checks) for (const wrong of await page.evaluate(audit)) failed.push(`${size} ${state}: ${wrong}`);
-      const { covered, frame, told } = await page.evaluate(cover);
+      const { covered, frame, told } = await page.evaluate(cover, state);
       if (checks) assert(Math.abs(told - frame) < 0.5, `${size} ${state}: the stage is told ${told} % of the height is free`);
-      console.log(`${size} ${state}: controls cover ${covered} %, the tree's frame is ${frame} % of the height`);
+      console.log(`${size} ${state}: ${covered === null ? "" : "controls cover " + covered + " %, "}the tree's frame is ${frame} % of the height`);
       return { covered, frame };
     };
     const tap = name => page.getByRole('button', { name, exact: true }).tap();
@@ -118,12 +120,12 @@ try {
       assert(rest.covered <= 25, `${size}: controls cover ${rest.covered} %`);
       assert(rest.frame >= 65, `${size}: the tree gets ${rest.frame} %`);
     }
-    const corner = await page.locator('.phone-hide').boundingBox();
+    await tap('Tree actions');
     await tap('Hide controls');
     await look('hidden');
     assert.equal(await page.locator('main :is(button,a,input,select):visible').count(), 1, 'one button remains');
-    const back = await page.locator('.phone-hide').boundingBox();
-    assert(Math.abs(corner.y - back.y) < 1 && Math.abs(corner.x + corner.width - back.x - back.width) < 1, 'Show stands where Hide stood');
+    const back = await page.locator('.restore').boundingBox();
+    assert(back.x + back.width <= viewport.width && back.y > 0, 'Show controls stays in reach');
     await page.touchscreen.tap(viewport.width / 2, viewport.height / 2);
     assert.equal(await page.locator('main.clear').count(), 1, 'a tap on the tree leaves the controls hidden');
     await tap('Show controls');
@@ -135,14 +137,14 @@ try {
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
     await look('notch');
     const { top = 0, left = 0, right = 0, bottom = 0 } = insets;
-    for (const part of ['.phone-top', '.phone-hide', '.phone-bar']) {
+    for (const part of ['.workspace-title', '[data-opens=menu]', '.phone-bar']) {
       const box = await page.locator(part).boundingBox();
       assert(box.y >= top && box.x >= left && box.x + box.width <= viewport.width - right && box.y + box.height <= viewport.height - bottom,
         `${size}: ${part} is under the notch or the home bar`);
     }
     await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
 
-    for (const name of ['Grow', 'Light', 'Motion', 'View', 'Menu']) {
+    for (const name of ['Grow', 'Light', 'Wind', 'View', 'Tree actions']) {
       await tap(name);
       const sheet = page.getByRole('dialog');
       assert.equal(await sheet.evaluate(el => el === document.activeElement), true, `${name} takes the focus`);
@@ -161,16 +163,16 @@ try {
       await page.waitForFunction(label => document.activeElement?.getAttribute('aria-label') === label, name);
     }
 
-    await tap('Edit');
+    await tap('Shape');
     await page.waitForFunction(() => document.activeElement?.id === 'drawer');
-    if (await page.getByRole('button', { name: 'Menu', exact: true }).isVisible()) {
-      await tap('Menu');
+    if (await page.getByRole('button', { name: 'Tree actions', exact: true }).isVisible()) {
+      await tap('Tree actions');
       await page.waitForTimeout(100);
       assert.equal(await page.getByRole('dialog').evaluate(el => el === document.activeElement), true, 'Menu keeps the focus as Edit closes');
-      await tap('Edit');
+      await tap('Shape');
     }
     for (const name of ['Trees', 'Sculpt', 'All Traits', 'AI Fit', 'Scene', 'Blend']) {
-      await page.locator('.tabs').getByRole('button', { name, exact: true }).tap();
+      await page.locator('.task').selectOption(name);
       const open = 'edit-' + name.toLowerCase().replace(' ', '-');
       await look(open);
       // What is folded away (over 4 GB with a tree drawn, so without one), then the panel's other faces.
@@ -185,24 +187,24 @@ try {
         await look(open + '-' + face.split(' ')[0].toLowerCase());
       }
     }
-    await page.locator('.tabs').getByRole('button', { name: 'Trees', exact: true }).tap();
+    await page.locator('.task').selectOption('Trees');
     for (const name of ['Browse Library', 'Add to library']) {
       await tap(name);
       await look(name.split(' ')[0].toLowerCase());
       await page.locator('dialog[open]').getByRole('button', { name: 'Close', exact: true }).tap();
     }
     if (gpu) {
-      await tap('Close Edit');
-      await tap('Menu');
+      await tap('Close Shape');
+      await tap('Tree actions');
       // Safari taps a button without focusing it; the dialog must still lead back there.
       await page.locator('.export-open').evaluate(at => { document.activeElement.blur(); at.click(); });
       await look('export');
       await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).tap();
       await page.waitForFunction(() => document.activeElement?.matches('.sheet .export-open'));
-      await tap('Edit');
+      await tap('Shape');
     }
-    await page.locator('.tabs').getByRole('button', { name: 'Blend', exact: true }).tap();
-    await tap('Close Edit');
+    await page.locator('.task').selectOption('Blend');
+    await tap('Close Shape');
     if (gpu) await rested();
     await look('blend');
 
@@ -223,7 +225,7 @@ try {
       const box = await page.locator(field).boundingBox();
       assert(box.y >= 0 && box.y + box.height <= viewport.height - keyboard, `${size}: ${field} is under the keyboard`);
       const top = await page.locator('.phone-foot').boundingBox();
-      const head = await page.locator('.phone-top').boundingBox();
+      const head = await page.locator('.workspace-title').boundingBox();
       assert(await page.locator(field).isVisible(), `${size}: ${field} is gone once the keyboard is up`);
       if (viewport.height > viewport.width) assert(top.y >= head.y + head.height - 1, `${size}: ${field} pushes the bar into the top row`);
       await page.locator(field).blur();
@@ -257,7 +259,7 @@ try {
       await tap('One tree in Studio');
       await page.locator('#drawer').waitFor();
       await page.waitForFunction(() => document.activeElement?.id === 'drawer');
-      await tap('Close Edit');
+      await tap('Close Shape');
       await page.locator('.phone-bar').waitFor();
       assert.equal(await page.getByRole('dialog').count(), 0, 'no sheet of the pair outlives it');
     }

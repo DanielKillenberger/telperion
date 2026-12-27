@@ -715,7 +715,7 @@ function LandscapeViewer() {
   const eyeNow = useCallback(() => eyeOfCamera(cameraRef.current), []);
   const issue = webGpuIssue(error);
   if (issue) return <><Header current="Landscape">{tree && <a href={tree.back}>Back to tree</a>}</Header>
-    <main className="ls-root"><div className="valley-wait" role="status">
+    <main className="ls-root"><div className="valley-wait" data-no-webgpu role="status">
       <div><h1>Telperion Valley</h1><p>This is a still view. Walking through the valley needs WebGPU.</p></div>
     </div></main></>;
 

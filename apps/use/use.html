@@ -27,8 +27,6 @@
       :root { color-scheme:dark; --accent:var(--bud); --muted:#bfcbc5; --rim:1px solid #e8fff021 }
       * { box-sizing:border-box }
       body { margin:0; background:var(--ink); color:var(--text); font:17px/1.55 system-ui,sans-serif }
-      main { max-width:1080px; margin:0 auto; padding:28px 24px 72px }
-      h1 { font:clamp(38px,4.5vw,68px) var(--display); line-height:1.12; margin:36px 0 14px; letter-spacing:-.01em }
       p { max-width:68ch; margin:0 0 18px }
       a { color:var(--accent); text-underline-offset:3px }
       :focus-visible { outline:2px solid #dffd9b; outline-offset:2px }
@@ -39,8 +37,6 @@
       thead th { border:0; padding-block:6px; color:var(--muted); font-size:15px }
       td:last-child { white-space:nowrap; padding-right:0 }
       @media (max-width:720px) {
-        main { padding:16px 18px 56px }
-        h1 { margin-top:22px }
         thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
         table,tbody,tr,th,td { display:block }
         tr { padding:16px 0 8px; border-top:var(--rim) }
@@ -53,7 +49,7 @@
   <body>
     <div id="mast"></div>
     <script type="module" src="/apps/site/article.tsx"></script>
-    <main>
+    <main class="reading">
       <h1>Use the trees in your project</h1>
       <p>A tree is a family, a seed and an age. The family is a set of named numbers that describes a kind of tree, the seed picks one individual of it, and the age is in whole years. The same generator grows every tree.</p>
       <div class="install"><pre><code>npm install telperion</code></pre>

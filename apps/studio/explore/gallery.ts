@@ -3,7 +3,6 @@ import { PRESETS, type TreePreset } from "telperion";
 import { useClaimedTrees } from "./claimed";
 import { fromEntry } from "./address";
 import { opening, openingPicture } from "./finds";
-import { nearestShape, type Landmark } from "./looks";
 import type { Explore } from "./session";
 import type { Tile } from "./sources";
 
@@ -33,8 +32,7 @@ export function mix(known: Tile[], fresh: readonly Tile[], size: number) {
   return tiles.concat(known.slice(k));
 }
 
-export function useGallery({ view, sheet, catalogue }: Explore) {
-  const [search, type] = useState("");
+export function useGallery({ view, sheet, catalogue, search, setSearch: type }: Explore) {
   const [data, setData] = useState<Awaited<ReturnType<typeof opening>>>();
   const known = data?.known;
   const [offline, setOffline] = useState(false);
@@ -45,15 +43,17 @@ export function useGallery({ view, sheet, catalogue }: Explore) {
   const query = catalogue === "new" ? "" : search;
   const claimed = catalogue === "claimed" && view.kind === "all";
   const people = useClaimedTrees(claimed, query);
-  const setSearch = (text: string) => { people.reset(); type(text); };
+  const setSearch = (text: string) => { if (text !== search) { people.reset(); type(text); } };
   const only = claimed || view.kind === "all" && (catalogue === "known" || !!query.trim());
   const cards = useMemo(() => {
     if (view.kind !== "all") return sheet;
     const matching = mood ? new Set(known?.filter(tree => tree.moods?.includes(mood)).map(tree => tree.id)) : undefined;
     const trees = species(PRESETS, query, matching);
     const fresh = sheet.tiles.map(tile => {
-      const at = tile.glance ?? data?.finds.find(find => find.key === tile.key)?.glance;
-      return at && known?.length ? { ...tile, relative: nearestShape(at, known).name } : tile;
+      const entry = data?.finds.find(find => find.key === tile.key);
+      const height = (tile.glance ?? entry?.glance)?.height;
+      const age = tile.find?.params.family.age ?? (entry && new URLSearchParams(entry.recipe).get("age"));
+      return height && age ? { ...tile, dimensions: age + " years · " + Math.round(height) + " m" } : tile;
     });
     const tiles = catalogue === "new" ? fresh : only ? trees : mix(trees, fresh, sheet.size);
     return { ...sheet, size: catalogue === "new" ? sheet.size : tiles.length, tiles };

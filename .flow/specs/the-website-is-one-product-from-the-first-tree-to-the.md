@@ -26,10 +26,12 @@ After this, a visitor who has never heard of Telperion finds a tree they like, m
 - **R11 Not slower.** The first useful picture on explore and on a tree page comes no later than today, measured before and after on the same machine, and the script a first visit loads does not grow by more than 5 %.
 - **R12 One continuous workspace.** The owner asked that “the exploration and tree builder should move seamlessly from one to another.” A picture opens into that live tree in place, with immediate shaping, no reload, blank or change of frame. More like this puts neighbours beside the current tree, including hand edits, and the walk continues from there. Known trees work the same way. Back restores the sheet, trees and scroll position. This holds on phones, on cold shared links and with reduced motion.
 
-- **R13 One explorer.** The owner added, “the website also needs clean transition between exploration and the tree studio for one tree. The nav bar just having "known trees" doesn't make sense imo. And explore should also contain "known trees"? like once we have hundreds of official species etc. you'd want to explore known and unknown stuff.” The menu is Explore, Landscape, Use it, About. Explore mixes known and unnamed trees by default, with either alone on request, the same mood filters and cards, search by common or botanical name, and a known species view at the existing address. Known trees lead to new neighbours, and unknown trees name their nearest measured relatives where available. Opening Shape preserves the live tree, camera, age and light without regrowing. Closing and returning to the sheet are part of the same visit. Show the trip with a hand edit in an uncut clip.
+- **R13 One explorer.** The owner added, “the website also needs clean transition between exploration and the tree studio for one tree. The nav bar just having "known trees" doesn't make sense imo. And explore should also contain "known trees"? like once we have hundreds of official species etc. you'd want to explore known and unknown stuff.” The menu is Explore, Landscape, Use it, About. Explore mixes known and unnamed trees by default, with either alone on request, the same mood filters and cards, search by common or botanical name, and a known species view at the existing address. Known trees lead to new neighbours. New trees show age and height when available. The owner’s review removed guesses about resemblance to a species. Opening Shape preserves the live tree, camera, age and light without regrowing. Closing and returning to the sheet are part of the same visit. Show the trip with a hand edit in an uncut clip.
 
 - **R14 Follow a tree through the visit.** Begin opening the picture on click and bring the figure in after the tree settles. After shaping, show the changed tree on its own card with Undo. Include claimed trees in Explore. Show what the Shape values measure. Use Dusk for the sheet and the live tree, with a brief breeze on the lead tree when motion is welcome. Give every caption its own space below the tree. Bring the smaller trees to a common ground line and fill about three quarters of their cells, keeping the whole crown visible. Lift the shadows on the sheet without changing the light. Plant the visitor’s tree in the sunlit meadow beside the river and keep the valley controls to one slim bar.
 - **R15 Portable imports.** Remove the two module name collisions in Studio. Check tracked paths and extensionless imports for names that collide on a case-insensitive disk.
+
+- **R16 Shared reading layout and clear names.** About and Use it use the display type and margins of Explore. The current tree says “You are here” on both sizes. Name the valley stops and light after what is visible. The local preview uses its own library.
 
 ## Boundaries
 
@@ -50,6 +52,15 @@ After this, a visitor who has never heard of Telperion finds a tree they like, m
 ## Evidence
 
 [Site map and results](../evidence/the-website-is-one-product-from-the-first-tree-to-the/RESULT.md)
+
+## Friction
+
+- The first local browser had no WebGPU adapter. Two launches and a timeout cost about a minute. Switched to the headless browser with a working adapter. Probe it before captures.
+- A narrow test paid over a minute for the native buffer build. The integrated base now runs it inside the parity test that consumes the binary.
+- Stale local Wasm bindings cost a rebuild and another check, about two minutes. Rebuilt this checkout's own bindings before drawing.
+- The full export browser suite exhausted one small local scope. Checked the export interface separately at a young age and left the full set of files to the GitHub bindings job.
+- A graphics run waited over a minute for another suite. Used the shared device lock in short sections. Scheduling and local resource limits need no product change.
+- The phone check reached 106 seconds. Removed repeated pixel sampling from checks that use only the frame and controls. Kept the original coverage measurement in both resting views.
 
 ## Open Questions
 

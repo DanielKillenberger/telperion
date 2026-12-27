@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Opening } from "./Opening";
 import { Icon } from "../Dock";
-import { day, type Claimed, type Kin } from "./session";
+import { day, type Claimed } from "./session";
 import { years } from "./sources";
 
 /** What a tree is called where it is no find: a known tree, or one of the library. */
@@ -22,7 +22,6 @@ export interface FindViewProps {
   setAge(age: number, mode?: "push" | "replace"): void;
   claimed: Claimed;
   named: Named | null;
-  kin: Kin | null;
   moved: boolean;
   kept: boolean;
   trouble: string;
@@ -65,7 +64,6 @@ export function FindView(p: FindViewProps) {
   const size = p.doing ?? `${years(p.age)} old${p.height ? `, ${p.height < 10 ? p.height.toFixed(1) : Math.round(p.height)} m tall` : ""}`;
   const name = claim?.name ?? p.named?.name ?? "Unnamed tree";
   const by = claim && `Found by ${claim.author}, ${day(claim.at)}`;
-  const kin = !p.named && p.kin && `Nearest known tree by shape: ${p.kin.shape}. By leaf: ${p.kin.leaf}.`;
   const close = () => { p.closer(!near); setNear(!near); };
   return <>
     {p.picture && p.window && createPortal(<Opening gone={stood} src={p.picture}/>, p.window)}
@@ -74,7 +72,6 @@ export function FindView(p: FindViewProps) {
       <button className="glass round-end" aria-label={p.from} onClick={p.back}><Icon name="back"/><span>{p.from}</span></button>
       <div className="find-name">
         <h2>{name}</h2>
-        {!p.named && !claim && <p className="kin">{kin ? "Closest shape · " + p.kin?.shape : " "}</p>}
         {by && <p className="by"><span>{by}.</span> <span>A find, not a species.</span></p>}
         {p.named?.by && <p>By {p.named.by}.</p>}
         <p role="status">{size}</p>
@@ -93,7 +90,6 @@ export function FindView(p: FindViewProps) {
       <button className="glass" disabled={!p.standing} onClick={p.like}><Icon name="like"/>More like this</button>
       <button className="glass" popoverTarget="walk-options" aria-label={free ? "Keep or claim" : "Options"}>{free ? "Keep or claim" : "Options"}</button>
       <div id="walk-options" popover="auto" onClick={e => { if ((e.target as Element).closest("button")) e.currentTarget.hidePopover(); }}>
-        {kin && <p>{kin}</p>}
         {!p.named && p.claimed === "unknown" && <p>Library unavailable</p>}
         <button disabled={!p.standing} onClick={p.further}><Icon name="far"/>Further out</button>
         <button disabled={!p.standing} onClick={p.beside}><Icon name="sides"/>Ages and siblings</button>

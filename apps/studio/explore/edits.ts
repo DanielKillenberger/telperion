@@ -4,6 +4,7 @@ import { covered, frame } from "../Phone";
 import { sameKind, standing, type Find } from "./finds";
 import { cut, snap } from "./picture";
 import type { ScreensProps } from "./Screens";
+import type { Tile } from "./sources";
 import type { SheetState } from "./sheet";
 
 /** Read the displayed frame without changing the camera, even for a single draw. */
@@ -18,13 +19,18 @@ export async function photograph(stage: Stage, root: HTMLElement) {
 export function useEdits({ explore, params, standing: ready, panel, stage, canvas }: ScreensProps, sheet: SheetState) {
   const [edits, set] = useState(new Map<string, Find>());
   const { find, place } = explore;
+  // A shared tree can start outside the prepared sheet. Reserve a card
+  // only for the edited result, so Undo takes the sheet back to its size.
+  const shared = useRef(new Set<string>());
   const origin = useRef<{ find: Find; key: string } | null>(null);
   useEffect(() => {
     if (!find || place !== "known" || !ready) return;
     if (origin.current?.find !== find) {
       const source = sheet.tiles.find(tile => tile && ((edits.get(tile.key) ?? tile.find)?.key === find.key || tile.key === find.key));
-      if (!source) return;
-      origin.current = { find, key: source.key };
+      if (!source && (explore.view.kind !== "all" || explore.catalogue || explore.search)) return;
+      const previous = source?.key ?? [...shared.current].find(key => edits.get(key)?.key === find.key);
+      if (!previous) shared.current.add(find.key);
+      origin.current = { find, key: previous ?? find.key };
     }
     const { key } = origin.current;
     if (sameKind(find.params, params) && find.params.seed === params.seed && find.params.family.age === params.family.age) {
@@ -53,8 +59,15 @@ export function useEdits({ explore, params, standing: ready, panel, stage, canva
     next.delete(key);
     return next;
   });
-  return { ...sheet, tiles: sheet.tiles.map(tile => {
+  const tiles = sheet.tiles.map(tile => {
     const edit = tile && edits.get(tile.key);
     return edit ? { ...tile, find: edit, picture: edit.picture ?? tile.picture, undo: () => undo(tile.key) } : tile;
-  }) };
+  });
+  if (explore.view.kind !== "all" || explore.catalogue || explore.search) return { ...sheet, tiles };
+  const extra: Tile[] = [...shared.current].flatMap(key => {
+    const find = edits.get(key);
+    return find && !tiles.some(tile => tile?.key === key)
+      ? [{ key, find, picture: find.picture ?? "", undo: () => undo(key) }] : [];
+  });
+  return { ...sheet, tiles: extra.concat(tiles), size: sheet.size + extra.length };
 }

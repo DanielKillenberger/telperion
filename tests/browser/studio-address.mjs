@@ -103,12 +103,68 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'reselecting Claimed keeps its cards and long captions clear the next row'() {
+    const at = await studio('/'), { page } = at;
+    await page.setViewportSize({ width: 375, height: 812 });
+    const cards = Array.from({ length: 4 }, (_, i) => ({
+      id: 'find-' + i, common_name: 'A'.repeat(80), author: 'B'.repeat(64),
+    }));
+    await page.route('**/api/trees?*', route => route.fulfill({ json: { cards } }));
+    const claimed = page.getByRole('button', { name: 'Claimed', exact: true });
+    await claimed.click();
+    await page.locator('.tile .species').nth(3).waitFor();
+    await claimed.click();
+    const boxes = await page.locator('.tile .species').evaluateAll(elements =>
+      elements.map(el => [el.getBoundingClientRect().bottom, el.closest('button').getBoundingClientRect().top]));
+    assert.equal(boxes.length, 4);
+    assert.ok(boxes[0][0] <= boxes[2][1]);
+    await at.close();
+  },
+  async 'Back restores the original find and the claim guard after opening another tree'() {
+    const at = await studio('/find/o25'), { page } = at;
+    const button = name => page.getByRole('button', { name, exact: true });
+    const check = async () => {
+      await button('Tree actions').click();
+      await button('Add to library').first().click();
+      await page.getByText('This tree is as you found it.').waitFor();
+    };
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await check();
+    await button('Go and claim it').click();
+    await button('Shape').click();
+    await page.waitForSelector('#drawer');
+    await button('Back to trees').click();
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.goBack();
+    await page.goBack();
+    await page.waitForSelector('#drawer');
+    await check();
+    await button('Go and claim it').click();
+    assert.equal(await at.rests(), '/find/o25');
+    await at.close();
+  },
+  async 'a cold shared find outside the opening sheet gets a card and Undo'() {
+    const at = await studio('/find/o44'), { page } = at;
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    await page.getByLabel('Branch angle slider').press('ArrowLeft');
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await page.getByRole('button', { name: 'Back to trees' }).click();
+    await page.getByRole('button', { name: 'Your tree' }).waitFor();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await page.locator('[data-find=o44]').count(), 0);
+    await at.close();
+  },
   async 'R12 opening Shape, reopening a hand edit and undoing keep the same sheet'() {
     const at = await studio('/?known');
     const { page } = at;
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const search = page.getByLabel('Search species');
     await search.fill('Fagus');
+    await page.getByRole('button', { name: 'New trees' }).click();
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector('[type=search]')?.value === 'Fagus');
     const beech = page.locator('button.tile').first();
     await beech.filter({ hasText: 'European beech' }).waitFor();
     const canvas = await page.locator('.gd-canvas').elementHandle();

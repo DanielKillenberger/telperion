@@ -60,10 +60,10 @@ function Tree({ tile, place, even, open }: { tile?: Tile; place: number; even: b
   if (!tile) return <span className={size + " growing"} aria-hidden="true"/>;
   const label = tile.undo ? <span className="label">Your tree</span>
     : tile.species ? <span className="species">{tile.species.name}<small>{tile.species.note}</small></span>
-    : tile.relative ? <span className="relative">Near {tile.relative}</span>
+    : tile.dimensions ? <span className="relative">New tree<small>{tile.dimensions}</small></span>
     : tile.label && <span className="label">{tile.label}</span>;
   if (tile.note) return <div className={size + " none"}><p>{tile.note}</p>{label}</div>;
-  return <div className="slot"><button className={size} data-find={tile.key} data-opens={tile.find?.key ?? tile.key} aria-label={tile.undo ? "Your tree" : tile.species ? undefined : tile.label ?? `Open tree ${place + 1}${tile.relative ? ", near " + tile.relative : ""}`} onClick={() => open(tile)}>
+  return <div className="slot"><button className={size} data-find={tile.key} data-opens={tile.find?.key ?? tile.key} aria-label={tile.undo ? "Your tree" : tile.species ? undefined : tile.label ?? `Open tree ${place + 1}${tile.dimensions ? ", " + tile.dimensions : ""}`} onClick={() => open(tile)}>
     {!tile.picture || failed === tile.picture
       ? <span className="unavailable">Preview unavailable</span>
       : <img onLoad={e => align(e.currentTarget)} onError={() => fail(tile.picture)} src={tile.picture} alt="" decoding="async" draggable={false} loading={place < SHEET ? "eager" : "lazy"}/>}
@@ -90,7 +90,7 @@ export interface SheetProps {
 }
 
 /** Where each sheet was left, for the way back to it. */
-const left = new WeakMap<View, number>();
+const left = new WeakMap<View, Map<string, number>>();
 
 /** A sheet of trees. It stays in the page while a tree is open, so the way
  *  back leads to the same place on it. */
@@ -105,13 +105,17 @@ export function Sheet({ view, sheet, gallery, filter, filterBy, hidden, turn, op
   const missing = sheet.size - sheet.tiles.filter(Boolean).length;
   const [title, says] = words(view), others = view.kind === "like" ? "Others like it" : "Twelve others";
   const ref = useRef<HTMLElement>(null);
-  useLayoutEffect(() => { ref.current?.scrollTo({ top: left.get(view) ?? 0 }); }, [view]);
+  const shelf = JSON.stringify([filter, gallery.search]);
+  useLayoutEffect(() => {
+    if (!left.has(view)) left.set(view, new Map());
+    ref.current?.scrollTo({ top: left.get(view)?.get(shelf) ?? 0 });
+  }, [view, shelf]);
   // A tree with a place of its own stands there, whenever it comes; the rest stand in the order they came.
   const placed = sheet.tiles.some(tile => tile.place !== undefined);
   const free = placed ? sheet.tiles.filter(tile => tile.place === undefined) : sheet.tiles, own = sheet.tiles.length - free.length;
   const at = (place: number) => placed ? sheet.tiles.find(tile => tile.place === place) ?? free[place - own] : free[place];
   return <section ref={ref} className="finds" data-kind={view.kind} aria-label={title} inert={hidden} data-hidden={hidden || undefined}
-    onScroll={event => { left.set(view, event.currentTarget.scrollTop); }}>
+    onScroll={event => { left.get(view)?.set(shelf, event.currentTarget.scrollTop); }}>
     {/* Keep the lit tree opaque while the blue of the distant sky recedes into the page. */}
     <svg width="0" height="0" aria-hidden="true" style={{ position: "absolute" }}>
       <filter id="clearing-sky" colorInterpolationFilters="sRGB">

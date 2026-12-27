@@ -14,7 +14,7 @@ import { FindView, StillFind, type Named } from "./FindView";
 import { useFurther } from "./further";
 import { fromKept, isKept } from "./kept";
 import { card, dataUrl, whole } from "./picture";
-import { useClaimed, useKin, type Explore } from "./session";
+import { useClaimed, type Explore } from "./session";
 import { photograph, useEdits } from "./edits";
 import { useFlight } from "./flight";
 import { Opening } from "./Opening";
@@ -93,7 +93,6 @@ export function Screens(p: ScreensProps) {
   live.current = params;
   const named = useMemo(() => open ? nameOf(params) : null, [open, params.family, params.library]);
   const [claimed, again] = useClaimed(params, open && !named);
-  const kin = useKin(find, params, open && p.standing);
   const row = inOrder(sheet.tiles.filter(Boolean)).filter(tile => !tile.note), at = row.findIndex(tile => (tile.find?.key ?? tile.key) === find?.key);
   const beside = (tile?: Tile) => at < 0 || !tile ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
@@ -156,7 +155,13 @@ export function Screens(p: ScreensProps) {
     }}>
     {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet" || !!waiting} turn={explore.turn}
       gallery={gallery} filter={explore.catalogue}
-      filterBy={value => { p.going(); gallery.setSearch(""); if (value === "claimed") explore.toAll(null); explore.setCatalogue(value); }}
+      filterBy={value => {
+        if (value === explore.catalogue) return;
+        p.going();
+        gallery.setSearch("");
+        if (value === "claimed") explore.toAll(null);
+        explore.setCatalogue(value);
+      }}
       still={p.still && "Open a picture or browse known trees. Growing and editing need a browser with WebGPU."} trouble={place === "sheet" ? explore.trouble : ""}
       open={choose}
       back={back} choose={mood => { p.going(); explore.toAll(mood); }}
@@ -174,7 +179,7 @@ export function Screens(p: ScreensProps) {
       <Opening src={"/finds/" + explore.asked.key + ".webp"}/>}
     {(explore.asked || !p.still && place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
     {open && !p.still && <FindView window={stageWindow} key={find.key} phone={p.phone} picture={veil ? undefined : pictured()} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
-      age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
+      age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} moved={!!find.moved} kept={kept} trouble={explore.trouble}
       from={from} back={p.toSheet} step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
       closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
       like={() => void around(of => explore.like(of, keep, view))} beside={() => void around(of => explore.beside(of, view))} further={further.open}

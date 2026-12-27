@@ -21,6 +21,7 @@ export function useClaimedTrees(active: boolean, search: string) {
         if (!response.ok) throw Error();
         const result = await response.json() as { cards: Card[]; cursor?: string };
         if (job.signal.aborted) return;
+        if (!Array.isArray(result.cards)) throw Error();
         show(old => cursor ? append(old, result.cards) : result.cards);
         page(result.cursor ?? "");
         say(cursor || result.cards.length ? "" : search ? "No trees match that name." : "Nobody has claimed a tree yet.");

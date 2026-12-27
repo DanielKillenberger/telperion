@@ -738,6 +738,11 @@ export function GrowerDev() {
     }
   }, [setParams]);
 
+  // Keep the unedited find as well as the actual parameters. A studio
+  // route alone reconstructs overrides against a built-in preset.
+  const origin = studio && find ? { ...find, picture: undefined } : null;
+  const visit = useRef({});
+  visit.current = { origin, shaped: origin && placed, search: explore.search };
   const finalizeSeed = useCallback(() => {
     const wasEditing = seedEditingRef.current !== null;
     seedEditingRef.current = null;
@@ -746,7 +751,7 @@ export function GrowerDev() {
       const changed = seed !== lastCommittedSeedRef.current;
       lastCommittedSeedRef.current = seed;
       if (changed) {
-        historySyncRef.current?.commit(currentRouteUrlRef.current, "push");
+        historySyncRef.current?.commit(currentRouteUrlRef.current, "push", visit.current);
       }
     }
   }, [seedText]);
@@ -973,13 +978,14 @@ export function GrowerDev() {
     }
     seedEditingRef.current = null;
     navIntentRef.current = "replace";
-    historySyncRef.current?.commit(currentRouteUrl, mode);
-  }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away]);
+    historySyncRef.current?.commit(currentRouteUrl, mode, visit.current);
+  }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away, studio, find, explore.search]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (event: PopStateEvent) => {
+      explore.setSearch(event.state?.search ?? "");
       historySyncRef.current?.cancel();
       seedEditingRef.current = null;
       applyingPopstateRef.current = true;
@@ -988,7 +994,7 @@ export function GrowerDev() {
       setLinkError(decoded.warning);
 
       if (decoded.route.mode === "two-trees") {
-        explore.leave();
+        explore.leave(null);
         two.syncTo(decoded.route.pair);
         return;
       }
@@ -1002,7 +1008,7 @@ export function GrowerDev() {
         else explore.request(decoded.route);
         return;
       }
-      explore.leave();
+      explore.leave(event.state?.origin ?? null);
 
       const nextWind = decoded.route.wind;
       pendingWindRef.current = nextWind;
@@ -1078,7 +1084,7 @@ export function GrowerDev() {
         setLookName(null);
         setLookSpecies(null);
         setLookExplicitSeed(null);
-        restoreLook(decoded.params);
+        restoreLook(event.state?.shaped ?? decoded.params);
       }
     };
     window.addEventListener("popstate", onPopState);
@@ -1114,7 +1120,7 @@ export function GrowerDev() {
   const flushShareUrl = useCallback(() => {
     if (seedEditingRef.current) {
       seedEditingRef.current = null;
-      historySyncRef.current?.commit(currentRouteUrlRef.current, "replace");
+      historySyncRef.current?.commit(currentRouteUrlRef.current, "replace", visit.current);
     }
     historySyncRef.current?.flush();
   }, []);
@@ -1162,6 +1168,9 @@ export function GrowerDev() {
     if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
       return explore.setTrouble("Disconnect AI Fit to open this tree.");
     setOpen(false);
+    // A find always opens under the clear sky. Keep it there when Shape
+    // opens, with the previous scene still available through Undo.
+    if (env.grown || sceneChip || env.at) env.clear();
     if (two.asked !== null) two.leave();
     if (replace) navIntentRef.current = "replace";
     setTab("Trees");
@@ -1172,7 +1181,7 @@ export function GrowerDev() {
   /** To a sheet of the explorer: a step the browser's Back undoes. */
   const going = () => { markNav("push"); if (two.asked !== null) two.leave(); };
   const toSheet = () => { going(); explore.toSheet(); };
-  const toAll = () => { if (explore.catalogue || place !== "sheet" || sheetView.kind !== "all") { going(); explore.setCatalogue(undefined); explore.toAll(null); } };
+  const toAll = () => { if (explore.catalogue || place !== "sheet" || sheetView.kind !== "all") { going(); explore.setSearch(""); explore.setCatalogue(undefined); explore.toAll(null); } };
   const showEntry = (next: GrowerParams) => {
     showFind(standing(null, next));
   };
@@ -1189,12 +1198,12 @@ export function GrowerDev() {
     });
     return () => { live = false; };
   }, [asked]);
-  const sculpt = () => { setLibrary(null); selectTab("Sculpt"); setOpen(true); };
+  const sculpt = () => { explore.leave(); setLibrary(null); selectTab("Sculpt"); setOpen(true); };
   /* The library keeps the tree its parameters grow at its age under the open
      sky, so any other tree on the canvas is not offered as if it were that one. */
   const plain = exploring ? null : unchanged(params);
   // A find gone on from by hand, and still as it was found: claiming is the way to name it.
-  const bare = studio && !exploring && find !== null && isUnnamed(params) && sameKind(params, find.params)
+  const bare = !exploring && find !== null && isUnnamed(params) && sameKind(params, find.params)
     && !draft.draft.tags.includes(FIND);
   const hold: Hold | null = bare ? { say: "This tree is as you found it. Claim it, and it stands in the library as a find. Change it, and you can add it as a tree you made.",
     act: "Go and claim it", run: () => { setLibrary(null); showFind(find, { seed: params.seed, age: params.family.age }); } }
@@ -1255,7 +1264,7 @@ export function GrowerDev() {
     <button onClick={() => { phone.open(null); setLibrary("browse"); }}>Browse Library</button>
     <button className="accent add-open" disabled={two.asked !== null} onClick={() => { phone.open(null); setLibrary("add"); }}>Add to library</button>
     <button className="pair-open" title="Telperion and Laurelin together, their light cycle playing"
-      disabled={!ready || two.asked !== null || measuring || refused} onClick={() => { phone.open(null); enterTwoTrees(); }}>
+      disabled={!ready || two.asked !== null || measuring || refused} onClick={() => { phone.open(null); explore.leave(); enterTwoTrees(); }}>
       {two.status ? <>Growing<span className="extra"> the Two Trees</span>…</> : "Two Trees"}</button>
     <button className="export-open" title="Export the current tree as a glTF 2.0 binary (.glb)"
       disabled={!ready || two.asked !== null || measuring}
@@ -1315,7 +1324,7 @@ export function GrowerDev() {
     <Screens panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
       setAge={setAge} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
-      adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("browse")}
+      adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
       shape={shape}
       still={!!issue}/>
     {place !== "sheet" && !paired && <LimbPoke tool={poke} apart/>}
@@ -1327,7 +1336,7 @@ export function GrowerDev() {
       <div className="workspace-title" data-covers>
         <button className="glass" aria-label="Back to trees" onClick={toSheet}><Icon name="back"/>{!mobile && "All trees"}</button>
         <div><h2>{draftName || exploring || giftId ? onCanvas : tree}</h2>
-          <span role="status">{doing ?? displayedAge + " years"}</span></div>
+          <span role="status">{doing ?? (count ? "Changed · " : "") + displayedAge + " years"}</span></div>
         {carvingChip}{chip}
         {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()}><Icon name="like"/>More like this</button>}
       </div>

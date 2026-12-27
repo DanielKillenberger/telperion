@@ -3,21 +3,17 @@
  * open tree itself is the Studio's own, so everything the Studio does with a
  * tree it does with a find. */
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { wire } from "telperion/internal/wire";
+import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { mark } from "../../../library/claim";
-import { GrowthWorkerClient } from "../growth-client";
 import { SHEET_ROUTE, type ExploreRoute, type StudioRoute } from "../router";
-import { findOf, opening, type Find } from "./finds";
+import { findOf, type Find } from "./finds";
 import { keep as keep_, keeper, keptFinds, type Kept } from "./kept";
-import { glance, nearestShape } from "./looks";
 import { moodOf, type Mood } from "./moods";
 import { hands } from "./sheet";
 import type { Tile } from "./sources";
-import { leafOf } from "./space";
 import type { Keep } from "./steps";
 import { createViews, type View } from "./views";
 
@@ -28,6 +24,7 @@ export function useExplore({ route, stage, canvas, ready, small }: {
   route: StudioRoute; stage: RefObject<Stage | null>; canvas: RefObject<HTMLCanvasElement | null>; ready: boolean; small: boolean;
 }) {
   const start = route.mode === "explore" ? route : null;
+  const [search, setSearch] = useState("");
   const [catalogue, setCatalogue] = useState(start?.catalogue);
   const [place, setPlace] = useState<Place>(!start ? "known" : start.key && !start.view ? "find" : "sheet");
   const [find, setFind] = useState<Find | null>(null);
@@ -107,7 +104,7 @@ export function useExplore({ route, stage, canvas, ready, small }: {
     catch (error) { setTrouble((error as Error).message); return false; }
   }, []);
 
-  return { catalogue, setCatalogue, place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
+  return { search, setSearch, catalogue, setCatalogue, place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
     open, request, toSheet, toAll, like, beside, behind, leave, load };
 }
 export type Explore = ReturnType<typeof useExplore>;
@@ -155,34 +152,4 @@ export function useClaimed(params: GrowerParams, on: boolean): [Claimed, () => v
     return () => { clearTimeout(timer); task.abort(); };
   }, [params.preset, seed, on, turn, card]);
   return [card ? { id: card.id, name: card.name, author: card.author, at: card.found! } : claimed, useCallback(() => again(n => n + 1), [])];
-}
-
-export interface Kin { shape: string; leaf: string }
-
-/** Which known trees the open one is nearest to, in shape and in leaf. The
- *  shape is read from the grown tree: measured once here for a find that came
- *  by its address, and known already for one from a sheet. */
-export function useKin(find: Find | null, params: GrowerParams, on: boolean): Kin | null {
-  const [kin, tell] = useState<Kin | null>(null);
-  const own = find && params.seed === find.params.seed ? find : null;
-  const measured = useRef(new WeakMap<Find, NonNullable<Find["glance"]>>());
-  useEffect(() => {
-    if (!on || !find) return;
-    let meter: GrowthWorkerClient | null = null, live = true;
-    const read = async () => {
-      const family = toFamily(params);
-      let at = own?.glance ?? (own && measured.current.get(own));
-      if (!at) {
-        meter = new GrowthWorkerClient();
-        at = glance(family, await meter.glimpse(wire(own ? own.params.family : family)));
-        meter.dispose();
-        if (own) measured.current.set(own, at);
-      }
-      const { known } = await opening();
-      if (live) tell({ shape: nearestShape(at, known).name, leaf: leafOf(family).name });
-    };
-    read().catch(() => { if (live) tell(null); });
-    return () => { live = false; meter?.dispose(); };
-  }, [on, find, own, params.seed]);
-  return on ? kin : null;
 }

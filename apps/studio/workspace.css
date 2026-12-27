@@ -47,6 +47,10 @@
 }
 .gd .tile .relative { color:var(--quiet);font:clamp(14px,1.12vw,17px)/1.32 system-ui }
 .gd .slot:has(.undo) .label { text-align:left;padding:16px 0 }
+.gd .slot .tile:has(.species) { aspect-ratio:auto;margin-bottom:0 }
+.gd .slot .tile:has(.species) :is(img,.unavailable) { display:block;width:100%;aspect-ratio:1;height:auto }
+.gd .slot .tile .species { display:block;position:static;min-height:var(--caption) }
+.relative small { display:block;font:inherit }
 .species small { display:block;font:italic clamp(13px,1vw,17px)/1.3 system-ui;color:var(--quiet);margin-top:3px }
 /* The lead photograph spans two rows, including the caption between them. */
 .gd .leaf:not(.even) > :is(.slot,.tile) { grid-column:auto;grid-row:auto }
@@ -63,6 +67,8 @@
 .gd .find-picture:not(.veil) { filter:none;object-fit:contain;background:var(--ink) }
 .workspace-title { position:absolute;inset:16px calc(16px + var(--side)) auto 16px;display:flex;gap:10px;align-items:start;--covers:top }
 .workspace-title>div,.gd .find-name { background:var(--surface);border-radius:10px;padding:10px 16px;text-shadow:none;text-align:left }
+.workspace-title,.gd .find-top { pointer-events:none }
+.workspace-title>button,.gd .find-top>button { pointer-events:auto }
 .workspace-title>div { margin-right:auto }
 .workspace-title h2,.gd .find-name h2 { font:22px/1.1 var(--display);margin:0 0 3px }
 .workspace-title span,.gd .find-name p { font-size:14px;color:var(--quiet) }
@@ -94,7 +100,7 @@
 .gd .phone-buttons svg { width:20px;height:20px }
 .gd .phone-buttons button { font-size:13px }
 .gd .phone-bar #years { width:58px }
-.gd .phone-foot .sheet { max-height:48dvh;overflow:auto }
+.gd .phone-foot .sheet { max-height:45dvh;overflow:auto }
 .gd .phone-foot .sheet-body nav { display:flex;flex-wrap:wrap;gap:8px }
 .gd .phone-foot .credit { position:static }
 .gd:has(.trail) .phone-foot { display:none }
@@ -121,7 +127,7 @@
   .gd .finds-ways .others { bottom:max(16px,env(safe-area-inset-bottom));border-radius:9px }
   .gd .finds-head .others:disabled { visibility:hidden }
   .gd .leaf { gap:8px }
-  .gd .find-top,.workspace-title { inset:10px 10px auto;gap:6px }
+  .gd .find-top,.workspace-title { inset:10px max(10px,env(safe-area-inset-right)) auto max(10px,env(safe-area-inset-left));gap:6px }
   .workspace-title h2,.gd .find-name h2 { font-size:18px }
   .workspace-title>div,.gd .find-name { padding:8px 12px }
   .workspace-title>button:last-child,.walk { position:absolute;top:auto;bottom:136px;left:10px;right:auto }
@@ -188,6 +194,7 @@
 .gd .library { width:min(1050px,96vw) }
 .gd .library .shelf { grid-template-columns:repeat(auto-fill,minmax(min(42%,200px),1fr)) }
 @media(min-width:961px) {
+  .gd .finds[data-kind=like] .leaf > :first-child .label { inset:0 0 auto }
   .gd .finds[data-kind=like] .leaf:first-of-type > :first-child,
   .gd .finds[data-kind=like] .finds-said + .leaf > :first-child {
     grid-area:1/1/3/3;aspect-ratio:1

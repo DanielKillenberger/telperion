@@ -734,15 +734,19 @@ export function commitHistory(
   currentUrl: string,
   targetUrl: string,
   mode: HistoryMode,
+  state?: unknown,
 ): boolean {
-  if (currentUrl === targetUrl) return false;
-  if (mode === "push") history.pushState(null, "", targetUrl);
-  else history.replaceState(null, "", targetUrl);
+  if (currentUrl === targetUrl) {
+    if (state !== undefined) history.replaceState(state, "", targetUrl);
+    return false;
+  }
+  if (mode === "push") history.pushState(state ?? null, "", targetUrl);
+  else history.replaceState(state ?? null, "", targetUrl);
   return true;
 }
 
 export interface HistorySync {
-  commit(targetUrl: string, mode: HistoryMode): void;
+  commit(targetUrl: string, mode: HistoryMode, state?: unknown): void;
   flush(): void;
   cancel(): void;
 }
@@ -754,6 +758,7 @@ export function createHistorySync(
 ): HistorySync {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pendingUrl: string | null = null;
+  let pendingState: unknown;
 
   const cancel = () => {
     if (timer !== null) {
@@ -761,27 +766,29 @@ export function createHistorySync(
       timer = null;
     }
     pendingUrl = null;
+    pendingState = undefined;
   };
 
   const flush = () => {
     if (pendingUrl === null) return;
-    const url = pendingUrl;
+    const url = pendingUrl, state = pendingState;
     cancel();
-    commitHistory(history, getCurrentUrl(), url, "replace");
+    commitHistory(history, getCurrentUrl(), url, "replace", state);
   };
 
-  const commit = (targetUrl: string, mode: HistoryMode) => {
+  const commit = (targetUrl: string, mode: HistoryMode, state?: unknown) => {
     if (mode === "push") {
       flush();
-      commitHistory(history, getCurrentUrl(), targetUrl, "push");
+      commitHistory(history, getCurrentUrl(), targetUrl, "push", state);
       return;
     }
     if (debounceMs <= 0) {
       cancel();
-      commitHistory(history, getCurrentUrl(), targetUrl, "replace");
+      commitHistory(history, getCurrentUrl(), targetUrl, "replace", state);
       return;
     }
     pendingUrl = targetUrl;
+    pendingState = state;
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(() => {
       flush();

@@ -3,7 +3,7 @@
 | Intent and existing address | Destination and functions |
 | --- | --- |
 | Find something at / or /?mood= | Explore. Moods, twelve others, open, return, keep locally and remove. |
-| Walk from /find/:key | One live work surface. Previous and next, closer and whole, kin and height, age and seed, attribution, keep, claim and name, shape, share and GLB. Opening numbers, generated keys, recipes and walks keep their meaning. |
+| Walk from /find/:key | One live work surface. Previous and next, closer and whole, age and height and seed, attribution, keep, claim and name, shape, share and GLB. Opening numbers, generated keys, recipes and walks keep their meaning. |
 | Compare /find/:key/like and /find/:key/side-by-side | Neighbours with parts held constant, more neighbours, siblings and ages. Further out keeps direction, distance and trail. |
 | Start from a name | Explore. All trees, known species or new trees. Search species and public cards, filter shelves and tags, load more, open the tree, see notes, sources, licence and author, add yours or report a gap. |
 | Work on /studio, /tree/:preset, /tree/gift/:id and legacy links | Same workspace. Grow, continue, stop, replay, play a year, marks, steps, seed, reroll, light rigs, wind, whole, leaf, bare, frame, orbit, zoom, push limbs and inspect colliders. Share and export stay with the tree. |
@@ -28,3 +28,22 @@ On the first visit, the known species looked like a separate destination, a seco
 The accessibility scan covered Explore, a find, each of its tool sheets, Shape, neighbours, the opening and controls of Landscape, Use it, About and the gift error page. Used local fixtures for API responses. The 240 species in the gallery search test are fixtures only.
 
 The opening pictures were generated from the second landing, in batches of twelve and then the eleven species. All 48 addresses kept their recipes and measured shapes. The script and the page use the same light and camera margin.
+
+## Review of the visit
+
+- At 375 × 812 and 768 × 1024 checked the mixed sheet, known species, a tree and Shape as well as the supporting pages. At 1280 × 900 and 390 × 844 repeated the trip with the final opening pictures, neighbours and the planted tree. At 3440 × 1440 checked the sheet, the moving stage and Shape. These were headless browser viewports. No physical phone was tested.
+- Recorded uninterrupted visits at 1280, 390 and 3440, including changing a Shape value and returning. Reviewed the motion against individual frames. The wide recording drops frames, so also checked a slower pass. These recordings preceded the final picture bake and are kept outside the repository under the evidence rules.
+- The fresh production build served the 11 official species from an isolated local library. In a clean browser opened the first tree, changed the branch angle, walked to neighbours, returned, undid the change and found European beech by searching for Fagus.
+- Words suggesting a species resemblance were unconvincing for new trees. Now the sheet gives their age and height. The reference tree in the desktop neighbours view had its label below the fold. Its label now stands above it. The text pages share type and margins with Explore.
+- Report submission was exercised with a stand-in on phone and desktop. Browser regression cases include the claim guard on a find, two Back presses from another find, leaving and restoring a search, and an edit to a cold shared tree outside the opening sheet.
+
+## First picture
+
+Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake and first review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
+
+| Address | Before median | After median | Before JS | After JS, largest visit |
+| --- | ---: | ---: | ---: | ---: |
+| / | 197 ms | 159 ms | 1,088,681 | 1,101,618 |
+| /find/o25 | 289 ms | 206 ms | 1,149,887 | 1,162,824 |
+
+The largest script increase was 1.19%. This was a busy machine. The five tree-link pictures after the change arrived at 175, 206, 1206, 164 and 1165 ms. The median improved but the slowest two visits took longer than any of the five before. These samples say nothing about GPU speed or a public network.

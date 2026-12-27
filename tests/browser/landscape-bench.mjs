@@ -97,8 +97,8 @@ try {
   const loadWallS = +((Date.now() - loadStart) / 1000).toFixed(2);
   console.log(`Loaded ${DENSITY} trees in ${loadWallS} s; recording full 26 s fly-through...`);
 
-  // Reset to t = 0 (Wide Aerial) and clear bench buffer for a clean [0 .. 26.0s] pass.
-  await page.getByRole('button', { name: /Wide Aerial/ }).click();
+  // Reset to t = 0 (Valley View) and clear bench buffer for a clean [0 .. 26.0s] pass.
+  await page.getByRole('button', { name: /Valley View/ }).click();
   await page.waitForTimeout(100);
   await page.evaluate(() => {
     const b = window.__landscapeBench;
@@ -179,7 +179,7 @@ try {
   }
 
   const chapters = [
-    { name: 'Wide Aerial (0-8s)', lo: 0, hi: 8 },
+    { name: 'Valley View (0-8s)', lo: 0, hi: 8 },
     { name: 'Ridge Descent (8-16s)', lo: 8, hi: 16 },
     { name: 'Creekside (16-24s)', lo: 16, hi: 24 },
     { name: 'Crane Finale (24-26s)', lo: 24, hi: 27 },
