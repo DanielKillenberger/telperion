@@ -701,7 +701,7 @@ export function buildBreadcrumbs(input: {
 }
 
 export function documentTitleForRoute(route: StudioRoute, treeName: string): string {
-  if (route.mode === "explore") return route.key ? "A tree nobody has named · Telperion" : "Telperion · Trees waiting to be found";
+  if (route.mode === "explore") return route.key ? "A find · Telperion" : "Telperion · Trees waiting to be found";
   if (route.mode === "two-trees") return "Two Trees · Telperion";
   if (route.mode === "blend") return "Tree-Space Blend · Telperion";
   if (route.tab === "Trees") return `${treeName} · Telperion Tree Studio`;

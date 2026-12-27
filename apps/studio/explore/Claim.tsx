@@ -112,7 +112,7 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
   return <dialog className="library claim-dialog" ref={ref} aria-label="Claim this tree" onClose={onClose}
     onCancel={event => { if (doing) event.preventDefault(); }}>
     <h2>Claim this tree</h2>
-    <p>Nobody has named it yet. You found it, so you may.</p>
+    <p>You found it, so you may name it.</p>
     <form onSubmit={send} noValidate>
       {shown}
       <Field label="Its name" at="name" trouble={wrong}>{aria =>

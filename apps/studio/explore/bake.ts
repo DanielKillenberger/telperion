@@ -13,31 +13,45 @@ import { glance } from "./looks";
 import { dataUrl, encoded, shoot, square } from "./picture";
 import { stands } from "./stands";
 
-const PX = 640;
+const PX = 640, HANDS = 4;
+
+/** Every item through one worker of a few, answered in order. */
+async function all<T, R>(items: readonly T[], work: (item: T, meter: GrowthWorkerClient, i: number) => Promise<R>): Promise<R[]> {
+  const done: R[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: HANDS }, async () => {
+    const meter = new GrowthWorkerClient();
+    for (let i = next++; i < items.length; i = next++) done[i] = await work(items[i], meter, i);
+    meter.dispose();
+  }));
+  return done;
+}
 
 export async function bake(recipes: string[]): Promise<{ opening: Opening; pictures: string[] }> {
+  const known = await all(PRESETS, async (tree, meter) => {
+    const family = toFamily(presetToParams(tree));
+    return { id: tree.id, name: tree.name, shape: glance(family, await meter.measure(wire(family))).shape };
+  });
+  // Everything is grown before the graphics card is asked for anything.
+  const grown = await all(recipes, async (recipe, meter, i) => {
+    const family = toFamily(asFound(fromRecipe(recipe))), text = wire(family);
+    const metrics = await meter.measure(text), verdict = stands(metrics);
+    if (!verdict.stands) throw Error(`${OPENING_KEYS[i]} is no tree any more: ${verdict.why}`);
+    const find = { key: OPENING_KEYS[i], recipe, glance: glance(family, metrics), shape: await shapeOf(metrics) };
+    return { find, family, packet: await meter.build(text, false) };
+  });
   document.body.innerHTML = `<canvas style="position:fixed;inset:0;width:${PX * 2}px;height:${PX * 2}px"></canvas>`;
-  const canvas = document.querySelector("canvas")!, meter = new GrowthWorkerClient();
+  const canvas = document.querySelector("canvas")!, pictures: string[] = [];
   let broken = "";
   const stage = await createStage(canvas, { onError: message => { broken ||= message; } });
-  const opening: Opening = { known: [], finds: [] }, pictures: string[] = [];
-  for (const tree of PRESETS) {
-    const family = toFamily(presetToParams(tree));
-    opening.known.push({ id: tree.id, name: tree.name, shape: glance(family, await meter.measure(wire(family))).shape });
-  }
   square(stage, canvas);
-  for (const [i, recipe] of recipes.entries()) {
-    const family = toFamily(asFound(fromRecipe(recipe))), text = wire(family);
-    const grown = await meter.measure(text), verdict = stands(grown);
-    if (!verdict.stands) throw Error(`${OPENING_KEYS[i]} is no tree any more: ${verdict.why}`);
-    stage.submitStudio(family, new Uint8Array(await meter.build(text, false)));
+  for (const { family, packet } of grown) {
+    stage.submitStudio(family, new Uint8Array(packet));
     stage.frame();
     await stage.shown(() => true);
     if (broken) throw Error(broken);
     pictures.push(await dataUrl(await encoded(await shoot(stage, PX), 0.84)));
-    opening.finds.push({ key: OPENING_KEYS[i], recipe, glance: glance(family, grown), shape: await shapeOf(grown) });
   }
-  meter.dispose();
   stage.dispose();
-  return { opening, pictures };
+  return { opening: { known, finds: grown.map(({ find }) => find) }, pictures };
 }
