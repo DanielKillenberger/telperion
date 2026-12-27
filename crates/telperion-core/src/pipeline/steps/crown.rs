@@ -23,8 +23,7 @@ mod balance;
 mod lie;
 
 pub(super) use balance::balance;
-use lie::Lie;
-pub(super) use lie::Sum;
+pub(super) use lie::Lie;
 
 /// The share whose multiples lie evenly between nought and one.
 const GOLDEN: f64 = 0.618_033_988_749_894_9;
@@ -33,7 +32,8 @@ const GOLDEN: f64 = 0.618_033_988_749_894_9;
 pub(super) struct Crown<'a> {
     element: &'a Element,
     instances: &'a Instances,
-    matrices: Vec<[f32; 16]>,
+    /// A share of a crown stands for all of it, each leaf this much larger.
+    grown: f32,
     /// The placements that draw the element: a rachis bears no flower.
     drawn: Vec<u32>,
     /// The element at its coarsest, petals first and, where it bears fruit,
@@ -43,8 +43,9 @@ pub(super) struct Crown<'a> {
     facing: Option<Facing>,
     /// The box round the element: its middle and half its sides.
     held: (Vec3, Vec3),
-    /// Where each one's coarsest mesh lies, weighted by its area.
-    spreads: Vec<Spread>,
+    /// Where the coarsest mesh lies at each stage of growth there is, before
+    /// it is placed; one stage where none is told.
+    stages: Vec<([u8; 2], Spread)>,
     /// What the faces of its leaf look at, for `balance`.
     looks: Vec<Vec3>,
 }
@@ -77,45 +78,67 @@ impl<'a> Crown<'a> {
         if drawn.is_empty() {
             return None;
         }
-        // A share of a crown stands for all of it, each leaf the larger.
-        let grown = enlarged(instances.source_prefix, instances.overlap);
-        let mut matrices: Vec<_> = instances.matrices().collect();
-        for m in &mut matrices {
-            m[..12].iter_mut().for_each(|v| *v *= grown);
-        }
         let fruit = element.level_indices.iter().any(|&v| skin(element, v));
         let orders = if fruit { &[false, true][..] } else { &[false] };
         let mesh = |&ripe: &bool| Mesh::of(element, coarsest, ripe);
         let mut crown = Self {
             element,
             instances,
-            matrices,
+            grown: enlarged(instances.source_prefix, instances.overlap),
             drawn,
             meshes: orders.iter().map(mesh).collect(),
             facing: None,
             held: (low.lerp(high, 0.5), (high - low) * 0.5),
-            spreads: Vec::new(),
+            stages: Vec::new(),
             looks: Vec::new(),
         };
+        let mut stages = match instances.development.is_empty() {
+            true => vec![[255, 255]],
+            false => crown
+                .drawn
+                .iter()
+                .map(|&i| crown.stage(i as usize))
+                .collect(),
+        };
+        stages.sort_unstable();
+        stages.dedup();
         let all = crown.meshes[0].len();
-        let open = Spread::of(&crown.piece([255, 255], all));
+        let lies = |stage| (stage, Spread::of(&crown.piece(stage, all)));
+        crown.stages = stages.into_iter().map(lies).collect();
         if bare == 0 {
             crown.facing = crown.faced();
         }
-        crown.spreads = (0..crown.matrices.len())
-            .map(|i| {
-                let m = &crown.matrices[i];
-                let own = match crown.instances.development.is_empty() {
-                    true => open,
-                    false => Spread::of(&crown.piece(crown.stage(i), all)),
-                };
-                let scale = instances.reference.scale(instances.leaves[i]) * f64::from(grown);
-                let mut spread = own.carried(m);
-                spread.amount = scale * scale;
-                spread
-            })
-            .collect();
         Some(crown)
+    }
+
+    /// Leaf `i`'s own transform. A crown has hundreds of thousands: this and
+    /// `spread` are worked out where they are read, and held for none.
+    fn matrix(&self, i: u32) -> [f32; 16] {
+        let mut m = self.instances.matrix(i as usize);
+        m[..12].iter_mut().for_each(|v| *v *= self.grown);
+        m
+    }
+
+    /// Where leaf `i`'s coarsest mesh lies, placed by its transform `m` and
+    /// weighted by its area.
+    fn spread(&self, i: u32, m: &[f32; 16]) -> Spread {
+        let mut spread = self.own(i).carried(m);
+        spread.amount = self.amount(i);
+        spread
+    }
+
+    /// The area of leaf `i`, as a multiple of the element's.
+    fn amount(&self, i: u32) -> f64 {
+        let leaf = self.instances.leaves[i as usize];
+        let scale = self.instances.reference.scale(leaf) * f64::from(self.grown);
+        scale * scale
+    }
+
+    /// Where the coarsest mesh lies on leaf `i`, before it is placed.
+    fn own(&self, i: u32) -> &Spread {
+        let stage = self.stage(i as usize);
+        let at = self.stages.binary_search_by_key(&stage, |s| s.0);
+        &self.stages[at.expect("every stage is told")].1
     }
 
     /// How the blades of its coarsest mesh lean.
@@ -131,7 +154,8 @@ impl<'a> Crown<'a> {
 
     /// The box round every one's middle.
     pub(super) fn middles(&self) -> impl Iterator<Item = Vec3> + '_ {
-        self.drawn.iter().map(|&i| self.spreads[i as usize].middle)
+        let middle = |&i: &u32| transform_point(&self.matrix(i), self.own(i).middle);
+        self.drawn.iter().map(middle)
     }
 
     /// How far a flower's petals and its fruit's skin have grown.
@@ -163,9 +187,8 @@ impl<'a> Crown<'a> {
     pub(super) fn cover(&self, covers: &mut [Cover]) {
         let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
         for &i in &self.drawn {
-            let i = i as usize;
-            let m = &self.matrices[i];
-            let stage = self.stage(i);
+            let m = &self.matrix(i);
+            let stage = self.stage(i as usize);
             let held = solids.binary_search_by_key(&stage, |s| s.0);
             let held = held.unwrap_or_else(|at| {
                 let grown = |v| self.grown(v, stage);
@@ -194,10 +217,9 @@ impl<'a> Crown<'a> {
         }
     }
 
-    /// Its places parted down to groups of `finest` metres, which are wider
-    /// where they are `deep`.
-    pub(super) fn boxes(&self, finest: f64) -> Boxes {
-        let at: Vec<Vec3> = self.middles().collect();
+    /// Its places, whose middles are `at`, parted down to groups of `finest`
+    /// metres, which are wider where they are `deep`.
+    pub(super) fn boxes(&self, at: Vec<Vec3>, finest: f64) -> Boxes {
         let sky = &self.instances.sky_visibility;
         let sky = |k: u32| {
             let i = self.drawn[k as usize] as usize;
@@ -212,7 +234,7 @@ impl<'a> Crown<'a> {
 
     /// Its groups at most `size` metres across.
     pub(super) fn pieces(&self, size: f64) -> Pieces {
-        let boxes = self.boxes(size);
+        let boxes = self.boxes(self.middles().collect(), size);
         let mut pieces = Pieces {
             groups: boxes.groups(size),
             order: boxes.order,
@@ -231,8 +253,13 @@ impl<'a> Crown<'a> {
 
     /// The largest of a group, which the piece takes its colour from.
     fn largest(&self, group: &[u32]) -> u32 {
-        let amount = |i: &u32| self.spreads[*i as usize].amount;
-        let most = |a: &u32, b: &u32| if amount(b) > amount(a) { *b } else { *a };
+        let most = |a: &u32, b: &u32| {
+            if self.amount(*b) > self.amount(*a) {
+                *b
+            } else {
+                *a
+            }
+        };
         group
             .iter()
             .copied()
@@ -283,37 +310,57 @@ impl<'a> Crown<'a> {
 
     /// How far the largest element reaches from its middle.
     pub(super) fn reach(&self) -> f64 {
-        let most = self.spreads.iter().map(|s| s.amount).fold(0.0, f64::max);
+        let most = (0..self.instances.len() as u32).map(|i| self.amount(i));
+        let most = most.fold(0.0, f64::max);
         self.held.1.length() * most.sqrt()
     }
 
-    /// Each of `groups` of `order` together. They hold those of `finer`.
-    pub(super) fn sums(
+    /// How each of `groups` of `order` lies, but for how far it reaches. They
+    /// hold those of `finer`.
+    pub(super) fn laid_groups(
         &self,
         order: &[u32],
-        groups: &[Range<usize>],
-        finer: &[(Range<usize>, Sum)],
+        groups: Vec<Range<usize>>,
+        finer: &[(Range<usize>, Lie)],
         stamp: &Stamp,
-    ) -> Vec<(Range<usize>, Sum)> {
+    ) -> Vec<(Range<usize>, Lie)> {
         let mut finer = finer.iter().peekable();
-        let mut of = |g: &Range<usize>| {
+        let of = |g: Range<usize>| {
             let held = std::iter::from_fn(|| finer.next_if(|f| f.0.start < g.end));
-            let all = held.map(|f| f.1).reduce(|a, b| self.both(a, b));
-            all.unwrap_or_else(|| self.sum(&order[g.clone()], stamp.own.axes[0]))
+            let all = held.map(|f| f.1.sum).reduce(|a, b| self.both(a, b));
+            let sum = all.unwrap_or_else(|| self.sum(&order[g.clone()], stamp.own.axes[0]));
+            (g, self.laid(sum, &stamp.own))
         };
-        groups.iter().map(|g| (g.clone(), of(g))).collect()
+        groups.into_iter().map(of).collect()
     }
 
-    /// Where a piece drawn with `stamp` stands for the `group` of that `sum`.
-    pub(super) fn stood(&self, group: &[u32], sum: &Sum, stamp: &Stamp) -> Fit {
-        self.fit(&self.lie(group, *sum, &stamp.own), &stamp.own, 1.0, 1.0)
+    /// Asks every leaf once how far the groups of all `sizes` it is in reach.
+    pub(super) fn reached(
+        &self,
+        order: &[u32],
+        sizes: &mut [Vec<(Range<usize>, Lie)>],
+        stamp: &Stamp,
+    ) {
+        let mut at = vec![0; sizes.len()];
+        for (k, &i) in order.iter().enumerate() {
+            let one = self.spread(i, &self.matrix(i));
+            for (groups, at) in sizes.iter_mut().zip(&mut at) {
+                *at += usize::from(groups[*at].0.end == k);
+                groups[*at].1.reach(&one, &stamp.own);
+            }
+        }
+    }
+
+    /// Where a piece drawn with `stamp` stands for the group that lies so.
+    pub(super) fn stood(&self, lie: &Lie, stamp: &Stamp) -> Fit {
+        self.fit(lie, &stamp.own, 1.0, 1.0)
     }
 
     /// The piece for `group`, which lies at `leaves` in the crown's order.
     pub(super) fn stamped(
         &self,
         group: &[u32],
-        (leaves, sum): &(Range<usize>, Sum),
+        (leaves, lie): &(Range<usize>, Lie),
         fit: &Fit,
     ) -> CrownPiece {
         let own = [Vec3::X, Vec3::Y, Vec3::Z];
@@ -327,11 +374,11 @@ impl<'a> Crown<'a> {
         let count = group.len().max(1);
         CrownPiece {
             leaves: leaves.clone(),
-            largest: sum.largest,
+            largest: lie.sum.largest,
             at: fit.point(Vec3::ZERO),
             turn: own.map(|v| fit.face(v)),
             by: own.map(by),
-            leaf: (sum.whole.amount / count as f64).sqrt(),
+            leaf: (lie.sum.whole.amount / count as f64).sqrt(),
             sky: (group.iter().map(sky).sum::<u64>() / count as u64) as u8,
             lit: fit.lit(count),
         }

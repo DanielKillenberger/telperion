@@ -685,6 +685,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // fine twig run (r=0.005 m < WOOD_CURVE_MIN_RADIUS) on limb 3.
     let mut curve = Curve {
         fillets: Vec::new(),
+        unclustered: None,
         sites: vec![telperion_core::surface::CambialSite {
             first: 0,
             direction: [0., 0.4, 0.1],
