@@ -226,11 +226,7 @@ pub(crate) fn select() -> String {
 /// The curve's passes; `cut` where a saw's planes end its limbs.
 pub(crate) fn curve(sites: bool, burls: bool, cut: bool) -> String {
     let source = curve_source(sites, burls);
-    if cut {
-        format!("{}\n{CUT_TOOL}", without(&source, "// WHOLE"))
-    } else {
-        without(&source, "// CUT")
-    }
+    without(&source, if cut { "// WHOLE" } else { "// CUT" })
 }
 
 fn curve_source(sites: bool, burls: bool) -> String {

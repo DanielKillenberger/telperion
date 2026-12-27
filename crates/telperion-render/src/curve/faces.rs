@@ -3,18 +3,24 @@
 //! the face stands and looks and which way
 //! its limb ran, and the outer edge of every ring. A tree never cut holds none of it.
 use crate::{buffer::Owned, device::Gpu};
-use telperion_core::{material::MaterialParams, surface::Curve, surface::SECTION_FLOATS};
+use telperion_core::{
+    material::MaterialParams,
+    surface::{Curve, Saw},
+};
 
 /// Words before the rows: the wood's look and the count, padded.
 const ROWS: usize = 24;
 const COUNT: usize = 20;
-const ROW: usize = 8 + 2 * SECTION_FLOATS;
+const ROW: usize = 36;
 
 /// The wood's look, as the shader's `cut_look` reads it.
 pub(crate) type Look = [f32; COUNT];
 
 /// The words a tree's faces take on the card.
 pub(crate) fn words(curve: &Curve) -> usize {
+    if curve.faces.is_empty() {
+        return 0;
+    }
     let years: usize = curve.faces.iter().map(|face| face.rings.len()).sum();
     ROWS + ROW * curve.faces.len() + years
 }
@@ -48,6 +54,31 @@ pub(crate) fn look(m: &MaterialParams) -> Look {
     look
 }
 
+/// The tool's finest marks, as the shader's `cut_tool` reads them after the
+/// place it is laid out from.
+fn tool(saw: &Saw) -> [u32; 12] {
+    let tool = &saw.tool;
+    let nicks = if tool.chip > 0.0 { 0.00025 } else { 0.0 };
+    let [cos, sin] = saw.way();
+    let numbers = [
+        tool.stroke,
+        tool.stroke_spacing,
+        tool.stroke_radius,
+        nicks,
+        cos,
+        sin,
+        saw.pivot(),
+        saw.turn(),
+        saw.splay(),
+    ];
+    let mut words = [0; 12];
+    for (to, from) in words.iter_mut().zip(numbers) {
+        *to = (from as f32).to_bits();
+    }
+    words[numbers.len()] = saw.seed;
+    words
+}
+
 fn table(curve: &Curve) -> Vec<u32> {
     let faces = || curve.faces.iter().filter(|face| face.sawn > 0);
     let mut rows: Vec<_> = faces()
@@ -68,8 +99,8 @@ fn table(curve: &Curve) -> Vec<u32> {
         let sawn = face.sawn as u32;
         out.extend([*first, at as u32, sawn, face.heartwood.to_bits()]);
         out.extend([taper, face.wood, years, 0]);
-        out.extend(super::saw_row(saw).map(f32::to_bits));
-        out.extend(super::grain_row(curve, saw).map(f32::to_bits));
+        out.extend(super::cuts::place(saw).map(f32::to_bits));
+        out.extend(tool(saw));
         at += face.rings.len();
     }
     let edges = rows.iter().flat_map(|(_, face)| &face.rings);
@@ -134,41 +165,3 @@ impl Faces {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../../tests/cut/wood.rs"]
 mod wood;
-
-#[cfg(test)]
-mod tests {
-    use telperion_core::{mesh::GrowthSession, presets::Preset, tree::CutTool, Solid};
-
-    /// Years laid after a break close over it. They do not choose where it
-    /// splits, nor move a split off the ring it follows.
-    #[test]
-    fn a_break_keeps_its_splits_as_the_limb_grows_on() {
-        let mut family = Preset::OregonWhiteOak.parameters();
-        (family.age, family.skeleton.seed) = (24.0, 3);
-        let mut session = GrowthSession::begin(family).unwrap();
-        session.grow_to(24.0).unwrap();
-        let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.8, 0.0], [0.0, -1.0, 0.0])]);
-        session.cut_with(&saw, &CutTool::BREAK).unwrap();
-        let mut curve = session.drawn(24.0).unwrap().curve;
-        let saw = curve.saws.iter().position(|saw| saw.years > 0).unwrap();
-        let saw = curve.saws[saw].clone();
-        let splits = |curve: &telperion_core::surface::Curve| -> Vec<f32> {
-            let last = *curve.faces[saw.lead as usize].rings.last().unwrap();
-            let row = super::super::grain_row(curve, &saw);
-            let count = row[0] as usize;
-            row[4..4 + count].iter().map(|share| share * last).collect()
-        };
-        let fresh = splits(&curve);
-        assert!(fresh.len() > 2, "{fresh:?}");
-        let rings = &mut curve.faces[saw.lead as usize].rings;
-        let last = *rings.last().unwrap();
-        rings.extend([1.3, 1.31, 1.6].map(|more| more * last));
-        for (now, then) in splits(&curve).iter().zip(&fresh) {
-            assert!(
-                (now / then - 1.0).abs() < 1e-5,
-                "{now} m, broken at {then} m"
-            );
-        }
-        assert_eq!(splits(&curve).len(), fresh.len());
-    }
-}

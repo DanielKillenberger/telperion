@@ -26,7 +26,6 @@ struct Cluster {
     largest: f32,
     run: u32,
     saw: u32, // CUT
-    tall: bool, // CUT
 };
 
 fn snorm23(w: u32) -> f32 {
@@ -87,8 +86,7 @@ fn cluster(i: u32) -> Cluster {
     c.reach = bitcast<f32>(clusters[b + 8u]);
     c.largest = bitcast<f32>(clusters[b + 9u]);
     c.run = clusters[b + 16u];
-    c.saw = (c.count >> 6u) & 0x3fffffu; // CUT
-    c.tall = (c.count >> 28u) != 0u; // CUT
+    c.saw = (c.count >> 6u) & 0x7fffffu; // CUT
     c.count &= 63u; // CUT
     return c;
 }
@@ -392,7 +390,6 @@ struct Walk {
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
     run_flags: u32,       // constant across all rings of this cluster
-    tall: bool,          // whether its sawn face stands high and low // CUT
     trunk: bool,         // the cluster is a trunk's run's
     aerial: bool,
     root: bool,          // the cluster is a surface root run's
@@ -419,10 +416,10 @@ const FACE: u32 = 2048u;
 // Above the flags, one more than the saw's place among pairs of section rows.
 const SAW_SHIFT: u32 = 12u; // CUT
 
-// How many rings a face is drawn in, its middle the last: more where a blade // CUT
-// or no blade left it high and low. // CUT
-fn face_levels(sides: u32, tall: bool) -> u32 { // CUT
-    return clamp(sides / select(12u, 6u, tall), 1u, 32u); // CUT
+// Points round the edge of the mesh a sawn limb ends in this frame, above the // CUT
+// number of its sway: six doubled that often, or its middle alone. // CUT
+fn face_ring(run: u32) -> u32 { // CUT
+    return select(6u << (run >> 24u), 1u, (run >> 24u) == 0u); // CUT
 } // CUT
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
@@ -476,9 +473,10 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         if (!before) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after && (flags >> SAW_SHIFT) != 0u && (flags & FACE) != 0u) { // CUT
-            let inner = face_levels(ring.sides, (*w).tall) - 1u; // CUT
-            (*w).counts.y += inner * ring.sides; // CUT
-            (*w).counts.z += 6u * inner * ring.sides; // CUT
+            // From the bark's end to the face's own edge, or to one point. // CUT
+            let edge = face_ring((*w).run); // CUT
+            (*w).counts.y += edge - 1u; // CUT
+            (*w).counts.z += select(3u * edge, 0u, edge == 1u); // CUT
         } // CUT
     }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
@@ -583,7 +581,6 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 | select(0u, RELIEF_ELIGIBLE, c.relief);
     w.run = c.run;
     w.run_flags |= c.saw << SAW_SHIFT; // CUT
-    w.tall = c.tall; // CUT
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
     }

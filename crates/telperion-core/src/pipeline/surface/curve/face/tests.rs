@@ -1,0 +1,169 @@
+//! A cut's surface is one sheet, dense where the wood tore and nowhere else.
+use super::{CutShape, FaceMesh, FACE_SPACING};
+use crate::math::Vec3;
+use crate::mesh::GrowthSession;
+use crate::presets::Preset;
+use crate::surface::Curve;
+use crate::tree::CutTool;
+use crate::Solid;
+use std::collections::HashMap;
+
+fn sawn(preset: Preset, age: f64, height: f64, tool: &CutTool) -> Curve {
+    cut(preset, age, ([0.0, height, 0.0], [0.0, -1.0, 0.0]), tool)
+}
+
+fn cut(preset: Preset, age: f64, plane: ([f64; 3], [f64; 3]), tool: &CutTool) -> Curve {
+    let mut family = preset.parameters();
+    (family.age, family.skeleton.seed) = (age, 3);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(age).unwrap();
+    let saw = Solid::from_world([0.0; 3], 0.0, &[plane]);
+    session.cut_with(&saw, tool).unwrap();
+    session.drawn(age).unwrap().curve
+}
+
+/// The thickest limb's face, under each tool.
+fn faces(preset: Preset, age: f64) -> Vec<(CutTool, CutShape)> {
+    let curve = sawn(preset, age, 0.8, &CutTool::NONE);
+    let ended = curve.saws.iter().filter(|saw| saw.years > 0);
+    let stem = *ended
+        .max_by(|a, b| a.radius.total_cmp(&b.radius))
+        .expect("the stem was sawn");
+    let tools = [
+        CutTool::NONE,
+        CutTool::CHAINSAW,
+        CutTool::HANDSAW,
+        CutTool::AXE,
+        CutTool::BREAK,
+    ];
+    let shape = |tool| (tool, curve.cut_shape(&super::Saw { tool, ..stem }).unwrap());
+    tools.map(shape).into()
+}
+
+/// How often each side of a triangle is walked, by the way it goes.
+fn walked(mesh: &FaceMesh) -> HashMap<(u32, u32), usize> {
+    let mut sides = HashMap::new();
+    for t in mesh.indices.chunks_exact(3) {
+        for k in 0..3 {
+            *sides.entry((t[k], t[(k + 1) % 3])).or_default() += 1;
+        }
+    }
+    sides
+}
+
+#[test]
+fn a_face_is_one_sheet_inside_its_outline() {
+    for (tool, shape) in faces(Preset::SilverBirch, 24.0) {
+        for spacing in [FACE_SPACING, 3.0 * FACE_SPACING] {
+            let mesh = shape.mesh(spacing);
+            let sides = walked(&mesh);
+            assert!(sides.values().all(|&n| n == 1), "{tool:?}: a doubled side");
+            let mut open: Vec<_> = sides
+                .keys()
+                .filter(|&&(a, b)| !sides.contains_key(&(b, a)))
+                .copied()
+                .collect();
+            open.sort_unstable();
+            let ring = mesh.ring as u32;
+            let edge: Vec<_> = (0..ring).map(|k| (k, (k + 1) % ring)).collect();
+            assert_eq!(open, edge, "{tool:?}: a gap beside the outline");
+            assert!(mesh.vertices[..mesh.ring]
+                .iter()
+                .all(|v| (v.share - 0.96875).abs() < 1e-6));
+            let sound = |v: &super::FaceVertex| {
+                let up = Vec3::new(v.normal[0].into(), v.normal[1].into(), v.normal[2].into());
+                (up.length() - 1.0).abs() < 1e-4
+                    && (0.0..=1.0).contains(&v.sky)
+                    && v.position.iter().all(|x| x.is_finite())
+            };
+            assert!(mesh.vertices.iter().all(sound), "{tool:?}");
+        }
+    }
+}
+
+/// Points go where the wood tore: a clean cut has next to none, a saw's are
+/// nearly all in its tufts, and what a tool leaves stays within what it says.
+#[test]
+fn points_stand_where_the_tool_tore() {
+    let mut counts = Vec::new();
+    for (tool, shape) in faces(Preset::OregonWhiteOak, 40.0) {
+        let mesh = shape.mesh(FACE_SPACING);
+        let coarse = shape.mesh(9.0 * FACE_SPACING);
+        let up = |v: &super::FaceVertex| {
+            let at = v.position.map(f64::from);
+            shape.normal.dot(Vec3::new(at[0], at[1], at[2])) - shape.offset
+        };
+        let most = mesh
+            .vertices
+            .iter()
+            .map(up)
+            .fold(0.0, |m, v| f64::max(m, v.abs()));
+        assert!(most <= tool.relief(shape.radius) + 1e-6, "{tool:?}: {most}");
+        let even = std::f64::consts::PI * (shape.radius / FACE_SPACING).powi(2);
+        // A break tears all of the wood.
+        let most = if tool.splinter > 0.0 { 0.5 } else { 0.25 } * even;
+        assert!((mesh.vertices.len() as f64) < most, "{tool:?}");
+        assert!(3 * coarse.vertices.len() < mesh.vertices.len(), "{tool:?}");
+        counts.push(mesh.vertices.len());
+    }
+    assert!(
+        3 * counts[0] < counts[1],
+        "a clean cut has {} points",
+        counts[0]
+    );
+}
+
+/// Years laid after a break close over it. They do not choose where it splits,
+/// nor move a split off the ring it follows.
+#[test]
+fn a_break_keeps_its_splits_as_the_limb_grows_on() {
+    let mut curve = sawn(Preset::OregonWhiteOak, 24.0, 0.8, &CutTool::BREAK);
+    let saw = *curve.saws.iter().find(|saw| saw.years > 0).unwrap();
+    let splits = |curve: &Curve| -> Vec<f64> {
+        let last = f64::from(*curve.faces[saw.lead as usize].rings.last().unwrap());
+        let shares = curve.cut_shape(&saw).unwrap().marks.weak;
+        shares.iter().map(|share| share * last).collect()
+    };
+    let fresh = splits(&curve);
+    assert!(fresh.len() > 2, "{fresh:?}");
+    let rings = &mut curve.faces[saw.lead as usize].rings;
+    let last = *rings.last().unwrap();
+    rings.extend([1.3, 1.31, 1.6].map(|more| more * last));
+    let grown = splits(&curve);
+    assert_eq!(grown.len(), fresh.len());
+    for (now, then) in grown.iter().zip(&fresh) {
+        assert!(
+            (now / then - 1.0).abs() < 1e-5,
+            "{now} m, broken at {then} m"
+        );
+    }
+}
+
+/// A limb cut at a slant has a long outline, and its mesh still comes to an
+/// end, no finer along it than anywhere else. So has a twig's under any tool.
+#[test]
+fn slanting_cuts_and_twigs_have_a_mesh_too() {
+    let oak = ([0.0, 0.8, 0.0], [0.97, -0.24, 0.0]);
+    let side = ([0.4, 0.0, 0.0], [-1.0, 0.0, 0.0]);
+    let (mut most, mut count): (f64, _) = (0.0, 0);
+    for (preset, age, plane) in [
+        (Preset::OregonWhiteOak, 24.0, oak),
+        (Preset::NorwaySpruce, 24.0, side),
+    ] {
+        let curve = cut(preset, age, plane, &CutTool::CHAINSAW);
+        for saw in curve.saws.iter().filter(|saw| saw.years > 0) {
+            for tool in [CutTool::CHAINSAW, CutTool::AXE, CutTool::BREAK] {
+                let shape = curve.cut_shape(&super::Saw { tool, ..*saw }).unwrap();
+                most = most.max(shape.around / (std::f64::consts::TAU * shape.radius));
+                for spacing in (0..3).filter_map(|level| shape.spacing(level)) {
+                    let mesh = shape.mesh(spacing);
+                    let across = 2.0 * shape.radius * shape.around / spacing.powi(2);
+                    assert!((mesh.vertices.len() as f64) < 100.0 + across, "{tool:?}");
+                }
+            }
+            count += 1;
+        }
+    }
+    assert!(most > 3.0, "no slant: {most}");
+    assert!(count > 40, "{count} faces");
+}

@@ -83,8 +83,7 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
                 curve.sections.len()
                     + curve.sites.len()
                     + telperion_core::surface::Fillet::SECTIONS * curve.fillets.len()
-                    + usize::from(!curve.saws.is_empty())
-                    + 2 * curve.saws.len(),
+                    + crate::curve::cuts::rows(curve),
                 4 * SECTION_FLOATS,
             ),
             binding,

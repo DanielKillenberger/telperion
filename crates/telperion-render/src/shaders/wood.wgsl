@@ -19,7 +19,9 @@ struct Varying {
     @location(8) rest: vec4f,
     // The root valley's depth, how far the bark's relief has moved the mesh
     // in metres, and how much of it the mesh leaves to the ray.
-    @location(10) relief: vec3f,
+    @location(10) relief: vec3f, // WHOLE
+    // And what a face's own form leaves it of the sky. // CUT
+    @location(10) relief: vec4f, // CUT
     @location(4) face: f32, // CUT
     @location(5) @interpolate(flat) row: u32, // CUT
     @location(9) @interpolate(flat) swung: vec4f, // CUT
@@ -75,7 +77,8 @@ fn vertex(
             let bearer = mesh_lift(charts.parent, position.y, spacing, charts.share);
             lift = bark_skirt_lift(lift, bearer, charts.share);
         }
-        let carried = 1.0 - unpack_low(normal.y);
+        let carried = 1.0 - unpack_low(normal.y); // WHOLE
+        let carried = 1.0 - select(unpack_low(normal.y), 0.0, raw_coord.y >= CUT_MIDDLE); // CUT
         lift *= carried;
         held = 1.0 - carried * bark_mesh_follow(spacing, u.bark_detail.x);
         pos += nrm * lift;
@@ -101,7 +104,8 @@ fn vertex(
     if (middle && out.row > 0u) { years = out.face * min(f32(cut_timber(out.row).count), 131000.0); } // CUT
     if (years != 0.0) { out.clip.z = cut_first(years, pos, out.clip); } // CUT
     out.rest = vec4f(position, offset);
-    out.relief = vec3f(unpack_low(normal.z), lift, held);
+    out.relief = vec3f(unpack_low(normal.z), lift, held); // WHOLE
+    out.relief = vec4f(unpack_low(normal.z), lift, held, select(1.0, unpack_low(normal.y), middle)); // CUT
     return out;
 }
 
@@ -159,6 +163,8 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     var skins = array(footprint, parent.footprint); // CUT
     var frames = array(frame, parent.frame); // CUT
     var side = in; // CUT
+    // A face says there which cut it is, where bark says how hollow it lies. // CUT
+    if (in.face > 0.0) { side.relief.x = 0.0; } // CUT
     var mat = WoodSkin(); // CUT
     for (var k = 0; k < 2 && (k == 0 || w > 0.001); k++) { // CUT
         let skin = hero_skin(side, frames[k], skins[k], contact); // CUT
@@ -191,7 +197,11 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sawn = in.face > 0.0 && in.row > 0u; // CUT
     var facing = base_normal; // CUT
     var cut: CutLook; // CUT
-    if (sawn) { cut = cut_surface(in.row, in.rest.xyz, sx, sy, 1.0 - in.face, qrot(vec4f(-in.swung.xyz, in.swung.w), u.sun_direction.xyz)); facing = qrot(in.swung, cut.normal); } // CUT
+    if (sawn) { // CUT
+        let still = qrot(vec4f(-in.swung.xyz, in.swung.w), base_normal); // CUT
+        cut = cut_surface(in.row, in.rest.xyz, sx, sy, 1.0 - in.face, still, saturate(in.relief.x)); // CUT
+        facing = qrot(in.swung, cut.normal); // CUT
+    } // CUT
     // The sun sees a face in rings of its own number: room for the difference. // CUT
     let room = 0.003 + 1.5 * max(length(dx), length(dy)); // CUT
     let map_shadow = sunlight_at(in.world - base_normal * select(in.relief.y, -min(room, 0.05), sawn), facing, in.clip.xy); // CUT
@@ -207,11 +217,14 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     // A face is flat whatever the bark round it does, and nothing stands // CUT
     // before it: the screen's own occlusion would read its rim's pleats. // CUT
     if (sawn) { // CUT
-        let wood = cut_wood(in.row, cut, sx, sy, in.relief.y, finish.pigment); // CUT
+        // Cut through, the outer bark is dark cork: what weathers and grows // CUT
+        // on it is seen from outside alone. // CUT
+        let outside = finish.pigment * step(1.0 - CUT_STRIP, 1.0 - in.face); // CUT
+        let wood = cut_wood(in.row, cut, sx, sy, in.relief.y, outside); // CUT
         finish = BarkLight(wood, wood, CUT_ROUGH, 0.04, vec3f(0.0), facing); // CUT
         n = facing; // CUT
-        shadow = map_shadow * cut.sun; // CUT
-        ss = vec2f(cut.sky); // CUT
+        shadow = map_shadow; // CUT
+        ss = vec2f(in.relief.w); // CUT
         recess = 0.0; // CUT
         carried = 0.0; // CUT
         sample.cavity = 1.0; // CUT

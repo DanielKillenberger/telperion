@@ -10,6 +10,8 @@
 const CUT_MIDDLE: f32 = 1048576.0;
 // The rim round it says its limb's years by its angle: eight for each past this.
 const CUT_RIM: f32 = 64.0;
+// How far in from the outline the core's own mesh begins: `FACE_EDGE`.
+const CUT_STRIP: f32 = 0.03124;
 
 // The years a rim's angle says, and zero on any other bark.
 fn cut_rim(angle: f32) -> f32 {
@@ -26,7 +28,8 @@ fn cut_coord(coord: vec2f) -> vec2f {
 // all bark; the fraction of the run's name is the share of the way out.
 fn mark_cut(out: ptr<function, Varying>, coord: vec2f) {
     (*out).face = 1.0 - fract(coord.x);
-    (*out).surface = vec3f(0.0);
+    // Any way round the limb will do, but none at all has no direction.
+    (*out).surface = vec3f(0.0, 1.0, 0.0);
     (*out).row = cut_row(u32(coord.x) * 4096u + u32(coord.y - CUT_MIDDLE));
 }
 
@@ -42,17 +45,15 @@ fn cut_first(years: f32, at: vec3f, clip: vec4f) -> f32 {
 }
 
 struct CutLook {
-    at: vec3f, // where the surface stands in still air
+    at: vec3f, // where the wood grew
     normal: vec3f,
-    sun: f32, // the shares of the sun and of the sky its own relief leaves it
-    sky: f32,
     rho: f32, // the share of the way from the middle to the outline
     turn: f32, // how far the grain has turned the wood there
 };
 
-// The surface at one pixel: the mesh carries what is broad, this what is fine.
-// `light` is where the sun stands for a limb that wind has not moved.
-fn cut_surface(row: u32, rest: vec3f, dx: vec3f, dy: vec3f, rho: f32, light: vec3f) -> CutLook {
+// The surface at one pixel: the mesh is its form, with the normal `form`, and the
+// tool's finest marks lean that a little.
+fn cut_surface(row: u32, rest: vec3f, dx: vec3f, dy: vec3f, rho: f32, form: vec3f, past: f32) -> CutLook {
     let tool = cut_tool(row);
     let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u);
     let plane = cut_vec(b + 8u);
@@ -60,47 +61,16 @@ fn cut_surface(row: u32, rest: vec3f, dx: vec3f, dy: vec3f, rho: f32, light: vec
     let axes = tool_axes(plane.xyz);
     // What stands high has turned with the grain: back to where it grew.
     let up = (dot(plane.xyz, rest) - plane.w) / dot(axis, plane.xyz);
-    let turn = tool_turn(tool, up);
+    let turn = tool.turn * max(up, 0.0);
     let grown = tool_unspun(tool, axis, rest, up);
     let q = tool_place(tool, plane.xyz, axis, grown);
-    let pixel = max(length(dx * axes), length(dy * axes));
-    let step = max(0.7 * pixel, 0.0003);
-    // How far relief throws its shade, by the size of what stands there.
-    let reach = clamp(0.25 * tool.splinter.x * tool.breadth + 0.35 * tool.chip.x + 2.0 * tool.hinge, 0.004, 0.06);
-    let sun = turned_about(light, axis, -turn);
-    let flat_sun = sun * axes;
-    let level = max(length(flat_sun), 1e-4);
-    let climb = dot(sun, axis) / level;
-    // A small face on the screen takes half the soundings.
-    let few = pixel > 0.1 * reach;
-    var h: array<f32, 13>;
-    for (var k = 0; k < 13; k++) {
-        if (few && k > 2 && k % 2 == 1) { h[k] = h[0]; continue; }
-        var off = vec2f(0.0);
-        if (k == 1) { off = vec2f(step, 0.0); }
-        if (k == 2) { off = vec2f(0.0, step); }
-        if (k > 2 && k < 9) {
-            let turn = 1.0471976 * f32(k);
-            off = reach * select(0.35, 1.0, k % 2 == 0) * vec2f(cos(turn), sin(turn));
-        }
-        if (k > 8) { off = flat_sun / level * reach * exp2(f32(k) - 11.0); }
-        h[k] = tool_height(tool, q + off, rho * length(q + off) / max(length(q), 1e-5), pixel);
-    }
-    let x = axes[0] + axis * ((h[1] - h[0]) / step);
-    let y = axes[1] + axis * ((h[2] - h[0]) / step);
-    var hidden = 0.0;
-    for (var k = 3; k < 9; k++) {
-        let far = reach * select(0.35, 1.0, k % 2 == 0);
-        hidden += max(h[k] - h[0], 0.0) / (max(h[k] - h[0], 0.0) + far);
-    }
-    var shade = 0.0;
-    for (var k = 9; k < 13; k++) {
-        let far = reach * exp2(f32(k) - 11.0);
-        shade = max(shade, saturate((h[k] - h[0] - climb * far) / (0.35 * far)));
-    }
-    let on = tool.origin + axes * q;
-    let foot = on - axis * ((dot(on, plane.xyz) - plane.w) / dot(axis, plane.xyz));
-    return CutLook(foot + axis * h[0], turned_about(normalize(cross(x, y)), axis, turn), 1.0 - shade, 1.0 - 0.85 * hidden / select(6.0, 3.0, few), rho, turn);
+    let slope = turned_about(axes * tool_slope(tool, q, past, max(length(dx * axes), length(dy * axes))), axis, turn);
+    // Between the core's mesh and the bark's end, whose normals are the bark's,
+    // the triangles say how the face stands.
+    let flat_form = cross(dx, dy) * select(-1.0, 1.0, dot(cross(dx, dy), plane.xyz) > 0.0);
+    let normal = normalize(select(form, flat_form, rho > 1.0 - CUT_STRIP));
+    let leaning = normalize(normal * (1.0 + dot(slope, normal)) - slope);
+    return CutLook(grown, leaning, rho, turn);
 }
 
 fn cut_wood(row: u32, cut: CutLook, dx: vec3f, dy: vec3f, lift: f32, bark: vec3f) -> vec3f {

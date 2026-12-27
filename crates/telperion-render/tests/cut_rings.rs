@@ -157,6 +157,28 @@ fn a_far_face_does_not_flicker() {
     }
 }
 
+/// A limb as thin as a finger shows its wood as a stem does.
+#[test]
+fn a_sawn_twig_is_wood() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = Preset::NorwaySpruce.parameters();
+    (family.age, family.skeleton.seed) = (7.0, 1);
+    let (mut renderer, tree) = sawn(gpu, &family, 1.3, &CutTool::NONE);
+    let ended = tree.curve.saws.iter().filter(|saw| saw.years > 0);
+    let twig = ended.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+    assert!(twig.radius < 0.0145, "{} m is no twig", twig.radius);
+    let end = CurvePoint {
+        centre: twig.centre,
+        ..tree.curve.points[0]
+    };
+    let still = render(&mut renderer, &above(&end, 0.1, 0.0), SIDE, SIDE).unwrap();
+    // Beside the pith, half of the way out.
+    let aside = (0.5 * twig.radius / 0.1 / 19f64.to_radians().tan() * f64::from(SIDE / 2)) as usize;
+    let at = 4 * ((SIDE / 2 * SIDE + SIDE / 2) as usize + aside);
+    let shown = &still.rgba[at..at + 3];
+    assert!(shown[0] > 90 && shown[0] > shown[2], "{shown:?}");
+}
+
 /// A saw is one plane: where it goes through a fork, no limb's bark stands
 /// in another's wood, and no limb ends above or below its neighbour.
 #[test]

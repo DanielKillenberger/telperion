@@ -6,7 +6,7 @@
 // `Look` in words, the count, then a row a face, then their years.
 const CUT_COUNT: u32 = 20u;
 const CUT_ROWS: u32 = 24u;
-const CUT_ROW_WORDS: u32 = 64u;
+const CUT_ROW_WORDS: u32 = 36u;
 
 fn timber_edge(k: u32) -> f32 { return bitcast<f32>(cuts[k]); }
 
@@ -38,12 +38,7 @@ fn cut_timber(row: u32) -> Timber {
 fn cut_tool(row: u32) -> CutTool {
     let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u) + 20u;
     let start = cut_vec(b);
-    let a = cut_vec(b + 4u);
-    let c = cut_vec(b + 8u);
-    let d = cut_vec(b + 12u);
-    let own = tool_whole(a.x, timber_edge(b + 41u));
-    return CutTool(start.xyz, start.w, own, a.yzw, c.x, c.y, c.zw, d.x, d.yz, d.w,
-        cut_vec(b + 17u).xyz, tool_whole(timber_edge(b + 42u), timber_edge(b + 43u)), b + 20u, u32(timber_edge(b + 16u)));
+    let stroke = cut_vec(b + 4u);
+    let lies = cut_vec(b + 8u);
+    return CutTool(start.xyz, start.w, stroke.xyz, stroke.w, lies.xy, lies.z, lies.w, timber_edge(b + 12u), cuts[b + 13u]);
 }
-
-fn tool_weak(at: u32) -> f32 { return timber_edge(at); }

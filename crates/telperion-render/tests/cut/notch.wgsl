@@ -1,6 +1,6 @@
 // A piece of a real stem with any wood taken out of it, traced: the test scene
 // that asks `timber.wgsl` on surfaces the renderer does not cut yet. Every
-// piece taken lies inside two planes, each as uneven as its tool left it.
+// piece taken lies inside two planes, each with the fine marks of its tool.
 
 struct Scene {
     eye: vec4f, // and how wide the view is
@@ -14,19 +14,10 @@ struct Scene {
 
 struct Piece { in_wood: f32, plane: i32 };
 
-fn blade(k: u32) -> CutTool {
-    var tool = cut_tool(1u);
-    tool.seed += k * 17u;
-    tool.roof = 0.0;
-    tool.torn = 0.0;
-    tool.breadth = tool.breadth * 0.8;
-    return tool;
-}
-
 fn off_plane(k: u32, at: vec3f, fine: bool) -> f32 {
     let plane = scene.planes[k];
     var d = dot(plane.xyz, at) - plane.w;
-    if (fine) { d -= tool_height(blade(k), (at - scene.aim.xyz) * tool_axes(plane.xyz), 0.0, 0.0005); }
+    if (fine) { d -= tool_fine(cut_tool(1u), (at - scene.aim.xyz) * tool_axes(plane.xyz), 0.0, 0.0005); }
     return d;
 }
 

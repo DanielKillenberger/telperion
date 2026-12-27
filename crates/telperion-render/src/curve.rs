@@ -15,11 +15,13 @@ use telperion_core::{
     },
 };
 
+pub(crate) mod cuts;
 mod draw;
 pub(crate) mod faces;
 mod feedback;
 mod static_wood;
 mod target;
+use cuts::Cuts;
 pub(crate) use draw::CurveDraw;
 use feedback::Feedback;
 pub use target::{Budget, CurveReport};
@@ -79,13 +81,7 @@ pub(crate) fn passes(gpu: &Gpu, variant: usize) -> &[Program] {
 
 /// The clusters with the limb each sways with and, above the count of a sawn
 /// one's points, one more than the place of its saw among pairs of `sections`.
-fn pack_clusters(
-    curve: &Curve,
-    run_to_limb: &[u32],
-    sections: usize,
-) -> Vec<[u32; GPU_CLUSTER_WORDS]> {
-    // The saws' rows are the last, two each from an even one.
-    let first = (sections / 2 - curve.saws.len()) as u32;
+fn pack_clusters(curve: &Curve, run_to_limb: &[u32], cuts: &Cuts) -> Vec<[u32; GPU_CLUSTER_WORDS]> {
     let packed = curve.packed_clusters().into_iter().zip(&curve.clusters);
     packed
         .map(|(core, c)| {
@@ -93,10 +89,7 @@ fn pack_clusters(
             words[..CLUSTER_WORDS].copy_from_slice(&core);
             words[CLUSTER_WORDS] = run_to_limb.get(c.run as usize).copied().unwrap_or(0);
             if let Ok(saw) = curve.saws.binary_search_by_key(&c.run, |saw| saw.run) {
-                // Over it, whether the face stands high and low.
-                let tool = &curve.saws[saw].tool;
-                let tall = u32::from(tool.roof + tool.splinter > 0.0) << 28;
-                words[1] |= (first + saw as u32 + 1) << 6 | tall;
+                words[1] |= (cuts.first + saw as u32 + 1) << 6;
             }
             words
         })
@@ -121,6 +114,7 @@ pub(crate) struct CurveGpu {
     sections: Owned,
     /// None on a tree never cut.
     pub(crate) faces: Option<faces::Faces>,
+    cuts: Cuts,
     pub(crate) sites: bool,
     count: u32,
     /// What the most any view could ask of this tree rests on.
@@ -184,73 +178,7 @@ fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_bin
     }
 }
 
-/// A saw's plane, its limb and its tool, as `curve_emit.wgsl` and
-/// `cut_face.wgsl` read them.
-fn saw_row(saw: &telperion_core::surface::Saw) -> [f32; SECTION_FLOATS] {
-    let (n, axis, at, from) = (saw.plane.normal, saw.axis, saw.centre, saw.origin);
-    let place = [
-        [n.x, n.y, n.z, saw.plane.offset],
-        [axis.x, axis.y, axis.z, f64::from(saw.years)],
-        [at.x, at.y, at.z, saw.radius],
-        [from.x, from.y, from.z, saw.breadth],
-    ];
-    let seed = [f64::from(saw.seed & 0xffff)];
-    let words = place.as_flattened().iter().chain(&seed).copied();
-    let mut row = [0.0; SECTION_FLOATS];
-    for (to, from) in row.iter_mut().zip(words.chain(saw.tool.numbers())) {
-        *to = from as f32;
-    }
-    row
-}
-
-/// As many weak years as a row has room for, and what stands after them.
-const WEAK: usize = 21;
-const SEEDS: usize = 4 + WEAK;
-
-/// How the wood under a saw's tool parts, in the row after its own: rays, bark
-/// and twist, and the shares of the radius at which it splits along
-/// a ring. Wood parts where its growth changed from one year to the next, and
-/// the harder it changed the sooner. Only the years it had when it broke count,
-/// and each stays where it lies as the limb thickens.
-fn grain_row(curve: &Curve, saw: &telperion_core::surface::Saw) -> [f32; SECTION_FLOATS] {
-    let face = &curve.faces[saw.lead as usize];
-    let now = face.rings.last().copied().unwrap_or(1.0).max(1e-9);
-    let broken = &face.rings[..face.sawn];
-    let then = broken.last().copied().unwrap_or(1.0).max(1e-9);
-    let width = |k: usize| broken[k] - if k > 0 { broken[k - 1] } else { 0.0 };
-    let mut jumps: Vec<(f32, f32)> = (0..broken.len().saturating_sub(1))
-        .map(|k| {
-            let change = (width(k + 1).max(1e-6) / width(k).max(1e-6)).ln().abs();
-            (change, broken[k] / then)
-        })
-        .filter(|(_, at)| (0.05..0.97).contains(at))
-        .collect();
-    jumps.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.total_cmp(&b.1)));
-    let mut weak: Vec<f32> = Vec::new();
-    for (_, at) in jumps {
-        if weak.len() < WEAK && weak.iter().all(|w| (w - at).abs() > 0.025) {
-            weak.push(at);
-        }
-    }
-    weak.sort_by(f32::total_cmp);
-    weak.iter_mut().for_each(|at| *at *= then / now);
-    let own = [
-        weak.len() as f64,
-        face.grain.rays,
-        face.grain.bark,
-        saw.twist,
-    ];
-    let mut row = [0.0; SECTION_FLOATS];
-    let words = own.map(|v| v as f32).into_iter().chain(weak);
-    row.iter_mut().zip(words).for_each(|(to, from)| *to = from);
-    // Halves of a number, since a float holds no whole one.
-    row[SEEDS..].copy_from_slice(
-        &[saw.seed >> 16, face.wood & 0xffff, face.wood >> 16].map(|half| half as f32),
-    );
-    row
-}
-
-fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
+fn pack_sections(curve: &Curve, cuts: &mut Cuts) -> Vec<[f32; SECTION_FLOATS]> {
     let mut sections: Vec<[f32; SECTION_FLOATS]> = curve.packed_sections();
     for run in curve.sites.chunk_by(|a, b| a.first == b.first) {
         // A ring searches once for its overlapping interval. Prefix maxima
@@ -285,11 +213,7 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
                 f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
         }
     }
-    if !curve.saws.is_empty() && sections.len() % 2 == 1 {
-        sections.push([0.0; SECTION_FLOATS]);
-    }
-    let rows = |saw| [saw_row(saw), grain_row(curve, saw)];
-    sections.extend(curve.saws.iter().flat_map(rows));
+    cuts.pack(curve, &mut sections);
     if sections.is_empty() {
         sections.push([0.0; SECTION_FLOATS]);
     }
@@ -314,8 +238,9 @@ impl CurveGpu {
     /// its first frame, from its pixels.
     pub(crate) fn new(gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) -> Self {
         let points: Vec<[u32; POINT_WORDS]> = curve.packed();
-        let sections = pack_sections(curve);
-        let clusters = pack_clusters(curve, run_to_limb, sections.len());
+        let mut cuts = Cuts::of(curve, run_to_limb);
+        let sections = pack_sections(curve, &mut cuts);
+        let clusters = pack_clusters(curve, run_to_limb, &cuts);
         let blocks = (
             filled(gpu, "curve points", bytemuck::cast_slice(&points)),
             filled(gpu, "curve clusters", bytemuck::cast_slice(&clusters)),
@@ -330,6 +255,7 @@ impl CurveGpu {
             clusters: blocks.1,
             sections: filled(gpu, "curve sections", bytemuck::cast_slice(&sections)),
             faces: None,
+            cuts,
             burls: has_burls(curve),
             sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
             count: clusters.len() as u32,
@@ -361,8 +287,9 @@ impl CurveGpu {
     /// (`points`, `clusters`, `sections`, and `Shared`) whenever capacity allows.
     pub(crate) fn update(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
         let points: Vec<[u32; POINT_WORDS]> = curve.packed();
-        let sections = pack_sections(curve);
-        let clusters = pack_clusters(curve, run_to_limb, sections.len());
+        let mut cuts = Cuts::of(curve, run_to_limb);
+        let sections = pack_sections(curve, &mut cuts);
+        let clusters = pack_clusters(curve, run_to_limb, &cuts);
         write_reused(
             gpu,
             &mut self.points,
@@ -389,6 +316,8 @@ impl CurveGpu {
         self.point_slice = per_slice.min(words);
         self.point_bytes = words * 4;
         self.count = clusters.len() as u32;
+        cuts.keep(std::mem::take(&mut self.cuts));
+        self.cuts = cuts;
         self.burls = has_burls(curve);
         self.sites = !curve.sites.is_empty() || !curve.fillets.is_empty();
         self.demand = curve.demand();
@@ -425,6 +354,7 @@ impl CurveGpu {
             + self.clusters.size()
             + self.sections.size()
             + self.faces.as_ref().map_or(0, faces::Faces::bytes)
+            + self.cuts.bytes()
             + shared
             + views
             + feedback
@@ -535,6 +465,10 @@ impl CurveGpu {
         // tree could ask of a view that sees none of it nearer than its own
         // nearest pixels a metre (host decision 23).
         let camera_view = viewer(camera, viewport);
+        let blocks = [&self.sections, &self.clusters];
+        if self.cuts.fit(gpu, blocks, &camera_view) {
+            self.surfaced_camera = None;
+        }
         let nearest = [
             camera_view.pixels_per_metre / camera_view.near.max(1e-6),
             1.0 / light.texel_size,
