@@ -9,6 +9,7 @@ import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { mark } from "../../../library/claim";
 import { SHEET_ROUTE, type ExploreRoute, type StudioRoute } from "../router";
+import type { Trail } from "./further";
 import { findOf, type Find } from "./finds";
 import { keep as keep_, keeper, keptFinds, type Kept } from "./kept";
 import { moodOf, type Mood } from "./moods";
@@ -31,6 +32,7 @@ export function useExplore({ route, stage, canvas, ready, small, origin }: {
   const [find, setFind] = useState<Find | null>(origin ?? null);
   /** A find an address asks for, until its recipe is here. */
   const [asked, ask] = useState<ExploreRoute | null>(start?.key ? start : null);
+  const trail = useState<Trail | null>(null);
   const [trouble, setTrouble] = useState("");
   const [keptOpen, showKept] = useState(false);
   const [views] = useState(() => createViews({
@@ -101,11 +103,11 @@ export function useExplore({ route, stage, canvas, ready, small, origin }: {
   }, []);
 
   const keepIt = useCallback((find: Find, params: GrowerParams, picture: string | null) => {
-    try { setKept(keep_(keeper(), find, params, picture)); return true; }
+    try { setKept(keep_(keeper(), find, params, picture)); setTrouble(""); return true; }
     catch (error) { setTrouble((error as Error).message); return false; }
   }, []);
 
-  return { search, setSearch, catalogue, setCatalogue, place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
+  return { trail, search, setSearch, catalogue, setCatalogue, place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
     open, request, toSheet, toAll, like, beside, behind, leave, load };
 }
 export type Explore = ReturnType<typeof useExplore>;

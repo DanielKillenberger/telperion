@@ -198,6 +198,7 @@ export function GrowerDev() {
   const lastCommittedSeedRef = useRef<number>(initialLink.params.seed);
   /* The tree a seed still being typed has made. */
   const seedEditingRef = useRef<GrowerParams | null>(null);
+  const pendingLight = useRef<SceneRow | undefined>(initialLink.light);
   const pendingWindRef = useRef<number>(first?.wind ?? 0);
   const historySyncRef = useRef<HistorySync | null>(null);
   if (historySyncRef.current === null) {
@@ -702,8 +703,9 @@ export function GrowerDev() {
     }
     const stage = stageRef.current;
     if (!stage) return;
-    if (initialLink.light) stage.setScene(initialLink.light);
+    if (pendingLight.current) stage.setScene(pendingLight.current);
     else if (place !== "known") stage.setScene({ ...stage.scene(), ...clearing });
+    pendingLight.current = undefined;
     const base = stage.scene();
     if (pendingWindRef.current > 0 && Math.abs((base.windStrength ?? 0) - pendingWindRef.current) > 1e-4) {
       const next = { ...base, windStrength: pendingWindRef.current };
@@ -996,7 +998,8 @@ export function GrowerDev() {
     const onPopState = (event: PopStateEvent) => {
       explore.setSearch(event.state?.search ?? "");
       keys.current.open(null);
-      if (event.state?.light && stageRef.current) applyScene(event.state.light);
+      if (!stageRef.current) pendingLight.current = event.state?.light;
+      else if (event.state?.light) applyScene(event.state.light);
       historySyncRef.current?.cancel();
       seedEditingRef.current = null;
       applyingPopstateRef.current = true;
@@ -1020,7 +1023,10 @@ export function GrowerDev() {
         return;
       }
       explore.leave(event.state?.origin ?? null);
-      envRef.current?.restore(event.state?.environment);
+      const scene = event.state?.environment;
+      if (!scene || JSON.stringify(scene) !== JSON.stringify(envRef.current?.environment)) {
+        envRef.current?.restore(scene);
+      }
 
       const nextWind = decoded.route.wind;
       pendingWindRef.current = nextWind;
@@ -1244,7 +1250,8 @@ export function GrowerDev() {
       if (!showLibraryTree(last.params)) return;
       going();
       env.restore(last.environment);
-      if (last.light && stageRef.current) applyScene(last.light);
+      if (!stageRef.current) pendingLight.current = last.light;
+      else if (last.light) applyScene(last.light);
       setPoster(last.picture);
       explore.leave(last.origin);
       setViewState("whole");
@@ -1255,7 +1262,8 @@ export function GrowerDev() {
     setTab("Sculpt");
     setOpen(true);
   };
-  const actions = place === "sheet" || issue || asked || phone.hidden ? undefined :
+  const [trail] = explore.trail;
+  const actions = place === "sheet" || issue || asked || phone.hidden || two.asked || trail ? undefined :
     <button className="tree-actions" aria-label="Tree actions" aria-expanded={phone.sheet === "menu"} data-opens="menu"
       onClick={() => phone.sheet === "menu" ? phone.close() : phone.open("menu")}>
       <span>Tree actions</span>•••
@@ -1484,7 +1492,7 @@ export function GrowerDev() {
       </div>
       {stuck}
     </aside>
-    {place === "sheet" || issue || asked ? null : paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
+    {place === "sheet" || issue || asked || trail ? null : paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
       ? { at: phone, two, onChoose: chooseTwoTrees, onStudio: returnToStudioFromPair, onBeforeCopy: flushShareUrl } : undefined}/>
       : !(mobile && open && studio) && <PhoneStudio editing={studio && open} phone={phone} stage={stageControls} closer={() => stage?.zoom(-6)}
         blend={exploring ? explorer.params ? <Weights weights={explorer.weights}/> : <></> : null}

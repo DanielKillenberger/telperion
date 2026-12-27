@@ -47,13 +47,21 @@ The first recorded edit changed the height but both heights rounded to 11 m. The
 
 The phone suite measured 21.7% and 20.8% coverage at rest at 375 and 390 pixels. It checked the tools, keyboard, safe areas and focus. Browser tests also cover resuming the same height and light from Explore and after leaving the workspace.
 
+## Production routes and library edits
+
+The local Pages build answered a direct Studio visit with a 308 redirect that discarded the path. Blend and Two Trees did too. Rewriting to the short root address gave 200 at all three original paths, a find and a known tree. The old grove link still gave 301 to Landscape. In a fresh WebGPU visit, edited European beech, opened About and returned through Studio. The branch angle returned at 0.659 radians.
+
+The first part of the library walkthrough opened the form and changed European beech on both desktop and phone. It stopped before submission. Browser regressions now keep a modified library tree and check its source and angle after reopening, fail the first save for lack of space, preserve Undo when Back returns to the same scene, delay the renderer until after Studio opens and exercise Further out and Two Trees without a dead menu.
+
 ## First picture
 
-Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake, Studio navigation and second review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
+Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake, Studio navigation and third review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
 
 | Address | Before median | After median | Before JS | After JS, largest visit |
 | --- | ---: | ---: | ---: | ---: |
-| / | 230 ms | 204 ms | 1,088,681 | 1,103,389 |
-| /find/o25 | 260 ms | 187 ms | 1,149,887 | 1,164,595 |
+| / | 193 ms | 175 ms | 1,088,681 | 1,103,838 |
+| /find/o25 | 328 ms | 234 ms | 1,149,887 | 1,103,838 |
 
-The largest script increase was 1.36% rounded up. The machine was busy. The five shared visits took 335, 260, 242, 267 and 249 ms before, then 1228, 192, 171, 174 and 187 ms after. The medians improved. One slow shared visit took over a second, as did two in an earlier set before the Studio navigation change. Ten separate visits between those sets did not reproduce that delay. The cause remains unclear. These samples say nothing about GPU speed or a public network.
+The largest script increase was 1.40% rounded up. A later chunk on the shared page can fall outside the counting window. Even including its 61,206 bytes gives 1,165,044 bytes, 1.32% over the original shared page.
+
+The machine was busy. Explore took 183, 202, 193, 172 and 196 ms before, then 138, 175, 984, 155 and 409 ms after. Shared visits took 283, 378, 328, 313 and 1207 ms before, then 205, 257, 234, 258 and 196 ms after. The medians improved. The slowest Explore picture took much longer. In previous sets one or two shared visits also took over a second after the change. Ten separate visits between those sets did not reproduce that delay. The cause remains unclear. These samples say nothing about GPU speed or a public network.

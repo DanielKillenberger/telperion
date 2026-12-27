@@ -97,21 +97,23 @@ export function Screens(p: ScreensProps) {
   const row = inOrder(sheet.tiles.filter(Boolean)).filter(tile => !tile.note), at = row.findIndex(tile => (tile.find?.key ?? tile.key) === find?.key);
   const beside = (tile?: Tile) => at < 0 || !tile ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
-  const kept = !!p.tools && isKept(explore.kept, params);
+  const source = p.tools && (find && sameKind(params, find.params) ? find : standing(null, params));
+  const saved = source && source !== find ? source.params : params;
+  const kept = !!source && isKept(explore.kept, saved);
   const picture = () => {
     const stage = p.stage(), canvas = p.canvas();
     return stage && canvas ? card(stage, canvas) : Promise.reject(Error("The picture could not be made."));
   };
   const keepTree = async () => {
-    const source = find && sameKind(params, find.params) ? find : standing(null, params);
-    try { explore.keepIt(source, params, kept ? null : await dataUrl(await picture())); }
+    if (!source) return;
+    try { explore.keepIt(source, saved, kept ? null : await dataUrl(await picture())); }
     catch (error) { explore.setTrouble((error as Error).message); }
   };
 
   /* While one goes further out, what stood before fades into what stands next. */
   const [veil, setVeil] = useState<string>();
   const turn = useRef(0);
-  const further = useFurther({ find: open ? find : null, params, keep, async show(next) {
+  const further = useFurther({ trail: explore.trail, find: open ? find : null, params, keep, async show(next) {
     const stage = p.stage(), own = ++turn.current;
     const picture = stage && p.standing ? await whole(stage).catch(() => undefined) : undefined;
     // One went elsewhere while the picture was taken.
@@ -178,6 +180,7 @@ export function Screens(p: ScreensProps) {
       <Opening src={"/finds/" + explore.asked.key + ".webp"}/>}
     {(explore.asked || !p.still && place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
     {p.tools && createPortal(<>
+      {!open && explore.trouble && <p className="keep-trouble" role="alert">{explore.trouble}</p>}
       <button aria-pressed={kept} disabled={!p.standing} onClick={() => void keepTree()}>
         <Icon name="keep"/>{kept ? "Kept" : "Keep it"}</button>
       {open && <>

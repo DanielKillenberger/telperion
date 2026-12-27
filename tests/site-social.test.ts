@@ -1,6 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
+test("Pages rewrites workspace links without redirecting away their path", () => {
+  const rules = readFileSync("apps/site-assets/_redirects", "utf8").split("\n");
+  for (const path of ["/studio", "/blend", "/two-trees", "/tree/*", "/find/*"]) {
+    expect(rules).toContain(path + " / 200");
+  }
+});
+
 const origin = "https://telperion.killenberger.com";
 
 test.each([

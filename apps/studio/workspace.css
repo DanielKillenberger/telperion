@@ -111,7 +111,7 @@
 .gd .phone-bar #years { width:58px }
 .gd .phone-foot .sheet { max-height:45dvh;overflow:auto }
 .gd .phone-foot .credit { position:static;display:flex;align-items:center;justify-content:center;min-height:44px }
-.gd:has(.trail) .phone-foot { display:none }
+.gd .keep-trouble { grid-column:1/-1;margin:0;line-height:1.4;color:var(--text) }
 @media(max-width:360px) {
   .gd .gallery-tools input { padding-inline:7px }
 }

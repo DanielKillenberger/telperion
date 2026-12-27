@@ -103,6 +103,73 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Tree actions only appear with the single tree controls'() {
+    const at = await studio('/find/o01'), { page } = at;
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Tree actions').click();
+    await button('Further out').click();
+    await button('Done').waitFor();
+    assert.equal(await button('Tree actions').count(), 0);
+    await button('Done').click();
+    await button('Tree actions').click();
+    await button('Two Trees').click();
+    await page.waitForURL('**/two-trees**');
+    assert.equal(await button('Tree actions').count(), 0);
+    await at.close();
+  },
+  async 'Keeping a library edit preserves the change and reports a full browser store'() {
+    const at = await studio('/?tree=alder'), { page } = at;
+    await at.stands('Alder of ada');
+    if (!await page.locator('#drawer').isVisible()) await page.locator('[data-opens=edit]').click();
+    await page.locator('.task').selectOption('Sculpt');
+    const angle = page.getByLabel('Branch angle slider');
+    await angle.press('ArrowLeft');
+    const value = await angle.inputValue();
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await page.evaluate(() => {
+      window.__allowPictures = true;
+      const save = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, data) {
+        if (key === 'telperion.finds.v1') {
+          Storage.prototype.setItem = save;
+          throw new DOMException('full', 'QuotaExceededError');
+        }
+        save.call(this, key, data);
+      };
+    });
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Tree actions').click();
+    await button('Keep it').click();
+    await page.getByText(/no room left/).waitFor();
+    await button('Keep it').click();
+    await button('Kept').waitFor();
+    assert.equal(await page.getByText(/no room left/).count(), 0);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('telperion.finds.v1'))[0].from.id), 'alder');
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await button('Kept 1').click();
+    await button('Open kept tree 1').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    assert.equal(await angle.inputValue(), value);
+    await at.close();
+  },
+  async 'Back from Sculpt to the same scene keeps Undo'() {
+    const at = await studio('/tree/european-beech/scene'), { page } = at;
+    await at.stands('European beech');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Obstacles & Pruning').click();
+    await button('Wall').click();
+    await button('Place beside the tree').click();
+    await page.locator('.env-chip').first().waitFor();
+    await at.rests();
+    await page.locator('.task').selectOption('Sculpt');
+    await at.rests();
+    await page.goBack();
+    await button('Undo scene edit').click();
+    await page.locator('.env-chip').first().waitFor({ state: 'hidden' });
+    await at.close();
+  },
   async 'Studio resumes the edited tree after Explore and a visit to another page'() {
     const at = await studio('/'), { page } = at;
     const link = name => page.getByRole('link', { name, exact: true });
@@ -137,6 +204,14 @@ const cases = {
       assert.equal(await page.getByRole('button', { name: 'Overcast' }).getAttribute('aria-pressed'), 'true');
       await page.locator('[data-opens=light]').click();
     }
+    await page.addInitScript(() => { window.__holdStage = true; });
+    await page.goto(site + '/');
+    await link('Studio').click();
+    await page.waitForFunction(() => !!window.__startStage);
+    await page.evaluate(() => window.__startStage());
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await page.locator('[data-opens=light]').click();
+    assert.equal(await page.getByRole('button', { name: 'Overcast' }).getAttribute('aria-pressed'), 'true');
     await at.close();
   },
   async 'Back restores a search in Claimed from its first page'() {

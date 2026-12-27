@@ -1,13 +1,14 @@
-/tree/* /index.html 200
-/find/* /index.html 200
-/blend /index.html 200
-/blend/* /index.html 200
-/two-trees /index.html 200
-/two-trees/* /index.html 200
+# Rewrite to the short URL. Pages redirects /index.html and loses the route.
+/studio / 200
+/tree/* / 200
+/find/* / 200
+/blend / 200
+/blend/* / 200
+/two-trees / 200
+/two-trees/* / 200
 # Pages redirects an .html rewrite to its short URL, losing the gift token.
 /gift/* /gift 200
 
 /grove /landscape 301
 /grove/ /landscape 301
 /grove.html /landscape 301
-/studio /index.html 200

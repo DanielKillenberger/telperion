@@ -35,6 +35,8 @@ After this, a visitor who has never heard of Telperion finds a tree they like, m
 
 - **R17 Find, shape and return.** The owner asked how to get to the main Studio and asked for a single journey. Explore, Studio and Landscape stay in reach on desktop and phone. Studio opens Shape with the last tree in this browser, or a known species on a first visit. Choosing a card keeps its tree in place for shaping. Find neighbours from that edit. Keep, share, claim and export are grouped with the tree. The owner explicitly separated Landscape from the individual tree. The valley stands on its own. Returning to Studio restores the tree, age, edits and light. Record an uninterrupted visit on desktop and phone.
 
+A kept library edit must reopen with the edit and its source. A failed save says why. Scene Undo survives Back between panels and the saved light survives opening Studio before graphics startup. Show Tree actions only where available. Test production rewrites for Studio, Blend and Two Trees as well as the development routes.
+
 ## Boundaries
 
 - No change to the generator, the renderer's look, the packages' interfaces, presets or saved trees.
@@ -63,7 +65,6 @@ After this, a visitor who has never heard of Telperion finds a tree they like, m
 - The full export browser suite exhausted one small local scope. Checked the export interface separately at a young age and left the full set of files to the GitHub bindings job.
 - A graphics run waited over a minute for another suite. Used the shared device lock in short sections. Scheduling and local resource limits need no product change.
 - The phone check reached 106 seconds. Removed repeated pixel sampling from checks that use only the frame and controls. Kept the original coverage measurement in both resting views.
-
 - Four browser test pages in one small local scope were killed once during the Studio return check. Ran the focused cases in smaller groups. The new document transition also needed opt-in in the initial HTML before either page loaded its styles.
 
 ## Open Questions

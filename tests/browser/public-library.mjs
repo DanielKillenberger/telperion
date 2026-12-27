@@ -73,7 +73,9 @@ async function walk(kind) {
   const reshape = async () => {
     await click("Change its shape");
     assert.equal(await page.locator(".task").inputValue(), "Sculpt");
-    await page.locator("aside input[type=range]").nth(1).fill("0.9");
+    const angle = page.getByLabel("Branch angle slider");
+    assert.notEqual(await angle.inputValue(), "0.9");
+    await angle.fill("0.9");
   };
   await page.goto(url.href + "tree/european-beech");
   await stands(page);
@@ -90,7 +92,8 @@ async function walk(kind) {
   await reshape();
   await page.waitForTimeout(600);
   await stands(page);
-  await page.locator(".workspace-title").filter({ hasText: /European beech.*Changed · 40 years/ }).waitFor();
+  await page.locator(".workspace-title").filter({ hasText: /European beech.*40 years/ }).waitFor();
+  assert.equal(await page.getByLabel("Branch angle slider").inputValue(), "0.9");
   if (phone) await click("Close Shape");
   await shot("changed", false);
   if (!phone) for (const width of [1024, 1280]) {

@@ -13,7 +13,7 @@ npx wrangler@4 d1 execute telperion-library --local --file /tmp/telperion-seed.s
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
-Open the localhost address printed by Wrangler. Open an unnamed tree and choose Keep or claim, then Claim this tree. Or filter Explore to Known species, change a tree in Shape and choose Add to library under Tree actions. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+Open the localhost address printed by Wrangler. Open an unnamed tree and choose Tree actions, then Claim this tree. Or filter Explore to Known species, change a tree in Shape and choose Add to library under Tree actions. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
 Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `tests/browser/explore.mjs` does the same for claiming a find, and creates two more. `tests/browser/explore-further.mjs` goes on from a tree in every way the explorer has and creates nothing. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way. That way ends in a human check, so build the site for it with Turnstile's test key: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run site:build`.
 
 Our own trees and published trees follow different rules:
