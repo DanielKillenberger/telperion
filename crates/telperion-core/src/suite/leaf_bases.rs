@@ -353,7 +353,9 @@ fn a_stored_trees_bases_get_their_outlines_back() {
 /// The trunk is round and a base's faces are flat, so a face that narrows or
 /// spans too far for the little it stands out runs under the bark, and the
 /// trunk shows through it as a hard-edged patch. No line of a flank or of the
-/// outer end does, on the shipped palm and at any wear, width and length.
+/// outer end does, on the shipped palm, at any wear, width and length, and on
+/// a few bases whose cells go far round the stem. None is drawn longer than
+/// its row to manage it, but by what the trunk swings out under it.
 #[test]
 fn no_face_of_a_base_runs_under_the_bark() {
     let shipped = Preset::from_id("date-palm").unwrap().parameters();
@@ -370,6 +372,9 @@ fn no_face_of_a_base_runs_under_the_bark() {
         canopy.leaf_base_length = length;
         asked.push(canopy);
     }
+    let mut few = shipped.canopy.clone();
+    few.leaf_bases = 24.;
+    asked.push(few);
     let mut tree = grow_clothed(&shipped);
     let bare = tree.clothing.expect("the palm is clothed");
     tree.nodes.truncate(bare);
@@ -377,8 +382,10 @@ fn no_face_of_a_base_runs_under_the_bark() {
         let mut clothed = tree.clone();
         (clothed.clothing, clothed.sections) = (None, Vec::new());
         branching::clothe(&mut clothed, &canopy, 1.).unwrap();
+        let table = branching::leaf_bases(&clothed, &canopy);
+        assert_eq!(table.len(), clothed.sections.len());
         let mut under = (0, 0_f64);
-        for base in &clothed.sections {
+        for (row, base) in table.iter().zip(&clothed.sections) {
             let [_, bark, end] = &base.rings;
             // How far a point stands from the axis its cell is wrapped about.
             let out = |p: Vec3| {
@@ -396,6 +403,11 @@ fn no_face_of_a_base_runs_under_the_bark() {
                     }
                 }
             }
+            let proud = end.reach - bark.reach;
+            assert!(
+                proud < canopy.leaf_base_length + row.swing + 1e-9,
+                "a base stands {proud} m out"
+            );
             under.0 += usize::from(deepest > 1e-6);
             under.1 = under.1.max(deepest);
         }

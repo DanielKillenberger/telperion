@@ -78,6 +78,37 @@ impl Section {
         (square(self.corners[0]) + square(self.corners[1])).sqrt() * ring.scale
     }
 
+    /// Hold every face clear of the trunk, which swings `swing` out past the
+    /// bark's ring. The trunk is round and the faces are flat: a line across
+    /// more of it than a tangent reaches runs under the bark, and the trunk
+    /// shows through. From a ring at reach `r` a tangent reaches the angle
+    /// `acos(bark / r)`, so a flank may narrow by one of those and the end's
+    /// fan, from its centre to its rim, may span two. The end stands out as
+    /// far as the three together need to cover the cell, up to `whole`, the
+    /// reach it has unworn; a cell broader than that covers is drawn narrower.
+    pub(crate) fn clear(&mut self, swing: f64, whole: f64) {
+        let turn = self.turn();
+        if turn <= 0. {
+            return;
+        }
+        let [inside, on, end] = &mut self.rings;
+        let bark = on.reach + swing;
+        let covers = bark / (turn / 3.).sin_cos_fixed().1;
+        end.reach = end.reach.max(covers.min(whole + swing));
+        let tangent = (bark / end.reach).min(1.).acos_fixed() / turn;
+        let broad = (3. * tangent).min(1.);
+        (inside.scale, on.scale) = (broad, broad);
+        end.scale = end.scale.max(broad - tangent).min(2. * tangent).min(broad);
+    }
+
+    /// The most a full ring turns round the axis either way, in radians: the
+    /// ellipse's reach and the diamond's, blended as the ring is.
+    fn turn(&self) -> f64 {
+        let [a, b] = [self.corners[0][0].abs(), self.corners[1][0].abs()];
+        let ellipse = (a * a + b * b).sqrt();
+        (ellipse + self.flatness * (a.max(b) - ellipse)).min(std::f64::consts::PI)
+    }
+
     pub(crate) fn is_finite(&self) -> bool {
         let rings = self
             .rings

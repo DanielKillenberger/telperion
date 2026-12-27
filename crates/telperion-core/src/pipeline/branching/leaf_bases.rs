@@ -61,7 +61,8 @@ const LEAN: f64 = 0.258_819_045_102_520_8;
 /// One retained base: the stem node it is borne on, the point it leaves the
 /// axis, the radial its place on the spiral puts it on, the heading it stands
 /// on, how far down the spiral it is, the stem's own girth and axis where it
-/// leaves, and the lattice its stem packs its bases into: the girth the
+/// leaves, how far the stem swings out past that girth under the base, and the
+/// lattice its stem packs its bases into: the girth the
 /// lattice is laid on, the stem's mean over its bases, and the full cell that
 /// girth gives each base.
 ///
@@ -79,6 +80,7 @@ pub struct LeafBase {
     pub establishment: f64,
     pub girth: f64,
     pub axis: Vec3,
+    pub swing: f64,
     pub bark: f64,
     pub cell: [[f64; 2]; 2],
 }
@@ -216,6 +218,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
                 establishment,
                 girth,
                 axis,
+                swing: 0.,
                 bark: girth,
                 cell: [[0.; 2]; 2],
             });
@@ -240,6 +243,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         for base in bases {
             (base.bark, base.cell) = (bark, cell);
             base.heading = base.lean(p);
+            base.swing = swing(tree, &stem, base);
         }
     }
     out.retain(|base| base.stands(p));
@@ -406,7 +410,7 @@ fn section(
             .map(|[round, along]| [round / (base.bark + behind), along]),
         false => base.cell.map(|c| c.map(|v| v * width)),
     };
-    Section {
+    let mut drawn = Section {
         node,
         origin: base.from - radial * behind,
         axis,
@@ -415,7 +419,37 @@ fn section(
         corners,
         flatness: p.leaf_base_flatness * packed,
         rings: [ring(emerges / 2., 1.), ring(emerges, 1.), ring(reach, wear)],
+    };
+    let whole = emerges + p.leaf_base_length * base.establishment;
+    drawn.clear(base.swing, ring(whole, 1.).reach);
+    drawn
+}
+
+/// How far the stem stands out past its girth under a base. The base is set on
+/// the smoothed centreline, and the trunk turns about that at every node.
+fn swing(tree: &Tree, stem: &[usize], base: &LeafBase) -> f64 {
+    let tall = base.cell[0][1].abs().max(base.cell[1][1].abs());
+    let broad = base.cell[0][0].abs().max(base.cell[1][0].abs());
+    let off = |i: usize| {
+        let v = tree.nodes[i].position - base.from;
+        (v.dot(base.axis), v - base.axis * v.dot(base.axis))
+    };
+    let mut most = 0_f64;
+    for pair in stem.windows(2) {
+        let ((a, from), (b, to)) = (off(pair[0]), off(pair[1]));
+        if a.min(b) > tall || a.max(b) < -tall {
+            continue;
+        }
+        for edge in [-tall, tall] {
+            let t = ((edge - a) / (b - a)).clamp(0., 1.);
+            let out = from + (to - from) * if t.is_finite() { t } else { 0. };
+            // As far as it stands the way the base's nearest edge faces.
+            let away = out.normalized().dot(base.radial).clamp(-1., 1.);
+            let past = (away.acos_fixed() - broad).max(0.);
+            most = most.max(out.length() * past.sin_cos_fixed().1);
+        }
     }
+    most
 }
 
 /// The crown's own frame carried down to the axis a base leaves on: the

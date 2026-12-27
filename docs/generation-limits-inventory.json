@@ -294,6 +294,42 @@
     "reason": "The share a base is packed into its cell; it does not limit generated populations."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". clamp ( - 1 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The cosine of the angle a stem's swing makes with a base's radial, held in the arc cosine's own domain against rounding; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Where the end of a base's own height cuts one segment of the stem's polyline, held within the segment."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "An angle past the base's edge is none where the swing already falls within its breadth; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( base . cell [ 1 ] [ 0 ] . abs ( ) )",
+    "classification": "numeric",
+    "reason": "The broader of a cell's two half-diagonals round the stem; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( base . cell [ 1 ] [ 1 ] . abs ( ) )",
+    "classification": "numeric",
+    "reason": "The taller of a cell's two half-diagonals along the stem; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( out . length ( ) * past . sin_cos_fixed ( ) . 1 )",
+    "classification": "algorithm",
+    "reason": "The furthest the stem swings out under one base, over the segments beneath it."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
     "site": ". clamp ( 1e - 4 , 1 . 0 )",
     "classification": "numeric",
@@ -5794,6 +5830,36 @@
     "site": ". clamp ( 2 , 3 )",
     "classification": "algorithm",
     "reason": "A shaped run has two or three sampled rings; the clamp maps its sample index onto the section's three rings and does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A cosine held in the arc cosine's domain, and a whole cell where the faces cover it; it shapes one base's outline and does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A cosine held in the arc cosine's domain, and a whole cell where the faces cover it; it shapes one base's outline and does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( 2 . * tangent )",
+    "classification": "numeric",
+    "reason": "The end of a base spans no more of the round trunk than two tangents reach, or it would run under the bark; it shapes one base's outline."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( std : : f64 : : consts : : PI )",
+    "classification": "numeric",
+    "reason": "A ring turns at most half round its axis either way."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": "if turn < = 0 . {",
+    "classification": "numeric",
+    "reason": "A cell of no breadth round the stem has no face to hold clear of it."
   },
   {
     "path": "crates/telperion-core/src/wind.rs",
