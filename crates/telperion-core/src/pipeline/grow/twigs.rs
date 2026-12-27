@@ -10,7 +10,8 @@ use super::damage::SLIVER_M;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
 use super::rng::{
-    add, any_perp, cross, dot, flank_at, key_mix, norm, scale, sub, unit_f64, unit_or, V3,
+    add, any_perp, cross, dot, flank_at, key_mix, norm, scale, short_way, sub, unit_f64, unit_or,
+    V3,
 };
 use super::sag::SaggedPose;
 use super::trait_curves::smoothstep;
@@ -1346,7 +1347,9 @@ pub(super) fn append_carried_twigs(
             };
             // A plumb limb has no level flank, and one near plumb a faint one.
             let level = smoothstep(0.0, 0.35, h[0].hypot_fixed(h[1]));
-            let phi = place.turn(level, flank_at(h, sd_orth), s.flank_at_birth());
+            let (born, turned) = (s.flank_at_birth(), s.flank_turned());
+            let here = short_way(flank_at(h, sd_orth) - born - turned);
+            let phi = place.turn(level, turned + here, born);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
             let d = super::shoot::lateral_frame(h, sd_orth, phi, tilt, traits.shoot_orthotropy).0;
 

@@ -686,15 +686,15 @@ pub fn run_pass2b_turnover(
             }
             arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
         } else if !is_main[i] && in_debt[i] {
-            arena.segs[i].debt_years = arena.segs[i].debt_years.saturating_add(1);
-            if arena.segs[i].debt_years >= mc.debt_shed_years {
+            arena.segs[i].owe(true);
+            if arena.segs[i].debt() >= mc.debt_shed_years {
                 if traits.storage_parenchyma > 0.0 {
                     super::storage::shed(arena, i, year);
                 }
                 arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
             }
         } else {
-            arena.segs[i].debt_years = 0;
+            arena.segs[i].owe(false);
         }
         if !arena.segs[i].alive() {
             detached_count += 1;

@@ -1,8 +1,9 @@
 //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
 //! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
 
-use super::rng::{from_f32, V3};
+use super::rng::{flank_at, from_f32, short_way, to_f32, V3};
 use super::traits::Traits;
+use crate::math::Transcendental;
 
 /// The first internode of a cane supplied partly by the stool.
 pub const FLAG_STOOL: u8 = 1 << 5;
@@ -30,6 +31,14 @@ pub fn flank_flags(flank: f64) -> u8 {
     let quarter = (flank / std::f64::consts::FRAC_PI_2).round() as i64;
     (quarter.rem_euclid(4) as u8) << FLAG_FLANK_SHIFT
 }
+
+/// The two bits over a limb's years of debt, which stay below 64: how often
+/// its level flank has gone the whole way round since its birth.
+const FLANK_TURNS_SHIFT: u8 = 6;
+const DEBT_MASK: u8 = (1 << FLANK_TURNS_SHIFT) - 1;
+/// A limb whose heading runs less level than this has no flank to keep count
+/// of: the lean of its twigs is faint, and starts afresh.
+const PLUMB: f64 = 0.03;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
@@ -62,7 +71,8 @@ pub struct Segment {
     pub cohort_start: u32,
     pub cohort_len: u16,
     pub birth_year: u16,
-    /// Years on end the limb from here out has not paid its way.
+    /// Years on end the limb from here out has not paid its way (`debt`), and
+    /// how often its flank went round (`flank_turned`).
     pub debt_years: u8,
     pub order: u8,
     pub flags: u8,
@@ -167,6 +177,44 @@ impl Segment {
     #[inline]
     pub fn flank_at_birth(&self) -> f64 {
         f64::from(self.flags >> FLAG_FLANK_SHIFT) * std::f64::consts::FRAC_PI_2
+    }
+    /// How far the limb's level flank has turned round it since its birth, in
+    /// radians: more than half a turn is told from less the other way.
+    pub fn flank_turned(&self) -> f64 {
+        let turns = self.debt_years as i8 >> FLANK_TURNS_SHIFT;
+        self.flank_from_birth() + std::f64::consts::TAU * f64::from(turns)
+    }
+    fn flank_from_birth(&self) -> f64 {
+        let flank = flank_at(self.heading_v3(), self.side_v3());
+        short_way(flank - self.flank_at_birth())
+    }
+    /// Turns the limb to `heading` and `side`, and keeps count of its flank.
+    pub fn face(&mut self, heading: V3, side: V3) {
+        let was = self.flank_turned();
+        (self.heading, self.side) = (to_f32(heading), to_f32(side));
+        let now = self.flank_from_birth();
+        let turns = if heading[0].hypot_fixed(heading[1]) < PLUMB {
+            0.0
+        } else {
+            let on = was + short_way(now - was);
+            ((on - now) / std::f64::consts::TAU)
+                .round()
+                .clamp(-2.0, 1.0)
+        };
+        self.debt_years = self.debt() | ((turns as i8) << FLANK_TURNS_SHIFT) as u8;
+    }
+    #[inline]
+    pub fn debt(&self) -> u8 {
+        self.debt_years & DEBT_MASK
+    }
+    /// A year in debt on top of the ones before it, or none left.
+    pub fn owe(&mut self, more: bool) {
+        let years = if more {
+            (self.debt() + 1).min(DEBT_MASK)
+        } else {
+            0
+        };
+        self.debt_years = self.debt_years & !DEBT_MASK | years;
     }
     #[inline]
     pub fn base_v3(&self) -> V3 {

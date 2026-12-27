@@ -150,8 +150,7 @@ pub fn bend_year(
         }
         s.base = pose.bases[i].map(|x| x as f32);
         s.tip = pose.tips[i].map(|x| x as f32);
-        s.heading = pose.headings[i].map(|x| x as f32);
-        s.side = pose.sides[i].map(|x| x as f32);
+        s.face(pose.headings[i], pose.sides[i]);
     }
     Ok(())
 }
