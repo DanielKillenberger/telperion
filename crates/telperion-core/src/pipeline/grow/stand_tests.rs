@@ -1,5 +1,6 @@
 //! A spruce's trunk among its neighbours, held to what foresters call straight.
-use super::environment_tests::{session, traits_of};
+use super::crown_tests::crown_stats;
+use super::environment_tests::{height, session, traits_of};
 use super::rng::{add, dot, norm, scale, sub, unit_or, V3};
 use super::{ExternalCanopy, GrowthSession};
 use crate::presets::Preset;
@@ -108,5 +109,49 @@ fn a_spruce_in_a_stand_keeps_a_straight_trunk() {
         );
         // A grown trunk is no ruled line either.
         assert!(*turn > 1., "seed {seed} is ruled: {measured:.1?}");
+    }
+}
+
+/// Nine trees in a planted wood `spacing` metres apart that never ends: the
+/// ninth's neighbour is the first again, so each of them stands in the middle.
+/// Their mean height, bare share of it and crown width.
+fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32) -> [f64; 3] {
+    let mut traits = traits_of(preset);
+    traits.neighbour_closeness = closeness;
+    let mut wood: Vec<_> = (1..=9).map(|seed| session(traits, seed)).collect();
+    for year in 1..=years {
+        let crowns: Vec<_> = wood.iter().map(GrowthSession::crown_summary).collect();
+        for (i, tree) in wood.iter_mut().enumerate() {
+            let around = (0..9).filter(|&n| n != 4 && year > 1).map(|n| {
+                let (dx, dz) = (n % 3, n / 3);
+                let other = (i % 3 + dx + 2) % 3 + 3 * ((i / 3 + dz + 2) % 3);
+                let at = [spacing * (dx as f64 - 1.), 0., spacing * (dz as f64 - 1.)];
+                ExternalCanopy::from_world([0.; 3], 0., at, 0., crowns[other])
+            });
+            tree.set_external_canopies(around.collect());
+            tree.grow_to(year);
+        }
+    }
+    wood.iter().fold([0.; 3], |[h, b, w], tree| {
+        let ((bare, wide, _), tall) = (crown_stats(tree), height(tree));
+        [h + tall / 9., b + bare / tall / 9., w + wide / 9.]
+    })
+}
+
+/// Trees planted around it and the wood it grew up in never add up: each ray
+/// pays for the darker of the two. In a wood as close as its own a tree is
+/// hardly barer for having the parameter.
+#[test]
+fn a_planted_wood_and_the_parameters_wood_are_not_counted_twice() {
+    for (preset, closeness, spacing) in [
+        (Preset::ScotsPine, 0.5, 4.),
+        (Preset::SilverBirch, 0.35, 5.),
+        (Preset::YoshinoCherry, 0.3, 5.),
+    ] {
+        let without = planted(preset, 0., spacing, 40);
+        let with = planted(preset, closeness, spacing, 40);
+        eprintln!("{preset:?}: height, bare, width {without:.2?}, {with:.2?}");
+        assert!((with[1] - without[1]).abs() < 0.08, "{preset:?}");
+        assert!((with[0] / without[0] - 1.).abs() < 0.15, "{preset:?}");
     }
 }

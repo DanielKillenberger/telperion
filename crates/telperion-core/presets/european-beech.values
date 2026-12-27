@@ -254,7 +254,7 @@
 /traits/form/shootOrthotropy = 0.04
 /traits/form/limbLift = 0.05
 /traits/form/lateralPlanarity = 0.38
-/traits/form/neighbourCloseness = 0.2
+/traits/form/neighbourCloseness = 0.3
 /traits/form/budStockPerM = 145.0
 /traits/form/budDecayRate = 0.03
 /traits/form/fineShootLenM = 0.02

@@ -23,9 +23,8 @@ fn height(g: &GrowthSession) -> f64 {
     live.fold(0., |h, s| h.max(f64::from(s.tip[2])))
 }
 
-/// Lowest live leafy height (`z`), horizontal crown span, and live structural branch starts.
 /// The height under which 3 % of the leaves hang, the crown's width and its runs.
-fn crown_stats(g: &GrowthSession) -> (f64, f64, usize) {
+pub(super) fn crown_stats(g: &GrowthSession) -> (f64, f64, usize) {
     let a = g.arena();
     let mut leaves = Vec::new();
     let (mut x_lo, mut x_hi, mut y_lo, mut y_hi) = (

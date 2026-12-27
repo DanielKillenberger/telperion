@@ -335,19 +335,3 @@ fn overtaking_leader_shares_only_the_stem_below_its_insertion() {
     assert!((summer.shared_renewal[2] / full - 0.5).abs() < 1e-12);
     assert!((summer.shared_renewal[3] / full - 0.25).abs() < 1e-12);
 }
-#[test]
-fn tmp_means() {
-    for preset in [Preset::Telperion, Preset::Laurelin] {
-        let v: Vec<_> = std::thread::scope(|s| {
-            let hs: Vec<_> = (0..4u32).map(|k| s.spawn(move || (0..6).map(|i| {
-                let mut g = session(preset, u64::from(1 + k * 6 + i));
-                g.grow_to(80);
-                let m = measure(&g);
-                (m.0, m.1)
-            }).collect::<Vec<_>>())).collect();
-            hs.into_iter().flat_map(|h| h.join().unwrap()).collect()
-        });
-        let n = v.len() as f32;
-        eprintln!("MEANS {preset:?} {} {}", v.iter().map(|m| m.0 as f32).sum::<f32>() / n, v.iter().map(|m| m.1 as f32).sum::<f32>() / n);
-    }
-}

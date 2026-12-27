@@ -11,8 +11,8 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 ## Acceptance Criteria
 
 - **R1:** `/traits/form/neighbourCloseness`, 0 to 1, replaces `crownClearFrac` and `crownClearStrength`. The multiplier on a limb's upkeep below a height, its sharpening under an arrested crown and its extra by seed are gone from the code. At 0 the tree grows as in the open.
-- **R2:** The parameter acts only through the light of each year: the tree stands in a gap of an even wood (Decision Context, "The wood"). Bare trunk rises by degree with it, over seeds, for every shipped species that has limbs.
-- **R3:** Where something really stands outside the tree, neighbours' crowns or solid obstacles, each direction of the sky is darkened by the darker of that and the parameter's wood, never by both. A tree in the middle of a planted wood is not barer than the same tree there with the parameter at 0, beyond what seeds differ by.
+- **R2:** The parameter acts only through the light of each year: the tree stands in a gap of an even wood (Decision Context, "The wood"). A dense wood leaves every shipped species that has limbs barer than the open, over seeds, and no step in between jumps. It need not rise at every step: a wood also draws a tree up, and the oak grows taller before it grows barer. Below about 0.15 the gap is wide enough that almost nothing changes.
+- **R3:** Where something really stands outside the tree, neighbours' crowns or solid obstacles, each direction of the sky is darkened by the darker of that and the parameter's wood, never by both. In a planted wood as close as the parameter's own, a tree is hardly barer than the same tree there at 0: under 8 points of bare share at the mean of nine trees.
 - **R4:** The parameter's wood never darkens the drawn tree: it says how the tree grew, not where it stands.
 - **R5:** A tree saved with the old pair opens, its pair turned into the nearest closeness. The largest and the median change of bare trunk over the library are recorded here, with pictures of the three worst.
 - **R6:** Studio has one slider where the clear trunk was, "Grown among neighbours", from "in the open" to "in a dense wood". An untouched species keeps its own value.
@@ -23,6 +23,7 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 
 - The spruce's wall and the crown ceiling stay (owner).
 - Limb posture is another piece of work.
+- **Known gap:** a trunk swollen along its whole length and bare to the top, as the Madagascar baobab's. Seven to thirteen weak shoots stay alive below half its height even in the densest wood. Bud stock and its decay, shoot length, photosynthesis, the light a shoot needs, leaf darkness and respiration were each tried, and none clears them.
 - **Known gap:** a broad crown on a high bare trunk, as an old pine in a park has it. Its cause is a youth in a wood and an old age in the open, which needs a second value. Not built. Should several species stay visibly narrower than their photographs, that one value is measured on pine, oak and cherry in throwaway code and shown before the owner's page (host).
 
 ## Decision Context
@@ -53,6 +54,19 @@ The cherry's .58 against .68 is enough (host): no special case.
 
 **How shade reached a tree before.** Landscape grows each tree every year under last year's crowns of up to eight nearest trees within 25 m. Alone it has an open sky, at an edge shade from one side, in the middle shade all round; the height rule acted on top in all three. Three.js models grow alone. In Unreal a tree grows alone unless the game passes boxes with `SetGrowthObstacles`.
 
+**In a planted wood**, nine trees at 40 years, each in the middle; bare share, then crown width in metres:
+
+| Species, spacing | At 0 | At the parameter |
+|---|---|---|
+| Scots pine, 4 m | .32, 5.7 | .37, 4.9 (0.5) |
+| Scots pine, 6 m | .26, 6.0 | .35, 4.8 (0.5) |
+| European beech, 5 m | .25, 8.4 | .23, 8.3 (0.2); .27, 7.9 (0.5) |
+| Yoshino cherry, 5 m | .40, 5.8 | .39, 5.9 (0.3) |
+| Silver birch, 5 m | .17, 8.1 | .22, 7.6 (0.35) |
+| Norway spruce, 4 m | .02, 7.1 | .02, 6.5 (0.15); .08, 4.6 (0.5) |
+
+Where the planted trees stand further off than the parameter says, the parameter still counts. A tree at the edge keeps its limbs towards the open only as far as the parameter's wood lets it.
+
 **Height.** A tree with less side light grew thinner and shorter; real ones in a wood put the leader first. Two answers were measured apart and together, 20 seeds paired at 80 years, both by the share of side light the wood takes at the stem and by no strength of their own:
 
 - *The leader answers the shade.* `apicalControl` rises toward its upper bound by that share. The open tree keeps its own value.
@@ -77,5 +91,23 @@ Both are built. The spruce's wall starts above an `apicalControl` of 0.55, so it
 | 0.15 | 13.2, .53, 3.1, .29 | 8.9, .58, 2.9, .39 | 13.6, .32, 2.7, .26 |
 
 So a species' closeness is not set to repeat its old bare trunk. It is set where the whole figure, bare trunk, crown and trunk thickness, comes nearest to its reference photographs (host). Saved trees follow the fitted curve instead.
+
+**The species' own values.** The repository has photographs of beech, spruce, oak, birch and palm (`.flow/references/`), nearly all of trees that grew in the open with low crowns. Pine, cherry, maple and willow have none, so those follow the written dossiers (`docs/demo/rehearsal-dossiers/`) and are the less certain ones.
+
+| Species | Closeness | Why |
+|---|---|---|
+| Date palm | 0 | no limbs; unchanged |
+| Oregon white oak | 0 | field oaks carry limbs from a fifth to a quarter up |
+| Weeping willow | 0 | the dossier asks for no clear bole |
+| Norway spruce | 0.15 | skirts to the ground; keeps the figure the owner accepted |
+| Ordinary | 0.15 | the default: a tree with room |
+| European beech | 0.3 | field beeches are bare for about a tenth; at 0.2 leaves hid the foot of the trunk |
+| Laurelin, Telperion | 0.3 | their broad crowns matter most; at 0.2 a limb of Laurelin lay on the ground |
+| Japanese maple | 0.25 | |
+| Yoshino cherry | 0.5 | planted trees show a short clear trunk; at 0.3 blossom hung to its foot |
+| Silver birch | 0.35 | bare for .15 to .22 in the photographs |
+| Scots pine | 0.5 | the dossier asks for a clear bole of half to two thirds; more would make it a pole |
+
+**Saved trees.** An old pair becomes the closeness `bare² × (0.6 + 0.07 × strength)`, fitted to bare trunk, crown width and trunk thickness together, bare trunk counting twice. Fitted to bare trunk alone, crowns shrank to about two thirds of their width.
 
 **Forks.** The old rule also raised the height at which an axis may fork. That term went with it. Over 20 seeds the cherry forks in 17 instead of 16, at 3.0 m instead of 4.5 m in the median, which is right for a planted one; the beech in 9 instead of 14; willow, oak and the ordinary tree hardly change; pine and birch do not fork.
