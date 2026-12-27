@@ -51,6 +51,7 @@ Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of folia
 - **27 Dec 2026, the host, one bound more (R4).** At 25 years the step of 3.20 m, a tree 21 pixels tall, reads 115.4 % with the sun behind once no twig leaps; 0.6.2's spruce read 111. Its bound goes to 116 % as a known limit of a changed tree, no other bound moves up after it, and the needles spec is built next to take these limits back.
 - **27 Dec 2026, the host, cut stubs.** A stub that the wind solver gives no hinge and that does not turn is counted, at most 4 in 24, and not failed. Every other stub turns. The host writes the follow-up spec "a chain of short pieces bends as one beam". That is built (#430) and merged here: 14 of 1,018 stubs over 24 spruces stay stiff, 20 before it, all without a hinge because they fork.
 - **27 Dec 2026, the host, the needle's step.** The walk test of the Studio lists the spruce's step from five needle sections to six, .042 of its leaves. The spec `a-leaf-s-area-comes-from-its-outline-not-from-its-mesh` takes such entries back.
+- **27 Dec 2026, the host, two drawing tests.** The small wood's ceilings go to the new counts, once a run had shown that the spruces grow more shoots and that none is drawn finer or twice without a reason. The far pine's bar stays; the test asks eight pines, because over 48 the mean did not move. A chain's stroke in the wind must turn it by half a degree, not by one: that line only shows that the wood moves.
 
 ## Open Questions
 
