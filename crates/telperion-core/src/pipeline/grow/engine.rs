@@ -560,7 +560,6 @@ impl GrowthSession {
         let mut summer = run_pass2a_summer_walled(
             &mut self.arena,
             &light,
-            h_tree,
             r_ls,
             n_sap,
             self.wall_nearness,
@@ -605,17 +604,7 @@ impl GrowthSession {
         let c_in = summer.c_gross + self.c_res;
         let r_maint_paid = summer.r_maint_due;
         let c_pool = c_in - r_maint_paid;
-        let p2b = run_pass2b_turnover(
-            &mut self.arena,
-            &summer,
-            &light,
-            h_tree,
-            r_ls,
-            n_sap,
-            y,
-            traits,
-            mc,
-        );
+        let p2b = run_pass2b_turnover(&mut self.arena, &summer, &light, r_ls, n_sap, y, traits, mc);
         let n = self.arena.segs.len();
 
         let base_full = solve_sections_with_scratch(
@@ -667,7 +656,6 @@ impl GrowthSession {
                     &p2b.n_cap_by_seg,
                     &shoots_after_p2,
                     &light,
-                    h_tree,
                     r_ls,
                     n_sap,
                     y,

@@ -698,9 +698,9 @@ fn apical_relax_and_sub_2m_release_height_follow_spec_contracts() {
         crown_arrest: 0.0,
         ..t
     };
-    let s_off = run_pass2a_summer(&mut arena, &light, 11.0, 0.3, 20.0, &t_off, &mc);
+    let s_off = run_pass2a_summer(&mut arena, &light, 0.3, 20.0, &t_off, &mc);
     let g_off = s_off.tip_g(1, &arena, &t_off, &mc);
-    let s_on = run_pass2a_summer(&mut arena, &light, 11.0, 0.3, 20.0, &t, &mc);
+    let s_on = run_pass2a_summer(&mut arena, &light, 0.3, 20.0, &t, &mc);
     let g_on = s_on.tip_g(1, &arena, &t, &mc);
     assert!(
         g_on < g_off * 0.95,

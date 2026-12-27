@@ -93,7 +93,6 @@ pub fn build_sink_candidates(
     n_cap_by_seg: &[u32],
     shoots_after_p2: &[u32],
     light: &LightField,
-    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     year: u32,
@@ -108,7 +107,6 @@ pub fn build_sink_candidates(
     let c_path_unit = traits.path_unit_cost(n_sap);
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let pa_step_eff = traits.pa_step_eff(mc);
-    let root_key = segs[0].key;
     // A tip forks once it stands clear of the ground, lower in a basitonic plant.
     let low = 1.0 - traits.basitony.max(0.0);
     let (z_fork_lo, z_fork_hi) = (0.70 * low, mc.abort_min_h * low);
@@ -133,8 +131,8 @@ pub fn build_sink_candidates(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
-            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                - summer.shared_renewal[i];
+            let c_be_tip =
+                traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap) - summer.shared_renewal[i];
             let mut v_self = s.extension_with_reiter(reit, traits, mc);
             if s.order == 0 && traits.basal_stool_spread > 0. {
                 // A renewing crown divides apical vigour with its basal buds.

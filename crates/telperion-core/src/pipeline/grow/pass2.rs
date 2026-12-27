@@ -214,7 +214,6 @@ impl SummerAssimilate {
 pub fn run_pass2a_summer(
     arena: &mut Arena,
     light: &LightField,
-    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     traits: &Traits,
@@ -223,7 +222,6 @@ pub fn run_pass2a_summer(
     run_pass2a_summer_walled(
         arena,
         light,
-        h_tree,
         r_ls,
         n_sap,
         1.0,
@@ -240,7 +238,6 @@ pub fn run_pass2a_summer(
 pub fn run_pass2a_summer_walled(
     arena: &mut Arena,
     light: &LightField,
-    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     nearness: f64,
@@ -437,7 +434,6 @@ pub fn run_pass2b_turnover(
     arena: &mut Arena,
     summer: &SummerAssimilate,
     light: &LightField,
-    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     year: u32,

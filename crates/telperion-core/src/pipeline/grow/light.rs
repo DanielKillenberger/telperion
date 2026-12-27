@@ -595,8 +595,7 @@ impl LightField {
     fn sky_beyond(&self, outside: f64, p: V3) -> (f64, [f64; 2]) {
         // A bud or gradient probe can reach beyond the focal leaf lattice.
         // There is no local density there, but the same neighbour sky remains.
-        let open_sky =
-            self.external.is_empty() && self.occluders.is_empty() && self.wood.is_none();
+        let open_sky = self.external.is_empty() && self.occluders.is_empty() && self.wood.is_none();
         let outside = if outside == 1. && !open_sky {
             static SKY9: std::sync::LazyLock<[(V3, f64); 9]> =
                 std::sync::LazyLock::new(sky_directions);

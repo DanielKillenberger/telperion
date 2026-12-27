@@ -24,7 +24,7 @@ fn stool() -> (Arena, SummerAssimilate, LightField, Traits) {
     let light = s.snapshot().light;
     let h = arena.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
     let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(6, &mc));
-    let summer = run_pass2a_summer(&mut arena, &light, h, r, n, &traits, &mc);
+    let summer = run_pass2a_summer(&mut arena, &light, r, n, &traits, &mc);
     (arena, summer, light, traits)
 }
 
@@ -118,7 +118,7 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
         let mc = ModelConstants::default();
         let h = grown.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
         let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(6, &mc));
-        run_pass2b_turnover(&mut grown, &summer, &light, h, r, n, 6, &traits, &mc);
+        run_pass2b_turnover(&mut grown, &summer, &light, r, n, 6, &traits, &mc);
         assert_eq!(stems(&grown), [lit]);
     }
 }

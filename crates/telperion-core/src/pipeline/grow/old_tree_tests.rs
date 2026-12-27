@@ -209,8 +209,8 @@ fn shade_retires_lower_apices_even_with_existing_leaves() {
         .collect();
     let survivors = |light: &LightField| {
         let mut a = g.arena().clone();
-        let summer = run_pass2a_summer(&mut a, light, h, r, n, tr, &mc);
-        run_pass2b_turnover(&mut a, &summer, light, h, r, n, 13, tr, &mc);
+        let summer = run_pass2a_summer(&mut a, light, r, n, tr, &mc);
+        run_pass2b_turnover(&mut a, &summer, light, r, n, 13, tr, &mc);
         tips.iter().filter(|&&i| a.segs[i].terminal_alive()).count()
     };
     let deposits: Vec<_> = tips
@@ -324,7 +324,7 @@ fn overtaking_leader_shares_only_the_stem_below_its_insertion() {
         a.segs.push(branch);
     }
     let n = tr.n_sap(2, &mc);
-    let summer = run_pass2a_summer(&mut a, g.last_light(), 4., tr.r_ls(4., &mc), n, tr, &mc);
+    let summer = run_pass2a_summer(&mut a, g.last_light(), tr.r_ls(4., &mc), n, tr, &mc);
     assert_eq!(summer.is_main, [true, true, false, false]);
     let full = tr.apical_control.powi(2) * summer.path_sap_tip[0] * tr.c_wood_cr() / n;
     assert!((summer.shared_renewal[2] / full - 0.5).abs() < 1e-12);

@@ -478,13 +478,13 @@ fn sympodial_floor_relaxes_continuously_with_basitony() {
         let light = session.last_light();
         let tip_z = arena.segs[0].tip_v3()[2];
         let r_ls = t.r_ls(tip_z, &mc);
-        let summer = super::pass2::run_pass2a_summer(&mut arena, light, tip_z, r_ls, 1.0, &t, &mc);
+        let summer = super::pass2::run_pass2a_summer(&mut arena, light, r_ls, 1.0, &t, &mc);
         let n_cap = vec![100u32; arena.segs.len()];
         let shoots = (0..arena.segs.len())
             .map(|i| arena.seg_shoots(i))
             .collect::<Vec<_>>();
         let cands = build_sink_candidates(
-            &arena, &summer, &n_cap, &shoots, light, tip_z, r_ls, 1.0, 1, 1.0, 1.0, &t, &mc,
+            &arena, &summer, &n_cap, &shoots, light, r_ls, 1.0, 1, 1.0, 1.0, &t, &mc,
         );
         let relay = cands
             .iter()
