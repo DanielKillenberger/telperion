@@ -27,7 +27,8 @@ Measured on 26 Dec 2026 at 986d916be: one millionth of the way from birch to oak
 ## Decision Context
 
 - Deleting the second rule is preferred to teaching it the same exception: two rules drift apart, which is how this fault came about.
+- The core's blend was not reachable from the browser. It is now exported from `telperion-render.wasm`, which the Studio loads anyway, not from the npm package's file: 22 KB more there, none in the package.
+- Families cross as numbers in the catalogue's order, so a species comes back bit for bit.
+- `/blend` links carry weights. They open at the same species and weights on the new rule's tree; keeping the old rule for old links would have kept the fault.
 
-## Open Questions
-
-- Whether the core's blend for three species is reachable from the browser today is not checked.
+Result: `.flow/evidence/the-studio-blends-trees-by-the-core-s-rule/RESULT.md`

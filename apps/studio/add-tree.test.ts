@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { provenance, submission } from "../../library/schema";
@@ -8,6 +9,9 @@ import { transfer } from "./Explorer";
 import { publish, Refused } from "./publish";
 import { entryOf } from "./trees";
 import { blend, spaceOf } from "./tree-space";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 const beech = presetToParams(presetById("european-beech"));
 const library = { id: "1", name: "Copper oak", author: "Alba", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} } };
