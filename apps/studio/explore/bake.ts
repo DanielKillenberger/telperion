@@ -8,7 +8,7 @@ import { presetToParams, toFamily } from "@telperion/render/family";
 import { createStage } from "@telperion/render/rust-stage";
 import { GrowthWorkerClient } from "../growth-client";
 import { fromRecipe } from "../trees";
-import { DRAWN_KEYS } from "./address";
+import { OPENING_KEYS } from "./address";
 import { asFound, shapeOf, type Opening } from "./finds";
 import { known as measuring, structureOf, type Known } from "./likeness";
 import { glance } from "./looks";
@@ -55,8 +55,8 @@ export async function bake(recipes: string[]): Promise<{ opening: Opening; unlik
   const grown = await all(recipes, async (recipe, meter, i) => {
     const family = toFamily(asFound(fromRecipe(recipe))), text = wire(family);
     const metrics = await meter.measure(text), verdict = stands(metrics), seen = await meter.glimpse(text);
-    if (!verdict.stands) throw Error(`${DRAWN_KEYS[i]} is no tree any more: ${verdict.why}`);
-    const find = { key: DRAWN_KEYS[i], recipe, glance: glance(family, seen, unlike), shape: await shapeOf(metrics) };
+    if (!verdict.stands) throw Error(`${OPENING_KEYS[i]} is no tree any more: ${verdict.why}`);
+    const find = { key: OPENING_KEYS[i], recipe, glance: glance(family, seen, unlike), shape: await shapeOf(metrics) };
     return { find, family, packet: await meter.build(text, false) };
   });
   document.body.innerHTML = `<canvas style="position:fixed;inset:0;width:${PX * 2}px;height:${PX * 2}px"></canvas>`;

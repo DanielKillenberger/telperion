@@ -94,27 +94,27 @@ async function walk(kind) {
   assert.equal(await tiles.first().getAttribute("data-find"), "o01");
 
   // Small steps, the bark kept; the tree itself stands first among them.
-  await page.locator("[data-find=o31]").click();
+  await page.locator("[data-find=o07]").click();
   await stands();
   await shot("tree");
   await button("More like this").click();
   await button("You are here").waitFor();
   await button("Keep the bark").click();
-  await at("/find/o31/like?keep=bark");
+  await at("/find/o07/like?keep=bark");
   await page.evaluate(() => { window.stillest = 0; });
   await grown(kind === "computer" ? 12 : 6);
   console.log(`${kind}: the page stood still for ${Math.round(await page.evaluate(() => window.stillest))} ms at most while the sheet grew`);
   await shot("like");
   await button("You are here").click();
-  await at("/find/o31");
+  await at("/find/o07");
   await stands();
   await button("Further out").click();
   assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept at the tree itself");
   await button("Done").click();
   await button("More like this").click();
-  await at("/find/o31/like?keep=bark");
+  await at("/find/o07/like?keep=bark");
   await tiles.nth(1).click();
-  await at(/^\/find\/o31~\w{4}~n4/);
+  await at(/^\/find\/o07~\w{4}~n4/);
   await stands();
   const near = await path();
   await shot("near");
@@ -128,7 +128,7 @@ async function walk(kind) {
     await page.waitForFunction(() => /^Growing/.test(document.querySelector(".trail > p")?.textContent ?? "") === false, null, { timeout: 60_000 });
     await stands();
   }
-  await at(/^\/find\/o31~\w{4}~n4\w+~f4/);
+  await at(/^\/find\/o07~\w{4}~n4\w+~f4/);
   await page.waitForTimeout(900);
   await shot("further");
   const out = await path(), height = await page.locator(".trail-head span").textContent();

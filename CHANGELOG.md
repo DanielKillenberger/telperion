@@ -36,8 +36,6 @@ The npm package.
 Tree Studio.
 
 - **Studio opens on trees nobody has named.** Ask for twelve others and they grow on your own machine, without end and without showing a tree twice in a visit. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known trees**, and every link to one still opens it.
-- **The explorer shows trees unlike any species.** A crown there used to stand between two known ones. Each new tree now has a shape of its own, drawn from what makes a tree grow as it does, with its own leaves, bark and flowers. Links made before open the same trees as ever.
-- **Twelve others come sooner.** Each tree is grown once instead of twice, and one that takes long waits for a later sheet.
 - **Go on from any tree.** **More like this** shows small steps around the open tree, and its crown, leaves, bark or flowers can stay while the rest changes. **Further out** goes on in one direction past the known species, and says so when it can go no further. **Ages and siblings** shows one tree at six ages, and six more of its kind from other seeds. It works from a species too: choose **Explore from here**. The sheet can also be narrowed to trees in blossom, umbrellas, red and gold or small trees. Every one of these has a link.
 - **Your AI can explore as well.** Four new tools, `find_new_tree`, `more_like_this`, `go_further_out` and `claim_tree`, take the same steps in your open Studio. The claim stays yours to finish.
 - **Safari can claim a tree and add one to the library.** It writes no WebP, so the library now takes a JPEG as well.
