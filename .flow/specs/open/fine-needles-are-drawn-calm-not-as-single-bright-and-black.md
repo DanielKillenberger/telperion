@@ -14,7 +14,7 @@ What was run on 27 Dec 2026, one tree (dawn redwood, 40 years, seed 3), Studio, 
 - The site as built on 25 Dec 2026 shows the same noise, slightly weaker. The new bark did not bring it in.
 - A Norway spruce on the same page is much calmer. The fault grows as needles get thinner than a pixel.
 
-What the runs then showed: the black pixels are shoots thinner than a pixel, not needles. The fault is old: release 0.1.4 of 25 September has it, and it did not grow since 25 December.
+What the runs then showed: the black pixels are shoots thinner than a pixel, not needles. The fault is as old as the project: the first release, 0.1.0 of 22 September, has it, and it did not grow since 25 December.
 
 ## Acceptance Criteria
 
@@ -30,8 +30,8 @@ What the runs then showed: the black pixels are shoots thinner than a pixel, not
 
 | Criterion | |
 |---|---|
-| R1 | Met. The cause and the oldest build are named from runs. |
-| R2 | In part. The very dark share is met: 1.73 % to 0.04 % seen whole, 2.66 % to 0.41 % at half the distance, where the reference has 0.00 % and 0.05 %. The mean colour is met seen whole, 1 % off, and not at half the distance, 13 % too dark. The step is not met. |
+| R1 | Met. The black pixels are shoots under a pixel, and the first release, 0.1.0, shows them. Both are from runs. |
+| R2 | In part. The very dark share is met: 1.73 % to 0.04 % seen whole, 2.66 % to 0.41 % at half the distance, where the reference has 0.00 % and 0.05 %. The mean colour seen whole is within 2 % in red and green and 2.3 % off in blue; at half the distance green is 12 % to 13 % too dark, and red and blue more. The step is not met. |
 | R3 | In part. No species loses cover, form or colour. The very dark share is within one point but for the Norway spruce at half the distance (1.5 points) and the oak whole (1.04). The step holds for the oak alone. |
 | R4 | In part. Nothing smears or ghosts, and the dawn redwood shimmers little over half as much as before, but still twice as much as the reference. |
 | R5 | Met. All three had the fault. The Studio and a near tree of the forest get most of it back, three.js little, because it never widens a shoot. |

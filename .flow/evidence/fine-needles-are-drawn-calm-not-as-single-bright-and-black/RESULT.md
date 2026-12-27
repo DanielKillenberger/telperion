@@ -18,11 +18,12 @@ The very dark pixels are wood. A shoot thinner than a pixel is a flat strip with
 
 | Build | Tree | Step, reference | Very dark, reference |
 |---|---|---|---|
+| Release 0.1.0, 22 September, the first | Norway spruce | 14.2, 7.0 | 38.5 %, 10.3 % |
 | Release 0.1.4, 25 September | Norway spruce | 12.1, 7.3 | 29.0 %, 8.1 % |
 | Site of 25 December | Dawn redwood | 25.8, - | 1.60 %, - |
 | Live site, 27 December | Dawn redwood | 24.1, 9.5 | 1.29 %, 0.00 % |
 
-The oldest build measured has the fault. It did not grow since 25 December.
+The first release has the fault. With its wood painted magenta its very dark share falls from 38.5 % to 12.6 %. The fault did not grow since 25 December. The two releases were drawn on their own pages, so their numbers compare with their own reference only.
 
 ## Before and after
 
@@ -37,16 +38,22 @@ The oldest build measured has the fault. It did not grow since 25 December.
 | Oregon white oak, whole | 14.3 | 13.7 | 11.3 | 4.29 % | 4.18 % | 3.14 % | +4 % | +5 % |
 | Oregon white oak, half | 10.4 | 10.1 | 9.5 | 8.17 % | 8.10 % | 7.55 % | +4 % | +4 % |
 
-The mean is of linear green, each rule against its own reference. With the bark of #455 the dawn redwood seen whole reads 25.8 today and 16.6 with the rule.
+The mean is of linear green, each rule against its own reference. On the landing branch of #455, whose bark is new, the dawn redwood seen whole reads 25.8 today and 16.6 with the rule, 9.1 in the reference. Its mean there is 1.3 % off in red, 0.8 % in green and 2.3 % in blue; at half the distance 18 %, 12 % and 34 %, all too dark.
 
-| Elsewhere, dawn redwood whole | Today | New | Reference |
-|---|---|---|---|
-| Our forest, a tree near the camera | 25.6 | 20.7 | 11.4 |
-| Our forest, middle distance | 13.0 | 13.0 | 8.4 |
-| three.js, WebGLRenderer | 24.3 | 23.0 | 10.8 |
-| three.js, WebGPURenderer | 24.4 | 24.0 | not drawn |
+| Elsewhere, dawn redwood whole | Step today | New | Reference | Very dark today | New | Reference |
+|---|---|---|---|---|---|---|
+| Our forest, a tree near the camera | 28.5 | 22.3 | 12.8 | 6.4 % | 3.4 % | 0.4 % |
+| Our forest, middle distance | 28.0 | 21.5 | 13.6 | 7.6 % | 4.8 % | 0.4 % |
+| three.js, WebGLRenderer | 24.3 | 23.0 | 10.8 | - | 0.5 % | - |
+| three.js, WebGPURenderer | 24.4 | 23.8 | 10.3 | - | 0.4 % | 0.1 % |
 
-The forest had a rule for thin shoots since #183, which still took the light of one point; it now asks the shared one. In three.js a shoot is not widened, so few of a crown's pixels are wood.
+The forest rows are from the landing branch. The forest had a rule for thin shoots since #183, which still took the light of one point; it now asks the shared one. In three.js a shoot is not widened, so few of a crown's pixels are wood.
+
+A shoot that leans into the view needs its course read apart from its cross-section, because the forest's strip has a raised middle. Without that a shoot leaning 45 degrees still read 0.85 to 1.54 of its middle row in the forest; with it, 0.71 to 1.29.
+
+## In the browser
+
+The Studio, the grove and the landscape were opened in a headless Chromium with WebGPU at 1280 x 900, and turned: no error, no failed request, 60 frames a second in the grove and 59 in the landscape. The chat's own browser has no WebGPU adapter.
 
 ## The camera turning
 
