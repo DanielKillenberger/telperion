@@ -17,3 +17,22 @@
 **Second trial, 27 Dec 2026, 21:45, at e699ffa2c: stopped after six, not passed.** Aspen, walnut, stone pine, mugo pine, monkey puzzle and live oak took 102 to 259 s with the wait for the card in it, and 25,400 to 37,900 tokens. The measure of sky through a crown read three to five times what the drawn trees show (0.33 told, 0.07 in the picture), since it counted the air beside a crown; every maker therefore closed or opened crowns on a false number. It is rewritten and checked against the pictures. The six are used up for judging; four were not begun.
 
 **Third trial, fixed before it runs, at da7a33e46:** lombardy-poplar (narrow column), western-hemlock (great conifer), silk-floss-tree (swollen trunk, hand leaves), mediterranean-olive (gnarled old tree), london-plane (great broadleaf), european-rowan (small, feathered leaves), english-yew (dense, dark conifer), california-fan-palm (palm), bigleaf-hydrangea (shrub from the ground), joshua-tree (few thick arms with rosettes). None was made or looked at while the tool was built.
+
+**The third trial's run, 27 Dec 2026, 22:35 to 22:45.** Each made once, up to four at once. Own time is the agent's whole time without its waits for the card.
+
+| Species | Own time, s | Wait for the card, s | New tokens |
+|---|---|---|---|
+| lombardy-poplar | 86 | 0 | 33,833 |
+| silk-floss-tree | 89 | 0 | 34,104 |
+| western-hemlock | 155 | 0 | 28,494 |
+| mediterranean-olive | 200 | 0 | 33,865 |
+| london-plane | 152 | 0 | 41,813 |
+| european-rowan | 79 | 0 | 31,304 |
+| english-yew | 185 | 22 | 29,638 |
+| california-fan-palm | 120 | 22 | 39,962 |
+| bigleaf-hydrangea | 106 | 22 | 39,486 |
+| joshua-tree | 213 | 0 | 34,034 |
+| median | 136 | 0 | 33,950 |
+
+The server's memory peaked at 2.7 GB for all its processes, its card use at 1,553 MiB.
+
