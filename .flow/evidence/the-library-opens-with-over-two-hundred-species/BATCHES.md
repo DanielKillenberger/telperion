@@ -12,7 +12,7 @@ Order after the first batch: 13, 9, 8, 14, 15, 16, 18, 20, 12, 7, 6, 5, 11, 10, 
 
 Nine species whose pilots the owner called good enough, and the teak, stand in their batches too. The proposal is to grow them again on the frozen engine and only check them; the host decides.
 
-**Ages changed.** Three species were asked for at an age at which they do not look like the tree everyone knows, and the host raised it on 27 Dec 2026; each sheet gives the reason and its sources. Socotra dragon blood tree: 410 years instead of 120. Joshua tree: 150 instead of 80. Great basin bristlecone pine: 4,000 instead of 250, since the only trustworthy text on its known form speaks of trees of that class. The Madagascar baobab (150), giant sequoia (150) and New Zealand kauri (120) stay, and are built young.
+**Ages changed.** Three species were asked for at an age at which they do not look like the tree everyone knows, and the host raised it on 27 Dec 2026; each sheet gives the reason and its sources. Socotra dragon blood tree: 410 years instead of 120. Joshua tree: 150 instead of 80. Great Basin bristlecone pine: 1,000 instead of 250. The famous trees are about four times as old, but it must be possible to grow it for a visitor; no source was found for its form at 1,000, and its living strip on bare dead wood is a gap of the engine (s). The Madagascar baobab (150), giant sequoia (150) and New Zealand kauri (120) stay, and are built young.
 
 Ferns are not among the 191.
 
@@ -51,12 +51,13 @@ Ferns are not among the 191.
 | T | Leaves of one tree that differ in outline | parked: `leaf-outlines-that-differ-from-leaf-to-leaf` | 11 |
 | P | Bark strips that stand off and curl | parked: `physical-3d-detached-curling-bark-strips`; painted peeling exists | 11 |
 | W | A crown shaped by steady wind | parked: `prevailing-wind-shapes-growth` | 6 |
-| D | Dead wood that stays on the tree | parked: `old-trees-keep-some-dead-branches` | 13 |
+| D | Dead wood that stays on the tree | parked: `old-trees-keep-some-dead-branches` | 14 |
 | V | Rolled leaf edges, felt below | parked: `revolute-leaf-margins-and-tomentose-underside-pubescence` | 15 |
 | K | Knees from roots, ribbed stems | parked: `cypress-knees-pneumatophores-and-segmented-or-ribbed-axes` | 3 |
 | A | Stems and roots that grow into one another | parked: `root-trunk-anastomosis-wood-fusion` | 8 |
 | t | Thorns or prickles on shoots | no spec found | 14 |
 | c | A stem that twines or leans on a support | no spec found | 2 |
+| s | Wood alive in one strip only, bare and dead round the rest of the trunk | no spec found | 1 |
 
 ## 01 Firs, spruces and other spires in tiers
 
@@ -109,7 +110,7 @@ Best start: scots-pine.
 | 159 | Japanese red pine | scots-pine | several crooked trunks from low down; low limbs shed early even in the open; flat layers; grey plates at the foot, thin orange bark above | B C |
 | 160 | Swiss stone pine | scots-pine | slow and narrow; dense column, limbs turn up and stay to the ground; needles in fives, held for years | C |
 | 59 | Aleppo pine | scots-pine | leader gives way, trunk often leans; open crown of fine needles; dead thin twigs stay below it; cones stay for years | C W D |
-| 136 | Great Basin bristlecone pine | scots-pine | at 4,000 years bark and living wood remain only in one strip, limbs die and stay as bare pale wood; very slow; needles held for decades clothe the shoots like brushes | C G B |
+| 136 | Great Basin bristlecone pine | scots-pine | very slow; needles held for decades clothe the shoots like brushes; with great age bark and living wood die back to one strip and dead limbs stay as bare pale wood, but how far this has gone at 1,000 years is unknown | s D C G B |
 | 8 | Mountain mugo pine | scots-pine | no leader; many stems from the foot, the outer ones curve along the ground and turn up; closed dome, green to the soil | C |
 | 132 | Alpine krummholz pine | scots-pine | stems lie along the ground for metres, bare, fork again and again, and only the ends turn up; an even cover; snow and wind keep it low | W C D |
 
