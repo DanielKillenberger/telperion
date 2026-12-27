@@ -74,6 +74,24 @@ fn tree_round(n: vec3f, place: vec3f, eye: vec3f, coord: vec2f) -> vec3f {
     return leaf_round_normal(n, eye, coord.y, dpdx(place), dpdy(place), dpdx(coord), dpdy(coord));
 }
 
+// How a shoot runs, of any length, and how far it shows sides of its own
+// (`round_resolved`), told from how fast its normal turns over the screen, which
+// tells a round's width whatever it is made of. `n` is as the vertices give it.
+fn tree_shoot(kind: f32, n: vec3f, eye: vec3f) -> vec4f {
+    let x = dpdx(n);
+    let y = dpdy(n);
+    let turn = select(x, y, dot(y, y) > dot(x, x));
+    if (kind > 0.25) { return vec4f(0.0, 0.0, 0.0, 1.0); }
+    // The rim of a wide limb turns fast too, by how far it faces away.
+    return vec4f(cross(n, turn), round_resolved(1.0 / max(length(turn) * abs(dot(n, eye)), 1e-6)));
+}
+
+// The normal of a shoot that shows no sides: the way its round faces the eye.
+fn tree_facing(n: vec3f, eye: vec3f, shoot: vec4f) -> vec3f {
+    if (shoot.w >= 1.0) { return n; }
+    return normalize(mix(round_mean(shoot.xyz, eye, eye).xyz, n, shoot.w));
+}
+
 // What the tissue passes: `leaf` and `flower` hold a pigment and a strength.
 fn tree_tissue(kind: f32, leaf: vec4f, flower: vec4f, thickness: f32) -> vec3f {
     if (kind < 0.25) { return vec3f(0.0); }
@@ -81,11 +99,14 @@ fn tree_tissue(kind: f32, leaf: vec4f, flower: vec4f, thickness: f32) -> vec3f {
     return leaf_optical_transmittance(select(leaf, flower, petal), thickness / (1.0 + thickness), 1.0, petal, 0.0);
 }
 
-// What a light adds to a leaf past the plain cosine: it wraps round the
-// blade and shines through it. One unit of light; wood takes none.
-fn tree_through(kind: f32, colour: vec3f, tissue: vec3f, n: vec3f, eye: vec3f, sun: vec3f, wrap: f32, diffuse: f32) -> vec3f {
-    if (kind < 0.25) { return vec3f(0.0); }
+// What a light adds past the plain cosine: to a leaf, that it wraps round the
+// blade and shines through it, and to a `shoot` that shows no sides, the mean
+// of its lit and its shaded one. One unit of light.
+fn tree_through(kind: f32, colour: vec3f, tissue: vec3f, n: vec3f, eye: vec3f, sun: vec3f, wrap: f32, diffuse: f32, shoot: vec4f) -> vec3f {
     let cosine = dot(n, sun);
+    if (kind < 0.25) {
+        return colour * ((round_mean(shoot.xyz, eye, sun).w - saturate(cosine)) * (1.0 - shoot.w));
+    }
     return colour * (wrapped(cosine, wrap) - saturate(cosine))
         + leaf_scatter(n, eye, sun, vec3f(1.0), vec3f(0.0), tissue, diffuse);
 }

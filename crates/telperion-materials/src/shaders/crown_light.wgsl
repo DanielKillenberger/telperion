@@ -116,6 +116,27 @@ fn wood_occlusion(sky: f32, strength: f32) -> f32 {
     return 1.0 - volumetric_sky_occlusion(sky, strength, 1.72, 0.10);
 }
 
+// How far a shoot of this many pixels in radius shows sides of its own. Under
+// half a pixel it shows none, and one point of its round, lit or shaded by
+// chance, would stand for the whole of it.
+fn round_resolved(pixels: f32) -> f32 {
+    return smoothstep(0.55, 1.5, pixels);
+}
+
+// The way a round shoot faces the eye, and the mean over the breadth the eye
+// sees of it of how squarely a sun meets it. `along` is the shoot's course, of
+// any length.
+fn round_mean(along: vec3f, eye: vec3f, sun: vec3f) -> vec4f {
+    let axis = along * inverseSqrt(max(dot(along, along), 1e-30));
+    let toward = eye - axis * dot(axis, eye);
+    let n = toward * inverseSqrt(max(dot(toward, toward), 1e-12));
+    let level = vec2f(dot(sun, n), dot(sun, cross(axis, n)));
+    let strength = length(level);
+    // The sun stands this far round the shoot from the eye.
+    let c = clamp(level.x / max(strength, 1e-6), -1.0, 1.0);
+    return vec4f(n, 0.25 * strength * ((3.14159265 - acos(c)) * c + sqrt(1.0 - c * c)));
+}
+
 // The share of a light that reaches what is seen of a group of leaves drawn as
 // one piece, which cannot shade itself. `behind` is that share with the eye and
 // the light on opposite sides of it. An eye right before the light sees all it
