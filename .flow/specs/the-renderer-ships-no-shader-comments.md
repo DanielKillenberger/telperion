@@ -22,7 +22,7 @@ The renderer's Wasm module holds its shaders as they are written, reasons includ
 ## Decision Context
 
 - **Cut while compiling, by a macro.** `wgsl!` takes the place of `include_str!` and leaves the comment lines out in a constant, so there is no build script, no generated file and no second copy to keep in step.
-- **A mark has no space.** `//INSPECT` marks a line that code switches on, so it stays; `// ` and `///` are for the reader and go. The rule needs no list of names. Three tests that cut a shader's text at a comment now cut at the next function.
+- **One comment line is a mark.** `// INSPECT` marks a line that the inspection's shaders switch on, so it stays; every other is for the reader and goes. Three tests that cut a shader's text at a comment now cut at the next function.
 - **#422's cut stays.** It takes out the comments behind code and, above all, the functions a pass never calls.
 - Figures: `.flow/evidence/the-renderer-ships-no-shader-comments/RESULT.md`.
 

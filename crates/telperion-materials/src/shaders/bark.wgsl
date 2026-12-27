@@ -242,6 +242,7 @@ fn bark_roughness(sample: BarkSample, base: f32, variation: f32,
     return bark_roughness_eval(sample.height, sample.detail.x, sample.detail.z,
         base, variation, furrow, age, cover, damp);
 }
+// End bark sample
 
 // How far the mesh stands off the smooth wood here, in metres along its
 // normal. `taken` is the relief the mesh may carry, in metres for one unit of

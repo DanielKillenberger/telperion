@@ -10,7 +10,7 @@ override single_sample: bool = false;
 /// carries most of what the leaves cost, so a fragment looks the rest up
 /// (`unit_of`) and finds where it stands from the camera (`seen_at`).
 struct Varying {
-    //INSPECT @location(5) inspection: vec3f,
+    // INSPECT @location(5) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
     // Read inside the leaf: at the centre of a pixel a thin leaf only touches,
     // it would point past its edge.
@@ -142,7 +142,7 @@ fn vertex(
     var local_pos = leaf.seat + leaf.rot * (curl_pos * leaf.scale);
     var local_nrm = leaf.rot * curl_nrm;
 
-    //INSPECT let rest = local_pos;
+    // INSPECT let rest = local_pos;
     // Every leaf of a felled tree turns with it and sways no more.
     let felled = fell_cut(tree.fell);
     if (felled) {
@@ -179,9 +179,9 @@ fn vertex(
     out.lateral = leaf_lateral(sheet, coord.y);
     let seed_edge = bitcast<vec2<u32>>(forest_seed(leaf, sheet, pivot, 4u));
     out.unit = vec4<u32>(draw_slot.x + instance, vertex_idx, seed_edge);
-    //INSPECT var cluster = 0u;
-    //INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 9u) & 3u; }
-    //INSPECT out.inspection = inspect_leaf((u32(tree.crown_min_valid.w) >> 2u) & 3u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
+    // INSPECT var cluster = 0u;
+    // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 9u) & 3u; }
+    // INSPECT out.inspection = inspect_leaf((u32(tree.crown_min_valid.w) >> 2u) & 3u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
     return out;
 }
 
@@ -209,7 +209,7 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let width = max(pixel.x, pixel.y);
     let margin = leaf_margin_seen(leaf_margin(field, mat.margin.w), mat.leaf_colour_detail.y, width);
     if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
-    //INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
+    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip
     // screen-space occlusion, 14-tap PCSS shadows, IBL, and PBR shading.
     if (!single_sample && leaf_samples(alpha, blade.key) == 0u) { return vec4<f32>(0.0); }

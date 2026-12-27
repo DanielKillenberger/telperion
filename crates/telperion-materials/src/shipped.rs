@@ -1,13 +1,16 @@
 //! Shader text as it ships: the files are written with their reasons in
 //! comments, and a page should not download those.
 
-/// Whether a line of WGSL is a comment for the reader alone. One without a
-/// space after its slashes, `//INSPECT`, is a mark that code reads, and stays.
+/// Whether a line of WGSL is a comment for the reader alone. `// INSPECT`
+/// marks a line the inspection's shaders switch on, and stays.
 pub const fn remark(line: &[u8]) -> bool {
-    matches!(
-        line.trim_ascii(),
-        [b'/', b'/'] | [b'/', b'/', b' ' | b'/', ..]
-    )
+    match line.trim_ascii().split_first_chunk() {
+        Some((b"//", text)) => !matches!(
+            text,
+            [b' ', b'I', b'N', b'S', b'P', b'E', b'C', b'T', b' ', ..]
+        ),
+        _ => false,
+    }
 }
 
 /// `source` without its remarks, and how long that is; with an `N` of 0, the
@@ -57,12 +60,12 @@ mod tests {
     #[test]
     fn only_remarks_go() {
         const SOURCE: &str =
-            "// why\nlet a = 1 / 2; // half ×\n  /// doc\n//\n//MARK\n    //INSPECT b();\n\nc();";
+            "// why\nlet a = 1 / 2; // half ×\n  /// doc\n//\n    // INSPECT b();\n\nc();";
         const LENGTH: usize = shipped::<0>(SOURCE).1;
         let (text, _) = shipped::<LENGTH>(SOURCE);
         assert_eq!(
             std::str::from_utf8(&text).unwrap(),
-            "let a = 1 / 2; // half ×\n//MARK\n    //INSPECT b();\n\nc();"
+            "let a = 1 / 2; // half ×\n    // INSPECT b();\n\nc();"
         );
     }
 }

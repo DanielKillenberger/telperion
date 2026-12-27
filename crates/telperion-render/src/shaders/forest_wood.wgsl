@@ -63,7 +63,7 @@ struct NearCascade {
 @group(2) @binding(3) var<uniform> near_cascade: NearCascade;
 
 struct Varying {
-    //INSPECT @location(11) inspection: vec3f,
+    // INSPECT @location(11) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) normal: vec3<f32>,
     @location(1) world: vec3<f32>,
@@ -125,7 +125,7 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
 
 @vertex
 fn vertex(
-    //INSPECT @builtin(vertex_index) vertex_id: u32,
+    // INSPECT @builtin(vertex_index) vertex_id: u32,
     @location(0) position: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) raw_coord: vec2<f32>,
@@ -190,7 +190,7 @@ fn vertex(
     out.rest = vec4f(position, offset);
     out.carve = slot;
     out.relief = vec4f(unpack_low(normal.z), lift, held, tree.bark_relief_b.z);
-    //INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
+    // INSPECT out.inspection = inspect_wood(u32(tree.crown_min_valid.w) >> 2u, vertex_id, coord.x, select(distance(local_pos, position), 0.0, felled));
     return out;
 }
 
@@ -405,7 +405,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
 }
 
 fn shade_forest_wood(in: Varying) -> vec4<f32> {
-    //INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
+    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
     let n = normalize(in.normal);
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(n), 1.0);

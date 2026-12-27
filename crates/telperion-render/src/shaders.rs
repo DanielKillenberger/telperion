@@ -49,7 +49,7 @@ pub(crate) fn inspection(source: String, enabled: bool) -> String {
     if !enabled {
         return source;
     }
-    let mut source = source.replace("//INSPECT ", "");
+    let mut source = source.replace("// INSPECT ", "");
     source.push_str(wgsl!("shaders/inspect.wgsl"));
     source
 }
