@@ -5,6 +5,7 @@ import { groupColorControls, itemChanged, matchesItem, readTriple, type ColorTri
 import { changed, controls, reset, resetAll, type Control } from "@telperion/render/panel";
 import type { GrowerParams } from "@telperion/render/params";
 import { admit, readRow, slider, writeRow, type Value } from "@telperion/render/rows";
+import { displayNumber, displayUnit } from "./units";
 import { resetTree } from "./trees";
 
 export interface Editor {
@@ -13,31 +14,40 @@ export interface Editor {
 }
 
 // Keep a partial decimal or negative number local until the user commits it.
-export function NumberBox({ value, change, ...props }: {
+export function NumberBox({ value, change, unit, ...props }: {
   value?: number;
+  unit?: string;
   id?: string;
   change: (raw: string) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  return <input {...props} type="number" step="any" value={draft ?? value ?? ""} placeholder="unset"
+  const [focused, focus] = useState(false);
+  const { factor, suffix } = displayUnit(unit, value);
+  const scaled = value === undefined ? undefined : value * factor;
+  const shown = scaled === undefined || focused || unit === undefined ? scaled : displayNumber(scaled);
+  return <span className="quantity"><input {...props} onFocus={() => focus(true)} type="number" step="any"
+    value={draft ?? shown ?? ""} placeholder="unset" title={suffix || unit}
     onChange={event => setDraft(event.target.value)}
     onKeyDown={event => {
       if (event.key === "Enter") event.currentTarget.blur();
       if (event.key === "Escape") setDraft(null);
     }}
     onBlur={event => {
-      if (draft !== null && !event.target.validity.badInput) change(draft);
+      focus(false);
+      if (draft !== null && !event.target.validity.badInput) change(draft === "" || factor === 1 ? draft : String(Number(draft) / factor));
       setDraft(null);
-    }} />;
+    }} />{suffix}</span>;
 }
 
-function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
+function Dial({ c, params, setParams, label = c.row.label, window, explanation }: Editor & {
   c: Control;
   label?: string;
   window?: [number, number];
+  explanation?: string;
 }) {
   const p = c.row;
   const id = "gd-" + p.path;
+  const heightHint = p.path === "/traits/form/heightScale" ? "height-potential-hint" : undefined;
   const value = readRow(params.family, p.path);
   const isChanged = changed(c, params.family, params.preset);
   const onReset = () => setParams(prev => ({ ...prev, family: reset(c, prev.family, prev.preset) }));
@@ -51,6 +61,7 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
     if (number !== null) onChange(number);
   };
   const numeric = typeof value === "number" ? value : undefined;
+  const { factor, suffix } = displayUnit(p.unit, numeric);
   const range = numeric === undefined ? null : slider(window ? { ...p, dial: { window, step: 1 } } : p, numeric);
   return <div className="dial">
     <div className="line">
@@ -58,16 +69,18 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
       {isChanged && <Changed label={label} onReset={onReset} />}
       {p.kind === "switch" ?
         <input id={id} type="checkbox" checked={value === true} onChange={event => onChange(event.target.checked)} /> :
-        <NumberBox id={id} value={numeric} change={update} />}
+        <NumberBox id={id} aria-describedby={heightHint} unit={p.unit} value={numeric} change={update} />}
     </div>
-    {range && <input type="range" aria-label={label + " slider"}
+    {range && <input type="range" aria-label={label + " slider"} aria-describedby={heightHint}
+      aria-valuetext={numeric === undefined ? undefined : displayNumber(numeric * factor) + " " + suffix}
       min={range.ends[0]} max={range.ends[1]} step={range.notch} value={numeric}
       onChange={event => update(event.target.value)} />}
+    {heightHint && <p id={heightHint}>For a taller tree, try increasing Age.</p>}
     <details className="help">
-      <summary>{p.unit === "-" || p.unit === "switch" ? "About this trait" : p.unit}</summary>
-      {p.meaning}
+      <summary>About {label.toLowerCase()}</summary>
+      {explanation ?? p.meaning}
       {p.applies && <p>Inactive when {p.applies}</p>}
-      <p>{p.path}</p>
+      <p>Recipe · {p.path}{p.unit !== "-" && " (" + p.unit + ")"}</p>
     </details>
   </div>;
 }
@@ -106,27 +119,30 @@ export function Dials(editor: Editor) {
 }
 
 type SculptRow =
-  | [label: string, path: string, window?: [number, number]]
+  | [label: string, path: string, window?: [number, number], explanation?: string]
   | { kind: "color"; label: string; prefix: string };
 const sculpt: Record<string, SculptRow[]> = {
+  Branches: [
+    ["Side buds", "/traits/form/branchReadiness", [0, 6],
+      "Average side buds per flush. Each time a sunlit shoot grows, these buds can start new branches."],
+    ["Branch droop", "/traits/form/twigDroopLo", [-2, 5],
+      "Droop under weight. Higher values let young branches bend further down under their own weight."],
+    ["Angle between buds", "/traits/form/phyllotaxisRad", undefined,
+      "The turn around the stem from one bud to the next is called the divergence angle in phyllotaxis."],
+  ],
   Crown: [
+    ["Branch angle", "/traits/form/insertionRad", [0.1, 1.6]],
     ["Height potential", "/traits/form/heightScale", [5, 80]],
-    ["Spread", "/traits/form/insertionRad", [0.1, 1.6]],
   ],
   Trunk: [
-    ["Stem thickness", "/traits/form/primaryRadiusM", [0.001, 0.03]],
-    ["Gnarl", "/traits/form/wanderRadPerM", [0, 1]],
-    ["Root flare", "/surface/flareRadius"],
-  ],
-  Branches: [
-    ["Branch density", "/traits/form/branchReadiness", [0, 6]],
-    ["Twig droop", "/traits/form/twigDroopLo", [-2, 5]],
-    ["Branch twist", "/traits/form/phyllotaxisRad"],
+    ["New shoot radius", "/traits/form/primaryRadiusM", [0.001, 0.03]],
+    ["Shoot bend", "/traits/form/wanderRadPerM", [0, 1]],
+    ["Width at the roots", "/surface/flareRadius"],
   ],
   Bark: [
     ["Roughness", "/material/barkRoughness"],
     ["Furrows", "/material/furrowStrength"],
-    ["Cambial fluting", "/surface/cambialFluting"],
+    ["Vertical ridges", "/surface/cambialFluting"],
     ["Spiral grain", "/surface/spiralGrain"],
   ],
   Leaves: [
@@ -137,7 +153,7 @@ const sculpt: Record<string, SculptRow[]> = {
   Flowers: [
     ["Flowering", "/bloom/flowering"],
     ["Side bud flowering", "/bloom/lateralFlowering"],
-    ["Axillary share", "/bloom/axillaryShare"],
+    ["Flowers at leaf bases", "/bloom/axillaryShare"],
     ["Flowers per cluster", "/bloom/florets", [1, 15]],
     ["Stalk length", "/bloom/pedicel", [0, 0.06]],
     ["Cluster variety", "/bloom/spreadVariation"],
@@ -145,9 +161,9 @@ const sculpt: Record<string, SculptRow[]> = {
     ["Bloom opening", "/bloom/open"],
     ["Old wood flowering", "/bloom/oldWoodFlowering"],
     ["Fruit set", "/bloom/fruitSet"],
-    ["Season advance", "/bloom/seasonAdvance"],
-    ["Ovary expansion", "/bloom/ovaryExpansion"],
-    ["Axial expansion", "/bloom/axialExpansion"],
+    ["Time since flowering", "/bloom/seasonAdvance"],
+    ["Fruit radius", "/bloom/ovaryExpansion"],
+    ["Fruit length to width", "/bloom/axialExpansion"],
     { kind: "color", label: "Ripe fruit", prefix: "/material/fruit" },
     ["Skin roughness", "/material/fruitRoughness"],
     ["Petal length", "/bloom/petalLength", [0.001, 0.08]],
@@ -166,7 +182,6 @@ export function Studio(editor: Editor) {
   const triples = groups.flatMap(g => groupColorControls(g.controls))
     .filter((item): item is ColorTriple => item.kind === "color");
   return <>
-    <h2>Quick sculpt</h2>
     {Object.entries(sculpt).map(([title, entries], i) =>
       <details key={title} className="section" open={i < 2}>
         <summary>{title}</summary>
@@ -180,11 +195,11 @@ export function Studio(editor: Editor) {
             const triple = useOverride ? override : triples.find(t => t.id === entry.prefix)!;
             return <TraitColorPicker key={triple.id} {...editor} triple={triple} label={entry.label} />;
           }
-          const [label, path, window] = entry;
+          const [label, path, window, explanation] = entry;
           const override = "/supernatural" + path;
           const active = family.supernatural.enabled && readRow(family, override) !== undefined ? override : path;
           const c = rows.find(row => row.id === active)!;
-          return <Dial key={active} {...editor} c={c} label={label} window={window} />;
+          return <Dial key={active} {...editor} c={c} label={label} window={window} explanation={explanation} />;
         })}
       </details>)}
   </>;

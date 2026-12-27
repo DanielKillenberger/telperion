@@ -1,7 +1,7 @@
 //! Local descendant diagnostics. No botanical thresholds or visual acceptance.
 use serde_json::json;
 #[cfg(feature = "geometry")]
-use telperion_core::surface::CambialSite;
+use telperion_core::{math, surface::CambialSite};
 use telperion_core::{
     math::Vec3,
     pipeline::{self, Request},

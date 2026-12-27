@@ -12,7 +12,7 @@ import { wire } from "telperion/internal/wire";
 import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import type { Stage } from "@telperion/render/rust-stage";
-import { GrowthRefused, GrowthWorkerClient } from "../growth-client";
+import { GrowthRefused, GrowthWorkerClient, phonePreviewWorker } from "../growth-client";
 import { knownTrees, type Find } from "./finds";
 import type { Known } from "./likeness";
 import { glance, lead, worth, type Glance } from "./looks";
@@ -42,7 +42,13 @@ interface Growing { wanted: Wanted; again: boolean; since: number; bell?: Return
 /** What a tree answers that is let go for a later sheet. */
 const SLOW = Symbol("slow");
 /** `stopped` where one tree after another failed to grow or to be drawn. */
-export interface SheetState { tiles: readonly Tile[]; size: number; number: number; stopped: boolean }
+export interface SheetState {
+  tiles: readonly Tile[];
+  photographs: readonly Tile[];
+  size: number;
+  number: number;
+  stopped: boolean;
+}
 
 /** How many trees grow at once: never more than half the machine's threads, and
  *  few enough that a phone keeps its memory. */
@@ -52,13 +58,21 @@ export interface Tools {
   stage(): Stage | null;
   canvas(): HTMLCanvasElement | null;
   hands: number;
+  /** Phones draw only the sheet in view, one tree at a time. */
+  prefetch?: boolean;
   worker?(): Pick<GrowthWorkerClient, "glimpse" | "build" | "dispose" | "warm">;
 }
 
 const blank = (size: number): Leaf => ({ tiles: [], taken: [], size });
 const forget = (tile: Tile) => { if (tile.picture.startsWith("blob:")) URL.revokeObjectURL(tile.picture); };
 
-export function createSheets(source: Source, { stage, canvas, hands, worker = () => new GrowthWorkerClient() }: Tools) {
+export function createSheets(source: Source, tools: Tools) {
+  const { stage, canvas, hands, prefetch = true } = tools;
+  const preview = !prefetch && source.strange ? phonePreviewWorker : undefined;
+  const worker = tools.worker ?? (() => new GrowthWorkerClient(preview));
+  // The source's photographs belong to the view, even if the visitor
+  // turns the first sheet before either they or the adapter arrive.
+  let photographs: readonly Tile[] = source.first.slice();
   let shown: Leaf = { tiles: source.first, taken: source.first.flatMap(tile => tile.glance ?? []), size: source.size };
   let coming = blank(source.goesOn ? SHEET : 0);
   let number = 0, passed = 0, failed = 0, refused = 0;
@@ -77,12 +91,12 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
   let state: SheetState;
   const listeners = new Set<() => void>();
   const tell = () => {
-    state = { tiles: [...shown.tiles], size: shown.size, number, stopped: failed >= GIVE_UP };
+    state = { tiles: [...shown.tiles], photographs, size: shown.size, number, stopped: failed >= GIVE_UP };
     for (const listener of listeners) listener();
   };
   tell();
   /** The sheet that still wants a tree, the one looked at first. */
-  const wanting = () => [shown, coming].find(leaf => Math.max(leaf.tiles.length, leaf.taken.length) + (kept && leaf === coming ? 1 : 0) < leaf.size);
+  const wanting = () => (prefetch ? [shown, coming] : [shown]).find(leaf => Math.max(leaf.tiles.length, leaf.taken.length) + (kept && leaf === coming ? 1 : 0) < leaf.size);
 
   /** The tree drawn on the stage, one at a time, and its picture's address. */
   async function draw(find: Find, packet: ArrayBuffer, signal: AbortSignal): Promise<string> {
@@ -90,6 +104,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       const at = stage(), on = canvas();
       signal.throwIfAborted();
       if (!at || !on) throw Error("The stage is gone");
+      at.setFigure(false);
       square(at, on);
       at.submitStudio(toFamily(find.params), new Uint8Array(packet));
       at.frame();
@@ -145,7 +160,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     });
     signal.throwIfAborted();
     if (grown === SLOW) {
-      later.push(wanted);
+      if (prefetch) later.push(wanted);
       haste = Math.min(PATIENCE, haste * SLOWER);
       return spent();
     }
@@ -189,12 +204,13 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     const renew = () => {
       hand.dispose();
       hand = worker();
-      if (wanting()) hand.warm();
+      if (prefetch && wanting()) hand.warm();
     };
     while (!signal.aborted && failed < GIVE_UP && wanting()) {
       const next = take();
       if (!next) break;
       const { wanted, again } = next;
+      const current = hand;
       let bell: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => { bell = setTimeout(() => reject(Error("late")), again ? PATIENCE * LONGER : PATIENCE); });
       try {
@@ -213,6 +229,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
         if (missing(wanted, "It takes too long to grow here.")) continue;
         if (++failed === GIVE_UP) tell();
       } finally {
+        // A successful glimpse can still fail the sheet's selection.
+        if (!prefetch && hand === current && !signal.aborted) renew();
         clearTimeout(bell);
         if (kept === wanted) kept = null;
       }
@@ -248,7 +266,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
 
   const opened = shown;
   void source.soon?.().then(tiles => {
-    if (shown !== opened) return;
+    photographs = photographs.concat(tiles);
+    if (shown !== opened) return tell();
     const early = tiles.slice(0, shown.size - Math.max(shown.tiles.length, shown.taken.length));
     shown.tiles.push(...early);
     shown.taken.push(...early.flatMap(tile => tile.glance ?? []));
@@ -274,7 +293,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       // Trees still growing for the sheet that goes are let go with it.
       if (shown.tiles.length < shown.size) pause();
       shown.tiles.forEach(forget);
-      shown = coming;
+      const prepared = source.prepared?.slice(number * SHEET, (number + 1) * SHEET);
+      shown = prepared?.length === SHEET ? { ...blank(SHEET), tiles: prepared } : coming;
       coming = blank(SHEET);
       number++;
       passed = 0;
@@ -282,7 +302,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       if (kept && hands === 1 && wanting() === shown) pause();
       growing.forEach(hurry);
       // A sheet that was grown out of sight can still choose what it leads with.
-      if (shown.tiles.length === SHEET) LARGE.forEach((place, i) => {
+      if (shown.taken.length === SHEET && shown.tiles.length === SHEET) LARGE.forEach((place, i) => {
         const best = lead(shown.tiles.map(tile => tile.glance!), LARGE.slice(0, i));
         [shown.tiles[place], shown.tiles[best]] = [shown.tiles[best], shown.tiles[place]];
       });

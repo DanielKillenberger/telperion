@@ -3,6 +3,8 @@
 // packages/render/rust-stage.ts, and refuses a tree of the age in __mockRefusedAge.
 export const MOCK_STAGE_ESM = `
 export async function createStage(canvas, options) {
+  if (window.__holdStage) await new Promise(release => { window.__startStage = release; });
+  window.__failStage = options?.onError;
   window.__mockPokeStarted = options?.poke?.started ?? null;
   const ctx = canvas.getContext('2d');
   const drawBackdrop = (label) => {
@@ -32,6 +34,10 @@ export async function createStage(canvas, options) {
     setTree: show,
     expect() {},
     submitStudio: show,
+    setFigure() {},
+    setEnvironmentPreview(preview) { window.__mockEnvironment = preview; },
+    setTool() {},
+    aim() {},
     shown() { return Promise.resolve(); },
     setPair() {
       const s = { foliageInstances: 28400, floretInstances: 0, bounds: { min: [-3, 0, -3], max: [3, 12, 3] } };
@@ -73,13 +79,13 @@ export async function createStage(canvas, options) {
       };
     },
     frame() {},
-    orbit() { return null; },
-    look() {},
+    orbit() { return window.__cachedOrbit ?? null; },
+    look(value) { window.__restoredOrbit = value; },
     frameIfWaiting() {},
     waiting() { return false; },
     frameNext() {},
     setFree() {},
-    capture() { return Promise.reject(new Error('capture-unavailable')); },
+    capture(read) { return window.__allowPictures ? Promise.resolve(read(canvas)) : Promise.reject(new Error('capture-unavailable')); },
     stats() { return { drawCalls: 4, triangles: 12000, woodCounted: false, instances: 28400 }; },
     timing() { return Promise.resolve({}); },
     dispose() {},

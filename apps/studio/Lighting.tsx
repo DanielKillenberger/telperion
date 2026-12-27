@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import type { FrameStats, SceneRow, TimingReport } from "@telperion/render";
 import { SceneColorPicker } from "./ColorPicker";
 import { groupSceneKeys } from "./color";
+import { clearing } from "./explore/picture";
 import { NumberBox } from "./dials";
 import { describeTiming } from "@telperion/render/timing";
 
@@ -10,7 +11,7 @@ let sessionBaseline: SceneRow | null = null;
 const sessionHdrIds = new Set<string>();
 
 export interface LightingRig {
-  readonly id: "daylight" | "overcast" | "backlight" | "low-sun";
+  readonly id: "daylight" | "overcast" | "backlight" | "low-sun" | "dusk";
   readonly label: string;
   readonly hint: string;
   readonly swatch: string;
@@ -110,6 +111,7 @@ export const LIGHTING_RIGS: readonly LightingRig[] = [
       volumetricAnisotropy: 0.72,
     },
   },
+  { id: "dusk", label: "Dusk", hint: "The clearing at sunset", swatch: "#49727b", patch: clearing },
 ];
 
 export function matchesLightingRig(scene: SceneRow | null, rig: LightingRig): boolean {

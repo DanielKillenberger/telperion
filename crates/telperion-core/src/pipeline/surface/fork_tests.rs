@@ -482,4 +482,6 @@ fn the_trunks_girth_eases_into_the_stem_over_the_forks_diameter() {
 }
 
 #[cfg(test)]
+mod feet;
+#[cfg(test)]
 mod parenchyma;

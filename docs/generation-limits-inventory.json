@@ -6834,7 +6834,7 @@
     "reason": "Exact O(1) dormancy fast-path when a tree has no cambial storage parenchyma swell."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "path": "crates/telperion-core/src/pipeline/surface/joints.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Conservative upper-bound factor on fork_swell radius expansion for parent-smoothing eligibility."

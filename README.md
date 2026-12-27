@@ -139,15 +139,15 @@ The page stands still for a few seconds while the models grow. A game grows them
 
 ## Add yours, explore with me
 
-The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) and it shows you a sheet of trees nobody has named. Ask for twelve others as often as you like: they grow on your own machine, and you can ask for trees in blossom, umbrellas, red and gold ones or small ones only. Open one and go on from it. **More like this** takes small steps around it, and you may keep its crown, leaves, bark or flowers while the rest changes. **Further out** goes on in one direction, past the species we know, for as long as what grows is a tree. **Ages and siblings** shows it at six ages, and six more of its kind from other seeds, side by side. When you like one, choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. Your tree is then free for anyone to use, for anything and without naming you. **Keep it** holds one on your device without publishing it.
+The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) to explore known species alongside trees nobody has named. Ask for twelve others as often as you like. A phone shows two more sheets of prepared pictures before growing new trees on your device. You can ask for trees in blossom, umbrellas, red and gold ones or small ones only. Open one and go on from it. **More like this** takes small steps around it, and you may keep its crown, leaves, bark or flowers while the rest changes. **Further out** goes on in one direction, past the species we know, for as long as what grows is a tree. **Ages and siblings** shows it at six ages, and six more of its kind from other seeds, side by side. When you like an unnamed one, open **Tree actions** and choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. Your tree is then free for anyone to use, for anything and without naming you. **Keep it** holds one on your device without publishing it.
 
-Prefer a tree you know? **Known trees** opens the species. Change one there, by hand or with your own AI, and choose **Add to library** for a species you made.
+Prefer a tree you know? Use **Known species** in Explore and search by name. Open **Shape this tree** to change one by hand or with your own AI, then choose **Add to library** under **Tree actions** for a species you made.
 
 Some trees cannot be grown yet. If something stops yours, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new?template=1-tree.yml). It asks for one reason: there is no setting for it, a setting does the wrong thing, or a setting stops too early. We test it and answer you there. If you only miss a tree and do not know what stops it, [tell us which one](https://github.com/DanielKillenberger/telperion/issues/new?template=3-idea.yml). What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
 
 ## What the trees can do
 
-In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Golden Hour and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
+In Tree Studio, choose **Backlight** or **Low sun** and look toward the sun through the crown. Under **Scene → Volumetric sunlight**, adjust fog density, height and forward scattering. Daylight and Overcast skip the volume pass. In Landscape, compare Warm sun and Morning Mist with Clear Noon. Both views spread bright highlights through four levels of bloom before tone mapping.
 
 At major forks, the branch flares along the trunk and picks up its surface normal. The skirt below the limb starts with the parent's bark and blends into the limb's own bark, and the trunk's cambial ridges carry on into the bough. In Tree Studio, switch to clay to see the collar without bark shading.
 
@@ -177,7 +177,7 @@ Water-storing trees use `/traits/wood/storageParenchyma` to swell the bole and r
 
 [Try Tree Studio and Valley Landscape](https://telperion.killenberger.com) in a WebGPU browser. Studio grows the tree in a Web Worker, so the page keeps drawing while the tree grows. Step one year either way beside **Age** or choose **Grow from here** and pause on a later year. **Grow In** replays from year 1. **Play Year** shows the seasons. Age, seed and parameter edits keep your camera in place until you choose **Reframe** or open another species.
 
-On a phone the tree fills the screen. One bar at the bottom holds the age and opens **Grow**, **Light**, **Motion**, **View** or **Edit**, one at a time, and the tree moves into the space each one leaves. **Hide** clears everything but the button that brings it back.
+On a phone the tree fills the screen. One bar at the bottom holds the age and opens **Grow**, **Light**, **Wind**, **View** or **Shape this tree**, one at a time, and the tree moves into the space each one leaves. **Hide controls** clears everything but the button that brings it back.
 
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and the crown’s groups of leaves violet, pink and red, the widest last. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
@@ -382,7 +382,6 @@ The root package builds the generator from `crates/telperion-core/`, `crates/tel
 | Tree Studio | `apps/studio/` | `/`, and `/tree/<species>` for a known tree |
 | What Telperion is | `apps/about/` | `/about` |
 | Valley Landscape | `apps/landscape/` | `/landscape.html` |
-| Grove | `apps/grove/` | `/grove.html` |
 | Field probe | `apps/field-probe/` | `/field-probe.html` |
 
 Install Rust through rustup, then:
@@ -413,7 +412,7 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 
 - `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
-- `npm run site:build` writes Tree Studio, Valley Landscape, Grove and the About page to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
+- `npm run site:build` writes Tree Studio, Valley Landscape, Gift, Use it and About to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
 - [Deploy the public library](https://github.com/DanielKillenberger/telperion/blob/master/docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
 
 Flowering families can emit light through the numeric rows under `/supernatural/light`.

@@ -93,31 +93,69 @@ pub(super) use packed::{read_array, write_array};
 const MAGIC: &[u8; 4] = b"TMW1";
 const VERSION: u32 = 13;
 
-pub(super) struct Writer {
+/// Takes a packet's bytes piece by piece, in their order.
+pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
+
+/// The most bytes a writer holds before it hands them on.
+pub(crate) const PIECE: usize = 1 << 20;
+
+/// Writes into `out`, or by way of it to `take`, so that a large tree's
+/// bytes never stand beside the tree.
+pub(super) struct Writer<'a> {
     pub(super) out: Vec<u8>,
+    take: Option<&'a mut Take<'a>>,
 }
 
-impl Writer {
+impl<'a> Writer<'a> {
     pub(super) fn new(capacity: usize) -> Self {
         Self {
             out: Vec::with_capacity(capacity),
+            take: None,
+        }
+    }
+
+    fn to(take: &'a mut Take<'a>) -> Self {
+        Self {
+            take: Some(take),
+            ..Self::new(PIECE)
+        }
+    }
+
+    fn put(&mut self, bytes: &[u8]) {
+        if self.take.is_some() && self.out.len() + bytes.len() > PIECE {
+            self.hand_on();
+            for piece in bytes.chunks(PIECE) {
+                self.out.extend_from_slice(piece);
+                if self.out.len() == PIECE {
+                    self.hand_on();
+                }
+            }
+            return;
+        }
+        self.out.extend_from_slice(bytes);
+    }
+
+    fn hand_on(&mut self) {
+        if let Some(take) = &mut self.take {
+            take(&self.out);
+            self.out.clear();
         }
     }
 
     pub(super) fn u8(&mut self, v: u8) {
-        self.out.push(v);
+        self.put(&[v]);
     }
 
     pub(super) fn u32(&mut self, v: u32) {
-        self.out.extend_from_slice(&v.to_le_bytes());
+        self.put(&v.to_le_bytes());
     }
 
     pub(super) fn f32(&mut self, v: f32) {
-        self.out.extend_from_slice(&v.to_le_bytes());
+        self.put(&v.to_le_bytes());
     }
 
     pub(super) fn f64(&mut self, v: f64) {
-        self.out.extend_from_slice(&v.to_le_bytes());
+        self.put(&v.to_le_bytes());
     }
 
     pub(super) fn vec3(&mut self, v: Vec3) {
@@ -347,7 +385,7 @@ fn write_instances(w: &mut Writer, f: &Foliage) -> Result<()> {
         w.u32(leaf[2]);
     }
     w.len(inst.sky_visibility.len())?;
-    w.out.extend_from_slice(&inst.sky_visibility);
+    w.put(&inst.sky_visibility);
     Ok(())
 }
 
@@ -472,28 +510,36 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
 /// Encodes a drawn `TreeMesh` (curve + foliage + optional organ + bounds + motion)
 /// into a compact little-endian byte buffer for worker hand-off.
 pub(crate) fn encode_tree_mesh(mesh: &TreeMesh) -> Result<Vec<u8>> {
-    let mut w = Writer::new(tree_mesh_bytes(mesh));
+    let mut w = Writer::new(tree_mesh_bytes(mesh)?);
     write_tree_mesh(&mut w, mesh)?;
     Ok(w.out)
 }
 
-/// About how many bytes `write_tree_mesh` writes.
-fn tree_mesh_bytes(mesh: &TreeMesh) -> usize {
-    256 + mesh.curve.points.len() * 92
-        + mesh.curve.runs.len() * 25
-        + mesh.curve.clusters.len() * 132
-        + mesh.foliage.instances.leaves.len() * 13
+/// `encode_tree_mesh`'s bytes, handed to `take` in pieces.
+pub(crate) fn stream_tree_mesh(mesh: &TreeMesh, take: &mut Take<'_>) -> Result<()> {
+    let mut w = Writer::to(take);
+    write_tree_mesh(&mut w, mesh)?;
+    w.hand_on();
+    Ok(())
+}
+
+/// How many bytes `write_tree_mesh` writes, counted by writing them nowhere.
+/// A buffer a few bytes short of its tree doubles.
+pub(crate) fn tree_mesh_bytes(mesh: &TreeMesh) -> Result<usize> {
+    let mut bytes = 0;
+    stream_tree_mesh(mesh, &mut |piece| bytes += piece.len())?;
+    Ok(bytes)
 }
 
 fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
-    w.out.extend_from_slice(MAGIC);
+    w.put(MAGIC);
     w.u32(VERSION);
     // The atlas descriptor comes ahead, for a reader that wants no more.
     let blade = anatomy(&mesh.foliage.element)?;
     for value in blade.span.into_iter().chain(blade.outline) {
         w.f32(value);
     }
-    w.out.extend_from_slice(&blade.geometry.to_le_bytes());
+    w.put(&blade.geometry.to_le_bytes());
 
     w.bounds(mesh.bounds);
     let m = mesh.motion;
@@ -606,7 +652,7 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
             }
             w.u8(if data.is_empty() { 1 } else { 2 });
             write_foliage(w, organ)?;
-            w.out.extend_from_slice(bytemuck::cast_slice(data));
+            w.put(bytemuck::cast_slice(data));
         }
         None => w.u8(0),
     }
