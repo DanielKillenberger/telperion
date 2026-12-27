@@ -101,6 +101,12 @@ impl WebForestRenderer {
         Ok(index as u32)
     }
 
+    /// The leaves tree `tree_id`'s whole crown bears.
+    #[wasm_bindgen(js_name = leafCount)]
+    pub fn leaf_count(&self, tree_id: u32) -> std::result::Result<u32, JsValue> {
+        Ok(self.borrow()?.forest.leaf_count(tree_id as usize))
+    }
+
     /// Puts the next packed year of tree `tree_id` in its place, where it
     /// stands and dressed as it was. A tree `needsHeroRefresh` names stays
     /// near where `stageHero` said its detail is ready.

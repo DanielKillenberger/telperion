@@ -20,11 +20,14 @@ The host asked for this when the first-visit browser freeze was fixed. That fix 
 ## Boundaries
 
 - No change to the growth or to the look of a tree.
-- The home page and the Landscape are not touched.
+- The code of the home page and of the Landscape is not touched. Their trees come through the one worker path, so the repair of its lost leaf data (Decision Context) reaches their leaves too.
 
 ## Decision Context
 
-- The builder of the freeze fix found and measured this and proposed the workers as the remedy. That they fit the Grove unchanged is not checked yet.
+- The builder of the freeze fix found and measured this and proposed the workers as the remedy. They do not fit unchanged: three small changes to the renderer were needed, below.
+- A tree sent by a worker lost its leaf's cross sections on the way, so the renderer guessed where some corners of a leaf go as it changes shape (up to 6.2 cm off on the oak), and the near oak of the close-up was another picture. The worker format now carries them, at 92 to 204 bytes a leaf shape. This changes the leaves of the home page's, the Landscape's and the Studio's streamed trees to those of a tree grown on the page. The repair stays in: one worker path, and it makes the leaves right everywhere (host, 27 Dec 2026).
+- A streamed tree whose detail is ready was drawn near from 0.55 of the near height, which is meant to begin a glide. Where the page glides nothing, as the Grove does, it now waits for the near height, as a tree grown on the page does.
+- The Grove shows how many leaves its trees bear, which the page used to read from the tree it grew; the forest now tells it of a packed one.
 
 ## Open Questions
 

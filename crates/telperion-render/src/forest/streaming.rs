@@ -220,6 +220,10 @@ mod tests {
     use super::*;
     use crate::{
         device::{Gpu, RenderError},
+        forest::{
+            hero_pool::HeroMesh,
+            wire::{encode_detail, PacketBytes},
+        },
         STILL_FORMAT,
     };
     use telperion_core::{
@@ -792,6 +796,64 @@ mod tests {
                 .segment_count,
             initial.segment_count
         );
+    }
+
+    /// Where detail does not glide in, a tree a worker packed is the picture
+    /// the same tree grown by the page is: short of the near line, where its
+    /// detail is already resident, and past it.
+    #[test]
+    fn a_packed_tree_is_the_picture_its_recipe_is_far_near_and_leaf_by_leaf() {
+        let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+        family.age = 14.;
+        let mesh = mesh::drawn(&family).unwrap();
+        // From beside the crown, its leaves are on their way between shapes.
+        let beside = Camera {
+            position: Vec3::new(0., 4., 7.),
+            ..CAMERA
+        };
+        let seen = |streamed: bool, near: f64, camera: Camera| {
+            let mut forest = forest()?;
+            let image = |forest: &mut ForestRenderer| {
+                let still = forest.render(&camera, 1024, 576).unwrap();
+                assert!(still.has_subject());
+                still.rgba
+            };
+            forest.policy.forced = None;
+            let id = if streamed {
+                let packed = ForestRenderer::pack_tree(&mesh, false).unwrap();
+                let id = forest.add_packed_tree(&packed, &family, place(3)).unwrap();
+                assert_eq!(forest.leaf_count(id), mesh.foliage.instances.len() as u32);
+                id
+            } else {
+                let id = forest.add_tree_with_recipe(&mesh, family.clone(), place(3));
+                id.unwrap()
+            };
+            image(&mut forest);
+            forest.policy.hero_px = forest.trees[id].norm_px / near;
+            forest.policy.mid_px = forest.policy.hero_px / 3.;
+            if streamed {
+                assert_eq!(forest.wanted_heroes(&camera, (1024, 576)), [id]);
+                let detail = HeroMesh::packed(Arc::new(mesh.clone())).unwrap();
+                let detail = PacketBytes::Here(encode_detail(&detail).unwrap().into());
+                forest.submit_hero_packet(id, detail).unwrap();
+                image(&mut forest);
+                assert!(forest.hero_pool.get(id).is_some());
+            }
+            let picture = image(&mut forest);
+            Some((forest.trees[id].last_tier, picture))
+        };
+        for (near, camera, tier) in [
+            (0.8, CAMERA, ForestTier::Mid),
+            (1.2, CAMERA, ForestTier::Hero),
+            (3.0, beside, ForestTier::Hero),
+        ] {
+            let packed = seen(true, near, camera);
+            let (Some(recipe), Some(packed)) = (seen(false, near, camera), packed) else {
+                return;
+            };
+            assert_eq!((recipe.0, packed.0), (tier, tier), "at {near}");
+            assert!(recipe.1 == packed.1, "another picture at {near}");
+        }
     }
 
     #[test]
