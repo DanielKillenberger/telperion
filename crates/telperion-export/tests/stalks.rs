@@ -273,14 +273,15 @@ fn off(at: Vec3, point: Vec3, wide: f64, ground: f64) -> f64 {
     off.length()
 }
 
+type Pieces = Peekable<IntoIter<Piece>>;
+
 /// How near the file stands to Studio, in metres: what is left of the 32-bit
 /// numbers either rounds to.
 const NEAR: f64 = 5e-6;
 
 /// Every exported piece against Studio's points, all matched: how many axes,
-/// flowers and points on the ground there are, and how far off the worst
-/// piece stands.
-fn against_studio(family: &Family, name: &str, program: &Path) -> (usize, usize, usize, f64) {
+/// flowers and points on the ground there are, or what is wrong.
+fn against_studio(family: &Family, program: &Path) -> Result<(usize, usize, usize), String> {
     let g = exported(family, false);
     let organs = mesh::drawn(family).unwrap().organ.unwrap().instances;
     let mut stems = whole(&g, "flower.stalk").into_iter().peekable();
@@ -291,27 +292,32 @@ fn against_studio(family: &Family, name: &str, program: &Path) -> (usize, usize,
         let far = |piece: &Piece, a: Vec3, b: Vec3| {
             off(piece.from, a, widest, ground).max(off(piece.to, b, widest, ground))
         };
-        let mut hold =
-            |pieces: &mut Peekable<IntoIter<Piece>>, a: (Vec3, f64), b: (Vec3, f64), wide: f64| {
-                let flat = a.0.y.min(b.0.y) - ground <= widest;
-                // The file leaves out a piece of no length. One it lays whole
-                // where Studio flattens it on the ground is longer or shorter
-                // than Studio's by up to its width, so there it may be either.
-                let least = 2e-6 + if flat { widest } else { 0. };
-                let piece = match (b.0 - a.0).length() > least {
-                    true => pieces.next().expect("a piece for each of Studio's"),
-                    false => match pieces.next_if(|piece| far(piece, a.0, b.0) < NEAR) {
-                        Some(piece) => piece,
-                        None => return,
-                    },
-                };
-                worst = worst.max(far(&piece, a.0, b.0));
-                assert!(
-                    flat || (piece.wide - wide).abs() < 2e-6,
-                    "{name}: {} m wide, not {wide}",
-                    piece.wide
-                );
+        let mut hold = |pieces: &mut Pieces,
+                        a: (Vec3, f64),
+                        b: (Vec3, f64),
+                        wide: f64|
+         -> Result<(), String> {
+            let flat = a.0.y.min(b.0.y) - ground <= widest;
+            // The file leaves out a piece of no length. Studio flattens
+            // one on the ground, which changes its height and no more, so
+            // there a piece that only stands may be in the file or not.
+            let mut apart = b.0 - a.0;
+            if flat {
+                apart.y = (apart.y.abs() - widest).max(0.);
+            }
+            let piece = match apart.length() > 2e-6 {
+                true => pieces.next().ok_or("a piece of Studio's is missing")?,
+                false => match pieces.next_if(|piece| far(piece, a.0, b.0) < NEAR) {
+                    Some(piece) => piece,
+                    None => return Ok(()),
+                },
             };
+            worst = worst.max(far(&piece, a.0, b.0));
+            match flat || (piece.wide - wide).abs() < 2e-6 {
+                true => Ok(()),
+                false => Err(format!("{} m wide, not {wide}", piece.wide)),
+            }
+        };
         let stalk = if rachis { &line[..] } else { &line[..5] };
         // A stalk no fruit bends is one straight piece.
         let stalk = match rachis || bent {
@@ -320,7 +326,7 @@ fn against_studio(family: &Family, name: &str, program: &Path) -> (usize, usize,
         };
         for pair in stalk.windows(2) {
             let wide = 0.5 * (pair[0].1 + pair[1].1);
-            hold(&mut stems, pair[0], pair[1], wide);
+            hold(&mut stems, pair[0], pair[1], wide)?;
         }
         if rachis {
             axes += usize::from((stalk[8].0 - stalk[0].0).length() > 1e-6);
@@ -330,14 +336,16 @@ fn against_studio(family: &Family, name: &str, program: &Path) -> (usize, usize,
                 .count();
         } else {
             flowers += 1;
-            hold(&mut cups, line[4], line[5], line[4].1);
+            hold(&mut cups, line[4], line[5], line[4].1)?;
         }
     }
-    assert!(
-        stems.next().is_none() && cups.next().is_none(),
-        "{name}: a stalk Studio does not draw"
-    );
-    (axes, flowers, low, worst)
+    if stems.next().is_some() || cups.next().is_some() {
+        return Err("a stalk Studio does not draw".into());
+    }
+    match worst < NEAR {
+        true => Ok((axes, flowers, low)),
+        false => Err(format!("{worst} m off")),
+    }
 }
 
 #[test]
@@ -353,19 +361,31 @@ fn stalks_stand_where_studio_lays_them() {
     ];
     for seed in SEEDS {
         for (kind, family) in kinds {
-            let family = family(seed);
-            let seen = against_studio(&family, &format!("{kind} {seed}"), &program);
-            if seen.3 >= NEAR {
-                missed.push(format!("{kind} {seed}: {} m", seen.3));
+            match against_studio(&family(seed), &program) {
+                Ok(seen) if seen.1 > 500 => (axes, low) = (axes + seen.0, low + seen.2),
+                Ok(seen) => missed.push(format!("{kind} {seed}: {} flowers", seen.1)),
+                Err(wrong) => missed.push(format!("{kind} {seed}: {wrong}")),
             }
-            assert!(seen.1 > 500, "{kind} {seed}: {} flowers", seen.1);
-            axes += seen.0;
-            low += seen.2;
         }
     }
     assert!(missed.is_empty(), "off Studio's: {missed:?}");
     assert!(axes > 1000, "{axes} axes");
     assert!(low > 100, "{low} points on the ground");
+}
+
+/// How far off its axis a foot may stand in a cluster on the ground, metres.
+const LYING: f64 = 3e-3;
+
+/// Whether the cluster of the stalk at `foot` lies on the ground: one of its
+/// stalks ends no higher over it than a petal is long.
+fn lies(stalks: &[Piece], seats: &[Vec3], foot: Vec3, petal: f64) -> bool {
+    let seat = |at: Vec3| {
+        let far = |s: &&Vec3| (**s - at).length();
+        seats.iter().min_by(|a, b| far(a).total_cmp(&far(b)))
+    };
+    let own = seat(foot);
+    let mut low = stalks.iter().filter(|o| o.to.y < petal);
+    low.any(|o| seat(o.from) == own)
 }
 
 /// Every stalk's foot stands at its cluster's seat or on another stalk or the
@@ -381,8 +401,7 @@ fn every_foot_stands_on_what_bears_it() {
         ] {
             let g = exported(&family, skin);
             let half = 0.5 * family.bloom.pedicel_width;
-            let bloom = &family.bloom;
-            let reach = bloom.rachis + bloom.pedicel + bloom.petal_length;
+            let petal = family.bloom.petal_length;
             let organs = mesh::drawn(&family).unwrap().organ.unwrap().instances;
             let axes = (0..organs.len()).filter(|&i| withered(organs.leaves[i]));
             let mut seats: Vec<Vec3> = axes.map(|i| organs.position(i)).collect();
@@ -392,7 +411,10 @@ fn every_foot_stands_on_what_bears_it() {
             let cups = placed(&g, "flower.cup");
             for (joint, stems) in placed(&g, "flower.stalk") {
                 // A stalk shorter than its cup is a cup alone.
-                let stalks = [stems, cups[&joint].clone()].concat();
+                let mut stalks = [stems, cups[&joint].clone()].concat();
+                stalks.sort_by(|a, b| a.from.x.total_cmp(&b.from.x));
+                let long = stalks.iter().map(|o| (o.to - o.from).length());
+                let long = long.fold(0., f64::max) + LYING;
                 for (i, stalk) in stalks.iter().enumerate() {
                     let foot = stalk.from;
                     if let Some(k) = seats.iter().position(|s| (*s - foot).length() < half) {
@@ -412,18 +434,19 @@ fn every_foot_stands_on_what_bears_it() {
                             false => (o.from + line * t.min(1.) - foot).length(),
                         }
                     };
-                    let near = stalks
-                        .iter()
-                        .enumerate()
+                    // What bears it starts no farther off than it is long.
+                    let first = stalks.partition_point(|o| o.from.x < foot.x - long);
+                    let end = stalks.partition_point(|o| o.from.x <= foot.x + long);
+                    let near = (first..end)
+                        .map(|k| (k, &stalks[k]))
                         .map(off)
                         .fold(f64::INFINITY, f64::min);
                     // A cluster that would cross the ground is turned onto it,
                     // its axis not (`bloom/ground.rs`), so in Studio too its
                     // feet may stand a little off the axis.
-                    let seat = |s: &&Vec3| (**s - foot).length();
-                    let seat = seats.iter().min_by(|a, b| seat(a).total_cmp(&seat(b)));
-                    let low = seat.is_some_and(|s| s.y < reach);
-                    assert!(near < if low { 3e-3 } else { half }, "a foot {near} m off");
+                    let lying = near >= half && lies(&stalks, &seats, foot, petal);
+                    let most = if lying { LYING } else { half };
+                    assert!(near < most, "a foot {near} m off");
                     borne += 1;
                 }
             }
