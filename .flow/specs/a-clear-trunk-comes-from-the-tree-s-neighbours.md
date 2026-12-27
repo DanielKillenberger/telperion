@@ -131,3 +131,14 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 **Saved trees.** An old pair becomes the closeness `bare² × (0.45 + 0.05 × strength)`, fitted to bare trunk, crown width and trunk thickness alike. It gives the cherry, pine, Laurelin and Telperion of today what was chosen for them by eye. Fitted to bare trunk alone, crowns shrank to about two thirds of their width; with bare trunk counting twice, a saved cherry's crown still fell from 3.6 to 2.2 m.
 
 **Forks.** The old rule also raised the height at which an axis may fork. That term went with it. Over 20 seeds the cherry forks in 17 instead of 16, at 3.0 m instead of 4.5 m in the median, which is right for a planted one; the beech in 9 instead of 14; willow, oak and the ordinary tree hardly change; pine and birch do not fork.
+
+**Checks that rested on one tree (27 Dec 2026).** Each tree changed, so checks of a single seed turned red or green by chance. They were counted over seeds, on this branch and on the limb law alone without this change. The limit of every check is as it was.
+
+| Check | Without this change | With it | What was done |
+|---|---|---|---|
+| Rosemary 0.95 to 1.2 m tall | 21 of 24 | 20 of 24 | chance; held at 18 of 24 |
+| Root crests and forks reach beyond the flare, seven species | 42 of 56 | 41 of 56 | chance; held at 36 of 56, so a rate as before turns red one time in twenty |
+| River birch has a stem from the foot | 16 of 16 | not all: seed 10 had none | a real effect: the test tree inherited the silver birch's neighbours. A clump stands in the open now, as the hazel and olive of the same test do; 16 of 16 |
+| Acacia crowns flatten step by step | one tree | mean of eight | two steps of one tree tied |
+| Buttress ribs of an old oak | read at 5 mm | at 5 mm or a hundredth of the trunk's radius | the thicker trunk needed a finer ring than the mesh has |
+| Pine twigs without shoots turn 3° under a stroke | 12 of 12 trees; no twig of 205 | 7 of 12; 8 twigs of 283 turn 1.8 to 2.9° | open. All eight are about 30 cm long, the shortest the check looks at, and the pine has twice as many of these now, in the open as in a wood |
