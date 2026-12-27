@@ -269,6 +269,22 @@ it("holds back standing trees asked for together until they fit", async () => {
   await expect(asked[2]).rejects.toThrow("Valley reset");
 });
 
+it("asks for a standing tree's mesh before the tree grows on or leaves", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  for (const id of [0, 1, 2]) void pool.growPacked(id, "{}");
+  for (let i = 0; i < 6; i++) workers[0].finish(i);
+  for (const id of [0, 1, 2]) void pool.refineNow(id);
+  const asked = () => workers[0].messages.slice(6).map(m => m.type !== "clear" && m.type !== "floor" && [m.type, m.specId]);
+  expect(pool.admits(0)).toBe(false);
+  void pool.stepTree(1, "", 9);
+  void pool.release(2);
+  for (let i = 6; i < 10; i++) workers[0].finish(i);
+  expect(asked()).toEqual([["refine", 0], ["refine", 1], ["refine", 2], ["step", 1]]);
+  expect(workers[0].messages[7]).toMatchObject({ again: { years: [{ targetAge: 0xffff_ffff }] } });
+  expect(workers[0].messages[8]).toMatchObject({ again: { familyJson: "{}" } });
+});
+
 it("counts a worker among those growing trees again once the forest's last tree left it", async () => {
   vi.stubGlobal("Worker", TestWorker);
   const pool = new LandscapeWorkerPool(1);

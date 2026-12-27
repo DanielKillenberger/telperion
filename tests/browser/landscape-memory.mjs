@@ -90,6 +90,8 @@ try {
   await page.waitForFunction(() => document.querySelector('.ls-error-body') || window.__landscapeBench?.frames.length > 10
     || performance.getEntriesByName('valley-mature').length, null, { timeout: 600_000 });
   watching = false; // what follows is not growth
+  const landed = Date.now() + 1000 * TOUR;
+  const touring = +TOUR ? highest(() => Date.now() < landed) : undefined;
   const stopped = await page.locator('.ls-error-body').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
   if (GROW) out.lastTreeMs = await page.evaluate(() => Math.round(performance.getEntriesByName('valley-mature')[0].startTime));
@@ -105,8 +107,7 @@ try {
     out.nearWorkerWasm = await Promise.all(near.map(worker => worker.evaluate(`(${wasm})()`).then(({ bytes }) => mib(bytes), () => 'ended')));
   }
   out.peakWhileGrowing = await watched;
-  const landed = Date.now() + 1000 * TOUR;
-  if (+TOUR) out.peakOnTour = await highest(() => Date.now() < landed);
+  out.peakOnTour = await touring;
   await page.keyboard.press('Space'); // the tour stops
   await page.waitForTimeout(10_000);
   const cdp = await page.context().newCDPSession(page);

@@ -1,6 +1,6 @@
 # A growing tree needs a fraction of today's memory: result so far
 
-27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to about 3.3 GB. The base was read once a second, the new build every 300 ms, so the gain is if anything larger. The 1.5 GB bar is not reached, and 2 s after the last tree it is met only by luck (R5).
+27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to about 3.3 GB. The base was read once a second, the new build every 300 ms, so the gain is if anything larger; both are read alike on the desk (R8). The 1.5 GB bar is not reached, and 2 s after the last tree it is met only by luck (R5).
 
 ## R1: what the growing valley holds
 
@@ -63,10 +63,10 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 | run, in order | highest while planting | 2 s after the last tree | last tree, s |
 |---|---|---|---|
 | cuts 1 to 3 | 3,873 | 2,034 | 205 |
-| all cuts | 3,720 | 2,469 | 187 |
-| all cuts | 3,939 | 1,037 | 187 |
+| cuts 1 to 4 | 3,720 | 2,469 | 187 |
+| cuts 1 to 4 | 3,939 | 1,037 | 187 |
 | base | 7,832 | 817 | 168 |
-| all cuts | 3,846 | 995 | 171 |
+| cuts 1 to 4 | 3,846 | 995 | 171 |
 | base | 7,754 | 1,369 | 178 |
 
 - The last three ran in turn: 171 s stands between the base's 168 and 178. The first three ran earlier and slower, with no base beside them.

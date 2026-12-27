@@ -205,6 +205,15 @@ export class LandscapeWorkerPool {
     };
   }
 
+  /** Tree `specId` moves on: a mesh of it as it stands is asked for first,
+   * whether it fits or not. */
+  private hurry(specId: number): void {
+    for (let i = 0; i < this.turns.length;) {
+      if (this.turns[i].specId === specId) this.turns.splice(i, 1)[0].go();
+      else i++;
+    }
+  }
+
   /** Grows tree `specId` to `targetAge` under its neighbours' crowns. */
   async stepTree(
     specId: number,
@@ -215,6 +224,7 @@ export class LandscapeWorkerPool {
     const known = this.trees.get(specId);
     const tree = known ?? { family: familyJson, years: [], standing: false, packed: 0 };
     this.trees.set(specId, tree);
+    this.hurry(specId);
     const again = this.again(specId);
     tree.standing = false;
     tree.years.push([targetAge, neighborhood]);
@@ -278,6 +288,7 @@ export class LandscapeWorkerPool {
   /** Lets go of all the worker holds of tree `specId`, which left the
    * forest. Work queued for it before still runs. */
   async release(specId: number): Promise<void> {
+    this.hurry(specId);
     const held = this.trees.get(specId)?.standing === false;
     this.trees.delete(specId);
     if (held) await this.request<"released">({ type: "release", specId });
