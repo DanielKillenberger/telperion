@@ -119,6 +119,29 @@ struct Subject {
     tree: TreeMesh,
 }
 
+/// A forest without a tree, and one with every leaf and twig of it.
+struct Whole {
+    bare: ForestRenderer,
+    tree: ForestRenderer,
+}
+
+impl Whole {
+    fn views(&mut self, tall: f64, distance: f64, screen: ([u32; 2], f64)) -> [Seen; 2] {
+        let bare = drawn_on(&mut self.bare, tall, distance, screen);
+        NEARER.set(1e4);
+        let whole = drawn_on(&mut self.tree, tall, distance, screen);
+        NEARER.set(1.0);
+        [bare, whole]
+    }
+
+    /// The view without the tree, and what the tree hides of it.
+    fn bounds(&mut self, tall: f64, distance: f64, screen: ([u32; 2], f64)) -> (Seen, Shown) {
+        let [bare, whole] = self.views(tall, distance, screen);
+        let full = Shown::of(&bare, &whole);
+        (bare, full)
+    }
+}
+
 /// The tree as it truly looks in a square window round the view's middle.
 struct CloseUp {
     side: u32,
@@ -161,35 +184,30 @@ impl Subject {
     }
 
     fn bounds_on(&self, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> (Seen, Shown) {
-        let [bare, whole] = self.views(scene, distance, screen);
-        let full = Shown::of(&bare, &whole);
-        (bare, full)
+        self.whole(scene).bounds(self.tall(), distance, screen)
     }
 
     /// The view without the tree and with every leaf and twig of it.
     fn views(&self, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> [Seen; 2] {
-        let bare = self.near(900.0, scene, distance, screen);
-        NEARER.set(1e4);
-        OWN_ALONE.set(true);
-        let whole = self.near(0.0, scene, distance, screen);
-        OWN_ALONE.set(false);
-        NEARER.set(1.0);
-        [bare, whole]
+        self.whole(scene).views(self.tall(), distance, screen)
     }
 
     /// The view without the tree, which stands far behind the eye.
     fn bare(&self, scene: SceneRow, distance: f64) -> Seen {
-        self.near(900.0, scene, distance, (SCREEN, 1.0))
+        let mut forest = self.stood(900.0, TierPolicy::default(), scene);
+        drawn(&mut forest, self.tall(), distance)
     }
 
-    /// Drawn as a near tree, `away` from where the eye looks.
-    fn near(&self, away: f64, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> Seen {
+    /// The tree as a near one, to be drawn with every leaf and twig.
+    fn whole(&self, scene: SceneRow) -> Whole {
         let every = TierPolicy {
             hero_px: 0.0,
             ..TierPolicy::default()
         };
-        let mut forest = self.stood(away, every, scene);
-        drawn_on(&mut forest, self.tall(), distance, screen)
+        OWN_ALONE.set(true);
+        let [bare, tree] = [900.0, 0.0].map(|away| self.stood(away, every, scene));
+        OWN_ALONE.set(false);
+        Whole { bare, tree }
     }
 
     /// How much sky it hides, as `spread` has it, on a picture so large that
@@ -282,8 +300,9 @@ fn a_far_tree_of_many_is_as_full(
         let scene = under(sun);
         let mut ways = [("near", policy), ("far", alone)]
             .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
+        let mut full = subject.whole(scene);
         for (d, &distance) in distances.iter().enumerate() {
-            let (bare, whole) = subject.bounds(scene, distance);
+            let (bare, whole) = full.bounds(subject.tall(), distance, (SCREEN, 1.0));
             // Near by a full tree's twigs are drawn wider than they are, and
             // from 50 m on it drops them, which leaves it up to a half brighter
             // than it truly is. So a tree unlike it may be like its close-up, or

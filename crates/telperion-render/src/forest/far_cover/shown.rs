@@ -77,7 +77,8 @@ fn sky(empty: &Seen) -> impl Iterator<Item = usize> + '_ {
 pub(super) struct Shown {
     /// How much of the sky it hides, in pixels.
     pub(super) hides: f64,
-    /// How bright it is where it hides nearly all.
+    /// How bright it is where it hides all: a pixel of four samples hides three
+    /// quarters or all, and one brought down from many anything between.
     pub(super) light: f64,
     /// Its mean colour.
     pub(super) colour: [f64; 3],
@@ -90,7 +91,7 @@ impl Shown {
         for i in sky(empty) {
             hides += (1.0 - seen.black[i][1] / empty.black[i][1]).max(0.0);
             let lost = seen.lost(empty, i);
-            if lost > 0.8 {
+            if lost > 0.95 {
                 light += seen.lit[i].iter().sum::<f64>();
                 full += 1;
             }

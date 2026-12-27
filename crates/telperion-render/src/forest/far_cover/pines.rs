@@ -7,8 +7,9 @@ const ONE: RangeInclusive<f64> = 0.95..=1.05;
 fn covers(subject: &Subject) -> Covers {
     let scene = under(SUNS[0]);
     let mut forest = subject.stood(0.0, TierPolicy::default(), scene);
+    let mut full = subject.whole(scene);
     let at = |distance| {
-        let (bare, whole) = subject.bounds(scene, distance);
+        let (bare, whole) = full.bounds(subject.tall(), distance, (SCREEN, 1.0));
         [1.0, COARSER].map(|coarser| {
             forest.coarser = coarser;
             let seen = drawn(&mut forest, subject.tall(), distance);
