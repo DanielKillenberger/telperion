@@ -1,0 +1,67 @@
+---
+id: every-point-of-the-tree-space-builds
+title: "Every point of the tree space builds"
+---
+
+## Goal
+
+The tree space ends only where the machine crashes or the thing is no tree (owner). So every point in it must build. Today a date palm or a beech moved by a hair on one of six rows is refused or keeps pieces of wood of no length, and so are a few trees in a thousand drawn at random.
+
+## Acceptance Criteria
+
+- **R1:** `/canopy/leafletFanSpread`, `/canopy/skirtLength` and `/canopy/leafBaseWidth` on the date palm and `/traits/form/oppositeBranching` on the European beech grow a hair from their edges, with seeds 1 to 12. A test for each, red first (host, 27 Dec 2026).
+- **R2:** `/canopy/rachisLength` on the date palm leaves no piece under 0.02 mm; `/traits/form/caulineFrac` on the Norway spruce likewise if it shares the cause (host, 27 Dec 2026).
+- **R3:** A kept test sets each row a hair beside the values where rules change, found from the code, in under 60 processor seconds. What it cannot find is written here (host, 27 Dec 2026).
+- **R4:** Once, not kept: 3,000 random points of the whole space, one seed each; how many are refused, by cause (host, 27 Dec 2026).
+- **R5:** `[inferred]` The causes R4 finds are mended too where the repair is small, each with a red test.
+- **R6:** `[inferred]` No shipped tree changes by anything that can be seen.
+
+## Boundaries
+
+- No limit is raised, no rings are joined in the surface, and no row's range is clamped (host).
+
+## Decision Context
+
+**One rule for a length on its way to nothing.** Wood shorter or thinner than a tenth of a millimetre (`SLIVER_M`, now in `pipeline.rs`) is not laid. It applied to cuts and buds; it now holds in every place that made slivers:
+
+| Row | Where the short wood came from | Now |
+|---|---|---|
+| `leafletFanSpread`, `skirtLength`, `rachisLength` | a frond's axis has a node at every leaflet, gathered into one point or strung along a frond as good as gone | the axis skips stations closer than that and still ends at its last leaflet |
+| `leafBaseWidth` (and `leafBaseLength`, found beside it) | at any width above 0 the round peg jumped to a flat boot of that width | the outline turns from peg to boot by degree; a base without length or breadth is not hung |
+| `oppositeBranching` | the twin at a joint, and the last piece of a twig, as short as the row says | both are laid from a tenth of a millimetre on |
+| `frondEstablishment` (found by R4) | the soil presses the stem's years together, to micrometres | each year keeps a tenth of a millimetre |
+
+**A second cause, found by R4: wood in the soil.** Wood that dips below the soil is set onto it (fn-301). What stood on edge there has no area, such as the end cap of a shoot, and the mesh counted that as a fault: five shoots ending in the soil were enough to refuse a tree. Those triangles are still left out of the mesh, but no longer counted. The limit stays as it was for everything else.
+
+**`caulineFrac` does not share the cause.** The shipped spruce has the same 5 to 8 short pieces at every value. A limb there starts almost on its bearer's own node, inside that wood. They do no harm and stay.
+
+**Tried and dropped:** no limb at all under a tenth of a millimetre. It changed almost every shipped tree and mended nothing more. Only a shoot that leads its run on is held to it.
+
+**The kept test (R3)** is `tests/every_point_grows.rs`. It reads the pipeline's sources, takes for each row the numbers that stand in the same statement (named constants and sums of two included), and grows five young hosts at each and a hair either side. It takes 49 processor seconds on a busy Mac. On the code before this spec it names all five rows, and with the pine's repair undone it names `leafYears at 2.999997`. It misses:
+
+- a limit on a value the code first gives another name;
+- a limit made of two rows, or of the tree's own size or age;
+- rows asleep on all five hosts, and switches, whole-number rows, rows a species leaves unset, materials, the leaf blade and the supernatural rows;
+- wood that reaches beyond 512 m, where the mesh's 32-bit places are 0.06 mm apart. A date palm with a frond of 1,000 m builds and leaves out 11 triangles.
+
+**Random points (R4).** Every row was drawn evenly over its whole range, except that a range reaching past four times the largest shipped value was cut there, and that a group of rows whose values contradict each other was drawn again. Ages 1 to 40. A second 3,000 were drawn within the shipped trees' values and half their spread beyond.
+
+| 3,000 points each, one seed | Whole space | Near the shipped trees |
+|---|---|---|
+| Refused before | 4 | 5 |
+| of them: wood set onto the soil | 3 | 5 |
+| of them: stem pressed to micrometres (`foliage surface contact projection missed`) | 1 | 0 |
+| Refused now | 0 | 0 |
+
+The slowest tree took 170 s on one thread beside other work, the largest 2.5 GB; none stopped or crashed. More than half of the whole space's points (1,609) are trees of under 100 nodes, so that count says less about large trees than the second does.
+
+**Still open: thickness on its way to nothing.** Twelve of the 3,000 build but leave out 1 to 33 triangles: root tips and tiny twigs under a thousandth of a millimetre thick. The rule above holds for length and for a boot's breadth, not for the thickness of wood. No tree was refused for it, but one with some dozens of such tips could be.
+
+**Shipped trees (R6),** own seed and seeds 1 to 6: eight of twelve are the same byte for byte. The Japanese maple loses 1 to 6 nodes a tree, each on a piece under 0.1 mm; the ordinary tree (seed 1) and Telperion (seed 3) lose one such node on one seed of seven. The foot of the date palm's stem and the leaf bases along its trunk (511 nodes) move by up to 0.022 mm, less with height. No leaf moves on the maple or the palm.
+
+**A boot between peg and lattice.** The date palm was drawn at widths 0, 0.05, 0.1, 0.3, 0.6 and 0.805. The peg gets smaller up to about 0.1 and grows into the boot from there. It never jumps, but it is not steadily larger. A date palm of 5 years changes slightly; from 6 years on it is as before.
+
+## Open Questions
+
+- Should wood thinner than a tenth of a millimetre go as well? It would change root tips on many trees, so it was left (builder).
+- Does the owner want the peg to grow steadily from width 0? That would change what a width under about 0.3 means.

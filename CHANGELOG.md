@@ -15,6 +15,13 @@ The npm package.
 
 - **No more `surface triangles collapsed in float32` there.** A Scots pine with `/traits/wood/leafYears` at 2.9999999, or a spruce on its way to a broadleaf, could fail with it when its wood was built as a mesh or exported. Studio's own picture was never affected. A Japanese maple's wood moves by up to 0.014 mm; every other shipped tree is the same.
 
+**Trees that were refused for `surface triangles collapsed in float32` now build.** You change no code.
+
+- **A parameter a hair from its end no longer fails.** On a date palm this was `leafletFanSpread` just under 1, or `skirtLength` or `leafBaseWidth` just above 0; on a beech `oppositeBranching` just under 1.
+- **A tree whose shoots lie on the ground builds,** and so does a palm whose stem takes 40 years or more to rise. Of 3,000 trees with every parameter drawn at random, 4 were refused before and none is now.
+- **`leafBaseWidth` changes a palm's boots by degree from 0 on.** Just above 0 the round peg used to jump to a thin plate. Saved palms with a width under about 0.3 look slightly different.
+- A Japanese maple loses a few twigs shorter than 0.1 mm and a date palm's leaf bases move by up to 0.02 mm. On some seeds Telperion and the ordinary tree lose one such twig. Every other shipped tree is the same.
+
 **Line of sight is right through small trees and shrubs too.** You change no code.
 
 - **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
