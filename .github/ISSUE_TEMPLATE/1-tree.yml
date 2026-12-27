@@ -64,5 +64,5 @@ body:
     id: details
     attributes:
       label: From Tree Studio
-      description: Tree Studio fills this in. Leave it as it is.
+      description: Tree Studio fills this in. If your AI asked you to paste something here, do that. Otherwise leave it as it is.
       render: text
