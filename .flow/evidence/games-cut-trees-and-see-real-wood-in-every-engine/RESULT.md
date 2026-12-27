@@ -255,6 +255,15 @@ into its Decision Context when the two are joined.
 - 27 Dec 2026, host: the geometry replaces the relief everywhere, from one tool
   function in Rust, once tufts and rim match the accepted pictures; faces get coarser
   steps for distance. The accepted cut branch lands first and the geometry after it.
+  The order of landing was changed the same day, below.
 - 27 Dec 2026, host: in three.js the split runs in the worker, by the limbs that
   really fell, and the swap is spread over frames. If the spruce with one side off
   cannot meet the bar, its figure is told and the rest goes on.
+- 27 Dec 2026, host: the look is frozen as the geometry shows it: tufts, rim, grooves
+  and splinters are accepted. The cut branch and the geometry land as one pull
+  request, so that black faces on thin limbs never reach master. three.js follows as
+  its own pull request on top.
+- 27 Dec 2026, host: fine tool lines under about 0.5 mm high, a saw's strokes and a
+  blade's lines alike, may stay as shader lines in the one shared function that every
+  engine gets. Anything higher is geometry. They are in the pictures frozen above.
+  This widens the earlier exception, which named only the saw's strokes.
