@@ -71,8 +71,8 @@ use chunks::{Layout, Piece};
 pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
 #[cfg(feature = "geometry")]
 pub use curve::{
-    Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, CutShape, Demand, FaceMesh,
-    FaceVertex, Fillet, PackedPoint, Saw, Tessellation, Viewer, CLUSTER, CLUSTER_WORDS,
+    Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, CutShape, Demand, FaceMaker,
+    FaceMesh, FaceVertex, Fillet, PackedPoint, Saw, Tessellation, Viewer, CLUSTER, CLUSTER_WORDS,
     FACE_SPACING, LEVELS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
 };
 #[cfg(feature = "geometry")]

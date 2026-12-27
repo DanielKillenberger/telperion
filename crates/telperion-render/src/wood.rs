@@ -205,6 +205,22 @@ impl Wood {
             .is_some_and(crate::curve::CurveGpu::camera_grew)
     }
 
+    /// Whether the next frame has more of the cut faces to show.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn making_faces(&self) -> bool {
+        let curve = self.curve.as_ref();
+        curve.is_some_and(crate::curve::CurveGpu::making_faces)
+    }
+
+    /// Whether each frame has its cut faces whole: a still does, and a frame
+    /// among others shows coarse ones until the fine are made.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn whole_faces(&mut self, whole: bool) {
+        if let Some(curve) = &mut self.curve {
+            curve.whole_faces(whole);
+        }
+    }
+
     /// The curve's view targets let go, to be made again at the next frame.
     pub(crate) fn forget_targets(&mut self) {
         if let Some(curve) = &mut self.curve {

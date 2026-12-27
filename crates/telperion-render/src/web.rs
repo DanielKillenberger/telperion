@@ -598,7 +598,9 @@ impl WebRenderer {
         let in_flight = live.drawing.load(order);
         // A jump into the crown can exhaust the previous view's wood
         // capacity. Apply completed feedback even when the camera stopped.
-        if !in_flight && live.trees().any(|tree| tree.wood.camera_grew()) {
+        // A cut's face gets finer over the frames after its first.
+        let more = |tree: &mut Renderer| tree.wood.camera_grew() || tree.wood.making_faces();
+        if !in_flight && live.trees().any(more) {
             live.redraw.ask();
         }
         let tree = &live.renderer;

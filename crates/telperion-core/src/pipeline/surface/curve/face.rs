@@ -11,6 +11,8 @@ use std::f64::consts::TAU;
 mod marks;
 mod mesh;
 
+pub use mesh::FaceMaker;
+
 /// The share of the way out at which the mesh ends and the bark's own takes
 /// over: what lies between follows the bark's ridges.
 pub const FACE_EDGE: f64 = 0.96875;
@@ -222,13 +224,29 @@ impl CutShape {
     /// The spacing of the `level`th mesh, or none where the limb is too thin
     /// to show one: its middle point is all of it (`middle`).
     pub fn spacing(&self, level: usize) -> Option<f64> {
-        let spacing = FACE_SPACING * 3f64.powi(level as i32);
+        let spacing = FACE_SPACING * 3f64.powi(i32::try_from(level).ok()?);
         (spacing < 0.5 * self.radius).then_some(spacing)
+    }
+
+    /// The coarsest mesh it has.
+    pub fn coarsest(&self) -> Option<usize> {
+        (0..).take_while(|&k| self.spacing(k).is_some()).last()
+    }
+
+    /// The `level`th mesh has no more points than this: six for each of
+    /// its edge, where tufts stand thickest, and half of what would lie on it `spacing` apart, for a tool tears the
+    /// wood in places only and the points of what it tears all over stand
+    /// further apart.
+    pub fn most_points(&self, level: usize) -> Option<usize> {
+        let apart = self.spacing(level)?;
+        let area = 0.5 * self.radius * self.around;
+        Some(100 + 6 * self.ring_of(apart) + (0.5 * area / (apart * apart)) as usize)
     }
 
     /// How far apart the points of torn wood stand in the `level`th mesh.
     pub fn finest(&self, level: usize) -> f64 {
-        self.marks.finest(FACE_SPACING * 3f64.powi(level as i32))
+        let level = i32::try_from(level).unwrap_or(i32::MAX);
+        self.marks.finest(FACE_SPACING * 3f64.powi(level))
     }
 
     /// The most points any mesh of it has round its edge.

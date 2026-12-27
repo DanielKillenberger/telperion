@@ -10,7 +10,7 @@ use super::{angular, build::Ring, paths::Paths, rings::Scratch, *};
 use crate::tree::{CutFace, Section};
 
 mod face;
-pub use face::{CutShape, FaceMesh, FaceVertex, FACE_SPACING};
+pub use face::{CutShape, FaceMaker, FaceMesh, FaceVertex, FACE_SPACING};
 mod fillet;
 pub use fillet::Fillet;
 mod pack;

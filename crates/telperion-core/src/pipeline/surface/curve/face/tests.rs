@@ -40,6 +40,12 @@ fn faces(preset: Preset, age: f64) -> Vec<(CutTool, CutShape)> {
     tools.map(shape).into()
 }
 
+fn made(shape: &CutShape, level: usize) -> FaceMesh {
+    let mut maker = shape.maker(level).expect("a limb thick enough");
+    let mut endless = usize::MAX;
+    maker.advance(&mut endless).expect("no end of work")
+}
+
 /// How often each side of a triangle is walked, by the way it goes.
 fn walked(mesh: &FaceMesh) -> HashMap<(u32, u32), usize> {
     let mut sides = HashMap::new();
@@ -54,8 +60,8 @@ fn walked(mesh: &FaceMesh) -> HashMap<(u32, u32), usize> {
 #[test]
 fn a_face_is_one_sheet_inside_its_outline() {
     for (tool, shape) in faces(Preset::SilverBirch, 24.0) {
-        for spacing in [FACE_SPACING, 3.0 * FACE_SPACING] {
-            let mesh = shape.mesh(spacing);
+        for level in 0..2 {
+            let mesh = made(&shape, level);
             let sides = walked(&mesh);
             assert!(sides.values().all(|&n| n == 1), "{tool:?}: a doubled side");
             let mut open: Vec<_> = sides
@@ -87,8 +93,8 @@ fn a_face_is_one_sheet_inside_its_outline() {
 fn points_stand_where_the_tool_tore() {
     let mut counts = Vec::new();
     for (tool, shape) in faces(Preset::OregonWhiteOak, 40.0) {
-        let mesh = shape.mesh(FACE_SPACING);
-        let coarse = shape.mesh(9.0 * FACE_SPACING);
+        let mesh = made(&shape, 0);
+        let coarse = made(&shape, 2);
         let up = |v: &super::FaceVertex| {
             let at = v.position.map(f64::from);
             shape.normal.dot(Vec3::new(at[0], at[1], at[2])) - shape.offset
@@ -155,10 +161,11 @@ fn slanting_cuts_and_twigs_have_a_mesh_too() {
             for tool in [CutTool::CHAINSAW, CutTool::AXE, CutTool::BREAK] {
                 let shape = curve.cut_shape(&super::Saw { tool, ..*saw }).unwrap();
                 most = most.max(shape.around / (std::f64::consts::TAU * shape.radius));
-                for spacing in (0..3).filter_map(|level| shape.spacing(level)) {
-                    let mesh = shape.mesh(spacing);
-                    let across = 2.0 * shape.radius * shape.around / spacing.powi(2);
-                    assert!((mesh.vertices.len() as f64) < 100.0 + across, "{tool:?}");
+                let levels = shape.coarsest().map_or(0, |level| level + 1);
+                for level in 0..levels.min(3) {
+                    let (points, most) =
+                        (made(&shape, level).vertices.len(), shape.most_points(level));
+                    assert!(points <= most.unwrap(), "{tool:?}: {points} of {most:?}");
                 }
             }
             count += 1;
@@ -166,4 +173,27 @@ fn slanting_cuts_and_twigs_have_a_mesh_too() {
     }
     assert!(most > 3.0, "no slant: {most}");
     assert!(count > 40, "{count} faces");
+}
+
+/// A mesh made a piece at a time is the one made at once, and no piece is much
+/// more work than was asked for.
+#[test]
+fn a_mesh_made_in_pieces_is_the_same() {
+    for (tool, shape) in faces(Preset::SilverBirch, 24.0) {
+        let whole = made(&shape, 1);
+        let mut maker = shape.maker(1).unwrap();
+        let mut pieces = 1;
+        let mesh = loop {
+            if let Some(mesh) = maker.advance(&mut 500) {
+                break mesh;
+            }
+            pieces += 1;
+        };
+        assert_eq!(mesh, whole, "{tool:?}");
+        assert!(
+            500 * pieces > 9 * whole.vertices.len(),
+            "{tool:?}: {pieces}"
+        );
+        assert!(shape.maker(usize::MAX).is_none());
+    }
 }

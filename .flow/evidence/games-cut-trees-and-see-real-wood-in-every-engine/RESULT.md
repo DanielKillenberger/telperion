@@ -123,7 +123,7 @@ the shader:
 
 ## The geometry as built (27 Dec 2026, 3485cb713)
 
-The core makes the face (`Curve::cut_shape`, `CutShape::mesh`) and our renderer draws
+The core makes the face (`Curve::cut_shape`, `CutShape::maker`) and our renderer draws
 that mesh. The tool function is in Rust alone. The shader keeps saw strokes and blade
 nicks. Points stand 1 mm apart where a saw tore the wood, 2 to 4 mm on an axe's ridge
 and in a break, and up to twelve times that where the wood is smooth. Each coarser
@@ -159,6 +159,31 @@ Making one stem's face natively on one thread, points and milliseconds:
 | oak | broken | 32,429 / 169 | 4,287 / 13 | 383 / 1 |
 
 So a break's finest mesh misses 100 ms; its second one can stand until that is done.
+
+### Coarse first, fine later
+
+The first review found the finest mesh made inside one frame. A face now shows its
+coarsest mesh in its first frame. Finer ones are made a piece a frame, and each takes
+the last one's place when it is whole. A still is one frame and still waits for the
+finest, so the stills are the same. A frame may take 8,000 looks at the torn wood:
+4 ms for a saw's on an M3 Max, up to 10 for a break's. Whole frames at 1920 x 1080
+from the fourth frame on, milliseconds:
+
+| Tree | Cut | Faces | Usual | Worst | Whole after |
+|---|---|---|---|---|---|
+| birch | sawn | 1 | 10.0 | 13.0 | 41 frames |
+| birch | broken | 1 | 6.7 | 15.8 | 78 |
+| oak | sawn | 1 | 12.3 | 15.2 | 77 |
+| oak | broken | 1 | 8.9 | 17.7 | 62 |
+| spruce, one side | sawn | 90 | 20.7 | 23.4 | 83 |
+| pine, one side | sawn | 45 | 9.7 | 11.5 | 8 |
+
+The first frame of a tree handed over anew takes 70 to 102 ms, most of it buffers and
+programs. The spruce's second takes 33.
+
+The nicks of an axe's blade stay in the shader beside a saw's strokes. They stand
+0.25 mm high and 1.4 mm apart, so a mesh of them would need points every half
+millimetre, sixteen times what an axe's face has now.
 
 Found and mended on the way:
 

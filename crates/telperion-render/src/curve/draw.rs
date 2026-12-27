@@ -207,7 +207,7 @@ impl CurveDraw {
             Self::wood(pass, curve, t);
         }
         FrameStats {
-            draw_calls: 4,
+            draw_calls: 4 + 2 * curve.cuts.draws(),
             triangles: 0,
             instances: 0,
         }
@@ -232,7 +232,7 @@ impl CurveDraw {
         pass.set_pipeline(&lit.depth);
         Self::wood(pass, curve, t);
         FrameStats {
-            draw_calls: 2,
+            draw_calls: 2 + curve.cuts.draws(),
             triangles: 0,
             instances: 0,
         }
@@ -257,7 +257,7 @@ impl CurveDraw {
         pass.set_pipeline(&lit.shaded);
         Self::wood(pass, curve, t);
         FrameStats {
-            draw_calls: 2,
+            draw_calls: 2 + curve.cuts.draws(),
             triangles: curve.cuts.triangles(),
             instances: 0,
         }
@@ -293,7 +293,7 @@ impl CurveDraw {
         // The triangles are the device's count, which a frame does not wait
         // for: a still adds them from the readback (`headless::render`).
         FrameStats {
-            draw_calls: 4,
+            draw_calls: 4 + 2 * curve.cuts.draws(),
             triangles: curve.cuts.triangles(),
             instances: 0,
         }

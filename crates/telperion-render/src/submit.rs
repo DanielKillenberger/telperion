@@ -94,6 +94,11 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
             stored,
         ),
         (
+            "wood cut face mesh",
+            crate::curve::cuts::coarsest_bytes(curve),
+            limits.max_buffer_size,
+        ),
+        (
             "foliage level indices",
             bytes(element.level_indices.len(), size_of::<u32>()),
             limits.max_buffer_size,

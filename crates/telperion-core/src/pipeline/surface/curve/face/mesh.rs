@@ -33,8 +33,10 @@ struct Triangle {
     edges: [u32; 3],
 }
 
-struct Mesher<'a> {
-    shape: &'a CutShape,
+/// A face's mesh in the making. The finest take a tenth of a second and more,
+/// so whoever draws frames meanwhile makes them a piece at a time.
+pub struct FaceMaker {
+    shape: CutShape,
     /// The least distance worth a point, and what the surface is smoothed to.
     finest: f64,
     pixel: f64,
@@ -44,7 +46,19 @@ struct Mesher<'a> {
     points: Vec<Point>,
     edges: Vec<Edge>,
     triangles: Vec<Triangle>,
+    /// How many edges were asked whether they miss the surface, of those there
+    /// were when the triangles were last split.
+    asked: usize,
+    known: usize,
+    /// The points in the order the mesh has them, once there are no more, and
+    /// the mesh they are finished into.
+    kept: Vec<u32>,
+    mesh: FaceMesh,
 }
+
+/// What finishing a point costs beside finding one: its slope and its shade
+/// ask the surface at eight more places.
+const FINISHED: usize = 9;
 
 impl super::marks::Marks {
     /// How far apart points stand on torn wood where `spacing` is asked for.
@@ -69,29 +83,57 @@ impl super::marks::Marks {
 }
 
 impl CutShape {
-    /// The face with points `spacing` metres apart where the wood tore, up to
-    /// twelve times that where it is smooth.
-    pub fn mesh(&self, spacing: f64) -> FaceMesh {
+    /// Makes the `level`th mesh, or none where `spacing` has none: its points
+    /// that far apart where the wood tore, up to twelve times that where it is
+    /// smooth.
+    pub fn maker(&self, level: usize) -> Option<FaceMaker> {
+        let spacing = self.spacing(level)?;
         let finest = self.marks.finest(spacing);
         let ring = self.ring_of(spacing);
-        let mut mesher = Mesher {
-            shape: self,
+        let mut maker = FaceMaker {
+            shape: self.clone(),
             finest,
             pixel: 0.6 * finest,
             shortest: (1.45 * finest).max(0.75 * self.longest(ring)),
             points: Vec::new(),
             edges: Vec::new(),
             triangles: Vec::new(),
+            asked: 0,
+            known: 0,
+            kept: Vec::new(),
+            mesh: FaceMesh::default(),
         };
-        mesher.begin(ring);
-        mesher.refine();
-        mesher.finish()
+        maker.begin(ring);
+        Some(maker)
     }
 }
 
-impl Mesher<'_> {
+impl FaceMaker {
+    /// Goes on for about `left` looks at the surface, some thousands of which
+    /// take a millisecond, and takes those it had off it; the mesh, once it is
+    /// made. It is the same however it was divided.
+    pub fn advance(&mut self, left: &mut usize) -> Option<FaceMesh> {
+        if self.kept.is_empty() {
+            if !self.refine(left) {
+                return None;
+            }
+            self.order();
+        }
+        let done = self.mesh.vertices.len();
+        let more = left.div_ceil(FINISHED).min(self.kept.len() - done);
+        *left = left.saturating_sub(FINISHED * more);
+        for k in done..done + more {
+            let point = &self.points[self.kept[k] as usize];
+            let share = point.disc[0].hypot_fixed(point.disc[1]);
+            let shape = &self.shape;
+            let vertex = shape.vertex(point.on, point.mark, share, self.pixel);
+            self.mesh.vertices.push(vertex);
+        }
+        (self.mesh.vertices.len() == self.kept.len()).then(|| std::mem::take(&mut self.mesh))
+    }
+
     fn point(&self, disc: Place) -> Point {
-        let shape = self.shape;
+        let shape = &self.shape;
         let share = disc[0].hypot_fixed(disc[1]);
         let edge = shape.edge(disc[1].atan2_fixed(disc[0]) / TAU);
         let on = shape.centre + (edge - shape.centre) * share;
@@ -139,6 +181,7 @@ impl Mesher<'_> {
                 edges: [spokes[k], rim, spokes[next]],
             });
         }
+        self.known = self.edges.len();
     }
 
     fn halved(&self, edge: u32) -> bool {
@@ -205,24 +248,31 @@ impl Mesher<'_> {
             .expect("three edges")
     }
 
-    fn refine(&mut self) {
-        let mut asked = 0;
-        loop {
-            let known = self.edges.len();
-            for edge in asked..known {
-                let whole = &self.edges[edge];
-                if whole.middle == NONE {
-                    if let Some(middle) = self.misses(whole) {
-                        self.halve(edge as u32, middle);
+    /// Halves edges until none misses the surface or `left` is used up;
+    /// whether none does.
+    fn refine(&mut self, left: &mut usize) -> bool {
+        while *left > 0 {
+            if self.asked < self.known {
+                let edge = &self.edges[self.asked];
+                if edge.middle == NONE {
+                    *left -= 1;
+                    if let Some(middle) = self.misses(edge) {
+                        self.halve(self.asked as u32, middle);
                     }
                 }
+                self.asked += 1;
+                continue;
             }
-            asked = known;
+            let before = self.points.len();
             self.close();
+            let looked = self.points.len() - before + self.triangles.len() / 8;
+            *left = left.saturating_sub(looked);
             if !self.split() {
-                return;
+                return true;
             }
+            self.known = self.edges.len();
         }
+        false
     }
 
     /// Halves the longest edge of every triangle that has any edge halved.
@@ -293,8 +343,8 @@ impl Mesher<'_> {
         });
     }
 
-    /// The points with the outline's first, and what each shows.
-    fn finish(self) -> FaceMesh {
+    /// Puts the points in their order, the outline's first.
+    fn order(&mut self) {
         let mut order: Vec<(u32, f64)> = Vec::new();
         for edge in self.edges.iter().filter(|edge| edge.outer == Some(0)) {
             let start = edge.ends.map(|k| {
@@ -307,7 +357,7 @@ impl Mesher<'_> {
         let around = |turn: f64| if turn > 1.0 - 1e-9 { 0.0 } else { turn };
         order.sort_by(|a, b| around(a.1).total_cmp(&around(b.1)).then(a.0.cmp(&b.0)));
         order.dedup_by_key(|point| point.0);
-        let ring = order.len();
+        self.mesh.ring = order.len();
         let mut named = vec![NONE; self.points.len()];
         let mut kept: Vec<u32> = Vec::with_capacity(self.points.len());
         let inner = (0..self.points.len() as u32).map(|k| (k, 0.0));
@@ -317,16 +367,9 @@ impl Mesher<'_> {
                 kept.push(k);
             }
         }
-        let finished = |k: &u32| {
-            let point = &self.points[*k as usize];
-            let share = point.disc[0].hypot_fixed(point.disc[1]);
-            self.shape.vertex(point.on, point.mark, share, self.pixel)
-        };
         let corners = self.triangles.iter().flat_map(|t| t.points);
-        FaceMesh {
-            ring,
-            vertices: kept.iter().map(finished).collect(),
-            indices: corners.map(|k| named[k as usize]).collect(),
-        }
+        self.mesh.indices = corners.map(|k| named[k as usize]).collect();
+        self.mesh.vertices.reserve_exact(kept.len());
+        self.kept = kept;
     }
 }

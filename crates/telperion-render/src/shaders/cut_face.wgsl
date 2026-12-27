@@ -1,6 +1,7 @@
 // The faces cuts left (`curve/faces.rs`): which limb each ends, the years the
-// grower wrote down for it, and the tool that made it. The surface is
-// `cut_tool.wgsl`'s, and what it goes through is `timber.wgsl`'s.
+// grower wrote down for it, and the tool that made it. The surface is a mesh of
+// the core's own (`curve/cuts.rs`), what is finer than its triangles is
+// `cut_tool.wgsl`'s, and the wood it goes through is `timber.wgsl`'s.
 //
 // A tree never cut is drawn without this file and without the other files'
 // lines marked for it.

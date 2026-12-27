@@ -234,6 +234,18 @@ impl CurveGpu {
             .any(|(&new, old)| new > old)
     }
 
+    /// Whether the next frame has more of its cut faces to show.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn making_faces(&self) -> bool {
+        self.cuts.making
+    }
+
+    /// Whether each frame has its cut faces whole, however long they take.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn whole_faces(&mut self, whole: bool) {
+        self.cuts.at_once = whole;
+    }
+
     /// Uploads `curve` and builds its passes; each view's budget is made at
     /// its first frame, from its pixels.
     pub(crate) fn new(gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) -> Self {
@@ -429,7 +441,8 @@ impl CurveGpu {
     /// larger asks. `None` until the passes can run: until the browser has
     /// compiled them the wood is not surfaced, and a frame draws none
     /// (fn-243). Otherwise whether the sun's view was made again, and so
-    /// holds nothing until it is surfaced again with its map.
+    /// holds nothing until it is surfaced again with its map, or the cut faces
+    /// in that map are other meshes now.
     pub(crate) fn fit(
         &mut self,
         gpu: &Gpu,
@@ -542,7 +555,7 @@ impl CurveGpu {
             planes: Some(wide(crate::select::frame::planes(&light.view_projection))),
         };
         self.views = Some([camera_view, sun_view]);
-        Some(remade)
+        Some(remade || self.cuts.recast())
     }
 
     /// Writes surfacing config and clears totals before opening a shared compute

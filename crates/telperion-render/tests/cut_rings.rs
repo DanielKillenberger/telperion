@@ -4,13 +4,13 @@ mod common;
 
 use telperion_core::{
     math::Vec3,
-    mesh::{GrowthSession, TreeMesh},
+    mesh::{drawn, GrowthSession, TreeMesh},
     presets::Preset,
     surface::CurvePoint,
     tree::CutTool,
     Family, Solid,
 };
-use telperion_render::{render, Camera, Gpu, Renderer, SceneRow, Still, STILL_FORMAT};
+use telperion_render::{render, Camera, Frame, Gpu, Renderer, SceneRow, Still, View, STILL_FORMAT};
 
 const AGE: u32 = 24;
 const SIDE: u32 = 1600;
@@ -227,5 +227,44 @@ fn a_sawn_fork_is_wood_from_limb_to_limb() {
         bark.is_empty(),
         "{} of {asked} are not wood: {bark:?}",
         bark.len()
+    );
+}
+
+/// A cut shows a coarse face in its first frame and a finer one some frames
+/// later, the one a still has at once; and every face's draws are counted.
+#[test]
+fn a_face_gets_finer_from_frame_to_frame() {
+    let Some(gpu) = common::gpu() else { return };
+    let (mut renderer, end, _) = stump(gpu.clone(), &CutTool::BREAK);
+    renderer.set_view(View::Bare);
+    let camera = above(&end, 0.5, 0.0);
+    let frame = Frame::new(&renderer, "cut", (SIDE, SIDE));
+    let mut seen = Vec::new();
+    for _ in 0..200 {
+        let stats = renderer.draw(&camera, (SIDE, SIDE), frame.target());
+        seen.push((stats.triangles, stats.draw_calls));
+    }
+    let still = render(&mut renderer, &camera, SIDE, SIDE).unwrap();
+    let wood = renderer.curve_report().unwrap();
+    let whole = still.stats.triangles - wood.tube_triangles - wood.ribbon_triangles;
+    let (first, last) = (seen[0], seen[seen.len() - 1]);
+    assert_eq!(last, (whole, still.stats.draw_calls));
+    assert!(3 * first.0 < last.0, "{first:?}, then {last:?}");
+    assert!(
+        seen.is_sorted_by_key(|frame| frame.0),
+        "coarser again: {seen:?}"
+    );
+    assert!(seen[3].0 < last.0, "made within three frames: {seen:?}");
+    let family = ruled();
+    let mut uncut = Renderer::new(gpu, STILL_FORMAT);
+    uncut.submit(&drawn(&family).unwrap()).unwrap();
+    uncut.set_family(&family);
+    uncut.set_figure(false);
+    uncut.set_view(View::Bare);
+    let plain = uncut.draw(&camera, (SIDE, SIDE), frame.target());
+    assert_eq!(
+        last.1,
+        plain.draw_calls + 2,
+        "one face, in depth and in colour"
     );
 }
