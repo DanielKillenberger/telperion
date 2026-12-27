@@ -25,7 +25,7 @@ Measured on the base with the core's own count, once on the plain leaf mesh and 
 |---|---|---|---|
 | Oregon white oak, 40 | 103 to 104 (100 to 108) | 101 to 103 (96 to 108) | coarsest from above, 108, both |
 | European beech, 40 | 100 (98 to 101) | 99 to 100 (98 to 101) | none |
-| Silver birch, 40 | 100 to 101 (92 to 101) | 99 to 102 (93 to 108) | from above, 93 to 95 at 1.13 m and from 0.57 to 0.14 m; at 4.5 m, 108 |
+| Silver birch, 40 | 100 to 101 (92 to 101) | 99 to 102 (93 to 108) | from above, 93 to 95 at 1.13 m and from 0.57 to 0.14 m; at 4.5 m, 108; single sides of the three coarsest steps, 93 to 107 |
 | Weeping willow, 40 | 100 to 101 (87 to 100) | 99 to 100 (87 to 99) | from above at 0.8 m and finer, 87 to 92 |
 | sagebrush, 15 | 100 to 102 (92 to 98) | 99 to 102 (92 to 99) | 0.4 m from above, 92, both |
 | study-b140 | 89 to 102 (82 to 102) | 93 to 97 (91 to 99) | 3.2, 2.26 m; drawn sharply the steps from 0.57 m down cover 99 to 101 (before 102 to 105) |
@@ -92,25 +92,25 @@ On the RTX 3080, final code, 27 Dec 2026, from the sides (from above), before an
 - `three-steps` for the maple passes under WebGL: 97 to 100 % from the sides.
 - **Under WebGPU it does not:** 89 to 95 % in the steps of 1.6 to 0.4 m. Master's meshes are worse there (75, 80 and 91 % from one side at 3.75, 7.5 and 15 pixels a metre, these 89, 92 and 98), so the fault is older and has its own spec, `a-cut-leaf-keeps-its-size-under-webgpu`. The test's bars for the maple under WebGPU are set from this run's figures and were not run again.
 
-Every step of 6 pixels, one seed, final code, three sides and from above, percent of the same tree at 120 pixels a metre:
+Every step of 6 pixels, one seed, final code, from the sides (maple three, birch eight) and from above, percent of the same tree at 120 pixels a metre. The maple's is the mean of its sides; the birch's is the mean, then its least and fullest side:
 
-| Step | Maple, sides (above) | Birch, no longer cut, sides (above) |
+| Step | Maple, sides (above) | Birch, no longer cut, mean, least to fullest side (above) |
 |---|---|---|
-| 4.53 m | – | 99.7 (**107.8**) |
-| 3.2 m | – | 98.8 (103.2) |
-| 2.26 m | – | 101.6 (103.2) |
-| 1.6 m | 96.7 (**91.6**) | 100.2 (102.5) |
-| 1.13 m | 97.4 (**92.0**) | 100.6 (**94.0**) |
-| 0.8 m | 98.1 (97.0) | 101.9 (98.4) |
-| 0.57 m | 99.5 (**92.2**) | 101.5 (**93.6**) |
-| 0.4 m | 99.5 (**94.4**) | 101.3 (**93.0**) |
-| 0.28 m | 98.9 (97.0) | 100.8 (**93.4**) |
-| 0.2 m | 97.9 (96.5) | 101.4 (**94.0**) |
-| 0.14 m | 97.9 (98.8) | 101.1 (**94.8**) |
-| 0.1 m | 98.6 (101.0) | 100.6 (95.9) |
-| 0.07 m | 97.8 (101.2) | 100.1 (98.9) |
+| 4.53 m | – | 98.8, **93.1** to **107.0** (**107.8**) |
+| 3.2 m | – | 100.3, **93.1** to **106.7** (103.2) |
+| 2.26 m | – | 102.1, 98.6 to **106.1** (103.2) |
+| 1.6 m | 96.7 (**91.6**) | 101.0, 99.0 to 103.3 (102.5) |
+| 1.13 m | 97.4 (**92.0**) | 101.3, 97.5 to 103.5 (**94.0**) |
+| 0.8 m | 98.1 (97.0) | 101.5, 99.9 to 103.2 (98.4) |
+| 0.57 m | 99.5 (**92.2**) | 101.3, 99.3 to 102.9 (**93.6**) |
+| 0.4 m | 99.5 (**94.4**) | 101.0, 99.8 to 102.8 (**93.0**) |
+| 0.28 m | 98.9 (97.0) | 100.7, 99.6 to 101.9 (**93.4**) |
+| 0.2 m | 97.9 (96.5) | 101.4, 100.7 to 102.2 (**94.0**) |
+| 0.14 m | 97.9 (98.8) | 101.0, 100.6 to 101.6 (**94.8**) |
+| 0.1 m | 98.6 (101.0) | 100.6, 100.1 to 101.4 (95.9) |
+| 0.07 m | 97.8 (101.2) | 100.1, 99.7 to 100.5 (98.9) |
 
-- Misses over 5 % are bold; all are from above. One seed's coarsest steps are chance there: the maple's 1.6 m step covers 94 % from above over ten seeds.
+- Misses over 5 % are bold. The mean of the sides never misses. Single sides of the birch do in its three coarsest steps, both ways: 93.1 to 107.0 % at 4.53 m, 93.1 to 106.7 at 3.2 m and one of 106.1 at 2.26 m. From 1.6 m down every side lies within 97.5 and 103.5. All other misses are from above. One seed's coarsest steps are chance there: the maple's 1.6 m step covers 94 % from above over ten seeds.
 - From above the birch covered 90 to 91 % while its steps were cut.
 
 ## Cost (R4)
