@@ -135,6 +135,41 @@ fn a_rolled_frond_at_ground_keeps_its_short_length() {
     }
 }
 
+/// Leaflets stand on the stalk as it is drawn: where the ground lays a coil
+/// down, the direction it gives them is the one the drawn path runs in. In
+/// the piece beside a corner, of the path or of its arch, it eases round.
+#[test]
+fn a_grounded_coils_frame_follows_its_drawn_path() {
+    let p = CanopyParams {
+        rachis_length: 1.,
+        frond_unrolling: 0.2,
+        ..stalk(0., 0., 0.)
+    };
+    let between = |a: Vec3, b: Vec3| a.dot(b).clamp(-1., 1.).acos().to_degrees();
+    for (high, lean, age) in [(0., 0., 0.), (0., 0., 0.12), (0.1, 130., 0.05)] {
+        let from = foot(high, lean);
+        let course = Course::of(from, &p, 0.001, (7, age, 1.)).unwrap();
+        let arch = |t: f64| rachis(from.0, from.1, from.2, &p, 0.001, t).1;
+        let drawn = |i: usize| {
+            let [from, to] = [-0.25, 0.25].map(|by| course.at(middle(i) + by * SHARE)[0]);
+            [(to - from).normalized(), arch(middle(i))]
+        };
+        for i in 0..STEPS {
+            let own = drawn(i);
+            let beside = [drawn(i.max(1) - 1), drawn((i + 1).min(STEPS - 1))];
+            let corner = beside
+                .iter()
+                .flat_map(|b| [between(b[0], own[0]), between(b[1], own[1])])
+                .fold(0., f64::max);
+            let off = between(course.at(middle(i))[1], own[0]);
+            assert!(
+                off < 1. + 0.5 * corner,
+                "{high} m, {lean}°, {age}, piece {i}: {off}° off at a corner of {corner}°"
+            );
+        }
+    }
+}
+
 /// A split blade's short stalk is rolled whole, however little of the
 /// rachis it covers.
 #[test]

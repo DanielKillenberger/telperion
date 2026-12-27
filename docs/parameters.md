@@ -808,7 +808,7 @@ How far the weight of a frond's blade bends its stalk: the weight times the leng
 - real, ratio, [0, 50], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 37, as invalid input `frond sag`
-- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero and `pinnaContinuation` zero)
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
 - blend: linear; tuning: `frond_sag` (how far a frond's own weight bends its stalk: it arches over and its tip hangs), window its bounds (validated bound), steps 0.5 and 2
 
 ### `/canopy/frondWander`
@@ -818,7 +818,7 @@ How unevenly a frond's stalk grows: the most any stretch of it turns to one side
 - real, rad, [0, 10], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 38, as invalid input `frond wander`
-- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero and `pinnaContinuation` zero)
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
 - blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
 
 ### `/canopy/frondUnrolling`
@@ -828,7 +828,7 @@ The share of its life a frond spends unrolling. A fern makes its frond rolled up
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 41, as invalid input `frond unrolling`
-- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero and `pinnaContinuation` zero)
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
 - blend: linear; tuning: `frond_unrolling` (how much of its life a young frond is still curled up in the crown's middle), window its bounds (validated bound), steps 0.05 and 0.15
 
 ### `/canopy/leafletLoss`
@@ -838,7 +838,7 @@ The share of its lowest leaflets a frond has lost by the end of its life. They d
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Rosette site, rank 39, as invalid input `leaflet loss`
-- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero and `pinnaContinuation` zero)
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
 - blend: linear; tuning: `leaflet_loss` (the share of its lowest leaflets an old frond has lost, half of them withered and half fallen), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/sprayFlatten`

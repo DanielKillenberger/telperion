@@ -341,24 +341,32 @@ impl Course {
     /// (`rosette::frame`), both turned from where the arch alone has them as
     /// the stalk is turned from the arch.
     pub(super) fn at(&self, t: f64) -> [Vec3; 3] {
-        let [mut at, run, face] = self.way.at(t / self.end);
+        let x = t / self.end;
+        let [mut at, run, face] = self.way.at(x);
         let (point, heading, lift) = self.foot;
         let (on, along) = rachis(point, heading, lift, &self.rows, self.girth, t);
         let still = match &self.grounded {
             Some(ground) => {
-                let x = t / self.end;
-                let size = self.furl.map_or(1., |f| f.size(x));
-                // The arch itself but for what its pieces leave out.
-                at = ground.path.at(x)[0] + (on - ground.arch.at(x)[0]) * size;
                 let [_, was, face] = ground.still.at(x);
                 axes(was, face)
             }
             None => axes(along, lift),
         };
+        let now = axes(run, face);
+        let (mut way, mut up) = (moved(still, now, along), moved(still, now, lift));
+        if let Some(ground) = &self.grounded {
+            let size = self.furl.map_or(1., |f| f.size(x));
+            let ([lies, runs, _], [arch, ran, _]) = (ground.path.at(x), ground.arch.at(x));
+            // The arch itself but for what its pieces leave out.
+            at = lies + (on - arch) * size;
+            // A piece the ground lays down turns its blade with it.
+            let drawn = turned(runs, arc(ran, along));
+            up = turned(up, arc(way, drawn));
+            way = drawn;
+        }
         // Between two pieces that lie the ease would dip into the ground.
         at.y = at.y.max(radius(self.girth, t));
-        let now = axes(run, face);
-        [at, moved(still, now, along), moved(still, now, lift)]
+        [at, way, up]
     }
 }
 
