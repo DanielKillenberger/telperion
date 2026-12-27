@@ -50,6 +50,7 @@ Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of folia
 - **27 Dec 2026, the host, bounds of the distant steps (R4).** On the means of ten seeds: 115 % at 25 years, 113 and 111 at 7 cm, 111 at 40 years in groups of 1.60 m, and the tighter ones; 118 stays. The step at 60 years named on 26 Dec is back inside the bar and gets no exception. The rest belongs to `a-step-s-needles-are-as-bright-as-the-tree-s-from-both`, whose evidence folder holds the ten seeds' figures.
 - **27 Dec 2026, the host, one bound more (R4).** At 25 years the step of 3.20 m, a tree 21 pixels tall, reads 115.4 % with the sun behind once no twig leaps; 0.6.2's spruce read 111. Its bound goes to 116 % as a known limit of a changed tree, no other bound moves up after it, and the needles spec is built next to take these limits back.
 - **27 Dec 2026, the host, cut stubs.** A stub that the wind solver gives no hinge and that does not turn is counted, at most 4 in 24, and not failed. Every other stub turns. The host writes the follow-up spec "a chain of short pieces bends as one beam".
+- **27 Dec 2026, the host, the needle's step.** The walk test of the Studio lists the spruce's step from five needle sections to six, .042 of its leaves. The spec `a-leaf-s-area-comes-from-its-outline-not-from-its-mesh` takes such entries back.
 
 ## Open Questions
 
