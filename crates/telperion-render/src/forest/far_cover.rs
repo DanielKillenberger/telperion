@@ -186,7 +186,7 @@ fn a_far_preset_is_as_full(preset: Preset, age: f64, begun: Bar) {
 /// `begun` is the bar at the detail factor a forest begins with: what was
 /// measured of the species, and a little more.
 fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64], begun: Bar) {
-    a_far_tree_among_others_is_as_full(name, subject, distances, begun, &[]);
+    a_far_tree_of_many_is_as_full(name, subject, distances, begun, None);
 }
 
 /// How full a tree is drawn at each of `DISTANCES`, at both detail factors.
@@ -206,14 +206,14 @@ fn covers(subject: &Subject) -> Covers {
     DISTANCES.map(at).to_vec()
 }
 
-/// The covers of `others` count with the tree's own: their mean is held to the
-/// bar, and each of them to that of the finest detail factor.
-fn a_far_tree_among_others_is_as_full(
+/// `lead` is how much more its kind covers than this one tree. It is added to
+/// the tree's cover in every view, so what one view loses is lost to the mean.
+fn a_far_tree_of_many_is_as_full(
     name: &str,
     subject: Option<Subject>,
     distances: &[f64],
     begun: Bar,
-    others: &[Covers],
+    lead: Option<Covers>,
 ) {
     let Some(subject) = subject else {
         return;
@@ -251,15 +251,9 @@ fn a_far_tree_among_others_is_as_full(
                     } = shown.beside(&whole);
                     let at = format!("{name} {distance} m {} {way} x{coarser}", sun.0);
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
-                    let all: Vec<f64> = others.iter().map(|o| o[d][c]).chain([cover]).collect();
-                    let mean = all.iter().sum::<f64>() / all.len() as f64;
+                    let mean = cover + lead.as_ref().map_or(0.0, |lead| lead[d][c]);
                     if !filled.contains(&mean) {
                         wrong.push((at.clone(), mean));
-                    }
-                    if !others.is_empty() {
-                        println!("{at}: the mean of {} is {mean:.4}, {all:.3?}", all.len());
-                        let astray = all.into_iter().filter(|c| !finest[0].contains(c));
-                        wrong.extend(astray.map(|c| (at.clone(), c)));
                     }
                     // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
                     // its twigs are drawn a pixel wide, and wider than they are.
@@ -449,11 +443,19 @@ fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
         family.skeleton.seed = seed.unwrap_or(family.skeleton.seed);
         Subject::of(family)
     };
-    let others = (1..8).filter_map(|seed| pine(Some(seed)).as_ref().map(covers));
-    let others: Vec<Covers> = others.collect();
+    let Some(own) = pine(None) else {
+        return;
+    };
+    let mut all = vec![covers(&own)];
+    all.extend((1..8).map(|seed| covers(&pine(Some(seed)).expect("the card answered before"))));
+    let mut each = all.iter().flatten().flatten();
+    assert!(each.all(|c| (0.95..=1.05).contains(c)), "{all:.3?}");
+    let lead = |d: usize| {
+        [0, 1].map(|c| all.iter().map(|of| of[d][c]).sum::<f64>() / all.len() as f64 - all[0][d][c])
+    };
+    let lead = (0..DISTANCES.len()).map(lead).collect();
     let begun = [0.99..=1.035, 0.9..=1.1];
-    let own = pine(None);
-    a_far_tree_among_others_is_as_full("ScotsPine", own, &DISTANCES, begun, &others);
+    a_far_tree_of_many_is_as_full("ScotsPine", Some(own), &DISTANCES, begun, Some(lead));
 }
 
 #[test]
