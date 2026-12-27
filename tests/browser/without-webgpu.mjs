@@ -52,10 +52,10 @@ try {
       await quiet(page);
 
       // A tree is its picture and one sentence, and the way back keeps the sheet's place.
-      await page.locator('[data-find=o20]').scrollIntoViewIfNeeded();
+      await page.locator('[data-find=o44]').scrollIntoViewIfNeeded();
       const scrolled = () => page.locator('.finds').evaluate(sheet => Math.round(sheet.scrollTop));
       const before = await scrolled();
-      await page.locator('[data-find=o20]').click();
+      await page.locator('[data-find=o44]').click();
       await page.getByText('This browser cannot grow this tree').waitFor();
       await page.locator('.find-picture').evaluate(picture => picture.decode());
       await look(page, 'tree');
