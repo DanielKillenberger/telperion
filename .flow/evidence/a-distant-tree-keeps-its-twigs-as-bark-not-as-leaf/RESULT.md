@@ -29,4 +29,4 @@ A walk away from the hawthorn, 13 to 50 m in 35 steps of 4 %: from one step to t
 
 Not measured yet on the forest of the Landscape page. In the small test wood of eight trees the card takes 0 to 3 % longer for a frame (medians of 5 to 7), and draws 15,600 triangles more in each pass.
 
-At 256 trees the page holds 1,503.9 MB before and 1,516.8 MB now at the end of its tour, 0.9 % more, and draws 3 to 6 % more triangles.
+At 256 trees the page held 1,504 and 1,509 MB before, and 1,509, 1,517 and 1,535 MB now, at the end of its tour (two runs and three, taken as pictures were made). It draws 4 to 6 % more triangles. No errors on the console.
