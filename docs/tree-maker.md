@@ -43,7 +43,9 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **The solver.** It knows from a sweep what each parameter does to each start,
   steps to where all aims should be met, grows two seeds, corrects itself and
   repeats for at most 12 seconds, 8 after a move. It stays near the start and
-  hardly moves what the agent moved.
+  hardly moves what the agent moved. It opens no structure the tree lacks: a
+  row at the zero that means "none", as a palm's rosette is to an oak, is the
+  agent's to open.
 - **Colours.** Bark and leaves are matched to the photographs, or to the colour
   the agent names, as they come out in the drawn picture.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no

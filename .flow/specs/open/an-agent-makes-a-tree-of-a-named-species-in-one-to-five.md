@@ -30,6 +30,12 @@ Today, measured on 24 Dec 2026: facts and photographs 4 minutes and 79,000 token
 
 - All species are made new, not repaired from the December recipes (owner, 27 Dec 2026: "we said we'd do them again with the new process").
 - The rules for a clear trunk among neighbours and for limbs that bend under their weight still move on 27 Dec 2026. The tool is built on master and meets them through the catalogue.
+- `tune serve` is the one way a species is made. The older fit by search (`tune search`, `tune pick`, their pictures and `docs/tuning-search.md`) did the same work slower and is removed. `scripts/tree-check` stays: it judges a finished tree and makes none. The Studio's MCP tools and the `fit-tree` skill stay: they serve a visitor's own tree, not a species (host's boundary "two tools for the same work do not stay"; builder, 27 Dec 2026).
+- Agents share one server a computer, reached through a small client each. It holds the threads, the trees growing at once and the graphics card in one hand: trees are held once, nobody waits for a whole fit of another, and the card goes back after 20 idle seconds (host, 27 Dec 2026).
+- The solver opens no structure a tree lacks. A row at the zero that means "none" (a rosette, a stool of stems) is the agent's to open; opened by a measure it made another kind of tree with a thousand times the leaves (builder, 27 Dec 2026).
+- A crown's fullness, as the share of sky seen through it, is measured and kept from the start. Without it the solver thinned a spruce to reach its sizes (builder, 27 Dec 2026).
+- A measured tree is built without the leaves' simplified copies and without flowers (`leaves_drawn`), which took up to three quarters of its time and move no measure (builder, 27 Dec 2026).
+- The tool is internal: `docs/tree-maker.md` describes it, and neither the README nor the site names it.
 
 ## Open Questions
 
