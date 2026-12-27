@@ -108,6 +108,12 @@ impl Room {
         ((share / nodes.max(1.0)) as usize).clamp(1, self.threads.div_ceil(callers))
     }
 
+    /// `work`, which grows one tree of about `nodes`.
+    pub fn one<R: Send>(&self, nodes: f64, work: impl Fn() -> R + Sync) -> R {
+        let mut done = self.each(nodes, &[()], |()| work());
+        done.pop().expect("one answer")
+    }
+
     /// `work` over every item, each growing a tree of about `nodes`; the
     /// answers in the items' order.
     pub fn each<T: Sync, R: Send>(

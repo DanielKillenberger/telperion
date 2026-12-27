@@ -10,8 +10,8 @@ finished tree.
 ```sh
 cargo build --profile ci -p telperion-tune        # target/ci/tune
 bash scripts/tree-maker.sh                        # the server for one agent, over stdio
-target/ci/tune serve --species DIR --learn        # after the engine changed: read every start again
-target/ci/tune serve --species DIR --refit all    # after the engine changed: fit every finished tree again
+bash scripts/tree-maker.sh --learn                # after the engine changed: read every start again
+bash scripts/tree-maker.sh --refit all            # then: fit every finished tree again
 ```
 
 The agent is `.claude/agents/tree-maker.md`: give it a slug and nothing else.
@@ -26,10 +26,25 @@ Any MCP client can stand in for it, because `begin` tells the steps
 | `start` | one start or a blend, whose bark, whose leaves, what only a photograph shows | look 1, every measure beside its range |
 | `causes` | the faults, as causes in plain words | the parameters that act on each, where each stands and what moving it did |
 | `improve` | moves by tenths of a parameter's working range, or a named colour | the next look |
-| `finish` | the best look, the gaps, the faults left | the recipe, the record, the severe faults a number sees |
+| `finish` | the best look, how each part of it stands, the gaps, the faults left | the recipe, the record, the severe faults a number sees and what the maker believes |
 
 A look is one picture: photograph, the tree at two seeds and photograph at one
 scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
+
+## What the maker believes
+
+`finish` ends in one line, kept in the record as `belief`:
+
+| Belief | When |
+|---|---|
+| `ready` | habit, crown, leaves and bark each look right, and no number is far off |
+| `second look, because …` | a part is off, or a number is, that another making might mend; or nobody has seen the tree since a refit |
+| `not reached, because …` | all else is right, but the engine has no such part: the gap is named |
+
+The agent is asked of each part whether somebody who knows the species takes it
+for the plant's. Asked for faults it finds some in every tree, and nothing is
+ready. It is one look by the tree's own maker: a tree that is `ready` is still
+seen by somebody before it is published.
 
 ## What the server does by itself
 
@@ -64,10 +79,10 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
   limb angles: half of what leaves its trunk hangs too.
 - **A blade's length** is set before all else and no other measure may move it.
-- **Compound leaves.** `leaflets` sets count, axis, a leaflet's length, fan and
-  second division together at `start`: a count without an axis draws one blade,
-  and a leaflet as long as another tree's leaf reads as one. No measure moves
-  its length after.
+- **Compound leaves.** `leaflets` sets count, axis, a leaflet's length and fan
+  together at `start`: a count without an axis draws one blade, and a leaflet as
+  long as another tree's leaf reads as one. No measure moves its length after. A
+  leaf divided twice comes only with the leaves of a start that has such.
 - **Two seeds, two trees.** `seeds_apart` is held above 0.03 like any other aim.
 - **The solver.** It first grows one tree towards each other start, unless the
   tree is heavy, and begins from the best. It knows from a sweep what each parameter does to each start,
@@ -83,8 +98,10 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **Colours.** Bark and leaves are matched to the photographs, or to the colour
   the agent names, as they come out in the drawn picture.
 - **Physiology** (`/traits/wood`) is never moved, since the maker holds no
-  source for it. No row is set that the catalogue does not list as live, so a
-  parameter added or renamed is met without a change here.
+  source for it, and a mix keeps the wood of its largest share. No row is set that
+  the catalogue does not list as live, and the few the server names itself it
+  finds by the field they move, so a parameter added or renamed is met without a
+  change here. A whole group moved, as `/traits/form`, is not.
 
 ## The species folder
 
@@ -127,10 +144,13 @@ minutes after its last agent.
 
 ## When the engine changes
 
-1. `--refit all` fits every finished tree to its own aims again, without an
-   agent, and writes a new making beside the old one with its picture.
-2. `--learn` reads the starts anew and draws the picture of them all. Until it has, the solver begins from the
-   older reading and corrects itself as it goes.
+1. `bash scripts/tree-maker.sh --learn` is all the starts need, also after a new
+   rule of growth: it reads what each parameter does to each of them anew and
+   draws the picture of them all, in about ten minutes (27 Dec 2026). Until it has, the
+   solver begins from the older reading and corrects itself as it goes.
+2. `bash scripts/tree-maker.sh --refit all` fits every finished tree to its own
+   aims again, without an agent, and writes a new making beside the old one with
+   its picture. It ends with an error that names every tree it could not fit.
 
 A tree whose refit still misses an aim, or whose picture no longer looks like
 the plant, is made again by an agent.

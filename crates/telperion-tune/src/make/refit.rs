@@ -11,7 +11,7 @@ use telperion_core::params;
 
 use super::aims::{self, Aim};
 use super::tint::Wanted;
-use super::{record, starts, views, Maker, Making, Shop};
+use super::{record, starts, views, Maker, Making, Setting, Shop, Step};
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
 
@@ -57,6 +57,7 @@ fn aims_in(held: &Value) -> Vec<Aim> {
 /// Solves the last tree of `slug` again and writes it as a new making.
 pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let begun = Instant::now();
+    record::plain(slug)?;
     let folder = shop.species.join(slug);
     let before = last(&folder).ok_or_else(|| {
         let why = format!("{slug} has no finished tree to fit again");
@@ -66,6 +67,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let bytes = std::fs::read(before.join("family.json"));
     let bytes = bytes.map_err(|e| refuse("io", format!("{}: {e}", before.display())))?;
     let family = params::saved::read(&bytes).map_err(|e| refuse("bad-family", e.to_string()))?;
+    let family = crate::fit::unlimited(family);
     let from: Vec<(String, f64)> = (told["from"].as_array().into_iter().flatten())
         .filter_map(|pair| Some((pair[0].as_str()?.to_string(), pair[1].as_f64()?)))
         .collect();
@@ -76,12 +78,14 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
         photographs: views::photographs(&folder, &target),
         target,
         aims: aims_in(&told["aims"]),
-        from,
-        flowers: told["flowers"].as_f64(),
-        wanted: Wanted::default(),
+        set: Setting {
+            from,
+            flowers: told["flowers"].as_f64(),
+            wanted: Wanted::default(),
+            age: family.age,
+            heavy: told["heavy"] == true,
+        },
         girth: None,
-        age: family.age,
-        heavy: told["heavy"] == true,
         steps: Vec::new(),
         told: BTreeSet::new(),
         begun,
@@ -97,19 +101,33 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let said = json!({"refit": before.display().to_string()});
     maker.solve_and_look(&mut making, starts::shown(&family, None), held, kept, said)?;
     let words = json!({"gaps": told["gaps"], "left": told["left"]});
-    record::finish(&mut making, &words, &shop.room)
+    record::finish(&mut making, &words, None, &shop.room)
 }
 
 /// What a refit needs of a making besides its aims.
-pub fn keeps(making: &Making, look: usize) -> Value {
-    let step = &making.steps[look - 1];
-    json!({"flowers": making.flowers, "heavy": making.heavy, "held": step.held,
+pub fn keeps(step: &Step) -> Value {
+    json!({"flowers": step.set.flowers, "heavy": step.set.heavy, "held": step.held,
         "kept": aims::wire(&step.kept)})
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_recipe_opens_as_a_saved_tree_and_as_a_sessions_family() {
+        let tree = params::by_identity("silver-birch").unwrap();
+        let stated = crate::fit::encoded(tree.clone());
+        assert!(stated["canopy"]["maxInstances"].as_f64().unwrap() < 5e9);
+        let back = params::saved::read(stated.to_string().as_bytes()).unwrap();
+        let same = [crate::fit::unlimited(back), tree].map(|f| params::metadata(&f));
+        assert_eq!(same[0], same[1]);
+        let at = std::env::temp_dir().join(format!("tune-recipe-{}", std::process::id()));
+        std::fs::write(&at, stated.to_string()).unwrap();
+        let session = crate::fit::unwire(&at);
+        std::fs::remove_file(&at).unwrap();
+        assert!(session.is_ok());
+    }
 
     #[test]
     fn an_aim_comes_back_from_the_record_as_it_was() {
@@ -121,7 +139,13 @@ mod tests {
             from: "the start".into(),
             estimate: false,
         }];
-        let back = aims_in(&aims::wire(&kept));
-        assert_eq!(format!("{back:?}"), format!("{kept:?}"));
+        let mut told = kept.clone();
+        told[0].from = "the sheet".into();
+        for (was, held) in [
+            (&kept, aims::wire(&kept)),
+            (&told, aims::record(&told, &Default::default())),
+        ] {
+            assert_eq!(format!("{:?}", aims_in(&held)), format!("{was:?}"));
+        }
     }
 }

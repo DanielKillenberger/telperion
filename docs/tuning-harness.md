@@ -173,8 +173,7 @@ references, the current tree and its parent in the top row, the current tree
 at every seed below, every tree under one camera so a size that moved reads
 as moved. The reply's `tiles` gives each tile's label and rectangle. `bark`
 is the trunk at breast height from two metres and `crown` the upper crown
-close up. A pick's sheet sets the session's first tree, marked 0, above the new
-one, both at every seed.
+close up.
 
 Without a hardware GPU adapter every command that draws exits `1` with
 `no-adapter`; `--metrics-only` (and `eval` with no `--views`) still runs

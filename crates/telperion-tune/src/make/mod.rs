@@ -5,6 +5,7 @@
 mod aims;
 mod alike;
 mod apart;
+mod belief;
 mod card;
 mod causes;
 mod fit;
@@ -70,6 +71,22 @@ struct Step {
     /// What it keeps of the start where no aim says otherwise.
     kept: Vec<Aim>,
     said: Value,
+    set: Setting,
+}
+
+/// What a tree is grown and shown by besides its rows. Each look keeps its own,
+/// so a step back to one takes all of it back.
+#[derive(Clone)]
+struct Setting {
+    from: Vec<(String, f64)>,
+    /// When it is shown in flower or in fruit, a share of the year.
+    flowers: Option<f64>,
+    /// How its bark and leaves shall look.
+    wanted: Wanted,
+    /// The years it is grown to.
+    age: f64,
+    /// Whether its trees are read without their finest twigs.
+    heavy: bool,
 }
 
 /// One species being made.
@@ -80,18 +97,10 @@ struct Making {
     target: Value,
     photographs: Vec<Tile>,
     aims: Vec<Aim>,
-    from: Vec<(String, f64)>,
-    /// When it is shown in flower or in fruit, a share of the year.
-    flowers: Option<f64>,
-    /// How its bark and leaves shall look.
-    wanted: Wanted,
+    set: Setting,
     /// How thick the trunk was that its bark comes from, until the bark is
     /// fitted to its own.
     girth: Option<f64>,
-    /// The years it is grown to.
-    age: f64,
-    /// Whether its trees are read without their finest twigs.
-    heavy: bool,
     steps: Vec<Step>,
     /// The rows `causes` has told of.
     told: BTreeSet<String>,
@@ -180,13 +189,19 @@ pub fn serve(args: &Args) -> Done {
         rows,
     };
     if let Some(name) = args.value("--refit") {
-        let mut done = BTreeMap::new();
+        let (mut done, mut failed) = (BTreeMap::new(), BTreeMap::new());
         for slug in refit::named(&shop.species, name) {
-            let told = refit::refit(&shop, &slug).unwrap_or_else(|why| format!("{why:?}"));
-            eprintln!("tune: {slug}: {told}");
-            done.insert(slug, told);
+            let told = refit::refit(&shop, &slug);
+            eprintln!("tune: {slug}: {told:?}");
+            match told {
+                Ok(told) => done.insert(slug, told),
+                Err(why) => failed.insert(slug, mcp::why(why)),
+            };
         }
-        return Ok(json!(done));
+        return match failed.is_empty() {
+            true => Ok(json!(done)),
+            false => Err(refuse("refit-refused", json!(failed).to_string())),
+        };
     }
     host::host(&socket, |stream| {
         let maker = Maker {

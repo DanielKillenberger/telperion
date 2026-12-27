@@ -1,5 +1,7 @@
 //! Which rows a measure may move. The rest say what kind of tree it is, and
 //! are set by the start and by hand.
+use std::sync::LazyLock;
+
 use telperion_core::{catalogue::Entry, Family};
 
 use super::aims::read;
@@ -36,8 +38,18 @@ pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
 
 /// A blade's length; its width goes with it, or a blade of the length asked for
 /// would be made a thread, and a crown of threads holds a billion of them.
-pub const LENGTH: &str = "/element/length";
-pub const WIDTH: &str = "/element/width";
+pub static LENGTH: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.element.length *= 2.0));
+pub static WIDTH: LazyLock<&str> = LazyLock::new(|| row_of(|f| f.element.width *= 2.0));
+
+/// What the catalogue calls today the row that `moved` moves, so a new name is
+/// met without a change here; empty where no row is that field's any more.
+pub fn row_of(moved: fn(&mut Family)) -> &'static str {
+    let was = Family::default();
+    let mut is = was.clone();
+    moved(&mut is);
+    let differs = |e: &Entry| e.get(&was).number() != e.get(&is).number();
+    rows::live().find(differs).map_or("", Entry::path)
+}
 
 /// Whether a measure may move the row: growth and form, the length of a blade
 /// that is a whole leaf, and the fronds of a palm, for they are its crown. A leaf's shape, bark, twigs
@@ -46,7 +58,7 @@ pub fn measured(path: &str, family: &Family) -> bool {
     let fronds = family.canopy.rosette_fronds > 0.0;
     let alone = family.canopy.leaflet_count <= 1.0;
     path.starts_with("/traits/form/")
-        || (path == LENGTH && (alone || fronds))
+        || (path == *LENGTH && (alone || fronds))
         || (fronds && path.starts_with("/canopy/"))
 }
 
@@ -57,10 +69,10 @@ pub fn bladed(family: &Family) -> bool {
 
 /// `family` with its blades scaled by `by`.
 pub fn sized(family: &Family, by: f64) -> Option<Family> {
-    let row = rows::live().find(|e| e.path() == LENGTH)?;
+    let row = rows::live().find(|e| e.path() == *LENGTH)?;
     let b = row.info().bounds;
     let change = Change {
-        path: LENGTH.into(),
+        path: LENGTH.to_string(),
         kind: row.get(family).kind(),
         value: Some((row.get(family).number()? * by).clamp(b.low, b.high)),
     };
@@ -80,15 +92,15 @@ pub fn whole_blades(mut changes: Vec<Change>, family: &Family) -> Vec<Change> {
     let of = |path: &str| rows::live().find(|e| e.path() == path);
     let to = changes
         .iter()
-        .find(|c| c.path == LENGTH)
+        .find(|c| c.path == *LENGTH)
         .and_then(|c| c.value);
-    let rows = of(LENGTH).zip(of(WIDTH));
+    let rows = of(*LENGTH).zip(of(*WIDTH));
     if let Some((to, (length, width))) = to.zip(rows) {
         let was = |e: &Entry| e.get(family).number();
         if let Some((l, w)) = was(&length).filter(|l| *l > 0.0).zip(was(&width)) {
             let b = width.info().bounds;
             changes.push(Change {
-                path: WIDTH.into(),
+                path: WIDTH.to_string(),
                 kind: width.get(family).kind(),
                 value: Some((w * to / l).max(w.min(to / 2.0)).clamp(b.low, b.high)),
             });
@@ -106,12 +118,17 @@ mod tests {
     use crate::measure::Flat;
 
     #[test]
+    fn a_row_is_found_by_the_field_it_moves() {
+        assert_eq!((*LENGTH, *WIDTH), ("/element/length", "/element/width"));
+    }
+
+    #[test]
     fn a_blade_is_never_made_a_thread_and_a_palm_is_shaped_by_its_fronds() {
         let mut tree = params::by_identity("oregon-white-oak").unwrap();
         (tree.element.length, tree.element.width) = (0.02, 0.002);
         let width = |to: f64| {
             let length = Change {
-                path: LENGTH.into(),
+                path: LENGTH.to_string(),
                 kind: Kind::Real,
                 value: Some(to),
             };
@@ -122,9 +139,9 @@ mod tests {
         assert!((width(0.002) - 0.001).abs() < 1e-6);
 
         assert!(!measured("/canopy/size", &tree) && !measured("/material/ridgeScale", &tree));
-        assert!(measured(LENGTH, &tree));
+        assert!(measured(*LENGTH, &tree));
         tree.canopy.leaflet_count = 9.0;
-        assert!(!measured(LENGTH, &tree));
+        assert!(!measured(*LENGTH, &tree));
         tree.canopy.rosette_fronds = 20.0;
         assert!(measured("/canopy/size", &tree) && !measured("/element/tipSharpness", &tree));
     }

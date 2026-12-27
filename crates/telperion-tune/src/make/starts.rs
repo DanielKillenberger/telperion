@@ -1,18 +1,14 @@
 //! The trees a species may start from: the shipped presets of real species and
 //! the accepted trees kept as saved documents beside the target sheets.
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use serde_json::{json, Value};
-use telperion_core::{
-    blend,
-    catalogue::{entry, Kind},
-    params, Family,
-};
+use telperion_core::{blend, params, Family};
 
 use super::aims::read;
 use super::room::Room;
-use super::sweep::{self, Row, Sweep};
+use super::sweep::{self, Row, Sweep, HEAVY};
 use super::{tint, SEEDS};
 use crate::measure::GENERATOR;
 use crate::pictures::seeded;
@@ -25,6 +21,8 @@ pub struct Start {
     pub family: Family,
     /// What each row does to it, once read.
     pub sweep: OnceLock<Sweep>,
+    /// Held by the one who reads it, so nobody else does the same meanwhile.
+    reading: Mutex<()>,
 }
 
 impl Start {
@@ -37,17 +35,18 @@ impl Start {
             id,
             family,
             sweep: OnceLock::new(),
+            reading: Mutex::default(),
         }
     }
 
     /// How thick its trunk is.
-    pub fn trunk(&self) -> Option<f64> {
+    pub fn trunk(&self, room: &Room) -> Option<f64> {
         match self.sweep.get() {
             Some(sweep) => read(&sweep.base, "trunk_m"),
-            None => read(
-                &sweep::grown(&seeded(&self.family, SEEDS[0]), true)?,
-                "trunk_m",
-            ),
+            None => {
+                let first = seeded(&self.family, SEEDS[0]);
+                read(&room.one(HEAVY, || sweep::grown(&first, true))?, "trunk_m")
+            }
         }
     }
 
@@ -63,6 +62,8 @@ impl Start {
     /// before; an older generator's reading still tells the solver where to
     /// begin, and it corrects itself as it goes. `anew` reads it for this one.
     pub fn learn(&self, rows: &[Row], folder: &Path, room: &Room, anew: bool) -> Result<(), Stop> {
+        let reading = self.reading.lock();
+        let _reading = reading.unwrap_or_else(PoisonError::into_inner);
         if self.sweep.get().is_some() {
             return Ok(());
         }
@@ -187,6 +188,8 @@ pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Fam
     let bad = |why: String| refuse("bad-start", why);
     let mut family = blend::centroid(&points).map_err(|e| bad(e.to_string()))?;
     family.age = age;
+    // Physiology between two species is measured of neither.
+    family.traits.wood = named(starts, first(from))?.family.traits.wood;
     let judged = family.validate();
     judged.map_err(|e| bad(format!("at age {age}: {e}")))?;
     Ok(family)
@@ -203,8 +206,9 @@ pub fn petals(family: &mut Family, colour: &str) -> Result<(), Stop> {
 }
 
 /// Has the tree bear the fruit `stated`: when it hangs ripe, its size and its
-/// colour. It flowers as long before as the engine's fruit takes to ripen.
-pub fn fruiting(family: &mut Family, stated: &Value) -> Result<f64, Stop> {
+/// colour. It flowers as long before as the engine's fruit takes to ripen. What
+/// the rows of a fruit do not reach comes back in words.
+pub fn fruiting(family: &mut Family, stated: &Value) -> Result<(f64, Vec<String>), Stop> {
     let usage = || Stop::Usage("fruit is {at, long_m, wide_m, colour}".into());
     let number = |name: &str| stated[name].as_f64().filter(|n| *n > 0.0).ok_or_else(usage);
     let (at, long, wide) = (number("at")?, number("long_m")?, number("wide_m")?);
@@ -219,26 +223,35 @@ pub fn fruiting(family: &mut Family, stated: &Value) -> Result<f64, Stop> {
         family,
         Some((at - ripens + 0.5 * family.bloom.lasts).rem_euclid(1.0)),
     );
-    let set = |path: &str, to: f64| -> Change {
-        let bounds = entry(path).expect("a row of fruit").info().bounds;
-        Change {
-            path: path.into(),
-            kind: Kind::Real,
-            value: Some(to.clamp(bounds.low, bounds.high)),
+    let mut to = family.clone();
+    let bloom = &mut to.bloom;
+    bloom.fruit_set = bloom.fruit_set.max(SET);
+    bloom.ovary_expansion = 0.5 * wide / bloom.petal_length;
+    bloom.axial_expansion = long / wide;
+    let m = &mut to.material;
+    [m.fruit_red, m.fruit_green, m.fruit_blue] = colour;
+    let (made, short) = bounded(family, &to)?;
+    *family = made;
+    Ok((at, short))
+}
+
+/// `to` with every row that differs from `was` held inside its bounds, and what
+/// that kept from being as told.
+fn bounded(was: &Family, to: &Family) -> Result<(Family, Vec<String>), Stop> {
+    let (mut changes, mut short) = (Vec::new(), Vec::new());
+    for row in rows::live().filter(|e| e.get(was).number() != e.get(to).number()) {
+        let (value, bounds) = (row.get(to).number().unwrap_or_default(), row.info().bounds);
+        let held = value.clamp(bounds.low, bounds.high);
+        if held != value {
+            short.push(format!("{} stands at {held}, not {value:.3}", row.path()));
         }
-    };
-    let bloom = &family.bloom;
-    let [red, green, blue] = colour;
-    let changes = [
-        set("/bloom/fruitSet", bloom.fruit_set.max(SET)),
-        set("/bloom/ovaryExpansion", 0.5 * wide / bloom.petal_length),
-        set("/bloom/axialExpansion", long / wide),
-        set("/material/fruitRed", red),
-        set("/material/fruitGreen", green),
-        set("/material/fruitBlue", blue),
-    ];
-    *family = rows::lay(family, &changes)?;
-    Ok(at)
+        changes.push(Change {
+            path: row.path().into(),
+            kind: row.get(to).kind(),
+            value: Some(held),
+        });
+    }
+    Ok((rows::lay(was, &changes)?, short))
 }
 
 /// Where a ripe fruit hangs in its time from the flower's end to a year on.
@@ -270,6 +283,20 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_mix_keeps_the_wood_of_its_largest_share() {
+        let start = |id: &str| Start::new(id, params::by_identity(id).unwrap());
+        let starts = [start("norway-spruce"), start("european-beech")];
+        let of = |beech: f64| {
+            let from = [(starts[0].id.clone(), 1.0), (starts[1].id.clone(), beech)];
+            between(&starts, &from, 40.0).unwrap().traits.wood
+        };
+        let own = |n: usize| format!("{:?}", starts[n].family.traits.wood);
+        assert_ne!(own(0), own(1));
+        assert_eq!(format!("{:?}", of(0.5)), own(0));
+        assert_eq!(format!("{:?}", of(2.0)), own(1));
+    }
+
+    #[test]
     fn fruit_hangs_when_it_is_said_to_and_no_flower_with_it() {
         let organs = |family: &Family, at: f64| {
             let mesh = crate::stage::grown(&seeded(&shown(family, Some(at)), 1)).unwrap();
@@ -278,7 +305,10 @@ mod tests {
         let mut cherry = params::by_identity("yoshino-cherry").unwrap();
         cherry.age = 12.0;
         let stated = json!({"at": 0.6, "long_m": 0.03, "wide_m": 0.02, "colour": "#aa2010"});
-        assert_eq!(fruiting(&mut cherry, &stated).unwrap(), 0.6);
+        assert_eq!(fruiting(&mut cherry, &stated).unwrap(), (0.6, vec![]));
+        let mut melon = stated.clone();
+        melon["wide_m"] = json!(9.0);
+        assert_eq!(fruiting(&mut cherry.clone(), &melon).unwrap().1.len(), 2);
         let hangs = organs(&cherry, 0.6);
         cherry.bloom.fruit_set = 0.0;
         assert!(hangs > organs(&cherry, 0.6));

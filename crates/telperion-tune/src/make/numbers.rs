@@ -31,7 +31,16 @@ const NO_BLADE: [&str; 4] = ["whole", "frond", "bipinnate", "rachis"];
 const NO_LIMB: [&str; 3] = ["not limbs", "middle canes", "inner upright canes"];
 /// The narrowest range, as a share of its middle: one plant beside another.
 const NARROWEST: f64 = 0.15;
-/// The same of a count, which one of two seeds may miss by one.
+/// How far from zero a plant may stand where its sheet says zero, as a trunk
+/// clear for no metre or an upright limb. No size is zero.
+const AT_ZERO: [(&str, f64); 5] = [
+    ("clear_share", 0.03),
+    ("clear_trunk_m", 0.3),
+    ("limb_low_deg", 5.0),
+    ("limb_middle_deg", 5.0),
+    ("limb_high_deg", 5.0),
+];
+/// The narrowest range of a count, which one of two seeds may miss by one.
 const HALF_A_STEM: f64 = 0.5;
 /// What is open of a range that states one end: a share of the most it says,
 /// or a multiple of the least.
@@ -68,12 +77,13 @@ fn range(name: &str, field: &Value) -> Option<[f64; 2]> {
         Some(aim) => (aim, (aim - low).min(high - aim)),
         None => ((low + high) / 2.0, (high - low) / 2.0),
     };
-    let least = match field["unit"] == "count" {
-        true => HALF_A_STEM,
-        false => NARROWEST * middle.abs(),
+    let least = match field["unit"].as_str() {
+        Some("count") => HALF_A_STEM,
+        _ if middle == 0.0 => AT_ZERO.iter().find(|(n, _)| *n == name)?.1,
+        _ => NARROWEST * middle.abs(),
     };
     let half = half.max(least);
-    (high > 0.0).then_some([middle - half, middle + half])
+    (high >= 0.0).then_some([middle - half, middle + half])
 }
 
 /// How broad a blade is beside its length, where the sheet has both of one
@@ -103,8 +113,8 @@ pub fn broad(family: &mut Family, breadth: f64) {
 }
 
 /// `family` with compound leaves as `told` off a photograph: how many leaflets,
-/// how long each is, whether they leave one point as a hand's fingers or are
-/// divided again, and how long the stalk and axis are that bear them, without
+/// how long each is, whether they leave one point as a hand's fingers, and
+/// how long the stalk and axis are that bear them, without
 /// which a leaf stays one blade.
 pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
     let number = |name: &str| told[name].as_f64().filter(|v| *v > 0.0);
@@ -131,7 +141,7 @@ pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
     }
     leaf.leaflet_fan_arc = (FINGER * count).min(ROUND);
     leaf.terminal_leaflet = count.round() % 2.0;
-    leaf.pinna_continuation = if told["twice"] == true { DIVIDED } else { 0.0 };
+    leaf.pinna_continuation = 0.0;
     Ok(())
 }
 
@@ -139,8 +149,6 @@ pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
 /// lowest are smaller, where the leaf before had none; the degrees one finger
 /// of a hand takes, and the most all do.
 const LEANING: f64 = 60.0;
-/// How far a side axis of a leaf divided twice is divided.
-const DIVIDED: f64 = 0.95;
 /// How far the foot of a finger is drawn in at least.
 const WEDGE: f64 = 1.5;
 const NARROWING: f64 = 0.2;
@@ -224,6 +232,20 @@ mod tests {
     }
 
     #[test]
+    fn a_trunk_clear_for_nothing_is_asked_for_and_a_tree_of_no_height_is_not() {
+        let zero = |unit: &str| json!({"low": 0, "high": 0, "unit": unit});
+        let held = aims(
+            json!({"height_m": zero("m"), "clear_trunk_open_m": zero("m"),
+            "limb_angle_low_deg": zero("degrees")}),
+        );
+        assert_eq!(
+            held.keys().collect::<Vec<_>>(),
+            ["clear_trunk_m", "limb_low_deg"]
+        );
+        assert!(near(held["clear_trunk_m"], [-0.3, 0.3, 1.0]), "{held:?}");
+    }
+
+    #[test]
     fn a_share_stands_for_the_metres_and_a_frond_is_no_blade_and_no_limb() {
         let held = aims(json!({
             "clear_trunk_open_m": {"low": 1., "high": 20., "aim": 4., "unit": "m"},
@@ -274,9 +296,6 @@ mod tests {
         );
         assert!(oak.validate().is_ok());
         assert_eq!((oak.element.length, leaf.pinna_continuation), (0.09, 0.0));
-        let twice = json!({"count": 16, "axis_m": 0.1, "long_m": 0.03, "twice": true});
-        compound(&mut oak, &twice).ok().unwrap();
-        assert!(oak.canopy.pinna_continuation > 0.9 && oak.validate().is_ok());
         assert!(compound(&mut oak, &json!({"count": 5, "axis_m": 0.1})).is_err());
     }
 

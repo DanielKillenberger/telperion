@@ -258,7 +258,7 @@ pub fn record(aims: &[Aim], metrics: &Flat) -> Value {
             let met = is.is_some_and(|v| (a.low..=a.high).contains(&v));
             (
                 a.name.as_str(),
-                json!({"is": is, "range": [a.low, a.high], "met": met, "from": a.from,
+                json!({"is": is, "range": [a.low, a.high], "met": met, "weight": a.weight, "from": a.from,
                     "estimate": a.estimate}),
             )
         })

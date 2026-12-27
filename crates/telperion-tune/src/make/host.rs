@@ -70,8 +70,13 @@ pub fn carry(socket: &Path, arguments: &[String]) -> std::io::Result<()> {
 /// none has been there for a while.
 /// A second host on one socket leaves.
 pub fn host(socket: &Path, answer: impl Fn(UnixStream) + Sync) -> std::io::Result<()> {
-    if UnixStream::connect(socket).is_ok() {
-        return Ok(());
+    // Two that start at once would each take the other's socket for a dead one.
+    let lock = std::fs::File::create(socket.with_extension("lock"))?;
+    while lock.try_lock().is_err() {
+        if UnixStream::connect(socket).is_ok() {
+            return Ok(());
+        }
+        std::thread::sleep(NAP);
     }
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket)?;

@@ -10,6 +10,7 @@ use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
 use super::aims::read;
 use super::card::{Card, Turn};
+use super::record;
 use super::room::Room;
 use super::starts::Start;
 use super::sweep::{grown, nodes};
@@ -68,7 +69,11 @@ pub fn photographs(folder: &Path, target: &Value) -> Vec<Tile> {
         let Some(file) = target["photographs"][slot]["file"].as_str() else {
             continue;
         };
-        match photograph(&folder.join(file)) {
+        let read = match record::plain(file) {
+            Ok(()) => photograph(&folder.join(file)),
+            Err(_) => Err("it is no plain file name".into()),
+        };
+        match read {
             Ok(image) => out.push((slot.to_string(), image.within(TILE.0, TILE.1))),
             Err(why) => eprintln!("tune: {file} is left out: {why}"),
         }
@@ -185,14 +190,17 @@ const SMALL: (u32, u32) = (102, 128);
 
 /// Every start at its own age, each framed by itself and numbered from 1,
 /// with its bark and a spray beside it.
-fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
+fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<(Image, f64), Stop> {
+    let mut waited = 0.0;
     let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
     let mut tiles: Vec<Image> = Vec::new();
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
         let read = start.sweep.get().map(|s| s.base.clone());
         let metrics = read.or_else(|| grown(family, true)).unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
-        tiles.extend(card.turn()?.draw(|stage| {
+        let mut turn = card.turn()?;
+        waited += turn.waited;
+        tiles.extend(turn.draw(|stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];
@@ -206,28 +214,30 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
     let tiles: Vec<Tile> = tiles.into_iter().map(small).collect();
     let rows = tiles.chunks(3 * ACROSS);
     let sheet = rows.fold(Sheet::default(), |sheet, row| sheet.row(row.to_vec()));
-    Ok(sheet.compose().0)
+    Ok((sheet.compose().0, waited))
 }
 
-/// The picture of every start, drawn once and kept at `at`.
-pub fn kept(card: &Card, starts: &[Start], at: &Path, room: &Room) -> Result<Image, Stop> {
+/// The picture of every start, drawn once and kept at `at`, and the seconds
+/// waited for the card.
+pub fn kept(card: &Card, starts: &[Start], at: &Path, room: &Room) -> Result<(Image, f64), Stop> {
     if let Ok(image) = photograph(at) {
-        return Ok(image);
+        return Ok((image, 0.0));
     }
-    let image = gallery(card, starts, room)?;
+    let (image, waited) = gallery(card, starts, room)?;
     save(&image, at)?;
-    Ok(image)
+    Ok((image, waited))
 }
 
-/// The photographs in one row over the starts.
+/// The photographs in one row over the starts, and the seconds waited for the
+/// card.
 pub fn first(
     card: &Card,
     photographs: &[Tile],
     starts: &[Start],
     gallery_at: &Path,
     room: &Room,
-) -> Result<Image, Stop> {
-    let below = kept(card, starts, gallery_at, room)?;
+) -> Result<(Image, f64), Stop> {
+    let (below, waited) = kept(card, starts, gallery_at, room)?;
     let wide = (below.width / photographs.len().max(1) as u32).min(TILE.0) - 8;
     let small = |(name, image): &Tile| {
         let tall = wide * TILE.1 / TILE.0;
@@ -235,5 +245,6 @@ pub fn first(
     };
     let above = photographs.iter().map(small).collect();
     let below = vec![("starts".to_string(), below)];
-    Ok(Sheet::default().row(above).row(below).compose().0)
+    let sheet = Sheet::default().row(above).row(below).compose().0;
+    Ok((sheet, waited))
 }

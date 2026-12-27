@@ -154,7 +154,7 @@ pub struct Sweep {
 const STRIDE: f64 = 0.15;
 
 /// The nodes from which a tree is read without its finest twigs.
-const HEAVY: f64 = 2e5;
+pub const HEAVY: f64 = 2e5;
 /// What `family` measures, and whether it is heavy.
 pub fn weighed(family: &Family) -> Option<(Flat, bool)> {
     let whole = grown(family, false)?;
@@ -174,29 +174,31 @@ fn younger(age: f64) -> Option<f64> {
 }
 
 /// `family` at its age, or at the oldest tried it still bears leaves at, with
-/// what it measures there and whether it is heavy.
-pub fn leafy(mut family: Family, heavy: bool) -> (Family, Flat, bool) {
-    let asked = family.age;
-    let mut brink = false;
+/// what it measures there and whether it is heavy; none where it does not grow.
+pub fn leafy(mut family: Family, heavy: bool) -> Option<(Family, Flat, bool)> {
+    let (mut brink, mut bare, mut oldest) = (false, None, None);
     loop {
         let first = seeded(&family, SEEDS[0]);
         let measured = match heavy {
             true => grown(&first, true).map(|tree| (tree, true)),
             false => weighed(&first),
         };
-        let (tree, heavy) = measured.unwrap_or_default();
-        if read(&tree, "leaf_cover").is_some_and(|cover| cover > 0.0) {
+        let (tree, heavy) = measured?;
+        let to = younger(family.age);
+        let held = (family.clone(), tree, heavy);
+        if read(&held.1, "leaf_cover").is_some_and(|cover| cover > 0.0) {
             // Just before it stands bare a tree is no picture of its kind.
             if !brink {
-                return (family, tree, heavy);
+                return Some(held);
             }
             brink = false;
+            oldest.get_or_insert(held);
         } else {
             brink = true;
+            bare.get_or_insert(held);
         }
-        let Some(age) = younger(family.age) else {
-            family.age = asked;
-            return (family, tree, heavy);
+        let Some(age) = to else {
+            return oldest.or(bare);
         };
         family.age = age;
     }
@@ -222,7 +224,9 @@ pub fn nodes(tree: &Flat) -> f64 {
 
 pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sweep, String> {
     let family = seeded(family, seed);
-    let (base, heavy) = weighed(&family).ok_or("the start does not grow")?;
+    // Nothing says yet how large it is, so it takes a heavy tree's place.
+    let weighed = room.one(HEAVY, || weighed(&family));
+    let (base, heavy) = weighed.ok_or("the start does not grow")?;
     let shaping: Vec<&Row> = rows.iter().filter(|r| shapes(r)).collect();
     let tries: Vec<(&Row, f64)> = (shaping.iter())
         .flat_map(|row| [(*row, -STRIDE), (*row, STRIDE)])

@@ -45,14 +45,14 @@ impl Maker<'_> {
         let none = BTreeSet::new();
         if entries.len() == 1 {
             let (from, family) = entries.remove(0);
-            making.from = from;
+            making.set.from = from;
             return self.fitted(making, family, &none, None, FIRST);
         }
         let heat = FIRST / HEATS;
         let left = FIRST.saturating_sub(heat * entries.len() as u32).max(heat);
         let tried: Vec<Result<Tried, Stop>> = (entries.into_iter())
             .map(|(from, family)| {
-                making.from.clone_from(&from);
+                making.set.from.clone_from(&from);
                 let (solved, kept) = self.fitted(making, family, &none, None, heat)?;
                 // What else a tree keeps differs from start to start.
                 let whole = kept
@@ -64,8 +64,8 @@ impl Maker<'_> {
                 Ok(Tried {
                     cost: cost.sum(),
                     entry: (from, solved.family),
-                    age: making.age,
-                    heavy: making.heavy,
+                    age: making.set.age,
+                    heavy: making.set.heavy,
                     kept,
                 })
             })
@@ -82,7 +82,7 @@ impl Maker<'_> {
             return Err(refused.expect("a start was tried"));
         };
         let (from, family) = first.entry;
-        (making.from, making.age, making.heavy) = (from, first.age, first.heavy);
+        (making.set.from, making.set.age, making.set.heavy) = (from, first.age, first.heavy);
         self.fitted(making, family, &none, Some(first.kept), left)
     }
 
@@ -98,33 +98,41 @@ impl Maker<'_> {
         time: Duration,
     ) -> Result<Fit, Stop> {
         let room = &self.shop.room;
-        let known = known(&self.shop.starts, &making.from);
+        let known = known(&self.shop.starts, &making.set.from);
         let fronds = family.canopy.rosette_fronds > 0.0;
         // Where nothing was moved by hand yet, the other starts tell of builds too.
         let fresh = kept.is_none() && time == FIRST;
         let mut aims = making.aims.clone();
-        let kept = kept.unwrap_or_else(|| {
+        let mut at_start = || -> Result<Vec<Aim>, Stop> {
             let heavy = known.iter().any(|(_, s)| s.heavy);
-            let (family, mut grown, heavy) = sweep::leafy(family.clone(), heavy);
+            let size = known.iter().map(|(_, s)| sweep::nodes(&s.base));
+            let size = size.fold(1.0, f64::max);
+            let leafy = room.one(size, || sweep::leafy(family.clone(), heavy));
+            let why = || refuse("build-refused", "the start does not grow at this age");
+            let (family, mut grown, heavy) = leafy.ok_or_else(why)?;
             // A tree between two may throw whips neither has.
             let of = |s: &Sweep| s.base.get("crown_shoot_share").copied().flatten();
             let most = known.iter().filter_map(|(_, s)| of(s)).reduce(f64::max);
             if let Some(Some(is)) = grown.get_mut("crown_shoot_share") {
                 *is = is.min(most.unwrap_or(*is));
             }
-            (making.heavy, making.age) = (heavy, family.age);
+            (making.set.heavy, making.set.age) = (heavy, family.age);
             let mut kept = aims::kept(&grown, &aims);
             kept.push(alike::aim());
-            kept
-        });
-        family.age = making.age;
+            Ok(kept)
+        };
+        let kept = match kept {
+            Some(kept) => kept,
+            None => at_start()?,
+        };
+        family.age = making.set.age;
         // A heavy tree's time is better spent on its own rows.
         let others: Vec<&Family> = (self.shop.starts.iter().map(|s| &s.family))
-            .filter(|f| fresh && !making.heavy && (f.canopy.rosette_fronds > 0.0) == fronds)
+            .filter(|f| fresh && !making.set.heavy && (f.canopy.rosette_fronds > 0.0) == fronds)
             .collect();
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
         aims.extend(kept.iter().filter(untold).cloned());
-        let (rows, heavy) = (&self.shop.rows, making.heavy);
+        let (rows, heavy) = (&self.shop.rows, making.set.heavy);
         // A heavy tree's rounds take several times as long.
         let time = time * if heavy { 3 } else { 1 };
         let solved = making.timed("solve", |_| {

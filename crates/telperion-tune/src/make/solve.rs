@@ -135,7 +135,7 @@ pub fn solve(
     let family = sized.as_ref().unwrap_or(family);
     let moving: Vec<&Row> = (rows.iter())
         .filter(|r| shapes(r) && measured(r.entry.path(), family) && !absent(r, family, known))
-        .filter(|r| blade.is_none() || r.entry.path() != LENGTH)
+        .filter(|r| blade.is_none() || r.entry.path() != *LENGTH)
         .collect();
     let ease: Vec<f64> = (moving.iter())
         .map(|r| {
@@ -397,7 +397,7 @@ mod tests {
         }
         let shape = |f: &Family| f.element.width / f.element.length;
         assert!((shape(&made.family) / shape(&family) - 1.0).abs() < 1e-6);
-        let still = |e: &Entry| !MOVED.contains(&e.path()) && e.path() != WIDTH;
+        let still = |e: &Entry| !MOVED.contains(&e.path()) && e.path() != *WIDTH;
         for e in rows::live().filter(still) {
             let (was, is) = (e.get(&family).number(), e.get(&made.family).number());
             assert!(was == is, "{} moved", e.path());

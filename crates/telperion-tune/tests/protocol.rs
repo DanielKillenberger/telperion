@@ -233,9 +233,13 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
         }
     }
     // The one process it may start is itself, as the server its agents share.
-    let itself = "Command::new(std::env::current_exe()?)";
+    // Its trees grow each in a process of its own, of the very same build.
+    let itself = [
+        "Command::new(std::env::current_exe()?)",
+        "Command::new(\"/proc/self/exe\")",
+    ];
     for (file, text) in sources(&here.join("src")) {
-        let text = text.replace(itself, "");
+        let text = itself.iter().fold(text, |t, own| t.replace(own, ""));
         for reach in ["Command::new", "TcpStream", "TcpListener", "UdpSocket"] {
             assert!(!text.contains(reach), "{file} reaches outside with {reach}");
         }

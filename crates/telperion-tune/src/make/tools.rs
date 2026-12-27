@@ -5,9 +5,13 @@ use std::sync::PoisonError;
 use serde_json::{json, Value};
 
 use super::aims::SEEN;
+use super::belief::{PARTS, WORDS};
 use super::mcp::{Answer, Tools};
 use super::Maker;
 use crate::reply::Stop;
+
+/// How each part of the finished tree is judged.
+const STANDS: &str = "Each part of the best look, held against the photographs at the distance the picture is taken from, not by searching. `right`: somebody who knows the species takes it at a glance for another individual of it, small faults included. Else it would be another kind of plant, or broken, or lacks what the species is known by there: `off` where another look might mend it, `unreached` where no parameter did or the engine has no such part";
 
 impl Tools for Maker<'_> {
     fn list(&self) -> Value {
@@ -19,6 +23,11 @@ impl Tools for Maker<'_> {
             .collect();
         let seen = json!({"type": "object", "additionalProperties": false, "properties": seen,
             "description": "What the photographs of whole trees show; only what you can read"});
+        let parts: serde_json::Map<String, Value> = (PARTS.iter())
+            .map(|(name, by)| (name.to_string(), json!({"enum": WORDS, "description": by})))
+            .collect();
+        let stands = json!({"type": "object", "properties": parts,
+            "required": PARTS.map(|(name, _)| name), "description": STANDS});
         let tool = |name: &str, about: &str, properties: Value, required: &[&str]| {
             json!({"name": name, "description": about, "inputSchema":
                 {"type": "object", "properties": properties, "required": required}})
@@ -35,7 +44,7 @@ impl Tools for Maker<'_> {
                 "start",
                 "Starts from one known tree or a blend, fits every measure and returns look 1.",
                 json!({"species": species, "seen": seen,
-                    "flowers": number("Only for showy flowers: when they stand open, as a share of the year (May 0.38). The second tree of a sheet is then shown in flower"),
+                    "flowers": number("Only for showy flowers: when they stand open, as a share of the year (May 0.38). The second tree of a sheet is then shown in flower. Needs flower_colour"),
                     "flower_colour": {"type": "string", "description": "#rrggbb, from the photograph; with flowers"},
                     "fruit": {"type": "object", "required": ["at", "long_m", "wide_m", "colour"], "properties": {
                         "at": number("When it hangs ripe, a share of the year"), "long_m": number("Metres"),
@@ -46,12 +55,11 @@ impl Tools for Maker<'_> {
                     "leaf_breadth": number("Width of one blade, leaflet or needle as a share of its length, off the leaf photograph: a needle 0.05, a willow's 0.12, a lime's 0.9"),
                     "leaves": {"type": "string", "description": "The start whose leaves, or leaflets, are nearest in shape"},
                     "leaflets": {"type": "object", "required": ["count", "axis_m", "long_m"], "properties": {
-                        "count": number("Leaflets of one leaf; of a leaf divided twice, its side axes"),
+                        "count": number("Leaflets of one leaf"),
                         "axis_m": number("Metres of stalk and axis together"),
-                        "long_m": number("Metres of one leaflet; of a leaf divided twice, of one side axis with its small blades"),
-                        "hand": {"type": "boolean", "description": "Whether all leave one point, as fingers"},
-                        "twice": {"type": "boolean", "description": "Whether the leaf is divided twice, as an acacia's; leaf_breadth is then a side axis' with its small blades"}},
-                        "description": "Only for compound leaves; read off the leaf photograph and the sheet"},
+                        "long_m": number("Metres of one leaflet"),
+                        "hand": {"type": "boolean", "description": "Whether all leave one point, as fingers"}},
+                        "description": "Only for compound leaves; read off the leaf photograph and the sheet. A leaf divided twice comes only by `leaves` from a start that has such: then leave this out"},
                     "from": {"type": "object",
                     "additionalProperties": {"type": "number"},
                     "description": "Names of starts with their weights; the sheet's own where left out"}}),
@@ -67,9 +75,9 @@ impl Tools for Maker<'_> {
                 "improve",
                 "Moves parameters by degree, fits the measures again, returns the next look.",
                 json!({"species": species, "why": {"type": "string"}, "seen": seen,
-                    "back_to": {"type": "integer", "description": "Step from this look, not the last"},
+                    "back_to": {"type": "integer", "minimum": 1, "description": "Step from this look, not the last"},
                     "moves": {"type": "array", "items": {"type": "object",
-                        "required": ["parameter"], "properties": {
+                        "required": ["parameter"], "anyOf": [{"required": ["by"]}, {"required": ["colour"]}], "properties": {
                             "parameter": {"type": "string"},
                             "by": number("Tenths of its scale, -10 to 10; a colour: tenths lighter"),
                             "colour": {"type": "string", "description": "#rrggbb a colour shall have, in place of by"}}}}}),
@@ -78,11 +86,11 @@ impl Tools for Maker<'_> {
             tool(
                 "finish",
                 "Checks for severe faults, writes the recipe and the record.",
-                json!({"species": species,
-                    "look": {"type": "integer", "description": "The best look; the last where left out"},
+                json!({"species": species, "stands": stands,
+                    "look": {"type": "integer", "minimum": 1, "description": "The best look; the last where left out"},
                     "gaps": list("What no parameter reached: what the plant has, what was tried"),
                     "left": list("Faults that remain and were not worked on")}),
-                &["species", "gaps", "left"]
+                &["species", "stands", "gaps", "left"]
             ),
         ])
     }

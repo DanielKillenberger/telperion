@@ -1,8 +1,11 @@
 //! The maker's own moves: a row by tenths of its working range, or a colour to
 //! what a photograph shows.
+use std::sync::LazyLock;
+
 use serde_json::Value;
 use telperion_core::Family;
 
+use super::free::row_of;
 use super::parts::{self, Part};
 use super::sweep::Row;
 use super::tint::{self, Colour, Wanted};
@@ -46,8 +49,12 @@ impl Move {
 }
 
 /// The colours a tree is seen by; the others lie over them.
-const BARK: &str = "/material/bark";
-const LEAF: &str = "/material/leafFront";
+static BARK: LazyLock<&str> = LazyLock::new(|| colour_of(|f| f.material.bark_red += 0.1));
+static LEAF: LazyLock<&str> = LazyLock::new(|| colour_of(|f| f.material.leaf_front_red += 0.1));
+
+fn colour_of(red: fn(&mut Family)) -> &'static str {
+    row_of(red).trim_end_matches(CHANNELS[0])
+}
 
 /// How the bark and the leaves shall look where a move names their colour.
 pub fn looks(moves: &[Move]) -> Wanted {
@@ -59,8 +66,8 @@ pub fn looks(moves: &[Move]) -> Wanted {
         }
     };
     Wanted {
-        bark: named(BARK),
-        leaves: named(LEAF),
+        bark: named(*BARK),
+        leaves: named(*LEAF),
     }
 }
 
@@ -80,9 +87,9 @@ pub fn made(family: &Family, rows: &[Row], moves: &[Move]) -> Result<(Family, Ve
                 let to = match how {
                     // A tint is what stands between its colour and the one below.
                     How::To(colour) if bounds.low < 0.0 => {
-                        let below = parts::of(&row.entry).map_or(BARK, |part| match part {
-                            Part::Leaves => LEAF,
-                            Part::Bark | Part::Flowers => BARK,
+                        let below = parts::of(&row.entry).map_or(*BARK, |part| match part {
+                            Part::Leaves => *LEAF,
+                            Part::Bark | Part::Flowers => *BARK,
                         });
                         let below = self::row(rows, &format!("{below}{}", CHANNELS[n]));
                         let below = below.and_then(|r| r.entry.get(family).number());

@@ -39,7 +39,8 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-fn told(stop: Stop) -> String {
+/// Why a call stopped, in one line.
+pub fn why(stop: Stop) -> String {
     match stop {
         Stop::Usage(why) => why,
         Stop::Refused(r) if r.admits.is_null() => format!("{}: {}", r.code, r.message),
@@ -65,7 +66,7 @@ fn called(tools: &impl Tools, params: &Value) -> Value {
             json!({"content": content})
         }
         Err(stop) => {
-            json!({"content": [{"type": "text", "text": told(stop)}], "isError": true})
+            json!({"content": [{"type": "text", "text": why(stop)}], "isError": true})
         }
     }
 }

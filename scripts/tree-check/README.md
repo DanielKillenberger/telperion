@@ -37,17 +37,18 @@ For the session that conducts: give it this section, the species' name and, wher
 | Role | Does | Measured with |
 |---|---|---|
 | Helper | facts, by `facts.md` | Haiku 5.5 |
-| Maker | fits and repairs with `tune`, finds the photographs of `pairs.json` | Opus 5.6 |
+| Maker | the agent `tree-maker`, given the slug | Opus 5.6 |
+| Repairer | repairs with `tune`, finds the photographs of `pairs.json` | Opus 5.6 |
 | First judge, second judge | look at the pictures; new sessions every round, of two model families | Astra 6.3, Opus 5.6 |
-| Sorter | gives each fault its ending by `sorting.md`; neither the maker nor a judge | Opus 5.6 |
+| Sorter | gives each fault its ending by `sorting.md`; neither the maker, the repairer nor a judge | Opus 5.6 |
 
-1. **Fit.** `tune init <species> --brief FILE`, with the nearest preset as `base` and the age it is sold at. A species that already has a family file starts with `--family FILE` in place of a base, and the brief's `sourced` passes on the sources of its `/traits/wood` rows. Then patch until the sheet matches the facts and photographs, one group of rows at a time: stems and fork, trunk line, crown, height, bark, leaves, flowers.
-2. **Check.** Put HEAD's `family.json` into `trees.json` with three seeds the maker has not used, then steps 1 to 4 of "A run". Facts are made once and kept.
+1. **Make.** The tree maker makes the tree (`docs/tree-maker.md`): `made/<n>/family.json` is the recipe and `record.json` its aims, gaps and what the maker believes. To step it by hand after that, `tune init <species> --brief FILE --family FILE`; the brief's `sourced` passes on the sources of its `/traits/wood` rows.
+2. **Check.** Put that `family.json` into `trees.json` with three seeds the maker has not used, 5 to 7, then steps 1 to 4 of "A run". Facts are made once and kept.
 3. **Sort.** The sorter takes every fault without an ending.
-   - *Repairable*: the maker gets the fault and the rows named, nothing else of the judges' answers.
-   - *Not known yet*: the maker makes the one try that settles it, and the sorter looks again.
+   - *Repairable*: the repairer gets the fault and the rows named, nothing else of the judges' answers.
+   - *Not known yet*: the repairer makes the one try that settles it, and the sorter looks again.
    - *Engine gap*: `gap.py file`, or the name of the spec that has it. *Defect*: a bug report with its picture. *Not a fault*: the photograph that contradicts the judge.
-4. **Repair.** The maker keeps or drops a change by the photograph and, where the target has a number, by that number. A repair that makes another fault worse at every value tried is a gap, with both tries as its proof (`against` in `sorting.md`).
+4. **Repair.** The repairer keeps or drops a change by the photograph and, where the target has a number, by that number. A repair that makes another fault worse at every value tried is a gap, with both tries as its proof (`against` in `sorting.md`).
 5. **Guard.** After the round, `closer.py` lays the version before it and the version after it beside the photograph, three trees against three at the same seeds and cameras, and two judges say which is closer, without knowing which is which. Only when both find the older one closer does the change go back. One objection, or `equal`, is written down and sends nothing back. This guards against getting worse; it is no proof of getting better. Tested on trees spoiled on purpose: both objected to 5 of 5, and to 0 of 5 where only the seeds had changed (`.flow/evidence/qa-brings-a-species-as-close-as-its-parameters-reach/GUARD-TEST.md`).
 6. **Again from 2**, with new seeds and new judges, three rounds at most (a proposal). Then the species is at reach, or not finished with its open faults named.
 

@@ -4,20 +4,30 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
-use telperion_core::params;
 
 use super::aims::{self, read, round, Aim};
 use super::alike::{self, apart, ALIKE};
+use super::belief::{self, Stands};
 use super::refit;
 use super::room::Room;
 use super::starts::{shown, Start};
 use super::sweep::{grown, nodes};
 use super::work::texts;
 use super::{Making, SEEDS};
+use crate::fit;
 use crate::measure::{Flat, GENERATOR};
 use crate::pictures::{seeded, Tile};
 use crate::reply::{refuse, Stop};
 use crate::session::write_json;
+
+/// Refuses a slug or a file name that would leave its folder.
+pub fn plain(name: &str) -> Result<(), Stop> {
+    let part = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
+    match !name.starts_with('.') && !name.is_empty() && name.chars().all(part) {
+        true => Ok(()),
+        false => Err(refuse("bad-name", format!("{name:?} is no plain name"))),
+    }
+}
 
 /// The folder a new making of the species writes into: `made/<n>`.
 pub fn fresh(folder: &Path) -> Result<PathBuf, Stop> {
@@ -146,13 +156,20 @@ fn severe(trees: &BTreeMap<u32, Option<Flat>>, aims: &[Aim]) -> Vec<String> {
 }
 
 /// Grows every seed once more, writes the recipe and the record, and says
-/// what was found.
-pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String, Stop> {
+/// what was found. `stands` is what the maker saw of its parts, none where
+/// nobody looked.
+pub(super) fn finish(
+    m: &mut Making,
+    args: &Value,
+    stands: Option<&Stands>,
+    room: &Room,
+) -> Result<String, Stop> {
     let (gaps, left) = (texts(args, "gaps"), texts(args, "left"));
-    let look = args["look"].as_u64().unwrap_or(m.steps.len() as u64);
-    let family = m.step(Some(look))?.family.clone();
-    let size = nodes(&m.step(Some(look))?.metrics);
-    let heavy = m.heavy;
+    let (look, step) = m.step(args, "look")?;
+    let (family, set) = (step.family.clone(), step.set.clone());
+    let (size, keeps) = (nodes(&step.metrics), refit::keeps(step));
+    m.set = set;
+    let heavy = m.set.heavy;
     let trees = m.timed("check", |_| {
         room.each(size, &SEEDS, |s| grown(&seeded(&family, *s), heavy))
     });
@@ -161,24 +178,23 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
     let mut mean = super::sweep::mean(&grew);
     mean.insert(alike::APART.into(), alike::likest(&grew));
     let severe = severe(&trees, &m.aims);
+    let belief = belief::of(stands, &severe, &gaps);
     let recipe = m.made.join("family.json");
     write_json(
         &recipe,
-        &params::saved::stated(&shown(&seeded(&family, SEEDS[0]), m.flowers)),
+        &fit::encoded(shown(&seeded(&family, SEEDS[0]), m.set.flowers)),
     )?;
     let steps: Vec<Value> = (m.steps.iter().enumerate())
         .map(|(i, s)| json!({"look": i + 1, "said": s.said, "aims": aims::record(&m.aims, &s.metrics)}))
         .collect();
     let spent: BTreeMap<_, _> = m.spent.iter().map(|(k, v)| (*k, round(*v))).collect();
     let mut record = json!({
-        "species": m.slug, "generator": GENERATOR, "age": family.age, "age_asked": m.target["age_asked"], "from": m.from,
+        "species": m.slug, "generator": GENERATOR, "age": family.age, "age_asked": m.target["age_asked"], "from": m.set.from,
         "look": look, "sheet": format!("look-{look}.jpg"), "seeds": SEEDS,
-        "aims": aims::record(&m.aims, &mean), "severe": severe, "gaps": gaps, "left": left,
+        "aims": aims::record(&m.aims, &mean), "severe": severe, "stands": args["stands"], "belief": belief, "gaps": gaps, "left": left,
         "seconds": round(m.begun.elapsed().as_secs_f64()), "spent": spent, "steps": steps,
     });
-    if let (Some(all), Value::Object(keeps)) =
-        (record.as_object_mut(), refit::keeps(m, look as usize))
-    {
+    if let (Some(all), Value::Object(keeps)) = (record.as_object_mut(), keeps) {
         all.extend(keeps);
     }
     write_json(&m.made.join("record.json"), &record)?;
@@ -187,7 +203,7 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
         false => format!("SEVERE: {}.", severe.join("; ")),
     };
     Ok(format!(
-        "Written: {}\n{faults}\nAt {} seeds:\n{}{} s since begin, {} looks.\n",
+        "Written: {}\nBelief: {belief}.\n{faults}\nAt {} seeds:\n{}{} s since begin, {} looks.\n",
         recipe.display(),
         grew.len(),
         aims::table(&m.aims, &mean),
