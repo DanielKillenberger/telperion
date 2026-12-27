@@ -4,9 +4,10 @@
 //!
 //! The axis reads the fronds the leaflets are placed from
 //! (`rosette::placed`) and the stations they stand at (`leaflet::shares`,
-//! `leaflet::rachis`), so every leaflet and spine base is a node of it, or within a sliver of one, and a
-//! young frond's axis ends at its last segment's base, as a fan's ends at
-//! its hastula, where its leaflets are gathered. It is hung beside the
+//! `leaflet::rachis`), so every leaflet and spine base is a node of it, or
+//! within a sliver of one, and a young frond's axis ends at its last
+//! segment's base, as a fan's ends at its hastula, where its leaflets are
+//! gathered. It is hung beside the
 //! retained leaf bases, after the radius solve, so it never thickens the
 //! stem; a node of wood that is no stem, so no foliage clothes it.
 use super::{
@@ -51,7 +52,8 @@ pub(super) fn girth(c: &CanopyParams, apex: &CanopyParams) -> f64 {
 /// rachis length (its leaflets all stand where it leaves the stem).
 /// Stations gathered into one, or strung along a frond as good as gone, are
 /// one point of the axis: it runs on only where there is wood to draw
-/// (`SLIVER_M`), so a leaflet's base may lie that far past it. A frond resting on the ground rests its axis with it (`rachis`).
+/// (`SLIVER_M`), so a leaflet's base may lie that far past it. A frond
+/// resting on the ground rests its axis with it (`rachis`).
 pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis> {
     if !draws(p) {
         return Vec::new();

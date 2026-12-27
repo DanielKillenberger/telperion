@@ -1527,8 +1527,9 @@ pub(super) fn append_carried_twigs(
 
         if direct > 0. {
             // Conversion emits contiguous wood chords, including extra
-            // stations where a lateral joins the parent.
-            let first = first_nodes[i];
+            // stations where a lateral joins the parent; a shoot too short to
+            // draw has none, and bears at the run's end.
+            let first = first_nodes[i].min(par_node);
             for node in first..=par_node {
                 leaf_spans.push(CarriedSpan {
                     pair_retention: 1.,
