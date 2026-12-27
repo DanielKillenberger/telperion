@@ -91,7 +91,8 @@ Left as it is:
   covered by reading alone.
 - After a cut, an heir that stands far out on a side limb of the cut stem is joined
   only when it is the highest or on the highest one's own axis.
-- The main stem's review: two rounds, three findings fixed. A fourth is declined: from year
+- The main stem's review: three rounds, three findings fixed. A fourth is declined, which the
+  reviewer accepted: from year
   65,536 on a bud's lineage is not recognised, because the year of birth is kept in 16 bits.
   The leaves' ages are read from the same 16 bits, so such a tree is broken before this rule
   is asked; it needs a wider year in the store, not a change here.
