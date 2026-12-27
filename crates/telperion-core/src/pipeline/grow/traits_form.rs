@@ -169,7 +169,7 @@ crate::catalogue::rows! {
             blend: Blend::Linear, dial: TRAIT,
         },
         /// How far the shoots of vigorous axes hang under their own weight: raising it bends them
-        /// down, 0.5 a droop, 3 a weeping willow's streamers, below zero they rise. `shootOrthotropy`
+        /// down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy`
         /// works against it. Halved at 40%
         /// of primary diameter; read at low physiological age.
         pub twig_droop_lo: f64 = "twigDroopLo" "-" Bounds::closed(-2.0, 5.0) => [Grow, Expand] {
@@ -177,7 +177,7 @@ crate::catalogue::rows! {
             blend: Blend::Linear, dial: TRAIT,
         },
         /// How far the shoots of old, slow axes hang under their own weight: raising it bends them
-        /// down, 0.5 a droop, 3 a weeping willow's streamers, below zero they rise. `shootOrthotropy`
+        /// down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy`
         /// works against it. Halved at 40%
         /// of primary diameter; read at high physiological age.
         pub twig_droop_hi: f64 = "twigDroopHi" "-" Bounds::closed(-2.0, 5.0) => [Grow, Expand] {
