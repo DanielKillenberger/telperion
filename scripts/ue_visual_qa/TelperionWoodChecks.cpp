@@ -118,8 +118,11 @@ static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
     {
         const int32 Finest = Wood->LODResources[0].GetNumTriangles(), Coarsest = Wood->LODResources.Last().GetNumTriangles();
         int32 Kept = 0;
+        bool bBends = true;
         for (const FStaticMeshRayTracingProxyLOD& Level : Wood->RayTracingProxy->LODs)
         {
+            // Without this the engine keeps the still shape even when wind in ray tracing is asked for.
+            bBends &= Level.bBuffersInlined;
             for (const FStaticMeshSection& Section : *Level.Sections)
             {
                 Kept += Section.NumTriangles;
@@ -128,6 +131,7 @@ static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
         Stage.Check(Finest > 300000 && Wood->RayTracingProxy->LODs.Num() == 1 && Kept <= FMath::Max(300000, Coarsest), FString::Printf(
             TEXT("  in %d of %d levels, %d triangles where the finest has %d"),
             Wood->RayTracingProxy->LODs.Num(), Wood->LODResources.Num(), Kept, Finest));
+        Stage.Check(bBends, TEXT("  and the engine may bend it with the wind"));
     }
     Stage.Clear();
 }
