@@ -235,7 +235,7 @@ impl CurveGpu {
     }
 
     /// Whether the next frame has more of its cut faces to show.
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn making_faces(&self) -> bool {
         self.cuts.making
     }

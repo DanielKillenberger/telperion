@@ -185,6 +185,18 @@ The nicks of an axe's blade stay in the shader beside a saw's strokes. They stan
 0.25 mm high and 1.4 mm apart, so a mesh of them would need points every half
 millimetre, sixteen times what an axe's face has now.
 
+A saw's strokes stand higher. Computed over 40 cuts of 20 cm radius, in millimetres
+off level:
+
+| Tool | Half within | 95 % within | Highest | Over 0.5 |
+|---|---|---|---|---|
+| chainsaw, strokes 8 mm apart | 0.25 | 1.0 | 2.4 | 25 % |
+| handsaw, 2.8 mm apart | 0.06 | 0.26 | 0.7 | under 1 % |
+
+The host keeps them in the shader too. What that costs: seen flat from the side, a
+face's outline lacks these 1 to 2 mm, and a caller's own tool with strokes of
+centimetres would look painted on.
+
 Found and mended on the way:
 
 - A cut limb under about 1.5 cm drew a black face, in the accepted version too: its

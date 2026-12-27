@@ -1,7 +1,6 @@
 //! The rings a cut face draws, counted in the picture itself against the
 //! years the stem lived.
-mod common;
-
+use crate::common;
 use telperion_core::{
     math::Vec3,
     mesh::{drawn, GrowthSession, TreeMesh},

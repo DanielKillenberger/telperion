@@ -6,7 +6,10 @@
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CutTool {
     /// How deep a saw's strokes stand in the face, how far apart they lie and
-    /// how wide a circle they bend along.
+    /// how wide a circle they bend along. These lines are drawn on the face
+    /// and are not in its mesh. A chainsaw's stand within 0.25 mm on half of
+    /// it and 2.4 mm at most, so a face seen flat from the side is that much
+    /// too even. Strokes of centimetres would look painted on.
     pub stroke: f64,
     pub stroke_spacing: f64,
     pub stroke_radius: f64,

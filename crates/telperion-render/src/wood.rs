@@ -206,7 +206,7 @@ impl Wood {
     }
 
     /// Whether the next frame has more of the cut faces to show.
-    #[cfg(any(test, target_arch = "wasm32"))]
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn making_faces(&self) -> bool {
         let curve = self.curve.as_ref();
         curve.is_some_and(crate::curve::CurveGpu::making_faces)

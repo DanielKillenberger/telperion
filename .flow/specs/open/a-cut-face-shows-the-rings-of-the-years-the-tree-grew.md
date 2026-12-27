@@ -68,7 +68,7 @@ Owner, 27 Dec 2026, on the first pictures: "Yes, but make the birch warmer. And 
 - 27 Dec 2026, builder: the fifteen rows of a sawn face are wire 467 to 481, after the redwood bark's 466.
 - 27 Dec 2026, builder, from the review: a cut's number comes from its place, its year and its plane, so two cuts in one year differ; and a tool whose numbers make no sense is refused by name before anything is cut.
 - 27 Dec 2026, host: the engine half of R6, three.js and Unreal, moves to the spec "Games cut trees and see real wood in every engine". The tool stays an argument of the cut and not a setting of the tree, and `timber.wgsl` reads only values a mesh material can carry. Checked, builder: both hold. Besides plain numbers the wood asks for one list, the outer edges of the limb's years, through `timber_edge(k)`; an engine has to bind it as a small texture or buffer.
-- 27 Dec 2026, host: the tool's marks are geometry, made once in Rust for every engine, and no longer relief in the shader. Only fine lines under about 0.5 mm stay there. The look stays as accepted; both land in one pull request. The figures are in the evidence of "Games cut trees and see real wood in every engine".
+- 27 Dec 2026, host: the tool's marks are geometry, made once in Rust for every engine, and no longer relief in the shader. Only a saw's strokes and a blade's lines stay there. The look stays as accepted; both land in one pull request. The figures are in the evidence of "Games cut trees and see real wood in every engine".
 
 ## Open follow-ups
 

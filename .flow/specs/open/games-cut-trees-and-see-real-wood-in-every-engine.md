@@ -57,7 +57,7 @@ Read from the code on 27 Dec 2026, on the branch `a-cut-face-shows-the-rings` at
 - 27 Dec 2026, host: the geometry replaces the relief everywhere, from one tool function in Rust, once tufts and rim match the accepted pictures; faces get coarser steps for distance. The accepted cut branch was to land first; later that day both became one pull request, below.
 - 27 Dec 2026, host: in three.js the split runs in the worker, by the limbs that really fell, and the swap is spread over frames. If the spruce with one side off cannot meet the bar, its figure is told and the rest goes on.
 - 27 Dec 2026, host: the look is frozen as the geometry shows it: tufts, rim, grooves and splinters are accepted. The cut branch and the geometry land as one pull request, so that black faces on thin limbs never reach master. three.js follows as its own pull request on top.
-- 27 Dec 2026, host: fine tool lines under about 0.5 mm high, a saw's strokes and a blade's lines alike, may stay as shader lines in the one shared function that every engine gets. Anything higher is geometry. They are in the pictures frozen above. This widens the earlier exception, which named only the saw's strokes.
+- 27 Dec 2026, host: a saw's strokes and a blade's lines stay in the one shared shader function; everything else a tool leaves is geometry. This replaces two earlier wordings, saw strokes only and lines under about 0.5 mm. Measured: a blade's lines stand 0.25 mm high at most, a chainsaw's strokes within 0.25 mm of level on half of the face, over 1.0 mm on one place in twenty and 2.4 mm at the highest. Lost by it: a face seen flat from the side lacks 1 to 2 mm of outline, and a caller's own tool with strokes of centimetres would look painted on.
 
 ## Open Questions
 
