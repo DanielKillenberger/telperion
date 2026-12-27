@@ -49,8 +49,10 @@ async function footprints() {
   const held = {};
   await Promise.all([...all.keys()].filter(ours).map(async pid => {
     const report = await run('footprint', ['-f', 'bytes', `${pid}`]).then(r => r.stdout, () => '');
+    const size = /Footprint: (\d+) B/.exec(report)?.[1];
+    if (!size && await run('kill', ['-0', `${pid}`]).then(() => true, () => false)) throw Error(`footprint does not weigh process ${pid}`);
     const kind = /--type=([\w-]+)/.exec(all.get(pid).command)?.[1] ?? 'browser';
-    held[kind] = (held[kind] ?? 0) + +(/Footprint: (\d+) B/.exec(report)?.[1] ?? 0) / MIB;
+    held[kind] = (held[kind] ?? 0) + +(size ?? 0) / MIB;
   }));
   return Object.fromEntries(Object.entries(held).map(([kind, size]) => [kind, Math.round(size)]));
 }
@@ -84,10 +86,11 @@ try {
   const stopped = await page.locator('.ls-error-body').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
   if (GROW) out.lastTreeMs = await page.evaluate(() => Math.round(performance.getEntriesByName('valley-mature')[0].startTime));
-  const drawn = GROW ? +DENSITY : await page.evaluate(() => window.__landscapeBench.density);
+  const drawn = await page.evaluate(() => window.__landscapeBench?.density ?? window.__landscapeMetrics.treesMature);
   if (drawn !== +DENSITY) throw Error(`the page has no density ${DENSITY}; it drew ${drawn}`);
   if (GROW) {
     await page.waitForTimeout(2000);
+    out.weighedMsAfterLastTree = await page.evaluate(() => Math.round(performance.now() - performance.getEntriesByName('valley-mature')[0].startTime));
     const held = await processes();
     out.twoSecondsAfter = { total: sum(held), ...held };
   }

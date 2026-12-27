@@ -205,7 +205,9 @@ export class LandscapeWorkerPool {
   /** Packs the year tree `specId` stands at once the steps already asked of
    * it are done. A step asked later waits for the pack. */
   async packYear(specId: number, pack: PackRequest): Promise<PackedYear> {
-    const { age, packed, hero } = await this.request<"packed">({ type: "pack", specId, pack });
+    const { age, packed, hero } = await this.request<"packed">({
+      type: "pack", specId, pack, again: this.again(specId),
+    });
     return { age, packed: new Uint8Array(packed), hero: hero && new Uint8Array(hero) };
   }
 
@@ -239,7 +241,7 @@ export class LandscapeWorkerPool {
     const jobId = this.nextJobId++;
     return new Promise<Reply>((resolve, reject) => {
       const id = job.type === "floor" ? 0 : job.specId;
-      const slot = job.type === "refine" && job.again ? this.freest() : this.slotOf(id);
+      const slot = job.type !== "step" && "again" in job && job.again ? this.freest() : this.slotOf(id);
       const { queue, holds } = slot;
       if (job.type === "release") holds.delete(id);
       else if (job.type === "step") {

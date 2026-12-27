@@ -57,6 +57,8 @@ export type WorkerRequest =
       readonly jobId: number;
       readonly specId: number;
       readonly pack: PackRequest;
+      /** Grown again for this pack only: the tree stands. */
+      readonly again?: TreeHistory;
     }
   | {
       readonly type: "refine";
@@ -151,12 +153,14 @@ function step(w: WebTreeWorker, msg: RequestOf<"step">): void {
   scope.postMessage({ type: "grown", jobId: msg.jobId, crown, age });
 }
 
-function pack(w: WebTreeWorker, { jobId, specId, pack }: RequestOf<"pack">): void {
+function pack(w: WebTreeWorker, { jobId, specId, pack, again }: RequestOf<"pack">): void {
+  if (again) growAgain(w, specId, again);
   const packed = transferable(w.packTree(specId, pack.fullWood, pack.passing, pack.hero));
   const refined = w.takeHero();
   const hero = refined && transferable(refined);
   const age = w.currentAge(specId);
   if (age === undefined) throw new Error(`Tree ${specId} was packed without a session`);
+  if (again) w.release(specId);
   scope.postMessage({ type: "packed", jobId, age, packed, hero }, hero ? [packed, hero] : [packed]);
 }
 

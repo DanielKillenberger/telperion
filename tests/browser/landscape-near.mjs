@@ -81,6 +81,7 @@ async function watch({ view, seconds, plant }) {
   else {
     rows.nothing = await record(() => wait(seconds * 1000));
     const { presetById } = await import('/src/browser/presets.ts'), { wire } = await import('/src/browser/wire.ts');
+    window.workerCalls.length = 0;
     rows.planting = await record(async () => {
       for (let i = 0; i < 20; i++) {
         const family = presetById(['oregon-white-oak', 'silver-birch', 'european-beech', 'norway-spruce'][i % 4]);
@@ -97,6 +98,9 @@ async function watch({ view, seconds, plant }) {
       }
       await wait(1500);
     });
+    // Workers start and end outside the page's tick, on this same thread.
+    const calls = what => { const ms = window.workerCalls.filter(c => c[0] === what).map(c => c[1]); return { times: ms.length, worstMs: +Math.max(0, ...ms).toFixed(1) }; };
+    rows.planting.workers = { start: calls('start'), end: calls('end') };
   }
   turning = false;
   return rows;
@@ -106,6 +110,13 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => { errors.push(`page: ${e.message}`); console.error(errors.at(-1)); });
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 500)); });
+  await page.addInitScript(() => {
+    const calls = window.workerCalls = [];
+    window.Worker = class extends Worker {
+      constructor(...args) { const from = performance.now(); super(...args); calls.push(['start', performance.now() - from]); }
+      terminate() { const from = performance.now(); super.terminate(); calls.push(['end', performance.now() - from]); }
+    };
+  });
   await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}&bench=1`);
   if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
   await page.waitForFunction(() => document.querySelector('.ls-error') || window.__landscapeBench?.frames.length > 10, null, { timeout: 150_000 });

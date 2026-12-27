@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { presetById } from "telperion/presets";
 import { wire } from "telperion/internal/wire";
+import { ForestGrowth, growthMetrics, type GrowthRenderer } from "./landscape-growth";
 import { LandscapeWorkerPool, type Neighborhood } from "./landscape-pool";
 import type { CrownSummary, WorkerRequest, WorkerResponse } from "./landscape-worker";
 
@@ -17,10 +19,16 @@ class InlineWorker {
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("a tree let go and grown again is the tree that was kept, its mesh and ten years on", async () => {
+/** Workers that run the page's own script here. */
+async function inlineWorkers() {
+  await loadModule();
   await import("./landscape-worker");
   InlineWorker.script = (globalThis as unknown as { onmessage: typeof InlineWorker.script }).onmessage;
   vi.stubGlobal("Worker", InlineWorker);
+}
+
+it("a tree let go and grown again is the tree that was kept, its mesh and ten years on", async () => {
+  await inlineWorkers();
   const pack = { fullWood: false, passing: false, hero: true };
   for (const [id, preset] of (["silver-birch", "european-beech", "oregon-white-oak", "norway-spruce"] as const).entries()) {
     const family = presetById(preset);
@@ -57,3 +65,34 @@ it("a tree let go and grown again is the tree that was kept, its mesh and ten ye
     kept.forEach((bytes, i) => expect(Buffer.from(bytes).equals(again[i]), `${preset}, part ${i}`).toBe(true));
   }
 }, 60_000);
+
+it("shows a tree felled while its last year is out at that year", async () => {
+  await inlineWorkers();
+  const pool = new LandscapeWorkerPool(1);
+  const placed = new Map<number, { id: number; age: number }>();
+  const metrics = growthMetrics();
+  const tree = { family: wire(presetById("silver-birch")), placement: [0, 0, 0, 0] as [number, number, number, number], horizon: 30 };
+  const growth = new ForestGrowth(pool, [tree], [[]], metrics, placed);
+  const renderer: GrowthRenderer = {
+    addPackedTree: () => 0, updatePackedTree() {}, stageHero: () => true, needsHeroRefresh: () => false,
+    viewScales: () => Float32Array.of(1),
+  };
+  growth.attach(renderer);
+  // It is felled once its last year, that year's pack and its release are queued.
+  const step = pool.stepTree.bind(pool);
+  const simulated: number[] = [];
+  pool.stepTree = (id, family, age, near) => {
+    if (age === 14) queueMicrotask(() => { simulated.push(metrics.growthStepsSimulated); growth.fellTree(0); });
+    return step(id, family, age, near);
+  };
+  growth.growTo(14);
+  for (let frame = 0; placed.get(0)?.age !== 14 && frame < 500; frame++) {
+    await new Promise(setImmediate);
+    metrics.growthStepsPresented = metrics.growthStepsApplied;
+    growth.frame();
+  }
+  expect(simulated).toEqual([13]);
+  expect(placed.get(0)).toEqual({ id: 0, age: 14 });
+  growth.stop();
+  pool.dispose();
+});

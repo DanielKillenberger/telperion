@@ -53,6 +53,8 @@ No repair was built. Keeping the last few sessions in each worker was simulated:
 
 A worker that held growing trees ends with the last of them, and one starts when work comes. 12 planting runs at 1,024 trees, 20 trees each: the longest script of any picture was 9.6 ms, none over 33 (master, three runs: 7.7). Of the 16 near trees wanted after a jump of the camera, 4 to 14 had come within 12 s (mean 8.6), on master 6 to 14 (mean 8.7): this Mac is too uneven to show a small difference. `tests/browser/landscape-near.mjs`.
 
+Those runs timed the page's tick and the placing of a tree, not the starting and ending of workers, which happens on the same thread between ticks. Measured apart on the owner's desk, in a page without the forest: 24 workers that had grown trees of 40 years each took at most 0.2 ms to start and 0.1 ms to end, and the thread was never held longer than 12 ms. `landscape-near.mjs` now reports both while planting; that run, with the forest, is owed with R7.
+
 ## R4 and R5: memory and time
 
 `GROW=1 node tests/browser/landscape-memory.mjs`, three runs each, in turn. The same definition before and after: the sum of `footprint` over the browser's processes, without the graphics process, MiB.
@@ -68,7 +70,7 @@ The graphics process is left out because a Mac's card has no memory of its own: 
 
 ## R6: the same trees
 
-No Rust changed, so the core's digests stand unrun. `apps/landscape/landscape-rest.test.ts` runs the page's own worker script on four species at 18 years and ten years on, under a neighbour that grows: packed tree, near mesh and refined mesh are equal byte for byte whether the session was kept or let go.
+No Rust changed; the core's digest checks (`npm run check:pins`) pass on this branch. Against master's own pool and worker script: every 26th tree of the valley (40, at its own seed and age, under one made-up neighbour) at its age and ten years on, by SHA-256 of the packed tree, its near mesh and its refined mesh. All 40 are equal, though here each was let go and grown again (27 Dec 2026, a script not kept). `apps/landscape/landscape-rest.test.ts` runs the page's own worker script on four species at 18 years and ten years on, under a neighbour that grows: packed tree, near mesh and refined mesh are equal byte for byte whether the session was kept or let go.
 
 ## R7: the live check, open
 
