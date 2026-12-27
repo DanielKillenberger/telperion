@@ -10,6 +10,14 @@ fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, I
     specimen(round, lengths, count, prefix, (0., 0.), None, false)
 }
 
+/// The spruce with a needle shoot long enough, whatever the shipped one's,
+/// that its seat moves by more than 10 cm over three years more of needles.
+fn spruce() -> crate::presets::Family {
+    let mut family = Preset::NorwaySpruce.parameters();
+    family.traits.form.twig_reach_m = 0.62;
+    family
+}
+
 fn specimen(
     round: f64,
     lengths: &[f64],
@@ -19,11 +27,7 @@ fn specimen(
     years: Option<f64>,
     sun: bool,
 ) -> (Vec<u32>, Instances) {
-    let mut family = Preset::NorwaySpruce.parameters();
-    // A shoot of 15 cm, whatever the shipped spruce's: long enough that its
-    // seat moves by more than 10 cm over four years of needles.
-    family.traits.form.twig_reach_m = 0.62;
-    let mut traits = family.traits.to_traits();
+    let mut traits = spruce().traits.to_traits();
     let axis = if let Some(years) = years {
         traits.leaf_years = years;
         super::super::spray::shootlet_spacing(&traits)
@@ -179,7 +183,7 @@ fn shingled_sprays_keep_scale_and_distinct_seats() {
 
 #[test]
 fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
-    let mut f = Preset::NorwaySpruce.parameters();
+    let mut f = spruce();
     f.age = 12.;
     f.skeleton.seed = 42;
     let mut traits = f.traits.to_traits();
