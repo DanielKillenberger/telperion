@@ -8,7 +8,13 @@ use std::path::PathBuf;
 
 use telperion_render::{render, Camera, Renderer, Still};
 
+#[allow(dead_code)]
 pub fn masked_agreement(high: &Still, low: &Still, mask: &[(usize, usize)]) -> (f64, f64) {
+    agreement(masked_errors(high, low, mask))
+}
+
+/// How far each colour of each masked pixel is from its 2x2 box.
+pub fn masked_errors(high: &Still, low: &Still, mask: &[(usize, usize)]) -> Vec<f64> {
     let (hw, lw) = (high.width as usize, low.width as usize);
     let mut errors = Vec::new();
     for &(x, y) in mask {
@@ -20,6 +26,11 @@ pub fn masked_agreement(high: &Still, low: &Still, mask: &[(usize, usize)]) -> (
             errors.push((f64::from(sum) / 4.0 - f64::from(low.rgba[(y * lw + x) * 4 + c])).abs());
         }
     }
+    errors
+}
+
+/// The errors' mean and p95.
+pub fn agreement(mut errors: Vec<f64>) -> (f64, f64) {
     let mean = errors.iter().sum::<f64>() / errors.len() as f64;
     errors.sort_by(f64::total_cmp);
     (mean, errors[errors.len() * 95 / 100])
