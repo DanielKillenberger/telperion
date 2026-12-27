@@ -5,7 +5,7 @@ grows, grows the tree at every seed of the session, measures it, draws it and
 keeps the step, so a caller can go back. It decides nothing. The caller, the
 host session of a species run or the owner at a terminal, reads the reply,
 looks at the sheet and chooses the next step. The code is
-`crates/telperion-tune`; it calls no model, no network and no other program.
+`crates/telperion-tune`; it calls no model, no network and no program but itself.
 
 ```sh
 cargo build --profile ci -p telperion-tune     # target/ci/tune
@@ -34,7 +34,6 @@ iter/<n>/       point.values  the point, in the preset value-file grammar
                 metrics.json  every seed's metrics, their mean and spread, the targets
                 sheet.png, whole.png, strip.png, and each view `eval` drew
 sweep/          one strip per swept row
-search/<k>/     what a search tried, and its sheet
 ```
 
 The brief is a JSON file. Every field is optional; a field it does not have
@@ -102,31 +101,10 @@ is refused by name, and so is a field stated as null or in the wrong shape.
 `tune check --set PATH=V [--session S] [--source S]` runs a patch's checks
 alone and grows nothing.
 
-## Several rows together
+## A whole tree
 
-`tune search` tries several rows at once and `tune pick` makes one of its
-candidates the next iteration; `docs/tuning-search.md` is the page a session
-works by. A search opens with each row alone, at both ends of its range and
-at two values between, then fills the ranges evenly from a seed, so one
-command line gives one result. It changes neither HEAD nor the iterations;
-`search/<k>/` holds `search.json`, every try with its values, mean metrics
-and shape, and `sheet.png`. What to vary and what to
-show both come in as data: the rows by `--row`, and with `--offer 3,0,17` the
-tries by their index in `search.json`, in place of the choice made here.
-With `--gap` the tries that moved one row alone
-are kept as iterations beside HEAD, their ends drawn, as
-`scripts/tree-check/gap.py` reads them. A physiology row is refused, with a
-source too. The sampling is `crates/telperion-core/examples/species_search`,
-which knows no session.
-
-A colour named without its channel (`/material/bark`) is one row of a search:
-its three channels times one share, 1 being today's.
-
-A search wants the plant's habit in the brief, five metrics that say how many
-stems lead, how they lean, where the first fork is, where the crown is widest
-and its shape, and refuses one that leaves any out (`no-habit`). A try that
-loses one of them the session's first tree met is not offered (`astray` counts
-them), and picking one is refused (`habit-lost`).
+`tune` steps one tree by hand. A tree of a named species from its photographs
+and its measured ranges is the maker's work: `tune serve`, `docs/tree-maker.md`.
 
 ## What a patch refuses
 

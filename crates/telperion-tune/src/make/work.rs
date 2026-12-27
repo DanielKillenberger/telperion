@@ -90,6 +90,10 @@ impl Maker<'_> {
         let slug = text(args, "species")?.to_string();
         let folder = self.shop.species.join(&slug);
         let target = read_json(&folder.join("target.json"))?;
+        if !target["numbers"].is_object() {
+            let why = format!("the sheet of {slug} has no `numbers` to fit");
+            return Err(refuse("no-numbers", why));
+        }
         let photographs = views::photographs(&folder, &target);
         if photographs.is_empty() {
             return Err(refuse(

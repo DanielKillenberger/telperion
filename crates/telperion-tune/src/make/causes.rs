@@ -334,3 +334,39 @@ pub fn answer(
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::sweep::rows_of;
+    use super::*;
+    use telperion_core::params;
+
+    fn asked(cause: &str, said: &mut BTreeSet<String>) -> String {
+        let birch = params::by_identity("silver-birch").unwrap();
+        let rows = rows_of(std::slice::from_ref(&birch));
+        let nothing_moved = Sweep {
+            base: Default::default(),
+            effects: Default::default(),
+            heavy: false,
+        };
+        answer(&[cause.to_string()], &rows, &birch, &nothing_moved, said)
+    }
+
+    #[test]
+    fn bark_is_answered_with_every_row_of_bark_and_no_leaf() {
+        let told = asked("the bark lacks deep furrows", &mut BTreeSet::new());
+        let found = told.split("# all else").next().unwrap();
+        assert!(found.to_lowercase().contains("bark"), "{told}");
+        assert!(!told.contains("/element/"), "{told}");
+        assert!(told.contains("# all else on bark"), "{told}");
+    }
+
+    #[test]
+    fn a_row_is_explained_once() {
+        let mut said = BTreeSet::new();
+        let first = asked("limbs stand too steep", &mut said);
+        let again = asked("limbs stand too steep", &mut said);
+        assert!(!first.contains("(told)") && again.contains("(told)"));
+        assert!(again.len() < first.len());
+    }
+}

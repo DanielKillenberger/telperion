@@ -114,107 +114,77 @@ pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
         .collect()
 }
 
-/// A sheet's group, the names its numbers go by, and the aim they make.
-const SHEET: [(&str, &[&str], &str); 5] = [
-    ("height", &["height_at_age_m", "height_m"], "height_m"),
-    (
-        "crown_width",
-        &["crown_width_m", "spread_m"],
-        "crown_width_m",
-    ),
-    ("trunk", &["trunk_diameter_m"], "trunk_m"),
-    ("limbs_open", &["crown_base_m"], "clear_trunk_m"),
-    (
-        "leaf_size",
-        &["leaf_length_m", "leaflet_length_m"],
-        "leaf_length_m",
-    ),
+/// The aim a number of a target sheet makes, the first of each aim counting.
+/// A share of the height stands before metres where the trees measured were
+/// pruned from below.
+const SHEET: [(&str, &str); 11] = [
+    ("height_m", "height_m"),
+    ("crown_width_m", "crown_width_m"),
+    ("crown_width_share", "crown_width_height_ratio"),
+    ("trunk_diameter_m", "trunk_m"),
+    ("clear_trunk_open_share", "clear_share"),
+    ("clear_trunk_open_m", "clear_trunk_m"),
+    ("stem_count", "stems"),
+    ("limb_angle_low_deg", "limb_low_deg"),
+    ("limb_angle_middle_deg", "limb_middle_deg"),
+    ("limb_angle_high_deg", "limb_high_deg"),
+    ("leaf_length_m", "leaf_length_m"),
 ];
-/// Words of a context that make a number no statement about an ordinary tree.
-const UNLIKE: [&str; 6] = [
-    "record",
-    "maximum",
-    "largest",
-    "exceptional",
-    "forest",
-    "upper trunk",
-];
-/// The fewest trees a measured range rests on.
-const TREES: f64 = 5.0;
+/// Words of a context that say a leaf's length is not one blade's.
+const NO_BLADE: [&str; 4] = ["whole", "frond", "bipinnate", "rachis"];
 /// The narrowest range, as a share of its middle: one plant beside another.
 const NARROWEST: f64 = 0.15;
+/// What is open of a range that states one end: a share of the most it says,
+/// or a multiple of the least.
+const FROM_MOST: f64 = 0.4;
+const FROM_LEAST: f64 = 2.5;
+/// How low a size stated for the grown plant may reach at the age asked.
+const YOUNG: f64 = 0.7;
+/// How much a reading of one photograph counts beside a number.
+const READING: f64 = 0.5;
 
-/// Every sensible range a group of the sheet states under `names`, those
-/// measured on open-grown trees first.
-fn stated(group: &Value, names: &[&str]) -> Vec<(bool, f64, f64, String)> {
-    let mut out = Vec::new();
-    for said in group["says"].as_array().into_iter().flatten() {
-        let named = |n: &&str| said["what"] == **n;
-        let context = said["context"].as_str().unwrap_or_default().to_lowercase();
-        let (Some(low), Some(high)) = (said["low"].as_f64(), said["high"].as_f64()) else {
-            continue;
-        };
-        let measured = said["kind"] == "measured";
-        let few = measured && said["trees"].as_f64().unwrap_or_default() < TREES;
-        let record = low == high && said["what"] != "leaf_length_m";
-        if !names.iter().any(|n| named(&n))
-            || UNLIKE.iter().any(|w| context.contains(w))
-            || high <= 0.0
-            || few
-            || record
-        {
-            continue;
-        }
-        let source = said["source"].as_str().or(said["url"].as_str());
-        out.push((measured, low, high, source.unwrap_or("the sheet").into()));
-    }
-    out.sort_by_key(|s| !s.0);
-    out
-}
-
-fn median(mut of: Vec<f64>) -> f64 {
-    of.sort_by(f64::total_cmp);
-    (of[(of.len() - 1) / 2] + of[of.len() / 2]) / 2.0
-}
-
-/// `low..high` widened about its middle to what two plants of a kind differ by.
-fn fair(low: f64, high: f64) -> [f64; 2] {
-    let (middle, half) = ((low + high) / 2.0, (high - low) / 2.0);
+/// The range of one number: about the middle of the trees measured where the
+/// sheet has it, wide enough for two plants of a kind.
+fn range(field: &Value) -> Option<[f64; 2]> {
+    let end = |name: &str| field[name].as_f64();
+    let (low, high) = match (end("low"), end("high")) {
+        (Some(low), Some(high)) => (low, high),
+        (None, Some(high)) => (FROM_MOST * high, high),
+        (Some(low), None) => (low, FROM_LEAST * low),
+        (None, None) => return None,
+    };
+    let low = match field["at_age"] == false && field["unit"] == "m" {
+        true => YOUNG * low,
+        false => low,
+    };
+    let (middle, half) = match end("aim") {
+        Some(aim) => (aim, (aim - low).min(high - aim)),
+        None => ((low + high) / 2.0, (high - low) / 2.0),
+    };
     let half = half.max(NARROWEST * middle.abs());
-    [middle - half, middle + half]
+    (high > 0.0).then_some([middle - half, middle + half])
 }
 
-/// The aims a target sheet supports: what was measured on open-grown trees
-/// near the age asked, else the middle of what its sources say.
+/// The aims a target sheet's `numbers` support.
 pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
-    let mut aims = Vec::new();
-    for (group, names, name) in SHEET {
-        let target = &sheet["target"];
-        let mut all = match group {
-            "height" => stated(&target["height_at_age"], names),
-            _ => Vec::new(),
-        };
-        if all.iter().all(|s| !s.0) {
-            all.extend(stated(&target[group], names));
-        }
-        let measured: Vec<_> = all.iter().filter(|s| s.0).cloned().collect();
-        let held = if measured.is_empty() { all } else { measured };
-        if held.is_empty() {
+    let mut aims: Vec<Aim> = Vec::new();
+    for (number, name) in SHEET {
+        let field = &sheet["numbers"][number];
+        let context = field["context"].as_str().unwrap_or_default();
+        let blade = name != "leaf_length_m" || !NO_BLADE.iter().any(|w| context.contains(w));
+        let clear = name == "clear_trunk_m" && aims.iter().any(|a| a.name == "clear_share");
+        let Some([low, high]) = range(field).filter(|_| blade && !clear) else {
             continue;
-        }
-        let end = |k: fn(&(bool, f64, f64, String)) -> f64| median(held.iter().map(k).collect());
-        let [low, high] = fair(end(|s| s.1), end(|s| s.2));
-        let floor = if name == "clear_trunk_m" {
-            0.0
-        } else {
-            0.3 * high
         };
         aims.push(Aim {
             name: name.into(),
-            low: low.max(floor),
+            low,
             high,
-            weight: 1.0,
-            from: held[0].3.clone(),
+            weight: match field["basis"] == "photograph" {
+                true => READING,
+                false => 1.0,
+            },
+            from: field["source"].as_str().unwrap_or("the sheet").into(),
         });
     }
     aims
@@ -315,4 +285,55 @@ pub fn record(aims: &[Aim], metrics: &Flat) -> Value {
         })
         .collect();
     json!(told)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn aims(numbers: Value) -> BTreeMap<String, [f64; 3]> {
+        let all = of_sheet(&json!({"numbers": numbers}));
+        let each = all.into_iter().map(|a| (a.name, [a.low, a.high, a.weight]));
+        each.collect()
+    }
+
+    fn near(held: [f64; 3], wanted: [f64; 3]) -> bool {
+        held.iter().zip(wanted).all(|(h, w)| (h - w).abs() < 1e-9)
+    }
+
+    #[test]
+    fn a_number_is_fitted_about_the_middle_of_the_trees_measured() {
+        let held = aims(json!({
+            "height_m": {"low": 27., "high": 36., "aim": 30., "unit": "m", "at_age": true},
+            "crown_width_m": {"low": 10., "high": 20., "unit": "m", "at_age": false},
+            "trunk_diameter_m": {"low": null, "high": 0.5, "unit": "m", "at_age": true},
+            "stem_count": {"low": 1, "high": 1, "unit": "count", "basis": "photograph"},
+            "limb_angle_low_deg": null}));
+        assert!(near(held["height_m"], [25.5, 34.5, 1.0]), "{held:?}");
+        assert!(near(held["crown_width_m"], [7.0, 20.0, 1.0]), "{held:?}");
+        assert!(near(held["trunk_m"], [0.2, 0.5, 1.0]), "{held:?}");
+        assert!(near(held["stems"], [0.85, 1.15, 0.5]), "{held:?}");
+        assert_eq!(held.len(), 4);
+    }
+
+    #[test]
+    fn a_clear_share_stands_for_the_metres_and_a_whole_leaf_is_no_blade() {
+        let held = aims(json!({
+            "clear_trunk_open_m": {"low": 1., "high": 20., "aim": 4., "unit": "m"},
+            "clear_trunk_open_share": {"low": 0.05, "high": 0.2, "unit": "share"},
+            "leaf_length_m": {"low": 0.3, "high": 0.6, "unit": "m", "context": "whole leaf"}}));
+        assert_eq!(held.keys().collect::<Vec<_>>(), ["clear_share"]);
+    }
+
+    #[test]
+    fn what_is_seen_takes_the_place_of_the_sheets_number() {
+        let mut held = of_sheet(&json!({"numbers": {
+            "clear_trunk_open_m": {"low": 1., "high": 3., "unit": "m"}}}));
+        lay(&mut held, &json!({"clear_share": 0.3, "sky": 0.1}))
+            .ok()
+            .unwrap();
+        let names: Vec<&str> = held.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["clear_share", "sky"]);
+        assert!(lay(&mut held, &json!({"beauty": 1})).is_err());
+    }
 }

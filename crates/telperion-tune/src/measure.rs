@@ -13,9 +13,6 @@ use crate::sky;
 #[allow(dead_code)]
 #[path = "../../telperion-core/examples/species_metrics/mod.rs"]
 mod species_metrics;
-#[path = "../../telperion-core/examples/species_search/mod.rs"]
-pub mod species_search;
-use species_search::distance;
 
 /// The generator this build measures with (`build.rs`).
 pub const GENERATOR: &str = env!("TUNE_GENERATOR");
@@ -23,6 +20,15 @@ pub const GENERATOR: &str = env!("TUNE_GENERATOR");
 pub const BANDS: usize = 10;
 /// The statuses under which the metrics module states a number.
 const STATED: [&str; 3] = ["measured", "measured_proxy", "estimated"];
+
+/// How far `value` lies outside `[low, high]`, in widths of the range;
+/// zero inside. Where the range is a point the gap is told in the point's
+/// own magnitude, and as it stands where that point is zero.
+fn distance(value: f64, [low, high]: [f64; 2]) -> f64 {
+    let gap = (low - value).max(value - high).max(0.0);
+    let scale = [high - low, low.abs()].into_iter().find(|s| *s > 0.0);
+    gap / scale.unwrap_or(1.0)
+}
 
 /// Every metric of a measurement by name, none where it could not be taken.
 pub type Flat = BTreeMap<String, Option<f64>>;

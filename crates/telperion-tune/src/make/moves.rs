@@ -117,3 +117,53 @@ fn unknown(parameter: &str) -> Stop {
             .into(),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::sweep::rows_of;
+    use super::*;
+    use serde_json::json;
+    use telperion_core::params;
+
+    fn moved(moves: Value) -> Result<(Family, Family, Vec<String>), Stop> {
+        let from = params::by_identity("silver-birch").unwrap();
+        let rows = rows_of(std::slice::from_ref(&from));
+        let (to, paths) = made(&from, &rows, &Move::all(&moves)?)?;
+        Ok((from, to, paths))
+    }
+
+    #[test]
+    fn a_row_moves_by_tenths_and_never_past_its_bounds() {
+        let up = json!([{"parameter": "/traits/form/limbLift", "by": 1}]);
+        let (from, to, paths) = moved(up).ok().unwrap();
+        assert!(to.traits.form.limb_lift > from.traits.form.limb_lift);
+        assert_eq!(paths, ["/traits/form/limbLift"]);
+        let most = json!([{"parameter": "/traits/form/limbLift", "by": 10}]);
+        assert!(moved(most).ok().unwrap().1.validate().is_ok());
+    }
+
+    #[test]
+    fn a_colour_is_set_whole_and_asked_of_the_picture() {
+        let named = json!([{"parameter": "/material/bark", "colour": "#806040"}]);
+        let (_, to, paths) = moved(named.clone()).ok().unwrap();
+        assert_eq!(paths.len(), 3);
+        assert!(to.material.bark_red > to.material.bark_blue);
+        let asked = looks(&Move::all(&named).ok().unwrap());
+        assert!(asked.bark.is_some() && asked.leaves.is_none());
+    }
+
+    #[test]
+    fn what_is_no_move_is_refused() {
+        for bad in [
+            json!([{"parameter": "/traits/form/limbLift"}]),
+            json!([{"parameter": "/traits/form/limbLift", "by": 11}]),
+            json!([{"parameter": "/traits/form/beauty", "by": 1}]),
+        ] {
+            assert!(moved(bad.clone()).is_err(), "{bad}");
+        }
+        // Physiology needs a source, and the maker holds none.
+        let mut wood = telperion_core::catalogue::entries();
+        let wood = wood.find(|e| e.path().starts_with(GUARDED)).unwrap();
+        assert!(moved(json!([{"parameter": wood.path(), "by": 1}])).is_err());
+    }
+}

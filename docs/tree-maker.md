@@ -1,0 +1,95 @@
+# The tree maker
+
+`tune serve` lets an agent make the tree of a named species from its target
+sheet and photographs in one to five minutes. The server fits every number,
+draws and keeps the record; the agent only looks at pictures and names what is
+wrong and why. It is the way every species of the library is made. To step one
+tree by hand use `docs/tuning-harness.md`; `scripts/tree-check` judges a
+finished tree.
+
+```sh
+cargo build --profile ci -p telperion-tune        # target/ci/tune
+bash scripts/tree-maker.sh                        # the server for one agent, over stdio
+target/ci/tune serve --species DIR --learn        # after the engine changed: read every start again
+target/ci/tune serve --species DIR --refit all    # after the engine changed: fit every finished tree again
+```
+
+The agent is `.claude/agents/tree-maker.md`: give it a slug and nothing else.
+Any MCP client can stand in for it, because `begin` tells the steps
+(`crates/telperion-tune/src/make/instructions.md`).
+
+## The five tools
+
+| Tool | What the agent gives | What it gets |
+|---|---|---|
+| `begin` | the slug | the photographs, the facts, the known trees to start from |
+| `start` | one start or a blend, whose bark, whose leaves, what only a photograph shows | look 1, every measure beside its range |
+| `causes` | the faults, as causes in plain words | the parameters that act on each, where each stands and what moving it did |
+| `improve` | moves by tenths of a parameter's working range, or a named colour | the next look |
+| `finish` | the best look, the gaps, the faults left | the recipe, the record, the severe faults a number sees |
+
+A look is one picture: photograph, the tree at two seeds and photograph at one
+scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
+
+## What the server does by itself
+
+- **Aims.** Each number of the sheet becomes a range: the middle of measured
+  trees where there are any, wider toward the small side where a source speaks
+  of the grown plant. A reading of a photograph counts half. A number that is
+  null is left free.
+- **The start.** What a sheet does not say, the tree keeps from its start: how
+  full the crown is, how finely it branches, how its leaves hang. Bark and
+  leaves may come from other starts.
+- **The solver.** It knows from a sweep what each parameter does to each start,
+  steps to where all aims should be met, grows two seeds, corrects itself and
+  repeats for at most 12 seconds, 8 after a move. It stays near the start and
+  hardly moves what the agent moved.
+- **Colours.** Bark and leaves are matched to the photographs, or to the colour
+  the agent names, as they come out in the drawn picture.
+- **Physiology** (`/traits/wood`) is never moved, since the maker holds no
+  source for it. No row is set that the catalogue does not list as live, so a
+  parameter added or renamed is met without a change here.
+
+## The species folder
+
+`$TELPERION_SPECIES`, `~/.cache/telperion-species` where unset, outside the
+repository because it holds photographs.
+
+```
+<slug>/target.json      age_asked, start, diagnostic, numbers, photographs, target
+<slug>/<photograph>     the files `photographs` names
+<slug>/made/<n>/        one making: begin.jpg, look-<n>.jpg, family.json, record.json
+_starts/<id>.family.json    an accepted tree others may start from
+_starts/*.sweep.json        what each parameter does to it, by generator
+```
+
+`numbers` holds `height_m`, `crown_width_m`, `crown_width_share`,
+`trunk_diameter_m`, `clear_trunk_open_share`, `clear_trunk_open_m`,
+`stem_count`, `limb_angle_low_deg`, `_middle_deg`, `_high_deg` and
+`leaf_length_m`. Each is null or `{low, high, aim, unit, at_age, basis, source,
+context}`; one of `low` and `high` may be null. `family.json` is a document any
+Telperion entry opens. `record.json` holds the start, every look with its moves,
+the aims with what was reached, the gaps and the time each part took.
+
+## One server, many agents
+
+The first `serve` starts a host for this build and this folder, and every later
+one joins it, so the starts are read once and memory is paid once. It leaves ten
+minutes after its last agent.
+
+- **Memory.** The script holds it to `TREE_MAKER_MEMORY` (6 GB), and it runs on
+  `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads
+  and memory evenly, so a shrub does not wait for a forest tree.
+- **The graphics card** is opened to draw and given back after 20 idle seconds,
+  and one host holds it at a time. To keep every host off it for a while:
+  `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
+
+## When the engine changes
+
+1. `--refit all` fits every finished tree to its own aims again, without an
+   agent, and writes a new making beside the old one with its picture.
+2. `--learn` reads the starts anew. Until it has, the solver begins from the
+   older reading and corrects itself as it goes.
+
+A tree whose refit still misses an aim, or whose picture no longer looks like
+the plant, is made again by an agent.

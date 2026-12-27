@@ -95,8 +95,9 @@ pub fn digest(text: &str) -> String {
 /// The folder of accepted trees beside the species' own.
 pub const FOLDER: &str = "_starts";
 const ENDING: &str = ".family.json";
-/// The catalogue's trees that are no species.
-const NO_SPECIES: [&str; 3] = ["ordinary", "telperion", "laurelin"];
+/// The catalogue's number of its first real species; the baseline and the
+/// legends stand before it.
+const SPECIES: u32 = 3;
 
 fn saved(folder: &Path) -> Vec<Start> {
     let mut out = Vec::new();
@@ -117,8 +118,8 @@ fn saved(folder: &Path) -> Vec<Start> {
 /// Every start, an accepted tree in place of a preset of its name.
 pub fn all(species: &Path) -> Vec<Start> {
     let mut out = saved(&species.join(FOLDER));
-    for (_, id, ..) in params::CATALOGUE {
-        if NO_SPECIES.contains(id) || out.iter().any(|s| s.id == *id) {
+    for (number, id, ..) in params::CATALOGUE {
+        if *number < SPECIES || out.iter().any(|s| s.id == *id) {
             continue;
         }
         if let Ok(family) = params::by_identity(id) {

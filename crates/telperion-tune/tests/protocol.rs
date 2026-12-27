@@ -198,14 +198,18 @@ fn a_physiology_row_moves_only_with_a_source() {
 
 /// The source files under `dir`, each with its text.
 fn sources(dir: &std::path::Path) -> Vec<(String, String)> {
-    std::fs::read_dir(dir)
-        .expect("the source folder")
-        .map(|entry| entry.expect("a readable entry").path())
-        .map(|path| {
+    let entries = std::fs::read_dir(dir).expect("the source folder");
+    let paths = entries.map(|entry| entry.expect("a readable entry").path());
+    let read = |path: std::path::PathBuf| match path.is_dir() {
+        true => sources(&path),
+        false => {
             let text = std::fs::read_to_string(&path).expect("a source file");
-            (path.display().to_string(), text)
-        })
-        .collect()
+            // A module's own tests may grow a species by name.
+            let own = text.split("#[cfg(test)]").next().unwrap_or_default();
+            vec![(path.display().to_string(), own.to_string())]
+        }
+    };
+    paths.flat_map(read).collect()
 }
 
 /// Whether `text` holds `id` as a word of its own, not as part of a longer
@@ -228,8 +232,11 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
             assert!(!names(&text, id), "{file} names the preset {id}");
         }
     }
+    // The one process it may start is itself, as the server its agents share.
+    let itself = "Command::new(std::env::current_exe()?)";
     for (file, text) in sources(&here.join("src")) {
-        for reach in ["std::process::Command", "std::net", "TcpStream"] {
+        let text = text.replace(itself, "");
+        for reach in ["Command::new", "TcpStream", "TcpListener", "UdpSocket"] {
             assert!(!text.contains(reach), "{file} reaches outside with {reach}");
         }
     }
@@ -257,6 +264,9 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
         "serde_json",
         "pollster",
         "png",
+        // Photographs are read, and looks written, as JPEG.
+        "zune-jpeg",
+        "jpeg-encoder",
     ];
     assert_eq!(named, allowed);
 }
