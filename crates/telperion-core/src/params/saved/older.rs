@@ -188,6 +188,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/canopy/frondWander", 0.0),
     ("/canopy/leafletLoss", 0.0),
     ("/canopy/rachisDecline", 0.0),
+    ("/canopy/frondUnrolling", 0.0),
     ("/canopy/sprayFlatten", 0.0),
     ("/supernatural/light/lustre", 0.0),
     ("/supernatural/light/throat", 0.0),

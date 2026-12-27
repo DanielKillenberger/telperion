@@ -369,6 +369,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("frondWander", 0.0),
             ("leafletLoss", 0.0),
             ("rachisDecline", 0.0),
+            ("frondUnrolling", 0.0),
             ("leafletJoin", 0.0),
             ("pinnaContinuation", 0.0),
             ("oppositeLeaves", 0.0),

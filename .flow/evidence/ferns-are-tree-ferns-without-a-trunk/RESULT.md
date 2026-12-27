@@ -2,7 +2,7 @@
 
 27 Dec 2026, on `490291c00`, Apple M3 Max, `ci` profile.
 
-**Our sword fern stands beside a scanned one and is told apart only on a second look, from the side and close by** ([sheet](sword-fern-beside-the-scan.jpg): scan left, ours right). The owner judged the first fern a palm: too regular, on a stub of trunk. Five rounds against the scan mended that. Seven new rows in all, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after.
+**Our sword fern stands beside a scanned one and is told apart only on a second look, from the side and close by** ([sheet](sword-fern-beside-the-scan.jpg): scan left, ours right). The owner judged the first fern a palm: too regular, on a stub of trunk. Seven rounds mended that, six of them against the scan. Nine new rows in all, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after.
 
 ## The climb
 
@@ -17,28 +17,35 @@ The target is [Fern 02, Poly Haven, CC0](https://polyhaven.com/a/fern_02). It is
 | 4 | leaflets widest at the foot, more fronds | 0.40 on eight unseen plants | yes, by eye |
 | 5 | more fronds, strong and weak further apart, deeper greens | 0.43 on eight unseen plants | yes, by eye |
 | | the same rows, the stalk's bend solved to rest and uncapped after review | 0.45 on the same eight | yes, it is the correct solve |
+| 6 | `rachisDecline`: the stalk shortens between its leaflets as they do; more fronds, 132 narrower leaflets | 0.38 on eight unseen plants | yes |
+| 7 | the oldest fronds leave the foot less flat, leaflets 8 % longer | 0.38 on three plants, 0.38 before | yes, by eye: fewer fronds lie flat, a weak one still can |
 
-Since round 3 the number has not fallen: ours lie about as far from the scan as its plants lie from each other, so it can no longer choose between tries.
+Since round 3 the number has hardly fallen: ours lie about as far from the scan as its plants lie from each other, so it can no longer choose between tries.
 
 Tried and dropped: more scatter of the leaflets (a mess where the scan's rows are orderly), more pigment variation (a mosaic within each frond), `frondEstablishment` for small young fronds (it shrinks the whole crown).
 
 What still tells ours from the scan: the feet stand less evenly apart (0.76), more fronds start steep (0.63), and stalks stand highest a little nearer their foot (0.66). No row breaks a frond off or folds one leaflet harder than its neighbour.
+
+The scan holds no tree fern, so round 7's [tree fern](tree-fern-before-after.jpg) was judged by eye against photographs of [Dicksonia antarctica](https://commons.wikimedia.org/wiki/Category:Dicksonia_antarctica) and [Cyathea](https://commons.wikimedia.org/wiki/Category:Cyathea): 60 fronds of 2.8 m as a flat umbrella, 150 leaflets each, a skirt of dead ones under it, a fibrous trunk that widens to its foot. `frondUnrolling` curls its young fronds.
 
 Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
 
 | File | Plant | How |
 |---|---|---|
 | `sword-fern.json` | sword fern, *Nephrolepis* | habit fitted to the scan by the yardstick; leaflets and colour by eye and by the picture's own quantiles |
-| `male-fern.json`, `tree-fern.json` | male fern, Dicksonia | rows fitted to NYBG's and PlantNET's measures; frond number, lean, bend and colour by eye |
+| `male-fern.json` | male fern | rows fitted to NYBG's measures; frond number, lean, bend and colour by eye |
+| `tree-fern.json` | Dicksonia | leaflet outline from PlantNET's measures; crown, skirt, trunk and colour by eye |
 | `male-fern-young.json`, `male-fern-strong.json` | the male fern at 0.6 and 1.2 of its size, with 8 or 9 and 16 or 17 living fronds | the same rows, lengths scaled; by eye |
 | `indigo-fern.json` | 30 cm, indigo, silver beneath | `/supernatural/material`, `backReflectance` |
 | `lantern-fern.json` | tree fern with glowing flowers on its trunk | `budStockPerM` 30, `oldWoodFlowering`, `/supernatural/light` |
 | `twisted-fern.json` | tree fern with a writhing trunk | `/skeleton/bias/supernatural` |
-| `laurelin-fern.json` | tree fern 8 % of the way to Laurelin | `blend::families(laurelin, tree-fern, 0.92)` |
+| `laurelin-fern.json` | tree fern 8 % of the way to Laurelin | `blend::families(laurelin, tree-fern, 0.92)`, then the tree fern's own leaf outline, which the blend had closed into whole leaflets |
 
-The ground ferns' stems are buried. The four tree ferns keep a trunk, now about 5 m tall and 15 cm thick. All took the winding habit after the costs of the male fern below were taken.
+The ground ferns' stems are buried. The four tree ferns keep a trunk, thicker towards the foot.
 
 ## Small leaflet steps
+
+Of the male fern before round 6. The leaves of rounds 6 and 7 are under Cost.
 
 The renderer takes the coarsest step whose error is under half a pixel. Distances are for a full-size leaflet at 1080 lines and a 40 degree view; smaller leaflets change nearer.
 
@@ -65,7 +72,18 @@ The 8-triangle step keeps about 77 % of the leaflet's area, the others 95 % or m
 | Drawn, camera among them, all full | | 15.7 million triangles, 29 ms |
 | The same, usual thinning | | 12.5 million triangles, 19 ms |
 
-Thirty sword ferns of round 4 grew in 0.08 s on one thread, 2.7 ms each, at a load of 8. One had 2,772 leaflets and 177,408 triangles at its finest step, under a quarter of the male fern's 795,340. Round 5 has about three fronds more.
+The table is the male fern of round 2. The ferns as they are now, at a load of about 12:
+
+| | Sword fern | Male fern | Tree fern |
+|---|---|---|---|
+| Leaflets | 4,224 | 1,092 | 12,900 |
+| Leaf triangles, finest step | 270,336 | 958,776 | 15,351,000 |
+| Next step, and its error | 135,168, 0.2 mm | 238,056, 1.0 mm | 3,070,200, 2.7 mm |
+| Meshed wood | 1.8 MB | 0.7 MB | 14.3 MB |
+| Grow and draw-ready, one thread | 9.6 ms | 4.3 ms | 25 ms |
+| 30 of them, usual thinning, a frame | 4 ms | 12 to 15 ms | 14 to 33 ms |
+
+**The tree fern is heavy:** each of its 12,900 leaflets has 1,190 triangles at the finest step. The sword fern's growing time is larger than round 4's 2.7 ms: it has more leaflets and the machine was busier; the shares were not taken apart.
 
 The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on the same path. The difference is unexplained, most likely the machine's load.
 
@@ -90,10 +108,10 @@ Why this Mac fails them is not looked for here.
 | Grey flecks on leaflets from about half a metre: single cells of the leaf's coarser steps show the ground through. At its finest step the blade is whole. Seen before this change too | wrong | the leaf's level steps in the renderer |
 | Lost leaflets do not reach fronds joined into one blade | missing | `leafletLoss`, `leafletJoin` |
 | A dead frond's stalk is as green as a living one's | wrong | `/material/shoot*` |
-| Brown scales on the stalk | missing | proposal in the spec |
+| Brown scales on the stalk, and a tree fern's woolly crown | missing | proposal in the spec |
 | Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |
 | Frond number varies by one from plant to plant (12 or 13 living, 2 or 3 dead); a wider spread takes the sibling files | missing | `rosetteFronds`, `skirtFronds` |
-| No uncurling; the crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
+| The young fronds in a crown are all in different stages; ferns often send up one flush together. The crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
 | No third division | missing | `pinnaContinuation` |
 | No creeping stem | not reached | |
 | Forest view turns distant ferns into a few large leaves | wrong | `TierPolicy` prefixes |

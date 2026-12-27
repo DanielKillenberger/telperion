@@ -821,6 +821,16 @@ How unevenly a frond's stalk grows: the most any stretch of it turns to one side
 - dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
 
+### `/canopy/frondUnrolling`
+
+The share of its life a frond spends unrolling. A fern makes its frond rolled up, the tip inmost, and opens it from the foot: what is still rolled is short and its leaflets small, and both grow to their size as they open. So a crown has as many curled young fronds in its middle as it makes in that time. A frond joined into one blade (`leafletJoin`) is made open, and at zero every frond is.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 41, as invalid input `frond unrolling`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `frond_unrolling` (how much of its life a young frond is still curled up in the crown's middle), window its bounds (validated bound), steps 0.05 and 0.15
+
 ### `/canopy/leafletLoss`
 
 The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. A frond joined into one blade (`leafletJoin`) loses none. At zero every leaflet lives as long as its frond.

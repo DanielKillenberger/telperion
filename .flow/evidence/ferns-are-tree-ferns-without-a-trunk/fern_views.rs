@@ -1,6 +1,8 @@
 //! A grown fern as `yardstick.py` reads it: every frond's stalk and every
 //! leaflet as lines, and four pictures at the target scan's own cameras and
-//! sun. `FERN_FOV` takes another field of view than the target's 35 degrees.
+//! sun. `FERN_FOV` takes another field of view than the target's 35 degrees,
+//! and `FERN_LIFT` metres stands every camera higher and looks higher by as
+//! much, `FERN_FAR` times as far away: a tree fern's crown.
 //! Copy to `crates/telperion-render/examples/`.
 //!
 //!   fern_views <family.json> <seed> <out-prefix>
@@ -65,12 +67,16 @@ fn main() -> Result<(), String> {
     renderer.set_family(&family);
     renderer.set_scene(SceneRow::parse(SCENE).map_err(|e| e.to_string())?);
     renderer.set_figure(false);
-    let at = |p: [f64; 3]| Vec3::new(p[0], p[1], p[2]);
+    let given = |name: &str, or: f64| -> f64 {
+        std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(or)
+    };
+    let (lift, far) = (given("FERN_LIFT", 0.), given("FERN_FAR", 1.));
+    let at = |p: [f64; 3]| Vec3::new(p[0] * far, p[1] * far + lift, p[2] * far);
     for (name, position, target) in VIEWS {
         let camera = Camera {
             position: at(position),
             target: at(target),
-            field_of_view: std::env::var("FERN_FOV").ok().and_then(|v| v.parse().ok()).unwrap_or(35.),
+            field_of_view: given("FERN_FOV", 35.),
             near: 0.01,
             far: 100.,
         };

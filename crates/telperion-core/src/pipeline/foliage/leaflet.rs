@@ -356,14 +356,18 @@ pub(crate) fn leaflets(
     };
     (0..count).map(move |leaf| {
         let (t, length) = station(leaf, count, &p, split);
-        let mut lift = lift;
+        let (mut lift, mut own, mut open) = (lift, own, None);
         let (at, run) = match &stalk {
             Some(Stalk {
                 course: Some(course),
                 ..
             }) => {
-                let [at, run, own] = course.at(t);
-                lift = own;
+                let [at, run, turned] = course.at(t);
+                lift = turned;
+                if let Some((rolled, size)) = course.furled(t) {
+                    // A coil's blades face its middle, wherever the sky is.
+                    (own, open) = (own.max(rolled), Some(size));
+                }
                 (at, run)
             }
             Some(Stalk { girth, .. }) => rachis(point, heading, lift, &p, *girth, t),
@@ -408,7 +412,7 @@ pub(crate) fn leaflets(
                     (_, None) => borne.map(|(share, _)| share),
                     (b, Some(_)) => Some(b.map_or(1.0, |(share, _)| share) * length),
                 },
-                graded(leaf, count, &p),
+                tapered(open, graded(leaf, count, &p)),
             ),
         }
     })

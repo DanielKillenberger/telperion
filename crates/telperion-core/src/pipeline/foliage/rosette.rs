@@ -408,7 +408,7 @@ pub(super) fn placed<'t>(
                 let from = (frond.at, frond.heading, frame(frond.heading).0);
                 let course = match stiff {
                     true => None,
-                    false => Course::of(from, &table, girth, key),
+                    false => Course::of(from, &table, girth, (key, frond.age)),
                 };
                 Placed {
                     rosette,

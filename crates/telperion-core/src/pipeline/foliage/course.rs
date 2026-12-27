@@ -11,6 +11,9 @@
 //! the bend that holds the weight past it as the pieces below now stand. A
 //! piece on the ground is carried by it and weighs on nothing.
 //!
+//! A young frond's stalk is rolled up besides, and opens from its foot
+//! (`furl`).
+//!
 //! As the two causes go to nothing the course goes to the arch: the pieces
 //! are the arch's own chords and `Way::at` draws it through them exactly.
 use super::{
@@ -21,6 +24,9 @@ use crate::{
     math::{Transcendental, Vec3},
     support::{evenly, organ, placement_key},
 };
+use furl::Furl;
+
+mod furl;
 
 /// Pieces a stalk is solved in, and the turns the solve takes: at the
 /// heaviest blade the rows allow, the tip has settled to a thousandth of the
@@ -43,6 +49,7 @@ pub(crate) struct Course {
     /// ground: `leaflet::rachis` lays the arch down where it touches and the
     /// solve a piece at a time, so the course is moved by what is between.
     solved: Option<Way>,
+    furl: Option<Furl>,
 }
 
 /// A point, a direction there and the blade's upper side.
@@ -58,6 +65,7 @@ struct Way(Vec<[Vec3; 3]>);
 struct Laid {
     points: Vec<Vec3>,
     pieces: Vec<(Vec3, Vec3, bool)>,
+    lengths: Vec<f64>,
 }
 
 /// `v` turned by the vector `by`: about it, through its length in radians.
@@ -106,11 +114,14 @@ fn lay(
     (mut at, mut run, mut face): Frame,
     p: &CanopyParams,
     girth: f64,
+    furl: Option<Furl>,
     mut more: impl FnMut(usize, [Vec3; 3]) -> [f64; 3],
 ) -> Laid {
     let (mut points, mut pieces) = (vec![at], Vec::with_capacity(STEPS));
+    let mut lengths = Vec::with_capacity(STEPS);
     for i in 0..STEPS {
-        let (length, arched) = chord(p, i);
+        let (whole, arched) = chord(p, i);
+        let length = whole * furl.map_or(1., |f| f.size(middle(i)));
         let own = [run.cross(face), face, run];
         let [side, up, roll] = more(i, own);
         let by = own[0] * (side + arched) + own[1] * up + own[2] * roll;
@@ -128,14 +139,19 @@ fn lay(
         at += run * length;
         points.push(at);
         pieces.push((run, face, lies));
+        lengths.push(length);
     }
-    Laid { points, pieces }
+    Laid {
+        points,
+        pieces,
+        lengths,
+    }
 }
 
 impl Laid {
-    fn way(&self, p: &CanopyParams) -> Way {
+    fn way(&self) -> Way {
         let runs: Vec<Vec3> = (0..STEPS)
-            .map(|i| self.pieces[i].0 * chord(p, i).0)
+            .map(|i| self.pieces[i].0 * self.lengths[i])
             .collect();
         let run = |i: usize| match i {
             0 => runs[0] * 1.5 - runs[1] * 0.5,
@@ -163,10 +179,17 @@ impl Way {
 
 impl Course {
     /// The course of a frond that leaves `foot`, `girth` its radius there.
-    /// None where it neither wandered
-    /// nor sags.
-    pub(super) fn of(foot: Frame, p: &CanopyParams, girth: f64, key: u32) -> Option<Self> {
-        if (p.frond_wander <= 0. && p.frond_sag <= 0.) || p.rachis_length <= 0. {
+    /// `age` how far it is through its life. None where it is unrolled and
+    /// neither wandered nor sags.
+    pub(super) fn of(
+        foot: Frame,
+        p: &CanopyParams,
+        girth: f64,
+        (key, age): (u32, f64),
+    ) -> Option<Self> {
+        let furl = Furl::of(p, age);
+        let straight = p.frond_wander <= 0. && p.frond_sag <= 0. && furl.is_none();
+        if straight || p.rachis_length <= 0. {
             return None;
         }
         // A piece weighs as the blades it carries, by their area.
@@ -174,15 +197,20 @@ impl Course {
             .map(|i| strength(p, (1. - middle(i), 1.), 0., middle(i)).powi(2))
             .collect();
         let load = p.frond_sag / (weight.iter().sum::<f64>() * p.rachis_length.powi(2));
+        let open = |i| furl.map_or(1., |f| f.size(middle(i)));
+        let coil = furl.map_or([0.; STEPS], Furl::coil);
         // How far each piece gives, and what it turned by as it grew.
         let give: Vec<f64> = (0..STEPS)
             .map(|i| {
                 let thick = radius(girth, middle(i)) / girth.max(crate::pipeline::FINEST);
-                load * chord(p, i).0 / thick.powi(4)
+                load * chord(p, i).0 * open(i) / thick.powi(4)
             })
             .collect();
         let growth: Vec<_> = (0..STEPS)
-            .map(|i| grew(key, middle(i)).map(|g| g * p.frond_wander * SHARE))
+            .map(|i| {
+                let [side, up, roll] = grew(key, middle(i)).map(|g| g * p.frond_wander * SHARE);
+                [side + coil[i], up, roll]
+            })
             .collect();
         // Each piece's bend, the weight past it times its arm, both in the
         // frame the piece before it left, and the share the ground carries.
@@ -191,7 +219,7 @@ impl Course {
         let mut carried = [0.; STEPS];
         let mut laid = None;
         for _ in 0..=TURNS {
-            let now = lay(foot, p, girth, |i, own| {
+            let now = lay(foot, p, girth, furl, |i, own| {
                 let arm = own[0] * arms[i][0] + own[1] * arms[i][1] + own[2] * arms[i][2];
                 let pull = arm.cross(-Vec3::Y) * give[i];
                 // The further it bends the less the weight pulls.
@@ -204,7 +232,7 @@ impl Course {
             let (mut past, mut arm) = (0., Vec3::ZERO);
             for i in (0..STEPS).rev() {
                 carried[i] += 0.5 * (f64::from(u8::from(now.pieces[i].2)) - carried[i]);
-                let own = weight[i] * (1. - carried[i]);
+                let own = weight[i] * open(i).powi(2) * (1. - carried[i]);
                 past += own;
                 arm += (now.points[i] + now.points[i + 1]) * (0.5 * own);
                 let (run, face) = match i {
@@ -219,12 +247,19 @@ impl Course {
         let (length, bend) = (p.rachis_length, p.rachis_arch * p.rachis_length);
         let meets = contact(foot.0.y, foot.1.y * length, foot.2.y * bend, girth);
         Some(Self {
-            way: laid?.way(p),
+            way: laid?.way(),
             girth,
             foot,
             rows: *p,
-            solved: meets.map(|_| lay(foot, p, girth, |_, _| [0.; 3]).way(p)),
+            solved: meets.map(|_| lay(foot, p, girth, None, |_, _| [0.; 3]).way()),
+            furl,
         })
+    }
+
+    /// How far share `t` is still rolled, and the size of a leaflet there
+    /// over what it will have; none on an open frond.
+    pub(super) fn furled(&self, t: f64) -> Option<(f64, f64)> {
+        self.furl.map(|f| (f.rolled(t), f.size(t)))
     }
 
     /// Share `t`: the point, the stalk's direction, and the frond's own lift

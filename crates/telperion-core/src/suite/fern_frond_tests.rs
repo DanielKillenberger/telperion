@@ -134,7 +134,9 @@ fn the_plan_holds_every_leaflet_of_the_strongest_frond() {
         ..Request::default()
     };
     let wound = super::fern_habit_tests::habit(3, 1.5, 4.0);
-    for f in [fern(3, 0.0), fern(3, 0.9), wound] {
+    let mut rolled = wound.clone();
+    rolled.canopy.frond_unrolling = 0.5;
+    for f in [fern(3, 0.0), fern(3, 0.9), wound, rolled] {
         let variation = f.canopy.frond_variation;
         let o = pipeline::build(&f, request).unwrap().outputs;
         let (plan, leaves) = (o.plan.unwrap(), o.leaves.unwrap().instances);

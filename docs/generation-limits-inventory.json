@@ -8161,9 +8161,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": "if ( p . frond_wander < = 0 . & & p . frond_sag < = 0 . ) | | p . rachis_length < = 0 . {",
+    "site": "if straight | | p . rachis_length < = 0 . {",
     "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk that neither winds nor bends, or has no length, takes the closed form; nothing is left out."
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk of no length, or one that neither winds, sags nor is still rolled, is the closed-form arch; nothing is left out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course/furl.rs",
+    "site": "for i in ( 0 . . STEPS ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the coil is summed over the pieces the stalk is solved in."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course/furl.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: how far a place on the stalk has opened is a share."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",

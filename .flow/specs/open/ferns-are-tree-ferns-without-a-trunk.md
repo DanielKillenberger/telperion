@@ -24,7 +24,7 @@ The first pass (27 Dec 2026) reached, from the date palm and by rows alone, a ma
 
 ## Boundaries
 
-- Later, each its own spec: uncurling, a third division, creeping stems, the forest view's thinning of plants with few leaves, scales on the stalk, the gaps R7 names.
+- Later, each its own spec: a third division, creeping stems, the forest view's thinning of plants with few leaves, scales on the stalk, the gaps R7 names.
 - A preset in the catalogue is the owner's verdict on a finished fern.
 
 ## Decision Context
@@ -38,6 +38,8 @@ The first pass (27 Dec 2026) reached, from the date palm and by rows alone, a ma
 - **Buried stem (R10).** `/canopy/stemBurial` in metres, default 0: the soil's own pull on a rhizome, so the whole stem stands that much lower, in metres of the finished tree at any scale. A frond the burial put under the soil climbs back by as much and comes out where its own lean brings it, so the feet spread with no row for it; one that started under the ground without burial still does.
 - **The stalk's path (R9).** `/canopy/frondSag` and `/canopy/frondWander`, both default 0. Sag is the blade's weight times the length squared over the stalk's stiffness at its foot, solved with the shape it makes, so a leaning frond bends more than a standing one and the tip hangs. Wander is how far each stretch turns as it grows, drawn per frond about its side, its face and itself. With both at zero the old closed form is drawn, to the bit, and as they go to zero the solve goes to it. No bend is capped: the heaviest blade hangs its stalk straight down. A leaf joined into one blade is one sheet every frond shares, which cannot follow a frond's own path, so both rows rest there, as `leafletLoss` does; no fern here is one. A row for an S, a loop or a tip's drop was not written: those are outcomes.
 - **Lost leaflets (R9).** `/canopy/leafletLoss`, default 0: leaflets die singly with the frond's age, from its foot up; half hang withered and half have fallen, at no size in their place, so no other leaf's draw moves. A frond of one blade has none to lose.
+- **The stalk between leaflets (R9).** `/canopy/rachisDecline`, default 0: how far the stalk's own growth weakens with the leaflets it lays (`leafletDecline`), so that they stand as close at the tip as below. The same holds on a leaflet that divides again. With evenly spaced leaflets the tip was a bare stalk with specks.
+- **Unrolling (host, 27 Dec 2026: the tree fern "still reads as a palm", with "curling young ones in the middle").** `/canopy/frondUnrolling`, default 0: the share of its life a frond spends unrolling. It is made as a coil, its tip inmost, and opens from the foot; what is still rolled is short and its leaflets small, and both grow as they open. How many curled fronds a crown shows follows from how many it makes in that time. The coil's angle is the root of the length still rolled, as turns that lie on each other hold; its two and a half turns and the rolled part's 0.3 of its size are in code, set by eye. A frond joined into one blade is made open. This was named for a later spec and moved here at the host's word.
 
 ## Open Questions
 

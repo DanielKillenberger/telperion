@@ -757,6 +757,23 @@ crate::catalogue::rows! {
             dial: bounded("frond_wander", "how unevenly a frond's stalk grows, so that it winds \
                 and its blade turns", [0.3, 1.0]),
         },
+        /// The share of its life a frond spends unrolling. A fern makes its
+        /// frond rolled up, the tip inmost, and opens it from the foot: what
+        /// is still rolled is short and its leaflets small, and both grow to
+        /// their size as they open. So a crown has as many curled young
+        /// fronds in its middle as it makes in that time. A frond joined
+        /// into one blade (`leafletJoin`) is made open, and at zero every
+        /// frond is.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub frond_unrolling: f64 = "frondUnrolling" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 488,
+            check: input(Site::Rosette, 41, "frond unrolling"),
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("frond_unrolling", "how much of its life a young frond is still \
+                curled up in the crown's middle", [0.05, 0.15]),
+        },
         /// The share of its lowest leaflets a frond has lost by the end of
         /// its life. They die singly, the first grown first: a young frond
         /// has them all, an old one is brown and gapped toward its foot. Of
@@ -930,6 +947,7 @@ impl Default for CanopyParams {
             // Neutral: a stalk grows straight and holds its own weight.
             frond_sag: 0.0,
             frond_wander: 0.0,
+            frond_unrolling: 0.0,
             leaflet_loss: 0.0,
             spray_flatten: 0.0,
             opposite_leaves: 0.0,
