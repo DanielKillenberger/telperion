@@ -23,3 +23,9 @@ A measured crown built every leaf's simplified copies and the flowers, up to thr
 
 ## 2026-12-27, all afternoon: a busy computer
 Load stood at 25 to 75 on 32 cores, so the same fit took 13 or 31 s. The solver is bound by time and grows fewer trees then; its first three rounds may now take twice the time.
+
+## 2026-12-27, 18:41: one tree of 181 took more than 6 GB and ended the run
+A rerun of the solver over all species stopped at the pink trumpet tree, and the count of results was the only sign. A blade had been made 16 cm long and 0.3 mm wide to reach a leaf length. About 25 minutes with the rerun. Removed since: a measure moves no leaf shape, bark or root, and a blade's width goes with its length. What would have shortened it: the tries that had begun and not ended, printed when a run dies.
+
+## 2026-12-27, 18:50: 38 misses that were the measure's
+Top limbs were compared as they stand in space with angles read off pictures. Hours of solver work went against numbers that no tree could meet. Removed since: the measure reads limbs as a picture shows them. What would have prevented it: reading each new measure once off a picture of an accepted tree before anything is fitted to it.

@@ -36,6 +36,8 @@ Today, measured on 24 Dec 2026: facts and photographs 4 minutes and 79,000 token
 - Trunk and crown widths measured in forests are no aims: the maker grows a tree that stands alone, and in the sheets that hold both, an open trunk is 3.2 times as thick at one height (median of 10 species) and an open crown 2.5 times as wide (16). A height known only of the grown plant is used as it is and told as an estimate: measured heights near the age are 0.98 times its middle (median of 34) (builder, 27 Dec 2026).
 - A crown's fullness, as the share of sky seen through it, is measured and kept from the start. Without it the solver thinned a spruce to reach its sizes (builder, 27 Dec 2026).
 - A measured tree is built without the leaves' simplified copies and without flowers (`leaves_drawn`), which took up to three quarters of its time and move no measure (builder, 27 Dec 2026).
+- A measure moves growth, form, a blade's size and a palm's fronds, and nothing that is seen rather than measured: leaf shape, bark, twigs and roots stay the start's or the agent's. Free to move all, the solver made blades 0.3 mm wide to reach a length, and one such crown took over 6 GB (builder, 27 Dec 2026).
+- A limb's angle is measured as a photograph shows it, because every target angle is read off one: 55 degrees in space reads 42 (builder, 27 Dec 2026).
 - The tool is internal: `docs/tree-maker.md` describes it, and neither the README nor the site names it.
 
 ## Open Questions
