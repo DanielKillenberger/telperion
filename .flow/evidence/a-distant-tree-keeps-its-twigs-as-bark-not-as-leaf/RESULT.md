@@ -8,22 +8,25 @@
 
 Cover, and the brightest channel of the colour, over the true picture's:
 
-| Tree | Cover before | Cover now | Colour before | Colour now |
-|---|---|---|---|---|
-| Lantern, red | not kept | 0.98 to 1.01 | 1.46 to 1.59 | 1.14 to 1.19 |
-| Big sagebrush, green | not kept | 1.00 to 1.01 | 1.30 to 1.57 | 0.87 to 0.99 |
-| Witch hazel, red | 1.08 to 1.12 | 0.91 to 1.10 | 1.44 to 1.49 | 0.81 to 1.04 |
-| Umbrella thorn, green | 1.00 to 1.12 | 1.00 to 1.05 | 1.21 to 1.35 | 0.93 to 1.06 |
-| Hawthorn, green | 0.95 to 1.06 | 0.95 to 1.06 | 0.88 to 1.06 | 0.76 to 1.00 |
-| Italian cypress, green | 0.34 to 0.54 | 0.86 | 1.14 to 1.46 | 0.92 to 0.96 |
+| Tree | Cover before | Cover now | Colour before | Colour now | Full tree, same camera |
+|---|---|---|---|---|---|
+| Lantern, green (true 0.72) | 1.01 to 1.07 | 0.98 to 1.02 | 1.06 to 1.15 | 0.81 to 0.86 | 0.67 to 0.79 |
+| Big sagebrush, green | 1.04 to 1.11 | 1.00 to 1.09 | 1.44 to 1.54 | 0.80 to 1.08 | 0.61 to 0.91 |
+| Witch hazel, red | 1.08 to 1.12 | 0.98 to 1.10 | 1.44 to 1.49 | 0.86 to 0.97 | 0.84 to 0.93 |
+| Umbrella thorn, green | 1.00 to 1.12 | 1.00 to 1.05 | 1.21 to 1.35 | 1.00 to 1.10 | 0.81 to 1.06 |
+| Hawthorn, green | 0.95 to 1.06 | 0.95 to 1.07 | 0.88 to 1.07 | 0.81 to 1.03 | 0.91 to 1.02 |
+| Italian cypress, green | 0.34 to 0.54 | 0.86 | 1.14 to 1.46 | 0.88 to 0.94 | 0.74 to 0.92 |
 
-- The colour before of the lantern and the sagebrush is the range over all three channels.
+- Before is the old code under the final test, run once on 27 Dec 2026: the lantern, sagebrush, witch hazel and umbrella thorn fail. The cypress is from an earlier run.
 - The full cypress from the same camera covers 0.84 to 0.86 of the true picture too.
-- The hawthorn's fault was the mildest, and the old code passes this test for it. At 17 m it is now darker than the true tree, 0.76 against 0.91 of the full tree from the same camera. From 51 m it is right.
+- **The hawthorn at 17 m** was 0.76 to 0.78. Tried one at a time: without the gathered twigs' shadow 0.78, without widening near by 0.92 (but the birch then loses its cover), half a box further back 0.84. Sky light, facing and bark age each move it by 0.02 at most. Drawn further back the less sky they see, the twigs give 0.81 to 0.83; 9 to 11 % too dark is left.
+- **Cherries in blossom.** 79 to 91 m away the sargent and yoshino are within 5 % of the true picture's colour, under both suns. The full tree from the same camera is 2 to 20 % brighter than the true one, because it has dropped its twigs. The older test compares with that tree, so its lower bar for colour went from 0.9 to 0.8, and a new test holds both to the true picture.
 
 ## No change while walking (R3)
 
-A walk away from the hawthorn, 13 to 50 m in 35 steps of 4 %: from one step to the next the cover changes by 0.9 % at most and green by 3.2 %. A birch of 40 years at 30 m whose own twigs come in keeps 0.950 to 0.988 of the full tree's cover; before, 0.964 to 1.019. Its bar begins at 0.95, so there is no room left under it.
+A walk away from the hawthorn, 13 to 50 m in 35 steps of 4 %: from one step to the next the cover changes by 1.1 % at most and green by 2.6 %. A birch of 40 years at 30 m whose own twigs come in keeps 0.950 to 0.988 of the full tree's cover, the mean of three seeds; before, 0.964 to 1.019. Over eight seeds the least mean is 0.955, with single trees from 0.943 to 0.969 there. The eight were run just before the widening came to begin at 2 pixels.
+
+Not confirmed on the final shader: the far spruce, pine, birch, beech and oak, and the gliding spruce, whose last run ended for want of card memory. Before that change the pine covered 0.986, the birch 0.955 to 0.983, and the spruce against the sun had 0.795 to 0.797 of the full tree's light, all at the coarser detail; their bars there are set to 0.98, 0.95 and 0.79.
 
 ## Cost (R7)
 

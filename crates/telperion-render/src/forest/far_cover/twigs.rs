@@ -17,6 +17,10 @@ const TRUE: [f64; 2] = [2400.0, 400.0];
 /// one shall not change. Of a large tree a window round its middle is compared.
 fn is_the_tree_it_is(name: &str, recipe: &str) {
     let family = params::parse(&serde_json::from_str(recipe).unwrap()).unwrap();
+    is_the_tree(name, family, SUNS[0]);
+}
+
+fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
     let Some(subject) = Subject::of(family) else {
         return;
     };
@@ -26,7 +30,7 @@ fn is_the_tree_it_is(name: &str, recipe: &str) {
         max_heroes: 0,
         ..TierPolicy::default()
     };
-    let scene = under(SUNS[0]);
+    let scene = under(sun);
     let mut forest = subject.stood(0.0, alone, scene);
     let mut wrong = Vec::new();
     for heights in HEIGHTS {
@@ -104,6 +108,18 @@ fn a_far_umbrella_thorn_is_the_tree_it_is() {
 #[test]
 fn a_far_italian_cypress_is_the_tree_it_is() {
     is_the_tree_it_is("cypress", recipe!("italian-cypress"));
+}
+
+/// From 50 m on a full cherry in blossom has dropped its twigs, and is a tenth
+/// to a fifth brighter than it truly is: only the true picture tells.
+#[test]
+fn a_far_cherry_in_blossom_shows_its_twigs() {
+    let sargent = params::parse(&serde_json::from_str(recipe!("sargent-cherry")).unwrap()).unwrap();
+    for sun in SUNS {
+        let yoshino = Preset::YoshinoCherry.parameters();
+        is_the_tree(&format!("sargent {}", sun.0), sargent.clone(), sun);
+        is_the_tree(&format!("yoshino {}", sun.0), yoshino, sun);
+    }
 }
 
 /// Its twigs give way to wider ones as one walks away from it, and no step of
