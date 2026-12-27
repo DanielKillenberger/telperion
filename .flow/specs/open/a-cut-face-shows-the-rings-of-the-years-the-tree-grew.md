@@ -69,6 +69,11 @@ Owner, 27 Dec 2026, on the first pictures: "Yes, but make the birch warmer. And 
 - 27 Dec 2026, builder, from the review: a cut's number comes from its place, its year and its plane, so two cuts in one year differ; and a tool whose numbers make no sense is refused by name before anything is cut.
 - 27 Dec 2026, host: the engine half of R6, three.js and Unreal, moves to the spec "Games cut trees and see real wood in every engine". The tool stays an argument of the cut and not a setting of the tree, and `timber.wgsl` reads only values a mesh material can carry. Checked, builder: both hold. Besides plain numbers the wood asks for one list, the outer edges of the limb's years, through `timber_edge(k)`; an engine has to bind it as a small texture or buffer.
 
+## Open follow-ups
+
+- Flicker: of nine stems at 5 m, two go a little over the limit of 20 levels (21 and 22). The test holds one named stem.
+- Many breaks at once: an oak with 38 broken faces takes 7.7 ms a frame more than with plain ones (1920 x 1080 from 5 m, a Mac).
+
 ## Open Questions
 
 None. How far R5 needs new geometry is answered in Decision Context.
