@@ -83,6 +83,8 @@ void FTelperionCheckStage::Frame(TFunctionRef<void()> Instead)
     Instead();
     World->SendAllEndOfFrameUpdates();
     FlushRenderingCommands();
+    // The engine counts the frames left open, and stops at the 256th.
+    FCoreDelegates::OnEndFrame.Broadcast();
     ++GFrameCounter;
 }
 
