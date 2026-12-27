@@ -24,7 +24,7 @@ fn shade_forest_flower(in: Varying, blade: Blade, front_raw: bool) -> vec4f {
     let place = fruit_place(in);
     let dpdx_p = dpdx(place);
     let dpdy_p = dpdy(place);
-    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
+    //INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, 1.0); }
     let unit = unit_of(in.unit);
     let mat = forest_material(blade.mat_id);
     let geometric = normalize(select(-in.normal, in.normal, front_raw));

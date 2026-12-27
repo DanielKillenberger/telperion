@@ -6,6 +6,7 @@
 //! `dress.wgsl`, `length` in `stations.wgsl`, a GPU run each) fails an
 //! ordinary test before any GPU is asked for (fn-260 R1).
 use std::path::Path;
+use telperion_materials::shipped::remark;
 
 /// What naga may accept: the capabilities wgpu grants a device asking for
 /// the features `device.rs` asks for, on a WebGPU-compliant adapter.
@@ -61,6 +62,8 @@ fn every_shader_file_is_checked() {
     let unchecked: Vec<String> = (files.iter())
         .filter(|f| {
             let text = std::fs::read_to_string(f).expect("readable");
+            let lines = text.split_inclusive('\n');
+            let text: String = lines.filter(|l| !remark(l.as_bytes())).collect();
             !all.iter().any(|s| s.contains(&text))
         })
         .map(|f| f.display().to_string())

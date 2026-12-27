@@ -46,7 +46,7 @@ override single_sample: bool = false;
 struct Varying {
     // Invariant: the depth prepass and the lit pass compute the same position
     // in two pipelines, and the lit pass tests against the prepass's depth.
-    // INSPECT @location(4) inspection: vec3f,
+    //INSPECT @location(4) inspection: vec3f,
     @builtin(position) @invariant clip: vec4<f32>,
     // Read inside the leaf: at the centre of a pixel a thin leaf only touches,
     // it would point past its edge.
@@ -133,12 +133,12 @@ fn leaf_tissue(kind: f32) -> bool {
 
 /// Where selection measures a placement from.
 fn lod_eye() -> vec4f {
-    // INSPECT if (draw_slot.eye.w > 0.0) { return draw_slot.eye; }
+    //INSPECT if (draw_slot.eye.w > 0.0) { return draw_slot.eye; }
     return u.eye;
 }
 
 fn lod_forward() -> vec3f {
-    // INSPECT if (draw_slot.eye.w > 0.0) { return draw_slot.forward.xyz; }
+    //INSPECT if (draw_slot.eye.w > 0.0) { return draw_slot.forward.xyz; }
     return u.ray_forward.xyz;
 }
 
@@ -346,7 +346,7 @@ fn vertex(
         let stroke = stalk_stroke(world.xyz, frame[1], thick, lod_eye(), lod_forward());
         world += vec4f(facing * ((stroke - thick) * grown), 0.0);
     }
-    // INSPECT let rest = world.xyz;
+    //INSPECT let rest = world.xyz;
     if (foliage_moving()) {
         // Rigidly follow the supporting limb's hierarchical cantilever transform
         // and add base-hinged flutter (pure rotation, zero mesh stretch).
@@ -383,7 +383,7 @@ fn vertex(
         out.coord = vec2f(2.0 + inward, organ_state.z); // FRUIT
     } // FRUIT
     out.unit = vec2<u32>(id, corner);
-    // INSPECT out.inspection = inspect_leaf(0u, u32(draw_slot.level), 0u, distance(rest, world.xyz));
+    //INSPECT out.inspection = inspect_leaf(0u, u32(draw_slot.level), 0u, distance(rest, world.xyz));
     return out;
 }
 
@@ -488,7 +488,7 @@ fn shade_foliage(in: Varying, front_raw: bool) -> vec4<f32> {
     let cut_field = leaf_edge_cut(wcoord, surface.z, unit.seed_edge, unit.ragged, u.phenology.x);
     let alpha = leaf_alpha(cut_field, wcoord, flower);
     if (single_sample && !leaf_takes(alpha, leaf_of(in))) { discard; }
-    // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
+    //INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     if (u.clay.w < 0.0) { return vec4f(vec3f(0.5), alpha); }
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(geometric)

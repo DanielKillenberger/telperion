@@ -3,26 +3,27 @@
 //! source. WGSL has no include of its own: a lit shader is the prelude, the
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
+use telperion_materials::wgsl;
 use telperion_materials::wgsl::{BARK, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK};
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
 /// How a wood vertex carries its place on the bark.
-const CHART: &str = include_str!("shaders/chart.wgsl");
-const PRELUDE: &str = include_str!("shaders/common.wgsl");
-const WIND: &str = include_str!("shaders/wind.wgsl");
+const CHART: &str = wgsl!("shaders/chart.wgsl");
+const PRELUDE: &str = wgsl!("shaders/common.wgsl");
+const WIND: &str = wgsl!("shaders/wind.wgsl");
 /// The limbs the Studio passes read and what each draws, in the including
 /// stage's group.
-const LIMBS: &str = include_str!("shaders/limbs.wgsl");
-const CANOPY: &str = include_str!("shaders/canopy.wgsl");
-const CASTER: &str = include_str!("shaders/caster.wgsl");
-const LEAF: &str = include_str!("shaders/leaf.wgsl");
-const CROWN_LEAF: &str = include_str!("shaders/crown_leaf.wgsl");
+const LIMBS: &str = wgsl!("shaders/limbs.wgsl");
+const CANOPY: &str = wgsl!("shaders/canopy.wgsl");
+const CASTER: &str = wgsl!("shaders/caster.wgsl");
+const LEAF: &str = wgsl!("shaders/leaf.wgsl");
+const CROWN_LEAF: &str = wgsl!("shaders/crown_leaf.wgsl");
 /// An organ's inflorescence as one unit (fn-253), which selection and the
 /// organ's draw both read, over its rachis's axis.
-const UNIT: &str = include_str!("shaders/unit.wgsl");
+const UNIT: &str = wgsl!("shaders/unit.wgsl");
 /// A felled tree's hinge, which every forest pass placing a tree reads.
-const FELL: &str = include_str!("shaders/forest_fell.wgsl");
+const FELL: &str = wgsl!("shaders/forest_fell.wgsl");
 
 /// The switch the wood stages are built on, as the shader states it.
 const SMOOTH_ON: &str = "const SMOOTH_BARK: bool = true;";
@@ -48,8 +49,8 @@ pub(crate) fn inspection(source: String, enabled: bool) -> String {
     if !enabled {
         return source;
     }
-    let mut source = source.replace("// INSPECT ", "");
-    source.push_str(include_str!("shaders/inspect.wgsl"));
+    let mut source = source.replace("//INSPECT ", "");
+    source.push_str(wgsl!("shaders/inspect.wgsl"));
     source
 }
 
@@ -86,15 +87,15 @@ pub(crate) fn leaf_bake() -> String {
 /// Studio's scene guides: a module of its own, with no room's light in it.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn guide() -> String {
-    include_str!("shaders/guide.wgsl").into()
+    wgsl!("shaders/guide.wgsl").into()
 }
 
 pub(crate) fn scene() -> String {
-    lit(include_str!("shaders/scene.wgsl"))
+    lit(wgsl!("shaders/scene.wgsl"))
 }
 
 pub(crate) fn sky() -> String {
-    lit(include_str!("shaders/sky.wgsl"))
+    lit(wgsl!("shaders/sky.wgsl"))
 }
 
 /// The crown's stage decodes a placement, so the decoder stands in front,
@@ -107,10 +108,10 @@ pub(crate) fn foliage() -> String {
 pub(crate) fn foliage_variant(developing: bool) -> String {
     let source = lit(&format!(
         "{LEAF}\n{RACHIS}\n{UNIT}\n{STALK}\n{ORGAN}\n{LIMBS}\n{}",
-        concat!(
-            include_str!("shaders/ribbon.wgsl"),
-            include_str!("shaders/forest_wind.wgsl"),
-            include_str!("shaders/foliage.wgsl")
+        wgsl!(
+            "shaders/ribbon.wgsl",
+            "shaders/forest_wind.wgsl",
+            "shaders/foliage.wgsl"
         )
     ));
     if developing {
@@ -154,11 +155,8 @@ pub(crate) fn peeling_wood(burls: bool) -> String {
 fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
     let stages = format!(
         "{LIMBS}\n{CHART}\n{LENTICEL}\n{BARK}\n{}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{}",
-        concat!(
-            include_str!("shaders/carving_geometry.wgsl"),
-            include_str!("shaders/carving.wgsl")
-        ),
-        include_str!("shaders/wood.wgsl")
+        wgsl!("shaders/carving_geometry.wgsl", "shaders/carving.wgsl"),
+        wgsl!("shaders/wood.wgsl")
     );
     assert!(
         stages.contains(SMOOTH_ON),
@@ -169,7 +167,7 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
             "{}\n{}\n{}",
             telperion_materials::wgsl::CAMBIAL_SKIN,
             stages,
-            include_str!("shaders/bark_storage.wgsl")
+            wgsl!("shaders/bark_storage.wgsl")
         )
     } else {
         specialize(stages, false)
@@ -184,35 +182,32 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
 pub(crate) fn shadow() -> String {
     format!(
         "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{WIND}\n{LIMBS}\n{}",
-        concat!(
-            include_str!("shaders/chart.wgsl"),
-            include_str!("shaders/carving_geometry.wgsl"),
-            include_str!("shaders/shadow.wgsl")
+        wgsl!(
+            "shaders/chart.wgsl",
+            "shaders/carving_geometry.wgsl",
+            "shaders/shadow.wgsl"
         )
         .replace("@group(2) @binding(1", "@group(1) @binding(1")
     )
 }
 
 pub(crate) fn select() -> String {
-    format!(
-        "{LEAF}\n{RACHIS}\n{UNIT}\n{}",
-        include_str!("shaders/select.wgsl")
-    )
+    format!("{LEAF}\n{RACHIS}\n{UNIT}\n{}", wgsl!("shaders/select.wgsl"))
 }
 
 pub(crate) fn curve(sites: bool, burls: bool) -> String {
     specialize(
         format!(
             "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
-            include_str!("shaders/collar.wgsl"),
-            include_str!("shaders/ribbon.wgsl"),
-            include_str!("shaders/curve.wgsl"),
-            include_str!("shaders/curve_walk.wgsl"),
-            concat!(
-                include_str!("shaders/cambium.wgsl"),
-                include_str!("shaders/fillet.wgsl"),
-                include_str!("shaders/shoot.wgsl"),
-                include_str!("shaders/curve_emit.wgsl")
+            wgsl!("shaders/collar.wgsl"),
+            wgsl!("shaders/ribbon.wgsl"),
+            wgsl!("shaders/curve.wgsl"),
+            wgsl!("shaders/curve_walk.wgsl"),
+            wgsl!(
+                "shaders/cambium.wgsl",
+                "shaders/fillet.wgsl",
+                "shaders/shoot.wgsl",
+                "shaders/curve_emit.wgsl"
             )
         ),
         burls,
@@ -220,19 +215,19 @@ pub(crate) fn curve(sites: bool, burls: bool) -> String {
 }
 
 pub(crate) fn forest_pack() -> String {
-    include_str!("shaders/forest_pack.wgsl").to_string()
+    wgsl!("shaders/forest_pack.wgsl").to_string()
 }
 
 pub(crate) fn forest_curve() -> String {
-    concat!(
-        include_str!("shaders/ribbon.wgsl"),
-        include_str!("shaders/collar.wgsl"),
-        include_str!("shaders/forest_fell.wgsl"),
-        include_str!("shaders/cambium.wgsl"),
-        include_str!("shaders/fillet.wgsl"),
-        include_str!("shaders/shoot.wgsl"),
-        include_str!("shaders/forest_shoot.wgsl"),
-        include_str!("shaders/forest_curve.wgsl")
+    wgsl!(
+        "shaders/ribbon.wgsl",
+        "shaders/collar.wgsl",
+        "shaders/forest_fell.wgsl",
+        "shaders/cambium.wgsl",
+        "shaders/fillet.wgsl",
+        "shaders/shoot.wgsl",
+        "shaders/forest_shoot.wgsl",
+        "shaders/forest_curve.wgsl"
     )
     .to_string()
 }
@@ -240,7 +235,7 @@ pub(crate) fn forest_curve() -> String {
 pub(crate) fn forest_foliage_select() -> String {
     format!(
         "{LEAF}\n{CROWN_LEAF}\n{FELL}\n{}",
-        include_str!("shaders/forest_foliage_select.wgsl")
+        wgsl!("shaders/forest_foliage_select.wgsl")
     )
 }
 
@@ -253,14 +248,14 @@ pub(crate) fn forest_finish(peeling: bool) -> String {
         &format!(
             "{}\n{CHART}\n{LENTICEL}\n{BARK}\n{}",
             telperion_materials::wgsl::CAMBIAL_SKIN,
-            concat!(
-                include_str!("shaders/carving_geometry.wgsl"),
-                include_str!("shaders/carving.wgsl"),
-                include_str!("shaders/forest_fell.wgsl"),
-                include_str!("shaders/bark_storage.wgsl"),
-                include_str!("shaders/forest_sunlight.wgsl"),
-                include_str!("shaders/forest_wind.wgsl"),
-                include_str!("shaders/forest_wood.wgsl")
+            wgsl!(
+                "shaders/carving_geometry.wgsl",
+                "shaders/carving.wgsl",
+                "shaders/forest_fell.wgsl",
+                "shaders/bark_storage.wgsl",
+                "shaders/forest_sunlight.wgsl",
+                "shaders/forest_wind.wgsl",
+                "shaders/forest_wood.wgsl"
             )
         ),
         false,
@@ -275,11 +270,11 @@ pub(crate) fn forest_foliage() -> String {
 pub(crate) fn forest_blades(felt: bool) -> String {
     lit(&format!(
         "const leaf_felt_enabled = {felt};\n{LEAF}\n{CROWN_LEAF}\n{FELL}\n{}",
-        concat!(
-            include_str!("shaders/forest_sunlight.wgsl"),
-            include_str!("shaders/forest_wind.wgsl"),
-            include_str!("shaders/forest_leaf.wgsl"),
-            include_str!("shaders/forest_foliage.wgsl")
+        wgsl!(
+            "shaders/forest_sunlight.wgsl",
+            "shaders/forest_wind.wgsl",
+            "shaders/forest_leaf.wgsl",
+            "shaders/forest_foliage.wgsl"
         )
     ))
 }
@@ -287,7 +282,7 @@ pub(crate) fn forest_blades(felt: bool) -> String {
 /// The far petals and fruit, placed by the leaves' own stage.
 pub(crate) fn forest_flower() -> String {
     let leaves = forest_blades(false);
-    format!("{leaves}\n{}", include_str!("shaders/forest_flower.wgsl"))
+    format!("{leaves}\n{}", wgsl!("shaders/forest_flower.wgsl"))
 }
 
 /// The sculpted ground under a forest, lit like the trees standing on it,
@@ -295,41 +290,41 @@ pub(crate) fn forest_flower() -> String {
 pub(crate) fn forest_terrain() -> String {
     lit(&format!(
         "{}\n{}",
-        include_str!("shaders/forest_water.wgsl"),
-        include_str!("shaders/forest_terrain.wgsl")
+        wgsl!("shaders/forest_water.wgsl"),
+        wgsl!("shaders/forest_terrain.wgsl")
     ))
 }
 
 /// The clouded golden-hour sky over sculpted ground and its mirror (fn-393).
 pub(crate) fn forest_sky() -> String {
-    lit(include_str!("shaders/forest_sky.wgsl"))
+    lit(wgsl!("shaders/forest_sky.wgsl"))
 }
 
 pub(crate) fn forest_shadow() -> String {
     format!(
         "{MATERIAL_MATH}\n{CASTER}\n{LEAF}\n{CROWN_LEAF}\n{WIND}\n{FELL}\n{}",
-        concat!(
-            include_str!("shaders/chart.wgsl"),
-            include_str!("shaders/forest_wind.wgsl"),
-            include_str!("shaders/carving_geometry.wgsl"),
-            include_str!("shaders/forest_shadow.wgsl")
+        wgsl!(
+            "shaders/chart.wgsl",
+            "shaders/forest_wind.wgsl",
+            "shaders/carving_geometry.wgsl",
+            "shaders/forest_shadow.wgsl"
         )
     )
 }
 
 /// Pre-evaluates Mid-tier wind joint chains once per joint on the GPU (`wind_pool.rs`).
 pub(crate) fn forest_mid_wind() -> String {
-    format!("{WIND}\n{}", include_str!("shaders/forest_mid_wind.wgsl"))
+    format!("{WIND}\n{}", wgsl!("shaders/forest_mid_wind.wgsl"))
 }
 
 /// The forest floor's instanced undergrowth, lit like the ground (fn-393).
 pub(crate) fn forest_undergrowth() -> String {
-    lit(include_str!("shaders/forest_undergrowth.wgsl"))
+    lit(wgsl!("shaders/forest_undergrowth.wgsl"))
 }
 
 /// The frame's way out: the glow, the tone curve and the grade (`hdr.rs`).
 pub(crate) fn hdr_post() -> String {
-    include_str!("shaders/hdr_post.wgsl").to_string()
+    wgsl!("shaders/hdr_post.wgsl").to_string()
 }
 
 /// The bake of the sky's light, which reads the frame block and the sky
@@ -337,29 +332,23 @@ pub(crate) fn hdr_post() -> String {
 pub(crate) fn sky_ibl() -> String {
     format!(
         "{MATERIAL_MATH}\n{PRELUDE}\n{}",
-        include_str!("shaders/sky_ibl.wgsl")
+        wgsl!("shaders/sky_ibl.wgsl")
     )
 }
 
 /// Half-resolution GTAO and screen-space sun contact shadows (`ssao.rs`).
 pub(crate) fn ssao() -> String {
-    format!(
-        "{MATERIAL_MATH}\n{PRELUDE}\n{}",
-        include_str!("shaders/ssao.wgsl")
-    )
+    format!("{MATERIAL_MATH}\n{PRELUDE}\n{}", wgsl!("shaders/ssao.wgsl"))
 }
 
 pub(crate) fn veil() -> String {
-    format!(
-        "{MATERIAL_MATH}\n{PRELUDE}\n{}",
-        include_str!("shaders/veil.wgsl")
-    )
+    format!("{MATERIAL_MATH}\n{PRELUDE}\n{}", wgsl!("shaders/veil.wgsl"))
 }
 
 pub(crate) fn collider_overlay() -> String {
     format!(
         "{MATERIAL_MATH}\n{PRELUDE}\n{WIND}\n{LIMBS}\n{}",
-        include_str!("shaders/collider_overlay.wgsl")
+        wgsl!("shaders/collider_overlay.wgsl")
     )
 }
 
@@ -414,10 +403,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest foliage with felt", forest_blades(true)),
         ("forest flower", forest_flower()),
         ("forest shadow", forest_shadow()),
-        (
-            "wind grid",
-            include_str!("shaders/wind_grid.wgsl").to_owned(),
-        ),
+        ("wind grid", wgsl!("shaders/wind_grid.wgsl").to_owned()),
         ("forest mid wind", forest_mid_wind()),
         ("forest terrain", forest_terrain()),
         ("forest sky", forest_sky()),

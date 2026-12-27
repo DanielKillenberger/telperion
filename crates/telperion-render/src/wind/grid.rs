@@ -139,7 +139,7 @@ impl Grid {
             immediate_size: 0,
         });
         let module = Module::new(gpu, "wind grid", || {
-            include_str!("../shaders/wind_grid.wgsl").into()
+            telperion_materials::wgsl!("../shaders/wind_grid.wgsl").into()
         });
         let pipeline = Later::compute(
             gpu,
