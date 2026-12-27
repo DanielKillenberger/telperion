@@ -109,6 +109,30 @@ pub fn parallel_transport(side: V3, old_h: V3, new_h: V3) -> V3 {
     unit_or(proj, any_perp(new_h))
 }
 
+/// The place of the level flank round a limb of heading `h`, from its `side`.
+pub fn flank_at(h: V3, side: V3) -> f64 {
+    let flank = unit_or(cross([0.0, 0.0, 1.0], h), side);
+    let bn = unit_or(cross(h, side), any_perp(h));
+    dot(flank, bn).atan2_fixed(dot(flank, side))
+}
+
+/// The short way round the circle, in (-pi, pi].
+fn short_way(angle: f64) -> f64 {
+    let way = angle.rem_euclid(std::f64::consts::TAU);
+    if way > std::f64::consts::PI {
+        way - std::f64::consts::TAU
+    } else {
+        way
+    }
+}
+
+/// The way round to `now` that was the short one at `birth`. What leans part
+/// of the way there would leap, not turn, if the ways changed hands.
+pub fn from_birth(now: f64, birth: f64) -> f64 {
+    let way = short_way(now);
+    way + std::f64::consts::TAU * ((short_way(birth) - way) / std::f64::consts::TAU).round()
+}
+
 /// Rotate vector `v` around unit `axis` by `angle` radians.
 #[inline]
 pub fn rodrigues(v: V3, axis: V3, angle: f64) -> V3 {

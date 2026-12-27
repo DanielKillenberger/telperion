@@ -9,8 +9,12 @@ use super::convert::BEHIND_FACE;
 use super::damage::SLIVER_M;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
-use super::rng::{add, any_perp, cross, dot, key_mix, norm, scale, sub, unit_f64, unit_or, V3};
+use super::rng::{
+    add, any_perp, cross, dot, flank_at, from_birth, key_mix, norm, scale, sub, unit_f64, unit_or,
+    V3,
+};
 use super::sag::SaggedPose;
+use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::trim::{Shears, Stops};
 use super::twig_steer::{
@@ -1325,17 +1329,20 @@ pub(super) fn append_carried_twigs(
             let bn = unit_or(cross(h, sd), any_perp(h));
             let sd_orth = unit_or(cross(bn, h), sd);
             let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
-            let phi_base = if p_eff > 0.0 {
-                let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
-                let phi_f = dot(flank, bn).atan2_fixed(dot(flank, sd_orth));
-                let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
-                let mut d_ang = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
-                if d_ang > std::f64::consts::PI {
-                    d_ang -= std::f64::consts::TAU;
-                }
-                phi_sp + p_eff * d_ang
+            // Leant to the bough's level flanks, by turns to either: the way
+            // the twig leans now, and the way it did when the limb was born.
+            // A plumb limb has no level flank, and one near plumb a faint one.
+            let flat = p_eff * smoothstep(0.0, 0.35, h[0].hypot_fixed(h[1]));
+            let lean = |flank: f64, birth: f64| {
+                let to = std::f64::consts::PI * f64::from((tw as u32) & 1) - phi_sp;
+                flat * from_birth(flank + to, birth + to)
+            };
+            let born = s.flank_at_birth();
+            let (phi_base, phi_born) = if p_eff > 0.0 {
+                let flank = flank_at(h, sd_orth);
+                (phi_sp + lean(flank, born), phi_sp + lean(born, born))
             } else {
-                phi_sp
+                (phi_sp, phi_sp)
             };
             // A little spread in azimuth, so a flat bough is no comb.
             let phi_jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
@@ -1348,10 +1355,7 @@ pub(super) fn append_carried_twigs(
                 let phi_opp = phi0
                     + (pair_idx as f64) * std::f64::consts::FRAC_PI_2
                     + (pair_mem as f64) * std::f64::consts::PI;
-                let mut d_phi = (phi_opp - phi_alt).rem_euclid(std::f64::consts::TAU);
-                if d_phi > std::f64::consts::PI {
-                    d_phi -= std::f64::consts::TAU;
-                }
+                let d_phi = from_birth(phi_opp - phi_alt, phi_opp - phi_born - phi_jitter);
                 phi_alt + opp * d_phi
             } else {
                 phi_alt

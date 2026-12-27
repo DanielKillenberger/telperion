@@ -21,6 +21,16 @@ pub const fn decussate_flags(phase: u8) -> u8 {
     (phase & 0b11) << FLAG_DECUSSATE_SHIFT
 }
 
+/// Where a limb's level flank stood round it at its birth (`flank_at`), to
+/// the quarter turn: the limb's twigs lean to that flank all their life by
+/// the way round they took to it first (`from_birth`).
+const FLAG_FLANK_SHIFT: u8 = 6;
+
+pub fn flank_flags(flank: f64) -> u8 {
+    let quarter = (flank / std::f64::consts::FRAC_PI_2).round() as i64;
+    (quarter.rem_euclid(4) as u8) << FLAG_FLANK_SHIFT
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
     pub birth_year: u16,
@@ -153,6 +163,10 @@ impl Segment {
     #[inline]
     pub fn decussate_phase(&self) -> u8 {
         (self.flags & FLAG_DECUSSATE_MASK) >> FLAG_DECUSSATE_SHIFT
+    }
+    #[inline]
+    pub fn flank_at_birth(&self) -> f64 {
+        f64::from(self.flags >> FLAG_FLANK_SHIFT) * std::f64::consts::FRAC_PI_2
     }
     #[inline]
     pub fn base_v3(&self) -> V3 {
