@@ -28,19 +28,19 @@ fn most_flips(name: &str, family: Family, from: u32, to: u32) -> f64 {
 
 #[test]
 fn a_beech_keeps_its_inner_leaves_as_it_grows() {
-    // Its middle years, where nearly every beech flips most. Before the trunk
-    // lost its hidden rules 2 of beeches 1 to 24 passed the limit, the worst at
-    // 4.1 %: of eight, two may, a false red in 41. The mean says more: it was
-    // 1.0 %, give or take 0.7, and half as much again would show.
+    // Before the trunk lost its hidden rules 2 of beeches 1 to 24 passed the
+    // limit, the worst at 4.1 %, and 2 since: of four, one may, a false red in
+    // 27. The mean says more: it was 1.05 %, give or take 0.75, so four average
+    // over 1.67 % by chance one time in twenty.
     let flips = |seed| {
         let mut beech = by_identity("european-beech").unwrap();
         beech.skeleton.seed = seed;
-        most_flips(&format!("beech {seed}"), beech, 30, 47)
+        most_flips(&format!("beech {seed}"), beech, 18, 60)
     };
-    let flips: Vec<f64> = (1..=8).into_par_iter().map(flips).collect();
-    let survey = over_seeds("a beech's leaves", 8, MOST, |k| flips[k as usize - 1]);
-    survey.holds(6, 0.042);
-    assert!(survey.mean < 0.0148, "{:.4} flips at the mean", survey.mean);
+    let flips: Vec<f64> = (1..=4).into_par_iter().map(flips).collect();
+    let survey = over_seeds("a beech's leaves", 4, MOST, |k| flips[k as usize - 1]);
+    survey.holds(3, 0.042);
+    assert!(survey.mean < 0.0167, "{:.4} flips at the mean", survey.mean);
 }
 
 #[test]

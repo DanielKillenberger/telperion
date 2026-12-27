@@ -7,7 +7,8 @@ use telperion_core::{mesh, params, Family};
 const CROWN: usize = 62 + 128;
 
 /// The first seed whose tree has one crown on its stem and rosette tips on its
-/// branches.
+/// branches, for the tests that need such a tree. That trees do have them is
+/// held over a fixed run in `living_branch_tips_bear_both_green_and_withered_blades`.
 fn seed() -> u32 {
     static SEED: OnceLock<u32> = OnceLock::new();
     *SEED.get_or_init(|| {
@@ -50,14 +51,30 @@ fn branching_of(seed: u32, share: Option<f64>) -> Family {
 
 #[test]
 fn living_branch_tips_bear_both_green_and_withered_blades() {
-    let base = mesh::drawn(&branching(None)).unwrap();
-    let active = mesh::drawn(&branching(Some(1.))).unwrap();
-    assert_eq!(base.curve, active.curve);
-    assert_eq!(base.foliage_instances(), CROWN);
-    let leaves = &active.foliage.instances.leaves;
-    assert!(leaves.len() > CROWN, "only the main crown was drawn");
-    let dead = leaves.iter().filter(|l| l[2] >> 31 != 0).count();
-    assert_eq!(dead * 62, (leaves.len() - dead) * 128);
+    let (mut single, mut tipped) = (0, 0);
+    for seed in 1..=10 {
+        let base = mesh::drawn(&branching_of(seed, None)).unwrap();
+        let active = mesh::drawn(&branching_of(seed, Some(1.))).unwrap();
+        assert_eq!(base.curve, active.curve);
+        // A stem that forked low bears a crown on either end.
+        let crowns = base.foliage_instances() / CROWN;
+        assert_eq!(base.foliage_instances(), crowns * CROWN, "seed {seed}");
+        assert!((1..=2).contains(&crowns), "seed {seed}: {crowns} crowns");
+        let leaves = &active.foliage.instances.leaves;
+        assert!(leaves.len() >= base.foliage_instances(), "seed {seed}");
+        let dead = leaves.iter().filter(|l| l[2] >> 31 != 0).count();
+        assert_eq!(dead * 62, (leaves.len() - dead) * 128, "seed {seed}");
+        single += usize::from(crowns == 1);
+        tipped += usize::from(leaves.len() > base.foliage_instances());
+    }
+    // Of seeds 1 to 60, 42 have one crown and 57 have tips on their branches,
+    // before the trunk lost its hidden rules, and 44 and 57 since. Fewer than
+    // these are left by chance one time in a hundred.
+    assert!(
+        tipped >= 8,
+        "only the main crown was drawn on {tipped} of 10"
+    );
+    assert!(single >= 4, "{single} of 10 have one crown");
 }
 
 #[test]

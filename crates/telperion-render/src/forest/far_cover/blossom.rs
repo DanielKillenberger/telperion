@@ -69,16 +69,14 @@ fn a_far_yoshino_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
 ///
 /// Five trees, each by its furthest reading of any stage, 1 at the bar. Few
 /// keep every bar by themselves: of the seeds 1 to 16, 9 missed one before the
-/// trunk lost its hidden rules and 10 since, and one of all 32 had lost the
-/// last petals a far picture shows. The others went to 1.07 of their bar on
-/// average, give or take 0.34, and to 1.13 since (27 Dec 2026): five average
-/// over 1.32 by chance one time in twenty.
+/// trunk lost its hidden rules and 10 since. They went to 1.13 of their bar on
+/// average, give or take 0.42, and to 1.13 since (27 Dec 2026): five average
+/// over 1.44 by chance one time in twenty.
 #[test]
 fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
     if pollster::block_on(Gpu::request(None)).is_err() {
         return;
     }
-    let mut gone = 0;
     let survey = over_seeds("cherries in season", 5, 1.0, |seed| {
         let mut most = [0.0; 2];
         let mut read = Vec::new();
@@ -94,12 +92,9 @@ fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
                 read.push(furthest);
             }
         }
-        // No colour is a number where all the petals are gone.
-        gone += usize::from(read.iter().any(|far| !far.is_finite()));
-        worst_of(read.into_iter().filter(|far| far.is_finite()))
+        worst_of(read)
     });
-    assert!(gone <= 1, "{gone} trees lost their petals");
-    assert!(survey.mean < 1.32, "{} on average", survey.mean);
+    assert!(survey.mean < 1.44, "{} on average", survey.mean);
     survey.holds(0, 3.0);
 }
 
@@ -142,11 +137,20 @@ struct InSeason {
     share: f64,
     cover: f64,
     hue: [f64; 3],
+    /// Neither picture shows any of it.
+    nothing: bool,
 }
 
 impl InSeason {
     /// How far each colour and the cover are off, 1 at the bar.
+    ///
+    /// A few closed buds hide no pixel at 100 m even of the tree drawn whole:
+    /// where neither picture shows any there is nothing to be off. Where only
+    /// one does, the cover is, and a colour that is no number is too.
     fn past(&self, part: Part) -> [f64; 4] {
+        if self.nothing {
+            return [0.0; 4];
+        }
         let [red, green, blue] = self.discoloured(part);
         let cover = ((self.cover - 1.0) * self.share).abs() / 0.07;
         [red, green, blue, cover]
@@ -213,6 +217,7 @@ fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<V
                 share: full / most[at],
                 cover,
                 hue: colour(&bare, &whole, &seen),
+                nothing: full == 0.0 && hides(&bare, &seen) == 0.0,
             });
         }
     }

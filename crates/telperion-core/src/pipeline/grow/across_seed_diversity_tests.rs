@@ -332,9 +332,11 @@ fn check_seed_diversity(control: bool) {
         assert!(wcv >= 5.0, "{preset:?}: width CV too low ({wcv:.1}%)");
         // Beech's 6.0-deg centroid uprightness contract (`sympodial_relay_keeps_crown_upright_and_isotropic`)
         // caps single-seed Beech CoM near ~4.6% of W, so scope the lower CoM band
-        // The birch also has a balanced crown (3.1% of width). A spruce's
-        // stood 5.5% off while its bright side was counted twice. Counted once
-        // it is 1.3% off over 48 seeds, give or take 0.8: no neighbour shades
+        // The birch also has a balanced crown. Its two families stood 3.5% and
+        // 5.4% of their width off while the bright side was counted twice, and
+        // stand 2.3% and 2.8% off counted once, over 48 seeds, so neither can
+        // keep the 5% that second count gave them. A spruce's stood 5.5% off
+        // and is now 1.3% off, give or take 0.8: no neighbour shades
         // one side of it, and what is left is the chance in its limbs. Fewer
         // than 0.8% at the mean of 16 would be a crown without that chance, the
         // same all round, which no tree is.
