@@ -60,12 +60,12 @@
 .library .empty strong { color:#edf6ed;font-size:18px }
 .gd .shelf .mine { position:relative;border:2px solid var(--accent) }
 .shelf .mine em { position:absolute;top:8px;left:8px;padding:2px 10px;border-radius:20px;background:var(--accent);color:#172710;font:650 13px/1.5 system-ui,sans-serif }
-.gd .shelf .next { justify-content:center;min-height:170px;border:2px dashed #c2ee9788;background:#bcf08812 }
-.gd .shelf .next:hover { background:#bcf08822 }
-.shelf .next strong { color:var(--accent) }
-.gd:not(.phone) .shelf .next strong { font-size:22px;line-height:1.2 }
-.gd .shelf .next svg { width:34px;height:34px;color:var(--accent) }
-.shelf button { animation:arrive .18s ease-out both }
+.gd .shelf .next { grid-column:span 2;display:grid;align-content:center;gap:8px;padding:16px;border:2px dashed #c2ee9788;border-radius:10px;background:#bcf08812 }
+.shelf .next strong { color:var(--accent);font-size:20px;line-height:1.2 }
+.gd .shelf .next p { margin:0;color:#dbe6e0;font-size:14.5px }
+.gd .library .shelf .next .line { margin:4px 0 0 }
+.gd .library .shelf .next button { flex:1 1 auto;flex-direction:row;gap:8px;min-height:44px }
+.shelf > button { animation:arrive .18s ease-out both }
 @keyframes arrive { from { opacity:.88;transform:translateY(-4px);border-color:#c2ee97aa;background:#bcf0881f } }
 @media (prefers-reduced-motion:reduce) { .shelf button { animation:none } }
 
@@ -82,7 +82,7 @@
 .library.wide .hall { flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;margin-right:-14px;padding:2px 14px 8px 2px;scrollbar-gutter:stable }
 .library.wide .shelf { grid-template-columns:repeat(auto-fill,minmax(min(172px,45%),1fr));gap:12px }
 .gd .library.wide .shelf button { max-width:none }
-.gd .library.wide .shelf button:not(.next) { justify-content:start }
+.gd .library.wide .shelf > button { justify-content:start }
 .phone .library .find { display:grid;grid-template:"find yours" auto "tiers count" auto / 1fr auto;gap:8px }
 .phone .library .find input { grid-area:find }
 .phone .library .yours { grid-area:yours }
@@ -96,5 +96,9 @@
 .phone .library .field { margin-bottom:10px }
 
 /* Every card's picture is drawn on this colour, and the card has it too. */
-.gd .library .shelf button:not(.next),.gd .library .shelf button:not(.next):hover { background:#17221e }
-.gd .library .shelf button:not(.next):hover { border-color:#c2ee9799 }
+.gd .library .shelf > button,.gd .library .shelf > button:hover { background:#17221e }
+.gd .library .shelf > button:hover { border-color:#c2ee9799 }
+
+/* The report's last step is a link, so the browser opens the tab itself. */
+.gd .library .go { display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border-radius:10px;background:var(--accent);color:#172710;font-weight:550 }
+.gd .library .go:hover { background:#e3ffb4;color:#172710 }

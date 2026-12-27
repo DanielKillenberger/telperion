@@ -323,8 +323,7 @@ In Unreal Engine 5:
 `scripts/ue-release-zip.sh <commit> <out-dir>` makes the Linux zip and its `.sha256` from a commit, never from the working tree. It builds the native library with Unreal's own toolchain, so that the plugin starts on older Linux systems, runs `BuildPlugin`, and refuses a zip that lacks a file or points at the build machine's library folder. The commit must carry one version in both `package.json` and `Telperion.uplugin`, or the script stops at once. They differ on `master` until the 1.0 release sets both. Keep the output off `/tmp`:
 
 ```bash
-telperion-heavy 4 --threads 2 -- taskset -c 0-1 \
-  scripts/ue-release-zip.sh HEAD ~/.cache/telperion-release/zip
+taskset -c 0-1 scripts/ue-release-zip.sh HEAD ~/.cache/telperion-release/zip
 ```
 
 Measured on 23 December 2026: 10 minutes on two threads, 3.2 GiB peak memory. `taskset` keeps Unreal's build tool to the two threads.
