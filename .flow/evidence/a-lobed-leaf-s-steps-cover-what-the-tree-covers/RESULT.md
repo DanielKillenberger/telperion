@@ -47,7 +47,7 @@ Measured on the base with the core's own count, once on the plain leaf mesh and 
 | sagebrush, study-b452 | under some pixels tall: no figure means anything | |
 
 - Not measured from above in this renderer.
-- **Open, its own spec:** the maple covers 88 % at 100 m, 83 % at 120 m in another seed: from 85 to 120 m, where a leaf's mesh turns into a coarser one. Before the change it was worse, 72 % at 100 m. Cause and a trial repair: `a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`.
+- From 85 to 120 m the maple covered 84 to 95 % (mean of eight seeds), where a leaf's mesh turns into a coarser one; at the detail a forest begins with, 88 % at 60 m. That is mended on this branch, to 96 to 100 %: `a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`. The table is from before that.
 - **Open, cause unknown:** study-b140 stays 16 to 19 % thin.
 - The willow's 8 to 12 % too much is older.
 
@@ -61,7 +61,7 @@ Measured on the base with the core's own count, once on the plain leaf mesh and 
 ## Tests
 
 - `the_steps_of_cut_leaves_cover_what_those_leaves_do` and `a_leaf_hides_as_much_sky_at_every_level` fail on the base and pass (R5). `a_far_japanese_maple_is_as_full_as_the_tree_it_is` is new, at 25 and 200 m.
-- Two bars in `far_cover.rs` moved with the change, beech cover 0.99 to 0.985 and oak light 0.95 to 0.94. See the next section.
+- Two bars in `far_cover.rs` moved with the change, beech cover 0.99 to 0.985 and oak light 0.95 to 0.94. The beech's is back at 0.99 (it is 0.993), since a changing leaf keeps its outline. The host accepted the oak's on 27 Dec 2026: the old one measured the luckiest of eight seeds. See the next section.
 - `a_far_oregon_white_oak…` fails on this Mac before and after, at 200 m: cover 1.090 before, 1.065 after, bar 1.065. To be read on the RTX 3080.
 - Not run here: the WebGPU half of `three-steps` for the maple, and the whole gate with `--device`.
 
@@ -79,3 +79,7 @@ The eight oldest seeds, one side, before and after; the change is paired by seed
 - **Beech: not chance, and not harm.** The right area is a little smaller, and shows that a splitting group and a changing leaf mesh hide too little. With both taken out by a trial the shipped seed covers 0.998 at 25 m. At 50 m and beyond the beech is nearer to the tree than before.
 - **Oak: chance at the setting the bar is for, small and real at the finest detail.** The old bar held for the shipped seed alone, the brightest of the eight. The darkness is older. It comes from the share of the sun let through a group (`lit`): with all of it let through, four seeds average 1.10 and not 0.94.
 - **Maple in three.js, 14 % too dark against the sun: the same `lit`.** Two seeds, two sides, 1.6 m step: 0.89 and 0.84 with it, 1.18 and 1.12 without. The step was darker before the change (0.75). It is an exception now only because the maple joined the trees that test grows.
+
+## Live page
+
+27 Dec 2026, landscape page, 64 trees, the built-in browser on the M3 Max, after joining master 61eb5ea9b: the tour ran 24 s with 1,440 pictures, the slowest 33 ms, 16 trees in full detail, no page error. The first load showed React errors while the development server prepared its packages; the second did not. The page plants no maple, so the maple itself was seen in native pictures only.

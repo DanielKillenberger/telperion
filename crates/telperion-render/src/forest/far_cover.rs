@@ -455,12 +455,7 @@ fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    // 0.990 at 25 m since its groups are sized by the toothed outline; eight seeds
-    // average 0.993, and 1.000 before. Too large leaves had made up for what a
-    // group loses while it splits and a leaf while its mesh changes: without
-    // those two 0.998. The bar was 0.99 and is again once they are mended
-    // (`a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`).
-    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.985..=1.04, 0.9..=1.1]);
+    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.99..=1.04, 0.9..=1.1]);
 }
 
 #[test]
@@ -473,13 +468,40 @@ fn a_far_oregon_white_oak_is_as_full_as_the_tree_it_is() {
     a_far_preset_is_as_full(Preset::OregonWhiteOak, 40.0, [0.955..=1.065, 0.94..=1.15]);
 }
 
-/// Leaves of deep lobes hide what is inside their outline. Between the two, from
-/// 85 to 120 m, where its mesh turns into a coarser one, the maple still covers
-/// down to 0.83 of itself
-/// (`a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`).
+/// Leaves of deep lobes hide what is inside their outline.
 #[test]
 fn a_far_japanese_maple_is_as_full_as_the_tree_it_is() {
     let maple = Subject::grown(Preset::JapaneseMaple, 40.0);
     let begun = [0.95..=1.05, 0.8..=1.2];
     a_far_tree_is_as_full("Japanese maple", maple, &[25.0, 200.0], begun);
+}
+
+/// From 85 to 120 m its mesh turns into a coarser one, and at half that in the
+/// detail a forest begins with. One tree strays there by up to a twelfth from a
+/// side, so three are asked.
+#[test]
+fn a_japanese_maple_stays_as_full_while_its_leaves_change_shape() {
+    const TREES: u32 = 3;
+    let ways = [(60.0, COARSER), (85.0, 1.0), (100.0, 1.0), (120.0, 1.0)];
+    let mut full = [0.0; 4];
+    let scene = under(SUNS[0]);
+    for seed in 0..TREES {
+        let mut family = Preset::JapaneseMaple.parameters();
+        family.age = 40.0;
+        family.skeleton.seed += seed;
+        let Some(subject) = Subject::of(family) else {
+            return;
+        };
+        let mut forest = subject.stood(0.0, TierPolicy::default(), scene);
+        for ((distance, coarser), full) in ways.into_iter().zip(&mut full) {
+            let [bare, whole] = subject.bounds(scene, distance);
+            forest.coarser = coarser;
+            let seen = drawn(&mut forest, subject.tall(), distance);
+            *full += hidden(&bare, &whole, &seen)[0] / f64::from(TREES);
+        }
+    }
+    assert!(
+        full.iter().all(|c| (0.95..=1.05).contains(c)),
+        "{ways:?}: {full:.3?}"
+    );
 }
