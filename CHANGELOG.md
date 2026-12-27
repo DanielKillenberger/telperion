@@ -11,6 +11,10 @@ The npm package.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
 - **A tree with too little wood for its root plate now grows.** It used to fail with `root plate section modulus exceeds coarseRootRatio biomass budget`. It now gets the root plate its `coarseRootRatio` pays for. A tree that already grew keeps the same roots.
 
+**A conifer whose needles live a hair under three years now builds.** You change no code.
+
+- **No more `surface triangles collapsed in float32` there.** A Scots pine with `/traits/wood/leafYears` at 2.9999999, or a spruce on its way to a broadleaf, could fail with it when its wood was built as a mesh or exported. Studio's own picture was never affected. A Japanese maple's wood moves by up to 0.014 mm; every other shipped tree is the same.
+
 **Line of sight is right through small trees and shrubs too.** You change no code.
 
 - **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.

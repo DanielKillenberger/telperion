@@ -21,16 +21,6 @@ const ALBEDOS: [f64; 2] = [0.8, 0.18];
 const TOLERANCE: f64 = 0.03;
 const SIZE: u32 = 256;
 
-/// One display byte back to linear.
-fn linear(byte: u8) -> f64 {
-    let c = f64::from(byte) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// The floor's mean linear colour in sun and in shade. The floor is every
 /// pixel that is exactly black when the ground is black: the sky and the tree
 /// never are. Of those, the sunlit are the brightest and the shaded the
@@ -42,7 +32,7 @@ fn floor(lit: &Still, black: &Still) -> ([f64; 3], [f64; 3], usize, usize) {
         .chunks(4)
         .zip(black.rgba.chunks(4))
         .filter(|(_, dark)| dark[..3] == [0, 0, 0])
-        .map(|(pixel, _)| [linear(pixel[0]), linear(pixel[1]), linear(pixel[2])])
+        .map(|(pixel, _)| [0, 1, 2].map(|c| common::linear(pixel[c])))
         .collect();
     let luminance = |p: &[f64; 3]| 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
     let mut sorted: Vec<f64> = pixels.iter().map(luminance).collect();

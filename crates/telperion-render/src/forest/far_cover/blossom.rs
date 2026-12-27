@@ -1,6 +1,6 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
-use super::{a_far_tree_is_as_full, colour, drawn, gliding, hidden, hides, under, Subject};
+use super::{a_far_tree_is_as_full, drawn, gliding, settle, under, Shown, Subject};
 use super::{TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
@@ -154,19 +154,18 @@ fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<V
     without_stalks(&mut subject.tree);
     let mut stages = Vec::new();
     for (at, distance) in [50.0, 100.0].into_iter().enumerate() {
-        let [bare, whole] = subject.bounds(scene, distance);
-        let full = hides(&bare, &whole);
-        most[at] = full.max(most[at]);
+        let (bare, whole) = subject.bounds(scene, distance);
+        most[at] = whole.hides.max(most[at]);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
             let seen = drawn(&mut forest, subject.tall(), distance);
-            let [cover, _] = hidden(&bare, &whole, &seen);
+            let shown = Shown::of(&bare, &seen).beside(&whole);
             stages.push(InSeason {
                 distance,
                 coarser,
-                share: full / most[at],
-                cover,
-                hue: colour(&bare, &whole, &seen),
+                share: whole.hides / most[at],
+                cover: shown.hides,
+                hue: shown.colour,
             });
         }
     }
@@ -210,7 +209,7 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
     };
     let scene = under(SUNS[0]);
     let mut forest = subject.stood(0.0, gliding(), scene);
-    let [bare, whole] = subject.bounds(scene, 30.0);
+    let (bare, whole) = subject.bounds(scene, 30.0);
     let (mut wrong, mut before) = (Vec::new(), None);
     let steps = [1.0, COARSER].map(|c| (0..=16).map(move |step| (c, step)));
     for (coarser, step) in steps.into_iter().flatten() {
@@ -219,12 +218,12 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
         if step == 0 {
             before = None;
         }
-        drawn(&mut forest, subject.tall(), 30.0);
+        settle(&mut forest, subject.tall(), 30.0);
         forest.trees[0].detail_blend = blend;
         let seen = drawn(&mut forest, subject.tall(), 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
-        let [cover, _] = hidden(&bare, &whole, &seen);
-        let hue = colour(&bare, &whole, &seen);
+        let shown = Shown::of(&bare, &seen).beside(&whole);
+        let (cover, hue) = (shown.hides, shown.colour);
         println!("{blend} in at 30 m x{coarser}: cover {cover:.3}, colour {hue:.2?}");
         let jump = before.is_some_and(|before: [f64; 3]| {
             let mut moved = hue.iter().zip(before);
@@ -255,17 +254,17 @@ fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
     forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
     forest.set_tier_policy(gliding());
     forest.set_scene(scene);
-    drawn(&mut forest, subject.tall(), 30.0);
+    settle(&mut forest, subject.tall(), 30.0);
     assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
     forest.policy.max_heroes = 0;
-    let [bare, whole] = subject.bounds(scene, 30.0);
+    let (bare, whole) = subject.bounds(scene, 30.0);
     for coarser in [1.0, COARSER] {
         forest.coarser = coarser;
         forest.trees[id].detail_blend = 0.94;
         let seen = drawn(&mut forest, subject.tall(), 30.0);
         assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
         assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
-        let [cover, _] = hidden(&bare, &whole, &seen);
+        let cover = Shown::of(&bare, &seen).beside(&whole).hides;
         println!("waiting at 30 m x{coarser}: cover {cover:.3}");
         // Its twigs are in already, and its groups stand for them still.
         assert!((0.95..=1.08).contains(&cover), "x{coarser}: {cover}");
