@@ -73,7 +73,7 @@ struct Making {
     photographs: Vec<Tile>,
     aims: Vec<Aim>,
     from: Vec<(String, f64)>,
-    /// When it is shown in flower, a share of the year.
+    /// When it is shown in flower or in fruit, a share of the year.
     flowers: Option<f64>,
     /// How its bark and leaves shall look.
     wanted: Wanted,

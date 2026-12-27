@@ -4,7 +4,11 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use serde_json::{json, Value};
-use telperion_core::{blend, params, Family};
+use telperion_core::{
+    blend,
+    catalogue::{entry, Kind},
+    params, Family,
+};
 
 use super::aims::read;
 use super::room::Room;
@@ -13,6 +17,7 @@ use super::{tint, SEEDS};
 use crate::measure::GENERATOR;
 use crate::pictures::seeded;
 use crate::reply::{refuse, Refusal, Stop};
+use crate::rows::{self, Change};
 use crate::session::{read_json, write_json};
 
 pub struct Start {
@@ -197,6 +202,50 @@ pub fn petals(family: &mut Family, colour: &str) -> Result<(), Stop> {
     Ok(())
 }
 
+/// Has the tree bear the fruit `stated`: when it hangs ripe, its size and its
+/// colour. It flowers as long before as the engine's fruit takes to ripen.
+pub fn fruiting(family: &mut Family, stated: &Value) -> Result<f64, Stop> {
+    let usage = || Stop::Usage("fruit is {at, long_m, wide_m, colour}".into());
+    let number = |name: &str| stated[name].as_f64().filter(|n| *n > 0.0).ok_or_else(usage);
+    let (at, long, wide) = (number("at")?, number("long_m")?, number("wide_m")?);
+    let colour = stated["colour"].as_str().and_then(tint::colour);
+    let colour = colour.ok_or_else(usage)?;
+    let bloom = &mut family.bloom;
+    // The middle flower's ovary begins at three quarters of its flowering and
+    // hangs ripe halfway from there to a year after it opened.
+    let life = bloom.lasts * (1.0 - 0.5 * bloom.stagger);
+    let ripens = 0.75 * life + RIPE * (1.0 - 0.75 * life) + 0.5 * (bloom.lasts - life);
+    flowering(
+        family,
+        Some((at - ripens + 0.5 * family.bloom.lasts).rem_euclid(1.0)),
+    );
+    let set = |path: &str, to: f64| -> Change {
+        let bounds = entry(path).expect("a row of fruit").info().bounds;
+        Change {
+            path: path.into(),
+            kind: Kind::Real,
+            value: Some(to.clamp(bounds.low, bounds.high)),
+        }
+    };
+    let bloom = &family.bloom;
+    let [red, green, blue] = colour;
+    let changes = [
+        set("/bloom/fruitSet", bloom.fruit_set.max(SET)),
+        set("/bloom/ovaryExpansion", 0.5 * wide / bloom.petal_length),
+        set("/bloom/axialExpansion", long / wide),
+        set("/material/fruitRed", red),
+        set("/material/fruitGreen", green),
+        set("/material/fruitBlue", blue),
+    ];
+    *family = rows::lay(family, &changes)?;
+    Ok(at)
+}
+
+/// Where a ripe fruit hangs in its time from the flower's end to a year on.
+const RIPE: f64 = 0.55;
+/// The least share of flowers that set fruit where a tree is to show it.
+const SET: f64 = 0.4;
+
 /// Has the tree flower round `at`, a share of the year; with none, it bears
 /// no flowers. It is made in summer leaf either way.
 pub fn flowering(family: &mut Family, at: Option<f64>) {
@@ -213,5 +262,26 @@ pub fn flowering(family: &mut Family, at: Option<f64>) {
             (bloom.flowering, bloom.old_wood_flowering) = (0.0, 0.0);
             bloom.lateral_flowering = 0.0;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fruit_hangs_when_it_is_said_to_and_no_flower_with_it() {
+        let organs = |family: &Family, at: f64| {
+            let mesh = crate::stage::grown(&seeded(&shown(family, Some(at)), 1)).unwrap();
+            mesh.organ.map_or(0, |o| o.instances.len())
+        };
+        let mut cherry = params::by_identity("yoshino-cherry").unwrap();
+        cherry.age = 12.0;
+        let stated = json!({"at": 0.6, "long_m": 0.03, "wide_m": 0.02, "colour": "#aa2010"});
+        assert_eq!(fruiting(&mut cherry, &stated).unwrap(), 0.6);
+        let hangs = organs(&cherry, 0.6);
+        cherry.bloom.fruit_set = 0.0;
+        assert!(hangs > organs(&cherry, 0.6));
+        assert!(organs(&cherry, 0.97) < hangs);
     }
 }

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use telperion_core::Family;
+use telperion_core::{mesh::TreeMesh, Family};
 
 use super::aims::{self, Aim};
 use super::mcp::Answer;
@@ -179,9 +179,15 @@ impl Maker<'_> {
             family = parts::taken(&family, &part(name)?.family, of)?;
         }
         let girth = part("bark")?.trunk();
-        let flowers = args["flowers"].as_f64();
-        starts::flowering(&mut family, flowers);
-        if flowers.is_some() {
+        let mut flowers = args["flowers"].as_f64();
+        if args["fruit"].is_object() {
+            let ripe = starts::fruiting(&mut family, &args["fruit"])?;
+            flowers = flowers.or(Some(ripe));
+        } else {
+            starts::flowering(&mut family, flowers);
+        }
+        if args["flowers"].is_number() {
+            starts::flowering(&mut family, flowers);
             starts::petals(&mut family, text(args, "flower_colour")?)?;
         }
         let mut aims = aims::of_sheet(&making.target);
@@ -266,7 +272,7 @@ impl Maker<'_> {
         let (room, fresh) = (&self.shop.room, kept.is_none());
         let (solved, kept) = self.fitted(making, &family, &held, kept)?;
         let card = &self.shop.card;
-        let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
+        let (family, image, bare) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
             let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
             if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
@@ -277,6 +283,8 @@ impl Maker<'_> {
                 [at(SEEDS[0], None), at(SEEDS[1], m.flowers)]
             };
             let meshes = views::trees(&two(&family), sweep::nodes(metrics), room)?;
+            let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
+            let bare = m.flowers.is_some() && !bears(&meshes[1]);
             let mut near = views::near(card, &meshes[0], &two(&family)[0], metrics)?;
             if fresh {
                 m.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
@@ -291,12 +299,16 @@ impl Maker<'_> {
                 near.spray = views::near(card, &meshes[1], &two(&family)[1], metrics)?.spray;
             }
             let whole = views::whole(card, &meshes, &two(&family))?;
-            Ok((family, views::look(&m.photographs, whole, near)))
+            Ok((family, views::look(&m.photographs, whole, near), bare))
         })?;
         let n = making.steps.len() + 1;
         let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
+        let bare = match bare {
+            true => "It bears no flower or fruit at that time, though it was asked to: a gap.\n",
+            false => "",
+        };
         let text = format!(
-            "Look {n} of {LOOKS}. The solver grew {} trees in {} rounds.\n{}",
+            "Look {n} of {LOOKS}. The solver grew {} trees in {} rounds.\n{bare}{}",
             solved.grown,
             solved.rounds,
             aims::table(&making.aims, &solved.metrics)
