@@ -51,7 +51,7 @@ describe("a find's key", () => {
   it("holds its number and the era of the known trees", () => {
     for (const n of [0, 41, 0xffff_ffff]) expect(numberOf(keyOf(n))).toEqual({ n, era: ERA, between: false });
     expect(numberOf("9-" + ERA)).toEqual({ n: 9, era: ERA, between: true });
-    expect(["o01", "o24", keyOf(9)].every(isFindKey)).toBe(true);
-    expect(["o00", "o25", "", "9", "9-abc", "zzzzzzz-abcd"].some(isFindKey)).toBe(false);
+    expect(["o01", "o48", keyOf(9)].every(isFindKey)).toBe(true);
+    expect(["o00", "o49", "", "9", "9-abc", "zzzzzzz-abcd"].some(isFindKey)).toBe(false);
   });
 });
