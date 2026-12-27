@@ -1,6 +1,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "StaticMeshResources.h"
 #include "TelperionCheckStage.h"
 #include "TelperionCoords.h"
@@ -133,6 +134,15 @@ static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
             Wood->RayTracingProxy->LODs.Num(), Wood->LODResources.Num(), Kept, Finest));
         Stage.Check(bBends, TEXT("  and the engine may bend it with the wind"));
     }
+    Stage.Clear();
+
+    IConsoleVariable* RayTracedShadows = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Shadows"));
+    const int32 Before = RayTracedShadows->GetInt();
+    RayTracedShadows->SetWithCurrentPriority(1);
+    const FStaticMeshRenderData* Shading = WoodOf(*Stage.Plant({ TEXT("oregon-white-oak"), 7, 40 }));
+    Stage.Check(Shading && Shading->RayTracingProxy && Shading->RayTracingProxy->LODs.Num() == Shading->LODResources.Num(),
+        TEXT("  in every level where rays cast the shadows"));
+    RayTracedShadows->SetWithCurrentPriority(Before);
     Stage.Clear();
 }
 
