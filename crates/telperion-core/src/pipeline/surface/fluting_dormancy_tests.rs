@@ -90,22 +90,23 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // `organic-per-blade-leaf-orientation-shape-and-color-variation` (centered
     // roll arc and wired `/canopy/scatter` + `/canopy/sizeVariation`); wood
     // curves and `DatePalm` remain bit-identical across all ten presets.
+    // Some moved again when a limb came to be drawn in one piece past a dead tip.
     // The two conifers and the four of two-leaf shoots moved again, placements
     // alone, when their leaves were centred on the length their species sets.
     // All ten moved when a shoot came to follow the exact course of its pull,
     // and all but the palm when leaves came to be renewed by share.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x2fb1a45143e7a10e),
-        (Preset::OregonWhiteOak, 0x645b9adb80feb2b2),
+        (Preset::Ordinary, 0x12b98c0a7239d4e4),
+        (Preset::OregonWhiteOak, 0xcfe420e84a0b16e5),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0xba00e292d9b373f8),
+        (Preset::NorwaySpruce, 0x23370b66ff61863f),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
-        (Preset::ScotsPine, 0x8cbac027260374f2),
-        (Preset::JapaneseMaple, 0xb867c4712ebe7448),
-        (Preset::EuropeanBeech, 0x34281477becd1700),
-        (Preset::SilverBirch, 0x8969333dfcf07e17),
+        (Preset::ScotsPine, 0xa0ad974bffedf939),
+        (Preset::JapaneseMaple, 0xed4cda12b44feed6),
+        (Preset::EuropeanBeech, 0xff894f483f7ad01a),
+        (Preset::SilverBirch, 0x10e63b64aa3a8826),
         (Preset::WeepingWillow, 0xb48bac98d7071b7c),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0x8d8224997aaca815),

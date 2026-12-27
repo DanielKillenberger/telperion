@@ -4,6 +4,8 @@
 
 The npm package.
 
+**A limb is drawn in one piece past a dead tip.** You change no code and no saved family. Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
+
 **Trees of one species no longer carry the same bark marks.** You change no code and no saved family, and no tree grows differently.
 
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.

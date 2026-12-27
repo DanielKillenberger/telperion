@@ -446,43 +446,46 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// Every row but `date-palm` updated by
 /// `a-crown-s-inner-leaves-do-not-come-and-go-every-other-year` (leaves are
 /// renewed by share and a limb in debt is shed, so each crown grows differently).
+/// The rows with a limb whose own tip is dead updated in `curve`, `wood` and what
+/// follows from them, since a side shoot that carries such a limb on is drawn as
+/// one piece with it.
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
-        0xad2797b27c199f13,
-        0xc444c7bbfbf9dfab,
+        0xc308cd2d78c9a3a6,
+        0x93fd3b039c67e39b,
         0xe7aae56922e8d727,
         0x0000000000000000,
         0xe56c9e8ed4833e23,
     ),
     (
         "oregon-white-oak",
-        0x5e8dd1e7249e0625,
-        0x737582f50370c567,
+        0x35d5e953657b9b8e,
+        0xd7eea8cb7e01e348,
         0x697ed7c8deebbe54,
         0x0000000000000000,
         0xeee37df81eb7023f,
     ),
     (
         "norway-spruce",
-        0xe9634ee8c5b1ac8f,
-        0xf96d44b8010472b6,
+        0x5e6583f805a44c10,
+        0x05d5c52f4d673977,
         0x7a7cedced7248fb6,
         0x0000000000000000,
         0x37febf41547be11d,
     ),
     (
         "scots-pine",
-        0x53d8ea21fe8cb477,
-        0xbe3ec2356cb37fad,
+        0x94f1864e02856a94,
+        0x3c551fb6cb90f5ad,
         0x2c26f0eff69613a7,
         0x0000000000000000,
         0xbc428e0205873a18,
     ),
     (
         "japanese-maple",
-        0x70a7e3c6eccb9aa9,
-        0x15c36b0060fbf5bd,
+        0x5cc17aa7d6e07907,
+        0x2f222955fdda17cc,
         0x527c3a7ffa2c8f65,
         0x0000000000000000,
         0x136e8486d0613040,
@@ -497,16 +500,16 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "silver-birch",
-        0x54d37be18d152ed2,
-        0x19600cd43faf93c3,
+        0x13fe4deb61f04cfa,
+        0x2f88553b57d023e1,
         0x4b61b01a406505be,
         0x0000000000000000,
         0x25e9292f4252ac36,
     ),
     (
         "weeping-willow",
-        0x1cbec5262fac5440,
-        0x1d3a63c9a09cad08,
+        0x9792a44c1fc862aa,
+        0xf65744cc4ee0c602,
         0xbcdd5f069fa2996c,
         0x0000000000000000,
         0xa1a3d80f05902c6a,
@@ -534,16 +537,16 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "telperion",
-        0x17f950369bff6f1c,
-        0x5348b083fb694f28,
+        0x1b6690693dd3ac6b,
+        0x7ca281cbb3de89a1,
         0x408fcbdac4f6aa38,
         0xcdbd5fe193cd947e,
         0x1b5ed6ba4090c771,
     ),
     (
         "laurelin",
-        0x83965f51b6a417d5,
-        0x927bc11e2e28be20,
+        0xb5909261461b71c2,
+        0x8e69cd57e011203d,
         0xff993c824f53c78b,
         0xcfa05cf373791e3d,
         0x02850a6496ab4cdf,
