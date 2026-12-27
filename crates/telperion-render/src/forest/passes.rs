@@ -197,12 +197,17 @@ impl ForestRenderer {
                 .reflection
                 .as_ref()
                 .is_some_and(|m| m.active() && m.foliage.dirty());
-        if self.curve_arena.dirty() || self.foliage_selector.dirty() || mirror_dirty {
+        let records = self.foliage_selector.records();
+        if self.curve_arena.dirty() || self.foliage_selector.dirty() || records || mirror_dirty {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("forest dynamic retry"),
                 timestamp_writes: None,
             });
             self.foliage_selector.dispatch(&mut pass);
+            if let Some(tables) = self.batch_state.table_group() {
+                self.foliage_selector
+                    .record(&mut pass, self.scene.bind_group(), tables);
+            }
             self.curve_arena.dispatch(&mut pass);
             if mirror_dirty {
                 if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
