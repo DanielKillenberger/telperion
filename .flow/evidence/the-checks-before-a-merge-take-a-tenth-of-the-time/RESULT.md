@@ -66,3 +66,33 @@ Here, the core's tests sum to 875 s of their own clock against 1,402; no test pa
 ## Before a release
 
 `npm run release:check` is the one command. It draws everything afresh, runs the newest three.js, the bare tree's and six grown trees' steps, the tint against Dawn, and refuses opening pictures older than the engine.
+
+## Third piece, proposed: the drawing half
+
+Seconds of the tests' own clock, two tests side by side, without `boundary`, which is deleted: master's run of 27 Dec 2026 and #455's, on a busier machine. Nothing here is built yet.
+
+| Where it goes | master | #455 |
+|---|---|---|
+| `forest::far_cover`, 16 tests and 28: does a far tree cover what the tree covers | 325 | 971 |
+| everything else, about 650 tests | 627 | 1,357 |
+
+Of everything else, the most are `bark_moss`, 27 to 29, 40 forests for 40 pictures of a bole, and three tests of the CPU that GitHub runs too, 39 together: `no_cut_crosses_a_grown_trunks_last_span`, `a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them` and `slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain`. The rest is many short ones, so it is the running side by side that shortens it.
+
+**One rule for tests of chance.** #455's six reds were mostly one tree against a bar as narrow as the trees' own spread. A test asks one of two things: whether a tree equals itself drawn another way, where no chance comes in, or what the mean of many trees is. It never asks whether one tree of a kind lies within a kind's bar. A test of a shader draws a made bole, whose shape no growth law moves.
+
+| What | Tests | Why |
+|---|---|---|
+| **Go** | `far_cover`'s second way, "near" beside "far" | the pine of #455 reads the same to every digit both ways, at every distance, factor and sun; to be shown for each species in one run before it goes |
+| | cover under the second sun | read in black, which has no sun: 1.012, 1.028, 1.013 twice. The second sun asks for light and colour alone |
+| | the two Sargent cherries that count a known limit "so that it grows no worse" | `a_far_cherry_in_blossom_shows_its_twigs` holds the same tree to what it truly is, under both suns |
+| | the three tests of the CPU, from this half only | GitHub runs them on the same head |
+| **Joined** | the pine's eight trees with the other species: one survey, each kind's trees grown once and asked in one go | the mean of all is what a fault of the groups moves; a kind that strays alone shows beside it |
+| | `bark_moss`: eight boles in one picture for each value | 5 forests for 40 |
+| | the families drawn one by one in `conformance`, `shadow`, `forest_catalogue` | each grows every preset again |
+| **Fewer, better questions** | a tree whose detail glides in (birch, spruce, cherry; 5 to 17 steps) | begins as the far tree and ends as the near one, picture for picture, and is between the two half way. It needs one tree and no bar for its kind |
+| | a cherry that waits for its near place, eight trees | it equals the same tree without a place |
+| | `bark_displacement`, `volumetric_sky`'s leafless oak | a made bole for a grown oak of one seed |
+
+**Then faster, with the same readings.** A picture is seven frames of 1920 by 1080, each read back, for one that is looked at, and a tree at 100 m fills a fiftieth of it. The first six need no reading back, and a window round the tree has the same pixels. Then four tests side by side for two, as far as the card's memory allows.
+
+**How it is judged.** The faults that `far_cover` was written for are put back one at a time, and #455's too. What the old tests catch and the new ones miss is not deleted.
