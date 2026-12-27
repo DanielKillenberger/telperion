@@ -1,0 +1,183 @@
+// Going on from a tree: moods, small steps with a part kept, further out, other
+// ages and seeds, on a computer and on a phone (spec
+// the-studio-leads-to-trees-nobody-has-named). Needs WebGPU and nothing of the
+// library but its answer; MCP_URL names a local relay and adds an AI client's way.
+// SHOTS names a directory for pictures; ONLY picks "computer", "phone", "narrow" or "ai".
+// Every fault is said at the end, not only the first.
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { chromium } from "playwright";
+
+const url = new URL(process.env.BROWSER_URL ?? "http://localhost:8788");
+assert(["localhost", "127.0.0.1"].includes(url.hostname));
+const { SHOTS: shots, ONLY: only, MCP_URL: relay } = process.env;
+if (shots) mkdirSync(shots, { recursive: true });
+const phone = { deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const screens = {
+  computer: { viewport: { width: 1280, height: 900 } },
+  phone: { viewport: { width: 390, height: 844 }, ...phone },
+  narrow: { viewport: { width: 375, height: 812 }, ...phone },
+};
+const browser = await chromium.launch({ headless: true, args: ["--enable-unsafe-webgpu", "--enable-features=Vulkan",
+  "--use-angle=vulkan", "--disable-vulkan-surface", "--ignore-gpu-blocklist"] });
+const faults = [];
+
+/** Whatever can be pressed lies on the screen, is high enough for a finger and cuts no words. */
+const audit = touch => {
+  const wrong = [], wide = document.documentElement.clientWidth;
+  if (document.documentElement.scrollWidth > wide + 1) wrong.push("the page scrolls sideways");
+  for (const el of document.querySelectorAll("button,input,a[href]")) {
+    const box = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ?? el.textContent.trim();
+    if (!box.width || el.closest("[inert]") || getComputedStyle(el).visibility === "hidden") continue;
+    if (box.left < -1 || box.right > wide + 1) wrong.push(`${name} runs off the screen`);
+    if (touch && el.type !== "range" && box.height < 43.5) wrong.push(`${name} is ${Math.round(box.height)} px high`);
+    if (el.matches("button") && el.scrollWidth > el.clientWidth + 1) wrong.push(`${name} is cut off`);
+  }
+  return wrong;
+};
+
+async function open(kind) {
+  const context = await browser.newContext(screens[kind] ?? screens.computer), page = await context.newPage();
+  page.on("pageerror", error => faults.push(`${kind}: ${error.message}`));
+  let n = 0;
+  const button = name => page.getByRole("button", { name, exact: true });
+  const tiles = page.locator(".finds [data-find]");
+  return {
+    context, page, button, tiles,
+    path: () => page.evaluate(() => decodeURIComponent(location.pathname + location.search)),
+    async shot(name) {
+      await page.waitForTimeout(400);
+      if (shots) await page.screenshot({ path: `${shots}/${kind}-${String(++n).padStart(2, "0")}-${name}.png` });
+      for (const wrong of await page.evaluate(audit, kind !== "computer" && kind !== "ai")) faults.push(`${kind} ${name}: ${wrong}`);
+    },
+    grown: count => page.waitForFunction(count => document.querySelectorAll(".finds [data-find]").length >= count, count, { timeout: 60_000 }),
+    async stands() {
+      await page.waitForFunction(() => document.querySelector(".gpu-help")
+        || document.querySelector(".find-on button:enabled, .trail-acts button:enabled"), null, { timeout: 60_000 });
+      if (await page.locator(".gpu-help").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
+    },
+  };
+}
+
+async function walk(kind) {
+  const { context, page, button, tiles, path, shot, grown, stands } = await open(kind);
+  // How long the page stood still at most, while trees grow behind it.
+  await page.addInitScript(() => {
+    let last = performance.now();
+    window.stillest = 0;
+    const beat = now => { window.stillest = Math.max(window.stillest, now - last); last = now; requestAnimationFrame(beat); };
+    requestAnimationFrame(beat);
+  });
+
+  // A mood narrows the sheet and has an address.
+  await page.goto(url.href);
+  await button("Umbrellas").click();
+  assert.equal(await path(), "/?mood=umbrellas");
+  await grown(4);
+  await shot("umbrellas");
+  await button("Anywhere").click();
+  assert.equal(await path(), "/");
+  assert.equal(await tiles.first().getAttribute("data-find"), "o01");
+
+  // Small steps, the bark kept; the tree itself stands first among them.
+  await page.locator("[data-find=o07]").click();
+  await stands();
+  await shot("tree");
+  await button("More like this").click();
+  await button("You are here").waitFor();
+  await button("Keep the bark").click();
+  assert.equal(await path(), "/find/o07/like?keep=bark");
+  await page.evaluate(() => { window.stillest = 0; });
+  await grown(kind === "computer" ? 12 : 6);
+  console.log(`${kind}: the page stood still for ${Math.round(await page.evaluate(() => window.stillest))} ms at most while the sheet grew`);
+  await shot("like");
+  await tiles.nth(1).click();
+  await stands();
+  const near = await path();
+  assert.match(near, /^\/find\/o07~\w{4}~n4/);
+  await shot("near");
+
+  // Further out, on, and off in another direction; the way leads back too.
+  await button("Further out").click();
+  assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept");
+  for (let step = 1; step <= 3; step++) {
+    if (!await button("One step further").isEnabled()) { await button("Another direction").click(); } else await button("One step further").click();
+    await page.waitForFunction(() => /^Growing/.test(document.querySelector(".trail > p")?.textContent ?? "") === false, null, { timeout: 60_000 });
+    await stands();
+  }
+  await page.waitForTimeout(900);
+  assert.match(await path(), /^\/find\/o07~\w{4}~n4\w+~f4/);
+  await shot("further");
+  const out = await path(), height = await page.locator(".trail-head span").textContent();
+  await page.getByRole("slider", { name: "How far from the tree you left" }).press("Home");
+  await stands();
+  assert.equal(await path(), near);
+  await shot("trail-start");
+  await button("Done").click();
+
+  // Its address alone opens the same tree.
+  await page.goto(url.origin + out);
+  await stands();
+  const tall = /[\d.]+ m tall/.exec(height)[0];
+  await page.locator(".find-name").filter({ hasText: tall }).waitFor();
+
+  // Six ages and six seeds, each in its place, and one of them opened.
+  await button("Ages and siblings").click();
+  await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
+  await shot("beside");
+  assert.equal(await page.locator(".finds .label").count(), 12);
+  await button("12 years").click();
+  await stands();
+  assert.match(await page.locator(".find-name").textContent(), /12 years old/);
+  await page.goBack();
+  await page.getByRole("heading", { name: "Side by side" }).waitFor();
+
+  // A known tree goes on from where it stands, and keeps its name until it changes.
+  await page.goto(url.origin + "/tree/european-beech");
+  await page.locator(".explore-here").waitFor({ timeout: 60_000 });
+  await page.waitForTimeout(2500);
+  if (kind !== "computer") await shot("known");
+  await page.locator(".explore-here").click();
+  await grown(3);
+  assert.equal(await path(), "/find/t_european-beech/like");
+  await shot("from-known");
+  await context.close();
+  console.log(`${kind}: moods, small steps, further out, ages and siblings`);
+}
+
+/** The same steps by an AI client, in the visitor's own tab. */
+async function ask() {
+  const { context, page, shot } = await open("ai");
+  await page.goto(url.origin + "/tree/european-beech");
+  await page.locator(".summary").first().waitFor();
+  await page.getByRole("button", { name: "AI Fit", exact: true }).click();
+  await page.getByRole("button", { name: "Start live session" }).click();
+  const code = (await page.locator(".fit-code strong").textContent()).trim();
+  const call = async (name, args = {}) => {
+    const response = await fetch(relay, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { session_code: code, ...args } } }) });
+    const { isError, content } = (await response.json()).result, { text } = content.find(part => part.type === "text");
+    if (isError) throw Error(`${name}: ${text}`);
+    const reply = JSON.parse(text);
+    if (reply.status === "running") return call(name, { ...args, ...(reply.direction !== undefined && { direction: reply.direction }) });
+    console.log(name, JSON.stringify({ step: reply.step, height: reply.metrics?.height_m, kept: reply.kept, direction: reply.direction, status: reply.status, ended: reply.ended, picture: content.some(part => part.type === "image") }));
+    return reply;
+  };
+  await call("find_new_tree", { mood: "small" });
+  await shot("found");
+  await call("more_like_this", { keep: ["crown"] });
+  const { direction } = await call("go_further_out", { keep: ["bark"] });
+  await call("go_further_out", { keep: ["bark"], direction });
+  await shot("further");
+  const claim = await call("claim_tree", { name: "Lantern", finder: "Mira" });
+  assert.match(claim.status, /awaiting_user_confirmation|ready_to_publish/);
+  await shot("claim");
+  await context.close();
+}
+
+try {
+  for (const kind of Object.keys(screens)) if (!only || only === kind) await walk(kind);
+  if (relay && (!only || only === "ai")) await ask();
+} finally { await browser.close(); }
+assert.deepEqual(faults, []);
+console.log("PASS going on from a tree");
