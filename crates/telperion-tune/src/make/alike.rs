@@ -12,16 +12,26 @@ const WANTED: f64 = 0.03;
 const STRANGE: f64 = 0.4;
 /// A band narrower than this in both trees, a palm's bare trunk, tells nothing.
 const BARE: f64 = 0.03;
+/// A crown at least this wide, as a share of the height, is no slender one.
+const USUAL: f64 = 0.6;
 /// The lean that counts as a whole difference, in degrees.
 const LEANS: f64 = 45.0;
 
 /// How differently two trees are built: the mean difference of their crown's
-/// width in the heights it stands at, of their height and of their lean.
+/// width in the heights it stands at, a slender crown's beside its own width,
+/// of their height and of their lean.
 pub fn apart(a: &Flat, b: &Flat) -> f64 {
     let both = |name: &str| read(a, name).zip(read(b, name));
+    let widest = |t: &Flat| {
+        OUTLINE
+            .iter()
+            .filter_map(|band| read(t, band))
+            .fold(0.0, f64::max)
+    };
+    let slender = (widest(a).max(widest(b)) / USUAL).clamp(BARE, 1.0);
     let mut off: Vec<f64> = (OUTLINE.iter())
         .filter_map(|band| both(band).filter(|(x, y)| x.max(*y) > BARE))
-        .map(|(x, y)| (x - y).abs())
+        .map(|(x, y)| (x - y).abs() / slender)
         .collect();
     off.extend(both("height_m").map(|(x, y)| (x / y.max(1e-6)).ln().abs()));
     off.extend(both("equal_stems.lean_deg").map(|(x, y)| (x - y).abs() / LEANS));
@@ -70,5 +80,16 @@ mod tests {
         let cost = |is: f64| aim().cost(Some(aim().stand(is)));
         assert!(cost(copies) > 0.5 && cost(told) < 0.01);
         assert_eq!(likest(&[palm(12.0, 3.0)]), None);
+    }
+
+    #[test]
+    fn a_slender_crown_differs_beside_its_own_width() {
+        let column = |wide: f64| {
+            let bands = (0..10).map(|band| (format!("crown_profile.{band}"), Some(wide)));
+            bands.collect::<Flat>()
+        };
+        let of = |a: f64, b: f64| likest(&[column(a), column(b)]).unwrap();
+        assert!((of(0.10, 0.12) - of(0.50, 0.60)).abs() < 1e-9);
+        assert!((of(0.70, 0.75) - 0.05).abs() < 1e-9);
     }
 }

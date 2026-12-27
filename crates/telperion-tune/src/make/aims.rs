@@ -103,7 +103,8 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
 /// counts. A crown thinned to reach a size is no crown of its kind, and a trunk
 /// no measure holds is made as thick as serves the others.
 const START: &str = "the start";
-const KEPT: [(&str, f64, f64, f64); 8] = [
+const KEPT: [(&str, f64, f64, f64); 9] = [
+    ("twig_hang_deg", 12.0, 0.0, 0.5),
     ("layers", 0.05, 0.0, 0.5),
     ("sky", 0.06, 0.0, 1.0),
     ("trunk_share", 0.0, 0.25, 0.5),
@@ -141,7 +142,7 @@ pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
 
 /// What the maker reads off a photograph: the name it is told by, the aim,
 /// how far one reading may be off, and what it means.
-pub const SEEN: [(&str, f64, &str); 15] = [
+pub const SEEN: [(&str, f64, &str); 16] = [
     ("width_at_10", 0.08, "crown width at a tenth of the height, as a share of the tree's height"),
     ("width_at_30", 0.08, "the same at three tenths"),
     ("width_at_50", 0.08, "the same at half the height"),
@@ -157,6 +158,7 @@ pub const SEEN: [(&str, f64, &str); 15] = [
     ("stems", 0.6, "stems from the ground, thin canes counted"),
     ("fork_at", 0.12, "height the trunk divides into equal stems at, as a share of the height; 1 where one leader runs to the top"),
     ("leaf_hang_deg", 15.0, "how far leaves point below level; negative where they stand up"),
+    ("twig_hang_deg", 12.0, "how far the thin twigs point below level, on average: 0 every way, 30 drooping, 60 a weeping tree's streamers, -30 rising, -60 a poplar's"),
 ];
 
 /// Lays what was `seen` over `aims`: a reading replaces the range of the same

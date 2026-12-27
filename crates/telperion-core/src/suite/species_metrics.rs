@@ -356,6 +356,23 @@ fn a_limb_stands_as_a_photograph_shows_it() {
     assert!((read(2.0, 0.0) - 90.0).abs() < 1e-6);
     assert!(read(0.0, 2.0).abs() < 1e-6);
 }
+/// Only wood as thin as a twig is asked how far it hangs, the longer counting more.
+#[test]
+fn twigs_hang_as_far_as_their_thin_wood_points_down() {
+    let (_, e, _) = fixture();
+    let read = |radius: f64, down: f64| {
+        let mut tree = forked(1.0, 4.0, false);
+        let foot = tree.nodes[1].position;
+        let tip = &mut tree.nodes[3];
+        (tip.parent, tip.radius) = (Some(1), radius);
+        tip.position = Vec3::new(foot.x + 1.0, foot.y - down, foot.z);
+        let m = measure(&tree, &[0., 4., 0.], &e, 0, &Instances::default()).unwrap();
+        m["twig_hang_deg"]["value"].as_f64()
+    };
+    assert!((read(0.004, 1.0).unwrap() - 45.0).abs() < 1e-6);
+    assert!((read(0.004, -1.0).unwrap() + 45.0).abs() < 1e-6);
+    assert_eq!(read(0.05, 1.0), None);
+}
 /// A shrub's stems begin as side shoots at the ground; the thickest of them at
 /// breast height is the one reported, and a limb on one of them is not.
 #[test]

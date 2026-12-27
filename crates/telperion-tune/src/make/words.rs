@@ -114,13 +114,17 @@ pub fn words(text: &str) -> Vec<String> {
 
 /// Words that ask for a measure rather than a row: what the sweep saw answers
 /// them better than any name.
-pub const MEASURED: [(&str, &[&str]); 6] = [
+pub const MEASURED: [(&str, &[&str]); 7] = [
     ("sky", &["open", "gap", "dense", "see", "solid", "airy"]),
     (
         "leaf_cover",
         &[
             "dense", "sparse", "leafy", "foliage", "thin", "full", "bare",
         ],
+    ),
+    (
+        "twig_hang_deg",
+        &["weep", "streamer", "pendulous", "curtain", "droop", "hang"],
     ),
     ("leaf_hang_deg", &["droop", "hang", "pendulous", "limp"]),
     (

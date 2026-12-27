@@ -44,7 +44,12 @@ impl Tools for Maker<'_> {
                     "flowers_like": {"type": "string", "description": "The start whose flower cluster is nearest; with flowers"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
                     "leaf_breadth": number("Width of one blade, leaflet or needle as a share of its length, off the leaf photograph: a needle 0.05, a willow's 0.12, a lime's 0.9"),
-                    "leaves": {"type": "string", "description": "The start whose leaves are nearest in shape"},
+                    "leaves": {"type": "string", "description": "The start whose leaves, or leaflets, are nearest in shape"},
+                    "leaflets": {"type": "object", "required": ["count", "axis_m"], "properties": {
+                        "count": number("Leaflets of one leaf; of a leaf divided twice, its side axes"),
+                        "axis_m": number("Metres of stalk and axis together"),
+                        "hand": {"type": "boolean", "description": "Whether all leave one point, as fingers"}},
+                        "description": "Only for compound leaves. Of a leaf divided twice, take its leaves from a start that has such"},
                     "from": {"type": "object",
                     "additionalProperties": {"type": "number"},
                     "description": "Names of starts with their weights; the sheet's own where left out"}}),

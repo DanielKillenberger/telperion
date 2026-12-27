@@ -185,6 +185,9 @@ impl Maker<'_> {
         ] {
             family = parts::taken(&family, &part(name)?.family, of)?;
         }
+        if args["leaflets"].is_object() {
+            numbers::compound(&mut family, &args["leaflets"])?;
+        }
         let seen = args["leaf_breadth"].as_f64().filter(|b| *b > 0.0);
         if let Some(breadth) = numbers::breadth(&making.target).or(seen) {
             numbers::broad(&mut family, breadth);

@@ -244,6 +244,7 @@ fn measure_leaves(
         Some(height) => form::limb_angle(tree, &axis, &order, height),
         None => missing("no height"),
     };
+    m["twig_hang_deg"] = form::twig_hang(tree);
     m["clear_trunk_m"] = form::clear_trunk(kept, ground);
     m["branch_count"] = scalar(lengths.len().saturating_sub(1), "estimated");
     m["branch_order"] = scalar(json!(histogram), "estimated");

@@ -212,6 +212,21 @@ pub fn limb_angle(tree: &Tree, axis: &[usize], order: &[usize], height: f64) -> 
     out
 }
 
+/// Wood thinner than this, in metres of radius, is a twig.
+const TWIG: f64 = 0.006;
+
+/// How far the twigs point below level, in degrees, the longer counting more:
+/// a weeping tree's hang near straight down, a poplar's stand up below nothing.
+pub fn twig_hang(tree: &Tree) -> Value {
+    let twigs = tree.nodes.iter().filter(|n| n.radius < TWIG);
+    let runs = twigs.filter_map(|n| Some(n.position - tree.nodes[n.parent? as usize].position));
+    let (down, length) = runs.fold((0., 0.), |(d, l), run| (d - run.y, l + run.length()));
+    if length <= 0. {
+        return missing("no wood as thin as a twig");
+    }
+    scalar((down / length).asin().to_degrees(), "measured")
+}
+
 /// The share of the leaves that may stand below the crown's foot.
 const STRAY: f64 = 0.02;
 

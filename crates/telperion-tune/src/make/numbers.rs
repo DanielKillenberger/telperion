@@ -5,6 +5,7 @@ use serde_json::Value;
 use telperion_core::Family;
 
 use super::aims::Aim;
+use crate::reply::Stop;
 
 /// The aim a number of a target sheet makes, the first of each aim counting.
 /// A share of the height stands before metres where the trees measured were
@@ -100,6 +101,34 @@ pub fn broad(family: &mut Family, breadth: f64) {
     }
     blade.width = to;
 }
+
+/// `family` with compound leaves as `told` off a photograph: how many leaflets,
+/// whether they leave one point as a hand's fingers, and how long the stalk
+/// and axis are that bear them, without which a leaf stays one blade.
+pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
+    let number = |name: &str| told[name].as_f64().filter(|v| *v > 0.0);
+    let (Some(count), Some(axis)) = (number("count"), number("axis_m")) else {
+        return Err(Stop::Usage("leaflets wants count and axis_m".into()));
+    };
+    let hand = told["hand"] == true;
+    let leaf = &mut family.canopy;
+    if leaf.leaflet_count < 2.0 {
+        (leaf.leaflet_pitch, leaf.leaflet_taper) = (LEANING, NARROWING);
+    }
+    (leaf.leaflet_count, leaf.rachis_length) = (count.round(), axis);
+    leaf.leaflet_fan_spread = if hand { 1.0 } else { 0.0 };
+    leaf.leaflet_fan_arc = (FINGER * count).min(ROUND);
+    leaf.terminal_leaflet = count.round() % 2.0;
+    Ok(())
+}
+
+/// How far a leaflet leans off the axis, in degrees, and by what share the
+/// lowest are smaller, where the leaf before had none; the degrees one finger
+/// of a hand takes, and the most all do.
+const LEANING: f64 = 60.0;
+const NARROWING: f64 = 0.2;
+const FINGER: f64 = 36.0;
+const ROUND: f64 = 270.0;
 
 /// The breadths a blade is drawn with, as shares of its length, and the
 /// roundness of section from which one is a needle.
@@ -213,6 +242,21 @@ mod tests {
         };
         assert!((slimmed("norway-spruce") - 0.5).abs() < 1e-9);
         assert_eq!(slimmed("european-beech"), 1.0);
+    }
+
+    #[test]
+    fn a_compound_leaf_is_made_whole_and_a_count_without_an_axis_is_refused() {
+        let mut oak = telperion_core::params::by_identity("oregon-white-oak").unwrap();
+        let hand = json!({"count": 5, "axis_m": 0.12, "hand": true});
+        compound(&mut oak, &hand).ok().unwrap();
+        let leaf = &oak.canopy;
+        assert_eq!((leaf.leaflet_count, leaf.rachis_length), (5.0, 0.12));
+        assert_eq!(
+            (leaf.leaflet_fan_spread, leaf.leaflet_fan_arc),
+            (1.0, 180.0)
+        );
+        assert!(oak.validate().is_ok());
+        assert!(compound(&mut oak, &json!({"count": 5})).is_err());
     }
 
     #[test]
