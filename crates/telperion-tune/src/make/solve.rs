@@ -57,7 +57,7 @@ const LEASH: f64 = 0.3;
 /// The rounds a tree gets before its time counts strictly.
 const FEWEST: usize = 3;
 /// The rounds without gain after which more time would find none.
-const IDLE: usize = 6;
+const IDLE: usize = 24;
 /// What moving away from the start costs, a row's whole range squared.
 const HOME: f64 = 1.0;
 /// How far a row moved by hand gives way beside one that was not.
