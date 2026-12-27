@@ -288,7 +288,7 @@ export function GrowerDev() {
   const { place, find, asked } = explore;
   const studio = place === "known";
   /* The tree the Studio held before a find took its place, to put back. */
-  const known = useRef<GrowerParams | null>(null);
+  const known = useRef<{ params: GrowerParams; find: Find | null } | null>(null);
 
   // What the last build cost and what went up. The surface is allowed
   // to cost more than the tube viewer did; it is not allowed to cost it
@@ -1133,7 +1133,7 @@ export function GrowerDev() {
       window.removeEventListener("keydown", toggle);
     };
   }, [poke.escape]);
-  const showLibraryTree = (next: GrowerParams) => {
+  const showLibraryTree = (next: GrowerParams, take = applyLook) => {
     markNav("push");
     clearRemote();
     lookBaselineRef.current = null;
@@ -1142,12 +1142,12 @@ export function GrowerDev() {
     setLookSpecies(null);
     setLookExplicitSeed(null);
     setLinkError(null);
-    return applyLook(next);
+    return take(next);
   };
   /* A find on the canvas, from the sheet, an address, the library or this device. */
   const showFind = (next: Find, at?: { seed: number | null; age: number | null }, replace = false) => {
     const seed = at?.seed ?? next.params.seed, age = at?.age ?? next.params.family.age;
-    const before = known.current ?? edited;
+    const before = known.current ?? { params: edited, find: studio ? find : null };
     if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
       return explore.setTrouble("Disconnect AI Fit to open this tree.");
     known.current = before;
@@ -1160,10 +1160,13 @@ export function GrowerDev() {
   };
   const toKnown = () => {
     if (studio) return;
+    const back = known.current;
+    // It was in the Studio already, so nothing is asked of it again.
+    if (back && !showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
     markNav("push");
-    if (known.current && showLibraryTree(known.current)) setSeedText(String(known.current.seed));
+    if (back) setSeedText(String(back.params.seed));
     known.current = null;
-    explore.leave();
+    explore.leave(back?.find);
   };
   const toSheet = () => {
     if (place === "sheet") return;

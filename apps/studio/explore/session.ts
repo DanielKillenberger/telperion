@@ -48,7 +48,8 @@ export function useExplore({ route, stage, canvas, ready, small }: {
   const open = useCallback((next: Find) => { setTrouble(""); ask(null); setFind(next); setPlace("find"); }, []);
   const request = useCallback((next: ExploreRoute) => { setTrouble(""); setFind(null); ask(next); setPlace("find"); }, []);
   const toSheet = useCallback(() => { setTrouble(""); ask(null); setPlace("sheet"); }, []);
-  const leave = useCallback(() => { setTrouble(""); ask(null); setPlace("known"); }, []);
+  /** To the Studio, with the find its tree is, where that is not the open one. */
+  const leave = useCallback((back?: Find | null) => { setTrouble(""); ask(null); setPlace("known"); if (back !== undefined) setFind(back); }, []);
 
   /** The find of a tile: one grown here is at hand, one of the opening sheet is read. */
   const load = useCallback(async (tile: Tile): Promise<Find | null> => {

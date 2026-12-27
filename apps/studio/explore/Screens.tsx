@@ -1,7 +1,7 @@
 /* The explorer's screens over the Studio's canvas: the sheet, the open find,
  * and the dialogs for claiming a tree and for the ones kept on this device. */
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
@@ -44,6 +44,9 @@ export function Screens(p: ScreensProps) {
   const open = place === "find" && find !== null;
   // The tree its dialog was opened for, whatever the canvas shows since.
   const [claiming, claim] = useState<GrowerParams | null>(null);
+  useEffect(() => { if (!open) claim(null); }, [open]);
+  const live = useRef(params);
+  live.current = params;
   const [claimed, again] = useClaimed(params, open);
   const kin = useKin(find, params, open && p.standing);
   const at = sheet.tiles.findIndex(tile => tile.key === find?.key);
@@ -70,7 +73,7 @@ export function Screens(p: ScreensProps) {
       closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
       reseed={p.reseed} keep={() => void keep()} claim={() => claim(params)} shape={p.shape}/>}
     {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}
-      picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => params === claiming && p.adopt({
+      picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => live.current === claiming && p.adopt({
         ...params, preset: toFamily(params), library: { id, name, author, licence, provenance: { notes, sources, citations }, found: at },
       })}/>}
     {explore.keptOpen && <KeptDialog kept={explore.kept} close={() => explore.showKept(false)} open={one => p.show(fromKept(one), false, one)}

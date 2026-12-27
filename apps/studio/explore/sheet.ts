@@ -83,7 +83,9 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       at.frame();
       await at.shown(() => !signal.aborted);
       signal.throwIfAborted();
-      return URL.createObjectURL(await encoded(await shoot(at, TILE_PX), 0.85));
+      const picture = await encoded(await shoot(at, TILE_PX), 0.85);
+      signal.throwIfAborted();
+      return URL.createObjectURL(picture);
     });
     drawing = work.catch(() => {});
     return work;

@@ -47,7 +47,7 @@ export function FindView(p: FindViewProps) {
       <button className="glass round-end" aria-label="All trees" onClick={p.back}><Icon name="back"/><span>All trees</span></button>
       <div className="find-name">
         <h2>{name}</h2>
-        {by && <p>{by}. A find, not a species.</p>}
+        {by && <p className="by"><span>{by}.</span> <span>A find, not a species.</span></p>}
         <p role="status">{size}{free && !p.phone && !p.doing && ". Nobody has claimed it yet."}</p>
         {!p.phone && kin && <p>{kin}</p>}
         {p.claimed === "unknown" && <p>The library does not answer, so its name, if it has one, is not known.</p>}

@@ -54,7 +54,7 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
       if (!live) return;
       setBlob(blob);
       setUrl(made = URL.createObjectURL(blob));
-    }, () => { if (live) setWrong({ at: "send", say: "The picture of this tree could not be made. Close this and try again." }); });
+    }, (error: Error) => { if (live) setWrong({ at: "send", say: error.message }); });
     return () => { live = false; task.current?.abort(); if (made) URL.revokeObjectURL(made); };
   }, []);
   const verify = useCallback((next: string) => {

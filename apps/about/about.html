@@ -55,6 +55,7 @@
         main { padding:4px 18px 56px }
         nav { gap:0 18px }
         nav .name { flex-basis:100% }
+        nav .code { display:none }
         .first { grid-template-columns:1fr; gap:28px; margin-top:16px }
         .first p { font-size:18px }
         .go { width:100%; justify-content:center }
@@ -67,7 +68,7 @@
   </head>
   <body>
     <main>
-      <nav aria-label="Telperion"><a class="name" href="/about">Telperion</a><a href="/">Explore</a><a href="/tree/european-beech">Known trees</a><a href="/landscape">Landscape</a><a href="/use">Use it</a><a href="https://github.com/DanielKillenberger/telperion">GitHub</a></nav>
+      <nav aria-label="Telperion"><a class="name" href="/about">Telperion</a><a href="/">Explore</a><a href="/tree/european-beech">Known trees</a><a href="/landscape">Landscape</a><a href="/use">Use it</a><a class="code" href="https://github.com/DanielKillenberger/telperion">GitHub</a></nav>
       <section class="first">
         <div>
           <h1>Find a tree nobody has named</h1>
@@ -91,7 +92,7 @@
         <div class="finds"></div>
       </section>
       <h2>Take the trees with you</h2>
-      <p>Every tree can be downloaded as a model. Building a game or a page yourself? <a href="/use">Use the trees in your project</a>: the generator is free, open source and runs in the browser.</p>
+      <p>Every tree can be downloaded as a model. Building a game or a page yourself? <a href="/use">Use the trees in your project</a>: the generator is free, <a href="https://github.com/DanielKillenberger/telperion">open source</a> and runs in the browser.</p>
     </main>
     <script type="module" src="./about.ts"></script>
   </body>

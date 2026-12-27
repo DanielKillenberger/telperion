@@ -76,6 +76,7 @@
 .find-name { text-align:center;text-shadow:0 1px 3px #0b1410,0 0 14px #0b1410cc;max-width:62ch }
 .gd .find-name h2 { font:normal 30px/1.15 Georgia,serif;margin:2px 0 4px;overflow-wrap:anywhere }
 .gd .find-name p { margin:0;text-wrap:balance;font-size:15px;line-height:1.45;color:#f1f7f3 }
+.find-name .by span { display:inline-block }
 .gd .find-name .moved { margin-top:6px;color:#ffe2bd }
 .gd .step { position:absolute;top:calc(50% - 26px);z-index:1;width:52px;height:52px;padding:0;border-radius:50% }
 .gd .step svg { width:26px;height:26px }
@@ -98,7 +99,7 @@
 /* Claiming and keeping */
 .claim-dialog .picture { display:grid;place-items:center;aspect-ratio:1;width:min(360px,100%,46dvh);height:auto;margin-inline:auto;border-radius:14px;overflow:hidden;background:#1a2622;color:#cfdad4 }
 .claim-dialog .picture img { width:100%;height:100%;object-fit:cover }
-.find-card { margin:0;padding:14px;border-radius:18px;background:#0f1916;border:1px solid #e8fff021;text-align:center }
+.find-card { margin:12px 0 0;padding:14px;border-radius:18px;background:#0f1916;border:1px solid #e8fff021;text-align:center }
 .find-card h3 { font:normal 28px/1.2 Georgia,serif;margin:14px 0 4px;overflow-wrap:anywhere }
 .gd .find-card p { margin:0;font-size:16px;color:#f1f7f3 }
 .gd .find-card p.hint { color:#d2f29a;font-size:15px }

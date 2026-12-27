@@ -95,7 +95,7 @@ export class GrowthWorkerClient implements GrowthClient {
       if (!entry) return;
       this.pending.delete(response.requestId);
       if (response.type === "error") {
-        entry.reject(new GrowthRefused(response.message));
+        entry.reject(response.fault ? new Error(response.message) : new GrowthRefused(response.message));
       } else {
         entry.resolve(response);
       }

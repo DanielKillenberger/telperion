@@ -6,8 +6,9 @@ import { OPENING_KEYS } from "./finds";
 import { createSheets, hands, SHEET } from "./sheet";
 
 vi.mock("./picture", () => ({
-  square: () => {}, shoot: async () => ({}), encoded: async () => new Blob(["x"]),
+  square: () => {}, shoot: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
 }));
+let encoding: Promise<void> | null = null;
 beforeAll(loadModule);
 
 const stage = { submitStudio() {}, frame() {}, shown: async () => {} } as unknown as Stage;
@@ -109,6 +110,23 @@ describe("a sheet that is turned away or cannot grow", () => {
     expect(made.ended).toBe(before);
     sheets.dispose();
   });
+
+  it("drops a picture that was still being written when it paused, and fills to twelve all the same", async () => {
+    const { sheets, made } = setup();
+    sheets.turn();
+    let write!: () => void;
+    encoding = new Promise(done => { write = done; });
+    await vi.waitFor(() => expect(made.asked).toBeGreaterThan(1));
+    await new Promise(done => setTimeout(done, 30));
+    sheets.pause();
+    encoding = null;
+    write();
+    sheets.resume();
+    await full(sheets);
+    await new Promise(done => setTimeout(done, 50));
+    expect(sheets.state().tiles).toHaveLength(SHEET);
+    sheets.dispose();
+  }, 30_000);
 
   it("stops where no worker starts, and where every point is refused", async () => {
     for (const fault of [() => { throw Error("no worker"); }, async () => { throw Error("crashed"); }, async () => { throw new GrowthRefused("no module"); }]) {
