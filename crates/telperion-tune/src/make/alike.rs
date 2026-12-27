@@ -3,9 +3,11 @@
 use super::aims::{read, Aim, OUTLINE};
 use crate::measure::Flat;
 
-/// The measure's name, and the least two seeds of one species differ by.
+/// The measure's name, and the least two seeds of one species differ by; the
+/// solver aims for more, since two trees of like outline still differ in limbs.
 pub const APART: &str = "seeds_apart";
-pub const ALIKE: f64 = 0.03;
+pub const ALIKE: f64 = 0.02;
+const WANTED: f64 = 0.03;
 /// Two seeds farther apart than this are hardly of one kind.
 const STRANGE: f64 = 0.4;
 /// A band narrower than this in both trees, a palm's bare trunk, tells nothing.
@@ -37,7 +39,7 @@ pub fn likest(trees: &[Flat]) -> Option<f64> {
 pub fn aim() -> Aim {
     Aim {
         name: APART.into(),
-        low: ALIKE,
+        low: WANTED,
         high: STRANGE,
         weight: 1.0,
         from: "two seeds side by side".into(),
