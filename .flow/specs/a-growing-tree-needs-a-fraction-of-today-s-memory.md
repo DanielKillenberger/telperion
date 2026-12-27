@@ -37,7 +37,8 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - A worker with trees still to grow whole takes a near tree at once, as before: the grove would else show no full mesh until a worker had grown its whole share.
 - Between its years a growing tree in the landscape is held written small, each field left out only where its rule gives it back bit for bit (host, 27 Dec 2026). The growth code does not know of it. It costs 1.8 % of the workers' time.
 - Growing trees stay in their worker and move only when it ends (host, 27 Dec 2026). With every tree in the page between its jobs, about 520 MiB of used buffers waited to be collected. A worker keeps all its trees until the next one has them all.
-- A worker is replaced when all workers together have more than 800 MiB of room, the one with the most first; the page compiles the module once for all of them. With each judged alone some 700 were started.
+- A worker is replaced when all that can be replaced have more than 800 MiB of room together, the one with the most first. With each judged alone, past 40 MiB, some 700 were started. One that has to keep its trees does not count: with its room over the limit the others would be replaced again and again for the little a job or two leaves.
+- The page compiles the module once for all workers.
 - About 5 s more planting is accepted, measured beside other work (host, 27 Dec 2026).
 - Finished near meshes that wait for the card stay as they are (host, 27 Dec 2026).
 - Keeping standing trees small after they were grown again was built, saved no planting time, cost about 70 MiB and was taken out (host, 27 Dec 2026).

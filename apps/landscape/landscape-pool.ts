@@ -36,9 +36,9 @@ interface Kept {
 /** Most workers a pool starts. Each is a whole Wasm instance holding its
  * trees' sessions, and the render thread shows what all of them pack. */
 const MAX_WORKERS = 12;
-/** Bytes the workers may be larger than the trees they hold, all together.
- * Past that, what large trees' packs once took, the worker with the most is
- * replaced. */
+/** Bytes the workers that can be replaced may be larger than the trees they
+ * hold, all together. Past that, what large trees' packs once took, the
+ * worker with the most is replaced. */
 const SPARE = 800 * 1024 * 1024;
 /** Workers replaced at a time, each holding its trees twice for a moment. A
  * swollen one works on until its turn, so waiting takes no time. */
@@ -87,7 +87,8 @@ export class LandscapeWorkerPool {
     while (this.turns.length && this.fits(this.turns[0].specId)) this.turns.shift()!.go();
   }
 
-  /** Replaces the worker with the most spare memory once all have too much. */
+  /** Replaces the worker with the most spare memory once those that can be
+   * replaced have too much: the others give nothing back. */
   private relieve(): void {
     if (this.slots.filter(slot => slot.replacing).length >= MOVES) return;
     const movable = this.slots.filter(slot => slot.movable);
