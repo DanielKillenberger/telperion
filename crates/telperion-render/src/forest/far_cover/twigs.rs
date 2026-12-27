@@ -44,7 +44,7 @@ fn is_the_tree_it_is(name: &str, recipe: &str, cover: RangeInclusive<f64>) {
             let [own, meant] = [mean(&empty, &seen), mean(&bare, &whole)];
             let hue = [0, 1, 2].map(|c| own[c] / meant[c]);
             println!("{name} {distance:.0} m x{coarser}: cover {full:.3}, colour {hue:.2?}");
-            if !cover.contains(&full) || hue.iter().any(|c| !(0.8..=1.25).contains(c)) {
+            if !cover.contains(&full) || hue.iter().any(|c| !(0.85..=1.25).contains(c)) {
                 wrong.push((distance, coarser, full, hue));
             }
         }
@@ -86,4 +86,40 @@ fn a_far_umbrella_thorn_is_the_tree_it_is() {
 #[test]
 fn a_far_italian_cypress_is_the_tree_it_is() {
     is_the_tree_it_is("cypress", recipe!("italian-cypress"), 0.9..=1.1);
+}
+
+/// Its twigs give way to wider ones as one walks away from it, and no step of
+/// the walk shows.
+#[test]
+fn a_walk_away_from_a_hawthorn_shows_no_step() {
+    let family = params::parse(&serde_json::from_str(recipe!("hawthorn")).unwrap()).unwrap();
+    let Some(subject) = Subject::of(family) else {
+        return;
+    };
+    let alone = TierPolicy {
+        max_heroes: 0,
+        ..TierPolicy::default()
+    };
+    let screen = ([800; 2], 1.0);
+    let [mut none, mut forest] =
+        [900.0, 0.0].map(|away| subject.stood(away, alone, under(SUNS[0])));
+    // Four times as far at the end: every width of twig hands over twice.
+    let walk = (0..=35).map(|step| {
+        let distance = 3.0 * subject.tall() * 1.04_f64.powi(step);
+        let [empty, seen] =
+            [&mut none, &mut forest].map(|f| drawn_on(f, subject.tall(), distance, screen));
+        (
+            distance,
+            spread(&empty, &seen, distance),
+            mean(&empty, &seen)[1],
+        )
+    });
+    let walk: Vec<_> = walk.collect();
+    for pair in walk.windows(2) {
+        let [(_, cover, green), (distance, next, greener)] = [pair[0], pair[1]];
+        let [cover, green] = [next / cover, greener / green];
+        println!("hawthorn {distance:.1} m: cover {cover:.3}, green {green:.3}");
+        let step = 0.96..=1.04;
+        assert!(step.contains(&cover) && step.contains(&green));
+    }
 }

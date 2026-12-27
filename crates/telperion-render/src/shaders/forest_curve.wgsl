@@ -786,12 +786,6 @@ fn ribbon_facing(p: Point, tg: vec3f, local_eye: vec3f) -> Facing {
     return out;
 }
 
-// The triangles of a strip between the ends at `v` and at `v + 3`.
-fn emit_strip(v: u32, i: u32) {
-    var order = array<u32, 12>(0u, 1u, 3u, 3u, 1u, 4u, 1u, 2u, 4u, 4u, 2u, 5u);
-    for (var k = 0u; k < 12u; k++) { out_indices[i + k] = v + order[k]; }
-}
-
 fn emit_ribbon_end(
     p: Point,
     radius: f32,
@@ -812,19 +806,6 @@ fn emit_ribbon_end(
     let weight = ribbon_weight(radius, pixels, fine);
     let material_r = radius * max(taper, weight);
     let drawn_r = ribbon_width(radius, pixels, faced.side, local_forward, taper, weight);
-    emit_strip_end(p, faced, material_r, drawn_r, v_at, clear, tree_id, local_limb);
-}
-
-fn emit_strip_end(
-    p: Point,
-    faced: Facing,
-    material_r: f32,
-    drawn_r: f32,
-    v_at: u32,
-    clear: bool,
-    tree_id: u32,
-    local_limb: u32,
-) {
     let side = faced.side;
     let facing = faced.crest;
     // 3-vertex cylindrical strip matching the front hemisphere of an 8-sided
@@ -1187,7 +1168,18 @@ fn emit_segment(tid: u32) {
         emit_ribbon_end(p,p.radius*detail_scale,taper,is_fine,ribbon_pixels(ends[emit_lane]),
             tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
         if (emit_lane!=0u) {return;}
-        emit_strip(v_dst, i_dst);
+        out_indices[i_dst + 0u] = v_dst + 0u;
+        out_indices[i_dst + 1u] = v_dst + 1u;
+        out_indices[i_dst + 2u] = v_dst + 3u;
+        out_indices[i_dst + 3u] = v_dst + 3u;
+        out_indices[i_dst + 4u] = v_dst + 1u;
+        out_indices[i_dst + 5u] = v_dst + 4u;
+        out_indices[i_dst + 6u] = v_dst + 1u;
+        out_indices[i_dst + 7u] = v_dst + 2u;
+        out_indices[i_dst + 8u] = v_dst + 4u;
+        out_indices[i_dst + 9u] = v_dst + 4u;
+        out_indices[i_dst + 10u] = v_dst + 2u;
+        out_indices[i_dst + 11u] = v_dst + 5u;
         return;
     }
 

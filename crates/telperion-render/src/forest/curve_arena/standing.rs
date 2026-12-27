@@ -24,7 +24,7 @@ use crate::{
     Camera,
 };
 
-const GROUPS: usize = 8;
+pub(super) const GROUPS: usize = 8;
 /// A smaller forest's wood is made for every picture, in one draw a page.
 pub(super) const LEAST_TREES: usize = 128;
 /// How far past the view a group's wood is kept, a share of its distance: a

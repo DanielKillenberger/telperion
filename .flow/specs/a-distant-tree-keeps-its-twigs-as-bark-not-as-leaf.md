@@ -40,6 +40,7 @@ Two crowns, two sums. Leaves are solved against leaves, twigs against twigs, and
 4. **Steps.** The boxes come in four sizes, each twice the last, the finest 1/32 of the tree's longest side. With `S` the smooth step from 8 to 11 pixels, a stick of box size `s` is drawn `(1 − S(s·p)) · S(2s·p)` as wide at `p` pixels a metre. Because `2s·p ≥ 11` wherever `s·p > 8`, at most two sizes are ever drawn at once and their widths add up to one, so the hidden sky does not change while one hands over to the next. The finest never splits, the widest never gives way.
 5. **Near trees.** A tree among the near ones draws its own twigs as its detail glides in. Where such a twig of the stick's mean radius `r` would be drawn `d` wide (`ribbon.wgsl`), the tree's sticks are drawn `max(0, 1 − d/r)` as wide beside them. So the two add up at every point of the glide, and a near tree whose twigs are too thin to be drawn keeps its sticks. A sapling, whose far wood holds every twig, follows the same line.
 6. **Bark.** A stick carries two widths: the mean radius of its twigs, by which its bark's age and colour are read as on any wood, and the half width it is drawn with, which is the true one: no least width is added, so what it hides is what its twigs did.
+7. **Shade and reflections.** Both are drawn from the far wood that never changes, not from the picture's own. Until now the leaves cast the twigs' shade; with leaves alone the cypress cast almost none. The sticks of the widest boxes join that wood, as tubes of three sides.
 
 ### What it costs
 A stick is 16 bytes: two ends in 16 bits an axis within the box of all twigs, its limb, its two widths and its sky. It lies behind the tree's other points, so the card needs no new buffer. At 1/32 of the tree the finest size has about 4,000 sticks on a 20-year tree of the Landscape page, all four about 6,000: under 100 KB a tree. Each size is a job of its own, and a picture asks only for the sizes some part of the tree is drawn in, one or two far off, so the others are not even counted.
@@ -54,4 +55,4 @@ A stick is 16 bytes: two ends in 16 bits an axis within the box of all twigs, it
 - A distant tree is never a stand-in (owner, 22 Dec 2026).
 
 ## Open Questions
-- How many steps of twig grouping are needed. Proposed: four, as above; to be confirmed by the measurements in RESULT.md.
+- None. Four sizes of box are enough: the walk in `far_cover/twigs.rs` finds no step.

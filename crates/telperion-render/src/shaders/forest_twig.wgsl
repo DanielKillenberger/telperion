@@ -7,6 +7,9 @@ const TWIG_LEVEL_SHIFT: u32 = 30u;
 // The width of a box in pixels at which its twigs begin to give way to those
 // of the boxes half as wide, and at which they have.
 const TWIG_SPLIT: vec2f = vec2f(8.0, 11.0);
+// A flat strip, two pixels wide at most: its two sides' normals make it round.
+const TWIG_VERTS: u32 = 4u;
+const TWIG_INDICES: u32 = 6u;
 
 struct Twig {
     ends: array<vec3f, 2>,
@@ -75,7 +78,7 @@ fn count_twig(job: CurveJob, i: u32, tree: ForestTreeGpu) -> u32 {
     // The wind's sway past its place, as for a segment of the wood.
     if (!in_view(middle, 0.5 * distance(ends[0], ends[1]) + twig.half + 2.0)) { return 0u; }
     if (twig_share(job, twig, twig_pixels(ends), saturate(tree.wind_meta.w)) <= 0.0) { return 0u; }
-    return RIBBON_VERTS | ((RIBBON_INDICES / 3u) << 16u);
+    return TWIG_VERTS | ((TWIG_INDICES / 3u) << 16u);
 }
 
 fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32) {
@@ -99,7 +102,15 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
     p.binormal = cross(tg, p.normal);
     p.sky_vis = twig.sky;
     let share = twig_share(job, twig, twig_pixels(ends), saturate(tree.wind_meta.w));
-    let facing = ribbon_facing(p, tg, eye);
-    emit_strip_end(p, facing, twig.radius, twig.half * share, v_dst + 3u * emit_lane, true, job.tree_id, twig.limb);
-    if (emit_lane == 0u) { emit_strip(v_dst, i_dst); }
+    let faced = ribbon_facing(p, tg, eye);
+    for (var k = 0u; k < 2u; k++) {
+        let out = faced.side * (2.0 * f32(k) - 1.0);
+        let n = normalize(faced.crest * 0.25 + out);
+        let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
+        write_vertex(v_dst + 2u * emit_lane + k, p.centre + out * twig.half * share, n, p.along, angle,
+            twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
+    }
+    if (emit_lane != 0u) { return; }
+    var order = array<u32, 6>(0u, 1u, 2u, 2u, 1u, 3u);
+    for (var k = 0u; k < 6u; k++) { out_indices[i_dst + k] = v_dst + order[k]; }
 }
