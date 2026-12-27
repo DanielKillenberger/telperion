@@ -53,14 +53,13 @@ The first piece's run on GitHub was green in 8 min 38 s, from 35 to 78. Its long
 | `core without geometry` as a job of its own, with its unit tests | a second build and run of the crate | the crate is still compiled without the feature, in a part of `core` |
 | `ffi` as a job of its own | a third build of the core | the C++ program runs in `wasm` |
 | `species/budget.rs`, `digests.json`, `gate-budgets.toml`, the list of tests with more memory | budgets of counts nobody read, digests renewed by a command, a file of exceptions | one limit for every test: 120 s, and 1 GiB on GitHub or 4 GiB on the card |
-| `preset_values`' compile-fail cases and `trybuild` | tests that the compiler refuses an unknown name | the compiler |
+| `preset_values`' compile-fail cases and `trybuild` | they held the wording of a failed build, file and line | the same rows read back at run time, by `preset_values.rs`, name the row and its line |
 | Wind strokes of a spruce and a beech; two families of the share test; the far-steps test's spruce of 12 and 60 years, oak and pine; the second old spruce | the same law asked of another tree | the bare branch, the families left, spruce of 30, birch, willow and maple, one old spruce |
-| `three-versions`' other four pictures | the crown's light is measured by `three-light` | `three-light`, and the four left, WebGL beside WebGPU |
-| The clock in the carving test (300 ms) | it timed the neighbours: 359 ms at load 40, never red on GitHub | vitest's limit of 5 s for a test |
+| `three-versions`' oak under an environment, with and without the crown's light, and its cherry under a sky | the same shaders in another picture | the oak under a sky, with and without that light, and the cherry under an environment, WebGL beside WebGPU |
 
-**Merged.** The three Wasm modules are built in one cargo run and kept under the hash of their crates; `node`, `three` and `bindings` place them. One job writes all receipts. `node` runs in two halves.
+**Merged.** One job builds the three Wasm modules in one cargo run and keeps them under the hash of their crates; `node`, `three` and `bindings` load them. One job writes all receipts. `node` runs in two halves. The carving's 300 ms are of the processor's time, no longer the clock's, which read 359 ms at load 40.
 
-**Given up on purpose.** The core's unit tests are not run without the geometry feature, only compiled. A merged Wasm build lends one crate's features to another, so the two crates that could hide a missing feature are also checked alone. The tests load Wasm built without the fat link; `package` links and measures what ships, on master and for a pull request that touches it.
+**Given up on purpose.** The core is compiled without the geometry feature; its unit tests are neither built nor run without it. A merged Wasm build lends one crate's features to another, so the two crates that could hide a missing feature are also checked alone. The tests load Wasm built without the fat link; `package` links and measures what ships, on master and for every pull request that changes it.
 
 Here, the core's tests sum to 875 s of their own clock against 1,402; no test passes 497 MiB.
 

@@ -39,6 +39,12 @@ describe('suite keys', () => {
     expect(missing).toEqual([]);
   });
 
+  it('leave no workspace crate that no job tests', () => {
+    const tested = readFileSync(join(root, '.github/workflows/tests.yml'), 'utf8')
+      .split('uses: ./.github/actions/nextest').slice(1).flatMap(step => step.split(/^ {6}- /m)[0].match(/telperion-[\w-]+/g));
+    expect(Object.values(crates).filter(name => !tested.includes(name))).toEqual([]);
+  });
+
   it('move when only the core crate changes, for every suite that builds it', () => {
     const core = 'crates/telperion-core';
     const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === core || (crates[p] && builds(crates[p]).has(crates[core]))));
@@ -64,6 +70,7 @@ describe('suite keys', () => {
     ['rust-render', ['apps/studio/scenarios.json']],
     ['rust-wasm', ['packages/three/light.generated.ts', 'packages/three/marks-wgsl.generated.ts']],
     ['rust-wasm', ['docs/native-entry.md', 'tests/fixtures/library-50684d316464c391.json', 'tests/fixtures/saved-0.6.2.json']],
+    ['package', ['docs/imports.md', 'docs/sight.md', 'apps/use/use.html', 'plugins/unreal/Telperion/Telperion.uplugin']],
     ['node', ['src/browser/parameters.generated.ts', 'crates/telperion-ffi/Cargo.toml', 'crates/telperion-tune/Cargo.toml']],
   ])('move for %s when a file outside its crates that it reads changes', (suite, files) => {
     for (const file of files) expect(key(suite, changed(file)), file).not.toBe(key(suite, () => 'a'));

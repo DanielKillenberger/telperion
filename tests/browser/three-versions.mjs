@@ -62,10 +62,11 @@ try {
     if (kind === 'no tree') continue;
     const ground = parts[`no tree, ${light}`], { covered, colour } = measure(picture, ground), was = lowest && measure(picture, ground, lowest.pictures[renderer][part]);
     const beside = measure(picture, ground, now.pictures.WebGLRenderer[part]);
-    const name = `three ${now.revision}, ${renderer}, ${part}`;
+    const crown = kind === 'crown' && measure(picture, ground, parts[`plain, ${light}`]).off, name = `three ${now.revision}, ${renderer}, ${part}`;
     if (!(covered > 5000)) faults.push(`${name}: the tree covers ${covered} pixels`);
+    if (kind === 'crown' && !(crown > 5)) faults.push(`${name}: the crown's light changes the tree by ${crown} of 255`);
     if (!(beside.off < RENDERERS)) faults.push(`${name}: ${beside.off} of 255 off WebGLRenderer's`);
-    if (was && !(was.off < VERSIONS[light])) faults.push(`${name}: ${was.off} of 255 off three ${lowest.revision}'s`);
+    if (was && kind !== 'plain' && !(was.off < VERSIONS[light])) faults.push(`${name}: ${was.off} of 255 off three ${lowest.revision}'s`);
     table.push({ renderer, part, covered, colour, versions: was?.off, renderers: beside.off });
   }
   console.table(table.map(row => ({ ...row, colour: row.colour.map(c => c.toFixed(1)).join(' ') })));

@@ -18,7 +18,9 @@ export const CHECKS = [
   { name: 'winter', holds: 'the steps of a bare tree', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'winter' } },
   { name: 'webgl', holds: 'the steps of six grown trees, WebGLRenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgl' } },
   { name: 'webgpu', holds: 'the steps of six grown trees, WebGPURenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgpu' } },
-  { name: 'bake', holds: "the sky's bake in its time, on a quiet card", run: ['cargo', 'test', '--profile', 'ci', '-p', 'telperion-render', '--lib', '--', '--ignored', 'the_bake_costs_under_150_microseconds'] },
+  { name: 'bake', holds: "the sky's bake in its time, on a quiet card", run: ['bash', '-ec', `
+      cargo test --profile ci -p telperion-render --test headless -- --ignored a_graphics_card_answers
+      cargo test --profile ci -p telperion-render --lib -- --ignored the_bake_costs_under_150_microseconds`] },
   // Chrome's own compiler, from Dawn's newest release: it refuses WGSL that naga takes.
   { name: 'tint', holds: 'every shader through Tint', run: ['bash', '-ec', `
       release=$(gh release view -R google/dawn --json tagName --jq .tagName)
@@ -31,8 +33,10 @@ export const CHECKS = [
 ];
 
 /** @typedef {(command: string[], env?: Record<string, string>) => { status: number | null, stdout?: string }} Runner */
+// Neither names another checkout's server nor counts Wasm built before.
+const { BROWSER_URL: _url, BROWSER_LOWEST: _lowest, WASM_BUILT: _built, ...own } = process.env;
 /** @type {Runner} */
-const run = ([command, ...args], env) => spawnSync(command, args, { env: { ...process.env, ...env }, encoding: 'utf8', stdio: ['ignore', args[0] === 'status' ? 'pipe' : 'inherit', 'inherit'] });
+const run = ([command, ...args], env) => spawnSync(command, args, { env: { ...own, ...env }, encoding: 'utf8', stdio: ['ignore', args[0] === 'status' ? 'pipe' : 'inherit', 'inherit'] });
 
 /** What failed, by name, of the checks named, or of all.
  * @param {string[]} names @param {Runner} runner @param {(line: string) => void} say */

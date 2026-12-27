@@ -107,13 +107,17 @@ export const SUITES = {
       'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs', 'tests/browser/without-webgpu.mjs',
     ],
   },
-  // The package as it ships, which every push to master builds, receipt or not.
+  // The package as it ships. Only master writes this receipt: a pull request
+  // without one changes the package, and its growth is held to its Decisions.
   package: {
     profile: 'release',
     inputs: [
       CORE, MATERIALS, WASM, 'src', 'packages', 'scripts', 'package.json', 'package-lock.json',
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.workspace.ts',
       'README.md', 'CHANGELOG.md', 'LICENSE', '.github/actions/package/action.yml',
+      // test-tarball.mjs compiles the examples the README links, and holds the
+      // site's table and the plugin's version to the package.
+      'docs/imports.md', 'docs/sight.md', 'apps/use/use.html', 'plugins/unreal/Telperion/Telperion.uplugin',
     ],
   },
 };

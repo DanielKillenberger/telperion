@@ -7,9 +7,6 @@ inputs:
   suite:
     description: The suite whose key scripts/ci-key.mjs computes.
     required: true
-  packages:
-    description: The crates of the Wasm modules, space separated.
-    required: true
 
 runs:
   using: composite
@@ -41,5 +38,3 @@ runs:
         done
 
     - uses: ./.github/actions/modules
-      with:
-        packages: ${{ inputs.packages }}

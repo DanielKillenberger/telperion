@@ -45,7 +45,7 @@ While working, run the named narrow test only. After any Rust or shader edit run
 
 **Before a merge** a pull request is verified once, on its exact head, by two things (owner, 27 Dec 2026: "Yes, GitHub's result counts"):
 
-- **GitHub's Tests run is green.** A suite it skips by receipt counts as green, a run on an older head does not. Only a pull request that changes no test input needs no run (`tests.yml` names them). A job over 15 minutes fails: make the check faster or delete it (owner, 27 Dec 2026). A test over two minutes or 1 GiB of memory fails too.
+- **GitHub's Tests run is green.** A suite it skips by receipt counts as green, a run on an older head does not. Only a pull request that changes no test input needs no run (`tests.yml` names them). A job over 15 minutes fails: make the check faster or delete it (owner, 27 Dec 2026). A Rust test over two minutes or 1 GiB of memory fails too.
 - **`python3 scripts/gate.py` is green here.** It runs the tests that draw, which GitHub skips for want of a card. A change needs none of it when it touches no file those tests read: the `rust-render` and `rust-tune` inputs in `scripts/ci-key.mjs`. Comments do not count, nor the core's own tests, but for `tests/shoot_controls/`, which the drawing tests include. A change to the growth law runs it before its first review.
 
 Commit first and leave the checkout's files alone while it runs. A part that passed keeps a receipt that counts for every checkout on the machine, so a stopped or failed run is started again as it was; `--full` starts over. A different size or thread count needs a new measurement first.

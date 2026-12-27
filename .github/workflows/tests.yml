@@ -22,6 +22,7 @@ on:
       - 'docs/parameters.md'
       - 'docs/native-entry.md'
       - 'docs/generation-limits-inventory.json'
+      - 'docs/imports.md'
       - 'docs/sight.md'
       - 'docs/demo/rehearsal-dossiers/**'
       - 'README.md'
@@ -40,6 +41,7 @@ on:
       - 'docs/parameters.md'
       - 'docs/native-entry.md'
       - 'docs/generation-limits-inventory.json'
+      - 'docs/imports.md'
       - 'docs/sight.md'
       - 'docs/demo/rehearsal-dossiers/**'
       - 'README.md'
@@ -78,10 +80,13 @@ jobs:
       - name: No doc-test that nothing runs
         run: |
           git ls-files 'crates/*.rs' | xargs awk '
-            FNR == 1 { inside = 0 }
-            /^[ \t]*(\/\/[\/!]|\/\*[*!]|\*).*```/ {
+            FNR == 1 { inside = block = 0 }
+            { line = $0; sub(/^[ \t]+/, "", line); doc = block || line ~ /^\/\/[\/!]/ }
+            !block && line ~ /^\/\*[*!]/ && line !~ /^\/\*\*\// { doc = block = 1; line = substr(line, 4) }
+            block && line ~ /\*\// { block = 0 }
+            doc && line ~ /```/ {
               inside = !inside
-              if (inside && $0 !~ /```(text|sh|json|toml|wgsl|c|ts|js)[ \t]*$/) {
+              if (inside && line !~ /```(text|sh|json|toml|wgsl|c|ts|js)[ \t]*$/) {
                 print FILENAME ":" FNR ": a doc-test nothing runs; mark its fence text"
                 bad = 1
               }
@@ -223,7 +228,7 @@ jobs:
           packages: telperion-core
           partition: count:${{ matrix.partition }}/4
       # The skeleton and its structure build with the wood surface, the leaf
-      # placement and the field compiled out. The unit tests run with them in.
+      # placement and the field compiled out. The tests are built with them in.
       - if: matrix.partition == 1
         run: cargo check --profile ci -p telperion-core --no-default-features
 
@@ -239,7 +244,7 @@ jobs:
           packages: >-
             ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
             ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-tune' || '' }}
-      # node and bindings build the browser modules together, which lends each the
+      # The job `modules` builds the browser modules together, which lends each the
       # features the others ask for. The site builds each alone.
       - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-render
 
@@ -255,6 +260,8 @@ jobs:
         with:
           packages: telperion-materials telperion-wasm telperion-export telperion-studio-export telperion-ffi
       - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-studio-export
+      # The programs that write the Three.js and Unreal shaders.
+      - run: cargo check --profile ci -p telperion-materials --all-features --examples
       - name: Build and run the C++ program on the native library
         run: |
           cargo build --profile ci -p telperion-ffi
@@ -264,9 +271,22 @@ jobs:
             -o target/ci/ffi_smoke
           ./target/ci/ffi_smoke
 
+  # The modules the three jobs below load, built once for all of them, with the
+  # native program of parity.test.ts; none where they are kept already.
+  modules:
+    needs: receipts
+    if: needs.receipts.outputs.node != 'true' || needs.receipts.outputs.three != 'true' || needs.receipts.outputs.bindings != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/modules
+        with:
+          build: true
+
   node:
     name: node ${{ matrix.part }}/2
-    needs: receipts
+    needs: [receipts, modules]
     if: needs.receipts.outputs.node != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -282,9 +302,6 @@ jobs:
         run: rustup toolchain install
 
       - uses: ./.github/actions/modules
-        with:
-          packages: telperion-wasm telperion-render telperion-studio-export
-          native: true
 
       - uses: actions/setup-node@v7
         with:
@@ -308,7 +325,7 @@ jobs:
   # (`npm run release:check`). The steps of the spruce take as long as all else.
   three:
     name: three ${{ matrix.what }}
-    needs: receipts
+    needs: [receipts, modules]
     if: needs.receipts.outputs.three != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -326,7 +343,6 @@ jobs:
       - uses: ./.github/actions/browser
         with:
           suite: three
-          packages: telperion-wasm
       - run: npm run test:three -- ${{ matrix.only }}
         env:
           STEPS_TREES: ${{ matrix.tree }}
@@ -336,7 +352,7 @@ jobs:
   # WebGPU and runs in no job (docs/gpu-tests.md).
   bindings:
     name: bindings ${{ matrix.what }}
-    needs: receipts
+    needs: [receipts, modules]
     if: needs.receipts.outputs.bindings != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -349,7 +365,6 @@ jobs:
       - uses: ./.github/actions/browser
         with:
           suite: bindings
-          packages: telperion-wasm telperion-render telperion-studio-export
       - run: npm run wasm:build && npm run render:build && npm run studio-export:build
       - if: matrix.what == 'address'
         run: |
@@ -416,7 +431,9 @@ jobs:
           if-no-files-found: error
 
   # Reached whatever the jobs did: a suite's receipt is written only when it had
-  # none and every part of it was green, so a red one saves nothing.
+  # none and every part of it was green, so a red one saves nothing. The
+  # package's is master's alone: a pull request's growth was held to its own base
+  # and Decisions, which no key covers.
   keep-receipts:
     needs: [receipts, core, render, wasm, node, three, bindings, package]
     if: ${{ !cancelled() }}
@@ -433,7 +450,7 @@ jobs:
             node ${{ needs.receipts.outputs.node-key }} ${{ needs.receipts.outputs.node }} ${{ needs.node.result }}
             three ${{ needs.receipts.outputs.three-key }} ${{ needs.receipts.outputs.three }} ${{ needs.three.result }}
             bindings ${{ needs.receipts.outputs.bindings-key }} ${{ needs.receipts.outputs.bindings }} ${{ needs.bindings.result }}
-            package ${{ needs.receipts.outputs.package-key }} ${{ needs.receipts.outputs.package }} ${{ needs.package.result }}
+            package ${{ needs.receipts.outputs.package-key }} ${{ needs.receipts.outputs.package }} ${{ github.event_name == 'push' && needs.package.result || 'unkept' }}
         run: |
           mkdir -p "$RUNNER_TEMP/receipts"
           while read -r suite key hit result; do
@@ -480,7 +497,7 @@ jobs:
         with:
           path: ${{ runner.temp }}/receipts/bindings
           key: ${{ needs.receipts.outputs.bindings-key }}
-      - if: needs.receipts.outputs.package != 'true' && needs.package.result == 'success'
+      - if: github.event_name == 'push' && needs.receipts.outputs.package != 'true' && needs.package.result == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/receipts/package

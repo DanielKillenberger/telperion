@@ -42,9 +42,10 @@ function stage(tree, lit) {
   return scene;
 }
 
-/** What is drawn: a stage without its tree under each light, and a tree in each. */
-const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry';
-const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['flowers, environment', CHERRY]];
+/** What is drawn: a stage without its tree under each light, and a tree in
+ * each, one of them without the crown's light too. */
+const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry', PLAIN = { crownLight: false };
+const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['plain, sky', OAK, PLAIN], ['flowers, environment', CHERRY]];
 
 /** Every picture as bytes, by renderer and part. `gpu` asks for WebGPU
  * itself in place of the WebGL 2 that WebGPURenderer falls back to. */
@@ -65,8 +66,8 @@ export async function run(gpu) {
     if (gpu && name === 'WebGPURenderer' && !renderer.backend.isWebGPUBackend) return null;
     if (renderer.debug) renderer.debug.onShaderError = (gl, program, vertex, fragment) => errors.push([gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].join(' '));
     renderer.shadowMap.enabled = true;
-    for (const [part, id] of PARTS) {
-      const { family, output } = grown[id] ?? {}, tree = id && buildThreeTree(output, family, name === 'WebGPURenderer' ? { tsl } : {});
+    for (const [part, id, options] of PARTS) {
+      const { family, output } = grown[id] ?? {}, tree = id && buildThreeTree(output, family, name === 'WebGPURenderer' ? { ...options, tsl } : options);
       await tree?.ready;
       tree?.scale.multiplyScalar(5.6 / output.surface.bounds.max[1]);
       const scene = stage(tree, part.split(', ')[1]), shown = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE });

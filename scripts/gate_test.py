@@ -20,13 +20,13 @@ def main() -> int:
         signal.signal(-code, signal.SIG_DFL)
         os.kill(os.getpid(), -code)
     test = f"{os.path.basename(cmd[0]).rsplit('-', 1)[0]} {cmd[cmd.index('--exact') + 1] if '--exact' in cmd else ''}"
-    peak, limit = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss // 1024, int(os.environ.get("GATE_MIB", "4096"))
+    kib, limit = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss, int(os.environ.get("GATE_MIB", "4096"))
     report = os.environ.get("GATE_REPORT")
     if report:
         with open(report, "a") as f:
-            f.write(f"{test}\t{peak}\n")
-    if code == 0 and peak > limit:
-        print(f"memory: {test} peaked at {peak} MiB, over the {limit} MiB of scripts/gate_test.py", file=sys.stderr)
+            f.write(f"{test}\t{kib // 1024}\n")
+    if code == 0 and kib > limit * 1024:
+        print(f"memory: {test} peaked at {kib / 1024:.1f} MiB, over the {limit} MiB of scripts/gate_test.py", file=sys.stderr)
         return 1
     return code
 
