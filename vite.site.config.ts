@@ -1,5 +1,6 @@
 import { place } from "./scripts/place.mjs";
 import { studioBridge } from "./apps/studio/bridge";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import react from "@vitejs/plugin-react";
@@ -7,8 +8,12 @@ import { defineConfig, type Plugin } from "vite";
 import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
-const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html"];
+const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html", "apps/use/use.html"];
 const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
+
+/** The release and the commit of this build, for a report of a tree. */
+const commit = spawnSync("git", ["rev-parse", "--short=9", "HEAD"], { encoding: "utf8" }).stdout?.trim();
+const build = JSON.parse(readFileSync("package.json", "utf8")).version + (commit ? `, commit ${commit}` : "");
 
 const SPA_ROUTE = /^\/(tree(\/|$)|blend(\/|$)|two-trees(\/|$))/;
 const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
@@ -26,6 +31,9 @@ function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): 
   }
   if (clean === "/landscape" || clean === "/landscape.html") {
     return built ? "/landscape.html" : "/apps/landscape/landscape.html";
+  }
+  if (clean === "/use" || clean === "/use.html") {
+    return built ? "/use.html" : "/apps/use/use.html";
   }
   if (!probeOnly && GIFT_ROUTE.test(clean)) {
     return built ? "/gift.html" : "/apps/gift/gift.html";
@@ -102,6 +110,7 @@ export default defineConfig(({ command, mode }) => {
     optimizeDeps: { entries: probeOnly ? [probe] : [...pages, threeForest] },
     // The probe takes four sample families as input without bundling the catalogue.
     define: {
+      __TELPERION_BUILD__: JSON.stringify(build),
       __FIT_CORE__: JSON.stringify(readFileSync("crates/telperion-core/Cargo.toml","utf8").match(/^version = "([^"]+)"/m)![1]),
       ...(command === "serve" ? {
       __PROBE_PRESETS__: JSON.stringify(["oregon-white-oak", "silver-birch", "norway-spruce", "date-palm"].map(presetById)),

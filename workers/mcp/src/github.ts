@@ -5,6 +5,9 @@ import type { Env } from "./types";
 
 export interface Issue { number: number; title: string; html_url: string; body: string | null; pull_request?: unknown }
 const PAGE = 100;
+/** The label of the form for a tree that cannot be grown (`.github/ISSUE_TEMPLATE/1-tree.yml`).
+ *  GitHub leaves it off where the credential may not set labels. */
+export const LABEL = "cannot be grown yet";
 
 export const repository = (env: Env) => env.GITHUB_REPO ?? "DanielKillenberger/telperion";
 
@@ -32,7 +35,7 @@ export function github(env: Env) {
   return {
     open: async () => (await all<Issue>("/issues?state=open")).filter(issue => !issue.pull_request),
     comments: (number: number) => all<{ body: string | null }>(`/issues/${number}/comments`),
-    file: (title: string, body: string) => call<Issue>("/issues", { title, body }),
+    file: (title: string, body: string) => call<Issue>("/issues", { title, body, labels: [LABEL] }),
     comment: (number: number, body: string) => call<{ html_url: string }>(`/issues/${number}/comments`, { body }),
   };
 }

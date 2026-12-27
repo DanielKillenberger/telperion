@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 /* Every place a new or changed parameter row, or a change to how trees grow,
  * moves, checked in one run without stopping at the first fault:
  *
- *   telperion-heavy 4 --threads 2 -- node scripts/check-pins.mjs [--write]
+ *   node scripts/check-pins.mjs [--write]
  *
  * Without `--write` it changes no pin. With it, what moved is written and
  * checked again; a pin that takes a person's judgment stays as it is, named.

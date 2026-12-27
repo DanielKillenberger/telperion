@@ -5,9 +5,8 @@
 filter = 'test(/^suite::species::/)'
 priority = 100
 
-# The local gate (fn-304; scripts/gate.py runs it as
-# `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py`). Four tests at
-# once, rayon at 4, inside the desk's 8 GB: the tests that peaked at 1.5 GiB
+# The local gate (fn-304; `python3 scripts/gate.py` runs it). Four tests at
+# once, rayon at 4, measured inside 8 GB: the tests that peaked at 1.5 GiB
 # or more on the measured runs take one turn between them, and the other
 # device tests take the card one at a time beside it. A test is in one group:
 # a heavy device test takes the heavy turn, so it may share the card with

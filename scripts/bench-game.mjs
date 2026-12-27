@@ -11,13 +11,14 @@ import { chromium } from 'playwright';
  * shows, seen from 60, 150 and 1,070 m at 1920x1080 by WebGLRenderer.
  *
  *   npm run build                                   # the build under test, in dist/
- *   telperion-heavy 6 --card -- npm run bench:game  # against the 0.6.0 npm hands out
- *   ... npm run bench:game -- <before> <after>      # two built checkouts, or versions
- *   ... npm run bench:game -- --counts              # triangles and pictures alone: --share will do
+ *   npm run bench:game                              # against the 0.6.0 npm hands out
+ *   npm run bench:game -- <before> <after>          # two built checkouts, or versions
+ *   npm run bench:game -- --counts                  # triangles and pictures alone
  *
  * It prints a table and writes .flow/tmp/bench-game/result.json with a picture
  * a view beside it. The trees of a build are grown once and kept there. Times
- * compare builds on one machine in one run, never two machines. */
+ * compare builds on one machine in one run, with nothing else on the card,
+ * never two machines. */
 const root = fileURLToPath(new URL('../', import.meta.url)), OUT = join(root, '.flow/tmp/bench-game');
 const SETTLED = 0.05, ROUNDS = 2, SHORT = 'the card changed its clock too often to tell';
 const counts = process.argv.includes('--counts'), named = process.argv.slice(2).filter(a => !a.startsWith('--'));

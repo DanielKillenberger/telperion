@@ -13,6 +13,14 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 - **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB.
 - **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
 
+### Fixed
+
+- **No twig leaps round its limb as a tree grows.** On trees with flat sprays (spruce, beech, Japanese maple, pine), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
+
+### Not in the npm package
+
+- **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.
