@@ -141,7 +141,7 @@ pub struct SummerAssimilate {
 /// branch all but stops, nearer high in the crown, whatever its light, water
 /// and wood would let it do. It stands only where `apicalControl` is over 0.55,
 /// and stays only until the Norway spruce holds its width by causes: without
-/// it that tree is some 50 m wide at 250 years.
+/// it that tree is some 45 m wide at 250 years.
 struct Wall {
     /// Path length to where each segment's limb leaves the trunk.
     junction: Vec<f64>,
