@@ -18,7 +18,7 @@ crate::catalogue::rows! {
             wire: 321, check: value(Site::Traits, 1, "shootMaxM"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Apical control suppressing lateral vigor relative to leaders.
+        /// Apical control suppressing lateral vigor relative to leaders. Over 0.55 a wall also holds side branches short; it is a rule, not a cause, and goes once the Norway spruce holds its width without it.
         pub apical_control: f64 = "apicalControl" "-" Bounds::closed(0.05, 0.99) => [Grow] {
             wire: 322, check: value(Site::Traits, 2, "apicalControl"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

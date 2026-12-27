@@ -10,7 +10,7 @@ use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::lean_year::shed_costliest;
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
-use super::pass2::{collect_light_deposits, run_pass2a_summer_with_reach, run_pass2b_turnover};
+use super::pass2::{collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
@@ -121,11 +121,8 @@ pub struct GrowthSession {
     strain: Vec<[f32; 3]>,
     /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
     site_sky: [(V3, f64); 9],
-    /// Microsite horizontal bright-sky bias vector `[a_site * cos(phi), a_site * sin(phi)]`.
-    site_bias: [f64; 2],
-    /// Smooth lateral-reach habit scaling (`exp(0.36 * activity * z_habit)`), decoupling
-    /// crown spread from height without shifting species mean width.
-    reach_scale: f64,
+    /// How near this seed's wall stands (`pass2::Wall`), apart from its height.
+    wall_nearness: f64,
     /// Seeded lower-bole shade self-pruning extra gain derived from `z_clear`,
     /// strictly dormant whenever `crown_clear_frac == 0.0`.
     clear_extra: f64,
@@ -211,7 +208,8 @@ impl GrowthSession {
         );
         traits.insertion_rad =
             perturb_add_bounded(traits.insertion_rad, 0.05, 2.5, -0.22 * activity * z_habit);
-        let reach_scale = ((0.28 - 0.16 * traits.whorl_strength) * activity * z_habit).exp_fixed();
+        let wall_nearness =
+            ((0.28 - 0.16 * traits.whorl_strength) * activity * z_habit).exp_fixed();
 
         // Axis 3 — Crown-base & lower-bole self-pruning plasticity (dormant at `0.0` and `0.8`).
         // Open-grown phenotypes (`z_clear < 0`) lower clear-bole fraction to keep sweeping
@@ -226,8 +224,6 @@ impl GrowthSession {
         let phi_site = unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 0)) * std::f64::consts::TAU;
         let a_site = 0.06 + 0.125 * unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 1));
         let site_sky = sky_directions_tilted(phi_site, a_site);
-        let (s_phi, c_phi) = phi_site.sin_cos_fixed();
-        let site_bias = [a_site * c_phi, a_site * s_phi];
 
         // Lever 2b: Seedling emergence tilt, damped smoothly by high tropism & whorl
         // excurrence and dormant on unbranched columnar axes (`activity == 0`).
@@ -336,8 +332,7 @@ impl GrowthSession {
             sag_scratch: SagScratch::default(),
             strain: Vec::new(),
             site_sky,
-            site_bias,
-            reach_scale,
+            wall_nearness,
             clear_extra,
             climate_z: 0.0,
         }
@@ -558,14 +553,13 @@ impl GrowthSession {
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let mut summer = run_pass2a_summer_with_reach(
+        let mut summer = run_pass2a_summer_clearing(
             &mut self.arena,
             &light,
             h_tree,
             r_ls,
             n_sap,
-            self.reach_scale,
-            self.site_bias,
+            self.wall_nearness,
             self.clear_extra,
             traits,
             mc,
@@ -674,7 +668,6 @@ impl GrowthSession {
                     n_sap,
                     y,
                     yr_mod,
-                    self.site_bias,
                     c_avail,
                     traits,
                     mc,

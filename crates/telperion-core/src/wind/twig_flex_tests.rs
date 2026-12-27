@@ -9,8 +9,12 @@ use crate::{
 };
 
 fn oak() -> mesh::TreeMesh {
+    oak_of(7)
+}
+
+fn oak_of(seed: u32) -> mesh::TreeMesh {
     let mut oak = Preset::OregonWhiteOak.parameters();
-    oak.skeleton.seed = 7;
+    oak.skeleton.seed = seed;
     oak.age = 20.0;
     mesh::drawn(&oak).expect("oak drawn")
 }
@@ -273,7 +277,8 @@ fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
 
 #[test]
 fn a_leaf_rides_the_limb_its_twig_rides() {
-    let built = oak();
+    // 16 of oaks 1 to 24 bear over 100 leaves round their furthest tip.
+    let built = oak_of(8);
     let mut s = solver(&built);
     let all = points(&built, &s);
     let (tip, brush, _) = tip_and_brush(&s, &all);

@@ -854,7 +854,7 @@ export interface Family {
       heightScale: number;
       /** Maximum annual structural shoot elongation length. */
       shootMaxM: number;
-      /** Apical control suppressing lateral vigor relative to leaders. */
+      /** Apical control suppressing lateral vigor relative to leaders. Over 0.55 a wall also holds side branches short; it is a rule, not a cause, and goes once the Norway spruce holds its width without it. */
       apicalControl: number;
       /** Expected lateral structural buds released per sunlit leader flush. */
       branchReadiness: number;
@@ -1422,7 +1422,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/wood/storageFocus", label: "storage focus", kind: "real", optional: false, meaning: "How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/form/heightScale", label: "height scale", kind: "real", optional: false, meaning: "Hydraulic potential height scale.", unit: "m", low: 0.25, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/shootMaxM", label: "shoot max m", kind: "real", optional: false, meaning: "Maximum annual structural shoot elongation length.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/apicalControl", label: "apical control", kind: "real", optional: false, meaning: "Apical control suppressing lateral vigor relative to leaders.", unit: "-", low: 0.05, high: 0.99, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/apicalControl", label: "apical control", kind: "real", optional: false, meaning: "Apical control suppressing lateral vigor relative to leaders. Over 0.55 a wall also holds side branches short; it is a rule, not a cause, and goes once the Norway spruce holds its width without it.", unit: "-", low: 0.05, high: 0.99, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/branchReadiness", label: "branch readiness", kind: "real", optional: false, meaning: "Expected lateral structural buds released per sunlit leader flush.", unit: "-", low: 0, high: 20, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/paStepBranch", label: "pa step branch", kind: "real", optional: false, meaning: "Physiological age increment on branching to a daughter order.", unit: "-", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/paAgingRate", label: "pa aging rate", kind: "real", optional: false, meaning: "Annual physiological aging rate along committed flushes.", unit: "1/yr", low: 0, high: 0.2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1481,5 +1481,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "52ddeabcfecbf8fd";
+export const PARAMETERS_REVISION = "863c873af844e4e7";
 export const CORE_VERSION = "0.1.0";

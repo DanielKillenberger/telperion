@@ -113,12 +113,20 @@ fn a_long_limb_down_to_one_tuft_does_not_pay() {
 #[test]
 fn a_sound_limb_is_not_lost_with_a_poor_one_it_carries() {
     let mut t = Beech::grown();
-    let base = t.best_limb();
-    let limb = t.limb(base);
-    let borne = |i: &&usize| t.arena.segs[**i].parent as usize == base;
-    let poor = *limb[1..]
+    // Out along the best limb to where it first forks: below that all it
+    // carries is one limb, and lost with it.
+    let mut base = t.best_limb();
+    let borne = |on: usize| -> Vec<usize> {
+        let limb = t.limb(on);
+        let first = |i: &usize| t.arena.segs[*i].parent as usize == on;
+        limb[1..].iter().copied().filter(first).collect()
+    };
+    while let [only] = borne(base)[..] {
+        base = only;
+    }
+    assert!(!t.in_debt()[base]);
+    let poor = *borne(base)
         .iter()
-        .filter(borne)
         .min_by(|&&a, &&b| t.summer.a_above_summer[a].total_cmp(&t.summer.a_above_summer[b]))
         .unwrap();
     for i in t.limb(poor) {

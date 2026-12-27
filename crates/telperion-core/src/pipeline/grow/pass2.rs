@@ -128,11 +128,8 @@ pub struct SummerAssimilate {
     pub p_mid: Vec<f64>,
     pub c_be_mid: Vec<f64>,
     pub shared_renewal: Vec<f64>,
-    junction: Vec<f64>,
     fork_z: Vec<f64>,
-    dominance: f64,
-    reach_scale: f64,
-    site_bias: [f64; 2],
+    wall: Wall,
     clear_extra: f64,
     pub c_gross: f64,
     pub r_maint_due: f64,
@@ -140,28 +137,54 @@ pub struct SummerAssimilate {
     pub lean_shed: Vec<bool>,
 }
 
+/// The wall: a rule, not a cause. Past a set distance from the trunk a side
+/// branch all but stops, nearer high in the crown, whatever its light, water
+/// and wood would let it do. It stands only where `apicalControl` is over 0.55,
+/// and stays only until the Norway spruce holds its width by causes: without
+/// it that tree is some 50 m wide at 250 years.
+struct Wall {
+    /// Path length to where each segment's limb leaves the trunk.
+    junction: Vec<f64>,
+    /// How hard it stops a branch; none up to an `apicalControl` of 0.55.
+    strength: f64,
+    /// The seed's own nearness of the wall, 1 at the species' mean.
+    nearness: f64,
+}
+
+impl Wall {
+    fn strength(traits: &Traits) -> f64 {
+        0.3 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control)
+    }
+
+    /// What it leaves of the extension `path` along limb `i`, one that `room`
+    /// lets out further and that is a stem of its own by `reit`.
+    fn leaves(&self, i: usize, path: f64, room: f64, reit: f64, traits: &Traits) -> f64 {
+        let reach = (path - self.junction[i]).max(0.);
+        let head = 1.0 + 4.0 * (self.junction[i] / traits.height_scale).powi(2);
+        let strength = self.strength * (1.0 - reit) * (1.0 - reit);
+        let q = strength * self.nearness * reach * head / (traits.shoot_max_m * room);
+        1.0 / (1.0 + q.powi(8))
+    }
+}
+
 impl SummerAssimilate {
-    /// The shared stem supplies water to the junction. Beyond it, resistance
-    /// to elongation builds with lateral reach, sooner high in the crown.
-    /// This response affects flush length only, never gross assimilation.
+    /// What the wall leaves of a bud's extension `path` along limb `i`.
+    pub fn wall_leaves(&self, i: usize, path: f64, traits: &Traits) -> f64 {
+        self.wall.leaves(i, path, 1.0, 0.0, traits)
+    }
+
+    /// The water status a tip extends at, and what the wall leaves of it.
     pub fn tip_g(&self, i: usize, arena: &Arena, traits: &Traits, mc: &ModelConstants) -> f64 {
         let s = &arena.segs[i];
         let g = traits.hydraulic_g(s.tip_v3()[2], s.path_len, mc);
         let reit = arena.stem_reiter(i);
-        let site_reach = if s.order > 0 {
-            let h = s.heading_v3();
-            let hxy = h[0].hypot_fixed(h[1]);
-            let align = (h[0] * self.site_bias[0] + h[1] * self.site_bias[1]) / (hxy + 0.15);
-            let dir_term = (2.60 - 1.05 * traits.whorl_strength) * align;
-            let limb_drive = 0.32
-                * traits.branch_activity()
-                * (1.0 - traits.whorl_strength)
-                * f64::from(s.drive);
-            (dir_term + limb_drive).exp_fixed()
+        let room = if s.order > 0 {
+            let spread = 0.32 * traits.branch_activity() * (1.0 - traits.whorl_strength);
+            (spread * f64::from(s.drive)).exp_fixed()
         } else {
             1.0
         };
-        let base = g * self.extension_factor_scaled(i, s.path_len, site_reach, reit, traits);
+        let g = g * self.wall.leaves(i, s.path_len, room, reit, traits);
         if traits.crown_arrest > 0.0 {
             let ca = traits.crown_arrest;
             let rem = (1.0 - ca).max(0.0);
@@ -181,9 +204,9 @@ impl SummerAssimilate {
             } else {
                 0.0
             };
-            base * (-ca_damp * (3.6 * over_c * over_c * dir_w + 2.2 * over_stem)).exp_fixed()
+            g * (-ca_damp * (3.6 * over_c * over_c * dir_w + 2.2 * over_stem)).exp_fixed()
         } else {
-            base
+            g
         }
     }
 
@@ -239,31 +262,6 @@ impl SummerAssimilate {
             base
         }
     }
-
-    pub fn extension_factor(&self, i: usize, path: f64, traits: &Traits) -> f64 {
-        self.extension_factor_scaled(i, path, 1.0, 0.0, traits)
-    }
-
-    fn extension_factor_scaled(
-        &self,
-        i: usize,
-        path: f64,
-        site_reach: f64,
-        reit: f64,
-        traits: &Traits,
-    ) -> f64 {
-        let reach = (path - self.junction[i]).max(0.);
-
-        let head = 1.0 + 4.0 * (self.junction[i] / traits.height_scale).powi(2);
-        let dom = if reit > 0.0 {
-            let one_minus = 1.0 - reit;
-            self.dominance * one_minus * one_minus
-        } else {
-            self.dominance
-        };
-        let q = dom * self.reach_scale * reach * head / (traits.shoot_max_m * site_reach);
-        1.0 / (1.0 + q.powi(8))
-    }
 }
 
 #[inline]
@@ -297,20 +295,17 @@ pub fn run_pass2a_summer(
     traits: &Traits,
     mc: &ModelConstants,
 ) -> SummerAssimilate {
-    run_pass2a_summer_with_reach(
-        arena, light, h_tree, r_ls, n_sap, 1.0, [0.0; 2], 0.0, traits, mc,
-    )
+    run_pass2a_summer_clearing(arena, light, h_tree, r_ls, n_sap, 1.0, 0.0, traits, mc)
 }
 
 #[allow(clippy::too_many_arguments)]
-pub fn run_pass2a_summer_with_reach(
+pub fn run_pass2a_summer_clearing(
     arena: &mut Arena,
     light: &LightField,
     h_tree: f64,
     r_ls: f64,
     n_sap: f64,
-    reach_scale: f64,
-    site_bias: [f64; 2],
+    nearness: f64,
     clear_extra: f64,
     traits: &Traits,
     mc: &ModelConstants,
@@ -357,7 +352,6 @@ pub fn run_pass2a_summer_with_reach(
     } else {
         0.0
     };
-    let dominance = 0.3 * super::trait_curves::smoothstep(0.55, 0.72, traits.apical_control);
     let mut c_gross = 0.0f64;
     let mut r_maint_due = 0.0f64;
 
@@ -501,11 +495,12 @@ pub fn run_pass2a_summer_with_reach(
         p_mid,
         c_be_mid,
         shared_renewal,
-        junction,
         fork_z,
-        dominance,
-        reach_scale,
-        site_bias,
+        wall: Wall {
+            junction,
+            strength: Wall::strength(traits),
+            nearness,
+        },
         clear_extra,
         c_gross,
         r_maint_due,

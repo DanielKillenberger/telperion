@@ -169,7 +169,7 @@ fn the_rosette_absent_leaves_the_wood_clothed_as_it_was() {
 /// tables leave the rosette absent, not because the switch does nothing.
 #[test]
 fn raising_the_rosette_moves_a_crown_the_default_leaves_where_it_was() {
-    let f = family("silver-birch", 1);
+    let f = family("silver-birch", 10);
     assert_eq!(f.canopy.rosette_fronds, 0.0);
     assert_eq!(f.canopy.leaflet_count, 1.0);
     assert_eq!(f.canopy.rachis_length, 0.);

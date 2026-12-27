@@ -4,6 +4,7 @@
 use super::engine::{grow_closed_loop, GrowthSession};
 use super::rng::{key_mix, unit_f64};
 use super::traits::ModelConstants;
+use crate::over_seeds::over_seeds;
 use crate::presets::Preset;
 
 fn root_drive(seed: u64) -> f64 {
@@ -238,6 +239,32 @@ fn print_n16_diversity_diagnostics() {
     eprintln!("NorwaySpruce@80 N=16: H={m80:.2}±{sd80:.2}m (CV={cv80:.1}%)");
 }
 
+/// Species whose tip the old grower let lean past its limit on some of seeds 1
+/// to 96: whether the control family, the limit in % of the height, how many
+/// trees keep it and about twice the old grower's worst. It missed 5, 6 and 3
+/// times; 9, 10 and 6 may, a false red in 36, in 27 and in 32.
+const LEANING: [(Preset, bool, f64, usize, f64); 3] = [
+    (Preset::OregonWhiteOak, false, 20., 87, 56.),
+    (Preset::OregonWhiteOak, true, 15., 86, 48.),
+    (Preset::JapaneseMaple, false, 15., 90, 32.),
+];
+
+#[test]
+fn a_stem_seldom_leans_past_its_limit() {
+    for (preset, control, limit, fewest, most) in LEANING {
+        let lean = |seed: u32| {
+            let family = if control {
+                crate::controls::family(preset)
+            } else {
+                preset.parameters()
+            };
+            measure_family(preset, seed.into(), family).stem_lean_pct_h
+        };
+        let name = format!("the lean of {preset:?}, control {control}");
+        over_seeds(&name, 96, limit, lean).holds(fewest, most);
+    }
+}
+
 #[test]
 fn across_seed_diversity_breaks_1d_collapse_with_mechanical_sanity() {
     check_seed_diversity(false);
@@ -271,7 +298,6 @@ fn check_seed_diversity(control: bool) {
                 s.max_eps_stock
             );
             let leader_bound = match preset {
-                Preset::OregonWhiteOak if !control => 20.,
                 Preset::EuropeanBeech if !control => 25.,
                 _ => 15.,
             };
@@ -280,8 +306,9 @@ fn check_seed_diversity(control: bool) {
                 "{preset:?} seed={seed} lower bole {}%",
                 s.bole_pct_h
             );
+            let counted = LEANING.iter().any(|l| (l.0, l.1) == (preset, control));
             assert!(
-                s.stem_lean_pct_h < leader_bound,
+                counted || s.stem_lean_pct_h < leader_bound,
                 "{preset:?} seed={seed} excessive stem lean {:.1}% of H ({:.2}m / {:.2}m)",
                 s.stem_lean_pct_h,
                 s.stem_lean_m,
@@ -305,11 +332,15 @@ fn check_seed_diversity(control: bool) {
         assert!(wcv >= 5.0, "{preset:?}: width CV too low ({wcv:.1}%)");
         // Beech's 6.0-deg centroid uprightness contract (`sympodial_relay_keeps_crown_upright_and_isotropic`)
         // caps single-seed Beech CoM near ~4.6% of W, so scope the lower CoM band
-        // The retuned birch also has a balanced crown (3.1% of width).
+        // The birch also has a balanced crown (3.1% of width). A spruce's
+        // stood 5% off while its bright side was counted twice; counted once
+        // it is even to 1.2%, for no neighbour shades one side of it.
         let (com_lo, com_hi) = if matches!(preset, Preset::EuropeanBeech) {
             (2.2, 6.0)
-        } else if !control && preset == Preset::SilverBirch {
+        } else if preset == Preset::SilverBirch {
             (2., 6.)
+        } else if preset == Preset::NorwaySpruce {
+            (0., 6.)
         } else {
             (5.0, 13.0)
         };
@@ -489,9 +520,9 @@ fn genotype_perturbations_stay_within_declared_catalogue_bounds_at_endpoints() {
 }
 
 #[test]
-fn directional_site_alignment_is_continuous_across_vertical() {
+fn a_tip_extends_evenly_as_its_heading_crosses_vertical() {
     use super::light::LightField;
-    use super::pass2::run_pass2a_summer_with_reach;
+    use super::pass2::run_pass2a_summer_clearing;
     use super::sinks::{build_sink_candidates, SinkKind};
 
     let mc = ModelConstants::default();
@@ -500,7 +531,6 @@ fn directional_site_alignment_is_continuous_across_vertical() {
     sess.grow_to(6);
     let base_arena = sess.arena().clone();
     let light: LightField = sess.last_light().clone();
-    let site_bias = [0.21_f64, 0.0_f64];
 
     // Pick a living lateral apex (`order > 0`) and sweep its heading smoothly
     // across vertical (`hxy` crossing `mc.eps_vec = 1e-6`).
@@ -522,13 +552,11 @@ fn directional_site_alignment_is_continuous_across_vertical() {
         let mut arena = base_arena.clone();
         let hz = (1.0 - hxy * hxy).sqrt();
         arena.segs[lat_idx].heading = [hxy as f32, 0.0, hz as f32];
-        let summer = run_pass2a_summer_with_reach(
-            &mut arena, &light, 4.0, r_ls, n_sap, 1.0, site_bias, 0.0, &tr, &mc,
-        );
+        let summer =
+            run_pass2a_summer_clearing(&mut arena, &light, 4.0, r_ls, n_sap, 1.0, 0.0, &tr, &mc);
         let g = summer.tip_g(lat_idx, &arena, &tr, &mc);
         let cands = build_sink_candidates(
-            &arena, &summer, &n_cap, &shoots, &light, 4.0, r_ls, n_sap, 6, 1.0, site_bias, 100.0,
-            &tr, &mc,
+            &arena, &summer, &n_cap, &shoots, &light, 4.0, r_ls, n_sap, 6, 1.0, 100.0, &tr, &mc,
         );
         let l_cap = cands
             .iter()
@@ -635,7 +663,6 @@ fn whorl_dormancy_endpoint_preserves_decussate_phase_and_surviving_pair_heading(
                 grad_light: [0.0, 0.0, 1.0],
                 pa_new: 0.0,
                 share: 1.0,
-                term_check: 1.0,
             };
             let mut plan = Vec::new();
             plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -724,7 +751,6 @@ fn whorl_walk_at_fractional_opposite_has_no_azimuth_flip() {
                 grad_light: [0.0, 0.0, 1.0],
                 pa_new: 0.0,
                 share: 1.0,
-                term_check: 1.0,
             };
             let mut plan = Vec::new();
             plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -799,7 +825,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
                 grad_light: [0.0, 0.0, 1.0],
                 pa_new: 0.0,
                 share: 1.0,
-                term_check: 1.0,
             };
             let mut plan = Vec::new();
             plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -860,7 +885,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
             grad_light: [0.0, 0.0, 1.0],
             pa_new: 0.0,
             share: 1.0,
-            term_check: 1.0,
         };
         let mut plan = Vec::new();
         plan_proposals(&mut plan, &arena.segs, &[cand.clone()], year, &eff, &mc);
@@ -912,7 +936,6 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
             grad_light: [0.0, 0.0, 1.0],
             pa_new: 0.0,
             share: 1.0,
-            term_check: 1.0,
         };
         let mut plan = Vec::new();
         plan_proposals(&mut plan, &arena.segs, &[cand.clone()], 3, &eff, &mc);
@@ -941,7 +964,7 @@ fn opposite_branching_walk_preserves_continuation_decussate_phase() {
 #[test]
 fn clear_extra_fades_continuously_across_clear_bole_threshold() {
     use super::light::LightField;
-    use super::pass2::run_pass2a_summer_with_reach;
+    use super::pass2::run_pass2a_summer_clearing;
 
     let mc = ModelConstants::default();
     let mut tr = Preset::OregonWhiteOak.parameters().traits.to_traits();
@@ -955,9 +978,8 @@ fn clear_extra_fades_continuously_across_clear_bole_threshold() {
     // At z = 0.10 m, sweep `z_clear = crown_clear_frac * h_tree` across 0.25 m with
     // full `clear_extra = 6.5`: the extra contribution must fade smoothly from 0 with
     // no discontinuous jump past the base `clear_be_mult` step.
-    let summer = run_pass2a_summer_with_reach(
-        &mut arena, &light, 1.0, r_ls, n_sap, 1.0, [0.0; 2], 6.5, &tr, &mc,
-    );
+    let summer =
+        run_pass2a_summer_clearing(&mut arena, &light, 1.0, r_ls, n_sap, 1.0, 6.5, &tr, &mc);
     let below_extra =
         summer.clear_mult(0.10, 0.999, false, 0.0, &tr) - tr.clear_be_mult(0.10, 0.999, false, 0.0);
     let just_above_extra =

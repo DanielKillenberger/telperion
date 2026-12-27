@@ -94,24 +94,25 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // The two conifers and the four of two-leaf shoots moved again, placements
     // alone, when their leaves were centred on the length their species sets.
     // All ten moved when a shoot came to follow the exact course of its pull,
-    // and all but the palm when leaves came to be renewed by share.
+    // and all but the palm when leaves came to be renewed by share and again
+    // when the trunk lost its hidden rules.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x12b98c0a7239d4e4),
-        (Preset::OregonWhiteOak, 0xcfe420e84a0b16e5),
+        (Preset::Ordinary, 0xfafac65e18bae6d5),
+        (Preset::OregonWhiteOak, 0xb29290753435d59f),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x23370b66ff61863f),
+        (Preset::NorwaySpruce, 0x008a8b366f5b6597),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
-        (Preset::ScotsPine, 0xa0ad974bffedf939),
-        (Preset::JapaneseMaple, 0xed4cda12b44feed6),
-        (Preset::EuropeanBeech, 0xff894f483f7ad01a),
-        (Preset::SilverBirch, 0x10e63b64aa3a8826),
-        (Preset::WeepingWillow, 0xb48bac98d7071b7c),
+        (Preset::ScotsPine, 0x15409515752cf7d9),
+        (Preset::JapaneseMaple, 0x0b79f9b95687dec4),
+        (Preset::EuropeanBeech, 0x4f430552e56c7a08),
+        (Preset::SilverBirch, 0x7eba78b348adca3d),
+        (Preset::WeepingWillow, 0x60f4bda2b79c3425),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0x8d8224997aaca815),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x9c3cddb98f1cbfb0),
+        (Preset::YoshinoCherry, 0x9adb395ff40cb03c),
     ];
     crate::pins::hold(expected.map(|(preset, was)| {
         let mut f = preset.parameters();

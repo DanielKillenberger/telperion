@@ -4,9 +4,16 @@
 
 The npm package.
 
-**A limb is drawn in one piece past a dead tip.** You change no code and no saved family. Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
+**Trees grow by fewer hidden rules.** You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
 
-**Trees of one species no longer carry the same bark marks.** You change no code and no saved family, and no tree grows differently.
+- **A trunk bends only by its own wander.** The generator also laid a smooth wave along every trunk but the palm's. It is gone, and `wanderRadPerM` with `wanderHi` alone set how much a trunk wanders.
+- **Nothing starts in a set year.** From its second, fourth or fifth year on, a trunk spaced, tilted and sized its branches differently, and its tip now and then broke aside. It now branches by the same rules in every year.
+- **The bright side counts once.** Every tree stands with one side a little brighter, and its branches grow longer there because their leaves earn more. A second rule stretched the same branches again; it is gone. A spruce's crown, which leaned 5 % of its width to that side, now stands even round its trunk.
+- **One hidden rule stays for now, and is named.** Where `apicalControl` is over 0.55, side branches stop at a set distance from the trunk. The Norway spruce needs it: without it an old one is some 50 m wide. [The pipeline page](docs/pipeline.md#stage-2-the-closed-loop-grower-fn-384) says which trees feel it.
+- **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
+- **No parameter came, went or moved.** Every shipped tree keeps its values.
+
+**Trees of one species no longer carry the same bark marks.** You change no code and no saved family.
 
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.

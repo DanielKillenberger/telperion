@@ -35,9 +35,8 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
     // Aim along the trunk's actual curved centerline on the lower bole near `aim`
     // so an organic bole sweep neither misses `z = 0` nor is occluded by a side limb.
     let aim_z = curve
-        .points
+        .run_points(&curve.runs[0])
         .iter()
-        .filter(|p| p.centre.x.hypot(p.centre.z) < 0.35)
         .min_by(|a, b| {
             (a.centre.y - aim)
                 .abs()

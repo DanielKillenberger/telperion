@@ -12,7 +12,6 @@ const TAG_BEARER_DRAW: u64 = 0x4245_4152;
 const TAG_OPEN_DRAW: u64 = 0x4F50_454E;
 const TAG_WAKE_DRAW: u64 = 0x5741_4B45;
 const TAG_ABORT_DRAW: u64 = 0x4142_4F52;
-const TAG_TERM_CHECK: u64 = 0x5445_524D;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SinkKind {
@@ -36,8 +35,6 @@ pub struct SinkCandidate {
     pub grad_light: V3,
     pub pa_new: f64,
     pub share: f64,
-    /// Smooth terminal bud hesitation factor in `(0, 1]` (1.0 on ~95% of flushes).
-    pub term_check: f64,
 }
 
 /// Basal trunk reiteration identity in `[0, 1]` for a sink candidate, derived
@@ -101,7 +98,6 @@ pub fn build_sink_candidates(
     n_sap: f64,
     year: u32,
     yr_mod: f64,
-    site_bias: [f64; 2],
     c_avail: f64,
     traits: &Traits,
     mc: &ModelConstants,
@@ -169,42 +165,8 @@ pub fn build_sink_candidates(
                     traits.basitony * traits.basal_stool_spread * traits.branch_activity();
                 v_self /= 1. + renewal * (1. - traits.apical_control);
             }
-            // Lever 2a directional PAR growth response on lateral shoots facing the
-            // brighter microsite sky hemisphere: softly normalized horizontal projection
-            // `(h_xy . bias) / (|h_xy| + 0.15)` fades smoothly to 0 at vertical with
-            // zero threshold discontinuity and is zero-sum over azimuth.
-            let site_lat_mod = if s.order > 0 {
-                let h = s.heading_v3();
-                let hxy = h[0].hypot_fixed(h[1]);
-                let align = (h[0] * site_bias[0] + h[1] * site_bias[1]) / (hxy + 0.15);
-                let excurrent = super::trait_curves::smoothstep(0.51, 0.71, traits.apical_control);
-                let gain_base = 0.34 + 1.25 * excurrent + 0.35 * traits.whorl_strength;
-                let gain = if reit > 0.0 {
-                    gain_base * (1.0 - reit)
-                } else {
-                    gain_base
-                };
-                (gain * align).exp_fixed()
-            } else {
-                1.0
-            };
-            // Lever 5: Rare smooth developmental terminal bud hesitation on branching main
-            // leaders past establishment, producing genuine bayonet crooks and occasional
-            // upper-crown codominant leader splits on non-whorl broadleaves (`sympodial_abort > 0`).
-            // Keyed on `root_key` + `year` so fixed-seed trait walks experience the exact
-            // same hesitation years without discrete leader-key jumps.
-            let (term_check, hes_dip) = if s.order == 0 && year >= 4 {
-                let u_check = unit_f64(key_mix(root_key, u64::from(year), TAG_TERM_CHECK, 0));
-                let h_check = super::trait_curves::smoothstep(2.8, 5.0, tip[2]);
-                let p_hes = 0.095 * (1.0 - 0.65 * traits.whorl_strength);
-                let dip = h_check * (1.0 - super::trait_curves::smoothstep(0.0, p_hes, u_check));
-                (1.0 - 0.45 * traits.branch_activity() * dip, dip)
-            } else {
-                (1.0, 0.0)
-            };
             let arrest = traits.bough_arrest(s) * (1.0 - reit);
-            let term_check = term_check * (1.0 - 0.2 * arrest);
-            let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * site_lat_mod * term_check;
+            let l_cap = traits.shoot_max_m * v_self * g_tip * yr_mod * (1.0 - 0.2 * arrest);
             if p_tip > c_be_tip && l_cap >= mc.min_flush_m {
                 let e_k = ((p_tip - c_be_tip) / traits.p_max).clamp(0.0, 1.0);
                 let u_abort = unit_f64(key_mix(s.key, u64::from(year), TAG_ABORT_DRAW, 0));
@@ -216,12 +178,7 @@ pub fn build_sink_candidates(
                 };
                 // A more dominant axis yields less to its competitor. Spread
                 // each keyed bud's recruitment over a band of abortion rates.
-                let base_pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
-                // Occasional leader-yield codominant fork when a broadleaf terminal bud
-                // hesitates (`sympodial_abort > 0`, strictly dormant at `sympodial_abort == 0`).
-                let symp_gate = super::trait_curves::smoothstep(0.0, 0.012, traits.sympodial_abort);
-                let hes_relay = 0.85 * symp_gate * (1.0 - traits.whorl_strength) * hes_dip;
-                let pressure = base_pressure + hes_relay * (1.0 - base_pressure);
+                let pressure = p_relay * (1.0 - 0.65 * (1.0 - p_relay) * f64::from(s.drive));
                 let stem_weight = if s.order == 0 { 1.0 } else { reit };
                 let pressure = if traits.crown_arrest > 0.0 && stem_weight > 0.0 {
                     let rel = traits.crown_release_at(tip[2]) * stem_weight;
@@ -307,7 +264,6 @@ pub fn build_sink_candidates(
                         grad_light: light_pull(light, traits, s.order, tip),
                         pa_new: s.pa,
                         share: 1.0,
-                        term_check,
                     });
                 }
             }
@@ -340,7 +296,6 @@ pub fn build_sink_candidates(
                         grad_light: [0.0; 3],
                         pa_new: s.pa,
                         share: 1.0,
-                        term_check: 1.0,
                     });
                 }
             }
@@ -438,7 +393,7 @@ pub fn build_sink_candidates(
                 let l_cap_epi = traits.shoot_max_m
                     * v_epi
                     * g_mid
-                    * summer.extension_factor(i, mid_path, traits)
+                    * summer.wall_leaves(i, mid_path, traits)
                     * traits.establishment(reit);
                 if l_cap_epi >= mc.min_flush_m {
                     let e_k = ((p_mid - c_be_mid) / traits.p_max).clamp(0.0, 1.0);
@@ -464,7 +419,6 @@ pub fn build_sink_candidates(
                             grad_light: [0.0; 3],
                             pa_new: pa_epi,
                             share,
-                            term_check: 1.0,
                         });
                     }
                 }
