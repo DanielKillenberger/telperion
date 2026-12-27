@@ -206,9 +206,9 @@ the beat. To swap on a fixed beat, turn its tick off (`SetComponentTickEnabled(f
 start a year as soon as the last one is shown and call `CommitGrowthBuild(true)` on the
 beat; it waits only if the worker is not done. Without its tick the component neither
 sways nor follows contacts by itself: step the solver each frame with
-`telperion_wind_step(GetWindSolver(), ...)` and call `UpdateGpuPosesNow()`. That call takes the
-wind's direction in the tree's own space, in degrees; `TelperionCoords::WindToTree` turns the
-world's into it.
+`telperion_wind_step(GetWindSolver(), ...)` and call `UpdateGpuPosesNow()`. The solver takes the
+wind's direction in degrees, 0 toward the world's -Y and 90 toward +X, for a tree whose turn it knows.
+`telperion_wind_set_body_motion` tells it, and the component calls that only while it ticks.
 When a year takes longer to build than the beat lasts, set `GrowthYearsAhead` above 1. Then
 `StepGrowthYearAsync` starts the next year as soon as the last one is built, not only once
 it is shown, until that many builds wait, however many years each grows. Call it each

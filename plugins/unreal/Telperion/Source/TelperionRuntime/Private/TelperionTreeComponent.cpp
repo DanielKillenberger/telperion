@@ -901,8 +901,8 @@ void UTelperionTreeComponent::TickComponent(
     }
 
     SimElapsedSeconds += DeltaTime;
-    const float Level = TelperionCoords::WindToTree(GetComponentQuat(), WindDegrees);
-    telperion_wind_step(Solver.Get(), SimElapsedSeconds, WindStrength * Level, WindDegrees, WindGust);
+    // The solver turns the world's wind into the tree's space by the body motion set above.
+    telperion_wind_step(Solver.Get(), SimElapsedSeconds, WindStrength, WindDegrees, WindGust);
     ApplyLimbPosesToGeometry();
     HandlePendingFractures();
 }

@@ -709,8 +709,9 @@ TelperionStatus telperion_wind_apply_strike(
 );
 /*
  * Moves the tree to `seconds`, a clock that runs on. The wind blows toward
- * direction_degrees in the tree's own space: 0 is +X and 90 is +Z, as in npm. Strength
- * and gust are tuned for 0 to 1; more blows harder.
+ * direction_degrees: 0 is +X and 90 is +Z, as in npm. That is the world's X and Z where
+ * telperion_wind_set_body_motion says how the tree is turned, and the tree's own before.
+ * Strength and gust are tuned for 0 to 1; more blows harder.
  */
 TelperionStatus telperion_wind_step(
     TelperionWindSolver* solver,
