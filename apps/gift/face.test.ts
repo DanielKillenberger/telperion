@@ -25,9 +25,9 @@ describe("face carving map", () => {
   it("makes a 512 × 512 RGBA map well under 300 ms", () => {
     const tone = portrait();
     finishMap(carvingMap(tone, fixture())); // warm the JIT, as a second photo would be
-    const start = process.threadCpuUsage();
+    const start = process.cpuUsage();
     const map = finishMap(carvingMap(tone, fixture()));
-    const { user, system } = process.threadCpuUsage(start);
+    const { user, system } = process.cpuUsage(start);
     expect(map).toHaveLength(SIDE * SIDE * 4);
     expect((user + system) / 1000).toBeLessThan(300);
   });

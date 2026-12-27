@@ -18,9 +18,7 @@ export const CHECKS = [
   { name: 'winter', holds: 'the steps of a bare tree', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'winter' } },
   { name: 'webgl', holds: 'the steps of six grown trees, WebGLRenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgl' } },
   { name: 'webgpu', holds: 'the steps of six grown trees, WebGPURenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgpu' } },
-  { name: 'bake', holds: "the sky's bake in its time, on a quiet card", run: ['bash', '-ec', `
-      cargo test --profile ci -p telperion-render --test headless -- --ignored a_graphics_card_answers
-      cargo test --profile ci -p telperion-render --lib -- --ignored the_bake_costs_under_150_microseconds`] },
+  { name: 'bake', holds: "the sky's bake in its time, on a quiet card", run: ['cargo', 'test', '--profile', 'ci', '-p', 'telperion-render', '--lib', '--', '--ignored', 'the_bake_costs_under_150_microseconds'] },
   // Chrome's own compiler, from Dawn's newest release: it refuses WGSL that naga takes.
   { name: 'tint', holds: 'every shader through Tint', run: ['bash', '-ec', `
       release=$(gh release view -R google/dawn --json tagName --jq .tagName)

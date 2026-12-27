@@ -107,8 +107,8 @@ export const SUITES = {
       'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs', 'tests/browser/without-webgpu.mjs',
     ],
   },
-  // The package as it ships. Only master writes this receipt: a pull request
-  // without one changes the package, and its growth is held to its Decisions.
+  // The package as it ships. It has no receipt: tests.yml asks whether a pull
+  // request changes any of this, since its growth is held to its own base.
   package: {
     profile: 'release',
     inputs: [

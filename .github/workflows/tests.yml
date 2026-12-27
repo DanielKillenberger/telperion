@@ -4,7 +4,8 @@ name: Tests
 # markdown starts no run. The paths listed after the exclusions are test inputs
 # that live under those trees; scripts/ci-key.test.mjs holds them to the keys.
 #
-# Every run also builds the package once, tests that tarball and uploads it.
+# A push also builds the package once, tests that tarball and uploads it, and so
+# does a pull request that changes it.
 # A green run on master is what release.yml publishes from; this workflow
 # publishes nothing.
 on:
@@ -115,7 +116,7 @@ jobs:
       node: ${{ steps.node.outputs.cache-hit == 'true' }}
       three: ${{ steps.three.outputs.cache-hit == 'true' }}
       bindings: ${{ steps.bindings.outputs.cache-hit == 'true' }}
-      package: ${{ steps.package.outputs.cache-hit == 'true' }}
+      package: ${{ steps.package.outputs.same == 'true' }}
       rust-core-key: ${{ steps.keys.outputs.rust-core }}
       rust-render-key: ${{ steps.keys.outputs.rust-render }}
       rust-wasm-key: ${{ steps.keys.outputs.rust-wasm }}
@@ -123,18 +124,18 @@ jobs:
       node-key: ${{ steps.keys.outputs.node }}
       three-key: ${{ steps.keys.outputs.three }}
       bindings-key: ${{ steps.keys.outputs.bindings }}
-      package-key: ${{ steps.keys.outputs.package }}
     steps:
       # The keys read git's trees, and no file but the script.
       - uses: actions/checkout@v7
         with:
           filter: blob:none
+          fetch-depth: 2
           sparse-checkout: scripts
 
       - id: keys
         name: Compute the receipt keys
         run: |
-          for suite in rust-core rust-render rust-wasm rust-tune node three bindings package; do
+          for suite in rust-core rust-render rust-wasm rust-tune node three bindings; do
             echo "$suite=$(node scripts/ci-key.mjs "$suite")" >> "$GITHUB_OUTPUT"
           done
 
@@ -180,12 +181,14 @@ jobs:
           path: ${{ runner.temp }}/receipts/bindings
           key: ${{ steps.keys.outputs.bindings }}
           lookup-only: true
+      # A pull request is checked out merged onto its base, the first parent. One
+      # that changes nothing the package is made of ships the base's.
       - id: package
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/receipts/package
-          key: ${{ steps.keys.outputs.package }}
-          lookup-only: true
+        if: github.event_name == 'pull_request'
+        run: |
+          if node scripts/ci-key.mjs --paths package | xargs git diff-tree --quiet HEAD^1 HEAD --; then
+            echo same=true | tee -a "$GITHUB_OUTPUT"
+          fi
 
       - name: Report the receipts
         env:
@@ -197,7 +200,6 @@ jobs:
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
             three ${{ steps.keys.outputs.three }} ${{ steps.three.outputs.cache-hit == 'true' }}
             bindings ${{ steps.keys.outputs.bindings }} ${{ steps.bindings.outputs.cache-hit == 'true' }}
-            package ${{ steps.keys.outputs.package }} ${{ steps.package.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
             case $hit in
@@ -380,7 +382,8 @@ jobs:
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked
   # from the tarball, and the tarball is uploaded beside its sha256. A push to
-  # master always builds one, since release.yml publishes that commit's own.
+  # master always builds one, since release.yml publishes that commit's own; a
+  # pull request does where it changes what the package is made of.
   package:
     needs: receipts
     if: github.event_name == 'push' || needs.receipts.outputs.package != 'true'
@@ -431,11 +434,9 @@ jobs:
           if-no-files-found: error
 
   # Reached whatever the jobs did: a suite's receipt is written only when it had
-  # none and every part of it was green, so a red one saves nothing. The
-  # package's is master's alone: a pull request's growth was held to its own base
-  # and Decisions, which no key covers.
+  # none and every part of it was green, so a red one saves nothing.
   keep-receipts:
-    needs: [receipts, core, render, wasm, node, three, bindings, package]
+    needs: [receipts, core, render, wasm, node, three, bindings]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -450,7 +451,6 @@ jobs:
             node ${{ needs.receipts.outputs.node-key }} ${{ needs.receipts.outputs.node }} ${{ needs.node.result }}
             three ${{ needs.receipts.outputs.three-key }} ${{ needs.receipts.outputs.three }} ${{ needs.three.result }}
             bindings ${{ needs.receipts.outputs.bindings-key }} ${{ needs.receipts.outputs.bindings }} ${{ needs.bindings.result }}
-            package ${{ needs.receipts.outputs.package-key }} ${{ needs.receipts.outputs.package }} ${{ github.event_name == 'push' && needs.package.result || 'unkept' }}
         run: |
           mkdir -p "$RUNNER_TEMP/receipts"
           while read -r suite key hit result; do
@@ -497,8 +497,3 @@ jobs:
         with:
           path: ${{ runner.temp }}/receipts/bindings
           key: ${{ needs.receipts.outputs.bindings-key }}
-      - if: github.event_name == 'push' && needs.receipts.outputs.package != 'true' && needs.package.result == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/receipts/package
-          key: ${{ needs.receipts.outputs.package-key }}
