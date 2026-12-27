@@ -556,13 +556,16 @@ fn carries_on(parent: &Segment, s: &Segment) -> bool {
 /// The living pieces that carry the axis of `segs[from]` on to its end, each
 /// the thickest where a cut left several.
 fn axis_beyond(segs: &[Segment], from: usize) -> crate::Result<Vec<usize>> {
-    let refused = |_| crate::Error::Memory {
-        store: "skeleton",
-        needed: segs.len() as u64,
+    let refused = |pieces: usize| {
+        move |_| crate::Error::Memory {
+            store: "skeleton",
+            needed: (pieces * std::mem::size_of::<usize>()) as u64,
+        }
     };
     // Where each piece from `from` on is carried to; itself where it ends.
     let mut next: Vec<usize> = Vec::new();
-    next.try_reserve_exact(segs.len() - from).map_err(refused)?;
+    let pieces = segs.len() - from;
+    next.try_reserve_exact(pieces).map_err(refused(pieces))?;
     next.extend(from..segs.len());
     for (i, s) in segs.iter().enumerate().skip(from + 1) {
         let p = s.parent as usize;
@@ -578,7 +581,7 @@ fn axis_beyond(segs: &[Segment], from: usize) -> crate::Result<Vec<usize>> {
     let mut at = from;
     while next[at - from] != at {
         at = next[at - from];
-        beyond.try_reserve(1).map_err(refused)?;
+        beyond.try_reserve(1).map_err(refused(beyond.len() + 1))?;
         beyond.push(at);
     }
     Ok(beyond)
