@@ -1,6 +1,6 @@
 //! Exercise the draw-time terms on the same uploaded mesh. Changing the
 //! clock must neither rebuild the tree nor leave particle history behind.
-mod common;
+use crate::common;
 use telperion_core::{mesh, presets::Preset};
 use telperion_render::{hero_pose, render, render_pair, Renderer, GROUND_REACH, STILL_FORMAT};
 

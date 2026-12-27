@@ -7,9 +7,8 @@ use telperion_render::{
     TreePlacement, FIELD_OF_VIEW, STILL_FORMAT,
 };
 
-mod common;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
+use crate::common;
+use crate::controls;
 use common::gpu;
 
 fn grow(preset: Preset, seed: u32, age: f64) -> (Family, mesh::TreeMesh) {

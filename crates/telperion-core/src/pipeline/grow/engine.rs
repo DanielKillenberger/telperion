@@ -10,7 +10,7 @@ use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::lean_year::shed_costliest;
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
-use super::pass2::{collect_light_deposits, run_pass2a_summer_with_reach, run_pass2b_turnover};
+use super::pass2::{collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
@@ -94,6 +94,7 @@ pub struct GrownTree {
 
 /// Incremental annual closed-loop growth state shared by `grow_closed_loop` and
 /// interactive `grow in` / `play the year` sessions (`WebGrowth`).
+#[cfg_attr(test, derive(Clone))]
 pub struct GrowthSession {
     traits: Traits,
     mc: ModelConstants,
@@ -111,9 +112,9 @@ pub struct GrowthSession {
     committed_occluders: Arc<[Occluder]>,
     light_scratch: LightScratch,
     last_light: LightField,
-    /// True if the last annual step updated stocks/arena but its final creep pass
-    /// failed on OOM, so retries resume creep before advancing or drawing.
-    pending_creep: bool,
+    /// The traits of a year whose stocks and arena are committed and whose creep
+    /// is not: a retry after OOM resumes it before advancing or drawing.
+    pending_creep: Option<Traits>,
     /// Buffers the solver's probes and the annual creep reuse from year to year.
     solver_scratch: SolverScratch,
     sag_scratch: SagScratch,
@@ -121,11 +122,8 @@ pub struct GrowthSession {
     strain: Vec<[f32; 3]>,
     /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
     site_sky: [(V3, f64); 9],
-    /// Microsite horizontal bright-sky bias vector `[a_site * cos(phi), a_site * sin(phi)]`.
-    site_bias: [f64; 2],
-    /// Smooth lateral-reach habit scaling (`exp(0.36 * activity * z_habit)`), decoupling
-    /// crown spread from height without shifting species mean width.
-    reach_scale: f64,
+    /// How near this seed's wall stands (`pass2::Wall`), apart from its height.
+    wall_nearness: f64,
     /// Seeded lower-bole shade self-pruning extra gain derived from `z_clear`,
     /// strictly dormant whenever `crown_clear_frac == 0.0`.
     clear_extra: f64,
@@ -211,7 +209,8 @@ impl GrowthSession {
         );
         traits.insertion_rad =
             perturb_add_bounded(traits.insertion_rad, 0.05, 2.5, -0.22 * activity * z_habit);
-        let reach_scale = ((0.28 - 0.16 * traits.whorl_strength) * activity * z_habit).exp_fixed();
+        let wall_nearness =
+            ((0.28 - 0.16 * traits.whorl_strength) * activity * z_habit).exp_fixed();
 
         // Axis 3 — Crown-base & lower-bole self-pruning plasticity (dormant at `0.0` and `0.8`).
         // Open-grown phenotypes (`z_clear < 0`) lower clear-bole fraction to keep sweeping
@@ -226,8 +225,6 @@ impl GrowthSession {
         let phi_site = unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 0)) * std::f64::consts::TAU;
         let a_site = 0.06 + 0.125 * unit_f64(key_mix(seed, 0, TAG_SITE_SKY, 1));
         let site_sky = sky_directions_tilted(phi_site, a_site);
-        let (s_phi, c_phi) = phi_site.sin_cos_fixed();
-        let site_bias = [a_site * c_phi, a_site * s_phi];
 
         // Lever 2b: Seedling emergence tilt, damped smoothly by high tropism & whorl
         // excurrence and dormant on unbranched columnar axes (`activity == 0`).
@@ -331,13 +328,12 @@ impl GrowthSession {
             committed_occluders: Arc::default(),
             light_scratch: LightScratch::default(),
             last_light,
-            pending_creep: false,
+            pending_creep: None,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
             strain: Vec::new(),
             site_sky,
-            site_bias,
-            reach_scale,
+            wall_nearness,
             clear_extra,
             climate_z: 0.0,
         }
@@ -426,7 +422,7 @@ impl GrowthSession {
 
     #[cfg(test)]
     pub(crate) fn mark_pending_creep_for_test(&mut self) {
-        self.pending_creep = true;
+        self.pending_creep = Some(self.traits);
     }
 
     #[cfg(test)]
@@ -439,9 +435,10 @@ impl GrowthSession {
         &self.traits
     }
 
-    /// Releases annual stepping scratch buffers once a session has reached its
-    /// final age (`drawn` / `try_sag_at` only read `arena`, `last_light`, and `traits`).
-    pub fn release_growth_scratch(&mut self) {
+    /// Lets go of the buffers a year works in, which are reused only within one
+    /// call: a forest waits between years with hundreds of trees, and they are
+    /// twice what the tree itself holds.
+    fn release_growth_scratch(&mut self) {
         self.deposits = Vec::new();
         self.light_scratch = LightScratch::default();
         self.solver_scratch = SolverScratch::default();
@@ -461,7 +458,7 @@ impl GrowthSession {
     /// Compute the sagged pose fallibly at seasonal foliage load (`leaf_load` in `[0, 1]`).
     /// Refuses to expose an incompletely committed year whose annual creep is still pending.
     pub fn try_sag_at(&self, leaf_load: f64) -> crate::Result<SaggedPose> {
-        if self.pending_creep {
+        if self.pending_creep.is_some() {
             return Err(crate::Error::Memory {
                 store: "sag pose",
                 needed: (self.arena.segs.len() as u64).saturating_mul(160),
@@ -472,7 +469,7 @@ impl GrowthSession {
 
     /// Compute the sagged pose fallibly at full summer foliage load (`1.0`).
     pub fn try_sag(&self) -> crate::Result<SaggedPose> {
-        if self.pending_creep {
+        if self.pending_creep.is_some() {
             return Err(crate::Error::Memory {
                 store: "sag pose",
                 needed: (self.arena.segs.len() as u64).saturating_mul(160),
@@ -493,17 +490,13 @@ impl GrowthSession {
         for neighbor in &self.external {
             neighbor.validate()?;
         }
-        if self.pending_creep {
-            apply_annual_creep(
-                &mut self.arena,
-                &self.last_light,
-                &self.traits,
-                ANNUAL_CREEP_FRAC,
-                &mut self.strain,
-                &mut self.sag_scratch,
-            )?;
-            self.pending_creep = false;
-        }
+        let grown = self.grow_years(target_age);
+        self.release_growth_scratch(); // above all where memory ran out
+        grown
+    }
+
+    fn grow_years(&mut self, target_age: u32) -> crate::Result<()> {
+        self.creep()?;
         for _ in self.age..target_age {
             self.step_year()?;
         }
@@ -518,8 +511,33 @@ impl GrowthSession {
             .expect("native growth allocation");
     }
 
+    /// Bake annual living wood biomechanics (creep, torsion, shade opening,
+    /// reaction-wood straightening) into live segment geometry — lengths and
+    /// sections stay invariant so carbon stocks conserve to machine precision.
+    fn creep(&mut self) -> crate::Result<()> {
+        if let Some(traits) = &self.pending_creep {
+            apply_annual_creep(
+                &mut self.arena,
+                &self.last_light,
+                traits,
+                ANNUAL_CREEP_FRAC,
+                &mut self.strain,
+                &mut self.sag_scratch,
+            )?;
+            self.pending_creep = None;
+        }
+        Ok(())
+    }
+
     /// Advance one annual growth cycle in place.
     fn step_year(&mut self) -> crate::Result<()> {
+        self.commit_year()?;
+        self.creep()
+    }
+
+    /// The year's carbon, wood and shoots. Its creep is left pending, so that
+    /// all it worked with is gone when creep takes its own buffers.
+    fn commit_year(&mut self) -> crate::Result<()> {
         let y = self.age + 1;
         if !self.alive {
             self.age = y;
@@ -558,14 +576,13 @@ impl GrowthSession {
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let mut summer = run_pass2a_summer_with_reach(
+        let mut summer = run_pass2a_summer_clearing(
             &mut self.arena,
             &light,
             h_tree,
             r_ls,
             n_sap,
-            self.reach_scale,
-            self.site_bias,
+            self.wall_nearness,
             self.clear_extra,
             traits,
             mc,
@@ -674,7 +691,6 @@ impl GrowthSession {
                     n_sap,
                     y,
                     yr_mod,
-                    self.site_bias,
                     c_avail,
                     traits,
                     mc,
@@ -744,7 +760,7 @@ impl GrowthSession {
         for s in &mut self.arena.segs {
             s.wound >>= 1;
         }
-        if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
+        if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.strain);
         }
 
@@ -761,19 +777,7 @@ impl GrowthSession {
         self.committed_external = self.external.clone();
         self.committed_occluders = Arc::clone(&self.occluders);
 
-        // Bake annual living wood biomechanics (creep, torsion, shade opening,
-        // reaction-wood straightening) into live segment geometry — lengths and
-        // sections stay invariant so carbon stocks conserve to machine precision.
-        self.pending_creep = true;
-        apply_annual_creep(
-            &mut self.arena,
-            &self.last_light,
-            traits,
-            ANNUAL_CREEP_FRAC,
-            &mut self.strain,
-            &mut self.sag_scratch,
-        )?;
-        self.pending_creep = false;
+        self.pending_creep = Some(*traits);
         Ok(())
     }
 
@@ -823,3 +827,7 @@ fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
     strain.retain(|_| old.next().unwrap().alive());
     arena.compact_dead();
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

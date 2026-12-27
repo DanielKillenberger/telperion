@@ -2,9 +2,8 @@
 //! radius range the row states, the way young wood takes the shoot's colour.
 //! A row whose old bark starts at zero radius has none and draws the frame it
 //! always drew, whatever old bark it states.
-mod common;
-#[path = "common/ramp.rs"]
-mod ramp;
+use crate::common;
+use crate::ramp;
 use ramp::{columns, draw, pixel, ramp, side};
 use telperion_core::{material::MaterialParams, mesh};
 use telperion_render::{Renderer, View, STILL_FORMAT};

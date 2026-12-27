@@ -9,7 +9,6 @@ use telperion_core::{
     foliage::{enlarged, Instances, Leaf, Reference, WITHERED},
     math::Vec3,
     steps::{CrownLevels, CrownPiece},
-    surface::STROKE,
 };
 
 use super::f16_abs;
@@ -98,28 +97,9 @@ pub(crate) struct ClusterSpan {
     /// The largest any leaf or group is drawn along any of its axes, as a
     /// multiple of the element.
     pub reach: f32,
-    /// How many times as large the finest groups stand for the twigs too that
-    /// a near tree draws, at `TWIGS[1]` pixels a metre.
-    pub twigs: f32,
 }
 
-/// The scales of view, in pixels a metre, between which a tree's twigs come
-/// to be drawn no thinner than a stroke (`ribbon_weight` in ribbon.wgsl).
-const TWIGS: [f64; 2] = [25.0, STROKE[2]];
-/// The radius of a stroke at the second, in metres.
-pub(super) const TWIG: f64 = STROKE[0] / TWIGS[1];
-
 impl ClusterSpan {
-    /// How many times as large its groups are drawn at `scale` pixels a metre
-    /// where the tree's twigs are not drawn. A near tree's are `STROKE[0]`
-    /// pixels wide at least, so they take less of the view the closer it is.
-    pub(crate) fn for_twigs(&self, scale: f32) -> f32 {
-        let [from, at] = TWIGS.map(|v| v as f32);
-        let t = ((scale - from) / (at - from)).clamp(0.0, 1.0);
-        let wider = t * t * (3.0 - 2.0 * t) * at / scale.max(at * 0.25);
-        1.0 + (self.twigs - 1.0) * wider
-    }
-
     pub(crate) fn node_count(&self) -> u32 {
         self.counts.iter().sum()
     }
@@ -289,7 +269,6 @@ pub(super) fn pack(
                 .chain(singles)
                 .filter(|r| r.is_finite())
                 .fold(0.0, f32::max),
-            twigs: crown.near as f32,
         },
         leaves,
         nodes,
@@ -334,13 +313,8 @@ mod tests {
     fn spruce(whole: bool) -> (mesh::Foliage, PackedFoliage) {
         let mut family = Preset::NorwaySpruce.parameters();
         family.age = 18.0;
-        let mesh::TreeMesh { foliage, curve, .. } = mesh::drawn(&family).unwrap();
-        let packed = PackedFoliage::of(
-            &foliage,
-            &Groups::of(&foliage, (&curve, 0.014), false).unwrap(),
-            whole,
-            &[],
-        );
+        let mesh::TreeMesh { foliage, .. } = mesh::drawn(&family).unwrap();
+        let packed = PackedFoliage::of(&foliage, &Groups::of(&foliage, false).unwrap(), whole, &[]);
         (foliage, packed)
     }
 

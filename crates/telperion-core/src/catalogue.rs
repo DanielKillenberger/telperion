@@ -281,6 +281,11 @@ const RETIRED: &[(&str, &str)] = &[
         "/surface/twistRate",
         "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)",
     ),
+    (
+        "/material/plateElongation",
+        "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep \
+         its value where /material/exfoliation is above 0, and state 3.44 where it is 0",
+    ),
 ];
 
 /// Why the row at `path` is refused if the catalogue retired it (exact path or

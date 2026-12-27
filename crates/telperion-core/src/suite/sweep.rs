@@ -242,6 +242,8 @@ const HELD: &[&str] = &[
     "/canopy/basalShedding",
     // Only the date palm moves the moss, and it is not in this walk.
     "/material/barkMoss",
+    // No shipped preset has the fibrous bark of a cypress or a redwood.
+    "/material/barkFibre",
 ];
 
 fn family(id: &str) -> Family {

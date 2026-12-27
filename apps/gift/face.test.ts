@@ -21,14 +21,15 @@ const at = (map: Uint8Array, u: number, v: number, channel: number) =>
   map[(Math.round(v * SIDE) * SIDE + Math.round(u * SIDE)) * 4 + channel];
 
 describe("face carving map", () => {
+  // Of the processor's time: the clock's is the neighbours' too.
   it("makes a 512 × 512 RGBA map well under 300 ms", () => {
     const tone = portrait();
     finishMap(carvingMap(tone, fixture())); // warm the JIT, as a second photo would be
-    const start = performance.now();
+    const start = process.cpuUsage();
     const map = finishMap(carvingMap(tone, fixture()));
-    const elapsed = performance.now() - start;
+    const { user, system } = process.cpuUsage(start);
     expect(map).toHaveLength(SIDE * SIDE * 4);
-    expect(elapsed).toBeLessThan(300);
+    expect((user + system) / 1000).toBeLessThan(300);
   });
 
   it("burns dark features deeply but cuts only shallow grooves, and fades at the contour", () => {

@@ -59,7 +59,7 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.9f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
 
 #if WITH_EDITOR
@@ -822,7 +822,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* PeelFresh = AddVecParam(Mat, TEXT("PeelFresh"), FLinearColor::Transparent);
     auto* PeelEarly = AddVecParam(Mat, TEXT("PeelEarly"), FLinearColor::Transparent);
     auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
-    auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor::Transparent);
+    auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor(0.0f, 3.44f, 0.0f, 0.0f));
     auto* BarkInnerPeriderm = AddVecParam(Mat, TEXT("BarkInnerPeriderm"), FLinearColor::Transparent);
     auto* BarkMossStrength = AddScalarParam(Mat, TEXT("BarkMossStrength"), 0.5f);
     auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBBarkMaterialGraphVersion);
@@ -843,6 +843,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float barkAge = bark_age_eval(radiusM, aboveM, BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
         "\n"
         "float ridgeM = BarkReliefParams.x;\n"
+        "float2 tileM = bark_tile_size(ridgeM, PeelZones.y);\n"
         "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
         "float depthStrength = BarkReliefParams.w;\n"
         "float grainScale = BarkMicroParams.x;\n"
@@ -862,7 +863,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "\n"
         "// Dual-chart seam-free projection with canonical branch-collar flow swirl.\n"
         "float ridgeFlow = bark_relief(radiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "float4 uv0 = bark_coords_collar(circle, alongM, radiusM, ridgeM, ridgeFlow);\n"
+        "float4 uv0 = bark_coords_collar(circle, alongM, radiusM, tileM, ridgeFlow);\n"
         "float4 dux = ddx(uv0);\n"
         "float4 duy = ddy(uv0);\n"
         "float3 worldM = CamRelPos * 0.01;\n"
@@ -959,7 +960,12 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float4 packed = lerp(sampA, sampB, blend);\n"
         "float skin = smoothstep(0.004, 0.013, radiusM);\n"
         "float relief = skin * bark_relief(radiusM, ridgeM);\n"
-        "float shallow = skin * (0.32 + 0.24 * smoothstep(0.01, 0.05, radiusM));\n"
+        "// Wood thinner than one ridge has not split yet (bark.wgsl, bark_surface).\n"
+        "float split = lerp(0.15, 1.0, smoothstep(1.0, 2.5, radiusM / max(ridgeM, 0.0001)));\n"
+        "// Where it lies on its bearer it shows the bearer's bark, open as that is.\n"
+        "float bearerM = UV3.y / max(saturate(UV5.x), 1e-4);\n"
+        "split = lerp(split, lerp(0.15, 1.0, smoothstep(1.0, 2.5, bearerM / max(ridgeM, 0.0001))), saturate(UV5.x));\n"
+        "float shallow = skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radiusM));\n"
         "float ridged = smoothstep(0.0, 0.002, ridgeM);\n"
         "float strength = bark_macro_slope_strength(ridgeM, furrow);\n"
         "float viewFacing = abs(facing);\n"
@@ -977,7 +983,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float pCircleLen = length(UV4);\n"
         "    float2 pCircle = (pCircleLen > 1e-4) ? (UV4 / pCircleLen) : float2(1.0, 0.0);\n"
         "    float pFlow = bark_relief(pRadiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "    float4 pUv = bark_coords_collar(pCircle, pAlong, pRadiusM, ridgeM, pFlow);\n"
+        "    float4 pUv = bark_coords_collar(pCircle, pAlong, pRadiusM, tileM, pFlow);\n"
         "    float pBlend = bark_blend(pCircle);\n"
         "    float pLod = clamp(log2(max(1.0, 2.5 * distM)), 0.0, 6.0);\n"
         "    float4 pSampA = (float4)0;\n"
@@ -1002,7 +1008,6 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float3 tsNormal = normalize(float3(xy.y * tsScale, xy.x * tsScale, zN));\n"
         "\n"
         "// Canonical fwidth-clamped cork grain & close-up 3-octave bark_micro_fibre.\n"
-        "float2 tileM = bark_tile_size(ridgeM);\n"
         "float4 uvWidth = abs(dux) + abs(duy);\n"
         "float cell = max(1.15 * grainScale, 1e-5);\n"
         "float micro = grainStrength * skin * smoothstep(0.0, 0.001, grainScale) * bark_pass(pixelM / cell);\n"

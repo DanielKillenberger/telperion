@@ -68,7 +68,7 @@ fn surfaced(gpu: &Gpu, curve: &Curve, detail: bool) -> Vec<u8> {
     let span = if detail {
         table.trees_mut()[0].wind_meta[3] = 1.;
         let (pts, segs) = pack_detail_tree_curve(curve, &[]);
-        arena.push_packed(Some(gpu), 0, &pts, &segs)
+        arena.push_packed(Some(gpu), 0, &pts, &segs, Default::default())
     } else {
         arena.push_curve(Some(gpu), 0, curve, false)
     }

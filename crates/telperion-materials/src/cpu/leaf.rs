@@ -5,7 +5,7 @@
 use super::threads::*;
 use super::{clamp01, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
 use crate::inputs::LeafBakeInputs;
-use crate::outline::{margin, mesh_reach, ray_frame};
+use telperion_core::foliage::margin::{self, ray_frame, Outline};
 
 #[inline]
 fn lattice(cx: f32, cy: f32) -> f32 {
@@ -58,6 +58,12 @@ struct BaseLeafSample {
     normal: [f32; 3],
 }
 
+/// The bake's inputs that shape the leaf's outline (`LeafBakeInputs::values`).
+#[inline]
+fn outline(v: &[f32; 20]) -> &Outline {
+    v.last_chunk().expect("nine of twenty")
+}
+
 /// How far inside the drawn outline, companded around a half.
 #[inline]
 fn margin_field(distance: f32) -> f32 {
@@ -75,9 +81,11 @@ fn share(meshed: [f32; 2], [s, side]: [f32; 2], v: &[f32; 20]) -> f32 {
     if meshed[1] > 0.0 {
         return meshed[0] / meshed[1];
     }
-    let reach = mesh_reach(s, v);
+    let reach = margin::mesh_reach(s, outline(v));
     let side = side.clamp(-reach, reach);
-    covered(margin_field(margin(s, side, ray_frame(s, side), v)[1]))
+    covered(margin_field(
+        margin::margin(s, side, ray_frame(s, side), outline(v))[1],
+    ))
 }
 
 #[inline]
@@ -158,9 +166,9 @@ fn eval_base_sample(ux: f32, uy: f32, v: &[f32; 20]) -> BaseLeafSample {
     let ny = by + cells_raw[2] * 0.19;
     let inv_n = 1.0 / (nx * nx + ny * ny + 1.0).sqrt();
 
-    let [edge_d, distance] = margin(s, side, ray, v);
+    let [edge_d, distance] = margin::margin(s, side, ray, outline(v));
     let margin = margin_field(distance);
-    let meshed = match r <= mesh_reach(s, v) {
+    let meshed = match r <= margin::mesh_reach(s, outline(v)) {
         true => [covered(margin), 1.0],
         false => [0.0; 2],
     };

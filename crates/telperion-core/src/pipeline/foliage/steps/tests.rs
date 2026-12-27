@@ -3,6 +3,7 @@
 use super::*;
 use crate::pipeline::executor::own_element;
 use crate::pipeline::foliage::bloom_element;
+use crate::pipeline::foliage::margin::Cut;
 use crate::presets::{Preset, CATALOGUE};
 
 fn drawn<'a>(e: &'a Element, l: &Level) -> &'a [u32] {
@@ -99,7 +100,8 @@ fn a_step_stands_as_near_as_it_says() {
     }
 }
 
-/// Every level of every shipped tree's leaf hides what the finest does, is no
+/// Every level of every shipped tree's leaf hides what the finest does, inside
+/// its outline where one cuts it, is no
 /// longer than it, and is as far off as it says.
 #[test]
 fn a_leaf_hides_as_much_sky_at_every_level() {
@@ -115,9 +117,11 @@ fn a_leaf_hides_as_much_sky_at_every_level() {
             let e = complete(own_element(&f), mates);
             e.validate().unwrap();
             let sky = Sky::over(&e.positions, &e.indices);
-            let finest = sky.hidden(&e.positions, &e.indices);
+            let cut = Cut::of(&e);
+            let hides = |of: &[u32]| sky.hidden_by(&e.positions, of, (cut.as_ref(), &e.coords));
+            let finest = hides(&e.indices);
             for l in &e.levels {
-                let hidden = sky.hidden(&e.positions, drawn(&e, l)) / finest;
+                let hidden = hides(drawn(&e, l)) / finest;
                 println!("{id} {:.5}: {hidden:.3}", l.deviation);
                 assert!((0.95..1.05).contains(&hidden), "{id}: {hidden} at {l:?}");
                 let longer = length(&e, drawn(&e, l)) - length(&e, &e.indices);

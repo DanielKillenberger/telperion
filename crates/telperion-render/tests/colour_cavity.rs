@@ -1,5 +1,5 @@
 //! Colour and contact shade the existing wood; crown depth hides only sky.
-mod common;
+use crate::common;
 use common::surface;
 use telperion_core::{
     material::MaterialParams,

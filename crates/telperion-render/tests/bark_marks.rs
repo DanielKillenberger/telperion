@@ -1,9 +1,8 @@
 //! The marks of a trunk follow its tree's seed: on one and the same bole,
 //! another seed shows other bark at every height, the same seed the same,
 //! in the Studio and in the forest.
-#[path = "common/bole.rs"]
-mod bole;
-mod common;
+use crate::bole;
+use crate::common;
 use bole::vertical_trunk;
 
 use telperion_core::{math::Vec3, presets::Preset, Family};

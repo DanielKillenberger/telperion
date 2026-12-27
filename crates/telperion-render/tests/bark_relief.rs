@@ -7,9 +7,8 @@
 //! these views and 299 to 970 black ones at five, both trees' outlines were
 //! smooth from two metres on, and the steps back jumped by 1.08 (oak) and
 //! 1.06 (pine).
-mod common;
-#[path = "common/trunk.rs"]
-mod trunk;
+use crate::common;
+use crate::trunk;
 
 use telperion_core::{math::Vec3, mesh, presets::Preset, Family};
 use telperion_render::{

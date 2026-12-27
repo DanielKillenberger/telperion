@@ -1,9 +1,8 @@
 //! fn-217 E2: the supernatural group's two leaf mirrors - a metal on the
 //! underside and on the margin band - act only where their reflectance is
 //! above zero, and only on the face each names.
-mod common;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
+use crate::common;
+use crate::controls;
 use telperion_core::presets::Preset;
 use telperion_core::supernatural::Supernatural;
 use telperion_core::{math::Vec3, mesh, Family};
@@ -107,7 +106,7 @@ fn beside(a: &Still, b: &Still) -> Still {
 }
 
 /// The R2 stills of a test tree (`STILLS=<dir> cargo test --profile ci -p
-/// telperion-render --test leaf_mirrors -- --ignored`): the young beech, the
+/// telperion-render --test all leaf_mirrors -- --ignored`): the young beech, the
 /// natural tree left and the group on right, silver beneath and a gold
 /// rim, each whole and close.
 #[test]

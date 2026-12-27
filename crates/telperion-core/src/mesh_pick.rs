@@ -127,6 +127,7 @@ impl WoodPickSnapshot {
 
 /// One drawn piece of a segment: its ends, its drawn radius, and the shares
 /// of its segment it spans.
+#[cfg_attr(test, derive(Clone))]
 struct Piece {
     a: Vec3,
     b: Vec3,
@@ -137,6 +138,7 @@ struct Piece {
 }
 
 /// The summer wood as it is drawn, piece by piece.
+#[cfg_attr(test, derive(Clone))]
 pub(super) struct Wood {
     pieces: Vec<Piece>,
     /// Where each segment is drawn before the tree's scale and bias, which

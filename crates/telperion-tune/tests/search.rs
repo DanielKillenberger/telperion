@@ -322,7 +322,10 @@ fn a_sheet_carries_the_candidates_that_look_different_and_marks_a_lost_target() 
     session(&root, json!({}));
     let base = root.json(".tune/s/iter/0/metrics.json");
     let height = base["mean"]["height_m"].as_f64().unwrap();
-    let aim = json!({"targets": {"height_m": [height * 0.95, height * 1.05]}});
+    // No lower than today's: a tree that keeps its target is shown first, so a
+    // lost one is seen only where many of the ten lose it, and a twentieth
+    // lower most trees of shorter shoots still keep it.
+    let aim = json!({"targets": {"height_m": [height * 0.999, height * 1.05]}});
     root.write("aim.json", &aim.to_string());
     let file = root.path("aim.json").display().to_string();
     root.tune(&["brief", "s", "--brief", &file]).ok();

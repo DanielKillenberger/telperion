@@ -97,19 +97,22 @@ pub(crate) fn pack_far_wood(
     curve: &Curve,
     thin: f64,
     run_to_limb: &[u32],
-) -> Result<(Vec<WoodVertex>, Vec<u32>)> {
+) -> Result<(Vec<WoodVertex>, Vec<u32>, f64)> {
     if curve.clusters.is_empty() {
-        return Ok((Vec::new(), Vec::new()));
+        return Ok((Vec::new(), Vec::new(), thin));
     }
+    let mut least = WOOD_FAR_MIN_RADIUS;
     let mut coarse = curve.coarse_prefix(WOOD_FAR_MIN_RADIUS, WOOD_FAR_ERROR_M)?;
     if coarse.mesh.radii.is_empty() || coarse.mesh.indices.is_empty() {
+        least = thin;
         coarse = curve.coarse_prefix(thin, WOOD_FAR_ERROR_M)?;
     }
-    Ok((wood_vertices(&coarse, run_to_limb), coarse.mesh.indices))
+    let vertices = wood_vertices(&coarse, run_to_limb);
+    Ok((vertices, coarse.mesh.indices, least))
 }
 
 /// `collar.wgsl`'s: a share of 127 in the low bits of a normal's component.
-fn pack_low(x: f32, share: u32) -> u32 {
+pub(crate) fn pack_low(x: f32, share: u32) -> u32 {
     let safe = if x < 0.0 {
         x.min(-0.000_976_562_5)
     } else {
@@ -299,7 +302,7 @@ impl WoodArena {
         tree_id: u32,
         curve: &Curve,
     ) -> Result<Option<WoodSpan>> {
-        let (mut vertices, indices) = pack_far_wood(curve, 0.0, &[])?;
+        let (mut vertices, indices, _) = pack_far_wood(curve, 0.0, &[])?;
         self.push_packed(gpu, tree_id, &mut vertices, &indices)
     }
 

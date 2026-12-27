@@ -1,11 +1,3 @@
-#[path = "species/budget.rs"]
-mod budget;
-
-use std::{
-    panic::{catch_unwind, AssertUnwindSafe},
-    sync::atomic::{AtomicUsize, Ordering},
-};
-
 use serde_json::Value;
 use telperion_core::presets::Preset;
 
@@ -108,77 +100,4 @@ fn spruce_identity_resolves_to_frozen_profile_and_native_anatomy() {
     assert!(family.canopy.forward_lean > 0.0 && family.canopy.shoot_radius > 0.0);
     assert_eq!(family.skeleton.twigs.twig.stations_per_internode, 1);
     assert!(Preset::from_id("Picea abies").is_none());
-}
-
-#[test]
-fn charges_never_outrun_the_limit_and_a_panicking_seed_releases_its_own() {
-    let budget = budget::Budget::with(96 * (1 << 20), 6);
-    let limit = budget.charge_limit();
-    let shares = [2_u64, 3, 6, 4, 5];
-    let seeds = 60;
-    let next = AtomicUsize::new(0);
-    std::thread::scope(|scope| {
-        for _ in 0..6 {
-            scope.spawn(|| loop {
-                let k = next.fetch_add(1, Ordering::Relaxed);
-                if k >= seeds {
-                    break;
-                }
-                let failed = catch_unwind(AssertUnwindSafe(|| {
-                    let _charge = budget.charge(&format!("trial {k}"), limit / shares[k % 5]);
-                    let standing = budget.charged();
-                    assert!(
-                        standing <= limit,
-                        "charges stood at {standing} bytes over a limit of {limit} bytes"
-                    );
-                    assert!(k % 5 != 4, "trial {k} fails on purpose");
-                }))
-                .is_err();
-                assert_eq!(failed, k % 5 == 4);
-            });
-        }
-    });
-    assert_eq!(
-        budget.charged(),
-        0,
-        "a charge outlived the seed that took it"
-    );
-    assert!(
-        budget.peak() <= limit,
-        "peak charge {} over {limit}",
-        budget.peak()
-    );
-    for predicted in [0, 1, limit / 2, limit, limit * 2, u64::MAX] {
-        assert!(
-            budget.admission(predicted) > 0,
-            "admission was none at {predicted} bytes"
-        );
-    }
-    assert_eq!(budget.admission(limit / 4), 4);
-    assert_eq!(
-        budget.admission(limit / 100),
-        6,
-        "admission clamps to the cores"
-    );
-}
-
-#[test]
-fn a_saturated_budget_still_stands_under_the_ceiling() {
-    const NAME: &str = "suite::species::a_saturated_budget_still_stands_under_the_ceiling";
-    if std::env::var_os(budget::SATURATION).is_some() {
-        return budget::saturate();
-    }
-    let run = std::process::Command::new(std::env::current_exe().unwrap())
-        .args([NAME, "--exact", "--nocapture", "--test-threads=1"])
-        .env(budget::SATURATION, "1")
-        .output()
-        .unwrap();
-    let said =
-        String::from_utf8_lossy(&run.stdout).into_owned() + &String::from_utf8_lossy(&run.stderr);
-    assert!(run.status.success(), "the saturation run failed:\n{said}");
-    assert!(
-        said.contains("saturated ") && said.contains("1 passed"),
-        "the saturation run selected nothing:\n{said}"
-    );
-    println!("{said}");
 }

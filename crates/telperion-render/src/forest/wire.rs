@@ -18,6 +18,7 @@ use telperion_core::{
 use crate::{
     device::{RenderError, Result},
     forest::{
+        curve_arena::WOOD_CURVE_MIN_RADIUS,
         hero_pool::HeroMesh,
         tree::{Crowns, PackedTree},
     },
@@ -28,7 +29,7 @@ use crate::{
 /// still growing.
 pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
     let age = session.committed().clamp(1, session.horizon());
-    let full = session.drawn_with_detail(f64::from(age), Detail::FULL)?;
+    let full = session.drawn_to_pack(f64::from(age), Detail::FULL, WOOD_CURVE_MIN_RADIUS)?;
     encode_detail(&HeroMesh::packed(Arc::new(full))?)
 }
 
@@ -59,14 +60,19 @@ pub(crate) fn pack_session(
         true => PASSING,
         false => Detail::FULL,
     };
-    let mesh = Arc::new(session.drawn_with_detail(age, detail)?);
+    // Only the wood a far tree is drawn with is read in clusters.
+    let clustered = match how.full_wood {
+        true => 0.0,
+        false => WOOD_CURVE_MIN_RADIUS,
+    };
+    let mesh = Arc::new(session.drawn_to_pack(age, detail, clustered)?);
     let blade = anatomy(&mesh.foliage.element)?;
-    let crowns = Crowns::of(&mesh, how.full_wood, how.passing)?;
+    let crowns = Crowns::of(&mesh, how.passing)?;
     let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &crowns)?;
     let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
     let hero = match (how.hero, how.full_wood) {
         (false, _) => None,
-        (true, false) => Some(HeroMesh::grouped(mesh, &crowns.leaves)),
+        (true, false) => Some(HeroMesh::grouped(mesh, &crowns)),
         // A near tree fades its twigs in, however young it is.
         (true, true) => Some(HeroMesh::packed(mesh)?),
     };
@@ -848,6 +854,7 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         points,
         runs,
         clusters,
+        unclustered: None,
         sections,
         collars,
         cambial_fluting,
@@ -923,6 +930,36 @@ mod tests {
             let (_, hero) = pack_session(&session, how).unwrap();
             assert!(hero.is_some_and(|hero| hero == sent), "{full_wood}");
         }
+    }
+
+    /// A tree with no stout wood yet is drawn from afar with all it has.
+    #[test]
+    fn a_tree_of_thin_wood_alone_is_packed_with_every_run() {
+        let mut thin = Vec::new();
+        for &(_, name, ..) in telperion_core::presets::CATALOGUE {
+            let preset = telperion_core::presets::Preset::from_id(name).unwrap();
+            let mut session = mesh::GrowthSession::begin(preset.parameters()).unwrap();
+            for age in [1.0, 2.0, 4.0] {
+                session.grow_to(age).unwrap();
+                let packed = |clustered| {
+                    let mesh = session.drawn_to_pack(age, Detail::FULL, clustered).unwrap();
+                    let blade = anatomy(&mesh.foliage.element).unwrap();
+                    let crowns = Crowns::of(&mesh, false).unwrap();
+                    let tree = PackedTree::grouped(&mesh, blade, false, &crowns).unwrap();
+                    let bytes = encode_packed_tree(&tree, &mesh.foliage.element).unwrap();
+                    (mesh.curve.runs, bytes)
+                };
+                let ((runs, all), (_, some)) = (packed(0.0), packed(WOOD_CURVE_MIN_RADIUS));
+                let radii = || runs.iter().map(|r| r.largest_radius);
+                let widest = radii().fold(0.0, f64::max);
+                if widest < WOOD_CURVE_MIN_RADIUS && radii().any(|r| r < widest) {
+                    thin.push((name, age));
+                }
+                assert!(all == some, "{name} at {age}");
+            }
+        }
+        println!("{thin:?}");
+        assert!(!thin.is_empty(), "none had several runs, all of them thin");
     }
 
     #[test]

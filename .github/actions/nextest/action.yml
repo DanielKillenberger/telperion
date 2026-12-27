@@ -8,7 +8,7 @@ inputs:
     description: The packages to test, space separated.
     required: true
   partition:
-    description: A nextest partition such as count:1/4; empty runs the whole.
+    description: A nextest partition such as slice:1/6; empty runs the whole.
     required: false
     default: ''
 
@@ -37,12 +37,16 @@ runs:
       env:
         PACKAGES: ${{ inputs.packages }}
         PARTITION: ${{ inputs.partition }}
+        # Fails a test over 1 GiB, twice the most any took (27 Dec 2026).
+        GATE_MIB: '1024'
+        CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: ${{ github.workspace }}/scripts/gate_test.py
       run: |
         packages=()
         for package in $PACKAGES; do
           packages+=(-p "$package")
         done
-        cargo nextest run --cargo-profile ci "${packages[@]}" --no-fail-fast \
+        # The examples are compiled once, by the job `builds`.
+        cargo nextest run --cargo-profile ci "${packages[@]}" --tests --no-fail-fast \
           ${PARTITION:+--partition "$PARTITION"}
 
     # The fixed-specimen cache the core tests write is a per-run scratch and

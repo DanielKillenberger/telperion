@@ -1,7 +1,6 @@
 //! fn-389: area-preserving whole-tree foliage prefix LOD and shadow prefix.
-mod common;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
+use crate::common;
+use crate::controls;
 
 use telperion_core::{mesh, presets::Preset};
 use telperion_render::{

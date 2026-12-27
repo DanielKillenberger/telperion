@@ -1,6 +1,6 @@
 //! Every step of a shoot, a compound leaf and a flower against the finest, at
 //! the distance it is drawn from: it keeps the plant's cover and its colour.
-mod common;
+use crate::common;
 use telperion_core::foliage::Element;
 use telperion_core::math::Vec3;
 use telperion_core::mesh::{self, TreeMesh};

@@ -24,7 +24,7 @@ grey (fn-234).
 With `/material/exfoliation` active, peeling normally fades in from 6 to 22 mm
 of stem radius. For `/material/matureRadius` above zero and below 0.022 m,
 the fade ends at that radius or 3 mm, whichever is larger. It starts at
-6/22 of that endpoint, with a minimum of 1.5 mm. A high `plateElongation`
+6/22 of that endpoint, with a minimum of 1.5 mm. A high `plateStretch`
 gives woody shrub stems long strips along the grain.
 
 ## `/ (the family)`
@@ -1850,15 +1850,14 @@ Circumferential size of one bark plate in metres, before girth scales it. Zero l
 - dormant: `ridgeScale` zero
 - blend: linear; tuning: `material_plate_cell_scale` (the metres across one bark plate, before girth scales it; at zero the bark has no plates at all, and any rise switches plates on), window its bounds (validated bound), steps 0.02 and 0.04, presets span [0, 0.126]
 
-### `/material/plateElongation`
+### `/material/plateStretch`
 
-How much longer a plate runs than it is wide: nought is as long as it is wide, one is twice as long.
+How much longer a plate runs than it is wide: nought is as long as it is wide, one is twice as long. The furrows between the plates are spaced by it along the wood, on bark that peels and bark that does not. On bark without ridges it still spaces the fine texture.
 
-- real, -, [0, 16], default 0
+- real, -, [0, 16], default 3.44
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 20, as invalid input `bark plate elongation`
-- dormant: `plateCellScale` or `ridgeScale` zero
-- blend: linear; tuning: `material_plate_elongation` (how much longer a plate runs than it is wide), window its bounds (validated bound), steps 2.5 and 5
+- checked: Material site, rank 20, as invalid input `bark plate stretch`
+- blend: linear; tuning: `material_plate_stretch` (how much longer a plate runs than it is wide), window its bounds (validated bound), steps 2.5 and 5
 
 ### `/material/plateDome`
 
@@ -2241,6 +2240,16 @@ How strongly deep unweathered fissure walls and fresh cross-cracks expose inner 
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 130, as invalid input `inner bark exposure`
 - blend: linear; tuning: `material_inner_bark_exposure` (how strongly deep fissure walls reveal inner periderm tissue), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/material/barkFibre`
+
+The share of the outer bark that is sheets of long phloem fibre. Such bark tears along the grain as the stem swells and comes off in long flat strips that lift at an edge, where bark without it breaks into plates. It tears less the more the bark is a thin papery skin, with lenticels or peeling curls: that has no fibrous layer under it.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 139, as invalid input `bark fibre`
+- dormant: `ridgeScale` zero, or bark that is all lenticels (`lenticelStrength`) or papery peel (`peelCurl`)
+- blend: linear; tuning: `material_bark_fibre` (the share of long fibres in the outer bark, which tears it into strips), window its bounds (validated bound), steps 0.2 and 0.4
 
 ### `/material/exfoliation`
 
@@ -4059,7 +4068,7 @@ Maximum annual structural shoot elongation length.
 
 ### `/traits/form/apicalControl`
 
-Apical control suppressing lateral vigor relative to leaders.
+Apical control suppressing lateral vigor relative to leaders. Over 0.55 a wall also holds side branches short; it is a rule, not a cause, and goes once the Norway spruce holds its width without it.
 
 - real, -, [0.05, 0.99], default 0.56
 - read by grow; removed growth path: as the direct build

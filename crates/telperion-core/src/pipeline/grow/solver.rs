@@ -23,7 +23,7 @@ pub struct GrowthSolveOutcome {
 }
 
 /// What the solver's probes reuse, within a year and from one year to the next.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct SolverScratch {
     pub(crate) sections: SectionScratch,
     plan: Vec<CandPlan>,
@@ -325,7 +325,7 @@ pub fn apply_commit(
     }
     cohorts.ranges.reserve(new_count);
     add_shoots.reserve(new_count);
-    arena.segs.reserve(new_count);
+    arena.segs.reserve_exact(new_count);
     for (k, m) in outcome.proposal.meta_segs.into_iter().enumerate() {
         let g_idx = n_base + k;
         let m_reiter = meta_reiter.get(k).copied().unwrap_or(0.0);

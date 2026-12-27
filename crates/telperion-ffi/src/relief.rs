@@ -18,7 +18,7 @@ use telperion_materials::{
         bark::{
             bark_blend_cpu, bark_coords_collar_cpu, bark_mesh_lod_cpu, bark_mesh_share_cpu,
             bark_relief_cpu, bark_relief_metres_cpu, bark_skirt_lift_cpu, bark_skirt_proud_cpu,
-            sample_bark_height_bilinear,
+            bark_tile_size, sample_bark_height_bilinear,
         },
         BakedMapPair,
     },
@@ -179,16 +179,21 @@ impl<'a> Relief<'a> {
         let flow = bark_relief_cpu(radius, self.ridge)
             * smoothstep_f32(0.012, 0.032, self.ridge)
             * self.furrows;
-        let uv = bark_coords_collar_cpu(circle, along, radius, self.ridge, flow);
+        let uv = bark_coords_collar_cpu(circle, along, radius, self.tile(), flow);
         let furrow = self.furrow(f64::from(radius), y);
         let metres =
             bark_relief_metres_cpu(radius, self.ridge, furrow, self.mat.depth_strength as f32);
         share * f64::from(metres * (self.height(uv, bark_blend_cpu(circle)) + proud))
     }
 
+    /// The map's size on the wood, in metres.
+    fn tile(&self) -> [f32; 2] {
+        bark_tile_size(self.ridge, self.mat.plate_stretch as f32)
+    }
+
     /// The atlas's height, at the level whose texels are as wide as the mesh follows.
     fn height(&self, uv: [f32; 4], blend: f32) -> f32 {
-        let lod = bark_mesh_lod_cpu(self.spacing as f32, self.ridge, RELIEF_BAKE_EDGE);
+        let lod = bark_mesh_lod_cpu(self.spacing as f32, self.tile(), RELIEF_BAKE_EDGE);
         let at = |mip: u32| {
             let mip = mip.min(self.maps.mip_count - 1);
             let texels = self.maps.mip_a(mip).expect("a baked level");

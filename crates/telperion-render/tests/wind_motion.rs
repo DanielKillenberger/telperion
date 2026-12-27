@@ -3,7 +3,7 @@
 //! - `wind_strength > 0.0` driven by `MotionRig` + `set_wind_time` visibly sways
 //!   both wood and foliage across time on the GPU.
 //! - `View::Leaf` stays stationary even with wind enabled.
-mod common;
+use crate::common;
 
 use telperion_core::{mesh, presets::Preset};
 use telperion_render::{

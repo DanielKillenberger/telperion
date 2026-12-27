@@ -2,10 +2,9 @@
 //! turned from the sun, and a plate that keeps its own value and cast. Each
 //! one alone changes the picture; all of them at zero leave it exactly as it
 //! was before the rows existed, and none of them moves a vertex.
-mod common;
+use crate::common;
+use crate::controls;
 use common::surface;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
 use telperion_core::{
     material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::SurfaceMesh,
 };
@@ -54,7 +53,7 @@ fn changed(a: &Still, b: &Still) -> f64 {
 fn before() -> MaterialParams {
     MaterialParams {
         plate_cell_scale: 0.0,
-        plate_elongation: 0.0,
+        plate_stretch: 0.0,
         plate_dome: 0.0,
         plate_edge_lift: 0.0,
         plate_identity: 0.0,
@@ -88,7 +87,7 @@ fn each_structure_colour_row_changes_the_picture_and_moves_no_wood() {
     // each row below is measured over the oak's own plate network.
     let network = MaterialParams {
         plate_cell_scale: family.material.plate_cell_scale,
-        plate_elongation: family.material.plate_elongation,
+        plate_stretch: family.material.plate_stretch,
         plate_dome: family.material.plate_dome,
         plate_edge_lift: family.material.plate_edge_lift,
         ..plain

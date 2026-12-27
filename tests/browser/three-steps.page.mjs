@@ -95,11 +95,13 @@ export function read(raw, size) {
   return { area, light: light / area, top, height: top - bottom, rows };
 }
 
-/** `presetId` at `age` in full and in its steps, in a scene with a sun. */
-export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl", maps, finest }) {
+/** `presetId` at `age`, or the tree of a `recipe`, in full and in its steps, in
+ * a scene with a sun. */
+export async function stage({ presetId, recipe, age, seed, bare = false, shadows = true, api = "webgl", maps, finest }) {
   engine ??= await TreeEngine.create();
   const renderer = await rendererOf(api), options = { maps, ...(api !== "webgl" && { tsl }) };
-  const family = structuredClone(presetById(presetId));
+  const family = structuredClone(presetById(recipe ? "ordinary" : presetId));
+  for (const [part, own] of Object.entries(recipe ?? {})) family[part] = own instanceof Object ? { ...family[part], ...own } : own;
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;
   if (bare) family.bloom.displayPhase = 0; // Midwinter: the steps always carry the leaves of their season, so no game gets a summer tree's without them.
@@ -158,12 +160,13 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * camera and before it; a bare tree's is not. A step whose groups are wider
  * than an eighth of the tree is looked at from overhead too. The tree's own
  * light, and its cover from the sides, are read once for all of those: they
- * are as sharp for each. With `chance` only the far steps and the others down
+ * are as sharp for each. A step asked from `above` is looked at from overhead
+ * whatever its size. With `chance` only the far steps and the others down
  * to that many metres are read, and of them what a few triangles leave to chance: how much they
  * cover and how bright they are. With `near` no far step is read, and with a
  * number only the step whose groups are that wide; `suns` are 1 behind the
  * camera and -1 before it. */
-export async function measure({ pixels = 6, sides = 8, lit = 2, suns = [1, -1], near, dense = 240, largest = TILE, chance = 0, ...tree }) {
+export async function measure({ pixels = 6, sides = 8, lit = 2, suns = [1, -1], near, dense = 240, largest = TILE, chance = 0, above = false, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
     if (near && (far || near !== true && Math.abs(error / near - 1) > 0.05)) continue;
@@ -188,7 +191,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, suns = [1, -1], 
       const ends = a.rows.flatMap((r, y) => r && b.rows[y] ? r.map((x, i) => Math.abs(x - b.rows[y][i])) : []);
       row.outline = Math.max(row.outline, ends.reduce((sum, off) => sum + off, 0) / ends.length);
     }
-    if (far) {
+    if (far || above) {
       look(0, sides, 1, metre, undefined, true);
       row.above = read(await draw(parts, size), size).area / size ** 2 / await covered();
     }
