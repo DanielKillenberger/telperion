@@ -39,6 +39,9 @@ Today, measured on 24 Dec 2026: facts and photographs 4 minutes and 79,000 token
 - A measure moves growth, form, a blade's size and a palm's fronds, and nothing that is seen rather than measured: leaf shape, bark, twigs and roots stay the start's or the agent's. Free to move all, the solver made blades 0.3 mm wide to reach a length, and one such crown took over 6 GB (builder, 27 Dec 2026).
 - A limb's angle is measured as a photograph shows it, because every target angle is read off one: 55 degrees in space reads 42 (builder, 27 Dec 2026).
 - The tool is internal: `docs/tree-maker.md` describes it, and neither the README nor the site names it.
+- **R3 is not met and the trial is closed as it stands** (host, 27 Dec 2026: "good enough to finish, and not good enough to run 190 species unattended … it gets a sorting step instead of more polishing"). `finish` ends in what the maker believes: ready, second look or not reached with the reason. It asks of habit, crown, leaves and bark whether each is right; asked for faults an agent finds some in every tree (`RESULT.md`).
+- A mix of starts keeps the wood of its largest share, since values between two species have no source (review, 27 Dec 2026).
+- What engine work comes next is decided from the counted list in `RESULT.md` (host, 27 Dec 2026).
 
 ## Open Questions
 

@@ -40,3 +40,9 @@ About ten minutes, twice, since a measure added or an engine merged makes every 
 Of the spruce's 6.4 minutes 2.6 were spent waiting for the card and 13 seconds drawing. Several programs queue on one lock and none is first in line.
 
 **27 Dec 2026, 21:39. A landing's hold of the card spoiled three makings.** The gate kept the card lock for about four and a half minutes while four agents waited behind it. The wait of the agents behind the first was booked as drawing, so the new limit on a tree's own time ended them after one look. Cost: four makings, 6 minutes. Removed by counting every wait for another program (`make/card.rs`). What would remove the wait itself: the gate giving the lock back between its test binaries.
+
+## 2026-12-27, 23:05: the tools of this session dropped out, and twice the wait at `begin` was ours
+For some minutes no tool call answered; work committed after each step was not lost. Later a making waited about five minutes at `begin` while my own drawing and another program held the card, and its time limit ended it after one look. Removed since: `begin` books its wait for the card, and drawing by hand is kept under a minute.
+
+## 2026-12-27, 23:30: heavy trees get two looks
+The yew, half a spruce and half a lime, took 291 s of its own for two looks: 112 s went into building the full trees for the pictures and 44 s into the check. Trees of a look built without their finest twigs, as the solver's are, would give it more.
