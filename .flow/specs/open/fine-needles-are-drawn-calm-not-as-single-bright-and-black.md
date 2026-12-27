@@ -34,7 +34,7 @@ What the runs then showed: the black pixels are shoots thinner than a pixel, not
 | R2 | In part. The very dark share is met: 1.73 % to 0.04 % seen whole, 2.66 % to 0.41 % at half the distance, where the reference has 0.00 % and 0.05 %. The mean colour seen whole is within 2 % in red and green and 2.3 % off in blue; at half the distance green is 12 % to 13 % too dark, and red and blue more. The step is not met. |
 | R3 | In part. No species loses cover, form or colour. The very dark share is within one point but for the Norway spruce at half the distance (1.5 points) and the oak whole (1.04). The step holds for the oak alone. |
 | R4 | In part. Nothing smears or ghosts, and the dawn redwood shimmers little over half as much as before, but still twice as much as the reference. |
-| R5 | Met. All three had the fault. The Studio and a near tree of the forest get most of it back, three.js little, because it never widens a shoot. |
+| R5 | Met. All three had the fault. The Studio loses nearly all of its very dark pixels. The forest gets back half of them and about two fifths of the step. three.js gets back little, because it never widens a shoot. |
 | R6 | Met. 6 % cheaper to 2 % dearer. |
 | R7 | Met. `a_shoot_under_a_pixel_shows_no_black_pixels`, 1 s, red before in the Studio and in the forest. |
 
