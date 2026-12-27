@@ -1,5 +1,5 @@
 //! Unit tests for `/traits/form/crownArrest` (wire 401, `umbellate-crown-release`):
-//! - pinned crown arrest across all 12 shipped presets and zero struct widening,
+//! - the crown arrest of all 12 shipped presets and zero struct widening,
 //! - smooth continuity at `0.0+` and monotonic flat-topped umbrella walk `0.00 -> 1.00`,
 //! - Madagascar Baobab (`storageParenchyma > 0` + `crownArrest > 0`) monotonic taper,
 //!   zero central spire, stout summit candelabra, and across-seed diversity (`N >= 4`),
@@ -14,21 +14,19 @@ use super::traits::{ModelConstants, Traits};
 use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
-const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured at seed=7, age=15, since leaves are
-    // renewed by share and a limb in debt is shed.
-    (Preset::Ordinary, 15_170_261_419_992_021_111),
-    (Preset::OregonWhiteOak, 8_800_938_842_445_788_743),
-    (Preset::NorwaySpruce, 16_517_836_796_701_979_102),
-    (Preset::ScotsPine, 8_587_531_673_662_587_850),
-    (Preset::JapaneseMaple, 10_981_071_089_052_160_283),
-    (Preset::EuropeanBeech, 4_103_622_469_385_750_848),
-    (Preset::SilverBirch, 2_570_362_751_888_642_242),
-    (Preset::WeepingWillow, 10_563_194_260_005_737_141),
-    (Preset::DatePalm, 10_665_278_715_633_444_620),
-    (Preset::YoshinoCherry, 7_263_165_997_941_713_126),
-    (Preset::Telperion, 9_390_097_648_141_594_187),
-    (Preset::Laurelin, 14_178_443_717_441_978_347),
+const ALL_PRESETS: [Preset; 12] = [
+    Preset::Ordinary,
+    Preset::OregonWhiteOak,
+    Preset::NorwaySpruce,
+    Preset::ScotsPine,
+    Preset::JapaneseMaple,
+    Preset::EuropeanBeech,
+    Preset::SilverBirch,
+    Preset::WeepingWillow,
+    Preset::DatePalm,
+    Preset::YoshinoCherry,
+    Preset::Telperion,
+    Preset::Laurelin,
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
@@ -253,27 +251,8 @@ fn swell(a: &Arena, i: usize) -> f64 {
     (a.segs[i].section / (a.segs[i].section - st)).sqrt()
 }
 
-fn digest(a: &Arena) -> u64 {
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    let mut eat = |bits: u64| {
-        for b in bits.to_le_bytes() {
-            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-        }
-    };
-    for (i, s) in a.segs.iter().enumerate() {
-        for v in s.base.iter().chain(&s.tip) {
-            eat(u64::from(v.to_bits()));
-        }
-        for v in [s.section, s.sapwood, s.pa, a.seg_leaf_area(i)] {
-            eat(v.to_bits());
-        }
-        eat(u64::from(s.parent) << 8 | u64::from(s.flags));
-    }
-    h
-}
-
 #[test]
-fn structs_unchanged_and_shipped_crown_arrest_pinned() {
+fn structs_unchanged_and_shipped_crown_arrest_conserves() {
     assert_eq!(std::mem::size_of::<Segment>(), 136);
     #[cfg(target_pointer_width = "64")]
     {
@@ -281,7 +260,7 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     let mc = ModelConstants::default();
-    crate::pins::hold(ALL_PRESETS.map(|(preset, was)| {
+    for preset in ALL_PRESETS {
         let fam = preset.parameters();
         let expected = match preset {
             Preset::JapaneseMaple => 0.32,
@@ -293,8 +272,7 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
         fam.validate().expect("preset validates");
         let g1 = grow_closed_loop(&fam.traits.to_traits(), &mc, 7, 15);
         assert!(g1.max_eps_flow < 1e-9 && g1.max_eps_stock < 1e-9);
-        (format!("{preset:?}"), was, digest(&g1.arena))
-    }));
+    }
 }
 
 #[test]

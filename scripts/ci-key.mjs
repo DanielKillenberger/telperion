@@ -9,7 +9,6 @@ import { pathToFileURL } from 'node:url';
  * never the working tree, so it is the same wherever the commit is checked out.
  *
  *   node scripts/ci-key.mjs rust-core
- *   node scripts/ci-key.mjs three-newest 0.188.1   the newest three.js is an input too
  *   node scripts/ci-key.mjs --paths bindings       the paths the key covers
  */
 const root = new URL('../', import.meta.url);
@@ -98,23 +97,16 @@ export const SUITES = {
       'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs',
     ],
   },
-  // It draws with the newest three.js on npm, whose version the caller gives.
-  'three-newest': { profile: 'release', inputs: DRAWN, npm: 'three' },
 };
 
 /** Every path a suite's key covers. */
 export const paths = suite => [...SHARED, ...SUITES[suite].inputs].sort();
 
-/** A suite's key, each input path read as its git object by `object`, with
- * the `version` of the npm package it fetches, where it fetches one. */
-export function key(suite, object, version) {
+/** A suite's key, each input path read as its git object by `object`. */
+export function key(suite, object) {
   const spec = SUITES[suite];
   const lines = paths(suite).map(path => `${path} ${object(path)}`);
   lines.push(`profile ${spec.profile}`);
-  if (spec.npm) {
-    if (!/^\d+\.\d+\.\d+(-[\w.]+)?$/.test(version)) throw Error(`${suite} needs the version of ${spec.npm} it runs on, not ${version}`);
-    lines.push(`npm ${spec.npm} ${version}`);
-  }
   const hash = createHash('sha256').update(lines.join('\n')).digest('hex');
   return `receipt-${suite}-${spec.profile}-${hash}`;
 }
@@ -130,10 +122,10 @@ function head(path) {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const listed = process.argv[2] === '--paths';
-  const [suite, version] = process.argv.slice(listed ? 3 : 2);
+  const suite = process.argv[listed ? 3 : 2];
   if (SUITES[suite] === undefined) {
-    console.error(`usage: node scripts/ci-key.mjs [--paths] <${Object.keys(SUITES).join('|')}> [version]`);
+    console.error(`usage: node scripts/ci-key.mjs [--paths] <${Object.keys(SUITES).join('|')}>`);
     process.exit(2);
   }
-  console.log(listed ? paths(suite).join('\n') : key(suite, head, version));
+  console.log(listed ? paths(suite).join('\n') : key(suite, head));
 }

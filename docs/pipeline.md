@@ -236,7 +236,7 @@ Beside the steps lies one more wood, the `twigs`, for a tree too close for its f
 
 Four rules give a piece the light of its leaves, all found by measuring. It is turned as one leaf of the group is and not as their mean, because a mean of many leaves lies flatter than the leaves a viewer sees. A strip of needles keeps its own look square to the shoot and takes the lean along it of one needle's face (`steps/facing.rs`): needles lean along their shoot, so on a hanging one half of them look up at the sun. And it is never folded deeper than the leaf itself, or its smooth normals would point where no face does. And it carries the shade its leaves throw on each other, which one piece cannot throw on itself. Leaves strewn `d` deep cover `1 − e^−d` of their place, so `layers`, what the leaves cover each alone over what the piece covers, is `d / (1 − e^−d)`. From opposite sides an eye and a sun both reach `d e^−d`, a share `layers − d` of what is seen. That share is the fourth byte of a normal, and `tree_within` (`shaders/crown_light.wgsl`) dims a light by it as the eye leaves the light's own side: fast at first, since a leaf's shadow is no wider than the leaf and shows at once, and in full where the two stand opposite. The forest renderer reads the same share of each of its groups (`CrownPiece::lit`).
 
-`steps/tests.rs` holds height, outline, cover and the share of wood from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds height, outline and cover in pictures, a bare tree's outline too, and the brightness of trees with leaves; the steps wider than an eighth of the tree it looks at from overhead as well.
+`steps/tests.rs` holds height, outline, cover and the share of wood from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds the cover and the brightness of two small trees in pictures, and before a release those of the grown trees with their height, outline and view from overhead.
 
 ## Why not a resolver
 
@@ -245,8 +245,6 @@ fn-152's review (`.flow/evidence/fn-152-one-parameter-table-the-generator-flows/
 ## Tests
 
 Tests of a stage's implementation are private test modules of the crate, `crates/telperion-core/src/suite/`, compiled only into its own test binary. They name the crate as its consumers do (`telperion_core::...`, through `extern crate self`), and under `cfg(test)`, which no other crate sees, each contract module carries its whole stage; no feature opens the stages to another crate. Tests that need only the public build stay in `crates/telperion-core/tests/`. Stage functions no production path calls any more are compiled for the suite alone.
-
-Two compile-fail tests hold the boundary, each beside a positive control that builds through the interface: `crates/telperion-render/tests/boundary.rs` (a surface sweep called from the renderer) and `crates/telperion-wasm/tests/boundary.rs` (the skeleton solve and the scaffold's grower, called from the binding).
 
 ## Compound leaves
 

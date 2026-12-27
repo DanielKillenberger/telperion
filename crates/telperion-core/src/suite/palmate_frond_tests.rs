@@ -192,9 +192,7 @@ fn at_no_spread_the_leaf_is_the_pinnate_leaf_to_the_bit() {
 }
 
 /// The date palm is the tree it was: with its arc turned and no spread it
-/// draws every leaf, every packed word and every point of wood to the bit
-/// (its pins, `suite/catalogue/pins.rs`, hold the shipped table itself to
-/// what it was before the rows).
+/// draws every leaf, every packed word and every point of wood to the bit.
 #[test]
 fn the_date_palm_reads_no_arc_without_a_spread() {
     let _turn = crate::one_tree::turn();

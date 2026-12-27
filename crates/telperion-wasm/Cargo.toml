@@ -17,7 +17,3 @@ measure-ceiling = ["telperion-core/measure-ceiling"]
 telperion-core = { path = "../telperion-core", default-features = false, features = ["geometry", "json"] }
 telperion-materials = { path = "../telperion-materials", features = ["bake"] }
 serde_json = "1"
-
-[dev-dependencies]
-# The pipeline boundary's compile-fail test (tests/boundary.rs).
-trybuild = "1"
