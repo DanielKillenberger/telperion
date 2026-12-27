@@ -388,7 +388,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
 
     // 3. Direct per-segment spring parent-child attachment proof on Norway spruce
     //    (dense same-year whorl laterals on elongating parents).
-    let mut spruce = Preset::NorwaySpruce.parameters();
+    let mut spruce = crate::controls::family(Preset::NorwaySpruce);
     spruce.skeleton.seed = 42;
     spruce.age = 12.0;
     {

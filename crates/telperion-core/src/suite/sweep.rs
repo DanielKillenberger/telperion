@@ -234,7 +234,6 @@ const HELD: &[&str] = &[
     "/traits/wood/storageParenchyma",
     // basitony-multistem: dormant at 0 across all 12 shipped presets.
     "/traits/form/basalStoolSpread",
-    "/traits/form/basalBudRelease",
     "/element/marginRoll",
     "/material/leafBackPubescence",
     // umbellate-crown-release: dormant at 0 across all 12 shipped presets.
