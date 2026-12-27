@@ -1,0 +1,90 @@
+//! A dead or cut limb grown as several short pieces bends like the one limb it
+//! is (`a-chain-of-short-pieces-bends-in-the-wind-as-one-beam`).
+use super::push_tests::{stroke, Branch, Tree};
+use crate::presets::Preset;
+
+/// The least length of a beam, in radii.
+const BEAM: f64 = 10.0;
+
+impl Tree {
+    /// The runs `branch` is swept in, base to tip.
+    fn pieces(&self, branch: &Branch) -> Vec<usize> {
+        let mut pieces = vec![branch.last];
+        while pieces[0] != branch.first {
+            pieces.insert(0, self.built.curve.runs[pieces[0]].parent as usize);
+        }
+        pieces
+    }
+
+    /// The stubs a cut left that are long enough for a beam and swept in
+    /// pieces none of which is, thicker than a twig.
+    fn chains(&self) -> Vec<Branch> {
+        let short = |&run: &usize| {
+            let (base, tip, _) = self.ends(run);
+            (tip - base).length() <= BEAM * self.built.curve.runs[run].largest_radius
+        };
+        let mut all = self.stubs(2.0, 120.0);
+        all.retain(|b| self.pieces(b).iter().all(short));
+        all
+    }
+
+    /// This tree with `branch` swept in one run, and that branch.
+    fn in_one_run(&self, branch: &Branch) -> (Self, Branch) {
+        let pieces = self.pieces(branch);
+        let (first, gone) = (pieces[0], &pieces[1..]);
+        let mut built = self.built.clone();
+        let curve = &mut built.curve;
+        let from = curve.points.len();
+        for &piece in &pieces {
+            let points = self.built.curve.run_points(&self.built.curve.runs[piece]);
+            curve.points.extend(points);
+        }
+        curve.runs[first].count = (curve.points.len() - from) as u32;
+        curve.runs[first].first = from as u32;
+        let left = |run: usize| run - gone.iter().filter(|&&g| g < run).count();
+        for run in curve.runs.iter_mut().filter(|r| r.parent != u32::MAX) {
+            let on = run.parent as usize;
+            run.parent = left(if gone.contains(&on) { first } else { on }) as u32;
+        }
+        let mut run = 0..;
+        curve.runs.retain(|_| !gone.contains(&run.next().unwrap()));
+        let run = left(first);
+        let one = Branch {
+            first: run,
+            last: run,
+            bearer: left(branch.bearer),
+            ..*branch
+        };
+        let radius = self.radius;
+        (Self { built, radius }, one)
+    }
+}
+
+/// Every such stub turns under a stroke as the same wood does swept in one
+/// run. The two are one beam to the solver, so what is left between them is
+/// the rounding of sums taken in another order: a hundredth is far above it
+/// and far below what a person can see.
+#[test]
+fn a_chain_of_short_pieces_bends_as_one_run_does() {
+    let trees = [
+        (Preset::NorwaySpruce, 40),
+        (Preset::NorwaySpruce, 42),
+        (Preset::NorwaySpruce, 44),
+        (Preset::YoshinoCherry, 43),
+    ];
+    let mut turns = Vec::new();
+    for (preset, seed) in trees {
+        let tree = Tree::cut(preset, 0.6, seed);
+        let chains = tree.chains();
+        assert!(!chains.is_empty(), "{preset:?} {seed} has no such stub");
+        for chain in &chains {
+            let (whole, one) = tree.in_one_run(chain);
+            turns.push([stroke(&tree, chain).1, stroke(&whole, &one).1]);
+        }
+    }
+    println!("degrees, in pieces and in one run: {turns:.4?}");
+    for [pieces, one] in &turns {
+        assert!(*one > 1.0, "one run turns {turns:.3?}");
+        assert!((pieces - one).abs() < 0.01 * one, "{turns:.3?}");
+    }
+}
