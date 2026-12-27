@@ -16,7 +16,7 @@ import { GrowthRefused, GrowthWorkerClient } from "../growth-client";
 import { knownTrees, type Find } from "./finds";
 import type { Known } from "./likeness";
 import { glance, lead, worth, type Glance } from "./looks";
-import { encoded, shoot, square } from "./picture";
+import { cut, encoded, snap, square } from "./picture";
 import { SHEET, type Source, type Tile, type Wanted } from "./sources";
 import { stands } from "./stands";
 
@@ -51,7 +51,7 @@ export interface Tools {
   stage(): Stage | null;
   canvas(): HTMLCanvasElement | null;
   hands: number;
-  worker?(): Pick<GrowthWorkerClient, "glimpse" | "build" | "dispose">;
+  worker?(): Pick<GrowthWorkerClient, "glimpse" | "build" | "dispose" | "warm">;
 }
 
 const blank = (size: number): Leaf => ({ tiles: [], taken: [], size });
@@ -81,8 +81,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
   /** The sheet that still wants a tree, the one looked at first. */
   const wanting = () => [shown, coming].find(leaf => Math.max(leaf.tiles.length, leaf.taken.length) < leaf.size);
 
-  /** The tree drawn on the stage, and its picture's address. One at a time. */
-  function draw(find: Find, packet: ArrayBuffer, signal: AbortSignal): Promise<string> {
+  /** The tree drawn on the stage, one at a time, and its picture's address. */
+  async function draw(find: Find, packet: ArrayBuffer, signal: AbortSignal): Promise<string> {
     const work = drawing.then(async () => {
       const at = stage(), on = canvas();
       signal.throwIfAborted();
@@ -92,12 +92,12 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       at.frame();
       await at.shown(() => !signal.aborted);
       signal.throwIfAborted();
-      const picture = await encoded(await shoot(at, TILE_PX), 0.85);
-      signal.throwIfAborted();
-      return URL.createObjectURL(picture);
+      return snap(at);
     });
     drawing = work.catch(() => {});
-    return work;
+    const picture = await encoded(await cut(await work, TILE_PX), 0.85);
+    signal.throwIfAborted();
+    return URL.createObjectURL(picture);
   }
 
   /** The next tree, or nothing where the source has no more. One hand at a time
@@ -130,8 +130,9 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     return true;
   }
 
-  /** One tree, taken for a sheet where it stands and is worth a place. Says whether its worker is spent. */
-  async function round(from: Pick<Growing, "wanted" | "again">, hand: ReturnType<typeof worker>, signal: AbortSignal): Promise<boolean> {
+  /** One tree, taken for a sheet where it stands and is worth a place. `spent`
+   *  is told when its worker is of no more use, which is before it is drawn. */
+  async function round(from: Pick<Growing, "wanted" | "again">, hand: ReturnType<typeof worker>, spent: () => void, signal: AbortSignal): Promise<void> {
     const { wanted } = from, { place, label } = wanted, find: Find = { key: wanted.key, params: wanted.params };
     const family = toFamily(find.params), text = wire(family);
     // A point the generator refuses is passed by without a word: some refusals are only for now.
@@ -143,28 +144,30 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     if (grown === SLOW) {
       later.push(wanted);
       haste = Math.min(PATIENCE, haste * SLOWER);
-      return true;
+      return spent();
     }
     haste = Math.max(HASTE, haste * QUICKER);
-    if (typeof grown === "string") return missing(wanted, "It cannot be grown like this."), false;
+    if (typeof grown === "string") return void missing(wanted, "It cannot be grown like this.");
     refused = 0;
-    if (!stands(grown).stands) return missing(wanted, "What grows here is no tree yet."), false;
+    if (!stands(grown).stands) return void missing(wanted, "What grows here is no tree yet.");
     const leaf = wanting(), at = glance(family, grown, source.strange ? known : null);
     // Both sheets filled while it grew: it is the next one's.
-    if (!leaf) { owed.push(wanted); return false; }
-    if (place === undefined && (!source.fits(at) || worth(at, leaf.taken) < source.bar - source.yields * passed++)) return false;
+    if (!leaf) return void owed.push(wanted);
+    if (place === undefined && (!source.fits(at) || worth(at, leaf.taken) < source.bar - source.yields * passed++)) return;
     if (place === undefined) passed = 0;
     find.glance = at;
     leaf.taken.push(at);
     growing.forEach(hurry);
     try {
-      const picture = await draw(find, await hand.build(text, false), signal);
+      const packet = await hand.build(text, false);
+      signal.throwIfAborted();
+      spent();
+      const picture = await draw(find, packet, signal);
       const tile: Tile = { key: find.key, picture, find: { ...find, picture }, glance: at, place, label };
       // Its sheet may have been turned away meanwhile.
-      if (leaf !== shown && leaf !== coming) { forget(tile); return true; }
+      if (leaf !== shown && leaf !== coming) return forget(tile);
       leaf.tiles.push(tile);
       if (leaf === shown) tell();
-      return true;
     } catch (error) {
       leaf.taken = leaf.taken.filter(other => other !== at);
       throw error;
@@ -174,6 +177,13 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
   async function work(signal: AbortSignal) {
     let hand = worker();
     signal.addEventListener("abort", () => hand.dispose());
+    // A module keeps the memory of the largest tree it ever built, so each
+    // builds one. The next starts while that tree is drawn.
+    const renew = () => {
+      hand.dispose();
+      hand = worker();
+      if (wanting()) hand.warm();
+    };
     while (!signal.aborted && failed < GIVE_UP && wanting()) {
       const next = take();
       if (!next) break;
@@ -181,10 +191,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       let bell: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => { bell = setTimeout(() => reject(Error("late")), PATIENCE); });
       try {
-        const spent = await Promise.race([round(next, hand, signal), late]);
+        await Promise.race([round(next, hand, renew, signal), late]);
         failed = 0;
-        // A module keeps the memory of the largest tree it ever built, so each builds one.
-        if (spent) { hand.dispose(); hand = worker(); }
       }
       catch {
         // A worker that failed or takes too long is not asked again.
@@ -193,7 +201,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
           if (wanted.place !== undefined) owed.push(wanted);
           break;
         }
-        hand = worker();
+        renew();
         if (missing(wanted, "It takes too long to grow here.")) continue;
         if (++failed === GIVE_UP) tell();
       } finally { clearTimeout(bell); }

@@ -230,6 +230,11 @@ export class GrowthWorkerClient implements GrowthClient {
     };
   }
 
+  /** Starts the worker and its module ahead, so the first tree does not wait for them. */
+  warm(): void {
+    this.ensureWorker().postMessage({ type: "release" });
+  }
+
   release(): void {
     if (this.worker === null || this.disposed) return;
     try {

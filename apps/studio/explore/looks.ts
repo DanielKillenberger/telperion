@@ -27,8 +27,9 @@ export interface Glance {
 }
 /** Nearer than this to a known tree, it may be taken for that tree in other colours. */
 const STRANGE = 1.5;
-/** Leaves over less of its ground than this, and a crown is bare to the eye. */
-const SPARSE = 0.4;
+/** How full a crown looks, up to 1: thin leaves over its ground, or a crown
+ *  narrower than a third of its height, leave little to look at. */
+const full = (at: Glance) => Math.min(1, at.dense / 0.4, at.wide / 0.33);
 
 /** A linear colour as the eye places it: lightness, green to red, blue to yellow. */
 function lab([r, g, b]: Triple): Triple {
@@ -103,17 +104,16 @@ export function apart(a: Glance, b: Glance): number {
 export function worth(at: Glance, taken: readonly Glance[]): number {
   const had = new Set(taken.flatMap(looksOf));
   const near = Math.min(1.5, ...taken.map(other => apart(at, other)));
-  // A crown with next to nothing on it is a tree, and seldom the one to lead with.
-  const full = Math.min(1, at.dense / SPARSE);
-  return near * (0.5 + 0.5 * full) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0)
-    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length || full === 1 ? 0 : 1);
+  // A crown with next to nothing on it is a tree, seldom taken and hardly ever as the first.
+  return near * (0.25 + 0.75 * full(at)) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0)
+    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length ? 0 : 3 * (1 - full(at)));
 }
 
 /** Which of a sheet's trees to show large, but for the places already given: a
  *  full crown unlike any known, of the looks fewest of the others have. A bare
  *  one only where all are. */
 export function lead(trees: readonly Glance[], given: readonly number[]): number {
-  const score = (at: Glance) => Math.min(1, at.dense / 1.5) + Math.min(1, Math.max(0, (at.strange ?? 0) - STRANGE)) - (at.dense < SPARSE ? 3 : 0) + Math.max(0, ...looksOf(at).map(look =>
+  const score = (at: Glance) => Math.min(1, at.dense / 1.5) + Math.min(1, Math.max(0, (at.strange ?? 0) - STRANGE)) - 3 * (1 - full(at)) + Math.max(0, ...looksOf(at).map(look =>
     1 / trees.filter(other => looksOf(other).includes(look)).length));
   return trees.reduce((best, at, i) => given.includes(i) || best >= 0 && score(at) <= score(trees[best]) ? best : i, -1);
 }

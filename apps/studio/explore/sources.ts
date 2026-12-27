@@ -55,7 +55,7 @@ function* numbers(from: number, rows: (family: Family) => boolean): Generator<Wa
 /** The endless sheet, from this visit's own number. */
 export const anywhere = (from: number): Source => ({
   trees: numbers(from, () => true), first: OPENING_KEYS.map(picture), size: OPENING_KEYS.length,
-  goesOn: true, fits: () => true, strange: true, bar: 0.75, yields: 0.12,
+  goesOn: true, fits: () => true, strange: true, bar: 0.6, yields: 0.15,
 });
 
 /** The trees of one mood, the opening sheet's among them first. */

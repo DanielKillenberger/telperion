@@ -7,7 +7,7 @@ import { createSheets, hands } from "./sheet";
 import { anywhere, SHEET, type Source } from "./sources";
 
 vi.mock("./picture", () => ({
-  square: () => {}, shoot: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
+  square: () => {}, snap: async () => ({}), cut: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
 }));
 let encoding: Promise<void> | null = null;
 beforeAll(loadModule);
@@ -32,6 +32,7 @@ function setup(answer: () => Promise<Record<string, unknown>> = async () => metr
       return {
         glimpse: () => { made.asked++; return Promise.race([answer(), ended]) as never; },
         build: async () => new ArrayBuffer(0),
+        warm: () => {},
         dispose: () => { if (!over) made.ended++; over = true; end(Error("disposed")); },
       };
     },

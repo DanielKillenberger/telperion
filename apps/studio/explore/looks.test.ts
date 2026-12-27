@@ -34,8 +34,8 @@ describe("which trees a sheet leads with", () => {
   });
 
   it("only chooses: a sparse tree is worth less, and still something", () => {
-    const sparse: Glance = { ...slim, dense: 0.01 };
-    expect(worth(sparse, [round])).toBeLessThan(worth(slim, [round]));
+    const sparse: Glance = { ...flat, dense: 0.01 };
+    expect(worth(sparse, [round])).toBeLessThan(worth(flat, [round]));
     expect(worth(sparse, [round])).toBeGreaterThan(0);
   });
 
