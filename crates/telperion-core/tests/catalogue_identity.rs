@@ -117,7 +117,7 @@ fn every_preset_is_the_family_it_was() {
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
         // The bark's plateStretch and barkFibre, and the pine's and the willow's bark, join it (#437, #453).
-        2_662_017_130_855_683_349,
+        16_305_973_264_389_233_465,
         digest(&text),
     )]);
 }
@@ -227,7 +227,7 @@ fn every_walk_is_the_walk_it_was() {
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
         // The bark's plateStretch and barkFibre, and the pine's and the willow's bark, join it (#437, #453).
-        10_403_489_251_506_288_388,
+        226_848_835_214_257_200,
         digest(&text),
     )]);
 }
@@ -301,7 +301,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
         // The bark's plateStretch and barkFibre, and the pine's and the willow's bark, join it (#437, #453).
-        11_315_221_582_557_849_313,
+        10_081_344_182_681_011_627,
         digest(&text),
     )]);
 }

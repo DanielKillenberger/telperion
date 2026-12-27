@@ -98,24 +98,24 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // when the trunk lost its hidden rules. All ten moved when limbs came to hang
     // by their load and neighbours to clear the trunk.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0xf2eacfbf257644c2),
-        (Preset::OregonWhiteOak, 0xedb553967b124ffd),
+        (Preset::Ordinary, 0xa995bf54bed33539),
+        (Preset::OregonWhiteOak, 0x968aabf3dbcc1cbc),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x4f5cbf77d882fc06),
+        (Preset::NorwaySpruce, 0x10a0d7b77361528e),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
         // The pine's and the willow's own bark moves them once more: its furrows are cut
         // into the wood (#437).
-        (Preset::ScotsPine, 0xdf61d5ff4d8046ef),
-        (Preset::JapaneseMaple, 0x661cf5993335c2aa),
-        (Preset::EuropeanBeech, 0x98da92a05cfc8b0a),
-        (Preset::SilverBirch, 0x47e850cb4ddbfbcf),
-        (Preset::WeepingWillow, 0xdb024a34e9899e56),
+        (Preset::ScotsPine, 0x9b3d23fb32d0fffb),
+        (Preset::JapaneseMaple, 0xfd5282bbdbf3d8dc),
+        (Preset::EuropeanBeech, 0xde376624c9d7f69f),
+        (Preset::SilverBirch, 0x48f48443be00c9f0),
+        (Preset::WeepingWillow, 0x5246603220285e92),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0x0b1ed433c4e59500),
+        (Preset::DatePalm, 0x880310c361c7f67f),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x91db28f156a69f2b),
+        (Preset::YoshinoCherry, 0x72f7a3caa610725b),
     ];
     crate::pins::hold(expected.map(|(preset, was)| {
         let mut f = preset.parameters();

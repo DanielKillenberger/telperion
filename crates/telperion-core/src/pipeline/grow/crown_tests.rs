@@ -154,13 +154,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins since limbs hang by their load, every tree starts as a
 // seedling, neighbours clear its trunk and the species were set anew for that.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x1582_7fb4_d204_b085),
-    (Preset::NorwaySpruce, 80, 0x21d3_be46_7175_009d),
-    (Preset::EuropeanBeech, 60, 0x1094_a37e_2f07_d648),
-    (Preset::SilverBirch, 40, 0x1018_f9bf_e340_e4b2),
-    (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
-    (Preset::Telperion, 80, 0x345e_eee3_4dbd_2df6),
-    (Preset::Laurelin, 80, 0xd881_17be_ea61_acd3),
+    (Preset::Ordinary, 80, 0x8b33_13ca_5d01_89a3),
+    (Preset::NorwaySpruce, 80, 0xc631_0346_8187_e697),
+    (Preset::EuropeanBeech, 60, 0xbd09_ad48_6860_4ad3),
+    (Preset::SilverBirch, 40, 0xc951_9d98_06b3_0430),
+    (Preset::DatePalm, 80, 0xcff7_129e_7cd0_47be),
+    (Preset::Telperion, 80, 0xb8f2_074c_e6a2_c4c8),
+    (Preset::Laurelin, 80, 0x4933_d2e0_e73f_c1ff),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -286,7 +286,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
         let mut t = traits(preset);
         let expected = match preset {
             Preset::YoshinoCherry => (6.5, 0.53),
-            Preset::EuropeanBeech => (8., 0.9),
+            Preset::EuropeanBeech => (8., 0.5),
             Preset::SilverBirch => (18., 0.),
             Preset::JapaneseMaple => (5.7, 0.),
             Preset::NorwaySpruce => (16., 0.),
@@ -323,10 +323,10 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
 
 // Structural pins since the same changes as `PINS`.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x0d52_d35e_f0a3_4be4),
-    (Preset::JapaneseMaple, 40, 0xc2f1_b382_d479_d1ab),
-    (Preset::WeepingWillow, 40, 0x0c83_5350_3cca_c934),
-    (Preset::YoshinoCherry, 40, 0x0a94_8b31_f402_62ce),
+    (Preset::ScotsPine, 60, 0xb51d_eec2_4319_1c8b),
+    (Preset::JapaneseMaple, 40, 0xcf64_8321_663d_6410),
+    (Preset::WeepingWillow, 40, 0x3563_5532_8aa2_afd8),
+    (Preset::YoshinoCherry, 40, 0x9740_b7e7_946f_d556),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

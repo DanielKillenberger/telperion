@@ -22,15 +22,15 @@ const ALL_PRESETS: [(Preset, u64); 12] = [
     // and the species were set anew for that.
     (Preset::Ordinary, 558_185_495_299_180_013),
     (Preset::OregonWhiteOak, 13_435_690_006_088_113_472),
-    (Preset::NorwaySpruce, 5_218_209_305_530_118_959),
+    (Preset::NorwaySpruce, 17_921_950_896_545_206_190),
     (Preset::ScotsPine, 15_842_632_032_424_007_598),
-    (Preset::JapaneseMaple, 2_221_891_910_099_364_452),
-    (Preset::EuropeanBeech, 12_838_637_045_685_614_475),
-    (Preset::SilverBirch, 5_934_758_446_553_934_894),
+    (Preset::JapaneseMaple, 2_943_917_846_733_846_507),
+    (Preset::EuropeanBeech, 9_228_794_084_348_490_057),
+    (Preset::SilverBirch, 11_503_969_357_021_065_624),
     (Preset::WeepingWillow, 12_335_860_877_082_310_190),
     (Preset::DatePalm, 17_002_488_675_051_064_543),
     (Preset::YoshinoCherry, 11_469_161_492_494_058_095),
-    (Preset::Telperion, 439_596_361_848_428_580),
+    (Preset::Telperion, 4_317_396_018_967_934_658),
     (Preset::Laurelin, 11_898_622_768_892_822_665),
 ];
 

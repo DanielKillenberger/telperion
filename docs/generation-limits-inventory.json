@@ -5593,7 +5593,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if start > = end | | ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 035 ) {",
+    "site": "if start > = end | | ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 02 ) {",
     "classification": "algorithm",
     "reason": "Early skip for thin runs where `smoothstep(0.035, 0.085, r)` is identically zero; sets no cap (basitony-multistem)."
   },
