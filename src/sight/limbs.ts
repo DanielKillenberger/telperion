@@ -86,9 +86,12 @@ export function limbs(structure: Structure): Limbs {
 
 /** A sphere about spheres, and the axis their centres spread along most. */
 function around(held: number[][]): { sphere: number[]; axis: number } {
-  const lo = [0, 1, 2].map(a => Math.min(...held.map(h => h[a]))), hi = [0, 1, 2].map(a => Math.max(...held.map(h => h[a])));
+  // Counted one by one: a call takes only so many arguments, and a tree has
+  // as many limbs as it grew.
+  const most = (of: (h: number[]) => number) => held.reduce((all, h) => Math.max(all, of(h)), -Infinity);
+  const lo = [0, 1, 2].map(a => -most(h => -h[a])), hi = [0, 1, 2].map(a => most(h => h[a]));
   const centre = lo.map((l, a) => (l + hi[a]) / 2), spread = lo.map((l, a) => hi[a] - l);
-  const reach = Math.max(...held.map(h => Math.hypot(h[0] - centre[0], h[1] - centre[1], h[2] - centre[2]) + h[3]));
+  const reach = most(h => Math.hypot(h[0] - centre[0], h[1] - centre[1], h[2] - centre[2]) + h[3]);
   return { sphere: [...centre, reach], axis: spread.indexOf(Math.max(...spread)) };
 }
 

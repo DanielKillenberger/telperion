@@ -232,6 +232,12 @@ describe("placed trees", () => {
       topology: Uint32Array.from(nodes.flatMap(([parent]) => [parent < 0 ? 0xffffffff : parent, 0, 0])),
     },
   }, cells);
+  it("may be more than a call takes arguments", () => {
+    const limbs = Array.from({ length: 150_000 }, (_, i): [number, number, number, number, number] => [0, 1 + i % 500 / 50, 1 + i / 15_000, 0.06, 0.06]);
+    const many = wood([[-1, 0, 0, 0.3, 0.3], ...limbs]);
+    expect(many.visible(at(5, 5, -6), at(5, 5, 6), 0.05)).toBe(0);
+    expect(many.visible(at(-5, 5, -6), at(-5, 5, 6), 0.05)).toBe(1);
+  });
   it("add no wood where a limb goes on thinner past a fork", () => {
     // 0.3 to 0.2 m over the first metre, on at 0.1 m beside a branch: the far
     // ends lie on one taper, the wood between does not.

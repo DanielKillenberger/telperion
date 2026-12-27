@@ -4,7 +4,7 @@ use super::*;
 use crate::{
     foliage::Element,
     over_seeds::{over_seeds, worst_of},
-    pipeline::{self, Request},
+    pipeline::{self, foliage::margin::Cut, Request},
     presets::{Family, Preset},
     surface::CurvePoint,
 };
@@ -52,12 +52,33 @@ fn points(p: &[f32]) -> Vec<Vec3> {
     p.as_chunks::<3>().0.iter().map(point).collect()
 }
 
+/// The tree as it is drawn: each leaf inside its outline alone.
+fn drawn<'a>(curve: &'a Curve, mut crowns: [Option<Crown<'a>>; 2]) -> Tree<'a> {
+    if let Some(leaves) = &mut crowns[0] {
+        leaves.cut = Cut::of(leaves.element);
+    }
+    Tree::new(curve, crowns, BarkAges::default()).unwrap()
+}
+
+/// Covers what the leaves of a step do as they are drawn, cut or whole, then
+/// its flowers.
+fn foliage(tree: &Tree, step: &Step, cover: &mut Cover) {
+    let f = &step.foliage;
+    let (points, on) = (points(&f.positions), f.coords.as_chunks().0);
+    let flower = |t: &[u32; 3]| t[0] as usize >= f.flowers;
+    let first = f.indices.as_chunks::<3>().0.partition_point(|t| !flower(t));
+    let (leaves, flowers) = f.indices.split_at(3 * first);
+    let crown = tree.crowns[0].as_ref().filter(|c| cuts_steps(c.element));
+    let cut = crown.and_then(|c| c.cut.as_ref());
+    cover.triangles(&points, leaves, cut.map(|cut| (cut, on)));
+    cover.triangles(&points, flowers, None);
+}
+
 /// Seen from eight sides, each off the ones the steps are solved on.
 fn strays(g: &Grown) -> Vec<Strays> {
     let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
     let leaves = g.leaves.as_ref().map(|(e, i)| (e, i));
-    let crowns = crowns(leaves, flowers);
-    let tree = Tree::new(&g.curve, crowns, BarkAges::default()).unwrap();
+    let tree = drawn(&g.curve, crowns(leaves, flowers));
     let sides = [0.0, 0.5].map(|turn| {
         let mut full = tree.empty.turned(turn);
         let empty = full.clone();
@@ -77,7 +98,7 @@ fn strays(g: &Grown) -> Vec<Strays> {
         for (empty, full, bare) in &sides {
             let mut cover = empty.clone();
             cover.wood(&points(&step.wood.positions), &step.wood.indices);
-            cover.triangles(&points(&step.foliage.positions), &step.foliage.indices);
+            foliage(&tree, step, &mut cover);
             out.wood += cover.bare() / cover.area() / bare / 2.0;
             for ((area, rows), (all, own)) in cover.outlines().iter().zip(full) {
                 let top = |rows: &[Option<_>]| rows.iter().rposition(Option::is_some).unwrap();
@@ -105,7 +126,7 @@ fn from_above(g: &Grown) -> Vec<f64> {
         g.leaves.as_ref().map(|(e, i)| (e, i)),
         g.organ.as_ref().map(|o| (&o.element, &o.instances)),
     );
-    let tree = Tree::new(&g.curve, crowns, BarkAges::default()).unwrap();
+    let tree = drawn(&g.curve, crowns);
     let empty = tree.empty.above(cover::CLOSE);
     let mut own = empty.clone();
     wood::cover_whole(&g.curve, &mut own);
@@ -113,8 +134,8 @@ fn from_above(g: &Grown) -> Vec<f64> {
     crowns.for_each(|c| c.cover(std::slice::from_mut(&mut own)));
     let share = |step: &Step| {
         let mut cover = empty.clone();
-        cover.triangles(&points(&step.wood.positions), &step.wood.indices);
-        cover.triangles(&points(&step.foliage.positions), &step.foliage.indices);
+        cover.triangles(&points(&step.wood.positions), &step.wood.indices, None);
+        foliage(&tree, step, &mut cover);
         cover.area() / own.area()
     };
     g.steps.iter().map(share).collect()
@@ -186,11 +207,6 @@ fn furthest(name: &str, g: &Grown) -> f64 {
     worst
 }
 
-fn holds(name: &str, g: &Grown) {
-    let worst = furthest(name, g);
-    assert!(worst <= 1.0, "{name}: a reading at {worst:.3} of its bar");
-}
-
 /// `furthest` of the tree and of its twigs alone, without leaves and flowers.
 fn furthest_bare_too(name: &str, family: &Family) -> f64 {
     let mut g = grown(family);
@@ -247,6 +263,66 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
     let cherry = |f| furthest_bare_too("cherry", &f);
     let cherry = each_seed((YoshinoCherry, None), 8, cherry);
     over_seeds("a cherry's steps", 8, 1.0, cherry).holds(2, 4.0);
+}
+
+/// A leaf hides what is inside its outline alone, and many small ones close
+/// more of each other's gaps than a few large ones do.
+#[test]
+fn the_steps_of_cut_leaves_cover_what_those_leaves_do() {
+    use Preset::*;
+    // The last oak's leaves spill 4 % past their outline: its steps are solved
+    // by the outline and drawn whole, and cover 1 to 1.5 % too much for it.
+    for (preset, lobes) in [
+        (JapaneseMaple, None),
+        (OregonWhiteOak, None),
+        (WeepingWillow, None),
+        (OregonWhiteOak, Some(0.35)),
+    ] {
+        // Few triangles are chance: the bar is for the mean of a fixed set.
+        let trees = [0, 1, 2].map(|seed| {
+            let mut family = aged(preset, Some(40.0), seed);
+            family.element.lobe_depth = lobes.unwrap_or(family.element.lobe_depth);
+            grown(&family)
+        });
+        let mut covers = Vec::new();
+        for g in &trees {
+            assert!(Cut::of(&g.leaves.as_ref().unwrap().0).is_some());
+            for ((step, sides), above) in g.steps.iter().zip(strays(g)).zip(from_above(g)) {
+                covers.push((step.error, [sides.mean, above]));
+            }
+        }
+        covers.sort_by(|a, b| b.0.total_cmp(&a.0));
+        for step in covers.chunk_by(|a, b| a.0 == b.0) {
+            let mean = |k: usize| step.iter().map(|s| s.1[k]).sum::<f64>() / step.len() as f64;
+            let [sides, above] = [0, 1].map(mean);
+            let name = format!("{preset:?} {lobes:?}, {:.2} m", step[0].0);
+            println!("{name}: {sides:.3} from the sides, {above:.3} from above");
+            assert!((sides - 1.0).abs() < 0.03, "{name}: {sides} from the sides");
+            // Only the far steps are fitted to what the sky sees of them: a
+            // willow's others show it an eighth less, cut or whole.
+            assert!((above - 1.0).abs() < 0.13, "{name}: {above} from above");
+        }
+    }
+}
+
+/// A leaf cut by degrees keeps its outline in the steps from where its mesh
+/// spills past it by more than a pixel's one reading of it takes away.
+#[test]
+fn only_a_leaf_that_spills_past_its_outline_is_cut_in_the_steps() {
+    let cuts = |preset: Preset, depth: Option<f64>| {
+        let mut element = preset.parameters().element;
+        element.lobe_depth = depth.unwrap_or(element.lobe_depth);
+        cuts_steps(&crate::pipeline::executor::element(element).unwrap())
+    };
+    use Preset::*;
+    for whole in [SilverBirch, EuropeanBeech, WeepingWillow, NorwaySpruce] {
+        assert!(!cuts(whole, None), "{whole:?}");
+    }
+    for cut in [JapaneseMaple, OregonWhiteOak] {
+        assert!(cuts(cut, None), "{cut:?}");
+    }
+    let turns = [0.0, 0.25, 0.35, 0.5, 0.8].map(|depth| cuts(OregonWhiteOak, Some(depth)));
+    assert!(turns.is_sorted() && !turns[2] && turns[4], "{turns:?}");
 }
 
 /// The highest twig of a crown whose side twigs are the longer ones.
@@ -324,6 +400,34 @@ fn the_twigs_beside_the_limbs_leave_no_wood_out() {
     let family = aged(Preset::NorwaySpruce, Some(6.0), 0);
     let o = pipeline::build(&family, bare).unwrap().outputs;
     assert!(o.twigs.is_none());
+}
+
+/// Two opposite shoots leave their joint on the same first stretch, thicker
+/// together than wood drawn as it is, which no smaller box parts.
+#[test]
+fn twigs_that_lie_in_one_place_are_gathered_too() {
+    let recipe = include_str!("../../../tests/rosemary.json");
+    let recipe = serde_json::from_str(recipe).unwrap();
+    let mut family = crate::params::overlay(&Family::default(), &recipe).unwrap();
+    for seed in [1, 2, 4] {
+        family.skeleton.seed = seed;
+        let request = Request {
+            wood: true,
+            steps: Some(StepsRequest::default()),
+            ..Request::default()
+        };
+        let o = pipeline::build(&family, request).unwrap().outputs;
+        let feet = o.curve.as_ref().unwrap().runs.iter().map(|r| {
+            let points = o.curve.as_ref().unwrap().run_points(r);
+            [points[0].centre, points[1].centre].map(|p| [p.x, p.y, p.z].map(f64::to_bits))
+        });
+        let mut feet: Vec<_> = feet.collect();
+        let runs = feet.len();
+        feet.sort_unstable();
+        feet.dedup();
+        assert!(feet.len() < runs, "seed {seed} has no such shoots");
+        assert!(!o.twigs.unwrap().wood.indices.is_empty());
+    }
 }
 
 #[test]
@@ -549,9 +653,7 @@ fn a_far_step_is_none_of_the_others() {
 
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
-/// but not the two hundred triangles: 260 and 190 (26 Dec 2026). A leaf counts
-/// here as its plain mesh: drawn with its outline cut out, the maple's steps
-/// cover 79 to 91 % of the tree.
+/// but not the two hundred triangles: 260 and 190 (26 Dec 2026).
 #[test]
 fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
     use Preset::*;

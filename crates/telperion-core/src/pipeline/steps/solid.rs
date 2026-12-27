@@ -2,7 +2,10 @@
 //! many places and far more needles than a view has samples, so each sample
 //! asks the few leaves in its way instead of every needle being drawn.
 use super::boxes::{extent, halved};
-use crate::math::Vec3;
+use crate::{
+    math::Vec3,
+    pipeline::foliage::margin::{between, Cut, Cutout},
+};
 
 /// The most triangles a branch holds without parting them.
 const FEW: usize = 4;
@@ -18,18 +21,30 @@ struct Branch {
     past: u32,
 }
 
-/// Triangles in boxes within boxes.
-pub(super) struct Solid {
-    branches: Vec<Branch>,
-    triangles: Vec<[Vec3; 3]>,
+/// A triangle: where its corners stand, and where they lie on the leaf.
+#[derive(Clone, Copy)]
+struct Face {
+    at: [Vec3; 3],
+    on: [[f32; 2]; 3],
 }
 
-impl Solid {
-    pub(super) fn new(points: &[Vec3], indices: &[u32]) -> Self {
-        let corners = |t: &[u32; 3]| t.map(|i| points[i as usize]);
+/// Triangles in boxes within boxes.
+pub(super) struct Solid<'a> {
+    branches: Vec<Branch>,
+    triangles: Vec<Face>,
+    cut: Option<&'a Cut>,
+}
+
+impl<'a> Solid<'a> {
+    pub(super) fn new(points: &[Vec3], indices: &[u32], cut: Option<Cutout<'a>>) -> Self {
+        let corners = |t: &[u32; 3]| Face {
+            at: t.map(|i| points[i as usize]),
+            on: cut.map_or([[0.0; 2]; 3], |(_, on)| t.map(|i| on[i as usize])),
+        };
         let mut solid = Self {
             branches: Vec::new(),
             triangles: indices.as_chunks::<3>().0.iter().map(corners).collect(),
+            cut: cut.map(|c| c.0),
         };
         solid.part(0, solid.triangles.len());
         solid
@@ -37,7 +52,7 @@ impl Solid {
 
     fn part(&mut self, first: usize, count: usize) {
         let held = &mut self.triangles[first..first + count];
-        let (low, high) = extent(held.iter().flatten().copied());
+        let (low, high) = extent(held.iter().flat_map(|t| t.at));
         let at = self.branches.len();
         self.branches.push(Branch {
             middle: low.lerp(high, 0.5),
@@ -71,7 +86,12 @@ impl Solid {
                 continue;
             }
             let held = b.first as usize..(b.first + b.count) as usize;
-            let met = |t| pierces(t, from, to).is_some_and(|at| at > past);
+            let met = |t: &Face| {
+                let met = pierces(&t.at, from, to).filter(|(at, _)| *at > past);
+                met.is_some_and(|(_, near)| {
+                    self.cut.is_none_or(|cut| cut.holds(between(&t.on, near)))
+                })
+            };
             if self.triangles[held].iter().any(met) {
                 return true;
             }
@@ -81,8 +101,8 @@ impl Solid {
     }
 }
 
-fn middle(t: &[Vec3; 3]) -> Vec3 {
-    (t[0] + t[1] + t[2]) / 3.0
+fn middle(t: &Face) -> Vec3 {
+    (t.at[0] + t.at[1] + t.at[2]) / 3.0
 }
 
 /// Whether the line passes through the branch's box: no direction square to
@@ -97,13 +117,17 @@ fn crosses(b: &Branch, from: Vec3, [to, a]: [Vec3; 2]) -> bool {
 
 /// How many times `to` along the line passes through the triangle, on either
 /// face: it runs on the same side of all three edges. One shrunk to a point or
-/// a line, or seen edge on, shows nothing.
-fn pierces(t: &[Vec3; 3], from: Vec3, to: Vec3) -> Option<f64> {
+/// a line, or seen edge on, shows nothing. And how near it passes to each
+/// corner, one in all.
+fn pierces(t: &[Vec3; 3], from: Vec3, to: Vec3) -> Option<(f64, [f64; 3])> {
     let [a, b, c] = t.map(|p| p - from);
     let (u, v, w) = (c.cross(b).dot(to), a.cross(c).dot(to), b.cross(a).dot(to));
     let all = u + v + w;
     let within = all != 0.0 && (u.min(v).min(w) >= 0.0 || u.max(v).max(w) <= 0.0);
-    within.then(|| (a * u + b * v + c * w).dot(to) / (all * to.length_squared()))
+    within.then(|| {
+        let at = (a * u + b * v + c * w).dot(to) / (all * to.length_squared());
+        (at, [u, v, w].map(|n| n / all))
+    })
 }
 
 #[cfg(test)]
@@ -120,12 +144,12 @@ mod tests {
             })
             .collect();
         let indices: Vec<u32> = (0..900).collect();
-        let solid = Solid::new(&points, &indices);
+        let solid = Solid::new(&points, &indices, None);
         let mut met = 0;
         for i in 0..400 {
             let from = Vec3::new(at(i, 0.271), at(i, 0.577), 0.0);
             let to = Vec3::new(at(i, 0.319), 0.2, 1.0);
-            let met_at = |t| pierces(t, from, to);
+            let met_at = |t: &Face| pierces(&t.at, from, to).map(|m| m.0);
             let last = solid.triangles.iter().filter_map(met_at).reduce(f64::max);
             assert_eq!(solid.meets(from, to, f64::NEG_INFINITY), last.is_some());
             if let Some(last) = last {

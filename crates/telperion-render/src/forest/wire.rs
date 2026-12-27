@@ -944,7 +944,7 @@ mod tests {
                 let packed = |clustered| {
                     let mesh = session.drawn_to_pack(age, Detail::FULL, clustered).unwrap();
                     let blade = anatomy(&mesh.foliage.element).unwrap();
-                    let crowns = Crowns::of(&mesh, false, false).unwrap();
+                    let crowns = Crowns::of(&mesh, false).unwrap();
                     let tree = PackedTree::grouped(&mesh, blade, false, &crowns).unwrap();
                     let bytes = encode_packed_tree(&tree, &mesh.foliage.element).unwrap();
                     (mesh.curve.runs, bytes)

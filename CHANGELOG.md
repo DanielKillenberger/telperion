@@ -28,11 +28,21 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 - **No more `surface triangles collapsed in float32` there.** A Scots pine with `/traits/wood/leafYears` at 2.9999999, or a spruce on its way to a broadleaf, could fail with it when its wood was built as a mesh or exported. Studio's own picture was never affected. A Japanese maple's wood moves by up to 0.014 mm; every other shipped tree is the same.
 
+**A shrub with opposite shoots now builds with its `steps`.** You change no code.
+
+- **No more `Maximum call stack size exceeded` there.** A tree could fail with it when you asked for `surface` and `steps` together and two shoots left their joint along the same line, as a rosemary's do. The trees compared that already built keep the same steps.
+- **`createSight` takes a tree with any number of limbs.** Past about 120,000 of them it failed with the same message.
+
 **Line of sight is right through small trees and shrubs too.** You change no code.
 
 - **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
 - **Answers change where the ball is wide beside the crown.** Through a small tree the share in view moves by 0.05 to 0.18 on average, on single lines by more than half. A ball of 0.4 m behind a grown birch, beech or spruce is answered as before, to 0.002 on average. If your game compares the share with a threshold you tuned closely, look at it again.
 - **A query costs about the same or less.** With a ball of 0.4 m or more it takes a third less time or better through a spruce; the dearest case measured, that ball behind an oak at half size, takes 8 to 9 % more. A model's sight object grows by up to 13 %, about 33 KB, and a date palm's shrinks from 1.7 to 0.5 MB.
+
+**A maple far away is as full as the maple it stands for.** You change no code and no saved family.
+
+- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Under `WebGPURenderer` on a graphics card it gains as well but still covers 5 to 14 % too little. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **A maple in our own forest no longer thins out half way.** While its leaves turned into simpler ones, around 60 m at the usual detail, each was cut out in the wrong place and the tree covered 88 % of what it should. It now covers about 100 %. Memory stays as it is.
 
 ### A saved tree opens as it was
 

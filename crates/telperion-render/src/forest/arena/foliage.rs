@@ -1305,12 +1305,11 @@ mod tests {
                             (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
                         ];
                         // `staging.coords` starts each vertex with its template UV.
-                        let u = staging.coords[v * foliage::COORD_FLOATS];
-                        let tv = staging.coords[v * foliage::COORD_FLOATS + 1] + mt.nrm[3];
-                        let uv = [
-                            (f64::from(u) * 100_000.0).round() as i64,
-                            (f64::from(tv) * 100_000.0).round() as i64,
-                        ];
+                        let uv = [0, 1].map(|k| {
+                            let own = staging.coords[v * foliage::COORD_FLOATS + k];
+                            let slid = [4.0 * mt.pos[3], mt.nrm[3]][k];
+                            (f64::from(own + slid) * 100_000.0).round() as i64
+                        });
                         (p, n, uv)
                     };
                     let discrete_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {
