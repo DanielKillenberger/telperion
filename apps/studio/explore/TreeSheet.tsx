@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore, useLayoutEffect, useRef, type ReactNode } from "react";
+import { phoneScreen } from "../../site/page-active";
 import { align } from "./ground";
 import { OPENING_KEYS } from "./address";
 import { Icon } from "../Dock";
@@ -66,8 +67,8 @@ function Tree({ tile, place, even, open }: { tile?: Tile; place: number; even: b
   return <div className="slot"><button className={size} data-find={tile.key} data-opens={tile.find?.key ?? tile.key} aria-label={tile.undo ? "Your tree" : tile.species ? undefined : tile.label ?? `Open tree ${place + 1}${tile.dimensions ? ", " + tile.dimensions : ""}`} onClick={() => open(tile)}>
     {!tile.picture || failed === tile.picture
       ? <span className="unavailable">Preview unavailable</span>
-      : <img onLoad={e => align(e.currentTarget)} onError={() => fail(tile.picture)} src={tile.picture} alt="" decoding="async" draggable={false} loading={place < SHEET ? "eager" : "lazy"}/>}
-    {!even && !place && !tile.undo && tile.key === OPENING_KEYS[0] && <Breeze/>}{label}
+      : <img onLoad={e => align(e.currentTarget)} onError={() => fail(tile.picture)} src={tile.picture} alt="" decoding="async" draggable={false} loading={place < (phoneScreen() ? 4 : SHEET) ? "eager" : "lazy"}/>}
+    {!even && !place && !phoneScreen() && !tile.undo && tile.key === OPENING_KEYS[0] && <Breeze/>}{label}
   </button>{tile.undo && <button className="undo" onClick={tile.undo}>Undo</button>}</div>;
 }
 

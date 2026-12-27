@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
+import { SafeStart } from "../site/Recovery";
 import { GrowerDev } from "./GrowerDev";
 
 /* StrictMode on purpose, and it is not decoration: it double-mounts
@@ -11,6 +12,6 @@ import { GrowerDev } from "./GrowerDev";
    Running under it here is what keeps that fixed. */
 if (!callback()) flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <GrowerDev />
+    <SafeStart place="trees"><GrowerDev /></SafeStart>
   </StrictMode>,
 ));

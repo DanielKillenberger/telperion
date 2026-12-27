@@ -52,13 +52,15 @@ export interface Tools {
   stage(): Stage | null;
   canvas(): HTMLCanvasElement | null;
   hands: number;
+  /** Phones draw only the sheet in view, one tree at a time. */
+  prefetch?: boolean;
   worker?(): Pick<GrowthWorkerClient, "glimpse" | "build" | "dispose" | "warm">;
 }
 
 const blank = (size: number): Leaf => ({ tiles: [], taken: [], size });
 const forget = (tile: Tile) => { if (tile.picture.startsWith("blob:")) URL.revokeObjectURL(tile.picture); };
 
-export function createSheets(source: Source, { stage, canvas, hands, worker = () => new GrowthWorkerClient() }: Tools) {
+export function createSheets(source: Source, { stage, canvas, hands, prefetch = true, worker = () => new GrowthWorkerClient() }: Tools) {
   let shown: Leaf = { tiles: source.first, taken: source.first.flatMap(tile => tile.glance ?? []), size: source.size };
   let coming = blank(source.goesOn ? SHEET : 0);
   let number = 0, passed = 0, failed = 0, refused = 0;
@@ -82,7 +84,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
   };
   tell();
   /** The sheet that still wants a tree, the one looked at first. */
-  const wanting = () => [shown, coming].find(leaf => Math.max(leaf.tiles.length, leaf.taken.length) + (kept && leaf === coming ? 1 : 0) < leaf.size);
+  const wanting = () => (prefetch ? [shown, coming] : [shown]).find(leaf => Math.max(leaf.tiles.length, leaf.taken.length) + (kept && leaf === coming ? 1 : 0) < leaf.size);
 
   /** The tree drawn on the stage, one at a time, and its picture's address. */
   async function draw(find: Find, packet: ArrayBuffer, signal: AbortSignal): Promise<string> {
@@ -146,7 +148,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     });
     signal.throwIfAborted();
     if (grown === SLOW) {
-      later.push(wanted);
+      if (prefetch) later.push(wanted);
       haste = Math.min(PATIENCE, haste * SLOWER);
       return spent();
     }
@@ -190,7 +192,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     const renew = () => {
       hand.dispose();
       hand = worker();
-      if (wanting()) hand.warm();
+      if (prefetch && wanting()) hand.warm();
     };
     while (!signal.aborted && failed < GIVE_UP && wanting()) {
       const next = take();

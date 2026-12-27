@@ -1,7 +1,8 @@
-import { phoneScreen, usePageActive } from "../site/page-active";
+import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
 import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
-import { webGpuIssue } from "@telperion/render/webgpu";
+import { Recovery, SafeStart, useHeavyVisit } from "../site/Recovery";
+import { deviceLost, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -293,6 +294,7 @@ function LandscapeViewer() {
     const canvas = canvasRef.current;
     if (!canvas || !pageActive || error) return;
     let disposed = false;
+    let stopWatching: (() => void) | undefined;
 
     const resizeCanvas = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
@@ -331,6 +333,7 @@ function LandscapeViewer() {
           return;
         }
         rendererRef.current = created;
+        stopWatching = watchDevice(canvas, () => failFatal("the GPU device was lost"));
         const nearWind = new NearWind(created, (err) => failFatal(err.message));
         nearWindRef.current = nearWind;
         readyRef.current = true;
@@ -646,6 +649,7 @@ function LandscapeViewer() {
     return () => {
       disposed = true;
       teardown();
+      stopWatching?.();
       setPresented(false);
     };
   }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
@@ -715,6 +719,8 @@ function LandscapeViewer() {
   };
 
   const eyeNow = useCallback(() => eyeOfCamera(cameraRef.current), []);
+  useHeavyVisit("valley", pageActive && !error);
+  if (error && deviceLost(error)) return <Recovery place="valley" lost start={() => location.reload()}/>;
   const issue = webGpuIssue(error);
   if (issue) return <><Header current="Landscape"/>
     <main className="ls-root"><div className="valley-wait" data-no-webgpu role="status">
@@ -791,6 +797,6 @@ function LandscapeViewer() {
 
 flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <LandscapeViewer />
+    <SafeStart place="valley"><LandscapeViewer /></SafeStart>
   </StrictMode>,
 ));

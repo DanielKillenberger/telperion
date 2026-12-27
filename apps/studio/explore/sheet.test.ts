@@ -21,10 +21,10 @@ const metrics = () => {
   const height = 4 + (size++ * 7) % 30, width = height * (0.3 + (size * 5 % 11) / 6);
   return { height_m: { value: height }, crown_width_m: { value: width }, crown_base_m: { value: height / 5 }, leaf_area_m2: { value: width * width } };
 };
-function setup(answer: (text: string) => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5), count = 2) {
+function setup(answer: (text: string) => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5), count = 2, prefetch = true) {
   const made = { workers: 0, ended: 0, asked: 0 };
   const sheets = createSheets(source, {
-    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: count,
+    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: count, prefetch,
     worker: () => {
       made.workers++;
       let over = false, end!: (error: Error) => void;
@@ -54,6 +54,23 @@ describe("the sheet that never runs out", () => {
     expect(sheets.state().tiles).toHaveLength(SHEET);
     sheets.dispose();
   }, 30_000);
+
+  it("grows only the requested phone sheet and releases the last worker", async () => {
+    const { sheets, made } = setup(undefined, anywhere(5), 1, false);
+    sheets.resume();
+    await Promise.resolve();
+    expect(made.workers).toBe(0);
+    sheets.turn();
+    await full(sheets);
+    const requests = made.asked;
+    expect(made.ended).toBe(made.workers);
+    sheets.resume();
+    await Promise.resolve();
+    expect(made.asked).toBe(requests);
+    sheets.turn();
+    expect(sheets.state().tiles).toHaveLength(0);
+    sheets.dispose();
+  });
 
   it("shows no tree twice in a visit, and gives back the pictures it leaves", async () => {
     const gone = vi.spyOn(URL, "revokeObjectURL");
