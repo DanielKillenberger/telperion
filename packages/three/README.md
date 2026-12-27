@@ -70,7 +70,7 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 
 ## Many trees
 
-`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 260 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 260 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about three times as long ([the times](#quality)):
 
 ```ts
 import { ThreeForest } from "telperion/forest";
@@ -101,15 +101,15 @@ forest.quality = "low"; // "ultra", "high" (the default), "medium" or "low"
 
 | `quality` | `finest` | 90 m up, looking down | 60 m up, looking across | from the ground | page memory | loaded after |
 | --- | --- | --- | --- | --- | --- | --- |
-| `"ultra"` | 0.07 | 18 ms | 23 ms | 40 ms | 549 MB | 13 s |
-| `"high"` | 0.07 | 12 ms | 15 ms | 31 ms | 549 MB | 13 s |
-| `"medium"` | 0.07 | 10 ms | 12 ms | 20 ms | 549 MB | 13 s |
-| `"low"` | 0.07 | 8 ms | 10 ms | 15 ms | 549 MB | 13 s |
-| `"low"` | 0.2 | 9 ms | 11 ms | 20 ms | 297 MB | 11 s |
+| `"ultra"` | 0.07 | 18 ms | 21 ms | 49 ms | 728 MB | 17 s |
+| `"high"` | 0.07 | 13 ms | 16 ms | 41 ms | 728 MB | 17 s |
+| `"medium"` | 0.07 | 11 ms | 12 ms | 25 ms | 728 MB | 17 s |
+| `"low"` | 0.07 | 10 ms | 10 ms | 18 ms | 728 MB | 17 s |
+| `"low"` | 0.2 | 9 ms | 9 ms | 23 ms | 364 MB | 13 s |
 
 `"high"` looks like `"ultra"` to somebody playing. At `"medium"` you find coarser foliage if you look for it. `"low"` is visibly simpler: beyond about 14 m an oak's leaves lose their lobes, but the trees are the same and the crowns have no gaps.
 
-How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 12, 14 and 34 ms at `"high"`.
+How this was measured: 4,450 spruces of 3 to 60 years from 11 models, grown in four workers, `WebGLRenderer`, 2560×1440, antialiasing, one shadow map of 4096², an RTX 3080, a headless browser, and no snow or wind of a game's own. A time runs until the card is done. What a visible window adds was not measured. `WebGPURenderer` took 13, 15 and 50 ms at `"high"`.
 
 A quality is two limits in pixels, in the middle of the picture: `group`, the most a group of leaves may be wide, and `leaf`, the most a leaf of the tree's own may stray from its finest shape. They are 6 and 1, 9 and 1, 12 and 2, 16 and 3. Give `group` or `leaf` yourself and it stays, whatever the quality.
 
@@ -127,7 +127,7 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
   ```
 
   In the example page's forest, 330 m wide, seen from 60 m up, no edge shows then with one map of 4096², and a frame takes 2 ms more.
-- **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 30 instead of 23 ms looking across, and 65 instead of 40 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
+- **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 29 instead of 21 ms looking across, and 86 instead of 49 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
 - **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 51, 123 and 232 MB of the page's memory at 0.07, and 24, 59 and 111 MB at 0.2. So `finest: 0.07` doubles what a spruce of 25 years takes, 51 MB against 24. 31 models took 2.16 GB, against 728 MB for 11, and two and a half times as long to load.
 - **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 330 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 780 MB.
 - **Only the wood it draws.** `surface: "limbs"` builds the trunk and the branches at least 1 cm in radius; the thinner wood comes gathered with the steps. With `surface: true` the forest looks the same and holds the same once it is made, but the outputs take up to twice the memory until you let go of them. A tree drawn alone needs `surface: true`: `buildThreeTree` of a `"limbs"` output lacks the thin twigs.

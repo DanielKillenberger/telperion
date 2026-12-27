@@ -446,6 +446,10 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// Every row but `date-palm` updated by
 /// `a-crown-s-inner-leaves-do-not-come-and-go-every-other-year` (leaves are
 /// renewed by share and a limb in debt is shed, so each crown grows differently).
+/// `japanese-maple` `curve` and `wood` updated by
+/// `a-pine-a-hair-from-itself-still-grows` (a few shoots whose end would turn
+/// over less than 0.1 mm stay straight); its leaves and the other 11 rows are
+/// untouched.
 /// The rows with a limb whose own tip is dead updated in `curve`, `wood` and what
 /// follows from them, since a side shoot that carries such a limb on is drawn as
 /// one piece with it.
@@ -487,8 +491,8 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "japanese-maple",
-        0x66441c534a6a4b28,
-        0xdec42326201f1661,
+        0x2036db51f99c2332,
+        0xacb6ad28298e1d56,
         0x93c366207a891b6c,
         0x0000000000000000,
         0x4f99d4100c1363f5,

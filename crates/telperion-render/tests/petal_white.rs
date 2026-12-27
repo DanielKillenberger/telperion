@@ -44,15 +44,6 @@ fn flowering() -> Family {
     f
 }
 
-fn linear(v: u8) -> f64 {
-    let c = f64::from(v) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 fn srgb(c: f64) -> f64 {
     let c = c.clamp(0.0, 1.0);
     255.0
@@ -67,12 +58,13 @@ fn srgb(c: f64) -> f64 {
 fn petals(with: &Still, without: &Still, mask: &Still) -> [f64; 3] {
     let (mut sum, mut weight) = ([0.0; 3], 0.0);
     for k in 0..mask.rgba.len() / 4 {
-        let c = linear(mask.rgba[k * 4 + 1]);
+        let c = common::linear(mask.rgba[k * 4 + 1]);
         if c < 0.5 {
             continue;
         }
         for (ch, s) in sum.iter_mut().enumerate() {
-            *s += linear(with.rgba[k * 4 + ch]) - (1.0 - c) * linear(without.rgba[k * 4 + ch]);
+            *s += common::linear(with.rgba[k * 4 + ch])
+                - (1.0 - c) * common::linear(without.rgba[k * 4 + ch]);
         }
         weight += c;
     }
