@@ -53,6 +53,7 @@ three.js, whole tree of 8 years, percent of the sharp full tree, mean of three s
 
 - The two miss alike between 4.4 and 5.1 %, so the limit is 5 %. No shipped species lies between 0 and 7 %.
 - **A leaf close to the limit** misses by the same either way, but not on the same side: an oak changes by 0.2 to 0.7 % of its cover, a birch by 2.7 to 5.5 %, from a little too thin to a little too full. Someone who moves the lobes of a birch across the limit can see its far steps get fuller; a standing tree never crosses it.
+- The steps of a whole leaf are still solved by its outline. By the core's count, three oaks of 40 years with lobes of 0.35 (spill 4.4 %) cover 100.8 to 101.5 % from the sides in every step, 94 to 105 % from above.
 - One reading of the outline a pixel is the cause. The full birch's leaves with smaller copies of the picture that keep its share of texels cover 33, 45, 64 and 81 % at 8, 15, 30 and 60 pixels a metre with four samples a pixel, and 102, 95, 97 and 98 % with one.
 - `three-steps` for the birch of 8 years passes again, in software: its 0.20 m step covers 101.0 %.
 

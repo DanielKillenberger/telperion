@@ -286,6 +286,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .element
         .as_ref()
         .filter(|_| wants("foliage") || steps.is_some());
+    // What the steps' leaves need, whether or not the caller takes a mask.
     let cut = drawn.is_some_and(|b| !out.steps.is_empty() && steps::cuts_steps(b));
     let masked = masked && (cut || wants("foliage"));
     if let Some(a) = drawn.and_then(|b| b.anatomy.as_ref()).filter(|_| masked) {

@@ -58,14 +58,16 @@ fn drawn<'a>(curve: &'a Curve, mut crowns: [Option<Crown<'a>>; 2]) -> Tree<'a> {
     Tree::new(curve, crowns, BarkAges::default()).unwrap()
 }
 
-/// Covers what the leaves of a step do as they are drawn, then its flowers.
+/// Covers what the leaves of a step do as they are drawn, cut or whole, then
+/// its flowers.
 fn foliage(tree: &Tree, step: &Step, cover: &mut Cover) {
     let f = &step.foliage;
     let (points, on) = (points(&f.positions), f.coords.as_chunks().0);
     let flower = |t: &[u32; 3]| t[0] as usize >= f.flowers;
     let first = f.indices.as_chunks::<3>().0.partition_point(|t| !flower(t));
     let (leaves, flowers) = f.indices.split_at(3 * first);
-    let cut = tree.crowns[0].as_ref().and_then(|c| c.cut.as_ref());
+    let crown = tree.crowns[0].as_ref().filter(|c| cuts_steps(c.element));
+    let cut = crown.and_then(|c| c.cut.as_ref());
     cover.triangles(&points, leaves, cut.map(|cut| (cut, on)));
     cover.triangles(&points, flowers, None);
 }
@@ -239,9 +241,20 @@ fn every_step_keeps_the_height_the_outline_and_the_cover() {
 #[test]
 fn the_steps_of_cut_leaves_cover_what_those_leaves_do() {
     use Preset::*;
-    for preset in [JapaneseMaple, OregonWhiteOak, WeepingWillow] {
+    // The last oak's leaves spill 4 % past their outline: its steps are solved
+    // by the outline and drawn whole, and cover 1 to 1.5 % too much for it.
+    for (preset, lobes) in [
+        (JapaneseMaple, None),
+        (OregonWhiteOak, None),
+        (WeepingWillow, None),
+        (OregonWhiteOak, Some(0.35)),
+    ] {
         // Few triangles are chance: the bar is for the mean of a fixed set.
-        let trees = [0, 1, 2].map(|seed| grown(&aged(preset, Some(40.0), seed)));
+        let trees = [0, 1, 2].map(|seed| {
+            let mut family = aged(preset, Some(40.0), seed);
+            family.element.lobe_depth = lobes.unwrap_or(family.element.lobe_depth);
+            grown(&family)
+        });
         let mut covers = Vec::new();
         for g in &trees {
             assert!(Cut::of(&g.leaves.as_ref().unwrap().0).is_some());
@@ -253,7 +266,7 @@ fn the_steps_of_cut_leaves_cover_what_those_leaves_do() {
         for step in covers.chunk_by(|a, b| a.0 == b.0) {
             let mean = |k: usize| step.iter().map(|s| s.1[k]).sum::<f64>() / step.len() as f64;
             let [sides, above] = [0, 1].map(mean);
-            let name = format!("{preset:?}, {:.2} m", step[0].0);
+            let name = format!("{preset:?} {lobes:?}, {:.2} m", step[0].0);
             println!("{name}: {sides:.3} from the sides, {above:.3} from above");
             assert!((sides - 1.0).abs() < 0.03, "{name}: {sides} from the sides");
             // Only the far steps are fitted to what the sky sees of them: a

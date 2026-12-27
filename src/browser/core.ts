@@ -322,7 +322,7 @@ export class TreeEngine {
     this.check(e.build());
     const transfer = performance.now();
     type Range = [first: number, end: number, error: number];
-    const { steps, stepsCut, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { stepsCut: boolean; steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
+    const { steps, stepsCut, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { stepsCut?: boolean; steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
     const diagnostics: Diagnostics = rest;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
@@ -343,7 +343,7 @@ export class TreeEngine {
       if (result.organ) result.organ.limbIds = u32(32);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
-    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s)), mask: stepsCut ? this.mask() : null, ...(twigs && { twigs: { ...this.step(steps.length, twigs), under: twigs.under } }) };
+    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s)), mask: stepsCut === false ? null : this.mask(), ...(twigs && { twigs: { ...this.step(steps.length, twigs), under: twigs.under } }) };
     if (outputs.structure) result.structure = { values: f64(6), topology: u32(7), roots: { stations: f64(38), ends: u32(39) } };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),
