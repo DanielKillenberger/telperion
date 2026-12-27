@@ -9,7 +9,7 @@ use telperion_core::Family;
 
 use super::aims::{read, Aim};
 use super::alike::{likest, APART};
-use super::free::{absent, measured, sized, texture, whole, whole_blades, LENGTH};
+use super::free::{absent, bladed, measured, sized, texture, whole_blades, LENGTH};
 use super::room::Room;
 use super::sweep::{grown, mean, nodes, shapes, Known, Row};
 use crate::measure::Flat;
@@ -123,7 +123,7 @@ pub fn solve(
     let (mut first, mut each) = grow(family)?;
     // A blade is made as long as asked before all else, and no other measure
     // may trade that away.
-    let blade = aims.iter().find(|a| a.name == LEAF && whole(family));
+    let blade = aims.iter().find(|a| a.name == LEAF && bladed(family));
     let is = blade.and_then(|_| read(&mean(&first), LEAF));
     let sized = blade.zip(is).and_then(|(aim, is)| {
         let off = !(aim.low..=aim.high).contains(&is) && is > 0.0;

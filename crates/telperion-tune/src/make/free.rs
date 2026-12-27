@@ -39,18 +39,20 @@ pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
 pub const LENGTH: &str = "/element/length";
 pub const WIDTH: &str = "/element/width";
 
-/// Whether a measure may move the row: growth and form, a blade's length, and
-/// the fronds of a palm, for they are its crown. A leaf's shape, bark, twigs
+/// Whether a measure may move the row: growth and form, the length of a blade
+/// that is a whole leaf, and the fronds of a palm, for they are its crown. A leaf's shape, bark, twigs
 /// and roots are seen, not measured.
 pub fn measured(path: &str, family: &Family) -> bool {
     let fronds = family.canopy.rosette_fronds > 0.0;
-    path.starts_with("/traits/form/") || path == LENGTH || (fronds && path.starts_with("/canopy/"))
+    let alone = family.canopy.leaflet_count <= 1.0;
+    path.starts_with("/traits/form/")
+        || (path == LENGTH && (alone || fronds))
+        || (fronds && path.starts_with("/canopy/"))
 }
 
-/// Whether a blade's length is what the tree's leaves measure: of a leaf of
-/// several blades it is only a part.
-pub fn whole(family: &Family) -> bool {
-    family.canopy.leaflet_count <= 1.0 && family.canopy.rosette_fronds <= 0.0
+/// Whether a target's leaf length is a blade's: a frond's is the whole frond's.
+pub fn bladed(family: &Family) -> bool {
+    family.canopy.rosette_fronds <= 0.0
 }
 
 /// `family` with its blades scaled by `by`.
@@ -120,6 +122,9 @@ mod tests {
         assert!((width(0.002) - 0.001).abs() < 1e-6);
 
         assert!(!measured("/canopy/size", &tree) && !measured("/material/ridgeScale", &tree));
+        assert!(measured(LENGTH, &tree));
+        tree.canopy.leaflet_count = 9.0;
+        assert!(!measured(LENGTH, &tree));
         tree.canopy.rosette_fronds = 20.0;
         assert!(measured("/canopy/size", &tree) && !measured("/element/tipSharpness", &tree));
     }

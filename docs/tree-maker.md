@@ -64,8 +64,10 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
   limb angles: half of what leaves its trunk hangs too.
 - **A blade's length** is set before all else and no other measure may move it.
-- **Compound leaves.** `leaflets` sets count, axis and fan together at `start`,
-  since a count without an axis draws one blade.
+- **Compound leaves.** `leaflets` sets count, axis, a leaflet's length, fan and
+  second division together at `start`: a count without an axis draws one blade,
+  and a leaflet as long as another tree's leaf reads as one. No measure moves
+  its length after.
 - **Two seeds, two trees.** `seeds_apart` is held above 0.03 like any other aim.
 - **The solver.** It first grows one tree towards each other start, unless the
   tree is heavy, and begins from the best. It knows from a sweep what each parameter does to each start,

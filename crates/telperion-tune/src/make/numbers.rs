@@ -103,13 +103,20 @@ pub fn broad(family: &mut Family, breadth: f64) {
 }
 
 /// `family` with compound leaves as `told` off a photograph: how many leaflets,
-/// whether they leave one point as a hand's fingers, and how long the stalk
-/// and axis are that bear them, without which a leaf stays one blade.
+/// how long each is, whether they leave one point as a hand's fingers or are
+/// divided again, and how long the stalk and axis are that bear them, without
+/// which a leaf stays one blade.
 pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
     let number = |name: &str| told[name].as_f64().filter(|v| *v > 0.0);
-    let (Some(count), Some(axis)) = (number("count"), number("axis_m")) else {
-        return Err(Stop::Usage("leaflets wants count and axis_m".into()));
+    let all = number("count").zip(number("axis_m").zip(number("long_m")));
+    let Some((count, (axis, long))) = all else {
+        return Err(Stop::Usage(
+            "leaflets wants count, axis_m and long_m".into(),
+        ));
     };
+    let blade = &mut family.element;
+    blade.width *= long / blade.length;
+    blade.length = long;
     let hand = told["hand"] == true;
     let leaf = &mut family.canopy;
     if leaf.leaflet_count < 2.0 {
@@ -124,6 +131,7 @@ pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
     }
     leaf.leaflet_fan_arc = (FINGER * count).min(ROUND);
     leaf.terminal_leaflet = count.round() % 2.0;
+    leaf.pinna_continuation = if told["twice"] == true { DIVIDED } else { 0.0 };
     Ok(())
 }
 
@@ -131,6 +139,8 @@ pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
 /// lowest are smaller, where the leaf before had none; the degrees one finger
 /// of a hand takes, and the most all do.
 const LEANING: f64 = 60.0;
+/// How far a side axis of a leaf divided twice is divided.
+const DIVIDED: f64 = 0.95;
 /// How far the foot of a finger is drawn in at least.
 const WEDGE: f64 = 1.5;
 const NARROWING: f64 = 0.2;
@@ -254,7 +264,7 @@ mod tests {
     #[test]
     fn a_compound_leaf_is_made_whole_and_a_count_without_an_axis_is_refused() {
         let mut oak = telperion_core::params::by_identity("oregon-white-oak").unwrap();
-        let hand = json!({"count": 5, "axis_m": 0.12, "hand": true});
+        let hand = json!({"count": 5, "axis_m": 0.12, "long_m": 0.09, "hand": true});
         compound(&mut oak, &hand).ok().unwrap();
         let leaf = &oak.canopy;
         assert_eq!((leaf.leaflet_count, leaf.rachis_length), (5.0, 0.12));
@@ -263,7 +273,11 @@ mod tests {
             (1.0, 180.0)
         );
         assert!(oak.validate().is_ok());
-        assert!(compound(&mut oak, &json!({"count": 5})).is_err());
+        assert_eq!((oak.element.length, leaf.pinna_continuation), (0.09, 0.0));
+        let twice = json!({"count": 16, "axis_m": 0.1, "long_m": 0.03, "twice": true});
+        compound(&mut oak, &twice).ok().unwrap();
+        assert!(oak.canopy.pinna_continuation > 0.9 && oak.validate().is_ok());
+        assert!(compound(&mut oak, &json!({"count": 5, "axis_m": 0.1})).is_err());
     }
 
     #[test]
