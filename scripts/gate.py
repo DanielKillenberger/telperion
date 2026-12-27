@@ -66,6 +66,8 @@ DRAWN = {
 SIDE_BY_SIDE = 2
 # A part's exit code when the card no longer answered after it, passed or not.
 CARD_GONE = 75
+# How nextest ends when a build failed and when a test did.
+BUILD_FAILED, TEST_FAILED = 101, 100
 
 RECEIPTS = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"),
                         "telperion-gate", "receipts")
@@ -234,12 +236,38 @@ def processor_seconds(path: str) -> float:
     return sum(int(m) * 60 + float(s) for m, s in found)
 
 
+def said_while_running(command: list[str], env: dict[str, str]) -> tuple[int, str]:
+    """How a command ended and what it said, passed on line by line."""
+    lines = []
+    with subprocess.Popen(command, cwd=ROOT, env=env, text=True, errors="replace",
+                          stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as run:
+        for line in run.stdout:
+            sys.stdout.write(line)
+            lines.append(line)
+    return run.returncode, "".join(lines)
+
+
+def failed_build(said: str) -> str:
+    """The build that failed, by its crate and target; shows the compiler's first error."""
+    said = re.sub(r"\x1b\[[\d;]*m", "", said)
+    first = re.search(r"^error(\[\w+\])?: .+(\n.+)*", said, re.MULTILINE)
+    if first:
+        print(f"gate: the build failed, first with:\n{first[0]}")
+    named = re.findall(r"could not compile `([^`]+)`( \([^)]*\))?", said)
+    named += re.findall(r"custom build command for `([^`\s]+)[^`]*`()", said)
+    return "the build of " + (", ".join(dict.fromkeys(map("".join, named))) or "the workspace")
+
+
 def draw(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]]) -> list[str]:
     """Runs the parts, with their receipts in `kept`; what failed."""
     env = drawing_env()
     ask = nextest("run", "--run-ignored", "only", "-E", "test(=headless::a_graphics_card_answers)")
-    if subprocess.run(ask, cwd=ROOT, env=env).returncode:
-        return ["the graphics card, which did not answer"]
+    code, said = said_while_running(ask, env)
+    if code == BUILD_FAILED:
+        return [failed_build(said)]
+    if code:
+        return ["the graphics card, which did not answer" if code == TEST_FAILED
+                else f"nextest, which ended with {code} before the card was asked"]
     failed, gone = [], []
 
     def run_part(part: str) -> None:
@@ -250,14 +278,18 @@ def draw(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]]) -> 
             os.remove(report)
         run = nextest("run", *DRAWN[part][1], "--no-fail-fast", "--tool-config-file", f"gate:{reports_to(part)}")
         both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(times)}; "
-                f"{shlex.join(ask)} || exit {CARD_GONE}; exit $code")
+                f"[ $code = {BUILD_FAILED} ] && exit $code; "
+                f"{shlex.join(ask)}; card=$?; [ $card = {TEST_FAILED} ] && exit {CARD_GONE}; "
+                f"[ $card = 0 ] || exit $card; exit $code")
         ended = subprocess.run(["sh", "-c", both], cwd=ROOT, env=env, text=True, errors="replace",
                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        sys.stdout.write(ended.stdout)
         if ended.returncode == CARD_GONE:
             gone.append("the graphics card, which stopped answering")
+        elif ended.returncode == BUILD_FAILED:
+            gone.append(failed_build(ended.stdout))
         elif ended.returncode:
             failed.append(part)
-        sys.stdout.write(ended.stdout)
         # A pass counts for nothing once the card went, though it answered this part
         # again: its tests may have skipped meanwhile.
         if not ended.returncode and not gone:

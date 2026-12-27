@@ -12,7 +12,7 @@ use telperion_core::{
 
 use crate::{
     device::{RenderError, Result},
-    forest::wire::{decode_tree_mesh, encode_tree_mesh},
+    forest::wire::{decode_tree_mesh, stream_tree_mesh, tree_mesh_bytes, Take},
     mass,
     material_atlas::Anatomy,
     submit::crown_of,
@@ -127,27 +127,13 @@ fn write_len(out: &mut Vec<u8>, n: usize) -> Result<()> {
     Ok(())
 }
 
-fn write_opt_f32s(out: &mut Vec<u8>, data: Option<&[f32]>) -> Result<()> {
-    match data {
-        None => out.push(0),
-        Some(slice) => {
-            out.push(1);
-            write_len(out, slice.len())?;
-            out.extend_from_slice(bytemuck::cast_slice(slice));
-        }
+fn write_opt<T: bytemuck::NoUninit>(take: &mut Take<'_>, data: Option<&[T]>) -> Result<()> {
+    let mut head = vec![u8::from(data.is_some())];
+    if let Some(items) = data {
+        write_len(&mut head, items.len())?;
     }
-    Ok(())
-}
-
-fn write_opt_u32s(out: &mut Vec<u8>, data: Option<&[u32]>) -> Result<()> {
-    match data {
-        None => out.push(0),
-        Some(slice) => {
-            out.push(1);
-            write_len(out, slice.len())?;
-            out.extend_from_slice(bytemuck::cast_slice(slice));
-        }
-    }
+    take(&head);
+    data.map(|items| take(bytemuck::cast_slice(items)));
     Ok(())
 }
 
@@ -407,54 +393,92 @@ fn read_opt_limbs(r: &mut Reader<'_>, expected_len: usize) -> Result<Option<Vec<
     }
 }
 
-/// Encodes a grown `TreeMesh` plus off-thread precomputed mass grids and
-/// (when `include_wind_maps` is true) wind leaf-to-limb maps.
+/// A grown `TreeMesh` as a packet, with its mass grids and (when
+/// `include_wind_maps` is true) wind leaf-to-limb maps worked out. The tree's
+/// own bytes are made as they are taken: beside a large tree there is no room
+/// for them.
+pub(crate) struct Packer<'m> {
+    mesh: &'m TreeMesh,
+    mesh_bytes: usize,
+    colouring: f64,
+    masses: [Option<Vec<f32>>; 2],
+    limbs: [Option<Vec<u32>>; 2],
+}
+
+impl<'m> Packer<'m> {
+    pub(crate) fn new(mesh: &'m TreeMesh, colouring: f64, include_wind_maps: bool) -> Result<Self> {
+        if !colouring.is_finite() || !(-1.0..=1.0).contains(&colouring) {
+            return Err(RenderError::InvalidInput(
+                "studio packet colouring must be finite in -1..=1".into(),
+            ));
+        }
+        let masses = [Some(&mesh.foliage), mesh.organ.as_ref()].map(|crown| {
+            crown
+                .filter(|f| !f.instances.is_empty() && !f.element.levels.is_empty())
+                .map(|f| mass::grid(&f.instances, crown_of(f)))
+        });
+        let limbs = if include_wind_maps {
+            let mut solver = WindSolver::waking();
+            solver.set_tree(
+                &mesh.curve,
+                mesh.motion,
+                mesh.bounds,
+                Some(&mesh.foliage.instances),
+                mesh.organ.as_ref().map(|o| &o.instances),
+            );
+            solver.take_lazy_maps().into()
+        } else {
+            [None, None]
+        };
+        Ok(Self {
+            mesh,
+            mesh_bytes: tree_mesh_bytes(mesh)?,
+            colouring,
+            masses,
+            limbs,
+        })
+    }
+
+    /// How many bytes `write` hands out.
+    pub(crate) fn bytes(&self) -> usize {
+        let masses = self.masses.iter().flatten().map(Vec::len);
+        let limbs = self.limbs.iter().flatten().map(Vec::len);
+        let arrays: usize = masses.chain(limbs).map(|n| 4 + 4 * n).sum();
+        20 + self.mesh_bytes + 4 + arrays
+    }
+
+    /// Hands the packet to `take`, the tree in pieces.
+    pub(crate) fn write(&self, take: &mut Take<'_>) -> Result<()> {
+        let mut head = STUDIO_MAGIC.to_vec();
+        write_u32(&mut head, STUDIO_VERSION);
+        write_f64(&mut head, self.colouring);
+        write_len(&mut head, self.mesh_bytes)?;
+        take(&head);
+        stream_tree_mesh(self.mesh, take)?;
+        for grid in &self.masses {
+            write_opt(take, grid.as_deref())?;
+        }
+        for map in &self.limbs {
+            write_opt(take, map.as_deref())?;
+        }
+        Ok(())
+    }
+}
+
+/// The whole packet in this memory, for a test to read.
+#[cfg(test)]
 pub(crate) fn encode_studio_packet(
     mesh: &TreeMesh,
     colouring: f64,
     include_wind_maps: bool,
 ) -> Result<Vec<u8>> {
-    if !colouring.is_finite() || !(-1.0..=1.0).contains(&colouring) {
-        return Err(RenderError::InvalidInput(
-            "studio packet colouring must be finite in -1..=1".into(),
-        ));
-    }
-    let mesh_bytes = encode_tree_mesh(mesh)?;
-    let foliage_masses = (!mesh.foliage.instances.is_empty()
-        && !mesh.foliage.element.levels.is_empty())
-    .then(|| mass::grid(&mesh.foliage.instances, crown_of(&mesh.foliage)));
-    let organ_masses = mesh.organ.as_ref().and_then(|o| {
-        (!o.instances.is_empty() && !o.element.levels.is_empty())
-            .then(|| mass::grid(&o.instances, crown_of(o)))
-    });
-    let (foliage_limbs, organ_limbs) = if include_wind_maps {
-        let mut solver = WindSolver::waking();
-        solver.set_tree(
-            &mesh.curve,
-            mesh.motion,
-            mesh.bounds,
-            Some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
-        );
-        solver.take_lazy_maps()
-    } else {
-        (None, None)
-    };
-
-    let extra = foliage_masses.as_ref().map_or(0, |v| v.len() * 4)
-        + organ_masses.as_ref().map_or(0, |v| v.len() * 4)
-        + foliage_limbs.as_ref().map_or(0, |v| v.len() * 4)
-        + organ_limbs.as_ref().map_or(0, |v| v.len() * 4);
-    let mut out = Vec::with_capacity(32 + mesh_bytes.len() + extra);
-    out.extend_from_slice(STUDIO_MAGIC);
-    write_u32(&mut out, STUDIO_VERSION);
-    write_f64(&mut out, colouring);
-    write_len(&mut out, mesh_bytes.len())?;
-    out.extend_from_slice(&mesh_bytes);
-    write_opt_f32s(&mut out, foliage_masses.as_deref())?;
-    write_opt_f32s(&mut out, organ_masses.as_deref())?;
-    write_opt_u32s(&mut out, foliage_limbs.as_deref())?;
-    write_opt_u32s(&mut out, organ_limbs.as_deref())?;
+    let packer = Packer::new(mesh, colouring, include_wind_maps)?;
+    let mut out = Vec::new();
+    packer.write(&mut |piece| {
+        assert!(piece.len() <= crate::forest::wire::PIECE || out.len() >= packer.mesh_bytes);
+        out.extend_from_slice(piece);
+    })?;
+    assert_eq!(out.len(), packer.bytes());
     Ok(out)
 }
 

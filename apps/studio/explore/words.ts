@@ -13,5 +13,5 @@ export function words(view: View): [title: string, says: string] {
       : "Small steps away from it, in many directions. Open one to go on from there."];
   }
   return view.mood ? [view.mood.title, "Each one grown from its own point. Open one to go on from there."]
-    : ["Trees waiting to be found", "Each one grew from its own point in an endless space of trees. Open one, then go on from it in any direction."];
+    : ["Find your tree", "Choose a tree to shape it, grow it or find others like it."];
 }

@@ -58,7 +58,7 @@ const BROWSER = [
   'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
   // Cargo and npm read the manifest of every member of their workspaces.
   ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
-  ...['field-probe', 'gift', 'grove', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
+  ...['field-probe', 'gift', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
 ];
 
 export const SUITES = {

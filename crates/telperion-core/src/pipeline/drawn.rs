@@ -53,6 +53,7 @@ pub(super) fn outputs(
             let wood = |r: &(_, _, _)| self::wood(tree, surface, request, &r.0);
             let wood = request.wood.then(|| shared().and_then(wood)).transpose()?;
             let curve = alone.then(|| {
+                let start = (request.clock)();
                 tag::at(tag::CURVE);
                 let floors = [request.detail.min_wood_radius, request.clustered];
                 surface::traced_with_extra(
@@ -64,7 +65,7 @@ pub(super) fn outputs(
                     floors,
                     request.curve_tables,
                 )
-                .map(|t| (t.curve, t.node_to_run))
+                .map(|t| ((t.curve, t.node_to_run), (request.clock)() - start))
             });
             Ok((wood, curve.transpose()?))
         },
@@ -111,15 +112,17 @@ pub(super) fn outputs(
     );
     // The wood's error answers first, as it did run in turn.
     let (wood, alone) = wood?;
+    let (alone, alone_ms) = alone.unzip();
     let (prepared, (leaves, field)) = planned?;
     let (mut leaves, field) = (leaves?, field?);
     let rings = rings.into_inner().transpose()?;
     let mut stages = Stages {
         plan_ms: prepared.ms,
+        curve_ms: alone_ms.unwrap_or(0.0),
         ..Stages::default()
     };
-    if let Some((_, _, ms)) = rings {
-        stages.rings_ms = ms;
+    if let Some((_, _, [curve, own])) = rings {
+        [stages.curve_ms, stages.rings_ms] = [curve + stages.curve_ms, own];
     }
     if let Some((_, ms)) = wood {
         stages.wood_ms = ms;
@@ -313,17 +316,18 @@ fn wood_surface_params(
     (out, out_extra)
 }
 
-/// Stage 3's rings and their time: with their coords where the wood is
-/// drawn, and their contacts where leaves are seated on them. A wood drawn
-/// beside its curve is traced once and drawn from the curve, which comes
-/// back with the rings.
+/// Stage 3's rings and the time of the curve and of them: with their coords
+/// where the wood is drawn, and their contacts where leaves are seated on
+/// them. A wood drawn beside its curve is traced once and drawn from the
+/// curve, which comes back with the rings.
 pub(super) fn rings(
     tree: &Tree,
     input: &SurfaceInput,
     request: Request,
     seats: bool,
-) -> Result<(Rings, Option<(Curve, Vec<u32>)>, f64)> {
+) -> Result<(Rings, Option<(Curve, Vec<u32>)>, [f64; 2])> {
     let start = (request.clock)();
+    let mut traced_at = start;
     tag::at(tag::RINGS);
     let (height, params, extra) = (input.height, &input.params, input.extra);
     let (wood_params, wood_extra) = wood_surface_params(input, request);
@@ -334,6 +338,7 @@ pub(super) fn rings(
         let floors = [0.0; 2];
         let traced =
             surface::traced_with_extra(tree, height, params, extra, motion, floors, tables)?;
+        traced_at = (request.clock)();
         let rings =
             surface::drawn_from_with_extra(&traced, tree, height, &wood_params, wood_extra, seats)?;
         (rings, Some((traced.curve, traced.node_to_run)))
@@ -353,7 +358,8 @@ pub(super) fn rings(
             None,
         )
     };
-    Ok((rings, curve, (request.clock)() - start))
+    let ms = [traced_at - start, (request.clock)() - traced_at];
+    Ok((rings, curve, ms))
 }
 
 /// The wood's mesh step around its rings, and its time.

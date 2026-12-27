@@ -8,7 +8,7 @@ import { defineConfig, type Plugin } from "vite";
 import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
-const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html", "apps/use/use.html", "apps/about/about.html"];
+const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/gift/gift.html", "apps/use/use.html", "apps/about/about.html"];
 const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
 
 /** The release and the commit of this build, for a report of a tree. */
@@ -20,14 +20,17 @@ const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
 /** A gift's one-time page: hidden, linked from nowhere (`apps/gift`). */
 const GIFT_ROUTE = /^\/gift\/[A-Za-z0-9_-]+$/;
 
+function moved(url: URL, res: import("node:http").ServerResponse) {
+  if (!/^\/grove(?:\.html)?\/?$/.test(url.pathname)) return false;
+  res.writeHead(301, { Location: "/landscape" + url.search }).end();
+  return true;
+}
+
 function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): string | null {
   const clean = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
   if (clean === "/" || clean === "/index.html") {
     if (built) return "/index.html";
     return probeOnly ? "/" + probe : "/apps/studio/index.html";
-  }
-  if (clean === "/grove" || clean === "/grove.html") {
-    return built ? "/grove.html" : "/apps/grove/grove.html";
   }
   if (clean === "/landscape" || clean === "/landscape.html") {
     return built ? "/landscape.html" : "/apps/landscape/landscape.html";
@@ -59,6 +62,7 @@ function rootPages(probeOnly: boolean): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url!, "http://localhost");
+        if (moved(url, res)) return;
         // The hosted site's list of planted gifts: none stand in a local valley.
         if (url.pathname === "/api/landscape/gifts") {
           res.setHeader("Content-Type", "application/json");
@@ -75,8 +79,9 @@ function rootPages(probeOnly: boolean): Plugin {
       });
     },
     configurePreviewServer(server) {
-      server.middlewares.use((req, _, next) => {
+      server.middlewares.use((req, res, next) => {
         const url = new URL(req.url!, "http://localhost");
+        if (moved(url, res)) return;
         const rewritten = rewriteSitePath(url.pathname, probeOnly, true);
         if (rewritten) req.url = rewritten + url.search;
         next();
@@ -87,6 +92,12 @@ function rootPages(probeOnly: boolean): Plugin {
         const entry = bundle[file];
         delete bundle[file];
         entry.fileName = basename(file);
+        // Vite rewrites the module tag and drops blocking="render". Keep the
+        // old page visible until Studio or Landscape has mounted its first view.
+        if (entry.type === "asset" && typeof entry.source === "string"
+          && ["index.html", "landscape.html"].includes(entry.fileName)) {
+          entry.source = entry.source.replace('<script type="module"', '<script type="module" blocking="render"');
+        }
         bundle[entry.fileName] = entry;
       }
     },

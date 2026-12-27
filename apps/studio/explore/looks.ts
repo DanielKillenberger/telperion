@@ -59,7 +59,7 @@ export function petalArea(b: Family["bloom"], leaves: number): number {
 
 const leafColour = (m: Family["material"]): Triple => [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
 /** Whether a colour is red, copper or gold. */
-const warm = (at: Triple) => at[1] > -4 && chroma(at) > 15;
+const warm = (at: Triple) => at[1] > 0 && at[2] > 0 && chroma(at) > 18;
 export const warmLeaves = (family: Family) => warm(lab(leafColour(family.material)));
 
 /** What the eye takes in of a grown tree, and with the `known` trees how unlike them it is. */
@@ -122,7 +122,7 @@ export function lead(trees: readonly Glance[], given: readonly number[]): number
   return trees.reduce((best, at, i) => given.includes(i) || best >= 0 && score(at) <= score(trees[best]) ? best : i, -1);
 }
 
-export interface Landmark { id: string; name: string; shape: number[] }
+export interface Landmark { id: string; name: string; shape: number[]; moods?: string[] }
 
 /** The known tree whose shape is nearest, each number against how far the
  *  known trees spread in it. */
