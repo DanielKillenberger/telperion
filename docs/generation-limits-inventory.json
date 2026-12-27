@@ -8271,7 +8271,7 @@
     "path": "crates/telperion-core/src/pipeline/surface/curve/face/mesh.rs",
     "site": "while * left > 0 {",
     "classification": "algorithm",
-    "reason": "Stops for now once the caller's piece of work is done; the next call goes on from there, to the same mesh. A drawing resolution, never a limit on the tree."
+    "reason": "Stops for now once the caller's piece of work is done; the next call goes on from there, to the same mesh."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/face/mesh.rs",

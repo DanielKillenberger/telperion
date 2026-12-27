@@ -55,8 +55,6 @@ pub(crate) struct Cuts {
     /// The view asked for a mesh that is still being made: the next frame has
     /// more of it.
     pub making: bool,
-    /// Another mesh stands somewhere than when the sun's map was last drawn.
-    stale: bool,
 }
 
 /// A saw's plane, its limb, and where its tool's marks are laid out from.
@@ -178,11 +176,13 @@ impl Cut {
         levels.rev().find(|&level| !self.made(level))
     }
 
-    /// What there is nearest to `wanted`, the finer first.
-    fn there(&self, wanted: Level) -> Level {
+    /// What there is nearest to `wanted`, the finer first, while the faces'
+    /// `making`th meshes are being made: those all come at once.
+    fn there(&self, wanted: Level, making: Level) -> Level {
         let wanted = wanted?;
         let mut levels = (0..=wanted).rev().chain(wanted + 1..self.meshes.len());
-        levels.find(|&level| self.made(level))
+        let ready = |level| making.is_none_or(|making| level > making) || self.level == Some(level);
+        levels.find(|&level| self.made(level) && ready(level))
     }
 
     /// Goes on with the `level`th mesh while there is work `left`.
@@ -295,18 +295,18 @@ impl Cuts {
     }
 
     /// Goes on with the meshes `wanted` that are not there, those of the
-    /// coarsest level first; whether any is still to be made.
-    fn make(&mut self, gpu: &Gpu, wanted: &[Level]) -> bool {
+    /// coarsest level first; the level still to be made.
+    fn make(&mut self, gpu: &Gpu, wanted: &[Level]) -> Level {
         let mut left = if self.at_once { usize::MAX } else { WORK };
         loop {
             let missing = self.faces.iter().zip(wanted).enumerate();
             let next = missing.filter_map(|(k, (face, &wanted))| Some((k, face.next(wanted)?)));
             // The first of them.
             let Some((k, level)) = next.min_by_key(|&(_, level)| std::cmp::Reverse(level)) else {
-                return false;
+                return None;
             };
             if left == 0 {
-                return true;
+                return Some(level);
             }
             self.faces[k].make(gpu, level, &mut left);
         }
@@ -323,10 +323,11 @@ impl Cuts {
         let limit = gpu.device.limits().max_buffer_size;
         let faces = self.faces.iter();
         let wanted: Vec<_> = faces.map(|face| face.wanted(view, limit)).collect();
-        self.making = self.make(gpu, &wanted);
+        let making = self.make(gpu, &wanted);
+        self.making = making.is_some();
         let mut changed = false;
         for (face, wanted) in self.faces.iter_mut().zip(wanted) {
-            let level = face.there(wanted);
+            let level = face.there(wanted, making);
             if level == face.level {
                 continue;
             }
@@ -350,14 +351,7 @@ impl Cuts {
                     .write_buffer(clusters, 4 * word as u64, bytemuck::bytes_of(&limb));
             }
         }
-        self.stale |= changed;
         changed
-    }
-
-    /// Whether the sun's map shows meshes no longer there, asked once all are
-    /// made: a map for every one of them would cost more than they do.
-    pub(super) fn recast(&mut self) -> bool {
-        !self.making && std::mem::take(&mut self.stale)
     }
 
     /// The faces' own triangles, through whichever pipeline is set.

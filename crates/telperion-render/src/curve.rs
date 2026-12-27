@@ -479,7 +479,8 @@ impl CurveGpu {
         // nearest pixels a metre (host decision 23).
         let camera_view = viewer(camera, viewport);
         let blocks = [&self.sections, &self.clusters];
-        if self.cuts.fit(gpu, blocks, &camera_view) {
+        let faces = self.cuts.fit(gpu, blocks, &camera_view);
+        if faces {
             self.surfaced_camera = None;
         }
         let nearest = [
@@ -555,7 +556,7 @@ impl CurveGpu {
             planes: Some(wide(crate::select::frame::planes(&light.view_projection))),
         };
         self.views = Some([camera_view, sun_view]);
-        Some(remade || self.cuts.recast())
+        Some(remade || faces)
     }
 
     /// Writes surfacing config and clears totals before opening a shared compute

@@ -68,9 +68,19 @@ fn turns(line: &[f64]) -> usize {
 
 /// `family`'s tree sawn level at `height`, under a high sun.
 fn sawn(gpu: Gpu, family: &Family, height: f64, tool: &CutTool) -> (Renderer, TreeMesh) {
+    cut(gpu, family, ([0.0, height, 0.0], [0.0, -1.0, 0.0]), tool)
+}
+
+/// `family`'s tree without what lies behind the plane through a point.
+fn cut(
+    gpu: Gpu,
+    family: &Family,
+    plane: ([f64; 3], [f64; 3]),
+    tool: &CutTool,
+) -> (Renderer, TreeMesh) {
     let mut session = GrowthSession::begin(family.clone()).unwrap();
     session.grow_to(family.age).unwrap();
-    let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, height, 0.0], [0.0, -1.0, 0.0])]);
+    let saw = Solid::from_world([0.0; 3], 0.0, &[plane]);
     session.cut_with(&saw, tool).unwrap();
     let tree = session.drawn(family.age).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
@@ -230,6 +240,9 @@ fn a_sawn_fork_is_wood_from_limb_to_limb() {
     );
 }
 
+/// Small: how fine a face gets is asked here, not how it looks.
+const FRAME: (u32, u32) = (320, 320);
+
 /// A cut shows a coarse face in its first frame and a finer one some frames
 /// later, the one a still has at once; and every face's draws are counted.
 #[test]
@@ -237,14 +250,14 @@ fn a_face_gets_finer_from_frame_to_frame() {
     let Some(gpu) = common::gpu() else { return };
     let (mut renderer, end, _) = stump(gpu.clone(), &CutTool::BREAK);
     renderer.set_view(View::Bare);
-    let camera = above(&end, 0.5, 0.0);
-    let frame = Frame::new(&renderer, "cut", (SIDE, SIDE));
+    let camera = above(&end, 0.1, 0.0);
+    let frame = Frame::new(&renderer, "cut", FRAME);
     let mut seen = Vec::new();
     for _ in 0..200 {
-        let stats = renderer.draw(&camera, (SIDE, SIDE), frame.target());
+        let stats = renderer.draw(&camera, FRAME, frame.target());
         seen.push((stats.triangles, stats.draw_calls));
     }
-    let still = render(&mut renderer, &camera, SIDE, SIDE).unwrap();
+    let still = render(&mut renderer, &camera, FRAME.0, FRAME.1).unwrap();
     let wood = renderer.curve_report().unwrap();
     let whole = still.stats.triangles - wood.tube_triangles - wood.ribbon_triangles;
     let (first, last) = (seen[0], seen[seen.len() - 1]);
@@ -261,10 +274,40 @@ fn a_face_gets_finer_from_frame_to_frame() {
     uncut.set_family(&family);
     uncut.set_figure(false);
     uncut.set_view(View::Bare);
-    let plain = uncut.draw(&camera, (SIDE, SIDE), frame.target());
+    let plain = uncut.draw(&camera, FRAME, frame.target());
     assert_eq!(
         last.1,
         plain.draw_calls + 2,
         "one face, in depth and in colour"
+    );
+}
+
+/// However many faces a tree has, they get finer together: the sun's map is
+/// drawn again for every step, so a step for each face would be dear.
+#[test]
+fn many_faces_get_finer_together() {
+    let Some(gpu) = common::gpu() else { return };
+    let mut family = Preset::NorwaySpruce.parameters();
+    (family.age, family.skeleton.seed) = (24.0, 3);
+    let side = ([0.4, 0.0, 0.0], [-1.0, 0.0, 0.0]);
+    let (mut renderer, tree) = cut(gpu, &family, side, &CutTool::CHAINSAW);
+    renderer.set_view(View::Bare);
+    let faces = tree.curve.saws.iter().filter(|saw| saw.years > 0).count();
+    assert!(faces > 10, "{faces} faces");
+    let camera = Camera {
+        position: Vec3::new(0.55, 1.5, 0.0),
+        target: Vec3::new(0.4, 1.5, 0.0),
+        field_of_view: 60.0,
+        near: 0.01,
+        far: 50.0,
+    };
+    let frame = Frame::new(&renderer, "cut", FRAME);
+    let mut seen: Vec<u32> = (0..200)
+        .map(|_| renderer.draw(&camera, FRAME, frame.target()).triangles)
+        .collect();
+    seen.dedup();
+    assert!(
+        (2..6).contains(&seen.len()),
+        "{faces} faces, steps of {seen:?}"
     );
 }
