@@ -31,10 +31,11 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - Ordering the large trees is not worth building: every tree needs its neighbours' crowns of the year before, so the forest grows in step. A wave across the valley, one year a neighbour, would save 5 % at best and end later.
 - A pack holds clusters only for the wood its reader draws, and the crown no record for each leaf. The curve stays in full precision while it is traced, because the far crown reads it; the card's own form would change trees.
 - Letting the session go before the last drawing, and handing emptied buffers back in the page, were built, measured without a gain and dropped.
+- Standing trees are grown again for their near mesh as their size leaves room, the nearest first and always one, not twelve at once (host, 27 Dec 2026). "No fewer workers" holds for the forest's growth.
+- The large trees are not gathered in few workers: at most 5 % less for a tenth more time (RESULT.md, "What is left").
 
 Result so far: `.flow/evidence/a-growing-tree-needs-a-fraction-of-today-s-memory/RESULT.md`
 
 ## Open Questions
 
-- **How many near trees may be grown again at once** *(owner: host)*: up to twelve, each in its own worker, when the camera comes to them; that burst is what lifts the browser over 2 GB after the last tree. Fewer at once would cure it, against this spec's "no fewer workers" and with a longer wait for a near mesh.
 - **Whether a worker is replaced after its largest pack** *(owner: host)*: what is left of the highest moment is mostly workers' high marks (RESULT.md, "What is left").

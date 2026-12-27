@@ -82,6 +82,24 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 
 **Why the reading 2 s after the last tree is unsteady.** The camera keeps flying. Each near tree it comes to is grown again from its first year, in a worker of its own, up to twelve at once. Caught twice: 2,144 MiB at 6.3 s with twelve workers of 48 to 175 MiB, and 2,136 at 2 s with eleven or twelve of 85 to 192 (that run had the third cut in, see below). Another 200 to 500 MiB are buffers in the page's JavaScript. So the reading depends on what the camera meets in that moment. The browser is back at 407 to 508 once it rests. Cuts 5 and 6 make each such worker smaller; they do not cure this.
 
+**Now a standing tree is grown again only when it fits.** Its need is taken as 57 times its far pack; four species at five ages needed 27 to 57 times. Those being grown again share 750 MiB, what 1.5 GB leaves beside the page. One always runs, and each frame the most pressing goes first. A worker that still grows the forest takes them as before. Two runs each, 1,024 trees, the camera flying for a minute after the last tree:
+
+| | before | before | now | now |
+|---|---|---|---|---|
+| 2 s after the last tree, MiB | 1,022 | 842 | 1,183 | 946 |
+| highest in the minute, MiB | 2,404 | 2,367 | 1,331 | 1,243 |
+| most workers at once | 12 | 12 | 6 | 6 |
+| the nearest tree waits for its mesh, median, ms | 249 | 244 | 318 | 339 |
+| the same, nine in ten under | 838 | 745 | 972 | 1,017 |
+| the same, longest | 1,116 | 1,195 | 1,366 | 1,781 |
+| any tree in view, median, ms | 402 | 381 | 618 | 501 |
+| the same, nine in ten under | 1,357 | 1,285 | 3,534 | 3,018 |
+| left the view before its mesh came | 77 | 75 | 145 | 162 |
+| highest while planting, MiB | 3,192 | 3,243 | 3,170 | 3,241 |
+| last tree, s | 179 | 198 | 184 | 190 |
+
+The nearest tree's wait counts from the moment it leads the list. The trees behind it pay: where many come into view at once they show their far mesh up to about 4 s. With 600 MiB the minute stayed under 1,182, and nine in ten waited 3.7 s.
+
 ## R6: ordering the large trees
 
 669 of the 1,024 trees grow past 36 years. Each needs its neighbours' crowns of the year before, so all grow in step, and which worker has which tree changes nothing in the sum. Worked out from every tree's size in every year: a wave across the valley, one year later a neighbour, holds 1,033 to 1,091 MiB at its fullest against 1,087, and needs 72 to 84 rounds in place of 68. Not worth building.
@@ -93,7 +111,17 @@ Twelve workers hold about 90 MiB of growing trees each. On top comes the last pa
 - **The curve in the card's form: not built as proposed.** The far crown's cover, its limb map and the simplification read the curve in full precision, so the card's 32 bytes a point would change trees. Only the frames of thin runs could go without loss: about 24 MB for the spruce, through a public type used in about 50 files. Cut 6 is what came of it instead.
 - **Letting the tree go before tracing: not built.** The trace reads the tree. The small form, letting the growing session go before its last drawing, was built, measured and dropped: 160 MiB with and without it, and a pack with its near mesh rose from 192 to 220. The freed room lies between things that live on.
 - **Handing emptied buffers back at once in the page: built, measured, dropped.** JavaScript held 290 to 420 MiB with it (one run), 157 to 512 without (two).
-- **Fewer near trees grown again at once: a question for the host.** It is the direct cure for the unsteady reading: half as many at once should about halve the burst (estimated). A near mesh would wait longer when many are asked for together; how long was not measured. "No fewer workers as the cure" is this spec's boundary.
+- **The large trees in few workers: worked out, not built.** From the valley's own 1,024 trees, grown natively, with the room each one's packs need and the page's own times. All twelve workers are busy for about 200 of 208 s, three quarters of it packing, so a few workers can take only their share of the work.
+
+  | large trees in | workers hold, MiB | busiest worker |
+  |---|---|---|
+  | all twelve, as now | 2,120 | 1.00 |
+  | one | 2,006 | x1.10 |
+  | two | 2,037 | x1.00 |
+  | three | 2,042 | x1.10 |
+  | three | 1,704 | x3.0 |
+
+  No split within a tenth more time saves more than 5 %. The growing trees alone are 1,087 MiB wherever they stand, and the page about 450 beside its workers: with no room at all for packing that is 1.6 GB. Under 1.5 GB takes smaller trees in memory, not another place for them.
 - **Replacing a worker after its largest pack: not built. It would need**
   - a session that can be written out and read back exactly: segments, cohorts, strain, light, random state, and the traits of a creep that is still owed;
   - a test that a tree carried over grows on byte for byte;
