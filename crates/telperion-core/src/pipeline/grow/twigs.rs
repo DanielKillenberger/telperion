@@ -1450,9 +1450,9 @@ pub(super) fn append_carried_twigs(
                     len,
                     radius,
                     bearer_radius: b_info.r_par,
-                    collar: Some(collar * fade)
-                        .filter(|c| *c >= SLIVER_M)
-                        .unwrap_or(0.0),
+                    // Never left out, or every joint after it would count
+                    // as another one.
+                    collar: (collar * fade).max(SLIVER_M),
                     pa: s.pa,
                     motion: ShootMotion {
                         phi0: unit_f64(key_mix(shoot_key, 29, 31, 37)) * std::f64::consts::TAU,
@@ -1528,7 +1528,7 @@ pub(super) fn append_carried_twigs(
         if direct > 0. {
             // Conversion emits contiguous wood chords, including extra
             // stations where a lateral joins the parent; a shoot too short to
-            // draw has none, and bears at the run's end.
+            // draw has none, and bears along the last piece of the run.
             let first = first_nodes[i].min(par_node);
             for node in first..=par_node {
                 leaf_spans.push(CarriedSpan {

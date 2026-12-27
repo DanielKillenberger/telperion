@@ -18,16 +18,14 @@ fn corner(positions: &[f32], index: u32) -> Result<Vec3> {
 /// Adds each triangle of `run` with area, in draw order, its float64 cross
 /// product of its float32 corners into its three vertices, and hands it to
 /// `keep`. `positions` and `normals` are the run's own, from its base.
-/// Returns the triangles dropped for a fault: not those whose corners all lie
-/// on the soil, where wood under it is set down (`build::clear`) and what
-/// stood on edge spans no area, nor those `thin` says are of wood too thin to
-/// span any.
+/// Returns the triangles dropped for what `fault` calls one, told their
+/// corners and whether all three lie on the soil.
 pub(super) fn accumulate(
     positions: &[f32],
     run: &Run,
     segments: u32,
     normals: &mut [f32],
-    mut thin: impl FnMut([u32; 3]) -> Result<bool>,
+    mut fault: impl FnMut([u32; 3], bool) -> Result<bool>,
     mut keep: impl FnMut([u32; 3]),
 ) -> Result<usize> {
     let mut dropped = 0;
@@ -43,7 +41,7 @@ pub(super) fn accumulate(
         }
         if normal.length_squared() == 0.0 {
             let on_soil = [a, b, c].iter().all(|p| p.y == 0.0);
-            dropped += usize::from(!on_soil && !thin(t)?);
+            dropped += usize::from(fault(t, on_soil)?);
             return Ok(());
         }
         for &index in &t {

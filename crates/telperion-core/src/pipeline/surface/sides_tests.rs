@@ -151,3 +151,64 @@ fn every_ring_of_a_run_has_its_widest_rings_sides_within_finest() {
     counts.sort_unstable();
     assert_eq!(counts, [3, 4, 5, 7, 7, 12, 16, 20, 20]);
 }
+
+/// The curve ranks the runs at the tree's own sides and the wood may be drawn
+/// with fewer, where a socket narrows and the ranking turns round. The mesh
+/// step asks the run that was drawn, not the one a second ranking puts there.
+#[test]
+fn a_capped_wood_asks_each_run_about_itself() {
+    use super::{drawn_from_with_extra, faces_with_extra, fluting::SurfaceExtra, rings::Sweep};
+    let mut nodes = vec![Node {
+        radius: 1.0,
+        start_radius: 1.0,
+        ..Node::root()
+    }];
+    let mut push = |parent: usize, at: Vec3, radius: f64, start_radius: f64| {
+        nodes.push(Node {
+            position: at,
+            parent: Some(parent as u32),
+            radius,
+            start_radius,
+            ..Node::root()
+        });
+        nodes.len() - 1
+    };
+    let fork = push(0, Vec3::Y * 4.0, 1.0, 1.0);
+    push(fork, Vec3::Y * 8.0, 1.0, 1.0);
+    push(fork, Vec3::new(4.0, 4.0, 0.0), 0.8, 0.8);
+    // The long one starts wider and thins, two of its rings in one place.
+    let mut last = fork;
+    for (out, start) in [
+        (4.0, 0.9),
+        (6.0, 0.1),
+        (8.0, 0.1),
+        (8.0 + 1e-9, 0.1),
+        (9.0, 0.1),
+    ] {
+        last = push(last, Vec3::new(-out, 4.0, 0.0), 0.1, start);
+    }
+    let tree = Tree {
+        nodes,
+        ..Tree::default()
+    };
+    let p = SurfaceParams {
+        fork_socket: 0.0,
+        ..plain()
+    };
+    let capped = SurfaceParams {
+        radial_segments: 4,
+        ..p
+    };
+    let extra = SurfaceExtra::default();
+    let sweep = Sweep {
+        drawn: true,
+        edges: false,
+        distances: false,
+    };
+    let own = super::rings_with_extra(&tree, 24.0, &capped, extra, sweep).unwrap();
+    let traced = curve::traced_with_extra(&tree, 24.0, &p, extra, false, 0.0, false).unwrap();
+    let rings = drawn_from_with_extra(&traced, &tree, 24.0, &capped, extra, false).unwrap();
+    assert_ne!(rings.order, own.order, "the cap turns the ranking round");
+    let faces = faces_with_extra(&rings, &tree, 24.0, &capped, extra).unwrap();
+    assert_eq!(rings.into_mesh(faces).dropped, 2 * 4);
+}

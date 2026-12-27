@@ -49,6 +49,7 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
         edges: Vec::new(),
         layout,
         runs: Vec::new(),
+        order: Vec::new(),
         segments,
         along: distance.iter().copied().fold(0.0, f64::max),
         workers: None,

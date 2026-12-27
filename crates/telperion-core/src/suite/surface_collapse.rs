@@ -198,6 +198,37 @@ fn a_tree_whose_shoots_thin_to_nothing_builds() {
     honest(&mesh);
 }
 
+/// A hundred kilometres out, wood of two millimetres falls onto its axis:
+/// a fault, whatever thin wood stands between.
+#[test]
+fn thick_wood_beside_thin_wood_still_counts() {
+    let far = Vec3::new(1e5, 0.0, 1e5);
+    let radii = [1.0, 1.0, 1e-3, 1e-5, 1e-3, 1e-5, 1e-3];
+    let rings: Vec<_> = (0..).map(|i| f64::from(i) * 4.0).zip(radii).collect();
+    // Each thick ring's edge of the strips beside it, and its cap.
+    assert_eq!(
+        build(&run(far, &rings), 24.0, &params()),
+        Err(Error::InvalidValue {
+            field: "surface triangles collapsed in float32",
+            value: (6 * SEGMENTS).to_string(),
+        })
+    );
+}
+
+/// Only wood that is set onto the soil may lie flat there: a trunk's foot is
+/// not, and its lost cap counts.
+#[test]
+fn a_trunk_that_loses_its_foot_on_the_soil_counts() {
+    let far = Vec3::new(1e5, 0.0, 1e5);
+    let mesh = build(
+        &run(far, &[(0.0, 1e-3), (4.0, 1.0), (8.0, 1.0)]),
+        24.0,
+        &params(),
+    );
+    // The cap, and the foot's own edge of the strip above it.
+    assert_eq!(mesh.unwrap().dropped, 2 * SEGMENTS);
+}
+
 /// Rings stacked a micrometre apart a hundred kilometres up: one float32
 /// position, so the strips between them sweep no area at all.
 fn stacked(rings: usize) -> Tree {

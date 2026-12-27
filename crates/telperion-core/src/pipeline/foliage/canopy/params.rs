@@ -474,7 +474,7 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 10, "leaf base pitch"),
             growth: Growth::Ignored,
             applies: "no leaf base",
-            note: "Clamped 15 degrees clear of the axis.",
+            note: "Held clear of the axis, by up to 15 degrees, as `leafBaseWidth` packs the bases.",
             blend: Blend::Degrees,
             dial: bounded("leaf_base_pitch", "degrees from the stem's axis a base points: 0 flat \
                 against the trunk, 90 square out", [5.0, 15.0]),
@@ -498,7 +498,7 @@ crate::catalogue::rows! {
         /// it the bark shows between them and above it they crowd into each
         /// other. At zero the base is the round peg the radius row sizes; as the
         /// width rises it turns into its cell by degree, and is all cell once
-        /// that is half as broad as the peg.
+        /// that is half as broad as the peg, at 1 at the latest.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_base_width: f64 = "leafBaseWidth" "share of the lattice cell"
             Bounds::closed(0.0, 2.0) => [Grow] {

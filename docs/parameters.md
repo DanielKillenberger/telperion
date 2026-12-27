@@ -626,7 +626,7 @@ Degrees from the stem's axis a base points: 0 flat against the trunk, 90 square 
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 10, as invalid input `leaf base pitch`
 - dormant: no leaf base
-- note: Clamped 15 degrees clear of the axis.
+- note: Held clear of the axis, by up to 15 degrees, as `leafBaseWidth` packs the bases.
 - blend: degrees along the shorter arc; tuning: `leaf_base_pitch` (degrees from the stem's axis a base points: 0 flat against the trunk, 90 square out), window its bounds (validated bound), steps 5 and 15
 
 ### `/canopy/leafBaseWeathering`
@@ -641,7 +641,7 @@ How far the lowest and oldest base is worn back against the newest, in both its 
 
 ### `/canopy/leafBaseWidth`
 
-How broad a retained base is across the trunk, as a share of the cell the crown's spiral gives it on the bark: at 1 every base meets its neighbours edge to edge whatever the count and the trunk's girth, below it the bark shows between them and above it they crowd into each other. At zero the base is the round peg the radius row sizes; as the width rises it turns into its cell by degree, and is all cell once that is half as broad as the peg.
+How broad a retained base is across the trunk, as a share of the cell the crown's spiral gives it on the bark: at 1 every base meets its neighbours edge to edge whatever the count and the trunk's girth, below it the bark shows between them and above it they crowd into each other. At zero the base is the round peg the radius row sizes; as the width rises it turns into its cell by degree, and is all cell once that is half as broad as the peg, at 1 at the latest.
 
 - real, share of the lattice cell, [0, 2], default 0
 - read by grow; removed growth path: not read

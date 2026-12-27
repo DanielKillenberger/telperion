@@ -38,6 +38,8 @@ pub(crate) struct Rings {
     /// first, ties in path order, each span before the mesh step drops any
     /// triangle.
     pub(super) runs: Vec<WoodRun>,
+    /// The path each run of the table was swept from, where drawn.
+    pub(super) order: Vec<u32>,
     /// The most sides a ring is cut with.
     pub(super) segments: usize,
     /// The longest distance along the wood, which coords are quantised over.
@@ -174,6 +176,7 @@ pub(super) fn rings_mode(
         edges,
         layout: Layout::default(),
         runs: Vec::new(),
+        order: Vec::new(),
         segments,
         along: 0.0,
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
@@ -341,10 +344,7 @@ pub(super) fn written(
             at.is_trunk(path_id),
             at.is_root(path_id),
             at.bearer(path_id).is_some(),
-            at.paths
-                .runs
-                .get(path_id)
-                .is_some_and(|path| at.tree.grounded_cane(at.paths.nodes[path.start + 1])),
+            at.is_grounded(path_id),
         );
         let mut v = 0;
         emit_run(
@@ -520,6 +520,17 @@ impl Swept<'_> {
 
     pub(super) fn is_trunk(&self, path_id: usize) -> bool {
         path_id < self.paths.runs.len() && self.paths.runs[path_id].trunk
+    }
+
+    /// Whether a path is a cane that stands on the ground by itself.
+    fn is_grounded(&self, path_id: usize) -> bool {
+        let path = self.paths.runs.get(path_id);
+        path.is_some_and(|p| self.tree.grounded_cane(self.paths.nodes[p.start + 1]))
+    }
+
+    /// Whether a path's wood below the ground is set onto it.
+    fn is_cleared(&self, path_id: usize) -> bool {
+        !self.is_trunk(path_id) && !self.is_root(path_id) && !self.is_grounded(path_id)
     }
 
     /// The most samples a run takes: one a node of the longest path (plus a buried
@@ -713,24 +724,32 @@ pub(super) fn table(ordered: Vec<(usize, f64)>, mut out: Rings) -> Result<Rings>
         first_index = first_index.checked_add(index_count).ok_or_else(too_many)?;
     }
     out.runs = runs;
+    out.order = reserved(ordered.len())?;
+    out.order.extend(ordered.iter().map(|o| o.0 as u32));
     Ok(out)
 }
 
 /// One run of the table, swept again for the rare triangle of no area and the
-/// rare vertex no triangle shades: the paths, distances and ranking once a build, then
+/// rare vertex no triangle shades: the paths and distances once a build, then
 /// only that run.
 pub(super) struct Resweep<'t> {
     tree: &'t Tree,
     height: f64,
     params: &'t SurfaceParams,
     extra: SurfaceExtra,
-    ranked: OnceLock<Result<Ranked>>,
+    along: OnceLock<Result<Along>>,
 }
-struct Ranked {
+struct Along {
     paths: paths::Paths,
     distance: Vec<f64>,
     rounds: angular::Rounds,
-    ordered: Vec<(usize, f64)>,
+}
+/// A run swept again: its samples, its frames, and whether its wood below the
+/// ground is set onto it.
+pub(super) struct Again {
+    pub(super) samples: Vec<Sample>,
+    pub(super) frame: Vec<(Vec3, Vec3)>,
+    pub(super) cleared: bool,
 }
 impl<'t> Resweep<'t> {
     pub(super) fn new(
@@ -744,43 +763,40 @@ impl<'t> Resweep<'t> {
             height: height.max(1e-6),
             params,
             extra,
-            ranked: OnceLock::new(),
+            along: OnceLock::new(),
         }
     }
 
-    fn at<'a>(&'a self, r: &'a Ranked) -> Swept<'a> {
-        Swept {
+    fn along(&self) -> Result<Along> {
+        Ok(Along {
+            paths: paths(self.tree)?,
+            distance: distances(self.tree)?,
+            rounds: angular::Rounds::new(segments_with_extra(self.params, self.extra))?,
+        })
+    }
+
+    /// The run swept from path `path_id` (`Rings::order`): the rings may have
+    /// been ranked at another number of sides than they are drawn with, so no
+    /// second ranking finds it.
+    pub(super) fn run(&self, path_id: usize) -> Result<Again> {
+        let along = self.along.get_or_init(|| self.along());
+        let along = along.as_ref().map_err(Clone::clone)?;
+        let at = Swept {
             tree: self.tree,
             height: self.height,
             params: self.params,
             extra: self.extra,
-            paths: &r.paths,
-            distance: &r.distance,
-            rounds: &r.rounds,
+            paths: &along.paths,
+            distance: &along.distance,
+            rounds: &along.rounds,
             collars: &[],
-        }
-    }
-
-    fn rank(&self) -> Result<Ranked> {
-        let mut r = Ranked {
-            paths: paths(self.tree)?,
-            distance: distances(self.tree)?,
-            rounds: angular::Rounds::new(segments_with_extra(self.params, self.extra))?,
-            ordered: Vec::new(),
         };
-        let at = self.at(&r);
-        let ordered = rank(at, &mut Scratch::new(at.longest()?)?)?;
-        r.ordered = ordered;
-        Ok(r)
-    }
-
-    /// The samples and frames of run `run` of the table.
-    pub(super) fn run(&self, run: usize) -> Result<(Vec<Sample>, Vec<(Vec3, Vec3)>)> {
-        let ranked = self.ranked.get_or_init(|| self.rank());
-        let ranked = ranked.as_ref().map_err(Clone::clone)?;
-        let at = self.at(ranked);
-        let mut scratch = Scratch::new(at.longest()?)?;
-        scratch.sweep(at, ranked.ordered[run].0);
-        Ok((scratch.samples, scratch.frame))
+        let mut scratch = Scratch::new(at.rings(path_id))?;
+        scratch.sweep(at, path_id);
+        Ok(Again {
+            samples: scratch.samples,
+            frame: scratch.frame,
+            cleared: at.is_cleared(path_id),
+        })
     }
 }

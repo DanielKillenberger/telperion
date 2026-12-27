@@ -153,10 +153,12 @@ fn apply_rosette_establishment(
             node.radius = widen(node.radius);
             node.start_radius = widen(node.start_radius);
             let mut p = established_position(node.position, foot, rise, years);
-            // The soil presses a year's wood to a sliver, never to nothing.
+            // The soil presses a year's wood to a sliver, never to nothing,
+            // and wood that rose stands no lower than what bears it.
             let bearer = tree.nodes[below].position;
-            let grown = node.position.distance(bearer - offsets[below]);
-            if p.distance(bearer) < SLIVER_M && grown >= SLIVER_M {
+            let grown = node.position - (bearer - offsets[below]);
+            let pressed = p.distance(bearer) < SLIVER_M && grown.length() >= SLIVER_M;
+            if pressed || (grown.y >= SLIVER_M && p.y < bearer.y + SLIVER_M) {
                 p.y = bearer.y + SLIVER_M;
             }
             offsets[i] = p - node.position;

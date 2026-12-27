@@ -27,11 +27,11 @@ The tree space ends only where the machine crashes or the thing is no tree (owne
 | Row | Where the short wood came from | Now |
 |---|---|---|
 | `leafletFanSpread`, `skirtLength`, `rachisLength` | a frond's axis has a node at every leaflet, gathered into one point or strung along a frond as good as gone | the axis skips stations closer than that and still ends at its last leaflet |
-| `leafBaseWidth` (and `leafBaseLength`, found beside it) | at any width above 0 the round peg jumped to a flat boot of that width | the outline turns from peg to boot by degree; a base without length or breadth is not hung |
+| `leafBaseWidth` (and `leafBaseLength`, found beside it) | at any width above 0 the round peg jumped to a flat boot of that width | the outline turns from peg to boot by degree, and is all boot at width 1 at the latest; a base without length or breadth is not hung |
 | `oppositeBranching` | the twin at a joint, and the last piece of a twig, as short as the row says | both are laid from a tenth of a millimetre on |
-| `frondEstablishment` (found by R4) | the soil presses the stem's years together, to micrometres | each year keeps a tenth of a millimetre |
+| `frondEstablishment` (found by R4) | the soil presses the stem's years together, to micrometres | each year keeps a tenth of a millimetre and stands above the one below |
 
-**A second cause, found by R4: wood in the soil.** Wood that dips below the soil is set onto it (fn-301). What stood on edge there has no area, such as the end cap of a shoot, and the mesh counted that as a fault: five shoots ending in the soil were enough to refuse a tree. Those triangles are still left out of the mesh, but no longer counted. The limit stays as it was for everything else.
+**A second cause, found by R4: wood in the soil.** Wood that dips below the soil is set onto it (fn-301). What stood on edge there has no area, such as the end cap of a shoot, and the mesh counted that as a fault: five shoots ending in the soil were enough to refuse a tree. Those triangles are still left out of the mesh, but no longer counted. The limit stays as it was for everything else, a trunk's foot on the soil included.
 
 **`caulineFrac` does not share the cause.** The shipped spruce has the same 5 to 8 short pieces at every value. A limb there starts almost on its bearer's own node, inside that wood. They do no harm and stay.
 
@@ -55,11 +55,13 @@ The tree space ends only where the machine crashes or the thing is no tree (owne
 
 The slowest tree took 170 s on one thread beside other work, the largest 2.5 GB; none stopped or crashed. More than half of the whole space's points (1,609) are trees of under 100 nodes, so that count says less about large trees than the second does.
 
-**Thickness on its way to nothing.** Twelve of the 3,000 leave out 1 to 33 triangles. In five of them these are root tips 0.026 to 0.045 mm thick, 47 to 93 m out, where a 32-bit place no longer holds their outline; in seven they are tips and twigs under 0.002 mm. Such wood stays (host, 27 Dec 2026). What it leaves out no longer counts towards the refusal where the wood is under 0.1 mm thick (`SLIVER_M`), so no number of thin tips refuses a tree. The host named a thousandth of a millimetre; that would have left out the five trees with the far root tips.
+**Thickness on its way to nothing.** Twelve of the 3,000 leave out 1 to 33 triangles. In five of them these are root tips 0.026 to 0.045 mm thick, 47 to 93 m out, where a 32-bit place no longer holds their outline; in seven they are tips and twigs under 0.002 mm. Such wood stays (host, 27 Dec 2026). What it leaves out no longer counts towards the refusal where the wood is under 0.1 mm thick (`SLIVER_M`), so no number of thin tips refuses a tree. A triangle is judged by the one ring that gives it its edge, so thick wood that collapses beside thin wood still counts (review, round 1). The host named a thousandth of a millimetre; that would have left out the five trees with the far root tips.
 
 **Shipped trees (R6),** own seed and seeds 1 to 6: eight of twelve are the same byte for byte. The Japanese maple loses 1 to 6 nodes a tree, each on a piece under 0.1 mm; the ordinary tree (seed 1) and Telperion (seed 3) lose one such node on one seed of seven. The foot of the date palm's stem and the leaf bases along its trunk (511 nodes) move by up to 0.022 mm, less with height. No leaf moves on the maple or the palm.
 
 **A boot between peg and lattice.** The date palm was drawn at widths 0, 0.05, 0.1, 0.3, 0.6 and 0.805. The peg gets smaller up to about 0.1 and grows into the boot from there. It never jumps, but it is not steadily larger. That is known and stays (host, 27 Dec 2026). A date palm of 5 years changes slightly; from 6 years on it is as before.
+
+**A peg is a boot seen from far behind.** A boot widens outward, since it is an angle round the stem's axis. A peg must not: on a thin stem it would grow many times as broad as it is. So its outline is centred 32 times its reach behind the stem, less the more it is packed, and widens by under 4 %. That needs no second shape and no change in the shaders. A peg also keeps every pitch, since the 15 degrees a boot is held clear of the axis come in by degree too (review, round 1).
 
 ## Open Questions
 
