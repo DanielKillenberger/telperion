@@ -239,7 +239,7 @@ Best start: ghost-gum.
 | 193 | Tasmanian blue gum | ghost-gum | straight and tall; long hanging sickle leaves, round blue ones on young shoots; bark hangs in ribbons | P T N |
 | 93 | Silver wattle | ghost-gum | fast, short-lived; twice-feathered silver leaves; yellow balls all over the crown | H |
 | 68 | Mopane | ghost-gum | rough dark furrowed bark, often many stems; paired butterfly leaflets that hang | B |
-| 49 | Silver banksia | ghost-gum | slow, short and gnarled; stiff narrow leaves white below; upright flower brushes on older wood | V |
+| 49 | Silver banksia | ghost-gum | very variable, from low shrub to tree: build the tree form of the photographs; slow, gnarled; stiff narrow leaves white below; upright flower brushes on older wood | V |
 
 ## 11 Buttresses, pillar roots and stilts
 
@@ -360,7 +360,7 @@ Best start: crape-myrtle.
 | 1 | Rosemary | crape-myrtle | stiff upright or creeping shoots; needle leaves rolled at the edge; small blue flowers in the leaf joints | V |
 | 2 | English lavender | crape-myrtle | short leafy shoots from old bare wood make a mound; flower stalks stand far above it | V |
 | 3 | Common sage | crape-myrtle | soft few-branched shoots from a woody foot; broad felted leaves; flower rings on stalks | V |
-| 4 | Common thyme | crape-myrtle | creeping and rising wire-thin stems; tiny leaves rolled at the edge | V |
+| 4 | Common thyme | crape-myrtle | many rising wire-thin stems from a woody foot make a low tight mound; tiny leaves rolled at the edge | V |
 | 5 | Scottish heather | crape-myrtle | shoots end in flowers and go on above; scale leaves in four rows; mat, old middle opens | nothing |
 | 32 | Gum rockrose | crape-myrtle | few upright sticky shoots, open; large flowers singly at the ends | U |
 | 51 | Big sagebrush | crape-myrtle | short twisted trunk that splits, bark in shreds; silver three-toothed leaves; flower stalks above | P V |
@@ -424,7 +424,7 @@ Best start: american-witch-hazel and common-hawthorn.
 | 27 | Japanese barberry | crape-myrtle | many thin arching ribbed stems; small leaves in tufts; one thorn at each joint | t K |
 | 28 | Winged burning bush | american-witch-hazel | layered level shoots with corky wings; paired leaves | nothing |
 | 35 | Wild privet | american-witch-hazel | many thin upright shoots, loose; small dark leaves; flower heads at the ends | nothing |
-| 37 | Rose of Sharon | american-witch-hazel | stiff steep stems, narrow vase; large flowers in the leaf joints of new shoots | U |
+| 37 | Rose of Sharon | american-witch-hazel | stiff steep stems, a vase that widens and grows bare below with age; large flowers in the leaf joints of new shoots | U |
 | 42 | Guelder rose | american-witch-hazel | steep stems arch outward; three-lobed paired leaves; flat heads with large sterile rim flowers | T |
 | 43 | Sea buckthorn | common-hawthorn | crooked, thorny, suckers; narrow silver leaves; berries packed along the wood | t W |
 | 44 | Highbush blueberry | american-witch-hazel | several upright canes renewed from the foot, twiggy; bells, then berries | nothing |

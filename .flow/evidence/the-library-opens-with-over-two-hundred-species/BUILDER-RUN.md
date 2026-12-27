@@ -22,7 +22,7 @@ Who does what:
 
 One heavy job at a time, at most 8 threads. `<n>` is the species' number, `<slug>` its folder of target sheets. Write down the time and the tokens at the start and after steps 5, 7 and 9.
 
-**1. Read the target.** `target.json`, then every photograph, once. In your own words write down what makes this plant recognisable, and what the sheet calls unknown. Read its line in `BATCHES.md`: the starting point, the causes that differ, and what the engine cannot do yet. An unknown line stays unknown: it gets no target, and it is not filled from memory.
+**1. Read the target.** `target.json`, then every photograph, once. In your own words write down what makes this plant recognisable, and what the sheet calls unknown. Read its line in `BATCHES.md`: the starting point, the causes that differ, and what the engine cannot do yet. An unknown line stays unknown: it gets no target, and it is not filled from memory. The list `disagree` under `numbers` names lengths that describe another plant than the photographs do, mostly a forest height beside a garden crown: do not fit both, take the share for the shape and the height for the size.
 
 **2. Lay out the run.** Make `.tune/species-<n>/run-1/packs/<n>/` and copy the species' folder there. `python3 -I scripts/tree-check/refs.py check <that folder>` must find every quote.
 
