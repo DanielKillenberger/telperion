@@ -159,7 +159,7 @@ For fibrous shrub bark, try `matureRadius` at 0.004 m, `plateCellScale` at 0.005
 
 `/traits/form/basitony` releases buds at the root collar and grows them on as further trunks, so a single seed grows a multi-stem clump such as hazel, river birch or a coppiced olive. Raise `/traits/form/basalStoolSpread` alongside basitony to let new canes take root across the crown. At 1 each cane bears its own weight at soil level. At 0 the existing clump keeps its shared trunk collar. `/traits/form/crownArrest` stops the leader near its release height and spreads the summit into radiating boughs, which gives the flat-topped crowns of baobab, umbrella acacia and stone pine.
 
-For low shrubs, `/traits/form/heightScale` accepts values down to 0.25 m. This controls hydraulic resistance, so a plant can grow past that height. Raise `basalBudRelease` to shorten the first shoot of the seedling and each renewal cane and encourage early side branches. Raise `basalDecumbency` to let those shoots start outward, then adjust `tropism` to guide them upward. Both new parameters default to zero.
+For low shrubs, `/traits/form/heightScale` accepts values down to 0.25 m. This controls hydraulic resistance, so a plant can grow past that height. Raise `basalBudRelease` to shorten the first shoot of each renewal cane and encourage early side branches. Raise `basalDecumbency` to let those shoots start outward, then adjust `tropism` to guide them upward. Both new parameters default to zero.
 
 On a branching tree with `/canopy/rosetteFronds`, raise `/canopy/branchRosette` from zero toward one to let vigorous branch tips bear crowns and dead-leaf skirts. Retained leaf bases follow the same tips even when living fronds are absent. The branches grow as before.
 

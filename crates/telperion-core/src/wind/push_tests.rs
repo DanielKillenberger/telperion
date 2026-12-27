@@ -336,9 +336,9 @@ fn a_stroke_bends_the_branches_of_the_oak() {
 #[test]
 fn a_stroke_bends_the_branches_of_the_birch() {
     // A birch's twigs give hardly more than its thinner boughs: of seeds 1 to
-    // 16 one tree has them the wrong way round, and one had before the trunk
-    // lost its hidden rules. At the mean of two, one pair in twenty still has.
-    a_stroke_bends_the_branches_it_crosses(Preset::SilverBirch, &[1, 2]);
+    // 16 three trees have them the wrong way round, from one before trees bent
+    // by their load, and at the mean of two one pair in nine.
+    a_stroke_bends_the_branches_it_crosses(Preset::SilverBirch, &[1, 2, 3, 4]);
 }
 
 /// What a cut leaves bends as wood does: a bough or a twig it ended turns from
@@ -354,9 +354,10 @@ fn what_a_cut_leaves_bends_and_stays_on() {
     for preset in [Preset::YoshinoCherry, Preset::OregonWhiteOak] {
         assert!(stiffest_stub(preset, 42) < 1.0);
     }
-    // On 1 of 24 spruces the median twig turns by 2.8 degrees and not by three.
+    // On 1 of 24 spruces the median twig turns by 2.4 degrees and not by three;
+    // it was 1, by 1.9, before trees bent by their load.
     let spruce = |seed| stiffest_stub(Preset::NorwaySpruce, seed);
-    over_seeds("a cut spruce's stubs", 6, UNDER_ONE, spruce).holds(5, 1.1);
+    over_seeds("a cut spruce's stubs", 6, UNDER_ONE, spruce).holds(5, 3.1);
 }
 
 /// How little the stubs of `preset`, cut, give way to the hand, 1 at the bar:

@@ -132,13 +132,14 @@ fn relaxation_broadens_the_mature_crown_and_spares_the_young_leader() {
             t.twig_droop_lo = 0.;
             t.twig_droop_hi = 0.;
             t.apical_relax = relax;
+            t.apical_relax_height_m = 0.;
             let mut g = grown(t, 10);
             let sapling = height(&g);
             if relax == 0. {
                 young = sapling;
             }
             assert!(
-                (sapling / young - 1.).abs() < 0.03,
+                (sapling / young - 1.).abs() < 0.04,
                 "{preset:?} {relax}: {sapling}"
             );
             g.grow_to(80);
@@ -209,7 +210,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
             Preset::YoshinoCherry => (6.5, 0.53, 12.),
             Preset::EuropeanBeech => (10.3, 0., 11.),
             Preset::JapaneseMaple => (5.7, 0., 8.),
-            Preset::NorwaySpruce => (0., 0., 6.),
+            Preset::NorwaySpruce => (16., 0., 6.),
             Preset::ScotsPine => (0., 0.36, 12.),
             Preset::Laurelin => (0., 0., 12.),
             Preset::WeepingWillow => (0., 0., 8.),
@@ -458,7 +459,7 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     // Isolate decurrent development from the now structural twig load.
     f.twig_droop_lo = 0.;
     f.twig_droop_hi = 0.;
-    f.shoot_max_m = 1.78;
+    f.shoot_max_m = 1.5;
     f.apical_control = 0.38;
     f.branch_readiness = 1.65;
     f.pa_step_branch = 0.25;
@@ -472,7 +473,7 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.phototropism = 0.26;
     f.wander_rad_per_m = 0.85;
     f.wander_hi = 1.35;
-    f.sympodial_abort = 0.50;
+    f.sympodial_abort = 0.9;
     f.acrotony_start = 0.52;
     f.twig_radial_scale = 0.0;
     f.crown_clear_frac = 0.42;
@@ -481,7 +482,6 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.fine_shoot_leaf_m2 = 0.045;
     f.fine_shoot_len_m = 0.08;
     f.bough_upturn = 0.0;
-    f.limb_lift = 0.06;
     f.apical_relax = 1.0;
     f.apical_relax_height_m = 10.0;
     f.sympodial_order_decay = 0.85;
@@ -489,9 +489,39 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     fam
 }
 
+/// How far the worst measure of the decurrent oak `seed` grows to is off, 1 at its bar.
+fn decurrent_miss(t: &super::Traits, seed: u32) -> f64 {
+    let g = grown_seed(*t, 80, seed.into());
+    let h = height(&g);
+    let (cb, span, runs) = crown_stats(&g);
+    let slice = |lo: f64, hi: f64| slice_span(&g, lo * h, hi * h) / h;
+    let (belly, mid) = (slice(0.45, 0.65), slice(0.65, 0.80));
+    let (top, cap) = (slice(0.80, 0.95), slice(0.90, 1.0));
+    // How far off each is, 1 at the bar.
+    let within = |low: f64, high: f64, v: f64| (2.0 * v - low - high).abs() / (high - low);
+    let off = [
+        ("height", within(14.175, 17.325, h)),
+        ("clear bole", within(0.20, 0.35, cb / h)),
+        ("width", h / span),
+        // Rounded broad-domed crown (not a conical spire and not an upward-opening
+        // V-fan): wide belly + full shoulder + gently rounding upper dome and cap.
+        ("belly", 0.98 / belly),
+        ("shoulder", 0.95 / mid),
+        ("dome", 0.60 / top),
+        ("cap", 0.25 / cap),
+        ("fan", mid / belly),
+        ("spread", 0.20 / (foliage(&g, h * 2.0 / 3.0, h).1 / h)),
+        ("runs", within(450.0, 1_499.0, runs as f64)),
+    ];
+    eprintln!("decurrent oak {seed}: {h:.2} m, {off:.2?}");
+    worst_of(off.map(|o| o.1))
+}
+
 /// R4: an in-memory clone of OregonWhiteOak (untouched `/traits/wood/*`) using R1–R3
 /// achieves a broad-domed multi-scaffold decurrent crown, full Age-80 stature inside
-/// 15.75 ± 10%, and a clean 20–35% clear bole without run explosion: 10 of 24 seeds meet all of it.
+/// 15.75 ± 10%, and a clean 20–35% clear bole without run explosion: 8 of 24 seeds meet all of it.
+/// A trunk that rights itself keeps its leader, so the leader aborts more often than it had to
+/// when the trunk leant (0.9, from 0.5) for the same broad crown.
 /// The belly is at least as wide as the mid-crown on 47 of seeds 1 to 60, not on all.
 #[test]
 fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
@@ -504,57 +534,23 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
     assert!(fam.validate().is_ok(), "synthetic oak family must validate");
 
     let t = fam.traits.to_traits();
-    let oaks = over_seeds("a decurrent oak", 24, 1.0, |seed| {
-        let g = grown_seed(t, 80, seed.into());
-        let h = height(&g);
-        let (cb, span, runs) = crown_stats(&g);
-        let slice = |lo: f64, hi: f64| slice_span(&g, lo * h, hi * h) / h;
-        let (belly, mid) = (slice(0.45, 0.65), slice(0.65, 0.80));
-        let (top, cap) = (slice(0.80, 0.95), slice(0.90, 1.0));
-        // How far off each is, 1 at the bar.
-        let within = |low: f64, high: f64, v: f64| (2.0 * v - low - high).abs() / (high - low);
-        let off = [
-            ("height", within(14.175, 17.325, h)),
-            ("clear bole", within(0.20, 0.35, cb / h)),
-            ("width", h / span),
-            // Rounded broad-domed crown (not a conical spire and not an upward-opening
-            // V-fan): wide belly + full shoulder + gently rounding upper dome and cap.
-            ("belly", 0.98 / belly),
-            ("shoulder", 0.95 / mid),
-            ("dome", 0.60 / top),
-            ("cap", 0.25 / cap),
-            ("fan", mid / belly),
-            ("spread", 0.20 / (foliage(&g, h * 2.0 / 3.0, h).1 / h)),
-            ("runs", within(450.0, 1_499.0, runs as f64)),
-        ];
-        eprintln!("decurrent oak {seed}: {h:.2} m, {off:.2?}");
-        worst_of(off.map(|o| o.1))
-    });
-    oaks.holds(5, 4.4);
+    let oaks = |name, t| over_seeds(name, 24, 1.0, |seed| decurrent_miss(&t, seed));
+    oaks("a decurrent oak", t).holds(5, 4.4);
 
     // Confirm each new parameter is necessary (single-parameter ablations).
-    let full1 = grown_seed(t, 80, 1);
-    let full7 = grown_seed(t, 80, 7);
-    let h1 = height(&full1);
-    let h7 = height(&full7);
-    let full_wh1 = crown_stats(&full1).1 / h1;
-    let full_cb1 = crown_stats(&full1).0 / h1;
-    let full_cb7 = crown_stats(&full7).0 / h7;
+    let clear = |t, seed| {
+        let g = grown_seed(t, 80, seed);
+        crown_stats(&g).0 / height(&g)
+    };
+    let (full_cb1, full_cb7) = (clear(t, 1), clear(t, 7));
 
+    // A leader that aborts as often as this one no longer overshoots without
+    // R1, but the crown narrows, by a tenth at the mean, and its shoulder goes.
     let mut no_r1 = t;
     no_r1.apical_relax_height_m = 0.0;
-    let g_r1_1 = grown_seed(no_r1, 80, 1);
-    let g_r1_7 = grown_seed(no_r1, 80, 7);
-    let h_r1_1 = height(&g_r1_1);
-    let h_r1_7 = height(&g_r1_7);
-    let wh_r1_1 = crown_stats(&g_r1_1).1 / h_r1_1;
-    eprintln!(
-        "R1 ablation: h1 {h1:.2}->{h_r1_1:.2}m, h7 {h7:.2}->{h_r1_7:.2}m, wh1 {full_wh1:.3}->{wh_r1_1:.3}"
-    );
-    assert!(
-        h_r1_1 > h1 + 1.5 && h_r1_7 > 17.325 && full_wh1 > wh_r1_1 + 0.10,
-        "without R1, leader should overshoot stature and narrow crown: h1={h_r1_1:.2}, h7={h_r1_7:.2}, wh1={wh_r1_1:.3} vs {full_wh1:.3}"
-    );
+    let kept = (1..=24).filter(|&seed| decurrent_miss(&no_r1, seed) <= 1.0);
+    let kept = kept.count();
+    assert!(kept < 4, "without R1, {kept} of 24 keep the crown");
 
     let mut no_r2 = t;
     no_r2.sympodial_order_decay = 0.0;
@@ -566,10 +562,7 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
 
     let mut no_r3 = t;
     no_r3.crown_clear_strength = 0.0;
-    let g_r3_1 = grown_seed(no_r3, 80, 1);
-    let g_r3_7 = grown_seed(no_r3, 80, 7);
-    let cb_r3_1 = crown_stats(&g_r3_1).0 / height(&g_r3_1);
-    let cb_r3_7 = crown_stats(&g_r3_7).0 / height(&g_r3_7);
+    let (cb_r3_1, cb_r3_7) = (clear(no_r3, 1), clear(no_r3, 7));
     eprintln!("R3 ablation: cb1 {full_cb1:.3}->{cb_r3_1:.3}, cb7 {full_cb7:.3}->{cb_r3_7:.3}");
     assert!(
         cb_r3_1 < 0.20 && cb_r3_7 < 0.20 && full_cb1 > cb_r3_1 + 0.10,

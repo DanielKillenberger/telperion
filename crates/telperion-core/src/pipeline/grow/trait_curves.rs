@@ -1,6 +1,7 @@
 //! Continuous PA- and radius-dependent architectural curve evaluators on `Traits` (`fn-381`).
 //! Every parameter acts by degree and is dormant at `0.0`; zero species branches.
 
+use super::arena::Segment;
 use super::traits::{ModelConstants, Traits};
 
 #[inline]
@@ -52,6 +53,31 @@ impl Traits {
     pub fn lateral_pitch_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
         self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p
+    }
+
+    /// The pitch the wood of segment `s` turns back to as it widens: upright
+    /// for a stem and for a limb that has become one, and for a limb the pitch
+    /// it was `laid` at. `up` is how high it stands.
+    pub(super) fn held_pitch(&self, s: &Segment, laid: f64, up: f64, reit: f64) -> f64 {
+        let release = if self.crown_arrest > 0.0 {
+            self.crown_release_at(up)
+        } else {
+            0.0
+        };
+        let stem = if s.order == 0 {
+            1.0
+        } else {
+            // Close to the collar a clump keeps the splay it grew with.
+            reit * smoothstep(0.5 * self.shoot_max_m, 2.5 * self.shoot_max_m, s.path_len)
+        } * (1.0 - release);
+        laid + stem * (std::f64::consts::FRAC_PI_2 - laid)
+    }
+
+    /// Green stiffness along the grain, in pascals. A limb's wood is softer
+    /// than its stem's, and a limb that has become a stem grows stem wood.
+    pub(super) fn wood_pa(&self, order: u8, reit: f64) -> f64 {
+        let stem = if order == 0 { 1.0 } else { reit };
+        self.moe_pa() * (self.limb_moe_share + stem * (1.0 - self.limb_moe_share))
     }
 
     /// Bough elevation target including radial tip upturn (`bough_upturn * r_h / (r_h + upturn_half_m)`).

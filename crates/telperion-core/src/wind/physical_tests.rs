@@ -366,7 +366,15 @@ fn r3_trunk_felling_emits_trunk_fell_above_buttress_stump() {
         "trunk fell plane must sit cleanly above the rooted buttress stump, got y={}",
         ev.cut_point[1]
     );
-    assert_eq!(ev.severed_limbs.len(), solver.limb_count());
+    // All goes but a limb that leaves the trunk below the cut, on the stump.
+    for limb in 0..solver.limb_count() as u32 {
+        let mut foot = solver.limb_info(limb).unwrap();
+        while foot.parent != 0 && !foot.is_trunk {
+            foot = solver.limb_info(foot.parent).unwrap();
+        }
+        let above = foot.is_trunk || foot.pivot[1] >= ev.cut_point[1];
+        assert_eq!(ev.severed_limbs.contains(&limb), above, "limb {limb}");
+    }
 
     let outcome = session.cut(&ev.cut_region).expect("trunk cut on session");
     assert!(outcome.severed >= 1 && outcome.removed_segments >= 1);

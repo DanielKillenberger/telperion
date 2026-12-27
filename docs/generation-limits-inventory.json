@@ -1650,6 +1650,18 @@
     "reason": "Exact dormancy fast-path delegating to `extension` when basal reiteration is inactive or on order-0 trunks; sets no cap (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
+    "site": ". clamp ( - 16 . 0 , 15 . 0 )",
+    "classification": "numeric",
+    "reason": "The turns a limb's flank has made, kept to the five bits that store them; no geometry is bounded."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
+    "site": ". min ( DEBT_MASK )",
+    "classification": "numeric",
+    "reason": "A limb's years in debt, kept to the three bits that store them; it is shed after two."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
     "site": ". max ( 0 . )",
     "classification": "numeric",
@@ -2695,33 +2707,33 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". max ( 0 . 0 )",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A unit heading's rise kept inside the arcsine's domain against rounding; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". min ( 1 . 0 )",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A unit heading's rise kept inside the arcsine's domain against rounding; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if creep < = 0 . 0 | | arena . segs . is_empty ( ) {",
-    "classification": "algorithm",
-    "reason": "Dormant no-op fast path when annual mechanical creep is zero or arena is empty (fn-387)."
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "The sine of an arm's lean kept above zero before it divides; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if k < = 0 . 0 | | fall0 < = 0 . 0 | | fall0 > = std : : f64 : : consts : : PI - 1e - 12 {",
+    "site": ". max ( 1e - 18 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A segment's own length squared kept above zero before it divides; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if s = = 0 . 0 & & c < = 0 . 0 {",
+    "site": ". max ( 1e - 18 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A segment's section kept above zero before it divides; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
@@ -7678,6 +7690,24 @@
     "site": "while earned [ 0 ] + reserve < due [ 0 ] {",
     "classification": "algorithm",
     "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while best . is_none ( ) & & few > 1 {",
+    "classification": "algorithm",
+    "reason": "Tries a quarter fewer leafy shoots each time until those left pay for themselves; one shoot is the fewest a plant can bear, not a cap."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while best . is_some ( ) & & few + 1 < many {",
+    "classification": "algorithm",
+    "reason": "Halves the gap between a crown that pays and one that does not until they are one shoot apart; it bounds nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of a cohort in its leaf life's last part of a year, as the turnover takes it; a share lies between none and all."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",

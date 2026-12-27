@@ -334,10 +334,12 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 47.0
 /traits/form/shootMaxM = 1.28
-/traits/form/apicalControl = 0.64
+# 0.64 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.64 grew one
+# into a second stem; a leader that holds it back is set by eye.
+/traits/form/apicalControl = 0.68
 /traits/form/apicalRelax = 0.69
 /traits/form/shootOrthotropy = 0.06
-/traits/form/limbLift = 0.22
 /traits/form/twigRadialScale = 0.2
 /traits/form/branchReadiness = 6.8
 /traits/form/paStepBranch = 0.15

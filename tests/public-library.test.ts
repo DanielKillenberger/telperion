@@ -351,7 +351,6 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   const old = structuredClone(family);
   for (const path of ["lustre", "throat"]) Reflect.deleteProperty(old.supernatural.light, path);
   for (const path of [
-    "limbLift",
     "apicalRelax",
     "apicalRelaxHeightM",
     "sympodialOrderDecay",

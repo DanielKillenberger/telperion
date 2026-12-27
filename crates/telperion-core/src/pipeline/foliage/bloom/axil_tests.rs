@@ -344,7 +344,7 @@ fn rosemary_axils_follow_basal_retention_at_every_detail() {
         ..Default::default()
     };
     let mut previous = usize::MAX;
-    for zone in [0., 0.35, 1.] {
+    for zone in [0., 0.6, 1.] {
         f.canopy.basal_shedding = zone;
         req.detail.foliage_prefix = 1.;
         let outputs = build(&f, req).unwrap().outputs;

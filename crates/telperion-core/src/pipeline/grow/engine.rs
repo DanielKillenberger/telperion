@@ -7,13 +7,16 @@ use super::arena::{
 use super::convert::summer_limbs;
 use super::damage::{sever, CutOutcome, Ended};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
-use super::lean_year::shed_costliest;
+use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
-use super::pass2::{collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover};
+use super::pass2::{
+    collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover, SummerAssimilate,
+};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
-    apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
+    bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
+    SaggedPose,
 };
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
@@ -26,7 +29,6 @@ use crate::pipeline::foliage::CanopyParams;
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
-const ANNUAL_CREEP_FRAC: f64 = 0.12;
 const TAG_GENOTYPE: u64 = 0x4745_4E4F_5459_5045;
 const TAG_SITE_SKY: u64 = 0x5349_5445_534B_5931;
 const TAG_TILT: u64 = 0x5449_4C54_454D_4552;
@@ -119,7 +121,7 @@ pub struct GrowthSession {
     solver_scratch: SolverScratch,
     sag_scratch: SagScratch,
     // Delayed rotation of each section. Unlike scratch this survives a pause.
-    strain: Vec<[f32; 3]>,
+    borne: Vec<Borne>,
     /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
     site_sky: [(V3, f64); 9],
     /// How near this seed's wall stands (`pass2::Wall`), apart from its height.
@@ -237,8 +239,7 @@ impl GrowthSession {
         let (sp, cp) = phi_tilt.sin_cos_fixed();
         let init_heading: V3 = [st * cp, st * sp, ct];
         let init_side = parallel_transport([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], init_heading);
-        // Shorter internodes keep the same initial complement of collar buds.
-        let initial = traits.shoot_max_m * traits.establishment(1.);
+        let initial = traits.first_shoot_m(&mc);
         let init_tip = [
             (init_heading[0] * initial) as f32,
             (init_heading[1] * initial) as f32,
@@ -275,6 +276,7 @@ impl GrowthSession {
                 sapwood: 0.0,
                 pa: 0.0,
                 peak_distal_leaf: 0.0,
+                // A short first shoot keeps a full year's collar buds.
                 dormant_buds: traits.bud_stock_per_m * traits.shoot_max_m,
                 cohort_start: 0,
                 cohort_len: init_list.len() as u16,
@@ -331,7 +333,7 @@ impl GrowthSession {
             pending_creep: None,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
-            strain: Vec::new(),
+            borne: Vec::new(),
             site_sky,
             wall_nearness,
             clear_extra,
@@ -374,6 +376,12 @@ impl GrowthSession {
         loop {
             let pose = self.try_sag()?;
             let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
+            let mut held = weigh(
+                &self.arena,
+                &self.traits,
+                &self.borne,
+                &mut self.sag_scratch,
+            )?;
             let mut pass = sever(
                 &mut self.arena,
                 &limbs.spans,
@@ -406,7 +414,16 @@ impl GrowthSession {
                 }
                 return Ok(total);
             };
-            compact_dead(&mut self.arena, &mut self.strain);
+            let mut old = self.arena.segs.iter();
+            held.retain(|_| old.next().unwrap().alive());
+            compact_dead(&mut self.arena, &mut self.borne);
+            spring_back(
+                &mut self.arena,
+                &self.traits,
+                &mut self.borne,
+                held,
+                &mut self.sag_scratch,
+            )?;
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;
@@ -516,12 +533,10 @@ impl GrowthSession {
     /// sections stay invariant so carbon stocks conserve to machine precision.
     fn creep(&mut self) -> crate::Result<()> {
         if let Some(traits) = &self.pending_creep {
-            apply_annual_creep(
+            bend_year(
                 &mut self.arena,
-                &self.last_light,
                 traits,
-                ANNUAL_CREEP_FRAC,
-                &mut self.strain,
+                &mut self.borne,
                 &mut self.sag_scratch,
             )?;
             self.pending_creep = None;
@@ -568,27 +583,89 @@ impl GrowthSession {
             &self.occluders,
             &self.site_sky,
         )?;
-        self.age = y;
-        self.climate_z = next_climate_z;
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let mut summer = run_pass2a_summer_clearing(
-            &mut self.arena,
-            &light,
+        let summed = |arena: &mut Arena, light: &LightField| {
+            run_pass2a_summer_clearing(
+                arena,
+                light,
+                h_tree,
+                r_ls,
+                n_sap,
+                self.wall_nearness,
+                self.clear_extra,
+                traits,
+                mc,
+            )
+        };
+        let mut light = light;
+        let peaks: Vec<f64> = self.arena.segs.iter().map(|s| s.peak_distal_leaf).collect();
+        let mut summer = summed(&mut self.arena, &light);
+        let reserve = self.c_res;
+        let pays = |arena: &Arena, summer: &mut SummerAssimilate| {
+            summer.c_gross + reserve >= summer.r_maint_due
+                || shed_costliest(arena, summer, reserve, traits)
+        };
+        let turn = Turn {
+            year: y,
             h_tree,
             r_ls,
             n_sap,
-            self.wall_nearness,
-            self.clear_extra,
             traits,
             mc,
-        );
-        let short = summer.c_gross + self.c_res < summer.r_maint_due;
-        if short && !shed_costliest(&self.arena, &mut summer, self.c_res, traits) {
+        };
+        let mut alive = pays(&self.arena, &mut summer);
+        // The leaves dropped before the year's own turn, as carbon.
+        let mut l_dropped = 0.0;
+        if !alive || !turn.leaves_a_leaf(&self.arena, &light, &summer) {
+            // All of its leaves would go at once, judged in each other's shade.
+            let mut relit = |mut arena: Arena| {
+                collect_light_deposits(&arena, traits, mc, &mut self.deposits);
+                let light = LightField::try_build_with_neighbors_and_sky(
+                    &self.deposits,
+                    traits.extinction_k,
+                    &mut self.light_scratch,
+                    &self.external,
+                    &self.occluders,
+                    &self.site_sky,
+                )?;
+                let summer = summed(&mut arena, &light);
+                Ok(Lit {
+                    arena,
+                    light,
+                    summer,
+                })
+            };
+            let search = drop_darkest(&self.arena, &summer, &mut relit, |lit| {
+                pays(&lit.arena, &mut lit.summer)
+                    && turn.leaves_a_leaf(&lit.arena, &lit.light, &lit.summer)
+            })
+            .and_then(|left| match left {
+                None if !alive => drop_darkest(&self.arena, &summer, &mut relit, |lit| {
+                    pays(&lit.arena, &mut lit.summer)
+                }),
+                left => Ok(left),
+            });
+            // The summer raised these; a year that fails leaves no trace.
+            let left = search.inspect_err(|_| {
+                for (s, peak) in self.arena.segs.iter_mut().zip(&peaks) {
+                    s.peak_distal_leaf = *peak;
+                }
+            })?;
+            if let Some(lit) = left {
+                let kept = compute_arena_stocks(&lit.arena, traits);
+                l_dropped = self.stocks.total - kept.total;
+                (self.arena, light, summer, alive) = (lit.arena, lit.light, lit.summer, true);
+            }
+        }
+        // Every fallible step is behind: the year counts.
+        self.age = y;
+        self.climate_z = next_climate_z;
+        if !alive {
             let n = self.arena.segs.len();
             let mut l_litter = 0.0f64;
             let mut empty_cohorts = vec![Vec::new(); n];
@@ -761,14 +838,15 @@ impl GrowthSession {
             s.wound >>= 1;
         }
         if p2b.detached_count > 0 {
-            compact_dead(&mut self.arena, &mut self.strain);
+            compact_dead(&mut self.arena, &mut self.borne);
         }
 
         let new_stocks = compute_arena_stocks(&self.arena, traits);
         let flow_rhs = r_maint_paid + r_growth + d_b_built + c_res_next + c_exude;
         let eps_flow = (c_in - flow_rhs).abs() / c_in.max(mc.eps_div);
-        let eps_stock = (new_stocks.total - (self.stocks.total + d_b_built - p2b.l_litter)).abs()
-            / self.stocks.total.max(mc.eps_div);
+        let eps_stock =
+            (new_stocks.total - (self.stocks.total + d_b_built - p2b.l_litter - l_dropped)).abs()
+                / self.stocks.total.max(mc.eps_div);
         self.max_eps_flow = self.max_eps_flow.max(eps_flow);
         self.max_eps_stock = self.max_eps_stock.max(eps_stock);
         self.stocks = new_stocks;
@@ -822,9 +900,9 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
 /// Drops dead segments and their wood strain together, in the arena's stable
 /// order. New segments form a suffix whose initial strain is zero and is
 /// appended by the creep pass.
-fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
+fn compact_dead(arena: &mut Arena, borne: &mut Vec<Borne>) {
     let mut old = arena.segs.iter();
-    strain.retain(|_| old.next().unwrap().alive());
+    borne.retain(|_| old.next().unwrap().alive());
     arena.compact_dead();
 }
 

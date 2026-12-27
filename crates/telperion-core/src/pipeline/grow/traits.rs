@@ -95,7 +95,6 @@ impl GrowthTraits {
             twig_plagiotropy: f.twig_plagiotropy,
             twig_light_seek: f.twig_light_seek,
             twig_fork_prob: f.twig_fork_prob,
-            limb_lift: f.limb_lift,
             apical_relax: f.apical_relax,
             apical_relax_height_m: f.apical_relax_height_m,
             sympodial_order_decay: f.sympodial_order_decay,
@@ -106,6 +105,9 @@ impl GrowthTraits {
             basal_bud_release: f.basal_bud_release,
             basal_decumbency: f.basal_decumbency,
             shoot_orthotropy: f.shoot_orthotropy,
+            limb_moe_share: w.limb_moe_share,
+            creep_ratio: w.creep_ratio,
+            reaction_strain: w.reaction_strain,
             crown_arrest: f.crown_arrest,
             roots: self.roots,
         }
@@ -165,6 +167,8 @@ pub struct ModelConstants {
     /// Years on end a side limb may fail to pay its way before it is shed.
     pub debt_shed_years: u8,
     pub seed_init_shoots: u32,
+    /// Carbon in reserve beside the seedling's first leaves, kg: none, since
+    /// a seed spends its own on them.
     pub seed_init_nsc: f64,
     pub fine_slot_salt: u64,
     pub wind_drag_pa: f64,
@@ -206,7 +210,7 @@ impl Default for ModelConstants {
             solver_bracket_grow: 2.0,
             debt_shed_years: 2,
             seed_init_shoots: 3,
-            seed_init_nsc: 0.05,
+            seed_init_nsc: 0.0,
             fine_slot_salt: 0,
             wind_drag_pa: 30.0,
         }
@@ -281,7 +285,6 @@ pub struct Traits {
     pub twig_plagiotropy: f64,
     pub twig_light_seek: f64,
     pub twig_fork_prob: f64,
-    pub limb_lift: f64,
     pub apical_relax: f64,
     pub apical_relax_height_m: f64,
     pub sympodial_order_decay: f64,
@@ -292,6 +295,9 @@ pub struct Traits {
     pub basal_bud_release: f64,
     pub basal_decumbency: f64,
     pub shoot_orthotropy: f64,
+    pub limb_moe_share: f64,
+    pub creep_ratio: f64,
+    pub reaction_strain: f64,
     pub crown_arrest: f64,
     pub roots: RootTraits,
 }
@@ -307,6 +313,21 @@ impl Traits {
 
     pub(super) fn establishment(&self, weight: f64) -> f64 {
         1. - 0.8 * self.basal_bud_release * weight
+    }
+
+    /// The seedling's first shoot: as long as the leaves its seed gave it
+    /// dress, by the measure every later shoot is born with
+    /// (`birth_n_init`), and never longer than its first year's shoot.
+    pub(super) fn first_shoot_m(&self, mc: &ModelConstants) -> f64 {
+        let year = self.shoot_max_m * self.establishment(1.);
+        let shoots_per_m =
+            self.cauline_frac * mc.init_fill_frac * mc.spray_pack / self.fine_shoot_len_m;
+        let seedling = f64::from(mc.seed_init_shoots);
+        if seedling < shoots_per_m * year {
+            seedling / shoots_per_m
+        } else {
+            year
+        }
     }
 
     #[inline]
@@ -450,6 +471,23 @@ impl Traits {
         } else {
             m * std::f64::consts::PI * self.primary_radius_m * self.primary_radius_m
         }
+    }
+    /// The radius of a fine shoot before it thickens, in metres.
+    #[inline]
+    pub(super) fn first_radius_m(&self) -> f64 {
+        0.4 * self.primary_radius_m
+    }
+    /// The square of the radius a shoot's first body adds to its wood in
+    /// bending, m2. A stem's section holds the rest of it
+    /// (`primary_section_floor`); a side shoot's holds none.
+    #[inline]
+    pub(super) fn first_body_m2(&self, order: u8) -> f64 {
+        let share = if order == 0 {
+            self.secondary_growth
+        } else {
+            1.0
+        };
+        share * self.first_radius_m().powi(2)
     }
     #[inline]
     pub fn bearer_n_cap(&self, seg_key: u64, length: f64, diam_m: f64, mc: &ModelConstants) -> u32 {
