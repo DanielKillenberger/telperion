@@ -242,6 +242,20 @@ it("grows as many standing trees again at once as their size leaves room for, an
   expect(pool.admits(9)).toBe(true);
 });
 
+it("lets a full mesh pass trees still waiting to be grown whole", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  const first = pool.growPacked(0, "{}");
+  void pool.growPacked(1, "{}");
+  void pool.growPacked(2, "{}");
+  workers[0].finish(0);
+  await first;
+  expect(pool.admits(0)).toBe(true);
+  void pool.refineHero(0);
+  workers[0].finish(1);
+  expect(workers[0].messages[2]).toMatchObject({ type: "refine", specId: 0 });
+});
+
 it("drops late and ahead-of-display Hero results before upload", () => {
   const placed = new Map([[4, { id: 0, age: 8 }], [6, { id: 1, age: 7 }]]);
   const ready = [{ treeId: 4, age: 8 }, { treeId: 6, age: 8 }];

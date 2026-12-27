@@ -233,11 +233,12 @@ export class LandscapeWorkerPool {
 
   /** Whether tree `specId` can be refined now. One that must be grown again
    * waits until it fits beside those being grown again, unless there are
-   * none. A worker that grows the forest is there anyway. */
+   * none. A worker that grows the forest is there anyway, and lets a full
+   * mesh pass the growth it has waiting. */
   admits(specId: number): boolean {
     if (!this.trees.get(specId)?.standing) return true;
     const slot = this.freest();
-    if (slot.spent) return true;
+    if (slot.spent || slot.queue.some(({ request }) => request.type === "grow")) return true;
     const near = this.slots.filter(({ worker, spent }) => worker && !spent);
     if (near.every(({ queue }) => !queue.length)) return true;
     const beside = near.reduce((sum, other) => sum + (other === slot ? 0 : other.mark), 0);
