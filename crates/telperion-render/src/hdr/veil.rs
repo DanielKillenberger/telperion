@@ -1,12 +1,19 @@
 //! A local volume over the lit picture. Blend in place so the existing resolve
 //! and bloom see scattered light, while the final pass retains per-sample depth.
 use super::{glow_size, open, Hdr, FORMAT};
-use crate::{buffer::Owned, device::Gpu, scene::Scene, shaders, shadow::Shadow};
+use crate::{
+    buffer::Owned,
+    device::Gpu,
+    later::{Later, Module},
+    scene::Scene,
+    shaders,
+    shadow::Shadow,
+};
 use std::sync::OnceLock;
 
 pub(super) struct Veil {
-    march: wgpu::ComputePipeline,
-    apply: wgpu::RenderPipeline,
+    pub(super) march: Later<wgpu::ComputePipeline>,
+    pub(super) apply: Later<wgpu::RenderPipeline>,
     inactive: OnceLock<Owned>,
 }
 
@@ -16,49 +23,50 @@ pub(super) struct Bindings {
 }
 
 impl Veil {
-    fn new(gpu: &Gpu, samples: u32) -> Self {
-        let module = shaders::module(gpu, "volumetric sunlight", shaders::veil());
+    pub(super) fn new(gpu: &Gpu, samples: u32) -> Self {
+        let module = Module::new(gpu, "volumetric sunlight", shaders::veil);
         let ms = samples > 1;
-        let march = gpu
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("sunbeam march"),
-                layout: None,
-                module: &module,
-                entry_point: Some(if ms { "march_samples" } else { "march_single" }),
-                compilation_options: Default::default(),
-                cache: None,
-            });
-        let apply = gpu
-            .device
-            .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-                label: Some("bilateral sunlight"),
-                layout: None,
-                vertex: wgpu::VertexState {
-                    module: &module,
-                    entry_point: Some("veil_vertex"),
-                    compilation_options: Default::default(),
-                    buffers: &[],
-                },
-                fragment: Some(wgpu::FragmentState {
-                    module: &module,
-                    entry_point: Some(if ms { "apply_samples" } else { "apply_single" }),
-                    compilation_options: Default::default(),
-                    targets: &[Some(wgpu::ColorTargetState {
-                        format: FORMAT,
-                        blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::COLOR,
-                    })],
-                }),
-                primitive: Default::default(),
-                depth_stencil: None,
-                multisample: wgpu::MultisampleState {
-                    count: samples,
-                    ..Default::default()
-                },
-                multiview_mask: None,
-                cache: None,
-            });
+        let march = Later::entry(
+            gpu,
+            "sunbeam march",
+            None,
+            &module,
+            if ms { "march_samples" } else { "march_single" },
+        );
+        let apply = Later::render(
+            gpu,
+            "bilateral sunlight",
+            Box::new(move |told| {
+                told(&wgpu::RenderPipelineDescriptor {
+                    label: Some("bilateral sunlight"),
+                    layout: None,
+                    vertex: wgpu::VertexState {
+                        module: &module,
+                        entry_point: Some("veil_vertex"),
+                        compilation_options: Default::default(),
+                        buffers: &[],
+                    },
+                    fragment: Some(wgpu::FragmentState {
+                        module: &module,
+                        entry_point: Some(if ms { "apply_samples" } else { "apply_single" }),
+                        compilation_options: Default::default(),
+                        targets: &[Some(wgpu::ColorTargetState {
+                            format: FORMAT,
+                            blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                            write_mask: wgpu::ColorWrites::COLOR,
+                        })],
+                    }),
+                    primitive: Default::default(),
+                    depth_stencil: None,
+                    multisample: wgpu::MultisampleState {
+                        count: samples,
+                        ..Default::default()
+                    },
+                    multiview_mask: None,
+                    cache: None,
+                })
+            }),
+        );
         Self {
             march,
             apply,
@@ -83,9 +91,7 @@ impl Hdr {
         if targets.grade.exact || fog <= 0.0 || !fog.is_finite() {
             return;
         }
-        let veil = self
-            .veil
-            .get_or_init(|| Veil::new(gpu, self.output.samples));
+        let veil = &*self.veil;
         let (width, height) = glow_size(targets.size);
         let groups = targets.veil.get_or_init(|| {
             let texture = gpu
