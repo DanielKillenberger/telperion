@@ -29,8 +29,9 @@ function checkWebP(bytes: Uint8Array) {
   }
 }
 
-// Safari writes no WebP. Walk every segment: one frame of 8-bit samples, no
-// other picture beside it, and nothing after the end of it.
+// Safari writes no WebP. Walk every segment: one frame of 8-bit samples with
+// its scans, no other picture beside it or in its metadata, and nothing after
+// the end of it.
 function checkJpeg(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
   const invalid = new Refusal("Expected one JPEG portrait");
@@ -45,21 +46,26 @@ function checkJpeg(bytes: Uint8Array) {
     if (at + 4 > bytes.length) throw invalid;
     const length = view.getUint16(at + 2), next = at + 2 + length;
     if (length < 2 || next > bytes.length) throw invalid;
+    const segment = bytes.subarray(at + 4, next);
     // The frame: baseline, extended or progressive, grey or in colour.
     if (marker >= 0xc0 && marker <= 0xc2) {
-      if (length < 8 || bytes[at + 4] !== 8 || ![1, 3].includes(bytes[at + 9])) throw invalid;
+      if (bytes[at + 4] !== 8 || ![1, 3].includes(bytes[at + 9]) || length !== 8 + 3 * bytes[at + 9]) throw invalid;
       for (const side of [view.getUint16(at + 5), view.getUint16(at + 7)]) {
         if (!side) throw invalid;
         if (side > sideLimit) throw new Refusal("The picture must fit within 512 × 512");
       }
       frames++;
-    } else if (![0xc4, 0xda, 0xdb, 0xdd, 0xfe].includes(marker) && (marker & 0xf0) !== 0xe0) throw invalid;
+    } else if (marker === 0xfe || (marker & 0xf0) === 0xe0) {
+      // Metadata may hold a thumbnail: a JFIF header longer than its own fields, or a JPEG of its own.
+      if (marker === 0xe0 && length !== 16 || segment.some((byte, i) => byte === 0xff && segment[i + 1] === 0xd8 && segment[i + 2] === 0xff)) throw invalid;
+    } else if (![0xc4, 0xda, 0xdb, 0xdd].includes(marker)) throw invalid;
     at = next;
     if (marker !== 0xda) continue;
-    if (frames !== 1) throw invalid;
+    if (frames !== 1 || !segment[0] || length !== 6 + 2 * segment[0]) throw invalid;
     scans++;
     // A scan runs to the next marker that is neither a stuffed byte nor a restart.
     while (at + 1 < bytes.length && (bytes[at] !== 0xff || !bytes[at + 1] || bytes[at + 1] >> 3 === 26)) at++;
+    if (at === next) throw invalid;
   }
 }
 

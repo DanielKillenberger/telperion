@@ -102,8 +102,8 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check first, then add the tree." });
     const task = job.current = new AbortController();
     const fields: Fields = {
-      ...known, common_name: now.name.trim(), author: now.author.trim(), licence: now.licence.trim(),
-      scientific_name: now.species.trim(), notes: now.notes.trim(),
+      ...known, common_name: now.name, author: now.author, licence: now.licence.trim(),
+      scientific_name: now.species, notes: now.notes.trim(),
       tags: now.tags.split(",").map(tag => tag.trim()).filter(Boolean), sources: now.sources.split(/\s+/).filter(Boolean),
     };
     setWrong(null);

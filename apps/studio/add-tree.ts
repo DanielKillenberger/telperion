@@ -60,6 +60,8 @@ const PLACES: [RegExp, Place, string][] = [
   [/^The author holds a link/, "author", "This name cannot hold a link. Write a name or a nickname."],
   [/^The common name holds a hidden/, "name", "This name holds a character nobody can see. Clear it and type it again."],
   [/^The author holds a hidden/, "author", "This name holds a character nobody can see. Clear it and type it again."],
+  [/^The scientific name holds a link/, "species", "The scientific name cannot hold a link."],
+  [/^The scientific name holds a hidden/, "species", "The scientific name holds a character nobody can see. Clear it and type it again."],
   [/^Invalid common name/, "name", "Give your tree a name, up to 80 characters."],
   [/^Invalid author/, "author", "Write the name to show under your tree, up to 64 characters."],
   [/^Invalid licence/, "licence", "Choose a licence."],

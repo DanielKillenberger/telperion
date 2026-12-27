@@ -73,7 +73,7 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
     if (!author.trim()) return refuse({ at: "author", say: "Write the name to show as its finder." });
     if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check, then claim the tree." });
     const fields: Fields = {
-      common_name: name.trim(), author: author.trim(), licence: LICENCE, tags: [FIND],
+      common_name: name, author, licence: LICENCE, tags: [FIND],
       scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {},
     };
     task.current = new AbortController();
