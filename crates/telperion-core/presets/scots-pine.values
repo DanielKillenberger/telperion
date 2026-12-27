@@ -85,7 +85,6 @@
 /material/matureSpan = 0.019
 /material/matureRed = 0.125
 /material/matureGreen = 0.085
-/material/matureBlue = 0.068
 /material/shootRadius = 0.009
 /material/shootRed = 0.14
 /material/shootGreen = 0.082
@@ -93,7 +92,6 @@
 /material/ridgeScale = 0.06
 /material/plateScale = 0.1
 /material/furrowStrength = 0.44
-/material/matureFurrowStrength = 1.0
 /material/innerBarkRed = 0.24
 /material/innerBarkGreen = 0.11
 /material/innerBarkBlue = 0.055

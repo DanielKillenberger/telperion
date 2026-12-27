@@ -1852,12 +1852,11 @@ Circumferential size of one bark plate in metres, before girth scales it. Zero l
 
 ### `/material/plateStretch`
 
-How much longer a plate runs than it is wide: nought is as long as it is wide, one is twice as long. The furrows between the plates are spaced by it along the wood, on bark that peels and bark that does not.
+How much longer a plate runs than it is wide: nought is as long as it is wide, one is twice as long. The furrows between the plates are spaced by it along the wood, on bark that peels and bark that does not. On bark without ridges it still spaces the fine texture.
 
 - real, -, [0, 16], default 3.44
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 20, as invalid input `bark plate stretch`
-- dormant: `ridgeScale` zero
 - blend: linear; tuning: `material_plate_stretch` (how much longer a plate runs than it is wide), window its bounds (validated bound), steps 2.5 and 5
 
 ### `/material/plateDome`

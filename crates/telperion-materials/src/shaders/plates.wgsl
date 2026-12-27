@@ -74,6 +74,15 @@ fn bark_plate_size(cell_scale: f32, girth: f32) -> f32 {
     return cell_scale * girth;
 }
 
+// How much longer than wide one patch of the network's colour is. A plate has
+// one length and its tone follows it. A strip that curls on bark that sheds
+// nothing, a birch's or a cherry's, runs across the wood and is no plate: it
+// stays as long as it is wide. `curl` and `sheds` take it over by degree.
+fn bark_patch_stretch(stretch: f32, curl: f32, sheds: f32) -> f32 {
+    let strip = smoothstep(0.0, 0.1, curl) * (1.0 - smoothstep(0.0, 0.05, sheds));
+    return stretch * (1.0 - strip);
+}
+
 // What the network says about one point. Relief is in units of one plate's
 // width; identity is the plate's own as colour reads it. The rest is for a
 // colour that changes whole from one plate to the next, the peel: this

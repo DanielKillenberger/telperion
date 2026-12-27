@@ -77,6 +77,10 @@ fn sample_profile(size: f32, long: f32, furrow: f32, smooth: bool, shape: f32) -
         .replace("SIZE", &format!("{size:?}"))
         .replace("LONG", &format!("{long:?}"))
         .replace("FURROW", &format!("{furrow:?}"));
+    measure(&probe, smooth, shape)
+}
+
+fn measure(probe: &str, smooth: bool, shape: f32) -> Vec<[f32; 4]> {
     let source = format!(
         "{}\n{}\n{}",
         telperion_materials::wgsl::MATERIAL_MATH,
@@ -89,7 +93,7 @@ fn sample_profile(size: f32, long: f32, furrow: f32, smooth: bool, shape: f32) -
         + telperion_materials::wgsl::LENTICEL
         + telperion_materials::wgsl::BARK
         + telperion_materials::wgsl::PLATES
-        + &probe;
+        + probe;
     let source = source.replace(
         "const SMOOTH_BARK: bool = true;",
         &format!("const SMOOTH_BARK: bool = {smooth};"),
@@ -360,5 +364,56 @@ fn edge_shape_blends_continuously_and_is_independent_of_smooth_terms() {
                 chipped[i][c]
             );
         }
+    }
+}
+
+/// Birch and cherry curl but shed nothing. Their strips are drawn as they were
+/// before `plateStretch` shaped every bark, when the row stood at 0 for them;
+/// any other bark's patches are as long as its plates.
+#[test]
+fn a_strip_that_curls_on_unshed_bark_keeps_its_length() {
+    let birch = Preset::SilverBirch.parameters().material;
+    let cherry = Preset::YoshinoCherry.parameters().material;
+    let oak = Preset::OregonWhiteOak.parameters().material;
+    let mut sheds = birch.clone();
+    sheds.exfoliation = 0.5;
+    for (m, before) in [
+        (birch, 0.0),
+        (cherry, 0.0),
+        (oak.clone(), oak.plate_stretch),
+        (sheds.clone(), sheds.plate_stretch),
+    ] {
+        let ridge = m.ridge_scale.max(0.002);
+        let probe = format!(
+            r#"
+@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;
+@group(0) @binding(1) var<uniform> settings: vec4<f32>;
+fn patches(stretch: f32, id: u32) -> vec3f {{
+    let turn = f32(id % 128u) * 0.0491;
+    let along = f32(id / 128u) * 0.0173;
+    return bark_plate_identity(vec2f(cos(turn), sin(turn)), along, 0.2, {ridge:?},
+        vec2f(0.0005), vec4f({:?}, stretch, {:?}, {:?}), vec3f({:?}, {:?}, {:?}));
+}}
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
+    u.plate_profile.x = settings.x;
+    let now = patches(bark_patch_stretch({:?}, {:?}, {:?}), id.x);
+    let before = patches({before:?}, id.x);
+    result[id.x] = vec4f(f32(all(bitcast<vec3u>(now) == bitcast<vec3u>(before))), now);
+}}
+"#,
+            m.plate_cell_scale,
+            m.plate_dome,
+            m.plate_edge_lift,
+            m.plate_identity,
+            m.plate_furrow_width,
+            m.peel_curl,
+            m.plate_stretch,
+            m.peel_curl,
+            m.exfoliation,
+        );
+        let rows = measure(&probe, true, m.plate_edge_shape as f32);
+        assert!(rows.iter().all(|r| r[0] == 1.0), "a patch moved");
+        let varied = rows.iter().any(|r| r[1..] != rows[0][1..]);
+        assert!(rows.is_empty() || varied, "the probe read no patches");
     }
 }

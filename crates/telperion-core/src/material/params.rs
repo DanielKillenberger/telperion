@@ -718,11 +718,12 @@ crate::catalogue::rows! {
         },
         /// How much longer a plate runs than it is wide: nought is as long as it
         /// is wide, one is twice as long. The furrows between the plates are
-        /// spaced by it along the wood, on bark that peels and bark that does not.
+        /// spaced by it along the wood, on bark that peels and bark that does not. On
+        /// bark without ridges it still spaces the fine texture.
         pub plate_stretch: f64 = "plateStretch" "-" Bounds::closed(0.0, 16.0) => [Draw] {
             wire: 128,
             check: input(Site::Material, 20, "bark plate stretch"),
-            applies: "`ridgeScale` zero",
+            applies: "",
             dial: bounded("material_plate_stretch", "how much longer a plate runs than it is \
                 wide", [2.5, 5.0]),
         },

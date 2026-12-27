@@ -13,6 +13,7 @@ import type { Case } from "../../../workers/mcp/src/judge";
 import { SCREENSHOT_MAX, type Image } from "../../../workers/mcp/src/protocol";
 import { points, type Specimen, type Tried } from "../../../workers/mcp/src/rules";
 import type { Orbit } from "@telperion/render/orbit";
+import { retiredRow } from "../../../library/schema";
 import { entryUrl } from "../trees";
 import type { Host } from "./mcp-tools";
 import { changes } from "./tools";
@@ -145,7 +146,10 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
     if (!Array.isArray(paths) || !paths.length || paths.length > ROWS_MAX || !paths.every(p => typeof p === "string")) throw Error(`bad-argument · paths is 1 to ${ROWS_MAX} row paths`);
     const params = own(host);
     for (const path of paths) {
-      if (!row(path)) throw Error("unknown-row · " + path);
+      if (!row(path)) {
+        const why = retiredRow(path);
+        throw Error(why ? "retired-row · " + why : "unknown-row · " + path);
+      }
       if (path === SEED) throw Error("brief-row · " + path + " picks a specimen and shapes none");
     }
     if (nearest !== undefined && !paths.includes(nearest as string)) throw Error("bad-argument · draw is one of paths");

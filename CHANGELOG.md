@@ -27,7 +27,7 @@ The npm package.
 - **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
 - **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
 - **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
-- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. Only peeling bark listened to the old one; all other bark drew plates 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
+- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. The furrows listened to the old one only where bark peels; all other bark drew them 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. In Studio and three.js the patches of tone on a bark that does not peel now get as long as its plates. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
 
 ### Not in the npm package
 

@@ -1,4 +1,4 @@
-import { PRESETS, presetById } from "telperion";
+import { PRESETS, presetById, type Family } from "telperion";
 import { PARAMETERS } from "telperion/internal/parameters";
 import { presetToParams } from "@telperion/render/family";
 import { difference } from "@telperion/render/look";
@@ -33,6 +33,16 @@ export function recipe(params: GrowerParams, fallback?: string): string {
   return "?" + query;
 }
 
+/** A link's or a Saved Look's rows under today's names. `plateElongation` shaped
+ * only bark that peels, so any other tree goes without it, as `params/saved.rs`
+ * opens one. A value it never took goes on to the new row, which refuses it. */
+export function currentNames({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
+  if (old === undefined) return stated;
+  const peels = Number(stated["/material/exfoliation"] ?? readRow(family, "/material/exfoliation")) > 0;
+  const taken = old.trim() !== "" && Number(old) >= 0 && Number(old) <= 16;
+  return taken && !peels ? stated : { "/material/plateStretch": old, ...stated };
+}
+
 export function fromRecipe(search: string): GrowerParams {
   const query = new URLSearchParams(search);
   const species = query.get("species");
@@ -40,7 +50,7 @@ export function fromRecipe(search: string): GrowerParams {
   const seed = normalizeSeed(query.get("seed") ?? "") ?? base.seed;
   const age = normalizeAge(query.get("age") ?? "") ?? base.family.age;
   let family = { ...base.family, age };
-  for (const [path, raw] of query) {
+  for (const [path, raw] of Object.entries(currentNames(Object.fromEntries(query), family))) {
     if (!path.startsWith("/")) continue;
     const p = PARAMETERS.find(row => row.path === path);
     if (!p || path === "/age" || path === "/skeleton/seed") throw Error("Unknown trait " + path);

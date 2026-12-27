@@ -101,7 +101,7 @@ fn bark_broad(uv: vec2f, x: vec2f, y: vec2f, layer: i32, tile: vec2f) -> vec2f {
 
 fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: vec3f,
     ridge: f32, strength: f32, layer: i32, grain: vec2f, world: vec3f, papery: f32,
-    furrowed: f32, metres: f32) -> BarkSample {
+    furrowed: f32, metres: f32, whole_ridge: f32) -> BarkSample {
     let circle = normalize(surface.yz);
     let uv = hit.uv;
     let w = bark_blend(circle);
@@ -162,7 +162,8 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
     // Wood thinner than one ridge has not split yet: only its skin shows, and
     // the furrows open by degree over the thickness that opens their relief.
-    let split = mix(0.15, 1.0, smoothstep(1.0, 2.5, radius / max(ridge, 0.0001)));
+    // `ridge` is shrunk on young wood, so the species' own is what it is held to.
+    let split = mix(0.15, 1.0, smoothstep(1.0, 2.5, radius / max(whole_ridge, 0.0001)));
     let shallow = kept * skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
     let ridged = smoothstep(0.0, 0.002, ridge);
     let tile = bark_tile_size(ridge, frame.elongation);

@@ -5,7 +5,7 @@ import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { admit, readRow, writeRow } from "@telperion/render/rows";
 import { FEATURED } from "./two-trees";
-import { sourceTree } from "./trees";
+import { currentNames, sourceTree } from "./trees";
 
 export const STUDIO_TABS = ["Trees", "Blend", "Sculpt", "All Traits", "AI Fit", "Scene"] as const;
 export type StudioTab = (typeof STUDIO_TABS)[number];
@@ -199,13 +199,6 @@ function extractOverrides(query: URLSearchParams): Record<string, string> {
     if (key.startsWith("/")) overrides[key] = value;
   }
   return overrides;
-}
-
-/** A link's rows under today's names. `plateElongation` shaped only bark that
- * peels, so any other tree goes without it, as `params/saved.rs` opens one. */
-function currentNames({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
-  const peels = Number(stated["/material/exfoliation"] ?? readRow(family, "/material/exfoliation")) > 0;
-  return old === undefined || !peels ? stated : { "/material/plateStretch": old, ...stated };
 }
 
 export function applyTraitOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {

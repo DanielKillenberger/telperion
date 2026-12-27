@@ -30,6 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
+import { fromRecipe } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -480,6 +481,15 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     };
     expect(stretch("&/material/exfoliation=0.5")).toBe(6);
     expect(stretch("")).toBe(presetById("scots-pine").material.plateStretch);
+    const { warning } = decodeRoute("/tree/scots-pine", "?/material/plateElongation=17");
+    expect(warning).not.toBeNull();
+  });
+
+  it("opens a Saved Look from before the plates' row had its new name", () => {
+    const look = (rows: string) => fromRecipe("?species=scots-pine" + rows).family.material.plateStretch;
+    expect(look("&/material/plateElongation=6&/material/exfoliation=0.5")).toBe(6);
+    expect(look("&/material/plateElongation=6")).toBe(presetById("scots-pine").material.plateStretch);
+    for (const wrong of ["17", "long", ""]) expect(() => look("&/material/plateElongation=" + wrong)).toThrow("Invalid value");
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

@@ -222,7 +222,8 @@ fn drop_retired(tree: &mut Value) {
 }
 
 /// `plateElongation` shaped only bark that peels, so there it carries over. Any
-/// other bark drew plates of one shape, whatever the row said. A tree that
+/// other bark drew plates of one shape, whatever the row said. A value the old
+/// row never took carries over too, so the new row refuses it. A tree that
 /// states both names is refused by the old one.
 fn name_plate_stretch(tree: &mut Value) {
     let peels = number(tree, "/material/exfoliation").is_some_and(|share| share > 0.0);
@@ -233,7 +234,8 @@ fn name_plate_stretch(tree: &mut Value) {
         return;
     }
     if let Some(stated) = material.remove("plateElongation") {
-        let stretch = if peels { stated } else { json!(3.44) };
+        let taken = stated.as_f64().is_some_and(|v| (0.0..=16.0).contains(&v));
+        let stretch = if peels || !taken { stated } else { json!(3.44) };
         material.insert("plateStretch".into(), stretch);
     }
 }

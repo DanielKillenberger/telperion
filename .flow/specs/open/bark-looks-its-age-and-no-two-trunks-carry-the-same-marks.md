@@ -49,8 +49,9 @@ Unknown, to be found out before a fix is chosen: whether F1 holds for every spec
 - 27 Dec 2026, owner: yes to F1's look, the few similar patches included. A stronger warp visibly bends the furrows, so it stays at 0.02 of a tile. R2 is worded to that.
 - 27 Dec 2026, host: `plateElongation` sets how high the bark map lies on the wood, so one row shapes the plates in every drawing. 3.44 is what every bark drew before and is the new default; presets take it unless photographs of their bark say otherwise (pine 1.2). A tree saved before this carries a value that did nothing on bark that does not peel, so opening it must give it 3.44.
 - 27 Dec 2026, host: the row is renamed, since it now works for every bark: under the old name nobody could tell an old tree from a new choice. It is `plateStretch`, how much longer than wide, so 3.44 draws plates 4.44 times as long as wide. Opening a tree that states `plateElongation` carries the value over where its bark peels and gives 3.44 where it does not. A Studio link with the old name opens by the same rule, and a tree whose bark does not peel keeps its species' plates. Everywhere else the old name is refused, with what to state instead.
+- 27 Dec 2026, host: a plate has one length and its tone in Studio and three.js follows it, so the oak's and the spruce's patches of tone get as long as their plates; the owner sees that before and after. A strip that curls on bark that sheds nothing runs across the wood and is another thing: it keeps its own length, by degree. Birch and cherry come out bit for bit as before.
 - Rows of a species' bark are fitted by eye against photographs, as the tuning harness's runbook allows for surface rows.
 
 ## Open Questions
 
-None.
+- Our forest draws neither the patches of tone from plate to plate nor the curling strips that Studio and three.js draw (R7). To draw them there takes the bark's plate rows (cell width, dome, rim, identity, furrow width) in the forest's material record, 32 bytes a material more, and one read of the plate network per lit bark pixel, whose time on the 1,000-tree forest is unmeasured. Not built here.

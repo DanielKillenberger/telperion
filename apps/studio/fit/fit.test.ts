@@ -21,6 +21,7 @@ describe("Fit",()=>{
     expect(()=>applyPatch(base,{[path]:true})).toThrow("wrong-kind");
     expect(()=>applyPatch(base,{[wood]:600})).toThrow("unsourced");
     expect(()=>applyPatch(base,{"/__proto__/x":1})).toThrow("unknown-row");
+    expect(()=>applyPatch(base,{"/material/plateElongation":1})).toThrow("is now /material/plateStretch");
     expect(()=>applyPatch(base,{"/age":5})).toThrow("brief-row");
   });
   it("carries the citation on its branch and leaves the original intact",()=>{

@@ -180,7 +180,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     }
     var sample = bark_surface(in.surface, hit, radius, frame, base_normal,
         grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown),
-        furrowed, metres);
+        furrowed, metres, u.bark_detail.x);
     var shoot:WoodSkin;
     if (grown<1.0) {
         shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
@@ -198,11 +198,14 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         peel = peel_response(arc, in.surface.x, radius, u.mature_radius.x, footprint, // PEEL
             base, rows[0], rows[1], rows[2], rows[3]); // PEEL
     } // PEEL
+    var sheds = 0.0;
+    sheds = u.shedding[1].w; // PEEL
+    let patches = vec4f(u.plate.x, bark_patch_stretch(u.plate.y, u.peel.w, sheds), u.plate.zw);
     // A fully replaced plate contributes only its optional identity tint. // PEEL
     var legacy = vec3f(0.5, 0.0, 0.0); // PEEL
     if (peel.amount < 1.0 || u.bark_structure.x != 0.0) { // PEEL
     let identity = bark_plate_identity(seen, surface.x, radius, u.bark_detail.x,
-        plate_foot, u.plate, vec3(u.bark_structure.xw, u.peel.w));
+        plate_foot, patches, vec3(u.bark_structure.xw, u.peel.w));
         legacy = identity; // PEEL
     } // PEEL
     let identity = legacy; // PEEL
