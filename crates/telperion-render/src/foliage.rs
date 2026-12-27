@@ -325,7 +325,7 @@ impl Draw {
             &shader,
             surface,
             &buffers,
-            crate::pass::Depth::Prepassed,
+            crate::pass::Depth::Own,
             crate::pass::Stage::LIT,
             "foliage",
         );
@@ -357,7 +357,7 @@ impl Draw {
             &shader,
             output,
             &buffers,
-            crate::pass::Depth::Prepassed,
+            crate::pass::Depth::Own,
             crate::pass::Stage::LIT,
             "foliage clay",
         );
@@ -393,7 +393,7 @@ impl Draw {
             &shader,
             surface,
             &buffers,
-            crate::pass::Depth::Prepassed,
+            crate::pass::Depth::Own,
             fade_stage,
             "foliage fade",
         );

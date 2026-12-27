@@ -105,6 +105,9 @@ pub enum Depth {
     /// A surface whose depth a prepass already wrote: it shades only where it
     /// is the nearest, and writes nothing (fn-208, host decision 7).
     Prepassed,
+    /// The same, of a surface whose prepass left samples of a pixel out: only
+    /// those that hold its own depth are shaded, and need not be named again.
+    Own,
     Additive,
 }
 
@@ -290,13 +293,13 @@ pub fn lit_pipeline(
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: if label.contains("foliage") && surface.samples == 1 {
-                        wgpu::PipelineCompilationOptions {
-                            constants: &[("single_sample", 1.)],
-                            ..Default::default()
-                        }
-                    } else {
-                        Default::default()
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: match (label.contains("foliage"), surface.samples, depth) {
+                            (true, 1, _) => &[("single_sample", 1.)],
+                            (true, _, Depth::Own) => &[("own_depth", 1.)],
+                            _ => &[],
+                        },
+                        ..Default::default()
                     },
                     targets: &[Some(wgpu::ColorTargetState {
                         format: surface.format,
@@ -326,6 +329,7 @@ pub fn lit_pipeline(
                     depth_write_enabled: Some(matches!(depth, Depth::Surface | Depth::SurfaceLe)),
                     depth_compare: Some(match depth {
                         Depth::Surface => wgpu::CompareFunction::Less,
+                        Depth::Own => wgpu::CompareFunction::Equal,
                         Depth::SurfaceLe | Depth::Behind | Depth::Additive | Depth::Prepassed => {
                             wgpu::CompareFunction::LessEqual
                         }

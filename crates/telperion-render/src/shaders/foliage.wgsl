@@ -37,6 +37,8 @@ fn leaf_sky_visibility(id: u32) -> f32 {
 }
 
 override single_sample: bool = false;
+/// Whether a sample is drawn only where the leaf's own depth already stands.
+override own_depth: bool = false;
 
 /// What a vertex hands the fragments of its triangle. A crown at a distance
 /// is tens of millions of triangles a pixel wide, and what each of their
@@ -389,10 +391,44 @@ fn vertex(
 
 fn leaf_of(in: Varying) -> u32 { return in.unit.x * 31u + in.unit.y; }
 
+/// Where a pixel's four samples lie, from its middle.
+const SAMPLES_AT = array<vec2f, 4>(
+    vec2f(-0.125, -0.375), vec2f(0.375, -0.125), vec2f(-0.375, 0.125), vec2f(0.125, 0.375));
+
+/// Which of a pixel's four samples the leaf is drawn at. On its edge each asks
+/// for its own place on it: one share for the whole pixel says how much of it
+/// the leaf covers and not where, and a leaf 10 to 25 pixels wide would lose its
+/// points. A leaf of three pixels or fewer has none to lose.
+fn cut_samples(in: Varying, alpha: f32) -> u32 {
+    let unit = unit_of(in.unit.x, in.unit.y);
+    let coord = leaf_sdf_warp_coord(in.coord, unit.seed_edge, unit.ragged);
+    let across = array<vec2f, 2>(dpdx(coord), dpdy(coord));
+    let width = 0.5 * (abs(across[0]) + abs(across[1]));
+    if (alpha < 0.02 || alpha > 0.98 || max(width.x, 0.5 * width.y) > 0.17) {
+        return leaf_samples(alpha, leaf_of(in));
+    }
+    let own = leaf_of(in) * 2654435769u;
+    let rest = f32((own >> 14u) & 0xFFFFu) / 65536.0;
+    let half = vec2f(0.5, 0.25);
+    var held = 0u;
+    for (var k = 0u; k < 4u; k++) {
+        let to = SAMPLES_AT[k];
+        let at = coord + to.x * across[0] + to.y * across[1];
+        let raw = textureSampleGrad(leaf_atlas_b, leaf_clamp, vec2f(at.x, 0.5 + 0.5 * at.y),
+            i32(u.atlas_layers.y), across[0] * half, across[1] * half).z;
+        let field = leaf_edge_cut(at, raw, unit.seed_edge, unit.ragged, u.phenology.x);
+        let share = leaf_alpha_eval(field, 0.0, at, width, false);
+        let bar = 0.25 * (f32((k + (own >> 30u)) & 3u) + rest);
+        held |= select(0u, 1u << k, share > bar);
+    }
+    return held;
+}
+
 /// What the pixel is given: a lone sample takes the whole of what is left
-/// after the cut.
+/// after the cut, and a leaf whose depth stands already those that hold it.
 fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
-    return LeafPixel(colour, select(leaf_samples(colour.a, leaf_of(in)), 1u, single_sample));
+    if (own_depth) { return LeafPixel(colour, 15u); }
+    return LeafPixel(colour, select(cut_samples(in, colour.a), 1u, single_sample));
 }
 
 @fragment
