@@ -332,30 +332,29 @@
 /traits/wood/pMax = 0.56
 /traits/wood/lightHalf = 0.135
 /traits/wood/extinctionK = 0.5
-/traits/form/heightScale = 47.0
-/traits/form/shootMaxM = 1.28
-# 0.64 was fitted on seedlings that began as a bare half-metre stem, which
-# kept the first limbs off the ground. Begun small, a sapling at 0.64 grew one
-# into a second stem; a leader that holds it back is set by eye.
-/traits/form/apicalControl = 0.68
-/traits/form/apicalRelax = 0.4
+/traits/form/heightScale = 175
+/traits/form/shootMaxM = 1.6
+# Its neighbours clear the foot, so the leader can give way early enough for
+# broad limbs, whose weak outer shoots turn down and hang.
+/traits/form/apicalControl = 0.82
+/traits/form/apicalRelax = 0.72
 /traits/form/twigRadialScale = 0.2
-/traits/form/branchReadiness = 6.8
+/traits/form/branchReadiness = 5.0
 /traits/form/paStepBranch = 0.15
 /traits/form/paAgingRate = 0.012
 /traits/form/insertionRad = 0.53
 /traits/form/insertionPaSlope = 0.28
-/traits/form/lateralAngleTarget = 0.2
-/traits/form/lateralPitchHi = -0.06
+/traits/form/lateralAngleTarget = 0.9
+/traits/form/lateralPitchHi = -1.2
 /traits/form/tropism = 0.7
-/traits/form/tropismHi = 0.22
+/traits/form/tropismHi = 1.0
 /traits/form/phototropism = 0.2
 /traits/form/wanderHi = 0.41
 /traits/form/sympodialAbort = 0.035
 /traits/form/phyllotaxisRad = 2.51
 /traits/form/acrotonyStart = 0.42
 /traits/form/lateralPlanarity = 0.0
-/traits/form/neighbourCloseness = 0.5
+/traits/form/neighbourCloseness = 0.9
 /traits/form/primaryRadiusM = 0.0056
 /traits/form/budStockPerM = 10
 /traits/form/budDecayRate = 0.04
@@ -364,7 +363,7 @@
 /traits/form/twigDroopLo = 3.65
 /traits/form/twigDroopHi = 4.95
 /traits/form/twigReachM = 0.93
-/traits/form/apicalRelaxHeightM = 18.0
+/traits/form/apicalRelaxHeightM = 18
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.5
 /traits/roots/count = 5.5
