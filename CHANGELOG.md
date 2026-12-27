@@ -11,6 +11,10 @@ The npm package.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
 - **A tree with too little wood for its root plate now grows.** It used to fail with `root plate section modulus exceeds coarseRootRatio biomass budget`. It now gets the root plate its `coarseRootRatio` pays for. A tree that already grew keeps the same roots.
 
+**A conifer whose needles live a hair under three years now builds.** You change no code.
+
+- **No more `surface triangles collapsed in float32` there.** A Scots pine with `/traits/wood/leafYears` at 2.9999999, or a spruce on its way to a broadleaf, could fail with it when its wood was built as a mesh or exported. Studio's own picture was never affected. A Japanese maple's wood moves by up to 0.014 mm; every other shipped tree is the same.
+
 **Line of sight is right through small trees and shrubs too.** You change no code.
 
 - **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
@@ -29,6 +33,10 @@ Tree Studio.
 - **Studio opens on trees nobody has named.** Ask for twelve others and they grow on your own machine, without end and without showing a tree twice in a visit. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known trees**, and every link to one still opens it.
 - **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
+
+The landscape page.
+
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood. Two seconds later it now holds 2.0 to 2.3 GB while the tour runs, and about 0.7 GB once you stop it. It still needs about 8.1 GB while the trees grow. No tree changes. A tree is grown again for its full mesh each time you come near it, so the slowest took 1.9 s where it took 1.0 s, on a Mac with 64 trees. The grove page grows its trees on the same workers, so it lets them go too; its memory was not measured.
 
 ## 0.6.2
 

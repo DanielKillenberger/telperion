@@ -321,5 +321,8 @@ void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDr
     FTelperionMeshOptions Options;
     Options.NumUVChannels = 7;
     Options.bVertexColors = true;
+    // One level is enough for bounced light and reflections. A shadow ray leaves the bark that is drawn,
+    // and a coarser level that stands out before it would darken it, so shadows keep every level.
+    Options.RayTracingMaxTriangles = Settings.bRayTracedShadows ? 0 : 300000;
     Wood = FTelperionMeshDraft(Lods, Options);
 }
