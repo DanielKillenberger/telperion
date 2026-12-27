@@ -128,15 +128,19 @@ fn the_last_short_root_goes_without_a_jump() {
     let mut willow = Preset::WeepingWillow.parameters();
     willow.age = 20.0;
     let grown = build(&willow, Request::default()).unwrap().skeleton.tree;
-    // The station 0.13 m out lies 0.05 mm past the collar of the first trunk.
-    for (radius, forking, count) in [((0.13 - 5e-5) / 0.9, 0.36, 12.0), (2.0, 3.0, 5.0)] {
+    let of = willow.traits.roots;
+    #[rustfmt::skip]
+    let cases = [
+        // The trunk, where its old border lies over the least wood below, and its roots.
+        // The station 0.13 m out lies 0.05 mm past the collar.
+        ((0.13 - 5e-5) / 0.9, 7.3, RootTraits { count: 12.0, ..of }),
+        (2.0, 7.3, RootTraits { forking: 3.0, count: 5.0, ..of }),
+        // A collar so high that its buried end is nearer a fork than the fork's station.
+        (0.5, 1.35, RootTraits { forking: 3.0, count: 1.0, buttress: 30.0, plate: 0.013, ..of }),
+    ];
+    for (radius, border, roots) in cases {
         let mut tree = grown.clone();
         (tree.nodes[0].radius, tree.nodes[0].start_radius) = (radius, radius);
-        let roots = RootTraits {
-            forking,
-            count,
-            ..willow.traits.roots
-        };
         let wood = shoot_volume(&tree);
         let lay = |ratio| layout_roots(&tree, &roots, ratio, &Collar::WOOD, 7).unwrap();
         let asked = collar_sections(radius, &roots, 7)[0].height_b;
@@ -152,7 +156,7 @@ fn the_last_short_root_goes_without_a_jump() {
         }
         // From just above the old border, where the tree was refused, past the bare collars.
         walk(400, 2e-2, |t| {
-            let ratio = 7.3 * least * (-3.0 * t).exp_fixed();
+            let ratio = border * least * (-3.0 * t).exp_fixed();
             let runs = lay(ratio);
             for tip in runs.iter().map(|r| r.samples.last().unwrap()) {
                 assert!(tip.position.y + 1.9 * tip.radius < 0.0, "a tip at {ratio}");

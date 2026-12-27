@@ -45,7 +45,7 @@ The first version thinned the last step's roots as they stood. On the cherry the
 | Stouter trunks | 1,440 | 7 (11 to 60 %) | 16 (up to 1.26 m) | 0 | 3 (up to 1.2 m) |
 | Stouter, `forking` 3 | 1,440 | 9 (up to 61 %) | 16 (up to 18 cm) | 0 | 2 (up to 4 cm) |
 
-A drop is more than 0.1 %. It came where a station of the root's plan lay within the last 0.1 mm of root: that root holds twice the wood of a bare collar. It was visible, so it is repaired: the whole root, forks too, draws in to the bare collar by degree (`drawn_in`). Below the old border the roots now use at least 99.99 % of the wood. Nothing above it changes. `the_last_short_root_goes_without_a_jump` walks a willow with such a station (54 % of the wood used before) and one with a 2 m trunk that has overgrown its forks.
+A drop is more than 0.1 %. It came where a station of the root's plan lay within the last 0.1 mm of root: that root holds twice the wood of a bare collar. It was visible, so it is repaired: the whole root, forks too, draws in to the bare collar by degree (`drawn_in`). Below the old border the roots now use at least 99.98 % of the wood. Nothing above it changes. `the_last_short_root_goes_without_a_jump` walks a willow with such a station (54 % of the wood used before) and two with thick trunks that have overgrown their forks.
 
 The recount above was made before this repair and not repeated; its points are on the MacBook. The repair acts only between the old border and the bare collars. Twelve trees with such a station or overgrown forks and three without, meshed at 13 amounts of wood each (195 meshes, 134 inside that range), were all built.
 
@@ -53,6 +53,7 @@ The recount above was made before this repair and not repeated; its points are o
 
 - Reach gives way before the plate, as before this change. So a tree that misses its plate by 1 % already shows no roots on the ground.
 - Where a root's plan has a station just past the collar, its reach can still change at once with the volume unchanged: 3 of 1,440 stout trunks at the old border, by 3 cm, 4 cm and 1.2 m. The law that shortens the reach does this and is older than this change; trees that grow today depend on it, so it stays (R2).
+- Between a `reach` of 1e-9 and 1e-8 collar radii, two nanometres of root, the plate a tree gets can jump by a third: there a double no longer tells the root's end from its collar. Left, since no tree or dial comes near it, and `reach` at zero has always switched the roots off.
 - `most` halves 16 times, so a plate is exact to about 0.005 % of the size asked for, and coarser for a tiny share. Below about 1.5e-5 of the size a tree gets no root.
 - `PARAMETERS_REVISION` moved, because two parameter texts did. A Studio page open across a release must reload before it publishes to the library.
 

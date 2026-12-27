@@ -965,8 +965,10 @@ fn thinned(
 /// start, and what lies past it to the bare root's buried end. A fork thins away
 /// on the station it leaves from.
 fn drawn_in(runs: &[RootRun], collars: &[RootRun], size: f64) -> Vec<RootRun> {
+    // The station over the same spot of the plan: its height differs with the section.
     let nearest = |samples: &[RootSample], to: Vec3| -> usize {
-        let off = |i: usize| samples[i].position.distance(to);
+        let at = |i: usize| samples[i].position;
+        let off = |i: usize| (at(i).x - to.x).hypot(at(i).z - to.z);
         let all = 0..samples.len();
         all.min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap_or(0)
     };
