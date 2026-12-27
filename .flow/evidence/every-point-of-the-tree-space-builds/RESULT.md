@@ -9,7 +9,7 @@
 | Norway spruce, Scots pine, Japanese maple, European beech, silver birch, weeping willow, Yoshino cherry, Telperion, Laurelin | both steps, rings and triangles, stayed on the threads |
 | Ordinary, Oregon white oak, date palm (311,000 to 464,000 vertices) | too small for the threads, so on one; forced onto them, they are the same too |
 
-A first comparison was void: it counted threads where none could be seen and compared two threaded meshes. The table is from the second, which saw the threads start.
+A first comparison was void: it counted threads where none could be seen and compared two threaded meshes. The table is from the second, which saw the threads start. It was run again, with the same outcome, after wood under 0.1 mm stopped counting as a fault.
 
 **Wood in the soil goes back to one thread.** Its flat triangles are left out, which moves the places of all that follow, and the threads write to places fixed beforehand. They notice and hand the tree over. Kept test: `wood_in_the_soil_is_left_to_the_serial_step`. Such a tree costs the time of the attempt on top; that time was not measured.
 
