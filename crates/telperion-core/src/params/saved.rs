@@ -89,7 +89,7 @@ pub fn beside(document: &Value, field: &str, family: &Family) -> Result<(), Stri
 
 /// The first path `rows` states that the catalogue does not hold: `parse`
 /// refuses an unknown parameter without saying which one it was.
-pub fn unknown_path(rows: &Value) -> Option<String> {
+fn unknown_path(rows: &Value) -> Option<String> {
     fn unknown(rows: &Value, known: &Value, at: &str) -> Option<String> {
         let known = known.as_object()?;
         rows.as_object()?.iter().find_map(|(key, value)| {

@@ -103,6 +103,22 @@ fn refused<T>(why: String) -> FfiResult<T> {
     Err((TelperionStatus::ErrInvalidArg, why))
 }
 
+/// The first path `rows` states that the catalogue does not hold: core refuses
+/// an unknown parameter without saying which one it was.
+fn unknown_path(rows: &Value, at: &str) -> Option<String> {
+    rows.as_object()?.iter().find_map(|(key, value)| {
+        let path = format!("{at}/{key}");
+        if catalogue::entries().any(|e| e.path() == path) {
+            return None;
+        }
+        let group = format!("{path}/");
+        if catalogue::entries().any(|e| e.path().starts_with(&group)) {
+            return unknown_path(value, &path);
+        }
+        Some(path)
+    })
+}
+
 /// Whether `rows` states any value, however deep in its groups.
 fn states_parameter(rows: &Value) -> bool {
     rows.as_object()
@@ -122,8 +138,7 @@ fn family_from_json(text: &str) -> FfiResult<Family> {
     }
     let family = params::parse(rows).map_err(|err| {
         let (status, why) = map_core_error(err);
-        // A whole path written as one key reads as the row it names.
-        match saved::unknown_path(rows).filter(|path| catalogue::entry(path).is_none()) {
+        match unknown_path(rows, "") {
             Some(path) => (status, format!("{why} ({path})")),
             None => (status, why),
         }
