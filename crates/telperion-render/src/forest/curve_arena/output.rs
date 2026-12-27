@@ -9,6 +9,7 @@ use super::{
 use crate::{
     device::{Gpu, Result},
     forest::gpu_table::ForestGpuTable,
+    select::frame::pixels_per_metre,
     Camera,
 };
 
@@ -54,6 +55,7 @@ impl WoodOutput {
         limit: u64,
         pages: &[CurvePage],
         gpu_table: &ForestGpuTable,
+        // Each with its middle's distance from the eye in metres.
         visible: &[(CurveSpan, bool, f64)],
         detail_visible: &[(CurveSpan, f64)],
         detail_pages: &[CurvePage],
@@ -106,23 +108,30 @@ impl WoodOutput {
         let n_pages = pages.len();
         let mut steady_jobs: Vec<(Vec<CurveJobGpu>, u32)> = vec![(Vec::new(), 0); n_pages];
         let mut fade_jobs: Vec<(Vec<CurveJobGpu>, u32)> = vec![(Vec::new(), 0); n_pages];
-        for &(span, is_fading, _) in visible {
+        let scale = pixels_per_metre(f64::from(view.viewport.1.max(1)), view.camera.field_of_view);
+        let add = |(jobs, off): &mut (Vec<CurveJobGpu>, u32), span: CurveSpan, distance: f64| {
+            jobs.push(span.job(*off));
+            *off = off.saturating_add(span.segment_count);
+            for job in span.twig_jobs(distance, scale, *off) {
+                *off = off.saturating_add(job.seg_count);
+                jobs.push(job);
+            }
+        };
+        for &(span, is_fading, distance) in visible {
             let target = if is_fading {
                 &mut fade_jobs
             } else {
                 &mut steady_jobs
             };
-            if let Some((jobs, off)) = target.get_mut(span.page as usize) {
-                jobs.push(span.job(*off));
-                *off = off.saturating_add(span.segment_count);
+            if let Some(jobs) = target.get_mut(span.page as usize) {
+                add(jobs, span, distance);
             }
         }
         let mut detail_jobs: Vec<(Vec<CurveJobGpu>, u32)> =
             vec![(Vec::new(), 0); detail_pages.len()];
-        for &(span, _) in detail_visible {
-            if let Some((jobs, off)) = detail_jobs.get_mut(span.page as usize) {
-                jobs.push(span.job(*off));
-                *off = off.saturating_add(span.segment_count);
+        for &(span, distance) in detail_visible {
+            if let Some(jobs) = detail_jobs.get_mut(span.page as usize) {
+                add(jobs, span, distance);
             }
         }
 

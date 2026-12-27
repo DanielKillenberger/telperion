@@ -67,12 +67,12 @@ pub(crate) fn pack_session(
     };
     let mesh = Arc::new(session.drawn_to_pack(age, detail, clustered)?);
     let blade = anatomy(&mesh.foliage.element)?;
-    let crowns = Crowns::of(&mesh, how.full_wood, how.passing)?;
+    let crowns = Crowns::of(&mesh, how.passing)?;
     let packed = PackedTree::grouped(&mesh, blade, how.full_wood, &crowns)?;
     let packed = encode_packed_tree(&packed, &mesh.foliage.element)?;
     let hero = match (how.hero, how.full_wood) {
         (false, _) => None,
-        (true, false) => Some(HeroMesh::grouped(mesh, &crowns.leaves)),
+        (true, false) => Some(HeroMesh::grouped(mesh, &crowns)),
         // A near tree fades its twigs in, however young it is.
         (true, true) => Some(HeroMesh::packed(mesh)?),
     };

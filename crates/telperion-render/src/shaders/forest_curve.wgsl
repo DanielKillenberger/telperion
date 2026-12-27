@@ -469,8 +469,12 @@ fn count_segments(
     }
     let job_id = find_job(tid);
     let job = jobs[job_id];
-    let seg = job_segment(job, tid - job.out_offset);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    if (is_twig_job(job)) {
+        work[tid].counts_job = vec2u(count_twig(job, tid - job.out_offset, tree), job_id);
+        return;
+    }
+    let seg = job_segment(job, tid - job.out_offset);
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
     let p1 = fs.p1;
@@ -756,6 +760,32 @@ fn write_vertex(
         | (u32(round(127.0*ring_maturity)) << 24u));
 }
 
+struct Facing {
+    side: vec3f,  // across the view and the wood
+    crest: vec3f, // at the eye
+}
+
+// How a strip along `tg` through `p` faces the eye.
+fn ribbon_facing(p: Point, tg: vec3f, local_eye: vec3f) -> Facing {
+    var view = p.centre - local_eye;
+    let vlen = length(view);
+    if (vlen > 1e-6) {
+        view = view / vlen;
+    } else {
+        view = vec3<f32>(0.0, 0.0, 1.0);
+    }
+    var out = Facing(p.binormal, p.normal);
+    let across = cross(tg, view);
+    if (dot(across, across) > 1e-10) {
+        out.side = normalize(across);
+    }
+    let raw_facing = -view - tg * dot(-view, tg);
+    if (dot(raw_facing, raw_facing) > 1e-10) {
+        out.crest = normalize(raw_facing);
+    }
+    return out;
+}
+
 fn emit_ribbon_end(
     p: Point,
     radius: f32,
@@ -770,28 +800,14 @@ fn emit_ribbon_end(
     tree_id: u32,
     local_limb: u32,
 ) {
-    var view = p.centre - local_eye;
-    let vlen = length(view);
-    if (vlen > 1e-6) {
-        view = view / vlen;
-    } else {
-        view = vec3<f32>(0.0, 0.0, 1.0);
-    }
-    let across = cross(tg, view);
-    var side = p.binormal;
-    if (dot(across, across) > 1e-10) {
-        side = normalize(across);
-    }
+    let faced = ribbon_facing(p, tg, local_eye);
     // Restore true width up close, retaining the original distant taper.
     // Extra sample coverage only moves positions, never the bark input.
     let weight = ribbon_weight(radius, pixels, fine);
     let material_r = radius * max(taper, weight);
-    let drawn_r = ribbon_width(radius, pixels, side, local_forward, taper, weight);
-    let raw_facing = -view - tg * dot(-view, tg);
-    var facing = p.normal;
-    if (dot(raw_facing, raw_facing) > 1e-10) {
-        facing = normalize(raw_facing);
-    }
+    let drawn_r = ribbon_width(radius, pixels, faced.side, local_forward, taper, weight);
+    let side = faced.side;
+    let facing = faced.crest;
     // 3-vertex cylindrical strip matching the front hemisphere of an 8-sided
     // tube: left silhouette (-side), front crest (+facing * 0.85 * r), right (+side).
     let n_left = normalize(facing * 0.25 - side);
@@ -1089,8 +1105,12 @@ fn emit_segment(tid: u32) {
     let i_dst = i_base + i_off;
 
     let job = jobs[count_rec.y & 0x003FFFFFu];
-    let seg = job_segment(job, tid - job.out_offset);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    if (is_twig_job(job)) {
+        emit_twig(job, tid - job.out_offset, tree, v_dst, i_dst);
+        return;
+    }
+    let seg = job_segment(job, tid - job.out_offset);
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
     let p1 = fs.p1;

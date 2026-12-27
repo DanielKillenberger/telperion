@@ -56,8 +56,8 @@ pub mod radius {
 #[cfg(feature = "geometry")]
 pub mod steps {
     pub use crate::pipeline::steps::{
-        crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest, Step, StepFoliage,
-        StepWood, StepsRequest, Twigs,
+        blade_normals, crown_levels, leaf_area, twig_levels, CrownLevel, CrownLevels, CrownPiece,
+        CrownRequest, Step, StepFoliage, StepWood, StepsRequest, TwigLevel, TwigStick, Twigs,
     };
 }
 

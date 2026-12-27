@@ -1,6 +1,6 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
-use super::{a_far_tree_is_as_full, drawn, gliding, settle, under, Shown, Subject};
+use super::{a_far_tree_is_as_full, drawn, glide::gliding, settle, under, Shown, Subject};
 use super::{past_its_bar, Sun, TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},

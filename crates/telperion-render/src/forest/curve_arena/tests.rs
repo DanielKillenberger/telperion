@@ -65,7 +65,7 @@ fn paged(
     segs: &[CurveSegmentGpu],
 ) -> (CurvePage, CurveSpan) {
     let mut arena = ForestCurveArena::with_limits(&gpu.device.limits());
-    let span = arena.push_packed(Some(gpu), tree_id, pts, segs);
+    let span = arena.push_packed(Some(gpu), tree_id, pts, segs, Default::default());
     (arena.pages.remove(0), span.unwrap().unwrap())
 }
 
@@ -419,7 +419,7 @@ fn single_render_call_refuses_demanded_oversize_and_retries_grown_capacity() {
         forced: Some(ForestTier::Mid),
         ..TierPolicy::default()
     });
-    limited.curve_arena.set_storage_limit_for_test(16_384);
+    limited.curve_arena.set_storage_limit_for_test(32_768);
     let err = limited
         .render(&cam, 1280, 720)
         .expect_err("first render() call past storage limit must refuse by name");
@@ -428,9 +428,9 @@ fn single_render_call_refuses_demanded_oversize_and_retries_grown_capacity() {
             err,
             RenderError::Oversize {
                 buffer: "forest curve out_vertices" | "forest curve out_indices",
-                limit: 16_384,
+                limit: 32_768,
                 bytes,
-            } if bytes > 16_384
+            } if bytes > 32_768
         ),
         "unexpected error from render(): {err:?}"
     );
@@ -576,7 +576,7 @@ fn async_draw_then_render_preserves_oversize_error() {
         forced: Some(ForestTier::Mid),
         ..TierPolicy::default()
     });
-    limited.curve_arena.set_storage_limit_for_test(16_384);
+    limited.curve_arena.set_storage_limit_for_test(32_768);
 
     let frame = limited.frame("async oversize", (1280, 720));
     limited.draw(&cam, (1280, 720), frame.target());
@@ -590,9 +590,9 @@ fn async_draw_then_render_preserves_oversize_error() {
             err,
             RenderError::Oversize {
                 buffer: "forest curve out_vertices" | "forest curve out_indices",
-                limit: 16_384,
+                limit: 32_768,
                 bytes,
-            } if bytes > 16_384
+            } if bytes > 32_768
         ),
         "expected typed Oversize error after async draw(), got {err:?}"
     );

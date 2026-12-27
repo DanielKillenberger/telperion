@@ -4003,19 +4003,13 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
-    "site": "for pair in curve . run_points ( r ) [ from . . ] . windows ( 2 ) {",
-    "classification": "algorithm",
-    "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
     "site": "for side in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
-    "site": "if ! gather . parted | | one . half < = thin * wide | | group . len ( ) = = 1 {",
+    "site": "if ! gather . parted | | one . twig . half < = thin * wide | | group . len ( ) = = 1 {",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },

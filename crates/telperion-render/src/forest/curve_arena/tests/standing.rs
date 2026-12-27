@@ -2,7 +2,7 @@
 use super::*;
 use crate::{
     forest::{
-        curve_arena::standing::{apart, LEAST_TREES, NEAR_M},
+        curve_arena::standing::{apart, GROUPS, LEAST_TREES, NEAR_M},
         ForestRenderer,
     },
     STILL_FORMAT,
@@ -63,6 +63,8 @@ fn a_forests_first_picture_holds_all_its_wood_and_later_ones_follow_the_eye() {
         return;
     };
     let (mut forest, mut camera) = clearing(gpu.clone());
+    // None in full detail: which trees were would change with the oak there.
+    forest.policy.max_heroes = 0;
     let size = (1280, 720);
     let frame = forest.frame("clearing", size);
     let wood = |forest: &mut ForestRenderer, camera: &Camera| {
@@ -86,8 +88,17 @@ fn a_forests_first_picture_holds_all_its_wood_and_later_ones_follow_the_eye() {
 
     // From 25 m the oak stands too, in a group of its own size.
     camera.position.z = 25.0;
-    let stood = wood(&mut forest, &camera).1;
-    assert!(stood > standing, "{stood} segments stand after {standing}");
+    // Once every group has been made again for the eye there.
+    let settled = |forest: &mut ForestRenderer| (0..GROUPS).map(|_| wood(forest, &camera).1).last();
+    let stood = settled(&mut forest);
+    let mut without = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    without.policy.max_heroes = 0;
+    birches(&mut without);
+    let birches = settled(&mut without);
+    assert!(
+        stood > birches,
+        "{stood:?} segments stand, {birches:?} of birches"
+    );
 
     forest.policy.forced = Some(ForestTier::Culled);
     assert_eq!(wood(&mut forest, &camera), (0, 0));

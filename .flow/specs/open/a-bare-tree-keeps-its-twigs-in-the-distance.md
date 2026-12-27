@@ -10,6 +10,8 @@ A tree without leaves, or with few, keeps the fine haze of its twigs when it sta
 
 ## What is known
 
+Since these were measured, `a-distant-tree-keeps-its-twigs-as-bark-not-as-leaf` gathers a distant tree's thin twigs into fewer and wider ones in their own bark, leaves or none. So the first and third point below no longer hold for a distant tree, only for a near one's own twigs. Take R1's table anew before building anything: what is left may be small.
+
 Measured by the builder of `a-tree-in-blossom-blossoms-at-every-distance-in-our-forest` on 26 Dec 2026, on master as well:
 
 - A leaf or flower group stands for the thin twigs around it. A tree without leaves or flowers has no groups, so nothing stands for its twigs.
