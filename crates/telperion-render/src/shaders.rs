@@ -84,6 +84,11 @@ pub(crate) fn leaf_bake() -> String {
     telperion_materials::wgsl::leaf_bake_module()
 }
 
+/// What the gusts are at each place of the ground, kept in a texture.
+pub(crate) fn wind_grid() -> String {
+    wgsl!("shaders/wind_grid.wgsl").to_owned()
+}
+
 /// Studio's scene guides: a module of its own, with no room's light in it.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn guide() -> String {
@@ -416,7 +421,7 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("forest leaf record", forest_leaf_record()),
         ("forest flower", forest_flower()),
         ("forest shadow", forest_shadow()),
-        ("wind grid", wgsl!("shaders/wind_grid.wgsl").to_owned()),
+        ("wind grid", wind_grid()),
         ("forest mid wind", forest_mid_wind()),
         ("forest terrain", forest_terrain()),
         ("forest sky", forest_sky()),
