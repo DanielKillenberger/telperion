@@ -68,11 +68,23 @@ The same machine, shared, at a load of 20 to 25 threads. Every sheet asked for a
 
 **Met:** the first tree. **Not met:** twelve within 4 s in the middle, and the page never still for longer than 0.3 s. Played through on the measured times of 116 trees without other load, twelve take about 3.5 s; no quiet run has shown it. The page stands still while a very large tree is handed to the renderer, about 9 ms a megabyte; one tree in seven is over 35 MB. `a-very-large-tree-does-not-stop-the-studio` takes that up.
 
-Memory, all processes together, after the first, fifth and tenth sheet: 1.15, 1.80 and 1.64 GB in one run of ten sheets, 0.98, 1.51 and 2.07 GB in the next, where the explorer before took 1.26 to 1.76. On the card 337, 333 and 468 MB, then 257, 399 and 411 MB. At phone size 0.94 to 1.27 GB. The second run rose almost from sheet to sheet, nearly all of it in the page's own process; whether that is garbage waiting to be collected or memory that is kept is **open**. The sheet itself keeps nothing: its own code with stand-in workers, over 15 sheets and 184 trees, holds no old tree once garbage is collected, and its script memory stays at 21 MB.
+**Memory does not go on growing.** Fifteen sheets in one visit, garbage collected before each reading, in MB:
+
+| After sheet | 1 | 5 | 10 | 15 |
+|---|---|---|---|---|
+| Script | 6 | 6 | 7 | 7 |
+| Renderer module | 179 | 271 | 586 | 586 |
+| The page's process, module included | 366 | 498 | 1,244 | 997 |
+| All processes | 911 | 1,106 | 1,869 | 1,630 |
+| On the card | 319 | 624 | 486 | 559 |
+
+The module grows to its largest tree so far (206 MB as a packet) and stays there; WebAssembly gives no memory back. At the readings after 10 and 15 sheets two workers were still growing trees, so those are too high by their share. The sheet itself keeps nothing: its own code with stand-in workers holds no old tree after 15 sheets and 184 trees. Two earlier runs of ten sheets without collecting read 1.15, 1.80, 1.64 GB and 0.98, 1.51, 2.07 GB after 1, 5 and 10; the explorer before took 1.26 to 1.76. At phone size 0.94 to 1.27 GB.
+
+**The device was lost once**, after the tenth sheet of that run, with other jobs drawing on the same card: about 18 of 203 trees were not drawn. The kernel names the card's mapping window (256 MiB for all processes together; AGENTS.md met it on 26 Dec) as full, from 15:22:52 on every few seconds, and still after this run had ended, as it had at 15:12 with nothing of this run drawing. None came in the eight minutes of the live checks. How much of the window this page takes was not measured.
 
 ## Old addresses, moods and steps (R5, R6)
 
-An old key goes through the old sampler and gives the same tree, parameter for parameter; new trees have keys of their own (`causes.test.ts`, `space.test.ts`). Nothing that stores a claimed tree changed. Moods, "More like this" and "Further out" start from the new trees (`moods.test.ts`, `steps.test.ts`). The three live checks in a browser (`explore.mjs`, `explore-further.mjs`, `first-visit.mjs`) are **still to run** on this state.
+An old key goes through the old sampler and gives the same tree, parameter for parameter; new trees have keys of their own (`causes.test.ts`, `space.test.ts`). Nothing that stores a claimed tree changed. Moods, "More like this" and "Further out" start from the new trees (`moods.test.ts`, `steps.test.ts`). Live in a browser on the real card, 27 Dec 2026, on `c6d951af2`, all passed: `explore.mjs` (computer and phone), `explore-further.mjs` (computer, phone, narrow; the page stood still for 217 ms at most while its sheets grew) and `first-visit.mjs` (six pages).
 
 ## Ten sheets beside ten (R7)
 

@@ -49,3 +49,7 @@ A scratch page outside the repository needs the workspace's aliases by hand (`@t
 ## 27 Dec 2026, about 14:55: a slot on the card that gave nothing
 
 Two runs met the time limit set for them, and `timeout` ended the readers of their output with them, so neither left a word. Cost: a slot of 5 minutes. An earlier run began beside its own check for free memory on the card, not after it, and drew with 1 GB free where 2 GB were asked. What removes both, done in the scratch scripts: a run that checks the card itself before it starts, and writes to a file. What would remove it for all: the browser checks in the repository doing the same.
+
+## 27 Dec 2026, 15:22 to 15:24: the card's mapping window full with several jobs
+
+The memory run over fifteen sheets lost its device while others drew on the same card. Cost: about 15 minutes to find that the card's memory was not the cause. What would remove it: the browser checks reading the window's free part (`nvidia-smi -q -d MEMORY`, BAR1) beside the free memory before they start.
