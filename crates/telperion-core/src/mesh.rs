@@ -258,9 +258,6 @@ impl GrowthSession {
         let target = age.ceil() as u32;
         self.wood = None;
         self.inner.try_grow_to(target)?;
-        if self.inner.committed() == self.horizon {
-            self.inner.release_growth_scratch();
-        }
         Ok(self.inner.committed())
     }
 

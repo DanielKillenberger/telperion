@@ -344,12 +344,12 @@ impl Arena {
         self.cohorts = out;
     }
 
-    /// Compact dead segments while preserving strict parent-first topological order.
+    /// Compact dead segments in place, preserving strict parent-first order. The
+    /// cohorts must lie in the segments' order, as every commit leaves them.
     pub fn compact_dead(&mut self) {
         let n = self.segs.len();
         let mut remap = vec![u32::MAX; n];
-        let mut new_segs = Vec::with_capacity(n);
-        let mut new_cohorts = Vec::with_capacity(self.cohorts.len());
+        let (mut kept, mut held) = (0, 0);
         let mut live = self.segs.iter().map(Segment::alive);
         self.storage.retain(|_| live.next().unwrap());
         if !self.root_frames.is_empty() {
@@ -364,18 +364,21 @@ impl Arena {
             if !self.segs[i].alive() {
                 continue;
             }
-            let new_idx = new_segs.len() as u32;
-            remap[i] = new_idx;
+            remap[i] = kept as u32;
             let mut s = self.segs[i];
             if s.parent != u32::MAX {
                 s.parent = remap[s.parent as usize];
             }
-            let old_slice = self.seg_cohorts(i);
-            s.cohort_start = new_cohorts.len() as u32;
-            s.cohort_len = old_slice.len() as u16;
-            new_cohorts.extend_from_slice(old_slice);
-            new_segs.push(s);
+            let start = s.cohort_start as usize;
+            let len = usize::from(s.cohort_len);
+            self.cohorts.copy_within(start..start + len, held);
+            s.cohort_start = held as u32;
+            held += len;
+            self.segs[kept] = s;
+            kept += 1;
         }
+        self.segs.truncate(kept);
+        self.cohorts.truncate(held);
         self.scars.retain_mut(|scar| {
             scar.parent = remap[scar.parent as usize];
             scar.parent != u32::MAX
@@ -388,8 +391,6 @@ impl Arena {
             end.seg = remap[end.seg as usize];
             end.seg != u32::MAX
         });
-        self.segs = new_segs;
-        self.cohorts = new_cohorts;
     }
 }
 

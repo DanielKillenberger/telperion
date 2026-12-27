@@ -111,9 +111,9 @@ pub struct GrowthSession {
     committed_occluders: Arc<[Occluder]>,
     light_scratch: LightScratch,
     last_light: LightField,
-    /// True if the last annual step updated stocks/arena but its final creep pass
-    /// failed on OOM, so retries resume creep before advancing or drawing.
-    pending_creep: bool,
+    /// The traits of a year whose stocks and arena are committed and whose creep
+    /// is not: a retry after OOM resumes it before advancing or drawing.
+    pending_creep: Option<Traits>,
     /// Buffers the solver's probes and the annual creep reuse from year to year.
     solver_scratch: SolverScratch,
     sag_scratch: SagScratch,
@@ -331,7 +331,7 @@ impl GrowthSession {
             committed_occluders: Arc::default(),
             light_scratch: LightScratch::default(),
             last_light,
-            pending_creep: false,
+            pending_creep: None,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
             strain: Vec::new(),
@@ -426,7 +426,7 @@ impl GrowthSession {
 
     #[cfg(test)]
     pub(crate) fn mark_pending_creep_for_test(&mut self) {
-        self.pending_creep = true;
+        self.pending_creep = Some(self.traits);
     }
 
     #[cfg(test)]
@@ -439,9 +439,10 @@ impl GrowthSession {
         &self.traits
     }
 
-    /// Releases annual stepping scratch buffers once a session has reached its
-    /// final age (`drawn` / `try_sag_at` only read `arena`, `last_light`, and `traits`).
-    pub fn release_growth_scratch(&mut self) {
+    /// Lets go of the buffers a year works in, which are reused only within one
+    /// call: a forest waits between years with hundreds of trees, and they are
+    /// twice what the tree itself holds.
+    fn release_growth_scratch(&mut self) {
         self.deposits = Vec::new();
         self.light_scratch = LightScratch::default();
         self.solver_scratch = SolverScratch::default();
@@ -461,7 +462,7 @@ impl GrowthSession {
     /// Compute the sagged pose fallibly at seasonal foliage load (`leaf_load` in `[0, 1]`).
     /// Refuses to expose an incompletely committed year whose annual creep is still pending.
     pub fn try_sag_at(&self, leaf_load: f64) -> crate::Result<SaggedPose> {
-        if self.pending_creep {
+        if self.pending_creep.is_some() {
             return Err(crate::Error::Memory {
                 store: "sag pose",
                 needed: (self.arena.segs.len() as u64).saturating_mul(160),
@@ -472,7 +473,7 @@ impl GrowthSession {
 
     /// Compute the sagged pose fallibly at full summer foliage load (`1.0`).
     pub fn try_sag(&self) -> crate::Result<SaggedPose> {
-        if self.pending_creep {
+        if self.pending_creep.is_some() {
             return Err(crate::Error::Memory {
                 store: "sag pose",
                 needed: (self.arena.segs.len() as u64).saturating_mul(160),
@@ -493,22 +494,13 @@ impl GrowthSession {
         for neighbor in &self.external {
             neighbor.validate()?;
         }
-        if self.pending_creep {
-            apply_annual_creep(
-                &mut self.arena,
-                &self.last_light,
-                &self.traits,
-                ANNUAL_CREEP_FRAC,
-                &mut self.strain,
-                &mut self.sag_scratch,
-            )?;
-            self.pending_creep = false;
-        }
+        self.creep()?;
         for _ in self.age..target_age {
             self.step_year()?;
         }
         self.committed_external = self.external.clone();
         self.committed_occluders = Arc::clone(&self.occluders);
+        self.release_growth_scratch();
         Ok(())
     }
 
@@ -518,8 +510,33 @@ impl GrowthSession {
             .expect("native growth allocation");
     }
 
+    /// Bake annual living wood biomechanics (creep, torsion, shade opening,
+    /// reaction-wood straightening) into live segment geometry — lengths and
+    /// sections stay invariant so carbon stocks conserve to machine precision.
+    fn creep(&mut self) -> crate::Result<()> {
+        if let Some(traits) = &self.pending_creep {
+            apply_annual_creep(
+                &mut self.arena,
+                &self.last_light,
+                traits,
+                ANNUAL_CREEP_FRAC,
+                &mut self.strain,
+                &mut self.sag_scratch,
+            )?;
+            self.pending_creep = None;
+        }
+        Ok(())
+    }
+
     /// Advance one annual growth cycle in place.
     fn step_year(&mut self) -> crate::Result<()> {
+        self.commit_year()?;
+        self.creep()
+    }
+
+    /// The year's carbon, wood and shoots. Its creep is left pending, so that
+    /// all it worked with is gone when creep takes its own buffers.
+    fn commit_year(&mut self) -> crate::Result<()> {
         let y = self.age + 1;
         if !self.alive {
             self.age = y;
@@ -744,7 +761,7 @@ impl GrowthSession {
         for s in &mut self.arena.segs {
             s.wound >>= 1;
         }
-        if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
+        if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.strain);
         }
 
@@ -761,19 +778,7 @@ impl GrowthSession {
         self.committed_external = self.external.clone();
         self.committed_occluders = Arc::clone(&self.occluders);
 
-        // Bake annual living wood biomechanics (creep, torsion, shade opening,
-        // reaction-wood straightening) into live segment geometry — lengths and
-        // sections stay invariant so carbon stocks conserve to machine precision.
-        self.pending_creep = true;
-        apply_annual_creep(
-            &mut self.arena,
-            &self.last_light,
-            traits,
-            ANNUAL_CREEP_FRAC,
-            &mut self.strain,
-            &mut self.sag_scratch,
-        )?;
-        self.pending_creep = false;
+        self.pending_creep = Some(*traits);
         Ok(())
     }
 
@@ -823,3 +828,7 @@ fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
     strain.retain(|_| old.next().unwrap().alive());
     arena.compact_dead();
 }
+
+#[cfg(test)]
+#[path = "engine_tests.rs"]
+mod tests;

@@ -16,19 +16,20 @@ use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
     // Exact FNV-1a digests measured at seed=7, age=15, since leaves are
-    // renewed by share and a limb in debt is shed.
-    (Preset::Ordinary, 15_170_261_419_992_021_111),
+    // renewed by share and a limb in debt is shed, and shed wood leaves the
+    // list in the year it falls; what lives is bit for bit as before.
+    (Preset::Ordinary, 1_998_970_696_495_715_278),
     (Preset::OregonWhiteOak, 8_800_938_842_445_788_743),
-    (Preset::NorwaySpruce, 16_517_836_796_701_979_102),
-    (Preset::ScotsPine, 8_587_531_673_662_587_850),
-    (Preset::JapaneseMaple, 10_981_071_089_052_160_283),
-    (Preset::EuropeanBeech, 4_103_622_469_385_750_848),
-    (Preset::SilverBirch, 2_570_362_751_888_642_242),
-    (Preset::WeepingWillow, 10_563_194_260_005_737_141),
+    (Preset::NorwaySpruce, 9_577_844_713_150_548_621),
+    (Preset::ScotsPine, 5_728_112_563_911_386_591),
+    (Preset::JapaneseMaple, 4_408_379_217_593_690_839),
+    (Preset::EuropeanBeech, 12_445_301_537_400_990_548),
+    (Preset::SilverBirch, 4_166_715_396_737_145_390),
+    (Preset::WeepingWillow, 8_538_926_346_735_224_316),
     (Preset::DatePalm, 10_665_278_715_633_444_620),
-    (Preset::YoshinoCherry, 7_263_165_997_941_713_126),
-    (Preset::Telperion, 9_390_097_648_141_594_187),
-    (Preset::Laurelin, 14_178_443_717_441_978_347),
+    (Preset::YoshinoCherry, 5_388_656_174_570_434_007),
+    (Preset::Telperion, 2_803_846_954_043_617_684),
+    (Preset::Laurelin, 14_063_948_626_808_498_720),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
