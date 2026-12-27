@@ -50,6 +50,8 @@ While working, run the named narrow test only. After any Rust or shader edit run
 
 Commit first and leave the checkout's files alone while it runs. A part that passed keeps a receipt that counts for every checkout on the machine, so a stopped or failed run is started again as it was; `--full` starts over. A different size or thread count needs a new measurement first.
 
+**The merge** gives the squash its own text (`gh pr merge --squash --body-file`): GitHub's own lists every commit's title, and one `[skip ci]` among them stops master's run, its deploy and the caches others start from (#457, 27 Dec 2026).
+
 **Before a release** `npm run release:check` runs, once, what is too slow or too rare a fault for every change: every drawing test afresh, the newest three.js, the steps of a bare tree and of seven grown ones, and the explorer's opening pictures, which it refuses when they are older than the engine.
 
 **Tests.** No test pins the digest of a grown tree (owner, 27 Dec 2026): that a build repeats is held by building twice in one run (`tests/same_seed.rs`), and that a row at zero changes nothing by comparing two trees. A test that judges a species rather than one named tree asks many of them through `over_seeds` (`crates/telperion-core/tests/over_seeds/mod.rs`), whose report tells chance from harm. So a test that draws compares a tree with itself or asks the mean of many, and what only the shader decides is asked of a made bole; one picture of a grown tree stays for each family of shaders (host, 27 Dec 2026). A test is deleted with the reason, never loosened to be faster, and no retry, ignore or loosened assertion gets one past a failure.
