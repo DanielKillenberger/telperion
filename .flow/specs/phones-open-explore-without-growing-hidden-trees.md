@@ -26,11 +26,25 @@ before choosing one. On one visit a single background worker reached
   still works.
 - **R4** Test phone and desktop settings, recovery and navigation. Check
   WebKit for page errors and distinguish emulated and physical devices.
+- **R5** Use the other 24 prepared trees for the first two phone turns.
+  Thereafter grow one candidate at a time and release its worker. The
+  opening and each of the prepared cards open their actual recipes.
+- **R6** For random phone cards only, let the browser enforce a 500 MiB
+  maximum on each disposable worker's Wasm memory. Pass over an oversized
+  candidate without retry. Test the shipped module with the tree that
+  reached 2,084 MiB. Warn before opening a shared random find on a phone
+  and grow the requested tree unchanged. Keep the desktop path.
 
 ## Boundaries
 
 Leave the generator, packages and rendering unchanged. Desktop keeps
 its current start. Opening pictures are of the actual trees.
+
+## Friction
+
+A trace without the candidate key cost a minute of replay. The comparison
+now records the seed and keys. Another minute waiting for the shared
+card went to device-free checks. No change to machine setup is needed.
 
 ## Evidence
 

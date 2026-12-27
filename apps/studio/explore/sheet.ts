@@ -12,7 +12,7 @@ import { wire } from "telperion/internal/wire";
 import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import type { Stage } from "@telperion/render/rust-stage";
-import { GrowthRefused, GrowthWorkerClient } from "../growth-client";
+import { GrowthRefused, GrowthWorkerClient, phonePreviewWorker } from "../growth-client";
 import { knownTrees, type Find } from "./finds";
 import type { Known } from "./likeness";
 import { glance, lead, worth, type Glance } from "./looks";
@@ -60,7 +60,10 @@ export interface Tools {
 const blank = (size: number): Leaf => ({ tiles: [], taken: [], size });
 const forget = (tile: Tile) => { if (tile.picture.startsWith("blob:")) URL.revokeObjectURL(tile.picture); };
 
-export function createSheets(source: Source, { stage, canvas, hands, prefetch = true, worker = () => new GrowthWorkerClient() }: Tools) {
+export function createSheets(source: Source, tools: Tools) {
+  const { stage, canvas, hands, prefetch = true } = tools;
+  const preview = !prefetch && source.strange ? phonePreviewWorker : undefined;
+  const worker = tools.worker ?? (() => new GrowthWorkerClient(preview));
   let shown: Leaf = { tiles: source.first, taken: source.first.flatMap(tile => tile.glance ?? []), size: source.size };
   let coming = blank(source.goesOn ? SHEET : 0);
   let number = 0, passed = 0, failed = 0, refused = 0;
@@ -153,7 +156,10 @@ export function createSheets(source: Source, { stage, canvas, hands, prefetch = 
       return spent();
     }
     haste = Math.max(HASTE, haste * QUICKER);
-    if (typeof grown === "string") return void missing(wanted, "It cannot be grown like this.");
+    if (typeof grown === "string") {
+      if (!prefetch) spent();
+      return void missing(wanted, "It cannot be grown like this.");
+    }
     refused = 0;
     if (!stands(grown).stands) return void missing(wanted, "What grows here is no tree yet.");
     // The place kept for it is this one's from here on.
@@ -277,7 +283,8 @@ export function createSheets(source: Source, { stage, canvas, hands, prefetch = 
       // Trees still growing for the sheet that goes are let go with it.
       if (shown.tiles.length < shown.size) pause();
       shown.tiles.forEach(forget);
-      shown = coming;
+      const prepared = source.prepared?.slice(number * SHEET, (number + 1) * SHEET);
+      shown = prepared?.length === SHEET ? { ...blank(SHEET), tiles: prepared } : coming;
       coming = blank(SHEET);
       number++;
       passed = 0;
@@ -285,7 +292,7 @@ export function createSheets(source: Source, { stage, canvas, hands, prefetch = 
       if (kept && hands === 1 && wanting() === shown) pause();
       growing.forEach(hurry);
       // A sheet that was grown out of sight can still choose what it leads with.
-      if (shown.tiles.length === SHEET) LARGE.forEach((place, i) => {
+      if (shown.taken.length === SHEET && shown.tiles.length === SHEET) LARGE.forEach((place, i) => {
         const best = lead(shown.tiles.map(tile => tile.glance!), LARGE.slice(0, i));
         [shown.tiles[place], shown.tiles[best]] = [shown.tiles[best], shown.tiles[place]];
       });

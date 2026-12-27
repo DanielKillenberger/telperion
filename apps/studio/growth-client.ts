@@ -49,6 +49,10 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
+export function phonePreviewWorker(): WorkerLike {
+  return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module", name: "phone-preview" });
+}
+
 function defaultWorkerFactory(): WorkerLike {
   return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module" });
 }

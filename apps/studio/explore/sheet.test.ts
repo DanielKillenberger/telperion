@@ -4,7 +4,7 @@ import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import { wire } from "telperion/internal/wire";
 import { GrowthRefused } from "../growth-client";
-import { OPENING_KEYS } from "./address";
+import { DRAWN_KEYS, OPENING_KEYS } from "./address";
 import { createSheets, hands } from "./sheet";
 import { anywhere, SHEET, type Source } from "./sources";
 
@@ -56,9 +56,16 @@ describe("the sheet that never runs out", () => {
   }, 30_000);
 
   it("grows only the requested phone sheet and releases the last worker", async () => {
-    const { sheets, made } = setup(undefined, anywhere(5), 1, false);
+    const { sheets, made } = setup(undefined, anywhere(5, true), 1, false);
     sheets.resume();
     await Promise.resolve();
+    const seen = [...OPENING_KEYS];
+    for (let i = 0; i < 2; i++) {
+      sheets.turn();
+      expect(sheets.state().tiles).toHaveLength(SHEET);
+      seen.push(...sheets.state().tiles.map(tile => tile.key));
+    }
+    expect(seen.sort()).toEqual([...DRAWN_KEYS].sort());
     expect(made.workers).toBe(0);
     sheets.turn();
     await full(sheets);
@@ -69,6 +76,23 @@ describe("the sheet that never runs out", () => {
     expect(made.asked).toBe(requests);
     sheets.turn();
     expect(sheets.state().tiles).toHaveLength(0);
+    sheets.dispose();
+  });
+
+  it("ends a refused phone worker and takes the next candidate without retrying", async () => {
+    const tried: string[] = [];
+    let disposed = 0;
+    const { sheets, made } = setup(async text => {
+      tried.push(text);
+      if (tried.length === 1) throw new GrowthRefused("the machine did not give the requested bytes");
+      if (tried.length === 2) disposed = made.ended;
+      return metrics();
+    }, anywhere(1707934002), 1, false);
+    sheets.turn();
+    await full(sheets);
+    expect(disposed).toBe(1);
+    expect(new Set(tried).size).toBe(tried.length);
+    expect(sheets.state().tiles.every(tile => !tile.note && tile.key !== "c_s8uyb6-c7ph")).toBe(true);
     sheets.dispose();
   });
 

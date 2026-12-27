@@ -118,6 +118,15 @@ const cases = {
     await drawn();
     await close();
   },
+  async 'Phone warns before growing a shared random tree and keeps its address'() {
+    const { page, close } = await studio('/find/c_3-c7ph', true);
+    await page.getByText('Growing this tree may need a lot of memory.').waitFor();
+    assert.equal(await page.locator('canvas').count(), 0);
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    assert.equal(new URL(page.url()).pathname, '/find/c_3-c7ph');
+    await close();
+  },
   async 'Phone waits for Start after an interrupted visit'() {
     const { page, close } = await studio('/', true);
     await page.locator('[data-find=o01]').waitFor();
