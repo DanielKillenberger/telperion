@@ -4,6 +4,10 @@
 //! elongation, leaf expansion, autumn colouring, and deciduous leaf fall),
 //! through `telperion_core::mesh::GrowthSession` on the page's main thread.
 use super::*;
+use crate::{
+    forest::wire::{PacketBytes, Reader, PIECE},
+    studio_wire::read_studio_packet,
+};
 use telperion_core::mesh::GrowthSession;
 
 /// A family's tree growing, held by the page between calls.
@@ -100,10 +104,12 @@ impl WebRenderer {
     pub fn submit_studio(
         &self,
         family: &str,
-        packet: &[u8],
+        packet: js_sys::Uint8Array,
     ) -> std::result::Result<String, JsError> {
         let family = parsed(family)?;
-        let decoded = crate::studio_wire::decode_studio_packet(packet).map_err(js_error)?;
+        // Read from the page's own memory: here it would stand beside its tree.
+        let packet = PacketBytes::Page(packet);
+        let decoded = read_studio_packet(&mut Reader::pieces(&packet, PIECE)).map_err(js_error)?;
         let mut live = self.borrow()?;
         let submitted = live.renderer.submit_studio(&decoded).map_err(js_error)?;
         live.release_peer();

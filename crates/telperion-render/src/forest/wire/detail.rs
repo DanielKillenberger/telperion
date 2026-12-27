@@ -69,11 +69,22 @@ pub(crate) enum PacketBytes {
 }
 
 impl PacketBytes {
-    fn len(&self) -> usize {
+    pub(super) fn len(&self) -> usize {
         match self {
             Self::Here(bytes) => bytes.len(),
             #[cfg(target_arch = "wasm32")]
             Self::Page(bytes) => bytes.length() as usize,
+        }
+    }
+
+    /// Copies `range` into `to`, which is as long.
+    pub(super) fn copy(&self, range: Range<usize>, to: &mut [u8]) {
+        match self {
+            Self::Here(bytes) => to.copy_from_slice(&bytes[range]),
+            #[cfg(target_arch = "wasm32")]
+            Self::Page(bytes) => bytes
+                .subarray(range.start as u32, range.end as u32)
+                .copy_to(to),
         }
     }
 
@@ -89,11 +100,9 @@ impl PacketBytes {
         match self {
             Self::Here(bytes) => take(&bytes[range]),
             #[cfg(target_arch = "wasm32")]
-            Self::Page(bytes) => {
+            Self::Page(_) => {
                 scratch.resize(range.len(), 0);
-                bytes
-                    .subarray(range.start as u32, range.end as u32)
-                    .copy_to(scratch);
+                self.copy(range, scratch);
                 take(scratch)
             }
         }

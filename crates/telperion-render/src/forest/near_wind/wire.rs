@@ -194,7 +194,7 @@ pub(super) fn read_answer(answer: &[u8]) -> Result<(u32, Vec<Answered<'_>>)> {
             generation,
             time,
             flags,
-            limbs: r.take(count * size_of::<Moved>())?,
+            limbs: r.lent(count * size_of::<Moved>())?,
         });
     }
     Ok((serial, trees))

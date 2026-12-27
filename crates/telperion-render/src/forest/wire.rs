@@ -34,7 +34,9 @@ pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
 }
 
 mod detail;
+mod reader;
 pub(crate) use detail::{encode_detail, DetailOrgan, DetailPacket, PacketBytes};
+pub(crate) use reader::Reader;
 
 /// How a grown summer is packed.
 #[derive(Clone, Copy, Default)]
@@ -183,95 +185,6 @@ impl<'a> Writer<'a> {
     }
 }
 
-pub(super) struct Reader<'a> {
-    bytes: &'a [u8],
-    pos: usize,
-}
-
-impl<'a> Reader<'a> {
-    pub(super) fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, pos: 0 }
-    }
-
-    pub(super) fn remaining(&self) -> usize {
-        self.bytes.len().saturating_sub(self.pos)
-    }
-
-    pub(super) fn take(&mut self, n: usize) -> Result<&'a [u8]> {
-        let end = self
-            .pos
-            .checked_add(n)
-            .ok_or_else(|| RenderError::InvalidInput("tree mesh wire offset overflow".into()))?;
-        if end > self.bytes.len() {
-            return Err(RenderError::InvalidInput(
-                "truncated tree mesh wire payload".into(),
-            ));
-        }
-        let slice = &self.bytes[self.pos..end];
-        self.pos = end;
-        Ok(slice)
-    }
-
-    pub(super) fn u8(&mut self) -> Result<u8> {
-        Ok(self.take(1)?[0])
-    }
-
-    pub(super) fn u32(&mut self) -> Result<u32> {
-        let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
-        Ok(u32::from_le_bytes(b))
-    }
-
-    pub(super) fn u64(&mut self) -> Result<u64> {
-        let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
-        Ok(u64::from_le_bytes(b))
-    }
-
-    pub(super) fn f32(&mut self) -> Result<f32> {
-        let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
-        Ok(f32::from_le_bytes(b))
-    }
-
-    pub(super) fn f64(&mut self) -> Result<f64> {
-        let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
-        Ok(f64::from_le_bytes(b))
-    }
-
-    pub(super) fn vec3(&mut self) -> Result<Vec3> {
-        Ok(Vec3::new(self.f64()?, self.f64()?, self.f64()?))
-    }
-
-    pub(super) fn bounds(&mut self) -> Result<Bounds> {
-        Ok(Bounds {
-            min: self.vec3()?,
-            max: self.vec3()?,
-        })
-    }
-
-    pub(super) fn count(&mut self, min_item_bytes: usize) -> Result<usize> {
-        let n = self.u32()? as usize;
-        let needed = n
-            .checked_mul(min_item_bytes)
-            .ok_or_else(|| RenderError::InvalidInput("tree mesh wire count overflow".into()))?;
-        if needed > self.remaining() {
-            return Err(RenderError::InvalidInput(
-                "tree mesh wire count exceeds payload".into(),
-            ));
-        }
-        Ok(n)
-    }
-
-    /// A range of `len` things.
-    fn span(&mut self, len: usize) -> Result<Range<usize>> {
-        let (start, end) = (self.u32()? as usize, self.u32()? as usize);
-        if start > end || end > len {
-            return Err(RenderError::InvalidInput(
-                "element anatomy range out of bounds".into(),
-            ));
-        }
-        Ok(start..end)
-    }
-}
-
 fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
     write_element(w, &f.element)?;
     write_instances(w, f)
@@ -414,7 +327,7 @@ fn read_foliage(r: &mut Reader<'_>) -> Result<Foliage> {
             "tree mesh foliage sky_visibility length mismatch".into(),
         ));
     }
-    let sky_visibility = r.take(n_sky)?.to_vec();
+    let sky_visibility = r.items(n_sky)?;
     let mut instances = Instances::new(reference);
     instances.leaves = leaves;
     instances.sky_visibility = sky_visibility;
@@ -661,8 +574,13 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
 }
 
 /// Decodes a `TreeMesh` previously encoded by `encode_tree_mesh`.
+#[cfg(test)]
 pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
-    let mut r = Reader::new(bytes);
+    read_tree_mesh(&mut Reader::new(bytes))
+}
+
+/// The tree `r` holds and nothing more, every length checked.
+pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> {
     if r.take(4)? != MAGIC {
         return Err(RenderError::InvalidInput(
             "tree mesh wire header mismatch".into(),
@@ -911,14 +829,13 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
         height,
     };
 
-    let foliage = read_foliage(&mut r)?;
+    let foliage = read_foliage(r)?;
     let organ = match r.u8()? {
         0 => None,
-        1 => Some(read_foliage(&mut r)?),
+        1 => Some(read_foliage(r)?),
         2 => {
-            let mut organ = read_foliage(&mut r)?;
-            let bytes = r.take(organ.instances.len() * 4)?;
-            organ.instances.development = bytes.as_chunks::<4>().0.to_vec();
+            let mut organ = read_foliage(r)?;
+            organ.instances.development = r.items(organ.instances.len())?;
             Some(organ)
         }
         flag => {
