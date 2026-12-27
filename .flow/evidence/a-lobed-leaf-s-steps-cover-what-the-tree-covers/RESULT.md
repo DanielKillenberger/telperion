@@ -34,6 +34,28 @@ Measured on the base with the core's own count, once on the plain leaf mesh and 
 - `study-b452` is 0.8 m tall with 105 leaves. Its leaves are exact: 0.0328 m2 on the tree, 0.0327 in the 0.1 m step. What is missing is wood: the step's is thinner than the tree's, and too full leaves had covered for it.
 - From above, only the far steps are fitted to what the sky sees. That is so for uncut species as well, and mending it would change them, against R4.
 
+## Where a step's leaves are cut, and where not
+
+three.js, whole tree of 8 years, percent of the sharp full tree, mean of three sides, software drawing, 27 Dec 2026. "Spill" is how much of the step's leaf mesh lies past the outline, as a share of what lies within. The altered leaves are the oak's and the birch's with another depth of lobe; they fill the gap between the species.
+
+| Leaf | Spill | Seeds | 0.40 m, cut | uncut | 0.20 m, cut | uncut | Mean miss, cut | uncut |
+|---|---|---|---|---|---|---|---|---|
+| Silver birch | 0 % | 3 | 97.5, 98.6, 97.5 | 100.5, 101.6, 99.5 | 94.7, 95.1, 96.2 | 100.7, 100.6, 101.6 | 3.4 | 0.9 |
+| European beech | 0 % | 3 | 100.1, 98.6, 99.1 | 100.2, 98.7, 99.2 | 100.4, 99.7, 98.8 | 100.4, 99.8, 98.8 | 0.7 | 0.7 |
+| Weeping willow | 0 % | 3 | 95.6, 100.7, 94.6 | the same | 96.7, 98.8, 96.0 | the same | 3.2 | 3.2 |
+| Birch, 4 lobes of 0.25 | 1.7 % | 1 | 97.4 | 100.6 | 95.2 | 101.1 | 3.7 | 0.9 |
+| Oak, lobes of 0.25 | 3.4 % | 3 | 99.5, 100.7, 99.6 | 99.7, 100.9, 99.9 | 99.2, 100.8, 99.7 | 99.5, 101.3, 100.1 | 0.6 | 0.5 |
+| Oak, lobes of 0.35 | 4.4 % | 3 | 100.9, 102.4, 101.1 | 101.2, 102.6, 101.4 | 99.2, 101.5, 99.8 | 99.9, 102.2, 100.4 | 1.2 | 1.3 |
+| Birch, 4 lobes of 0.45 | 5.1 % | 2 | 98.6, 99.5 | 102.1, 102.2 | 97.4, 95.6 | 102.9, 100.5 | 2.2 | 1.9 |
+| Oregon white oak | 7.0 % | 3 | 104.9, 105.0, 99.5 | 106.8, 106.6, 100.9 | 101.3, 101.6, 101.5 | 103.5, 103.6, 103.4 | 2.5 | 4.1 |
+| Oak, lobes of 0.8 | 11 % | 1 | 106.8 | 109.8 | 105.0 | 108.3 | 5.9 | 9.1 |
+| Japanese maple | 118 % | 3 | 97.0, 99.1, 97.7 | 141.9, 138.2, 140.1 | 98.1, 99.5, 97.9 | 137.5, 134.2, 134.4 | 1.8 | 37.7 |
+
+- The two miss alike between 4.4 and 5.1 %, so the limit is 5 %. No shipped species lies between 0 and 7 %.
+- **A leaf close to the limit** misses by the same either way, but not on the same side: an oak changes by 0.2 to 0.7 % of its cover, a birch by 2.7 to 5.5 %, from a little too thin to a little too full. Someone who moves the lobes of a birch across the limit can see its far steps get fuller; a standing tree never crosses it.
+- One reading of the outline a pixel is the cause. The full birch's leaves with smaller copies of the picture that keep its share of texels cover 33, 45, 64 and 81 % at 8, 15, 30 and 60 pixels a metre with four samples a pixel, and 102, 95, 97 and 98 % with one.
+- `three-steps` for the birch of 8 years passes again, in software: its 0.20 m step covers 101.0 %.
+
 ## Our own renderer, eight sides, before and after
 
 | Tree | 70 m | 200 m |

@@ -1,7 +1,7 @@
 ---
 id: a-lobed-leaf-s-steps-cover-what-the-tree-covers
 title: "A lobed leaf's steps cover what the tree covers"
-after: [a-tree-far-away-costs-a-few-hundred-triangles, a-leaf-s-outline-keeps-its-area-in-its-smaller-copies]
+after: [a-tree-far-away-costs-a-few-hundred-triangles]
 ---
 
 ## Goal
@@ -36,7 +36,7 @@ Measured in the browser on 26 Dec 2026 by the builder of `a-tree-far-away-costs-
 ## Boundaries
 
 - One rule for every leaf outline, no species branch.
-- The full-detail tree does not change by this spec. It draws its leaves with the outline picture whose smaller copies `a-leaf-s-outline-keeps-its-area-in-its-smaller-copies` repairs; the full picture stays byte for byte.
+- The full-detail tree does not change by this spec.
 
 ## Decision Context
 
@@ -48,7 +48,11 @@ Measured in the browser on 26 Dec 2026 by the builder of `a-tree-far-away-costs-
 - 27 Dec 2026, host: the library tree `study-b452` covers 89 to 91 % from the sides, a named exception to R3. Its leaves are exact; its step's wood is thinner than the tree's. That is a piece of work of its own, "limbs keep their width in the distance", with the forest's limbs that thin out and drop.
 - 27 Dec 2026, host: from above, the birch at 90 to 91 % and the willow at 87 to 92 % in the finer steps are named exceptions to R3 as well.
 - 27 Dec 2026, host: our forest from above, its table at 70 and 200 m after the last repair, and the frame time of the maple's 0.8 m step are measured on the RTX 3080 before the merge.
-- 27 Dec 2026, host: no exception for the birch of 8 years, whose 0.20 m step fell from 98.2 to 95.0 %. Its leaves are right; the smaller copies of the outline picture lose their tips when a group is 6 pixels wide. That cause is repaired first, in `a-leaf-s-outline-keeps-its-area-in-its-smaller-copies`, and this goes on top. The boundary above was written before the cause was known.
+- 27 Dec 2026, host: no exception for the birch of 8 years, whose 0.20 m step fell from 98.2 to 95.0 %. Its cause is to be repaired.
+- 27 Dec 2026, builder: the cause is how three.js cuts a leaf. It reads the outline once a pixel, while the mesh's edge covers a pixel by four samples, so a leaf a few pixels wide loses its rim twice. A birch's coarser leaf mesh already follows its outline, and there is nothing to cut.
+- 27 Dec 2026, host: the steps carry the outline only where their leaf mesh spills past it by more than 5 % of its area, one rule for every leaf. That is where cutting and not cutting err alike over the five shipped species with a cut outline and four leaves between them; table in `RESULT.md`.
+- 27 Dec 2026, host: tried and dropped, smaller copies of the outline picture that keep its share of texels. With one sample a pixel they are nearly right, with four a full birch's leaves fall to 33 to 81 %: one picture cannot serve both.
+- 27 Dec 2026, host: a follow-up of its own, not this spec: the full maple's leaves cover 109 to 141 % in three.js at 60 to 8 pixels a metre, on master too. To be tried first: reading the outline at the sample points, as our own renderer is about to (`a-leaf-keeps-its-points-from-ten-metres`), or alpha to coverage.
 
 ## Open Questions
 
