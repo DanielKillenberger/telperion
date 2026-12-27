@@ -72,12 +72,12 @@ async function walk(kind) {
   await page.locator(".find-name h2").filter({ hasText: name }).waitFor();
   const link = url.origin + await path();
   await page.goto(link);
-  await stands("Go on from it");
+  await stands("Shape it further");
   assert.equal(await page.locator(".find-name h2").textContent(), name);
 
   // Somebody else who finds it reads whose it is.
   await page.goto(`${url.href}find/o07?seed=${seed}`);
-  await stands("Go on from it");
+  await stands("Shape it further");
   assert.match(await page.locator(".find-name").textContent(), new RegExp(`${name}.*Found by Mira`));
 
   // It stands on the shelf of finds and on no other.

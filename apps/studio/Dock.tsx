@@ -26,6 +26,10 @@ const paths = {
   after: "M9 5l7 7-7 7",
   closer: "M4 11a7 7 0 1 0 14 0 7 7 0 1 0-14 0m12 5 5 5M11 8v6m-3-3h6",
   keep: "M6 3h12v18l-6-5-6 5Z",
+  turn: "M12 21v-7m0 0q0-6-7-7m3-3-3 3 3 3M12 14q0-6 7-6m-3-3 3 3-3 3",
+  sides: "M4 4h6v16H4ZM14 4h6v16h-6Z",
+  like: "M4 4h6v6H4ZM14 4h6v6h-6ZM4 14h6v6H4ZM14 14h6v6h-6Z",
+  far: "M5 19 19 5m0 0h-8m8 0v8",
   flag: "M5 21V4m0 0h14l-4 5 4 5H5",
   edit: "M4 7h9m5 0h2M4 17h3m5 0h8M13 7a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M7 17a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
 };

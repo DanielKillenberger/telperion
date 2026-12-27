@@ -14,7 +14,7 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ```
 
 - `POST /mcp`: MCP Streamable HTTP, JSON responses, no `Mcp-Session-Id`.
-  Twenty tools (below). `list_presets` without a `session_code` answers in the
+  The tools are below. `list_presets` without a `session_code` answers in the
   Worker; every other tool call goes to the tab named by `session_code`.
 - `POST /api/mcp/sessions`: a code like `K7M4-Q2P9` (40 bits, Crockford base32)
   and a host token. Ten per address per minute (`CREATE_LIMIT`).
@@ -41,10 +41,18 @@ session, row table and library validation as the page's own controls.
 |---|---|
 | Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `search_parameters(query?, group?, changed_only?, active_only?, limit?)`, `get_parameters(filter?, offset?)`, `get_timeline` |
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
+| Explore | `find_new_tree(mood?)`, `more_like_this(keep?)`, `go_further_out(direction?, keep?)`, `claim_tree(name, finder, confirm?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
 | Check | `try_parameters(paths, draw?)`, `check_tree(kind, description?, sizes?, photographs?)`, `file_engine_gap(title, fault, severity, rows, missing, proposal, cause, organ, seeds, acceptance, values?, same_as?, confirm?)` |
 
+- **The explorer's tools** (`apps/studio/fit/explore-tools.ts`) follow the Explore page's own
+  rules: the same candidates and moods, the same small and large steps, the same
+  parts to keep and the same word on what is a tree. Each makes one timeline
+  step. `go_further_out` names its direction, which the client passes again to go
+  on; where the way ends it says `ended` and why. A search that outlasts a call
+  answers `running`. `claim_tree` takes only a tree as it was found and goes
+  the way of `publish_to_library`, so the human check stays the visitor's.
 - **The tree check** is the repository's (`scripts/tree-check/README.md`) for
   a tree in Studio: the same measuring function (`species_metrics`, compiled
   into the render module), the same `rubric.md`, and the same plain rules

@@ -4,7 +4,7 @@ import { FIND } from "../../../library/claim";
 import { LICENCES, LICENCE, maker, remember, trouble, type Trouble } from "../add-tree";
 import { Field } from "../AddTree";
 import { HumanCheck, humanCheck } from "../HumanCheck";
-import { publish, Refused, type Fields } from "../publish";
+import { asStored, publish, Refused, type Fields } from "../publish";
 import type { Kept } from "./kept";
 import { day, type Claim } from "./session";
 
@@ -73,7 +73,7 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
     if (!author.trim()) return refuse({ at: "author", say: "Write the name to show as its finder." });
     if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check, then claim the tree." });
     const fields: Fields = {
-      common_name: name.trim(), author: author.trim(), licence: LICENCE, tags: [FIND],
+      common_name: name, author, licence: LICENCE, tags: [FIND],
       scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {},
     };
     task.current = new AbortController();
@@ -81,10 +81,11 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
     tell(true);
     try {
       const { id, url } = await publish(params, fields, token, task.current.signal, { picture: { blob, buildMs } });
-      remember(fields);
-      const claim = { id, name: fields.common_name, author: fields.author, at: Date.now() };
+      const stored = asStored(fields);
+      remember(stored);
+      const claim = { id, name: stored.common_name, author: stored.author, at: Date.now() };
       finish({ ...claim, url });
-      claimed(claim, fields);
+      claimed(claim, stored);
     } catch (error) {
       if (task.current.signal.aborted) return;
       if (error instanceof Refused) {
