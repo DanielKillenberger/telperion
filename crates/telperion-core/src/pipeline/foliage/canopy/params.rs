@@ -692,6 +692,67 @@ crate::catalogue::rows! {
             dial: bounded("frond_variation", "how far a crown's fronds differ in vigour, and so \
                 in length and in lean", [0.05, 0.2]),
         },
+        /// How far into the soil a rosette's stem has been drawn, as the roots
+        /// of a ground fern draw its rhizome: the stem stands that much lower
+        /// than it grew. A frond of a crown below the soil starts upright and
+        /// has turned to its lean by the time it is out, so each leaves the
+        /// ground a little apart from the rest. At zero the stem stands where
+        /// it grew.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub stem_burial: f64 = "stemBurial" "m"
+            Bounds::closed(0.0, 2.0) => [Grow, Plan, Expand] {
+            wire: 483,
+            check: input(Site::Rosette, 36, "stem burial"),
+            applies: "`rosetteFronds` zero",
+            dial: bounded("stem_burial", "how far into the soil a rosette's stem has been drawn",
+                [0.01, 0.05]),
+        },
+        /// How far the weight of a frond's blade bends its stalk: the
+        /// weight times the length squared, over the stalk's stiffness at
+        /// its foot. The stalk is stiffest there and thins to its tip, so it
+        /// rises, arches over and hangs at the end, and a frond that leans
+        /// far bends more than one that stands. It is the same for a large
+        /// and a small frond of one build. At zero the stalk holds its arch.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub frond_sag: f64 = "frondSag" "ratio"
+            Bounds::closed(0.0, 50.0) => [Plan, Expand] {
+            wire: 484,
+            check: input(Site::Rosette, 37, "frond sag"),
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("frond_sag", "how far a frond's own weight bends its stalk: it \
+                arches over and its tip hangs", [0.5, 2.0]),
+        },
+        /// How unevenly a frond's stalk grows: the most any stretch of it
+        /// turns to one side, up or down and about itself, in radians over
+        /// a whole length. Each frond draws its own from its own key, so its
+        /// stalk winds and its blade shows its top, its edge and its
+        /// underside. At zero it grows straight.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub frond_wander: f64 = "frondWander" "rad"
+            Bounds::closed(0.0, 10.0) => [Plan, Expand] {
+            wire: 485,
+            check: input(Site::Rosette, 38, "frond wander"),
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("frond_wander", "how unevenly a frond's stalk grows, so that it winds \
+                and its blade turns", [0.3, 1.0]),
+        },
+        /// The share of its lowest leaflets a frond has lost by the end of
+        /// its life. They die singly, the first grown first: a young frond
+        /// has them all, an old one is brown and gapped toward its foot. Of
+        /// those that died half still hang withered and half have fallen. At
+        /// zero every leaflet lives as long as its frond.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_loss: f64 = "leafletLoss" "share"
+            Bounds::closed(0.0, 1.0) => [Expand] {
+            wire: 486,
+            check: input(Site::Rosette, 39, "leaflet loss"),
+            applies: "`rosetteFronds` zero, no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero), or segments joined into one blade (`leafletJoin`)",
+            dial: bounded("leaflet_loss", "the share of its lowest leaflets an old frond has \
+                lost, half of them withered and half fallen", [0.05, 0.2]),
+        },
         /// Flattens shoot foliage orientation and placement from 3D radial
         /// scatter (0, dormant) into planar, overlapping, forward-imbricated
         /// conifer branchlet sprays hugging the lateral shoot plane (1).
@@ -843,6 +904,12 @@ impl Default for CanopyParams {
             frond_early_share: 0.0,
             // Neutral: every frond has the crown's mean vigour.
             frond_variation: 0.0,
+            // Neutral: the stem stands where it grew.
+            stem_burial: 0.0,
+            // Neutral: a stalk grows straight and holds its own weight.
+            frond_sag: 0.0,
+            frond_wander: 0.0,
+            leaflet_loss: 0.0,
             spray_flatten: 0.0,
             opposite_leaves: 0.0,
             axillary_flush: 0.0,

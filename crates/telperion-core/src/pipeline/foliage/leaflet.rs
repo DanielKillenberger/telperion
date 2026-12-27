@@ -9,7 +9,7 @@
 //! stations toward the rachis's last, the hastula (`gathered`), and turns
 //! each leaflet from its pitch toward its place in a fan of `leafletFanArc`
 //! (`place`). At no spread both are the pinnate leaf's own numbers.
-use super::{crown::Split, rosette::frame, CanopyParams};
+use super::{course::Course, crown::Split, rosette::frame, CanopyParams};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::FINEST,
@@ -19,6 +19,23 @@ use std::{
     cmp::Ordering,
     f64::consts::{PI, TAU},
 };
+
+/// The stalk a frond's leaflets stand on: its radius where it leaves the
+/// stem, and its own path where it takes one.
+#[derive(Debug, Clone)]
+pub(crate) struct Stalk {
+    pub(crate) girth: f64,
+    pub(crate) course: Option<Course>,
+}
+
+impl From<f64> for Stalk {
+    fn from(girth: f64) -> Self {
+        Self {
+            girth,
+            course: None,
+        }
+    }
+}
 
 /// One leaflet on its rachis, before its draws turn and scale it.
 #[derive(Debug, Clone, Copy)]
@@ -283,7 +300,7 @@ fn tapered(share: Option<f64>, graded: Option<f64>) -> Option<f64> {
 pub(crate) fn leaflets(
     point: Vec3,
     heading: Vec3,
-    (p, girth): (CanopyParams, Option<f64>),
+    (p, stalk): (CanopyParams, Option<Stalk>),
     count: usize,
     split: Option<Split>,
 ) -> impl Iterator<Item = Leaflet> {
@@ -292,10 +309,24 @@ pub(crate) fn leaflets(
     let (lift, _) = frame(heading);
     let pitch = p.leaflet_pitch.to_radians();
     let spread = p.leaflet_fan_spread;
+    // A blade that turned about its stalk as it grew faces its own way.
+    let own = match stalk.as_ref().is_some_and(|s| s.course.is_some()) {
+        true => p.frond_wander.min(1.).max(spread),
+        false => spread,
+    };
     (0..count).map(move |leaf| {
         let (t, length) = station(leaf, count, &p, split);
-        let (at, run) = match girth {
-            Some(girth) => rachis(point, heading, lift, &p, girth, t),
+        let mut lift = lift;
+        let (at, run) = match &stalk {
+            Some(Stalk {
+                course: Some(course),
+                ..
+            }) => {
+                let [at, run, face] = course.at(t);
+                lift = face;
+                (at, run)
+            }
+            Some(Stalk { girth, .. }) => rachis(point, heading, lift, &p, *girth, t),
             // No rachis is drawn, so none rests on any ground: the leaflet
             // leaves on the heading the free rachis has there.
             None => (
@@ -330,7 +361,7 @@ pub(crate) fn leaflets(
                 .rotate(lift, hand * (pitch * closing * (1. - spread)))
                 .rotate(surface, hand * (place(leaf, count, &p) * spread)),
             run,
-            sky: Vec3::Y * (1. - spread) + surface * spread,
+            sky: Vec3::Y * (1. - own) + surface * own,
             surface,
             share: tapered(
                 match (borne, split) {

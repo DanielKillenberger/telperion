@@ -209,6 +209,9 @@ pub mod organ {
     pub const SPINES: u32 = 5;
     pub const CLUSTER: u32 = 6;
     pub const VIGOUR: u32 = 7;
+    /// The first of three: about a stalk's side, its face and itself.
+    pub const WANDER: u32 = 8;
+    pub const WEAR: u32 = 11;
 }
 
 /// 32-bit finaliser for lineage/organ keys.

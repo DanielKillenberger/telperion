@@ -10,7 +10,7 @@ use telperion_core::{
 
 /// The date palm's crown as a male fern's: twelve living fronds of divided
 /// leaflets on a stem of a few centimetres, `variation` between them.
-fn fern(seed: u32, variation: f64) -> Family {
+pub(super) fn fern(seed: u32, variation: f64) -> Family {
     let mut f = Preset::DatePalm.parameters();
     (f.skeleton.seed, f.age) = (seed, 3.0);
     (f.element.length, f.element.width) = (0.135, 0.033);
@@ -133,10 +133,10 @@ fn the_plan_holds_every_leaflet_of_the_strongest_frond() {
         }),
         ..Request::default()
     };
-    for variation in [0.0, 0.9] {
-        let o = pipeline::build(&fern(3, variation), request)
-            .unwrap()
-            .outputs;
+    let wound = super::fern_habit_tests::habit(3, 1.5, 4.0);
+    for f in [fern(3, 0.0), fern(3, 0.9), wound] {
+        let variation = f.canopy.frond_variation;
+        let o = pipeline::build(&f, request).unwrap().outputs;
         let (plan, leaves) = (o.plan.unwrap(), o.leaves.unwrap().instances);
         assert_eq!(plan.total as usize, leaves.leaves.len());
         let (mut lo, mut hi) = (Vec3::new(1e9, 1e9, 1e9), Vec3::new(-1e9, -1e9, -1e9));

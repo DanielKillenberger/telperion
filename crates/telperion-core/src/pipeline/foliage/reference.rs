@@ -170,7 +170,8 @@ fn reach(
         0.0
     };
     let apex = if canopy.rosette_fronds > 0.0 {
-        super::rosette::deepest(&canopy)
+        // A buried crown's fronds come out as far aside as it lies deep.
+        super::rosette::deepest(&canopy) + 2. * canopy.stem_burial
     } else {
         0.0
     };

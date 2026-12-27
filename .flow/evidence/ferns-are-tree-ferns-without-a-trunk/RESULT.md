@@ -2,12 +2,29 @@
 
 27 Dec 2026, on `490291c00`, Apple M3 Max, `ci` profile.
 
-**A male fern holds up at half a metre.** Fronds narrow to both ends, small leaflets are blunt, toothed and joined, fronds of one crown differ, and stalks are green ([2 m](male-fern-2m.jpg), [half a metre](male-fern-close.jpg)). Three new rows, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after. A six-step walk from `tree-fern.json` to `male-fern.json` has no broken step.
+**Our sword fern stands beside a scanned one and is told apart only on a second look, from the side and close by** ([sheet](sword-fern-beside-the-scan.jpg): scan left, ours right). The owner judged the first fern a palm: too regular, on a stub of trunk. Four rounds against the scan mended that. Seven new rows in all, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after.
+
+## The climb
+
+The target is [Fern 02, Poly Haven, CC0](https://polyhaven.com/a/fern_02). It is measured, never used: none of its geometry or pictures is in the product. `yardstick.py` reads each frond of both as a line of 33 points and compares 14 figures by the earth mover's distance over the scan's own spread. The scan's plants against each other give 0.18 to 0.43.
+
+| Round | Change | Mean gap | Kept |
+|---|---|---|---|
+| 0 | the male fern as it was | 1.90 | |
+| 1 | `stemBurial`: the stem lies in the soil | 1.59 | yes |
+| 2 | `frondSag`, `frondWander`: weight and uneven growth bend and wind the stalk; colours, leaflet size | 0.34 fitted, 0.38 on four unseen plants | yes |
+| 3 | `leafletLoss`; folded, curled, veined leaflets; calmer colour from leaflet to leaflet | 0.36 on eight unseen plants | yes |
+| 4 | leaflets widest at the foot, more fronds | 0.40 on eight unseen plants | yes, by eye |
+
+Tried and dropped: more scatter of the leaflets (a mess where the scan's rows are orderly), more pigment variation (a mosaic within each frond), `frondEstablishment` for small young fronds (it shrinks the whole crown).
+
+What still tells ours from the scan: the feet stand less evenly apart (0.74), more fronds start steep (0.60), and stalks stand highest a little nearer their foot (0.60). The scan's middle holds more small broken fronds.
 
 Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
 
 | File | Plant | How |
 |---|---|---|
+| `sword-fern.json` | sword fern, *Nephrolepis* | habit fitted to the scan by the yardstick; leaflets and colour by eye and by the picture's own quantiles |
 | `male-fern.json`, `tree-fern.json` | male fern, Dicksonia | rows fitted to NYBG's and PlantNET's measures; frond number, lean, bend and colour by eye |
 | `male-fern-young.json`, `male-fern-strong.json` | the male fern at 0.6 and 1.2 of its size, with 8 or 9 and 16 or 17 living fronds | the same rows, lengths scaled; by eye |
 | `indigo-fern.json` | 30 cm, indigo, silver beneath | `/supernatural/material`, `backReflectance` |
@@ -15,7 +32,7 @@ Every family file is read over the date palm: `headless --preset date-palm --fam
 | `twisted-fern.json` | tree fern with a writhing trunk | `/skeleton/bias/supernatural` |
 | `laurelin-fern.json` | tree fern 8 % of the way to Laurelin | `blend::families(laurelin, tree-fern, 0.92)` |
 
-The pictures and costs here were taken at 12 living and 3 dead fronds; the file has since moved to 12.5 and 2.5, a draw per plant.
+The ground ferns' stems are buried. The four tree ferns keep a trunk, now about 5 m tall and 15 cm thick. All took the winding habit after the costs of the male fern below were taken.
 
 ## Small leaflet steps
 
@@ -44,6 +61,8 @@ The 8-triangle step keeps about 77 % of the leaflet's area, the others 95 % or m
 | Drawn, camera among them, all full | | 15.7 million triangles, 29 ms |
 | The same, usual thinning | | 12.5 million triangles, 19 ms |
 
+Thirty sword ferns grew in 0.08 s on one thread, 2.7 ms each, at a load of 8. One has 2,772 leaflets and 177,408 triangles at its finest step, a fifth of the male fern's.
+
 The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on the same path. The difference is unexplained, most likely the machine's load.
 
 ## The card's tests
@@ -64,6 +83,8 @@ Why this Mac fails them is not looked for here.
 | Only flowers emit light; no part of a leaf can glow | missing | `/supernatural/light` |
 | The supernatural bend moves the stem, not the fronds | missing | `/skeleton/bias/supernatural` |
 | Flowers sit on the stem only, never on a frond | missing | `wood_buds.rs` |
+| Grey flecks on leaflets from about half a metre: single cells of the leaf's coarser steps show the ground through. At its finest step the blade is whole. Seen before this change too | wrong | the leaf's level steps in the renderer |
+| Lost leaflets do not reach fronds joined into one blade | missing | `leafletLoss`, `leafletJoin` |
 | A dead frond's stalk is as green as a living one's | wrong | `/material/shoot*` |
 | Brown scales on the stalk | missing | proposal in the spec |
 | Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |

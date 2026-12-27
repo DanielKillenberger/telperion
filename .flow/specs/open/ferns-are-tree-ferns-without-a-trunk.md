@@ -19,6 +19,8 @@ The first pass (27 Dec 2026) reached, from the date palm and by rows alone, a ma
 - **R6** [host] Every new row is dormant at its default, on wires from 480, and every shipped tree is byte for byte as it was.
 - **R7** [owner, through the host] Four magical ferns, each only a point of the space, look like something that grew. A magical property that does not reach a frond is named as a gap, not worked around.
 - **R8** [host] The owner sees before and after at half a metre and two metres, and 30 ferns together of which no two look alike, before this merges.
+- **R9** [owner, 27 Dec 2026: "it looks to much like a palm tree. too regular and it's missing the classic fern shape with the wavey stems"] Our sword fern, beside the Poly Haven scan at the same angle and light, is told apart only on a second look from the side and close by, or three rounds in a row gain nothing and the lack is named.
+- **R10** [owner, 27 Dec 2026: "i don't like that we have tree stems at the bootom"] A ground fern shows no trunk; its fronds leave the ground a little apart. Only tree ferns keep one, tall and slender.
 
 ## Boundaries
 
@@ -33,6 +35,9 @@ The first pass (27 Dec 2026) reached, from the date palm and by rows alone, a ma
 - **Vigour (R3).** `/canopy/frondVariation` v in [0, 0.9], default 0. One draw from the frond's key moves its length, its leaflets and its lean together.
 - **Stalk (R4).** No new row: `/material/shootRadius` with `shootRed`, `shootGreen` and `shootBlue` already colours wood by its thickness, and a stalk is thinner than any stem.
 - **Scales, proposed and not built.** Papery scales on the lowest fifth of each stalk, one shared scale placed by the leaf packer. Two rows, density a metre and length, dormant at zero; colour is the withered leaf's. Estimate: 60 scales on each of 15 stalks, 8 triangles each, is 900 placements, 58 kB and 7,200 triangles a fern, under 1 % of its leaf triangles at half a metre, and one more draw call. Unknown: whether a second organ on the frond's axis fits the packer without a new kind.
+- **Buried stem (R10).** `/canopy/stemBurial` in metres, default 0: the soil's own pull on a rhizome, so the whole stem stands that much lower. A frond that starts under the soil comes out where its own lean brings it, so the feet spread with no row for it.
+- **The stalk's path (R9).** `/canopy/frondSag` and `/canopy/frondWander`, both default 0. Sag is the blade's weight times the length squared over the stalk's stiffness at its foot, solved with the shape it makes, so a leaning frond bends more than a standing one and the tip hangs. Wander is how far each stretch turns as it grows, drawn per frond about its side, its face and itself. With both at zero the old closed form is drawn, to the bit. A row for an S, a loop or a tip's drop was not written: those are outcomes.
+- **Lost leaflets (R9).** `/canopy/leafletLoss`, default 0: leaflets die singly with the frond's age, from its foot up; half hang withered and half have fallen, at no size in their place, so no other leaf's draw moves.
 
 ## Open Questions
 

@@ -781,6 +781,46 @@ How far the fronds of a crown differ in vigour, each by one draw from its own ke
 - dormant: `rosetteFronds` zero
 - blend: linear; tuning: `frond_variation` (how far a crown's fronds differ in vigour, and so in length and in lean), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/stemBurial`
+
+How far into the soil a rosette's stem has been drawn, as the roots of a ground fern draw its rhizome: the stem stands that much lower than it grew. A frond of a crown below the soil starts upright and has turned to its lean by the time it is out, so each leaves the ground a little apart from the rest. At zero the stem stands where it grew.
+
+- real, m, [0, 2], default 0
+- read by grow, plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 36, as invalid input `stem burial`
+- dormant: `rosetteFronds` zero
+- blend: linear; tuning: `stem_burial` (how far into the soil a rosette's stem has been drawn), window its bounds (validated bound), steps 0.01 and 0.05
+
+### `/canopy/frondSag`
+
+How far the weight of a frond's blade bends its stalk: the weight times the length squared, over the stalk's stiffness at its foot. The stalk is stiffest there and thins to its tip, so it rises, arches over and hangs at the end, and a frond that leans far bends more than one that stands. It is the same for a large and a small frond of one build. At zero the stalk holds its arch.
+
+- real, ratio, [0, 50], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 37, as invalid input `frond sag`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `frond_sag` (how far a frond's own weight bends its stalk: it arches over and its tip hangs), window its bounds (validated bound), steps 0.5 and 2
+
+### `/canopy/frondWander`
+
+How unevenly a frond's stalk grows: the most any stretch of it turns to one side, up or down and about itself, in radians over a whole length. Each frond draws its own from its own key, so its stalk winds and its blade shows its top, its edge and its underside. At zero it grows straight.
+
+- real, rad, [0, 10], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 38, as invalid input `frond wander`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
+
+### `/canopy/leafletLoss`
+
+The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. At zero every leaflet lives as long as its frond.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Rosette site, rank 39, as invalid input `leaflet loss`
+- dormant: `rosetteFronds` zero, no leaflet grouping (`leafletCount` one or `rachisLength` zero), or segments joined into one blade (`leafletJoin`)
+- blend: linear; tuning: `leaflet_loss` (the share of its lowest leaflets an old frond has lost, half of them withered and half fallen), window its bounds (validated bound), steps 0.05 and 0.2
+
 ### `/canopy/sprayFlatten`
 
 Flattens shoot foliage orientation and placement from 3D radial scatter (0, dormant) into planar, overlapping, forward-imbricated conifer branchlet sprays hugging the lateral shoot plane (1).

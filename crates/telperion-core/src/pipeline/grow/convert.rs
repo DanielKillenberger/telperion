@@ -1308,6 +1308,13 @@ fn convert_parts(
             .fold(0.0_f64, f64::max);
         tree.sky_y_shift = (pre_rosette_max_y - post_rosette_max_y).max(0.0);
     }
+    // The soil draws a rosette's stem down whole, after its light was read.
+    if canopy.rosette_fronds > 0.0 && canopy.stem_burial > 0.0 {
+        for node in &mut tree.nodes {
+            node.position.y -= canopy.stem_burial;
+        }
+        tree.sky_y_shift += canopy.stem_burial;
+    }
     let collar = super::storage::collar_tissue(arena, traits);
     if !tree.basal_reiters.is_empty() && !tree.nodes.is_empty() {
         let r_ref = tree.nodes[0].radius * collar.wood_radius;

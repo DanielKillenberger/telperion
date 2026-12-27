@@ -276,7 +276,8 @@ impl Inputs {
             },
             #[cfg(feature = "geometry")]
             surface: SurfaceInput {
-                height: envelope.height,
+                // A stem all below the soil has no height; its depth is as long.
+                height: envelope.height.max(canopy.stem_burial),
                 params: surface,
                 extra: SurfaceExtra {
                     furrow_depth,

@@ -1585,13 +1585,13 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
-    "site": ". max ( std : : f64 : : consts : : PI )",
+    "site": ". max ( PI )",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
-    "site": ". min ( lean . max ( std : : f64 : : consts : : PI ) )",
+    "site": ". min ( lean . max ( PI ) )",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
   },
@@ -8086,5 +8086,131 @@
     "site": "for row in ( 0 . . seam ) . map ( | row | 1 + 2 * row ) {",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: every row the web holds whole, whose margin this blade shares with the last one; it welds and limits nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". clamp ( - 1 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a cosine kept in its domain against rounding; not a limit on growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a station is a share of the stalk; the ends are the stalk's own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the piece before a node, and the first piece at the foot, which has none before it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". max ( TIGHTEST )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk bends no tighter than its own thickness lets it; a bound on a curvature, not on how much is grown."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". max ( crate : : pipeline : : FINEST )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the stalk is never thinner than the finest wood, which its stiffness is read against."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the load is let on by degree up to the whole of it, over the solve's first turns."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the share of a bend that is within the stalk's tightest."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( SPURTS - 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the last draw interval holds the tip itself; an index within a fixed set."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( STEPS - 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the last piece holds the tip itself; an index within the solve."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( STEPS - 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the piece after a node, and the last piece at the tip, which has none after it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "const STEPS : usize = 32 ;",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the pieces a stalk's bend is solved in, a numeric resolution; every frond and leaflet is still drawn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "const TURNS : usize = 16 ;",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the turns the bend and its weight are solved in, a numeric tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for i in ( 0 . . STEPS ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: walks the solve's pieces from the tip down to sum the weight past each."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for i in 0 . . STEPS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: walks the solve's pieces from the foot out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for turn in 1 . . = TURNS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: repeats the solve; it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "if ( p . frond_wander < = 0 . & & p . frond_sag < = 0 . ) | | length < = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk that neither winds nor bends, or has no length, takes the closed form; nothing is left out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: how far a blade faces its own way is a share; at one it is all its own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a crown of one frond has no age to share out; keeps the division from zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( crate : : pipeline : : FINEST )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond's foot stands clear of the soil by its own bark, never thinner than the finest wood."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". min ( 0 . 5 * PI )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond under the soil comes out no flatter than along it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": "if at . y > = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond above the soil starts where it is; one below comes out through it."
   }
 ]
