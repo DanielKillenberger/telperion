@@ -8,6 +8,8 @@
 use std::path::Path;
 use telperion_materials::shipped::remark;
 
+mod brackets;
+
 /// What naga may accept: the capabilities wgpu grants a device asking for
 /// the features `device.rs` asks for, on a WebGPU-compliant adapter.
 fn capabilities() -> naga::valid::Capabilities {
@@ -20,6 +22,7 @@ fn capabilities() -> naga::valid::Capabilities {
 pub(crate) fn check(name: &str, source: &str) -> Result<(), String> {
     let module = naga::front::wgsl::parse_str(source)
         .map_err(|e| format!("{name}: {}", e.emit_to_string(source)))?;
+    brackets::check(source).map_err(|e| format!("{name}: {e}"))?;
     let flags = naga::valid::ValidationFlags::all();
     naga::valid::Validator::new(flags, capabilities())
         .validate(&module)
@@ -110,6 +113,11 @@ fn a_faulty_fixture_fails_the_check() {
             "a local shadowing `length`",
             "fn f(v: vec3f) -> f32 { var length = 1.0; return length(v) * length; }",
             "fn f(v: vec3f) -> f32 { var scale = 1.0; return length(v) * scale; }",
+        ),
+        (
+            "or beside shift",
+            "fn f(a: u32, b: u32) -> u32 { return a | b << 16u; }",
+            "fn f(a: u32, b: u32) -> u32 { return a | (b << 16u); }",
         ),
     ] {
         let refused = check(fault, faulty).expect_err(fault);
