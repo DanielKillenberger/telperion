@@ -1208,6 +1208,115 @@ crate::catalogue::rows! {
             dial: bounded("material_blade_grain_strength", "how far that grain varies the \
                 blade's colour and tilts its normal", [0.15, 0.3]),
         },
+        /// The living outer wood where a saw went through it, freshly cut.
+        pub sapwood_red: f64 = "sapwoodRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 467,
+            check: input(Site::Material, 140, "sapwood red"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// The green channel of `sapwood_red`.
+        pub sapwood_green: f64 = "sapwoodGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 468,
+            check: input(Site::Material, 141, "sapwood green"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// The blue channel of `sapwood_red`.
+        pub sapwood_blue: f64 = "sapwoodBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 469,
+            check: input(Site::Material, 142, "sapwood blue"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// The dead inner wood, inside the sapwood the tree kept alive when it was
+        /// cut (`/traits/wood/sapwoodRings*`). A species that forms no coloured
+        /// heart has the sapwood's colour here.
+        pub heartwood_red: f64 = "heartwoodRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 470,
+            check: input(Site::Material, 143, "heartwood red"),
+            applies: "no cut, or all of it sapwood",
+            dial: crate::catalogue::CUT,
+        },
+        /// The green channel of `heartwood_red`.
+        pub heartwood_green: f64 = "heartwoodGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 471,
+            check: input(Site::Material, 144, "heartwood green"),
+            applies: "no cut, or all of it sapwood",
+            dial: crate::catalogue::CUT,
+        },
+        /// The blue channel of `heartwood_red`.
+        pub heartwood_blue: f64 = "heartwoodBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 472,
+            check: input(Site::Material, 145, "heartwood blue"),
+            applies: "no cut, or all of it sapwood",
+            dial: crate::catalogue::CUT,
+        },
+        /// How much darker the wood a year ends with is than the rest of its ring.
+        /// At zero the rings do not show.
+        pub latewood_darkness: f64 = "latewoodDarkness" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 473,
+            check: input(Site::Material, 146, "latewood darkness"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// The share of each ring that is latewood.
+        pub latewood_share: f64 = "latewoodShare" "share" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 474,
+            check: input(Site::Material, 147, "latewood share"),
+            applies: "no cut, or `latewoodDarkness` zero",
+            dial: crate::catalogue::CUT,
+        },
+        /// How far the wide vessels stand together where each ring begins: 0 in
+        /// diffuse-porous wood and conifers, 1 in ring-porous wood.
+        pub ring_pores: f64 = "ringPores" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 475,
+            check: input(Site::Material, 148, "ring pores"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// How plainly the rays show as pale lines from pith to bark.
+        pub wood_rays: f64 = "woodRays" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 476,
+            check: input(Site::Material, 149, "wood rays"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// The pith's radius.
+        pub pith_radius: f64 = "pithRadius" "m" Bounds::closed(0.0, 0.05) => [Draw] {
+            wire: 477,
+            check: input(Site::Material, 150, "pith radius"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
+        /// The living inner bark, which rings the wood on a fresh cut.
+        pub bast_red: f64 = "bastRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 478,
+            check: input(Site::Material, 151, "bast red"),
+            applies: "no cut, or `cutBarkShare` zero",
+            dial: crate::catalogue::CUT,
+        },
+        /// The green channel of `bast_red`.
+        pub bast_green: f64 = "bastGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 479,
+            check: input(Site::Material, 152, "bast green"),
+            applies: "no cut, or `cutBarkShare` zero",
+            dial: crate::catalogue::CUT,
+        },
+        /// The blue channel of `bast_red`.
+        pub bast_blue: f64 = "bastBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 480,
+            check: input(Site::Material, 153, "bast blue"),
+            applies: "no cut, or `cutBarkShare` zero",
+            dial: crate::catalogue::CUT,
+        },
+        /// The bark's share of the radius on a cut.
+        pub cut_bark_share: f64 = "cutBarkShare" "share" Bounds::closed(0.0, 0.5) => [Draw] {
+            wire: 481,
+            check: input(Site::Material, 154, "cut bark share"),
+            applies: "no cut",
+            dial: crate::catalogue::CUT,
+        },
     }
 }
 impl Default for MaterialParams {
@@ -1360,6 +1469,22 @@ impl Default for MaterialParams {
             bark_grain_strength: 0.0,
             blade_grain_scale: 0.0,
             blade_grain_strength: 0.0,
+            // Pale wood with a faint year line, no heart and no pores.
+            sapwood_red: 0.64,
+            sapwood_green: 0.43,
+            sapwood_blue: 0.265,
+            heartwood_red: 0.64,
+            heartwood_green: 0.43,
+            heartwood_blue: 0.265,
+            latewood_darkness: 0.3,
+            latewood_share: 0.2,
+            ring_pores: 0.0,
+            wood_rays: 0.0,
+            pith_radius: 0.002,
+            bast_red: 0.15,
+            bast_green: 0.065,
+            bast_blue: 0.03,
+            cut_bark_share: 0.05,
         }
     }
 }

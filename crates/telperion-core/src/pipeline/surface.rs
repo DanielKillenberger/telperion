@@ -72,7 +72,7 @@ pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
 #[cfg(feature = "geometry")]
 pub use curve::{
     Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, Fillet, PackedPoint,
-    Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, POINT_WORDS, RIBBON, SCALES,
+    Saw, Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, POINT_WORDS, RIBBON, SCALES,
     SECTION_FLOATS, STROKE,
 };
 #[cfg(feature = "geometry")]

@@ -73,8 +73,9 @@ pub mod surface {
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::surface::{
         BarkAges, Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun,
-        Demand, Fillet, PackedPoint, Tessellation, TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS,
-        LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
+        Demand, Fillet, PackedPoint, Saw, Tessellation, TrunkCollar, Viewer, CLUSTER,
+        CLUSTER_WORDS, LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS,
+        STROKE,
     };
     pub use crate::pipeline::surface::{
         Bounds, FlatWood, SurfaceChunk, SurfaceMesh, SurfaceParams, SurfaceRun, WoodExtent,

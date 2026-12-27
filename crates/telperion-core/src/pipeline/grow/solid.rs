@@ -144,6 +144,19 @@ impl Solid {
             .map_or(0., |(t0, t1)| t1 - t0)
     }
 
+    /// The face nearest to `p`: its unit normal into the solid, and its
+    /// distance along that.
+    pub(super) fn nearest_face(&self, p: V3) -> (V3, f64) {
+        let unit = |f: &Face| {
+            let size = norm(f.normal);
+            (f.normal.map(|v| -v / size), -f.offset / size)
+        };
+        let away = |&(n, offset): &(V3, f64)| (dot(n, p) - offset).abs();
+        (self.faces.iter().map(unit))
+            .min_by(|a, b| away(a).total_cmp(&away(b)))
+            .expect("a solid has a face")
+    }
+
     /// Where the segment from `a` to `b` first enters, as its share of the way.
     pub(super) fn first_inside(&self, a: V3, b: V3) -> Option<f64> {
         let u = std::array::from_fn(|k| b[k] - a[k]);

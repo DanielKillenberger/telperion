@@ -1,0 +1,201 @@
+//! Where a saw's plane stands on the wood it went through. Limbs that touch
+//! at a cut end on one plane, seated on the thickest of them as it stands
+//! now: the wood has sprung and swayed a little since the cut.
+use super::{Curve, Vec3};
+use crate::tree::{CutFace, CutTool, SawPlane};
+
+/// What a saw's plane does to one run: the limb it ends stops on it, and a
+/// limb that leaves that one just below keeps under the face.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Saw {
+    pub run: u32,
+    pub plane: SawPlane,
+    /// The way the ended limb ran, and where its middle meets the plane.
+    pub axis: Vec3,
+    pub centre: Vec3,
+    pub radius: f64,
+    /// The years of the limb the saw ended, or zero on one that leaves it.
+    pub years: u32,
+    /// The tool, and the number, the middle and the radius its marks are laid
+    /// out by: the thickest limb's of all that touch, so one surface goes
+    /// through them.
+    pub tool: CutTool,
+    pub seed: u32,
+    pub origin: Vec3,
+    pub breadth: f64,
+    /// That limb's face, and how far its grain turns round it in a metre, in
+    /// radians: what the family says, and the lean of a few degrees no two
+    /// stems share.
+    pub lead: u32,
+    pub twist: f64,
+}
+
+/// The least cosine between a limb and the way its face looks. A limb that
+/// runs flatter to the saw than this ends as much askew as this, since its
+/// face would else have no end.
+const FLATTEST: f64 = 0.2;
+
+/// A face with what it is seated by.
+struct End {
+    plane: SawPlane,
+    centre: Vec3,
+    axis: Vec3,
+    radius: f64,
+}
+
+impl End {
+    /// How far the face reaches from the limb's middle.
+    fn reach(&self) -> f64 {
+        self.radius / self.plane.normal.dot(self.axis).max(FLATTEST)
+    }
+
+    fn touches(&self, other: &Self) -> bool {
+        self.plane == other.plane
+            && self.centre.distance(other.centre) < self.reach() + other.reach()
+    }
+}
+
+/// `normal`, turned towards `axis` where the two stand too far apart.
+fn within(normal: Vec3, axis: Vec3) -> Vec3 {
+    let cosine = normal.dot(axis);
+    if cosine >= FLATTEST {
+        return normal;
+    }
+    let aside = (normal - axis * cosine).normalized();
+    aside * (1.0 - FLATTEST * FLATTEST).sqrt() + axis * FLATTEST
+}
+
+/// The ends that touch, as the least index of each group.
+fn groups(ends: &[End]) -> Vec<usize> {
+    let mut group: Vec<usize> = (0..ends.len()).collect();
+    let mut order = group.clone();
+    let least = |i: usize| ends[i].centre.x - ends[i].reach();
+    order.sort_unstable_by(|&a, &b| least(a).total_cmp(&least(b)));
+    for (k, &i) in order.iter().enumerate() {
+        let most = ends[i].centre.x + ends[i].reach();
+        for &j in order[k + 1..].iter().take_while(|&&j| least(j) <= most) {
+            if ends[i].touches(&ends[j]) {
+                let (a, b) = (root(&group, i), root(&group, j));
+                group[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    (0..ends.len()).map(|i| root(&group, i)).collect()
+}
+
+fn root(group: &[usize], mut i: usize) -> usize {
+    while group[i] != i {
+        i = group[i];
+    }
+    i
+}
+
+impl Curve {
+    /// The limb a face ends: its last point and the way it runs there.
+    pub fn sawn_end(&self, face: &CutFace) -> (Vec3, Vec3) {
+        let run = &self.runs[face.at as usize];
+        let last = (run.first + run.count - 1) as usize;
+        let end = self.points[last].centre;
+        (end, (end - self.points[last - 1].centre).normalized())
+    }
+
+    fn twist(&self, face: usize, radius: f64) -> f64 {
+        use crate::pipeline::surface::fluting::MAX_SPIRAL_TURNS;
+        let face = &self.faces[face];
+        let tall = self.points.iter().map(|p| p.centre.y).fold(1.0, f64::max);
+        let dice = f64::from(crate::tree::mix32(face.seed) % 1000) / 1000.0;
+        let lean = if dice < 0.5 { dice - 0.8 } else { dice - 0.2 } * 0.28;
+        std::f64::consts::TAU * MAX_SPIRAL_TURNS * face.grain.spiral / tall + lean / radius
+    }
+
+    /// Seats every face's plane, and widens the last cluster of its limb by
+    /// what the slant adds.
+    pub(super) fn seat_saws(&mut self) {
+        let end = |face: &CutFace| {
+            let (centre, axis) = self.sawn_end(face);
+            let run = &self.runs[face.at as usize];
+            End {
+                plane: face.plane,
+                centre,
+                axis,
+                radius: self.points[(run.first + run.count - 1) as usize].radius,
+            }
+        };
+        let ends: Vec<End> = self.faces.iter().map(end).collect();
+        let group = groups(&ends);
+        let mut thickest: Vec<usize> = (0..ends.len()).collect();
+        for (i, &g) in group.iter().enumerate() {
+            if ends[i].radius > ends[thickest[g]].radius {
+                thickest[g] = i;
+            }
+        }
+        for (i, end) in ends.iter().enumerate() {
+            let shared = end.plane.normal;
+            let lead = thickest[group[i]];
+            let (origin, breadth) = (ends[lead].centre, ends[lead].radius);
+            let (tool, seed) = (self.faces[lead].tool, self.faces[lead].seed);
+            let normal = within(shared, end.axis);
+            let on = if normal == shared { origin } else { end.centre };
+            let offset = normal.dot(on);
+            let plane = SawPlane { normal, offset };
+            let cosine = normal.dot(end.axis);
+            self.faces[i].plane = plane;
+            self.saws.push(Saw {
+                run: self.faces[i].at,
+                plane,
+                axis: end.axis,
+                centre: end.centre + end.axis * ((offset - normal.dot(end.centre)) / cosine),
+                radius: end.radius,
+                years: self.faces[i].rings.len() as u32,
+                tool,
+                seed,
+                origin,
+                breadth,
+                lead: lead as u32,
+                twist: self.twist(lead, breadth),
+            });
+            let slant = end.radius * (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
+            let more =
+                slant + ((offset - normal.dot(end.centre)) / cosine).abs() + tool.relief(breadth);
+            let past = |c: &super::CurveCluster| c.run <= self.faces[i].at;
+            let last = self.clusters.partition_point(past) - 1;
+            let cluster = &mut self.clusters[last];
+            cluster.reach += more;
+            let all = Vec3::new(more, more, more);
+            cluster.bounds.min = cluster.bounds.min - all;
+            cluster.bounds.max = cluster.bounds.max + all;
+        }
+        self.tuck_under();
+    }
+
+    /// Finds the limbs that leave a sawn one so close below its face that
+    /// they would swell through it.
+    fn tuck_under(&mut self) {
+        let ended = std::mem::take(&mut self.saws);
+        let saw_of = |run: u32| ended.binary_search_by_key(&run, |saw| saw.run).ok();
+        let leaves = |(run, limb): (usize, &super::CurveRun)| {
+            let run = run as u32;
+            let saw = ended[saw_of(limb.parent)?];
+            let swells = |p: &super::CurvePoint| {
+                let up = saw.plane.normal.dot(p.centre) - saw.plane.offset;
+                let from = p.centre - saw.centre;
+                let aside = from - saw.axis * from.dot(saw.axis);
+                // A bark's ridges stand up to a third out from its limb.
+                aside.length() < saw.radius + p.radius && up + 1.3 * p.radius > 0.0
+            };
+            let points = &self.points[limb.first as usize..][..limb.count as usize];
+            let under = saw_of(run).is_none() && points.iter().any(swells);
+            under.then_some(Saw {
+                run,
+                years: 0,
+                ..saw
+            })
+        };
+        let under: Vec<Saw> = self.runs.iter().enumerate().filter_map(leaves).collect();
+        self.saws = [ended, under].concat();
+        self.saws.sort_unstable_by_key(|saw| saw.run);
+    }
+}
+
+#[cfg(test)]
+mod tests;

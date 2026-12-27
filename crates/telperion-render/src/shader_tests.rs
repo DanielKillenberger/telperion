@@ -52,7 +52,7 @@ fn no_shader_ships_its_comments() {
 }
 
 /// No WGSL file under `src` escapes the check: each is part of a source
-/// it validates.
+/// it validates, both as a cut tree reads it and as any other does.
 #[test]
 fn every_shader_file_is_checked() {
     let all: Vec<String> = crate::shaders::all().into_iter().map(|s| s.1).collect();
@@ -73,7 +73,10 @@ fn every_shader_file_is_checked() {
             let text = std::fs::read_to_string(f).expect("readable");
             let lines = text.split_inclusive('\n');
             let text: String = lines.filter(|l| !remark(l.as_bytes())).collect();
-            !all.iter().any(|s| s.contains(&text))
+            let forms = ["// CUT", "// WHOLE"].map(|mark| crate::shaders::without(&text, mark));
+            !forms
+                .iter()
+                .all(|form| all.iter().any(|s| s.contains(form)))
         })
         .map(|f| f.display().to_string())
         .collect();
@@ -266,9 +269,9 @@ fn dormant_hero_has_no_maturity_transport_or_bark_calls() {
         assert!(!dormant.contains("@location(7) maturity"));
         assert!(active.contains("in.maturity"));
         for sites in [false, true] {
-            assert!(!crate::shaders::curve(sites, false).contains("ring_maturity"));
+            assert!(!crate::shaders::curve(sites, false, false).contains("ring_maturity"));
         }
-        assert!(crate::shaders::curve(true, true).contains("pack_maturity(normal.x"));
+        assert!(crate::shaders::curve(true, true, false).contains("pack_maturity(normal.x"));
     }
 }
 

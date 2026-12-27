@@ -851,6 +851,9 @@ pub(crate) fn decode_tree_mesh(bytes: &[u8]) -> Result<(TreeMesh, Anatomy)> {
     let curve = Curve {
         fillets,
         sites,
+        // A forest draws a cut end as it always has: no wire row carries one.
+        faces: Vec::new(),
+        saws: Vec::new(),
         points,
         runs,
         clusters,

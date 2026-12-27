@@ -4,7 +4,9 @@
 //! transmission and canopy terms, then its own stages.
 use crate::device::Gpu;
 use telperion_materials::wgsl;
-use telperion_materials::wgsl::{BARK, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK};
+use telperion_materials::wgsl::{
+    BARK, CUT_TOOL, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK, TIMBER,
+};
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
 const CROWN_LIGHT: &str = telperion_materials::wgsl::CROWN_LIGHT;
@@ -137,9 +139,14 @@ fn specialize(source: String, burls: bool) -> String {
     if burls {
         return source;
     }
+    without(&source, "// BURL")
+}
+
+/// `source` less the lines that end in `mark`.
+pub(crate) fn without(source: &str, mark: &str) -> String {
     source
         .split_inclusive('\n')
-        .filter(|line| !line.trim_end().ends_with("// BURL"))
+        .filter(|line| !line.trim_end().ends_with(mark))
         .collect()
 }
 
@@ -150,18 +157,34 @@ pub(crate) fn wood(smooth: bool) -> String {
 
 /// The wood's stages, with smooth bark's terms or without them.
 pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
-    wood_finish(smooth, burls, false)
+    wood_finish(smooth, burls, false, false)
 }
 
 pub(crate) fn peeling_wood(burls: bool) -> String {
-    wood_finish(true, burls, true)
+    wood_finish(true, burls, true, false)
 }
 
-fn wood_finish(smooth: bool, burls: bool, peeling: bool) -> String {
+/// The table of a tree's cut faces, read into the wood and the tool.
+pub(crate) const CUT_TABLE: &str = wgsl!("shaders/cut_table.wgsl");
+
+/// The same three finishes for a tree a saw has been at (`cut_face.wgsl`).
+pub(crate) fn cut_wood(smooth: bool, burls: bool, peeling: bool) -> String {
+    wood_finish(smooth, burls, peeling, true)
+}
+
+fn wood_finish(smooth: bool, burls: bool, peeling: bool, cut: bool) -> String {
+    let wood = wgsl!("shaders/wood.wgsl");
+    let wood = if cut {
+        let wood = without(wood, "// WHOLE");
+        let face = wgsl!("shaders/cut_face.wgsl");
+        format!("{CUT_TOOL}\n{TIMBER}\n{CUT_TABLE}\n{face}\n{wood}")
+    } else {
+        without(wood, "// CUT")
+    };
     let stages = format!(
         "{LIMBS}\n{CHART}\n{LENTICEL}\n{BARK}\n{}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{}",
         wgsl!("shaders/carving_geometry.wgsl", "shaders/carving.wgsl"),
-        wgsl!("shaders/wood.wgsl")
+        wood
     );
     assert!(
         stages.contains(SMOOTH_ON),
@@ -200,7 +223,17 @@ pub(crate) fn select() -> String {
     format!("{LEAF}\n{RACHIS}\n{UNIT}\n{}", wgsl!("shaders/select.wgsl"))
 }
 
-pub(crate) fn curve(sites: bool, burls: bool) -> String {
+/// The curve's passes; `cut` where a saw's planes end its limbs.
+pub(crate) fn curve(sites: bool, burls: bool, cut: bool) -> String {
+    let source = curve_source(sites, burls);
+    if cut {
+        format!("{}\n{CUT_TOOL}", without(&source, "// WHOLE"))
+    } else {
+        without(&source, "// CUT")
+    }
+}
+
+fn curve_source(sites: bool, burls: bool) -> String {
     specialize(
         format!(
             "const CAMBIAL_SITES: bool = {sites};\n{}\n{}\n{}\n{}\n{}",
@@ -402,14 +435,26 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
+        ("cut wood", cut_wood(false, false, false)),
+        ("smooth cut wood", cut_wood(true, false, false)),
+        ("exfoliating cut wood", cut_wood(true, false, true)),
+        ("cut wood with burls", cut_wood(false, true, false)),
+        ("smooth cut wood with burls", cut_wood(true, true, false)),
+        (
+            "exfoliating cut wood with burls",
+            cut_wood(true, true, true),
+        ),
         ("exfoliating wood", peeling_wood(false)),
         ("exfoliating wood with burls", peeling_wood(true)),
         ("exfoliating forest", forest_finish(true)),
         ("shadow", shadow()),
         ("select", select()),
-        ("curve", curve(false, false)),
-        ("curve with sites", curve(true, false)),
-        ("curve with burls", curve(true, true)),
+        ("curve", curve(false, false, false)),
+        ("curve with sites", curve(true, false, false)),
+        ("curve with burls", curve(true, true, false)),
+        ("cut curve", curve(false, false, true)),
+        ("cut curve with sites", curve(true, false, true)),
+        ("cut curve with burls", curve(true, true, true)),
         ("wood with burls", wood_variant(false, true)),
         ("smooth wood with burls", wood_variant(true, true)),
         ("collider overlay", collider_overlay()),

@@ -82,7 +82,7 @@ struct Live {
     /// Whether the picture changed since the last frame drew it (fn-246):
     /// an unchanged picture is not drawn again.
     redraw: crate::redraw::Redraw,
-    surfacing: [ready::Compilation; 3],
+    surfacing: [ready::Compilation; crate::curve::VARIANTS],
     /// Whether the most recent `frame()` call actually drew a whole frame into
     /// the swapchain, so synchronous canvas capture knows the buffer is fresh.
     last_frame_drew: bool,
@@ -222,8 +222,8 @@ fn frame_of(acquired: wgpu::CurrentSurfaceTexture) -> Result<wgpu::SurfaceTextur
 /// compiles them in the background: a synchronous compile on the first build
 /// held Chrome's GPU process until its watchdog ended it (fn-243). A program
 /// the browser refuses, or the device lost meanwhile, is the error by name.
-async fn compile_programs(gpu: &Gpu, sites: bool, burls: bool) -> Result<()> {
-    crate::curve::passes(gpu, sites, burls);
+async fn compile_programs(gpu: &Gpu, variant: usize) -> Result<()> {
+    crate::curve::passes(gpu, variant);
     crate::programs::ready(gpu).await
 }
 

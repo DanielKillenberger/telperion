@@ -1,0 +1,171 @@
+//! The wood each limb gained in each year, which a cut face shows as rings.
+//! The arena keeps only the thickness a limb has now, so the yearly gains are
+//! written down as they happen: one byte a limb a year, a column for each
+//! year. New wood joins the arena at its end, so a year's column is a prefix
+//! of the segments and needs no index.
+use super::arena::{Arena, Segment};
+use super::rng::V3;
+use crate::math::Vec3;
+use crate::tree::{CutFace, CutTool, Grain, SawPlane};
+
+/// A gain is kept to a sixteenth of an octave, which is 3 % of the ring at
+/// most, from 15 um to 0.9 m.
+const STEPS: u32 = 19;
+/// The code of 2^-16 m, less one: a ring narrower than that is kept as it.
+const LEAST: u32 = ((127 - 16) << 4) - 1;
+
+fn encode(width: f64) -> u8 {
+    if width > 0.0 {
+        ((width as f32).to_bits() >> STEPS)
+            .saturating_sub(LEAST)
+            .clamp(1, 255) as u8
+    } else {
+        0
+    }
+}
+
+/// The middle of the step a code stands for, in metres.
+fn decode(code: u8) -> f64 {
+    match code {
+        0 => 0.0,
+        c => f64::from(f32::from_bits(
+            ((u32::from(c) + LEAST) << STEPS) | (1 << (STEPS - 1)),
+        )),
+    }
+}
+
+/// The radius of a round section, in metres.
+pub(super) fn radius(section: f64) -> f64 {
+    (section / std::f64::consts::PI).sqrt()
+}
+
+/// Every segment's yearly gains in radius, a column for each year from the
+/// first.
+#[derive(Debug, Clone, Default)]
+pub struct Rings {
+    years: Vec<Box<[u8]>>,
+}
+
+impl Rings {
+    /// Writes down the year just grown. `before` holds the sections the
+    /// segments that lived through it had at its start; the others are new.
+    pub(super) fn record(&mut self, segs: &[Segment], before: &[f64]) {
+        let first = self.years.is_empty();
+        let gains = segs.iter().enumerate().map(|(i, s)| {
+            // The seedling's own thickness is part of its first year.
+            let had = if first {
+                0.0
+            } else {
+                before.get(i).map_or(0.0, |&b| radius(b))
+            };
+            encode(radius(s.section) - had)
+        });
+        self.years.push(gains.collect());
+    }
+
+    /// Drops the gains of segments `live` does not keep.
+    pub(super) fn retain(&mut self, live: impl Fn(usize) -> bool) {
+        for year in &mut self.years {
+            let kept: Vec<u8> = year
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &gain)| live(i).then_some(gain))
+                .collect();
+            *year = kept.into();
+        }
+    }
+
+    /// The width of each ring of segment `i`, pith to bark, in metres: one
+    /// for each year it has lived, zero where it gained nothing.
+    pub fn of(&self, i: usize) -> impl Iterator<Item = f64> + '_ {
+        self.years
+            .iter()
+            .filter_map(move |year| year.get(i).map(|&gain| decode(gain)))
+    }
+
+    /// The bytes held.
+    #[cfg(test)]
+    pub(super) fn bytes(&self) -> usize {
+        self.years.iter().map(|y| y.len()).sum::<usize>()
+            + self.years.len() * std::mem::size_of::<Box<[u8]>>()
+    }
+}
+
+/// A face a cut left at the end of a segment.
+#[derive(Debug, Clone, Copy)]
+pub struct Sawn {
+    pub seg: u32,
+    /// The year of the cut: later rings are not on the face.
+    pub year: u32,
+    /// The heartwood's radius when it was cut, in metres.
+    pub heartwood: f64,
+    /// The unit normal of the saw's plane, into the wood it took, and the
+    /// plane's distance along it, in growth coordinates.
+    pub plane: (V3, f64),
+    pub tool: CutTool,
+    pub seed: u32,
+    pub grain: Grain,
+}
+
+/// The faces of `arena` as the tree's nodes show them: `tip` is each
+/// segment's last node.
+pub(super) fn faces(arena: &Arena, tip: &[u32]) -> Vec<CutFace> {
+    let mut faces: Vec<CutFace> = arena
+        .sawn
+        .iter()
+        .filter(|face| tip[face.seg as usize] != u32::MAX)
+        .map(|face| face_of(arena, face, tip[face.seg as usize]))
+        .collect();
+    faces.sort_unstable_by_key(|face| face.at);
+    faces
+}
+
+fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
+    let i = face.seg as usize;
+    let mut edge = 0.0;
+    let mut rings: Vec<f64> = arena
+        .rings
+        .of(i)
+        .map(|width| {
+            edge += width;
+            edge
+        })
+        .collect();
+    // The kept widths add up to the limb's radius but for their rounding.
+    let scale = radius(arena.segs[i].section) / edge.max(f64::MIN_POSITIVE);
+    rings.iter_mut().for_each(|edge| *edge *= scale);
+    let born = u32::from(arena.segs[i].birth_year).max(1);
+    let sawn = (face.year + 1).saturating_sub(born) as usize;
+    let ([x, y, z], offset) = face.plane;
+    CutFace {
+        at,
+        sawn: sawn.min(rings.len()),
+        rings: rings.into_iter().map(|edge| edge as f32).collect(),
+        heartwood: face.heartwood as f32,
+        plane: SawPlane {
+            // Growth stands Z up, the tree Y up.
+            normal: Vec3::new(x, z, -y),
+            offset,
+        },
+        tool: face.tool,
+        seed: face.seed,
+        grain: face.grain,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_width_is_kept_to_three_percent_and_none_as_none() {
+        assert_eq!(decode(encode(0.0)), 0.0);
+        let mut width = 2e-5;
+        while width < 0.9 {
+            let kept = decode(encode(width));
+            assert!((kept / width - 1.0).abs() < 0.032, "{width} kept as {kept}");
+            width *= 1.007;
+        }
+        assert!(decode(encode(1e-9)) > 0.0, "a thin ring is still a ring");
+    }
+}
