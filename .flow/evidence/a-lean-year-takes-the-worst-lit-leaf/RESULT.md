@@ -35,24 +35,32 @@ lower than 0.75 of the same point started from the old half-metre seedling.
 Leafless means all four seeds. Single plants that were bare in some year up to
 40, of 800 a group with the points left out above: 3 -> 0, 35 -> 7, 132 -> 64.
 
-Points still leafless at 40:
+## The main stem runs to its tip
+
+A third way to lose every leaf was no lean year. The main stem was taken from the
+highest tip downwards. When the tip of a bare stem drooped below its own last
+bend it was no longer main, its rosette lost its room (`rosetteLeafCap`) and fell,
+though it earned well: 3-row point 22 went from 37 shoots to 1 in one year at six
+times their cost. The main stem now runs on along the same axis to its own end.
+
+Its own commit, counted again on the final code: 0, 6 and 15 points change.
+
+| Points | Stunted at 19 | Stunted at 40 | Leafless at 19 | Leafless at 40 |
+|---|---|---|---|---|
+| 200 blends | 2 | 1 | 0 | 0 |
+| 195, 3 rows | 11 | 9 | 0 | 0 |
+| 180, 10 rows | 24 | 24 | 2 | 3 |
+
+Single plants bare in some year up to 40, of 800 a group: 0, 3, 62.
+Point 22 carries 115 m2 of leaf at 40 years, 10-row point 59 100 m2.
+
+Points still leafless at 40, all of the 10-row group:
 
 | Point | Why |
 |---|---|
-| 3 rows, 22 | Not a lean year; see "A third way" |
-| 10 rows, 178 | The same; the last shoot left then pays too little for the stem |
-| 10 rows, 59 | The same in some seeds; in others one shoot of 9.8 m2 shades itself |
-| 10 rows, 1 | A shoot holds 3.9 m2 of leaf on a stem of 7 cm; a year's carbon after upkeep does not build one |
-| 10 rows, 187 | A shoot holds 0.03 m2 of leaf; a single one does not pay for the stem below it |
-
-## A third way to lose every leaf (not changed here)
-
-The main stem is taken from the highest tip downwards. When the tip of a bare
-stem droops below its own last bend, it is no longer main, its rosette loses its
-room (`rosetteLeafCap`) and falls, though it earns well: point 22 went from 37
-shoots to 1 in one year at six times their cost. A trial that follows the stem on
-to its tip left the shipped trees identical, changed 0, 6 and 15 points and
-brought point 22 to 115 m2 of leaf; point 178 stays leafless.
+| 1 | A shoot holds 3.9 m2 of leaf on a stem of 7 cm; a year's carbon after upkeep does not build one |
+| 187 | A shoot holds 0.03 m2 of leaf; a single one does not pay for the stem below it |
+| 178 | The bud at the end of its unbranched stem dies about year 21, and nothing else has room for leaves; why the bud ends was not traced |
 
 ## Shipped presets
 
@@ -61,7 +69,7 @@ the last bit.
 
 ## Checks
 
-- Core library: 972 pass. The 6 that fail are those that fail on the base.
+- Core library: 973 pass. The 6 that fail are those that fail on the base.
 - Core integration: 18 of 22 suites pass; the 4 red ones are red on the base.
 - Not run: browser, node, the drawing half of the gate, a timing.
 

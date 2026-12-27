@@ -2,7 +2,7 @@ use super::arena::Arena;
 use super::engine::GrowthSession;
 use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::LightField;
-use super::pass2::{run_pass2a_summer, run_pass2b_turnover, upkeep, SummerAssimilate};
+use super::pass2::{run_pass2a_summer, run_pass2b_turnover, shoot_room, upkeep, SummerAssimilate};
 use super::traits::{ModelConstants, Traits};
 use crate::presets::{Family, Preset};
 
@@ -274,4 +274,38 @@ fn a_bare_turn_is_foreseen_exactly() {
         leafy += u32::from(left > 0);
     }
     assert!(bare > 20 && leafy > 20, "{bare} bare, {leafy} leafy");
+}
+
+/// A palm whose last piece of stem hangs below the one before it keeps its
+/// rosette: the main stem runs to its tip.
+#[test]
+fn a_rosette_on_a_drooping_stem_keeps_its_leaves() {
+    let mc = ModelConstants::default();
+    let traits = Preset::DatePalm.parameters().traits.to_traits();
+    let mut s = GrowthSession::begin(traits, mc, 1);
+    s.grow_to(12);
+    let light = s.snapshot().light;
+    let upright = s.arena().clone();
+    let last = (0..upright.segs.len())
+        .rfind(|&i| upright.segs[i].alive() && upright.seg_shoots(i) > 0)
+        .unwrap();
+    let mut drooping = upright.clone();
+    let bent = &mut drooping.segs[last];
+    bent.tip[2] = 2.0 * bent.base[2] - bent.tip[2];
+    assert!(bent.tip[2] < bent.base[2] && bent.terminal_alive());
+
+    let h_tree = upright.segs[last].tip_v3()[2];
+    let (r_ls, n_sap) = (traits.r_ls(h_tree, &mc), traits.n_sap(13, &mc));
+    let left = |mut arena: Arena| {
+        let summer = run_pass2a_summer(&mut arena, &light, h_tree, r_ls, n_sap, &traits, &mc);
+        assert!(summer.is_main[last], "the tip is the main stem's");
+        let room = shoot_room(&arena, last, &summer, &traits, &mc);
+        let turned = run_pass2b_turnover(
+            &mut arena, &summer, &light, h_tree, r_ls, n_sap, 13, &traits, &mc,
+        );
+        (room, turned.surv_shoots[last] + turned.n_rep[last])
+    };
+    let (stood, hung) = (left(upright), left(drooping));
+    assert!(stood.0 > 1 && hung.0 == stood.0, "room {stood:?} {hung:?}");
+    assert!(hung.1 > 0, "{hung:?} shoots of {stood:?}");
 }

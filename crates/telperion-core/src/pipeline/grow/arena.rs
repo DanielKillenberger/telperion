@@ -539,9 +539,24 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
     }
 }
 
-/// Identify geometric main stem: path from root collar (`seg 0`) to highest living tip.
+/// Identify the main stem: from the root collar (`seg 0`) to the highest living
+/// tip, and on along that axis to its own end, however it hangs.
 pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
     try_mark_main_stem(segs).expect("native main stem allocation")
+}
+
+/// The living piece that carries the axis of `segs[i]` on: a child of the same
+/// order, and the thickest where a cut left several.
+fn axis_goes_on(segs: &[Segment], i: usize) -> Option<usize> {
+    let carries = |c: &usize| {
+        let s = &segs[*c];
+        s.parent as usize == i && s.order == segs[i].order && s.alive()
+    };
+    let thicker = |a: usize, b: usize| match segs[b].section > segs[a].section {
+        true => b,
+        false => a,
+    };
+    (i + 1..segs.len()).filter(carries).reduce(thicker)
 }
 
 /// Fallible geometric main-stem identification returning `Error::Memory` on OOM.
@@ -567,6 +582,11 @@ pub fn try_mark_main_stem(segs: &[Segment]) -> crate::Result<Vec<bool>> {
             best_t = s.section;
             best_tip = Some(i);
         }
+    }
+    let mut on = best_tip;
+    while let Some(idx) = on {
+        is_main[idx] = true;
+        on = axis_goes_on(segs, idx);
     }
     let mut cur = best_tip;
     while let Some(idx) = cur {
