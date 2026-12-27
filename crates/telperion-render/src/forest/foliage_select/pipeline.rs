@@ -1,11 +1,13 @@
 //! Compute pipelines and cached bind groups for `ForestFoliageSelector`.
 
+use super::slot::DRAW_SLOT_BYTES;
 use crate::{device::Gpu, shaders};
 
 pub(super) type SlotBindKey = (u64, u64, u64, u64, u64);
 
-/// Four compute pipelines compiled once per `ForestRenderer` for view-evaluated
-/// batched foliage selection (`classify`, `prefix`, `finalize`, `scatter`).
+/// Compute pipelines compiled once per `ForestRenderer` for view-evaluated
+/// batched foliage selection (`classify`, `prefix`, `finalize`, `scatter`) and
+/// for the records of the leaves it leaves (`record`).
 pub(crate) struct FoliageSelectPipelines {
     pub(super) classify_layout: wgpu::BindGroupLayout,
     pub(super) prefix_layout: wgpu::BindGroupLayout,
@@ -15,6 +17,8 @@ pub(crate) struct FoliageSelectPipelines {
     pub(super) prefix: crate::later::Later<wgpu::ComputePipeline>,
     pub(super) finalize: crate::later::Later<wgpu::ComputePipeline>,
     pub(super) scatter: crate::later::Later<wgpu::ComputePipeline>,
+    record_layout: wgpu::BindGroupLayout,
+    pub(super) record: crate::later::Later<wgpu::ComputePipeline>,
 }
 
 fn entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntry {
@@ -31,7 +35,12 @@ fn entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntr
 }
 
 impl FoliageSelectPipelines {
-    pub(crate) fn new(gpu: &Gpu) -> Self {
+    /// `scene` and `tables` are the frame's groups 0 and 1, which its records read.
+    pub(crate) fn new(
+        gpu: &Gpu,
+        scene: &wgpu::BindGroupLayout,
+        tables: &wgpu::BindGroupLayout,
+    ) -> Self {
         let module =
             crate::later::Module::new(gpu, "forest foliage select", shaders::forest_foliage_select);
         let uniform = |b| entry(b, wgpu::BufferBindingType::Uniform);
@@ -77,7 +86,25 @@ impl FoliageSelectPipelines {
                 });
             crate::later::Later::entry(gpu, label, Some(layout), &module, entry)
         };
+        let record_layout = make(
+            "forest leaf record",
+            &[ro(0), ro(1), uniform(2), ro(4), rw(6)],
+        );
+        let record = {
+            let groups = gpu
+                .device
+                .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                    label: Some("forest leaf record"),
+                    bind_group_layouts: &[Some(scene), Some(tables), None, Some(&record_layout)],
+                    immediate_size: 0,
+                });
+            let module =
+                crate::later::Module::new(gpu, "forest leaf record", shaders::forest_leaf_record);
+            crate::later::Later::entry(gpu, "forest leaf record", Some(groups), &module, "record")
+        };
         Self {
+            record_layout,
+            record,
             classify: pipe("forest foliage classify", &classify_layout, "classify"),
             prefix: pipe("forest foliage prefix", &prefix_layout, "prefix"),
             finalize: pipe("forest foliage finalize", &finalize_layout, "finalize"),
@@ -87,6 +114,31 @@ impl FoliageSelectPipelines {
             finalize_layout,
             scatter_layout,
         }
+    }
+}
+
+impl FoliageSelectPipelines {
+    /// Over the placements, the selected leaves, the slot's draws, the groups
+    /// and the records.
+    pub(super) fn record_group(&self, gpu: &Gpu, buffers: [&wgpu::Buffer; 5]) -> wgpu::BindGroup {
+        let [placements, packed, starts, clusters, records] = buffers;
+        let slot = wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+            buffer: starts,
+            offset: 0,
+            size: wgpu::BufferSize::new(DRAW_SLOT_BYTES),
+        });
+        let entry = |binding, resource| wgpu::BindGroupEntry { binding, resource };
+        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("forest leaf record"),
+            layout: &self.record_layout,
+            entries: &[
+                entry(0, placements.as_entire_binding()),
+                entry(1, packed.as_entire_binding()),
+                entry(2, slot),
+                entry(4, clusters.as_entire_binding()),
+                entry(6, records.as_entire_binding()),
+            ],
+        })
     }
 }
 

@@ -9,6 +9,7 @@ use crate::{
 };
 use serde_json::{json, Value};
 
+pub mod saved;
 pub use crate::presets::{by_identity, CATALOGUE, IN_WORK};
 pub fn preset(id: u32) -> Result<Family> {
     let identity = CATALOGUE

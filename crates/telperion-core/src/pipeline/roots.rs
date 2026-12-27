@@ -3,14 +3,15 @@
 //! Every tree passes through this single layout helper during Stage 2 conversion.
 //! Primary laterals are sized each year from the trunk's grown collar radius `r0`
 //! by the exact biomechanical section-modulus law `Σ a_k b_k² = plate · r0³`
-//! (bounded by `coarseRootRatio` shoot biomass) and follow space-locked plan paths
-//! keyed only by `(seed, k)` so growth across ages thickens, raises, and extends
-//! the same roots with zero sliding.
+//! inside `coarseRootRatio` shoot biomass. Where the wood ends, reach gives way,
+//! then anchor length, then the plate itself (`Tree::root_plate`). They follow
+//! space-locked plan paths keyed only by `(seed, k)` so growth across ages
+//! thickens, raises, and extends the same roots with zero sliding.
 
 pub(crate) mod aerial;
 
 use crate::{
-    math::{smoothstep, Transcendental, Vec3},
+    math::{smoothstep, sort_by, Transcendental, Vec3},
     pipeline::grow::RootTraits,
     tree::{RootCollar, RootRun, RootSample, Tree},
     Error, Result,
@@ -440,7 +441,7 @@ fn build_with_reach_scale(
                     site_forks.push((d_f, j, p_f, rho_f));
                 }
             }
-            site_forks.sort_by(|a, b| a.0.total_cmp(&b.0));
+            sort_by(&mut site_forks, |a, b| a.0.total_cmp(&b.0));
         }
 
         // Pre-resolve ALL qualifying forks (both engulfed `d_f <= d_collar` and distal
@@ -568,7 +569,7 @@ fn build_with_reach_scale(
                 distal.push(d_f);
             }
         }
-        distal.sort_by(f64::total_cmp);
+        sort_by(&mut distal, f64::total_cmp);
 
         let mut stations = Vec::with_capacity(engulfed_forks.len() + distal.len() + 2);
         // A fork swallowed by an older collar still follows the same
@@ -833,23 +834,28 @@ pub(crate) fn layout_roots_on_ground(
         .iter()
         .filter(|s| s.height_b >= MIN_ROOT_RADIUS_M)
         .count();
-    let fits_budget = |cand: &[RootRun]| -> bool {
+    let fits = |cand: &[RootRun], wood: f64| -> bool {
         cand.iter().filter(|r| r.parent.is_none()).count() == expected_primaries
-            && roots_volume(cand, &ground_y) <= v_cap
+            && roots_volume(cand, &ground_y) <= wood
+    };
+    let fits_budget = |cand: &[RootRun]| fits(cand, v_cap);
+
+    let build = |roots: &RootTraits, reach_scale, anchor_scale| {
+        build_with_reach_scale(
+            origin,
+            r0,
+            r_wood,
+            trunk_height,
+            &sections,
+            roots,
+            seed,
+            reach_scale,
+            anchor_scale,
+            &ground_y,
+        )
     };
 
-    let runs = build_with_reach_scale(
-        origin,
-        r0,
-        r_wood,
-        trunk_height,
-        &sections,
-        roots,
-        seed,
-        1.0,
-        1.0,
-        &ground_y,
-    )?;
+    let runs = build(roots, 1.0, 1.0)?;
     if fits_budget(&runs) {
         return Ok(runs);
     }
@@ -857,94 +863,165 @@ pub(crate) fn layout_roots_on_ground(
     // Biomass cap binds: smoothly retract distal reach over (0, 1] while keeping every
     // primary root present and collar `Σ a_k b_k² = plate · r0³` exact.
     let tiny_reach = 1e-4_f64;
-    let min_distal = build_with_reach_scale(
-        origin,
-        r0,
-        r_wood,
-        trunk_height,
-        &sections,
-        roots,
-        seed,
-        tiny_reach,
-        1.0,
-        &ground_y,
-    )?;
+    let min_distal = build(roots, tiny_reach, 1.0)?;
     if fits_budget(&min_distal) {
-        let (mut lo, mut hi) = (tiny_reach, 1.0_f64);
-        let mut best = min_distal;
-        for _ in 0..16 {
-            let mid = 0.5 * (lo + hi);
-            let cand = build_with_reach_scale(
-                origin,
-                r0,
-                r_wood,
-                trunk_height,
-                &sections,
-                roots,
-                seed,
-                mid,
-                1.0,
-                &ground_y,
-            )?;
-            if fits_budget(&cand) {
-                lo = mid;
-                best = cand;
-            } else {
-                hi = mid;
-            }
-        }
-        return Ok(best);
+        return most(tiny_reach, min_distal, fits_budget, |reach| {
+            build(roots, reach, 1.0)
+        });
     }
 
     // Extreme tiny `coarseRootRatio`: retract trunk-core anchor length so collar modulus
     // stays exact whenever geometrically feasible (`v_cap >= minimal collar cone volume`).
-    let min_anchor = build_with_reach_scale(
-        origin,
-        r0,
-        r_wood,
-        trunk_height,
-        &sections,
-        roots,
-        seed,
-        tiny_reach,
-        0.0,
-        &ground_y,
-    )?;
+    let min_anchor = build(roots, tiny_reach, 0.0)?;
     if fits_budget(&min_anchor) {
-        let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
-        let mut best = min_anchor;
-        for _ in 0..16 {
-            let mid = 0.5 * (lo + hi);
-            let cand = build_with_reach_scale(
-                origin,
-                r0,
-                r_wood,
-                trunk_height,
-                &sections,
-                roots,
-                seed,
-                tiny_reach,
-                mid,
-                &ground_y,
-            )?;
-            if fits_budget(&cand) {
-                lo = mid;
-                best = cand;
-            } else {
-                hi = mid;
-            }
-        }
-        return Ok(best);
+        return most(0.0, min_anchor, fits_budget, |anchor| {
+            build(roots, tiny_reach, anchor)
+        });
     }
 
-    // Physically overconstrained: even at minimal reach and zero anchor sweep, the
-    // required collar section modulus `plate · r0³` exceeds `coarseRootRatio · V_shoot`.
-    // Surface the incompatibility explicitly rather than silently mutating `plate`.
-    Err(Error::InvalidInput(
-        "root plate section modulus exceeds coarseRootRatio biomass budget",
-    ))
+    // Bare collars, with no fork and too short for a station of the plan. Either
+    // one multiplies the volume of so short a root the moment it enters, and the
+    // plate would jump with it.
+    let bare = RootTraits {
+        forking: 0.0,
+        reach: roots.reach.max(1e-300),
+        ..*roots
+    };
+    let collars = build(&bare, 1e-8, 0.0)?;
+
+    // The roots of the least wood that pays for a reach draw in to those collars.
+    let distal_wood = roots_volume(&min_distal, &ground_y);
+    let least = if distal_wood <= roots_volume(&min_anchor, &ground_y) {
+        let fits_least = |cand: &[RootRun]| fits(cand, distal_wood);
+        most(tiny_reach, min_distal, fits_least, |reach| {
+            build(roots, reach, 1.0)
+        })?
+    } else {
+        min_anchor
+    };
+    if fits_budget(&collars) {
+        return most(0.0, collars.clone(), fits_budget, |size| {
+            Ok(drawn_in(&least, &collars, size))
+        });
+    }
+
+    // The wood cannot pay for the collars asked for, so the plate stops where the
+    // wood ends: one size thins every collar, and they carry `size³` of the plate.
+    most(
+        0.0,
+        Vec::new(),
+        |cand| roots_volume(cand, &ground_y) <= v_cap,
+        |size| Ok(thinned(&collars, size, origin.y, &ground_y)),
+    )
+}
+
+/// The roots of the largest share in `(lo, 1]` that still fit, `best` being those of `lo`.
+fn most(
+    mut lo: f64,
+    mut best: Vec<RootRun>,
+    fits: impl Fn(&[RootRun]) -> bool,
+    roots_at: impl Fn(f64) -> Result<Vec<RootRun>>,
+) -> Result<Vec<RootRun>> {
+    let mut hi = 1.0_f64;
+    for _ in 0..16 {
+        let mid = 0.5 * (lo + hi);
+        let cand = roots_at(mid)?;
+        if fits(&cand) {
+            lo = mid;
+            best = cand;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(best)
+}
+
+/// `runs` on the same plan with every section, and its height over the soil,
+/// `size` times as large.
+fn thinned(
+    runs: &[RootRun],
+    size: f64,
+    origin_y: f64,
+    ground_y: &impl Fn(f64, f64) -> f64,
+) -> Vec<RootRun> {
+    let mut runs = runs.to_vec();
+    for run in &mut runs {
+        if let Some(collar) = &mut run.collar {
+            collar.width_a *= size;
+            collar.height_b *= size;
+        }
+        for s in &mut run.samples {
+            let soil = origin_y + ground_y(s.position.x, s.position.z);
+            s.position.y = lerp(soil, s.position.y, size);
+            s.radius *= size;
+        }
+        measure_along(run);
+    }
+    runs
+}
+
+/// `runs` on the way to the same roots bare, `collars`, which they are at a `size`
+/// of zero. The collar stays, what lies inside it draws in to the bare root's
+/// start, and what lies past it to the bare root's buried end. A fork thins away
+/// on the station it leaves from.
+fn drawn_in(runs: &[RootRun], collars: &[RootRun], size: f64) -> Vec<RootRun> {
+    // The station over the same spot of the plan: its height differs with the section.
+    let nearest = |samples: &[RootSample], to: Vec3| -> usize {
+        let at = |i: usize| samples[i].position;
+        let off = |i: usize| (at(i).x - to.x).hypot(at(i).z - to.z);
+        let all = 0..samples.len();
+        all.min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap_or(0)
+    };
+    let mut drawn = runs.to_vec();
+    for (i, run) in drawn.iter_mut().enumerate() {
+        let root = run.parent.map_or(i, |p| p as usize);
+        let (whole, bare) = (&runs[root].samples, &collars[root]);
+        let [start, .., station, end] = bare.samples[..] else {
+            continue;
+        };
+        let collar = nearest(whole, station.position);
+        let fork = run.parent.is_some();
+        let from = nearest(whole, run.samples[0].position);
+        for (j, s) in run.samples.iter_mut().enumerate() {
+            let at = match (fork, j) {
+                (true, 0) => from,
+                (true, _) => whole.len(),
+                (false, _) => j,
+            };
+            let to = if at < collar { start } else { end };
+            if at != collar {
+                s.position = to.position + (s.position - to.position) * size;
+            }
+            if fork {
+                s.radius *= size;
+            } else if at != collar {
+                s.radius = lerp(to.radius, s.radius, size);
+            }
+        }
+        if let (Some(collar), Some(bare)) = (&mut run.collar, bare.collar) {
+            collar.reach = lerp(bare.reach, collar.reach, size);
+        }
+        // As in the layout: stations that meet are one.
+        let meet =
+            |s: &mut RootSample, kept: &mut RootSample| s.position.distance(kept.position) <= 1e-6;
+        run.samples.dedup_by(meet);
+        measure_along(run);
+    }
+    drawn.retain(|run| run.samples.len() >= 2 && run.samples[0].radius >= MIN_ROOT_RADIUS_M);
+    drawn
+}
+
+/// Sets each sample's way along the run anew from the first one's.
+fn measure_along(run: &mut RootRun) {
+    for i in 1..run.samples.len() {
+        let before = run.samples[i - 1];
+        run.samples[i].along = before.along + before.position.distance(run.samples[i].position);
+    }
 }
 
 #[cfg(test)]
 #[path = "roots_tests.rs"]
 mod tests;
+
+#[cfg(all(test, feature = "geometry", feature = "json"))]
+mod plate_tests;

@@ -56,12 +56,15 @@ fn status(e: &mut Engine, result: Result<Value>) -> u32 {
                 Error::ResourceLimit(m) => (2, m.to_string()),
                 e @ Error::Memory { .. } => (2, e.to_string()),
             };
-            e.metadata = json!({"error": message, "code": code})
-                .to_string()
-                .into_bytes();
-            code
+            refuse(e, code, &message)
         }
     }
+}
+fn refuse(e: &mut Engine, code: u32, message: &str) -> u32 {
+    e.metadata = json!({"error": message, "code": code})
+        .to_string()
+        .into_bytes();
+    code
 }
 fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     v.clear();
@@ -70,18 +73,26 @@ fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     v.resize(len, T::default());
     Ok(())
 }
-#[no_mangle]
-pub extern "C" fn request_alloc(len: u32) -> u32 {
+fn alloc(len: u32, most: usize, too_large: &'static str) -> u32 {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
         e.input.clear();
-        let result = if len > 65536 {
-            Err(Error::InvalidInput("request exceeds 64 KiB"))
+        let result = if len as usize > most {
+            Err(Error::InvalidInput(too_large))
         } else {
             reserve(&mut e.input, len as usize)
         };
         status(&mut e, result.map(|_| json!(null)))
     })
+}
+#[no_mangle]
+pub extern "C" fn request_alloc(len: u32) -> u32 {
+    alloc(len, 65536, "request exceeds 64 KiB")
+}
+/// `request_alloc` for `open_saved`, whose document holds more than a request.
+#[no_mangle]
+pub extern "C" fn saved_alloc(len: u32) -> u32 {
+    alloc(len, params::saved::LIMIT, params::saved::TOO_LARGE)
 }
 #[no_mangle]
 pub extern "C" fn request_ptr() -> *const u8 {
@@ -100,6 +111,17 @@ pub extern "C" fn preset(id: u32) -> u32 {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
         status(&mut e, params::preset(id).map(|f| params::metadata(&f)))
+    })
+}
+/// The saved tree in the request buffer as today's parameters, whole.
+#[no_mangle]
+pub extern "C" fn open_saved() -> u32 {
+    ENGINE.with(|e| {
+        let mut e = e.borrow_mut();
+        match params::saved::read(&e.input) {
+            Ok(family) => status(&mut e, Ok(params::saved::stated(&family))),
+            Err(why) => refuse(&mut e, 1, &why),
+        }
     })
 }
 /// Generated catalogue carries explicit identities and stable numeric ABI IDs.

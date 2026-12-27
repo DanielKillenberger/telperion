@@ -22,6 +22,7 @@ import {
   diffTraitOverrides,
   documentTitleForRoute,
   encodeRoute,
+  paramsFromTreeRoute,
   routeFromStudioState,
   shortSpeciesName,
   type BlendRoute,
@@ -469,6 +470,16 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     });
     // Two finite weights whose sum is not finite divide to nothing at all.
     expect(decodeRoute("/blend", "?w=1e308,1e308").route).toMatchObject({ mode: "blend", weights: [0.5, 0.5] });
+  });
+
+  it("opens a link from before the plates' row had its new name", () => {
+    const stretch = (rows: string) => {
+      const { route, warning } = decodeRoute("/tree/scots-pine", "?/material/plateElongation=6" + rows);
+      expect(warning).toBeNull();
+      return route.mode === "tree" && paramsFromTreeRoute(route).family.material.plateStretch;
+    };
+    expect(stretch("&/material/exfoliation=0.5")).toBe(6);
+    expect(stretch("")).toBe(presetById("scots-pine").material.plateStretch);
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

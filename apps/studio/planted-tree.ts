@@ -1,12 +1,12 @@
 import { presetById, type Family } from "telperion";
 import { presetToParams } from "@telperion/render/family";
+import { loadModule, openTree } from "@telperion/render/module";
 import { orbitOf } from "@telperion/render/orbit";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { decodeMap } from "../gift/face";
 import type { Carving } from "../gift/gift-api";
 import type { StudioRoute } from "./router";
-import { hydrate } from "../../library/hydrate";
 
 interface PlantedTree {
   id: string;
@@ -44,8 +44,8 @@ export async function plantedTree(id: string, signal: AbortSignal): Promise<Remo
   const tree: PlantedTree = await result.json();
   if (tree.id !== id || !tree.faceUrl.startsWith("/api/gifts/assets/")) throw Error("Invalid gift tree");
   const base = presetToParams(presetById(tree.favoriteTree));
-  const family = hydrate(tree.familyJson);
-  family.age = tree.age;
+  await loadModule();
+  const family = openTree({ family: tree.familyJson, seed: tree.seed, age: tree.age });
   const map = await decodeMap(tree.faceUrl);
   signal.throwIfAborted();
   const name = tree.recipientName ? `${tree.recipientName}’s tree` : "Gift tree";

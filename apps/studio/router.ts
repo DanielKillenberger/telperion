@@ -201,9 +201,16 @@ function extractOverrides(query: URLSearchParams): Record<string, string> {
   return overrides;
 }
 
+/** A link's rows under today's names. `plateElongation` shaped only bark that
+ * peels, so any other tree goes without it, as `params/saved.rs` opens one. */
+function currentNames({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
+  const peels = Number(stated["/material/exfoliation"] ?? readRow(family, "/material/exfoliation")) > 0;
+  return old === undefined || !peels ? stated : { "/material/plateStretch": old, ...stated };
+}
+
 export function applyTraitOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {
   let family = base.family;
-  for (const [path, raw] of Object.entries(overrides)) {
+  for (const [path, raw] of Object.entries(currentNames(overrides, base.family))) {
     const p = PARAMETERS.find((row) => row.path === path);
     if (!p || path === "/age" || path === "/skeleton/seed") throw Error("Unknown trait " + path);
     if (raw === "" && p.optional) {

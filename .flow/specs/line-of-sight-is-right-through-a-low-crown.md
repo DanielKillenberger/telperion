@@ -32,7 +32,15 @@ Measured by the builder of `line-of-sight-works-for-trees-scaled-unevenly` (#390
 ## Decision Context
 
 - Written by the host on 26 Dec 2026 from #390's open fault, so it is not lost. It follows the owner's word on line of sight: "let's make sure it's accurate and fast af".
+- R1's run turned the likely cause down. Cells half as wide left the halved birch where it was (81 % for a ball of 0.6 m); the same cells read along 64 rays over the whole ball gave 93 %. So the crown is read better and the grid stays as fine as it was.
+- A target is read as a wide one from six cells across, where its cone leaves the crown, not where the ball stands. Judged at the ball, every distant line paid for the wide reading.
+- Five rays in cells twice as large, each in every third layer. Six rays were no more accurate (mean error 0.053 against 0.054 over 117 figures) and put an oak query over R4's limit.
+- The growth steps of a limb that lie on one straight taper are one segment. This pays for the rays: the limbs were most of a query's time.
+- R2 is reached on the page's second way for the halved birch, with 90 to 93 % for a ball: `docs/sight.md` says so and why.
+- A target of 0 m is one line and is read as before; only the joined limbs move it, by at most 0.4 points.
 
-## Open Questions
+Result: `.flow/evidence/line-of-sight-is-right-through-a-low-crown/RESULT.md`.
 
-- Whether finer cells low in the crown or a better reading of the same cells is the cheaper cure. R1 decides.
+## Friction
+
+`FRICTION.md` in the evidence folder: the 24,000 bytes of `dist/sight.js` are used up, and `bench:sight` cannot show the 3 to 5 % a build gains by being timed first.

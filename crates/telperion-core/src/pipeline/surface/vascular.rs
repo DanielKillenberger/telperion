@@ -4,7 +4,7 @@ use super::{
     frames, paths::Paths, sample_path, seed, CambialSite, SurfaceExtra, SurfaceParams, TrunkCollar,
 };
 use crate::{
-    math::{smoothstep, Transcendental, Vec3},
+    math::{smoothstep, sort_by, Transcendental, Vec3},
     tree::Tree,
 };
 
@@ -87,7 +87,7 @@ pub(super) fn prepare(
             children.push(child);
         }
     }
-    children.sort_by_key(|child| child.parent);
+    sort_by(&mut children, |a, b| a.parent.cmp(&b.parent));
     let (mut samples, mut segments, mut frame) = (vec![], vec![], vec![]);
     let mut strands = vec![];
     for group in children.chunk_by(|a, b| a.parent == b.parent) {
@@ -180,7 +180,7 @@ pub(super) fn prepare(
         }
     }
     paths.relief.extend(strands);
-    paths.relief.sort_by_key(|s| s.first);
+    sort_by(&mut paths.relief, |a, b| a.first.cmp(&b.first));
 }
 
 /// Sum an asymmetric, periodic von Mises ridge and its two partials.

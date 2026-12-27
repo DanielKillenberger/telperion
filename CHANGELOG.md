@@ -9,13 +9,25 @@ The npm package.
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
+- **A tree with too little wood for its root plate now grows.** It used to fail with `root plate section modulus exceeds coarseRootRatio biomass budget`. It now gets the root plate its `coarseRootRatio` pays for. A tree that already grew keeps the same roots.
+
+**Line of sight is right through small trees and shrubs too.** You change no code.
+
+- **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
+- **Answers change where the ball is wide beside the crown.** Through a small tree the share in view moves by 0.05 to 0.18 on average, on single lines by more than half. A ball of 0.4 m behind a grown birch, beech or spruce is answered as before, to 0.002 on average. If your game compares the share with a threshold you tuned closely, look at it again.
+- **A query costs about the same or less.** With a ball of 0.4 m or more it takes a third less time or better through a spruce; the dearest case measured, that ball behind an oak at half size, takes 8 to 9 % more. A model's sight object grows by up to 13 %, about 33 KB, and a date palm's shrinks from 1.7 to 0.5 MB.
+
+### A saved tree opens as it was
+
+- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
+- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
 
 **Willow and pine bark look like the real thing, and young stems are smooth.**
 
 - **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
 - **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
 - **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
-- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. Only peeling bark listened to the old one; all other bark drew plates 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. Where `exfoliation` is above 0, keep your value under the new name; where it is 0, leave the row out.
+- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. Only peeling bark listened to the old one; all other bark drew plates 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
 
 ### Not in the npm package
 

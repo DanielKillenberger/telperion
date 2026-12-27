@@ -1,7 +1,7 @@
 /* Written by `cargo run -p telperion-materials --features three --example emit_three` from
  * the reference renderer's own maths (`crates/telperion-materials/src/shaders/three_stalk.wgsl`):
  * change that, never this. */
-export const STALK_GLSL = `struct Sac{vec3 aa;vec3 ab;};struct Saf{vec4 ad;vec4 ae;};const uint s_ag=8u;const uint s_ah=6u;const float s_ai=8.0;const float s_aj=6.2831855;Saf u=Saf(vec4(.0),vec4(.0));vec3 s_ap(vec3 ak){vec3 an=vec3(.0,.0,1.0);bool ao=false;vec3 am=abs(ak);if(am.x<=am.y){ao=am.x<=am.z;}else{ao=false;}
+export const STALK_GLSL: string = `struct Sac{vec3 aa;vec3 ab;};struct Saf{vec4 ad;vec4 ae;};const uint s_ag=8u;const uint s_ah=6u;const float s_ai=8.0;const float s_aj=6.2831855;Saf u=Saf(vec4(.0),vec4(.0));vec3 s_ap(vec3 ak){vec3 an=vec3(.0,.0,1.0);bool ao=false;vec3 am=abs(ak);if(am.x<=am.y){ao=am.x<=am.z;}else{ao=false;}
 bool _e16=ao;if(_e16){an=vec3(1.0,.0,.0);}else{if(am.y<=am.z){an=vec3(.0,1.0,.0);}
 }
 vec3 _e28=an;return normalize(cross(_e28,ak));}
@@ -33,7 +33,7 @@ Sac s_fl(vec2 es,vec3 et,mat3x3 eu,float ev,float ew,float ex,float ey){Sac fk=S
 Sac _e29=s_dy(et,eu,fh,fi,ew);fk=_e29;vec3 _e32=fk.aa;vec3 _e35=fk.ab;vec3 _e36=s_di(fh,ew);vec4 _e40=u.ad;vec3 _e43=s_er(eu[1],_e35,_e36.x,_e40.zw,ey,ex*ev);fk.aa=_e32+(ew*_e43);Sac _e46=fk;return _e46;}
 mat4x4 tree_stalk(vec2 fm,mat4x4 fn,vec2 fo,vec4 fp,float fq){bool ga=false;u=Saf(fp,vec4(.0));float fw=length(fn[0].xyz);mat3x3 fx=mat3x3(fn[0].xyz/vec3(fw),fn[1].xyz/vec3(fw),fn[2].xyz/vec3(fw));Sac _e29=s_fl(fm,fn[3].xyz,fx,fw,fo.y,fo.x,fq);if(fm.x>-1.5){ga=fm.y>=60.0;}else{ga=false;}
 bool fz=ga;return mat4x4(vec4(_e29.aa.x,max(_e29.aa.y,.0),_e29.aa.z,1.0),vec4(_e29.ab,.0),vec4(fz?2.0:1.0),vec4(.0));}`;
-export const STALK_WGSL = `struct Sac{aa:vec3f,
+export const STALK_WGSL: string = `struct Sac{aa:vec3f,
 ab:vec3f,
 }
 struct Saf{ad:vec4f,

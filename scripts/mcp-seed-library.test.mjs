@@ -1,11 +1,15 @@
 import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import saved from "../tests/fixtures/library-50684d316464c391.json" with { type: "json" };
+import { TreeEngine } from "../src/browser/core.ts";
 import { data, family, image, local } from "../tests/fixtures/library-env.ts";
 import { CATALOGUE } from "../src/browser/presets.generated.ts";
 import { validateFamily } from "../library/schema.ts";
 import { entry, parse, parseValues, reset, seed, synthetic } from "./mcp-seed-library.mjs";
 
 const options = parse([]);
+const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+const open = tree => engine.open(tree);
 // The fixture answers `/api/…` paths; the script asks whole URLs.
 const through = call => (url, init) => call(new URL(url).pathname.slice(5) + new URL(url).search, init);
 const batch = { LOCAL_DEV: "true", TELPERION_LOCAL_BATCH_PUBLISH: "1" };
@@ -34,15 +38,15 @@ it("reads a preset's value file, a bare family, a submission and a Library row a
   expect(() => parseValues("/traits/form/noSuchRow = 1", family)).toThrow('line 1: expected "/row = value"');
   expect(() => parseValues("# fine\n/age = old", family)).toThrow("line 2");
 
-  const bare = entry("runs/weeping_ash-7.json", JSON.stringify(birch.family), options);
+  const bare = entry("runs/weeping_ash-7.json", JSON.stringify(birch.family), options, open);
   expect(bare).toMatchObject({ common_name: "Weeping ash 7", author: "Telperion", licence: "CC0", family: birch.family,
     seed: birch.family.skeleton.seed, age: birch.family.age });
-  expect(entry("x.json", JSON.stringify(data), options)).toMatchObject({ common_name: "Copper oak", author: "@alba", provenance: data.provenance });
+  expect(entry("x.json", JSON.stringify(data), options, open)).toMatchObject({ common_name: "Copper oak", author: "@alba", provenance: data.provenance });
   const row = { common_name: "Row oak", scientific_name: "Quercus", author: "@row", licence: "CC BY 4.0", summary: "s",
     tags_json: '["oak"]', family_json: family, provenance_json: data.provenance, params_revision: "retired" };
-  expect(entry("x.json", JSON.stringify(row), options)).toMatchObject({ common_name: "Row oak", tags: ["oak"], family,
+  expect(entry("x.json", JSON.stringify(row), options, open)).toMatchObject({ common_name: "Row oak", tags: ["oak"], family,
     params_revision: data.params_revision, provenance: data.provenance });
-  expect(entry("birch.values", text, { ...options, author: "ada" })).toMatchObject({ common_name: "Birch", author: "ada" });
+  expect(entry("birch.values", text, { ...options, author: "ada" }, open)).toMatchObject({ common_name: "Birch", author: "ada" });
 });
 
 it.each([8, 50, 500])("makes %i synthetic species the Library admits, the same every time", count => {
@@ -70,14 +74,14 @@ it("publishes a paced batch past the rate limit only where the server allows it"
   expect(sql.prepare("SELECT count(*) AS n FROM trees WHERE status='published'").get()).toEqual({ n: 12 });
 
   // Without the flag the same batch meets the public limit, and the run stops there.
-  const open = local();
-  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0 }, { ...run, send: through(open.call) }))
+  const limited = local();
+  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0 }, { ...run, send: through(limited.call) }))
     .rejects.toThrow(/Publishing stopped at .* \(429\): Publish limit reached\. Start the local Library/);
-  expect(open.sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 5 });
+  expect(limited.sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 5 });
   // A wrong token is refused before the first tree, a right one publishes them all.
-  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0, token: "guess" }, { ...run, send: through(open.call) }))
+  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0, token: "guess" }, { ...run, send: through(limited.call) }))
     .rejects.toThrow("(401): Unauthorized");
-  expect(await seed(species, { url: "http://localhost:8788", delayMs: 0, token: "test-admin" }, { ...run, send: through(open.call) }))
+  expect(await seed(species, { url: "http://localhost:8788", delayMs: 0, token: "test-admin" }, { ...run, send: through(limited.call) }))
     .toEqual({ published: 12, refused: 0 });
 });
 
@@ -101,6 +105,17 @@ it("draws a missing portrait once, keeps it, and passes over a tree the Library 
   expect(good.metrics).toEqual({ buildMs: 42 });
   expect(lines.map(line => line.refused)).toEqual([undefined, "Unknown or retired parameter /retiredRow",
     "No portrait: generator refused", "WebP exceeds 60 KiB"]);
+});
+
+it("publishes a tree of an earlier release as today's", async () => {
+  const { call, sql } = local(batch);
+  const older = saved.rosemary, tree = entry("rosemary.json", JSON.stringify({ family: older }), options, open);
+  expect(await seed([{ tree, image }], { url: "http://localhost:8788", delayMs: 0 },
+    { send: through(call), log: () => {} })).toEqual({ published: 1, refused: 0 });
+  expect(JSON.parse(sql.prepare("SELECT family_json FROM trees").get().family_json)).toEqual(engine.open(older));
+  const release = JSON.parse(readFileSync("tests/fixtures/saved-0.6.2.json", "utf8"));
+  for (const [wrong, why] of [[{ schema_revision: 2 }, "newer Telperion"], [{ seed: 43 }, '"seed" is 43'], [{ age: 41 }, '"age" is 41']])
+    expect(() => entry("cherry.json", JSON.stringify({ ...release, ...wrong }), options, open)).toThrow(why);
 });
 
 it("resets a local Library and reports a refusal in the server's words", async () => {

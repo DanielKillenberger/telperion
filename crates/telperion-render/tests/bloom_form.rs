@@ -72,7 +72,7 @@ fn blossom(f: &mut Family) {
 /// A camera `distance` out from the outermost whole floret on the hero camera's
 /// side, half-way up the crown, looking at the point `drop` below it.
 fn at_a_bloom(family: &Family, distance: f64, drop: f64) -> Camera {
-    let mesh = telperion_core::mesh::build(family).unwrap();
+    let mesh = telperion_core::mesh::drawn(family).unwrap();
     let bounds = mesh.bounds;
     let hero = hero_pose(bounds, 1.0, GROUND_REACH);
     let toward = Vec3::new(hero.position.x, 0.0, hero.position.z).normalized();
@@ -100,7 +100,7 @@ fn at_a_bloom(family: &Family, distance: f64, drop: f64) -> Camera {
 
 /// One still of `family` from `camera` at `w` x `w`.
 fn still(renderer: &mut Renderer, family: &Family, camera: &Camera, w: u32) -> Still {
-    let tree = telperion_core::mesh::build(family).unwrap();
+    let tree = telperion_core::mesh::drawn(family).unwrap();
     renderer.submit_at(&tree, Level::Chosen).unwrap();
     renderer.set_family(family);
     renderer.set_view(View::Whole);
@@ -252,7 +252,7 @@ fn stills_at_whole_tree_distance() {
         ("dense", &dense),
         ("laurelin", &laurelin),
     ] {
-        let tree = telperion_core::mesh::build(f).unwrap();
+        let tree = telperion_core::mesh::drawn(f).unwrap();
         let camera = hero_pose(tree.bounds, 4.0 / 3.0, GROUND_REACH);
         renderer.submit_at(&tree, Level::Chosen).unwrap();
         renderer.set_family(f);

@@ -14,7 +14,7 @@
 //! along the stalks, so nothing jumps. A stalk starts as long as it was on
 //! the axis, so on its way out it may be longer than the rest of its bearer.
 use super::{fruit, line, or, presence, Axis, BloomParams, Vec3};
-use crate::math::Transcendental;
+use crate::math::{sort_by, Transcendental};
 
 /// How far a smaller stalk leans, as a share of the way from its flower to its
 /// bearer's. Fitted beside a rowan's head, whose groups stand apart.
@@ -97,7 +97,9 @@ pub(super) fn join(stalks: &mut [Stalk], p: &BloomParams, axis: &Axis) {
 /// before those it bears.
 pub(super) fn by_vigour(stalks: &[Stalk]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..stalks.len()).collect();
-    order.sort_by(|a, b| stalks[*b].vigour.total_cmp(&stalks[*a].vigour));
+    sort_by(&mut order, |a, b| {
+        stalks[*b].vigour.total_cmp(&stalks[*a].vigour)
+    });
     order
 }
 

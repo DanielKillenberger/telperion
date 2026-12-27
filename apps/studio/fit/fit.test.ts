@@ -204,8 +204,8 @@ describe("Parameter search",()=>{
     expect(paths("bark")).toEqual(expect.arrayContaining(["/material/leafFormVariation","/material/leafChromaVariation","/material/leafBackPubescence"]));
     expect(paths("BARK")).toEqual(paths("bark"));
     expect(paths("peel curl")).toEqual(["/material/peelCurl"]);
-    // Several words read meanings too: the plate edge's meaning speaks of peel, and its group is bark.
-    expect(paths("bark PEEL")).toEqual(["/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue",
+    // Several words read meanings too: two plate rows speak of peel, and their group is bark.
+    expect(paths("bark PEEL")).toEqual(["/material/plateStretch","/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue",
       "/material/peelEarlyRed","/material/peelEarlyGreen","/material/peelEarlyBlue","/material/peelLateRed","/material/peelLateGreen","/material/peelLateBlue"]);
     expect(paths("leaf length")).toEqual(expect.arrayContaining(["/canopy/leafBaseLength","/canopy/rachisLength"]));
     expect(paths("multi-stem coppice")).toEqual(["/traits/form/basitony"]);

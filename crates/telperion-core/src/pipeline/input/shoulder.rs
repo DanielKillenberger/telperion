@@ -2,7 +2,7 @@
 //! shoulder whose outline holds every node of the crown, on the pinned
 //! transcendentals of the outline the cull reads (`quadrant`).
 use crate::envelope::quadrant;
-use crate::math::Vec3;
+use crate::math::{sort_by, Vec3};
 
 /// The shoulders searched, from nearly a cone's point to nearly a
 /// cylinder: a crown held by none takes the widest. The narrowest is what
@@ -104,7 +104,9 @@ fn front(points: impl Iterator<Item = Vec3> + Clone, shape: [f64; 4]) -> Vec<(f6
         .filter_map(|v| crown_point(v, shape))
         .filter(|&(p, q)| q > beyond[bin(p)])
         .collect();
-    kept.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    sort_by(&mut kept, |a, b| {
+        b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1))
+    });
     let mut front = Vec::new();
     let mut reach = 0.0f64;
     for (p, q) in kept {

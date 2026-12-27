@@ -49,6 +49,10 @@ pub struct Request {
     pub wood: bool,
     /// The wood as curves, which the renderer surfaces (fn-208).
     pub curve: bool,
+    /// Whether that curve carries its clusters and fillets, which drawing or
+    /// cutting wood from it reads. Without them the wood, the steps and the
+    /// motion are the same, and the build is shorter.
+    pub curve_tables: bool,
     pub leaves: bool,
     /// The field read out to a grid (fn-257 R8).
     pub field: Option<FieldRequest>,
@@ -86,6 +90,7 @@ impl Default for Request {
         Self {
             wood: false,
             curve: false,
+            curve_tables: true,
             leaves: false,
             field: None,
             structure: false,

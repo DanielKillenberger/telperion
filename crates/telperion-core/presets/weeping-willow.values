@@ -102,7 +102,6 @@
 /material/matureBlue = 0.088
 /material/directionalOcclusion = 1.0
 /material/skyOcclusionStrength = 0.5
-/material/plateStretch = 3.44
 /material/plateDome = 0.15
 /material/plateEdgeLift = 0.18
 /material/plateIdentity = 0.52

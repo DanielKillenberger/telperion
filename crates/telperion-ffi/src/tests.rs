@@ -1628,6 +1628,16 @@ fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
         assert!(params.iter().all(|&v| v == -77.0), "{document}");
         assert_eq!((seed, age), (77, 77), "{document}");
     }
+    // A path written as one key reads as the row or group it names.
+    for (document, path) in [
+        (r#"{"skeleton/seed": 1}"#, ""),
+        (r#"{"traits/form": {"apicalControl": 0.3}}"#, ""),
+        (r#"{"skeleton/seed": 1, "zz": 1}"#, " (/zz)"),
+    ] {
+        load_family_json(document);
+        let why = format!("invalid input: unknown family parameter{path}");
+        assert_eq!(last_error(), why);
+    }
 
     let n = telperion_param_count();
     let mut params = vec![-77.0f32; n as usize + 1];
