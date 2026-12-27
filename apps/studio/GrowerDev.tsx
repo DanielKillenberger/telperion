@@ -1424,7 +1424,9 @@ export function GrowerDev() {
   return <div className="over-bar">{bar}<main ref={phone.root} onPointerDownCapture={e => pauseOnEdit(e.target)} onFocusCapture={e => pauseOnEdit(e.target)}
     onChangeCapture={e => pauseOnEdit(e.target)} className={classes}>
     {mobile && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
-    <div className="stage-window"><canvas data-built={params === working && !!stats && !refused} className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
+    <div className="stage-window"><canvas data-built={params === working && !!stats && !refused}
+      data-revision={snapshot?.revision} data-foliage={stats?.foliageInstances}
+      className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/></div>
     <Screens tools={!paired && !exploring && !giftId ? tools : null} closeMenu={() => phone.open(null)} panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
