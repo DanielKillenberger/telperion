@@ -47,6 +47,7 @@ Unknown, to be found out before a fix is chosen: whether F1 holds for every spec
 - 26 Dec 2026, host: the seed turns and shifts the bark and a small warp bends it, at most 0.2 ms on the 1,000-tree lit pass, and marks do not wander as the tree grows. F2 is a rule of thickness by degree, with R6's exception for thin wood, plus rows for the willow. Rows change in presets only; library species at fault are listed.
 - 26 Dec 2026, host: two pull requests, F1 alone and then F2 to F4. The spec stays open after the first.
 - 27 Dec 2026, owner: yes to F1's look, the few similar patches included. A stronger warp visibly bends the furrows, so it stays at 0.02 of a tile. R2 is worded to that.
+- 27 Dec 2026, host: `plateElongation` sets how high the bark map lies on the wood, so one row shapes the plates in every drawing. 3.44 is what every bark drew before and is the new default; presets take it unless photographs of their bark say otherwise (pine 1.2). A tree saved before this carries a value that did nothing on bark that does not peel, so opening it must give it 3.44.
 - Rows of a species' bark are fitted by eye against photographs, as the tuning harness's runbook allows for surface rows.
 
 ## Open Questions
