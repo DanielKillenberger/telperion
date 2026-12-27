@@ -39,7 +39,7 @@ describe("Draft", () => {
     expect(named).toMatchObject({ common_name: "European beech", tags: ["beech", "hedge"] });
     expect(() => setMetadata(named, { author: "a".repeat(65) })).toThrow("invalid-metadata · Invalid author");
     expect(() => setMetadata(named, { tags: "oak" })).toThrow("bad-argument · tags");
-    expect(missing(OPENING_PARAMS, named, {})).toEqual(["author", "licence"]);
+    expect(missing(OPENING_PARAMS, named, {})).toEqual(["author"]);
     const cut = { ...OPENING_PARAMS, family: { ...OPENING_PARAMS.family, traits: { ...OPENING_PARAMS.family.traits,
       wood: { ...OPENING_PARAMS.family.traits.wood, rhoDry: 600 } } } };
     expect(missing(cut, named, {})).toContain("citation " + wood);
@@ -87,7 +87,7 @@ describe("MCP tools", () => {
       age: 40, step: 0, view: "whole",
       camera: { distance: 20 }, scene: { sunElevation: 30 },
       metrics: { height_m: 12.5, foliage_instances: 1200, floret_instances: 0, flowering: { enabled: false, floret_instances: 0 } },
-      publish: { ready: false, missing_fields: ["common_name", "author", "licence"], human_check: false },
+      publish: { ready: false, missing_fields: ["common_name", "author"], human_check: false },
     });
     expect(state.metrics.flowering.hint).toContain("/bloom/flowering");
     const presets = await go(host, "list_presets", { query: "birch", include_community: true });
@@ -277,16 +277,21 @@ describe("MCP tools", () => {
     expect((await go(host, "get_publish_payload")).payload).toMatchObject({ scientific_name: "Fagus sylvatica", tags: ["european-beech"],
       provenance: { notes: "Started from European beech." } });
     await go(host, "add_research", { notes: "Hedgerow beech", sources: ["https://example.org/beech"] });
-    expect((await go(host, "set_tree_metadata", { common_name: "Hedge beech", tags: ["beech"] })).publish.missing_fields).toEqual(["author", "licence"]);
+    expect((await go(host, "set_tree_metadata", { common_name: "Hedge beech", tags: ["beech"] })).publish.missing_fields).toEqual(["author"]);
     const preview = await go(host, "get_publish_payload");
-    expect(preview).toMatchObject({ ready: false, missing_fields: ["author", "licence"], payload: { common_name: "Hedge beech", age: 40,
+    expect(preview).toMatchObject({ ready: false, missing_fields: ["author"], payload: { common_name: "Hedge beech", age: 40,
       seed: OPENING_PARAMS.seed, tags: ["beech"], provenance: { notes: "Hedgerow beech", sources: ["https://example.org/beech"], citations: {} } } });
     // Incomplete dry-run reports incomplete_draft and does NOT pop open the Publish dialog.
     const incomplete = await go(host, "publish_to_library");
-    expect(incomplete).toMatchObject({ status: "incomplete_draft", missing_fields: ["author", "licence"] });
+    expect(incomplete).toMatchObject({ status: "incomplete_draft", missing_fields: ["author"] });
     expect(log.published).toBe(0);
-    expect(await refusal(host, "publish_to_library", { confirm: true })).toBe("not-ready · Missing author, licence");
-    expect(await go(host, "publish_to_library", { author: "ada", licence: "CC BY 4.0" })).toMatchObject({ status: "ready_to_publish", missing_fields: [] });
+    expect(await refusal(host, "publish_to_library", { confirm: true })).toBe("not-ready · Missing author");
+    // Another licence than the library's is refused in a sentence, and nothing of the call is kept.
+    for (const tool of ["set_tree_metadata", "publish_to_library"])
+      expect(await refusal(host, tool, { author: "ada", licence: "CC BY 4.0", confirm: tool === "publish_to_library" || undefined }))
+        .toBe("invalid-metadata · Every tree added to the library is free for anyone to use (CC0 1.0), so it cannot have another licence");
+    expect([host.draft().author, log.published, log.sent]).toEqual(["", 0, []]);
+    expect(await go(host, "publish_to_library", { author: "ada" })).toMatchObject({ status: "ready_to_publish", missing_fields: [], payload_summary: { licence: "CC0 1.0" } });
     expect(log.published).toBe(1);
     expect(await go(host, "publish_to_library", { confirm: true, sources: ["https://example.org/more"] }))
       .toEqual({ status: "published", id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
@@ -294,7 +299,7 @@ describe("MCP tools", () => {
     expect((await go(host, "get_studio_state")).publish.published).toEqual({ id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
     const lost = fakeStudio({ offline: true }).host;
     await own(lost);
-    expect(await go(lost, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true }))
+    expect(await go(lost, "publish_to_library", { common_name: "a", author: "b", confirm: true }))
       .toEqual({ status: "offline", error: "Publishing is offline." });
   });
 
@@ -313,7 +318,7 @@ describe("MCP tools", () => {
     for (const human of [false, true]) {
       const { host, log } = fakeStudio({ human });
       log.busy = true;
-      expect(await refusal(host, "publish_to_library", { common_name: "a", author: "b", licence: "c", confirm: true })).toMatch(/^pending/);
+      expect(await refusal(host, "publish_to_library", { common_name: "a", author: "b", confirm: true })).toMatch(/^pending/);
       expect([log.published, log.sent]).toEqual([0, []]);
     }
   });
@@ -323,18 +328,18 @@ describe("MCP tools", () => {
     await own(host);
     expect(await go(host, "publish_to_library", { common_name: "Hedge beech" })).toMatchObject({
       status: "incomplete_draft",
-      missing_fields: ["author", "licence"],
+      missing_fields: ["author"],
     });
     expect(log.published).toBe(0);
-    const reply = await go(host, "publish_to_library", { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true });
+    const reply = await go(host, "publish_to_library", { common_name: "Hedge beech", author: "ada", confirm: true });
     expect(reply).toMatchObject({ status: "awaiting_user_confirmation", missing_fields: [],
-      prefilled: { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0" } });
+      prefilled: { common_name: "Hedge beech", author: "ada" } });
     expect(log.published).toBe(1);
     expect(log.sent).toEqual([]);
   });
 
   it("publishes from a hidden tab, and says why a tree was refused", async () => {
-    const named = { common_name: "Hedge beech", author: "ada", licence: "CC BY 4.0", confirm: true };
+    const named = { common_name: "Hedge beech", author: "ada", confirm: true };
     const hidden = fakeStudio().host;
     await own(hidden);
     hidden.visible = () => false;

@@ -1212,7 +1212,7 @@ export function GrowerDev() {
     </div>}
   </>;
   const bar = <Bar place={place} explore={toAll} known={toKnown}>
-    {place === "find" && !mobile && <>
+    {place === "find" && !mobile && !issue && <>
       <ShareButton onBeforeCopy={flushShareUrl}/>
       <button className="export-open" title="Export this tree as a glTF 2.0 binary (.glb)" disabled={!!exportBusyReason}
         onClick={() => setExportOpen(true)}>Export .glb</button>
@@ -1221,7 +1221,7 @@ export function GrowerDev() {
     {studio && !mobile && <><a href="/grove">Grove</a><a href="/landscape" aria-label="Valley Landscape">Landscape</a>
       <a href="/use" title="Use the trees in your own project">Use it</a></>}
   </Bar>;
-  if (issue && place !== "sheet") return <div className="over-bar">{bar}<WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard></div>;
+  if (issue && place === "known") return <div className="over-bar">{bar}<WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard></div>;
 
   const stage = stageRef.current;
   const paired = two.shown !== null && stage !== null;
@@ -1314,7 +1314,7 @@ export function GrowerDev() {
       setAge={setAge} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
       shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
-      still={issue ? "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before." : null}/>
+      still={!!issue}/>
     {studio && !paired && !exploring && !giftId && !(mobile && (phone.sheet || open)) && <button className="accent explore-here" disabled={!stats || refused}
       onClick={() => showFind(standing(null, params))}><Icon name="like"/>Explore from here</button>}
     {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
@@ -1461,7 +1461,7 @@ export function GrowerDev() {
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
-      {buildError && <div role="alert" className="glass">{plainError(buildError)}
+      {buildError && !issue && <div role="alert" className="glass">{plainError(buildError)}
         {refused && <button className="accent" onClick={() => {
           if (exploring) setTab("Sculpt");
           applyLook({ ...restore });

@@ -64,9 +64,9 @@ async function open(kind) {
     },
     grown: count => page.waitForFunction(count => document.querySelectorAll(".finds [data-find]").length >= count, count, { timeout: 60_000 }),
     async stands() {
-      await page.waitForFunction(() => document.querySelector(".gpu-help")
+      await page.waitForFunction(() => document.querySelector(".find-still")
         || document.querySelector(".find-on button:enabled, .trail-acts button:enabled"), null, { timeout: 60_000 });
-      if (await page.locator(".gpu-help").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
+      if (await page.locator(".find-still").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
     },
   };
 }

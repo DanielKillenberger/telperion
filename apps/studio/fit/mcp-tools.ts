@@ -8,6 +8,7 @@ import type { Orbit } from "@telperion/render/orbit";
 import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/params";
 import type { Image, LiveTool } from "../../../workers/mcp/src/protocol";
 import { listPresets } from "../../../workers/mcp/src/catalogue";
+import { LICENCE } from "../../../library/schema";
 import { origin, remember, unchanged } from "../add-tree";
 import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
@@ -212,6 +213,7 @@ function scene(host: Host, args: Record<string, unknown>) {
 /** The entry this draft makes, as the Add to library form fills it. */
 const entry = (host: Host, draft: Draft) => fields(draftFor(draft, host.tools.params()), citationsOf(host), origin(host.tools.params(), null));
 
+/** What names a tree in this call. A licence is only read to refuse another than the library's. */
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
 
 async function publish(host: Host, args: Record<string, unknown>) {
@@ -229,9 +231,9 @@ async function publish(host: Host, args: Record<string, unknown>) {
   if (same) throw Error("unchanged · " + same);
   const gaps = missing(params, draft, citationsOf(host));
   const filled = entry(host, draft);
-  const { common_name, scientific_name, author, licence, tags } = filled;
+  const { common_name, scientific_name, author, tags } = filled;
   const payload_summary = {
-    common_name, scientific_name, author, licence, tags,
+    common_name, scientific_name, author, licence: LICENCE, tags,
     age: params.family.age, seed: params.seed,
     sources: filled.sources.length, citations: Object.keys(filled.citations).length,
   };
@@ -313,7 +315,7 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       host.reframe();
       await tools.apply(params, {}, "AI · start from " + (params.library?.name ?? sourceTree(params)?.name ?? args.id));
       const draft = host.draft();
-      // Author and licence are the person's, remembered on the device, and go with any tree.
+      // The author is the person, remembered on the device, and goes with any tree.
       const has_metadata = Boolean(draft.common_name.trim() || draft.scientific_name.trim() || draft.tags.length || draft.summary.trim());
       const has_research = Boolean(draft.notes.trim() || draft.sources.length || Object.keys(draft.citations).length);
       return {

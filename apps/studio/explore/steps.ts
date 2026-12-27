@@ -54,11 +54,11 @@ const RANGES = ["brightness", "hue"].map(name => [row(`/material/${name}RangeLow
 /** The tree moved every way at once, each row inside what the catalogue
  *  admits. A size, which has no upper bound, moves by ratio, so it never
  *  passes through zero; everything else by difference. */
-function moved({ family, seed }: GrowerParams, ways: readonly Way[]): GrowerParams {
+function moved({ family, seed, library, from }: GrowerParams, ways: readonly Way[]): GrowerParams {
   const rows = rowsOf(family), at = rows.slice();
-  for (const [part, from, to, far] of ways) PARAMETERS.forEach((p, i) => {
+  for (const [part, a0, b0, far] of ways) PARAMETERS.forEach((p, i) => {
     if (PART_OF[i] !== part || i === AGE || i === SEED || p.kind === "switch" || p.group === "supernatural") return;
-    const x = at[i], a = from.rows[i], b = to.rows[i];
+    const x = at[i], a = a0.rows[i], b = b0.rows[i];
     if (Number.isNaN(x + a + b) || a === b) return;
     const size = p.high === Infinity && Math.min(x, a, b) > 0;
     at[i] = admit(p, size ? x * (b / a) ** far : x + far * (b - a)) ?? x;
@@ -71,7 +71,7 @@ function moved({ family, seed }: GrowerParams, ways: readonly Way[]): GrowerPara
   }
   const next = written(family, at, rows);
   next.skeleton.seed = seed;
-  return { family: next, seed, preset: structuredClone(next) };
+  return { family: next, seed, preset: structuredClone(next), from: library ?? from };
 }
 
 /** Small step number `n` from a tree: some of its free parts, a little way each. */

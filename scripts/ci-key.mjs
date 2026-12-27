@@ -95,7 +95,7 @@ export const SUITES = {
       ...DRAWN, RENDER, EXPORT, STUDIO_EXPORT, 'apps', 'library', 'workers/mcp/src',
       'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'scripts/studio-bridge.mjs',
       'scripts/build-render.mjs', 'scripts/build-studio-export.mjs', 'scripts/test-bindings.mjs', 'scripts/test-studio-export.mjs',
-      'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs',
+      'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs', 'tests/browser/without-webgpu.mjs',
     ],
   },
   // It draws with the newest three.js on npm, whose version the caller gives.

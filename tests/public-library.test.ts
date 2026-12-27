@@ -50,6 +50,26 @@ it("refuses a submission's retired fluting rows by their replacements", () => {
     expect(() => validateFamily({ ...family, surface: { ...family.surface, [row]: 1 } })).toThrow(replacement);
 });
 
+it("adds every tree under one licence, refuses another, and leaves what is stored as it is", async () => {
+  const { post, call, sql } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
+  const { licence: _, ...unsaid } = data;
+  for (const tree of [unsaid, { ...data, licence: "CC0 1.0" }, { ...data, licence: "CC0" }, { ...unsaid, tags: [FIND] }]) {
+    const response = await post(tree);
+    expect(response.status).toBe(201);
+    expect(await (await call("trees/" + (await response.json()).id)).json()).toMatchObject({ licence: "CC0 1.0", author: "@alba" });
+  }
+  for (const licence of ["CC BY 4.0", "CC BY-SA 4.0", "MIT", 7, null, ["CC0"], { toString: null }]) {
+    const response = await post({ ...data, licence });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe("Every tree added to the library is free for anyone to use (CC0 1.0), so it cannot have another licence");
+  }
+  expect(sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 4 });
+  // One that came before keeps what its maker chose.
+  sql.exec("UPDATE trees SET licence='CC BY 4.0'");
+  const { id } = sql.prepare("SELECT id FROM trees LIMIT 1").get() as { id: string };
+  expect(await (await call("trees/" + id)).json()).toMatchObject({ licence: "CC BY 4.0" });
+});
+
 it("publishes instantly, pages cards, serves one immutable thumbnail and moderates", async () => {
   const { post, call, objects } = local();
   const response = await post();
@@ -396,7 +416,7 @@ it("opens ?tree in place and forwards exact stale refusal to the notice", async 
   const { params } = await libraryTree(url.slice(1), signal, check);
   expect(params.family).toEqual(family);
   const html = renderToStaticMarkup(createElement(LibraryCard, { params, open: () => {}, add: true }));
-  expect(html).toContain("Copper oak · @alba · CC0");
+  expect(html).toContain("Copper oak · @alba · CC0 1.0");
   expect(html).toContain("https://example.org");
   expect(html).toContain("/age · 2026");
   expect(check).toHaveBeenCalledWith(family, false, signal);

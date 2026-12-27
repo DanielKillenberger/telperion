@@ -149,11 +149,11 @@ describe("Live round trip", () => {
       .toBe("invalid-research · Invalid reference URL");
     await use("set_tree_metadata", { common_name: "North-slope spruce", scientific_name: "Picea abies", author: "ada" });
     const preview = await read("get_publish_payload");
-    expect(preview).toMatchObject({ ready: false, missing_fields: ["licence"], payload: { common_name: "North-slope spruce",
+    expect(preview).toMatchObject({ ready: true, missing_fields: [], payload: { common_name: "North-slope spruce", licence: "CC0 1.0",
       age: 30, seed: 7, provenance: { sources: ["https://example.org/spruce-2"], citations: { [wood]: "Wood Handbook, table 5-3a" } } } });
-    expect(await read("publish_to_library", { licence: "CC BY 4.0", confirm: true }))
+    expect(await read("publish_to_library", { confirm: true }))
       .toEqual({ session_code: created.sessionCode, status: "published", id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
-    expect(log.sent[0]).toMatchObject({ common_name: "North-slope spruce", licence: "CC BY 4.0", notes: "Spruce on a north slope" });
+    expect(log.sent[0]).toMatchObject({ common_name: "North-slope spruce", notes: "Spruce on a north slope" });
   });
 
   it("drops an oversized screenshot and says why", async () => {

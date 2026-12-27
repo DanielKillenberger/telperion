@@ -1,0 +1,36 @@
+---
+id: an-agent-makes-a-tree-of-a-named-species-in-one-to-five
+title: An agent makes a tree of a named species in one to five minutes
+---
+
+## Goal
+
+A subagent with one MCP server goes from a species' facts and photographs to a tree that is as close as the engine's parameters reach, in one to five minutes. Owner, 27 Dec 2026, on the 190 species still to be made for 1.0: "we should make this work more efficiently. A subagent with an mcp server should be able to do a tree in 1-5 minutes. That needs to work."
+
+Today, measured on 24 Dec 2026: facts and photographs 4 minutes and 79,000 tokens a species, measuring and drawing 2.6 minutes, judging about 1 minute, trying moves 2 minutes, and one repair by hand 17 minutes and 250,000 tokens. A tree itself grows in 0.03 to 1.7 seconds.
+
+## Acceptance Criteria
+
+- **R1 Time.** For ten species of ten habits, none of them used while building the tool: median at most 3 minutes, none over 5, from target sheet and photographs to a finished tree with its record. Facts and photographs are collected before and not counted.
+- **R2 Tokens.** Median at most 40,000 new tokens a species.
+- **R3 Quality.** Three species the owner has accepted are made from nothing. A judge that does not know which is which finds the new tree no worse than the accepted one in at least two of three, and no new tree has a severe fault. For the ten of R1, a separate judge finds no severe fault that a parameter could mend.
+- **R4 The computer does the counting.** Height, crown width, clear trunk, trunk thickness, leaf size, limb angles and number of stems are fitted by a solver inside the server from the target sheet, over several seeds and in parallel. The agent never moves a number to hit a measure; it looks at pictures and names causes.
+- **R5 Few, good looks.** One call returns one picture: photographs beside the tree, whole and close, two seeds, one scale. At most six such looks a tree. The process stays warm, so a call answers within a few seconds.
+- **R6 Only real causes.** The tool moves the engine's own parameters, within their bounds, by degree. Physiology moves only with a source. No count or outline is set directly. What cannot be reached is returned as a named gap, not hidden by a trick.
+- **R7** The tool works on the newest engine without being changed when parameters are added or renamed, because it reads the parameter catalogue.
+- **R8** Several agents can work at once, each on its own species, on one computer: at least four without anyone waiting over 10 seconds.
+
+## Boundaries
+
+- It extends what exists (`crates/telperion-tune`, `scripts/tree-check`, the Studio's MCP tools) or replaces it; two tools for the same work do not stay.
+- No paid API. The agent that uses the tool is the only model.
+- Photographs stay out of the repository.
+
+## Decision Context
+
+- All species are made new, not repaired from the December recipes (owner, 27 Dec 2026: "we said we'd do them again with the new process").
+- The rules for a clear trunk among neighbours and for limbs that bend under their weight still move on 27 Dec 2026. The tool is built on master and meets them through the catalogue.
+
+## Open Questions
+
+None.

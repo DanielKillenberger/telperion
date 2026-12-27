@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { PRESETS } from "telperion";
 import { toFamily } from "@telperion/render/family";
 import { FIND, isMark } from "../../library/claim";
+import { LICENCE } from "../../library/schema";
 import type { GrowerParams } from "@telperion/render/params";
 import { AddTree, reads, type Typed } from "./AddTree";
 import { maker, origin } from "./add-tree";
@@ -296,7 +297,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
     </>}
     {mode === "add" && !hold && <AddTree key={ask} params={params} known={known} typed={typed} type={type}
       lock={lock} added={(published, sent) => {
-        const { common_name, author, licence, notes, sources, citations } = sent;
+        const { common_name, author, notes, sources, citations } = sent;
         type({});
         setMine(published.id);
         setAdded(published.url);
@@ -306,7 +307,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
         // keeps its own citations, which follow each row's next change.
         if (!session) draft.set({ ...EMPTY, ...maker(), published });
         else if (!blend) draft.set({ ...sent, citations: given.citations, published });
-        keep({ ...params, blend: undefined, preset: toFamily(params), library: { id: published.id, name: common_name, author, licence, provenance: { notes, sources, citations } } });
+        keep({ ...params, blend: undefined, preset: toFamily(params), library: { id: published.id, name: common_name, author, licence: LICENCE, provenance: { notes, sources, citations } } });
       }}/>}
   </dialog>;
 }

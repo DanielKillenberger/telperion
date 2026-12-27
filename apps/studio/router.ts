@@ -433,11 +433,11 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     if (!giftId && segments.length === 3 && !SLUG_TO_TAB.has(segments[2].toLowerCase())) {
       return defaultFallback(`Unknown route: /${segments.join("/")}`);
     }
-  } else if (segments.length > 0) {
+  } else if (segments.length > 0 && segments.join("/") !== "studio") {
     return defaultFallback(`Unknown route: /${segments.join("/")}`);
   }
 
-  // Single-tree mode: /, /tree/<preset-id>, /tree/<preset-id>/<panel>, or legacy query params
+  // Single-tree mode: /studio, /, /tree/<preset-id>, /tree/<preset-id>/<panel>, or legacy query params
   const communityRaw = giftId ? null : query.get("tree") ?? query.get("community");
   const communityId = sanitizeId(communityRaw);
   if (communityRaw !== null && communityId === null) {

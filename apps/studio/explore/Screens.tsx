@@ -1,13 +1,14 @@
 /* The explorer's screens over the Studio's canvas: the sheets, the open find,
  * and the dialogs for claiming a tree and for the ones kept on this device. */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
+import { LICENCE } from "../../../library/schema";
 import { ClaimDialog, KeptDialog } from "./Claim";
 import { knownTree, sameKind, standing, type Find } from "./finds";
-import { FindView, type Named } from "./FindView";
+import { FindView, StillFind, type Named } from "./FindView";
 import { useFurther } from "./further";
 import { fromKept, isKept } from "./kept";
 import { card, dataUrl, whole } from "./picture";
@@ -38,8 +39,8 @@ export interface ScreensProps {
   toSheet(): void;
   /** Said before a step the browser's Back undoes. */
   going(): void;
-  /** Why this browser can grow no tree. */
-  still: ReactNode;
+  /** This browser can grow no tree. */
+  still: boolean;
 }
 
 /** The name of a tree that is nobody's find: a known one, or one of the library that is no find. */
@@ -111,13 +112,22 @@ export function Screens(p: ScreensProps) {
   };
   const from = view.kind === "like" ? "More like this" : view.kind === "beside" ? "Side by side" : view.mood?.name ?? "All trees";
 
+  /** The picture there is of this very tree, kept or of the opening sheet: a link may ask for another seed or age. */
+  const pictured = () => {
+    const now = (one: { seed: number; age: number }) => one.seed === params.seed && one.age === params.family.age;
+    return explore.kept.find(one => one.key === find?.key && now(one))?.picture
+      ?? (find && now({ seed: find.params.seed, age: find.params.family.age }) ? find.picture : undefined);
+  };
+
   return <>
-    {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet"} turn={explore.turn} still={p.still} trouble={place === "sheet" ? explore.trouble : ""}
+    {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet"} turn={explore.turn}
+      still={p.still && "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before."} trouble={place === "sheet" ? explore.trouble : ""}
       open={tile => { if (view.kind === "like" && tile.place === 0) back(); else void explore.load(tile).then(next => next && p.show(next)); }}
       back={back} choose={mood => { p.going(); explore.toAll(mood); }}
       keep={next => explore.like((view as Around).of, next, (view as Around).back)}/>}
-    {(explore.asked || place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
-    {open && <FindView key={find.key} phone={p.phone} picture={veil ? undefined : find.picture} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
+    {p.still && !explore.asked && place === "find" && <StillFind picture={pictured()} back={p.toSheet}/>}
+    {(explore.asked || !p.still && place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
+    {open && !p.still && <FindView key={find.key} phone={p.phone} picture={veil ? undefined : find.picture} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
       from={from} back={p.toSheet} step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
       closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
@@ -125,8 +135,8 @@ export function Screens(p: ScreensProps) {
       trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}
       keep={() => void keepTree()} claim={() => claim(params)} shape={p.shape}/>}
     {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}
-      picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => live.current === claiming && p.adopt({
-        ...params, preset: toFamily(params), library: { id, name, author, licence, provenance: { notes, sources, citations }, found: at },
+      picture={picture} claimed={({ id, name, author, at }, { notes, sources, citations }) => live.current === claiming && p.adopt({
+        ...params, preset: toFamily(params), library: { id, name, author, licence: LICENCE, provenance: { notes, sources, citations }, found: at },
       })}/>}
     {explore.keptOpen && <KeptDialog kept={explore.kept} close={() => explore.showKept(false)} open={one => p.show(fromKept(one), false, one)}
       drop={one => { const find = fromKept(one); explore.keepIt(find, { ...find.params, seed: one.seed }, null); }}/>}
