@@ -20,6 +20,8 @@ fn a_session_between_years_holds_only_its_living_tree() {
         assert_eq!(session.strain.len(), segs.len());
         assert_eq!(session.deposits.capacity(), 0);
         assert_eq!(session.solver_scratch.sections.t_final.capacity(), 0);
+        assert_eq!(session.light_scratch.density.capacity(), 0);
+        assert_eq!(session.sag_scratch.w_local.capacity(), 0);
     }
     assert!(shed > 0, "no year shed a segment");
 }

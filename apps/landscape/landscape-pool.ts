@@ -80,6 +80,9 @@ export class LandscapeWorkerPool {
   private readonly trees = new Map<number, Kept>();
   /** The worker each dealt tree lives on (`assign`). */
   private readonly owner = new Map<number, number>();
+  /** Standing trees to be refined that did not fit when they were asked for
+   * (`refineNow`), the first asked first. */
+  private readonly turns: { specId: number; go: () => void; reject: (err: Error) => void }[] = [];
   private nextJobId = 1;
   private disposed = false;
   /** A growing forest answers for the Hero meshes of its unsettled trees,
@@ -108,6 +111,7 @@ export class LandscapeWorkerPool {
       queue.shift();
       if (queue.length) this.send(slot);
       else this.idle(slot);
+      while (this.turns.length && this.fits(this.turns[0].specId)) this.turns.shift()!.go();
       if (msg.type === "error") job.reject(new Error(msg.message));
       else job.resolve(msg);
     };
@@ -148,6 +152,7 @@ export class LandscapeWorkerPool {
       for (const job of queue) job.reject(err);
       queue.length = 0;
     }
+    for (const { reject } of this.turns.splice(0)) reject(err);
   }
 
   /** Deals trees to the workers, heaviest first and back and forth, so
@@ -231,15 +236,20 @@ export class LandscapeWorkerPool {
     return { age, packed: new Uint8Array(packed), hero: hero && new Uint8Array(hero) };
   }
 
-  /** Whether tree `specId` can be refined now. One that must be grown again
-   * waits until it fits beside those being grown again, unless there are
-   * none. A worker that grows the forest is there anyway, and lets a full
-   * mesh pass the growth it has waiting. */
+  /** Whether tree `specId` would be refined at once if it was asked for now. */
   admits(specId: number): boolean {
+    return !this.trees.get(specId)?.standing || (!this.turns.length && this.fits(specId));
+  }
+
+  /** One that must be grown again waits until it fits beside those being
+   * grown again, unless there are none. A worker that grows the forest is
+   * there anyway, and lets a full mesh pass the growth it has waiting. */
+  private fits(specId: number): boolean {
     if (!this.trees.get(specId)?.standing) return true;
+    const grows = ({ holds, queue }: Slot) => holds.size > 0 || queue.some(({ request }) => request.type === "grow");
     const slot = this.freest();
-    if (slot.spent || slot.queue.some(({ request }) => request.type === "grow")) return true;
-    const near = this.slots.filter(({ worker, spent }) => worker && !spent);
+    if (grows(slot)) return true;
+    const near = this.slots.filter((other) => other.worker && !grows(other));
     if (near.every(({ queue }) => !queue.length)) return true;
     const beside = near.reduce((sum, other) => sum + (other === slot ? 0 : other.mark), 0);
     return !slot.queue.length && beside + Math.max(slot.mark, this.need(specId)) <= NEAR_ROOM;
@@ -254,9 +264,13 @@ export class LandscapeWorkerPool {
     return this.heroSource?.(specId) ?? this.refineNow(specId);
   }
 
-  /** The full mesh of the last year tree `specId` took. */
+  /** The full mesh of the last year tree `specId` took, once it fits. */
   async refineNow(specId: number): Promise<HeroMesh> {
-    const { buffer, age } = await this.request<"mesh">({ type: "refine", specId, again: this.again(specId) });
+    const { buffer, age } = await new Promise<ReplyTo<"mesh">>((resolve, reject) => {
+      const go = () => resolve(this.request<"mesh">({ type: "refine", specId, again: this.again(specId) }));
+      if (this.admits(specId)) go();
+      else this.turns.push({ specId, go, reject });
+    });
     if (age === undefined) throw new Error("Missing Hero age");
     return { bytes: new Uint8Array(buffer), age };
   }

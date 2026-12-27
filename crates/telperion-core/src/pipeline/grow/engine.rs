@@ -494,13 +494,18 @@ impl GrowthSession {
         for neighbor in &self.external {
             neighbor.validate()?;
         }
+        let grown = self.grow_years(target_age);
+        self.release_growth_scratch(); // above all where memory ran out
+        grown
+    }
+
+    fn grow_years(&mut self, target_age: u32) -> crate::Result<()> {
         self.creep()?;
         for _ in self.age..target_age {
             self.step_year()?;
         }
         self.committed_external = self.external.clone();
         self.committed_occluders = Arc::clone(&self.occluders);
-        self.release_growth_scratch();
         Ok(())
     }
 

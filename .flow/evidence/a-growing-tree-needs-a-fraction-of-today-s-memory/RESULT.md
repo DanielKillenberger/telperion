@@ -19,7 +19,7 @@ All 1,024 trees grown natively in step under their neighbours. Year 40; the full
 | last year's light and leaf density | 40 | 40 | the pack only; each year makes its own |
 | **all** | **4,357** | **1,084** | |
 
-Nothing is held twice between years. The work buffers were let go only at a tree's last year, so the table of the standing forest never showed them.
+Between years only the neighbours' crowns are held twice, as the last year took them and as the next will: a few numbers for each neighbour. The work buffers were let go only at a tree's last year, so the table of the standing forest never showed them.
 
 One tree, the valley's oldest of each species at the end of a year, MiB before / now, and the most within that year:
 
@@ -42,7 +42,7 @@ Wider than needed: a segment is 136 bytes, seven of its fields 64-bit. Narrowing
 
 - One hash over the living state of all 1,024 trees at their last year, 4f9b4dc690827514 before and after 1 to 3. It covers every field, cohort and strain, and each year feeds the neighbours' next.
 - `generation_digest` for all 12 shipped species, two seeds each: every line equal, after 4 and after 6 as well (for 6 the base was given the new, empty field, since the digest reads field names).
-- The packed bytes, which that digest does not cover: passing, last and with the near mesh, 12 species, two seeds, 28 cases, all equal across 5 and 6.
+- The packed bytes, which that digest does not cover: passing, last and with the near mesh, 12 species, two seeds, 28 cases, all equal across 5 and 6. They missed one: a tree of thin wood alone, at one to four years, lost its thinner runs from afar in 6. Found in review and repaired; `a_tree_of_thin_wood_alone_is_packed_with_every_run` holds it for every species at 1, 2 and 4 years.
 5. A far crown is grouped without a matrix and a spread kept for every leaf; all level sizes are laid in one pass over the leaves.
 6. A tree drawn only to be packed gets clusters for the wood the far tree is drawn with (14 mm and up) and one box round the rest.
 
@@ -50,7 +50,7 @@ Wider than needed: a segment is 136 bytes, seven of its fields 64-bit. Narrowing
 
 - Three tests' digests read the raw list, shed rows included, and were taken anew. One rosemary test looked for laterals that had since been shed; it now looks in the year they grow.
 - `a_session_between_years_holds_only_its_living_tree` holds it.
-- `a_year_whose_creep_ran_out_of_memory_ends_as_any_other` holds the retry after memory ran out: the creep is made up with the traits of its own year. It fails when the creep is lost or gets the session's traits. The two differ only in a trait creep never reads, so no tree was ever drawn wrong by the old way.
+- `a_year_whose_creep_ran_out_of_memory_ends_as_any_other` holds the retry after memory ran out: the creep is made up with the traits of its own year. It fails when the creep is lost or the session's traits are kept for it in place of the year's. The two differ only in a trait creep never reads, so the test cannot tell which of them creep is handed, and no tree was ever drawn wrong by the old way.
 
 ## R4: speed
 
@@ -71,7 +71,7 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 
 - The last three ran in turn: 171 s stands between the base's 168 and 178. The first three ran earlier and slower, with no base beside them.
 - Cut 4 shows no gain in the page: its runs lie on both sides of the run without it.
-- The next table reads every 300 ms instead of every second, so its peaks lie higher and are compared only with each other. Same page, MiB:
+- The next table reads every 300 ms instead of every second (`EVERY=300`), so its peaks lie higher and are compared only with each other. Same page, MiB:
 
 | run | highest while planting | 2 s after | highest later | last tree, s | at rest |
 |---|---|---|---|---|---|
@@ -82,7 +82,7 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 
 **Why the reading 2 s after the last tree is unsteady.** The camera keeps flying. Each near tree it comes to is grown again from its first year, in a worker of its own, up to twelve at once. Caught twice: 2,144 MiB at 6.3 s with twelve workers of 48 to 175 MiB, and 2,136 at 2 s with eleven or twelve of 85 to 192 (that run had the third cut in, see below). Another 200 to 500 MiB are buffers in the page's JavaScript. So the reading depends on what the camera meets in that moment. The browser is back at 407 to 508 once it rests. Cuts 5 and 6 make each such worker smaller; they do not cure this.
 
-**Now a standing tree is grown again only when it fits.** Its need is taken as 57 times its far pack; four species at five ages needed 27 to 57 times. Those being grown again share 750 MiB, what 1.5 GB leaves beside the page. One always runs, and each frame the most pressing goes first. A worker that still grows the forest takes them as before. Two runs each, 1,024 trees, the camera flying for a minute after the last tree:
+**Now a standing tree is grown again only when it fits.** Its need is taken as 57 times its far pack; four species at five ages needed 27 to 57 times. Those being grown again share 750 MiB, what 1.5 GB leaves beside the page. One always runs, and each frame the most pressing goes first. A worker that still grows the forest takes them as before. Two runs each, 1,024 trees, the camera flying for a minute after the last tree (`EVERY=300 TOUR=60`; these runs were made with a changed copy of the script, before it took the two):
 
 | | before | before | now | now |
 |---|---|---|---|---|
@@ -98,7 +98,7 @@ The valley, natively, on 4 threads: 152.4 s of processor time before, 149.5 afte
 | highest while planting, MiB | 3,192 | 3,243 | 3,170 | 3,241 |
 | last tree, s | 179 | 198 | 184 | 190 |
 
-The nearest tree's wait counts from the moment it leads the list. The trees behind it pay: where many come into view at once they show their far mesh up to about 4 s. With 600 MiB the minute stayed under 1,182, and nine in ten waited 3.7 s.
+The nearest tree waits about 80 ms longer at the median. Its wait counts from the moment it leads the list. The trees behind it pay: where many come into view at once they show their far mesh up to about 4 s. With 600 MiB the minute stayed under 1,182, and nine in ten waited 3.7 s.
 
 ## R6: ordering the large trees
 

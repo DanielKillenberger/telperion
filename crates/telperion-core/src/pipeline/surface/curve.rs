@@ -274,8 +274,9 @@ pub(crate) fn traced_with_extra(
             rank == 1 || largest >= min_radius || pinned
         });
     }
-    let widest = ordered.iter().map(|o| o.1).fold(0.0, f64::max);
-    let clusters_of = |largest: f64| largest >= clustered.min(widest);
+    let stout = |&(id, largest): &(usize, f64)| at.rings(id) >= 2 && largest >= clustered;
+    let all = !ordered.iter().any(stout);
+    let clusters_of = |largest: f64| all || largest >= clustered;
     out.points = reserved(ordered.iter().map(|o| at.rings(o.0)).sum())?;
     // Each cluster starts on the ring the last one ended on.
     let spans = |rings: usize| rings.saturating_sub(2) / (CLUSTER - 1) + 1;

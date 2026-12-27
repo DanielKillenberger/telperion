@@ -932,6 +932,36 @@ mod tests {
         }
     }
 
+    /// A tree with no stout wood yet is drawn from afar with all it has.
+    #[test]
+    fn a_tree_of_thin_wood_alone_is_packed_with_every_run() {
+        let mut thin = Vec::new();
+        for &(_, name, ..) in telperion_core::presets::CATALOGUE {
+            let preset = telperion_core::presets::Preset::from_id(name).unwrap();
+            let mut session = mesh::GrowthSession::begin(preset.parameters()).unwrap();
+            for age in [1.0, 2.0, 4.0] {
+                session.grow_to(age).unwrap();
+                let packed = |clustered| {
+                    let mesh = session.drawn_to_pack(age, Detail::FULL, clustered).unwrap();
+                    let blade = anatomy(&mesh.foliage.element).unwrap();
+                    let crowns = Crowns::of(&mesh, false, false).unwrap();
+                    let tree = PackedTree::grouped(&mesh, blade, false, &crowns).unwrap();
+                    let bytes = encode_packed_tree(&tree, &mesh.foliage.element).unwrap();
+                    (mesh.curve.runs, bytes)
+                };
+                let ((runs, all), (_, some)) = (packed(0.0), packed(WOOD_CURVE_MIN_RADIUS));
+                let radii = || runs.iter().map(|r| r.largest_radius);
+                let widest = radii().fold(0.0, f64::max);
+                if widest < WOOD_CURVE_MIN_RADIUS && radii().any(|r| r < widest) {
+                    thin.push((name, age));
+                }
+                assert!(all == some, "{name} at {age}");
+            }
+        }
+        println!("{thin:?}");
+        assert!(!thin.is_empty(), "none had several runs, all of them thin");
+    }
+
     #[test]
     fn tree_mesh_wire_round_trips_coarse_and_full_drawn_trees() {
         let mut family = Family::default();

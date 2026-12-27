@@ -242,6 +242,46 @@ it("grows as many standing trees again at once as their size leaves room for, an
   expect(pool.admits(9)).toBe(true);
 });
 
+it("holds back standing trees asked for together until they fit", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(4);
+  TestWorker.mesh = 5 * 1024 * 1024;
+  for (const id of [0, 1, 2, 3]) {
+    const mesh = pool.growPacked(id, "{}");
+    workers[id].finish(0);
+    await mesh;
+    workers[id].finish(1);
+  }
+  vi.advanceTimersByTime(1000);
+  // A growing forest asks past the page (`ForestGrowth`), all in one frame.
+  const asked = [0, 1, 2, 3].map(id => pool.refineNow(id));
+  const refined = () => workers.slice(4).flatMap(({ messages }) => messages.map(m => m.type === "refine" && m.specId));
+  expect(refined()).toEqual([0, 1]);
+  // Those that wait go before the page's next.
+  expect(pool.admits(0)).toBe(false);
+  workers[4].finish(0);
+  expect(refined().sort()).toEqual([0, 1, 2]);
+  await expect(asked[0]).resolves.toMatchObject({ age: 8 });
+  pool.clear();
+  await expect(asked[3]).rejects.toThrow("Valley reset");
+  await expect(asked[1]).rejects.toThrow("Valley reset");
+  await expect(asked[2]).rejects.toThrow("Valley reset");
+});
+
+it("counts a worker among those growing trees again once the forest's last tree left it", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  void pool.growPacked(0, "{}");
+  workers[0].finish(0);
+  workers[0].finish(1);
+  void pool.stepTree(2, "{}", 1);
+  void pool.refineNow(0);
+  expect(pool.admits(0)).toBe(true);
+  pool.rest(2);
+  expect(pool.admits(0)).toBe(false);
+});
+
 it("lets a full mesh pass trees still waiting to be grown whole", async () => {
   vi.stubGlobal("Worker", TestWorker);
   const pool = new LandscapeWorkerPool(1);

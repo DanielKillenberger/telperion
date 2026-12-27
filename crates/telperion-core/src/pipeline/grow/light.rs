@@ -35,7 +35,7 @@ fn fast_exp_neg(d: f32) -> f32 {
 /// Reusable scratch buffers across annual light-field sweeps (`fn-385.3`).
 #[derive(Default)]
 pub struct LightScratch {
-    density: Vec<f32>,
+    pub(super) density: Vec<f32>,
     above_depth: Vec<f32>,
     depth: Vec<f32>,
     external: Vec<f32>,

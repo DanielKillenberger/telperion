@@ -90,7 +90,7 @@ async function watch({ view, seconds, plant, round }) {
         const id = 100000 + 20 * round + i, json = wire(family), far = 10 + i, a = facing + ((i % 7) - 3) * 0.16;
         await pool.stepTree(id, json, family.age);
         const { age, packed } = await pool.packYear(id, { fullWood: false, passing: false, hero: false });
-        pool.rest(id);
+        pool.rest?.(id); // a build from before trees stood has none
         const [x, z] = [ex + far * Math.cos(a), ez + far * Math.sin(a)];
         const next = bench.frames.length, begun = performance.now();
         placed.set(renderer.addPackedTree(packed, json, x, ey - 1.7, z, i), { id, age });
