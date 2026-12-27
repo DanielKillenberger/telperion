@@ -557,9 +557,39 @@ The share of its size a compound leaf's basal pair of leaflets gives up: each pa
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/leafletEstablishment`
+
+How much of its blades an axis's young tip needs to reach full strength, from the first on. `leaflet_taper` acts over that span only: at one the leaflets lengthen all the way to the leaf's tip, at a sixth over the lowest few pairs. The longest pair follows from this rise and `leaflet_decline`'s loss. Leaflets divided again (`pinna_continuation`) bear their own small blades by both.
+
+- real, share, [0.01, 1], default 1
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 33, as invalid input `leaflet establishment`
+- dormant: `leafletTaper` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `leaflet_establishment` (how much of a compound leaf's length its tip needs to reach full strength, over which the lowest leaflets lengthen), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/leafletDecline`
+
+How much of its strength an axis's tip has lost by its end, by the square of the way there, so the last leaflets are the smallest. A fern's frond runs to nearly nothing (0.95); a date palm's top leaflets keep about half the middle ones' length (0.54 to 0.68 over three cultivars). At zero the tip never tires.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 34, as invalid input `leaflet decline`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `leaflet_decline` (how much strength a compound leaf's tip has lost by its end, so its last leaflets are smaller), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/rachisDecline`
+
+How far an axis's own growth weakens with the blades it lays (`leafletDecline`), so that the stalk between two leaflets shortens toward the tip as the leaflets do and they stand as close there as below. A leaflet that divides again lays its small blades so too. At zero they stand evenly, however small they grow.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 40, as invalid input `rachis decline`
+- dormant: `leafletDecline` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `rachis_decline` (how far a compound leaf's stalk shortens between its leaflets toward the tip as they do, so they stand as close there), window its bounds (validated bound), steps 0.2 and 0.5
+
 ### `/canopy/pinnaContinuation`
 
-How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided.
+How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided. The small blades are the element's own outline, blunt or pointed, with its teeth, and their number follows from its length over its width.
 
 - real, share, [0, 1], default 0
 - read by plan, expand; removed growth path: as the direct build
@@ -569,12 +599,12 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 
 ### `/canopy/leafletJoin`
 
-How far neighbouring segments of a divided leaf stay joined, as a share of their length from the base. A palm's blade grows as one folded sheet and comes apart along its folds from the margin inward; this is the share that never does, so the published depth of the split is one less it: a blade "split about half its length" is 0.5, one divided three quarters of the way 0.25. Fan palms run from nearly free segments (Trachycarpus fortunei, 0.25) through 0.5 (Washingtonia) to about 0.67 (the centre of an adult W. robusta blade; Prigge and Gibson, UCLA). At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed surface, folded at every rib and seam as deep as the segment's own section; its light is still read segment by segment, and its whole blade keeps its shape in every view. Between 0 and 0.1 the margin's teeth and lobes fade out, and a frond made while the crown establishes is the mature blade drawn smaller, a simplification.
+How far neighbouring segments of a divided leaf stay joined, as a share of their length from the base. A palm's blade grows as one folded sheet and comes apart along its folds from the margin inward; this is the share that never does, so the published depth of the split is one less it: a blade "split about half its length" is 0.5, one divided three quarters of the way 0.25. Fan palms run from nearly free segments (Trachycarpus fortunei, 0.25) through 0.5 (Washingtonia) to about 0.67 (the centre of an adult W. robusta blade; Prigge and Gibson, UCLA). At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed surface, folded at every rib and seam as deep as the segment's own section; its light is still read segment by segment, and its whole blade keeps its shape in every view. Between 0 and 0.1 the margin's teeth and lobes fade out, and a frond made while the crown establishes is the mature blade drawn smaller, a simplification. Where the leaflets divide again (`pinna_continuation`) it joins their small blades instead, one order down, and the leaflets stay free. Its web closes however short it is, and at full division a leaflet is one sheet that keeps its shape.
 
 - real, share, [0, 0.95], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 32, as invalid input `leaflet join`
-- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette beside `cauline` leaves, or `pinnaContinuation` dividing the leaflets
+- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette beside `cauline` leaves
 - blend: linear; tuning: `leaflet_join` (how far neighbouring segments of a divided leaf stay joined from the base; at zero each is its own blade), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rachisWidth`
@@ -750,6 +780,66 @@ The share of a mature frond's size a crown's first frond is made at while it est
 - checked: Rosette site, rank 25, as invalid input `frond early share`
 - dormant: `frondEstablishment` zero
 - blend: linear; tuning: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/frondVariation`
+
+How far the fronds of a crown differ in vigour, each by one draw from its own key: a strong one is that share longer in all its parts and stands that share steeper, a weak one is shorter and leans further out. At zero every frond is the crown's mean.
+
+- real, share, [0, 0.9], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 35, as invalid input `frond variation`
+- dormant: `rosetteFronds` zero
+- blend: linear; tuning: `frond_variation` (how far a crown's fronds differ in vigour, and so in length and in lean), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/stemBurial`
+
+How far into the soil a rosette's stem has been drawn, as the roots of a ground fern draw its rhizome: the stem stands that much lower than it grew. A frond of a crown below the soil starts upright and has turned to its lean by the time it is out, so each leaves the ground a little apart from the rest. At zero the stem stands where it grew.
+
+- real, m, [0, 2], default 0
+- read by grow, plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 36, as invalid input `stem burial`
+- dormant: `rosetteFronds` zero
+- blend: linear; tuning: `stem_burial` (how far into the soil a rosette's stem has been drawn), window its bounds (validated bound), steps 0.01 and 0.05
+
+### `/canopy/frondSag`
+
+How far the weight of a frond's blade bends its stalk: the weight times the length squared, over the stalk's stiffness at its foot. The stalk is stiffest there and thins to its tip, so it rises, arches over and hangs at the end, and a frond that leans far bends more than one that stands. It is the same for a large and a small frond of one build. A frond joined into one blade (`leafletJoin`) stays stiff. At zero the stalk holds its arch.
+
+- real, ratio, [0, 50], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 37, as invalid input `frond sag`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_sag` (how far a frond's own weight bends its stalk: it arches over and its tip hangs), window its bounds (validated bound), steps 0.5 and 2
+
+### `/canopy/frondWander`
+
+How unevenly a frond's stalk grows: the most any stretch of it turns to one side, up or down and about itself, in radians over a whole length. Each frond draws its own from its own key, so its stalk winds and its blade shows its top, its edge and its underside. A frond joined into one blade (`leafletJoin`) grows straight. At zero every stalk does.
+
+- real, rad, [0, 10], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 38, as invalid input `frond wander`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
+
+### `/canopy/frondUnrolling`
+
+The share of its life a frond spends unrolling. A fern makes its frond rolled up, the tip inmost, and opens it from the foot: what is still rolled is short and its leaflets small, and both grow to their size as they open. So a crown has as many curled young fronds in its middle as it makes in that time. A frond joined into one blade (`leafletJoin`) is made open, and at zero every frond is.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 41, as invalid input `frond unrolling`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_unrolling` (how much of its life a young frond is still curled up in the crown's middle), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/leafletLoss`
+
+The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. A frond joined into one blade (`leafletJoin`) loses none. At zero every leaflet lives as long as its frond.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Rosette site, rank 39, as invalid input `leaflet loss`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `leaflet_loss` (the share of its lowest leaflets an old frond has lost, half of them withered and half fallen), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/sprayFlatten`
 

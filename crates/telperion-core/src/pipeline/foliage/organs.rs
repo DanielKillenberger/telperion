@@ -4,7 +4,7 @@
 //! placement its leaflets and spines, so the expected count is the row's
 //! and a walk between leaf forms changes the leaves by degree.
 use super::CanopyParams;
-use crate::support::{organ, organs, placement_key};
+use crate::support::{evenly, organ, organs, placement_key};
 
 /// The table the apex of the stem keyed `stem` draws its crown by: the
 /// whole fronds and dead fronds its draws give it.
@@ -53,6 +53,12 @@ pub(super) fn frond_leaflets(p: &CanopyParams, count: f64, key: u32) -> usize {
 /// The key a frond's placement draws its leaflets and spines under.
 pub(super) fn frond_key(stem: u32, serial: i64) -> u32 {
     placement_key(stem, serial as u32)
+}
+
+/// What the frond keyed `key` is long by and steep by beside its crown's
+/// mean (`frondVariation`): one draw, so a strong frond is both.
+pub(super) fn vigour(p: &CanopyParams, key: u32) -> f64 {
+    1. + p.frond_variation * evenly(key, organ::VIGOUR)
 }
 
 /// The table placement `ordinal` of the bearer keyed `bearer` is drawn
