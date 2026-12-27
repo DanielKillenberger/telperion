@@ -27,8 +27,9 @@ pub const REVISION: u64 = 1;
 /// states the new name is taken as written.
 const STEPS: &[(u64, fn(&mut Value))] = &[
     (1, drop_retired),
-    (1, answer_younger),
+    // Before the dates below: they are judged by the whole tree.
     (REVISION, stand_in_a_wood),
+    (1, answer_younger),
 ];
 
 /// Every parameter gone so far that shaped its tree went before 0.6.0.

@@ -204,7 +204,7 @@ fn a_bearer_that_pays_keeps_its_shoots_at_any_leaf_life() {
             let had: Vec<_> = (0..t.arena.segs.len())
                 .map(|i| t.arena.seg_shoots(i))
                 .collect();
-            let (h, r, n) = (t.height(), t.r_ls, t.n_sap);
+            let (r, n) = (t.r_ls, t.n_sap);
             let (s, l, mc) = (&t.summer, &t.light, ModelConstants::default());
             let end = run_pass2b_turnover(&mut t.arena, s, l, r, n, age + 1, &t.traits, &mc);
             let pays = |i: &usize| had[*i] > 0 && s.p_mid[*i] >= s.c_be_mid[*i];
