@@ -83,6 +83,8 @@ All the others towards a tree that sheds its leaves pass by luck: they lose 54 t
 
 **Which other trees:** any point whose needles live just under three years, so also the spot on a walk from a six-year spruce to a broadleaf where it passes three. Not measured there.
 
+**Checked again** on Linux, 27 Dec 2026, on f722387f7: the 660 trees of R2 all grow with nothing collapsed, and without the repair both tests of `every_point_grows.rs` keep 0 of 12 trees. R2 has no test of its own: the row that did it is tested directly.
+
 ## Open Questions
 
 None. The host settled how the bend comes in on 27 Dec 2026.

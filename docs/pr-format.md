@@ -31,7 +31,7 @@ When `gh stack view` run on the spec's branch lists a stack, the branch below it
 - **Change.** Two to four sentences: the behaviour before, the behaviour after, and what did not change.
 - **Proof.** One line per criterion: `✅ <test or command>`, `⏳ claimed, not yet evidenced`, or `⚠️ uncovered`. Then one line for the commands that passed, with counts. Anything untested is said plainly, with the reason.
 - **Look here.** The paths that deserve the owner's eyes, one reason each, drawn from the diff (churn, public exports, cross-module changes, security paths). The rest is safe to skim, and the section says so.
-- **Decisions.** Key architectural decisions and trade-offs. Omitted when there are none. A trade-off against a design principle names the principle and the sanctioned exception it rests on (`docs/principles.md`), for example "one pipeline; the GPU executor".
+- **Decisions.** Key architectural decisions and trade-offs. Omitted when there are none. A trade-off against a design principle names the principle and the sanctioned exception it rests on (`docs/principles.md`), for example "one pipeline; the GPU executor". A shipped file that grew by more than the growth share in `scripts/artifact-budgets.json` is named here, or CI's package job fails.
 - **Open.** Open items, deferred findings, the QA verdict, and the count and path of `FRICTION.md` entries. Omitted when empty.
 
 A section with nothing to say is left out, never left as an empty heading.
