@@ -13,7 +13,8 @@ Today, measured on 24 Dec 2026: facts and photographs 4 minutes and 79,000 token
 
 - **R1 Time.** For ten species of ten habits, none of them used while building the tool: median at most 3 minutes, none over 5, from target sheet and photographs to a finished tree with its record. Facts and photographs are collected before and not counted.
 - **R2 Tokens.** Median at most 40,000 new tokens a species.
-- **R3 Quality.** Three species the owner has accepted are made from nothing. A judge that does not know which is which finds the new tree no worse than the accepted one in at least two of three, and no new tree has a severe fault. For the ten of R1, a separate judge finds no severe fault that a parameter could mend.
+- **R3** (moved) Likeness beside trees the owner accepted was tried and not met; it is asked again by `a-made-tree-stands-beside-an-accepted-one-and-loses-nothing`.
+- **R9 The tool sorts its own work.** `finish` ends in ready, second look or not reached with the reason. Of the ten trees of the trial none the host turned down is ready (host, 27 Dec 2026).
 - **R4 The computer does the counting.** Height, crown width, clear trunk, trunk thickness, leaf size, limb angles and number of stems are fitted by a solver inside the server from the target sheet, over several seeds and in parallel. The agent never moves a number to hit a measure; it looks at pictures and names causes.
 - **R5 Few, good looks.** One call returns one picture: photographs beside the tree, whole and close, two seeds, one scale. At most six such looks a tree. The process stays warm, so a call answers within a few seconds.
 - **R6 Only real causes.** The tool moves the engine's own parameters, within their bounds, by degree. Physiology moves only with a source. No count or outline is set directly. What cannot be reached is returned as a named gap, not hidden by a trick.
@@ -39,7 +40,7 @@ Today, measured on 24 Dec 2026: facts and photographs 4 minutes and 79,000 token
 - A measure moves growth, form, a blade's size and a palm's fronds, and nothing that is seen rather than measured: leaf shape, bark, twigs and roots stay the start's or the agent's. Free to move all, the solver made blades 0.3 mm wide to reach a length, and one such crown took over 6 GB (builder, 27 Dec 2026).
 - A limb's angle is measured as a photograph shows it, because every target angle is read off one: 55 degrees in space reads 42 (builder, 27 Dec 2026).
 - The tool is internal: `docs/tree-maker.md` describes it, and neither the README nor the site names it.
-- **R3 is not met and the trial is closed as it stands** (host, 27 Dec 2026: "good enough to finish, and not good enough to run 190 species unattended … it gets a sorting step instead of more polishing"). `finish` ends in what the maker believes: ready, second look or not reached with the reason. It asks of habit, crown, leaves and bark whether each is right; asked for faults an agent finds some in every tree (`RESULT.md`).
+- Host, 27 Dec 2026: the tool ships with its sorting; likeness against accepted trees is judged again once bark and growth rules have landed. `finish` ends in what the maker believes: ready, second look or not reached with the reason. It asks of habit, crown, leaves and bark whether each is right; asked for faults an agent finds some in every tree (`RESULT.md`).
 - A mix of starts keeps the wood of its largest share, since values between two species have no source (review, 27 Dec 2026).
 - What engine work comes next is decided from the counted list in `RESULT.md` (host, 27 Dec 2026).
 

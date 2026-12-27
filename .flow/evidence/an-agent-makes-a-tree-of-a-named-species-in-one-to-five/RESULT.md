@@ -6,11 +6,12 @@
 |---|---|
 | R1 time | met: ten species of ten habits, median 136 s, longest 213 s, waits for the card not counted |
 | R2 tokens | met: median 33,950 new tokens |
-| R3 quality | **not met, either half.** Of three accepted species made from nothing the blind judge took the accepted tree each time, and two of the new ones had a fatal fault. Of the ten, one had no severe fault, two only such as no parameter mends, seven had others |
+| R3 quality, moved to a spec of its own | **not met, either half.** Of three accepted species made from nothing the blind judge took the accepted tree each time, and two of the new ones had a fatal fault. Of the ten, one had no severe fault, two only such as no parameter mends, seven had others |
 | R4 the computer counts | met: the solver fits every number, over two seeds side by side |
 | R5 looks | met but for "a few seconds": six looks at most, one picture each. A call that solves takes 8 to 16 s, and up to three times that for a heavy tree |
 | R6 real causes | met: rows by degree within bounds, wood untouched, gaps named |
 | R7 newest engine | met for rows added or renamed; a whole group renamed needs a change |
+| R9 sorting | met on the ten of the trial and on seven made since, below |
 | R8 four at once | met: nobody waited for another agent; waits came from other programs on the card |
 
 Instead of more mending the maker says at the end what it believes, so that a person looks first where it is needed (host, 27 Dec 2026).
@@ -52,7 +53,7 @@ Of the 30 species made while the tool was built and tried, how many show it in t
 |---|---|---|---|---|
 | Crown too open or in tiers, trunk seen through it | 14 | not told by sheets | | parameters and solver first; not shown to be the engine |
 | Fruit or cones not shown | 16 | 140 | 140 | mostly not tried by the maker; a palm bears none at all, and that is the engine |
-| Bark in plates, ridges or scales: ours lie in level bands or a net, too short | 11, in 5 of them clear level bands | 109 | 50 | engine |
+| Bark in plates, ridges or scales: ours lie in level bands or a net, too short | 11, in 5 of them clear level bands | 109 | 50 | engine: `bark-breaks-into-plates-and-flakes-never-into-level-bands` |
 | Bristling edge: lone thin shoots and bare twigs beyond the leaves | 12 | not told by sheets | | not known: a mix that brought whips is no longer kept, the rest remains |
 | Needles all round and even, where the plant has tufts, two rows or two lengths | 6 | not counted | | engine |
 | Trunk too slender for the height | 6 | not told by sheets | | the start's wood, which nobody moves without a source |
@@ -60,7 +61,7 @@ Of the 30 species made while the tool was built and tried, how many show it in t
 | Skirt of dead leaves: ours is a short collar | 3 | 4 | 4 | engine |
 | Swollen or bottle trunk | 3 | 8 | 5 to 8 | engine: no such part |
 | Hollow, fluted or knotted bole | 3 | 12 | 12 | engine, fluting apart |
-| Thorns or spines on the wood | 2 | 15 | 15 | engine: no such part |
+| Thorns or spines on the wood | 2 | 15 | 15 | engine: open spec `a-trunk-can-carry-spines` |
 | Leaves in dense tufts at the ends of thick arms | 1 | 8 | 6 to 8 | a start of that build is missing; whether a parameter reaches it is not known |
 | Scale leaves on cord-like shoots | 2 | 8 | 8 | a start is missing; stood in for by a compound leaf |
 | Leaf divided twice | 1 | 8 | 8 | comes with the leaves of a start that has such |
@@ -83,7 +84,7 @@ The bases are laid in `crates/telperion-core/src/pipeline/branching/leaf_bases.r
 
 - A species needs a start of its build: palms with fans, thick-armed rosette trees and scale-leaved ones have none, or one.
 - The belief rests on the maker's own look at small pictures.
-- Two of six accepted trees among the starts stand at the sheet's age, not the one they were accepted at: umbrella thorn acacia (60, accepted at 115), windmill palm (35, accepted at 17). Drawn so they look poorer than the owner saw them.
+- When the three of R3 were judged, the acacia stood at 60 years and the windmill palm at 35, not the 115 and 17 they were accepted at. As starts they now have those ages.
 - Thyme, sage and lavender come out too tall.
 - A refit keeps the colours and reads the sheet no more, only its recorded aims.
 - One making used up to 1,562 MiB of the card, 2.7 GB of memory with four at once.
