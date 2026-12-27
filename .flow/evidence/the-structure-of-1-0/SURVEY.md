@@ -151,7 +151,7 @@ The site's reader also runs on the server: a gift's stored family is opened ther
 
 ## 7. Wind turns with the tree
 
-`TelperionTreeComponent.cpp:942-960` hands the world's wind direction to each tree's solver as it is. The solver works in the tree's own frame (`crates/telperion-core/src/wind.rs:756`), and no turn by the actor's yaw was found. Our own renderer does turn it (`crates/telperion-render/src/forest/placement.rs:157`). So two Unreal trees placed at different angles should bend to different sides in one wind. **Read, not run.** A three.js tree inside a turned group reads the same way (`packages/three/three.ts:69`); its comments say "in its own space" for contacts and not for wind.
+`TelperionTreeComponent.cpp:942-960` hands the world's wind direction to each tree's solver as it is. The solver works in the tree's own frame (`crates/telperion-core/src/wind.rs:756`), and no turn by the actor's yaw was found. Our own renderer does turn it (`crates/telperion-render/src/forest/placement.rs:157`). So two Unreal trees placed at different angles should bend to different sides in one wind. **Read, not run.** *Wrong for Unreal (run on 27 Dec 2026): the plugin tells the solver how the tree is turned (`UpdateBodyMotion`), and the solver turns the wind by it (`wind.rs`, `substep`). Turned trees bend to one side.* A three.js tree inside a turned group reads the same way (`packages/three/three.ts:69`); its comments say "in its own space" for contacts and not for wind.
 
 ## 8. The same work twice
 

@@ -185,7 +185,7 @@ async function walk(kind) {
   for (const [answer, text, picture] of [
     [{ status: 429, json: { error: "Publish limit reached" }, headers: { "Retry-After": "2040" } }, "Try again in 34 minutes", "limit"],
     [{ status: 403, json: { error: "Turnstile verification failed" } }, "The human check did not go through", "human"],
-    [{ status: 413, json: { error: "WebP exceeds 60 KiB" } }, "too detailed to store", "too-large"],
+    [{ status: 413, json: { error: "Picture exceeds 60 KiB" } }, "too detailed to store", "too-large"],
     [{ status: 503, json: { error: "Library unavailable" } }, "The library is not answering", "down"],
   ]) {
     await checked();

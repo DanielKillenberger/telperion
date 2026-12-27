@@ -139,7 +139,7 @@ The page stands still for a few seconds while the models grow. A game grows them
 
 ## Add yours, explore with me
 
-The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) and it shows you a sheet of trees nobody has named. Ask for twelve others as often as you like: they grow on your own machine. Open one, look at it at any age, and choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. **Keep it** holds one on your device without publishing it.
+The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) and it shows you a sheet of trees nobody has named. Ask for twelve others as often as you like: they grow on your own machine, and you can ask for trees in blossom, umbrellas, red and gold ones or small ones only. Open one and go on from it. **More like this** takes small steps around it, and you may keep its crown, leaves, bark or flowers while the rest changes. **Further out** goes on in one direction, past the species we know, for as long as what grows is a tree. **Ages and siblings** shows it at six ages, and six more of its kind from other seeds, side by side. When you like one, choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. **Keep it** holds one on your device without publishing it.
 
 Prefer a tree you know? **Known trees** opens the species. Change one there, by hand or with your own AI, and choose **Add to library** for a species you made.
 
@@ -183,7 +183,7 @@ Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studi
 
 Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
 
-An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
+An AI client connected through Studio's MCP session can explore as you do: `find_new_tree`, `more_like_this`, `go_further_out`, and `claim_tree` once you have named one. To fit a species it calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 

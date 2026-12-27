@@ -27,7 +27,8 @@ describe("MCP endpoint", () => {
     expect((await w.rpc("ping")).result).toEqual({});
     const { tools } = (await w.rpc("tools/list")).result;
     expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline",
-      "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
+      "select_preset", "set_tree_basics", "apply_patch", "revert_to_step",
+      "find_new_tree", "more_like_this", "go_further_out", "claim_tree", "add_research", "remove_research",
       "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
       "try_parameters", "check_tree", "file_engine_gap"]);
     const search = tools.find((t: { name: string }) => t.name === "search_parameters");

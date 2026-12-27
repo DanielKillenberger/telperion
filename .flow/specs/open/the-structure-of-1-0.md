@@ -38,7 +38,7 @@ This is the child of `telperion-1-0` that makes its R4 true.
 
 1. The map goes up, dead weight goes out: R6, the table, its compiled examples and the stale pages of R5. Built first, in the pull request that brings this spec.
 2. A saved tree opens everywhere: R1. After `the-size-row-acts-on-every-grown-tree-or-goes-away`.
-3. C and Unreal by name: R2, R4 for Unreal. After 2; agree with `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`, which works in the same files.
+3. C and Unreal by name: R2, R4 for Unreal (`c-and-unreal-read-a-tree-by-name`). After 2; agree with `the-film-s-unreal-forest-holds-30-pictures-a-second-at-1080p`, which works in the same files.
 4. What npm lacks: R3, R4 for three.js. After 2 and `the-studio-blends-trees-by-the-core-s-rule`.
 5. The promise written down: the rest of R5. After 3 and 4, with the texts of #365, as part of the 1.0 release.
 6. After 1.0: the site's shared code in one place, with a test that no folder reaches across.
@@ -61,3 +61,8 @@ This is the child of `telperion-1-0` that makes its R4 true.
 ## Open Questions
 
 For the builder of child 2, before anything is deleted: can the site's function load the core's Wasm for gifts?
+
+## Goal log
+
+- 27 Dec 2026: child 1 is on master (#416). 367 old pictures and their notes, 113 MB, are gone from the tree, the import table is in the README and on the site, and its examples are compiled by the package check.
+- 27 Dec 2026: child 3 started beside child 2, which has the table for older trees. C opens older trees once that table is on master.

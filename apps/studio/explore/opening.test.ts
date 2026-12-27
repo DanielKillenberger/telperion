@@ -6,7 +6,8 @@ import { WebStudioWorker } from "@telperion/render/bindings";
 import { loadModule } from "@telperion/render/module";
 import { toFamily } from "@telperion/render/family";
 import { fromRecipe } from "../trees";
-import { asFound, OPENING_KEYS, shapeOf, type Opening } from "./finds";
+import { OPENING_KEYS } from "./address";
+import { asFound, shapeOf, type Opening } from "./finds";
 import { stands } from "./stands";
 
 const at = (name: string) => new URL("../../site-assets/finds/" + name, import.meta.url);

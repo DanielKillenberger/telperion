@@ -6,7 +6,7 @@ import { loadModule } from "@telperion/render/module";
 import { toFamily } from "@telperion/render/family";
 import { presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
-import { isFindKey, keyOf, numberOf } from "./finds";
+import { isFindKey, keyOf, numberOf } from "./address";
 import { candidate, ERA, KIN, leafOf, partOf, PARTS } from "./space";
 
 beforeAll(loadModule);

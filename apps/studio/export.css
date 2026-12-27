@@ -231,6 +231,10 @@ dialog.export-dialog::backdrop {
 }
 
 .export-links a {
+  /* As high as a finger, in a line no higher than its text. */
+  display: inline-block;
+  padding-block: 12px;
+  margin-block: -12px;
   color: var(--accent);
   text-underline-offset: 3px;
 }

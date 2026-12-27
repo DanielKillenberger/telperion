@@ -31,6 +31,7 @@ function lab([r, g, b]: Triple): Triple {
   const z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089);
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
+const chroma = ([, a, b]: Triple) => Math.hypot(a, b);
 const ln = (v: number) => Math.log(Math.max(1e-4, v));
 
 /** Roughly the petals open on the day the tree is shown, in square metres. The
@@ -38,12 +39,17 @@ const ln = (v: number) => Math.log(Math.max(1e-4, v));
  *  by each, and three times as many flower as its shares alone say. Against
  *  the flowers counted on 2,898 built trees this tells a tree in blossom from
  *  one that is not 93 times in 100, which is enough to choose by. */
-function petalArea(b: Family["bloom"], leaves: number): number {
+export function petalArea(b: Family["bloom"], leaves: number): number {
   const since = (b.displayPhase + b.seasonAdvance - b.opens + 2) % 1;
   if (since >= b.lasts || b.petals <= 0) return 0;
   const buds = 1 - (1 - b.flowering) * (1 - b.lateralFlowering);
   return 3 * leaves * buds * b.florets * b.petals * b.petalLength * b.petalWidth * 0.6;
 }
+
+const leafColour = (m: Family["material"]): Triple => [m.leafFrontRed, m.leafFrontGreen, m.leafFrontBlue];
+/** Whether a colour is red, copper or gold. */
+const warm = (at: Triple) => at[1] > -4 && chroma(at) > 15;
+export const warmLeaves = (family: Family) => warm(lab(leafColour(family.material)));
 
 export function glance(family: Family, metrics: Metrics): Glance {
   const at = (key: string, part?: string) => measure(metrics, key, part) ?? 0;
@@ -51,10 +57,7 @@ export function glance(family: Family, metrics: Metrics): Glance {
   const height = at("height_m"), width = at("crown_width_m"), area = at("leaf_area_m2");
   const long = at("foliage_length_m", "median"), broad = at("foliage_width_m", "median");
   const petals = petalArea(bloom, at("retained_instances")), blossom = petals > 0 ? petals / (petals + area) : 0;
-  const [leaf, petal]: Triple[] = [
-    [material.leafFrontRed, material.leafFrontGreen, material.leafFrontBlue],
-    [material.bloomFrontRed, material.bloomFrontGreen, material.bloomFrontBlue],
-  ];
+  const leaf = leafColour(material), petal: Triple = [material.bloomFrontRed, material.bloomFrontGreen, material.bloomFrontBlue];
   return {
     height, wide: width / height, base: at("crown_base_m") / height, dense: area / (0.785 * width * width), blossom,
     crown: lab(leaf.map((v, i) => (1 - blossom) * v + blossom * petal[i]) as Triple),
@@ -63,13 +66,11 @@ export function glance(family: Family, metrics: Metrics): Glance {
   };
 }
 
-const chroma = ([, a, b]: Triple) => Math.hypot(a, b);
-
 /** The looks a sheet wants one of each before it takes a second. */
 export const LOOKS: Readonly<Record<string, (at: Glance) => boolean>> = {
   blossom: at => at.blossom > 0.35,
   umbrella: at => at.wide > 1.25 && at.base > 0.25,
-  colour: at => at.blossom <= 0.35 && at.crown[1] > -4 && chroma(at.crown) > 15,
+  colour: at => at.blossom <= 0.35 && warm(at.crown),
   bark: at => at.bark[0] > 80 || chroma(at.bark) > 28,
   column: at => at.wide < 0.5,
   giant: at => at.height > 20,

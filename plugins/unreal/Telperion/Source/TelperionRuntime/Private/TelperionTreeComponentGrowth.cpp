@@ -2,15 +2,17 @@
 #include "TelperionTreeComponent.h"
 
 #include "TelperionCoords.h"
+#include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionYearBuild.h"
 
 namespace
 {
-    FTelperionSession MakeSession(const TArray<float>& Params, int32 Seed, int32 MaxAge)
+    FTelperionSession MakeSession(const FString& Family, int32 Seed, int32 MaxAge)
     {
         TelperionSession* Raw = nullptr;
-        if (telperion_session_create(Params.GetData(), static_cast<uint32>(Params.Num()), static_cast<uint32>(Seed),
+        if (TelperionFamily::LibraryFits() &&
+            telperion_session_create(TCHAR_TO_UTF8(*Family), static_cast<uint32>(Seed),
                 static_cast<uint32>(FMath::Max(MaxAge, 1)), &Raw) != TELPERION_OK)
         {
             UE_LOG(LogTelperion, Error, TEXT("telperion_session_create failed: %s"), *FTelperionSession::LastError());
@@ -30,10 +32,15 @@ namespace
     }
 }
 
-bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge)
+bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 TargetAge)
 {
     // The new tree replaces the current one, and a year still being built for it, only once it stands.
-    FTelperionSession NewSession = MakeSession(Params, Seed, FMath::Max(MaxAgeYears, TargetAge));
+    FString Kept;
+    if (!TelperionFamily::At(Family, Seed, TargetAge, Kept))
+    {
+        return false;
+    }
+    FTelperionSession NewSession = MakeSession(Kept, Seed, FMath::Max(MaxAgeYears, TargetAge));
     FTelperionYearRequest Request = YearRequest(FMath::Max(TargetAge, 1), false);
     Request.Shown.Reset();
     Request.Draft.Filter = FTelperionCutFilter();
@@ -45,7 +52,7 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
     AbandonGrowthBuild();
     Session = MoveTemp(NewSession);
     SeedlingSession.Reset();
-    CurrentParams = Params;
+    CurrentFamily = MoveTemp(Kept);
     IncludedLimbs.Empty();
     bIsDetachedPiece = false;
     bHasCutPartition = false;
@@ -53,14 +60,14 @@ bool UTelperionTreeComponent::RebuildSessionFromParams(const TArray<float>& Para
     return true;
 }
 
-bool UTelperionTreeComponent::InitializeEmptySessionFromParams(const TArray<float>& Params, int32 InSeed, int32 InMaxAgeYears)
+bool UTelperionTreeComponent::StartEmptySession(const FString& Family, int32 InSeed, int32 InMaxAgeYears)
 {
-    if (telperion_params_validate(Params.GetData(), static_cast<uint32>(Params.Num())) != TELPERION_OK)
+    FString Kept;
+    if (!TelperionFamily::At(Family, InSeed, 1, Kept))
     {
-        UE_LOG(LogTelperion, Error, TEXT("Parameters refused: %s"), *FTelperionSession::LastError());
         return false;
     }
-    FTelperionSession NewSession = MakeSession(Params, InSeed, InMaxAgeYears);
+    FTelperionSession NewSession = MakeSession(Kept, InSeed, InMaxAgeYears);
     if (!NewSession.IsValid())
     {
         return false;
@@ -69,7 +76,7 @@ bool UTelperionTreeComponent::InitializeEmptySessionFromParams(const TArray<floa
     Session = MoveTemp(NewSession);
     SeedlingSession.Reset();
     MeshAge = 0;
-    CurrentParams = Params;
+    CurrentFamily = MoveTemp(Kept);
     Seed = InSeed;
     MaxAgeYears = FMath::Max(InMaxAgeYears, 1);
     Mesh.Reset();
@@ -278,7 +285,7 @@ const FTelperionSession& UTelperionTreeComponent::Seedling()
 {
     if (!SeedlingSession.IsValid())
     {
-        SeedlingSession = MakeSession(CurrentParams, Seed, 1);
+        SeedlingSession = MakeSession(CurrentFamily, Seed, 1);
         uint32 Age = 0u;
         telperion_session_step_year(SeedlingSession.Get(), 1u, &Age);
     }

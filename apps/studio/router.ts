@@ -4,7 +4,9 @@ import type { View } from "@telperion/render";
 import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { admit, readRow, writeRow } from "@telperion/render/rows";
-import { isFindKey } from "./explore/finds";
+import { isFindKey } from "./explore/address";
+import { moodOf } from "./explore/moods";
+import { canStep, KEEPS, type Keep } from "./explore/steps";
 import { FEATURED } from "./two-trees";
 import { currentNames, sourceTree } from "./trees";
 
@@ -92,13 +94,19 @@ export interface TwoTreesRoute {
   pair: [string, string];
 }
 
-/** The explorer: its sheet, or one find by its key, at another age or seed where the address says so. */
+/** The explorer: its sheet or one mood of it, one find by its key, at another
+ *  age or seed where the address says so, or a sheet around that find. */
 export interface ExploreRoute {
   mode: "explore";
   key: string | null;
   seed: number | null;
   age: number | null;
+  view: "like" | "beside" | null;
+  keep: readonly Keep[];
+  mood: string | null;
 }
+export const SHEET_ROUTE: ExploreRoute = { mode: "explore", key: null, seed: null, age: null, view: null, keep: [], mood: null };
+const AROUND = { like: "like", beside: "side-by-side" } as const;
 
 export type StudioRoute = TreeRoute | BlendRoute | TwoTreesRoute | ExploreRoute;
 
@@ -331,15 +339,18 @@ function defaultFallback(warning: string): DecodedRoute {
 /** What the root address must carry to mean a tree; bare, or with anything else, it is the sheet. */
 const TREE_KEYS = ["tree", "community", "look", "preset", "species", "tab", "seed", "age", "view", "wind", "colliders", "panel"];
 
-/** `/` for the sheet and `/find/<key>` for one find, or nothing for another address. */
+/** `/` for the sheet, `/find/<key>` for one find and `/find/<key>/like` for the sheet around it, or nothing for another address. */
 function decodeExplore(segments: string[], query: URLSearchParams): DecodedRoute | null {
-  const [head, key, ...rest] = segments;
+  const [head, key, around, ...rest] = segments;
   const sheet = segments.length === 0 && ![...query.keys()].some(name => name.startsWith("/") || TREE_KEYS.includes(name));
   if (!sheet && head !== "find") return null;
-  const known = head === "find" && rest.length === 0 && isFindKey(key ?? "") ? key : null;
+  const view = (["like", "beside"] as const).find(name => AROUND[name] === around) ?? null;
+  const known = head === "find" && rest.length === 0 && (view || !around) && isFindKey(key ?? "") ? key : null;
+  const keep = KEEPS.filter(name => view === "like" && query.get("keep")?.split(",").includes(name));
   const seed = known && normalizeSeed(query.get("seed") ?? ""), age = known && normalizeAge(query.get("age") ?? "");
   return {
-    route: { mode: "explore", key: known, seed: seed || seed === 0 ? seed : null, age: age || null },
+    route: { mode: "explore", key: known, seed: seed || seed === 0 ? seed : null, age: age || null,
+      view: known ? view : null, keep: canStep(keep) ? keep : [], mood: sheet ? moodOf(query.get("mood"))?.id ?? null : null },
     params: OPENING_PARAMS,
     warning: sheet || known ? null : "There is no tree at this address",
     hasExplicitSeed: seed !== null && seed !== "",
@@ -528,7 +539,8 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
   const query = new URLSearchParams();
 
   if (route.mode === "explore") {
-    if (route.key === null) return "/";
+    if (route.key === null) return route.mood ? "/?mood=" + route.mood : "/";
+    if (route.view) return `/find/${route.key}/${AROUND[route.view]}${route.keep.length ? "?keep=" + route.keep.join() : ""}`;
     if (route.seed !== null) query.set("seed", String(route.seed));
     if (route.age !== null) query.set("age", String(route.age));
     return `/find/${route.key}${query.size ? "?" + query : ""}`;
@@ -701,7 +713,8 @@ export function buildBreadcrumbs(input: {
 }
 
 export function documentTitleForRoute(route: StudioRoute, treeName: string): string {
-  if (route.mode === "explore") return route.key ? "A find · Telperion" : "Telperion · Trees waiting to be found";
+  if (route.mode === "explore") return route.view === "like" ? "More like this · Telperion" : route.view ? "Side by side · Telperion"
+    : route.key ? "A find · Telperion" : route.mood ? `${moodOf(route.mood)?.title} · Telperion` : "Telperion · Trees waiting to be found";
   if (route.mode === "two-trees") return "Two Trees · Telperion";
   if (route.mode === "blend") return "Tree-Space Blend · Telperion";
   if (route.tab === "Trees") return `${treeName} · Telperion Tree Studio`;

@@ -16,6 +16,7 @@ import type { Orbit } from "@telperion/render/orbit";
 import { retiredRow } from "../../../library/schema";
 import { glance, looksOf } from "../explore/looks";
 import { stands, type Metrics } from "../explore/stands";
+import { GrowthRefused } from "../growth-client";
 import { entryUrl } from "../trees";
 import type { Host } from "./mcp-tools";
 import { changes } from "./tools";
@@ -39,7 +40,8 @@ export interface Bench {
 export interface Meter { measure(wire: string): Promise<Record<string, unknown>>; rest(): void }
 
 type Measured = { shape: string; numbers: Specimen; metrics: Metrics };
-type Grown = Measured | { refused: string };
+/** `failed` where the worker broke down, which says nothing of the tree. */
+type Grown = Measured | { refused: string; failed?: boolean };
 /** Work that outlives a call: started once for its key, then read by calling again. */
 interface Job<T> { key: string; stage: string; work: Promise<void>; done: boolean; result?: T; error?: Error }
 type Judged = { answer?: string; findings?: { severity: string; text: string }[] };
@@ -107,7 +109,7 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
       try {
         signal.throwIfAborted();
          return read(await meter.measure(family)); }
-      catch (error) { return { refused: (error as Error).message.slice(0, 200) }; }
+      catch (error) { return { refused: (error as Error).message.slice(0, 200), failed: !(error instanceof GrowthRefused) }; }
       finally { if (--waiting === 0) meter.rest(); }
     });
     queue = work;
@@ -259,6 +261,15 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
   }
 
   return {
+    /** A tree's measures, or the generator's words where it refuses. Asked for again, it is not grown again. */
+    async grow(params: GrowerParams): Promise<Metrics | string> {
+      const family = wire(params), got = await build(family);
+      if (!("refused" in got)) return got.metrics;
+      if (!got.failed) return got.refused;
+      grown.delete(family);
+      settled.delete(family);
+      throw Error("not-grown · " + got.refused);
+    },
     tryParameters, checkTree, fileGap,
     /** Notes where this very tree was published. */
     published(params: GrowerParams, url: string) { published.set(params, url); },

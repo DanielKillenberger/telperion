@@ -24,13 +24,16 @@ static void check(TelperionStatus status) {
 }
 
 int main(void) {
-    uint32_t count = telperion_param_count();
-    float* family = malloc(count * sizeof *family);
-    check(telperion_preset_params_by_id("silver-birch", family, count));
+    if (telperion_abi_version() != TELPERION_ABI_VERSION) return 1; /* another library than this header's */
+
+    /* A silver birch with larger, looser leaves: a parameter is named by its path. */
+    char *birch = NULL, *family = NULL;
+    check(telperion_preset_family("silver-birch", &birch));
+    check(telperion_family_change(birch, "{\"/element/length\": 0.09, \"/canopy/scatter\": 40}", &family));
 
     TelperionSession* session = NULL;
     uint32_t age = 0;
-    check(telperion_session_create(family, count, 7, 20, &session)); /* seed 7, at most 20 years */
+    check(telperion_session_create(family, 7, 20, &session)); /* seed 7, at most 20 years */
     check(telperion_session_step_year(session, 20, &age));
 
     TelperionMesh* mesh = NULL;
@@ -41,7 +44,8 @@ int main(void) {
 
     telperion_mesh_free(mesh);
     telperion_session_free(session);
-    free(family);
+    telperion_text_free(family);
+    telperion_text_free(birch);
     return 0;
 }
 ```
@@ -50,12 +54,23 @@ int main(void) {
 cc tree.c -Icrates/telperion-ffi/include -Ltarget/release -ltelperion_ffi -Wl,-rpath,"$PWD/target/release" -o tree && ./tree
 ```
 
-- Metres, Y up, right-handed. One exception: the centre from `telperion_session_crown_summary` is Z up. Its `(x, y, z)` is `(x, z, -y)` everywhere else.
+- Metres, Y up, right-handed. Wind comes in degrees: 0 blows toward +X, 90 toward +Z, as in npm.
 - Every call that can fail returns a status, and `telperion_last_error()` says in a sentence what was wrong.
 - A view points into the thing you asked for it and lives as long as that thing: a `TelperionWoodView` as long as its mesh, a `TelperionBakedMapsView` as long as its maps, whether the mesh still lives or not. What a `_create` or a `build` hands out is freed with the matching `_free`.
-- `telperion_params_from_json` reads a family from JSON, such as the Studio's download.
+- **A family is text**: the JSON that the Studio downloads, npm takes and the Library serves. [The parameters](parameters.md) are listed by path. What is wrong is refused by its name.
 
-**This interface will change before 1.0.** Today a family is an array of floats in the library's own order, and that order changes when a parameter comes or goes. Do not store such an array: keep the JSON. The array goes away and parameters are passed by name ([the plan](../.flow/specs/open/the-structure-of-1-0.md)).
+| You want to | Call |
+| --- | --- |
+| start from a species | `telperion_session_create_preset("silver-birch", seed, max_age, &session)` |
+| start from your own family | `telperion_session_create(family, seed, max_age, &session)` |
+| open a saved tree or a downloaded file, older ones too | `telperion_family_open(document, &family, &seed, &age)` |
+| get a species as a family | `telperion_preset_family("silver-birch", &family)` |
+| change several parameters at once | `telperion_family_change(family, "{\"/canopy/scatter\": 40}", &changed)` |
+| stand between two species | `telperion_family_blend(birch, oak, 0.5, &blend)` |
+
+A family that is handed out is freed with `telperion_text_free`.
+
+The interface has a version, today 2. Compare `telperion_abi_version()` with `TELPERION_ABI_VERSION` before anything else: a library of another version has other functions than your header.
 
 ## Rust
 
