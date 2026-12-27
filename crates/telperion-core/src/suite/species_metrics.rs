@@ -512,8 +512,11 @@ fn glimpse_agrees(family: &telperion_core::Family) {
         );
         assert!((a - b).abs() <= off * a.abs() + 1e-9, "{key}: {a} and {b}");
     }
-    // An angle near level has no share to be off by. A few thousand leaves tell
-    // the middle one's to 1.3 degrees (fourteen trees); a sheet counts in 30.
+    // A share of an angle near level means nothing, so this one is held in
+    // degrees; past 40 that is stricter than the 5 % it was (host, 27 Dec 2026).
+    // The glimpse is off by, at seeds 1 to 7: birch 0.2, 0.5, 1.2, 0.1, 0.9,
+    // 1.2, 0.6, its middle leaf at 6 to 10; cherry 0.4 at seed 6, else 0, at
+    // -16 to -21. A sheet counts the angle in steps of 30.
     let hang = |m: &serde_json::Value| m["leaf_hang_deg"]["value"].as_f64().unwrap();
     let (a, b) = (hang(&whole), hang(&seen));
     assert!((a - b).abs() < 2., "leaf_hang_deg: {a} and {b}");
