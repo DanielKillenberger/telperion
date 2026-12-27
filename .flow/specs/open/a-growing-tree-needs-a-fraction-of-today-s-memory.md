@@ -33,7 +33,7 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - Ordering the large trees is not worth building: every tree needs its neighbours' crowns of the year before, so the forest grows in step. A wave across the valley, one year a neighbour, would save 5 % at best and end later.
 - A pack holds clusters only for the wood its reader draws, and the crown no record for each leaf. The curve stays in full precision while it is traced, because the far crown reads it; the card's own form would change trees.
 - Letting the session go before the last drawing, and handing emptied buffers back in the page, were built, measured without a gain and dropped.
-- Standing trees are grown again for their near mesh as their size leaves room, the nearest first and always one, not twelve at once (host, 27 Dec 2026). The pool holds back what a growing forest asks for past the page by the same rule. "No fewer workers" holds for the forest's growth.
+- Standing trees are grown again for their near mesh as their size leaves room, the nearest first and always one, not twelve at once (host, 27 Dec 2026). The pool holds back what a growing forest asks for past the page by the same rule. A standing tree that grows on or leaves while its mesh waits is refined at once, past the room (builder, 27 Dec 2026): no page does either today, and whoever first does it to many trees at once has to bring it under the room. "No fewer workers" holds for the forest's growth.
 - A worker with trees still to grow whole takes a near tree at once, as before: the grove would else show no full mesh until a worker had grown its whole share.
 - The large trees are not gathered in few workers: at most 5 % less for a tenth more time (RESULT.md, "What is left").
 

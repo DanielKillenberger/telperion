@@ -139,3 +139,18 @@ To be read there: R4 of the standing forest in two runs, the peak while planting
 ## R9: the grove
 
 It asks the pool before each near tree, in order, and stops at the first that does not fit (`grove-forest.test.ts`). While a worker still has trees to grow whole, a near tree goes there at once and passes the ones waiting, as before (`landscape-pool.test.ts`).
+
+## Pictures slow as planted trees pile up, on master too
+
+The desk, 27 Dec 2026, trees planted 20 a round before the ground camera, median milliseconds between pictures while a round is planted. Other work ran beside it, so read the rise and not the single figures.
+
+| planted | master, valley of 256 | #434, valley of 256 | master, valley of 64 | #434, valley of 64 |
+|---|---|---|---|---|
+| 20 | 33 | 33 | 33 | 33 |
+| 40 | 67 | 67 | 67 | 67 |
+| 100 | 83 | 100 | | |
+| 140 | 100 | 100 | | |
+| 180 | 133 | 133 | | |
+| 220 | 133 | 150 | | |
+
+Script stays at 2 to 6 ms, so the time goes to drawing. It is not new with the standing trees.
