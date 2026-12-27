@@ -255,6 +255,11 @@ export function createChecks(meter: Meter, patience = PATIENCE_MS) {
   }
 
   return {
+    /** A tree's measures, or the generator's words where it refuses. Asked for again, it is not grown again. */
+    async grow(params: GrowerParams): Promise<Metrics | string> {
+      const got = await build(wire(params));
+      return "refused" in got ? got.refused : got.metrics;
+    },
     tryParameters, checkTree, fileGap,
     /** Notes where this very tree was published. */
     published(params: GrowerParams, url: string) { published.set(params, url); },

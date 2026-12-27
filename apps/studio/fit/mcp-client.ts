@@ -6,6 +6,7 @@ import {
   base64Bytes, byteLength, CALL_TIMEOUT_MS, JSON_MAX, KEEPALIVE_MS, SCREENSHOT_MAX, SUBPROTOCOL,
   type Call, type Created, type Image, type Reply,
 } from "../../../workers/mcp/src/protocol";
+import { EXPLORES } from "./explore-tools";
 import { metrics, run, STEPS, type Host } from "./mcp-tools";
 
 export type { Host } from "./mcp-tools";
@@ -115,6 +116,7 @@ const HINTS: Record<string, string> = {
   "studio-hidden": "The Studio tab is in the background, where the browser pauses its drawing. Ask the user to keep Tree Studio visible, for example beside this chat, then try again.",
   "capture-blank": "The captured frame was empty; keep Tree Studio visible in the foreground and retry capture_view only.",
   "unchanged": "Change its parameters with apply_patch, then publish again.",
+  "not-a-find": "Ask the user which of the two they want.",
   "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",
 };
 
@@ -197,7 +199,8 @@ export function connect(created: Created, host: Host, status: (status: Status) =
       if (ended || socket.readyState !== 1) return;
       socket.send(JSON.stringify(reply));
       if (reply.ok) joined = true;
-      const edits = STEPS.includes(call.tool) && reply.ok;
+      // A step that found nothing to put on the canvas says how it stands instead.
+      const edits = reply.ok && (STEPS.includes(call.tool) || EXPLORES.includes(call.tool)) && !("status" in reply.result);
       status(edits ? { kind: "applied", step: host.live().head } : { kind: joined ? "connected" : "waiting" });
     });
   };
