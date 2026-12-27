@@ -114,7 +114,6 @@ fn sound(a: &Arena) {
 
 /// R2: with `storageParenchyma` at zero no tree holds a side table, the roots
 /// read a collar of wood, and `storageFocus` moves nothing wherever it sits.
-/// The shipped trees' own digests against master are `crown_tests`' pins.
 #[test]
 fn a_dormant_deposit_leaves_every_shipped_tree_bit_for_bit() {
     for preset in ALL {

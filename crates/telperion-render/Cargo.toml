@@ -37,8 +37,6 @@ web-sys = { version = "0.3", features = ["HtmlCanvasElement", "Performance", "Wi
 telperion-core = { path = "../telperion-core", features = ["json"] }
 telperion-materials = { path = "../telperion-materials", features = ["cpu"] }
 wgpu = "30"
-# The pipeline boundary's compile-fail test (tests/boundary.rs).
-trybuild = "1"
 # Every shipped shader parsed and validated without a GPU, under the
 # capabilities wgpu grants the device (src/shader_tests.rs).
 naga = { version = "30", features = ["wgsl-in"] }

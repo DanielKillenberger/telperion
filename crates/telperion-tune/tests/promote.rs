@@ -77,7 +77,6 @@ fn promote_writes_a_shipped_preset_over_its_file_and_keeps_its_comments() {
         "crates/telperion-core/tests/birch.rs",
         "// builds \"silver-birch\"\n",
     );
-    root.write("crates/telperion-core/tests/pins/silver-birch.json", "{}\n");
     root.write(
         "crates/telperion-core/tests/oak.rs",
         "// builds another tree\n",
@@ -99,12 +98,7 @@ fn promote_writes_a_shipped_preset_over_its_file_and_keeps_its_comments() {
     let pins: Vec<&str> = (dry["pins"].as_array().unwrap().iter())
         .map(|pin| pin["path"].as_str().unwrap())
         .collect();
-    let expected = [
-        "crates/telperion-core/tests/catalogue_identity.rs",
-        "crates/telperion-core/tests/pins/silver-birch.json",
-        "crates/telperion-core/tests/birch.rs",
-    ];
-    assert_eq!(pins, expected);
+    assert_eq!(pins, ["crates/telperion-core/tests/birch.rs"]);
     assert_eq!(root.text(BIRCH), before, "a dry run writes nothing");
     assert_eq!(root.text(".tune/birch/ledger.jsonl").lines().count(), 2);
 

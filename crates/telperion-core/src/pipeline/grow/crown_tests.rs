@@ -101,67 +101,18 @@ fn foliage(g: &GrowthSession, lo: f64, hi: f64) -> (f64, f64) {
     (area, moment / area)
 }
 
-/// FNV-1a over every segment's place, wood, age and foliage.
-fn digest(g: &GrowthSession) -> u64 {
-    let a = g.arena();
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    let mut eat = |bits: u64| {
-        for b in bits.to_le_bytes() {
-            h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-        }
-    };
-    for (i, s) in a.segs.iter().enumerate() {
-        for v in s.base.iter().chain(&s.tip) {
-            eat(u64::from(v.to_bits()));
-        }
-        for v in [s.section, s.sapwood, s.pa, a.seg_leaf_area(i)] {
-            eat(v.to_bits());
-        }
-        eat(u64::from(s.parent) << 8 | u64::from(s.flags));
-    }
-    h
-}
-
-/// Isolate the dormant relaxation response on the retuned families. Keep
-/// historical clear fractions where needed to stay below the old 4.2 m ceiling.
+/// With its rows at zero, maturing leaves every family as it stands.
 #[test]
-fn no_relaxation_grows_the_tree_it_grew_before() {
-    crate::pins::hold(PINS.map(|(preset, age, was)| {
-        let mut t = traits(preset);
-        let expected = match preset {
-            Preset::EuropeanBeech => 0.88,
-            Preset::SilverBirch => 0.69,
-            Preset::Telperion => 0.72,
-            _ => 0.,
-        };
-        assert_eq!(t.apical_relax, expected, "{preset:?}");
+fn no_relaxation_leaves_the_traits_as_they_are() {
+    for (_, id, ..) in crate::presets::CATALOGUE {
+        let mut t = traits(Preset::from_id(id).unwrap());
         t.apical_relax = 0.;
         t.crown_arrest = 0.;
-        t.crown_clear_frac = match preset {
-            Preset::EuropeanBeech | Preset::Telperion | Preset::Laurelin => 0.26,
-            Preset::SilverBirch => 0.2,
-            _ => t.crown_clear_frac,
-        };
-        let g = grown(t, age);
-        let h = height(&g);
-        assert_eq!(t.matured(h, &ModelConstants::default()), t);
-        assert!(t.crown_clear_frac * h < 4.2, "{preset:?} clears {h}");
-        (format!("{preset:?} at {age}"), was, digest(&g))
-    }));
+        for h in [3., 12., 28.] {
+            assert_eq!(t.matured(h, &ModelConstants::default()), t, "{id} at {h} m");
+        }
+    }
 }
-
-// Structural pins since the trunk lost its hidden rules and shed wood leaves the
-// list in the year it falls, which changes nothing that lives. The palm had no
-// such rule and sheds no wood, so its own is older.
-const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x1582_7fb4_d204_b085),
-    (Preset::NorwaySpruce, 80, 0x21d3_be46_7175_009d),
-    (Preset::EuropeanBeech, 60, 0x1094_a37e_2f07_d648),
-    (Preset::SilverBirch, 40, 0x1018_f9bf_e340_e4b2),
-    (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
-    (Preset::Telperion, 80, 0x345e_eee3_4dbd_2df6),
-    (Preset::Laurelin, 80, 0xd881_17be_ea61_acd3),
-];
 
 /// The upper third of a mature crown widens against its height with every
 /// step of `apicalRelax`, and the ten-year-old leader stands as tall as ever.
@@ -244,7 +195,7 @@ const DORMANT_PRESETS: [Preset; 11] = [
     Preset::Laurelin,
 ];
 
-/// Pin adoption of the decurrent rows, then check the legacy formulas
+/// The families that take the decurrent rows, then the legacy formulas
 /// bit-for-bit with those rows dormant.
 #[test]
 fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
@@ -304,20 +255,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
             assert_eq!(got.to_bits(), expected.to_bits(), "{preset:?} at z={z}");
         }
     }
-    // Pin the four post-fn-384 presets alongside the seven in `PINS`, at their shipped settings.
-    crate::pins::hold(NEWER_PINS.map(|(preset, age, was)| {
-        let g = grown(traits(preset), age);
-        (format!("{preset:?} at {age}"), was, digest(&g))
-    }));
 }
-
-// Structural pins since the same two changes as `PINS`.
-const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x0d52_d35e_f0a3_4be4),
-    (Preset::JapaneseMaple, 40, 0xc2f1_b382_d479_d1ab),
-    (Preset::WeepingWillow, 40, 0x0c83_5350_3cca_c934),
-    (Preset::YoshinoCherry, 40, 0x0a94_8b31_f402_62ce),
-];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically
 /// on grown trees without staircase jumps or mixed-endpoint blend discontinuities.

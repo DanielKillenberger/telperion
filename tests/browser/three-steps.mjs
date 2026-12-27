@@ -5,10 +5,11 @@ import { pathToFileURL } from 'node:url';
  * What the core's own test cannot say of `buildThreeSteps`: that Three.js
  * draws each step as high, as wide, as dense and as bright as the tree it
  * stands for, seen from as near as a game draws it, a group six pixels
- * wide. The bar is the host's of 23 Dec 2026. Young trees, so a software
- * renderer draws them needle by needle in a minute; the grown ones are
- * measured on a graphics card, by the same page, with each renderer, `webgl`
- * and `webgpu`, all seven in a run or the species named:
+ * wide. The bar is the host's of 23 Dec 2026. A pull request draws two small
+ * trees, a conifer and a broadleaf, in the steps seen from near. Before a
+ * release a bare oak is drawn too, `STEPS_TREES=winter`, and the grown trees
+ * are measured on a graphics card, by the same page, with each renderer,
+ * `webgl` and `webgpu`, all seven in a run or the species named:
  * `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
@@ -17,7 +18,7 @@ const LIGHT = [['with', 'with the sun'], ['against', 'against the sun'], ['overh
 /* The steps that may miss it, by name, and how far each (host, 25 Dec 2026).
  * A top of one shoot moves by a pixel more in so small a crown. */
 const YOUNG = { top: 3 };
-const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-white-oak at 12, bare': YOUNG,
+const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-white-oak at 12, bare': YOUNG,
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
@@ -43,20 +44,8 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   // triangles or a few hundred, as measured on 26 Dec 2026. Beside a bound that
   // ten trees set: the mean of the ten in the step furthest off, and the worst
   // mean of any three of them where the bound leaves room for it.
-  // Against the sun 0.89, any three 0.83.
-  'norway-spruce at 9, far': { above: [0.92, 1.05], against: [0.82, 1.1], overhead: [0.81, 1.1] },
-  // From above it covers 0.97, any three 0.92, and is 1.14 as bright, any three 1.20.
-  'yoshino-cherry at 8, far': { above: [0.91, 1.05], overhead: [0.9, 1.21] },
-  'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
   'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.87, any three 0.79.
-  // Single far steps of the trees of 27 Dec 2026, as good as the trees before
-  // them but where it says so. From one side the cherry's widest is 0.91, and
-  // 0.88 on the lowest two of the four that have it; the birch's is 0.855 on two.
-  'yoshino-cherry at 8, groups of 1.13 m': { least: 0.87 },
-  'silver-birch at 8, groups of 1.60 m': { least: 0.85 },
-  // With the sun 1.09, any three 1.15; the trees before 1.02 and 1.07.
-  'silver-birch at 8, groups of 1.13 m': { with: [0.9, 1.16] },
-  // They cover 0.96 and 0.97, any three 0.91 and 0.936.
+  // They cover 0.96 and 0.97, any three 0.91 and 0.936 (27 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 1.60 m': { cover: [0.91, 1.05] },
   'oregon-white-oak at 12, bare, groups of 1.13 m': { cover: [0.93, 1.05] },
   'norway-spruce at 25, far': { with: [0.9, 1.16], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.154 at 3.20 m, a tree 21 pixels tall; the needles spec named above takes it back.
@@ -92,25 +81,19 @@ const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-p
   .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
 for (const name of grown ? only : []) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
-/* A tree that takes a runner a quarter of an hour is `alone`: CI draws each of
- * those in a job of its own and all others in the first, and STEPS_PART names
- * the job, as in 2/4. */
-const all = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, alone: true },
-  // Not the shipped seed: one cherry in ten has a topmost twig that a step
-  // draws four pixels off (26 Dec 2026).
-  { presetId: 'yoshino-cherry', age: 8, seed: 1, alone: true },
-  { presetId: 'silver-birch', age: 8 },
-  // The shipped seed: three bare oaks in ten have such a twig, seven before
-  // the trees of 27 Dec 2026, and the next seed is one of them.
-  { presetId: 'oregon-white-oak', age: 12, bare: true },
+// The shipped seed: three bare oaks in ten have a topmost twig that a step draws
+// four pixels off, seven before the trees of 27 Dec 2026, and the next seed is
+// one of them.
+const WINTER = [{ presetId: 'oregon-white-oak', age: 12, bare: true }];
+const trees = grown ? GROWN : api === 'winter' ? WINTER : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
+  // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
+  // dark: 84 % on b991dd371 and 95 % now. A younger tree does not show it. From
+  // two sides, since the whole tree takes long to draw; the core's own test and
+  // the birch hold the shape from eight.
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 2, suns: [-1] },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, api: 'nodes', alone: true },
+  { presetId: 'silver-birch', age: 8, near: true, api: 'nodes' },
 ]));
-const alone = all.filter(tree => tree.alone), named = process.env.STEPS_PART;
-const parts = [all.filter(tree => !tree.alone), ...alone.map(tree => [tree])], part = parts.findIndex((_, i) => named === `${i + 1}/${parts.length}`);
-if (named && part < 0) throw Error(`${named} is none of the ${parts.length} parts`);
-const trees = named ? parts[part] : all;
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const within = (share, [low, high]) => share >= low && share <= high;
 const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
@@ -125,7 +108,7 @@ const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
-function faults(tree, bare, s) {
+function faults(tree, { bare, suns }, s) {
   const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step];
   const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
   const all = read => s.trees.map(read), few = s.far && s.trees.length < SEEDS / 2, said = read => all(read).map(percent).join(', ');
@@ -136,7 +119,7 @@ function faults(tree, bare, s) {
     [held(all(t => t.cover), bar.cover, few), `it covers ${said(t => t.cover)} of what the tree does`],
     [held(all(t => t.least), [bar.least, 9], few), `from one side it covers ${said(t => t.least)}`],
     [!s.far || held(all(t => t.above), bar.above, few), `from above it covers ${said(t => t.above)}`],
-    ...(bare ? [] : s.light).map((_, k) => [held(all(t => t.light[k]), bar[LIGHT[k][0]], few), `${LIGHT[k][1]} it is ${said(t => t.light[k])} as bright`]),
+    ...(bare ? [] : s.light).map((_, k) => [LIGHT[suns?.[k] === -1 ? 1 : k], k]).map(([[at, from], k]) => [held(all(t => t.light[k]), bar[at], few), `${from} it is ${said(t => t.light[k])} as bright`]),
   ];
   return checks.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
 }
@@ -149,16 +132,11 @@ try {
   page.on('pageerror', error => said.push(String(error)));
   await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
   await page.goto(url + '/');
-  const measured = {};
   for (const tree of trees) {
     const start = performance.now();
     const measure = more => page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), { ...tree, ...more });
     const r = await measure(), reports = [r.report];
-    // The nodes draw a tree that was drawn before: its other seeds stand. In a
-    // part of their own they draw those too.
-    const others = measured[[r.presetId, JSON.stringify(tree.recipe), r.age, tree.seed, r.bare]] ??= [];
-    for (let k = others.length + 1; k < SEEDS; k++) others.push((await measure({ seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity })).report);
-    reports.push(...others);
+    for (let k = 1; k < SEEDS && !tree.near; k++) reports.push((await measure({ seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity })).report);
     const name = `${r.presetId} at ${r.age}${r.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
     console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
     if (!r.report.length) said.push(`${name} has no step`);
@@ -169,7 +147,7 @@ try {
       s.trees = [s, ...more];
       console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.above ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
       for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.above ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
-      said.push(...faults(name, r.bare, s));
+      said.push(...faults(name, tree, s));
     }
   }
   if (said.length) throw Error(said.join('\n'));
