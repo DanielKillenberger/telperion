@@ -91,7 +91,7 @@ function fakePool(frames = 0, gate: (age: number) => unknown = () => {}) {
   const log: { id: number; age: number; near?: Neighborhood; pack?: PackRequest; stepped: Promise<void> }[] = [];
   const ages = new Map<number, number>();
   return {
-    log, size: 2, heroSource: null, clear() {}, assign() {}, growFloor: async () => new Uint8Array(),
+    log, size: 2, heroSource: null, clear() {}, assign() {}, rest() {}, growFloor: async () => new Uint8Array(),
     stepTree: async (id: number, _family: string, age: number, near?: Neighborhood) => {
       const step = Promise.withResolvers<void>();
       log.push({ id, age, near, stepped: step.promise });
@@ -322,7 +322,7 @@ test("felling a dominant tree gives its neighbour more leaf and a crown leaning 
     const crowns: CrownSummary[] = [];
     const metrics = growthMetrics();
     const pool = {
-      heroSource: null, assign() {}, refineNow: async () => ({ bytes: new Uint8Array(), age: 0 }),
+      heroSource: null, assign() {}, rest() {}, refineNow: async () => ({ bytes: new Uint8Array(), age: 0 }),
       stepTree: async (id: number, family: string, age: number, near?: Neighborhood) => {
         crowns[id] = JSON.parse(worker.stepTreeYear(id, family, age, near && JSON.stringify(near))) as CrownSummary;
         return { crown: crowns[id], age };
