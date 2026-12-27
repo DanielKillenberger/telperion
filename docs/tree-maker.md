@@ -111,6 +111,9 @@ minutes after its last agent.
 - **Memory.** The script holds it to `TREE_MAKER_MEMORY` (6 GB), and it runs on
   `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads
   and memory evenly, so a shrub does not wait for a forest tree.
+- **Each tree the solver tries grows in a process of its own**, the first to go
+  where memory runs out: a tree that blows up is one lost try, and the other
+  agents work on. The trees of a look are built in the host, at sizes tried.
 - **The graphics card** is opened for one look and given back, so it keeps no
   memory in between, and one host draws at a time. The record tells how long a
   making waited for other programs on it.

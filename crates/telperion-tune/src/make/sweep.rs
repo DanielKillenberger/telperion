@@ -5,14 +5,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Value};
 use telperion_core::{
     catalogue::{Entry, Kind, Stage},
-    pipeline::Detail,
     Family,
 };
 
 use super::aims::{read, Aim};
+pub use super::apart::grown;
 use super::room::Room;
 use super::SEEDS;
-use crate::measure::{self, Flat};
+use crate::measure::Flat;
 use crate::pictures::seeded;
 use crate::rows::{self, Change, GUARDED};
 
@@ -155,20 +155,6 @@ const STRIDE: f64 = 0.15;
 
 /// The nodes from which a tree is read without its finest twigs.
 const HEAVY: f64 = 2e5;
-/// A heavy tree read so grows in half the time and a quarter of the memory;
-/// a lime of 1.2 million nodes kept its measures within five hundredths, the
-/// width of its lowest tenth but for a fifth of the height.
-const SPARING: Detail = Detail {
-    min_wood_radius: 0.002,
-    foliage_prefix: 0.2,
-};
-
-/// What `family` measures; a tree known to be heavy is read `sparing`.
-pub fn grown(family: &Family, sparing: bool) -> Option<Flat> {
-    let detail = if sparing { SPARING } else { Detail::FULL };
-    measure::outline(family, detail).ok()
-}
-
 /// What `family` measures, and whether it is heavy.
 pub fn weighed(family: &Family) -> Option<(Flat, bool)> {
     let whole = grown(family, false)?;

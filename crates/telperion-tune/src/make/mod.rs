@@ -4,6 +4,7 @@
 //! move by degree. `docs/tree-maker.md` is how it works.
 mod aims;
 mod alike;
+mod apart;
 mod card;
 mod causes;
 mod free;
@@ -120,8 +121,12 @@ const THREADS: u64 = 8;
 /// for these species, which it starts where there is none, until the agent
 /// leaves. `--host` is that server; `--learn` only reads what each parameter
 /// does to every start, draws them all and ends; `--refit SLUG|all` fits finished trees to
-/// their measures again.
+/// their measures again. `--tree` is one tree of a server's, in its own process.
 pub fn serve(args: &Args) -> Done {
+    if args.has("--tree") {
+        args.only(&["--tree", "--sparing"])?;
+        return apart::alone(args.has("--sparing"));
+    }
     args.only(&["--species", "--threads", "--learn", "--host", "--refit"])?;
     let io = |e: std::io::Error| refuse("io", e.to_string());
     let species = args.value("--species").map(Path::new);

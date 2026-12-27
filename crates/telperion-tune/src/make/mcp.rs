@@ -1,6 +1,7 @@
 //! The Model Context Protocol over a pair of streams: one JSON-RPC message a
 //! line. It carries the maker's tools and knows nothing of trees.
 use std::io::{BufRead, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{json, Value};
@@ -48,7 +49,13 @@ fn told(stop: Stop) -> String {
 
 fn called(tools: &impl Tools, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
-    match tools.call(name, &params["arguments"]) {
+    // A fault in one agent's call is told to it, and the others work on.
+    let call = AssertUnwindSafe(|| tools.call(name, &params["arguments"]));
+    let done = catch_unwind(call).unwrap_or_else(|_| {
+        let why = "the server failed at this call; try another start or fewer moves";
+        Err(Stop::Usage(why.into()))
+    });
+    match done {
         Ok(answer) => {
             let mut content = vec![json!({"type": "text", "text": answer.text})];
             if let Some(jpeg) = answer.picture {
