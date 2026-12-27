@@ -2,7 +2,6 @@
 //! and judged by the whole of it.
 use super::{lent::Lent, linear, Seen, Subject, NEARER, PETALS_NEARER, SCREEN};
 use crate::{Camera, DiagnosticMode, SceneRow, FIELD_OF_VIEW};
-use std::rc::Rc;
 use telperion_core::math::Vec3;
 
 /// The forest of `subject` alone, seen from `distance` metres.
@@ -67,7 +66,7 @@ pub(super) fn eye(tall: f64, distance: f64, (screen, larger): ([u32; 2], f64)) -
     }
 }
 
-/// What black hides no sun moves, so it is drawn once for all `scenes`.
+/// The same view under each of `scenes`, each with a black picture of its own.
 pub(super) fn lit_by(
     forest: &mut Lent,
     tall: f64,
@@ -96,16 +95,23 @@ pub(super) fn lit_by(
         .iter()
         .map(|&scene| picture(scene, DiagnosticMode::Off, 1.0))
         .collect();
-    let petals = (finest > 1.0).then(|| Rc::new(picture(scenes[0], black, 1.0)));
-    let black = Rc::new(picture(scenes[0], black, finest));
+    let petals: Vec<_> = scenes
+        .iter()
+        .map(|&scene| (finest > 1.0).then(|| picture(scene, black, 1.0)))
+        .collect();
+    let black: Vec<_> = scenes
+        .iter()
+        .map(|&scene| picture(scene, black, finest))
+        .collect();
     PETALS_NEARER.set(1.0);
-    let seen = |lit| Seen {
+    let pictures = lit.into_iter().zip(petals).zip(black);
+    let seen = |((lit, petals), black)| Seen {
         size: screen,
         lit,
-        black: black.clone(),
-        petals: petals.clone(),
+        black,
+        petals,
     };
-    lit.into_iter().map(seen).collect()
+    pictures.map(seen).collect()
 }
 
 /// How many pixels long a metre is so far off.

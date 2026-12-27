@@ -1,7 +1,6 @@
 //! What hides the sky in a picture: how much of it, how bright and of what
 //! colour.
 use crate::Still;
-use std::rc::Rc;
 
 type Picture = Vec<[f64; 3]>;
 
@@ -23,9 +22,9 @@ pub(super) struct Seen {
     /// Its width and height in pixels.
     pub(super) size: [u32; 2],
     pub(super) lit: Picture,
-    pub(super) black: Rc<Picture>,
+    pub(super) black: Picture,
     /// The black one of the very petals `lit` shows, if `black` shows finer.
-    pub(super) petals: Option<Rc<Picture>>,
+    pub(super) petals: Option<Picture>,
 }
 
 impl Seen {
@@ -33,8 +32,8 @@ impl Seen {
         Self {
             size,
             lit: of(&self.lit),
-            black: Rc::new(of(&self.black)),
-            petals: self.petals.as_ref().map(|petals| Rc::new(of(petals))),
+            black: of(&self.black),
+            petals: self.petals.as_ref().map(of),
         }
     }
 

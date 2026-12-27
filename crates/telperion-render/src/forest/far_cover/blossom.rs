@@ -252,7 +252,9 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 
 /// A streamed tree may hold a place among the near ones before it is one, or
 /// after: its flowers are not drawn there yet, so its groups stay whole. It
-/// hides what the same tree hides without a place.
+/// hides what the same tree hides without a place, and since that one is
+/// streamed too, about what the full tree does: one cherry strays by up to twice
+/// the bar of its kind.
 #[test]
 fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
     let mut family = sargent();
@@ -276,7 +278,7 @@ fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
         forest.policy.max_heroes = 0;
         forest
     });
-    let bare = subject.bare(scene, 30.0);
+    let (bare, whole) = subject.bounds(scene, 30.0);
     for coarser in [1.0, COARSER] {
         (waiting.coarser, placeless.coarser) = (coarser, coarser);
         waiting.trees[0].detail_blend = 0.94;
@@ -285,8 +287,10 @@ fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
         assert_ne!(waiting.trees[0].last_tier, ForestTier::Hero);
         assert!(waiting.hero_pool.get(0).is_some() && waiting.trees[0].detail_blend > 0.9);
         let cover = seen.beside(&meant).hides;
-        println!("waiting at 30 m x{coarser}: cover {cover:.3}");
+        let full = seen.beside(&whole).hides;
+        println!("waiting at 30 m x{coarser}: cover {cover:.3}, {full:.3} of the full tree");
         assert!((0.98..=1.02).contains(&cover), "x{coarser}: {cover}");
+        assert!((0.9..=1.16).contains(&full), "x{coarser}: {full}");
     }
 }
 

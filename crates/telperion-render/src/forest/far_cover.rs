@@ -144,9 +144,13 @@ fn past_its_bar(
         // than it truly is. So a tree unlike it may be like its close-up, or
         // lie between the two.
         let close = scenes.map(|scene| LazyCell::new(move || subject.close_up(scene, distance)));
-        // Smaller on screen it is no near one: both ways draw the same.
         let near = subject.tall() * metre(distance) > 0.9 * policy.hero_px;
-        for (way, forest) in ways.iter_mut().skip(usize::from(!near)) {
+        for (way, forest) in &mut ways {
+            // Smaller on screen, one that never was near is drawn as a far one.
+            // One that was still has its near wood, and draws it.
+            if *way == "near" && !near && forest.hero_pool.get(0).is_none() {
+                continue;
+            }
             let factors = [(1.0, &finest), (COARSER, &begun)];
             for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
                 forest.coarser = coarser;
