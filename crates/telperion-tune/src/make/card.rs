@@ -19,12 +19,15 @@ pub struct Card {
     lock: PathBuf,
     /// Held by the agent whose look is drawn.
     seat: Mutex<()>,
+    /// The seconds other programs have kept this server waiting so far.
+    kept: Mutex<f64>,
 }
 
 /// The card while one look is drawn; dropped, it is anybody's again.
 pub struct Turn<'a> {
     stage: Option<Stage>,
-    /// How long other programs kept the card before this turn, in seconds.
+    /// How long other programs kept the card before this turn, in seconds, also
+    /// while another agent of this server stood before it.
     pub waited: f64,
     _lock: File,
     _seat: MutexGuard<'a, ()>,
@@ -36,17 +39,21 @@ impl Card {
             lock: std::env::var_os("TREE_MAKER_CARD_LOCK")
                 .map_or_else(|| host::beside("card"), PathBuf::from),
             seat: Mutex::new(()),
+            kept: Mutex::new(0.0),
         }
     }
 
     /// The card, once no other agent and no other program draws.
     pub fn turn(&self) -> Result<Turn<'_>, Stop> {
+        let kept = || self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        let before = *kept();
         let seat = self.seat.lock().unwrap_or_else(PoisonError::into_inner);
         let io = |e: std::io::Error| refuse("io", format!("{}: {e}", self.lock.display()));
         let asked = Instant::now();
         let lock = File::create(&self.lock).map_err(io)?;
         lock.lock().map_err(io)?;
-        let waited = asked.elapsed().as_secs_f64();
+        *kept() += asked.elapsed().as_secs_f64();
+        let waited = *kept() - before;
         if waited > LONG {
             eprintln!("tune: waited {waited:.0} s for the card");
         }

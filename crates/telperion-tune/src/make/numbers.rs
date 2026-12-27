@@ -117,6 +117,11 @@ pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
     }
     (leaf.leaflet_count, leaf.rachis_length) = (count.round(), axis);
     leaf.leaflet_fan_spread = if hand { 1.0 } else { 0.0 };
+    if hand {
+        // Fingers as broad at the foot as one leaf close to a single lobed blade.
+        let foot = &mut family.element.base_fullness;
+        *foot = foot.max(WEDGE);
+    }
     leaf.leaflet_fan_arc = (FINGER * count).min(ROUND);
     leaf.terminal_leaflet = count.round() % 2.0;
     Ok(())
@@ -126,6 +131,8 @@ pub fn compound(family: &mut Family, told: &Value) -> Result<(), Stop> {
 /// lowest are smaller, where the leaf before had none; the degrees one finger
 /// of a hand takes, and the most all do.
 const LEANING: f64 = 60.0;
+/// How far the foot of a finger is drawn in at least.
+const WEDGE: f64 = 1.5;
 const NARROWING: f64 = 0.2;
 const FINGER: f64 = 36.0;
 const ROUND: f64 = 270.0;
