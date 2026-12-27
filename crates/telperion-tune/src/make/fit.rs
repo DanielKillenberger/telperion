@@ -88,7 +88,7 @@ impl Maker<'_> {
 
     /// Solves the measures from `family`, and what it keeps of its start: a
     /// tree fresh from there keeps what it measures at this age, unsolved, or
-    /// at the oldest age it still bears leaves at.
+    /// at one it is well in leaf at.
     pub fn fitted(
         &self,
         making: &mut Making,

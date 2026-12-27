@@ -173,8 +173,9 @@ fn younger(age: f64) -> Option<f64> {
     Some((age * YOUNGER).round()).filter(|age| *age >= LEAST)
 }
 
-/// `family` at its age, or at the oldest tried it still bears leaves at, with
-/// what it measures there and whether it is heavy; none where it does not grow.
+/// `family` at its age, or where it stands bare then, one try younger than the
+/// oldest that bears leaves, with what it measures there and whether it is
+/// heavy; none where it does not grow.
 pub fn leafy(mut family: Family, heavy: bool) -> Option<(Family, Flat, bool)> {
     let (mut brink, mut bare, mut oldest) = (false, None, None);
     loop {
@@ -187,7 +188,8 @@ pub fn leafy(mut family: Family, heavy: bool) -> Option<(Family, Flat, bool)> {
         let to = younger(family.age);
         let held = (family.clone(), tree, heavy);
         if read(&held.1, "leaf_cover").is_some_and(|cover| cover > 0.0) {
-            // Just before it stands bare a tree is no picture of its kind.
+            // Just before it stands bare a tree is no picture of its kind, so
+            // the oldest leafy one serves only where no younger one does.
             if !brink {
                 return Some(held);
             }

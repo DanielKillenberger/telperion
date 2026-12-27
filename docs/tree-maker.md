@@ -54,8 +54,8 @@ seen by somebody before it is published.
   since the maker's tree stands alone, and so are angles of fronds and inner
   canes, which no measure reads. A reading of a photograph counts half. A number
   that is null is left free.
-- **The age.** A start that stands bare at the age asked is grown at the oldest
-  age tried at which it bears leaves. The reply tells it as a gap, and the record
+- **The age.** A start that stands bare at the age asked is grown younger, at
+  an age it is well in leaf at. The reply tells it as a gap, and the record
   keeps both ages.
 - **The start.** What a sheet does not say, the tree keeps from its start: how
   full the crown is, whether its masses lie round or in layers, how stout its

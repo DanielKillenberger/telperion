@@ -20,6 +20,8 @@ use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
 
+/// A month, as a share of the year.
+const MONTH: f64 = 1.0 / 12.0;
 /// The most times colours are corrected for one look.
 const TINTS: usize = 2;
 
@@ -29,10 +31,12 @@ fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, Stop> {
     held.ok_or_else(|| Stop::Usage(format!("{name} is missing")))
 }
 
+/// The texts of the list `args[name]`, blank ones left out.
 pub fn texts(args: &Value, name: &str) -> Vec<String> {
     let listed = args[name].as_array().into_iter().flatten();
     listed
-        .filter_map(|t| t.as_str().map(String::from))
+        .filter_map(|t| t.as_str().filter(|t| !t.trim().is_empty()))
+        .map(String::from)
         .collect()
 }
 
@@ -185,12 +189,13 @@ impl Maker<'_> {
         let age = target["age_asked"].as_f64().unwrap_or(40.0);
         let mut family = starts::between(&self.shop.starts, from, age)?;
         // Halfway between two barks or two flower heads stands neither.
-        for (name, of) in [
-            ("bark", Part::Bark),
-            ("leaves", Part::Leaves),
-            ("flowers_like", Part::Flowers),
+        let bloom = &args["flowers"];
+        for (named, name, of) in [
+            (args, "bark", Part::Bark),
+            (args, "leaves", Part::Leaves),
+            (bloom, "like", Part::Flowers),
         ] {
-            family = parts::taken(&family, &self.part(args, name, first)?.family, of)?;
+            family = parts::taken(&family, &self.part(named, name, first)?.family, of)?;
         }
         if args["leaflets"].is_object() {
             numbers::compound(&mut family, &args["leaflets"])?;
@@ -199,7 +204,10 @@ impl Maker<'_> {
         if let Some(breadth) = numbers::breadth(target).or(seen) {
             numbers::broad(&mut family, breadth);
         }
-        let (mut flowers, mut short) = (args["flowers"].as_f64(), Vec::new());
+        let (mut flowers, mut short) = (bloom["at"].as_f64(), Vec::new());
+        if bloom.is_object() && flowers.is_none() {
+            return Err(Stop::Usage("flowers is {at, colour, like}".into()));
+        }
         if args["fruit"].is_object() {
             let ripe;
             (ripe, short) = starts::fruiting(&mut family, &args["fruit"])?;
@@ -207,9 +215,18 @@ impl Maker<'_> {
         } else {
             starts::flowering(&mut family, flowers);
         }
-        if args["flowers"].is_number() {
+        if bloom.is_object() {
+            let ripened = family.bloom.opens;
             starts::flowering(&mut family, flowers);
-            starts::petals(&mut family, text(args, "flower_colour")?)?;
+            starts::petals(&mut family, text(bloom, "colour")?)?;
+            // Fruit takes the engine's time from the flower on.
+            let late = (family.bloom.opens - ripened + 0.5).rem_euclid(1.0) - 0.5;
+            if args["fruit"].is_object() && late.abs() > MONTH {
+                short.push(format!(
+                    "it ripens {:.0} months off, after these flowers",
+                    12.0 * late
+                ));
+            }
         }
         Ok((family, flowers, short))
     }

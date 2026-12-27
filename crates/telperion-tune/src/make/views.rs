@@ -2,6 +2,7 @@
 //! whole and close, at two seeds. The whole trees share one camera at a
 //! person's eye level; the close shots stand as near as their photographs.
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
 use telperion_core::{mesh::TreeMesh, surface::Bounds, Family};
@@ -13,7 +14,7 @@ use super::card::{Card, Turn};
 use super::record;
 use super::room::Room;
 use super::starts::Start;
-use super::sweep::{grown, nodes};
+use super::sweep::{grown, nodes, HEAVY};
 use crate::measure::Flat;
 use crate::pictures::{seeded, Tile};
 use crate::reply::{refuse, Refusal, Stop};
@@ -196,7 +197,8 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<(Image, f64), S
     let mut tiles: Vec<Image> = Vec::new();
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
         let read = start.sweep.get().map(|s| s.base.clone());
-        let metrics = read.or_else(|| grown(family, true)).unwrap_or_default();
+        let read = read.or_else(|| room.one(HEAVY, || grown(family, true)));
+        let metrics = read.unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
         let mut turn = card.turn()?;
         waited += turn.waited;
@@ -220,6 +222,9 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<(Image, f64), S
 /// The picture of every start, drawn once and kept at `at`, and the seconds
 /// waited for the card.
 pub fn kept(card: &Card, starts: &[Start], at: &Path, room: &Room) -> Result<(Image, f64), Stop> {
+    // Whoever comes while it is drawn waits for that one.
+    static DRAWING: Mutex<()> = Mutex::new(());
+    let _drawing = DRAWING.lock().unwrap_or_else(PoisonError::into_inner);
     if let Ok(image) = photograph(at) {
         return Ok((image, 0.0));
     }
