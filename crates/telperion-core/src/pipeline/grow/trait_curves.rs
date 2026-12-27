@@ -1,9 +1,9 @@
 //! Continuous PA- and radius-dependent architectural curve evaluators on `Traits` (`fn-381`).
 //! Every parameter acts by degree and is dormant at `0.0`; zero species branches.
 
-use super::arena::{Arena, Segment};
+use super::arena::Segment;
+use super::rng::V3;
 use super::traits::{ModelConstants, Traits};
-use crate::math::Transcendental;
 
 #[inline]
 pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
@@ -53,37 +53,35 @@ impl Traits {
     #[inline]
     pub fn lateral_pitch_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
-        let settled =
-            self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p;
-        let launch = std::f64::consts::FRAC_PI_2 - self.insertion_rad;
-        settled + self.limb_youth * (launch - settled)
+        self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p
     }
 
-    /// These traits on a limb that left the trunk `years` ago. It starts at
-    /// the angle it left at, with no droop, and turns to the species' own
-    /// pitch and droop as it ages. That old limbs hang where young ones rise
-    /// is read off photographs of spruces; no measured rate was found.
-    pub(super) fn on_limb(&self, years: f64) -> Traits {
-        let limb_youth = if self.limb_settle_years > 0.0 {
-            (-years / self.limb_settle_years).exp_fixed()
+    /// The pitch the wood of segment `s` turns back to as it widens: upright
+    /// for a stem and for a limb that has become one, its kind's own pitch for
+    /// a limb. `at` is where it stands.
+    pub(super) fn held_pitch(&self, s: &Segment, at: V3, reit: f64) -> f64 {
+        let own = self.bough_pitch_at(s.pa, (at[0] * at[0] + at[1] * at[1]).sqrt());
+        let (release, ceiling) = if self.crown_arrest > 0.0 {
+            (self.crown_release_at(at[2]), self.crown_ceiling_at(at[2]))
         } else {
-            0.0
+            (0.0, 0.0)
         };
-        Traits {
-            limb_youth,
-            ..*self
-        }
+        let limb = if own > 0.0 { own * (1.0 - ceiling) } else { own };
+        let stem = if s.order == 0 {
+            1.0
+        } else {
+            // Close to the collar a clump keeps the splay it grew with.
+            let fade = smoothstep(0.5 * self.shoot_max_m, 2.5 * self.shoot_max_m, s.path_len);
+            reit * fade
+        } * (1.0 - release);
+        limb + stem * (std::f64::consts::FRAC_PI_2 - limb)
     }
 
-    /// `on_limb` for the limb that segment `i` stands on in `year`.
-    pub(super) fn on_limb_of(&self, segs: &[Segment], i: usize, year: u32) -> Traits {
-        if self.probe.law > 0 {
-            return *self;
-        }
-        if self.limb_settle_years <= 0.0 {
-            return *self;
-        }
-        self.on_limb(f64::from(year) - f64::from(Arena::limb_birth(segs, i)))
+    /// Green stiffness along the grain, in pascals. A limb's wood is softer
+    /// than its stem's, and a limb that has become a stem grows stem wood.
+    pub(super) fn wood_pa(&self, order: u8, reit: f64) -> f64 {
+        let stem = if order == 0 { 1.0 } else { reit };
+        self.moe_pa() * (self.limb_moe_share + stem * (1.0 - self.limb_moe_share))
     }
 
     /// Bough elevation target including radial tip upturn (`bough_upturn * r_h / (r_h + upturn_half_m)`).
@@ -116,8 +114,7 @@ impl Traits {
     #[inline]
     pub fn twig_droop_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
-        let droop = self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p;
-        (droop * (1.0 - self.limb_youth)).max(0.0)
+        (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p).max(0.0)
     }
 
     /// Effective lateral planarity `P_eff in [0, 1]`: `0.0` on orthotropic trunk leaders

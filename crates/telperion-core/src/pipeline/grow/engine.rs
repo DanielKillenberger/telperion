@@ -13,7 +13,7 @@ use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapsh
 use super::pass2::{collect_light_deposits, run_pass2a_summer_with_reach, run_pass2b_turnover};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
-    apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
+    bend_year, sag_tree, try_sag_tree, try_sag_tree_at_load, Borne, SagScratch, SaggedPose,
 };
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
@@ -26,7 +26,6 @@ use crate::pipeline::foliage::CanopyParams;
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
-const ANNUAL_CREEP_FRAC: f64 = 0.12;
 const TAG_GENOTYPE: u64 = 0x4745_4E4F_5459_5045;
 const TAG_SITE_SKY: u64 = 0x5349_5445_534B_5931;
 const TAG_TILT: u64 = 0x5449_4C54_454D_4552;
@@ -118,7 +117,7 @@ pub struct GrowthSession {
     solver_scratch: SolverScratch,
     sag_scratch: SagScratch,
     // Delayed rotation of each section. Unlike scratch this survives a pause.
-    strain: Vec<[f32; 3]>,
+    borne: Vec<Borne>,
     /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
     site_sky: [(V3, f64); 9],
     /// Microsite horizontal bright-sky bias vector `[a_site * cos(phi), a_site * sin(phi)]`.
@@ -311,7 +310,7 @@ impl GrowthSession {
         arena.segs[0].sapwood = init_sol.s_final[0];
 
         let stocks = compute_arena_stocks(&arena, &traits);
-        let c_res = if traits.probe.seedling { mc.seed_init_nsc } else { 0.05 };
+        let c_res = mc.seed_init_nsc;
         let last_light = LightField::build(&[], traits.extinction_k);
 
         Self {
@@ -334,7 +333,7 @@ impl GrowthSession {
             pending_creep: false,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
-            strain: Vec::new(),
+            borne: Vec::new(),
             site_sky,
             site_bias,
             reach_scale,
@@ -410,7 +409,7 @@ impl GrowthSession {
                 }
                 return Ok(total);
             };
-            compact_dead(&mut self.arena, &mut self.strain);
+            compact_dead(&mut self.arena, &mut self.borne);
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;
@@ -494,15 +493,7 @@ impl GrowthSession {
             neighbor.validate()?;
         }
         if self.pending_creep {
-            apply_annual_creep(
-                &mut self.arena,
-                &self.last_light,
-                self.age,
-                &self.traits,
-                ANNUAL_CREEP_FRAC,
-                &mut self.strain,
-                &mut self.sag_scratch,
-            )?;
+            bend_year(&mut self.arena, &self.traits, &mut self.borne, &mut self.sag_scratch)?;
             self.pending_creep = false;
         }
         for _ in self.age..target_age {
@@ -746,7 +737,7 @@ impl GrowthSession {
             s.wound >>= 1;
         }
         if p2b.live_count > 0 && p2b.detached_count * 4 > p2b.live_count {
-            compact_dead(&mut self.arena, &mut self.strain);
+            compact_dead(&mut self.arena, &mut self.borne);
         }
 
         let new_stocks = compute_arena_stocks(&self.arena, traits);
@@ -766,15 +757,7 @@ impl GrowthSession {
         // reaction-wood straightening) into live segment geometry — lengths and
         // sections stay invariant so carbon stocks conserve to machine precision.
         self.pending_creep = true;
-        apply_annual_creep(
-            &mut self.arena,
-            &self.last_light,
-            self.age,
-            traits,
-            ANNUAL_CREEP_FRAC,
-            &mut self.strain,
-            &mut self.sag_scratch,
-        )?;
+        bend_year(&mut self.arena, traits, &mut self.borne, &mut self.sag_scratch)?;
         self.pending_creep = false;
         Ok(())
     }
@@ -820,8 +803,8 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
 /// Drops dead segments and their wood strain together, in the arena's stable
 /// order. New segments form a suffix whose initial strain is zero and is
 /// appended by the creep pass.
-fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
+fn compact_dead(arena: &mut Arena, borne: &mut Vec<Borne>) {
     let mut old = arena.segs.iter();
-    strain.retain(|_| old.next().unwrap().alive());
+    borne.retain(|_| old.next().unwrap().alive());
     arena.compact_dead();
 }

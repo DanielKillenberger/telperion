@@ -50,9 +50,8 @@ impl Traits {
     // upward-curving wood, even though only positive loads make whips.
     pub(super) fn droop(&self, pa: f64, radius: f64) -> f64 {
         let ratio = radius / (0.4 * self.primary_radius_m);
-        let settled =
-            self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * pa.clamp(0., 1.);
-        settled * (1. - self.limb_youth) / (1. + ratio * ratio)
+        (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * pa.clamp(0., 1.))
+            / (1. + ratio * ratio)
     }
 }
 

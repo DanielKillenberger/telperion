@@ -106,9 +106,9 @@ impl GrowthTraits {
             basal_bud_release: f.basal_bud_release,
             basal_decumbency: f.basal_decumbency,
             shoot_orthotropy: f.shoot_orthotropy,
-            limb_settle_years: f.limb_settle_years,
-            limb_youth: 0.,
-            probe: Probe::read(),
+            limb_moe_share: w.limb_moe_share,
+            creep_ratio: w.creep_ratio,
+            reaction_strain: w.reaction_strain,
             crown_arrest: f.crown_arrest,
             roots: self.roots,
         }
@@ -218,33 +218,6 @@ impl Default for ModelConstants {
     }
 }
 
-/// Probe only: switches for one cause at a time.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Probe {
-    pub seedling: bool,
-    pub weight: f64,
-    pub leaf: f64,
-    pub law: u8,
-    /// Green wood's delayed bend over its elastic one.
-    pub creep: f64,
-    /// The most a new ring's stress difference strains it.
-    pub mature: f64,
-}
-
-impl Probe {
-    pub fn read() -> Self {
-        let num = |k: &str, d: f64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
-        Self {
-            seedling: num("P_SEEDLING", 0.) > 0.,
-            weight: num("P_WEIGHT", 1.),
-            leaf: num("P_LEAF", 1.),
-            law: num("P_LAW", 0.) as u8,
-            creep: num("P_CREEP", 1.),
-            mature: num("P_MATURE", 0.),
-        }
-    }
-}
-
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Traits {
     pub rho_dry: f64,
@@ -324,11 +297,9 @@ pub struct Traits {
     pub basal_bud_release: f64,
     pub basal_decumbency: f64,
     pub shoot_orthotropy: f64,
-    pub limb_settle_years: f64,
-    /// How far the limb these traits steer is from the species' own pitch and
-    /// droop, `0` for a settled one (`on_limb`).
-    pub limb_youth: f64,
-    pub probe: Probe,
+    pub limb_moe_share: f64,
+    pub creep_ratio: f64,
+    pub reaction_strain: f64,
     pub crown_arrest: f64,
     pub roots: RootTraits,
 }
@@ -351,9 +322,6 @@ impl Traits {
     /// (`birth_n_init`), and never longer than its first year's shoot.
     pub(super) fn first_shoot_m(&self, mc: &ModelConstants) -> f64 {
         let year = self.shoot_max_m * self.establishment(1.);
-        if !self.probe.seedling {
-            return year;
-        }
         let shoots_per_m =
             self.cauline_frac * mc.init_fill_frac * mc.spray_pack / self.fine_shoot_len_m;
         let seedling = f64::from(mc.seed_init_shoots);

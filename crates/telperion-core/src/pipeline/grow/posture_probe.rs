@@ -92,16 +92,13 @@ fn posture() {
             let (k, v) = kv.split_once('=').unwrap();
             let v: f64 = v.parse().unwrap();
             match k {
-                "seedling" => t.probe.seedling = v > 0.,
-                "weight" => t.probe.weight = v,
-                "leaf" => t.probe.leaf = v,
-                "creep" => t.probe.creep = v,
-                "mature" => t.probe.mature = v,
-                "law" => t.probe.law = v as u8,
+                "share" => t.limb_moe_share = v,
+                "creep" => t.creep_ratio = v,
+                "strain" => t.reaction_strain = v,
+                "leaf" => t.leaf_wet_kg_m2 *= v,
                 "apical" => t.apical_control = v,
                 "relax" => t.apical_relax = v,
                 "relaxH" => t.apical_relax_height_m = v,
-                "settle" => t.limb_settle_years = v,
                 "ready" => t.branch_readiness = v,
                 "aim" => t.lateral_angle_target = v,
                 "aimHi" => t.lateral_pitch_hi = v,
@@ -132,6 +129,21 @@ fn posture() {
             let leaf: f64 = live().map(|i| arena.seg_leaf_area(i)).sum();
             let shoots: u64 = live().map(|i| arena.seg_cohorts(i).iter().map(|c| u64::from(c.shoot_count)).sum::<u64>()).sum();
             let wide = 0.5 * (span(0) + span(1));
+            // Where the leaf sits: root limb age, height share, distance from the trunk, light, area, order.
+            let mut limb = vec![usize::MAX; arena.segs.len()];
+            for i in 0..arena.segs.len() {
+                let q = &arena.segs[i];
+                if q.parent != u32::MAX && q.order > 0 {
+                    let p = q.parent as usize;
+                    limb[i] = if arena.segs[p].order == 0 { i } else { limb[p] };
+                }
+                let area = arena.seg_leaf_area(i);
+                if std::env::var("P_LEAFMAP").is_ok() && q.alive() && area > 0. {
+                    let t = pose.tips[i];
+                    let born = if limb[i] == usize::MAX { age } else { u32::from(arena.segs[limb[i]].birth_year) };
+                    println!("LEAF\t{name}\t{age}\t{seed}\t{}\t{:.3}\t{:.3}\t{:.4}\t{area:.4}\t{}", age - born, t[2] / high, t[0].hypot(t[1]), g.last_light().sample(t), q.order);
+                }
+            }
             out.lock().unwrap().push((k / seeds.len(), age, format!("{name}\t{age}\t{seed}\t{high:.2}\t{wide:.2}\t{leaf:.0}\t{shoots}\t{:?}", limbs(arena, &pose, age))));
         }
     }); });
