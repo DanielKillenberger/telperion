@@ -153,6 +153,30 @@ fn the_run_table_shrinks_only_the_run_that_dropped() {
     assert_eq!(limb.1 as usize, mesh.vertices() - 1);
 }
 
+/// Wood below the soil is set onto it, so a shoot that ends lying there ends
+/// in a cap of no area: left out of the mesh, and no fault, however many of
+/// a weeping tree's shoots lie so.
+#[test]
+fn a_tree_whose_shoots_lie_in_the_soil_builds() {
+    let mut tree = run(Vec3::ZERO, &[(0.0, 1.0), (4.0, 0.8), (8.0, 0.5)]);
+    for i in 0..8 {
+        let side = [1.0, -1.0][i % 2];
+        let mut last = 1;
+        for (out, y) in [(2.0, 3.0), (4.0, -1.0), (6.0, -1.0), (8.0, -1.0)] {
+            let next = tree.nodes.len() as u32;
+            let at = Vec3::new(side * out, y, 2.0 * i as f64 - 8.0);
+            tree.nodes.push(node(at, Some(last), 0.25));
+            last = next;
+        }
+    }
+    let mesh = build(&tree, 24.0, &params()).expect("wood in the soil is no fault");
+    assert_eq!(mesh.dropped, 0);
+    let tips = mesh.run_table.iter().skip(1);
+    let flat = tips.filter(|r| r.span.index_count as usize % (6 * SEGMENTS) != 0);
+    assert_eq!(flat.count(), 8, "each tip's cap is left out");
+    honest(&mesh);
+}
+
 /// Rings stacked a micrometre apart a hundred kilometres up: one float32
 /// position, so the strips between them sweep no area at all.
 fn stacked(rings: usize) -> Tree {
