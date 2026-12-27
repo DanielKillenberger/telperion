@@ -209,12 +209,12 @@ jobs:
           done <<< "$RECEIPTS" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Each Rust crate without a receipt runs under cargo-nextest on standard
-  # runners (.github/actions/nextest): the core crate as four count partitions
+  # runners (.github/actions/nextest): the core crate as six slices
   # of its tests, chosen from the runner's per-test times, the render crate
   # whole with the tuning harness that draws through it, and the Wasm crate
   # with the glTF exporter and the native library.
   core:
-    name: core ${{ matrix.partition }}/4
+    name: core ${{ matrix.partition }}/6
     needs: receipts
     if: needs.receipts.outputs.rust-core != 'true'
     runs-on: ubuntu-latest
@@ -222,13 +222,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        partition: [1, 2, 3, 4]
+        partition: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
         with:
           packages: telperion-core
-          partition: count:${{ matrix.partition }}/4
+          partition: slice:${{ matrix.partition }}/6
 
   # What no test builds: the crates with other features, for the browser alone,
   # and their examples.
