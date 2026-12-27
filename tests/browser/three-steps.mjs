@@ -12,7 +12,7 @@ import { pathToFileURL } from 'node:url';
  * `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
-const BAR = { top: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
+const BAR = { top: 2, outline: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
 const LIGHT = [['with', 'with the sun'], ['against', 'against the sun'], ['overhead', 'from above']];
 /* The steps that may miss it, by name, and how far each (host, 25 Dec 2026).
  * A top of one shoot moves by a pixel more in so small a crown. */
@@ -57,7 +57,15 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   // (`a-step-s-needles-are-as-bright-as-the-tree-s-from-both`).
   'japanese-maple at 40, far': { against: [0.79, 1.1], overhead: [0.86, 1.1] },
   'japanese-maple at 40, groups of 1.60 m': { above: [0.93, 1.05] }, // From above it covers 0.94.
-  'japanese-maple at 40, webgpu, groups of 1.60 m': { above: [0.93, 1.05] },
+  // A graphics card cuts too much off its leaves under WebGPU, master's steps too: 75, 80 and 91 % from one
+  // side at 4, 8 and 15 pixels a metre where these cover 89, 92 and 98. The software renderer does not
+  // (27 Dec 2026, `a-cut-leaf-keeps-its-size-under-webgpu`).
+  'japanese-maple at 40, webgpu, groups of 2.26 m': { cover: [0.84, 1.05], least: 0.79, against: [0.7, 1.1] },
+  'japanese-maple at 40, webgpu, groups of 1.60 m': { cover: [0.88, 1.05], least: 0.83, above: [0.91, 1.05], against: [0.73, 1.1] },
+  'japanese-maple at 40, webgpu, groups of 1.13 m': { cover: [0.89, 1.05], least: 0.85 },
+  'japanese-maple at 40, webgpu, groups of 0.80 m': { cover: [0.91, 1.05], least: 0.88, against: [0.78, 1.1] },
+  'japanese-maple at 40, webgpu, groups of 0.57 m': { cover: [0.93, 1.05], against: [0.87, 1.1] },
+  'japanese-maple at 40, webgpu, groups of 0.40 m': { outline: 2.5 },
   'japanese-maple at 40, groups of 0.80 m': { against: [0.86, 1.1] }, // Not a far one in a seed of ten: 0.87.
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
@@ -107,7 +115,7 @@ function faults(tree, bare, s) {
   const checks = [
     // Both of the first tree alone; the others' were not measured, and are 0.
     [s.top <= Math.max(bar.top, 0.015 * s.height), `its top is ${s.top} of ${s.height} pixels off`],
-    [s.outline <= Math.max(2, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
+    [s.outline <= Math.max(bar.outline, 0.025 * s.height), `its outline is ${s.outline.toFixed(1)} of ${s.height} pixels off`],
     [held(all(t => t.cover), bar.cover, few), `it covers ${said(t => t.cover)} of what the tree does`],
     [held(all(t => t.least), [bar.least, 9], few), `from one side it covers ${said(t => t.least)}`],
     [!s.far || held(all(t => t.above), bar.above, few), `from above it covers ${said(t => t.above)}`],

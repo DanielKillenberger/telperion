@@ -30,7 +30,7 @@ Measured in the browser on 26 Dec 2026 by the builder of `a-tree-far-away-costs-
 - **R1:** Every shipped species with a cut outline, and three from the library, is measured at each step in three.js and in our own renderer: cover from eight sides and from above. The table names every miss over 5 %.
 - **R2:** The cause is shown by a run before anything is changed.
 - **R3:** Those trees cover within 5 % of the full tree at every step, and the README's named exceptions for the maple go.
-- **R4:** The steps of species without a cut outline are byte-identical. Triangles and frame time of the maple's steps rise by at most 5 %.
+- **R4:** The steps of species without a cut outline are byte-identical. Triangles and frame time of the maple's steps rise by at most 5 %; where a fuller crown takes longer than that, the time must follow the pixels it covers (host, 27 Dec 2026: the old one was faster only by leaving 7 to 16 % out). Measured that day on the RTX 3080, WebGL, least of eight rounds: 0.8 m 4.15 to 4.28 ms (+3.0 %, covered pixels +2.2 %), 0.4 m 2.50 to 2.50 (pixels +1.1 %), 0.2 m 2.23 to 2.23 (pixels +0.9 %). The 5 % holds.
 - **R5:** The core test measures what is drawn, the cut outline, not the plain leaf.
 
 ## Boundaries
@@ -53,6 +53,8 @@ Measured in the browser on 26 Dec 2026 by the builder of `a-tree-far-away-costs-
 - 27 Dec 2026, host: the steps carry the outline only where their leaf mesh spills past it by more than 5 % of its area, one rule for every leaf. That is where cutting and not cutting err alike over the five shipped species with a cut outline and four leaves between them; table in `RESULT.md`.
 - 27 Dec 2026, host: tried and dropped, smaller copies of the outline picture that keep its share of texels. With one sample a pixel they are nearly right, with four a full birch's leaves fall to 33 to 81 %: one picture cannot serve both.
 - 27 Dec 2026, host: a follow-up of its own, not this spec: the full maple's leaves cover 109 to 141 % in three.js at 60 to 8 pixels a metre, on master too. To be tried first: reading the outline at the sample points, as our own renderer is about to (`a-leaf-keeps-its-points-from-ten-metres`), or alpha to coverage.
+- 27 Dec 2026, host: under `WebGPURenderer` a graphics card cuts too much off a maple's distant leaves. Master does so too, and more, so it is a spec of its own and does not hold this one: `a-cut-leaf-keeps-its-size-under-webgpu`. Until then the maple has bars of its own there.
+- 27 Dec 2026, owner: has seen the maple and the oak and agrees to the merge once the checks pass.
 
 ## Open Questions
 
