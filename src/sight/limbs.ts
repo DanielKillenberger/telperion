@@ -29,7 +29,7 @@ export interface Limbs { nodes: Float64Array; next: Int32Array }
 
 /** Calls `each` with the limbs, as `segments` does: the steps a limb grew in
  * are one segment as far as they lie on one straight taper, to a fourteenth of
- * their radius. */
+ * their radius on both sides of every joint. */
 function straight(structure: Structure, each: (from: number, to: number, r0: number, r1: number) => void): void {
   const V = structure.values, steps: number[][] = [], on = new Map<number, number[]>();
   segments(structure, (...step) => {
@@ -45,10 +45,10 @@ function straight(structure: Structure, each: (from: number, to: number, r0: num
     let run = [start];
     for (let more = on.get(start[1]); ; more = on.get(more[1])) {
       const [p, , r0] = run[0];
-      if (more && run.every(([, m, , r]) => {
+      if (more && run.every(([, m, , r], i) => {
         const way = [0, 1, 2].map(a => V[more![1] + a] - V[p + a]), at = way.map((_, a) => V[m + a] - V[p + a]);
         const t = way.reduce((sum, w, a) => sum + w * at[a], 0) / way.reduce((sum, w) => sum + w * w, 0);
-        return t > 0 && t < 1 && Math.max(Math.hypot(...way.map((w, a) => at[a] - t * w)), Math.abs(r0 + t * (more![3] - r0) - r)) < r / 14;
+        return t > 0 && t < 1 && Math.max(Math.hypot(...way.map((w, a) => at[a] - t * w)), ...[r, (run[i + 1] ?? more!)[2]].map(end => Math.abs(r0 + t * (more![3] - r0) - end))) < r / 14;
       })) run.push(more);
       else {
         const [, q, , r1] = run[run.length - 1];

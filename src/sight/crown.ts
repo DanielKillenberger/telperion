@@ -9,9 +9,7 @@ type Structure = NonNullable<TreeOutput["structure"]>;
 /** `side` cells of `cell` metres from `origin`; cell (i, j, k) is at `i +
  * side[0] * (j + side[1] * k)`. A cell's byte is an entry of `density`, the
  * silhouette it holds over its volume, which is what it hides a metre. */
-export interface Grid { cell: number; origin: Float64Array; side: Int32Array; bytes: Uint8Array; density: Float64Array }
-/** The grid, and the same crown in cells twice as large. */
-export interface Crown extends Grid { coarse: Grid }
+export interface Crown { cell: number; origin: Float64Array; side: Int32Array; bytes: Uint8Array; density: Float64Array }
 
 export function crown(structure: Structure, leaves: readonly Pieces[], cells: number): Crown {
   const held = [thinWood(structure), ...leaves];
@@ -25,10 +23,7 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
   const long = Math.max(...hi.map((h, a) => h - lo[a]));
   if (!(long < Infinity)) throw RangeError("sight: the tree's foliage has a point that is not finite");
   // No leaf and no thin wood: an empty grid no line meets.
-  if (!(long >= 0)) {
-    const none = grid(1, new Float64Array(3), new Int32Array(3), new Float64Array(0));
-    return { ...none, coarse: none };
-  }
+  if (!(long >= 0)) return { cell: 1, origin: new Float64Array(3), side: new Int32Array(3), bytes: new Uint8Array(0), density: new Float64Array(256) };
   // As many cells as a cube of `cells` a side holds, over the crown's own box;
   // a pole's cells are held to twice `cells` along it.
   const volume = hi.reduce((v, h, a) => v * (h - lo[a]), 1), cell = Math.max(Math.cbrt(volume), long / 2, 1e-6) / cells;
@@ -37,31 +32,25 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
   for (const { positions: P, areas, radii } of held) for (let i = 0; i < areas.length; i++) {
     if (areas[i]) spread(total, side, (P[3 * i] - lo[0]) / cell, (P[3 * i + 1] - lo[1]) / cell, (P[3 * i + 2] - lo[2]) / cell, radii[i] / cell, areas[i] / cell ** 3);
   }
-  const origin = Float64Array.from(lo);
-  return { ...grid(cell, origin, side, total), coarse: coarser(cell, origin, side, total) };
-}
-
-/** `total` in bytes: the root spends their steps on the thin cells, where they
- * show. */
-function grid(cell: number, origin: Float64Array, side: Int32Array, total: Float64Array): Grid {
+  // The root spends the byte's steps on the thin cells, where they show.
   const peak = total.reduce((a, b) => Math.max(a, b), 0);
   return {
-    cell, origin, side,
+    cell, origin: Float64Array.from(lo), side,
     bytes: Uint8Array.from(total, d => Math.round(255 * Math.sqrt(d / peak))),
     density: Float64Array.from({ length: 256 }, (_, i) => peak * (i / 255) ** 2),
   };
 }
 
-/** The grid with every eight cells as one, which lets through what they do on
- * average: leaves that crowd in one leave the others open, so that is more
- * than their mean density would. */
-function coarser(cell: number, origin: Float64Array, side: Int32Array, total: Float64Array): Grid {
-  const [wide, tall] = side, half = side.map(n => Math.ceil(n / 2)), shut = new Float64Array(half[0] * half[1] * half[2]);
-  total.forEach((d, i) => {
+/** The crown's bytes in cells twice as large. Eight cells as one let through
+ * what they do on average: leaves that crowd in one leave the others open, so
+ * that is more than their mean density would. */
+export function coarser({ cell, side, bytes, density }: Crown): Uint8Array {
+  const [wide, tall] = side, half = side.map(n => (n + 1) >> 1), shut = new Float64Array(half[0] * half[1] * half[2]);
+  bytes.forEach((byte, i) => {
     const x = i % wide, y = Math.floor(i / wide) % tall, z = Math.floor(i / wide / tall);
-    shut[(x >> 1) + half[0] * ((y >> 1) + half[1] * (z >> 1))] -= Math.expm1(-cell * d) / 8;
+    shut[(x >> 1) + half[0] * ((y >> 1) + half[1] * (z >> 1))] -= Math.expm1(-cell * density[byte]) / 8;
   });
-  return grid(2 * cell, origin, half, shut.map(s => -Math.log1p(-s) / cell));
+  return Uint8Array.from(shut, s => Math.round(255 * Math.sqrt(-Math.log1p(-s) / cell / density[255])));
 }
 
 /** Adds `amount` about a point, all in cells: to the one cell of a piece that
@@ -114,7 +103,7 @@ const LEFT = Float64Array.from({ length: 1025 }, (_, i) => i < 1024 ? Math.exp(-
  * is read along `RAYS`, for a gap or a clump on the middle line says little
  * about the rest: each reads every third layer of the coarse cells from a
  * start of its own, so that all read a little less than one line does. */
-export function dim({ cell, origin, side, bytes, density, coarse }: Crown, line: Line, stretched: boolean): void {
+export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8Array, line: Line, stretched: boolean): void {
   let dx = line[3], dy = line[4], dz = line[5];
   const long = Math.sqrt(dx * dx + dy * dy + dz * dz), x = (line[0] - origin[0]) / cell, y = (line[1] - origin[1]) / cell, z = (line[2] - origin[2]) / cell;
   dx /= cell; dy /= cell; dz /= cell;
@@ -140,16 +129,15 @@ export function dim({ cell, origin, side, bytes, density, coarse }: Crown, line:
   const a = (stretched ? Math.sqrt(line[AXES]) : line[6]) / cell, b = stretched ? Math.sqrt(line[AXES + 1]) / cell : a, c = stretched ? Math.sqrt(line[AXES + 2]) / cell : a;
   const ox = dx / a, oy = dy / b, oz = dz / c, flat = Math.sqrt(ox * ox + oz * oz) + 1e-30, level = 1 / flat, whole = level / Math.sqrt(flat * flat + oy * oy);
   const ux = -a * oz * level, uz = c * ox * level, vx = -a * oy * ox * whole, vy = b * flat * flat * whole, vz = -c * oy * oz * whole;
-  const { bytes: B, density: D } = coarse, row = coarse.side[0], rows = coarse.side[1], scale = 128 * step * long;
+  const row = (wide + 1) >> 1, rows = (tall + 1) >> 1, last = (deep + 1) >> 1, half = step / 2, scale = 128 * step * long;
   let open = 0;
   for (let ray = 0; ray < 10; ray += 2) {
     const p = RAYS[ray], q = RAYS[ray + 1], first = from + step * (ray + 1) / 10, ex = dx + p * ux + q * vx, ey = dy + q * vy, ez = dz + p * uz + q * vz;
-    let px = x + ex * first, py = y + ey * first, pz = z + ez * first, sum = 0;
+    let px = (x + ex * first) / 2, py = (y + ey * first) / 2, pz = (z + ez * first) / 2, sum = 0;
     for (let n = 0; n < steps; n++) {
-      // As unsigned, what is below zero is past the end too.
       const i = px | 0, j = py | 0, k = pz | 0;
-      if (i >>> 0 < wide && j >>> 0 < tall && k >>> 0 < deep) sum += D[B[(i >> 1) + row * ((j >> 1) + rows * (k >> 1))]];
-      px += ex * step; py += ey * step; pz += ez * step;
+      if (px >= 0 && py >= 0 && pz >= 0 && i < row && j < rows && k < last) sum += density[coarse[i + row * (j + rows * k)]];
+      px += ex * half; py += ey * half; pz += ez * half;
     }
     open += LEFT[Math.min(1024, sum * scale + 0.5) | 0];
   }

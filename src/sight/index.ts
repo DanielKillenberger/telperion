@@ -15,7 +15,7 @@
  * for the tree at rest, and a tree that is cut or built again needs a new
  * sight object. */
 import type { TreeOutput } from "../browser/core";
-import { crown, dim, type Crown } from "./crown";
+import { coarser, crown, dim, type Crown } from "./crown";
 import { drawnPieces } from "./drawn";
 import { HIDDEN } from "./forest";
 import { AXES, LIGHT, limbs, NODE, shade, type Limbs, type Line } from "./limbs";
@@ -55,8 +55,10 @@ export class Sight implements Seen {
   /** An upright cylinder about all that hides: its axis' x and z, its foot,
    * its top and its radius. */
   readonly bounds: Float64Array;
+  private readonly coarse: Uint8Array;
   constructor(private readonly crown: Crown, private readonly limbs: Limbs) {
     this.bounds = around(crown, limbs);
+    this.coarse = coarser(crown);
   }
 
   visible(eye: Point, target: Point, radius: number): number {
@@ -74,7 +76,7 @@ export class Sight implements Seen {
     if (!Number.isFinite(line[0] + line[1] + line[2] + line[3] * line[3] + line[4] * line[4] + line[5] * line[5])) throw RangeError("sight: eye and target are finite points");
     if (!(line[6] >= 0 && line[6] < Infinity)) throw RangeError("sight: radius is a length in metres");
     line[LIGHT] = 1;
-    dim(this.crown, line, stretched);
+    dim(this.crown, this.coarse, line, stretched);
     // What the crown hides, no limb needs to be looked for.
     if (line[LIGHT] <= HIDDEN) return line[LIGHT];
     if (stretched) shadeStretched(this.limbs, line);
@@ -83,11 +85,13 @@ export class Sight implements Seen {
   }
 }
 
-/** The cylinder about the crown's filled cells and the limbs' ends. */
+/** The cylinder about the crown's filled cells and the limbs' ends. A cell
+ * counts with the seven it is one with in the coarser grid, whose
+ * half diagonal seen from above is the ball's radius. */
 function around({ cell, origin, side, bytes }: Crown, { nodes, next }: Limbs): Float64Array {
   const balls: [number, number, number, number][] = [];
   bytes.forEach((byte, i) => {
-    if (byte) balls.push([origin[0] + (i % side[0] + 0.5) * cell, origin[1] + (Math.floor(i / side[0]) % side[1] + 0.5) * cell, origin[2] + (Math.floor(i / side[0] / side[1]) + 0.5) * cell, cell * Math.sqrt(3) / 2]);
+    if (byte) balls.push([origin[0] + (i % side[0] | 1) * cell, origin[1] + (Math.floor(i / side[0]) % side[1] | 1) * cell, origin[2] + (Math.floor(i / side[0] / side[1]) | 1) * cell, cell * Math.SQRT2]);
   });
   for (let i = 0, k = 0; i < next.length; i++, k += NODE) if (next[i] === i + 1) for (const t of [0, 1]) {
     balls.push([nodes[k + 4] + t * nodes[k + 7], nodes[k + 5] + t * nodes[k + 8], nodes[k + 6] + t * nodes[k + 9], nodes[k + 11] + t * nodes[k + 12]]);
@@ -119,10 +123,10 @@ const ORIGIN: Point = { x: 0, y: 0, z: 0 };
 const UPRIGHT: Rotation = { x: 0, y: 0, z: 0, w: 1 };
 
 /** A tree where a scene places it, answering in the world's space. It holds
- * the instance's transform and shares the model's sight object. */
+ * the instance's transform and shares the model's sight object. `m` goes from
+ * the world to tree space: nine numbers of rotation over scale by rows, the
+ * position, the least scale, and the scale along each of the tree's axes. */
 export class PlacedSight implements SightBlocker {
-  /** World to tree space: nine numbers of rotation over scale by rows, the
-   * position, the least scale, and the scale along each of the tree's axes. */
   private readonly m = new Float64Array(16);
   constructor(private readonly sight: Sight, position?: Point, rotation?: Rotation, scale?: number | Point) {
     this.set(position, rotation, scale);

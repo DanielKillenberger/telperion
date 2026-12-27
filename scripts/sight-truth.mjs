@@ -293,7 +293,7 @@ async function bench(builds, leaf, grow, { lines: many = 600, rays = 192 }) {
 }
 
 /** The kilobytes of a sight object's arrays. */
-const held = sight => Math.round([sight.crown, sight.crown.coarse ?? {}, sight.limbs].flatMap(Object.values).reduce((n, a) => n + (a.byteLength ?? 0), 0) / 1024);
+const held = sight => Math.round([{ coarse: sight.coarse }, sight.crown, sight.limbs].flatMap(Object.values).reduce((n, a) => n + (a.byteLength ?? 0), 0) / 1024);
 
 /** Lays `rows` over the same rows of `family`. */
 function lay(family, rows) {

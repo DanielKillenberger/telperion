@@ -3,8 +3,9 @@ import * as leaf from "../browser/leaf";
 import { TreeEngine, type TreeOutput } from "../browser/core";
 import { presetById } from "../browser/presets";
 import { score, stand, stretched, truth } from "../../scripts/sight-truth.mjs";
-import { createSight, PlacedSight, SightForest, visibleThrough, type Point, type Seen, type Sight, type SightBlocker } from "./index";
+import { createSight, PlacedSight, SightForest, visibleThrough, type Point, type Seen, Sight, type SightBlocker } from "./index";
 import * as entry from "./index";
+import type { Crown } from "./crown";
 import { drawnPieces } from "./drawn";
 import { measureLeaf } from "./silhouette";
 
@@ -220,6 +221,39 @@ describe("placed trees", () => {
     // A bend is not cut off: the line past the straight limb meets the crook.
     expect(whole.visible(at(0.55, 3, -6), at(0.55, 3, 6), 0.05)).toBe(1);
     expect(crooked.visible(at(0.55, 3, -6), at(0.55, 3, 6), 0.05)).toBeLessThan(0.5);
+  });
+  /** A tree of wood alone: nodes of a parent, a place and the radii at the
+   * piece's start and end. */
+  const wood = (nodes: [number, number, number, number, number][], cells?: number): Sight => createSight({
+    foliage: { ...birch.foliage!, leaves: new Uint32Array(0) },
+    structure: {
+      ...birch.structure!,
+      values: Float64Array.from(nodes.flatMap(([, x, y, start, end]) => [x, y, 0, end, start, 0])),
+      topology: Uint32Array.from(nodes.flatMap(([parent]) => [parent < 0 ? 0xffffffff : parent, 0, 0])),
+    },
+  }, cells);
+  it("add no wood where a limb goes on thinner past a fork", () => {
+    // 0.3 to 0.2 m over the first metre, on at 0.1 m beside a branch: the far
+    // ends lie on one taper, the wood between does not.
+    const fork = wood([[-1, 0, 0, 0.3, 0.3], [0, 0, 1, 0.3, 0.2], [1, 0, 2, 0.1, 0.1], [1, 0.9, 1.1, 0.09, 0.06]]);
+    expect(fork.visible(at(0.14, 1.35, -3), at(0.14, 1.35, 3), 0.001)).toBe(1);
+  });
+  it("are met wherever a wide ball reads their coarser cells", () => {
+    // Lines just over a thin stem's top, where half a coarser cell is empty.
+    const stem = wood([[-1, 0, 0, 0.02, 0.02], [0, 0, 0.25, 0.02, 0.02]], 9), placed = new PlacedSight(stem, undefined, undefined, at(0.1, 1, 1)), alone = new SightForest([placed]);
+    let hidden = 0;
+    for (let y = 0.24; y < 0.3; y += 0.002) for (let radius = 0.001; radius < 0.03; radius += 0.0005) {
+      const eye = at(-3, y, 0), target = at(0.02, y, 0), seen = placed.visible(eye, target, radius);
+      expect(alone.visible(eye, target, radius)).toBe(seen);
+      if (seen < 1) hidden++;
+    }
+    expect(hidden).toBeGreaterThan(100);
+  });
+  it("hide nothing beside their grid from a wide ball", () => {
+    // Six cells a side, all dark. Of the five rays two pass the grid, one of them by less than a cell.
+    const dark: Crown = { cell: 1, origin: new Float64Array(3), side: Int32Array.of(6, 6, 6), bytes: new Uint8Array(216).fill(255), density: Float64Array.from({ length: 256 }, (_, i) => 9 * (i / 255) ** 2) };
+    const bare = new Sight(dark, { nodes: new Float64Array(0), next: new Int32Array(0) });
+    expect(bare.visible(at(0.5, 3, -1000), at(0.5, 3, 7), 3.2)).toBeCloseTo(0.4, 6);
   });
   // The mean of five birches, the preset's own seed first: one tree on a few
   // lines misses these bars by chance. Measured on 27 Dec 2026: 0.056 at half

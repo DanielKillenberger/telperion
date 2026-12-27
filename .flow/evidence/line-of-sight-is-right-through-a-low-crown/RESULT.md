@@ -25,42 +25,71 @@ So the cells were not too coarse. The crown was read along the middle line only,
 
 | Tree | 0.3 m | 0.4 m | 0.6 m | 1 m |
 |---|---|---|---|---|
-| Silver birch × 0.5 | 89.0 / 0.101 → 92.8 / 0.064 | 87.3 / 0.113 → 90.7 / 0.063 | 83.2 / 0.134 → 89.5 / 0.067 | 80.0 / 0.167 → 92.3 / 0.074 |
-| Oregon white oak × 0.5 | 90.7 / 0.074 → 94.2 / 0.050 | 88.0 / 0.085 → 94.3 / 0.047 | 89.8 / 0.109 → 94.8 / 0.059 | 88.5 / 0.143 → 94.5 / 0.069 |
+| Silver birch × 0.5 | 89.0 / 0.101 → 92.8 / 0.064 | 87.3 / 0.113 → 90.7 / 0.063 | 83.2 / 0.134 → 89.7 / 0.067 | 80.0 / 0.167 → 92.3 / 0.074 |
+| Oregon white oak × 0.5 | 90.7 / 0.074 → 94.3 / 0.050 | 88.0 / 0.085 → 94.5 / 0.047 | 89.8 / 0.109 → 94.8 / 0.058 | 88.5 / 0.143 → 94.3 / 0.068 |
 
 Now, for a ball of 0.3 to 1 m: Norway spruce × 0.5 99.0 to 99.5 % / 0.037 to 0.049, hawthorn 99.8 to 100 % / 0.055 to 0.062, rosemary 100 % / 0.036 to 0.061.
 
 **Not reached:** the halved birch stays under 93 %. 64 lines through the same grid give it 93 %, so that is about where a grid of this size ends; `docs/sight.md` says so. A target of 0 m is one line and is answered as before: 84 to 99 %.
 
+How far the answer itself moved between the builds, on average, for balls of 0.3 to 1 m: halved birch 0.093 to 0.180, halved oak 0.085 to 0.163, halved spruce 0.052 to 0.093, hawthorn 0.059 to 0.078; on single lines up to 0.82. A 0.4 m ball at full size: birch and beech 0.002, spruce 0.000, date palm 0.003, oak 0.042.
+
 Trees never tuned on, seeds 11 to 15, halved, the mean of five, before → now:
 
 | | 0.3 m | 0.4 m | 0.6 m | 1 m |
 |---|---|---|---|---|
-| Birch | 91.0 / 0.082 → 93.3 / 0.052 | 89.4 / 0.090 → 93.5 / 0.052 | 88.8 / 0.106 → 94.7 / 0.056 | 87.8 / 0.128 → 94.6 / 0.059 |
+| Birch | 91.0 / 0.082 → 93.3 / 0.052 | 89.4 / 0.090 → 93.6 / 0.052 | 88.8 / 0.106 → 94.8 / 0.056 | 87.8 / 0.128 → 94.8 / 0.059 |
 | Oak | 91.8 / 0.086 → 93.4 / 0.058 | 88.5 / 0.099 → 91.7 / 0.060 | 91.0 / 0.117 → 95.0 / 0.064 | 91.4 / 0.144 → 95.6 / 0.070 |
 
-The same seeds at full size are equal or better, but for 0.1 points on the oak at 0.3 m. Bare trees (display phase 0.97), halved, 0.6 m: birch 84.2 → 91.2 %, oak 88.8 → 93.2 %, willow 89.5 → 92.2 %, beech 74.2 → 83.5 %.
+The same seeds at full size are equal or better, but for 0.1 points on the oak at 0.3 m. Bare trees (display phase 0.97), halved, 0.6 m: birch 84.2 → 91.2 %, oak 88.8 → 93.3 %, willow 89.5 → 92.2 %, beech 74.2 → 83.3 %.
 
 ## R3: lines that were right
 
-117 figures over ten trees, scored on the same kept lines and rays: every one within a point and 0.005 of before or better. Mean error 0.0681 → 0.0539.
+117 figures over ten trees, scored on the same trees, lines and rays: every one within a point and 0.005 of before or better. Mean error 0.0681 → 0.0539. The 84 of the guide's uneven table, before → now, by the height of a tree of width 1:
+
+| Tree, ball | 0.8 | 1.25 | 1 | 0.7 | 0.5 | 1.4 | 2 |
+|---|---|---|---|---|---|---|---|
+| Birch, 0 m | 90.8 / 0.113 → 90.7 / 0.114 | 91.5 / 0.099 → 91.5 / 0.099 | 93.0 / 0.096 → 92.8 / 0.097 | 91.8 / 0.110 → 91.5 / 0.113 | 84.3 / 0.203 → 84.3 / 0.203 | 92.8 / 0.099 → 92.8 / 0.099 | 92.3 / 0.100 → 92.3 / 0.100 |
+| Birch, 0.3 m | 96.3 / 0.044 → 96.3 / 0.045 | 96.2 / 0.037 → 96.2 / 0.037 | 96.2 / 0.038 → 96.2 / 0.038 | 96.0 / 0.051 → 96.0 / 0.051 | 90.0 / 0.090 → 91.3 / 0.066 | 98.5 / 0.036 → 98.3 / 0.037 | 97.8 / 0.032 → 98.0 / 0.033 |
+| Birch, 0.6 m | 95.5 / 0.056 → 95.0 / 0.040 | 96.5 / 0.045 → 96.5 / 0.032 | 95.7 / 0.052 → 96.5 / 0.039 | 93.8 / 0.066 → 95.2 / 0.044 | 85.7 / 0.116 → 93.3 / 0.061 | 97.3 / 0.045 → 96.7 / 0.035 | 97.3 / 0.038 → 96.8 / 0.034 |
+| Birch, 1 m | 93.7 / 0.073 → 95.8 / 0.043 | 96.3 / 0.055 → 97.2 / 0.036 | 94.5 / 0.064 → 96.7 / 0.039 | 91.3 / 0.089 → 94.2 / 0.052 | 81.8 / 0.146 → 92.3 / 0.070 | 95.7 / 0.054 → 96.7 / 0.036 | 96.7 / 0.052 → 97.3 / 0.037 |
+| Oak, 0 m | 94.8 / 0.069 → 94.8 / 0.069 | 94.2 / 0.072 → 94.2 / 0.072 | 93.8 / 0.072 → 93.8 / 0.072 | 93.8 / 0.077 → 93.7 / 0.079 | 92.7 / 0.093 → 92.7 / 0.093 | 96.2 / 0.058 → 95.8 / 0.061 | 96.2 / 0.053 → 96.2 / 0.053 |
+| Oak, 0.3 m | 95.5 / 0.042 → 97.5 / 0.036 | 97.0 / 0.037 → 96.5 / 0.037 | 96.3 / 0.037 → 96.3 / 0.037 | 97.3 / 0.044 → 98.0 / 0.032 | 92.8 / 0.067 → 95.8 / 0.045 | 97.7 / 0.033 → 97.0 / 0.034 | 97.0 / 0.032 → 96.8 / 0.033 |
+| Oak, 0.6 m | 94.2 / 0.057 → 96.5 / 0.037 | 95.2 / 0.051 → 95.0 / 0.037 | 93.5 / 0.049 → 94.3 / 0.034 | 93.2 / 0.063 → 94.5 / 0.038 | 87.0 / 0.098 → 93.7 / 0.054 | 94.8 / 0.047 → 95.7 / 0.036 | 95.2 / 0.043 → 96.5 / 0.032 |
+| Oak, 1 m | 94.5 / 0.074 → 96.7 / 0.038 | 95.3 / 0.066 → 96.8 / 0.037 | 94.3 / 0.062 → 97.3 / 0.036 | 93.2 / 0.082 → 96.7 / 0.043 | 86.8 / 0.130 → 92.5 / 0.062 | 95.3 / 0.062 → 96.8 / 0.038 | 95.3 / 0.055 → 96.5 / 0.037 |
+| Spruce, 0 m | 94.7 / 0.070 → 94.7 / 0.070 | 94.5 / 0.075 → 94.5 / 0.075 | 95.5 / 0.064 → 95.5 / 0.064 | 95.5 / 0.065 → 95.5 / 0.065 | 94.0 / 0.090 → 94.0 / 0.090 | 92.7 / 0.094 → 92.7 / 0.095 | 91.3 / 0.137 → 91.3 / 0.137 |
+| Spruce, 0.3 m | 99.0 / 0.028 → 99.0 / 0.028 | 99.3 / 0.031 → 99.3 / 0.031 | 99.3 / 0.025 → 99.3 / 0.025 | 99.0 / 0.031 → 98.8 / 0.031 | 98.5 / 0.037 → 99.2 / 0.037 | 98.8 / 0.035 → 98.7 / 0.035 | 96.8 / 0.045 → 96.8 / 0.045 |
+| Spruce, 0.6 m | 99.3 / 0.036 → 99.5 / 0.035 | 99.3 / 0.042 → 99.5 / 0.033 | 99.5 / 0.033 → 99.5 / 0.031 | 98.8 / 0.041 → 99.8 / 0.035 | 98.5 / 0.052 → 99.2 / 0.041 | 98.8 / 0.047 → 99.2 / 0.041 | 95.5 / 0.058 → 95.3 / 0.052 |
+| Spruce, 1 m | 99.2 / 0.048 → 99.2 / 0.033 | 99.2 / 0.056 → 99.5 / 0.040 | 99.2 / 0.046 → 99.3 / 0.035 | 99.0 / 0.053 → 99.2 / 0.037 | 98.0 / 0.065 → 99.8 / 0.041 | 98.5 / 0.066 → 99.3 / 0.043 | 93.3 / 0.076 → 97.2 / 0.055 |
+
+The table that `docs/sight.md` held was measured on 26 Dec before #392 changed how every tree grows, so its cells are other trees. The 0 m rows show it: this change leaves them alone, yet they differ from the old page by up to 2 points.
 
 ## R4: cost
 
-The two builds asked in turn, 40 rounds, load average about 5 from other work, so the ratios hold and the times are upper figures. The old build was timed first and last (it comes out 1 to 5 % apart from itself); the change is against the mean of both.
+Each build alone in a process of its own, 13 processes a build in turn, after the desk's other builds had ended (the machine was 99 % idle when the first run began and 90 % after the last). Three such runs agree to 2 points on one tree and to 6 in a forest; the last:
 
 | One tree | 0 m | 0.4 m | 1 m |
 |---|---|---|---|
-| Birch | +3 % | −13 % | −24 % |
-| Birch × 0.5 | +3 % | −8 % | −39 % |
-| Oak | +3 % | +4 % | −13 % |
-| Oak × 0.5 | +4 % | +9 % (0.46 → 0.50 us) | −16 % |
-| Spruce | −12 % | −38 % | −41 % |
-| Spruce × 0.5 | −8 % | −38 % | −66 % |
+| Birch | 0 % | −17 % | −24 % |
+| Birch × 0.5 | +2 % | −8 % | −40 % |
+| Oak | −1 % | +2 % | −14 % |
+| Oak × 0.5 | +4 % | +9 % (0.48 → 0.53 us) | −17 % |
+| Spruce | −13 % | −39 % | −42 % |
+| Spruce × 0.5 | −12 % | −40 % | −67 % |
 
-- 3,788 trees: spruces −1 % at 0 m and 0 % at 0.6 m, birches +2 % and +3 %. `npm run bench:sight`, twice: −2 to 0 % at 0 m and +3 to +4 % at 0.6 m in the forest, −14 to +2 % on one tree.
-- Memory of a model: +1 % (spruce) to +13 % (rosemary), at most 35 KB; the date palm falls from 1,651 to 544 KB.
-- `dist/sight.js`: 23,969 bytes.
+- 3,788 trees: spruces −7 % at 0 m and −4 % at 0.6 m, birches +5 % and +4 %.
+- `npm run bench:sight` three times: in the forest −4 to +4 % at 0 m and −4 to +8 % at 0.6 m, on one tree −13 to 0 %.
+- Memory of a model: 0 % (spruce) to +13 % (rosemary), at most 33 KB; the date palm falls from 1,651 to 542 KB. The coarser grid is an eighth of the cells and has no table of its own, so a very small crown grows no more than that: 260 bytes on 3,245 for a pole of 3 × 129 × 3 cells.
+- `dist/sight.js`: 23,877 bytes, 13 % over master's 21,108.
+
+One query with a 0.4 m ball, median, and what a model holds:
+
+| Birch | Oak | Spruce | Scots pine | Cherry | Beech | Willow | Date palm |
+|---|---|---|---|---|---|---|---|
+| 0.23 us | 0.24 us | 0.25 us | 0.30 us | 0.26 us | 0.25 us | 0.25 us | 0.57 us |
+| 302 KB | 303 KB | 301 KB | 315 KB | 304 KB | 307 KB | 305 KB | 542 KB |
+
+Agreement and error of those eight: 96.7 % / 0.043, 95.7 / 0.036, 99.5 / 0.027, 96.2 / 0.041, 95.3 / 0.031, 98.2 / 0.029, 98.3 / 0.026, 98.2 / 0.013.
 
 ## R5: true rays
 

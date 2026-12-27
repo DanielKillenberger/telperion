@@ -88,12 +88,12 @@ Measured in Node on a desktop that was also running other builds, 64 cells, a 0.
 | One query, one tree | 0.2 to 0.35 us by species, 0.6 us for a date palm; 0.04 us when the line misses the tree |
 | The same with a tree scaled unevenly | about 5 % more |
 | The same with a small tree or a target of 1 m | 0.3 to 0.8 us |
-| One question among 4,000 spruces, a line of 30 to 200 m | 1.5 to 2.2 us with 8 m from tree to tree, 2.1 to 2.6 us with 5 m |
+| One question among 4,000 spruces, a line of 30 to 200 m | 1.5 to 2.4 us with 8 m from tree to tree, 2.1 to 2.8 us with 5 m |
 | 32 lines of 100 or 200 m in one tick, the same trees | 0.2 ms; 0.3 to 0.4 ms at the 99th percentile |
 | What one viewer sees within 60 m, 709 cells of 4 m | 1.0 ms, about 1.5 us a cell |
 | Making a sight object | 60 to 180 ms, once a model, about 300 KB; 0.35 s and 550 KB for a date palm |
 | A placed tree in a `SightForest` | about 450 bytes |
-| Making a `SightForest` | 2.6 ms for 4,000 trees, 7 ms for 10,000 |
+| Making a `SightForest` | 3 to 4 ms for 4,000 trees, 7 ms for 10,000 |
 
 What counts is how many trees stand near the line, not how many there are, and past about five it hardly grows: the forest stops once the target is as good as hidden.
 
@@ -113,7 +113,7 @@ stand.each(guard, player, 0.4, tree => {
 
 For a 0.4 m target the answer and the truth agree on "at least half in view" for 95 to 99 % of lines, and the share in view is off by 0.01 to 0.05 on average. That holds for grown trees at their own size; [small ones](#small-trees-and-shrubs) are harder.
 
-The leaves are a grid, 64 cells along the crown's longest side. A narrow target is looked at along one line through it. One wider than about six cells where its cone leaves the crown is looked at along five rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
+The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about six cells where its cone leaves the crown is looked at along five rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
 
 ### Small trees and shrubs
 
@@ -121,17 +121,17 @@ Lines at eye height through a tree whose crown stands there:
 
 | Tree | 0 m | 0.3 m | 0.4 m | 0.6 m | 1 m |
 |---|---|---|---|---|---|
-| Silver birch, half size | **84.3 % / 0.203** | **92.8 % / 0.064** | **90.7 % / 0.063** | **89.5 % / 0.067** | **92.3 % / 0.074** |
-| Oregon white oak, half size | **92.7 % / 0.093** | 94.2 % / 0.050 | 94.3 % / 0.047 | 94.8 % / 0.059 | 94.5 % / 0.069 |
+| Silver birch, half size | **84.3 % / 0.203** | **92.8 % / 0.064** | **90.7 % / 0.063** | **89.7 % / 0.067** | **92.3 % / 0.074** |
+| Oregon white oak, half size | **92.7 % / 0.093** | 94.3 % / 0.050 | 94.5 % / 0.047 | 94.8 % / 0.058 | 94.3 % / 0.068 |
 | Norway spruce, half size | **94 % / 0.090** | 99 % / 0.037 | 99 % / 0.041 | 99.5 % / 0.042 | 99 % / 0.049 |
-| Hawthorn | **87.7 % / 0.147** | 100 % / 0.055 | 100 % / 0.056 | 99.8 % / 0.055 | 99.8 % / 0.062 |
+| Hawthorn | **87.7 % / 0.147** | 100 % / 0.056 | 100 % / 0.056 | 99.8 % / 0.055 | 99.8 % / 0.062 |
 | Rosemary, 1.1 m | 99.3 % / 0.011 | 100 % / 0.036 | 100 % / 0.048 | 100 % / 0.061 | 100 % / 0.059 |
 
 (How often answer and truth agree on "at least half in view", and the mean error of the share. Bold is under 93 % or over 0.08. 600 lines a figure, 192 true rays a line, one for a target of 0 m; 27 Dec 2026. The rosemary is lower than the eye, so it is looked at from above.)
 
 - **The half-size birch stays the hardest,** with 90 to 93 % for a ball. Its crown is open and its leaves hang in clumps smaller than a cell, and a grid does not know where in a cell they are: 64 rays through the same cells came to 93 % with a ball of 0.6 m, and cells half as wide to no more. Five other birches at half size came to 93 to 95 %.
-- **Bare trees in winter are harder** when small: 91 to 93 % for a half-size birch, oak or willow and a ball of 0.6 m, 84 % for a beech.
-- **Behind a small tree expect the share itself to be off** by about 0.06, against 0.03 to 0.04 behind a grown one.
+- **Bare trees in winter are harder** when small: 91 to 93 % for a half-size birch, oak or willow and a ball of 0.6 m, 83 % for a beech.
+- **Behind a small tree expect the share itself to be off** by 0.04 to 0.07, against 0.03 to 0.04 behind a grown one.
 
 ### Trees scaled unevenly
 
@@ -143,12 +143,12 @@ The figures are how often answer and truth agree on "at least half in view", and
 |---|---|---|---|---|---|---|---|---|
 | Silver birch | 0 m | **90.7 % / 0.114** | **91.5 % / 0.099** | **92.8 % / 0.097** | **91.5 % / 0.113** | **84.3 % / 0.203** | **92.8 % / 0.099** | **92.3 % / 0.100** |
 | Silver birch | 0.3 m | 96.3 % / 0.045 | 96.2 % / 0.037 | 96.2 % / 0.038 | 96 % / 0.051 | **91.3 % / 0.066** (89.8 % / 0.091) | 98.3 % / 0.037 | 98 % / 0.033 |
-| Silver birch | 0.6 m | 95 % / 0.041 | 96.7 % / 0.032 | 96.3 % / 0.039 | 94.8 % / 0.045 | 93.3 % / 0.061 | 96.7 % / 0.035 | 96.8 % / 0.034 |
-| Silver birch | 1 m | 95.7 % / 0.044 | 97.2 % / 0.036 | 96.7 % / 0.039 | 93.7 % / 0.052 | **92 % / 0.070** (91 % / 0.067) | 96.7 % / 0.036 | 97.3 % / 0.037 |
+| Silver birch | 0.6 m | 95 % / 0.040 | 96.5 % / 0.032 | 96.5 % / 0.039 | 95.2 % / 0.044 | 93.3 % / 0.061 | 96.7 % / 0.035 | 96.8 % / 0.034 |
+| Silver birch | 1 m | 95.8 % / 0.043 | 97.2 % / 0.036 | 96.7 % / 0.039 | 94.2 % / 0.052 | **92.3 % / 0.070** (91.2 % / 0.067) | 96.7 % / 0.036 | 97.3 % / 0.037 |
 | Oregon white oak | 0 m | 94.8 % / 0.069 | 94.2 % / 0.072 | 93.8 % / 0.072 | 93.7 % / 0.079 | **92.7 % / 0.093** | 95.8 % / 0.061 | 96.2 % / 0.053 |
 | Oregon white oak | 0.3 m | 97.5 % / 0.036 | 96.5 % / 0.037 | 96.3 % / 0.037 | 98 % / 0.032 | 95.8 % / 0.045 | 97 % / 0.034 | 96.8 % / 0.033 |
-| Oregon white oak | 0.6 m | 96.5 % / 0.037 | 95.2 % / 0.037 | 94.3 % / 0.034 | 94.7 % / 0.038 | 93.2 % / 0.055 | 95.7 % / 0.036 | 96.5 % / 0.032 |
-| Oregon white oak | 1 m | 96.8 % / 0.038 | 96.8 % / 0.037 | 97.3 % / 0.036 | 96.7 % / 0.043 | **92.3 % / 0.062** (95.2 % / 0.062) | 96.8 % / 0.038 | 96.8 % / 0.037 |
+| Oregon white oak | 0.6 m | 96.5 % / 0.037 | 95 % / 0.037 | 94.3 % / 0.034 | 94.5 % / 0.038 | 93.7 % / 0.054 | 95.7 % / 0.036 | 96.5 % / 0.032 |
+| Oregon white oak | 1 m | 96.7 % / 0.038 | 96.8 % / 0.037 | 97.3 % / 0.036 | 96.7 % / 0.043 | **92.5 % / 0.062** (95.2 % / 0.061) | 96.8 % / 0.038 | 96.5 % / 0.037 |
 | Norway spruce | 0 m | 94.7 % / 0.070 | 94.5 % / 0.075 | 95.5 % / 0.064 | 95.5 % / 0.065 | **94 % / 0.090** | **92.7 % / 0.095** | **91.3 % / 0.137** |
 | Norway spruce | 0.3 m | 99 % / 0.028 | 99.3 % / 0.031 | 99.3 % / 0.025 | 98.8 % / 0.031 | 99.2 % / 0.037 | 98.7 % / 0.035 | 96.8 % / 0.045 |
 | Norway spruce | 0.6 m | 99.5 % / 0.035 | 99.5 % / 0.033 | 99.5 % / 0.031 | 99.8 % / 0.035 | 99.2 % / 0.041 | 99.2 % / 0.041 | 95.3 % / 0.052 |
