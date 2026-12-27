@@ -117,7 +117,7 @@ fn every_preset_is_the_family_it_was() {
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
         // The bark's plateStretch and barkFibre, and the pine's and the willow's bark, join it (#437, #453).
-        13_152_834_169_825_431_211,
+        2_662_017_130_855_683_349,
         digest(&text),
     )]);
 }
@@ -227,7 +227,7 @@ fn every_walk_is_the_walk_it_was() {
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
         // The bark's plateStretch and barkFibre, and the pine's and the willow's bark, join it (#437, #453).
-        17_610_929_726_098_720_891,
+        10_403_489_251_506_288_388,
         digest(&text),
     )]);
 }
@@ -301,7 +301,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
         // The bark's plateStretch and barkFibre, and the pine's and the willow's bark, join it (#437, #453).
-        9_703_297_450_250_556_927,
+        11_315_221_582_557_849_313,
         digest(&text),
     )]);
 }
@@ -405,7 +405,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // and the florets a cluster have no highest count.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        4_561_963_565_135_385_481,
+        1_670_915_596_654_957_682,
         digest(&text),
     )]);
 }

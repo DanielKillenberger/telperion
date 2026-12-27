@@ -17,22 +17,21 @@ use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured at seed=7, age=15, since the trunk lost
-    // its hidden rules and shed wood leaves the list in the year it falls,
-    // which changes nothing that lives. The palm had no such rule and sheds no
-    // wood, so its own is older.
-    (Preset::Ordinary, 18_052_133_376_627_946_753),
-    (Preset::OregonWhiteOak, 12_353_496_169_202_475_522),
-    (Preset::NorwaySpruce, 6_134_293_024_148_357_720),
-    (Preset::ScotsPine, 9_768_284_840_329_708_561),
-    (Preset::JapaneseMaple, 9_321_477_110_442_109_357),
-    (Preset::EuropeanBeech, 11_194_646_919_091_106_914),
-    (Preset::SilverBirch, 6_736_339_246_159_966_273),
-    (Preset::WeepingWillow, 6_119_673_401_128_897_365),
-    (Preset::DatePalm, 1_401_338_602_914_607_500),
-    (Preset::YoshinoCherry, 7_169_977_421_437_351_120),
-    (Preset::Telperion, 2_846_982_088_587_821_154),
-    (Preset::Laurelin, 10_015_604_954_855_381_611),
+    // Exact FNV-1a digests measured at seed=7, age=15, since limbs hang by
+    // their load, every tree starts as a seedling, neighbours clear its trunk
+    // and the species were set anew for that.
+    (Preset::Ordinary, 558_185_495_299_180_013),
+    (Preset::OregonWhiteOak, 13_435_690_006_088_113_472),
+    (Preset::NorwaySpruce, 5_218_209_305_530_118_959),
+    (Preset::ScotsPine, 15_842_632_032_424_007_598),
+    (Preset::JapaneseMaple, 2_221_891_910_099_364_452),
+    (Preset::EuropeanBeech, 12_838_637_045_685_614_475),
+    (Preset::SilverBirch, 5_934_758_446_553_934_894),
+    (Preset::WeepingWillow, 12_335_860_877_082_310_190),
+    (Preset::DatePalm, 17_002_488_675_051_064_543),
+    (Preset::YoshinoCherry, 11_469_161_492_494_058_095),
+    (Preset::Telperion, 439_596_361_848_428_580),
+    (Preset::Laurelin, 11_898_622_768_892_822_665),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {

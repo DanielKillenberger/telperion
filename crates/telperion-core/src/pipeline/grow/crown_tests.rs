@@ -135,7 +135,7 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
         let mut t = traits(preset);
         let expected = match preset {
             Preset::EuropeanBeech => 0.88,
-            Preset::SilverBirch => 0.69,
+            Preset::SilverBirch => 0.4,
             Preset::Telperion => 0.72,
             Preset::NorwaySpruce => 0.0845,
             _ => 0.,
@@ -151,9 +151,8 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
     }));
 }
 
-// Structural pins since the trunk lost its hidden rules and shed wood leaves the
-// list in the year it falls, which changes nothing that lives. The palm had no
-// such rule and sheds no wood, so its own is older.
+// Structural pins since limbs hang by their load, every tree starts as a
+// seedling, neighbours clear its trunk and the species were set anew for that.
 const PINS: [(Preset, u32, u64); 7] = [
     (Preset::Ordinary, 80, 0x1582_7fb4_d204_b085),
     (Preset::NorwaySpruce, 80, 0x21d3_be46_7175_009d),
@@ -287,10 +286,11 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
         let mut t = traits(preset);
         let expected = match preset {
             Preset::YoshinoCherry => (6.5, 0.53),
-            Preset::EuropeanBeech => (10.3, 0.),
+            Preset::EuropeanBeech => (8., 0.9),
+            Preset::SilverBirch => (18., 0.),
             Preset::JapaneseMaple => (5.7, 0.),
             Preset::NorwaySpruce => (16., 0.),
-            Preset::ScotsPine => (0., 0.36),
+            Preset::ScotsPine => (14., 0.36),
             _ => (0., 0.),
         };
         assert_eq!(
@@ -321,7 +321,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
     }));
 }
 
-// Structural pins since the same two changes as `PINS`.
+// Structural pins since the same changes as `PINS`.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
     (Preset::ScotsPine, 60, 0x0d52_d35e_f0a3_4be4),
     (Preset::JapaneseMaple, 40, 0xc2f1_b382_d479_d1ab),

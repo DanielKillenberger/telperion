@@ -95,26 +95,27 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // alone, when their leaves were centred on the length their species sets.
     // All ten moved when a shoot came to follow the exact course of its pull,
     // and all but the palm when leaves came to be renewed by share and again
-    // when the trunk lost its hidden rules.
+    // when the trunk lost its hidden rules. All ten moved when limbs came to hang
+    // by their load and neighbours to clear the trunk.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x40044e6b276924cf),
-        (Preset::OregonWhiteOak, 0xb29290753435d59f),
+        (Preset::Ordinary, 0xf2eacfbf257644c2),
+        (Preset::OregonWhiteOak, 0xedb553967b124ffd),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x9d00c723c61143f0),
+        (Preset::NorwaySpruce, 0x4f5cbf77d882fc06),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
         // The pine's and the willow's own bark moves them once more: its furrows are cut
         // into the wood (#437).
-        (Preset::ScotsPine, 0x2b43e78b6909c3b3),
-        (Preset::JapaneseMaple, 0x86c19a6969a30446),
-        (Preset::EuropeanBeech, 0xb27ffd9936148be6),
-        (Preset::SilverBirch, 0x7eba78b348adca3d),
-        (Preset::WeepingWillow, 0xa162a1547a0e734b),
+        (Preset::ScotsPine, 0xdf61d5ff4d8046ef),
+        (Preset::JapaneseMaple, 0x661cf5993335c2aa),
+        (Preset::EuropeanBeech, 0x98da92a05cfc8b0a),
+        (Preset::SilverBirch, 0x47e850cb4ddbfbcf),
+        (Preset::WeepingWillow, 0xdb024a34e9899e56),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0xefdb436199236774),
+        (Preset::DatePalm, 0x0b1ed433c4e59500),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x897ae87eb54dbb3e),
+        (Preset::YoshinoCherry, 0x91db28f156a69f2b),
     ];
     crate::pins::hold(expected.map(|(preset, was)| {
         let mut f = preset.parameters();
