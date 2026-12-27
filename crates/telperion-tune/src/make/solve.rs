@@ -54,7 +54,7 @@ const ROUNDS: f64 = 6.0;
 /// The farthest one round moves a row, as a share of its range.
 const LEASH: f64 = 0.3;
 /// What moving away from the start costs, a row's whole range squared.
-const HOME: f64 = 0.15;
+const HOME: f64 = 1.0;
 /// How far a row moved by hand gives way beside one that was not.
 const HELD: f64 = 0.25;
 

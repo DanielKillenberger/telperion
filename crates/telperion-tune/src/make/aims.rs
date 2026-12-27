@@ -76,7 +76,8 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
         "limb_low_deg" => at("limb_angle_deg.low"),
         "limb_middle_deg" => at("limb_angle_deg.middle"),
         "limb_high_deg" => at("limb_angle_deg.high"),
-        "leaf_cover" => Some(at("leaf_area_m2")? / at("crown_width_m")?.powi(2).max(1e-6)),
+        "leaf_cover" => Some(at("foliage_area_m2")? / at("crown_width_m")?.powi(2).max(1e-6)),
+        "sky" => at("crown_sky_share"),
         "branches" => at("branch_count").map(|n| n.max(1.0).ln()),
         "clear_share" => Some(at("clear_trunk_m")? / at("height_m")?),
         other => at(other),
@@ -84,29 +85,30 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
 }
 
 /// What a tree keeps of the one it starts from where nothing says otherwise:
-/// each with the width it may drift by.
-const KEPT: [(&str, f64); 6] = [
-    ("leaf_cover", 0.0),
-    ("branches", 0.8),
-    ("crown_open_share", 0.1),
-    ("leaf_hang_deg", 15.0),
-    ("fork_at", 0.2),
-    ("stems", 0.0),
+/// each with the width it may drift by and how
+/// much it counts. A crown thinned to reach a size is no crown of its kind.
+const START: &str = "the start";
+const KEPT: [(&str, f64, f64); 6] = [
+    ("sky", 0.06, 1.0),
+    ("leaf_cover", 0.0, 0.3),
+    ("branches", 0.8, 0.15),
+    ("leaf_hang_deg", 15.0, 0.15),
+    ("fork_at", 0.2, 0.15),
+    ("stems", 0.0, 0.15),
 ];
-const KEPT_WEIGHT: f64 = 0.15;
 
 pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
     let told = |name: &str| aims.iter().any(|a| a.name == name);
-    (KEPT.iter().filter(|(name, _)| !told(name)))
-        .filter_map(|(name, width)| {
+    (KEPT.iter().filter(|(name, ..)| !told(name)))
+        .filter_map(|(name, width, weight)| {
             let at = read(metrics, name)?;
             let width = if *width > 0.0 { *width } else { 0.5 * at };
             (width > 0.0).then(|| Aim {
                 name: name.to_string(),
                 low: at - width,
                 high: at + width,
-                weight: KEPT_WEIGHT,
-                from: "the start".into(),
+                weight: *weight,
+                from: START.into(),
             })
         })
         .collect()
@@ -220,7 +222,7 @@ pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
 
 /// What the maker reads off a photograph: the name it is told by, the aim,
 /// how far one reading may be off, and what it means.
-pub const SEEN: [(&str, f64, &str); 12] = [
+pub const SEEN: [(&str, f64, &str); 13] = [
     ("width_at_10", 0.08, "crown width at a tenth of the height, as a share of the tree's height"),
     ("width_at_30", 0.08, "the same at three tenths"),
     ("width_at_50", 0.08, "the same at half the height"),
@@ -230,6 +232,7 @@ pub const SEEN: [(&str, f64, &str); 12] = [
     ("limb_low_deg", 12.0, "how far the lowest limbs stand from upright over most of their length: 0 upright, 90 level, more hangs"),
     ("limb_middle_deg", 12.0, "the same for limbs at mid crown"),
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
+    ("sky", 0.06, "share of the leafy crown's outline where sky or background shows through: 0.05 a solid crown, 0.2 airy, 0.4 thin"),
     ("stems", 0.6, "stems of about equal thickness at the ground"),
     ("fork_at", 0.12, "height the trunk divides into equal stems at, as a share of the height; 1 where one leader runs to the top"),
     ("leaf_hang_deg", 15.0, "how far leaves point below level; negative where they stand up"),
@@ -275,7 +278,7 @@ pub fn round(v: f64) -> f64 {
 /// misses marked with how much.
 pub fn table(aims: &[Aim], metrics: &Flat) -> String {
     let mut out = String::new();
-    for aim in aims.iter().filter(|a| a.weight >= 1.0) {
+    for aim in aims.iter().filter(|a| a.from != START) {
         let is = read(metrics, &aim.name);
         let off = match is {
             None => "  NOT MEASURED".into(),
@@ -301,7 +304,7 @@ pub fn wire(aims: &[Aim]) -> Value {
 
 /// The aims as the record keeps them.
 pub fn record(aims: &[Aim], metrics: &Flat) -> Value {
-    let told: BTreeMap<&str, Value> = (aims.iter().filter(|a| a.weight >= 1.0))
+    let told: BTreeMap<&str, Value> = (aims.iter().filter(|a| a.from != START))
         .map(|a| {
             let is = read(metrics, &a.name);
             let met = is.is_some_and(|v| (a.low..=a.high).contains(&v));

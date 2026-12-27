@@ -11,7 +11,7 @@ use crate::reply::Stop;
 use crate::rows::{self, Change};
 use crate::sheet::Image;
 
-type Colour = [f64; 3];
+pub type Colour = [f64; 3];
 
 /// How much of a photograph's hue, and of its brightness, counts.
 const HUE: f64 = 0.7;
@@ -29,12 +29,35 @@ pub fn linear(v: u8) -> f64 {
     }
 }
 
-/// Bark is anything but sky and clear green; a leaf is clear green.
+/// The light `#rrggbb` stands for.
+pub fn colour(text: &str) -> Option<Colour> {
+    let digits = text.strip_prefix('#').filter(|d| d.len() == 6)?;
+    let bits = u32::from_str_radix(digits, 16).ok()?;
+    let [_, rgb @ ..] = bits.to_be_bytes();
+    Some(rgb.map(linear))
+}
+
+/// `colour` as `#rrggbb`.
+pub fn hex(colour: Colour) -> String {
+    let byte = |v: f64| {
+        let v = match v <= 0.0031308 {
+            true => 12.92 * v,
+            false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
+        };
+        (255.0 * v.clamp(0.0, 1.0)).round() as u8
+    };
+    let [r, g, b] = colour.map(byte);
+    format!("#{r:02x}{g:02x}{b:02x}")
+}
+
+/// Bark is anything but sky and clear green; a leaf is clear green or, where
+/// wax covers it, blue-green, which a sky is not.
 fn counts(part: Part, [r, g, b]: [u8; 3]) -> bool {
     let [r, g, b] = [r, g, b].map(f64::from);
     let green = g > 1.12 * r.max(b) || (g > 1.02 * r && g > 1.45 * b);
+    let waxen = g > 1.15 * r && b < 1.15 * g;
     match part {
-        Part::Leaves => green,
+        Part::Leaves => green || waxen,
         Part::Bark => !green && b < 1.15 * r,
     }
 }

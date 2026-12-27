@@ -563,13 +563,36 @@ pub fn outline(family: &Family, detail: Detail) -> Result<Specimen, String> {
     let nodes: Vec<f32> = tree.nodes.iter().flat_map(node).map(|v| v as f32).collect();
     let stride = leaves.instances.len().div_ceil(SAMPLE).max(1);
     let kept = &leaves.instances;
-    let metrics = measure_leaves(&tree, &nodes, &element, leaves.placed, kept, stride)?;
+    let mut metrics = measure_leaves(&tree, &nodes, &element, leaves.placed, kept, stride)?;
+    if let Some(area) = metrics["leaf_area_m2"]["value"].as_f64() {
+        metrics["foliage_area_m2"] = scalar(area * blades(&element), "measured");
+    }
     Ok(Specimen {
         metrics,
         ground: tree.nodes.first().map_or(0.0, |n| n.position.y),
         leaves: leaves.instances,
         build_ms: o.stages.total_ms,
     })
+}
+
+/// How many times the area of the one blade `leaf_area_m2` counts a placement
+/// draws: a spray holds many needles and a frond many leaflets.
+fn blades(element: &Element) -> f64 {
+    let area = |indices: &[u32]| -> f64 {
+        let at = |i: u32| element.positions[i as usize];
+        let each = indices.as_chunks::<3>().0.iter();
+        each.map(|[a, b, c]| (at(*b) - at(*a)).cross(at(*c) - at(*a)).length())
+            .sum()
+    };
+    let Some(anatomy) = &element.anatomy else {
+        return 1.;
+    };
+    let one = area(&element.indices[anatomy.indices.clone()]);
+    if one > 0. {
+        area(&element.indices) / one
+    } else {
+        1.
+    }
 }
 
 /// The share of the stem's bending its roots carry, and by how much that is less

@@ -10,4 +10,4 @@ limit=()
 if command -v systemd-run >/dev/null; then
   limit=(systemd-run --user --scope --quiet -p "MemoryMax=${TREE_MAKER_MEMORY:-6G}" -p MemorySwapMax=0 --)
 fi
-exec "${limit[@]}" nice -n 10 "$tune" serve --species "$species" --threads "${TREE_MAKER_THREADS:-4}"
+exec "${limit[@]}" nice -n 10 "$tune" serve --species "$species" --threads "${TREE_MAKER_THREADS:-8}"

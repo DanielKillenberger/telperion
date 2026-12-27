@@ -56,9 +56,10 @@ impl Tools for Maker<'_> {
                 json!({"species": species, "why": {"type": "string"}, "seen": seen,
                     "back_to": {"type": "integer", "description": "Step from this look, not the last"},
                     "moves": {"type": "array", "items": {"type": "object",
-                        "required": ["parameter", "by"], "properties": {
+                        "required": ["parameter"], "properties": {
                             "parameter": {"type": "string"},
-                            "by": number("Tenths of its scale, -10 to 10; a colour: tenths lighter")}}}}),
+                            "by": number("Tenths of its scale, -10 to 10; a colour: tenths lighter"),
+                            "colour": {"type": "string", "description": "#rrggbb a colour shall have, in place of by"}}}}}),
                 &["species", "why", "moves"]
             ),
             tool(

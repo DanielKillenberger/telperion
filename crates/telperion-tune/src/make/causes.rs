@@ -9,6 +9,7 @@ use super::aims::{read, round};
 use super::moves::CHANNELS;
 use super::parts::{self, Part};
 use super::sweep::{End, Row, Sweep};
+use super::tint;
 
 /// The rows one cause is answered with.
 const SHOWN: usize = 5;
@@ -78,10 +79,7 @@ fn words(text: &str) -> Vec<String> {
 /// Words that ask for a measure rather than a row: what the sweep saw answers
 /// them better than any name.
 const MEASURED: [(&str, &[&str]); 6] = [
-    (
-        "crown_open_share",
-        &["open", "gap", "dense", "see", "solid", "airy"],
-    ),
+    ("sky", &["open", "gap", "dense", "see", "solid", "airy"]),
     (
         "leaf_cover",
         &[
@@ -205,7 +203,7 @@ const TOLD: [(&str, &str, f64); 14] = [
     ("limb_middle_deg", "middle limbs", 6.0),
     ("limb_high_deg", "high limbs", 6.0),
     ("leaf_hang_deg", "leaves hang", 4.0),
-    ("crown_open_share", "gaps", 0.03),
+    ("sky", "sky through crown", 0.02),
     ("leaf_cover", "leaf cover", 0.0),
     ("leaf_length_m", "leaf length", 0.0),
     ("width_at_90", "width at top", 0.05),
@@ -267,14 +265,15 @@ fn brief(meaning: &str) -> String {
 /// means, and what the sweep saw.
 fn line(row: &Row, today: &Family, sweep: &Sweep) -> String {
     if let Some(colour) = row.entry.path().strip_suffix("Red") {
-        let [r, g, b] = CHANNELS.map(|c| {
+        let rgb = CHANNELS.map(|c| {
             let channel = telperion_core::catalogue::entry(&format!("{colour}{c}"));
-            channel
-                .and_then(|e| e.get(today).number())
-                .map_or(0.0, round)
+            channel.and_then(|e| e.get(today).number()).unwrap_or(0.0)
         });
         let meaning = brief(row.entry.info().meaning);
-        return format!("{colour} (colour {r} {g} {b}) | {meaning}");
+        return match row.entry.info().bounds.low < 0.0 {
+            true => format!("{colour} (a tint) | {meaning}"),
+            false => format!("{colour} (colour {}) | {meaning}", tint::hex(rgb)),
+        };
     }
     let at = 10.0 * row.place(today);
     let seen = match told(row, sweep) {
@@ -302,8 +301,9 @@ pub fn answer(
             match said.insert(row.entry.path().to_string()) {
                 true => out += &format!("{}\n", line(row, today, sweep)),
                 false => {
-                    let at = 10.0 * row.place(today);
-                    out += &format!("{} {at:.1} (told)\n", row.entry.path());
+                    let again = line(row, today, sweep);
+                    let place = again.split(" | ").next().unwrap_or_default();
+                    out += &format!("{place} (told)\n");
                 }
             }
         }

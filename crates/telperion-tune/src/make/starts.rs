@@ -161,10 +161,8 @@ pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Fam
 
 /// Gives the petals the colour `#rrggbb`, as a photograph shows it.
 pub fn petals(family: &mut Family, colour: &str) -> Result<(), Stop> {
-    let digits = colour.strip_prefix('#').filter(|d| d.len() == 6);
-    let read = digits.and_then(|d| u32::from_str_radix(d, 16).ok());
-    let bits = read.ok_or_else(|| Stop::Usage("flower_colour is #rrggbb".into()))?;
-    let [_, r, g, b] = bits.to_be_bytes().map(tint::linear);
+    let read = tint::colour(colour);
+    let [r, g, b] = read.ok_or_else(|| Stop::Usage("flower_colour is #rrggbb".into()))?;
     let m = &mut family.material;
     (m.bloom_front_red, m.bloom_front_green, m.bloom_front_blue) = (r, g, b);
     (m.bloom_back_red, m.bloom_back_green, m.bloom_back_blue) = (r, g, b);

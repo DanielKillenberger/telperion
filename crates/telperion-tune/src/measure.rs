@@ -7,6 +7,8 @@ use serde_json::{json, Value};
 use telperion_core::pipeline::Detail;
 use telperion_core::{foliage::Instances, Family};
 
+use crate::sky;
+
 // The metrics are the core example's module, read where it lives.
 #[allow(dead_code)]
 #[path = "../../telperion-core/examples/species_metrics/mod.rs"]
@@ -75,10 +77,16 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
 /// area is the whole tree's though `detail` keeps a share of its leaves.
 pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
     let built = species_metrics::outline(family, detail)?;
+    let whole = |name: &str| {
+        let kept = built.metrics[name]["value"].as_f64();
+        kept.map(|area| area / detail.foliage_prefix)
+    };
+    let (leaf, area) = (whole("leaf_area_m2"), whole("foliage_area_m2"));
+    let sky = area.and_then(|area| sky::share(&built.leaves, area));
     let mut read = flat(&profiled(built));
-    if let Some(Some(area)) = read.get_mut("leaf_area_m2") {
-        *area /= detail.foliage_prefix;
-    }
+    read.insert("leaf_area_m2".into(), leaf);
+    read.insert("foliage_area_m2".into(), area);
+    read.insert("crown_sky_share".into(), sky);
     Ok(read)
 }
 

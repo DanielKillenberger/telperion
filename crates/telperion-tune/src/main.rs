@@ -23,6 +23,7 @@ mod schema;
 mod search;
 mod session;
 mod sheet;
+mod sky;
 mod stage;
 
 use std::path::{Path, PathBuf};
