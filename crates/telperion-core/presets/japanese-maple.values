@@ -23,7 +23,7 @@
 /traits/form/sympodialAbort = 0.36
 /traits/form/phyllotaxisRad = 1.5707963267948966
 /traits/form/lateralPlanarity = 0.81
-/traits/form/neighbourCloseness = 0.2
+/traits/form/neighbourCloseness = 0.25
 /traits/form/basitony = 0.42
 /traits/form/basalDecumbency = 0.15
 /traits/form/oppositeBranching = 0.19

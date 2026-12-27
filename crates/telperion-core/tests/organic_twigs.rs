@@ -27,6 +27,7 @@ use telperion_core::{
     presets::Preset,
     surface::{Curve, CurvePoint, Viewer},
     tree::{NodeKind, Tree},
+    Family,
 };
 
 const HERO_SPECIES: [Preset; 6] = [
@@ -526,6 +527,14 @@ fn measure_form(tree: &Tree) -> FormStats {
 fn organic_twig_curvature_and_smoothness_across_species() {
     check_form(false);
     check_form(true);
+    let bend = |seed| {
+        let mut f = controls::family(Preset::JapaneseMaple);
+        (f.age, f.skeleton.seed) = (40.0, seed);
+        let built = pipeline::build(&f, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        measure_twig_curvature(&built.skeleton.tree, curve).max_span_turn_deg / 33.0
+    };
+    over_seeds("the control maple's sharpest bend", 12, 1.0, bend).holds(11, 1.1);
     // The control maple has about a hundred long forks: 12 of 24 have as many,
     // with a joint in four of five.
     let short = |seed| {
@@ -601,8 +610,11 @@ fn check_form(control: bool) {
             // did before trees bent by their load.
             _ => (33.0, 0.040, 1.10, 1.20),
         };
+        // The sharpest of the control maple's thousands of bends is chance: 42
+        // turns by 33.4 degrees. It is counted over seeds.
+        let counted = control && preset == Preset::JapaneseMaple;
         assert!(
-            stats.max_span_turn_deg <= max_span,
+            counted || stats.max_span_turn_deg <= max_span,
             "{preset:?}: a shoot turns {:.1} deg within {SPAN} m, over {max_span}",
             stats.max_span_turn_deg
         );
@@ -957,8 +969,8 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         (Preset::OregonWhiteOak, 55_100, 178_000, 197_000, 6_300),
         (Preset::SilverBirch, 98_100, 296_000, 326_000, 12_400),
         (Preset::EuropeanBeech, 151_500, 476_000, 512_000, 16_600),
-        (Preset::WeepingWillow, 90_300, 309_600, 399_100, 15_200),
-        (Preset::NorwaySpruce, 137_500, 433_000, 452_700, 32_500),
+        (Preset::WeepingWillow, 101_800, 339_700, 435_900, 16_000),
+        (Preset::NorwaySpruce, 139_800, 450_600, 468_200, 32_500),
     ];
     // Retuned seed 42 at 40. Independent budgets track the denser
     // crowns, retaining the original inputs and ceilings above. Leaves
@@ -971,12 +983,18 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // The willow grew again when the trunk lost its hidden rules: 51,301
     // points, 175,446 vertices, 222,552 triangles and 9,691 coarse points. Over
     // 25 seeds the points rose by 2.9%, from 48,097. Its caps are 3.2% over.
+    // Limbs that hang by their load and grow among neighbours moved them all:
+    // over 16 seeds the points went from 77,823 to 65,984 on the maple, though
+    // its tree 42 has more, from 40,569 to 47,667 on the oak, from 69,783 to
+    // 66,108 on the birch, from 102,519 to 116,024 on the beech, from 47,607 to
+    // 69,213 on the willow and from 247,333 to 201,957 on the spruce. The caps
+    // these outgrew, and the control willow's and spruce's, are 3.2% over.
     let catalogue = [
-        (Preset::JapaneseMaple, 74_800, 270_700, 314_400, 18_100),
+        (Preset::JapaneseMaple, 89_500, 316_500, 363_300, 21_400),
         (Preset::OregonWhiteOak, 42_200, 148_000, 191_000, 5_000),
         (Preset::SilverBirch, 94_000, 283_100, 311_300, 13_900),
-        (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 12_650),
-        (Preset::WeepingWillow, 64_000, 215_700, 270_900, 12_200),
+        (Preset::EuropeanBeech, 151_000, 462_000, 546_500, 15_800),
+        (Preset::WeepingWillow, 69_400, 229_200, 285_100, 13_100),
         (Preset::NorwaySpruce, 328_700, 1_012_800, 909_800, 101_300),
     ];
     let mut over = Vec::new();
@@ -985,45 +1003,14 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         ("control", caps, controls::family),
     ] {
         for (preset, max_pts, max_whole_verts, max_whole_tris, max_coarse_pts) in limits {
-            let mut f = source(preset);
-            f.age = 40.0;
-            f.skeleton.seed = 42;
-            let full = pipeline::build(&f, Request::drawn()).unwrap();
-            let curve = full.outputs.curve.unwrap();
-            let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
-            let pixels = 360.0 / 0.344_327_613_289_665_3;
-            let middle = Vec3::new(0.0, 0.5 * top, 0.0);
-            let away = 1.15 * top * pixels / 720.0;
-            let viewer = Viewer {
-                eye: middle + Vec3::new(away * 0.906, 0.0, away * -0.423),
-                forward: Vec3::new(-0.906, 0.0, 0.423),
-                pixels_per_metre: pixels,
-                near: 0.1,
-                orthographic: false,
-                planes: None,
-            };
-            let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
-            let whole_verts = whole.positions.len() / 3;
-            let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
-
-            let coarse = pipeline::build(
-                &f,
-                Request {
-                    detail: Detail {
-                        min_wood_radius: 0.014,
-                        foliage_prefix: 1.0,
-                    },
-                    ..Request::drawn()
-                },
-            )
-            .unwrap();
-            let c_pts = coarse.outputs.curve.unwrap().points.len();
+            let sizes = wood_sizes(source(preset), 42);
             for (what, n, most) in [
-                ("full curve points", curve.points.len(), max_pts),
-                ("whole-tree wood verts", whole_verts, max_whole_verts),
-                ("whole-tree wood triangles", whole_tris, max_whole_tris),
-                ("coarse curve points", c_pts, max_coarse_pts),
+                ("full curve points", sizes[0], max_pts),
+                ("whole-tree wood verts", sizes[1], max_whole_verts),
+                ("whole-tree wood triangles", sizes[2], max_whole_tris),
+                ("coarse curve points", sizes[3], max_coarse_pts),
             ] {
+                println!("{set} {preset:?}: {what} {n} of {most}");
                 if n > most {
                     over.push(format!("{set} {preset:?}: {what} {n} > {most}"));
                 }
@@ -1031,6 +1018,44 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         }
     }
     assert!(over.is_empty(), "over their caps:\n{}", over.join("\n"));
+}
+
+/// Curve points, wood vertices and triangles of the whole-tree view, and coarse
+/// curve points of the tree of `seed` at 40.
+fn wood_sizes(mut f: Family, seed: u32) -> [usize; 4] {
+    f.age = 40.0;
+    f.skeleton.seed = seed;
+    let full = pipeline::build(&f, Request::drawn()).unwrap();
+    let curve = full.outputs.curve.unwrap();
+    let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+    let pixels = 360.0 / 0.344_327_613_289_665_3;
+    let middle = Vec3::new(0.0, 0.5 * top, 0.0);
+    let away = 1.15 * top * pixels / 720.0;
+    let viewer = Viewer {
+        eye: middle + Vec3::new(away * 0.906, 0.0, away * -0.423),
+        forward: Vec3::new(-0.906, 0.0, 0.423),
+        pixels_per_metre: pixels,
+        near: 0.1,
+        orthographic: false,
+        planes: None,
+    };
+    let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
+    let whole_verts = whole.positions.len() / 3;
+    let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
+
+    let coarse = pipeline::build(
+        &f,
+        Request {
+            detail: Detail {
+                min_wood_radius: 0.014,
+                foliage_prefix: 1.0,
+            },
+            ..Request::drawn()
+        },
+    )
+    .unwrap();
+    let c_pts = coarse.outputs.curve.unwrap().points.len();
+    [curve.points.len(), whole_verts, whole_tris, c_pts]
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
 //! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
 
+use super::propose::continuation_key;
 use super::rng::{flank_at, from_f32, short_way, to_f32, V3};
 use super::traits::Traits;
 use crate::math::Transcendental;
@@ -354,6 +355,25 @@ impl Arena {
         self.seg_cohorts(idx).iter().map(|c| c.shoot_count).sum()
     }
 
+    /// Drops up to `count` leafy shoots off segment `i`, the oldest first, and
+    /// returns how many went.
+    pub(super) fn drop_shoots(&mut self, i: usize, count: u64) -> u64 {
+        let start = self.segs[i].cohort_start as usize;
+        let cohorts = start..start + usize::from(self.segs[i].cohort_len);
+        let mut went = 0;
+        for c in &mut self.cohorts[cohorts] {
+            let drop = u64::from(c.shoot_count).min(count - went) as u32;
+            if drop > 0 {
+                let left = f64::from(c.shoot_count - drop) / f64::from(c.shoot_count);
+                c.shoot_count -= drop;
+                c.leaf_area *= left;
+                c.wood_vol *= left;
+                went += u64::from(drop);
+            }
+        }
+        went
+    }
+
     /// Rebuild flat `Vec<Cohort>` sidecar from per-segment temporary lists.
     pub fn replace_all_cohorts(&mut self, per_seg: Vec<Vec<Cohort>>) {
         debug_assert_eq!(per_seg.len(), self.segs.len());
@@ -520,9 +540,51 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
     }
 }
 
-/// Identify geometric main stem: path from root collar (`seg 0`) to highest living tip.
+/// Identify the main stem: from the root collar (`seg 0`) to the highest living
+/// tip, and on along that axis to its own end, however it hangs.
 pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
     try_mark_main_stem(segs).expect("native main stem allocation")
+}
+
+/// Whether `s` carries its `parent`'s axis on: as its own bud's next piece, or
+/// as a sprout that repeats an axis a cut ended.
+fn carries_on(parent: &Segment, s: &Segment) -> bool {
+    s.key == continuation_key(parent.key, s.birth_year)
+        || (parent.flags & FLAG_SEVERED != 0 && s.order == parent.order)
+}
+
+/// The living pieces that carry the axis of `segs[from]` on to its end, each
+/// the thickest where a cut left several.
+fn axis_beyond(segs: &[Segment], from: usize) -> crate::Result<Vec<usize>> {
+    let refused = |pieces: usize| {
+        move |_| crate::Error::Memory {
+            store: "skeleton",
+            needed: (pieces * std::mem::size_of::<usize>()) as u64,
+        }
+    };
+    // Where each piece from `from` on is carried to; itself where it ends.
+    let mut next: Vec<usize> = Vec::new();
+    let pieces = segs.len() - from;
+    next.try_reserve_exact(pieces).map_err(refused(pieces))?;
+    next.extend(from..segs.len());
+    for (i, s) in segs.iter().enumerate().skip(from + 1) {
+        let p = s.parent as usize;
+        if s.parent == u32::MAX || p < from || !s.alive() || !carries_on(&segs[p], s) {
+            continue;
+        }
+        let known = next[p - from];
+        if known == p || s.section > segs[known].section {
+            next[p - from] = i;
+        }
+    }
+    let mut beyond = Vec::new();
+    let mut at = from;
+    while next[at - from] != at {
+        at = next[at - from];
+        beyond.try_reserve(1).map_err(refused(beyond.len() + 1))?;
+        beyond.push(at);
+    }
+    Ok(beyond)
 }
 
 /// Fallible geometric main-stem identification returning `Error::Memory` on OOM.
@@ -547,6 +609,11 @@ pub fn try_mark_main_stem(segs: &[Segment]) -> crate::Result<Vec<bool>> {
             best_z = tz;
             best_t = s.section;
             best_tip = Some(i);
+        }
+    }
+    if let Some(tip) = best_tip {
+        for i in axis_beyond(segs, tip)? {
+            is_main[i] = true;
         }
     }
     let mut cur = best_tip;

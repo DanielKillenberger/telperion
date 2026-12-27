@@ -178,7 +178,7 @@
 /traits/wood/extinctionK = 0.52
 
 # Living architecture. Young limbs recover their high pitch even in shade.
-/traits/form/heightScale = 40
+/traits/form/heightScale = 33
 /traits/form/shootMaxM = 0.455
 /traits/form/apicalControl = 0.39
 /traits/form/apicalRelax = 0.72
@@ -187,7 +187,7 @@
 /traits/form/paAgingRate = 0.0045
 /traits/form/insertionRad = 0.5
 /traits/form/insertionPaSlope = 0.65
-/traits/form/lateralAngleTarget = 0.5
+/traits/form/lateralAngleTarget = 0.8
 /traits/form/lateralPitchHi = 0.4
 /traits/form/tropism = 1.2
 /traits/form/tropismHi = 1.1
