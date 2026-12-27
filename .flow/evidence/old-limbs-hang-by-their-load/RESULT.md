@@ -1,21 +1,47 @@
 # Old limbs hang by their load
 
-One law (`bend_year`, `grow/sag.rs`): what a year adds to a limb's load bends the wood that is there to bear it and stays; the new ring turns the limb back towards its own pitch. It replaces the relaxing creep, the shade opening, `limbLift` and `limbSettleYears`.
+One law (`bend_year`, `grow/sag.rs`): what a year adds to a limb's load bends the wood that is there to bear it, and the bend stays. The new ring pulls with `reactionStrain` and turns the piece back towards the pitch it was laid at, or upright for a stem. It replaces the relaxing creep, the shade opening, `limbLift` and `limbSettleYears`.
 
-## Measured, 27 Dec 2026, against `cad524af3`
+`reactionStrain` is 1,840 microstrain, from Thibaut and Gril 2021 (Peer Community Journal 1:e46, table 2: tension wood 2,427 less opposite wood 587, 36 trunks of 30 species). Its pull grows with the lean up to 30 degrees and no further (Yamashita et al. 2007, Annals of Botany 99:487, abstract only). Not taken: a value of the trunk's own, and a fitted 2,000.
 
-| Norway spruce, mean of seeds 1, 5, 9 | 12 y | 25 y | 40 y | 80 y |
-|---|---|---|---|---|
-| Height, today / new, m | 4.17 / 4.18 | 9.6 / 10.3 | 14.9 / 15.6 | 28.7 / 28.2 |
-| Width, m | 2.94 / 2.94 | 6.2 / 7.5 | 9.5 / 9.6 | 12.8 / 10.6 |
-| Leaf, m2 | 45 / 33 | 245 / 296 | 560 / 694 | 1479 / 1459 |
+## Measured, 27 Dec 2026
 
-- Growing time, one thread, best of 14, machine busy (load 20 to 30), today / new in ms: spruce 12 y 3.2 / 2.6, 40 y 208 / 261, 80 y 1,497 / 1,705; birch 40 y 30 / 45; oak 80 y 137 / 152.
-- Wasm by the package's flags, today / new: 1,972,014 / 1,971,592 bytes; gzip 713,941 / 713,554.
-- Trunk lean at 40 years, share of height, mean of 12 seeds, at a reaction strain of 0 / 700 / 2,000: oak 24 / 18 / 12 %, beech 15 / 20 / 5 %, maple 29 / 19 / 17 %.
+Height / width in m at 80 years, mean of 16 seeds, common landing `c8cefa956` to this branch:
 
-## Open
+| Species | Before | Now | | Species | Before | Now |
+|---|---|---|---|---|---|---|
+| Norway spruce | 30.1 / 11.9 | 30.7 / 12.5 | | Japanese maple | 6.5 / 8.8 | 7.6 / 9.7 |
+| Scots pine | 13.1 / 10.0 | 13.1 / 9.3 | | Weeping willow | 13.2 / 10.9 | 15.2 / 13.2 |
+| Silver birch | 28.4 / 16.8 | 28.9 / 9.9 | | Yoshino cherry | 9.1 / 9.0 | 10.1 / 9.1 |
+| Oregon white oak | 14.5 / 15.9 | 16.4 / 16.6 | | Laurelin | 11.1 / 10.8 | 12.2 / 10.3 |
+| European beech | 14.9 / 11.3 | 14.4 / 7.6 | | Telperion | 11.3 / 10.8 | 12.4 / 10.5 |
 
-- 21 core tests are red (925 of 948 green in the last whole run, two of the red ones mended since). Four are digests of grown trees. The others are named in the hand-over; pins wait until the shade of neighbours is in, since they move again then.
-- A spruce of seed 1 still lies in a mat at 12 years.
-- At most 3 twigs in some 19,000 a year leap round a shoot that tips over from plumb.
+Trunks leaning past their limit, of 64 seeds, and the worst in % of the height: maple 4 (19.7) to 2 (19.6), oak 1 (22.4) to 0 (14.7), beech 0 (10.1) to 0 (4.9). The trunk is the first axis while it is half as thick as at its foot. The maple's thin top arches further than it did: 12.4 % at the mean over the whole first axis, from 7.5.
+
+## The beech's width
+
+Its limbs are as long as before (6.3 m along the ten longest, from 6.1) and leave the trunk at the same pitch (48 degrees, from 44), but their outer halves stand at 58 degrees, from 5. `shootOrthotropy` (0.04) turns every new shoot towards the sky, and the old yearly creep pulled the limb down again whatever it carried; its light limbs now stay where they grew. Mean of 12 seeds at 80 years:
+
+| Trial | Height | Width | Outer half |
+|---|---|---|---|
+| Before the law | 15.4 | 11.2 | 5 degrees |
+| As is | 14.9 | 7.7 | 58 |
+| `shootOrthotropy` 0.02 | 15.1 | 8.9 | 49 |
+| `shootOrthotropy` 0 | 15.5 | 10.1 | 36 |
+| `shootOrthotropy` 0, `lateralAngleTarget` 0.4 | 15.8 | 11.0 | 30 |
+| `limbMoeShare` 0.28, no source for it | 15.0 | 10.1 | 37 |
+
+No light, tropism, creep or strain row does as much. None of these is shipped; they were measured, not looked at.
+
+## Known limits
+
+- On a tree whose top was cut, the limbs below swing up and their twigs turn with them, by up to 90 degrees over ten years (the test's bar).
+- A twig on a shoot within a few degrees of plumb may turn by up to about 120 degrees round it in one year.
+- A far spruce of 30 years takes a third more triangles (247 from 186 at the mean of 12) for a fifth more leaf area.
+
+## Waiting for the fitted rows
+
+- `every_step_of_a_young_birch_keeps_its_shape`: 27 of 48 past a bar, 12 before.
+- `a_tree_a_few_pixels_tall_is_a_few_hundred_triangles`, its birch of 40 years only: one step shows the sky 0.760 of the crown, at a bar of 0.76.
+- The digests of grown trees and the generated parameter docs.
+- Growing time: a birch of 40 years read 45 ms, from 30, on a busy machine. Not repeated on a quiet one.
