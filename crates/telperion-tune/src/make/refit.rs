@@ -10,6 +10,7 @@ use serde_json::{json, Value};
 use telperion_core::params;
 
 use super::aims::{self, Aim};
+use super::tint::Wanted;
 use super::{record, starts, views, Maker, Making, Shop};
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
@@ -76,6 +77,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
         aims: aims_in(&told["aims"]),
         from,
         flowers: told["flowers"].as_f64(),
+        wanted: Wanted::default(),
         heavy: told["heavy"] == true,
         steps: Vec::new(),
         told: BTreeSet::new(),

@@ -3,8 +3,9 @@
 use serde_json::Value;
 use telperion_core::Family;
 
+use super::parts::{self, Part};
 use super::sweep::Row;
-use super::tint::{self, Colour};
+use super::tint::{self, Colour, Wanted};
 use crate::reply::{refuse, Refusal, Stop};
 use crate::rows::{self, Change, GUARDED};
 
@@ -44,19 +45,48 @@ impl Move {
     }
 }
 
+/// The colours a tree is seen by; the others lie over them.
+const BARK: &str = "/material/bark";
+const LEAF: &str = "/material/leafFront";
+
+/// How the bark and the leaves shall look where a move names their colour.
+pub fn looks(moves: &[Move]) -> Wanted {
+    let named = |name: &str| {
+        let held = moves.iter().rev().find(|m| m.parameter == name)?;
+        match held.how {
+            How::To(colour) => Some(colour),
+            How::By(_) => None,
+        }
+    };
+    Wanted {
+        bark: named(BARK),
+        leaves: named(LEAF),
+    }
+}
+
+fn row<'a>(rows: &'a [Row], path: &str) -> Option<&'a Row> {
+    rows.iter().find(|r| r.entry.path() == path)
+}
+
 /// `family` with every move made, and the paths of the rows they set.
 pub fn made(family: &Family, rows: &[Row], moves: &[Move]) -> Result<(Family, Vec<String>), Stop> {
     let mut changes: Vec<Change> = Vec::new();
     for Move { parameter, how } in moves {
-        let row = |path: &str| rows.iter().find(|r| r.entry.path() == path);
+        let row = |path: &str| self::row(rows, path);
         let channels = CHANNELS.map(|c| row(&format!("{parameter}{c}")));
         if let [Some(red), Some(green), Some(blue)] = channels {
             for (n, row) in [red, green, blue].into_iter().enumerate() {
                 let bounds = row.entry.info().bounds;
                 let to = match how {
-                    How::To(_) if bounds.low < 0.0 => {
-                        let why = format!("{parameter} tints another colour; move it `by`");
-                        return Err(refuse("bad-move", why));
+                    // A tint is what stands between its colour and the one below.
+                    How::To(colour) if bounds.low < 0.0 => {
+                        let below = parts::of(&row.entry).map_or(BARK, |part| match part {
+                            Part::Bark => BARK,
+                            Part::Leaves => LEAF,
+                        });
+                        let below = self::row(rows, &format!("{below}{}", CHANNELS[n]));
+                        let below = below.and_then(|r| r.entry.get(family).number());
+                        (colour[n] - below.unwrap_or_default()).max(bounds.low)
                     }
                     How::To(colour) => colour[n],
                     How::By(by) => {

@@ -12,11 +12,15 @@ use super::moves::{self, Move};
 use super::parts::{self, Part};
 use super::starts::{self, Start};
 use super::sweep::{self, Sweep};
+use super::tint::Wanted;
 use super::{causes, record, solve, tint, views};
 use super::{Maker, Making, Step, AGAIN, FIRST, LOOKS, SEEDS, STEPS};
 use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
+
+/// The most times colours are corrected for one look.
+const TINTS: usize = 2;
 
 /// `args[name]` as a text.
 fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, Stop> {
@@ -112,6 +116,7 @@ impl Maker<'_> {
             aims,
             from: Vec::new(),
             flowers: None,
+            wanted: Wanted::default(),
             heavy: false,
             steps: Vec::new(),
             told: BTreeSet::new(),
@@ -187,9 +192,12 @@ impl Maker<'_> {
         let from = making.step(args["back_to"].as_u64())?;
         let moves = Move::all(&args["moves"])?;
         let (family, moved) = moves::made(&from.family, rows, &moves)?;
+        let looks = moves::looks(&moves);
         let (mut held, kept) = (from.held.clone(), from.kept.clone());
         held.extend(moved);
         aims::lay(&mut making.aims, &args["seen"])?;
+        making.wanted.bark = looks.bark.or(making.wanted.bark);
+        making.wanted.leaves = looks.leaves.or(making.wanted.leaves);
         let said = json!({"why": args["why"], "moves": args["moves"],
             "back_to": args["back_to"], "seen": args["seen"]});
         self.solve_and_look(making, family, held, Some(kept), said)
@@ -251,12 +259,19 @@ impl Maker<'_> {
                 let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
                 [at(SEEDS[0], None), at(SEEDS[1], m.flowers)]
             };
-            let mut drawn = views::ours(card, two(&family), metrics, room)?;
+            let meshes = views::trees(&two(&family), sweep::nodes(metrics), room)?;
+            let mut near = views::near(card, &meshes[0], &two(&family)[0], metrics)?;
             if fresh {
-                family = tint::matched(&family, &m.photographs, &drawn.bark, &drawn.spray)?;
-                drawn = views::ours(card, two(&family), metrics, room)?;
+                m.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
             }
-            Ok((family, views::look(&m.photographs, drawn)))
+            for _ in 0..TINTS {
+                let made = tint::matched(&family, &m.wanted, &near.bark, &near.spray)?;
+                let Some(made) = made else { break };
+                family = made;
+                near = views::near(card, &meshes[0], &two(&family)[0], metrics)?;
+            }
+            let whole = views::whole(card, &meshes, &two(&family))?;
+            Ok((family, views::look(&m.photographs, whole, near)))
         })?;
         let n = making.steps.len() + 1;
         let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;

@@ -92,33 +92,64 @@ fn seen(image: &Image, part: Part) -> Option<Colour> {
     }))
 }
 
-/// How much each channel of our colour must grow to look like theirs.
-fn factor(theirs: Colour, ours: Colour) -> Colour {
-    let light = |[r, g, b]: Colour| 0.2126 * r + 0.7152 * g + 0.0722 * b;
+fn light([r, g, b]: Colour) -> f64 {
+    0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+
+/// Our colour drawn towards theirs, as far as a photograph can be trusted.
+fn towards(ours: Colour, theirs: Colour) -> Colour {
     let whole = light(theirs) / light(ours).max(1e-4);
-    let mut at = 0;
-    ours.map(|o| {
-        let own = theirs[at] / o.max(1e-4);
-        at += 1;
-        ((own / whole).powf(HUE) * whole.powf(LIGHT)).clamp(0.4, 2.5)
+    [0, 1, 2].map(|c| {
+        let own = theirs[c] / ours[c].max(1e-4);
+        ours[c] * (own / whole).powf(HUE) * whole.powf(LIGHT)
     })
 }
 
-/// `family` with the colours of its bark and its leaves drawn towards the
-/// photographs', where both can be read.
+/// How the bark and the leaves shall look in our pictures.
+#[derive(Default, Clone, Copy)]
+pub struct Wanted {
+    pub bark: Option<Colour>,
+    pub leaves: Option<Colour>,
+}
+
+impl Wanted {
+    /// What the photographs ask of a tree whose `bark` and `spray` are drawn.
+    pub fn of(photographs: &[Tile], bark: &Image, spray: &Image) -> Self {
+        let read = |slot: &str, part, ours: &Image| {
+            let (_, photo) = photographs.iter().find(|(name, _)| name == slot)?;
+            Some(towards(seen(ours, part)?, seen(photo, part)?))
+        };
+        Self {
+            bark: read("trunk", Part::Bark, bark),
+            leaves: read("leaves", Part::Leaves, spray),
+        }
+    }
+}
+
+/// How far a channel may be off and still look the same.
+const SAME: f64 = 0.12;
+
+/// `family` with the colours of its bark and leaves changed by as much as its
+/// pictures are off what is `wanted`; none where they look so already. What
+/// tints and weathers a colour is thereby reckoned with.
 pub fn matched(
     family: &Family,
-    photographs: &[Tile],
+    wanted: &Wanted,
     bark: &Image,
     spray: &Image,
-) -> Result<Family, Stop> {
+) -> Result<Option<Family>, Stop> {
     let mut changes: Vec<Change> = Vec::new();
-    for (part, slot, ours) in [(Part::Bark, "trunk", bark), (Part::Leaves, "leaves", spray)] {
-        let photo = photographs.iter().find(|(name, _)| name == slot);
-        let theirs = photo.and_then(|(_, image)| seen(image, part));
-        let Some(factor) = theirs.zip(seen(ours, part)).map(|(t, o)| factor(t, o)) else {
+    for (part, wanted, ours) in [
+        (Part::Bark, wanted.bark, bark),
+        (Part::Leaves, wanted.leaves, spray),
+    ] {
+        let Some((wanted, ours)) = wanted.zip(seen(ours, part)) else {
             continue;
         };
+        let factor = [0, 1, 2].map(|c| (wanted[c] / ours[c].max(1e-4)).clamp(0.25, 4.0));
+        if factor.iter().all(|f| f.ln().abs() < SAME) {
+            continue;
+        }
         for entry in rows::live().filter(|e| parts::of(e) == Some(part)) {
             let channel = CHANNELS.iter().position(|c| entry.path().ends_with(c));
             let bounds = entry.info().bounds;
@@ -138,7 +169,10 @@ pub fn matched(
             }));
         }
     }
-    Ok(rows::lay(family, &changes)?)
+    if changes.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(rows::lay(family, &changes)?))
 }
 
 #[cfg(test)]
@@ -160,10 +194,23 @@ mod tests {
         let beech = params::by_identity("european-beech").unwrap();
         let photo = vec![("trunk".to_string(), plain([150, 90, 60]))];
         let (bark, spray) = (plain([100, 100, 100]), plain([60, 120, 40]));
-        let made = matched(&beech, &photo, &bark, &spray).unwrap();
+        let wanted = Wanted::of(&photo, &bark, &spray);
+        let made = matched(&beech, &wanted, &bark, &spray).unwrap().unwrap();
         let (was, is) = (&beech.material, &made.material);
         assert!(is.bark_red / is.bark_blue > 1.5 * was.bark_red / was.bark_blue);
         assert_eq!(is.leaf_front_green, was.leaf_front_green);
+    }
+
+    #[test]
+    fn a_tree_that_looks_as_wanted_is_left_alone() {
+        let beech = params::by_identity("european-beech").unwrap();
+        let (bark, spray) = (plain([100, 95, 90]), plain([60, 120, 40]));
+        let wanted = Wanted {
+            bark: colour("#645f5a"),
+            leaves: None,
+        };
+        assert!(matched(&beech, &wanted, &bark, &spray).unwrap().is_none());
+        assert_eq!(hex(colour("#645f5a").unwrap()), "#645f5a");
     }
 
     #[test]

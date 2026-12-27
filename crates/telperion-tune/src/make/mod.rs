@@ -38,6 +38,7 @@ use card::Card;
 use room::Room;
 use starts::Start;
 use sweep::Row;
+use tint::Wanted;
 
 /// How to make a tree, told by `begin` so any client's agent reads it once.
 const STEPS: &str = include_str!("instructions.md");
@@ -73,6 +74,8 @@ struct Making {
     from: Vec<(String, f64)>,
     /// When it is shown in flower, a share of the year.
     flowers: Option<f64>,
+    /// How its bark and leaves shall look.
+    wanted: Wanted,
     /// Whether its trees are read without their finest twigs.
     heavy: bool,
     steps: Vec<Step>,

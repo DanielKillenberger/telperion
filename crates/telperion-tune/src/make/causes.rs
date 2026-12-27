@@ -271,7 +271,7 @@ fn line(row: &Row, today: &Family, sweep: &Sweep) -> String {
         });
         let meaning = brief(row.entry.info().meaning);
         return match row.entry.info().bounds.low < 0.0 {
-            true => format!("{colour} (a tint) | {meaning}"),
+            true => format!("{colour} (a tint over another) | {meaning}"),
             false => format!("{colour} (colour {}) | {meaning}", tint::hex(rgb)),
         };
     }
@@ -306,6 +306,30 @@ pub fn answer(
                     out += &format!("{place} (told)\n");
                 }
             }
+        }
+    }
+    let names = |part: Part, said: &BTreeSet<String>| -> Vec<String> {
+        let of = rows.iter().filter(|r| parts::of(&r.entry) == Some(part));
+        let first = |r: &&Row| {
+            !["Green", "Blue"]
+                .iter()
+                .any(|c| r.entry.path().ends_with(c))
+        };
+        of.filter(first)
+            .filter(|r| !said.contains(r.entry.path()))
+            .map(|r| {
+                let told = line(r, today, sweep);
+                told.split(" | ").next().unwrap_or_default().to_string()
+            })
+            .collect()
+    };
+    // Every row of a part is named once: a fault's own words may miss it.
+    for (part, cue, word) in [
+        (Part::Bark, "bark", "bark"),
+        (Part::Leaves, "lea", "leaves"),
+    ] {
+        if causes.iter().any(|c| c.to_lowercase().contains(cue)) && said.insert(word.into()) {
+            out += &format!("# all else on {word}\n{}\n", names(part, said).join(", "));
         }
     }
     out

@@ -120,41 +120,43 @@ fn spray(metrics: &Flat, leaves: f64) -> Shot {
     }
 }
 
-fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMesh>, Stop> {
+pub fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMesh>, Stop> {
     let grown = room.each(nodes, families, stage::grown);
     Ok(grown.into_iter().collect::<Result<_, _>>()?)
 }
 
-/// Our side of a look: the whole tree at two seeds, the second in flower where
-/// it has flowers, and the first one's bark and a spray.
-pub struct Ours {
-    whole: Vec<Tile>,
+/// The bark of a tree and a spray of it, from as near as their photographs.
+pub fn near(card: &Card, mesh: &TreeMesh, family: &Family, metrics: &Flat) -> Result<Near, Stop> {
+    card.draw(|stage| {
+        let bounds = stage.show(mesh, family, View::Whole)?;
+        let spray = stage.close(bounds, &spray(metrics, 9.0))?.into();
+        let bark = stage.wood(bounds, &bark(metrics))?.into();
+        Ok(Near { bark, spray })
+    })
+}
+
+pub struct Near {
     pub bark: Image,
     pub spray: Image,
 }
 
-pub fn ours(card: &Card, families: [Family; 2], metrics: &Flat, room: &Room) -> Result<Ours, Stop> {
-    let meshes = trees(&families, nodes(metrics), room)?;
+/// Two trees whole, before one camera.
+pub fn whole(card: &Card, meshes: &[TreeMesh], families: &[Family; 2]) -> Result<Vec<Tile>, Stop> {
     let around = stage::union(meshes[0].bounds, meshes[1].bounds);
     let camera = stage::shot(around, &level(around));
     card.draw(|stage| {
-        let mut whole = |at: usize| -> Result<(Bounds, Tile), Refusal> {
-            let bounds = stage.show(&meshes[at], &families[at], View::Whole)?;
-            Ok((bounds, ("ours".to_string(), stage.still(&camera)?.into())))
+        let mut whole = |at: usize| -> Result<Tile, Refusal> {
+            stage.show(&meshes[at], &families[at], View::Whole)?;
+            Ok(("ours".to_string(), stage.still(&camera)?.into()))
         };
-        let (_, second) = whole(1)?;
-        let (bounds, first) = whole(0)?;
-        let spray = stage.close(bounds, &spray(metrics, 9.0))?.into();
-        let bark = stage.wood(bounds, &bark(metrics))?.into();
-        let whole = vec![first, second];
-        Ok(Ours { whole, bark, spray })
+        Ok(vec![whole(0)?, whole(1)?])
     })
 }
 
 /// The sheet of one look. Above: a whole photograph, the tree at two seeds,
 /// the other whole photograph. Below: a trunk's photograph, our bark, a spray
 /// of ours, the leaves' photograph.
-pub fn look(photographs: &[Tile], ours: Ours) -> Image {
+pub fn look(photographs: &[Tile], whole: Vec<Tile>, near: Near) -> Image {
     let photo = |slots: &[&str]| -> Option<Tile> {
         let held = |s: &&str| photographs.iter().find(|(name, _)| name == s);
         slots.iter().find_map(held).cloned()
@@ -162,8 +164,8 @@ pub fn look(photographs: &[Tile], ours: Ours) -> Image {
     let beside = |left: Option<Tile>, ours: Vec<Tile>, right: Option<Tile>| -> Vec<Tile> {
         left.into_iter().chain(ours).chain(right).collect()
     };
-    let near = [ours.bark, ours.spray].map(|image| ("ours".to_string(), image));
-    let above = beside(photo(&["whole1"]), ours.whole, photo(&["whole2", "stand"]));
+    let near = [near.bark, near.spray].map(|image| ("ours".to_string(), image));
+    let above = beside(photo(&["whole1"]), whole, photo(&["whole2", "stand"]));
     let below = beside(photo(&["trunk"]), near.to_vec(), photo(&["leaves"]));
     Sheet::default().row(above).row(below).compose().0
 }
