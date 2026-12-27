@@ -324,6 +324,21 @@ fn breast_height_counts_every_continuation_system_crossing_it() {
     assert_eq!(stems(&forked(2.0, 1.0, true)), 2);
     // And a lateral crossing the plane is no system: it is read by none.
     assert_eq!(stems(&forked(1.0, 4.0, false)), 1);
+    // Where laterals alone reach it, the thickest of them is measured.
+    let mut low = forked(0.5, 4.0, false);
+    low.nodes[2].stem = false;
+    low.nodes[2].shoot.bud_fate = BudFate::Lateral;
+    let m = measure(&low, &[], &e, 0, &Instances::default()).unwrap();
+    assert!((m["dbh_m"]["value"].as_f64().unwrap() - 0.4).abs() < 1e-9);
+}
+#[test]
+fn a_tall_palms_short_fronds_are_its_limbs() {
+    let (_, e, _) = fixture();
+    let mut palm = forked(1.0, 1.1, false);
+    palm.nodes[2].position.y = 40.;
+    palm.nodes[3].position.x = 1.0;
+    let m = measure(&palm, &[0., 40., 0.], &e, 0, &Instances::default()).unwrap();
+    assert_eq!(m["limb_angle_deg"]["limbs"], 1, "{}", m["limb_angle_deg"]);
 }
 /// A shrub's stems begin as side shoots at the ground; the thickest of them at
 /// breast height is the one reported, and a limb on one of them is not.

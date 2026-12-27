@@ -134,8 +134,10 @@ pub fn equal_stems(tree: &Tree, axis: &[usize], ground: f64, height: f64) -> Val
 
 /// The parts of the crown a limb's angle is read in, from its foot up.
 const THIRDS: [&str; 3] = ["low", "middle", "high"];
-/// An axis is a limb from this share of the tree's height in length.
+/// An axis is a limb from this share of the tree's height in length, or of the
+/// longest axis: a tall palm's fronds are short beside its trunk.
 const LIMB: f64 = 0.08;
+const LONGEST: f64 = 0.5;
 /// A limb's angle is read from its foot to this share of its length, so a tip
 /// that hangs or turns up does not decide it.
 const READ: f64 = 0.6;
@@ -160,14 +162,13 @@ pub fn limb_angle(tree: &Tree, axis: &[usize], order: &[usize], height: f64) -> 
             along.push(along[along.len() - 1] + (tree.nodes[i].position - from).length());
         }
         let length = along[along.len() - 1];
-        if length < LIMB * height {
-            continue;
-        }
         let end = (along.iter().skip(1).position(|l| *l >= READ * length)).unwrap_or(0);
         let run = tree.nodes[nodes[end]].position - foot;
         let angle = run.x.hypot(run.z).atan2(run.y).to_degrees();
         read.push((foot.y, angle, length));
     }
+    let longest = read.iter().map(|l| l.2).fold(0., f64::max);
+    read.retain(|l| l.2 >= (LIMB * height).min(LONGEST * longest));
     let foot = read.iter().map(|l| l.0).fold(f64::INFINITY, f64::min);
     let top = read.iter().map(|l| l.0).fold(f64::NEG_INFINITY, f64::max);
     if read.is_empty() {

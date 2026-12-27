@@ -154,6 +154,7 @@ fn measure_leaves(
     // The widest structural edge each system crosses breast height on, up or
     // down, keyed by that system.
     let mut dbh = BTreeMap::<usize, f64>::new();
+    let mut widest = 0_f64;
     for (i, n) in tree
         .nodes
         .iter()
@@ -166,6 +167,7 @@ fn measure_leaves(
         let b = n.position.y - ground;
         if (a <= 1.3 && b > 1.3) || (b <= 1.3 && a > 1.3) {
             let d = 2. * (n.start_radius + (n.radius - n.start_radius) * (1.3 - a) / (b - a));
+            widest = widest.max(d);
             if let Some(system) = stem[i] {
                 let at = dbh.entry(system).or_default();
                 *at = at.max(d);
@@ -175,7 +177,11 @@ fn measure_leaves(
     // A multi-stemmed tree has no single diameter at breast height, and the
     // forester's convention is to record the largest stem and say how many
     // stems there were. One stem is that same rule with the count at one.
-    let diameters: Vec<f64> = dbh.into_values().collect();
+    let mut diameters: Vec<f64> = dbh.into_values().collect();
+    // Where limbs alone reach breast height, the thickest is what is measured.
+    if diameters.is_empty() && widest > 0. {
+        diameters.push(widest);
+    }
     m["dbh_m"] = if diameters.is_empty() {
         missing("no structural edge crosses breast height")
     } else {

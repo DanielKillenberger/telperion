@@ -80,6 +80,8 @@ struct Making {
     /// How thick the trunk was that its bark comes from, until the bark is
     /// fitted to its own.
     girth: Option<f64>,
+    /// The years it is grown to.
+    age: f64,
     /// Whether its trees are read without their finest twigs.
     heavy: bool,
     steps: Vec<Step>,

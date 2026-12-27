@@ -184,7 +184,7 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
         .collect();
     let spent: BTreeMap<_, _> = m.spent.iter().map(|(k, v)| (*k, round(*v))).collect();
     let mut record = json!({
-        "species": m.slug, "generator": GENERATOR, "age": family.age, "from": m.from,
+        "species": m.slug, "generator": GENERATOR, "age": family.age, "age_asked": m.target["age_asked"], "from": m.from,
         "look": look, "sheet": format!("look-{look}.jpg"), "seeds": SEEDS,
         "aims": aims::record(&m.aims, &mean), "severe": severe, "gaps": gaps, "left": left,
         "seconds": round(m.begun.elapsed().as_secs_f64()), "spent": spent, "steps": steps,

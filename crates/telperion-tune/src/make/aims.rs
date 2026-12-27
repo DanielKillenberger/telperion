@@ -146,6 +146,8 @@ const SHEET: [(&str, &str); 11] = [
 const NO_BLADE: [&str; 4] = ["whole", "frond", "bipinnate", "rachis"];
 /// The narrowest range, as a share of its middle: one plant beside another.
 const NARROWEST: f64 = 0.15;
+/// The same of a count, which one of two seeds may miss by one.
+const HALF_A_STEM: f64 = 0.5;
 /// What is open of a range that states one end: a share of the most it says,
 /// or a multiple of the least.
 const FROM_MOST: f64 = 0.4;
@@ -181,7 +183,11 @@ fn range(name: &str, field: &Value) -> Option<[f64; 2]> {
         Some(aim) => (aim, (aim - low).min(high - aim)),
         None => ((low + high) / 2.0, (high - low) / 2.0),
     };
-    let half = half.max(NARROWEST * middle.abs());
+    let least = match field["unit"] == "count" {
+        true => HALF_A_STEM,
+        false => NARROWEST * middle.abs(),
+    };
+    let half = half.max(least);
     (high > 0.0).then_some([middle - half, middle + half])
 }
 
@@ -347,7 +353,7 @@ mod tests {
         assert!(near(held["height_m"], [25.5, 34.5, 1.0]), "{held:?}");
         assert!(near(held["crown_width_m"], [10.0, 20.0, 0.5]), "{held:?}");
         assert!(near(held["trunk_m"], [0.075, 0.5, 1.0]), "{held:?}");
-        assert!(near(held["stems"], [0.85, 1.15, 1.0]), "{held:?}");
+        assert!(near(held["stems"], [0.5, 1.5, 1.0]), "{held:?}");
         assert_eq!(held.len(), 4);
     }
 

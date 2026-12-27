@@ -80,6 +80,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
         flowers: told["flowers"].as_f64(),
         wanted: Wanted::default(),
         girth: None,
+        age: family.age,
         heavy: told["heavy"] == true,
         steps: Vec::new(),
         told: BTreeSet::new(),

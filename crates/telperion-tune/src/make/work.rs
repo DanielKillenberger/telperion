@@ -122,6 +122,7 @@ impl Maker<'_> {
             flowers: None,
             wanted: Wanted::default(),
             girth: None,
+            age: 0.0,
             heavy: false,
             steps: Vec::new(),
             told: BTreeSet::new(),
@@ -223,11 +224,12 @@ impl Maker<'_> {
     }
 
     /// Solves the measures from `family`, and what it keeps of its start: a
-    /// tree fresh from there keeps what it measures at this age, unsolved.
+    /// tree fresh from there keeps what it measures at this age, unsolved, or
+    /// at the oldest age it still bears leaves at.
     fn fitted(
         &self,
         making: &mut Making,
-        family: &Family,
+        mut family: Family,
         held: &BTreeSet<String>,
         kept: Option<Vec<Aim>>,
     ) -> Result<(solve::Solved, Vec<Aim>), Stop> {
@@ -236,23 +238,18 @@ impl Maker<'_> {
         let known = known(&self.shop.starts, &making.from);
         let mut aims = making.aims.clone();
         let kept = kept.unwrap_or_else(|| {
-            let first = seeded(family, SEEDS[0]);
-            making.heavy = known.iter().any(|(_, s)| s.heavy);
-            let grown = match making.heavy {
-                true => sweep::grown(&first, true),
-                false => sweep::weighed(&first).map(|(grown, heavy)| {
-                    making.heavy = heavy;
-                    grown
-                }),
-            };
-            aims::kept(&grown.unwrap_or_default(), &aims)
+            let heavy = known.iter().any(|(_, s)| s.heavy);
+            let (family, grown, heavy) = sweep::leafy(family.clone(), heavy);
+            (making.heavy, making.age) = (heavy, family.age);
+            aims::kept(&grown, &aims)
         });
+        family.age = making.age;
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
         aims.extend(kept.iter().filter(untold).cloned());
         let (rows, heavy) = (&self.shop.rows, making.heavy);
         let solved = making.timed("solve", |_| {
             let seeds = &SEEDS[..2];
-            solve::solve(family, &aims, rows, &known, held, seeds, heavy, room, time)
+            solve::solve(&family, &aims, rows, &known, held, seeds, heavy, room, time)
         });
         let solved = solved.map_err(|why| refuse("build-refused", why))?;
         Ok((solved, kept))
@@ -270,7 +267,7 @@ impl Maker<'_> {
         said: Value,
     ) -> Result<Answer, Stop> {
         let (room, fresh) = (&self.shop.room, kept.is_none());
-        let (solved, kept) = self.fitted(making, &family, &held, kept)?;
+        let (solved, kept) = self.fitted(making, family, &held, kept)?;
         let card = &self.shop.card;
         let (family, image, bare) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
@@ -303,12 +300,20 @@ impl Maker<'_> {
         })?;
         let n = making.steps.len() + 1;
         let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
+        let asked = making.target["age_asked"].as_f64();
+        let younger = match asked.filter(|asked| making.age < *asked) {
+            Some(asked) => format!(
+                "At {asked} years this start stands bare, so it is grown to {:.0}: a gap.\n",
+                making.age
+            ),
+            None => String::new(),
+        };
         let bare = match bare {
             true => "It bears no flower or fruit at that time, though it was asked to: a gap.\n",
             false => "",
         };
         let text = format!(
-            "Look {n} of {LOOKS}. The solver grew {} trees in {} rounds.\n{bare}{}",
+            "Look {n} of {LOOKS}. The solver grew {} trees in {} rounds.\n{younger}{bare}{}",
             solved.grown,
             solved.rounds,
             aims::table(&making.aims, &solved.metrics)

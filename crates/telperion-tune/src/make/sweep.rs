@@ -11,6 +11,7 @@ use telperion_core::{
 
 use super::aims::{read, Aim};
 use super::room::Room;
+use super::SEEDS;
 use crate::measure::{self, Flat};
 use crate::pictures::seeded;
 use crate::rows::{self, Change, GUARDED};
@@ -164,6 +165,39 @@ pub fn weighed(family: &Family) -> Option<(Flat, bool)> {
     match nodes(&whole) > HEAVY {
         true => Some((grown(family, true)?, true)),
         false => Some((whole, false)),
+    }
+}
+
+/// How much younger a tree is tried that stands bare, and the least age.
+const YOUNGER: f64 = 0.7;
+const LEAST: f64 = 5.0;
+
+/// `family` at its age, or at the oldest tried it still bears leaves at, with
+/// what it measures there and whether it is heavy.
+pub fn leafy(mut family: Family, heavy: bool) -> (Family, Flat, bool) {
+    let asked = family.age;
+    let mut brink = false;
+    loop {
+        let first = seeded(&family, SEEDS[0]);
+        let measured = match heavy {
+            true => grown(&first, true).map(|tree| (tree, true)),
+            false => weighed(&first),
+        };
+        let (tree, heavy) = measured.unwrap_or_default();
+        if read(&tree, "leaf_cover").is_some_and(|cover| cover > 0.0) {
+            // Just before it stands bare a tree is no picture of its kind.
+            if !brink {
+                return (family, tree, heavy);
+            }
+            brink = false;
+        } else {
+            brink = true;
+        }
+        family.age *= YOUNGER;
+        if family.age < LEAST {
+            family.age = asked;
+            return (family, tree, heavy);
+        }
     }
 }
 
