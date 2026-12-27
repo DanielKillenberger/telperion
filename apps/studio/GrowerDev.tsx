@@ -241,6 +241,7 @@ export function GrowerDev() {
   }, [pageActive]);
 
   const [onPhone] = useState(phoneScreen);
+  const singleWorker = useRef<GrowthWorkerClient | null>(null);
   /* The explorer: its sheet, or one find, in place of the Studio's own tools. */
   const explore = useExplore({ route: initialLink.route, origin: initialLink.origin, stage: stageRef, canvas: canvasRef, ready, small: mobile, phone: onPhone });
   const { place, view: sheetView, find, asked } = explore;
@@ -274,6 +275,7 @@ export function GrowerDev() {
     let cancelled = false;
     let stopWatching: (() => void) | undefined;
     const growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
+    singleWorker.current = growthWorker;
     const held: Held = { growth: null, family: null, scene: null };
     heldRef.current = held;
     lostRef.current = false;
@@ -316,6 +318,7 @@ export function GrowerDev() {
       buildsRef.current = null;
       if (heldRef.current !== null) release(heldRef.current);
       growthWorker?.dispose();
+      singleWorker.current = null;
       stageRef.current?.dispose();
       stopWatching?.();
       stageRef.current = null;
@@ -340,7 +343,7 @@ export function GrowerDev() {
     stageRef,
     ready,
     setBuildError,
-    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null, pageActive,
+    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null, pageActive && !lost,
   );
   const timeRef = useRef<((seconds: number) => void) | null>(null);
   const cancelRef = useRef<(() => void) | undefined>(undefined);
@@ -720,7 +723,14 @@ export function GrowerDev() {
     if (ready && place !== "sheet") stageRef.current?.setFigure(true);
   }, [ready, place]);
 
-  /* The sheet has the canvas: the tree that stood there is gone from it. */
+  // An unfinished sheet reuses the stage, but not the single-tree heap.
+  // Stop even a synchronous build before the sheet resumes its workers.
+  useLayoutEffect(() => {
+    if (!onPhone || place !== "sheet") return;
+    cancelRef.current?.();
+    singleWorker.current?.stop();
+  }, [onPhone, place]);
+
   useEffect(() => {
     if (place !== "sheet") return;
     pendingLight.current = undefined;

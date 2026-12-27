@@ -156,10 +156,7 @@ export function createSheets(source: Source, tools: Tools) {
       return spent();
     }
     haste = Math.max(HASTE, haste * QUICKER);
-    if (typeof grown === "string") {
-      if (!prefetch) spent();
-      return void missing(wanted, "It cannot be grown like this.");
-    }
+    if (typeof grown === "string") return void missing(wanted, "It cannot be grown like this.");
     refused = 0;
     if (!stands(grown).stands) return void missing(wanted, "What grows here is no tree yet.");
     // The place kept for it is this one's from here on.
@@ -204,6 +201,7 @@ export function createSheets(source: Source, tools: Tools) {
       const next = take();
       if (!next) break;
       const { wanted, again } = next;
+      const current = hand;
       let bell: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => { bell = setTimeout(() => reject(Error("late")), again ? PATIENCE * LONGER : PATIENCE); });
       try {
@@ -222,6 +220,8 @@ export function createSheets(source: Source, tools: Tools) {
         if (missing(wanted, "It takes too long to grow here.")) continue;
         if (++failed === GIVE_UP) tell();
       } finally {
+        // A successful glimpse can still fail the sheet's selection.
+        if (!prefetch && hand === current && !signal.aborted) renew();
         clearTimeout(bell);
         if (kept === wanted) kept = null;
       }

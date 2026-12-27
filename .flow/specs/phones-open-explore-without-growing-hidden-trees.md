@@ -43,8 +43,8 @@ its current start. Opening pictures are of the actual trees.
 ## Friction
 
 A trace without the candidate key cost a minute of replay. The comparison
-now records the seed and keys. Another minute waiting for the shared
-card went to device-free checks. No change to machine setup is needed.
+now records the seed and keys. The shared graphics card took several
+minutes to become available. Used the wait for device-free checks. No change to machine setup is needed.
 
 ## Evidence
 

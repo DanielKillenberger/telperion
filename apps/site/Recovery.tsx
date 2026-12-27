@@ -33,18 +33,19 @@ export function useHeavyVisit(place: Place, active: boolean) {
 }
 
 /** Hold off mounting the whole app, including the workers for deep links. */
-export function SafeStart({ place, children }: { place: Place; children: ReactNode }) {
+export function SafeStart({ place, sharedFind, children }: { place: Place; sharedFind?(): boolean; children: ReactNode }) {
   const [paused, pause] = useState(() => {
     if (!phoneScreen()) return null;
-    if (interrupted(place)) return "interrupted";
-    // A shared random find has no known size before we grow it.
-    return place === "trees" && location.pathname.startsWith("/find/c_") ? "shared" : null;
+    const ended = interrupted(place), shared = sharedFind?.();
+    return ended || shared ? { ended, shared } : null;
   });
   if (!paused) return children;
-  return <Recovery place={place} shared={paused === "shared"} start={() => { mark(place, false); pause(null); }}/>;
+  return <Recovery place={place} {...paused} start={() => { mark(place, false); pause(null); }}/>;
 }
 
-export function Recovery({ place, start, lost, shared }: { place: Place; start(): void; lost?: boolean; shared?: boolean }) {
+export function Recovery({ place, start, lost, shared, ended }: {
+  place: Place; start(): void; lost?: boolean; shared?: boolean; ended?: boolean;
+}) {
   const valley = place === "valley";
   const home = location.pathname === "/" && !location.search;
   return <>
@@ -53,9 +54,9 @@ export function Recovery({ place, start, lost, shared }: { place: Place; start()
       <img src={valley ? "/valley.jpg" : "/finds/o01.webp"} alt=""/>
       <div>
         <h1>{valley ? "Telperion Valley" : home ? "Explore trees" : "Tree Studio"}</h1>
-        <p role="status">{lost ? "The graphics device stopped responding."
-          : shared ? "Growing this tree may need a lot of memory."
-          : "This page closed unexpectedly last time."}</p>
+        {lost && <p role="status">The graphics device stopped responding.</p>}
+        {ended && <p role="status">This page closed unexpectedly last time.</p>}
+        {shared && <p>Growing this tree may need a lot of memory.</p>}
         <button onClick={start}>{lost ? "Start again" : "Start"}</button>
       </div>
     </main>

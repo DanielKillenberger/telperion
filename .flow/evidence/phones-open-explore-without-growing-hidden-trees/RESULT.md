@@ -14,20 +14,20 @@ maturity and went back to Studio. The first two turns now use the remaining
 
 | Visit | Before | After | Page Wasm | Worker Wasm | JS heap | Buffers | Textures |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Opening | 907 | 386 | 2 | 0 | 8 | 0 | 0 |
-| Twelve others 1 | 1186 | 390 | 2 | 0 | 10 | 0 | 0 |
-| Twelve others 2 | 1178 | 394 | 2 | 0 | 9 | 0 | 0 |
-| Twelve others 3 | 1161 | 1056 | 189 | 173 | 15 | 820 | 154 |
-| Oregon white oak | 1252 | 879 | 189 | 32 | 14 | 538 | 138 |
-| Norway spruce | 1217 | 1104 | 189 | 266 | 15 | 794 | 138 |
-| Silver birch | 1233 | 1026 | 189 | 266 | 17 | 708 | 138 |
-| Scots pine | 1244 | 906 | 189 | 91 | 23 | 707 | 138 |
-| Japanese maple | 1243 | 907 | 189 | 91 | 24 | 705 | 138 |
-| Shape | 1214 | 938 | 189 | 73 | 24 | 47 | 138 |
-| More like this | 1406 | 1065 | 189 | 161 | 29 | 709 | 170 |
-| Landscape | 1018 | 994 | 25 | 151 | 33 | 166 | 301 |
-| Studio | 862 | 898 | 34 | 73 | 35 | 705 | 138 |
-| Whole visit | 1406 | 1104 | 189 | 266 | 35 | 820 | 301 |
+| Opening | 907 | 417 | 2 | 0 | 8 | 0 | 0 |
+| Twelve others 1 | 1186 | 430 | 2 | 0 | 8 | 0 | 0 |
+| Twelve others 2 | 1178 | 436 | 2 | 0 | 9 | 0 | 0 |
+| Twelve others 3 | 1161 | 1170 | 189 | 155 | 15 | 820 | 162 |
+| Oregon white oak | 1252 | 969 | 189 | 32 | 16 | 538 | 138 |
+| Norway spruce | 1217 | 1163 | 189 | 266 | 16 | 794 | 138 |
+| Silver birch | 1233 | 944 | 189 | 75 | 16 | 708 | 138 |
+| Scots pine | 1244 | 961 | 189 | 91 | 24 | 707 | 138 |
+| Japanese maple | 1243 | 954 | 189 | 73 | 23 | 705 | 138 |
+| Shape | 1214 | 995 | 189 | 73 | 24 | 47 | 138 |
+| More like this | 1406 | 1018 | 189 | 123 | 29 | 65 | 170 |
+| Landscape | 1018 | 1004 | 25 | 161 | 20 | 163 | 301 |
+| Studio | 862 | 888 | 34 | 73 | 32 | 46 | 122 |
+| Whole visit | 1406 | 1170 | 189 | 266 | 32 | 820 | 301 |
 
 Sampled the page JS heap through the debugger and Wasm memory in each
 context. Worker readings sum workers answering in the same sample. They
@@ -69,8 +69,11 @@ Tested an interrupted visit marker, a still with no workers or device,
 Start, loss of the actual WebGPU device, restart and reload in both
 Studio and Landscape. Fixed a stale camera callback during teardown.
 The history visit restored the find and valley from the back/forward
-cache. Five focused browser cases passed, including a shared random
-link, recovery and a desktop visit through Shape and Undo.
+cache. Focused browser cases passed, including an interrupted encoded
+link, loss of the device with a pair selected, and a desktop visit
+through Shape and Undo. The lead tree keeps its breeze where VP9,
+motion and data preferences allow. With only a still, the opening
+measured 386 MiB. The table includes the breeze.
 
 **700 MiB remains unmet.** Rendering can still require large curve buffers,
 a persistent page heap and a separate growth heap. No physical iPhone

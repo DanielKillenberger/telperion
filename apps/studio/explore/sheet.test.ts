@@ -96,6 +96,18 @@ describe("the sheet that never runs out", () => {
     sheets.dispose();
   });
 
+  it("also replaces the worker when a successful glimpse fails selection", async () => {
+    let seen = 0, ended = 0;
+    const { sheets, made } = setup(async () => {
+      if (++seen === 2) ended = made.ended;
+      return metrics();
+    }, { ...anywhere(5), fits: () => seen > 1 }, 1, false);
+    sheets.turn();
+    await full(sheets);
+    expect(ended).toBe(1);
+    sheets.dispose();
+  });
+
   it("shows no tree twice in a visit, and gives back the pictures it leaves", async () => {
     const gone = vi.spyOn(URL, "revokeObjectURL");
     const { sheets } = setup();
