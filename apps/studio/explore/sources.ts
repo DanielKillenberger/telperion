@@ -17,7 +17,7 @@ import { near, type Keep } from "./steps";
 export const SHEET = 12;
 
 /** A tree on a sheet. One without a picture says in `note` why it has none. */
-export interface Tile { key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
+export interface Tile { dimensions?: string; undo?(): void; species?: { name: string; note: string }; key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
 /** A tree still to be grown. One with a `place` is wanted there and nowhere else. */
 export interface Wanted { key: string; params: GrowerParams; place?: number; label?: string }
 
@@ -83,6 +83,8 @@ export function agesAround(own: number): number[] {
   const near = AGES.reduce((best, age) => Math.abs(Math.log(age / own)) < Math.abs(Math.log(best / own)) ? age : best);
   return AGES.map(age => age === near ? own : age);
 }
+export const sizeOf = (age: number, height?: number | null) =>
+  years(age) + " old" + (height ? ", " + height.toFixed(1) + " m tall" : "");
 export const years = (age: number) => `${age} ${age === 1 ? "year" : "years"}`;
 
 /** One tree at six ages, its own among them, and six others of its kind at its own age, each from a seed of its own. */

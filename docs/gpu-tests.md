@@ -171,13 +171,12 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
   - **A first visit to each page:** `npm run test:first-visit`
     (`scripts/test-first-visit.mjs` -> `tests/browser/first-visit.mjs`). It
     opens home (the explorer's sheet, turned once, until twelve new trees are
-    grown and drawn), an open find, a known tree, Landscape, the Grove until its
-    last tree stands and a small Landscape until its last tree is grown
+    grown and drawn), an open find, a known tree, Landscape and a small
+    Landscape until its last tree is grown
     (`valley`), each with a fresh profile and an empty driver cache, while a
     second tab times the GPU process. It fails where that tab waited over 2 s, a
     program was made synchronously, one task handed over several shaders, or the
-    page's own thread was held for over 2 s; the Grove's for over twice what the
-    Landscape's was in the same run, and 100 ms. Run it after a change to what a
+    page's own thread was held for over 2 s. Run it after a change to what a
     page asks the device for.
     `PAGES=home` picks pages, `BROWSER_URL` a served site, and `STILLS_DIR`
     keeps each canvas; a screenshot of the page leaves a WebGPU canvas out.

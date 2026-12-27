@@ -163,15 +163,16 @@ describe("drawer", () => {
       expect({ ...rig.patch, ...TWILIGHT }.volumetricFog).toBe(0);
     }
   });
-  it("provides the 4 calibrated lighting rigs without touching tree parameters", () => {
+  it("provides the 5 calibrated lighting rigs without touching tree parameters", () => {
     expect(LIGHTING_RIGS.map((r) => r.label)).toEqual([
       "Daylight",
       "Overcast",
       "Backlight",
       "Low sun",
+      "Dusk",
     ]);
     const daylight = LIGHTING_RIGS[0];
-    expect(LIGHTING_RIGS.map(rig => rig.patch.volumetricFog)).toEqual([0, 0, 0.82, 0.76]);
+    expect(LIGHTING_RIGS.map(rig => rig.patch.volumetricFog)).toEqual([0, 0, 0.82, 0.76, 0]);
     const controls = render(createElement(Lighting, { scene: daylight.patch, change: () => {} }));
     for (const text of ["Volumetric sunlight", "Fog density", "Fog height (m)", "Forward scattering"]) {
       expect(controls).toContain(text);
@@ -180,10 +181,10 @@ describe("drawer", () => {
     expect(daylight.patch.sunElevation).toBe(30);
     expect(daylight.patch.sunRed).toBeCloseTo(3.064, 3);
     expect(daylight.patch.skyGlow).toBeCloseTo(0.6, 3);
-    // Every rig patch touches only sun/sky/volume scene keys, never tree trait paths.
+    // Every rig patch touches only lighting and ground scene keys, never tree trait paths.
     for (const rig of LIGHTING_RIGS) {
       for (const key of Object.keys(rig.patch)) {
-        expect(key).toMatch(/^(sun|sky|volumetric)/);
+        expect(key).toMatch(/^(sun|sky|volumetric|ground|haze)/);
       }
       expect(matchesLightingRig(rig.patch, rig)).toBe(true);
       for (const other of LIGHTING_RIGS) {

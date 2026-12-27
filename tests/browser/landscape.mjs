@@ -77,11 +77,8 @@ try {
     await mkdir(STILLS_DIR, { recursive: true });
     const growing = await page.waitForFunction(() => {
       const m = window.__landscapeMetrics;
-      if (document.querySelector('.landscape-error, [role="alert"] .ls-error-body') || (m?.ready && !m.loading)) return 'done';
-      // The HUD refreshes more slowly than the underlying frame counters.
-      const badge = document.querySelector('.ls-badge-h')?.textContent ?? '';
-      if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0 &&
-          /H\s+[1-9]/.test(badge)) return 'hero';
+      if (document.querySelector('[data-no-webgpu], .landscape-error, [role="alert"] .ls-error-body') || (m?.ready && !m.loading)) return 'done';
+      if (m?.ready && m.treesMature < 256 && !m.stats.skipped && m.stats.hero > 0 && m.heroUploads > 0) return 'hero';
     }, null, { timeout: 180_000, polling: 100 });
     if (await growing.jsonValue() === 'hero') {
       await page.screenshot({ path: join(STILLS_DIR, 'landscape-growing.png') });
@@ -89,6 +86,7 @@ try {
   }
   const readyState = await page.waitForFunction(
     () => {
+      if (document.querySelector('[data-no-webgpu]')) return { kind: 'error', text: 'WebGPU is unavailable: still view' };
       const errEl = document.querySelector('.landscape-error, [role="alert"] .ls-error-body');
       if (errEl && errEl.textContent && errEl.textContent.trim().length > 0) {
         return { kind: 'error', text: errEl.textContent.trim() };
