@@ -202,7 +202,7 @@ fn check_indices(
         total += detail(12);
     }
     if rows.detailed() {
-        total += detail(36);
+        total += detail(42);
     }
     let proxies = slots.saturating_sub(if slots >= 3 { 2 } else { 1 });
     for level in &e.levels[..proxies] {
@@ -253,7 +253,7 @@ pub(crate) fn divide(
         ends(&mut e, radius);
     }
     let mut steps = pinnule::Steps::default();
-    for (list, each) in [(&mut steps.coarse, 12), (&mut steps.plain, 36)] {
+    for (list, each) in [(&mut steps.coarse, 12), (&mut steps.plain, 42)] {
         reserve(list, indices + each * pairs, STORE)?;
         list.extend_from_slice(&e.indices);
     }

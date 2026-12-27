@@ -336,6 +336,61 @@ fn a_joined_leaflets_steps_still_look_like_it() {
     }
 }
 
+/// However short the join, the webs close: over the joined share two
+/// neighbours have one margin, drawn once, at every step near the eye. Such a
+/// rank is one sheet whose tips read one reach, which the renderer keeps in
+/// shape instead of turning each blade its own way.
+#[test]
+fn joined_small_leaflets_are_one_closed_sheet() {
+    for join in [0.001, 0.05, 0.25, 0.95] {
+        let (leaf, p) = fern(join);
+        let raw = executor::element(leaf).unwrap();
+        let blade = raw.anatomy.as_ref().unwrap().vertices.end as u32 + 4;
+        let e = divide(raw, &leaf, &p, 1).unwrap();
+        let own = blade..e.anatomy.as_ref().unwrap().vertices.end as u32;
+        let level = &e.levels.last().unwrap().indices;
+        let list = &e.level_indices[level.start as usize..level.end as usize];
+        // Union the small blades by the vertices their triangles share.
+        let mut of: Vec<u32> = (0..e.positions.len() as u32).collect();
+        let root = |of: &[u32], mut i: u32| {
+            while of[i as usize] != i {
+                i = of[i as usize];
+            }
+            i
+        };
+        for t in list.chunks_exact(3).filter(|t| own.contains(&t[0])) {
+            for &v in &t[1..] {
+                let (a, b) = (root(&of, t[0]), root(&of, v));
+                of[b as usize] = a;
+            }
+        }
+        let tips: Vec<u32> = (own.clone().filter(|&v| list.contains(&v)))
+            .filter(|&v| e.coords[2 * v as usize] > 0. && e.coords[2 * v as usize + 1] == 0.)
+            .collect();
+        let sheets: std::collections::HashSet<_> = tips.iter().map(|&v| root(&of, v)).collect();
+        assert_eq!((tips.len(), sheets.len()), (26, 2), "{join}");
+        let reach = |v: &u32| e.coords[2 * *v as usize];
+        assert!(tips.iter().all(|v| reach(v) == reach(&tips[0])), "{join}");
+    }
+}
+
+/// A blade whose outline is widest past its outer third has its two plain
+/// rows inside the rows it has.
+#[test]
+fn a_wedge_shaped_leaflet_divides() {
+    for fullness in [4., 8.] {
+        for join in [0., 0.05, 0.25] {
+            let (mut leaf, mut p) = fern(join);
+            (leaf.widest_at, leaf.base_fullness) = (2. / 3., fullness);
+            (leaf.tip_sharpness, leaf.serration_depth) = (1.6, 0.);
+            p.leaflet_decline = 0.;
+            let raw = executor::element(leaf).unwrap();
+            let e = divide(raw, &leaf, &p, 1).unwrap();
+            e.validate().unwrap();
+        }
+    }
+}
+
 /// The join draws the small blades' web by degree: the leaflet's area moves
 /// with it and never jumps, from no join and as a pair comes out.
 #[test]

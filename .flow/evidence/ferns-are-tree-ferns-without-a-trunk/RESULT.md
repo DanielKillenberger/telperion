@@ -22,10 +22,11 @@ The renderer takes the coarsest step whose error is under half a pixel. Distance
 |---|---|---|---|
 | 874 | 917,700 | 0 | 0 m |
 | 198 | 207,900 | 0.8 mm | 2.4 m |
-| 64 | 67,200 | 4.0 mm | 12 m |
+| 120 | 126,000 | 2.3 mm | 6.8 m |
+| 12 | 12,600 | 3.4 mm | 10 m |
 | 8 | 8,400 | 6.9 mm | 20 m |
 
-The 8-triangle step keeps about 77 % of the leaflet's area, the others 95 % or more, measured on the test leaf.
+The 8-triangle step keeps about 77 % of the leaflet's area, the others 95 % or more, measured on the test leaf at the male fern's join; at a join of 0.001 two steps keep 91 to 93 %.
 
 ## Cost
 
@@ -35,12 +36,16 @@ The 8-triangle step keeps about 77 % of the leaflet's area, the others 95 % or m
 |---|---|---|
 | Meshed stalk and stem | 29,216 triangles, 703 kB | 8.8 million, 211 MB |
 | Placements + shared leaflet | 67 kB + 48 kB | 20 MB, leaflet shared |
-| Grow and draw-ready, one thread | 4.5 ms | 1.3 to 1.5 s |
+| Grow and draw-ready, one thread | 2.6 to 4.5 ms | 0.9 to 1.5 s |
 | Added to the forest view | | 4.7 s |
-| Drawn, camera among them, all full | | 23.9 million triangles, 36 ms |
-| The same, usual thinning | | 16.3 million triangles, 23 ms |
+| Drawn, camera among them, all full | | 15.7 million triangles, 29 ms |
+| The same, usual thinning | | 12.5 million triangles, 19 ms |
 
 The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on the same path. The difference is unexplained, most likely the machine's load.
+
+## The card's tests
+
+`gate.py --device` on `5af46d2ff`: 661 passed, 13 failed. The same 13 fail on the base `490291c00` in a checkout of its own, on this Mac, so this change breaks none of them; their cause is not looked for here. They are `exfoliation_reaches…`, `thin_stem_peeling…`, `cambial_maturity…`, `a_frame_of_samples…`, `signed_coverage…`, `grazing_trunks…`, `bark_distance`'s `resolved_scales…`, `the_eye_and_the_stamens…`, `the_mask_shows_the_flowers…`, `shadow_blocks_transmission…`, `eight_unique_mixed_trees…` and the two `far_cover` trees.
 
 ## Gaps left
 

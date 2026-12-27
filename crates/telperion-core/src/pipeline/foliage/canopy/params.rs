@@ -438,7 +438,9 @@ crate::catalogue::rows! {
         /// frond made while the crown establishes is the mature blade drawn
         /// smaller, a simplification. Where the leaflets divide again
         /// (`pinna_continuation`) it joins their small blades instead, one
-        /// order down, and the leaflets stay free.
+        /// order down, and the leaflets stay free. Its web closes however
+        /// short it is, and at full division a leaflet is one sheet that
+        /// keeps its shape.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_join: f64 = "leafletJoin" "share"
             Bounds::closed(0.0, 0.95) => [Plan, Expand] {

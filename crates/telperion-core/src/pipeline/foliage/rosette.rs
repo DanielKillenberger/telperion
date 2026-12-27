@@ -274,8 +274,10 @@ fn fronds<'t>(
             } else {
                 0.
             };
+            // A weak frond hangs straight down at most.
+            let lean = (p.rosette_pitch + p.rosette_pitch_spread * age).to_radians();
             (
-                (p.rosette_pitch + p.rosette_pitch_spread * age).to_radians() * (2. - vigour),
+                (lean * (2. - vigour)).min(lean.max(std::f64::consts::PI)),
                 p.rosette_depth * age,
                 1.0,
             )

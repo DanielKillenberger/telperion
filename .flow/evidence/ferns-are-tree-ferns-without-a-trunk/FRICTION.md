@@ -6,3 +6,4 @@
 - 27 Dec 2026. Building the core's tests after each edit. The load of other builders (21 to 43) made a one-line change cost about 3 minutes. Cost: about 40 minutes over the build. Would remove it: a quiet window named by the host.
 - 27 Dec 2026. `headless` prints a still's triangles as the finest step times every leaf, whatever step is drawn. I read it as the drawn count twice. Cost: about 5 minutes. Would remove it: the printed line saying it is a ceiling, or the counted steps.
 - 27 Dec 2026. A wind timing test and a 120 s test failed in the full run beside other work and passed alone. Cost: about 5 minutes. Would remove it: the same quiet window.
+- 27 Dec 2026. `gate.py --device` is red on this Mac with 13 tests that are as red on the base. Proving that took a second checkout with its own `target/`: about 25 minutes, most of it compiling beside other builders. Would remove it: a record of which card tests a machine fails on `master`.

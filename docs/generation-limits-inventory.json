@@ -1584,6 +1584,18 @@
     "reason": "The three rows of one basis column of a leaf transform; a column has three."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( std : : f64 : : consts : : PI )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". min ( lean . max ( std : : f64 : : consts : : PI ) )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/shoot.rs",
     "site": "if zone < = 0 . | | y > = zone {",
     "classification": "parameter",
@@ -8029,12 +8041,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
-    "site": ". max ( foot + 1 )",
-    "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: the plain step's two rows are two different ones of the finest blade's; it limits no population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
     "site": ". max ( strayed ( & lists [ 1 ] ) )",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: a step's deviation is the farthest any blade strays; a measurement."
@@ -8059,12 +8065,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
-    "site": ". min ( 1 . )",
-    "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: a web has closed whole at a join of a tenth and is shallower below it, so the join starts by degree."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
     "site": ". min ( 1 . - join )",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: a web eases over its own length or what the blade has left past it, as `joined::Fan::vertex` does."
@@ -8080,5 +8080,11 @@
     "site": "for k in 0 . . ranks [ 0 ] . len ( ) - 1 {",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: every blade of the rank; the last entry is the axis's own end, which bears none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": "for row in ( 0 . . seam ) . map ( | row | 1 + 2 * row ) {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: every row the web holds whole, whose margin this blade shares with the last one; it welds and limits nothing."
   }
 ]

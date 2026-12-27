@@ -100,6 +100,26 @@ fn each_frond_has_its_own_vigour() {
         .any(|(a, b)| (a.0 - b.0).abs() > 0.05));
 }
 
+/// A weak frond of a crown that already hangs leans down at most: it never
+/// turns past straight down and up again.
+#[test]
+fn a_weak_hanging_frond_does_not_turn_upward() {
+    let _turn = crate::one_tree::turn();
+    let hanging = |variation: f64| {
+        let mut f = fern(1, variation);
+        (f.canopy.rosette_pitch, f.canopy.rosette_pitch_spread) = (150.0, 0.0);
+        axes(&f)
+    };
+    let mut weak = 0;
+    for (m, o) in hanging(0.0).iter().zip(&hanging(0.9)).take(10) {
+        if o.0 < m.0 {
+            assert!(o.1 <= m.1 + 1e-9, "{} to {}", m.1, o.1);
+            weak += 1;
+        }
+    }
+    assert!(weak > 2);
+}
+
 /// The leaf plan bounds every leaflet the placement draws, however far the
 /// fronds differ.
 #[test]

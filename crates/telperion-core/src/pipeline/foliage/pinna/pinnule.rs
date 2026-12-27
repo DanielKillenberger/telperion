@@ -8,6 +8,7 @@ use crate::{
     math::{Transcendental, Vec3},
     pipeline::foliage::{leaflet::strength, outline, CanopyParams, Element, ElementParams},
 };
+use std::ops::Range;
 
 /// What a tooth of full depth cuts from the half width beside it, and how
 /// far along its own length its point stands.
@@ -30,6 +31,8 @@ pub(super) struct Rows {
     at: Vec<(f64, f64)>,
     /// The two rows the plain step keeps.
     plain: [usize; 2],
+    /// The row a web shorter than those ends at.
+    web: Option<usize>,
     /// The row at a third, which the clear gap is measured on.
     third: usize,
     join: f64,
@@ -37,6 +40,8 @@ pub(super) struct Rows {
     apart: f64,
     /// The half width of the axis a web starts beside, at the axis's base.
     rib: f64,
+    /// The full blade's length, where webs close a leaflet into one sheet.
+    closed: Option<f64>,
 }
 
 /// The coarser steps' triangles, each a choice of the finest's vertices.
@@ -53,7 +58,8 @@ pub(super) struct Steps {
 
 struct Blade {
     foot: Vec3,
-    /// From the axis's midline to its edge on this blade's side.
+    /// From the axis's midline to where a webbed blade starts, the axis's edge
+    /// on its side: a web inside the axis would fold back over it.
     edge: Vec3,
     /// The blade's own axis, face and side.
     axes: [Vec3; 3],
@@ -67,7 +73,8 @@ struct Blade {
 impl Blade {
     fn rib(&self, u: f64) -> Vec3 {
         let [axis, face, _] = self.axes;
-        self.foot + (axis * u - face * (0.10 * u * u)) * self.length
+        let start = self.foot + self.edge * (1. - u);
+        start + (axis * u - face * (0.10 * u * u)) * self.length
     }
 }
 
@@ -82,6 +89,11 @@ impl Rows {
             ..*leaf
         };
         let join = p.leaflet_join;
+        // The web's own rows first: they close it however short it is.
+        let mut kept = match join > 0. {
+            true => vec![0., join, (2. * join).min(1.)],
+            false => vec![],
+        };
         let mut shares = vec![1. / 3., 2. / 3.];
         // The broad foot and the rounded end past the outer thirds, each by
         // degree as the outline fills it.
@@ -94,17 +106,19 @@ impl Rows {
         if blunt > 0. {
             shares.extend([1. - 0.5 * cap, 1. - 0.12 * cap]);
         }
-        if join > 0. {
-            shares.extend([0., join, (2. * join).min(1.)]);
-        }
         let toothed = leaf.serration_depth > 0. && teeth > 0.;
         for k in (0..teeth.ceil() as usize).filter(|_| toothed) {
             shares.extend([k as f64, k as f64 + POINT].map(|k| k / teeth));
         }
-        shares.retain(|u| *u < 1. - 0.1 * cap && (*u > 0. || join > 0.));
-        // Stable, so of two rows on one place the outline's own stays.
-        let mut kept: Vec<f64> = Vec::new();
+        kept.retain(|u| *u < 1. - 0.1 * cap);
+        // Below this the blade runs straight from its foot, web or none.
+        let own_first = shares.iter().copied().filter(|u| *u > 0.);
+        let own_first = own_first.fold(1., f64::min);
+        // Of two rows on one place the first stays.
         for u in shares {
+            if u <= 0. || u >= 1. - 0.1 * cap {
+                continue;
+            }
             if kept.iter().all(|k| (k - u).abs() > APART) {
                 kept.push(u);
             }
@@ -138,20 +152,32 @@ impl Rows {
             all.min_by(|a, b| off(a).total_cmp(&off(b))).unwrap()
         };
         // A plain step's row beside `to`, a tooth's point before a notch.
-        let wide_near = |to: f64| {
+        let wide_near = |to: f64, among: Range<usize>| {
             let worth = |k: &usize| half(kept[*k]) - (kept[*k] - to).abs();
-            let all = 0..kept.len();
-            all.max_by(|a, b| worth(a).total_cmp(&worth(b))).unwrap()
+            among.max_by(|a, b| worth(a).total_cmp(&worth(b))).unwrap()
         };
-        let foot = wide_near(1. / 3. + broad * (FOOT - 1. / 3.));
-        let far = wide_near(2. / 3. + blunt * (1. / 3. - 0.5 * cap));
+        let foot = wide_near(1. / 3. + broad * (FOOT - 1. / 3.), 0..kept.len() - 1);
+        let far = wide_near(
+            2. / 3. + blunt * (1. / 3. - 0.5 * cap),
+            foot + 1..kept.len(),
+        );
+        // A web shorter than the first of them ends at a row of its own.
+        let end = kept.iter().position(|u| *u == 2. * join);
+        let web = end.filter(|&k| join > 0. && k < foot);
         Self {
-            plain: [foot, far.max(foot + 1)],
+            plain: [foot, far],
+            web,
             third: near(1. / 3.),
-            at: kept.iter().map(|&u| (u, half(u))).collect(),
+            at: (kept.iter())
+                .map(|&u| match u < own_first {
+                    true => (u, half(own_first) * u / own_first),
+                    false => (u, half(u)),
+                })
+                .collect(),
             join,
             apart,
-            rib: rib * firm(join),
+            rib,
+            closed: (join > 0. && p.pinna_continuation >= 1.).then_some(own.length),
         }
     }
 
@@ -171,17 +197,12 @@ impl Rows {
     }
 }
 
-/// How far a web has closed: a shallow join first draws the feet together.
-fn firm(join: f64) -> f64 {
-    (10. * join).min(1.)
-}
-
 /// How firmly a margin is held to its neighbour at share `u`: wholly to the
 /// join, then easing to the free outline.
 fn held(join: f64, u: f64) -> f64 {
     let reach = join.min(1. - join);
     match reach > 0. {
-        true => firm(join) * (1. - (u - join).max(0.) / reach).max(0.),
+        true => (1. - (u - join).max(0.) / reach).max(0.),
         false => 0.,
     }
 }
@@ -236,7 +257,10 @@ fn rank(
         let axis = run * cos + Vec3::X * (sign * sin);
         Blade {
             foot,
-            edge: Vec3::X * (sign * rows.rib * (1. - 0.5 * t)),
+            edge: match rows.join > 0. {
+                true => Vec3::X * (sign * rows.rib * (1. - 0.5 * t)),
+                false => Vec3::ZERO,
+            },
             axes: [axis, face, axis.cross(face)],
             length: 0.62 * leaf.width * vigour,
             width: 0.84 * rows.apart * vigour,
@@ -265,7 +289,16 @@ fn rank(
 fn vertices(blades: &[Blade], k: usize, rows: &Rows, cup: f64, sign: f64) -> Vec<(Vec3, [f32; 2])> {
     let b = &blades[k];
     let [_, face, side] = b.axes;
-    let reach = (b.length / (b.length + 0.068)) as f32;
+    // Blades one web joins are one sheet with many tips. Their tips read one
+    // reach, by which the renderer knows such a sheet and keeps its shape.
+    let long = rows.closed.unwrap_or(b.length);
+    let reach = (long / (long + 0.068)) as f32;
+    // Neighbours mirror one another across the seam they share.
+    let turn = if rows.closed.is_some() && k % 2 == 1 {
+        -1.
+    } else {
+        1.
+    };
     let margin = sign * b.width / (b.width + 0.030);
     let mut out = vec![(b.foot, [0., 0.])];
     for &(u, share) in &rows.at {
@@ -300,9 +333,7 @@ fn vertices(blades: &[Blade], k: usize, rows: &Rows, cup: f64, sign: f64) -> Vec
             } else {
                 FOOTING
             };
-            let across = hand * margin * edge;
-            // A web starts at the axis's edge: on it, the two would share a plane.
-            let at = if u > 0. { at } else { at + b.edge };
+            let across = turn * hand * margin * edge;
             out.push((at, [u as f32 * reach, across as f32]));
         }
     }
@@ -354,42 +385,63 @@ pub(super) fn draw(
     let ranks = [-1., 1.].map(|sign| rank(leaf, p, (line, q, rows), sign));
     let footed = rows.at[0].0 == 0.;
     let (all, tip) = ((0..rows.at.len()).collect::<Vec<_>>(), rows.stride() - 1);
-    let plain = match footed {
-        true => vec![0, rows.plain[0], rows.plain[1]],
-        false => rows.plain.to_vec(),
-    };
-    let mut two = None;
+    let foot = footed.then_some(0).into_iter().chain(rows.web);
+    let plain: Vec<_> = foot.chain(rows.plain).collect();
+    // The rows a closed web holds whole, and each rank's last blade.
+    let seam = rows.at.iter().filter(|_| rows.closed.is_some());
+    let seam = seam.take_while(|row| row.0 <= rows.join).count();
+    let mut before: [Option<Vec<u32>>; 2] = [None, None];
+    // The coarsest step is chosen on a blade halfway up: the first is weak, and
+    // a web is wide beside it.
+    let middle = vertices(&ranks[0], (ranks[0].len() - 1) / 2, rows, leaf.cup, -1.);
+    let middle: Vec<Vec3> = middle.iter().map(|v| v.0).collect();
+    let two = coarse(&middle, rows, footed);
     let mut below = None;
     let (mut clear, mut weight) = (0., 0.);
     for k in 0..ranks[0].len() - 1 {
-        for (blades, sign) in ranks.iter().zip([-1., 1.]) {
+        for ((blades, sign), before) in ranks.iter().zip([-1., 1.]).zip(&mut before) {
             let drawn = vertices(blades, k, rows, leaf.cup, sign);
-            let points: Vec<Vec3> = drawn.iter().map(|v| v.0).collect();
+            let mut points: Vec<Vec3> = drawn.iter().map(|v| v.0).collect();
+            let mut known = vec![None; points.len()];
+            // The blade's near margin is the last one's far margin.
+            if let Some(last) = before.take() {
+                let right = usize::from(sign < 0.);
+                for row in (0..seam).map(|row| 1 + 2 * row) {
+                    let shared = last[row + right];
+                    known[row + 1 - right] = Some(shared);
+                    points[row + 1 - right] = e.positions[shared as usize];
+                }
+            }
             // A birth can be smaller than one stored coordinate.
             let whole = |t: &[u32; 3]| !collapsed(&points, t);
             let lists = [&all, &plain].map(|kept| strip(kept, tip, footed, sign < 0.));
-            let two = *two.get_or_insert_with(|| coarse(&points, rows, footed));
             let hexagon = strip(&rows.plain, tip, false, sign < 0.);
             if !hexagon.iter().chain(&two).all(whole) {
                 continue;
             }
-            let offset = e.positions.len() as u32;
+            let mut at = Vec::with_capacity(points.len());
+            for ((point, coord), known) in points.iter().zip(&drawn).zip(known) {
+                at.push(known.unwrap_or(e.positions.len() as u32));
+                if known.is_none() {
+                    e.positions.push(*point);
+                    e.coords.extend(coord.1);
+                }
+            }
             let push = |out: &mut Vec<u32>, list: &[[u32; 3]]| {
                 out.extend(
                     list.iter()
                         .filter(|t| whole(t))
                         .flatten()
-                        .map(|i| i + offset),
+                        .map(|i| at[*i as usize]),
                 );
             };
             push(&mut e.indices, &lists[0]);
             push(&mut steps.plain, &lists[1]);
             push(&mut steps.coarse, &two);
+            *before = rows.closed.map(|_| at);
             let strayed = |list: &[[u32; 3]]| super::deviation(&points[1..tip], &points, list);
             steps.plain_error = steps.plain_error.max(strayed(&lists[1]));
             steps.coarse_error = steps.coarse_error.max(strayed(&two));
-            e.positions.extend(&points);
-            e.coords.extend(drawn.iter().flat_map(|v| v.1));
             if sign < 0. {
                 let row = 1 + 2 * rows.third;
                 let own = [points[0], points[row], points[row + 1], points[tip]];
