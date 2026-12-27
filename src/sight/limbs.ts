@@ -27,10 +27,42 @@ export const NODE = 13;
  * everything under node `i`; a segment's own node holds nothing. */
 export interface Limbs { nodes: Float64Array; next: Int32Array }
 
+/** Calls `each` with the limbs, as `segments` does: the steps a limb grew in
+ * are one segment as far as they lie on one straight taper, to a fourteenth of
+ * their radius on both sides of every joint. */
+function straight(structure: Structure, each: (from: number, to: number, r0: number, r1: number) => void): void {
+  const V = structure.values, steps: number[][] = [], on = new Map<number, number[]>();
+  segments(structure, (...step) => {
+    const [p, , r0, r1] = step;
+    if (Math.max(r0, r1) < LIMB) return;
+    steps.push(step);
+    const other = on.get(p);
+    if (!other || other[2] < r0) on.set(p, step);
+  });
+  // The thickest step from where another ends goes on with it.
+  const later = new Set(steps.map(step => on.get(step[1])));
+  for (const start of steps) if (!later.has(start)) {
+    let run = [start];
+    for (let more = on.get(start[1]); ; more = on.get(more[1])) {
+      const [p, , r0] = run[0];
+      if (more && run.every(([, m, , r], i) => {
+        const way = [0, 1, 2].map(a => V[more![1] + a] - V[p + a]), at = way.map((_, a) => V[m + a] - V[p + a]);
+        const t = way.reduce((sum, w, a) => sum + w * at[a], 0) / way.reduce((sum, w) => sum + w * w, 0);
+        return t > 0 && t < 1 && Math.max(Math.hypot(...way.map((w, a) => at[a] - t * w)), ...[r, (run[i + 1] ?? more!)[2]].map(end => Math.abs(r0 + t * (more![3] - r0) - end))) < r / 14;
+      })) run.push(more);
+      else {
+        const [, q, , r1] = run[run.length - 1];
+        each(p, q, r0, r1);
+        if (!more) break;
+        run = [more];
+      }
+    }
+  }
+}
+
 export function limbs(structure: Structure): Limbs {
   const V = structure.values, all: number[][] = [];
-  segments(structure, (p, q, r0, r1) => {
-    if (Math.max(r0, r1) < LIMB) return;
+  straight(structure, (p, q, r0, r1) => {
     const x = V[q] - V[p], y = V[q + 1] - V[p + 1], z = V[q + 2] - V[p + 2], square = x * x + y * y + z * z;
     all.push([V[p] + x / 2, V[p + 1] + y / 2, V[p + 2] + z / 2, Math.sqrt(square) / 2 + Math.max(r0, r1),
       V[p], V[p + 1], V[p + 2], x, y, z, Math.max(1e-12, square), r0, r1 - r0]);
@@ -89,7 +121,9 @@ export function shade({ nodes: N, next }: Limbs, line: Line): void {
     if (t < 0) { t = 0; s = -c * inverse; } else if (t > 1) { t = 1; s = (b - c) * inverse; }
     s = s < 0 ? 0 : s > 1 ? 1 : s;
     const wx = rx + dx * s - ex * t, wy = ry + dy * s - ey * t, wz = rz + dz * s - ez * t;
-    const away = Math.sqrt(wx * wx + wy * wy + wz * wz), thick = N[k + 11] + N[k + 12] * t, wide = 1 / (radius * s + 1e-9);
+    const gap = wx * wx + wy * wy + wz * wz, thick = N[k + 11] + N[k + 12] * t, meets = radius * s + 1e-9 + thick;
+    if (gap >= meets * meets) continue;
+    const away = Math.sqrt(gap), wide = 1 / (radius * s + 1e-9);
     const cover = below((away + thick) * wide) - below((away - thick) * wide);
     if (cover > worst) worst = cover;
     if (worst > 0.999) break;
