@@ -75,6 +75,13 @@ through Shape and Undo. The lead tree keeps its breeze where VP9,
 motion and data preferences allow. With only a still, the opening
 measured 386 MiB. The table includes the breeze.
 
+The first CI run expected the adapter error before a phone had asked for
+graphics. Testing at the first request exposed twelve empty slots after
+the third turn and an 11 px scroll shift after a notice appeared.
+The test now covers both a missing API and a missing adapter. It passed
+on 1280 × 900, 390 × 844 and 375 × 812 after the fixes. Current,
+percent-encoded and legacy numeric find warnings passed on phones.
+
 **700 MiB remains unmet.** Rendering can still require large curve buffers,
 a persistent page heap and a separate growth heap. No physical iPhone
 was used. Linux Playwright WebKit 26.6 navigated the phone layout with

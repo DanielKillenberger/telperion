@@ -43,11 +43,15 @@ let failed = 0;
 try {
   for (const size of SIZES) {
     const at = size.join('x');
-    const look = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${at}.png` }); };
+    const look = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ animations: 'disabled', path: `${process.env.SHOTS}/${name}-${at}.png` }); };
     try {
       const { page, errors } = await visit(size, NO_STAGE);
       await page.goto(site);
-      await page.getByText('Open a picture or browse known trees').waitFor();
+      const help = page.getByText('Open a picture or browse known trees');
+      // Phones discover a missing adapter on the first request to grow.
+      // A missing API is known even before a tree is requested.
+      if (size[0] > 960 || !await page.evaluate(() => !!navigator.gpu)) await help.waitFor();
+      await page.locator('[data-find=o01]').waitFor();
       await look(page, 'sheet');
       await quiet(page);
 
@@ -61,7 +65,25 @@ try {
       await look(page, 'tree');
       await quiet(page);
       await page.getByRole('button', { name: 'All trees' }).click();
+      await help.waitFor();
       assert.equal(await scrolled(), before);
+
+      if (size[0] <= 960) {
+        // If the first request is for a generated sheet, keep actual cards
+        // instead of leaving twelve empty positions waiting for a device.
+        await page.goto(site);
+        if (await page.evaluate(() => !!navigator.gpu)) {
+          for (let i = 0; i < 3; i++) await page.getByText('Twelve others').click();
+          await help.waitFor();
+          assert.equal(await page.locator('.tile.growing').count(), 0);
+          await page.locator('[data-find=o01]').waitFor();
+          await quiet(page);
+        }
+        await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
+        await page.goto(site);
+        await help.waitFor();
+        await quiet(page);
+      }
 
       // So is a tree opened by its link.
       await page.goto(site + '/find/o07');

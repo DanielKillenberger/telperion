@@ -33,7 +33,11 @@ before choosing one. On one visit a single background worker reached
   maximum on each disposable worker's Wasm memory. Pass over an oversized
   candidate without retry. Test the shipped module with the tree that
   reached 2,084 MiB. Warn before opening a shared random find on a phone
-  and grow the requested tree unchanged. Keep the desktop path.
+  and grow the requested tree unchanged. Include legacy numeric finds.
+  Keep the desktop path.
+- **R7** If the first graphics request finds no adapter, show the existing
+  still gallery with usable pictures and keep the sheet's scroll position.
+  Explain a missing WebGPU API from the start.
 
 ## Boundaries
 

@@ -125,6 +125,9 @@ const cases = {
     await page.getByRole('button', { name: 'Start', exact: true }).click();
     await page.waitForSelector('.gd-canvas[data-built=true]');
     assert.equal(new URL(page.url()).pathname, '/find/c_3-c7ph');
+    await page.goto(site + '/find/9-c7ph');
+    await page.getByText('Growing this tree may need a lot of memory.').waitFor();
+    assert.equal(await page.locator('canvas').count(), 0);
     await close();
   },
   async 'Phone keeps the warning on an encoded shared link after interruption'() {

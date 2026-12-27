@@ -205,4 +205,6 @@
     grid-area:1/1/3/3;aspect-ratio:1
   }
 }
+/* A late graphics notice must not change the sheet's saved scroll. */
+.gd .finds:has(.finds-trouble) { overflow-anchor:none }
 .gd .finds-trouble { margin-bottom:16px }
