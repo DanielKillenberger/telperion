@@ -3,9 +3,15 @@ name = "telperion-render"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+# One program for all of tests/, not one for each file (tests/all.rs).
+autotests = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
 
 [dependencies]
 telperion-core = { path = "../telperion-core", features = ["bytemuck"] }

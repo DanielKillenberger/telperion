@@ -1,7 +1,7 @@
 //! The timing session: that every verdict is reachable from the samples that
 //! define it, that no record which is not valid carries a number a reader could
 //! mistake for a pass, and that a real device agrees with its own verdict.
-mod common;
+use crate::common;
 
 use telperion_core::mesh;
 use telperion_render::{

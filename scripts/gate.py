@@ -51,7 +51,7 @@ INSTALL = f"cargo install cargo-nextest --version {NEXTEST} --locked"
 # harness's pictures, each with its suite in `ci-key.mjs` and its nextest arguments.
 PARTS = 12
 TIMED = "rust-render-timing"
-TIMES_FRAMES = "binary(timing) | test(/^forest::cost_tests::/)"
+TIMES_FRAMES = "test(/^timing::/) | test(/^forest::cost_tests::/)"
 # The slowest of the render crate's tests that ask no card. GitHub runs them.
 UNDRAWN = " | ".join(("test(=forest::curve_arena::tests::cut::no_cut_crosses_a_grown_trunks_last_span)",
                       "test(=forest::foliage_select::tests::a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them)",

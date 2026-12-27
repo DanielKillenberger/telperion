@@ -1,6 +1,6 @@
 //! Light through a leaf takes the season's colour, as light off it does, in
 //! the Studio and the Forest shader alike.
-mod common;
+use crate::common;
 use telperion_core::{
     foliage::{ElementParams, Instances, Reference},
     material::MaterialParams,

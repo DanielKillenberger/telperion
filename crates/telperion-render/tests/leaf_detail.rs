@@ -1,5 +1,5 @@
 //! The blade's detail survives the level ladder and disappears on a round section.
-mod common;
+use crate::common;
 use telperion_core::pipeline::executor;
 use telperion_core::{foliage::ElementParams, material::MaterialParams, mesh};
 use telperion_render::{hero_pose, render, Level, Renderer, View, GROUND_REACH, STILL_FORMAT};

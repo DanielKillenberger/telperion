@@ -1,7 +1,7 @@
 //! The grain below the relief varies a close-up and converges with its
 //! footprint, on the bark by the box integral of its own noise over the pixel
 //! and on the blade by its fade, so a distant tree is the smooth one it was.
-mod common;
+use crate::common;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, presets::Preset};
 use telperion_render::{render, Camera, Level, Renderer, Still, View, STILL_FORMAT};
 

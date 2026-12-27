@@ -1,9 +1,8 @@
 //! fn-217 DESIGN.md 8.2: the margin band is a share of the leaf, set in
 //! leaf space, so a leaf smaller than a pixel takes the area-weighted mix
 //! of blade and rim, not the rim alone.
-mod common;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
+use crate::common;
+use crate::controls;
 use telperion_core::material::MaterialParams;
 use telperion_core::presets::Preset;
 use telperion_core::{math::Vec3, mesh, Family};

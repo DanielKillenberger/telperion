@@ -2,7 +2,7 @@
 //! mask draws the flowers white and every other surface black, unlit, in the
 //! clay room, so a resolved still's mean is the share of the frame the
 //! florets cover with the wood and the leaves in front of them as drawn.
-mod common;
+use crate::common;
 use telperion_core::foliage::BloomParams;
 use telperion_core::presets::Preset;
 use telperion_core::{mesh, Family};

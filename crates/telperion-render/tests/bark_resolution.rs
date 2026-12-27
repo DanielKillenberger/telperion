@@ -1,10 +1,8 @@
 //! A pixel-footprint regression at the owner's session-four trunk pose.
-mod common;
-#[path = "common/resolution.rs"]
-mod resolution;
+use crate::common;
+use crate::controls;
+use crate::resolution;
 use resolution::{masked_agreement, settled};
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
 use std::collections::HashSet;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 use telperion_render::{Camera, Renderer, Still, View, STILL_FORMAT};

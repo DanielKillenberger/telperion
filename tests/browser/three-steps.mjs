@@ -87,10 +87,10 @@ const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan 
 const WINTER = [{ presetId: 'oregon-white-oak', age: 12, bare: true }];
 const SMALL = [
   // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
-  // dark: 84 % on b991dd371 and 95 % now. A younger tree does not show it. From
-  // two sides, since the whole tree takes long to draw; the core's own test and
+  // dark: 84 % on b991dd371 and 94 % now. A younger tree does not show it. From
+  // one side, since the whole tree takes long to draw; the core's own test and
   // the birch hold the shape from eight.
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 2, suns: [-1] },
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 1, suns: [-1] },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
   { presetId: 'silver-birch', age: 8, near: true, api: 'nodes' },
 ];

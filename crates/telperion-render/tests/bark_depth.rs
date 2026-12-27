@@ -1,7 +1,7 @@
 //! Depth beyond the shaded normal. The row is off by default, and with it off
 //! the wood the core hands up and the frame the device draws are what they
 //! were; with it on, the picture changes by a measured amount.
-mod common;
+use crate::common;
 use common::surface;
 use telperion_core::{
     material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::SurfaceMesh,

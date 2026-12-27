@@ -3,7 +3,7 @@
 //! light and what hangs under it falls into its shade; the lower lobe's face
 //! is lit again, because the gap ends the lobe over it. At zero the row draws
 //! the frame it always drew.
-mod common;
+use crate::common;
 use telperion_core::pipeline::executor;
 use telperion_core::{
     foliage::{ElementParams, Instances},

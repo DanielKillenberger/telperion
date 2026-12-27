@@ -1,8 +1,7 @@
 //! `barkMoss` sets how much moss the bark carries, by degree: none at 0, the
 //! cover every bark was drawn with at 0.5, and never less as the value rises.
-#[path = "common/bole.rs"]
-mod bole;
-mod common;
+use crate::bole;
+use crate::common;
 
 use bole::vertical_trunk;
 use telperion_core::{material::MaterialParams, math::Vec3, Family};

@@ -1,8 +1,7 @@
 //! A joined fork needs contact shade even when its bark relief is disabled.
-mod common;
+use crate::common;
 #[allow(dead_code)]
-#[path = "common/trunk.rs"]
-mod trunk;
+use crate::trunk;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::Curve};
 use telperion_render::{render, Camera, Level, Renderer, SceneRow, View, STILL_FORMAT};
 

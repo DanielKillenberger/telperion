@@ -3,7 +3,7 @@
 //!    visibly breaking the smooth cylinder silhouette against the sky.
 //! 2. Thin limbs/twigs (`radius <= ridge`), distant views, clay rooms, and
 //!    zero-ridge materials experience exact `0.0000 mm` displacement.
-mod common;
+use crate::common;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, presets::Preset};
 use telperion_render::{render, Camera, DiagnosticMode, Renderer, View, STILL_FORMAT};
 

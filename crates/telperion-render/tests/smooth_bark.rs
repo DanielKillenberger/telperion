@@ -2,10 +2,9 @@
 //! change the close-up alone, none of them moves a vertex, and all three back
 //! at zero draw the frame they started from byte for byte. The two tables
 //! that state them hold the resolution and redraw contracts every bark does.
-mod common;
+use crate::common;
+use crate::resolution;
 use common::surface;
-#[path = "common/resolution.rs"]
-mod resolution;
 use telperion_core::{
     material::MaterialParams,
     mesh::{self, TreeMesh},

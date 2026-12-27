@@ -1,7 +1,7 @@
 //! A still that imitates a photograph: an authored shot poses the same tree,
 //! and the room keeps its floor and leaves its figure out. The fixed views are
 //! not touched by either flag being off.
-mod common;
+use crate::common;
 use telperion_core::mesh;
 use telperion_render::{
     figure_counts, hero_pose, render, shot_pose, Renderer, Shot, View, GROUND_REACH, STILL_FORMAT,

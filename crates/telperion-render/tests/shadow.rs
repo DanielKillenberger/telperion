@@ -2,7 +2,7 @@
 //! The map is read back rather than judged by eye: a texel still at the clear
 //! depth is a texel nothing stood in front of, so the share of the map that is
 //! not the clear is exactly what the pass drew into it.
-mod common;
+use crate::common;
 
 use telperion_core::pipeline::executor;
 

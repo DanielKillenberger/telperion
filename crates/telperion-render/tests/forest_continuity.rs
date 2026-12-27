@@ -4,7 +4,7 @@
 //! - Wind-aligned Mid <-> Hero handoff verifying zero double-vision ghosting
 //!   during Bayer crossfades and smooth post-crossfade hierarchical wind ease.
 //! - Calm prefix sweep verifying continuous leaf emergence (`0 -> scale_inv`).
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 

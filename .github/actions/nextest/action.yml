@@ -45,7 +45,8 @@ runs:
         for package in $PACKAGES; do
           packages+=(-p "$package")
         done
-        cargo nextest run --cargo-profile ci "${packages[@]}" --no-fail-fast \
+        # The examples are compiled once, by the job `builds`.
+        cargo nextest run --cargo-profile ci "${packages[@]}" --lib --bins --tests --no-fail-fast \
           ${PARTITION:+--partition "$PARTITION"}
 
     # The fixed-specimen cache the core tests write is a per-run scratch and

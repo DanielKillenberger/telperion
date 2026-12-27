@@ -229,10 +229,31 @@ jobs:
         with:
           packages: telperion-core
           partition: count:${{ matrix.partition }}/4
+
+  # What no test builds: the crates with other features, for the browser alone,
+  # and their examples.
+  builds:
+    needs: receipts
+    if: needs.receipts.outputs.rust-core != 'true' || needs.receipts.outputs.rust-render != 'true' || needs.receipts.outputs.rust-wasm != 'true' || needs.receipts.outputs.rust-tune != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       # The skeleton and its structure build with the wood surface, the leaf
       # placement and the field compiled out. The tests are built with them in.
-      - if: matrix.partition == 1
-        run: cargo check --profile ci -p telperion-core --no-default-features
+      - run: cargo check --profile ci -p telperion-core --no-default-features
+      # The job `modules` builds the browser modules together, which lends each the
+      # features the others ask for. The site builds each alone.
+      - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-render
+      - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-studio-export
+      # The programs that write the Three.js and Unreal shaders.
+      - run: cargo check --profile ci -p telperion-materials --all-features --examples
+      - run: cargo check --profile ci -p telperion-core -p telperion-render --examples
 
   render:
     needs: receipts
@@ -246,9 +267,6 @@ jobs:
           packages: >-
             ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
             ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-tune' || '' }}
-      # The job `modules` builds the browser modules together, which lends each the
-      # features the others ask for. The site builds each alone.
-      - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-render
 
   wasm:
     name: wasm
@@ -261,9 +279,6 @@ jobs:
       - uses: ./.github/actions/nextest
         with:
           packages: telperion-materials telperion-wasm telperion-export telperion-studio-export telperion-ffi
-      - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-studio-export
-      # The programs that write the Three.js and Unreal shaders.
-      - run: cargo check --profile ci -p telperion-materials --all-features --examples
       - name: Build and run the C++ program on the native library
         run: |
           cargo build --profile ci -p telperion-ffi
@@ -273,21 +288,25 @@ jobs:
             -o target/ci/ffi_smoke
           ./target/ci/ffi_smoke
 
-  # The modules the three jobs below load, built once for all of them, with the
-  # native program of parity.test.ts; none where they are kept already.
+  # What the three jobs below load, built once for all of them: the browser's
+  # modules, and the native program of parity.test.ts; none where they are kept
+  # already. It does not wait for the receipts, since three jobs wait for it.
   modules:
-    needs: receipts
-    if: needs.receipts.outputs.node != 'true' || needs.receipts.outputs.three != 'true' || needs.receipts.outputs.bindings != 'true'
+    name: modules ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      matrix:
+        part: [wasm, native]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/modules
         with:
-          build: true
+          build: ${{ matrix.part }}
 
+  # The Studio's tests take as long as all the others together.
   node:
-    name: node ${{ matrix.part }}/2
+    name: node ${{ matrix.part }}
     needs: [receipts, modules]
     if: needs.receipts.outputs.node != 'true'
     runs-on: ubuntu-latest
@@ -295,7 +314,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [studio, all else]
     steps:
       - uses: actions/checkout@v7
 
@@ -304,6 +323,8 @@ jobs:
         run: rustup toolchain install
 
       - uses: ./.github/actions/modules
+        with:
+          native: ${{ matrix.part != 'studio' }}
 
       - uses: actions/setup-node@v7
         with:
@@ -314,11 +335,12 @@ jobs:
 
       # apps/gift/webp.test.ts decodes with it, and skips where it is missing.
       - name: Install ffmpeg
+        if: matrix.part != 'studio'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
-      - run: npm test -- --shard=${{ matrix.part }}/2
+      - run: npm test -- ${{ matrix.part == 'studio' && 'apps/studio/' || '--exclude="apps/studio/**"' }}
 
-      - if: matrix.part == 1
+      - if: matrix.part == 'studio'
         run: npm run typecheck
 
   # The Three.js tree in a headless Chromium with no WebGPU, on WebGL 2 and its
@@ -436,7 +458,7 @@ jobs:
   # Reached whatever the jobs did: a suite's receipt is written only when it had
   # none and every part of it was green, so a red one saves nothing.
   keep-receipts:
-    needs: [receipts, core, render, wasm, node, three, bindings]
+    needs: [receipts, core, builds, render, wasm, node, three, bindings]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -444,10 +466,10 @@ jobs:
       - name: Write the receipts of the suites that were green
         env:
           RECEIPTS: |-
-            rust-core ${{ needs.receipts.outputs.rust-core-key }} ${{ needs.receipts.outputs.rust-core }} ${{ needs.core.result }}
-            rust-render ${{ needs.receipts.outputs.rust-render-key }} ${{ needs.receipts.outputs.rust-render }} ${{ needs.render.result }}
-            rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.wasm.result }}
-            rust-tune ${{ needs.receipts.outputs.rust-tune-key }} ${{ needs.receipts.outputs.rust-tune }} ${{ needs.render.result }}
+            rust-core ${{ needs.receipts.outputs.rust-core-key }} ${{ needs.receipts.outputs.rust-core }} ${{ needs.builds.result == 'success' && needs.core.result || 'unbuilt' }}
+            rust-render ${{ needs.receipts.outputs.rust-render-key }} ${{ needs.receipts.outputs.rust-render }} ${{ needs.builds.result == 'success' && needs.render.result || 'unbuilt' }}
+            rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.builds.result == 'success' && needs.wasm.result || 'unbuilt' }}
+            rust-tune ${{ needs.receipts.outputs.rust-tune-key }} ${{ needs.receipts.outputs.rust-tune }} ${{ needs.builds.result == 'success' && needs.render.result || 'unbuilt' }}
             node ${{ needs.receipts.outputs.node-key }} ${{ needs.receipts.outputs.node }} ${{ needs.node.result }}
             three ${{ needs.receipts.outputs.three-key }} ${{ needs.receipts.outputs.three }} ${{ needs.three.result }}
             bindings ${{ needs.receipts.outputs.bindings-key }} ${{ needs.receipts.outputs.bindings }} ${{ needs.bindings.result }}
@@ -462,22 +484,22 @@ jobs:
             fi
           done <<< "$RECEIPTS"
 
-      - if: needs.receipts.outputs.rust-core != 'true' && needs.core.result == 'success'
+      - if: needs.receipts.outputs.rust-core != 'true' && needs.builds.result == 'success' && needs.core.result == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/receipts/rust-core
           key: ${{ needs.receipts.outputs.rust-core-key }}
-      - if: needs.receipts.outputs.rust-render != 'true' && needs.render.result == 'success'
+      - if: needs.receipts.outputs.rust-render != 'true' && needs.builds.result == 'success' && needs.render.result == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/receipts/rust-render
           key: ${{ needs.receipts.outputs.rust-render-key }}
-      - if: needs.receipts.outputs.rust-wasm != 'true' && needs.wasm.result == 'success'
+      - if: needs.receipts.outputs.rust-wasm != 'true' && needs.builds.result == 'success' && needs.wasm.result == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/receipts/rust-wasm
           key: ${{ needs.receipts.outputs.rust-wasm-key }}
-      - if: needs.receipts.outputs.rust-tune != 'true' && needs.render.result == 'success'
+      - if: needs.receipts.outputs.rust-tune != 'true' && needs.builds.result == 'success' && needs.render.result == 'success'
         uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}/receipts/rust-tune

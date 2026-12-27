@@ -5,7 +5,7 @@
 //!
 //!   CONIFER_SWEEP=<dir> cargo test --profile ci -p telperion-render \
 //!     --test conifer_sweep -- --ignored --nocapture --test-threads 1
-mod common;
+use crate::common;
 use std::path::PathBuf;
 use telperion_core::{
     math::Vec3,

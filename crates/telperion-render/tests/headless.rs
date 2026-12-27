@@ -4,7 +4,7 @@
 use telperion_core::mesh;
 use telperion_render::{hero_pose, render, Gpu, Renderer, GROUND_REACH, STILL_FORMAT};
 
-mod common;
+use crate::common;
 use common::gpu;
 
 /// Every device test here skips where no card answers, and so passes. The gate

@@ -13,7 +13,7 @@
 use telperion_core::{math::Vec3, mesh};
 use telperion_render::{render, Camera, Renderer, SceneRow, Still, STILL_FORMAT};
 
-mod common;
+use crate::common;
 
 /// The white and the mid-grey, linear albedo.
 const ALBEDOS: [f64; 2] = [0.8, 0.18];

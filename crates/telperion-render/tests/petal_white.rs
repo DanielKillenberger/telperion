@@ -3,9 +3,8 @@
 //! leaves pass a strong green leaves a white floret white. The petal's
 //! drawn colour is unmixed per pixel from the whole still against the same
 //! tree without florets and the organ mask: P = (C - (1 - c) B) / c.
-mod common;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
+use crate::common;
+use crate::controls;
 use telperion_core::foliage::BloomParams;
 use telperion_core::presets::Preset;
 use telperion_core::{mesh, Family};

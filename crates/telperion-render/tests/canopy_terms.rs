@@ -1,6 +1,6 @@
 //! Put the production canopy terms to a synthetic leaf facing the sun and
 //! facing away from it, on the GPU, with every direction and value known.
-mod common;
+use crate::common;
 
 /// Runs `body` as the only statement block of a one-thread compute stage over
 /// the canopy file, and reads back the `vec4` rows it wrote.

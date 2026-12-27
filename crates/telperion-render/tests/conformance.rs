@@ -17,7 +17,7 @@ use telperion_render::{
     DEPTH_FORMAT, GROUND_REACH, MULTISAMPLE, STILL_FORMAT,
 };
 
-mod common;
+use crate::common;
 use common::gpu;
 
 /// Small enough that the sweep stays near a minute, whole enough that every

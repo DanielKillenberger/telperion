@@ -2,7 +2,7 @@
 //! --profile ci -p telperion-render --test bloom_form -- --ignored`). A
 //! young beech flowers on its outer ages; each shot stands outside the crown
 //! at one inflorescence on the camera's side.
-mod common;
+use crate::common;
 use telperion_core::foliage::BloomParams;
 use telperion_core::presets::Preset;
 use telperion_core::{math::Vec3, Family};
