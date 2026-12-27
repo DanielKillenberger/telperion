@@ -215,7 +215,7 @@ The steps reach far enough for a map seen whole. The coarsest is for a tree some
 
 A Japanese maple of 40 years ends at 190 triangles, a weeping willow at 260, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.51 ms; in 0.6.0 they were 8.3 million and took 3.1 ms.
 
-At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
+At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers from the side to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
 `steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
 

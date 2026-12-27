@@ -106,7 +106,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
   each with its own bound. The steps of a hundred triangles or a few are held
   by the mean of three trees of fixed seeds, of ten on a graphics card. Grown
   trees need that card, and are held with each renderer, `webgl` and `webgpu`,
-  all six in a run or the species named: `STEPS_TREES="webgl silver-birch" npm
+  all seven in a run or the species named: `STEPS_TREES="webgl silver-birch" npm
   run test:three -- three-steps`.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
