@@ -37,6 +37,10 @@ try {
   // environment but no sky or level light, so this stage could not show it:
   // with its sky given as an environment 0.187 is 8.1% apart, 0.188 8.5%.
   const near = result.revision < 188 ? 0.08 : 0.1;
+  // The same mirrored sky parts the tree with its maps from the one without by
+  // one more hundredth of its blue. Eight oaks, by seed: 1.1 to 2.1% on 0.187,
+  // each 0.8 to 1.0 more on 0.188, 3.2% at most.
+  const bare = result.revision < 188 ? 0.03 : 0.04;
   const faults = [
     [result.errors.length || said.length, `the shaders did not compile cleanly: ${[...result.errors, ...said].join(' | ')}`],
     [!(result.crown.covered > 1000), 'the tree drew nothing'],
@@ -44,7 +48,7 @@ try {
     [!(result.merged.mean < 1), `the merged tree is ${result.merged.mean} of 255 off the tree it was merged from`],
     [!(result.close.mean > 1), `the bark's and the leaves' maps change the tree by ${result.close.mean} of 255`],
     // The tree without maps is seen from as far as the one with them.
-    ...[['near', 'far', near], ['near', 'step', near], ['far', 'bare', 0.03]].map(([one, other, most]) => [!result.colours[other].every((c, i) => Math.abs(c / result.colours[one][i] - 1) < most),
+    ...[['near', 'far', near], ['near', 'step', near], ['far', 'bare', bare]].map(([one, other, most]) => [!result.colours[other].every((c, i) => Math.abs(c / result.colours[one][i] - 1) < most),
       `the tree's mean colour at the ${one} and the ${other} view: ${result.colours[one]} and ${result.colours[other]}`]),
     [!(result.pigments < 0.002), `a varied leaf or petal is ${result.pigments} off the family's own rule`],
     [!(Math.max(...result.shaded.petal) - Math.min(...result.shaded.petal) < 0.002), `a white petal in grey shade returns ${result.shaded.petal}`],
