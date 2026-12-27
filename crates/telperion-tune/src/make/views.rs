@@ -191,8 +191,7 @@ const SMALL: (u32, u32) = (102, 128);
 
 /// Every start at its own age, each framed by itself and numbered from 1,
 /// with its bark and a spray beside it.
-fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<(Image, f64), Stop> {
-    let mut waited = 0.0;
+fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
     let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
     let mut tiles: Vec<Image> = Vec::new();
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
@@ -200,9 +199,7 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<(Image, f64), S
         let read = read.or_else(|| room.one(HEAVY, || grown(family, true)));
         let metrics = read.unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
-        let mut turn = card.turn()?;
-        waited += turn.waited;
-        tiles.extend(turn.draw(|stage| {
+        tiles.extend(card.turn()?.draw(|stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];
@@ -216,33 +213,31 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<(Image, f64), S
     let tiles: Vec<Tile> = tiles.into_iter().map(small).collect();
     let rows = tiles.chunks(3 * ACROSS);
     let sheet = rows.fold(Sheet::default(), |sheet, row| sheet.row(row.to_vec()));
-    Ok((sheet.compose().0, waited))
+    Ok(sheet.compose().0)
 }
 
-/// The picture of every start, drawn once and kept at `at`, and the seconds
-/// waited for the card.
-pub fn kept(card: &Card, starts: &[Start], at: &Path, room: &Room) -> Result<(Image, f64), Stop> {
+/// The picture of every start, drawn once and kept at `at`.
+pub fn kept(card: &Card, starts: &[Start], at: &Path, room: &Room) -> Result<Image, Stop> {
     // Whoever comes while it is drawn waits for that one.
     static DRAWING: Mutex<()> = Mutex::new(());
     let _drawing = DRAWING.lock().unwrap_or_else(PoisonError::into_inner);
     if let Ok(image) = photograph(at) {
-        return Ok((image, 0.0));
+        return Ok(image);
     }
-    let (image, waited) = gallery(card, starts, room)?;
+    let image = gallery(card, starts, room)?;
     save(&image, at)?;
-    Ok((image, waited))
+    Ok(image)
 }
 
-/// The photographs in one row over the starts, and the seconds waited for the
-/// card.
+/// The photographs in one row over the starts.
 pub fn first(
     card: &Card,
     photographs: &[Tile],
     starts: &[Start],
     gallery_at: &Path,
     room: &Room,
-) -> Result<(Image, f64), Stop> {
-    let (below, waited) = kept(card, starts, gallery_at, room)?;
+) -> Result<Image, Stop> {
+    let below = kept(card, starts, gallery_at, room)?;
     let wide = (below.width / photographs.len().max(1) as u32).min(TILE.0) - 8;
     let small = |(name, image): &Tile| {
         let tall = wide * TILE.1 / TILE.0;
@@ -250,6 +245,5 @@ pub fn first(
     };
     let above = photographs.iter().map(small).collect();
     let below = vec![("starts".to_string(), below)];
-    let sheet = Sheet::default().row(above).row(below).compose().0;
-    Ok((sheet, waited))
+    Ok(Sheet::default().row(above).row(below).compose().0)
 }

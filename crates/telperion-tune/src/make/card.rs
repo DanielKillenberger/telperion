@@ -56,10 +56,18 @@ impl Card {
         }
     }
 
+    /// The seconds other programs have kept this server waiting until now.
+    pub fn waited(&self) -> f64 {
+        self.kept
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .now()
+    }
+
     /// The card, once no other agent and no other program draws.
     pub fn turn(&self) -> Result<Turn<'_>, Stop> {
         let kept = || self.kept.lock().unwrap_or_else(PoisonError::into_inner);
-        let before = kept().now();
+        let before = self.waited();
         let seat = self.seat.lock().unwrap_or_else(PoisonError::into_inner);
         let io = |e: std::io::Error| refuse("io", format!("{}: {e}", self.lock.display()));
         let lock = File::create(&self.lock).map_err(io)?;

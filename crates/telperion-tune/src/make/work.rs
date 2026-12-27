@@ -115,7 +115,8 @@ impl Maker<'_> {
         }
         let made = record::fresh(&folder)?;
         let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
-        let (image, waited) = views::first(
+        let waited = self.shop.card.waited();
+        let image = views::first(
             &self.shop.card,
             &photographs,
             &self.shop.starts,
@@ -151,7 +152,9 @@ impl Maker<'_> {
         );
         let text = format!("{STEPS}\n{facts}");
         making.spent.insert("begin", begun.elapsed().as_secs_f64());
-        making.spent.insert("wait for the card", waited);
+        making
+            .spent
+            .insert("wait for the card", self.shop.card.waited() - waited);
         let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
         makings.insert(slug, Arc::new(Mutex::new(making)));
         Ok(Answer {
@@ -186,6 +189,14 @@ impl Maker<'_> {
         first: &str,
         args: &Value,
     ) -> Result<Dressed, Stop> {
+        for name in ["flowers", "fruit", "leaflets"] {
+            if !args[name].is_null() && !args[name].is_object() {
+                return Err(Stop::Usage(format!("{name} is an object, see start")));
+            }
+        }
+        if args["flowers"].is_object() && !args["flowers"]["at"].is_number() {
+            return Err(Stop::Usage("flowers.at is a share of the year".into()));
+        }
         let age = target["age_asked"].as_f64().unwrap_or(40.0);
         let mut family = starts::between(&self.shop.starts, from, age)?;
         // Halfway between two barks or two flower heads stands neither.
@@ -205,9 +216,6 @@ impl Maker<'_> {
             numbers::broad(&mut family, breadth);
         }
         let (mut flowers, mut short) = (bloom["at"].as_f64(), Vec::new());
-        if bloom.is_object() && flowers.is_none() {
-            return Err(Stop::Usage("flowers is {at, colour, like}".into()));
-        }
         if args["fruit"].is_object() {
             let ripe;
             (ripe, short) = starts::fruiting(&mut family, &args["fruit"])?;
