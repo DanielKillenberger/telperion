@@ -28,7 +28,9 @@ pub(crate) fn check(name: &str, source: &str) -> Result<(), String> {
 
 /// Every source the device builds: the drawing passes.
 pub(crate) fn shipped() -> Vec<(&'static str, String)> {
-    crate::shaders::all()
+    let all = crate::shaders::all().into_iter();
+    all.map(|(name, source)| (name, crate::shaders::handed(source)))
+        .collect()
 }
 
 #[test]
@@ -43,7 +45,7 @@ fn every_shader_parses_and_validates() {
 /// it validates.
 #[test]
 fn every_shader_file_is_checked() {
-    let all: Vec<String> = shipped().into_iter().map(|s| s.1).collect();
+    let all: Vec<String> = crate::shaders::all().into_iter().map(|s| s.1).collect();
     let mut files = Vec::new();
     let mut open = vec![Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     while let Some(dir) = open.pop() {

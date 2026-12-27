@@ -87,6 +87,15 @@ impl ForestBatch {
 }
 
 impl MirrorPipelines {
+    /// As `ForestBatch::expect`, for the trees the creek mirrors.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn expect(&self, optional: super::Optional) {
+        if optional.shedding {
+            super::LazyLock::force(&self.peeling);
+        }
+        self.foliage.expect(optional);
+    }
+
     /// Draws one packed wood page; `groups` are the scene, the tables and
     /// the shadow maps.
     pub(crate) fn draw_wood(

@@ -1,0 +1,5 @@
+# Friction
+
+- **27 Dec 2026, drawing half of the gate.** The first `gate.py --device` failed about 50 tests with "Out of Memory", because my own Landscape comparison and other card users ran beside it and the card's 256 MiB mapping window was full. Cost: one whole gate run. What would have removed it: the gate naming the window's free space before it starts, and stopping when there is too little.
+- **27 Dec 2026, `npm run test:landscape`.** It times out at 180 s on master and on this branch while the machine is loaded, so it proved nothing. Cost: two runs. What would have removed it: a smaller valley, as `test:first-visit` now has.
+- **27 Dec 2026, native device tests under `cargo test`.** A filter that picked many device tests ran them as threads of one process, and one thread spun for 10 minutes. The same tests pass in 44 s under nextest, one process each. Cost: 10 minutes. What would have removed it: a line in `docs/gpu-tests.md` naming nextest for any filter that takes several device tests.

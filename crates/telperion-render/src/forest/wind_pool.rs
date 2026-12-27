@@ -97,7 +97,7 @@ pub(crate) struct ForestWindPool {
     uploaded_jobs: Vec<u8>,
     jobs_buf: Option<Held>,
     jobs_gen: u64,
-    mid_pipeline: wgpu::ComputePipeline,
+    mid_pipeline: crate::later::Later<wgpu::ComputePipeline>,
     mid_group: Option<((u64, u64, u64), wgpu::BindGroup)>,
     limbs: Owned,
     /// What the organ pass reads for rides: here every limb names itself.
@@ -118,17 +118,9 @@ impl ForestWindPool {
         let limbs = create_limbs_buffer(gpu, &[Limb::IDENTITY]);
         let rides = create_rides_buffer(gpu);
         let module =
-            crate::shaders::module(gpu, "forest mid wind", crate::shaders::forest_mid_wind());
-        let mid_pipeline = gpu
-            .device
-            .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                label: Some("forest mid wind"),
-                layout: None,
-                module: &module,
-                entry_point: Some("eval_mid_joints"),
-                compilation_options: Default::default(),
-                cache: None,
-            });
+            crate::later::Module::new(gpu, "forest mid wind", crate::shaders::forest_mid_wind);
+        let mid_pipeline =
+            crate::later::Later::entry(gpu, "forest mid wind", None, &module, "eval_mid_joints");
         Self {
             static_len: 0,
             mid_slots: Vec::new(),

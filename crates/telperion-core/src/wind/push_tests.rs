@@ -9,6 +9,7 @@ use crate::{
     presets::Preset,
     Solid,
 };
+use rayon::prelude::*;
 
 /// A stroke lasts a third of a second at 60 frames a second.
 const STROKE: usize = 20;
@@ -261,6 +262,7 @@ fn stroke(tree: &Tree, branch: &Branch) -> (WindSolver, f64) {
 
 /// The median turn of the branches of each girth after a stroke, and after
 /// the brush has then been held for three seconds.
+/// Each branch has a solver of its own, so they run side by side.
 fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
     let one = |branch: &Branch| {
         let (mut s, struck) = stroke(tree, branch);
@@ -269,7 +271,7 @@ fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
         [struck, bent(&s, branch)]
     };
     let of = |&(low, high): &(f64, f64)| {
-        let all: Vec<[f64; 2]> = tree.branches(low, high).iter().map(one).collect();
+        let all: Vec<[f64; 2]> = tree.branches(low, high).par_iter().map(one).collect();
         [0, 1].map(|k| median(all.iter().map(|m| m[k]).collect()))
     };
     girths.iter().map(of).collect()

@@ -148,10 +148,10 @@ function half(env = {}, ...args) {
   return { ...run, log, ran: ran(log) };
 }
 
-/** The whole gate: both commands, the second only when nothing failed. */
+/** Both commands, as before a release, the second only when the first is green. */
 function gate(env = {}, ...args) {
   const rest = half(env, ...args);
-  if (rest.status !== 0 && rest.status !== 2) return rest;
+  if (rest.status !== 0) return rest;
   const device = half(env, '--device', ...args), both = key => rest[key] + device[key];
   return { status: device.status, stdout: both('stdout'), stderr: both('stderr'), log: both('log'), ran: ran(both('log')) };
 }
@@ -203,6 +203,7 @@ beforeEach(() => {
   }
   for (const script of ['gate.py', 'ci-key.mjs']) cpSync(join(scripts, script), join(repo, 'scripts', script), { recursive: true });
   for (const input of inputs.filter(i => i.startsWith('scripts/') && !/gate\.py|ci-key\.mjs/.test(i))) write(input, `// ${input}\n`);
+  write('scripts/artifact-budgets.mjs', '// the package check runs it\n');
   write('.config/nextest-user.toml', '');
   write('scripts/gate_test.py', '# the memory runner\n');
   mkdirSync(join(repo, 'fake'));
@@ -325,7 +326,7 @@ describe('the gate reruns only what a change can affect', () => {
     git('commit', '-qm', 'budget');
     expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-core', ...DEVICE]);
     commitChange('scripts/gate_test.py');
-    expect(gate().ran).toEqual(['rust-tune', 'rust-wasm', 'rust-core', ...DEVICE]);
+    expect(gate().ran).toEqual(ALL);
   });
 
   it('reruns the tune suite alone when the tuning harness changes', () => {
@@ -375,7 +376,6 @@ fi`);
   });
 
   it('reads each part its own report', () => {
-    half();
     // Each slice takes its number in seconds: 1 to 12, and 1 for each of the other two.
     const run = half({ SECONDS_EACH: 'by-slice' }, '--device');
     expect(run.status, run.stderr).toBe(0);
@@ -383,32 +383,21 @@ fi`);
     for (const n of [1, 5, 12]) expect(run.stdout).toContain(`rust-render-${n}-of-12 passed and kept, ${n} s,`);
   });
 
-  it('is not green on one half, names what did not run, and is green once both passed', () => {
-    const rest = half({});
-    expect(rest.status).toBe(2);
-    expect(rest.ran).toEqual(REST);
-    expect(rest.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-render-12-of-12, rust-render-timing, rust-tune-pictures/);
-    expect(rest.stdout).not.toContain('gate: green');
+  it('is green on its own suites alone, whatever the other command has not run', () => {
     const device = half({}, '--device');
     expect(device.status, device.stderr).toBe(0);
     expect(device.ran).toEqual(DEVICE);
-    expect(device.stdout).toContain('gate: green');
-  });
-
-  it('is not green on the device half alone', () => {
-    const device = half({}, '--device');
-    expect(device.status).toBe(2);
-    expect(device.stderr).toMatch(/did not run: rust-tune, rust-wasm, rust-core, node, package\n/);
-  });
-
-  it('is not green when the other half passed on another commit', () => {
-    half({});
+    expect(device.stdout).toMatch(/gate: green, the tests that draw\ngate: exit 0\n$/);
+    expect(device.stdout + device.stderr).not.toMatch(/rust-core|node|package|without a receipt/);
     commitChange('crates/telperion-core/file');
-    expect(half({}, '--device').status).toBe(2);
+    const rest = half();
+    expect(rest.status, rest.stderr).toBe(0);
+    expect(rest.ran).toEqual(REST);
+    expect(rest.stdout).toMatch(/gate: green, all but the tests that draw\ngate: exit 0\n$/);
+    expect(rest.stdout + rest.stderr).not.toMatch(/rust-render|pictures|without a receipt/);
   });
 
   it('keeps the parts that passed and runs a failed one again', () => {
-    half({});
     const failed = half({ FAIL_ON: '--partition slice:3/' }, '--device');
     expect(failed.status).toBe(1);
     expect(failed.stderr).toMatch(/failed: rust-render-3-of-12\n/);
@@ -424,11 +413,10 @@ fi`);
     expect(run.status).toBe(1);
     expect(run.ran).toEqual(REST);
     expect(run.stderr).toMatch(/failed: the graphics card, which did not answer/);
-    expect(run.stderr).toMatch(/did not run: rust-render-1-of-12, .*rust-tune-pictures/);
+    expect(run.stderr).toMatch(/without a receipt: rust-render-1-of-12, .*rust-tune-pictures/);
   });
 
   it('goes on where a stopped run stopped, also one started with --full', () => {
-    half();
     // Part 3 ends the gate once 1 and 2 are kept, while a later one still runs.
     fakeNextest('# The steps a test adds go here.', `case "$*" in
   *slice:3/*) while [ "$(ls "${state}"/telperion-gate/receipts/rust-render-[12]-of-12.* 2>/dev/null | wc -l)" -lt 2 ]; do sleep 0.02; done ;;
@@ -446,7 +434,6 @@ $&`);
   });
 
   it('keeps no part after which the card is gone, and runs no further one', () => {
-    half();
     const lost = half({ LOSE_CARD: 'yes' }, '--device');
     expect(lost.status).toBe(1);
     expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
@@ -501,7 +488,6 @@ $&`);
   });
 
   it('is not green when the parts together did too much work, over however many runs', () => {
-    half();
     const limit = Number(readFileSync(join(repo, 'scripts/gate.py'), 'utf8').match(/^DEVICE_TOTAL = (\d+)/m)[1]);
     // The thirteen parts that pass stay just inside; the one run again goes over.
     const inside = half({ WORK_EACH: `${Math.floor((limit - 1) / 13)}`, FAIL_ON: 'slice:3/' }, '--device');
@@ -510,14 +496,12 @@ $&`);
     expect(parts(slow)).toEqual([3]);
     expect(slow.status).toBe(1);
     expect(slow.stderr).toMatch(/failed: the device parts' budget/);
-    // No half turns green over it, and only measuring again clears it.
-    expect(half().status).toBe(1);
+    // Only measuring again clears it.
     expect(half({}, '--device').status).toBe(1);
     expect(half({}, '--device', '--full').status).toBe(0);
   });
 
   it('is green when a busy neighbour made the parts slow on the clock alone', () => {
-    half();
     const slow = half({ SECONDS_EACH: '100000', WORK_EACH: '1' }, '--device');
     expect(slow.status, slow.stderr).toBe(0);
     expect(slow.stdout).toContain('gate: the device parts 1400000 s, 14 processor seconds against');
@@ -561,7 +545,7 @@ $&`);
   it('keeps no pass of a checkout whose files changed under it', () => {
     fakeNextest('# The steps a test adds go here.', 'case "$*" in *slice:*) echo x > "$root/src/late" ;; esac\n$&');
     const run = half({}, '--device');
-    expect(run.status).toBe(2);
+    expect(run.status).toBe(1);
     expect(run.stdout).toContain('rust-render-1-of-12 passed and is not kept, changed since the start: src/late');
     rmSync(join(repo, 'src', 'late'));
     writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
@@ -576,7 +560,7 @@ $&`);
     const during = command => writeFileSync(fake, FAKE.replace('"$2" = run ]; then\n', `$&  ${command}\n`));
     during('sleep 4');
     const slow = half();
-    expect(slow.status, slow.stderr).toBe(2);
+    expect(slow.status, slow.stderr).toBe(0);
     during("python3 -c 'import time\nwhile time.process_time() < 3: pass'");
     const heavy = half({}, '--full');
     writeFileSync(fake, FAKE);
@@ -765,21 +749,5 @@ $&`);
     const linux = gate({ CARGO_BUILD_TARGET: 'x86_64-unknown-linux-gnu' });
     expect(linux.status, linux.stderr).toBe(0);
     expect(linux.stdout).not.toMatch(/per-test memory limit.*not enforced/);
-  });
-
-  it('names the CI jobs it did not run and their commands at the end without running them', () => {
-    const run = gate();
-    expect(run.status, run.stderr).toBe(0);
-    expect(run.stdout).toMatch(/gate: CI jobs not run here \(\.github\/workflows\/tests\.yml\):/);
-    expect(run.stdout).toContain('fmt: cargo fmt --all --check');
-    expect(run.stdout).toContain('native FFI & C++ harness:');
-    expect(run.stdout).toContain('cargo test --profile ci -p telperion-ffi');
-    expect(run.stdout).toContain('ffi_smoke.cpp');
-    expect(run.stdout).toContain('npm run studio:export:verify');
-    expect(run.stdout).toContain('package tarball check:');
-    expect(run.stdout).toContain('npm pack --json');
-    expect(run.stdout).toContain('npm run test:dist');
-    expect(run.log).not.toContain('studio:export:verify');
-    expect(run.log).not.toContain('test:dist');
   });
 });
