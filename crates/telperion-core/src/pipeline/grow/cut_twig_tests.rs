@@ -1,5 +1,6 @@
 //! What a cut leaves of the fine twigs, on the tree as it is drawn.
 use super::Solid;
+use crate::math::Vec3;
 use crate::mesh::{Foliage, GrowthSession, TreeMesh};
 use crate::over_seeds::{over_seeds, worst_of};
 use crate::pipeline::surface::{Curve, CurvePoint, CurveRun};
@@ -45,7 +46,7 @@ fn ball(centre: [f64; 3], radius: f64) -> Solid {
 }
 
 /// How far `p` lies inside `region`, in metres; negative outside.
-pub(super) fn depth(region: &Solid, p: crate::math::Vec3) -> f64 {
+pub(super) fn depth(region: &Solid, p: Vec3) -> f64 {
     let faces = region.local_world_planes();
     let inside = faces.iter().map(|(at, out)| {
         let size = out.iter().map(|c| c * c).sum::<f64>().sqrt();
@@ -107,8 +108,19 @@ fn faced(curve: &Curve) -> impl Iterator<Item = (&CurveRun, Vec<&[CurvePoint]>)>
     runs.filter(|(run, _)| run.cut)
 }
 
+/// Whether `p` stands within the wood of the limb drawn through `limb`.
+fn buried(limb: &[CurvePoint], p: Vec3) -> bool {
+    limb.windows(2).any(|w| {
+        let (from, line) = (w[0].centre, w[1].centre - w[0].centre);
+        let t = ((p - from).dot(line) / line.dot(line).max(1e-18)).clamp(0., 1.);
+        let radius = w[0].radius + (w[1].radius - w[0].radius) * t;
+        p.distance(from + line * t) < radius
+    })
+}
+
 /// The deepest anything drawn lies inside any of the six cuts of `tree`, and
-/// the deepest wood on a limb with a cut face does.
+/// the deepest wood on a limb with a cut face does that the limb does not hide: a
+/// limb that runs level with the cut has the feet of its twigs in its own wood.
 fn deepest(tree: Specimen) -> (f64, f64) {
     let bloom = tree.0.parameters().bloom;
     let stalk = bloom.rachis + bloom.pedicel;
@@ -118,8 +130,12 @@ fn deepest(tree: Specimen) -> (f64, f64) {
         session.cut(&region).unwrap();
         let left = session.drawn_growth(tree.1).unwrap();
         let (wood, foot) = overshoot(&left, &region, stalk);
-        let on = faced(&left.curve).flat_map(|(_, on)| on).flatten();
-        let side = worst_of(on.map(|p| depth(&region, p.centre) - p.radius));
+        let seen = faced(&left.curve).flat_map(|(limb, on)| {
+            let limb = points(&left.curve, limb);
+            let on = on.into_iter().flatten();
+            on.filter(move |p| !buried(limb, p.centre))
+        });
+        let side = worst_of(seen.map(|p| depth(&region, p.centre) - p.radius));
         println!("{tree:?} {name}: wood {wood:.4} m, feet {foot:.4} m, at a face {side:.4} m");
         (wood.max(foot), side)
     });
