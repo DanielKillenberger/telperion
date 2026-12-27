@@ -1,3 +1,4 @@
+import { phoneScreen, usePageActive } from "../site/page-active";
 import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
 import { webGpuIssue } from "@telperion/render/webgpu";
@@ -22,7 +23,7 @@ import {
   type HudMetrics,
 } from "@telperion/render/metrics";
 import {
-  LandscapeHud,
+  forestStart, LandscapeHud,
   type LandscapeDensity,
   type LandscapeMood,
   type LandscapeProgress,
@@ -44,23 +45,19 @@ import { fetchGifts, type ValleyGift } from "./landscape-gifts";
 import { GiftFinder } from "./landscape-finder";
 import "./landscape.css";
 
-const DEFAULT_DENSITY: LandscapeDensity = 256;
 const DEFAULT_MOOD: LandscapeMood = "golden";
 const DEFAULT_DURATION_S = 26.0;
 const MAX_PIXEL_RATIO = 1.25;
 const MAX_CANVAS_PIXELS = 1920 * 1080;
 
-function parseInitialParams(): { density: LandscapeDensity; bench: boolean; gift: string | null } {
+function parseInitialParams() {
   const params = new URLSearchParams(window.location.search);
-  const rawDensity = Number(params.get("density"));
-  const density: LandscapeDensity =
-    rawDensity === 64 || rawDensity === 256 || rawDensity === 512 || rawDensity === 1024
-      ? rawDensity
-      : DEFAULT_DENSITY;
+  const phone = phoneScreen();
+  const forest = forestStart(Number(params.get("density")), phone);
   const bench = params.get("bench") === "1";
   const raw = params.get("gift");
   const gift = raw && /^[0-9a-f-]{36}$/.test(raw) ? raw : null;
-  return { density, bench, gift };
+  return { ...forest, bench, gift, phone };
 }
 
 interface BenchFrameSample {
@@ -92,6 +89,17 @@ interface BenchFrameSample {
 }
 
 function LandscapeViewer() {
+  const pageActive = usePageActive();
+  const initialRef = useRef<ReturnType<typeof parseInitialParams> | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = parseInitialParams();
+  }
+  const { density: initialDensity, workers, phone } = initialRef.current;
+  const smallest = phone ? 8 : 64;
+  const benchEnabled = initialRef.current.bench;
+  const finderGift = initialRef.current.gift;
+  // Begin beside the showcase trees. From above, the small stand is almost invisible.
+  const opening = phone && !benchEnabled ? 12.5 : 0;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WebForestRenderer | null>(null);
   const readyRef = useRef<boolean>(false);
@@ -111,7 +119,7 @@ function LandscapeViewer() {
   const growthRef = useRef(growthMetrics());
   const loadingRef = useRef<boolean>(true);
   const tourPlayingRef = useRef(!matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const tourTimeRef = useRef<number>(0);
+  const tourTimeRef = useRef(opening);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
   const specIdsRef = useRef<PlacedTrees>(new Map());
@@ -121,13 +129,6 @@ function LandscapeViewer() {
   const poolRef = useRef<LandscapeWorkerPool | null>(null);
   const nearWindRef = useRef<NearWind | null>(null);
 
-  const initialRef = useRef<ReturnType<typeof parseInitialParams> | null>(null);
-  if (initialRef.current === null) {
-    initialRef.current = parseInitialParams();
-  }
-  const initialDensity = initialRef.current.density;
-  const benchEnabled = initialRef.current.bench;
-  const finderGift = initialRef.current.gift;
   // Planted gift trees, fetched once; a valley that cannot reach them grows without.
   const giftsRef = useRef<Promise<readonly ValleyGift[]> | null>(null);
   giftsRef.current ??= fetchGifts(AbortSignal.timeout(4000), finderGift !== null);
@@ -140,7 +141,7 @@ function LandscapeViewer() {
   const [tourPlaying, setTourPlaying] = useState(tourPlayingRef.current);
   const [debug, setDebug] = useState(new URLSearchParams(location.search).get("debug") === "1");
   const inspection = useInspection(rendererRef, rendererReady && debug);
-  const [tourTime, setTourTime] = useState<number>(0);
+  const [tourTime, setTourTime] = useState(opening);
   const [duration, setDuration] = useState<number>(DEFAULT_DURATION_S);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
   const [presented, setPresented] = useState(false);
@@ -290,7 +291,7 @@ function LandscapeViewer() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !pageActive || error) return;
     let disposed = false;
 
     const resizeCanvas = () => {
@@ -318,11 +319,11 @@ function LandscapeViewer() {
         durationRef.current = len;
         setDuration(len);
 
-        poolRef.current = new LandscapeWorkerPool();
+        poolRef.current = new LandscapeWorkerPool(workers);
         resizeCanvas();
         const creating = WebForestRenderer.create(canvas) as Promise<WebForestRenderer>;
         // Start the floor and first saplings while WebGPU compiles pipelines.
-        if (!benchEnabled) void populateValley(initialDensity, creating);
+        if (!benchEnabled) void populateValley(density, creating);
         const created = await creating;
         if (disposed || !poolRef.current) {
           created.dispose();
@@ -337,11 +338,16 @@ function LandscapeViewer() {
         // Request at 110 normalized px, start the detail glide at 121, full at 275.
         created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
-        applyMood(DEFAULT_MOOD);
-
-        const initialPose = sampleSplinePose(0);
-        cameraRef.current = cameraFromPose(initialPose);
-        applyPose(created, initialPose);
+        if (Object.keys(sceneRowRef.current).length) {
+          created.setScene(JSON.stringify(sceneRowRef.current));
+          created.setWindField(windField);
+          syncCamera(cameraRef.current);
+        } else {
+          applyMood(DEFAULT_MOOD);
+          const initialPose = sampleSplinePose(opening);
+          cameraRef.current = cameraFromPose(initialPose);
+          applyPose(created, initialPose);
+        }
 
         const observer = new ResizeObserver(resizeCanvas);
         observerRef.current = observer;
@@ -350,7 +356,7 @@ function LandscapeViewer() {
         let loadDurationMs = 0;
         let loadRecorded = false;
         const benchFrames: BenchFrameSample[] = [];
-        if (benchEnabled) void populateValley(initialDensity);
+        if (benchEnabled) void populateValley(density);
 
         let lastMs = performance.now();
         let lastPresentedMs = lastMs;
@@ -385,7 +391,7 @@ function LandscapeViewer() {
               pauseForFreeFly();
               const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
               if (moved !== cameraRef.current) syncCamera(moved);
-            } else if (tourPlayingRef.current && (!benchEnabled || !loadingRef.current)) {
+            } else if (tourPlayingRef.current && (!(benchEnabled || phone) || !loadingRef.current)) {
               tourTimeRef.current = (tourTimeRef.current + dtSec) % durationRef.current;
               const targetPose = sampleSplinePose(tourTimeRef.current);
               let activePose = targetPose;
@@ -640,8 +646,9 @@ function LandscapeViewer() {
     return () => {
       disposed = true;
       teardown();
+      setPresented(false);
     };
-  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown]);
+  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -725,7 +732,7 @@ function LandscapeViewer() {
           debug={debug} inspection={inspection}
           hud={hud}
           progress={progress} presented={presented}
-          density={density}
+          density={density} phone={phone}
           mood={mood}
           windStrength={windStrength}
           tourPlaying={tourPlaying}
@@ -772,7 +779,9 @@ function LandscapeViewer() {
         <div className="ls-error-backdrop" role="alert">
           <div className="ls-glass ls-error-card">
             <h1 className="ls-error-title">The valley could not open</h1>
-            <p className="ls-error-body">Try a smaller forest or reload the page.</p><a href="/landscape?density=64">Grow 64 trees</a>
+            <p className="ls-error-body">{phone
+              ? "Try growing the valley again." : "Try a smaller forest or reload the page."}</p>
+            <a href={`/landscape?density=${smallest}`}>Grow {smallest} trees</a>
           </div>
         </div>
       )}

@@ -454,7 +454,9 @@ export async function growValley(
   onProgress({ current: 0, total: count, label: "Growing the first trees…" });
   specIds.clear();
   pool.clear();
-  const floor = pool.growFloor(count);
+  // Cancelling this visit can reject the floor while gifts are still loading.
+  let failure: unknown;
+  const floor = pool.growFloor(count).catch((reason: unknown) => { failure = reason; });
   const specs = JSON.parse(WebForestRenderer.landscapeSpecsJson(count)) as LandscapeTreeSpec[];
   const neighbors = JSON.parse(WebForestRenderer.landscapeNeighborsJson(count, 25, 8)) as number[][];
   const trees = specs.map<GrowingTree>((spec) => {
@@ -474,9 +476,8 @@ export async function growValley(
   const growth = new ForestGrowth(pool, trees, neighbors, metrics, specIds);
   // The workers start on the first years while the renderer comes up.
   growth.growTo(lastYear);
-  let failure: unknown;
   const floorReady = Promise.all([rendererReady, floor]).then(([renderer, bytes]) => {
-    if (isCurrent()) renderer.setLandscapeFloorBytes(bytes);
+    if (bytes && isCurrent()) renderer.setLandscapeFloorBytes(bytes);
   }).catch((reason: unknown) => { failure = reason; });
   const abandoned = () => {
     growth.stop();

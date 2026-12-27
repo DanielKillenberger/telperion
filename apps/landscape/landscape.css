@@ -388,7 +388,13 @@
   #valley-options .ls-chapters { display:grid;grid-template-columns:1fr 1fr }
   #valley-options .ls-chapter { justify-content:center }
 }
+@media(max-width:365px) and (pointer:coarse) {
+  #valley-options .ls-group { flex-wrap:wrap }
+  #valley-options .ls-group-label { flex-basis:100% }
+}
 #valley-options .ls-controls-row { margin-top:12px }
+#valley-options .ls-memory { margin:14px 0 0;font-size:15px;color:var(--text) }
+#valley-options .ls-memory + .ls-controls-row { margin-top:4px }
 @media(max-width:600px) {
   .ls-root .ls-dock { flex-wrap:nowrap;gap:6px;padding:6px }
   .ls-root .ls-wind { position:absolute;bottom:calc(100% + 6px);background:var(--surface);padding:2px 12px;border-radius:8px }

@@ -78,8 +78,8 @@ export async function createStage(canvas, options) {
       };
     },
     frame() {},
-    orbit() { return null; },
-    look() {},
+    orbit() { return window.__cachedOrbit ?? null; },
+    look(value) { window.__restoredOrbit = value; },
     frameIfWaiting() {},
     waiting() { return false; },
     frameNext() {},
