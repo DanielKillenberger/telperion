@@ -292,6 +292,34 @@ fn the_twigs_beside_the_limbs_leave_no_wood_out() {
     assert!(o.twigs.is_none());
 }
 
+/// Two opposite shoots leave their joint on the same first stretch, thicker
+/// together than wood drawn as it is, which no smaller box parts.
+#[test]
+fn twigs_that_lie_in_one_place_are_gathered_too() {
+    let recipe = include_str!("../../../tests/rosemary.json");
+    let recipe = serde_json::from_str(recipe).unwrap();
+    let mut family = crate::params::overlay(&Family::default(), &recipe).unwrap();
+    for seed in [1, 2, 4] {
+        family.skeleton.seed = seed;
+        let request = Request {
+            wood: true,
+            steps: Some(StepsRequest::default()),
+            ..Request::default()
+        };
+        let o = pipeline::build(&family, request).unwrap().outputs;
+        let feet = o.curve.as_ref().unwrap().runs.iter().map(|r| {
+            let points = o.curve.as_ref().unwrap().run_points(r);
+            [points[0].centre, points[1].centre].map(|p| [p.x, p.y, p.z].map(f64::to_bits))
+        });
+        let mut feet: Vec<_> = feet.collect();
+        let runs = feet.len();
+        feet.sort_unstable();
+        feet.dedup();
+        assert!(feet.len() < runs, "seed {seed} has no such shoots");
+        assert!(!o.twigs.unwrap().wood.indices.is_empty());
+    }
+}
+
 #[test]
 fn steps_alone_are_the_steps_asked_for_beside_the_whole_tree() {
     let mut beech = aged(Preset::EuropeanBeech, Some(8.0), 0);
