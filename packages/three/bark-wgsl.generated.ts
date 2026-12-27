@@ -1,7 +1,7 @@
 /* Written by `cargo run -p telperion-materials --features three --example emit_three` from
  * the reference renderer's own maths (`crates/telperion-materials/src/shaders/three_bark.wgsl`):
  * change that, never this. */
-export const BARK = `struct Baf{aa:vec3f,
+export const BARK: string = `struct Baf{aa:vec3f,
 ab:vec3f,
 ac:f32,
 ad:f32,
