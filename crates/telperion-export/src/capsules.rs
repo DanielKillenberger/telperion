@@ -68,3 +68,30 @@ pub(crate) fn up_to(axis: Vec3) -> [f32; 4] {
     let n = q.iter().map(|v| v * v).sum::<f64>().sqrt();
     q.map(|v| (v / n) as f32)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// However near straight up or down a piece stands, it is turned there
+    /// and not to the vertical.
+    #[test]
+    fn a_piece_that_hangs_almost_straight_keeps_its_lean() {
+        for lean in [0.0, 1e-9, 1e-6, 1e-5, 3e-5, 4.4e-5, 5e-5, 1e-3, 1.0f64] {
+            for (x, z) in [(1.0, 0.0), (0.0, -1.0), (0.6, 0.8)] {
+                for up in [1.0, -1.0] {
+                    let asked = Vec3::new(lean.sin() * x, up * lean.cos(), lean.sin() * z);
+                    let [x, y, z, w] = up_to(asked * 0.125).map(f64::from);
+                    // +Y turned by the quaternion.
+                    let got = Vec3::new(
+                        2.0 * (x * y - w * z),
+                        1.0 - 2.0 * (x * x + z * z),
+                        2.0 * (y * z + w * x),
+                    );
+                    let off = (got - asked).length();
+                    assert!(off < 2e-7, "{lean} from {up}: {off} off");
+                }
+            }
+        }
+    }
+}
