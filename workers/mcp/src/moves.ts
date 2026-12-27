@@ -71,7 +71,7 @@ export async function sort(env: Env, kind: Kind, faults: readonly Fault[], sheet
     try { open = await openGaps(env); } catch { notes.push("The gaps already reported could not be read from GitHub."); }
   }
   const text = [sheet, "", "Faults:", ...faults.map((f, n) => `${n + 1}. ${f.about} (${f.severity}): ${oneLine(f.text)}`), "",
-    "Open gaps:", ...(open.length ? open.map(g => `${g.number}. ${oneLine(g.title)} (would add ${g.parameter})`) : ["none known"]), "",
+    "Open gaps:", ...(open.length ? open.map(g => `${g.number}. ${oneLine(g.title)} (would add or widen ${g.parameter})`) : ["none known"]), "",
     `Switches: ${switches.join(", ")}`, "",
     "Parameters, as path | value now | bounds and unit | meaning:", ...[...rows.values()].map(p => line(p, now(p.path)))].join("\n");
   const answer = await ask(env, question(env.JUDGE_MODEL!, SYSTEM, [{ type: "text", text }], SCHEMA));
