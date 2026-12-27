@@ -103,6 +103,31 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Back across Explore cannot undo a wall deleted on another tree'() {
+    const at = await studio('/tree/european-beech/scene'), { page } = at;
+    await at.stands('European beech');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    await at.rests();
+    await page.locator('.task').selectOption('Scene');
+    await button('Obstacles & Pruning').click();
+    await button('Wall').click();
+    await button('Place beside the tree').click();
+    await page.locator('.env-chip').first().waitFor();
+    await page.locator('.env-inspector button').last().click();
+    await page.locator('.env-chip').first().waitFor({ state: 'hidden' });
+    assert.ok(await button('Undo scene edit').isEnabled());
+    await at.rests();
+    await page.goBack();
+    await page.goBack();
+    await page.goBack();
+    await at.stands('European beech');
+    assert.ok(await button('Undo scene edit').isDisabled());
+    await at.close();
+  },
   async 'Tree actions only appear with the single tree controls'() {
     const at = await studio('/find/o01'), { page } = at;
     await page.waitForSelector('.walk > button:first-child:enabled');
@@ -212,6 +237,16 @@ const cases = {
     await page.waitForSelector('.gd-canvas[data-built=true]');
     await page.locator('[data-opens=light]').click();
     assert.equal(await page.getByRole('button', { name: 'Overcast' }).getAttribute('aria-pressed'), 'true');
+    // A second cold start leaves Studio again before the renderer arrives.
+    await page.goto(site + '/');
+    await link('Studio').click();
+    await link('Explore').click();
+    await page.waitForFunction(() => !!window.__startStage);
+    await page.evaluate(() => window.__startStage());
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=light]').click();
+    assert.equal(await page.getByRole('button', { name: 'Dusk' }).getAttribute('aria-pressed'), 'true');
     await at.close();
   },
   async 'Back restores a search in Claimed from its first page'() {

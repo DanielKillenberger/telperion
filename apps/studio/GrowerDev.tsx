@@ -680,6 +680,7 @@ export function GrowerDev() {
   /* The sheet has the canvas: the tree that stood there is gone from it. */
   useEffect(() => {
     if (place !== "sheet") return;
+    pendingLight.current = undefined;
     const live = stageRef.current;
     if (live) {
       const dusk = { ...live.scene(), ...clearing };
@@ -1023,9 +1024,14 @@ export function GrowerDev() {
         return;
       }
       explore.leave(event.state?.origin ?? null);
-      const scene = event.state?.environment;
-      if (!scene || JSON.stringify(scene) !== JSON.stringify(envRef.current?.environment)) {
-        envRef.current?.restore(scene);
+      // Panel changes keep Undo. Equal scenes on different trees (often
+      // two empty clearings) do not share their edits.
+      const sameTree = studio && route.mode === "tree" && decoded.route.mode === "tree"
+        && find?.key === event.state?.origin?.key && route.presetId === decoded.route.presetId
+        && remoteKey(route) === remoteKey(decoded.route) && route.look === decoded.route.look;
+      const environment = event.state?.environment;
+      if (!sameTree || !environment || JSON.stringify(environment) !== JSON.stringify(envRef.current?.environment)) {
+        envRef.current?.restore(environment);
       }
 
       const nextWind = decoded.route.wind;
@@ -1107,7 +1113,7 @@ export function GrowerDev() {
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [clearRemote, colliders.setEnabled, explorer.restore, mobile, restoreLook, setParams, two.asked, two.leave, two.syncTo, find, params, studio, fit.session]);
+  }, [clearRemote, colliders.setEnabled, explorer.restore, mobile, restoreLook, setParams, two.asked, two.leave, two.syncTo, find, params, studio, route, fit.session]);
 
   const handleBreadcrumb = useCallback((action: BreadcrumbAction) => {
     if (action.kind === "studio") {
@@ -1186,7 +1192,7 @@ export function GrowerDev() {
     if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
       return explore.setTrouble("Disconnect AI Fit to open this tree.");
     setOpen(false);
-    if (env.grown || sceneChip || env.at || env.history.past.length) env.restore();
+    env.restore();
     keys.current.open(null);
     if (two.asked !== null) two.leave();
     if (replace) navIntentRef.current = "replace";

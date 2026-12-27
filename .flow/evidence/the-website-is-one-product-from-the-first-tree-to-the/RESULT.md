@@ -53,6 +53,8 @@ The local Pages build answered a direct Studio visit with a 308 redirect that di
 
 The first part of the library walkthrough opened the form and changed European beech on both desktop and phone. It stopped before submission. Browser regressions now keep a modified library tree and check its source and angle after reopening, fail the first save for lack of space, preserve Undo when Back returns to the same scene, delay the renderer until after Studio opens and exercise Further out and Two Trees without a dead menu.
 
+Two additional browser tests failed on the fourth review head. Back across Explore could bring the previous tree's wall into an empty scene through Undo. A slow renderer could apply Studio light to the sheet after leaving Studio. Both passed with Undo confined to the current tree and pending light cleared on entering Explore. The separate check for retaining Undo across panels on one tree passed too.
+
 ## First picture
 
 Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake, Studio navigation and third review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
