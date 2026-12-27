@@ -1,5 +1,5 @@
 .over-bar,.over-bar .gd,.gd .finds { background:var(--ink);color:var(--text);--accent:var(--bud) }
-.gd .glass,.gd.phone .glass,#walk-options {
+.gd .glass,.gd.phone .glass {
   background:var(--surface);border:1px solid var(--rule);border-radius:12px;backdrop-filter:none;box-shadow:0 4px 14px #0002;
 }
 .gd button,.gd select,.gd input:not([type=checkbox]) { min-height:44px;border-radius:7px }
@@ -74,9 +74,9 @@
 .workspace-title span,.gd .find-name p { font-size:14px;color:var(--quiet) }
 .gd .find-top { display:flex;gap:10px }
 .gd .closer { margin-left:auto }
-.walk { position:absolute;top:16px;left:auto;right:152px;display:flex;gap:6px;z-index:1 }
-#walk-options { color:var(--text);padding:16px;width:min(320px,90vw) }
-#walk-options button { width:100%;margin-top:6px }
+.walk { position:absolute;top:16px;left:auto;right:16px;display:flex;gap:6px;z-index:1 }
+.gd .tree-tools { display:contents }
+.gd .phone-foot .sheet-body nav:not(.breadcrumbs) button.share-link { background:var(--bud);color:var(--ink) }
 .gd:not(.phone) aside:not([hidden]) { --covers:right;inset:12px 12px 12px auto;width:380px }
 .gd:not(.phone).open { --side:396px }
 .gd .sheet-head h2 { margin:0;font:22px var(--display) }
@@ -92,21 +92,28 @@
 .gd:not(.phone) .phone-foot { inset:auto var(--side) 20px 0;width:min(680px,100% - var(--side) - 24px) }
 .gd:not(.phone) .phone-bar { display:flex;align-items:center;gap:16px;padding:8px 12px }
 .gd:not(.phone) .phone-age { flex:1;min-width:0 }
-.gd:not(.phone) .phone-buttons { grid-auto-columns:74px }
+.gd:not(.phone) .phone-buttons { grid-auto-columns:66px }
 .gd:not(.phone) .phone-buttons button { flex-direction:column;gap:4px;background:none;border:none;font-size:13px }
-.gd .phone-buttons button[data-opens=edit] { color:var(--bud) }
-.gd.open .phone-buttons button[data-opens=edit] { background:var(--bud);color:var(--ink) }
+.gd .phone-buttons:has([data-opens=edit]) { grid-template-columns:repeat(4,minmax(0,1fr)) 122px }
+.gd .phone-buttons:has([data-opens=edit]):not(:has([data-opens=grow])) { grid-template-columns:repeat(3,minmax(0,1fr)) 122px }
+.gd:not(.phone) .phone-buttons:has([data-opens=edit]) { width:412px }
+.gd .phone-buttons button[data-opens=edit],
+.gd .phone-buttons button[data-opens=edit][aria-expanded] { background:var(--bud);color:var(--ink);font-weight:650;white-space:nowrap }
+.gd .phone-buttons button[data-opens=edit]:hover { background:#e2fbc0;color:var(--ink) }
+@media(max-width:374px) {
+  .gd.phone .phone-buttons:has([data-opens=edit]) { grid-template-columns:repeat(4,minmax(0,1fr)) 96px }
+  .gd.phone .phone-buttons button[data-opens=edit] { white-space:normal;line-height:1.1 }
+  .gd.phone .phone-buttons button[data-opens=edit] .phone-icon { display:none }
+}
 .gd .phone-buttons button:is(:hover,[aria-expanded=true]) { background:#ffffff20;color:var(--bud) }
 .gd .phone-buttons svg { width:20px;height:20px }
 .gd .phone-buttons button { font-size:13px }
 .gd .phone-bar #years { width:58px }
 .gd .phone-foot .sheet { max-height:45dvh;overflow:auto }
-.gd .phone-foot .sheet-body nav { display:flex;flex-wrap:wrap;gap:8px }
-.gd .phone-foot .credit { position:static }
+.gd .phone-foot .credit { position:static;display:flex;align-items:center;justify-content:center;min-height:44px }
 .gd:has(.trail) .phone-foot { display:none }
 @media(max-width:360px) {
   .gd .gallery-tools input { padding-inline:7px }
-  .site:has(.share-link) { gap:6px }
 }
 .gd .slot .unavailable {
   display:grid;place-items:center;height:100%;padding:12px;
@@ -124,17 +131,19 @@
   .gd .scope button { width:auto;font-size:clamp(13px,3.6vw,16px);padding:0 }
   .gd .gallery-tools input:only-of-type:last-child:nth-child(2) { grid-column:1/-1 }
   .gd .tile .species { font-size:15px }
-  .gd .finds-ways .others { bottom:max(16px,env(safe-area-inset-bottom));border-radius:9px }
+  .gd .finds-ways { flex-wrap:wrap;gap:6px;margin-top:4px }
+  .gd .finds-ways button { padding-inline:10px;font-size:14px }
+  .gd .finds-ways .others { background:none;border:0;color:var(--bud);padding:0 4px;min-height:44px;font-size:15px }
+  .gd .finds[data-kind=all] .gallery-tools { margin-top:0 }
   .gd .finds-head .others:disabled { visibility:hidden }
   .gd .leaf { gap:8px }
   .gd .find-top,.workspace-title { inset:10px max(10px,env(safe-area-inset-right)) auto max(10px,env(safe-area-inset-left));gap:6px }
   .workspace-title h2,.gd .find-name h2 { font-size:18px }
   .workspace-title>div,.gd .find-name { padding:8px 12px }
-  .workspace-title>button:last-child,.walk { position:absolute;top:auto;bottom:136px;left:10px;right:auto }
-  .workspace-title>button:last-child { position:fixed }
-  .gd.open .workspace-title>button:last-child,.gd:has(.sheet) :is(.walk,.workspace-title>button:last-child) { display:none }
-  .site:has(.share-link) .brand { font-size:0;gap:0;min-width:44px }
-  .site .share-link { font-size:13px }
+  .gd .walk { inset:10px max(10px,env(safe-area-inset-right)) auto auto }
+  .gd .find-top:not(.find-still) { right:152px }
+  .gd .walk button,.gd .workspace-title>.more-like { font-size:13px;padding:0 10px;white-space:nowrap }
+  .gd:has(.sheet) :is(.walk,.workspace-title>.more-like) { visibility:hidden }
 }
 .mood { display:none }
 .opening { transition:opacity .52s ease .08s }
@@ -149,7 +158,7 @@
   @keyframes reveal { from { opacity:0 } }
   @keyframes draw-in { from { transform:translateX(40px);opacity:0 } }
 }
-@media(max-width:960px) { .walk { --covers:bottom } }
+
 @media(min-width:2100px) {
   .gd .leaf:not(.even) { grid-template-columns:repeat(8,minmax(0,1fr)) }
   .gd .leaf > .cluster { grid-template-columns:calc(25% + 38px) repeat(6,minmax(0,1fr)) }
@@ -162,11 +171,9 @@
 .starting img { width:100%;height:100%;object-fit:contain;position:absolute }
 .gd .workspace-title button { min-width:44px }
 .gd .walk button { min-height:48px }
-.gd .find-top .closer { padding-inline:14px }
 .gd .find-top .round-end,.gd .workspace-title button { min-height:48px }
 .gd .find-name,.workspace-title>div { min-width:0;overflow-wrap:anywhere }
 .gd .find-name { max-width:min(42vw,460px) }
-.gd .walk { right:138px }
 .gd .walk button { padding-inline:14px }
 .gd .sheet-head { padding:12px 12px 6px 16px }
 .gd .tab-cue { display:none }
@@ -178,9 +185,7 @@
 .gd .dial input[type=range] { margin:0 }
 .gd .dial { padding:6px 0 }
 @media(max-width:960px) {
-  .gd .find-name { max-width:calc(100% - 108px) }
-  .gd .walk { right:auto }
-  .gd .walk button { padding-inline:10px }
+  .gd .find-name { max-width:100% }
   .gd .tabs { padding:0 6px 6px }
   .gd .tabs button { font-size:13px;padding-inline:4px }
   .gd.phone .sheet-head { padding:6px 10px 2px 14px }

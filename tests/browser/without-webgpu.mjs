@@ -81,6 +81,7 @@ try {
         localStorage.setItem('telperion.finds.v1', JSON.stringify([{ key, recipe, seed: 7, age: 12, picture: '/finds/o09.webp', at: 1 }]));
       });
       await page.goto(site);
+      if (size[0] <= 960) await page.getByRole('button', { name: 'Site menu' }).click();
       await page.getByRole('button', { name: 'Kept 1' }).click();
       await page.getByRole('button', { name: 'Open kept tree 1' }).click();
       await page.locator('.find-picture[src="/finds/o09.webp"]').waitFor();
@@ -93,7 +94,7 @@ try {
       await studio.page.locator('.workspace-title').first().waitFor();
       await look(studio.page, 'studio');
       assert.equal(await studio.page.getByText('Unknown route').count(), 0);
-      assert.equal(await studio.page.locator('#destinations a[aria-current=page]').textContent(), 'Explore');
+      assert.equal(await studio.page.locator('#destinations a[aria-current=page]').textContent(), 'Studio');
       assert.deepEqual(studio.errors, []);
       await studio.page.close();
       console.log('ok   ' + at);

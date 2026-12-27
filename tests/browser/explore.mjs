@@ -19,11 +19,14 @@ async function walk(kind) {
   const page = await context.newPage(), errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const button = name => page.getByRole("button", { name, exact: true });
-  const main = page.locator("[popovertarget=walk-options]");
+  const main = button("Tree actions");
   const stands = async says => {
     await page.waitForFunction(() => document.querySelector(".find-still") || document.querySelector(".walk > button:first-child:enabled"), null, { timeout: 90_000 });
     if (await page.locator(".find-still").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
-    await main.filter({ hasText: says }).waitFor();
+    await main.click();
+    if (says === "Keep or claim") await button("Claim this tree").waitFor();
+    else assert.equal(await button("Claim this tree").count(), 0);
+    await main.click();
   };
   const path = () => page.evaluate(() => location.pathname + location.search);
 
@@ -35,16 +38,16 @@ async function walk(kind) {
   await page.locator("[data-find=o48]").click();
   await stands("Keep or claim");
   assert.match(await path(), /^\/find\/o48/);
-  await button("All trees").click();
+  await page.getByRole("link", { name: "Explore", exact: true }).click();
   assert.equal(await scrolled(), before);
   assert.equal(await path(), "/");
 
   // A find taken into the Studio, left for another and come back to is still a find there.
   await page.locator("[data-find=o25]").click();
   await stands("Keep or claim");
-  await button("Shape").click();
+  await button("Shape this tree").click();
   await page.locator("#drawer").waitFor();
-  await button("Back to trees").click();
+  await page.getByRole("link", { name: "Explore", exact: true }).click();
   await page.locator("[data-find=o26]").click();
   await stands("Keep or claim");
   await page.goBack();

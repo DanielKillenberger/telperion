@@ -108,7 +108,7 @@ async function walk(kind) {
   await button("You are here").click();
   await at("/find/o28");
   await stands();
-  await page.locator("[popovertarget=walk-options]").click();
+  await button("Tree actions").click();
   await button("Further out").click();
   assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept at the tree itself");
   await button("Done").click();
@@ -121,7 +121,7 @@ async function walk(kind) {
   await shot("near");
 
   // Further out, on, and off in another direction; the way leads back too.
-  await page.locator("[popovertarget=walk-options]").click();
+  await button("Tree actions").click();
   await button("Further out").click();
   assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept");
   for (let step = 1; step <= 3; step++) {
@@ -147,7 +147,7 @@ async function walk(kind) {
   await page.locator(".find-name").filter({ hasText: tall }).waitFor();
 
   // Six ages and six more of its kind, each in its place, and one of them opened.
-  await page.locator("[popovertarget=walk-options]").click();
+  await button("Tree actions").click();
   await button("Ages and siblings").click();
   await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
   await shot("beside");
@@ -179,7 +179,7 @@ async function walk(kind) {
   await button("You are here").click();
   await stands();
   assert.equal(await path(), known);
-  await button("Shape").click();
+  await button("Shape this tree").click();
   await page.locator("#drawer").first().waitFor();
   await context.close();
   console.log(`${kind}: moods, small steps, further out, ages and siblings`);

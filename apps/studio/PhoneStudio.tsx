@@ -9,9 +9,9 @@ import { BarButtons, PhoneFoot, Sheet, type BarButton, type Phone } from "./Phon
    its own to set and is always drawn whole, so its bar shows the weights and
    leaves those sheets out, as the desktop's does. */
 
-const titles = { grow: "Grow", light: "Light", motion: "Wind and push", view: "View", menu: "Menu", trees: "Trees" } as const;
+const titles = { grow: "Grow", light: "Light", motion: "Wind and push", view: "View", menu: "Tree actions", trees: "Trees" } as const;
 
-export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing, colliders, inspecting, menu, edit }: {
+export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing, colliders, inspecting, menu, edit, closer }: {
   phone: Phone;
   stage: StageControls;
   /** The blend's weights while one is on the canvas. */
@@ -24,6 +24,7 @@ export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing
   menu: ReactNode;
   editing: boolean;
   edit(): void;
+  closer(): void;
 }) {
   const buttons: BarButton[] = [
     { opens: "light", label: "Light", icon: "sun" },
@@ -45,6 +46,7 @@ export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing
     motion: <>{!blend && <WindSlider {...stage}/>}{push}</>,
     view: <>
       {!blend && <div className="line specimen-view"><ViewSegment {...stage}/><Reframe {...stage}/></div>}
+      <button onClick={closer}><Icon name="closer"/>Closer</button>
       {colliders}
     </>,
     menu,
@@ -55,9 +57,9 @@ export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing
     {blend ?? <div className="phone-age"><AgeNumber age={stage.age} onChange={stage.setAge}/>
       <AgeSlider age={stage.age} onChange={stage.setAge} marks={stage.marks}/></div>}
     <BarButtons phone={phone} buttons={buttons}>
-      <button data-opens="edit" aria-expanded={editing} aria-controls="drawer" onClick={edit}>
-        <span className="phone-icon"><Icon name="edit"/></span>Shape
-      </button>
+      {!editing && <button data-opens="edit" aria-expanded={false} aria-controls="drawer" onClick={edit}>
+        <span className="phone-icon"><Icon name="edit"/></span>Shape this tree
+      </button>}
     </BarButtons>
   </PhoneFoot>;
 }

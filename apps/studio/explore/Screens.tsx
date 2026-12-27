@@ -7,6 +7,7 @@ import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { LICENCE } from "../../../library/schema";
+import { Icon } from "../Dock";
 import { DRAWN_KEYS } from "./address";
 import { ClaimDialog, KeptDialog } from "./Claim";
 import { knownTree, sameKind, standing, type Find } from "./finds";
@@ -28,6 +29,8 @@ export interface ScreensProps {
   explore: Explore;
   phone: boolean;
   panel: boolean;
+  tools: HTMLElement | null;
+  closeMenu(): void;
   params: GrowerParams;
   /** The tree on the canvas is the one asked for. */
   standing: boolean;
@@ -37,12 +40,10 @@ export interface ScreensProps {
   buildMs: number;
   stage(): Stage | null;
   canvas(): HTMLCanvasElement | null;
-  setAge(age: number, mode?: "push" | "replace"): void;
   /** Puts a find on the canvas; `beside` where it takes the last one's place. */
   show(find: Find, beside?: boolean, at?: { seed: number; age: number }): void;
   /** The tree on the canvas is this one now, by its name in the library. */
   adopt(params: GrowerParams): void;
-  shape(): void;
   browse(): void;
   toSheet(): void;
   /** Said before a step the browser's Back undoes. */
@@ -96,14 +97,14 @@ export function Screens(p: ScreensProps) {
   const row = inOrder(sheet.tiles.filter(Boolean)).filter(tile => !tile.note), at = row.findIndex(tile => (tile.find?.key ?? tile.key) === find?.key);
   const beside = (tile?: Tile) => at < 0 || !tile ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
-  const kept = open && isKept(explore.kept, params);
+  const kept = !!p.tools && isKept(explore.kept, params);
   const picture = () => {
     const stage = p.stage(), canvas = p.canvas();
     return stage && canvas ? card(stage, canvas) : Promise.reject(Error("The picture could not be made."));
   };
   const keepTree = async () => {
-    if (!find) return;
-    try { explore.keepIt(find, params, kept ? null : await dataUrl(await picture())); }
+    const source = find && sameKind(params, find.params) ? find : standing(null, params);
+    try { explore.keepIt(source, params, kept ? null : await dataUrl(await picture())); }
     catch (error) { explore.setTrouble((error as Error).message); }
   };
 
@@ -139,8 +140,6 @@ export function Screens(p: ScreensProps) {
     explore.behind(back);
     p.show(of);
   };
-  const from = gallery.people ? "Claimed trees" : gallery.only ? "Known species" : view.kind === "like" ? "More like this" : view.kind === "beside" ? "Side by side" : view.mood?.name ?? "All trees";
-
   /** The picture there is of this very tree, kept or of the opening sheet: a link may ask for another seed or age. */
   const pictured = () => {
     const now = (one: { seed: number; age: number }) => one.seed === params.seed && one.age === params.family.age;
@@ -178,13 +177,23 @@ export function Screens(p: ScreensProps) {
     {explore.asked?.key && DRAWN_KEYS.includes(explore.asked.key) && explore.asked.age === null && explore.asked.seed === null &&
       <Opening src={"/finds/" + explore.asked.key + ".webp"}/>}
     {(explore.asked || !p.still && place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
+    {p.tools && createPortal(<>
+      <button aria-pressed={kept} disabled={!p.standing} onClick={() => void keepTree()}>
+        <Icon name="keep"/>{kept ? "Kept" : "Keep it"}</button>
+      {open && <>
+        {!named && claimed === "unknown" && <p>Library unavailable</p>}
+        {!named && typeof claimed !== "object" && <button disabled={!p.standing} onClick={() => { p.closeMenu(); claim(params); }}>
+          <Icon name="flag"/>Claim this tree</button>}
+        <button disabled={!p.standing} onClick={() => { p.closeMenu(); further.open(); }}><Icon name="far"/>Further out</button>
+        <button disabled={!p.standing} onClick={() => { p.closeMenu(); void around(of => explore.beside(of, view)); }}>
+          <Icon name="sides"/>Ages and siblings</button>
+      </>}
+    </>, p.tools)}
     {open && !p.still && <FindView window={stageWindow} key={find.key} phone={p.phone} picture={veil ? undefined : pictured()} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
-      age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} moved={!!find.moved} kept={kept} trouble={explore.trouble}
-      from={from} back={p.toSheet} step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
-      closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
-      like={() => void around(of => explore.like(of, keep, view))} beside={() => void around(of => explore.beside(of, view))} further={further.open}
-      trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}
-      keep={() => void keepTree()} claim={() => claim(params)} shape={p.shape}/>}
+      age={params.family.age} claimed={claimed} named={named} moved={!!find.moved} trouble={explore.trouble}
+      step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
+      like={() => void around(of => explore.like(of, keep, view))}
+      trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}/>}
     {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}
       picture={picture} claimed={({ id, name, author, at }, { notes, sources, citations }) => live.current === claiming && p.adopt({
         ...params, preset: toFamily(params), library: { id, name, author, licence: LICENCE, provenance: { notes, sources, citations }, found: at },

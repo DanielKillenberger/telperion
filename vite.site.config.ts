@@ -92,6 +92,12 @@ function rootPages(probeOnly: boolean): Plugin {
         const entry = bundle[file];
         delete bundle[file];
         entry.fileName = basename(file);
+        // Vite rewrites the module tag and drops blocking="render". Keep the
+        // old page visible until Studio or Landscape has mounted its first view.
+        if (entry.type === "asset" && typeof entry.source === "string"
+          && ["index.html", "landscape.html"].includes(entry.fileName)) {
+          entry.source = entry.source.replace('<script type="module"', '<script type="module" blocking="render"');
+        }
         bundle[entry.fileName] = entry;
       }
     },

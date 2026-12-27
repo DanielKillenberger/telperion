@@ -130,7 +130,7 @@ export function Sheet({ view, sheet, gallery, filter, filterBy, hidden, turn, op
     <div className="finds-head">
       <div><h2>{still ? "Tree gallery" : title}</h2>{!still && <p>{says}</p>}</div>
       <div className="finds-ways">
-        {around && <button className="back" onClick={back}><Icon name="back"/>Back to the tree</button>}
+        {view.kind === "beside" && <button className="back" onClick={back}><Icon name="back"/>Original tree</button>}
         {!still && !gallery.only && view.sheets.goesOn && <button className="accent others" disabled={!!still} onClick={event => {
           event.currentTarget.closest(".finds")?.scrollTo({ top: 0 });
           turn();

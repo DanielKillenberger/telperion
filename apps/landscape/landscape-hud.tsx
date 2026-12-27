@@ -34,6 +34,7 @@ interface LandscapeHudProps {
   hud: HudMetrics;
   debug?: boolean;
   progress: LandscapeProgress | null;
+  presented?: boolean;
   density: LandscapeDensity;
   mood: LandscapeMood;
   windField: boolean;
@@ -80,7 +81,7 @@ function PauseIcon() {
 export function LandscapeHud(props: LandscapeHudProps) {
   const {
     hud,
-    progress,
+    progress, presented = true,
     density,
     mood,
     windField,
@@ -173,9 +174,9 @@ export function LandscapeHud(props: LandscapeHudProps) {
         </nav>
       </header>}
 
-      {progress && !progress.current && <div className="valley-wait" role="status">
-        <div><h1>Telperion Valley</h1><p>{progress.label}</p></div>
-      </div>}
+      <div className="valley-wait" role="status" aria-hidden={presented}>
+        <div><h1>Telperion Valley</h1><p>{!presented && (progress?.label || "Preparing the valley…")}</p></div>
+      </div>
       {progress && progress.current > 0 && (
         <div
           className={`ls-glass ls-status${progress.current === progress.total ? " ls-status-done" : ""}`}

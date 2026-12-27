@@ -32,7 +32,7 @@ export function mix(known: Tile[], fresh: readonly Tile[], size: number) {
   return tiles.concat(known.slice(k));
 }
 
-export function useGallery({ view, sheet, catalogue, search, setSearch: type }: Explore) {
+export function useGallery({ view, sheet, catalogue, search, setSearch }: Explore) {
   const [data, setData] = useState<Awaited<ReturnType<typeof opening>>>();
   const known = data?.known;
   const [offline, setOffline] = useState(false);
@@ -43,7 +43,6 @@ export function useGallery({ view, sheet, catalogue, search, setSearch: type }: 
   const query = catalogue === "new" ? "" : search;
   const claimed = catalogue === "claimed" && view.kind === "all";
   const people = useClaimedTrees(claimed, query);
-  const setSearch = (text: string) => { if (text !== search) { people.reset(); type(text); } };
   const only = claimed || view.kind === "all" && (catalogue === "known" || !!query.trim());
   const cards = useMemo(() => {
     if (view.kind !== "all") return sheet;

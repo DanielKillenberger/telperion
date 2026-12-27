@@ -103,6 +103,82 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Studio resumes the edited tree after Explore and a visit to another page'() {
+    const at = await studio('/'), { page } = at;
+    const link = name => page.getByRole('link', { name, exact: true });
+    const height = page.getByLabel('Height potential slider');
+    await link('Studio').click();
+    await at.stands('Japanese maple');
+    await height.waitFor();
+    await page.goBack();
+    await page.locator('.finds:not([data-hidden])').waitFor();
+    await page.locator('[data-find=o01]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    assert.equal(await link('Studio').getAttribute('aria-current'), 'page');
+    await page.locator('[data-opens=light]').click();
+    await page.getByRole('button', { name: 'Overcast' }).click();
+    await page.locator('[data-opens=edit]').click();
+    const before = await height.inputValue();
+    await height.press('ArrowRight');
+    const value = await height.inputValue();
+    assert.notEqual(before, value);
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    const address = await at.rests();
+    await link('Explore').click();
+    await page.getByRole('button', { name: 'Your tree' }).waitFor();
+    for (const via of ['Explore', 'About']) {
+      if (via === 'About') await link('About').click();
+      await link('Studio').click();
+      await height.waitFor();
+      await page.waitForSelector('.gd-canvas[data-built=true]');
+      assert.equal(await height.inputValue(), value);
+      assert.equal(await at.rests(), address);
+      await page.locator('[data-opens=light]').click();
+      assert.equal(await page.getByRole('button', { name: 'Overcast' }).getAttribute('aria-pressed'), 'true');
+      await page.locator('[data-opens=light]').click();
+    }
+    await at.close();
+  },
+  async 'Back restores a search in Claimed from its first page'() {
+    const at = await studio('/'), { page } = at;
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.route('**/api/trees?*', route => {
+      const query = new URL(route.request().url()).searchParams;
+      const name = (query.get('q') || 'all') + (query.get('cursor') || '1');
+      return route.fulfill({ json: { cards: [{ id: name, common_name: name, author: 'a' }], cursor: '2' } });
+    });
+    await button('Claimed').click();
+    await page.getByLabel('Search claimed trees').fill('oak');
+    await page.getByText('oak1').waitFor();
+    await button('New trees').click();
+    await button('Claimed').click();
+    await button('More claimed trees').click();
+    await page.getByText('all2').waitFor();
+    await page.goBack();
+    await page.goBack();
+    await page.getByText('oak1').waitFor();
+    assert.equal(await page.locator('.tile .species').count(), 1);
+    await at.close();
+  },
+  async 'Back restores obstacles without applying them to a new find'() {
+    const at = await studio('/tree/european-beech/scene'), { page } = at;
+    await at.stands('European beech');
+    await page.getByRole('button', { name: 'Obstacles & Pruning' }).click();
+    await page.locator('.env-scenes button').first().click();
+    await page.locator('.env-chip').first().waitFor();
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    await page.waitForSelector('#drawer');
+    assert.equal(await page.locator('.env-chip').count(), 0);
+    await at.rests();
+    await page.goBack();
+    await page.goBack();
+    await page.locator('.env-chip').first().waitFor();
+    assert.equal(await page.locator('.env-list li').count(), 2);
+    await at.close();
+  },
   async 'reselecting Claimed keeps its cards and long captions clear the next row'() {
     const at = await studio('/'), { page } = at;
     await page.setViewportSize({ width: 375, height: 812 });
@@ -131,9 +207,9 @@ const cases = {
     await page.waitForSelector('.walk > button:first-child:enabled');
     await check();
     await button('Go and claim it').click();
-    await button('Shape').click();
+    await button('Shape this tree').click();
     await page.waitForSelector('#drawer');
-    await button('Back to trees').click();
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
     await page.locator('[data-find=o26]').click();
     await page.waitForSelector('.walk > button:first-child:enabled');
     await page.goBack();
@@ -150,7 +226,7 @@ const cases = {
     await page.locator('[data-opens=edit]').click();
     await page.getByLabel('Branch angle slider').press('ArrowLeft');
     await page.waitForSelector('.gd-canvas[data-built=true]');
-    await page.getByRole('button', { name: 'Back to trees' }).click();
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
     await page.getByRole('button', { name: 'Your tree' }).waitFor();
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     assert.equal(await page.locator('[data-find=o44]').count(), 0);
@@ -181,7 +257,7 @@ const cases = {
       assert.notEqual(last, before);
       await page.waitForSelector('.gd-canvas[data-built=true]');
       await page.getByRole('button', { name: 'Close Shape' }).click();
-      await page.getByRole('button', { name: 'Back to trees' }).click();
+      await page.getByRole('link', { name: 'Explore', exact: true }).click();
       await page.getByRole('button', { name: 'Your tree' }).waitFor();
       assert.equal(await search.inputValue(), 'Fagus');
       assert.equal(await canvas.evaluate(node => node === document.querySelector('.gd-canvas')), true);

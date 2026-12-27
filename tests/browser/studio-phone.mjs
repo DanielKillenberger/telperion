@@ -163,13 +163,13 @@ try {
       await page.waitForFunction(label => document.activeElement?.getAttribute('aria-label') === label, name);
     }
 
-    await tap('Shape');
+    await tap('Shape this tree');
     await page.waitForFunction(() => document.activeElement?.id === 'drawer');
     if (await page.getByRole('button', { name: 'Tree actions', exact: true }).isVisible()) {
       await tap('Tree actions');
       await page.waitForTimeout(100);
       assert.equal(await page.getByRole('dialog').evaluate(el => el === document.activeElement), true, 'Menu keeps the focus as Edit closes');
-      await tap('Shape');
+      await tap('Shape this tree');
     }
     for (const name of ['Trees', 'Sculpt', 'All Traits', 'AI Fit', 'Scene', 'Blend']) {
       await page.locator('.task').selectOption(name);
@@ -201,7 +201,7 @@ try {
       await look('export');
       await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).tap();
       await page.waitForFunction(() => document.activeElement?.matches('.sheet .export-open'));
-      await tap('Shape');
+      await tap('Shape this tree');
     }
     await page.locator('.task').selectOption('Blend');
     await tap('Close Shape');

@@ -10,6 +10,16 @@ export function useClaimedTrees(active: boolean, search: string) {
   const [more, page] = useState("");
   const [status, say] = useState("");
   const [retry, reload] = useState(0);
+  // The query can also change through browser history. Discard the old
+  // cards and cursor together, before requesting a page of the new list.
+  const [list, setList] = useState(search);
+  if (search !== list) {
+    setList(search);
+    next("");
+    show([]);
+    page("");
+    say("");
+  }
   useEffect(() => {
     if (!active) return;
     const job = new AbortController();
@@ -35,7 +45,7 @@ export function useClaimedTrees(active: boolean, search: string) {
     key: fromEntry(card.id), picture: card.thumb_key ? "/api/thumbs/" + card.thumb_key : "",
     species: { name: card.common_name, note: "Found by " + card.author },
   })), [cards]);
-  return { tiles, status, reset: () => { next(""); show([]); page(""); },
+  return { tiles, status,
     more: !status && more ? () => next(more) : undefined,
     retry: status.startsWith("Couldn’t") ? () => reload(i => i + 1) : undefined };
 }

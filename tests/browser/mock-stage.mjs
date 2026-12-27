@@ -33,6 +33,9 @@ export async function createStage(canvas, options) {
     expect() {},
     submitStudio: show,
     setFigure() {},
+    setEnvironmentPreview(preview) { window.__mockEnvironment = preview; },
+    setTool() {},
+    aim() {},
     shown() { return Promise.resolve(); },
     setPair() {
       const s = { foliageInstances: 28400, floretInstances: 0, bounds: { min: [-3, 0, -3], max: [3, 12, 3] } };

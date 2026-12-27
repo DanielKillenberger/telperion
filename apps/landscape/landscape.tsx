@@ -1,8 +1,8 @@
-import { visitor } from "./visitor";
 import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
 import { webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import { growValley, growthMetrics } from "./landscape-growth";
@@ -110,10 +110,7 @@ function LandscapeViewer() {
   const buildTokenRef = useRef<number>(0);
   const growthRef = useRef(growthMetrics());
   const loadingRef = useRef<boolean>(true);
-  const [tree] = useState(() => {
-    try { return visitor(location.hash); } catch { return false as const; }
-  });
-  const tourPlayingRef = useRef(!tree && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const tourPlayingRef = useRef(!matchMedia("(prefers-reduced-motion: reduce)").matches);
   const tourTimeRef = useRef<number>(0);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
@@ -146,6 +143,7 @@ function LandscapeViewer() {
   const [tourTime, setTourTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(DEFAULT_DURATION_S);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [presented, setPresented] = useState(false);
   const [progress, setProgress] = useState<LandscapeProgress | null>({
     current: 0,
     total: initialDensity,
@@ -245,12 +243,7 @@ function LandscapeViewer() {
         const gifts = giftsRef.current!;
         const done = benchEnabled
           ? await loadValleyForest(await renderer, ...args, gifts)
-          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts,
-            tree ? { tree, look: pose => {
-              tourPlayingRef.current = false;
-              setTourPlaying(false);
-              syncCamera(cameraFromPose(pose));
-            } } : undefined);
+          : await growValley(Promise.resolve(renderer), ...args, growthRef.current, creating !== undefined, gifts);
         if (done && isCurrent()) loadingRef.current = false;
       } catch (e) {
         if (isCurrent()) {
@@ -258,7 +251,7 @@ function LandscapeViewer() {
         }
       }
     },
-    [benchEnabled, failFatal, tree, syncCamera],
+    [benchEnabled, failFatal],
   );
 
   const pauseForFreeFly = useCallback(() => {
@@ -554,6 +547,8 @@ function LandscapeViewer() {
             if (stats.skipped) {
               skippedFrames += 1;
             } else {
+              // Growing can report progress before WebGPU has drawn even the ground.
+              if (totalFrames - skippedFrames === 1) setPresented(true);
               askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
@@ -714,23 +709,22 @@ function LandscapeViewer() {
 
   const eyeNow = useCallback(() => eyeOfCamera(cameraRef.current), []);
   const issue = webGpuIssue(error);
-  if (issue) return <><Header current="Landscape">{tree && <a href={tree.back}>Back to tree</a>}</Header>
+  if (issue) return <><Header current="Landscape"/>
     <main className="ls-root"><div className="valley-wait" data-no-webgpu role="status">
       <div><h1>Telperion Valley</h1><p>This is a still view. Walking through the valley needs WebGPU.</p></div>
     </div></main></>;
 
   return (
     <><Header current="Landscape">
-      {tree ? <a href={tree.back}>Back to tree</a> : finderGift && <a href={"/tree/gift/" + encodeURIComponent(finderGift)}>Gift tree</a>}
+      {finderGift && <a href={"/tree/gift/" + encodeURIComponent(finderGift)}>Gift tree</a>}
     </Header><div className="ls-root">
-      {tree === false && <p role="alert" className="ls-glass ls-finder">This tree link is incomplete. Showing the valley.</p>}
       <canvas ref={canvasRef} className="ls-canvas" />
 
       {!error && (
         <LandscapeHud
           debug={debug} inspection={inspection}
           hud={hud}
-          progress={progress}
+          progress={progress} presented={presented}
           density={density}
           mood={mood}
           windStrength={windStrength}
@@ -786,8 +780,8 @@ function LandscapeViewer() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
+flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <LandscapeViewer />
   </StrictMode>,
-);
+));

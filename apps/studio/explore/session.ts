@@ -20,14 +20,15 @@ import { createViews, type View } from "./views";
 /** The sheet, an open find, or the Studio with the known trees. */
 export type Place = "sheet" | "find" | "known";
 
-export function useExplore({ route, stage, canvas, ready, small }: {
+export function useExplore({ route, stage, canvas, ready, small, origin }: {
+  origin?: Find | null;
   route: StudioRoute; stage: RefObject<Stage | null>; canvas: RefObject<HTMLCanvasElement | null>; ready: boolean; small: boolean;
 }) {
   const start = route.mode === "explore" ? route : null;
   const [search, setSearch] = useState("");
   const [catalogue, setCatalogue] = useState(start?.catalogue);
   const [place, setPlace] = useState<Place>(!start ? "known" : start.key && !start.view ? "find" : "sheet");
-  const [find, setFind] = useState<Find | null>(null);
+  const [find, setFind] = useState<Find | null>(origin ?? null);
   /** A find an address asks for, until its recipe is here. */
   const [asked, ask] = useState<ExploreRoute | null>(start?.key ? start : null);
   const [trouble, setTrouble] = useState("");

@@ -2,6 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <style>@view-transition { navigation:auto }</style>
+    <link rel="stylesheet" href="/apps/site/site.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <link rel="preload" as="image" href="/finds/o01.webp" fetchpriority="high" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -24,9 +26,9 @@
     <meta name="twitter:image" content="https://telperion.killenberger.com/og-telperion.jpg" />
     <meta name="twitter:image:alt" content="Telperion — an oak bough frames a sunlit creek lined with birches." />
     <title>Telperion · Tree Studio</title>
+    <script type="module" blocking="render" src="/apps/studio/main.tsx"></script>
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/apps/studio/main.tsx"></script>
   </body>
 </html>

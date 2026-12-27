@@ -83,6 +83,8 @@ export function agesAround(own: number): number[] {
   const near = AGES.reduce((best, age) => Math.abs(Math.log(age / own)) < Math.abs(Math.log(best / own)) ? age : best);
   return AGES.map(age => age === near ? own : age);
 }
+export const sizeOf = (age: number, height?: number | null) =>
+  years(age) + " old" + (height ? ", " + height.toFixed(1) + " m tall" : "");
 export const years = (age: number) => `${age} ${age === 1 ? "year" : "years"}`;
 
 /** One tree at six ages, its own among them, and six others of its kind at its own age, each from a seed of its own. */

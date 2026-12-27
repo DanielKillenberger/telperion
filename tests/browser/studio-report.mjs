@@ -67,7 +67,7 @@ async function walk(kind, screen) {
 
   await page.goto(url + "/tree/european-beech");
   await stands();
-  await button("Shape").click();
+  await button("Shape this tree").click();
   await page.locator(".task").selectOption("Sculpt");
   await page.locator("aside input[type=range]").nth(1).fill("0.9");
   await stands();

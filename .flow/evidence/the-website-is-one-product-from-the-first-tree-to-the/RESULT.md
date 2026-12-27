@@ -10,7 +10,7 @@
 | Shape /tree/:preset/{sculpt,traits,fit,scene} | Open tools. Trees and saved looks, sculpt, all parameters with search, colour and reset, AI Fit sessions, providers, live connection, sources and history, scene lighting, environment, obstacles, pruning, detail inspection and timing. Keep keyboard shortcuts and phone sheets. |
 | Mix /blend or /tree/:preset/blend | Two or three trees, weights, snap, map, inspect differences and take into editing. |
 | Compare /two-trees | Choose either side, cycle the light, pause, inspect, share and return. |
-| See a forest at /landscape | Tour, chapters, timeline, free camera, mood, density, regrow, wind, gift finder and return to tree. Developer controls hold telemetry, detail, wind field and gust. Keep density, gift and bench options. |
+| See a forest at /landscape | Tour, chapters, timeline, free camera, mood, density, regrow, wind, gift finder and separate Studio link. Developer controls hold telemetry, detail, wind field and gust. Keep density, gift and bench options. |
 | Give a tree at /gift/:token | Invitation only. Pairing, photo and face, design, preview, planting and link to its place. |
 | Bring it into a project at /use | Package, installation, first tree, imports, single and forest integration, instancing, sight, field, native and plugin guides, source. |
 | Understand the site at /about | How to explore and claim, recent finds, creator, project and code links. |
@@ -31,19 +31,29 @@ The opening pictures were generated from the second landing, in batches of twelv
 
 ## Review of the visit
 
-- At 375 × 812 and 768 × 1024 checked the mixed sheet, known species, a tree and Shape as well as the supporting pages. At 1280 × 900 and 390 × 844 repeated the trip with the final opening pictures, neighbours and the planted tree. At 3440 × 1440 checked the sheet, the moving stage and Shape. These were headless browser viewports. No physical phone was tested.
-- Recorded uninterrupted visits at 1280, 390 and 3440, including changing a Shape value and returning. Reviewed the motion against individual frames. The wide recording drops frames, so also checked a slower pass. These recordings preceded the final picture bake and are kept outside the repository under the evidence rules.
+- At 375 × 812 and 768 × 1024 checked the mixed sheet, known species, a tree and Shape as well as the supporting pages. At 1280 × 900 and 390 × 844 repeated the trip with the final opening pictures, neighbours and the independently growing valley. At 3440 × 1440 checked the sheet, the moving stage and Shape. These were headless browser viewports. No physical phone was tested.
+- Recorded uninterrupted visits at 1280, 390 and 3440, including changing a Shape value and returning. Reviewed the motion against individual frames. The wide recording drops frames, so also checked a slower pass. The first recordings preceded the final picture bake. New uninterrupted desktop and phone recordings after the bake follow a tree through the valley visit and back to Studio. Both include the wait for live drawing. The recordings stay outside the repository under the evidence rules.
 - The fresh production build served the 11 official species from an isolated local library. In a clean browser opened the first tree, changed the branch angle, walked to neighbours, returned, undid the change and found European beech by searching for Fagus.
 - Words suggesting a species resemblance were unconvincing for new trees. Now the sheet gives their age and height. The reference tree in the desktop neighbours view had its label below the fold. Its label now stands above it. The text pages share type and margins with Explore.
 - Report submission was exercised with a stand-in on phone and desktop. Browser regression cases include the claim guard on a find, two Back presses from another find, leaving and restoring a search, and an edit to a cold shared tree outside the opening sheet.
 
+## Returning to Studio
+
+The first visit made me hunt for the editor. It was also unclear where to go after opening Shape. Explore now returns to the same sheet, Studio opens the last tree for editing, and Landscape is a separate visit. The owner removed planting from this journey. Old gift links still use the gift finder.
+
+Age and actual height stay in sight while changing height potential. More like this stays beside the name. Closer lives with View. Tree actions holds sharing, keeping, claiming a find and export. Opening another find leaves its sky clear. Back restores the first tree’s scene, including its obstacles. A changed search restores its own first page of claimed trees.
+
+The first recorded edit changed the height but both heights rounded to 11 m. The readout now shows 10.7 m before and 10.8 m after, with the growth potential separately labelled. The first recording also showed the loading photograph leaving before the first valley frame. The photograph now fades after the first frame the renderer presents. The 256-tree live visits reached two close-detail uploads each while the forest was still growing.
+
+The phone suite measured 21.7% and 20.8% coverage at rest at 375 and 390 pixels. It checked the tools, keyboard, safe areas and focus. Browser tests also cover resuming the same height and light from Explore and after leaving the workspace.
+
 ## First picture
 
-Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake and first review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
+Two production builds served locally on the same machine, before at cd3fa28ad and after the new gallery bake, Studio navigation and second review corrections. Five pairs per address, reversing order on alternate pairs. Each used a fresh browser context at 1280 × 900 with GPU disabled. Observed the first frame with a visible decoded lead image or painted tree photograph. Counted JavaScript resource body bytes 240 ms later on the same uncompressed servers. The clock stops at a usable picture, before interactive rendering.
 
 | Address | Before median | After median | Before JS | After JS, largest visit |
 | --- | ---: | ---: | ---: | ---: |
-| / | 197 ms | 159 ms | 1,088,681 | 1,101,618 |
-| /find/o25 | 289 ms | 206 ms | 1,149,887 | 1,162,824 |
+| / | 230 ms | 204 ms | 1,088,681 | 1,103,389 |
+| /find/o25 | 260 ms | 187 ms | 1,149,887 | 1,164,595 |
 
-The largest script increase was 1.19%. This was a busy machine. The five tree-link pictures after the change arrived at 175, 206, 1206, 164 and 1165 ms. The median improved but the slowest two visits took longer than any of the five before. These samples say nothing about GPU speed or a public network.
+The largest script increase was 1.36% rounded up. The machine was busy. The five shared visits took 335, 260, 242, 267 and 249 ms before, then 1228, 192, 171, 174 and 187 ms after. The medians improved. One slow shared visit took over a second, as did two in an earlier set before the Studio navigation change. Ten separate visits between those sets did not reproduce that delay. The cause remains unclear. These samples say nothing about GPU speed or a public network.

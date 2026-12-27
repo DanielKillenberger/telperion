@@ -98,7 +98,9 @@ try {
   console.log(`Loaded ${DENSITY} trees in ${loadWallS} s; recording full 26 s fly-through...`);
 
   // Reset to t = 0 (Valley View) and clear bench buffer for a clean [0 .. 26.0s] pass.
+  await page.locator('.ls-options').click();
   await page.getByRole('button', { name: /Valley View/ }).click();
+  await page.keyboard.press('Escape');
   await page.waitForTimeout(100);
   await page.evaluate(() => {
     const b = window.__landscapeBench;

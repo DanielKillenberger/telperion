@@ -254,7 +254,7 @@ async function walk(kind) {
   await click("Close");
 
   // The library with nothing in it, and out of reach.
-  if (!await page.locator(".task").isVisible()) await click("Shape");
+  if (!await page.locator(".task").isVisible()) await click("Shape this tree");
   await page.locator(".task").selectOption("Trees");
   await page.route("**/api/trees?*", route => route.fulfill({ json: { cards: [], cursor: null } }));
   await page.route("**/api/trees/summary", route => route.fulfill({ json: { total: 0, latestCreatedAt: null, revision: "0:" } }));
@@ -278,7 +278,7 @@ async function walk(kind) {
   await dialog.getByLabel("Search trees").fill(name);
   await dialog.locator(".shelf button").filter({ hasText: name }).click();
   await dialog.waitFor({ state: "hidden" });
-  if (!await page.locator(".task").isVisible()) await click("Shape");
+  if (!await page.locator(".task").isVisible()) await click("Shape this tree");
   await page.locator(".task").selectOption("Trees");
   await page.getByText(name + " · Mira · CC0 1.0").click();
   await page.getByText("Started from European beech.").waitFor();
@@ -297,7 +297,7 @@ async function talk() {
   const { context, page, errors, dialog, shot, click } = await open("computer");
   await page.goto(url.href + "tree/european-beech");
   await stands(page);
-  await click("Shape");
+  await click("Shape this tree");
   await page.locator(".task").selectOption("AI Fit");
   await click("Start live session");
   const code = (await page.locator(".fit-code strong").textContent()).trim();

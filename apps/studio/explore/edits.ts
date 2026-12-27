@@ -1,5 +1,6 @@
 import type { Stage } from "@telperion/render/rust-stage";
 import { useEffect, useRef, useState } from "react";
+import { rememberPicture } from "../resume";
 import { covered, frame } from "../Phone";
 import { sameKind, standing, type Find } from "./finds";
 import { cut, snap } from "./picture";
@@ -44,6 +45,7 @@ export function useEdits({ explore, params, standing: ready, panel, stage, canva
     if (!live || !root) return;
     const capture = () => {
       void photograph(live, root).then(picture => {
+        rememberPicture(params, picture);
         set(old => old.get(key) !== edit ? old : new Map(old).set(key, { ...edit, picture }));
       }).catch(() => { /* The recipe remains available even if the picture failed. */ });
     };

@@ -125,11 +125,6 @@
   .gd .finds-head h2 { font-size:27px }
   .gd .finds-said:empty { min-height:0 }
   .finds-ways { margin-top:12px }
-  .gd .finds-ways .others {
-    position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));
-    min-height:52px;padding:0 28px;border-radius:26px;box-shadow:0 6px 22px #0009;
-  }
-  .gd .others:active:not(:disabled) { transform:translateX(-50%) scale(.97) }
   .leaf,.leaf.even { grid-template-columns:1fr 1fr }
   /* A row of choices runs off the edge, and a thumb pulls the rest in. */
   .chips { overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding-inline:12px }
