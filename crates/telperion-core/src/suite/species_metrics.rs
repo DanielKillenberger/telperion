@@ -505,7 +505,6 @@ fn glimpse_agrees(family: &telperion_core::Family) {
         ("leaf_area_m2", "value", 0.03),
         ("foliage_length_m", "median", 0.03),
         ("foliage_width_m", "median", 0.03),
-        ("leaf_hang_deg", "value", 0.05),
     ] {
         let (a, b) = (
             whole[key][part].as_f64().unwrap(),
@@ -513,6 +512,11 @@ fn glimpse_agrees(family: &telperion_core::Family) {
         );
         assert!((a - b).abs() <= off * a.abs() + 1e-9, "{key}: {a} and {b}");
     }
+    // An angle near level has no share to be off by. A few thousand leaves tell
+    // the middle one's to 1.3 degrees (fourteen trees); a sheet counts in 30.
+    let hang = |m: &serde_json::Value| m["leaf_hang_deg"]["value"].as_f64().unwrap();
+    let (a, b) = (hang(&whole), hang(&seen));
+    assert!((a - b).abs() < 2., "leaf_hang_deg: {a} and {b}");
     let fills = seen["crown_fills"]["value"].as_f64().unwrap();
     assert!(
         (0.001..0.7).contains(&fills),
