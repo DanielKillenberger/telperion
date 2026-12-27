@@ -5,11 +5,12 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use telperion_core::Family;
+use telperion_core::{catalogue::Entry, Family};
 
 use super::aims::{read, Aim};
+use super::free::{absent, measured, whole_blades};
 use super::room::Room;
-use super::sweep::{grown, mean, nodes, shapes, Known, Row, Sweep};
+use super::sweep::{grown, mean, nodes, shapes, Known, Row};
 use crate::measure::Flat;
 use crate::pictures::seeded;
 use crate::rows::{self, Change};
@@ -82,34 +83,6 @@ fn missed(aims: &[Aim], stands: &[Option<f64>]) -> f64 {
     aims.iter().zip(stands).map(|(a, s)| a.cost(*s)).sum()
 }
 
-/// The most a first step from zero changes the trunk or the number of leaves
-/// of a tree that stays of its kind.
-const KIND: f64 = 1.6;
-
-/// Whether the row stands at a zero that says the tree lacks what it moves, as
-/// a rosette or a leaf's lobes. Whether it has one is said by hand; opened by
-/// a measure, it makes another kind of tree, often with hundreds of times the
-/// leaves. A growth row whose first step leaves the tree of its kind is no
-/// such row: its zero is only little.
-fn absent(row: &Row, family: &Family, known: &Known) -> bool {
-    let path = row.entry.path();
-    let zero = row.entry.get(family).number() == Some(0.0);
-    if row.entry.info().bounds.low != 0.0 || !zero {
-        return false;
-    }
-    let turned = |(_, sweep): &(f64, &Sweep)| {
-        let ends = sweep.effects.get(path).into_iter().flatten().flatten();
-        let mut all = ends.flat_map(|(_, metrics)| {
-            ["trunk_m", "pre_cull_instances"].map(|name| {
-                let by = read(metrics, name)? / read(&sweep.base, name)?.max(1e-9);
-                Some(by.max(1e-9).ln().abs() > KIND.ln())
-            })
-        });
-        all.any(|turned| turned == Some(true))
-    };
-    !path.starts_with("/traits/form/") || known.iter().any(turned)
-}
-
 /// Brings `family` towards `aims` by the `rows` that shape it, for about
 /// `time`. A row `held` was moved by hand and gives way only where the others
 /// do not suffice.
@@ -127,7 +100,7 @@ pub fn solve(
 ) -> Result<Solved, String> {
     let begun = Instant::now();
     let moving: Vec<&Row> = (rows.iter())
-        .filter(|r| shapes(r) && !absent(r, family, known))
+        .filter(|r| shapes(r) && measured(r.entry.path(), family) && !absent(r, family, known))
         .collect();
     let ease: Vec<f64> = (moving.iter())
         .map(|r| {
@@ -227,7 +200,7 @@ pub fn solve(
                     .filter(|((_, to), from)| (**to - **from).abs() > 1e-4)
                     .map(|((row, to), _)| row.change(*to))
                     .collect();
-                if let Ok(point) = rows::lay(&best.family, &changes) {
+                if let Ok(point) = rows::lay(&best.family, &whole_blades(changes, &best.family)) {
                     points.push((point, places));
                 }
             }
@@ -300,6 +273,7 @@ fn learn(slopes: &mut [Vec<f64>], from: &Point, to: &Point) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::free::WIDTH;
     use super::super::sweep::{rows_of, sweep};
     use super::*;
     use telperion_core::params;
@@ -353,35 +327,12 @@ mod tests {
             let is = read(&made.metrics, &aim.name).unwrap();
             assert!((aim.low..=aim.high).contains(&is), "{} is {is}", aim.name);
         }
-        for e in rows::live().filter(|e| !MOVED.contains(&e.path())) {
+        let shape = |f: &Family| f.element.width / f.element.length;
+        assert!((shape(&made.family) / shape(&family) - 1.0).abs() < 1e-6);
+        let still = |e: &Entry| !MOVED.contains(&e.path()) && e.path() != WIDTH;
+        for e in rows::live().filter(still) {
             let (was, is) = (e.get(&family).number(), e.get(&made.family).number());
             assert!(was == is, "{} moved", e.path());
         }
-    }
-
-    #[test]
-    fn a_row_at_zero_moves_unless_its_first_step_makes_another_kind_of_tree() {
-        let tree = params::by_identity("oregon-white-oak").unwrap();
-        let mut family = tree.clone();
-        family.traits.form.crown_clear_frac = 0.0;
-        let rows = rows_of(&[tree, family.clone()]);
-        let row = |path: &str| rows.iter().find(|r| r.entry.path() == path).unwrap();
-        let measured = |leaves: f64| {
-            let all = [("dbh_m", 0.5), ("pre_cull_instances", leaves)];
-            Flat::from(all.map(|(name, v)| (name.to_string(), Some(v))))
-        };
-        let [clear, rosette] = ["/traits/form/crownClearFrac", "/traits/form/rosetteLeafCap"];
-        let opened = |leaves| [None, Some((0.15, measured(leaves)))];
-        let sweep = Sweep {
-            base: measured(1e4),
-            heavy: false,
-            effects: [(clear, 1.1e4), (rosette, 4e6)]
-                .map(|(path, leaves)| (path.to_string(), opened(leaves)))
-                .into(),
-        };
-        let known = [(1.0, &sweep)];
-        assert!(!absent(row(clear), &family, &known));
-        assert!(absent(row(rosette), &family, &known));
-        assert!(absent(row("/element/palmate"), &family, &known));
     }
 }
