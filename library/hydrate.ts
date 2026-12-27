@@ -154,6 +154,7 @@ export function hydrate<T extends Family>(family: T): T {
   if (form.basalStoolSpread === undefined) form.basalStoolSpread = 0;
   if (form.basalBudRelease === undefined) form.basalBudRelease = 0;
   if (form.basalDecumbency === undefined) form.basalDecumbency = 0;
+  if (form.limbSettleYears === undefined) form.limbSettleYears = 0;
   if (form.crownArrest === undefined) form.crownArrest = 0;
   if (wood.storageParenchyma === undefined) wood.storageParenchyma = 0;
   if (wood.storageFocus === undefined) wood.storageFocus = 0.5;

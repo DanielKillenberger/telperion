@@ -196,7 +196,9 @@ describe("placed trees", () => {
   // 0.110 (docs/sight.md says why), and 0.043 at twice, where they miss by
   // 0.041. A stretched ball taken for a round one misses by 0.126 at half, and
   // no worse at twice: there the test beside one limb tells them apart.
-  it.each([[0.5, 40, 0.12, 0.007], [2, 100, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, lines, error, worse) => {
+  // Since trees begin as seedlings these five miss by 0.010 more scaled than
+  // not at half the height, seeds 1 to 21 by 0.006.
+  it.each([[0.5, 40, 0.12, 0.012], [2, 100, 0.045, 0.003]])("hide a ball as true rays say at %s times the height", (y, lines, error, worse) => {
     const birches = [birch, ...[1, 2, 3, 4].map(seed => grow("silver-birch", undefined, seed))];
     const got = birches.map(tree => stretched(entry, tree, leaf, y, 0.6, { lines, rays: 192 }));
     const mean = (of: "scaled" | "unscaled") => got.reduce((sum, one) => sum + one[of].error, 0) / got.length;

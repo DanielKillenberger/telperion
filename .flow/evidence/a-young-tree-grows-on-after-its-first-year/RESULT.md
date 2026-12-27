@@ -54,6 +54,10 @@ Small shrubs: rosemary and sagebrush are half a year behind for some five years 
 
 Run and green: all of `telperion-core` (925 unit tests, 21 integration files), export, ffi, materials, tune and wasm, the generation-limit guard, `check-pins`, and the render crate's size and shader guards. Tests that drew their figures from one seed of the old seedling were moved to what the new trees measure; each says so beside the figure. **Not run: `gate.py`, and with it the tests that draw.** A growth-law change needs `python3 scripts/gate.py --device` before its review.
 
+The node suites of `apps`, `packages`, `library`, `src/field`, `src/sight`, `tests/public-library` and `scripts/studio-bridge` ran too. They found one fault of this change, now mended: a tree saved by an earlier release no longer opened, because it lacks `/traits/form/limbSettleYears`; `library/hydrate.ts` reads it as 0. Three tests stay red, and the same three are red on the base here: `src/field/compile.test.ts` (two compiles where it expects one), `scripts/studio-bridge` and `tests/public-library` (`GrowerDev.tsx` imports `./Report`, and this Mac's file system reads that as `report.ts`).
+
+`tree-space-walk` asks that a tree moved a millionth of the way to another species stays itself. It judged one tree a species. Over 13 seeds and eight species, height or leaf moved by over 1 % in 259 of 2,078 cases on the base and in 264 of 2,068 now, so it was chance which tree passed. A tree that misses is now judged by the middle one of nine. The Norway spruce's 4.1 % less leaf there is a real step and was red on the base: five sections along a needle become six at once. It now stands in the test's list of such steps. Laurelin's own small step (median .9 % on the base, 1.0 to 1.1 % now) is listed for two more species.
+
 Found on the way, there before this change: an exported flower stalk can stand off where Studio draws it, or its foot off what bears it. On the base that is so on 7 of 12 young cherries, now on 11. Mostly under a millimetre, by centimetres for very long axes on the ground. `stalks.rs` holds one tree that keeps it and says so. It needs its own spec.
 
 ## Weak
@@ -64,3 +68,8 @@ Found on the way, there before this change: an exported flower stalk can stand o
 - The far step of a 40-year willow has 388 triangles, before 268.
 - Grown Japanese maples lean more: 12 % of their height on average, before 7 %.
 - Wire 466 is also taken on `trees-shaped-by-causes-only`: whichever merges second renumbers.
+- Moved a hair towards another species, single trees can lose more height than before where the leader's top shoot dies: at worst 11 % on a willow (1.4 % on the base) and 8 % on Telperion (1.2 %). The middle tree does not move.
+- `tree-space-walk` takes 115 s, since it grows more trees.
+- Five broadleaves stand higher on Studio's map, nearer "single leader", because the map reads `apicalControl`.
+
+Also there before this change: a Scots pine moved a millionth towards a broadleaf drops some 55 triangles that span no area, close to the flat limit of 80 (two rings), and past it the build is refused: 6 of 130 such pines now, 1 of 130 on the base, mean about the same. No shipped tree was refused, 40 seeds of each of 11 species. It needs its own spec.

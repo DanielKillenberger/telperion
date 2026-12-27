@@ -14,3 +14,7 @@ Changing how a tree starts turned 29 unit tests red. Nearly all judged one named
 ## 2026-12-27: how much trunk and sky a picture shows has no tool in the repository
 
 R4 is stated in that measure. I wrote it again from the study's description, and mine reads the trunk about .1 lower. Would have removed it: the study's script kept beside its numbers.
+
+## 2026-12-27: a page test judged each species by one tree
+
+`tree-space-walk` turned red for seven species by chance and one was red on the base already. Telling these apart took about 45 minutes, a second build of the page's Wasm for the base included. Would have removed it: the test judging several trees, which it now does.
