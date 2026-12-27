@@ -30,11 +30,14 @@ impl Wood {
     /// The wood round a tree `height` tall whose own leaves take light by
     /// `extinction_k`; none in the open.
     pub fn around(height: f64, closeness: f64, extinction_k: f64) -> Option<Self> {
-        let depth = extinction_k * LAYERS;
+        let top = TOP * height;
+        // A wood lower than a cell of the lattice shades what it fills of it:
+        // a seedling stands above its neighbours like any other tree.
+        let depth = extinction_k * LAYERS * (top / CELL).min(1.0);
         (height > 0.0 && closeness > 0.0 && depth > 0.0).then(|| Self {
             gap: GAP * height / closeness,
-            base: BASE * TOP * height,
-            top: TOP * height,
+            base: BASE * top,
+            top,
             depth,
         })
     }
@@ -105,6 +108,20 @@ mod tests {
         // From the gap's near edge it leaves at once, from the far one late.
         assert!(wood.depth([2.9, 0.0, 8.0], at(45.0)) > 0.0);
         assert_eq!(wood.depth([-2.9, 0.0, 8.0], at(45.0)), 0.0);
+    }
+
+    #[test]
+    fn a_wood_lower_than_a_cell_shades_the_share_it_fills() {
+        let foot = |height| {
+            let wood = Wood::around(height, 1.0, 0.5).unwrap();
+            wood.depth([0.0; 3], at(30.0))
+        };
+        let full = foot(2.0 * CELL);
+        assert!((foot(0.2 * CELL) - 0.1 * full).abs() < 1e-12);
+        assert!(
+            (foot(20.0) - full).abs() < 1e-9,
+            "one shape at every height"
+        );
     }
 
     #[test]

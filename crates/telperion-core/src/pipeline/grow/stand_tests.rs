@@ -155,3 +155,19 @@ fn a_planted_wood_and_the_parameters_wood_are_not_counted_twice() {
         assert!((with[0] / without[0] - 1.).abs() < 0.15, "{preset:?}");
     }
 }
+
+/// A seedling is as small as a cell of the light: the wood it stands in must
+/// not bury it. Every species lives through the closest wood.
+#[test]
+fn a_seedling_lives_in_the_closest_wood() {
+    for (_, id, ..) in crate::presets::CATALOGUE {
+        let mut traits = traits_of(Preset::from_id(id).unwrap());
+        traits.neighbour_closeness = 1.;
+        for seed in 1..=8 {
+            let mut tree = session(traits, seed);
+            tree.grow_to(15);
+            let tall = height(&tree);
+            assert!(tall > 1., "{id} {seed} is {tall:.2} m tall at 15 years");
+        }
+    }
+}
