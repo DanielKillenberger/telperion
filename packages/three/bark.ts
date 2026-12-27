@@ -33,7 +33,7 @@ const ROWS: readonly Row[] = [
   "lenticelDensity", "lenticelLength", "lenticelStrength", "lenticelTint",
   "peelRed", "peelGreen", "peelBlue", "peelCurl",
   "barkReflectance", "leafReflectance", "leafReflectance", "leafReflectance",
-  "plateCellScale", "plateElongation", "plateDome", "plateEdgeLift",
+  "plateCellScale", "plateStretch", "plateDome", "plateEdgeLift",
   "plateEdgeShape", "plateEdgeShape", "plateEdgeShape", "plateEdgeShape",
   "barkGrainScale", "barkGrainStrength", "bladeGrainScale", "bladeGrainStrength",
   "barkMoss", "barkMoss", "barkMoss", "barkMoss",

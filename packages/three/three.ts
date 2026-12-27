@@ -167,7 +167,7 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   }
   // A stored output of 0.6.2 has twelve numbers for its bark's maps, drawn when
   // every bark that did not peel had plates of one shape, whatever its row said.
-  const family = output.maps.bark.length > 12 ? of : { ...of, material: { ...of.material, plateElongation: 3.44 } };
+  const family = output.maps.bark.length > 12 ? of : { ...of, material: { ...of.material, plateStretch: 3.44 } };
   const m = applied(family);
   const variation = rows(m);
   const parts: Mesh[] = [], materials: { dispose(): void }[] = [];

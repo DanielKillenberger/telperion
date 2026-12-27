@@ -190,7 +190,7 @@ mod tests {
                 },
             ] {
                 let mut asleep = [[0.0; 4]; 4];
-                asleep[3][1] = m.plate_elongation as f32;
+                asleep[3][1] = m.plate_stretch as f32;
                 assert_eq!(inputs::peel_inputs(&dormant, 7), asleep);
             }
         }

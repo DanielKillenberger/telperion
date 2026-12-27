@@ -188,7 +188,7 @@ impl<'a> Relief<'a> {
 
     /// The map's size on the wood, in metres.
     fn tile(&self) -> [f32; 2] {
-        bark_tile_size(self.ridge, self.mat.plate_elongation as f32)
+        bark_tile_size(self.ridge, self.mat.plate_stretch as f32)
     }
 
     /// The atlas's height, at the level whose texels are as wide as the mesh follows.

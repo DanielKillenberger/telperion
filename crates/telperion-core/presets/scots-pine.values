@@ -105,7 +105,7 @@
 /material/fissureRed = -0.09
 /material/fissureGreen = -0.066
 /material/fissureBlue = -0.054
-/material/plateElongation = 1.2
+/material/plateStretch = 1.2
 /material/plateDome = 0.18
 /material/plateEdgeLift = 0.39
 /material/plateEdgeShape = 1.0

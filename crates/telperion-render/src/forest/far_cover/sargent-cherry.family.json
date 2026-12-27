@@ -232,7 +232,7 @@
   "plateDome": 0.2,
   "plateEdgeLift": 0.2,
   "plateEdgeShape": 0.0,
-  "plateElongation": 0.0,
+  "plateStretch": 3.44,
   "plateFurrowWidth": 0.0,
   "plateIdentity": 0.3,
   "plateScale": 0.14,

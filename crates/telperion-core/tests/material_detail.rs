@@ -50,7 +50,7 @@ const FIELDS: [(&str, &str, f64, f64); 84] = [
     ("upperBarkHeight", "upper bark height", 0.0, 100.0),
     ("upperBarkSpan", "upper bark span", 0.0, 100.0),
     ("plateCellScale", "bark plate cell scale", 0.0, 1.0),
-    ("plateElongation", "bark plate elongation", 0.0, 16.0),
+    ("plateStretch", "bark plate stretch", 0.0, 16.0),
     ("plateDome", "bark plate dome", 0.0, 1.0),
     ("plateEdgeLift", "bark plate edge lift", 0.0, 1.0),
     ("plateFurrowWidth", "bark plate furrow width", 0.0, 1.0),
@@ -165,7 +165,6 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
         "upperBarkHeight",
         "upperBarkSpan",
         "plateCellScale",
-        "plateElongation",
         "plateDome",
         "plateEdgeLift",
         "plateFurrowWidth",
@@ -224,6 +223,8 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
             .is_some());
     }
     assert_json_eq(&stripped, &old);
+    // The plates every bark drew before the row shaped them.
+    assert_eq!(emitted["material"]["plateStretch"], 3.44);
 }
 
 fn brief(v: &serde_json::Value) -> String {

@@ -41,7 +41,7 @@ fn a_value_off_its_range_is_refused_by_its_own_name() {
         (|m| m.plate_cell_scale = 2.0, "bark plate cell scale"),
         (|m| m.plate_furrow_width = 1.5, "bark plate furrow width"),
         (|m| m.plate_edge_shape = 1.5, "bark plate edge shape"),
-        (|m| m.plate_elongation = 17.0, "bark plate elongation"),
+        (|m| m.plate_stretch = 17.0, "bark plate stretch"),
         (|m| m.plate_dome = 2.0, "bark plate dome"),
         (|m| m.plate_edge_lift = 2.0, "bark plate edge lift"),
         (|m| m.plate_identity = 2.0, "bark plate identity"),

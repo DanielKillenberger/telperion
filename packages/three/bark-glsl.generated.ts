@@ -166,7 +166,7 @@ vec3 _e516=apg;vec4 _e524=apd;float _e527=apj.x;float _e529=apj.y;return Bcm(_e5
 Bcz b_aqn(vec3 apl,float apm,Bcm apn,Bch apo,vec2 app,vec3 apq,float apr,float aps,vec4 apt,float apu){vec2 aql=vec2(.0);bool aqm=false;vec2 aqf=normalize(apl.yz);if(apt.z>.0){aqm=apt.y>.0;}else{aqm=false;}
 bool _e24=aqm;if(_e24){vec2 _e28=b_agj(aqf,apl.x,apm,app,apt,b_dx);aql=apt.z*_e28;}
 float aqg=1.0-smoothstep(.24,.85,max(length(apo.cb),length(apo.cc)));float aqh=mix(1.0,.89,aps*aqg)-(.12*apn.cl.z);vec3 aqi=vec3(1.16,1.0,.76)*apn.cl.z;float _e65=aql.x;vec3 aqj=(apq*max(vec3(.16),vec3(1.0)+aqi))*(1.0+(apt.w*_e65));float _e74=aql.y;float aqk=(-.03*apt.y)*_e74;float _e87=b_ey(aqf);return Bcz(apn,aqj,clamp(apr*aqh,.04,1.0),.0,apn.ck*(1.0-(.12*apu)),aqk,1.0,.0,apo.cd,_e87,abs(apo.ce)+abs(apo.cf),.0);}
-float b_aqx(float aqo,float aqp,float aqq){float aqu=max(aqq,.0);float aqv=((.5208*exp(-1.744*aqu))+((aqo*.2839)*exp(-2.376*aqu)))+((aqp*.3891)*exp(-1.619*aqu));float aqw=((.754*exp(-1.64*aqu))+((aqo*.5795)*exp(-2.4*aqu)))+((aqp*.3038)*exp(-1.44*aqu));float _e46=u.bd.x;return mix(aqv,aqw,_e46);}
+float b_aqx(float aqo,float aqp,float aqq){float aqu=max(aqq,.0);float aqv=((.5208*exp(-1.744*aqu))+((aqo*.2839)*exp(-2.376*aqu)))+((aqp*.3891)*exp(-1.619*aqu));float aqw=((.754*exp(-1.62*aqu))+((aqo*.5795)*exp(-2.34*aqu)))+((aqp*.3038)*exp(-1.44*aqu));float _e46=u.bd.x;return mix(aqv,aqw,_e46);}
 float b_arc(float aqy,float aqz){return b_dv?(aqy+(.5*aqz)):aqy;}
 float b_arh(float ard,float are){return ard*are;}
 float b_ark(float ari){float _e8=b_eb(vec2(ari*53.0,(ari*131.0)+11.0));return _e8;}

@@ -87,7 +87,7 @@ it("starts the bark of a tree at its own place, and of one stored without a plac
 
 it("draws the bark of an output stored with one plate shape as it was drawn", async () => {
   const engine = await TreeEngine.create(), oak = { ...PRESETS.find(p => p.id === "oregon-white-oak")!, age: 3 };
-  oak.material = { ...oak.material, plateElongation: 1 };
+  oak.material = { ...oak.material, plateStretch: 1 };
   const output = engine.build(oak, { surface: true });
   const elongation = (bark: number[]) => {
     const tree = buildThreeTree({ ...output, maps: { ...output.maps, bark } }, oak), { vertexShader, fragmentShader } = ShaderLib.physical;

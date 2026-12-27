@@ -22,7 +22,7 @@ fn rows() -> Vec<(String, f32, f32, f32)> {
         out.push((
             name.to_string(),
             m.plate_cell_scale as f32,
-            m.plate_elongation as f32,
+            m.plate_stretch as f32,
             m.plate_furrow_width as f32,
         ));
     }

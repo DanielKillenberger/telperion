@@ -719,11 +719,11 @@ crate::catalogue::rows! {
         /// How much longer a plate runs than it is wide: nought is as long as it
         /// is wide, one is twice as long. The furrows between the plates are
         /// spaced by it along the wood, on bark that peels and bark that does not.
-        pub plate_elongation: f64 = "plateElongation" "-" Bounds::closed(0.0, 16.0) => [Draw] {
+        pub plate_stretch: f64 = "plateStretch" "-" Bounds::closed(0.0, 16.0) => [Draw] {
             wire: 128,
-            check: input(Site::Material, 20, "bark plate elongation"),
+            check: input(Site::Material, 20, "bark plate stretch"),
             applies: "`ridgeScale` zero",
-            dial: bounded("material_plate_elongation", "how much longer a plate runs than it is \
+            dial: bounded("material_plate_stretch", "how much longer a plate runs than it is \
                 wide", [2.5, 5.0]),
         },
         /// How far a plate's face rises from its own edge towards its middle. At
@@ -1291,7 +1291,7 @@ impl Default for MaterialParams {
             leaf_back_pubescence: 0.0,
             sky_occlusion_strength: 0.0,
             plate_cell_scale: 0.0,
-            plate_elongation: 3.44,
+            plate_stretch: 3.44,
             plate_dome: 0.0,
             plate_edge_lift: 0.0,
             plate_furrow_width: 0.0,

@@ -37,7 +37,7 @@ fn sample(x: f32, y: f32, radius: f32) -> f32 {{
         material.ridge_scale,
         material.furrow_strength,
         material.plate_cell_scale,
-        material.plate_elongation,
+        material.plate_stretch,
         material.plate_dome,
         material.plate_edge_lift
     );

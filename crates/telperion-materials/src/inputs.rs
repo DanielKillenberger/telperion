@@ -32,7 +32,7 @@ impl BarkBakeInputs {
                 m.lichen_scale,
                 m.lichen_coverage,
                 peel,
-                (1.0 + m.plate_elongation) / 4.44,
+                (1.0 + m.plate_stretch) / 4.44,
                 0.0,
                 0.0,
                 0.0,
@@ -194,7 +194,7 @@ pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
             [0.0; 4],
             [0.0; 4],
             [0.0; 4],
-            [0.0, m.plate_elongation as f32, 0.0, 0.0],
+            [0.0, m.plate_stretch as f32, 0.0, 0.0],
         ];
     }
     // Centre each specimen in a different part of the rest-space field. Use
@@ -211,7 +211,7 @@ pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
         [m.peel_late_red, m.peel_late_green, m.peel_late_blue, phase],
         [
             m.plate_cell_scale,
-            m.plate_elongation,
+            m.plate_stretch,
             m.plate_edge_lift,
             m.ridge_scale,
         ],

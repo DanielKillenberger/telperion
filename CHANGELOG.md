@@ -15,7 +15,7 @@ The npm package.
 - **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
 - **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
 - **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
-- **`plateElongation` now shapes every bark.** It said how much longer a plate is than wide, and only peeling bark listened. All other bark drew plates 4.44 times as long as wide whatever the row said. 3.44 draws that, and is the new default.
+- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. Only peeling bark listened to the old one; all other bark drew plates 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. Where `exfoliation` is above 0, keep your value under the new name; where it is 0, leave the row out.
 
 ### Not in the npm package
 

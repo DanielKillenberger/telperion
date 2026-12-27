@@ -90,7 +90,7 @@
 /material/cuticleGloss = 0.04
 /material/skyOcclusionStrength = 0.6
 /material/plateCellScale = 0.021
-/material/plateElongation = 3.44
+/material/plateStretch = 3.44
 /material/plateDome = 0.08
 /material/plateEdgeLift = 0.3
 /material/plateEdgeShape = 1.0

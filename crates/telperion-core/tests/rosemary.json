@@ -116,7 +116,7 @@
     "ridgeScale": 0.004,
     "plateCellScale": 0.005,
     "plateScale": 0.008,
-    "plateElongation": 16,
+    "plateStretch": 16,
     "peelCurl": 1,
     "plateEdgeLift": 1,
     "lichenCoverage": 0,

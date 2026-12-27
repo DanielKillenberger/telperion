@@ -270,6 +270,7 @@ fn every_row_names_the_stages_that_read_it() {
         "/radii/forkBalance",
         "/radii/girthHold",
         "/radii/girthFall",
+        "/material/plateElongation",
     ] {
         assert!(entry(retired).is_none(), "{retired} must not be live");
         assert!(

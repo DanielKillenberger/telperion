@@ -418,7 +418,7 @@ fn build_uniforms(
         margin: colour(m.margin_red, m.margin_green, m.margin_blue, m.margin_width),
         plate: colour(
             m.plate_cell_scale,
-            m.plate_elongation,
+            m.plate_stretch,
             m.plate_dome,
             m.plate_edge_lift,
         ),
