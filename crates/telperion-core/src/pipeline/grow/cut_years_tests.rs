@@ -185,7 +185,8 @@ fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
 }
 
 /// Every primary twig drawn, by its limb's key and its number: the share of
-/// the limb's drawn length it leaves at, its way out and its length.
+/// the limb's drawn length it leaves at, its way out in the limb's own frame
+/// (the limb itself sinks with the years) and its length.
 type Seats = HashMap<(u64, u64), (f64, Vec3, f64)>;
 
 fn seats(g: &Grown) -> Seats {
@@ -214,6 +215,9 @@ fn seats(g: &Grown) -> Seats {
             let mut at = tree.nodes[tree.nodes[n].parent.unwrap() as usize].position;
             let along = (at - foot).dot(way) / way.dot(way);
             let out_way = (tree.nodes[n].position - at).normalized();
+            let (ahead, side) = (yup(pose.headings[i]), yup(pose.sides[i]));
+            let [x, y, z] = [ahead, side, ahead.cross(side)].map(|axis| out_way.dot(axis));
+            let out_way = Vec3::new(x, y, z);
             let branch = tree.nodes[n].branch;
             let mut length = 0.;
             for node in tree.nodes[n..].iter().take_while(|m| m.branch == branch) {
@@ -245,6 +249,37 @@ fn drift(was: &Seats, now: &Seats, ids: &HashMap<(u64, u64), f64>) -> (usize, [f
         })
         .unzip();
     (slid.len(), quantiles(slid), quantiles(turned))
+}
+
+/// The most degrees one twig of `tree` turns on its limb in one of the next
+/// three years, whole or cut at 0.6 of its height.
+fn sharpest_turn(tree: Specimen, cut: bool) -> f64 {
+    let mut grown = grown(tree);
+    if cut {
+        grown.cut(&above(0.6 * height(&grown.session)));
+    }
+    let mut was = seats(&grown);
+    let years = (1..=3).map(|year| {
+        grown.session.grow_to(tree.1 as u32 + year);
+        let now = seats(&grown);
+        let twigs = now.keys().map(|&id| (id, 0.)).collect();
+        let (_, _, turned) = drift(&was, &now, &twigs);
+        was = now;
+        turned[2]
+    });
+    worst_of(years)
+}
+
+/// A twig turns with the years and never leaps to another side of its limb.
+/// Before a limb kept where its flank stood at birth, some 36 twigs of a
+/// spruce leapt by 80 to 150 degrees each year, on every seed.
+#[test]
+fn no_twig_leaps_round_its_limb() {
+    let spruce = |seed| {
+        let tree = (Preset::NorwaySpruce, 30., seed);
+        worst_of([false, true].map(|cut| sharpest_turn(tree, cut)))
+    };
+    over_seeds("a spruce's sharpest twig", 8, 45., spruce).holds(7, 69.);
 }
 
 #[test]

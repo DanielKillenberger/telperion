@@ -21,6 +21,7 @@ use telperion_core::{
 
 mod blossom;
 mod glide;
+mod pines;
 mod shown;
 mod twigs;
 use shown::{linear, Seen, Shown};
@@ -236,6 +237,22 @@ fn a_far_preset_is_as_full(preset: Preset, age: f64, begun: Bar) {
 /// `begun` is the bar at the detail factor a forest begins with: what was
 /// measured of the species, and a little more.
 fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64], begun: Bar) {
+    a_far_tree_of_many_is_as_full(name, subject, distances, begun, None);
+}
+
+/// How full a tree is drawn at each of `DISTANCES`, at both detail factors.
+type Covers = Vec<[f64; 2]>;
+
+/// `lead` is how much more its kind covers than this one tree. It is added to
+/// the tree's cover in every view, so what one view loses is lost to the mean.
+/// The tree by itself is held to the bar of the finest detail factor.
+fn a_far_tree_of_many_is_as_full(
+    name: &str,
+    subject: Option<Subject>,
+    distances: &[f64],
+    begun: Bar,
+    lead: Option<Covers>,
+) {
     let Some(subject) = subject else {
         return;
     };
@@ -257,7 +274,7 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
         let scene = under(sun);
         let mut ways = [("near", policy), ("far", alone)]
             .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
-        for &distance in distances {
+        for (d, &distance) in distances.iter().enumerate() {
             let (bare, whole) = subject.bounds(scene, distance);
             // Near by a full tree's twigs are drawn wider than they are, and
             // from 50 m on it drops them, which leaves it up to a half brighter
@@ -269,7 +286,8 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                 Shown::of(&bare, &seen).beside(&close.shown)
             };
             for (way, forest) in &mut ways {
-                for (coarser, [filled, bright]) in [(1.0, &finest), (COARSER, &begun)] {
+                let factors = [(1.0, &finest), (COARSER, &begun)];
+                for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
                     forest.coarser = coarser;
                     let seen = drawn(forest, subject.tall(), distance);
                     let shown = Shown::of(&bare, &seen);
@@ -282,7 +300,9 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
                     let own = 0.9..=1.2;
                     let far = distance > 25.0;
-                    let alike = filled.contains(&cover)
+                    let ahead = lead.as_ref().map_or(0.0, |lead| lead[d][c]);
+                    let alike = filled.contains(&(cover + ahead))
+                        && (lead.is_none() || finest[0].contains(&cover))
                         && (!far || bright.contains(&light))
                         && (!far || !blossoms || hue.iter().all(|c| own.contains(c)));
                     if !alike {
@@ -299,7 +319,10 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                                 wrong.push((at.clone(), to));
                             }
                         };
-                        held(filled, [cover, true_cover]);
+                        held(filled, [cover, true_cover].map(|c| c + ahead));
+                        if lead.is_some() {
+                            held(&finest[0], [cover, true_cover]);
+                        }
                         // Closer, a full tree's twigs darken it, which its groups do not.
                         if far {
                             held(bright, [light, true_light]);
@@ -343,11 +366,6 @@ fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
 #[test]
 fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
     a_far_preset_is_as_full(Preset::NorwaySpruce, 30.0, [0.965..=1.03, 0.8..=1.1]);
-}
-
-#[test]
-fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::ScotsPine, 40.0, [0.99..=1.035, 0.9..=1.1]);
 }
 
 #[test]
