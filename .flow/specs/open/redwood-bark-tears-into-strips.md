@@ -39,4 +39,5 @@ Two pieces the owner's yes leaves for their own specs:
 
 - **Rows.** The three trees live in the library, not here, and get their rows only once the rule is live: `.flow/evidence/redwood-bark-tears-into-strips/rows.json`. The coast redwood's and the giant sequoia's are a first try.
 - **Unreal.** The map carries the strips. The material does not read `barkFibre`, so young stems stay smoother there and the grain bends as before around knots. The C interface gives it no number yet: it comes with the material that reads it.
-- **Live check** of the Studio, the forest and three.js before the owner inspects them there.
+- **Live check.** Studio: done on 27 Dec 2026 in a headless Chromium with WebGPU (the chat's browser has none), dawn redwood 40 and giant sequoia 60 years, without an error in the page. The strips stand on the dawn redwood's trunk near and far. The forest and three.js have not been looked at live.
+- **The dawn redwood's crown turns brown.** Its rows in `rows.json` colour every shoot brown from 6 mm on; before, all wood under 3 cm was green, and so were its limbs. The limbs look right now, but from afar the whole summer crown reads brown among the leaves. The owner's pictures showed trunks only. It is a matter of those rows, not of the rule, and is settled before the library's trees take them.
