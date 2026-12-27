@@ -10,6 +10,9 @@ const TWIG_SPLIT: vec2f = vec2f(8.0, 11.0);
 // The same width of the finest boxes, a thirty-second of the tree: between the
 // two it grows large enough on screen to be a near tree.
 const TWIG_NEAR: vec2f = vec2f(4.0, 11.0);
+// Half the width in pixels past which none is drawn wider than what it stands
+// for: a few thick bars are no crown of fine twigs, however much they hide.
+const TWIG_MOST: f32 = 1.5;
 // A flat strip, two pixels wide at most: its two sides' normals make it round.
 const TWIG_VERTS: u32 = 4u;
 const TWIG_INDICES: u32 = 6u;
@@ -73,7 +76,8 @@ fn twig_share(job: CurveJob, twig: Twig, pixels: f32, blend: f32) -> f32 {
         level + 1u == points[head + 7u]);
     let near = max(twig.radius, own_twig(twig.radius, pixels));
     let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, finest));
-    let left = max(whole - own_twig(twig.radius * blend, pixels), 0.0);
+    let most = twig.radius * max(1.0, TWIG_MOST / (twig.half * pixels));
+    let left = clamp(whole - own_twig(twig.radius * blend, pixels), 0.0, most);
     return (1.0 - finer) * (1.0 - wider) * left / twig.radius;
 }
 
