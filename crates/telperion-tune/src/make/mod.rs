@@ -53,7 +53,7 @@ const LOOKS: usize = 6;
 /// others are only checked at the end.
 const SEEDS: [u32; 4] = [1, 2, 3, 4];
 /// How long the solver may take at first and after a move.
-const FIRST: Duration = Duration::from_secs(12);
+const FIRST: Duration = Duration::from_secs(16);
 const AGAIN: Duration = Duration::from_secs(8);
 
 /// A tree after a look: what `improve` steps from and `finish` writes.

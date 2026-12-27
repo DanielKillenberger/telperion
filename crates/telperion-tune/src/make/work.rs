@@ -251,15 +251,16 @@ impl Maker<'_> {
             kept
         });
         family.age = making.age;
-        // Where nothing was moved by hand yet, the other starts tell of builds too.
+        // Where nothing was moved by hand yet, the other starts tell of builds too;
+        // a heavy tree's time is better spent on its own rows.
         let others: Vec<&Family> = (self.shop.starts.iter().map(|s| &s.family))
-            .filter(|f| fresh && (f.canopy.rosette_fronds > 0.0) == fronds)
+            .filter(|f| fresh && !making.heavy && (f.canopy.rosette_fronds > 0.0) == fronds)
             .collect();
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
         aims.extend(kept.iter().filter(untold).cloned());
         let (rows, heavy) = (&self.shop.rows, making.heavy);
         // A heavy tree's rounds take several times as long.
-        let time = time * if heavy { 2 } else { 1 };
+        let time = time * if heavy { 3 } else { 1 };
         let solved = making.timed("solve", |_| {
             let seeds = &SEEDS[..2];
             solve::solve(
