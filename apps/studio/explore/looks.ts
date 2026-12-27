@@ -16,7 +16,7 @@ export interface Glance {
   base: number;
   /** Leaf area over the ground the crown covers. */
   dense: number;
-  /** The share its leaves fill of a square picture that just holds it. */
+  /** The share its leaves and petals fill of a square picture that just holds it. */
   fills?: number;
   /** Petals as a share of petals and leaves together, on the day it is shown. */
   blossom: number;
@@ -69,13 +69,14 @@ export function glance(family: Family, metrics: Metrics, known?: Known | null): 
   const height = at("height_m"), width = at("crown_width_m"), area = at("leaf_area_m2");
   const long = at("foliage_length_m", "median"), broad = at("foliage_width_m", "median");
   const petals = petalArea(bloom, at("retained_instances")), blossom = petals > 0 ? petals / (petals + area) : 0;
-  const structure = known && structureOf(metrics);
+  const structure = known && structureOf(metrics), fills = measure(metrics, "crown_fills");
   const leaf = leafColour(material), petal: Triple = [material.bloomFrontRed, material.bloomFrontGreen, material.bloomFrontBlue];
   return {
-    height, wide: width / height, base: at("crown_base_m") / height, dense: area / (0.785 * width * width), fills: measure(metrics, "crown_fills") ?? undefined, blossom,
+    height, wide: width / height, base: at("crown_base_m") / height, dense: area / (0.785 * width * width), blossom,
     crown: lab(leaf.map((v, i) => (1 - blossom) * v + blossom * petal[i]) as Triple),
     bark: lab([material.barkRed, material.barkGreen, material.barkBlue]),
     shape: [ln(height), ln(width / height), ln(at("dbh_m") / height), ln(long), ln(long / Math.max(broad, 1e-4)), ln(area / (width * width)), at("leaf_hang_deg") / 30],
+    ...(fills !== null && { fills: Math.min(1, fills / Math.max(0.01, 1 - blossom)) }),
     ...(structure && { strange: strangeness(structure, known) }),
   };
 }

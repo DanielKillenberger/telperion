@@ -4,7 +4,7 @@
 
 ## Likeness (R1)
 
-One number per tree, read from its structure as it has grown: 39 measures in five aspects that count alike (size, how it forks, how thick and long its limbs are, how they lean, where its leaves are). Each measure counts against how far seeds of one known kind spread in it. The number is the distance to the nearest known tree, among each of them at six seeds and at half and twice its age. **1 is how far two seeds of one known tree typically stand apart.** Leaf shape and colour count for nothing, so a known crown in other colours reads as that crown (`apps/studio/explore/likeness.ts`, `crates/telperion-core/examples/species_metrics/crown.rs`).
+One number per tree, read from its structure as it has grown: 39 measures in five aspects that count alike (size, how it forks, how thick and long its limbs are, how they lean, where its leaves are). Each measure counts against how far seeds of one known kind spread in it. The number is the distance to the nearest known tree, among each of them at six seeds and at half and twice its age (120 years at most). **1 is how far two seeds of one known tree typically stand apart.** Leaf shape and colour count for nothing, so a known crown in other colours reads as that crown (`apps/studio/explore/likeness.ts`, `crates/telperion-core/examples/species_metrics/crown.rs`).
 
 Checked by eye on 49 pairs of plainly drawn trees, judged before their numbers were shown: the ranks agree by 0.90, and by 0.79 on the 33 pairs without a palm. Every pair called the same kind lies at 1.19 or less, every pair called nothing alike at 2.54 or more. One pair of eyes judged, the builder's.
 

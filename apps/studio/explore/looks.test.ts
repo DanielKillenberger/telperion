@@ -39,6 +39,11 @@ describe("which trees a sheet leads with", () => {
     expect(worth(sparse, [round])).toBeGreaterThan(0);
   });
 
+  it("counts petals as it counts leaves: a tree in flower is not bare", () => {
+    const few = { ...metrics(12, 9), crown_fills: { value: 0.02 } };
+    expect(glance(cherry, few).fills).toBeGreaterThan(1.5 * glance(beech, few).fills!);
+  });
+
   it("seldom takes a tree that reads as a known one, and never leads with a bare one", () => {
     const like = { ...slim, strange: 0.4 }, unlike = { ...slim, strange: 2.4 }, bare = { ...pink, fills: 0.04, strange: 5 };
     expect(worth(like, [round])).toBeLessThan(worth(unlike, [round]));

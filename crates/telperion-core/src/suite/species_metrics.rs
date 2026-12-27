@@ -486,9 +486,15 @@ fn a_root_plate_short_of_wood_says_by_how_much() {
 /// measures, so the two must say the same of one tree.
 #[test]
 fn a_glimpse_says_what_the_measures_say() {
-    let family = telperion_core::presets::by_identity("silver-birch").unwrap();
-    let whole = specimen(&family).unwrap().metrics;
-    let (tree, mesh) = telperion_core::mesh::drawn_with_tree(&family).unwrap();
+    // In flower too, which makes no tree taller.
+    for id in ["silver-birch", "yoshino-cherry"] {
+        glimpse_agrees(&telperion_core::presets::by_identity(id).unwrap());
+    }
+}
+
+fn glimpse_agrees(family: &telperion_core::Family) {
+    let whole = specimen(family).unwrap().metrics;
+    let (tree, mesh) = telperion_core::mesh::drawn_with_tree(family).unwrap();
     let seen = species_metrics::glimpse::read(&tree, &mesh).unwrap();
     for (key, part, off) in [
         ("height_m", "value", 1e-3),
@@ -509,8 +515,8 @@ fn a_glimpse_says_what_the_measures_say() {
     }
     let fills = seen["crown_fills"]["value"].as_f64().unwrap();
     assert!(
-        (0.1..0.7).contains(&fills),
-        "a birch fills {fills} of its picture"
+        (0.001..0.7).contains(&fills),
+        "it fills {fills} of its picture"
     );
     let counts: Vec<usize> = ["size", "fork", "limb", "angle", "crown"]
         .iter()

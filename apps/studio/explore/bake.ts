@@ -17,7 +17,7 @@ import { stands } from "./stands";
 
 const PX = 640, HANDS = 4;
 
-/** Each known tree is grown at so many seeds to tell others from it, and once each at half and twice its age. */
+/** Each known tree is grown at so many seeds to tell others from it, and once each at half and twice its age, 120 years at most. */
 const SEEDS = 6;
 
 /** Every item through one worker of a few, answered in order. */

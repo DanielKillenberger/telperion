@@ -107,10 +107,10 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     const wanted = again ? later.shift() : owed.shift() ?? source.trees.next().value;
     return wanted ? { wanted, again } : undefined;
   }
-  /** While the sheet looked at waits for trees, a slow one is let go. */
+  /** While the sheet looked at waits for trees, a slow one is let go, but only once. */
   function hurry(one: Growing) {
     clearTimeout(one.bell);
-    if (one.wanted.place === undefined && wanting() === shown) one.bell = setTimeout(one.letGo, Math.max(0, one.since + haste - Date.now()));
+    if (one.wanted.place === undefined && !one.again && wanting() === shown) one.bell = setTimeout(one.letGo, Math.max(0, one.since + haste - Date.now()));
   }
   /** A tree's measures, or `SLOW` where it was let go. */
   async function grow(from: Pick<Growing, "wanted" | "again">, text: string, hand: ReturnType<typeof worker>) {
@@ -133,7 +133,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
   /** One tree, taken for a sheet where it stands and is worth a place. `spent`
    *  is told when its worker is of no more use, which is before it is drawn. */
   async function round(from: Pick<Growing, "wanted" | "again">, hand: ReturnType<typeof worker>, spent: () => void, signal: AbortSignal): Promise<void> {
-    const { wanted } = from, { place, label } = wanted, find: Find = { key: wanted.key, params: wanted.params };
+    const { wanted, again } = from, { place, label } = wanted, find: Find = { key: wanted.key, params: wanted.params };
     const family = toFamily(find.params), text = wire(family);
     // A point the generator refuses is passed by without a word: some refusals are only for now.
     const grown = await grow(from, text, hand).catch((error: Error) => {
@@ -152,8 +152,10 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     if (!stands(grown).stands) return void missing(wanted, "What grows here is no tree yet.");
     const leaf = wanting(), at = glance(family, grown, source.strange ? known : null);
     // Both sheets filled while it grew: it is the next one's.
-    if (!leaf) return void owed.push(wanted);
-    if (place === undefined && (!source.fits(at) || worth(at, leaf.taken) < source.bar - source.yields * passed++)) return;
+    if (!leaf) return void (again ? later.unshift(wanted) : owed.push(wanted));
+    if (place === undefined && !source.fits(at)) return;
+    // One that was let go before has its place on this sheet, whatever the others are.
+    if (place === undefined && !again && worth(at, leaf.taken) < source.bar - source.yields * passed++) return;
     if (place === undefined) passed = 0;
     find.glance = at;
     leaf.taken.push(at);
@@ -187,7 +189,7 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
     while (!signal.aborted && failed < GIVE_UP && wanting()) {
       const next = take();
       if (!next) break;
-      const { wanted } = next;
+      const { wanted, again } = next;
       let bell: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => { bell = setTimeout(() => reject(Error("late")), PATIENCE); });
       try {
@@ -198,7 +200,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
         // A worker that failed or takes too long is not asked again.
         hand.dispose();
         if (signal.aborted || !stage()) {
-          if (wanted.place !== undefined) owed.push(wanted);
+          if (again) later.unshift(wanted);
+          else if (wanted.place !== undefined) owed.push(wanted);
           break;
         }
         renew();

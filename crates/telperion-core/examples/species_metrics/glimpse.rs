@@ -32,7 +32,13 @@ fn fills(kept: &Instances, foot: Vec3, side: f64, area: f64) -> f64 {
 pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
     let (element, kept) = (&mesh.foliage.element, &mesh.foliage.instances);
     let ground = tree.nodes.first().map_or(0., |n| n.position.y);
-    let height = (mesh.bounds.max.y - ground).max(0.);
+    let crown = kept
+        .bounds(element)
+        .map_err(|e| format!("invalid: {e:?}"))?;
+    // Wood and leaves alone: flowers above them make a tree no taller.
+    let wood = mesh.curve.clusters.iter().map(|c| c.bounds.max.y);
+    let top = wood.chain(crown.map(|b| b.max.y)).fold(ground, f64::max);
+    let height = top - ground;
     let every = kept.len().div_ceil(LEAVES).max(1);
     let sizes = leaves::sizes(element, kept, every)?;
     let area = sizes.area * kept.len() as f64 / kept.len().div_ceil(every).max(1) as f64;
@@ -54,9 +60,6 @@ pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
         "crown_base_m": missing("no retained foliage"),
         "crown_fills": scalar(0., "sampled"),
     });
-    let crown = kept
-        .bounds(element)
-        .map_err(|e| format!("invalid: {e:?}"))?;
     if let Some(b) = crown {
         let width = (b.max.x - b.min.x).max(b.max.z - b.min.z);
         m["crown_width_m"] = scalar(width, "measured");
