@@ -7,7 +7,7 @@ use serde_json::{json, Value};
 use telperion_core::{blend, params, Family};
 
 use super::room::Room;
-use super::solve::{self, Row, Sweep};
+use super::sweep::{self, Row, Sweep};
 use super::{tint, SEEDS};
 use crate::measure::GENERATOR;
 use crate::reply::{refuse, Refusal, Stop};
@@ -40,7 +40,7 @@ impl Start {
         if self.sweep.get().is_some() {
             return Ok(());
         }
-        let point = json!([params::metadata(&self.family), solve::scale(rows)]);
+        let point = json!([params::metadata(&self.family), sweep::scale(rows)]);
         let key = digest(&point.to_string());
         let at = folder.join(format!("{}-{GENERATOR}-{key}{SWEEP}", self.id));
         let older = || (!anew).then(|| newest(folder, &self.id)).flatten();
@@ -50,7 +50,7 @@ impl Start {
             Some(kept) => kept,
             None => {
                 eprintln!("tune: reading what each parameter does to {}", self.id);
-                let swept = solve::sweep(&self.family, rows, SEEDS[0], room);
+                let swept = sweep::sweep(&self.family, rows, SEEDS[0], room);
                 let swept = swept.map_err(|why| refuse("build-refused", why))?;
                 write_json(&at, &swept.wire())?;
                 swept
@@ -75,8 +75,15 @@ fn newest(folder: &Path, id: &str) -> Option<Value> {
     read_json(&last.path()).ok()
 }
 
+/// `family` as it stands at `at`, a share of the year.
+pub fn shown(family: &Family, at: Option<f64>) -> Family {
+    let mut family = family.clone();
+    family.bloom.display_phase = at.unwrap_or(SUMMER).rem_euclid(1.0);
+    family
+}
+
 /// Midsummer, as a share of the year.
-pub const SUMMER: f64 = 0.5;
+const SUMMER: f64 = 0.5;
 const SWEEP: &str = ".sweep.json";
 
 /// FNV-1a of a text.
@@ -164,13 +171,12 @@ pub fn petals(family: &mut Family, colour: &str) -> Result<(), Stop> {
     Ok(())
 }
 
-/// Has the tree flower round `at`, a share of the year, and shows it then;
-/// with none, it bears no flowers and stands in summer leaf.
+/// Has the tree flower round `at`, a share of the year; with none, it bears
+/// no flowers. It is made in summer leaf either way.
 pub fn flowering(family: &mut Family, at: Option<f64>) {
     let bloom = &mut family.bloom;
     match at {
         Some(at) => {
-            bloom.display_phase = at.rem_euclid(1.0);
             bloom.opens = (at - 0.5 * bloom.lasts).rem_euclid(1.0);
             // A tree of a start that never flowers would bear none.
             if bloom.flowering + bloom.old_wood_flowering + bloom.lateral_flowering == 0.0 {
@@ -178,7 +184,6 @@ pub fn flowering(family: &mut Family, at: Option<f64>) {
             }
         }
         None => {
-            bloom.display_phase = SUMMER;
             (bloom.flowering, bloom.old_wood_flowering) = (0.0, 0.0);
             bloom.lateral_flowering = 0.0;
         }

@@ -1,0 +1,293 @@
+//! What each of the maker's tools does with a species.
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Instant;
+
+use serde_json::{json, Value};
+use telperion_core::Family;
+
+use super::aims::{self, Aim};
+use super::mcp::Answer;
+use super::moves::{self, Move};
+use super::parts::{self, Part};
+use super::starts::{self, Start};
+use super::sweep::{self, Sweep};
+use super::{causes, record, solve, tint, views};
+use super::{Maker, Making, Step, AGAIN, FIRST, LOOKS, SEEDS, STEPS};
+use crate::pictures::seeded;
+use crate::reply::{refuse, Stop};
+use crate::session::read_json;
+
+/// `args[name]` as a text.
+fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, Stop> {
+    let held = args[name].as_str().filter(|t| !t.trim().is_empty());
+    held.ok_or_else(|| Stop::Usage(format!("{name} is missing")))
+}
+
+pub fn texts(args: &Value, name: &str) -> Vec<String> {
+    let listed = args[name].as_array().into_iter().flatten();
+    listed
+        .filter_map(|t| t.as_str().map(String::from))
+        .collect()
+}
+
+/// `id` to its weight, as the object states it.
+fn weights(stated: &Value) -> Option<Vec<(String, f64)>> {
+    let object = stated.as_object().filter(|o| !o.is_empty())?;
+    let each = object.iter().map(|(id, w)| Some((id.clone(), w.as_f64()?)));
+    each.collect()
+}
+
+/// The sweeps of the starts named, each with its share.
+fn known<'a>(starts: &'a [Start], from: &[(String, f64)]) -> Vec<(f64, &'a Sweep)> {
+    let total: f64 = from.iter().map(|(_, w)| w).sum();
+    let of = |(id, w): &(String, f64)| {
+        let start = starts.iter().find(|s| s.id == *id)?;
+        Some((w / total, start.sweep.get()?))
+    };
+    from.iter().filter_map(of).collect()
+}
+
+impl Making {
+    /// Does `work` and books its seconds under `name`.
+    pub fn timed<T>(&mut self, name: &'static str, work: impl FnOnce(&mut Self) -> T) -> T {
+        let at = Instant::now();
+        let done = work(self);
+        let seconds = at.elapsed().as_secs_f64();
+        eprintln!("tune: {} {name} {seconds:.1} s", self.slug);
+        *self.spent.entry(name).or_default() += seconds;
+        done
+    }
+
+    pub fn step(&self, n: Option<u64>) -> Result<&Step, Stop> {
+        let at = n.map_or(self.steps.len(), |n| n as usize);
+        at.checked_sub(1)
+            .and_then(|at| self.steps.get(at))
+            .ok_or_else(|| {
+                refuse(
+                    "no-look",
+                    format!("there is no look {at}; call start first"),
+                )
+            })
+    }
+}
+
+impl Maker<'_> {
+    /// The species `args` names, where its making has begun.
+    pub fn making(&self, args: &Value) -> Result<Arc<Mutex<Making>>, Stop> {
+        let slug = text(args, "species")?;
+        let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = makings.get(slug).cloned();
+        held.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))
+    }
+
+    pub fn begin(&self, args: &Value) -> Result<Answer, Stop> {
+        let begun = Instant::now();
+        let slug = text(args, "species")?.to_string();
+        let folder = self.shop.species.join(&slug);
+        let target = read_json(&folder.join("target.json"))?;
+        let photographs = views::photographs(&folder, &target);
+        if photographs.is_empty() {
+            return Err(refuse(
+                "no-photograph",
+                format!("{slug} has none to look at"),
+            ));
+        }
+        let made = record::fresh(&folder)?;
+        let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
+        let image = views::first(
+            &self.shop.stage,
+            &photographs,
+            &self.shop.starts,
+            &gallery,
+            &self.shop.room,
+        )?;
+        let picture = views::save(&image, &made.join("begin.jpg"))?;
+        let aims = aims::of_sheet(&target);
+        let mut making = Making {
+            slug: slug.clone(),
+            made,
+            target,
+            photographs,
+            aims,
+            from: Vec::new(),
+            flowers: None,
+            steps: Vec::new(),
+            told: BTreeSet::new(),
+            begun,
+            spent: BTreeMap::new(),
+        };
+        let facts = record::opening(
+            &making.target,
+            &making.aims,
+            &making.photographs,
+            &self.shop.starts,
+        );
+        let text = format!("{STEPS}\n{facts}");
+        making.spent.insert("begin", begun.elapsed().as_secs_f64());
+        let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        makings.insert(slug, Arc::new(Mutex::new(making)));
+        Ok(Answer {
+            text,
+            picture: Some(picture),
+        })
+    }
+
+    pub fn start(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
+        let room = &self.shop.room;
+        if making.steps.len() >= LOOKS {
+            return Err(refuse("no-look-left", "call finish"));
+        }
+        let sheet = making.target["start"]
+            .as_str()
+            .map(|s| vec![(s.to_string(), 1.0)]);
+        let from = weights(&args["from"]).or(sheet);
+        let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
+        let age = making.target["age_asked"].as_f64().unwrap_or(40.0);
+        let mut family = starts::between(&self.shop.starts, &from, age)?;
+        for (name, part) in [("bark", Part::Bark), ("leaves", Part::Leaves)] {
+            if let Some(id) = args[name].as_str() {
+                let other = starts::named(&self.shop.starts, id)?;
+                family = parts::taken(&family, &other.family, part)?;
+            }
+        }
+        let flowers = args["flowers"].as_f64();
+        starts::flowering(&mut family, flowers);
+        if let Some(colour) = args["flower_colour"].as_str() {
+            starts::petals(&mut family, colour)?;
+        }
+        let mut aims = aims::of_sheet(&making.target);
+        aims::lay(&mut aims, &args["seen"])?;
+        let folder = self.shop.species.join(starts::FOLDER);
+        let read = making.timed("learn", |_| -> Result<(), Stop> {
+            let named = |s: &&Start| from.iter().any(|(id, _)| *id == s.id);
+            for start in self.shop.starts.iter().filter(named) {
+                start.learn(&self.shop.rows, &folder, room, false)?;
+            }
+            Ok(())
+        });
+        read?;
+        making.aims = aims;
+        making.from = from;
+        making.flowers = flowers;
+        let mut said = args.clone();
+        said.as_object_mut().map(|said| said.remove("species"));
+        self.solve_and_look(making, family, BTreeSet::new(), None, said)
+    }
+
+    pub fn improve(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
+        let rows = &self.shop.rows;
+        if making.steps.len() >= LOOKS {
+            let why = format!("{LOOKS} looks are used; call finish, with `look` to name the best");
+            return Err(refuse("no-look-left", why));
+        }
+        let from = making.step(args["back_to"].as_u64())?;
+        let moves = Move::all(&args["moves"])?;
+        let (family, moved) = moves::made(&from.family, rows, &moves)?;
+        let (mut held, kept) = (from.held.clone(), from.kept.clone());
+        held.extend(moved);
+        aims::lay(&mut making.aims, &args["seen"])?;
+        let said = json!({"why": args["why"], "moves": args["moves"],
+            "back_to": args["back_to"], "seen": args["seen"]});
+        self.solve_and_look(making, family, held, Some(kept), said)
+    }
+
+    /// Solves the measures from `family`, draws what came of it and keeps it
+    /// as the next step. A tree fresh from its start, of which nothing is
+    /// `kept` yet, is coloured by the photographs first.
+    fn solve_and_look(
+        &self,
+        making: &mut Making,
+        family: Family,
+        held: BTreeSet<String>,
+        kept: Option<Vec<Aim>>,
+        said: Value,
+    ) -> Result<Answer, Stop> {
+        let room = &self.shop.room;
+        let fresh = kept.is_none();
+        let time = if fresh { FIRST } else { AGAIN };
+        let known = known(&self.shop.starts, &making.from);
+        let mut aims = making.aims.clone();
+        // What the start holds is what it measures at this age, unsolved.
+        let kept = kept.unwrap_or_else(|| {
+            let grown = sweep::grown(&seeded(&family, SEEDS[0]));
+            aims::kept(&grown.unwrap_or_default(), &aims)
+        });
+        aims.extend(
+            kept.iter()
+                .filter(|k| !making.aims.iter().any(|a| a.name == k.name))
+                .cloned(),
+        );
+        let solved = making.timed("solve", |_| {
+            solve::solve(
+                &family,
+                &aims,
+                &self.shop.rows,
+                &known,
+                &held,
+                &SEEDS[..2],
+                room,
+                time,
+            )
+        });
+        let solved = solved.map_err(|why| refuse("build-refused", why))?;
+        let stage = &self.shop.stage;
+        let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
+            let (mut family, metrics) = (solved.family, &solved.metrics);
+            let two = |family: &Family| {
+                let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
+                [at(SEEDS[0], None), at(SEEDS[1], m.flowers)]
+            };
+            let mut drawn = views::ours(stage, two(&family), metrics, room)?;
+            if fresh {
+                family = tint::matched(&family, &m.photographs, &drawn.bark, &drawn.spray)?;
+                drawn = views::ours(stage, two(&family), metrics, room)?;
+            }
+            Ok((family, views::look(&m.photographs, drawn)))
+        })?;
+        let n = making.steps.len() + 1;
+        let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
+        let text = format!(
+            "Look {n} of {LOOKS}. The solver grew {} trees in {} rounds.\n{}",
+            solved.grown,
+            solved.rounds,
+            aims::table(&making.aims, &solved.metrics)
+        );
+        making.steps.push(Step {
+            family,
+            metrics: solved.metrics,
+            held,
+            kept,
+            said,
+        });
+        Ok(Answer {
+            text,
+            picture: Some(picture),
+        })
+    }
+
+    pub fn causes(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
+        let shop = self.shop;
+        let family = making.step(None)?.family.clone();
+        let known = known(&shop.starts, &making.from);
+        // The start with the largest share answers for a blend.
+        let most = known.iter().max_by(|a, b| a.0.total_cmp(&b.0));
+        let (_, sweep) = most.expect("a species starts from a tree");
+        let faults = texts(args, "faults");
+        if faults.is_empty() {
+            return Err(Stop::Usage("faults names none".into()));
+        }
+        Ok(Answer {
+            text: causes::answer(&faults, &shop.rows, &family, sweep, &mut making.told),
+            picture: None,
+        })
+    }
+
+    pub fn finish(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
+        let text = record::finish(making, args, &self.shop.room)?;
+        Ok(Answer {
+            text,
+            picture: None,
+        })
+    }
+}

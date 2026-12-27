@@ -11,8 +11,8 @@ use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
 use super::aims::read;
 use super::room::Room;
-use super::solve::{grown, nodes};
 use super::starts::Start;
+use super::sweep::{grown, nodes};
 use crate::measure::Flat;
 use crate::pictures::{seeded, Tile};
 use crate::reply::{refuse, Refusal, Stop};
@@ -125,7 +125,8 @@ fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMesh>, 
     Ok(grown.into_iter().collect::<Result<_, _>>()?)
 }
 
-/// Our side of a look: the whole tree at two seeds, its bark and a spray.
+/// Our side of a look: the whole tree at two seeds, the second in flower where
+/// it has flowers, and the first one's bark and a spray.
 pub struct Ours {
     whole: Vec<Tile>,
     pub bark: Image,
@@ -134,23 +135,23 @@ pub struct Ours {
 
 pub fn ours(
     stage: &Mutex<Stage>,
-    family: &Family,
+    families: [Family; 2],
     metrics: &Flat,
-    seeds: [u32; 2],
     room: &Room,
 ) -> Result<Ours, Stop> {
-    let families = seeds.map(|s| seeded(family, s));
     let meshes = trees(&families, nodes(metrics), room)?;
     let around = stage::union(meshes[0].bounds, meshes[1].bounds);
     let camera = stage::shot(around, &level(around));
     drawing(stage, |stage| {
-        let mut whole = Vec::new();
-        let mut both = |at: usize, shot: &Shot| -> Result<Image, Refusal> {
+        let mut whole = |at: usize| -> Result<(Bounds, Tile), Refusal> {
             let bounds = stage.show(&meshes[at], &families[at], View::Whole)?;
-            whole.push(("ours".to_string(), stage.still(&camera)?.into()));
-            Ok(stage.close(bounds, shot)?.into())
+            Ok((bounds, ("ours".to_string(), stage.still(&camera)?.into())))
         };
-        let (bark, spray) = (both(0, &bark(metrics))?, both(1, &spray(metrics, 9.0))?);
+        let (_, second) = whole(1)?;
+        let (bounds, first) = whole(0)?;
+        let bark = stage.close(bounds, &bark(metrics))?.into();
+        let spray = stage.close(bounds, &spray(metrics, 9.0))?.into();
+        let whole = vec![first, second];
         Ok(Ours { whole, bark, spray })
     })
 }

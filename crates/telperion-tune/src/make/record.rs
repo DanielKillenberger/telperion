@@ -8,9 +8,10 @@ use telperion_core::params;
 
 use super::aims::{self, read, round, Aim};
 use super::room::Room;
-use super::solve::{grown, nodes};
-use super::starts::Start;
-use super::{texts, Making, SEEDS};
+use super::starts::{shown, Start};
+use super::sweep::{grown, nodes};
+use super::work::texts;
+use super::{Making, SEEDS};
 use crate::measure::{Flat, GENERATOR};
 use crate::pictures::{seeded, Tile};
 use crate::reply::{refuse, Stop};
@@ -165,10 +166,13 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
     });
     let trees: BTreeMap<u32, Option<Flat>> = SEEDS.into_iter().zip(trees).collect();
     let grew: Vec<Flat> = trees.values().flatten().cloned().collect();
-    let mean = super::solve::mean(&grew);
+    let mean = super::sweep::mean(&grew);
     let severe = severe(&trees, &m.aims);
     let recipe = m.made.join("family.json");
-    write_json(&recipe, &params::saved::stated(&seeded(&family, SEEDS[0])))?;
+    write_json(
+        &recipe,
+        &params::saved::stated(&shown(&seeded(&family, SEEDS[0]), m.flowers)),
+    )?;
     let steps: Vec<Value> = (m.steps.iter().enumerate())
         .map(|(i, s)| json!({"look": i + 1, "said": s.said, "aims": aims::record(&m.aims, &s.metrics)}))
         .collect();

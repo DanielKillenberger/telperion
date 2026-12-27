@@ -3,7 +3,7 @@
 use serde_json::Value;
 use telperion_core::Family;
 
-use super::solve::Row;
+use super::sweep::Row;
 use crate::reply::{refuse, Refusal, Stop};
 use crate::rows::{self, Change, GUARDED};
 

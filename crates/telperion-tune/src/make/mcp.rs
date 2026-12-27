@@ -1,6 +1,7 @@
 //! The Model Context Protocol over a pair of streams: one JSON-RPC message a
 //! line. It carries the maker's tools and knows nothing of trees.
 use std::io::{BufRead, Write};
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::{json, Value};
 
@@ -13,9 +14,9 @@ pub struct Answer {
 }
 
 /// A set of tools: their declarations, and the call of one by name.
-pub trait Tools {
+pub trait Tools: Sync {
     fn list(&self) -> Value;
-    fn call(&mut self, name: &str, arguments: &Value) -> Result<Answer, Stop>;
+    fn call(&self, name: &str, arguments: &Value) -> Result<Answer, Stop>;
 }
 
 /// The protocol's version where a client names none.
@@ -45,7 +46,7 @@ fn told(stop: Stop) -> String {
     }
 }
 
-fn called(tools: &mut impl Tools, params: &Value) -> Value {
+fn called(tools: &impl Tools, params: &Value) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
     match tools.call(name, &params["arguments"]) {
         Ok(answer) => {
@@ -62,7 +63,7 @@ fn called(tools: &mut impl Tools, params: &Value) -> Value {
     }
 }
 
-fn answered(tools: &mut impl Tools, instructions: &str, message: &Value) -> Option<Value> {
+fn answered(tools: &impl Tools, instructions: &str, message: &Value) -> Option<Value> {
     let id = message.get("id")?;
     let params = &message["params"];
     let result = match message["method"].as_str().unwrap_or_default() {
@@ -83,23 +84,33 @@ fn answered(tools: &mut impl Tools, instructions: &str, message: &Value) -> Opti
     Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
 }
 
-/// Answers the messages of `from` until the client closes it.
+/// Answers the messages of `from` until the client closes it, side by side:
+/// a client's agents do not wait for each other.
 pub fn serve(
-    tools: &mut impl Tools,
+    tools: &impl Tools,
     instructions: &str,
     from: impl BufRead,
-    mut out: impl Write,
+    out: impl Write + Send,
 ) -> std::io::Result<()> {
-    for line in from.lines() {
-        let Ok(message) = serde_json::from_str::<Value>(&line?) else {
-            continue;
-        };
-        if let Some(reply) = answered(tools, instructions, &message) {
-            writeln!(out, "{reply}")?;
-            out.flush()?;
+    let out = Mutex::new(out);
+    std::thread::scope(|scope| {
+        for line in from.lines() {
+            let Ok(message) = serde_json::from_str::<Value>(&line?) else {
+                continue;
+            };
+            let out = &out;
+            scope.spawn(move || {
+                let Some(reply) = answered(tools, instructions, &message) else {
+                    return;
+                };
+                let mut out = out.lock().unwrap_or_else(PoisonError::into_inner);
+                // A client that has left reads no answer; its end of lines
+                // ends the loop.
+                let _ = writeln!(out, "{reply}").and_then(|()| out.flush());
+            });
         }
-    }
-    Ok(())
+        Ok(())
+    })
 }
 
 #[cfg(test)]
@@ -111,7 +122,7 @@ mod tests {
         fn list(&self) -> Value {
             json!([{"name": "echo"}])
         }
-        fn call(&mut self, name: &str, arguments: &Value) -> Result<Answer, Stop> {
+        fn call(&self, name: &str, arguments: &Value) -> Result<Answer, Stop> {
             match name {
                 "echo" => Ok(Answer {
                     text: arguments["say"].as_str().unwrap_or_default().into(),
@@ -127,7 +138,7 @@ mod tests {
         let ask = |name: &str| {
             let message = json!({"id": 1, "method": "tools/call",
                 "params": {"name": name, "arguments": {"say": "oak"}}});
-            answered(&mut Echo, "", &message).unwrap()["result"].clone()
+            answered(&Echo, "", &message).unwrap()["result"].clone()
         };
         let said = ask("echo");
         assert_eq!(said["content"][0]["text"], "oak");
@@ -139,7 +150,7 @@ mod tests {
     #[test]
     fn a_notification_gets_no_reply() {
         let message = json!({"method": "notifications/initialized"});
-        assert!(answered(&mut Echo, "", &message).is_none());
+        assert!(answered(&Echo, "", &message).is_none());
     }
 
     #[test]

@@ -8,7 +8,7 @@ use telperion_core::{catalogue::Dial, Family};
 use super::aims::{read, round};
 use super::moves::CHANNELS;
 use super::parts::{self, Part};
-use super::solve::{End, Row, Sweep};
+use super::sweep::{End, Row, Sweep};
 
 /// The rows one cause is answered with.
 const SHOWN: usize = 5;
