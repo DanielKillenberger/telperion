@@ -208,6 +208,7 @@ fn covers(subject: &Subject) -> Covers {
 
 /// `lead` is how much more its kind covers than this one tree. It is added to
 /// the tree's cover in every view, so what one view loses is lost to the mean.
+/// The tree by itself is held to the bar of the finest detail factor.
 fn a_far_tree_of_many_is_as_full(
     name: &str,
     subject: Option<Subject>,
@@ -254,6 +255,9 @@ fn a_far_tree_of_many_is_as_full(
                     let mean = cover + lead.as_ref().map_or(0.0, |lead| lead[d][c]);
                     if !filled.contains(&mean) {
                         wrong.push((at.clone(), mean));
+                    }
+                    if lead.is_some() && !finest[0].contains(&cover) {
+                        wrong.push((at.clone(), cover));
                     }
                     // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
                     // its twigs are drawn a pixel wide, and wider than they are.
