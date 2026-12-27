@@ -29,3 +29,12 @@ A rerun of the solver over all species stopped at the pink trumpet tree, and the
 
 ## 2026-12-27, 18:50: 38 misses that were the measure's
 Top limbs were compared as they stand in space with angles read off pictures. Hours of solver work went against numbers that no tree could meet. Removed since: the measure reads limbs as a picture shows them. What would have prevented it: reading each new measure once off a picture of an accepted tree before anything is fitted to it.
+
+## 2026-12-27, 20:05: the numbers preferred the wrong oak
+An oak in flat cedar shelves met more of its numbers than a round one, so the solver held to it and four looks could not leave it. Seen only once the crowns were drawn without the card, as plain dots, beside their scores. About 40 minutes. Removed since: `layers` tells shelves from masses. What would have shortened it: a picture that needs no graphics card, from the first day of the solver.
+
+## 2026-12-27, 20:15 and 20:34: every start is read again for each new measure
+About ten minutes, twice, since a measure added or an engine merged makes every reading old. The lime alone took five and eight of them.
+
+## 2026-12-27, 20:48: the wait for the card dwarfs the drawing
+Of the spruce's 6.4 minutes 2.6 were spent waiting for the card and 13 seconds drawing. Several programs queue on one lock and none is first in line.
