@@ -88,3 +88,23 @@ fn a_young_spruce_does_not_lie_on_the_ground() {
     println!("mean {}", low.mean);
     low.holds(24, 0.5);
 }
+
+/// However the years bend them, a limb never comes off the wood that bears it.
+#[test]
+fn a_limb_stays_on_its_bearer() {
+    for preset in [Preset::WeepingWillow, Preset::NorwaySpruce] {
+        let g = grown(preset.parameters().traits.to_traits(), 1, 40);
+        let segs = &g.arena().segs;
+        let borne = |s: &&super::arena::Segment| {
+            s.alive() && s.parent != u32::MAX && s.flags & super::arena::FLAG_STOOL == 0
+        };
+        for s in segs.iter().filter(borne) {
+            let on = &segs[s.parent as usize];
+            let [from, to, foot] = [on.base, on.tip, s.base]
+                .map(|[x, y, z]| crate::math::Vec3::new(f64::from(x), f64::from(y), f64::from(z)));
+            let along = (foot - from).dot(to - from) / (to - from).length_squared();
+            let gap = foot.distance(from + (to - from) * along.clamp(0., 1.));
+            assert!(gap < 1e-3, "{preset:?}: {gap} m off");
+        }
+    }
+}

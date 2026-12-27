@@ -301,9 +301,15 @@ fn sag_into(
             (MAT3_ID, b)
         } else {
             let p = s.parent as usize;
-            let local_off = sub(b, segs[p].base_v3());
             let mut rot = rots[p];
-            let mut pos = add(bases[p], mat_vec(&rot, local_off));
+            // It keeps its place along its bearer, whose far end moved by half
+            // its turn, and turns with it by the whole.
+            let off = sub(b, segs[p].base_v3());
+            let line = sub(segs[p].tip_v3(), segs[p].base_v3());
+            let along = dot(off, line) / dot(line, line).max(1e-18);
+            let beside = mat_vec(&rot, sub(off, scale(line, along)));
+            let moved = scale(sub(tips[p], bases[p]), along);
+            let mut pos = add(bases[p], add(moved, beside));
             if s.flags & super::arena::FLAG_STOOL != 0 {
                 let w = super::trait_curves::smoothstep(0., 0.5, traits.basal_stool_spread);
                 pos = add(scale(pos, 1. - w), scale(b, w));
