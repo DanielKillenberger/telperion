@@ -171,15 +171,16 @@ from the fourth frame on, milliseconds:
 
 | Tree | Cut | Faces | Usual | Worst | Whole after |
 |---|---|---|---|---|---|
-| birch | sawn | 1 | 10.0 | 13.0 | 41 frames |
-| birch | broken | 1 | 6.7 | 15.8 | 78 |
-| oak | sawn | 1 | 12.3 | 15.2 | 77 |
-| oak | broken | 1 | 8.9 | 17.7 | 62 |
-| spruce, one side | sawn | 90 | 20.7 | 23.4 | 83 |
-| pine, one side | sawn | 45 | 9.7 | 11.5 | 8 |
+| birch | sawn | 1 | 9.9 | 11.7 | 41 frames |
+| birch | broken | 1 | 6.4 | 11.8 | 78 |
+| oak | sawn | 1 | 12.1 | 14.1 | 77 |
+| oak | broken | 1 | 9.0 | 13.8 | 62 |
+| spruce, one side | sawn | 90 | 21.3 | 24.5 | 83 |
+| pine, one side | sawn | 45 | 9.8 | 13.1 | 8 |
 
-The first frame of a tree handed over anew takes 70 to 102 ms, most of it buffers and
-programs. The spruce's second takes 33.
+Measured on ece55a450, in which all faces of a tree get finer together and the sun's
+map is drawn again with each step. The first frame of a tree handed over anew takes
+68 to 107 ms, most of it buffers and programs. The spruce's second takes 34.
 
 The nicks of an axe's blade stay in the shader beside a saw's strokes. They stand
 0.25 mm high and 1.4 mm apart, so a mesh of them would need points every half
@@ -235,3 +236,15 @@ copied to their side. On the page's own thread, median of three, milliseconds, W
 | spruce, felled | 61.1 / 61.6 | 7.5 / 8.1 | 69.9 / 80.5 | 42.9 / 53.3 |
 | spruce, top off | 30.7 / 31.2 | 7.4 / 8.5 | 58.6 / 74.7 | 42.5 / 53.2 |
 | spruce, one side off | 98.4 / 97.4 | 7.3 / 7.9 | 67.1 / 92.8 | 42.8 / 53.2 |
+
+## Joined with master fcd436e76 (27 Dec 2026, on ece55a450)
+
+| Check | Result |
+|---|---|
+| Uncut: `artifact_digest`, 12 presets, seeds 1 and 42, against fcd436e76 | 24 of 24 identical |
+| Uncut: pictures of 12 presets, seed 1, 1200 x 900, against fcd436e76 | 11 identical; Telperion differs by one level on 0.0001 % of its pixels, as it does from run to run |
+| The nine accepted cuts against the frozen pictures | 5 identical; four differ on at most 0.02 % of their pixels, by up to 14 of 255 levels, where bark is thinner than a pixel (#460) |
+| Thin cut limbs: pine and spruce sawn down one side, from 1.2 and 6 m | all four pictures looked at in full size, every face is wood |
+
+Under #460 a shoot thinner than a pixel is lit as a whole round. A cut face is left out
+of that and keeps its own side however thin its limb is.

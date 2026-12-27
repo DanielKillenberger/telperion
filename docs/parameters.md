@@ -2419,7 +2419,7 @@ The blue channel of `sapwood_red`.
 
 ### `/material/heartwoodRed`
 
-The dead inner wood, inside the sapwood the tree kept alive when it was cut (`/traits/wood/sapwoodRings*`). A species that forms no coloured heart has the sapwood's colour here.
+The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here.
 
 - real, reflectance, [0, 1], default 0.64
 - read by draw; removed growth path: as the direct build

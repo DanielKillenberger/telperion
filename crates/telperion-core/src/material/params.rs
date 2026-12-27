@@ -1230,7 +1230,7 @@ crate::catalogue::rows! {
             dial: crate::catalogue::CUT,
         },
         /// The dead inner wood, inside the sapwood the tree kept alive when it was
-        /// cut (`/traits/wood/sapwoodRings*`). A species that forms no coloured
+        /// cut. A species that forms no coloured
         /// heart has the sapwood's colour here.
         pub heartwood_red: f64 = "heartwoodRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 470,

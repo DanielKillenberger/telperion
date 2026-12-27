@@ -501,7 +501,7 @@ export interface Family {
     sapwoodGreen: number;
     /** The blue channel of `sapwood_red`. */
     sapwoodBlue: number;
-    /** The dead inner wood, inside the sapwood the tree kept alive when it was cut (`/traits/wood/sapwoodRings*`). A species that forms no coloured heart has the sapwood's colour here. */
+    /** The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here. */
     heartwoodRed: number;
     /** The green channel of `heartwood_red`. */
     heartwoodGreen: number;
@@ -1289,7 +1289,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/sapwoodRed", label: "sapwood red", kind: "real", optional: false, meaning: "The living outer wood where a saw went through it, freshly cut.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
   { path: "/material/sapwoodGreen", label: "sapwood green", kind: "real", optional: false, meaning: "The green channel of `sapwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
   { path: "/material/sapwoodBlue", label: "sapwood blue", kind: "real", optional: false, meaning: "The blue channel of `sapwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
-  { path: "/material/heartwoodRed", label: "heartwood red", kind: "real", optional: false, meaning: "The dead inner wood, inside the sapwood the tree kept alive when it was cut (`/traits/wood/sapwoodRings*`). A species that forms no coloured heart has the sapwood's colour here.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/heartwoodRed", label: "heartwood red", kind: "real", optional: false, meaning: "The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
   { path: "/material/heartwoodGreen", label: "heartwood green", kind: "real", optional: false, meaning: "The green channel of `heartwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
   { path: "/material/heartwoodBlue", label: "heartwood blue", kind: "real", optional: false, meaning: "The blue channel of `heartwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
   { path: "/material/latewoodDarkness", label: "latewood darkness", kind: "real", optional: false, meaning: "How much darker the wood a year ends with is than the rest of its ring. At zero the rings do not show.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
@@ -1529,5 +1529,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "8b3d0e9c4d2d4fa0";
+export const PARAMETERS_REVISION = "75bb30da4e1ad712";
 export const CORE_VERSION = "0.1.0";
