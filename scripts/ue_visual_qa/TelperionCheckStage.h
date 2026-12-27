@@ -14,9 +14,6 @@ struct FTelperionSpecimen
     int32 Age = 0;
 };
 
-/** `Params` with one row of its family moved, found by the two documents that differ in it alone. */
-TArray<float> TelperionParamsWith(TArray<float> Params, const char* Group, const char* Name, float Value);
-
 /** A world with nothing in it but trees, ticked by hand, and the checks' tally. */
 class FTelperionCheckStage
 {
@@ -59,5 +56,9 @@ void CheckShootLevels(FTelperionCheckStage& Stage);
 void CheckWoodLevels(FTelperionCheckStage& Stage);
 /** StepGrowthYearAsync against everything a game can do meanwhile. */
 void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
+/** Parameters by name, and a tree's family handed out and grown again. */
+void CheckFamilies(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
+/** One wind over trees that are turned apart. */
+void CheckWind(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The two pose textures a motion vector is drawn from. */
 void CheckLastFramesPose(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);

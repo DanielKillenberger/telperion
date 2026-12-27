@@ -18,7 +18,7 @@ namespace
         telperion_mesh_blade_variation(Mesh, Variation);
         Out.bSheathed = Variation[0] > 0.0f;
         TelperionUnifiedMaterialParams Material{};
-        telperion_mesh_material_params_v2(Mesh, &Material);
+        telperion_mesh_material_params(Mesh, &Material);
         Out.MaterialHash = Material.leaf_param_hash;
         return Out;
     }
@@ -237,7 +237,7 @@ bool FTelperionTreeDraft::Fill(const TelperionMesh* Mesh, const FTelperionDraftS
     FTelperionGrowthTransition* Transition, uint32 LimbCount)
 {
     TelperionUnifiedMaterialParams Material{};
-    if (telperion_mesh_material_params_v2(Mesh, &Material) != TELPERION_OK)
+    if (telperion_mesh_material_params(Mesh, &Material) != TELPERION_OK)
     {
         return false;
     }

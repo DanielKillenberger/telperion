@@ -136,7 +136,7 @@ bool UTelperionTreeComponent::ReadMeshMaterials(FTelperionTreeDraft& Draft)
     TelperionMaterialInfo MatInfo{};
     TelperionUnifiedMaterialParams Unified{};
     if (telperion_mesh_material(From, &MatInfo) != TELPERION_OK ||
-        telperion_mesh_material_params_v2(From, &Unified) != TELPERION_OK ||
+        telperion_mesh_material_params(From, &Unified) != TELPERION_OK ||
         telperion_mesh_leaf_phase(From, LeafPhase) != TELPERION_OK ||
         telperion_mesh_blade_variation(From, BladeVariation) != TELPERION_OK ||
         telperion_mesh_leaf_pose_params(From, LeafPoseParams) != TELPERION_OK ||

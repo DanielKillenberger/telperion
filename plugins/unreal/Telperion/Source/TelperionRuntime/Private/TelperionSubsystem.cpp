@@ -1,5 +1,5 @@
 #include "TelperionSubsystem.h"
-#include "TelperionRuntimeModule.h"
+#include "TelperionFamily.h"
 
 extern "C" {
 #include "telperion.h"
@@ -9,8 +9,7 @@ void UTelperionSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
 
-    ParamCount = static_cast<int32>(telperion_param_count());
-    const uint32 Count = telperion_preset_count();
+    const uint32 Count = TelperionFamily::LibraryFits() ? telperion_preset_count() : 0u;
     CachedPresets.Reset(Count);
 
     for (uint32 i = 0; i < Count; ++i)
@@ -39,48 +38,17 @@ TArray<FTelperionPresetMetadata> UTelperionSubsystem::GetPresets() const
     return CachedPresets;
 }
 
-bool UTelperionSubsystem::GetPresetParams(const FString& PresetId, TArray<float>& OutParams) const
+bool UTelperionSubsystem::GetPresetFamily(const FString& PresetId, FString& OutFamilyJson) const
 {
-    const uint32 N = telperion_param_count();
-    if (N == 0)
-    {
-        return false;
-    }
-    OutParams.SetNumZeroed(static_cast<int32>(N));
-    const FTCHARToUTF8 IdUtf8(*PresetId);
-    const TelperionStatus Status = telperion_preset_params_by_id(IdUtf8.Get(), OutParams.GetData(), N);
-    if (Status != TELPERION_OK)
-    {
-        UE_LOG(LogTelperion, Warning, TEXT("GetPresetParams('%s') failed: %s"),
-            *PresetId, UTF8_TO_TCHAR(telperion_last_error()));
-        return false;
-    }
-    return true;
+    return TelperionFamily::OfPreset(PresetId, OutFamilyJson);
 }
 
-bool UTelperionSubsystem::BlendPresetParams(
-    const FString& PresetIdA,
-    const FString& PresetIdB,
+bool UTelperionSubsystem::BlendFamilies(
+    const FString& FamilyJsonA,
+    const FString& FamilyJsonB,
     float Alpha,
-    TArray<float>& OutParams
+    FString& OutFamilyJson
 ) const
 {
-    TArray<float> ParamsA;
-    TArray<float> ParamsB;
-    if (!GetPresetParams(PresetIdA, ParamsA) || !GetPresetParams(PresetIdB, ParamsB))
-    {
-        return false;
-    }
-    const uint32 N = static_cast<uint32>(ParamsA.Num());
-    OutParams.SetNumZeroed(ParamsA.Num());
-    const float Clamped = FMath::Clamp(Alpha, 0.0f, 1.0f);
-    const TelperionStatus Status = telperion_params_blend(
-        ParamsA.GetData(), ParamsB.GetData(), N, Clamped, OutParams.GetData());
-    if (Status != TELPERION_OK)
-    {
-        UE_LOG(LogTelperion, Warning, TEXT("BlendPresetParams('%s', '%s', %.2f) failed: %s"),
-            *PresetIdA, *PresetIdB, Clamped, UTF8_TO_TCHAR(telperion_last_error()));
-        return false;
-    }
-    return true;
+    return TelperionFamily::Blend(FamilyJsonA, FamilyJsonB, Alpha, OutFamilyJson);
 }

@@ -445,14 +445,14 @@ pub unsafe extern "C" fn telperion_wind_step(
     solver: *mut TelperionWindSolver,
     seconds: f32,
     strength: f32,
-    direction_rad: f32,
+    direction_degrees: f32,
     gust: f32,
 ) -> TelperionStatus {
     ffi_guard(|| {
         if solver.is_null() {
             return Err((TelperionStatus::ErrNullPtr, "solver is null".into()));
         }
-        if ![seconds, strength, direction_rad, gust]
+        if ![seconds, strength, direction_degrees, gust]
             .iter()
             .all(|v| v.is_finite())
             || strength < 0.0
@@ -464,7 +464,8 @@ pub unsafe extern "C" fn telperion_wind_step(
             ));
         }
         let s = unsafe { &mut *solver };
-        s.inner.advance(seconds, strength, direction_rad, gust);
+        s.inner
+            .advance(seconds, strength, direction_degrees.to_radians(), gust);
         Ok(())
     })
 }
@@ -756,19 +757,6 @@ pub unsafe extern "C" fn telperion_wind_deform_twig_point(
                 std::ptr::copy_nonoverlapping(quat.as_ptr(), out_quat, 4);
             }
         }
-        Ok(())
-    })
-}
-
-/// # Safety
-/// `solver` must be null or live mutable.
-#[no_mangle]
-pub unsafe extern "C" fn telperion_wind_reset(solver: *mut TelperionWindSolver) -> TelperionStatus {
-    ffi_guard(|| {
-        if solver.is_null() {
-            return Err((TelperionStatus::ErrNullPtr, "solver is null".into()));
-        }
-        unsafe { (&mut *solver).inner.reset() };
         Ok(())
     })
 }
