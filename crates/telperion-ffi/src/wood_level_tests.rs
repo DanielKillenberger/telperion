@@ -142,3 +142,29 @@ fn a_level_past_the_last_is_refused_by_number() {
     assert_eq!(read, TelperionStatus::ErrInvalidArg);
     assert_eq!(unsafe { telperion_mesh_wood_level_count(ptr::null()) }, 0);
 }
+
+/// Trees of one species share one bark map, so each seed starts it elsewhere.
+#[test]
+fn every_seed_starts_its_bark_elsewhere_on_the_map() {
+    let starts = [1, 2].map(|seed| {
+        let grown = season_tests::Grown::seeded("weeping-willow", &[], 6, seed);
+        let mesh = grown.seasonal();
+        let mut wood = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
+        let foot = unsafe {
+            assert_eq!(
+                telperion_mesh_wood(&*mesh, wood.as_mut_ptr()),
+                TelperionStatus::Ok
+            );
+            let wood = wood.assume_init();
+            let uvs = std::slice::from_raw_parts(wood.uvs, wood.vertex_count as usize * 2);
+            uvs.iter().step_by(2).copied().fold(f32::INFINITY, f32::min)
+        };
+        let [_, rise] = telperion_materials::inputs::bark_place(seed);
+        assert!(
+            (foot - rise).abs() < 0.01,
+            "the bark starts at {foot} m, not {rise}"
+        );
+        foot
+    });
+    assert!((starts[0] - starts[1]).abs() > 0.05, "{starts:?}");
+}

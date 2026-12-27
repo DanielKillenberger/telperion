@@ -261,6 +261,7 @@ fn build_uniforms(
     let (row, m, r) = (input.row, input.material, input.reflection);
     let colour = |r: f64, g: f64, b: f64, w: f64| [r as f32, g as f32, b as f32, w as f32];
     let clay = linear(CLAY);
+    let [turn, rise] = telperion_materials::inputs::bark_place(input.bark_seed);
     let (right, up, forward) = axes(camera, aspect);
     // A leaf on its own has no crown to stand deep inside, and the clay
     // room takes no material term at all.
@@ -553,7 +554,7 @@ fn build_uniforms(
             m.inner_bark_blue,
             m.inner_bark_exposure,
         ),
-        moss: [m.bark_moss as f32, 0.0, 0.0, 0.0],
+        moss: [m.bark_moss as f32, turn, rise, 0.0],
     }
 }
 

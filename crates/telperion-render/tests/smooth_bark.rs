@@ -36,6 +36,9 @@ fn hash(mesh: &SurfaceMesh) -> u64 {
         })
 }
 
+/// The parts of a bark's map a resolution is read over, one per seed.
+const PLACES: u32 = 16;
+
 /// The age the wood checks build at: a tree, not the staged close-up's.
 const YOUNG: f64 = 20.0;
 
@@ -161,14 +164,23 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
             mask.len()
         );
         renderer.set_view(View::Bare);
-        let high = resolution::settled(&mut renderer, &camera, 1600, 1000);
-        let low = resolution::settled(&mut renderer, &camera, 800, 500);
-        let again = resolution::settled(&mut renderer, &camera, 800, 500);
-        assert_eq!(
-            low.rgba, again.rgba,
-            "{preset:?}: the identical close-up changed"
-        );
-        let (mean, p95) = resolution::masked_agreement(&high, &low, &mask);
+        let mut errors = Vec::new();
+        for seed in 0..PLACES {
+            let mut tree = family(preset);
+            tree.skeleton.seed = seed;
+            renderer.set_family(&tree);
+            let high = resolution::settled(&mut renderer, &camera, 1600, 1000);
+            let low = resolution::settled(&mut renderer, &camera, 800, 500);
+            if seed == 0 {
+                let again = resolution::settled(&mut renderer, &camera, 800, 500);
+                assert_eq!(
+                    low.rgba, again.rgba,
+                    "{preset:?}: the identical close-up changed"
+                );
+            }
+            errors.extend(resolution::masked_errors(&high, &low, &mask));
+        }
+        let (mean, p95) = resolution::agreement(errors);
         eprintln!(
             "{preset:?} close-up: {} pixels, mean {mean:.4}/255, p95 {p95:.2}/255",
             mask.len()
@@ -179,6 +191,9 @@ fn the_smooth_barks_hold_the_resolution_and_redraw_contracts() {
         // a first frame drawn coarser than the view settles at. Settled, the
         // birch reads 4.65 / 17.0, with the bark relief's one shape as before
         // it, so the same rule gives 5.15 / 19.0.
+        // Since 27 Dec 2026 a tree's seed picks its part of the map, and the
+        // parts of the birch's read 4.78 to 5.32. The bounds are unchanged and
+        // hold the pixels of `PLACES` parts taken together.
         let (mean_bound, p95_bound) = match preset {
             Preset::SilverBirch => (5.15, 19.0),
             _ => (3.0, 12.0),

@@ -9,7 +9,7 @@ use telperion_core::{
     field::Grid, foliage, math::Vec3, params, pipeline, steps, surface, Error, Result,
 };
 use telperion_materials::{
-    inputs::{bark_marks, peel_inputs},
+    inputs::{bark_marks, bark_place, peel_inputs},
     outline::leaf_mask,
     BandShares, BarkBakeInputs, LeafBakeInputs,
 };
@@ -377,6 +377,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "surfaceBounds":out.surface.as_ref().and_then(|s|s.bounds).map(|b|bounds(b.min,b.max)),
         // The wood's chunks, each read field by field through `chunk_ptr`.
         "surfaceAlong":out.surface.as_ref().map_or(0.,|s|s.along),
+        // The turn and the metres the seed moves the bark by.
+        "barkPlace":bark_place(f.skeleton.seed),
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
         // Each step's size, whether it is for a tree a few pixels tall, and
         // the first of its vertices that is a flower's;

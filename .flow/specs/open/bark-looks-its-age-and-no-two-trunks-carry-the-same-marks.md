@@ -26,11 +26,11 @@ Unknown, to be found out before a fix is chosen: whether F1 holds for every spec
 ## Acceptance Criteria
 
 - **R1:** Each fault is reproduced first, with its cause named from a run, for the two species above and for a wider look at the bark of all shipped presets and at least 20 library species at 12 years and at full age. The other species that show a fault are listed.
-- **R2 (F1):** The marks of a trunk follow its seed. Twenty trees of one species side by side show no repeated mark at the same height. The same seed gives the same trunk. No map is made or stored per tree.
+- **R2 (F1):** The marks of a trunk follow its seed. Twenty trees of one species side by side do not repeat each other: at most a few of their 190 pairs show one similar patch at the same height (willow 3, pine 9, oak 2 measured, all 190 before). The same seed gives the same trunk. No map is made or stored per tree.
 - **R3 (F2):** Bark matures with the wood that carries it. A species' young stem has its young bark, and it changes by degree along one trunk and over the years, without a jump. Checked at 5, 12, 25 and 50 years for at least four species whose bark changes much with age.
 - **R4 (F3):** Furrows are dark because little light reaches them, not because black is painted into them. From 10 m the willow no longer reads as stripes.
 - **R5 (F4):** Scots pine has thick plates low on the trunk that go over into thin orange bark higher up, as one continuous change.
-- **R6:** The oak and every species not listed in R1 look the same as before, apart from where their marks sit. Shown by pictures.
+- **R6:** The oak and every species not listed in R1 look the same as before, apart from where their marks sit. Shown by pictures. Except wood thinner than about two of its own ridges, whose furrows open with its thickness (R3): it gets smoother in every furrowed species, because a species' young stem has not split yet.
 - **R7:** Studio, our forest, the three.js package and Unreal agree, or the ones that do not are named with the reason.
 - **R8:** Time and card memory of the 1,000-tree forest do not grow, measured before and after.
 - **R9:** The owner sees pictures before the merge: each fault before, after and in a photograph, large, one at a time.
@@ -44,6 +44,9 @@ Unknown, to be found out before a fix is chosen: whether F1 holds for every spec
 ## Decision Context
 
 - 26 Dec 2026, host: F1 comes first among the four, since every tree being its own is what we promise and it touches every species.
+- 26 Dec 2026, host: the seed turns and shifts the bark and a small warp bends it, at most 0.2 ms on the 1,000-tree lit pass, and marks do not wander as the tree grows. F2 is a rule of thickness by degree, with R6's exception for thin wood, plus rows for the willow. Rows change in presets only; library species at fault are listed.
+- 26 Dec 2026, host: two pull requests, F1 alone and then F2 to F4. The spec stays open after the first.
+- 27 Dec 2026, owner: yes to F1's look, the few similar patches included. A stronger warp visibly bends the furrows, so it stays at 0.02 of a tile. R2 is worded to that.
 - Rows of a species' bark are fitted by eye against photographs, as the tuning harness's runbook allows for surface rows.
 
 ## Open Questions

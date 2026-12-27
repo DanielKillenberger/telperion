@@ -150,7 +150,7 @@ typedef struct TelperionWoodView {
     const float* positions;        /* 3 floats / vertex (x, y, z, Y-up m) */
     const float* normals;          /* 3 floats / vertex (unit normal) */
     const float* tangents;         /* 4 floats / vertex (tx, ty, tz, sign) */
-    const float* uvs;              /* 2 floats / vertex (along_m, angle_turn) */
+    const float* uvs;              /* 2 floats / vertex (along_m, angle_turn), from where the seed starts the bark */
     const float* colors;           /* 4 floats / vertex (linear RGBA) */
     const uint32_t* limb_ids;      /* 1 uint32 / vertex (WindSolver limb index) */
     const float* bark_maturation;  /* 1 float / vertex in [0, 1] (1=mature base, 0=shoot) */

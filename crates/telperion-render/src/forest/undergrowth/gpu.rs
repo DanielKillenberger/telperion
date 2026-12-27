@@ -8,6 +8,7 @@ use crate::{
     buffer::Owned,
     device::{Gpu, RenderError, Result},
     forest::{batch::ForestBatch, reflection::WATER_PLANE, ForestStats},
+    later::{Later, Module},
     pass::{depth_pipeline, Stage, Surface},
     scene::DEPTH_FORMAT,
     shaders,
@@ -92,11 +93,11 @@ fn kinds() -> [KindUniform; 4] {
 /// into the near shadow cascade.
 pub(crate) struct UndergrowthPipelines {
     kind_layout: wgpu::BindGroupLayout,
-    plant: wgpu::RenderPipeline,
-    plant_mirror: wgpu::RenderPipeline,
-    stone: wgpu::RenderPipeline,
-    stone_mirror: wgpu::RenderPipeline,
-    stone_caster: crate::later::Later<wgpu::RenderPipeline>,
+    plant: Later<wgpu::RenderPipeline>,
+    plant_mirror: Later<wgpu::RenderPipeline>,
+    stone: Later<wgpu::RenderPipeline>,
+    stone_mirror: Later<wgpu::RenderPipeline>,
+    stone_caster: Later<wgpu::RenderPipeline>,
 }
 
 fn layouts(attributes: &[wgpu::VertexAttribute]) -> [Option<wgpu::VertexBufferLayout<'_>>; 2] {
@@ -117,46 +118,52 @@ fn layouts(attributes: &[wgpu::VertexAttribute]) -> [Option<wgpu::VertexBufferLa
 fn lit(
     gpu: &Gpu,
     layout: &wgpu::PipelineLayout,
-    module: &wgpu::ShaderModule,
+    module: &Module,
     surface: Surface,
     stage: Stage,
     cull: Option<wgpu::Face>,
     label: &'static str,
-) -> wgpu::RenderPipeline {
-    gpu.device
-        .create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some(label),
-            layout: Some(layout),
-            vertex: wgpu::VertexState {
-                module,
-                entry_point: Some(stage.vertex),
-                compilation_options: Default::default(),
-                buffers: &layouts(&VERTEX_ATTRS),
-            },
-            fragment: Some(wgpu::FragmentState {
-                module,
-                entry_point: Some(stage.fragment),
-                compilation_options: Default::default(),
-                targets: &[Some(surface.format.into())],
-            }),
-            primitive: wgpu::PrimitiveState {
-                cull_mode: cull,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: wgpu::MultisampleState {
-                count: surface.samples,
-                ..Default::default()
-            },
-            multiview_mask: None,
-            cache: None,
-        })
+) -> Later<wgpu::RenderPipeline> {
+    let (layout, module) = (layout.clone(), module.clone());
+    Later::render(
+        gpu,
+        label,
+        Box::new(move |told| {
+            told(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some(stage.vertex),
+                    compilation_options: Default::default(),
+                    buffers: &layouts(&VERTEX_ATTRS),
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(stage.fragment),
+                    compilation_options: Default::default(),
+                    targets: &[Some(surface.format.into())],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: cull,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: surface.samples,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        }),
+    )
 }
 
 impl UndergrowthPipelines {
@@ -167,7 +174,7 @@ impl UndergrowthPipelines {
         batch: &ForestBatch,
         surface: Surface,
     ) -> Self {
-        let module = shaders::module(gpu, "forest undergrowth", shaders::forest_undergrowth());
+        let module = Module::new(gpu, "forest undergrowth", shaders::forest_undergrowth);
         let kind_layout = gpu
             .device
             .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
