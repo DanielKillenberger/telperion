@@ -30,7 +30,7 @@ function setup(answer: () => Promise<Record<string, unknown>> = async () => metr
       const ended = new Promise<never>((_, reject) => { end = reject; });
       ended.catch(() => {});
       return {
-        measure: () => { made.asked++; return Promise.race([answer(), ended]) as never; },
+        glimpse: () => { made.asked++; return Promise.race([answer(), ended]) as never; },
         build: async () => new ArrayBuffer(0),
         dispose: () => { if (!over) made.ended++; over = true; end(Error("disposed")); },
       };
@@ -91,6 +91,26 @@ describe("the sheet that never runs out", () => {
     sheets.turn();
     expect(sheets.state()).toMatchObject({ number, stopped: false });
     await full(sheets);
+    sheets.dispose();
+  }, 30_000);
+
+  it("lets a slow tree go on the sheet looked at, and stands it on a later one", async () => {
+    let n = 0;
+    const slow = () => new Promise<Record<string, unknown>>(resolve => setTimeout(() => resolve(metrics()), 2_600));
+    const { sheets, made } = setup(async () => {
+      if (n++ === 0) return slow();
+      await new Promise(done => setTimeout(done, 250));
+      return metrics();
+    });
+    sheets.turn();
+    const { key } = anywhere(5).trees.next().value!;
+    await full(sheets);
+    expect(sheets.state().tiles.map(tile => tile.key)).not.toContain(key);
+    await vi.waitFor(() => { expect(made.ended).toBe(made.workers); }, { timeout: 20_000 });
+    sheets.turn();
+    expect(sheets.state().tiles).toHaveLength(SHEET);
+    expect(sheets.state().tiles.map(tile => tile.key)).toContain(key);
+    expect(sheets.state().stopped).toBe(false);
     sheets.dispose();
   }, 30_000);
 
@@ -179,7 +199,9 @@ describe("a sheet of trees that each have their place", () => {
 });
 
 it("asks no more of a small device than it has", () => {
-  expect(hands(16, false)).toBe(4);
+  expect(hands(16, false)).toBe(6);
+  expect(hands(8, false)).toBe(4);
+  expect(hands(4, false)).toBe(2);
   expect(hands(8, true)).toBe(2);
   expect(hands(1, true)).toBe(1);
 });

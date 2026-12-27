@@ -3,6 +3,7 @@
  * (`stands.ts`), and its own address opens it. */
 
 import type { Family } from "telperion";
+import { strangeness, structureOf, type Known } from "./likeness";
 import { measure, type Metrics } from "./stands";
 
 type Triple = [number, number, number];
@@ -21,7 +22,13 @@ export interface Glance {
   bark: Triple;
   /** The numbers of the shape alone, for the nearest known tree. */
   shape: number[];
+  /** How far its structure is from every known tree (`likeness.ts`), where that was asked. */
+  strange?: number;
 }
+/** Nearer than this to a known tree, it may be taken for that tree in other colours. */
+const STRANGE = 1.5;
+/** Leaves over less of its ground than this, and a crown is bare to the eye. */
+const SPARSE = 0.4;
 
 /** A linear colour as the eye places it: lightness, green to red, blue to yellow. */
 function lab([r, g, b]: Triple): Triple {
@@ -51,18 +58,21 @@ const leafColour = (m: Family["material"]): Triple => [m.leafFrontRed, m.leafFro
 const warm = (at: Triple) => at[1] > -4 && chroma(at) > 15;
 export const warmLeaves = (family: Family) => warm(lab(leafColour(family.material)));
 
-export function glance(family: Family, metrics: Metrics): Glance {
+/** What the eye takes in of a grown tree, and with the `known` trees how unlike them it is. */
+export function glance(family: Family, metrics: Metrics, known?: Known | null): Glance {
   const at = (key: string, part?: string) => measure(metrics, key, part) ?? 0;
   const { material, bloom } = family;
   const height = at("height_m"), width = at("crown_width_m"), area = at("leaf_area_m2");
   const long = at("foliage_length_m", "median"), broad = at("foliage_width_m", "median");
   const petals = petalArea(bloom, at("retained_instances")), blossom = petals > 0 ? petals / (petals + area) : 0;
+  const structure = known && structureOf(metrics);
   const leaf = leafColour(material), petal: Triple = [material.bloomFrontRed, material.bloomFrontGreen, material.bloomFrontBlue];
   return {
     height, wide: width / height, base: at("crown_base_m") / height, dense: area / (0.785 * width * width), blossom,
     crown: lab(leaf.map((v, i) => (1 - blossom) * v + blossom * petal[i]) as Triple),
     bark: lab([material.barkRed, material.barkGreen, material.barkBlue]),
     shape: [ln(height), ln(width / height), ln(at("dbh_m") / height), ln(long), ln(long / Math.max(broad, 1e-4)), ln(area / (width * width)), at("leaf_hang_deg") / 30],
+    ...(structure && { strange: strangeness(structure, known) }),
   };
 }
 
@@ -88,19 +98,22 @@ export function apart(a: Glance, b: Glance): number {
 }
 
 /** How a tree would serve a sheet that holds `taken`: how far it stands from
- *  the nearest of them, and more for a look the sheet has not got. */
+ *  the nearest of them, more for a look the sheet has not got, and less the
+ *  nearer it is to a known tree. */
 export function worth(at: Glance, taken: readonly Glance[]): number {
   const had = new Set(taken.flatMap(looksOf));
   const near = Math.min(1.5, ...taken.map(other => apart(at, other)));
   // A crown with next to nothing on it is a tree, and seldom the one to lead with.
-  const full = Math.min(1, at.dense / 0.4);
-  return near * (0.5 + 0.5 * full) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0);
+  const full = Math.min(1, at.dense / SPARSE);
+  return near * (0.5 + 0.5 * full) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0)
+    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length || full === 1 ? 0 : 1);
 }
 
-/** Which of a sheet's trees to show large, but for the places already given:
- *  a full crown of the looks fewest of the others have. */
+/** Which of a sheet's trees to show large, but for the places already given: a
+ *  full crown unlike any known, of the looks fewest of the others have. A bare
+ *  one only where all are. */
 export function lead(trees: readonly Glance[], given: readonly number[]): number {
-  const score = (at: Glance) => Math.min(1, at.dense / 1.5) + Math.max(0, ...looksOf(at).map(look =>
+  const score = (at: Glance) => Math.min(1, at.dense / 1.5) + Math.min(1, Math.max(0, (at.strange ?? 0) - STRANGE)) - (at.dense < SPARSE ? 3 : 0) + Math.max(0, ...looksOf(at).map(look =>
     1 / trees.filter(other => looksOf(other).includes(look)).length));
   return trees.reduce((best, at, i) => given.includes(i) || best >= 0 && score(at) <= score(trees[best]) ? best : i, -1);
 }

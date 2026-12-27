@@ -7,18 +7,19 @@ import { presetToParams, toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import type { GrowerParams } from "@telperion/render/params";
 import { readRow } from "@telperion/render/rows";
+import { newTree } from "./causes";
 import { farStep, fromEntry, fromHand, isFindKey, kept, keyNow, keyOf, mask, nearStep, on, walkOf } from "./address";
 import { tagsFor } from "../fit/draft";
 import { asFound, findOf, sameKind, standing, type Find, type Opening } from "./finds";
 import { outward, type Grow } from "./further";
 import { MOODS, moodOf } from "./moods";
 import { agesAround, inOrder, ofMood, sideBySide } from "./sources";
-import { candidate, KIN, partOf, type Part } from "./space";
+import { KIN, partOf, type Part } from "./space";
 import { canStep, far, KEEPS, near, STEP } from "./steps";
 import { recipe } from "../trees";
 
 let from: GrowerParams;
-beforeAll(async () => { await loadModule(); from = candidate(11); });
+beforeAll(async () => { await loadModule(); from = newTree(11); });
 
 const text = (params: GrowerParams) => wire(toFamily(params));
 const parts = (a: GrowerParams, b: GrowerParams): Set<Part> => new Set(PARAMETERS

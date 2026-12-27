@@ -5,10 +5,10 @@
 
 import { wire } from "telperion/internal/wire";
 import { mask } from "../explore/address";
+import { newTree } from "../explore/causes";
 import { isUnnamed } from "../explore/finds";
 import { glance } from "../explore/looks";
 import { moodOf, MOODS } from "../explore/moods";
-import { candidate } from "../explore/space";
 import { stands, type Metrics } from "../explore/stands";
 import { canStep, KEEPS, near, type Keep } from "../explore/steps";
 import { newWay, outward, type Grow } from "../explore/further";
@@ -65,7 +65,7 @@ export async function findTree(grow: Grow, { mood: id }: Record<string, unknown>
   const mood = typeof id === "string" ? moodOf(id) : null;
   if (id !== undefined && !mood) throw Error("bad-argument · mood is " + MOODS.map(m => m.id).join(", "));
   const tree = (n: number) => {
-    const params = candidate(n);
+    const params = newTree(n);
     return !mood || mood.rows(params.family) ? params : null;
   };
   const params = await first("find " + mood?.id, tree, grow, (now, grown) => !mood || mood.grown(glance(toFamily(now), grown)), patience);

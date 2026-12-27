@@ -2,7 +2,7 @@
  *
  * Reads the 24 recipes in apps/site-assets/finds/finds.json, grows and draws
  * each with the generator and renderer of this checkout, and writes the
- * pictures and the measures back. Run it whenever the generator changes a tree:
+ * pictures and the measures back, with what tells a tree from the known ones. Run it whenever the generator changes a tree:
  * apps/studio/explore/opening.test.ts says when. The command builds that
  * checkout first and runs that test last. Needs a graphics card and
  * Playwright's Chromium. */
@@ -28,7 +28,7 @@ try {
     const info = (await navigator.gpu?.requestAdapter())?.info;
     return info && !info.isFallbackAdapter && !/swiftshader|llvmpipe/i.test(`${info.architecture} ${info.description}`);
   }, null, { timeout: 15_000, polling: 250 });
-  const { opening, pictures } = await page.evaluate(async recipes =>
+  const { opening, unlike, pictures } = await page.evaluate(async recipes =>
     (await import("/apps/studio/explore/bake.ts")).bake(recipes), finds.map(find => find.recipe));
   let bytes = 0;
   const other = opening.finds.filter((find, i) => find.shape !== finds[i].shape).map(find => find.key);
@@ -37,7 +37,9 @@ try {
     bytes += picture.length;
     await writeFile(at(key + ".webp"), picture);
   }
-  await writeFile(at("finds.json"), JSON.stringify(opening, (_, value) => typeof value === "number" ? Number(value.toPrecision(5)) : value, 1) + "\n");
+  const short = (_, value) => typeof value === "number" ? Number(value.toPrecision(5)) : value;
+  await writeFile(at("finds.json"), JSON.stringify(opening, short, 1) + "\n");
+  await writeFile(at("likeness.json"), JSON.stringify(unlike, short) + "\n");
   console.log(`${pictures.length} pictures, ${(bytes / 1e6).toFixed(2)} MB; another tree than before: ${other.join(", ") || "none"}`);
 } finally {
   await browser.close();

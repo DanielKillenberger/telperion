@@ -39,6 +39,16 @@ describe("which trees a sheet leads with", () => {
     expect(worth(sparse, [round])).toBeGreaterThan(0);
   });
 
+  it("seldom takes a tree that reads as a known one, and never leads with a bare one", () => {
+    const like = { ...slim, strange: 0.4 }, unlike = { ...slim, strange: 2.4 }, bare = { ...pink, dense: 0.1, strange: 5 };
+    expect(worth(like, [round])).toBeLessThan(worth(unlike, [round]));
+    expect(worth(unlike, [round])).toBe(worth(slim, [round]));
+    expect(lead([like, bare, unlike], [])).toBe(2);
+    expect(lead([bare], [])).toBe(0);
+    // As the first of a sheet it is worth less than beside others.
+    expect(worth(bare, [])).toBeLessThan(worth(bare, [round]));
+  });
+
   it("shows the rarest full crown large, and another in the second place", () => {
     const trees = [round, round, pink, slim];
     expect(lead(trees, [])).not.toBe(0);
