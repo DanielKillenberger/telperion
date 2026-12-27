@@ -48,6 +48,8 @@ on:
       - 'README.md'
       - 'CHANGELOG.md'
       - 'scripts/tree-check/rubric.md'
+  # For a push to master that started no run. It neither deploys nor publishes.
+  workflow_dispatch:
 
 # A newer push cancels a pull request's run. Each master run is a group of its
 # own, so none is cancelled or dropped while it waits: its package is the size
