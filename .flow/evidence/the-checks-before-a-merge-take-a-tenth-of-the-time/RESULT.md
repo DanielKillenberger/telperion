@@ -42,3 +42,28 @@ Light of the step of 0.28 m against the sun, of the tree's own. The lowest it ma
 | here, with #418's fuller spruce | 95.3 % | passes |
 
 A spruce of seven years does not show the fault. A picture of the whole tree is what costs, so only the step that shows the fault best is drawn, from two sides. `steps/tests.rs` in the core and the birch hold the shape from eight.
+
+The first piece's run on GitHub was green in 8 min 38 s, from 35 to 78. Its longest jobs: `node` 8.1 min, `bindings three` 6.8, site 6.1.
+
+## Second piece: what went, and why
+
+| Deleted | Reason | What holds the fault now |
+|---|---|---|
+| Everything in `gate.py` but the tests that draw | GitHub runs the same proof on the same head | GitHub's Tests run |
+| `core without geometry` as a job of its own, with its unit tests | a second build and run of the crate | the crate is still compiled without the feature, in a part of `core` |
+| `ffi` as a job of its own | a third build of the core | the C++ program runs in `wasm` |
+| `species/budget.rs`, `digests.json`, `gate-budgets.toml`, the list of tests with more memory | budgets of counts nobody read, digests renewed by a command, a file of exceptions | one limit for every test: 120 s, and 1 GiB on GitHub or 4 GiB on the card |
+| `preset_values`' compile-fail cases and `trybuild` | tests that the compiler refuses an unknown name | the compiler |
+| Wind strokes of a spruce and a beech; two families of the share test; the far-steps test's spruce of 12 and 60 years, oak and pine; the second old spruce | the same law asked of another tree | the bare branch, the families left, spruce of 30, birch, willow and maple, one old spruce |
+| `three-versions`' other four pictures | the crown's light is measured by `three-light` | `three-light`, and the four left, WebGL beside WebGPU |
+| The clock in the carving test (300 ms) | it timed the neighbours: 359 ms at load 40, never red on GitHub | vitest's limit of 5 s for a test |
+
+**Merged.** The three Wasm modules are built in one cargo run and kept under the hash of their crates; `node`, `three` and `bindings` place them. One job writes all receipts. `node` runs in two halves.
+
+**Given up on purpose.** The core's unit tests are not run without the geometry feature, only compiled. A merged Wasm build lends one crate's features to another, so the two crates that could hide a missing feature are also checked alone. The tests load Wasm built without the fat link; `package` links and measures what ships, on master and for a pull request that touches it.
+
+Here, the core's tests sum to 875 s of their own clock against 1,402; no test passes 497 MiB.
+
+## Before a release
+
+`npm run release:check` is the one command. It draws everything afresh, runs the newest three.js, the bare tree's and six grown trees' steps, the tint against Dawn, and refuses opening pictures older than the engine.
