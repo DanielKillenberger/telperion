@@ -1,7 +1,13 @@
 //! A dead or cut limb grown as several short pieces bends like the one limb it
 //! is (`a-chain-of-short-pieces-bends-in-the-wind-as-one-beam`).
-use super::push_tests::{stroke, Branch, Tree};
-use crate::presets::Preset;
+use super::{
+    branch::Branches,
+    push_tests::{stroke, Branch, Tree},
+};
+use crate::{
+    presets::Preset,
+    surface::{Curve, CurveRun},
+};
 
 /// The least length of a beam, in radii.
 const BEAM: f64 = 10.0;
@@ -87,4 +93,24 @@ fn a_chain_of_short_pieces_bends_as_one_run_does() {
         assert!(*one > 1.0, "one run turns {turns:.3?}");
         assert!((pieces - one).abs() < 0.01 * one, "{turns:.3?}");
     }
+}
+
+/// Pieces that only name each other as bearer have no end to follow: each is
+/// read once.
+#[test]
+fn pieces_that_bear_each_other_are_read_once() {
+    let tree = Tree::cut(Preset::YoshinoCherry, 0.6, 43);
+    let chain = tree.chains().remove(0);
+    let mut run = tree.built.curve.runs[chain.first];
+    let foot = tree.built.curve.run_points(&run)[0];
+    let mut tip = foot;
+    tip.centre.y += 1e-3;
+    (run.first, run.count) = (0, 2);
+    let runs = [1, 0].map(|parent| CurveRun { parent, ..run });
+    let curve = Curve {
+        points: vec![foot, tip],
+        runs: runs.into(),
+        ..Curve::default()
+    };
+    assert_eq!(Branches::read(&curve).list.len(), 2);
 }
