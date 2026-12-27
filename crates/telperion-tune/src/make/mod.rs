@@ -47,13 +47,13 @@ const LOOKS: usize = 6;
 const SEEDS: [u32; 4] = [1, 2, 3, 4];
 /// How long the solver may take at first and after a move.
 const FIRST: Duration = Duration::from_secs(12);
-const AGAIN: Duration = Duration::from_secs(6);
+const AGAIN: Duration = Duration::from_secs(8);
 
 /// A tree after a look: what `improve` steps from and `finish` writes.
 struct Step {
     family: Family,
     metrics: Flat,
-    /// The rows moved by hand, which the solver leaves alone.
+    /// The rows moved by hand, which the solver hardly moves.
     held: BTreeSet<String>,
     /// What it keeps of the start where no aim says otherwise.
     kept: Vec<Aim>,
@@ -71,6 +71,8 @@ struct Making {
     from: Vec<(String, f64)>,
     /// When it is shown in flower, a share of the year.
     flowers: Option<f64>,
+    /// Whether its trees are read without their finest twigs.
+    heavy: bool,
     steps: Vec<Step>,
     /// The rows `causes` has told of.
     told: BTreeSet<String>,
@@ -128,7 +130,12 @@ pub fn serve(args: &Args) -> Done {
         let folder = species.join(starts::FOLDER);
         // The small trees first, so most starts are known soon.
         let mut starts: Vec<(f64, &Start)> = (starts.iter())
-            .map(|s| (sweep::grown(&s.family).map_or(0.0, |t| sweep::nodes(&t)), s))
+            .map(|s| {
+                (
+                    sweep::grown(&s.family, true).map_or(0.0, |t| sweep::nodes(&t)),
+                    s,
+                )
+            })
             .collect();
         starts.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, start) in &starts {

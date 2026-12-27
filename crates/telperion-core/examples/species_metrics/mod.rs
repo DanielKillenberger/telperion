@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use telperion_core::{
     foliage::{transform_point, Element, FoliageUnit, Instances},
-    pipeline::{self, Request},
+    pipeline::{self, Detail, Request},
     tree::{BudFate, NodeKind, Tree},
     Family,
 };
@@ -546,10 +546,12 @@ const SAMPLE: usize = 1500;
 
 /// `specimen` for a search, which grows a tree to read a dozen numbers: the
 /// wood is not meshed, so its height is its nodes', and a sample of the leaves
-/// stands for all of them in size, hang and area.
-pub fn outline(family: &Family) -> Result<Specimen, String> {
+/// stands for all of them in size, hang and area. `detail` may leave out the
+/// finest twigs of a heavy tree, which carry none of what is read.
+pub fn outline(family: &Family, detail: Detail) -> Result<Specimen, String> {
     let request = Request {
         leaves: true,
+        detail,
         ..Request::default()
     };
     let built = pipeline::build(family, request).map_err(|e| e.to_string())?;

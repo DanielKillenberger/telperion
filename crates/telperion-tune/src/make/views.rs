@@ -100,7 +100,7 @@ fn bark(metrics: &Flat) -> Shot {
         elevation: 0.0,
         fill: 1.0,
         target_height: (1.3 / height).min(0.25),
-        distance: (3.2 * thick).clamp(0.3, 6.0),
+        distance: (3.2 * thick).clamp(0.12, 6.0),
         ..Shot::default()
     }
 }
@@ -149,8 +149,8 @@ pub fn ours(
         };
         let (_, second) = whole(1)?;
         let (bounds, first) = whole(0)?;
-        let bark = stage.close(bounds, &bark(metrics))?.into();
         let spray = stage.close(bounds, &spray(metrics, 9.0))?.into();
+        let bark = stage.wood(bounds, &bark(metrics))?.into();
         let whole = vec![first, second];
         Ok(Ours { whole, bark, spray })
     })
@@ -215,15 +215,15 @@ fn gallery(stage: &Mutex<Stage>, starts: &[Start], room: &Room) -> Result<Image,
     let mut tiles: Vec<Image> = Vec::new();
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
         let read = start.sweep.get().map(|s| s.base.clone());
-        let metrics = read.or_else(|| grown(family)).unwrap_or_default();
+        let metrics = read.or_else(|| grown(family, true)).unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
         tiles.extend(drawing(stage, |stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];
-            for shot in [bark(&metrics), spray(&metrics, 5.0)] {
-                three.push(stage.close(bounds, &shot)?.into());
-            }
+            let leaves = stage.close(bounds, &spray(&metrics, 5.0))?.into();
+            three.push(stage.wood(bounds, &bark(&metrics))?.into());
+            three.push(leaves);
             Ok(three)
         })?);
     }

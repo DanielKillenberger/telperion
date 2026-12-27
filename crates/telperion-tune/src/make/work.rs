@@ -112,6 +112,7 @@ impl Maker<'_> {
             aims,
             from: Vec::new(),
             flowers: None,
+            heavy: false,
             steps: Vec::new(),
             told: BTreeSet::new(),
             begun,
@@ -210,7 +211,15 @@ impl Maker<'_> {
         let mut aims = making.aims.clone();
         // What the start holds is what it measures at this age, unsolved.
         let kept = kept.unwrap_or_else(|| {
-            let grown = sweep::grown(&seeded(&family, SEEDS[0]));
+            let first = seeded(&family, SEEDS[0]);
+            making.heavy = known.iter().any(|(_, s)| s.heavy);
+            let grown = match making.heavy {
+                true => sweep::grown(&first, true),
+                false => sweep::weighed(&first).map(|(grown, heavy)| {
+                    making.heavy = heavy;
+                    grown
+                }),
+            };
             aims::kept(&grown.unwrap_or_default(), &aims)
         });
         aims.extend(
@@ -218,6 +227,7 @@ impl Maker<'_> {
                 .filter(|k| !making.aims.iter().any(|a| a.name == k.name))
                 .cloned(),
         );
+        let heavy = making.heavy;
         let solved = making.timed("solve", |_| {
             solve::solve(
                 &family,
@@ -226,6 +236,7 @@ impl Maker<'_> {
                 &known,
                 &held,
                 &SEEDS[..2],
+                heavy,
                 room,
                 time,
             )

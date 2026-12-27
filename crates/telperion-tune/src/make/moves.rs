@@ -44,7 +44,7 @@ pub fn made(family: &Family, rows: &[Row], moves: &[Move]) -> Result<(Family, Ve
             for row in [red, green, blue] {
                 let at = row.entry.get(family).number().unwrap_or_default();
                 let to = (at * 1.1_f64.powf(*by)).min(row.entry.info().bounds.high);
-                changes.push(row.change((to - row.low) / (row.high - row.low)));
+                changes.push(row.change(row.at(to)));
             }
             continue;
         }

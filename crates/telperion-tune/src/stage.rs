@@ -130,6 +130,12 @@ impl Stage {
         still
     }
 
+    /// `close` with no leaf before the wood; the view it leaves is the bare one.
+    pub fn wood(&mut self, bounds: Bounds, shot: &Shot) -> Result<Still, Refusal> {
+        self.renderer.set_view(View::Bare);
+        self.close(bounds, shot)
+    }
+
     /// One of the `SINGLE` views of `tree`. The person stands in every
     /// view but the two close shots, which imitate a photograph.
     pub fn view(&mut self, tree: &TreeMesh, family: &Family, view: &str) -> Result<Still, Refusal> {

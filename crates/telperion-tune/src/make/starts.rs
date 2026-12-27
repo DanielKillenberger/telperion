@@ -133,7 +133,7 @@ pub fn all(species: &Path) -> Vec<Start> {
 pub fn gallery(folder: &Path, starts: &[Start]) -> PathBuf {
     let points: Vec<_> = starts.iter().map(|s| params::metadata(&s.family)).collect();
     let key = digest(&json!(points).to_string());
-    folder.join(format!("known-{GENERATOR}-{key}.jpg"))
+    folder.join(format!("begin-{GENERATOR}-{key}.jpg"))
 }
 
 /// The start called `id`.

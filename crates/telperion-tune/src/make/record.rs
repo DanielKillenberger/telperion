@@ -161,8 +161,9 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
     let look = args["look"].as_u64().unwrap_or(m.steps.len() as u64);
     let family = m.step(Some(look))?.family.clone();
     let size = nodes(&m.step(Some(look))?.metrics);
+    let heavy = m.heavy;
     let trees = m.timed("check", |_| {
-        room.each(size, &SEEDS, |s| grown(&seeded(&family, *s)))
+        room.each(size, &SEEDS, |s| grown(&seeded(&family, *s), heavy))
     });
     let trees: BTreeMap<u32, Option<Flat>> = SEEDS.into_iter().zip(trees).collect();
     let grew: Vec<Flat> = trees.values().flatten().cloned().collect();

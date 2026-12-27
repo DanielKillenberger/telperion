@@ -5,6 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde_json::{json, Value};
 use telperion_core::{
     catalogue::{Entry, Kind, Stage},
+    pipeline::Detail,
     Family,
 };
 
@@ -15,7 +16,9 @@ use crate::pictures::seeded;
 use crate::rows::{self, Change, GUARDED};
 
 /// A row the maker may move, and the range it works in: where known trees
-/// stand, else its bounds. A place on it is a share of that range.
+/// stand, else its bounds. A place on it is a share of that range, by ratio
+/// where the range spans several sizes, so a step suits a shrub as it does a
+/// forest tree.
 #[derive(Clone)]
 pub struct Row {
     pub entry: Entry,
@@ -44,15 +47,29 @@ impl Row {
         })
     }
 
+    fn by_ratio(&self) -> bool {
+        self.low > 0.0 && self.high > 3.0 * self.low
+    }
+
+    /// Where `value` stands on the range.
+    pub fn at(&self, value: f64) -> f64 {
+        match self.by_ratio() {
+            true => (value.max(1e-3 * self.low) / self.low).ln() / (self.high / self.low).ln(),
+            false => (value - self.low) / (self.high - self.low),
+        }
+    }
+
     pub fn place(&self, family: &Family) -> f64 {
-        let at = self.entry.get(family).number().unwrap_or(self.low);
-        (at - self.low) / (self.high - self.low)
+        self.at(self.entry.get(family).number().unwrap_or(self.low))
     }
 
     /// The value at `place`, as near as the row's bounds and kind admit.
     pub fn value(&self, place: f64) -> f64 {
         let b = self.entry.info().bounds;
-        let mut v = self.low + (self.high - self.low) * place;
+        let mut v = match self.by_ratio() {
+            true => self.low * (self.high / self.low).powf(place),
+            false => self.low + (self.high - self.low) * place,
+        };
         if self.kind.whole() || self.kind == Kind::Switch {
             v = v.round();
         }
@@ -98,7 +115,7 @@ pub fn rows_of(known: &[Family]) -> Vec<Row> {
 /// The rows' names and ranges, which a sweep is read on.
 pub fn scale(rows: &[Row]) -> Value {
     let each = rows.iter().filter(|r| shapes(r));
-    each.map(|r| json!([r.entry.path(), r.low, r.high]))
+    each.map(|r| json!([r.entry.path(), r.low, r.high, r.by_ratio()]))
         .collect()
 }
 
@@ -117,14 +134,37 @@ pub type End = Option<(f64, Flat)>;
 /// row's path to its metrics below and above.
 pub struct Sweep {
     pub base: Flat,
+    /// Whether the tree is heavy, and was read so.
+    pub heavy: bool,
     pub effects: BTreeMap<String, [End; 2]>,
 }
 
 /// How far a sweep moves a row each way, as a share of its range.
 const STRIDE: f64 = 0.15;
 
-pub fn grown(family: &Family) -> Option<Flat> {
-    measure::outline(family).ok()
+/// The nodes from which a tree is read without its finest twigs.
+const HEAVY: f64 = 2e5;
+/// A heavy tree read so grows in half the time and a quarter of the memory;
+/// a lime of 1.2 million nodes kept its measures within five hundredths, the
+/// width of its lowest tenth but for a fifth of the height.
+const SPARING: Detail = Detail {
+    min_wood_radius: 0.002,
+    foliage_prefix: 0.2,
+};
+
+/// What `family` measures; a tree known to be heavy is read `sparing`.
+pub fn grown(family: &Family, sparing: bool) -> Option<Flat> {
+    let detail = if sparing { SPARING } else { Detail::FULL };
+    measure::outline(family, detail).ok()
+}
+
+/// What `family` measures, and whether it is heavy.
+pub fn weighed(family: &Family) -> Option<(Flat, bool)> {
+    let whole = grown(family, false)?;
+    match nodes(&whole) > HEAVY {
+        true => Some((grown(family, true)?, true)),
+        false => Some((whole, false)),
+    }
 }
 
 /// The mean of several trees' metrics.
@@ -147,7 +187,7 @@ pub fn nodes(tree: &Flat) -> f64 {
 
 pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sweep, String> {
     let family = seeded(family, seed);
-    let base = measure::outline(&family)?;
+    let (base, heavy) = weighed(&family).ok_or("the start does not grow")?;
     let shaping: Vec<&Row> = rows.iter().filter(|r| shapes(r)).collect();
     let tries: Vec<(&Row, f64)> = (shaping.iter())
         .flat_map(|row| [(*row, -STRIDE), (*row, STRIDE)])
@@ -155,12 +195,12 @@ pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sw
     let grown = room.each(nodes(&base), &tries, |(row, by)| {
         let at = row.place(&family);
         let change = row.change(at + by);
-        let to = (change.value.unwrap_or_default() - row.low) / (row.high - row.low);
+        let to = row.at(change.value.unwrap_or_default());
         if (to - at).abs() < 0.01 {
             return None;
         }
         let point = rows::lay(&family, &[change]).ok()?;
-        Some((to - at, self::grown(&point)?))
+        Some((to - at, self::grown(&point, heavy)?))
     });
     let mut grown = grown.into_iter();
     let effects = (shaping.into_iter())
@@ -169,7 +209,11 @@ pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sw
             (row.entry.path().to_string(), ends)
         })
         .collect();
-    Ok(Sweep { base, effects })
+    Ok(Sweep {
+        base,
+        heavy,
+        effects,
+    })
 }
 
 impl Sweep {
@@ -191,12 +235,13 @@ impl Sweep {
     }
 
     pub fn wire(&self) -> Value {
-        json!({"base": self.base, "effects": self.effects})
+        json!({"base": self.base, "heavy": self.heavy, "effects": self.effects})
     }
 
     pub fn unwire(value: &Value) -> Option<Self> {
         Some(Self {
             base: serde_json::from_value(value["base"].clone()).ok()?,
+            heavy: value["heavy"] == true,
             effects: serde_json::from_value(value["effects"].clone()).ok()?,
         })
     }

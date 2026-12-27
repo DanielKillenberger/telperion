@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
+use telperion_core::pipeline::Detail;
 use telperion_core::{foliage::Instances, Family};
 
 // The metrics are the core example's module, read where it lives.
@@ -70,10 +71,15 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
     species_metrics::specimen(family).map(profiled)
 }
 
-/// The same read off the grown tree without its mesh, for a search.
-pub fn outline(family: &Family) -> Result<Flat, String> {
-    let built = species_metrics::outline(family)?;
-    Ok(flat(&profiled(built)))
+/// The same read off the grown tree without its mesh, for a search; the leaf
+/// area is the whole tree's though `detail` keeps a share of its leaves.
+pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
+    let built = species_metrics::outline(family, detail)?;
+    let mut read = flat(&profiled(built));
+    if let Some(Some(area)) = read.get_mut("leaf_area_m2") {
+        *area /= detail.foliage_prefix;
+    }
+    Ok(read)
 }
 
 fn profiled(built: species_metrics::Specimen) -> Value {

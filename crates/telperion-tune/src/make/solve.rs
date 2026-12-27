@@ -55,6 +55,8 @@ const ROUNDS: f64 = 6.0;
 const LEASH: f64 = 0.3;
 /// What moving away from the start costs, a row's whole range squared.
 const HOME: f64 = 0.15;
+/// How far a row moved by hand gives way beside one that was not.
+const HELD: f64 = 0.25;
 
 pub struct Solved {
     pub family: Family,
@@ -78,8 +80,9 @@ fn missed(aims: &[Aim], stands: &[Option<f64>]) -> f64 {
         .sum()
 }
 
-/// Brings `family` towards `aims` by the `rows` that shape it and are not
-/// `held`, for about `time`.
+/// Brings `family` towards `aims` by the `rows` that shape it, for about
+/// `time`. A row `held` was moved by hand and gives way only where the others
+/// do not suffice.
 #[allow(clippy::too_many_arguments)]
 pub fn solve(
     family: &Family,
@@ -88,12 +91,20 @@ pub fn solve(
     known: &Known,
     held: &BTreeSet<String>,
     seeds: &[u32],
+    heavy: bool,
     room: &Room,
     time: Duration,
 ) -> Result<Solved, String> {
     let begun = Instant::now();
-    let moving: Vec<&Row> = (rows.iter())
-        .filter(|r| shapes(r) && !held.contains(r.entry.path()))
+    let moving: Vec<&Row> = (rows.iter()).filter(|r| shapes(r)).collect();
+    let ease: Vec<f64> = (moving.iter())
+        .map(|r| {
+            if held.contains(r.entry.path()) {
+                HELD
+            } else {
+                1.0
+            }
+        })
         .collect();
     let slope = |row: &Row, aim: &Aim| -> f64 {
         let each = known
@@ -111,7 +122,8 @@ pub fn solve(
         let stands: Vec<_> = (aims.iter())
             .map(|a| read(&metrics, &a.name).map(|v| a.stand(v)))
             .collect();
-        let away: f64 = places.iter().zip(&home).map(|(p, h)| (p - h).powi(2)).sum();
+        let off = places.iter().zip(&home).zip(&ease);
+        let away: f64 = off.map(|((p, h), e)| ((p - h) / e).powi(2)).sum();
         let cost = missed(aims, &stands) + HOME * away;
         Point {
             family,
@@ -127,7 +139,7 @@ pub fn solve(
         .map(|(_, s)| nodes(&s.base))
         .fold(1.0, f64::max);
     let first: Vec<Flat> = room
-        .each(size, seeds, |s| grown(&seeded(family, *s)))
+        .each(size, seeds, |s| grown(&seeded(family, *s), heavy))
         .into_iter()
         .collect::<Option<_>>()
         .ok_or("the tree the solver starts from does not grow")?;
@@ -150,8 +162,8 @@ pub fn solve(
                 if points.len() == tried {
                     break;
                 }
-                let open: Vec<f64> = (0..moving.len())
-                    .map(|_| f64::from(mix == 0 || draw.next() > 0.5))
+                let open: Vec<f64> = (ease.iter())
+                    .map(|e| e.powi(2) * f64::from(mix == 0 || draw.next() > 0.5))
                     .collect();
                 let a: Vec<Vec<f64>> = (0..aims.len())
                     .map(|i| {
@@ -192,7 +204,9 @@ pub fn solve(
         // begun when the time is over is left out.
         let grew = room.each(size, &trees, |(p, s)| {
             let late = begun.elapsed() > time;
-            (!late).then(|| grown(&seeded(&points[*p].0, *s))).flatten()
+            (!late)
+                .then(|| grown(&seeded(&points[*p].0, *s), heavy))
+                .flatten()
         });
         count += trees.len();
         let tried: Vec<Point> = (points.into_iter().zip(grew.chunks(seeds.len())))
@@ -261,7 +275,7 @@ mod tests {
     ];
 
     #[test]
-    fn the_solver_reaches_a_height_and_a_leaf_by_open_rows_only() {
+    fn the_solver_reaches_a_height_and_a_leaf_by_the_rows_given() {
         let all = ["japanese-maple", "silver-birch"].map(|id| params::by_identity(id).unwrap());
         let mut family = all[0].clone();
         family.age = 12.0;
@@ -284,15 +298,25 @@ mod tests {
         let held = BTreeSet::from([MOVED[1].to_string()]);
         let known = [(1.0, &known)];
         let time = Duration::from_secs(20);
-        let made = solve(&family, &aims, &rows, &known, &held, &[1, 2], &room, time).unwrap();
+        let made = solve(
+            &family,
+            &aims,
+            &rows,
+            &known,
+            &held,
+            &[1, 2],
+            false,
+            &room,
+            time,
+        )
+        .unwrap();
         for aim in &aims {
             let is = read(&made.metrics, &aim.name).unwrap();
             assert!((aim.low..=aim.high).contains(&is), "{} is {is}", aim.name);
         }
-        for e in rows::live() {
+        for e in rows::live().filter(|e| !MOVED.contains(&e.path())) {
             let (was, is) = (e.get(&family).number(), e.get(&made.family).number());
-            let open = MOVED.contains(&e.path()) && e.path() != MOVED[1];
-            assert!(open || was == is, "{} moved", e.path());
+            assert!(was == is, "{} moved", e.path());
         }
     }
 }
