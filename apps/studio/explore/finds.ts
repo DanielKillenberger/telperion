@@ -112,8 +112,8 @@ export const isUnnamed = (params: GrowerParams) => !params.library && sameKind(p
 
 /** The open tree as a find of its own, at the seed and age it stands at, to go on from. */
 export function standing(find: Find | null, params: GrowerParams): Find {
-  // Claimed since it was found, it is the library's now, and a walk from it begins there.
-  if (!find?.params.library && params.library) find = null;
+  // With a card it is the library's, however it was found, and a walk from it begins there.
+  if (params.library) find = null;
   if (find && isFindKey(find.key) && params.seed === find.params.seed && params.family.age === find.params.family.age) return find;
   // A tree of the library keeps its card, which says whose it is, until somebody shapes it.
   const own = params.library && sameKind(params, { ...params, family: params.preset }) ? params : ownTree(params);

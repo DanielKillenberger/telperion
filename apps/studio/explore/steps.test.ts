@@ -109,6 +109,7 @@ describe("a walk's address", () => {
     const library = { id: "0123456789", name: "Lantern", author: "Mira", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} }, found: 1 };
     const claimed = standing(find, { ...from, library });
     expect(claimed.key).toBe("t_0123456789");
+    expect(standing({ ...find, params: { ...from, library } }, { ...from, library, seed: 5 }).key).toMatch(/^t_0123456789~\w{4}~s5$/);
     const next = near(claimed.params, [], 2);
     expect([next.library, next.from]).toEqual([undefined, library]);
     const beech = presetToParams(PRESETS.find(tree => tree.id === "european-beech")!);
