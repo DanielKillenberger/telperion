@@ -25,6 +25,6 @@ out.packed = mib();
 out.packMs = Math.round(performance.now() - since);
 out.packet = +(packet.byteLength / 2 ** 20).toFixed(1);
 out.ratio = +((out.packed - out.glimpsed) / out.packet).toFixed(2);
-out.sha = createHash('sha256').update(packet).digest('hex').slice(0, 16);
+out.sha = createHash('sha256').update(packet).digest('hex');
 if (process.env.SEEN) out.seen = seen;
 console.log(JSON.stringify(out));

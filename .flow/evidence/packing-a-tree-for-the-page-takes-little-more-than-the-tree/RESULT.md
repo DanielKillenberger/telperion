@@ -32,6 +32,12 @@ The packet is written into the page's own array in pieces of 1 MiB. Its length i
 
 The packets of the twelve known trees and of this one have the same SHA-256 before and after. The rise fell from 1.5 to 4 times the packet to 0 for each. Growing is untouched. Packing the heavy tree took 0.79 s before and 0.78 s after, one run each.
 
+## In the browser
+
+`node page.mjs <rows.json>` runs a Studio worker and the renderer in Chromium on the card. After the change both the Norway spruce and the heavy tree are grown, packed, taken and drawn without an error. The page's own Wasm memory, which this change leaves alone, goes from 2 to 885 MiB as it takes the heavy tree's packet; the website builder saw 896.
+
+`tests/browser/studio-growth.mjs` could not be used: it waits for a note the Studio no longer shows, and times out. The page itself was opened at `/?age=8&seed=7` and grew its beech.
+
 ## The guard (R6)
 
 `packages/render/studio-packet.test.ts` packs a Norway spruce and refuses a rise past a quarter of its packet. On the module before this change it fails: 171 MiB for a packet of 43.
