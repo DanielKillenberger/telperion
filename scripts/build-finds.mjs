@@ -3,8 +3,9 @@
  * Reads the 24 recipes in apps/site-assets/finds/finds.json, grows and draws
  * each with the generator and renderer of this checkout, and writes the
  * pictures and the measures back. Run it whenever the generator changes a tree:
- * apps/studio/explore/opening.test.ts says when. Needs `npm run build` before it,
- * a graphics card, and Playwright's Chromium. */
+ * apps/studio/explore/opening.test.ts says when. The command builds that
+ * checkout first and runs that test last. Needs a graphics card and
+ * Playwright's Chromium. */
 
 import { readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright";

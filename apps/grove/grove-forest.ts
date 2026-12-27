@@ -16,8 +16,8 @@ type Pool = Pick<LandscapeWorkerPool, "clear" | "assign" | "growPacked" | "refin
  * The grove's trees, grown and packed on the Landscape's workers and placed
  * in their order, so the page only copies bytes: what sets one tree's leaves
  * apart from the next one's follows from its place in that order. A tree close
- * enough to be drawn leaf by leaf has that detail made by the worker that grew
- * it.
+ * enough to be drawn leaf by leaf is grown again for that detail, on
+ * whichever worker is freest.
  */
 export class GroveForest {
   private readonly refining = new Set<number>();
