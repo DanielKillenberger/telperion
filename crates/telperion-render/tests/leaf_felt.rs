@@ -23,7 +23,7 @@ fn felt_silvers_only_the_lower_face() {
     f.material.cuticle_gloss = 1.;
     f.material.leaf_form_variation = 0.;
     f.material.thickness = 2.3;
-    let mut tree = mesh::build(&f).unwrap();
+    let mut tree = mesh::drawn(&f).unwrap();
     r.set_view(View::Leaf);
     r.set_figure(false);
     let size = if out.is_some() { 1024 } else { 192 };

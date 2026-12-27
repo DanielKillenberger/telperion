@@ -18,7 +18,7 @@ fn a_graphics_card_answers() {
 #[test]
 fn a_tree_reaches_the_pixels() {
     let Some(gpu) = gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the core built");
+    let tree = mesh::drawn(&common::ordinary()).expect("the core built");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
 
@@ -49,7 +49,7 @@ fn a_still_after_moving_into_the_crown_keeps_the_supporting_twig() {
     let mut family = Preset::from_id("oregon-white-oak").unwrap().parameters();
     family.skeleton.seed = 42;
     family.age = 40.;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_family(&family);

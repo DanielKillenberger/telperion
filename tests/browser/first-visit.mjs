@@ -17,15 +17,21 @@ const LINUX = process.platform === 'linux';
  * thread be held, in milliseconds. */
 const LONGEST_WAIT = 2_000;
 const LIMIT = 60_000;
+/** The longest task of a page that grows its trees as the Landscape does:
+ * twice the Landscape's, and what a task shorter than 50 ms, which no browser
+ * tells of, may be off by. */
+const besideLandscape = task => 2 * task + 100;
 /** Bytes of the canvas as a JPEG: an empty one has about 5,000, a bare room
  * 3,000, and the smallest picture with a tree 38,000. */
 const PICTURE = 20_000;
 
 /** Each page's address, whether it is as far as it is watched, and what sets
  * it apart. Home is the explorer's sheet, turned once and watched until twelve
- * trees are grown on this machine and drawn. The Grove still grows its trees on its own thread at every visit,
- * so its longest task is told and not judged. The valley is a small Landscape
- * watched until its last tree is grown, near trees and all. */
+ * trees are grown on this machine and drawn. The Grove is watched until its
+ * last tree stands. It grows them as the Landscape does, so its own thread is
+ * held to what the Landscape's reached in this run (`likeLandscape`), not to
+ * seconds. The valley is a small Landscape watched until its last tree is
+ * grown, near trees and all. */
 const PAGES = {
   home: ['/', () => {
     if (!window.__turned) {
@@ -46,7 +52,7 @@ const PAGES = {
     return m?.ready && m.treesSprouted > 0 && !m.stats.skipped && m.totalFrames > 10;
   }],
   grove: ['/grove', () => window.__gpu.programs > 0 && !/Initializing/.test(document.body.innerText)
-    && /\b[1-9]\d* FPS/i.test(document.body.innerText), { growsHere: true }],
+    && !document.querySelector('.grove-status') && /\b[1-9]\d* FPS/i.test(document.body.innerText), { likeLandscape: true }],
   valley: ['/landscape?density=64', () => {
     const m = window.__landscapeMetrics;
     return m?.ready && !m.loading && m.heroUploads > 0 && !m.stats.skipped;
@@ -102,7 +108,7 @@ const picture = page => page.evaluate(() => new Promise(done => requestAnimation
   .then(data => Buffer.from(data, 'base64'));
 
 async function visit(name) {
-  const [path, shown, { growsHere = false, limit = LIMIT } = {}] = PAGES[name];
+  const [path, shown, { likeLandscape = false, limit = LIMIT } = {}] = PAGES[name];
   const cache = await mkdtemp(join(tmpdir(), 'first-visit-'));
   const browser = await chromium.launch({
     headless: true, channel: 'chromium',
@@ -145,7 +151,7 @@ async function visit(name) {
       return { asked, longest: Math.round(Math.max(longest, since === null ? 0 : performance.now() - since)) };
     });
     if (process.env.STILLS_DIR && still) await writeFile(join(process.env.STILLS_DIR, `${name}.jpg`), still);
-    return { name, growsHere, limit, ready, says, still: still?.length ?? 0, seconds, ...gpu, ...waits, errors };
+    return { name, likeLandscape, limit, ready, says, still: still?.length ?? 0, seconds, ...gpu, ...waits, errors };
   } finally {
     await Promise.race([browser.close(), new Promise(done => setTimeout(done, 5_000))]);
     await rm(cache, { recursive: true, force: true });
@@ -153,14 +159,21 @@ async function visit(name) {
 }
 
 let failed = false;
-for (const name of (process.env.PAGES ?? Object.keys(PAGES).join(',')).split(',')) {
+let landscape;
+const names = (process.env.PAGES ?? Object.keys(PAGES).join(',')).split(',');
+// The Grove is judged by the Landscape's figure, so that is read first.
+if (names.includes('grove')) names.sort((a, b) => (b === 'landscape') - (a === 'landscape'));
+if (names.includes('grove') && names[0] !== 'landscape') names.unshift('landscape');
+for (const name of names) {
   const seen = await visit(name);
   if (seen.noAdapter) {
     console.log(`INCONCLUSIVE: no WebGPU adapter for ${name}`);
     process.exit(2);
   }
+  if (name === 'landscape') landscape = seen.task;
+  const longest = seen.likeLandscape ? besideLandscape(landscape) : LONGEST_WAIT;
   const faults = [
-    !seen.growsHere && seen.task > LONGEST_WAIT && `the page's own thread was held for ${seen.task} ms`,
+    seen.task > longest && `the page's own thread was held for ${seen.task} ms, over ${longest} ms`,
     !seen.ready && `was not there in ${seen.limit / 1000} s: a picture of ${seen.still} bytes, and the page says "${seen.says}"`,
     seen.synchronous.length > 0 && `${seen.synchronous.length} programs made synchronously (${seen.synchronous.slice(0, 4).join(', ')}, …)`,
     seen.together > 1 && `${seen.together} shader modules handed over in one task`,

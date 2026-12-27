@@ -111,7 +111,7 @@ Put this in place of the line `plant("oregon-white-oak", 7, 0, 0);`:
 const models = [12, 25, 40].map(age => {
   const family = presetById("norway-spruce");
   family.age = age; // in years
-  return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) };
+  return { family, output: engine.build(family, { surface: "limbs", foliage: true, steps: { finest: 0.07 } }) };
 });
 const forest = new ThreeForest(models);
 scene.add(forest);
@@ -220,6 +220,15 @@ engine.dispose();
 
 `ORDINARY`, `TELPERION` and `LAURELIN` come from Rust preset metadata. Parameters define the family; the seed selects a specimen. `PRESETS` contains the species a person chooses from; `ORDINARY` is the engine's neutral baseline, which `presetById("ordinary")` still resolves but no species list shows. `TWO_TREES` contains Telperion and Laurelin. The npm package ships this engine-agnostic generator (`telperion.wasm`, `telperion/presets`, `telperion/field`, `telperion/field/voxelize`, `telperion/sight`) with no runtime dependencies, and beside it one optional adapter, `telperion/three`, whose only dependency is Three.js as an optional peer. The reference WebGPU renderer and apps live in the [repository workspace](#build-and-develop). The native core uses pinned `libm` and `slotmap`; its optional `json` feature supplies the wire schema used by the Wasm binding.
 
+A tree you kept as JSON opens with `engine.open`:
+
+```ts
+const family = engine.open(JSON.parse(text)); // a family, a Studio download or a library entry
+const tree = engine.build(family, { surface: true, foliage: true });
+```
+
+Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ, because the generator goes on improving. `open` returns all of today's parameters: one that is younger than the tree gets the value that draws the tree as it was, where `build` alone would take the default tree's. A tree that cannot be opened is refused by what stopped it.
+
 For a block-based consumer, request occupancy read out to a grid, without constructing a wood surface or transferring render buffers:
 
 ```ts
@@ -298,7 +307,7 @@ import { createSight, PlacedSight, SightForest } from "telperion/sight";
 
 const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
-const output = engine.build(family, { surface: true, foliage: true, steps: true, structure: true }); // `structure` is for the sight
+const output = engine.build(family, { surface: "limbs", foliage: true, steps: true, structure: true }); // `structure` is for the sight
 engine.dispose();
 
 // The forest you draw: scene.add(forest), and forest.update(...) every frame.

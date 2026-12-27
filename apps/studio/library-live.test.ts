@@ -1,9 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PRESETS } from "telperion";
+import { loadModule } from "@telperion/render/module";
 import { data, family, local } from "../../tests/fixtures/library-env";
 import { append, merge, newer, newest, OVERLAP_MS, POLL_MS, retry, RETRY_MS, watch, type Card, type Summary } from "./library-live";
 import { admit, BUILTINS, librarySpace } from "./library-space";
 
+beforeAll(loadModule);
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
 

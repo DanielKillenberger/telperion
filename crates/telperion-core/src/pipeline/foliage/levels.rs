@@ -26,7 +26,7 @@
 //! doubling one from single digits to the whole element and its length grows
 //! with the logarithm of the element rather than with the tolerance.
 use super::Element;
-use crate::math::Vec3;
+use crate::math::{sort_by, Vec3};
 use std::collections::HashSet;
 use std::ops::Range;
 
@@ -182,7 +182,7 @@ fn anchors(positions: &[Vec3], sections: &[Range<usize>]) -> Vec<usize> {
         .max_by(|a, b| extent(&sections[*a]).total_cmp(&extent(&sections[*b])))
         .expect("at least one section");
     let mut kept = vec![0, widest, sections.len() - 1];
-    kept.sort_unstable();
+    sort_by(&mut kept, usize::cmp);
     kept.dedup();
     kept
 }
@@ -262,7 +262,7 @@ fn simplify(
             continue;
         }
         let mut key = moved;
-        key.sort_unstable();
+        sort_by(&mut key, u32::cmp);
         if seen.insert(key) {
             triangles.push(moved);
         }

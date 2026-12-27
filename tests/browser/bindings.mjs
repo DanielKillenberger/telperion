@@ -237,6 +237,7 @@ try {
       check(JSON.stringify(parameters) === JSON.stringify(entry.family), 'catalogue order independent');
     }
     check(e.preset(999) === 1, 'unknown ABI identity');
+    check(e.saved_alloc(65537) === 0 && e.saved_alloc(2 ** 20 + 1) === 1, 'a saved tree holds up to 1 MiB');
     check(e.request_alloc(65537) === 1 && e.build() === 1, 'oversized request leaves no prior request');
     check(raw(JSON.stringify({ family: { ...family, age: 0 }, outputs: { surface: true } })) === 1 && e.chunk_len(0, 0) === 0, 'native tree of no cycle refused');
     check(new TextDecoder().decode(new Uint8Array(e.memory.buffer, e.metadata_ptr(), e.metadata_len())).includes('a tree grows at least one cycle'), 'native refusal names the cycle');

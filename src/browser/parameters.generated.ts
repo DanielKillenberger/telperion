@@ -842,7 +842,7 @@ export interface Family {
       extinctionK: number;
       /** Fine-root carbon mass per unit leaf carbon mass. */
       fineRootRatio: number;
-      /** Coarse-root carbon overhead per unit stem wood carbon. */
+      /** Coarse-root carbon overhead per unit stem wood carbon. It bounds the volume of the drawn roots; at zero the tree has no wood for any root and stands without them. */
       coarseRootRatio: number;
       /** Water-storing parenchyma the cambium deposits each year, as cross-section per unit of the structural wood it lays down that year; dormant at zero. */
       storageParenchyma: number;
@@ -952,7 +952,7 @@ export interface Family {
       shootOrthotropy: number;
     };
     roots: {
-      /** Share of stem bending capacity carried by surface lateral roots; dormant at zero. */
+      /** Share of stem bending capacity the species strives to carry on surface lateral roots; dormant at zero. A tree whose `coarseRootRatio` cannot pay for it gets the share its wood affords, and its measures say how much is missing. */
       plate: number;
       /** Real-valued count of major surface lateral roots leaving the collar. */
       count: number;
@@ -1417,7 +1417,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/wood/lightHalf", label: "light half", kind: "real", optional: false, meaning: "Michaelis-Menten half-saturation light level (shade tolerance).", unit: "-", low: 0.01, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/extinctionK", label: "extinction k", kind: "real", optional: false, meaning: "Beer-Lambert canopy light extinction coefficient.", unit: "-", low: 0.05, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/fineRootRatio", label: "fine root ratio", kind: "real", optional: false, meaning: "Fine-root carbon mass per unit leaf carbon mass.", unit: "-", low: 0, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
-  { path: "/traits/wood/coarseRootRatio", label: "coarse root ratio", kind: "real", optional: false, meaning: "Coarse-root carbon overhead per unit stem wood carbon.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/coarseRootRatio", label: "coarse root ratio", kind: "real", optional: false, meaning: "Coarse-root carbon overhead per unit stem wood carbon. It bounds the volume of the drawn roots; at zero the tree has no wood for any root and stands without them.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/storageParenchyma", label: "storage parenchyma", kind: "real", optional: false, meaning: "Water-storing parenchyma the cambium deposits each year, as cross-section per unit of the structural wood it lays down that year; dormant at zero.", unit: "m2/m2", low: 0, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/storageFocus", label: "storage focus", kind: "real", optional: false, meaning: "How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/form/heightScale", label: "height scale", kind: "real", optional: false, meaning: "Hydraulic potential height scale.", unit: "m", low: 0.25, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1470,7 +1470,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/basalBudRelease", label: "basal bud release", kind: "real", optional: false, meaning: "Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalDecumbency", label: "basal decumbency", kind: "real", optional: false, meaning: "Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/shootOrthotropy", label: "shoot orthotropy", kind: "real", optional: false, meaning: "Tendency for upper lateral buds and extending shoots to turn toward the sky.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity the species strives to carry on surface lateral roots; dormant at zero. A tree whose `coarseRootRatio` cannot pay for it gets the share its wood affords, and its measures say how much is missing.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/exposure", label: "exposure", kind: "real", optional: false, meaning: "Surface root exposure along the lateral outside the collar (0 buried past collar, 1 high riding); collar buttress stays anchored 0.6a below ground per the emitter rule.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1481,5 +1481,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "52ddeabcfecbf8fd";
+export const PARAMETERS_REVISION = "64a2443aeae8a6f3";
 export const CORE_VERSION = "0.1.0";

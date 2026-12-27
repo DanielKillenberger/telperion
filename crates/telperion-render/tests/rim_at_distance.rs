@@ -75,7 +75,7 @@ fn a_leaf_under_a_pixel_takes_the_band_s_area_share_not_the_band() {
     for width in [0.1, 0.5] {
         let mut family = beech();
         family.material.margin_width = width;
-        let tree = mesh::build(&family).unwrap();
+        let tree = mesh::drawn(&family).unwrap();
         // Near: one leaf, a couple of hundred pixels long, at its finest level.
         renderer.set_view(View::Leaf);
         renderer.submit_at(&tree, FINEST).unwrap();

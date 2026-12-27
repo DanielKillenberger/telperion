@@ -146,7 +146,7 @@ fn above(renderer: &Renderer) -> Camera {
 #[test]
 fn a_neutral_floor_renders_neutral_in_full_daylight() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
     let camera = above(&renderer);

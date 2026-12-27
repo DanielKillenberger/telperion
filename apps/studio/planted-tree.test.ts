@@ -19,6 +19,8 @@ const map = new Uint8Array([1, 2, 3, 255]);
 const favoriteTree = "silver-birch";
 const familyJson = presetToParams(presetById(favoriteTree)).family;
 familyJson.surface.flareRadius = 4.2;
+familyJson.age = 34;
+familyJson.skeleton.seed = 42;
 const record = { id, favoriteTree, familyJson, carving, recipientName: "Jules", seed: 42, age: 34, faceUrl };
 
 it("opens just the planted family, keeps its edits relative to the gift and leaves it out of the picker", async () => {
@@ -29,7 +31,7 @@ it("opens just the planted family, keeps its edits relative to the gift and leav
   const { params, gift } = await plantedTree(id, signal);
   expect(request).toHaveBeenCalledExactlyOnceWith("/api/gifts/planted/" + id, { signal });
   expect(decodeMap).toHaveBeenCalledExactlyOnceWith(faceUrl);
-  expect(toFamily(params)).toEqual({ ...familyJson, age: 34, skeleton: { ...familyJson.skeleton, seed: 42 } });
+  expect(toFamily(params)).toEqual(familyJson);
   expect(params.library).toBeUndefined();
   expect(gift).toEqual({ id, map, carving, name: "Jules’s tree" });
   const state = routeFromStudioState({
@@ -44,6 +46,14 @@ it("opens just the planted family, keeps its edits relative to the gift and leav
   expect(picker.match(/class="portrait"/g)).toHaveLength(PRESETS.length);
   expect(picker).not.toContain(id);
   expect(picker).not.toContain("Jules");
+});
+
+it("refuses a gift whose seed or age is not its family's", async () => {
+  vi.mocked(decodeMap).mockResolvedValue(map);
+  for (const [wrong, why] of [[{ seed: 43 }, '"seed" is 43'], [{ age: 35 }, '"age" is 35']] as const) {
+    vi.stubGlobal("fetch", async () => Response.json({ ...record, ...wrong }));
+    await expect(plantedTree(id, new AbortController().signal)).rejects.toThrow(why);
+  }
 });
 
 it("never falls back to a library lookup or requests a face on a missing or unplanted gift", async () => {

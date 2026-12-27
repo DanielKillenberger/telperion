@@ -80,7 +80,8 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
 
 /// A specimen's metrics by name: a stated number under its key, a
 /// distribution as its `.min`, `.median` and `.max`, what is told beside a
-/// number (the stems beside the diameter) under both names, and each band of the crown's profile.
+/// number (the stems beside the diameter, what a
+/// root plate is short by) under both names, and each band of the crown's profile.
 pub fn flat(metrics: &Value) -> Flat {
     let mut out = Flat::new();
     for (key, entry) in metrics.as_object().into_iter().flatten() {
@@ -99,7 +100,9 @@ pub fn flat(metrics: &Value) -> Flat {
         if let Some(value) = entry["value"].as_f64() {
             out.insert(key.clone(), Some(value));
         }
-        for part in ["min", "median", "max", "stems", "foot", "from", "lean_deg"] {
+        for part in [
+            "min", "median", "max", "stems", "foot", "from", "lean_deg", "short_by",
+        ] {
             if let Some(value) = entry[part].as_f64() {
                 out.insert(format!("{key}.{part}"), Some(value));
             }

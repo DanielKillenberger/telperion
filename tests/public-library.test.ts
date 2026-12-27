@@ -45,6 +45,11 @@ it("seeds all compiled families twice without duplicates", async () => {
   expect((await call("admin/trees/oregon-white-oak", { method: "DELETE", headers: { Authorization: "Bearer test-admin" } })).status).toBe(404);
 });
 
+it("refuses a submission's retired fluting rows by their replacements", () => {
+  for (const [row, replacement] of [["lobes", "cambialFluting"], ["lobeDepth", "cambialFluting"], ["twistRate", "spiralGrain"]])
+    expect(() => validateFamily({ ...family, surface: { ...family.surface, [row]: 1 } })).toThrow(replacement);
+});
+
 it("publishes instantly, pages cards, serves one immutable thumbnail and moderates", async () => {
   const { post, call, objects } = local();
   const response = await post();
