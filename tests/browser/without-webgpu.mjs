@@ -74,6 +74,16 @@ try {
       await page.getByText('This browser cannot grow this tree').waitFor();
       await page.waitForTimeout(500);
       assert.equal(await page.locator('.find-picture').count(), 0);
+
+      // One kept at another age has the picture it was kept with.
+      await page.evaluate(async () => {
+        const { key, recipe } = (await (await fetch('/finds/finds.json')).json()).finds[6];
+        localStorage.setItem('telperion.finds.v1', JSON.stringify([{ key, recipe, seed: 7, age: 12, picture: '/finds/o09.webp', at: 1 }]));
+      });
+      await page.goto(site);
+      await page.getByRole('button', { name: 'Kept 1' }).click();
+      await page.getByRole('button', { name: 'Open kept tree 1' }).click();
+      await page.locator('.find-picture[src="/finds/o09.webp"]').waitFor();
       await quiet(page);
       assert.deepEqual(errors, []);
       await page.close();

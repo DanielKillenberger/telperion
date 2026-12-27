@@ -105,10 +105,10 @@ describe("a walk's address", () => {
     const find: Find = { key: keyOf(11), params: from };
     expect(standing(find, from)).toBe(find);
     expect(standing(find, { ...from, seed: 5 }).key).toMatch(/~s5$/);
-    // Claimed where it stands, the next step comes from the claimed tree.
+    // Claimed where it stands, a walk from it begins at its card.
     const library = { id: "0123456789", name: "Lantern", author: "Mira", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} }, found: 1 };
     const claimed = standing(find, { ...from, library });
-    expect(claimed.key).toBe(find.key);
+    expect(claimed.key).toBe("t_0123456789");
     const next = near(claimed.params, [], 2);
     expect([next.library, next.from]).toEqual([undefined, library]);
     const beech = presetToParams(PRESETS.find(tree => tree.id === "european-beech")!);
