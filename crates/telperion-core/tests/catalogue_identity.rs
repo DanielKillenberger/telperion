@@ -116,7 +116,7 @@ fn every_preset_is_the_family_it_was() {
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
-        17_952_784_806_475_831_569,
+        1_072_504_445_117_659_927,
         digest(&text),
     )]);
 }
@@ -225,7 +225,7 @@ fn every_walk_is_the_walk_it_was() {
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
-        12_976_685_725_574_945_833,
+        3_394_958_655_947_359_494,
         digest(&text),
     )]);
 }
@@ -298,7 +298,7 @@ fn every_override_reads_and_writes_as_it_did() {
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
         // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
-        11_139_072_798_084_764_483,
+        7_646_554_248_941_158_531,
         digest(&text),
     )]);
 }
@@ -402,7 +402,7 @@ fn every_refusal_is_the_refusal_it_was() {
         // and the florets a cluster have no highest count.
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
-        11_375_999_044_080_767_258,
+        4_561_963_565_135_385_481,
         digest(&text),
     )]);
 }

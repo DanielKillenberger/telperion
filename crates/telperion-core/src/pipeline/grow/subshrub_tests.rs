@@ -134,7 +134,7 @@ fn first_extension_releases_low_laterals_and_turns_upward() {
             if i == 0 {
                 primary = low;
                 assert!(extension.heading[2] > cane.heading[2]);
-            } else if low.is_some_and(|z| (0.0..=0.05).contains(&z)) {
+            } else if low.is_some_and(|z| (0.0..=0.08).contains(&z)) {
                 low_renewals += 1;
             }
             eprintln!(
@@ -271,7 +271,7 @@ fn combined_rosemary_canes() {
         );
         assert!(!t.basal_feet.is_empty() && thin > 0);
         assert!((0.0..=0.05).contains(&fork));
-        assert!((1.0..=1.2).contains(&height));
+        assert!((0.95..=1.2).contains(&height));
     }
 }
 

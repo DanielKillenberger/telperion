@@ -154,6 +154,7 @@ pub fn try_sag_tree_at_load(
 
 struct Creep<'a> {
     light: &'a LightField,
+    year: u32,
     fraction: f64,
     strain: &'a mut [[f32; 3]],
 }
@@ -167,6 +168,7 @@ struct Creep<'a> {
 pub fn apply_annual_creep(
     arena: &mut Arena,
     light: &LightField,
+    year: u32,
     traits: &Traits,
     creep: f64,
     strain: &mut Vec<[f32; 3]>,
@@ -185,6 +187,7 @@ pub fn apply_annual_creep(
     strain.resize(n, [0.; 3]);
     let annual = Creep {
         light,
+        year,
         fraction: creep,
         strain,
     };
@@ -474,7 +477,8 @@ fn sag_into(
                 // Lateral posture responds to inclination independently of
                 // how buds are arranged around the parent.
                 let reach = fast_hypot(mid_p[0], mid_p[1]);
-                let goal_raw = traits.bough_pitch_at(s.pa, reach).sin_fixed();
+                let limb = traits.on_limb_of(segs, i, creep.year);
+                let goal_raw = limb.bough_pitch_at(s.pa, reach).sin_fixed();
                 let goal = if traits.crown_arrest > 0.0 && goal_raw > 0.0 {
                     goal_raw * (1.0 - traits.crown_ceiling_at(mid_p[2]))
                 } else {

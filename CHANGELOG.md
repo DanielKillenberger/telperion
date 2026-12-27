@@ -4,6 +4,16 @@
 
 The npm package.
 
+### Young trees stand up, and every tree starts as a seedling
+
+You change no code and no saved family, but **every tree grows differently**, a saved one too: the same seed gives a slightly different tree. The date palm alone barely changes.
+
+- **A tree starts as a real seedling.** Every tree began as a bare stem half a metre long with food for years. Now it starts 6 to 10 cm tall, and its own leaves pay for the rest. First limbs therefore start nearer the ground, on grown trees too. A small shrub is about half a year behind for its first years and level by its eighth.
+- **Young Norway spruces no longer lie on the ground.** At 12 years 12 % of a spruce's twigs lay flat round the foot, now 0.5 %. Its limbs rise while they are young and hang when they are old, and its leader stays ahead of them. Mean of ten seeds: 4.4 m high at 12 years (was 4.6) and 15.8 m at 40 (was 16.5), as wide as before to within 5 % at 40.
+- **`/traits/form/limbSettleYears` is new.** It is the years a limb takes to turn from the angle it left the trunk at to the way old limbs of its species hang. Zero, the default, is as before. Photographs support it; no measured figures were found.
+- **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value and may get one; raise `/traits/form/apicalControl` if so.
+- **What it costs.** All steps to 20 cm together, mean of ten seeds: a spruce has 13 % fewer triangles at 12 years, 14 % more at 30 and 17 % more at 40, and takes 38 % longer to grow at 40. A birch of 40 has 19 % more, one of ten 62 % more, since it now has branches down to the ground. The other presets lie between 9 % fewer and 15 % more.
+
 ### No two trunks carry the same bark marks
 
 Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.
@@ -19,7 +29,6 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
 - **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB.
-- **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
 
 ### Fixed
 

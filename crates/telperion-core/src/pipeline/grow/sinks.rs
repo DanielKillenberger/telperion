@@ -379,8 +379,8 @@ pub fn build_sink_candidates(
                 let diam_wood = 2.0 * (wood_sec / std::f64::consts::PI).sqrt();
                 let bark_gate = (-diam_wood / (1.5 * mc.d_bark_m)).exp_fixed();
                 // The initial flush retains its bud complement as internodes shorten.
-                let flush_units = if i == 0 && traits.basal_bud_release > 0. {
-                    s.length / (traits.shoot_max_m * traits.establishment(1.))
+                let flush_units = if i == 0 {
+                    s.length / traits.first_shoot_m(mc)
                 } else {
                     s.length / traits.shoot_max_m
                 };

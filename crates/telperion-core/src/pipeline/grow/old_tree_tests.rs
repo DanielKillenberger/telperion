@@ -130,16 +130,14 @@ fn palm_stands() {
 #[test]
 fn broadleaf_and_synthetic_crowns() {
     // Height and highest leafy primary at seed 42 age 80.
-    // SilverBirch and Laurelin re-measured after `across-seed-botanical-diversity`
-    // decoupled seed 42 from its old 1D drive = -0.849 outlier (N=16 means stay calibrated).
+    // Measured since seedlings begin at the length their leaves dress.
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 29.808, 28.105),
-        (Preset::OregonWhiteOak, 13.347, 11.928),
-        (Preset::EuropeanBeech, 14.461, 10.099),
-        (Preset::Ordinary, 17.54, 14.37),
-        // Re-measured at the same seed and age for the redesigned habits.
-        (Preset::Telperion, 10.314, 4.803),
-        (Preset::Laurelin, 11.056, 9.582),
+        (Preset::SilverBirch, 30.803, 29.927),
+        (Preset::OregonWhiteOak, 14.074, 12.625),
+        (Preset::EuropeanBeech, 14.979, 10.644),
+        (Preset::Ordinary, 18.058, 15.608),
+        (Preset::Telperion, 10.499, 3.832),
+        (Preset::Laurelin, 8.726, 4.848),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);
@@ -281,15 +279,24 @@ fn sustained_loading_settles_and_unloading_relaxes() {
     let s = &mut a.segs[0];
     s.order = 1;
     s.base = [0., 0., 5.];
-    s.tip = [s.length as f32, 0., 5.];
+    s.length = 0.5;
+    s.tip = [0.5, 0., 5.];
     s.heading = [1., 0., 0.];
     s.side = [0., 1., 0.];
     let mut strain = Vec::new();
     let mut scratch = SagScratch::default();
     let mut run = |tr: &_, years| {
         for _ in 0..years {
-            apply_annual_creep(&mut a, g.last_light(), tr, 0.12, &mut strain, &mut scratch)
-                .unwrap();
+            apply_annual_creep(
+                &mut a,
+                g.last_light(),
+                42,
+                tr,
+                0.12,
+                &mut strain,
+                &mut scratch,
+            )
+            .unwrap();
         }
         a.segs[0].heading[2]
     };

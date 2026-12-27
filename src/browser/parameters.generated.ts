@@ -950,6 +950,8 @@ export interface Family {
       basalDecumbency: number;
       /** Tendency for upper lateral buds and extending shoots to turn toward the sky. */
       shootOrthotropy: number;
+      /** Years in which a limb turns two thirds of the way from the angle it left the trunk at to the species' own pitch and droop. Raise it where young limbs rise and old ones hang. Dormant at zero. */
+      limbSettleYears: number;
     };
     roots: {
       /** Share of stem bending capacity carried by surface lateral roots; dormant at zero. */
@@ -1470,6 +1472,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/basalBudRelease", label: "basal bud release", kind: "real", optional: false, meaning: "Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalDecumbency", label: "basal decumbency", kind: "real", optional: false, meaning: "Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/shootOrthotropy", label: "shoot orthotropy", kind: "real", optional: false, meaning: "Tendency for upper lateral buds and extending shoots to turn toward the sky.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/limbSettleYears", label: "limb settle years", kind: "real", optional: false, meaning: "Years in which a limb turns two thirds of the way from the angle it left the trunk at to the species' own pitch and droop. Raise it where young limbs rise and old ones hang. Dormant at zero.", unit: "yr", low: 0, high: 60, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity carried by surface lateral roots; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1481,5 +1484,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "52ddeabcfecbf8fd";
+export const PARAMETERS_REVISION = "817caa500082e380";
 export const CORE_VERSION = "0.1.0";

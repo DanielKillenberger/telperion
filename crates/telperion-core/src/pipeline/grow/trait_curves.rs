@@ -1,7 +1,9 @@
 //! Continuous PA- and radius-dependent architectural curve evaluators on `Traits` (`fn-381`).
 //! Every parameter acts by degree and is dormant at `0.0`; zero species branches.
 
+use super::arena::{Arena, Segment};
 use super::traits::{ModelConstants, Traits};
+use crate::math::Transcendental;
 
 #[inline]
 pub(super) fn smoothstep(edge0: f64, edge1: f64, x: f64) -> f64 {
@@ -51,7 +53,34 @@ impl Traits {
     #[inline]
     pub fn lateral_pitch_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
-        self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p
+        let settled =
+            self.lateral_angle_target + (self.lateral_pitch_hi - self.lateral_angle_target) * p;
+        let launch = std::f64::consts::FRAC_PI_2 - self.insertion_rad;
+        settled + self.limb_youth * (launch - settled)
+    }
+
+    /// These traits on a limb that left the trunk `years` ago. It starts at
+    /// the angle it left at, with no droop, and turns to the species' own
+    /// pitch and droop as it ages. That old limbs hang where young ones rise
+    /// is read off photographs of spruces; no measured rate was found.
+    pub(super) fn on_limb(&self, years: f64) -> Traits {
+        let limb_youth = if self.limb_settle_years > 0.0 {
+            (-years / self.limb_settle_years).exp_fixed()
+        } else {
+            0.0
+        };
+        Traits {
+            limb_youth,
+            ..*self
+        }
+    }
+
+    /// `on_limb` for the limb that segment `i` stands on in `year`.
+    pub(super) fn on_limb_of(&self, segs: &[Segment], i: usize, year: u32) -> Traits {
+        if self.limb_settle_years <= 0.0 {
+            return *self;
+        }
+        self.on_limb(f64::from(year) - f64::from(Arena::limb_birth(segs, i)))
     }
 
     /// Bough elevation target including radial tip upturn (`bough_upturn * r_h / (r_h + upturn_half_m)`).
@@ -84,7 +113,8 @@ impl Traits {
     #[inline]
     pub fn twig_droop_at(&self, pa: f64) -> f64 {
         let p = pa.clamp(0.0, 1.0);
-        (self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p).max(0.0)
+        let droop = self.twig_droop_lo + (self.twig_droop_hi - self.twig_droop_lo) * p;
+        (droop * (1.0 - self.limb_youth)).max(0.0)
     }
 
     /// Effective lateral planarity `P_eff in [0, 1]`: `0.0` on orthotropic trunk leaders

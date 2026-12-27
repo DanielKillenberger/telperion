@@ -1,6 +1,6 @@
 # Why a young spruce lies on the ground, and what stands it up (R1 to R3)
 
-27 Dec 2026, measured on `2fcdedcdb`. The instrument and the trial are in `trial.patch`; nothing is built in. Heights are those at the start of the year. "Share" is each group's part of the year's growth by its own cost estimate.
+27 Dec 2026, measured on `2fcdedcdb`. The instrument and the trial are on the branch `a-young-tree-grows-on-after-its-first-year-trial`; RESULT.md says what was built since. Heights are those at the start of the year. "Share" is each group's part of the year's growth by its own cost estimate.
 
 ## R1: the spruce, year by year, seed 1
 

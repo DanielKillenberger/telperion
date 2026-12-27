@@ -66,6 +66,7 @@ fn aerial_bearers_and_volume_follow_the_grown_tree() {
     };
     let mut family = Preset::OregonWhiteOak.parameters();
     family.age = 28.;
+    family.traits.form.apical_control = 0.4;
     family.traits.roots.adventitious_rooting = 1.;
     family.traits.roots.aerial_persistence = 1.;
     family.traits.roots.root_gravitropism = 1.;

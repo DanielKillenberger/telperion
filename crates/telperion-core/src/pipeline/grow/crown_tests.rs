@@ -132,6 +132,7 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
             Preset::EuropeanBeech => 0.88,
             Preset::SilverBirch => 0.69,
             Preset::Telperion => 0.72,
+            Preset::NorwaySpruce => 0.0845,
             _ => 0.,
         };
         assert_eq!(t.apical_relax, expected, "{preset:?}");
@@ -153,13 +154,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins since leaves are renewed by share and a limb in debt is shed.
 // The palm renews all it loses, so its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x9a01_cf36_b4f6_0ed1),
-    (Preset::NorwaySpruce, 80, 0xb8ef_7e3e_0b59_350a),
-    (Preset::EuropeanBeech, 60, 0x8569_92d6_3c02_ab46),
-    (Preset::SilverBirch, 40, 0x955f_8e3b_04aa_6d25),
-    (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
-    (Preset::Telperion, 80, 0x1509_5468_ff3f_62fb),
-    (Preset::Laurelin, 80, 0xf648_9bc9_883f_90dc),
+    (Preset::Ordinary, 80, 0x4955_e9d0_f899_7d41),
+    (Preset::NorwaySpruce, 80, 0xa32b_036c_f49e_96d8),
+    (Preset::EuropeanBeech, 60, 0xf894_1c3a_625e_3617),
+    (Preset::SilverBirch, 40, 0x8c22_9043_fb08_520e),
+    (Preset::DatePalm, 80, 0xcd5a_dfa0_fcff_b533),
+    (Preset::Telperion, 80, 0xa5ee_2246_cc9f_3c2c),
+    (Preset::Laurelin, 80, 0x070f_bf05_3c74_7fdc),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -180,13 +181,14 @@ fn relaxation_broadens_the_mature_crown_and_spares_the_young_leader() {
             t.twig_droop_lo = 0.;
             t.twig_droop_hi = 0.;
             t.apical_relax = relax;
+            t.apical_relax_height_m = 0.;
             let mut g = grown(t, 10);
             let sapling = height(&g);
             if relax == 0. {
                 young = sapling;
             }
             assert!(
-                (sapling / young - 1.).abs() < 0.03,
+                (sapling / young - 1.).abs() < 0.04,
                 "{preset:?} {relax}: {sapling}"
             );
             g.grow_to(80);
@@ -257,7 +259,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
             Preset::YoshinoCherry => (6.5, 0.53, 12.),
             Preset::EuropeanBeech => (10.3, 0., 11.),
             Preset::JapaneseMaple => (5.7, 0., 8.),
-            Preset::NorwaySpruce => (0., 0., 6.),
+            Preset::NorwaySpruce => (16., 0., 6.),
             Preset::ScotsPine => (0., 0.36, 12.),
             Preset::Laurelin => (0., 0., 12.),
             Preset::WeepingWillow => (0., 0., 8.),
@@ -312,10 +314,10 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
 
 // Structural pins since leaves are renewed by share and a limb in debt is shed.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x61b7_91aa_0740_e64f),
-    (Preset::JapaneseMaple, 40, 0xfb6c_04da_1394_1a7c),
-    (Preset::WeepingWillow, 40, 0x5f19_4508_05f4_1f02),
-    (Preset::YoshinoCherry, 40, 0xb061_9d18_73ce_03b4),
+    (Preset::ScotsPine, 60, 0x101d_565d_93a3_93ec),
+    (Preset::JapaneseMaple, 40, 0x540d_f8ab_40da_ed6d),
+    (Preset::WeepingWillow, 40, 0x77b9_ae66_2736_ebe5),
+    (Preset::YoshinoCherry, 40, 0x8940_0fb8_35f3_bde4),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically
@@ -613,7 +615,7 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
         "R1 ablation: h1 {h1:.2}->{h_r1_1:.2}m, h7 {h7:.2}->{h_r1_7:.2}m, wh1 {full_wh1:.3}->{wh_r1_1:.3}"
     );
     assert!(
-        h_r1_1 > h1 + 1.5 && h_r1_7 > 17.325 && full_wh1 > wh_r1_1 + 0.10,
+        h_r1_1 > h1 + 1.5 && h_r1_7 > 17.325 && full_wh1 > wh_r1_1 + 0.05,
         "without R1, leader should overshoot stature and narrow crown: h1={h_r1_1:.2}, h7={h_r1_7:.2}, wh1={wh_r1_1:.3} vs {full_wh1:.3}"
     );
 

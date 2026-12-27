@@ -142,9 +142,20 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 76.0
 /traits/form/shootMaxM = 1.3
-/traits/form/apicalControl = 0.7
+# The leader holds its limbs back more while the tree is young, and has eased
+# to the grown tree's 0.70 at 16 m. By eye against photographs: without it the
+# first limbs outgrow the leader from the fourth year.
+/traits/form/apicalControl = 0.76
+/traits/form/apicalRelax = 0.0845
+/traits/form/apicalRelaxHeightM = 16.0
+# Young limbs rise and old ones hang. Only photographs support it: a planted
+# spruce of about five years, a garden tree and old trees. Years by eye.
+/traits/form/limbSettleYears = 7.0
 /traits/form/basalBudRelease = 0.8
-/traits/form/branchReadiness = 13.0
+# Side shoots on the limbs close the young crown. Counts on fifteen felled
+# young spruces give the second order twice the first's shoots, against two
+# thirds here at 13 (Fabrika and others 2019, doi 10.15376/biores.14.1.908-921).
+/traits/form/branchReadiness = 18.0
 /traits/form/paStepBranch = 0.135
 /traits/form/paAgingRate = 0.003
 /traits/form/insertionRad = 0.74

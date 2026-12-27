@@ -235,10 +235,11 @@ pub fn plan_proposals_with_reiter(
             }
             SinkKind::Apex => {
                 let (heading, side) = departure(s, segs[0].key, cand, cand_reit, year, traits);
+                let limb = traits.on_limb_of(segs, cand.seg_idx, year);
                 CandPlan::Apex {
                     heading,
                     side,
-                    pull: apex_pull(s, segs[0].key, cand.grad_light, cand_reit, year, traits, mc),
+                    pull: apex_pull(s, segs[0].key, cand.grad_light, cand_reit, year, &limb, mc),
                 }
             }
         }

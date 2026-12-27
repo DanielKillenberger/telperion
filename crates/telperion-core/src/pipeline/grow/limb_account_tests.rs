@@ -115,10 +115,14 @@ fn a_sound_limb_is_not_lost_with_a_poor_one_it_carries() {
     let mut t = Beech::grown();
     let base = t.best_limb();
     let limb = t.limb(base);
-    let borne = |i: &&usize| t.arena.segs[**i].parent as usize == base;
+    // A side shoot anywhere on the limb, not the limb's own next year.
+    let borne = |i: &&usize| {
+        let s = &t.arena.segs[**i];
+        s.order > t.arena.segs[s.parent as usize].order
+    };
     let poor = *limb[1..]
         .iter()
-        .filter(borne)
+        .filter(|i| borne(i) && t.summer.a_above_summer[**i] > 0.)
         .min_by(|&&a, &&b| t.summer.a_above_summer[a].total_cmp(&t.summer.a_above_summer[b]))
         .unwrap();
     for i in t.limb(poor) {

@@ -1177,6 +1177,7 @@ pub(super) fn append_carried_twigs(
             continue;
         }
         let s = &segs[i];
+        let traits = &traits.on_limb_of(segs, i, age);
         let sd = pose.sides[i];
         let h_base = pose.headings[i];
         let span = spans[i].unwrap_or_else(|| {

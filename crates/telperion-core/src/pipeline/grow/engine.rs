@@ -240,8 +240,7 @@ impl GrowthSession {
         let (sp, cp) = phi_tilt.sin_cos_fixed();
         let init_heading: V3 = [st * cp, st * sp, ct];
         let init_side = parallel_transport([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], init_heading);
-        // Shorter internodes keep the same initial complement of collar buds.
-        let initial = traits.shoot_max_m * traits.establishment(1.);
+        let initial = traits.first_shoot_m(&mc);
         let init_tip = [
             (init_heading[0] * initial) as f32,
             (init_heading[1] * initial) as f32,
@@ -278,6 +277,7 @@ impl GrowthSession {
                 sapwood: 0.0,
                 pa: 0.0,
                 peak_distal_leaf: 0.0,
+                // A short first shoot keeps a full year's collar buds.
                 dormant_buds: traits.bud_stock_per_m * traits.shoot_max_m,
                 cohort_start: 0,
                 cohort_len: init_list.len() as u16,
@@ -497,6 +497,7 @@ impl GrowthSession {
             apply_annual_creep(
                 &mut self.arena,
                 &self.last_light,
+                self.age,
                 &self.traits,
                 ANNUAL_CREEP_FRAC,
                 &mut self.strain,
@@ -768,6 +769,7 @@ impl GrowthSession {
         apply_annual_creep(
             &mut self.arena,
             &self.last_light,
+            self.age,
             traits,
             ANNUAL_CREEP_FRAC,
             &mut self.strain,
