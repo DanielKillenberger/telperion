@@ -65,7 +65,8 @@ const WINTER = [{ presetId: 'oregon-white-oak', age: 12, bare: true, seed: 1 }];
 const trees = grown ? GROWN : api === 'winter' ? WINTER : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
   // dark: 83 % on b991dd371 and 94 % now. A younger tree does not show it.
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, suns: [-1] },
+  // Each picture of the whole tree is half a minute of a runner: two sides.
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 2, suns: [-1] },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
   { presetId: 'silver-birch', age: 8, near: true, api: 'nodes' },
 ]));

@@ -205,7 +205,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, suns = [1, -1], 
       own[of] ??= await light(whole, fine);
       row.light.push(await light(parts) / own[of]);
       // Said beside the figures alone, and each picture of a whole tree is seconds in software.
-      if (!far && !chance) row.full.push(await light(whole) / own[of]);
+      if (!far && !chance && !near) row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }
