@@ -156,7 +156,7 @@ export function newTree(n: number): GrowerParams {
   shape(draw);
   wood(draw);
   foot(draw);
-  dress(drawing(rows, sequence(n ^ 0x2545f491)));
+  dress(drawing(rows, sequence(n ^ 0x2545f491)), drawing(rows, sequence(n ^ 0x1b873593)));
   const family = written(ground, rows, own);
   return { family, seed, preset: structuredClone(family) };
 }

@@ -1,24 +1,14 @@
 /* What a new tree wears over its shape (`causes.ts`): bark, leaves and flowers
  * of its own. A leaf goes with the life it has in the wood's rows, and leaves
  * stand in pairs where branches do. Only the bark's fine grain is taken from
- * known trees, several at once, since its rows mean little apart. */
+ * known trees, several at once, since its rows mean little apart. Colours come
+ * from what stains a plant (`pigments.ts`). */
 
 import { PARAMETERS } from "telperion/internal/parameters";
 import { admit } from "@telperion/render/rows";
 import type { Draw } from "./causes";
+import { barkColours, leafColours, petalColours } from "./pigments";
 import { KIN, PART_OF } from "./space";
-
-/** Red, green and blue of a hue in degrees, a saturation and a value. */
-function hsv(hue: number, saturation: number, value: number): number[] {
-  const sixth = (hue % 360 + 360) % 360 / 60;
-  return [5, 3, 1].map(k => {
-    const n = (k + sixth) % 6;
-    return value * (1 - saturation * Math.max(0, Math.min(1, Math.min(n, 4 - n))));
-  });
-}
-function colour({ put }: Draw, name: string, channels: number[]) {
-  ["Red", "Green", "Blue"].forEach((channel, i) => put(`/material/${name}${channel}`, channels[i]));
-}
 
 /** Four of the known trees by random shares. */
 function shares(next: () => number): number[] {
@@ -42,28 +32,31 @@ function beyond(i: number, mix: readonly number[], reach: number): number {
   return admit(row, ratio ? Math.exp(out) : out) ?? mixed;
 }
 
-function bark(draw: Draw) {
+function bark(draw: Draw, dyes: Draw) {
   const { rows, next, put, lin, log, asleep } = draw;
   const mix = shares(next), reach = 1 + 0.6 * next();
   PART_OF.forEach((part, i) => { if (part === "bark") rows[i] = beyond(i, mix, reach); });
-  const hue = next() < 0.85 ? lin(8, 46) : lin(0, 360), pale = log(0.025, 0.8), rich = next() * 0.75 * (1 - 0.5 * pale);
-  colour(draw, "bark", hsv(hue, rich, pale));
-  colour(draw, "shoot", hsv(lin(0, 110), lin(0.2, 0.8), log(0.04, 0.3)));
   put("/surface/spiralGrain", asleep(0.6, () => lin(-0.6, 0.6)));
   put("/surface/cambialFluting", asleep(0.65, () => lin(0.1, 0.9)));
   put("/surface/flareRadius", lin(1.2, 3));
   put("/surface/flareFalloff", log(0.012, 0.06));
-  put("/material/exfoliation", asleep(0.75, () => lin(0.2, 1)));
+  const peel = asleep(0.7, () => lin(0.2, 1));
+  put("/material/exfoliation", peel);
+  barkColours(dyes, peel);
 }
 
-function leaf(draw: Draw) {
+/** Whether its leaves are turning, too. */
+function leaf(draw: Draw, dyes: Draw): boolean {
   const { next, at, put, lin, log, asleep } = draw;
   // From a needle to a broad blade, whole, lobed, toothed, or cut into leaflets.
   const years = at("/traits/wood/leafYears"), needle = next() < 0.12 + 0.12 * Math.min(4, years - 1);
-  const long = needle ? log(0.015, 0.17) : log(0.035, 0.3), broad = needle ? log(0.02, 0.08) : log(0.14, 1.15);
+  // A needle is a millimetre or a few across, however long.
+  const long = needle ? log(0.015, 0.17) : log(0.045, 0.3), broad = needle ? log(0.0013, 0.004) / long : log(0.2, 1.15);
   const cut = !needle && next() < 0.35, fan = cut && next() < 0.35;
   const leaflets = !cut ? 1 : fan ? 3 + 2 * Math.floor(next() * 4) : 3 + 2 * Math.floor(next() * 10);
-  const one = long * leaflets ** -0.35, wide = one * (cut ? Math.min(broad, 0.6) : broad);
+  // A leaf in leaflets is a large one: each leaflet is near a whole leaf's size.
+  const one = cut ? log(0.05, 0.17) * (7 / leaflets) ** 0.3 : long, wide = one * (cut ? lin(0.3, 0.65) : broad);
+  put("/canopy/size", needle ? log(1.2, 2.2) : 1);
   put("/element/length", one);
   put("/element/width", wide);
   put("/element/connectorLength", long * log(0.03, 0.5));
@@ -84,7 +77,7 @@ function leaf(draw: Draw) {
   put("/element/axialSegments", Math.max(5, 2 * lobes + 2, teeth ? 10 : 0));
   put("/element/crossSegments", needle ? 4 : 2);
   put("/canopy/leafletCount", leaflets);
-  put("/canopy/rachisLength", cut ? (fan ? long * log(0.4, 1.1) : leaflets * wide * log(0.55, 1.1)) : 0);
+  put("/canopy/rachisLength", cut ? (fan ? one * log(0.4, 1.3) : leaflets * wide * log(0.55, 1.1)) : 0);
   put("/canopy/leafletFanSpread", fan ? 1 : 0);
   put("/canopy/leafletPitch", lin(35, 80));
   put("/canopy/terminalLeaflet", cut ? 1 : 0);
@@ -100,23 +93,20 @@ function leaf(draw: Draw) {
   put("/canopy/surfaceContact", needle ? 1 : 0);
   put("/canopy/leafSplay", 0);
   // Kept for years it is thick, dark and glossy; a year's leaf is thin and lets light through.
-  const tough = Math.min(1, Math.log(years) / 2), usual = next() < 0.72;
-  const hue = usual ? lin(68, 145) : lin(0, 360), rich = usual ? lin(0.55, 0.92) : lin(0.3, 0.85);
-  const light = log(0.09, 0.26) * (1 - 0.55 * tough);
-  colour(draw, "leafFront", hsv(hue, rich, light));
-  colour(draw, "leafBack", hsv(hue, rich * lin(0.4, 0.95), light * lin(1.1, 2)));
-  colour(draw, "transmission", hsv(hue - 8, Math.min(0.95, rich * 1.1), Math.min(0.7, light * 3)));
+  const tough = Math.min(1, Math.log(years) / 2);
   put("/material/transmissionStrength", 0.6 * (1 - tough));
   put("/material/thickness", 0.5 + 2.2 * tough);
   put("/material/cuticleGloss", 0.05 + 0.4 * next() * (0.4 + tough));
-  put("/material/leafBackPubescence", asleep(0.7, next));
+  const down = asleep(0.7, next);
+  put("/material/leafBackPubescence", down);
+  return leafColours(dyes, years, down);
 }
 
-function flower(draw: Draw) {
+function flower(draw: Draw, dyes: Draw, turning: boolean) {
   const { next, put, lin, log, asleep } = draw;
-  // Any colour, any number of petals, alone or many on one stalk.
-  const blooms = next() < 0.35;
-  put("/bloom/flowering", blooms ? lin(0.3, 1) : 0);
+  // Any number of petals, alone or many on one stalk, and seldom in autumn.
+  const blooms = next() < (turning ? 0.05 : 0.45);
+  put("/bloom/flowering", blooms ? lin(0.4, 1) : 0);
   put("/bloom/lateralFlowering", blooms ? asleep(0.6, () => lin(0.05, 0.3)) : 0);
   put("/bloom/displayPhase", 0.5);
   put("/bloom/opens", lin(0.38, 0.46));
@@ -126,21 +116,18 @@ function flower(draw: Draw) {
   put("/bloom/florets", many);
   put("/bloom/rachis", many > 3 ? asleep(0.4, () => log(0.02, 0.16)) : 0);
   put("/bloom/petals", 4 + Math.floor(next() * 5));
-  const petal = log(0.007, 0.05) * many ** -0.3;
+  const petal = log(0.01, 0.055) * many ** -0.3;
   put("/bloom/petalLength", petal);
   put("/bloom/petalWidth", petal * lin(0.35, 1));
   put("/bloom/corollaFusion", asleep(0.6, () => lin(0.2, 0.9)));
   put("/bloom/droop", asleep(0.5, () => lin(-0.6, 0.9)));
   put("/bloom/pedicel", log(0.006, 0.05));
-  const hue = lin(0, 360), full = next() ** 0.7 * 0.8;
-  colour(draw, "bloomFront", hsv(hue, full, lin(0.6, 0.98)));
-  colour(draw, "bloomBack", hsv(hue, full * 0.7, lin(0.5, 0.9)));
-  colour(draw, "bloomEye", hsv(hue + lin(-90, 90), 0.8, lin(0.1, 0.7)));
+  petalColours(dyes);
   put("/material/bloomEyeShare", asleep(0.5, () => lin(0.1, 0.35)));
 }
 
-export function dress(draw: Draw) {
-  bark(draw);
-  leaf(draw);
-  flower(draw);
+/** `dyes` draws the colours alone, so that no colour moves a leaf. */
+export function dress(draw: Draw, dyes: Draw) {
+  bark(draw, dyes);
+  flower(draw, dyes, leaf(draw, dyes));
 }

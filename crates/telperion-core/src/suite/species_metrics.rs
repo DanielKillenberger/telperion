@@ -507,6 +507,11 @@ fn a_glimpse_says_what_the_measures_say() {
         );
         assert!((a - b).abs() <= off * a.abs() + 1e-9, "{key}: {a} and {b}");
     }
+    let fills = seen["crown_fills"]["value"].as_f64().unwrap();
+    assert!(
+        (0.1..0.7).contains(&fills),
+        "a birch fills {fills} of its picture"
+    );
     let counts: Vec<usize> = ["size", "fork", "limb", "angle", "crown"]
         .iter()
         .map(|aspect| seen["structure"][aspect].as_array().unwrap().len())

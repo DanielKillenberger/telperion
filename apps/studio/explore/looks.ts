@@ -16,6 +16,8 @@ export interface Glance {
   base: number;
   /** Leaf area over the ground the crown covers. */
   dense: number;
+  /** The share its leaves fill of a square picture that just holds it. */
+  fills?: number;
   /** Petals as a share of petals and leaves together, on the day it is shown. */
   blossom: number;
   crown: Triple;
@@ -27,9 +29,10 @@ export interface Glance {
 }
 /** Nearer than this to a known tree, it may be taken for that tree in other colours. */
 const STRANGE = 1.5;
-/** How full a crown looks, up to 1: thin leaves over its ground, or a crown
- *  narrower than a third of its height, leave little to look at. */
-const full = (at: Glance) => Math.min(1, at.dense / 0.4, at.wide / 0.33);
+/** How full a tree looks, up to 1: a pole or a bare crown leaves its picture empty. */
+const full = (at: Glance) => Math.min(1, (at.fills ?? FULL) / FULL);
+/** Filling this much of its picture, a crown is a full one. */
+const FULL = 0.15;
 
 /** A linear colour as the eye places it: lightness, green to red, blue to yellow. */
 function lab([r, g, b]: Triple): Triple {
@@ -69,7 +72,7 @@ export function glance(family: Family, metrics: Metrics, known?: Known | null): 
   const structure = known && structureOf(metrics);
   const leaf = leafColour(material), petal: Triple = [material.bloomFrontRed, material.bloomFrontGreen, material.bloomFrontBlue];
   return {
-    height, wide: width / height, base: at("crown_base_m") / height, dense: area / (0.785 * width * width), blossom,
+    height, wide: width / height, base: at("crown_base_m") / height, dense: area / (0.785 * width * width), fills: measure(metrics, "crown_fills") ?? undefined, blossom,
     crown: lab(leaf.map((v, i) => (1 - blossom) * v + blossom * petal[i]) as Triple),
     bark: lab([material.barkRed, material.barkGreen, material.barkBlue]),
     shape: [ln(height), ln(width / height), ln(at("dbh_m") / height), ln(long), ln(long / Math.max(broad, 1e-4)), ln(area / (width * width)), at("leaf_hang_deg") / 30],
@@ -95,7 +98,7 @@ export function apart(a: Glance, b: Glance): number {
   const other = seen(b);
   const far = (p: Triple, q: Triple, unit: number) => p.reduce((sum, v, i) => sum + ((v - q[i]) / unit) ** 2, 0);
   const shape = seen(a).reduce((sum, v, i) => sum + (v - other[i]) ** 2, 0);
-  return Math.sqrt((shape + 2 * far(a.crown, b.crown, 25) + far(a.bark, b.bark, 30)) / 8);
+  return Math.sqrt((shape + 3 * far(a.crown, b.crown, 22) + far(a.bark, b.bark, 25)) / 8);
 }
 
 /** How a tree would serve a sheet that holds `taken`: how far it stands from
@@ -105,8 +108,8 @@ export function worth(at: Glance, taken: readonly Glance[]): number {
   const had = new Set(taken.flatMap(looksOf));
   const near = Math.min(1.5, ...taken.map(other => apart(at, other)));
   // A crown with next to nothing on it is a tree, seldom taken and hardly ever as the first.
-  return near * (0.25 + 0.75 * full(at)) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0)
-    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length ? 0 : 3 * (1 - full(at)));
+  return near * full(at) + (looksOf(at).some(look => !had.has(look)) ? 0.4 : 0)
+    - Math.max(0, STRANGE - (at.strange ?? STRANGE)) - (taken.length ? 0 : 2 * (1 - full(at)));
 }
 
 /** Which of a sheet's trees to show large, but for the places already given: a

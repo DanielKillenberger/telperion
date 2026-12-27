@@ -3,10 +3,31 @@
 //! number bears the name `measure` gives it.
 use super::{crown, distribution, leaves, missing, scalar, stems_at_breast};
 use serde_json::{json, Value};
-use telperion_core::{mesh::TreeMesh, tree::Tree};
+use telperion_core::{foliage::Instances, math::Vec3, mesh::TreeMesh, tree::Tree};
 
 /// So many leaves tell the size of all.
 const LEAVES: usize = 4_000;
+
+/// The share of a square picture `side` metres high that leaves cover, the mean
+/// of two views at a right angle. Leaves lie at random within a cell, so they
+/// hide one another there.
+fn fills(kept: &Instances, foot: Vec3, side: f64, area: f64) -> f64 {
+    const CELLS: usize = 24;
+    let every = kept.len().div_ceil(LEAVES).max(1);
+    let one = area / kept.len().div_ceil(every) as f64;
+    let cell = side / CELLS as f64;
+    let mut held = [[0.; CELLS * CELLS]; 2];
+    let place = |v: f64| ((v / cell).max(0.) as usize).min(CELLS - 1);
+    for i in (0..kept.len()).step_by(every) {
+        let p = kept.position(i) - foot;
+        for (view, across) in held.iter_mut().zip([p.x, p.z]) {
+            view[place(p.y) * CELLS + place(across + side / 2.)] += one;
+        }
+    }
+    // A leaf hung at random shows half its face.
+    let covered = |a: &f64| 1. - (-0.5 * a / (cell * cell)).exp();
+    held.iter().flatten().map(covered).sum::<f64>() / (2 * CELLS * CELLS) as f64
+}
 
 pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
     let (element, kept) = (&mesh.foliage.element, &mesh.foliage.instances);
@@ -31,6 +52,7 @@ pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
         },
         "crown_width_m": missing("no retained foliage"),
         "crown_base_m": missing("no retained foliage"),
+        "crown_fills": scalar(0., "sampled"),
     });
     let crown = kept
         .bounds(element)
@@ -39,6 +61,9 @@ pub fn read(tree: &Tree, mesh: &TreeMesh) -> Result<Value, String> {
         let width = (b.max.x - b.min.x).max(b.max.z - b.min.z);
         m["crown_width_m"] = scalar(width, "measured");
         m["crown_base_m"] = scalar(b.min.y - ground, "measured");
+        let middle = (b.min + b.max) * 0.5;
+        let foot = Vec3::new(middle.x, ground, middle.z);
+        m["crown_fills"] = scalar(fills(kept, foot, height.max(width), area), "sampled");
     }
     if height > 0. && tree.nodes.len() > 3 && !kept.is_empty() {
         m["structure"] = crown::read(tree, kept, height, area);
