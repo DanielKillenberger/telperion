@@ -4,7 +4,7 @@
 //! transition between two presets has no frame where the tree changes kind.
 use crate::{
     bias::SupernaturalParams,
-    catalogue::{linear, walk},
+    catalogue::{linear, locate, walk},
     presets::{space::Space, Family},
     Error, Result,
 };
@@ -115,13 +115,12 @@ fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
-fn apical_relax_height_hi() -> f64 {
-    crate::catalogue::entry("/traits/form/apicalRelaxHeightM")
-        .expect("apicalRelaxHeightM catalogue entry")
-        .info()
-        .bounds
-        .high
-}
+/// The row's upper bound, read as this compiles: a build that blends carries
+/// none of the catalogue's prose.
+const APICAL_RELAX_HEIGHT_HI: f64 = match locate("/traits/form/apicalRelaxHeightM") {
+    Some((_, bounds, _)) => bounds.high,
+    None => panic!("apicalRelaxHeightM catalogue entry"),
+};
 
 fn effective_apical_relax_height(f: &Family, hi: f64) -> f64 {
     let r = f.traits.form.apical_relax_height_m;
@@ -143,7 +142,7 @@ fn apical_relax_height(a: &Family, b: &Family, t: f64) -> f64 {
     if ra == 0.0 && rb == 0.0 {
         0.0
     } else {
-        let hi = apical_relax_height_hi();
+        let hi = APICAL_RELAX_HEIGHT_HI;
         linear(
             effective_apical_relax_height(a, hi),
             effective_apical_relax_height(b, hi),
@@ -161,7 +160,7 @@ fn apical_relax_height_centroid(shares: &[(&Family, f64)]) -> f64 {
         .iter()
         .any(|&(p, s)| s > 0.0 && p.traits.form.apical_relax_height_m > 0.0);
     if any_active {
-        let hi = apical_relax_height_hi();
+        let hi = APICAL_RELAX_HEIGHT_HI;
         let sum: f64 = shares
             .iter()
             .filter(|&&(_, s)| s > 0.0)
