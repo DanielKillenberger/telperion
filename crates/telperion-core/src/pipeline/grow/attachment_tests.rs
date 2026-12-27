@@ -568,7 +568,11 @@ fn a_shoot_of_one_internode_turns_at_its_end_as_far_as_its_wood_crooks() {
         vec![(at[1], along)]
     );
     assert_eq!(bend_nodes(&at, 1, along, (most, 1.0)), vec![(at[1], along)]);
-    for crook in [1e-9, 0.25, 0.5, 1.0] {
+    // A turn over less than a tenth of a millimetre is left out.
+    for (crook, nodes) in [(1e-9, 1), (0.0024, 1), (0.0026, 2)] {
+        assert_eq!(bend_nodes(&at, 1, bud(0.3), (most, crook)).len(), nodes);
+    }
+    for crook in [0.0026, 0.25, 0.5, 1.0] {
         let nodes = bend_nodes(&at, 1, bud(0.3), (most, crook));
         let half = crook * most * len;
         let tip = [len - half + half * bud(0.3)[0], half * bud(0.3)[1], 0.0];
@@ -576,9 +580,8 @@ fn a_shoot_of_one_internode_turns_at_its_end_as_far_as_its_wood_crooks() {
         assert!(norm(sub(nodes[0].0, [len - 2.0 * half, 0.0, 0.0])) < 1e-12);
         assert!(norm(sub(nodes[1].0, tip)) < 1e-12);
         assert!(nodes[0].1 == along && nodes[1].1 == bud(0.3));
-        // A bend of next to no length has no chord to measure.
         let chord = sub(nodes[1].0, nodes[0].0);
-        assert!(crook < 1e-6 || (chord[1].atan2(chord[0]) - 0.15).abs() < 1e-9);
+        assert!((chord[1].atan2(chord[0]) - 0.15).abs() < 1e-9);
         assert!((nodes[1].0[1] - half * 0.3_f64.sin()).abs() < 1e-12);
     }
     // A slight turn bends at the wood's radius, short of its room.
