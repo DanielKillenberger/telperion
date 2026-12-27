@@ -11,7 +11,7 @@ export type { Family, TreePreset } from "./presets";
 export interface Outputs {
   /** The wood. `"limbs"`, beside `steps`, gives only what the gathered twigs
    * of `steps.twigs` leave to draw: the triangles on wood at least `under`
-   * metres in radius, for a third to two thirds of the memory. `bounds` stays the
+   * metres in radius, for half to two thirds of the memory. `bounds` stays the
    * whole tree's. */
   surface?: boolean | "limbs"; foliage?: boolean; structure?: boolean;
   /** `false` leaves out `foliage.mask`, which takes about 0.1 s the first

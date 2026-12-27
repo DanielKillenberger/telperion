@@ -118,8 +118,9 @@ impl SubAssign for Vec3 {
 
 /// Sorts `items` by `by`; equals keep their order. The standard library's sort
 /// is six kilobytes more in the browser's module for each type and order it
-/// sorts by, so every list comes here but those that grow with the tree: this
-/// takes two words more an item, which `sort_unstable_by` does not.
+/// sorts by, so sorts come here. This takes two words more an item, which
+/// `sort_unstable_by` does not, so the longest lists keep that: what `ranked`
+/// ranks, a crown's leaves, its limbs' light and flowers, and the field's cells.
 pub(crate) fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
     let mut order: Vec<usize> = (0..items.len()).collect();
     merge_sort(&mut order, &|a, b| by(&items[a], &items[b]).is_gt());
