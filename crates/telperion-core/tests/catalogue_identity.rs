@@ -115,7 +115,7 @@ fn every_preset_is_the_family_it_was() {
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
-        5_122_698_349_755_116_901,
+        14_056_390_903_543_684_129,
         digest(&text),
     )]);
 }
@@ -223,7 +223,7 @@ fn every_walk_is_the_walk_it_was() {
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
-        10_271_371_302_626_233_997,
+        13_626_273_196_232_392_050,
         digest(&text),
     )]);
 }

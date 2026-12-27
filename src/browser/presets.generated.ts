@@ -1549,7 +1549,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "plateElongation": 1.2,
         "plateFurrowWidth": 0.24,
         "plateIdentity": 0.91,
-        "plateScale": 0.11,
+        "plateScale": 0.1,
         "ridgeScale": 0.06,
         "roughnessDetail": 0.55,
         "shootBlue": 0.045,

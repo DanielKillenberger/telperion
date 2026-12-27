@@ -19,11 +19,12 @@ const BARK_PLATE_RIM = 0.3891;
 // Narrow rough-bark walls keep more flat face. Integrals measured with the
 // same zero-footprint spatial sweep as the smooth profile, at floor rows
 // 0, 0.25 and 0.6; both specializations are checked at the original 0.02 bound.
+// The two rates below lie between plates 1.2 and 3.44 long.
 const BARK_ROUGH_FACE = 0.7540;
 const BARK_ROUGH_DOME = 0.5795;
 const BARK_ROUGH_RIM = 0.3038;
-const BARK_ROUGH_FURROW_FACE = 1.64;
-const BARK_ROUGH_FURROW_DOME = 2.4;
+const BARK_ROUGH_FURROW_FACE = 1.62;
+const BARK_ROUGH_FURROW_DOME = 2.34;
 const BARK_ROUGH_FURROW_RIM = 1.44;
 // How far the furrow row opens the floor, as a fraction of a plate's width at
 // the top of its range, and how fast each of the three levels falls per unit
