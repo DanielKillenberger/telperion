@@ -37,8 +37,8 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - A worker with trees still to grow whole takes a near tree at once, as before: the grove would else show no full mesh until a worker had grown its whole share.
 - The large trees are not gathered in few workers: at most 5 % less for a tenth more time (RESULT.md, "What is left").
 
-Result so far: `.flow/evidence/a-growing-tree-needs-a-fraction-of-today-s-memory/RESULT.md`
+Result: `.flow/evidence/a-growing-tree-needs-a-fraction-of-today-s-memory/RESULT.md`
 
 ## Open Questions
 
-- **Whether a worker is replaced after its largest pack** *(owner: host)*: what is left of the highest moment is mostly workers' high marks (RESULT.md, "What is left").
+- **Whether a worker is replaced after its largest pack** *(owner: host)*: what is left of the highest moment is mostly workers' high marks (RESULT.md, "What is left"). Not needed for any criterion here.

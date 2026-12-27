@@ -1,6 +1,6 @@
-# A growing tree needs a fraction of today's memory: result so far
+# A growing tree needs a fraction of today's memory: result
 
-27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to about 3.3 GB. The base was read once a second, the new build every 300 ms, so the gain is if anything larger; both are read alike on the desk (R8). The 1.5 GB bar is not reached, and 2 s after the last tree it is met only by luck (R5).
+27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to about 3.3 GB. The base was read once a second, the new build every 300 ms, so the gain is if anything larger; both are read alike on the desk (R8). On the owner's desk 1.2 to 1.3 GB are left 2 s after the last tree, so the 1.5 GB bar is met there; while planting it is not (R5, R8).
 
 ## R1: what the growing valley holds
 
@@ -128,13 +128,25 @@ Twelve workers hold about 90 MiB of growing trees each. On top comes the last pa
   - its size and time measured: a worker holds about 90 MiB of trees, once in the old worker, once in the new and once on the way;
   - an order in the pool: jobs queued for a tree wait until the new worker has it, and a worker that fails on the way loses no tree.
 
-## R7: the live check, open
+## R7: the live check, passed on the desk
 
-`tests/browser/landscape.mjs`, 256 trees: both 55 ms limits missed at 100 ms, everything else passes. Master missed both on this Mac the same night, at 300 and 333 ms under more load. It needs the desk.
+`tests/browser/landscape.mjs`, 256 trees: both 55 ms limits missed at 100 ms, everything else passes. Master missed both on this Mac the same night, at 300 and 333 ms under more load. On the desk it passes (27 Dec 2026, 256 trees): 95th percentile between pictures 16.8 ms growing and 16.7 ms on the tour, limit 55, no errors, 16 full trees while moving.
 
-## R8: the owner's desk, open
+## R8: the owner's desk, met
 
-To be read there: R4 of the standing forest in two runs, the peak while planting, the waits of the near trees.
+27 Dec 2026, 12:27 to 12:38, `GROW=1 TOUR=40 node tests/browser/landscape-memory.mjs`, 1,024 trees, weighed once a second, MiB. Nothing else drew; another project's tests used the processor. The standing forest alone (#434) and master before it were read the same way that morning:
+
+| | before #434 | #434 | now, run 1 | now, run 2 |
+|---|---|---|---|---|
+| 2 s after the last tree, bar 1,536 | 9,843 | 2,292 and 2,032 | **1,328** | **1,227** |
+| highest while planting | 9,883 | 8,095 and 8,145 | 3,603 | 3,589 |
+| highest in the 40 s of tour after | | | 1,499 | 1,529 |
+| at rest | 9,783 | 683 and 618 | 723 | 744 |
+| last tree, s | 304 | 257 and 299 | 243 | 282 |
+
+Six workers made near trees then, 4 to 108 MiB each. The highest on tour stays under the bar by 7 MiB in the second run, so it has no room to spare there.
+
+The waits of the near trees were not read on the desk: the script written for it took a tree that had come for one that had left. The MacBook's (R5) stand.
 
 ## R9: the grove
 
