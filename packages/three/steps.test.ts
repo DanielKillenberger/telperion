@@ -68,7 +68,7 @@ describe("the steps of a tree", () => {
     const over = (base: Record<string, unknown>, own: Record<string, unknown>): Record<string, unknown> => ({ ...base, ...Object.fromEntries(Object.entries(own).map(([key, value]) =>
       [key, value && typeof value === "object" ? over(base[key] as Record<string, unknown>, value as Record<string, unknown>) : value])) });
     const recipe = JSON.parse(readFileSync(new URL("../../crates/telperion-core/tests/rosemary.json", import.meta.url), "utf8"));
-    const { twigs } = engine.build(over({ ...ORDINARY }, recipe) as unknown as Family, { surface: true, foliage: true, steps: true }).steps!;
+    const { twigs } = engine.build({ ...over({ ...ORDINARY }, recipe), skeleton: { ...ORDINARY.skeleton, seed: 1 } } as unknown as Family, { surface: true, foliage: true, steps: true }).steps!;
     expect(twigs!.wood.indices.length).toBeGreaterThan(0);
   });
 

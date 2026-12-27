@@ -26,7 +26,7 @@ On master 490291c00, through the npm module's own Wasm, each build on a fresh en
 
 - **R1:** The rosemary builds with its surface and steps at seeds 1 to 30; a test in the core and one through the npm module hold it.
 - **R2:** `[inferred]` Twigs in one place end the parting at once, each a stick of its own width. No limit on depth or count is set.
-- **R3:** `[inferred]` A box that holds two different places parts, also between neighbouring numbers. A parting some 1,500 boxes deep runs on a stack of 1 MiB.
+- **R3:** `[inferred]` A box that holds two places some computable distance apart parts, also between neighbouring numbers; places nearer than that, under 1e-150 m, count as one and end the parting. A parting some 1,500 boxes deep runs on a stack of 1 MiB.
 - **R4:** `[inferred]` The steps of the 11 shipped species at 6 and 14 years are the same byte for byte.
 - **R5:** `[inferred]` A sight object is made of a tree with 150,000 limbs.
 - **R6:** What else calls itself between the core and the packages is listed here with what bounds it.
@@ -42,14 +42,17 @@ On master 490291c00, through the npm module's own Wasm, each build on a fresh en
 
 **Results:** all 24 seeds build. The 58 other builds compared (22 of shipped species, 36 of the two rosemaries) have the same steps and twigs byte for byte. The Wasm grows by 1,753 bytes, 0.1 %.
 
-**What calls itself (R6),** read from the call graph of both Wasm files, so that rings of several functions show too; calls through a pointer do not:
+**What calls itself (R6),** read from the call graph of both Wasm files, so that rings of several functions show too, and from the packages' TypeScript; calls through a pointer in the Wasm do not show:
 
 | Where | Bounded by |
 |---|---|
 | `boxes::halves`, `Solid::part` | halving a side: the digits of a number, not the size of the tree |
 | `twigs::grow_shoot` | three orders of twig |
-| `samples::sample_unshaped` | the order of branching: at most 10 on the 11 species and three shrubs of up to 80 years and 163,533 nodes |
+| `samples::sample_unshaped` | the order of branching, which has no fixed limit: 10 was the deepest seen, on the 11 species and three shrubs of up to 80 years and 163,533 nodes |
 | `params` and `serde_json` | the depth of the JSON, 128 at most |
+| `limbs` in `src/sight` | halving the count of limbs: 17 for 150,000 |
+| cells of leaves in `packages/three` (`near`, `clear`, `dispose`) | halving a side, down to one leaf: the digits of a 32-bit number |
+| `lay` and `difference` in `packages/render/look.ts` | the depth of a family |
 | sorting, freeing memory, panics | the standard library |
 
 Outside a tree's build, `has_null` in the Studio's measures is bounded by its JSON.
