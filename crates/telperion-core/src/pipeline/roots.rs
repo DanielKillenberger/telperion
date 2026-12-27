@@ -3,9 +3,10 @@
 //! Every tree passes through this single layout helper during Stage 2 conversion.
 //! Primary laterals are sized each year from the trunk's grown collar radius `r0`
 //! by the exact biomechanical section-modulus law `Σ a_k b_k² = plate · r0³`
-//! (bounded by `coarseRootRatio` shoot biomass) and follow space-locked plan paths
-//! keyed only by `(seed, k)` so growth across ages thickens, raises, and extends
-//! the same roots with zero sliding.
+//! inside `coarseRootRatio` shoot biomass. Where the wood ends, reach gives way,
+//! then anchor length, then the plate itself (`Tree::root_plate`). They follow
+//! space-locked plan paths keyed only by `(seed, k)` so growth across ages
+//! thickens, raises, and extends the same roots with zero sliding.
 
 pub(crate) mod aerial;
 
@@ -838,18 +839,22 @@ pub(crate) fn layout_roots_on_ground(
             && roots_volume(cand, &ground_y) <= v_cap
     };
 
-    let runs = build_with_reach_scale(
-        origin,
-        r0,
-        r_wood,
-        trunk_height,
-        &sections,
-        roots,
-        seed,
-        1.0,
-        1.0,
-        &ground_y,
-    )?;
+    let build = |roots: &RootTraits, reach_scale, anchor_scale| {
+        build_with_reach_scale(
+            origin,
+            r0,
+            r_wood,
+            trunk_height,
+            &sections,
+            roots,
+            seed,
+            reach_scale,
+            anchor_scale,
+            &ground_y,
+        )
+    };
+
+    let runs = build(roots, 1.0, 1.0)?;
     if fits_budget(&runs) {
         return Ok(runs);
     }
@@ -857,92 +862,93 @@ pub(crate) fn layout_roots_on_ground(
     // Biomass cap binds: smoothly retract distal reach over (0, 1] while keeping every
     // primary root present and collar `Σ a_k b_k² = plate · r0³` exact.
     let tiny_reach = 1e-4_f64;
-    let min_distal = build_with_reach_scale(
-        origin,
-        r0,
-        r_wood,
-        trunk_height,
-        &sections,
-        roots,
-        seed,
-        tiny_reach,
-        1.0,
-        &ground_y,
-    )?;
+    let min_distal = build(roots, tiny_reach, 1.0)?;
     if fits_budget(&min_distal) {
-        let (mut lo, mut hi) = (tiny_reach, 1.0_f64);
-        let mut best = min_distal;
-        for _ in 0..16 {
-            let mid = 0.5 * (lo + hi);
-            let cand = build_with_reach_scale(
-                origin,
-                r0,
-                r_wood,
-                trunk_height,
-                &sections,
-                roots,
-                seed,
-                mid,
-                1.0,
-                &ground_y,
-            )?;
-            if fits_budget(&cand) {
-                lo = mid;
-                best = cand;
-            } else {
-                hi = mid;
-            }
-        }
-        return Ok(best);
+        return most(tiny_reach, min_distal, fits_budget, |reach| {
+            build(roots, reach, 1.0)
+        });
     }
 
     // Extreme tiny `coarseRootRatio`: retract trunk-core anchor length so collar modulus
     // stays exact whenever geometrically feasible (`v_cap >= minimal collar cone volume`).
-    let min_anchor = build_with_reach_scale(
-        origin,
-        r0,
-        r_wood,
-        trunk_height,
-        &sections,
-        roots,
-        seed,
-        tiny_reach,
-        0.0,
-        &ground_y,
-    )?;
+    let min_anchor = build(roots, tiny_reach, 0.0)?;
     if fits_budget(&min_anchor) {
-        let (mut lo, mut hi) = (0.0_f64, 1.0_f64);
-        let mut best = min_anchor;
-        for _ in 0..16 {
-            let mid = 0.5 * (lo + hi);
-            let cand = build_with_reach_scale(
-                origin,
-                r0,
-                r_wood,
-                trunk_height,
-                &sections,
-                roots,
-                seed,
-                tiny_reach,
-                mid,
-                &ground_y,
-            )?;
-            if fits_budget(&cand) {
-                lo = mid;
-                best = cand;
-            } else {
-                hi = mid;
-            }
-        }
-        return Ok(best);
+        return most(0.0, min_anchor, fits_budget, |anchor| {
+            build(roots, tiny_reach, anchor)
+        });
     }
 
-    // Physically overconstrained: even at minimal reach and zero anchor sweep, the
-    // required collar section modulus `plate · r0³` exceeds `coarseRootRatio · V_shoot`.
-    // Surface the incompatibility explicitly rather than silently mutating `plate`.
-    Err(Error::InvalidInput(
-        "root plate section modulus exceeds coarseRootRatio biomass budget",
-    ))
+    // Bare collars, with no fork and too short for a station of the plan. Either
+    // one multiplies the volume of so short a root the moment it enters, and the
+    // plate would jump with it.
+    let bare = RootTraits {
+        forking: 0.0,
+        ..*roots
+    };
+    let no_reach = 1e-8_f64;
+    let collars = build(&bare, no_reach, 0.0)?;
+    if fits_budget(&collars) {
+        return most(0.0, collars, fits_budget, |anchor| {
+            build(&bare, no_reach, anchor)
+        });
+    }
+
+    // The wood cannot pay for the collars asked for, so the plate stops where the
+    // wood ends: one size thins every collar, and they carry `size³` of the plate.
+    most(
+        0.0,
+        Vec::new(),
+        |cand| roots_volume(cand, &ground_y) <= v_cap,
+        |size| Ok(thinned(&collars, size, origin.y, &ground_y)),
+    )
+}
+
+/// The roots of the largest share in `(lo, 1]` that still fit, `best` being those of `lo`.
+fn most(
+    mut lo: f64,
+    mut best: Vec<RootRun>,
+    fits: impl Fn(&[RootRun]) -> bool,
+    roots_at: impl Fn(f64) -> Result<Vec<RootRun>>,
+) -> Result<Vec<RootRun>> {
+    let mut hi = 1.0_f64;
+    for _ in 0..16 {
+        let mid = 0.5 * (lo + hi);
+        let cand = roots_at(mid)?;
+        if fits(&cand) {
+            lo = mid;
+            best = cand;
+        } else {
+            hi = mid;
+        }
+    }
+    Ok(best)
+}
+
+/// `runs` on the same plan with every section, and its height over the soil,
+/// `size` times as large.
+fn thinned(
+    runs: &[RootRun],
+    size: f64,
+    origin_y: f64,
+    ground_y: &impl Fn(f64, f64) -> f64,
+) -> Vec<RootRun> {
+    let mut runs = runs.to_vec();
+    for run in &mut runs {
+        if let Some(collar) = &mut run.collar {
+            collar.width_a *= size;
+            collar.height_b *= size;
+        }
+        for s in &mut run.samples {
+            let soil = origin_y + ground_y(s.position.x, s.position.z);
+            s.position.y = lerp(soil, s.position.y, size);
+            s.radius *= size;
+        }
+        for i in 1..run.samples.len() {
+            let before = run.samples[i - 1];
+            run.samples[i].along = before.along + before.position.distance(run.samples[i].position);
+        }
+    }
+    runs
 }
 
 #[cfg(test)]

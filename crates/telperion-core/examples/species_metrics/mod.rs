@@ -510,12 +510,28 @@ pub fn specimen(family: &Family) -> Result<Specimen, String> {
     let mut organs = vec![(&element, &leaves.instances)];
     organs.extend(o.organ.iter().map(|f| (&f.element, &f.instances)));
     metrics["geometry"] = json!(geometry(&wood, &organs));
+    let roots = &family.traits.roots;
+    if roots.plate > 0. && roots.count > 0. && roots.reach > 0. {
+        metrics["root_plate"] = root_plate(&tree, roots.plate * roots.count.min(1.).powi(3));
+    }
     Ok(Specimen {
         metrics,
         ground: tree.nodes.first().map_or(0.0, |n| n.position.y),
         leaves: leaves.instances,
         build_ms: o.stages.total_ms,
     })
+}
+
+/// The share of the stem's bending its roots carry, and where that is less
+/// than the species strives for, by how much.
+fn root_plate(tree: &Tree, strives_for: f64) -> Value {
+    let got = tree.root_plate();
+    let mut plate = scalar(got, "measured");
+    plate["strives_for"] = json!(strives_for);
+    if got < strives_for * (1. - 1e-9) {
+        plate["short_by"] = json!(strives_for - got);
+    }
+    plate
 }
 
 /// FNV-1a over the vertices of the wood and of every leaf and flower where it

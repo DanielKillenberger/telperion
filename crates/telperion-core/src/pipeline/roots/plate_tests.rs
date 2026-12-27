@@ -4,6 +4,7 @@
 use super::*;
 use crate::{
     pipeline::{build, Request},
+    presets::Preset,
     tree::NodeKind,
     Family,
 };
@@ -40,5 +41,102 @@ fn points_once_refused_for_their_plate_grow_inside_their_wood() {
             roots > 0.99 * wood && roots <= wood,
             "point {i}: {roots} of {wood}"
         );
+        let got = tree.root_plate();
+        assert!(
+            got > 0.0 && got < family.traits.roots.plate,
+            "point {i}: {got}"
+        );
     }
+}
+
+fn oak() -> (Tree, RootTraits) {
+    let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.age = 20.0;
+    let tree = build(&oak, Request::default()).unwrap().skeleton.tree;
+    (tree, oak.traits.roots)
+}
+
+/// The plate got, each collar's width and height, and the roots' volume.
+fn laid(tree: &Tree, roots: &RootTraits, ratio: f64) -> Vec<f64> {
+    let mut tree = tree.clone();
+    tree.roots = layout_roots(&tree, roots, ratio, &Collar::WOOD, 7).unwrap();
+    let mut out = vec![tree.root_plate(), roots_volume(&tree.roots, &flat_ground)];
+    for c in tree.roots.iter().filter_map(|r| r.collar) {
+        out.extend([c.width_a, c.height_b]);
+    }
+    out
+}
+
+/// Walks `n` steps and holds every reading's relative change per step under
+/// `most`. Returns the first and the last plate.
+fn walk(n: usize, most: f64, at: impl Fn(f64) -> Vec<f64>) -> [f64; 2] {
+    let first = at(0.0);
+    let mut before = first.clone();
+    for i in 1..=n {
+        let now = at(i as f64 / n as f64);
+        assert_eq!(now.len(), before.len(), "a root came or went at step {i}");
+        for (k, (a, b)) in before.iter().zip(&now).enumerate() {
+            let jump = (a - b).abs() / a.max(*b);
+            assert!(jump < most, "step {i}, reading {k}: {a} to {b}");
+        }
+        before = now;
+    }
+    [first[0], before[0]]
+}
+
+#[test]
+fn the_plate_gives_way_without_a_jump() {
+    let (tree, roots) = oak();
+    let asked = roots.plate;
+    // Less and less wood, down to a twentieth of what the collars take. A step
+    // changes the wood by a thousandth.
+    let [rich, poor] = walk(4000, 2e-3, |t| {
+        laid(&tree, &roots, 0.02 * (-4.0 * t).exp_fixed())
+    });
+    assert!((rich - asked).abs() < 1e-9 && poor < 0.1 * asked, "{poor}");
+
+    // More and more plate asked of the same wood: it stops where the wood ends.
+    let of = |plate| RootTraits { plate, ..roots };
+    let [small, full] = walk(2000, 2e-3, |t| {
+        laid(&tree, &of(0.1 * (2.3 * t).exp_fixed()), 0.003)
+    });
+    assert!((small - 0.1).abs() < 1e-9 && full < 0.6, "{full}");
+}
+
+/// A station of the plan or a fork inside the collar enters a root this short
+/// all at once, and the plate must not follow it.
+#[test]
+fn the_plate_passes_stations_and_forks_of_the_plan_without_a_jump() {
+    let (tree, mut roots) = oak();
+    roots.forking = 3.0;
+    let girth = |r: f64| {
+        let mut tree = tree.clone();
+        tree.nodes[0].radius = r;
+        laid(&tree, &roots, 0.002)
+    };
+    // The station 0.13 m out meets the collar at 0.1444 m of radius.
+    walk(400, 5e-4, |t| girth(0.1440 + 0.0008 * t));
+    walk(4000, 2e-3, |t| girth(0.3 + 0.4 * t));
+}
+
+#[test]
+fn a_tree_without_wood_for_roots_has_none() {
+    let (tree, roots) = oak();
+    assert!(layout_roots(&tree, &roots, 0.0, &Collar::WOOD, 7)
+        .unwrap()
+        .is_empty());
+    // And it is where ever less wood leads.
+    let mut plate = 1.0;
+    for e in 3..12 {
+        let next = laid(&tree, &roots, 10_f64.powi(-e))[0];
+        assert!(next < 0.2 * plate, "{next}");
+        plate = next;
+    }
+
+    let mut family = Preset::OregonWhiteOak.parameters();
+    family.age = 12.0;
+    family.traits.wood.coarse_root_ratio = 0.0;
+    let bare = build(&family, Request::mesh()).unwrap();
+    assert!(bare.skeleton.tree.roots.is_empty());
+    assert_eq!(bare.skeleton.tree.root_plate(), 0.0);
 }

@@ -1,7 +1,7 @@
 #[path = "../../examples/species_metrics/mod.rs"]
 mod species_metrics;
 use serde_json::json;
-use species_metrics::{compare, measure};
+use species_metrics::{compare, measure, specimen};
 use telperion_core::{
     foliage::{Element, Instances, Reference},
     math::Vec3,
@@ -465,4 +465,19 @@ fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {
     let no_size = |[a, b, c]: [u32; 3]| [a, b, c & 0xffff];
     tiered.leaves.extend(gone.into_iter().map(no_size));
     assert_eq!(share(&read(&tiered)), tiers);
+}
+#[test]
+fn a_root_plate_short_of_wood_says_by_how_much() {
+    let mut oak = telperion_core::presets::Preset::OregonWhiteOak.parameters();
+    oak.age = 12.;
+    let strives = oak.traits.roots.plate;
+    let whole = specimen(&oak).unwrap().metrics["root_plate"].clone();
+    assert!((whole["value"].as_f64().unwrap() - strives).abs() < 1e-9);
+    assert!(whole["short_by"].is_null());
+    oak.traits.wood.coarse_root_ratio = 0.002;
+    let poor = specimen(&oak).unwrap().metrics["root_plate"].clone();
+    let got = poor["value"].as_f64().unwrap();
+    assert!(got > 0. && got < 0.9 * strives, "{poor}");
+    assert_eq!(poor["strives_for"], strives);
+    assert_eq!(poor["short_by"].as_f64().unwrap(), strives - got);
 }

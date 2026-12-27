@@ -4197,13 +4197,7 @@
     "path": "crates/telperion-core/src/pipeline/roots.rs",
     "site": "for _ in 0 . . 16 {",
     "classification": "algorithm",
-    "reason": "16-iteration bisection solving smooth distal reach retraction when drawn root volume hits coarseRootRatio biomass."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": "for _ in 0 . . 16 {",
-    "classification": "algorithm",
-    "reason": "16-iteration bisection retracting trunk-core anchor length under small coarseRootRatio while preserving collar modulus."
+    "reason": "16-iteration bisection for the largest reach, anchor length or collar size whose drawn root volume fits the coarseRootRatio biomass."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
