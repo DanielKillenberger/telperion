@@ -110,7 +110,7 @@ try {
     };
     const tap = name => page.getByRole('button', { name, exact: true }).tap();
 
-    await page.goto(url + '/');
+    await page.goto(url + '/tree/european-beech');
     await page.locator('.phone-bar').waitFor();
     if (gpu) await rested();
     const rest = await look('rest');
@@ -207,7 +207,7 @@ try {
     await look('blend');
 
     // The keyboard: the page keeps its size and the visible part shrinks.
-    await page.goto(url + '/');
+    await page.goto(url + '/tree/european-beech');
     await page.locator('.phone-bar').waitFor();
     if (gpu) await rested();
     const keyboard = Math.round(viewport.height * (viewport.height > viewport.width ? 0.4 : 0.52));

@@ -139,7 +139,9 @@ The page stands still for a few seconds while the models grow. A game grows them
 
 ## Add yours, explore with me
 
-The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com), explore it with me, with your own AI if you like, and choose **Add to library** for a tree you found or a species you made.
+The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) and it shows you a sheet of trees nobody has named. Ask for twelve others as often as you like: they grow on your own machine. Open one, look at it at any age, and choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. **Keep it** holds one on your device without publishing it.
+
+Prefer a tree you know? **Known trees** opens the species. Change one there, by hand or with your own AI, and choose **Add to library** for a species you made.
 
 Some trees cannot be grown yet. If yours is one of them, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new/choose). We try to grow it ourselves and answer you there. What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
 
@@ -368,7 +370,8 @@ The root package builds the generator from `crates/telperion-core/`, `crates/tel
 
 | App | Source | Path on the dev server |
 | --- | --- | --- |
-| Tree Studio | `apps/studio/` | `/` |
+| Tree Studio | `apps/studio/` | `/`, and `/tree/<species>` for a known tree |
+| What Telperion is | `apps/about/` | `/about` |
 | Valley Landscape | `apps/landscape/` | `/landscape.html` |
 | Grove | `apps/grove/` | `/grove.html` |
 | Field probe | `apps/field-probe/` | `/field-probe.html` |

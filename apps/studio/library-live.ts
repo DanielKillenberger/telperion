@@ -6,7 +6,8 @@ export interface Card {
   id: string; common_name: string; scientific_name: string; tags: string[];
   tier: string; author: string; thumb_key?: string; created_at?: number; family_json?: unknown;
 }
-export interface Summary { total: number; latestCreatedAt: number | null; revision: string }
+/** `total` counts the species, `finds` the trees claimed in the explorer. */
+export interface Summary { total: number; finds?: number; latestCreatedAt: number | null; revision: string }
 
 export const POLL_MS = 1500;
 /** A card is dated in the write that publishes it, later than every card

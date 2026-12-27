@@ -53,8 +53,9 @@ export function covered(root: HTMLElement) {
 /** `panel` is whether the editing panel stands on screen, and `setPanel` opens it;
  *  `subject` is what stands on the canvas, whose sheets close with it;
  *  `layout` names whatever else decides which controls stand on screen. */
-export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, setPanel, subject, layout }: {
-  on: boolean; ready: boolean; panel: boolean; setPanel(open: boolean): void; subject: string; layout: string;
+export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, ready, panel, setPanel, subject, layout }: {
+  /** `covers` where a wide screen's controls take room from the tree as well. */
+  on: boolean; covers?: boolean; ready: boolean; panel: boolean; setPanel(open: boolean): void; subject: string; layout: string;
 }): Phone {
   const root = useRef<HTMLElement>(null);
   const [sheet, setSheet] = useState<SheetName | null>(null);
@@ -89,7 +90,7 @@ export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, set
   useLayoutEffect(() => {
     const main = root.current, live = stage.current;
     if (!main || !live || !ready) return;
-    if (!on) { live.setFree(null); return; }
+    if (!on && !covers) { live.setFree(null); return; }
     const glide = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const say = () => {
       if (!typing.current) live.setFree(hidden ? { top: 0, right: 0, bottom: 0, left: 0 } : covered(main), glide);
@@ -99,7 +100,7 @@ export function usePhone(stage: RefObject<Stage | null>, { on, ready, panel, set
     watch.observe(main);
     main.querySelectorAll("[data-covers]").forEach(part => watch.observe(part));
     return () => watch.disconnect();
-  }, [stage, on, ready, hidden, sheet, panel, layout]);
+  }, [stage, on, covers, ready, hidden, sheet, panel, layout]);
 
   /* The keyboard covers the bottom of the page without resizing it: the
      controls are lifted over it, and the tree is left where it is. */

@@ -273,7 +273,7 @@ try {
   const consoleErrors = [];
   page.on('request', (req) => requestedUrls.push(req.url()));
   page.on('pageerror', (err) => consoleErrors.push(String(err)));
-  await page.goto(devUrl + '/', { waitUntil: 'networkidle' });
+  await page.goto(devUrl + '/tree/european-beech', { waitUntil: 'networkidle' });
   await page.waitForTimeout(800);
 
   const initialExportRequests = requestedUrls.filter((u) => /studio-export|export-worker/i.test(u));
@@ -486,7 +486,7 @@ try {
   const prodPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const prodRequests = [];
   prodPage.on('request', (req) => prodRequests.push(req.url()));
-  await prodPage.goto(staticServer.url + '/', { waitUntil: 'networkidle' });
+  await prodPage.goto(staticServer.url + '/tree/european-beech', { waitUntil: 'networkidle' });
   await prodPage.waitForTimeout(500);
   const prodInitialExport = prodRequests.filter((u) => /studio-export|export-worker/i.test(u));
   if (prodInitialExport.length > 0) {
@@ -545,7 +545,7 @@ try {
         route.fulfill({ contentType: 'application/javascript; charset=utf-8', body: MOCK_STAGE_ESM }),
       );
     }
-    await uiPage.goto(devUrl + '/', { waitUntil: 'networkidle' });
+    await uiPage.goto(devUrl + '/tree/european-beech', { waitUntil: 'networkidle' });
     if (uiErrors.length > 0) {
       throw Error(`${vp.name}: Studio startup failed: ${uiErrors.join('; ')}`);
     }

@@ -66,7 +66,7 @@ describe("watch", () => {
     const seen: [Summary, Summary | null][] = [];
     const stop = watch((now, before) => seen.push([now, before]), get, tab(), () => () => {});
     await vi.advanceTimersByTimeAsync(0);
-    expect(seen).toEqual([[{ total: 0, latestCreatedAt: null, revision: "0:" }, null]]);
+    expect(seen).toEqual([[{ total: 0, latestCreatedAt: null, finds: 0, revision: "0+0:" }, null]]);
     await vi.advanceTimersByTimeAsync(POLL_MS * 4);
     expect(seen).toHaveLength(1);
     expect(asked).toEqual(Array(5).fill("/api/trees/summary"));

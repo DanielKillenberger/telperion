@@ -68,7 +68,7 @@ node scripts/mcp-seed-library.mjs --reset-local
 
 The script reads `.json` files (a submission, a Library row, or a bare family such as a tune iteration's `family.json`) and `.values` files, whose rows it applies over `--base` (`ordinary` unless given) because core's default family is not readable from JavaScript. It draws a missing portrait once and saves it as `<name>.webp` beside the file, so the filmed run only posts. `--synthetic 500` adds a seeded stress set of blends. `--reset-local` empties the community trees (`--include-official` the seeded ones too) through `DELETE /api/admin/trees`, which answers only on a loopback `LOCAL_DEV` host. Set `TELPERION_ADMIN_TOKEN` to send the token instead of relying on the flag. Skip the seed step above to start from `0 species`.
 
-An open Library reads `GET /api/trees/summary` (`{ total, latestCreatedAt, revision }`) every 1.5 s while visible and fetches only newer cards with `since=`; the Explorer's Space Map reads families with `families=1`.
+An open Library reads `GET /api/trees/summary` (`{ total, finds, latestCreatedAt, revision }`; `total` leaves the finds out) every 1.5 s while visible and fetches only newer cards with `since=`; the Explorer's Space Map reads families with `families=1`.
 
 ## Rehearse and film a live MCP session
 
@@ -129,7 +129,7 @@ While `wrangler.toml` holds the all-zero `database_id`, the workflow copies `dis
 
 ## Operate
 
-GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP (up to 60 KiB and 512 × 512), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
+GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. Finds, the trees claimed in the explorer, stand on a shelf of their own: only `tag=find` or a find's own mark returns them. POST gives a tree tagged `find` its mark, and answers 409 with the `id` of the tree that has it already; `library/claim.ts` says what counts as the same tree. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP (up to 60 KiB and 512 × 512), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
 
 A 201 includes the share URL. A 429 supplies Retry-After in seconds (5/hour, 20/day per salted IP hash). A 503 means storage is full or publishing is unavailable. A reservation consumes a rate slot even if R2 fails. After an interrupted write, inspect long-lived reserved rows and remove the corresponding R2 key before deleting the row. Never refund a reservation while the write might still run.
 

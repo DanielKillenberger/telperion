@@ -22,11 +22,22 @@ const LIMIT = 60_000;
 const PICTURE = 20_000;
 
 /** Each page's address, whether it is as far as it is watched, and what sets
- * it apart. The Grove still grows its trees on its own thread at every visit,
+ * it apart. Home is the explorer's sheet, turned once and watched until twelve
+ * trees are grown on this machine and drawn. The Grove still grows its trees on its own thread at every visit,
  * so its longest task is told and not judged. The valley is a small Landscape
  * watched until its last tree is grown, near trees and all. */
 const PAGES = {
-  home: ['/', () => !/Starting renderer|Growing…|Preparing the picture/.test(document.body.innerText)
+  home: ['/', () => {
+    if (!window.__turned) {
+      const others = [...document.querySelectorAll('button')].find(button => button.textContent === 'Twelve others' && !button.disabled);
+      if (!window.__gpu.programs || !others) return false;
+      others.click();
+      window.__turned = true;
+      return false;
+    }
+    return document.querySelectorAll('.tile img').length === 12 && !document.querySelector('.growing');
+  }, { limit: 180_000 }],
+  tree: ['/tree/european-beech', () => !/Starting renderer|Growing…|Preparing the picture/.test(document.body.innerText)
     && /foliage instances/.test(document.body.innerText)],
   landscape: ['/landscape', () => {
     const m = window.__landscapeMetrics;
