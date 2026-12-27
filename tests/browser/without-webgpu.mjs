@@ -108,6 +108,17 @@ try {
       await page.getByRole('button', { name: 'Open kept tree 1' }).click();
       await page.locator('.find-picture[src="/finds/o09.webp"]').waitFor();
       await quiet(page);
+      // An incomplete filtered sheet already has its own matching stills.
+      await page.goto(site + '/?new&mood=small');
+      await help.waitFor();
+      await page.locator('[data-find=o19]').waitFor();
+      const heights = await page.evaluate(async () => {
+        const { finds } = await (await fetch('/finds/finds.json')).json();
+        return [...document.querySelectorAll('button.tile')].map(card =>
+          finds.find(find => find.key === card.dataset.find)?.glance.height);
+      });
+      assert.ok(heights.length > 0 && heights.every(h => h < 8), 'Small trees must be under eight metres');
+      assert.equal(await page.locator('.tile.growing').count(), 0);
       assert.deepEqual(errors, []);
       await page.close();
 

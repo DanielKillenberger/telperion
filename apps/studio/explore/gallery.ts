@@ -50,7 +50,7 @@ export function useGallery({ view, sheet, catalogue, search, setSearch }: Explor
     const trees = species(PRESETS, query, matching);
     // The first device request may be for a whole new sheet. If the
     // adapter refuses, replace unfillable spaces with real photographs.
-    const pictures: readonly Tile[] = still && sheet.tiles.length < sheet.size
+    const pictures: readonly Tile[] = still && !mood && sheet.tiles.length < sheet.size
       ? OPENING_KEYS.map(key => ({ key, picture: openingPicture(key) })) : sheet.tiles;
     const size = still ? pictures.length : sheet.size;
     const fresh = pictures.map(tile => {

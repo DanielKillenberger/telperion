@@ -81,6 +81,10 @@ the third turn and an 11 px scroll shift after a notice appeared.
 The test now covers both a missing API and a missing adapter. It passed
 on 1280 × 900, 390 × 844 and 375 × 812 after the fixes. Current,
 percent-encoded and legacy numeric find warnings passed on phones.
+For a filtered gallery, the fallback must use the pictures the filter
+already selected. The under-eight-metres check failed on all three
+sizes when the whole opening set replaced those pictures. It passed on all
+three with the matching set retained and no empty positions.
 
 **700 MiB remains unmet.** Rendering can still require large curve buffers,
 a persistent page heap and a separate growth heap. No physical iPhone
