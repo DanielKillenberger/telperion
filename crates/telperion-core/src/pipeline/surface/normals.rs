@@ -18,7 +18,9 @@ fn corner(positions: &[f32], index: u32) -> Result<Vec3> {
 /// Adds each triangle of `run` with area, in draw order, its float64 cross
 /// product of its float32 corners into its three vertices, and hands it to
 /// `keep`. `positions` and `normals` are the run's own, from its base.
-/// Returns the triangles dropped.
+/// Returns the triangles dropped for a fault: not those whose corners all lie
+/// on the soil, where wood under it is set down (`build::clear`) and what
+/// stood on edge spans no area.
 pub(super) fn accumulate(
     positions: &[f32],
     run: &Run,
@@ -38,7 +40,7 @@ pub(super) fn accumulate(
             return Err(Error::InvalidInput("surface float32 position overflow"));
         }
         if normal.length_squared() == 0.0 {
-            dropped += 1;
+            dropped += usize::from([a, b, c].iter().any(|p| p.y != 0.0));
             return Ok(());
         }
         for &index in &t {

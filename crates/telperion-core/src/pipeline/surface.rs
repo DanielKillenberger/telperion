@@ -331,8 +331,9 @@ pub struct SurfaceMesh {
     pub along: f64,
     pub runs: usize,
     pub run_table: Vec<WoodRun>,
-    /// Triangles dropped because their float32 corners span no area; each
-    /// run's span in its chunk already leaves them out.
+    /// Triangles dropped because their float32 corners span no area, but for
+    /// wood set down on the soil; each run's span in its chunk already leaves
+    /// both out.
     pub dropped: usize,
 }
 impl SurfaceMesh {
