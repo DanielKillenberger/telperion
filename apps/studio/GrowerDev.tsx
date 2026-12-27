@@ -60,6 +60,7 @@ import { Opening } from "./explore/Opening";
 import { initialVisit, useLastWork, rememberPicture } from "./resume";
 import { routeOf, useExplore } from "./explore/session";
 import { clearing } from "./explore/picture";
+import { usePageActive } from "../site/page-active";
 import { Header, ReadingLinks } from "../site/Header";
 import { Icon, type StageControls } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
@@ -130,6 +131,7 @@ export function GrowerDev() {
   const [poster, setPoster] = useState(initialLink.picture);
   /* The first address as one tree or one blend, whose view it may set. */
   const first = initialLink.route.mode === "tree" || initialLink.route.mode === "blend" ? initialLink.route : null;
+  const pageActive = usePageActive();
   const [ready, setReady] = useState(false);
   const [preparing, setPreparing] = useState(false);
   /* Trees can be asked for. They grow while the stage is still coming. */
@@ -230,11 +232,12 @@ export function GrowerDev() {
   const [shaped, setShaped] = useState(false);
 
   useEffect(() => {
+    if (!pageActive) return;
     const client = exportClientRef.current!;
     return () => {
       client.dispose();
     };
-  }, []);
+  }, [pageActive]);
 
   /* One device per canvas, for the canvas's whole life. React's
      development double-mount builds a stage and disposes it before the
@@ -242,7 +245,7 @@ export function GrowerDev() {
      including a stage that arrives after the mount is already gone. */
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (canvas === null) return;
+    if (canvas === null || !pageActive) return;
     let cancelled = false;
     const growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
     const held: Held = { growth: null, family: null, scene: null };
@@ -291,7 +294,7 @@ export function GrowerDev() {
       setReady(false);
       setGrowable(false);
     };
-  }, [loadAttempt]);
+  }, [loadAttempt, pageActive]);
 
   /* The explorer: its sheet, or one find, in place of the Studio's own tools. */
   const explore = useExplore({ route: initialLink.route, origin: initialLink.origin, stage: stageRef, canvas: canvasRef, ready, small: mobile });
@@ -314,7 +317,7 @@ export function GrowerDev() {
     stageRef,
     ready,
     setBuildError,
-    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null,
+    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null, pageActive,
   );
   const timeRef = useRef<((seconds: number) => void) | null>(null);
   const cancelRef = useRef<(() => void) | undefined>(undefined);
@@ -516,6 +519,20 @@ export function GrowerDev() {
   const metaRef = useRef({ subject: "", exploring: false, draftName: "", lookName: "", custom: false });
   const [continuing, setContinuing] = useState(false);
   const advanced = useRef<GrowerParams | null>(null);
+  const cachedOrbit = useRef<{ subject: string; orbit: NonNullable<ReturnType<Stage["orbit"]>> } | null>(null);
+  useLayoutEffect(() => {
+    if (!pageActive) {
+      // A second departure before the tree returns must keep the original camera.
+      const orbit = stageRef.current?.orbit();
+      if (orbit && place !== "sheet" && !two.holding && framedSubject.current === metaRef.current.subject) {
+        cachedOrbit.current ??= { subject: framedSubject.current, orbit };
+      }
+      pendingLight.current ??= scene ?? undefined;
+      advanced.current = null;
+      setDrawn(null);
+      setStats(null);
+    }
+  }, [pageActive]);
   const submit = useCallback((next: GrowerParams, kind: Kind | "advance", grown?: Scene, onSettled?: () => void) => {
     if (kind !== "build") {
       stageRef.current?.setColliders?.(null);
@@ -562,6 +579,9 @@ export function GrowerDev() {
       if (kind === "build" && framedSubject.current !== null && framedSubject.current !== subject) stageRef.current?.frameNext();
       framedSubject.current = subject;
       stageRef.current?.frameIfWaiting();
+      const cached = cachedOrbit.current;
+      cachedOrbit.current = null;
+      if (cached?.subject === subject) stageRef.current?.look(cached.orbit);
       onSettled?.();
     }, (error) => {
       /* A scene edit the grower refused is taken back by the editor, which

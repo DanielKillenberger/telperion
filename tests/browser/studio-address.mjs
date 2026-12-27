@@ -31,8 +31,8 @@ const site = `http://127.0.0.1:${server.httpServer.address().port}`;
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 
 /** The Studio at `path` with an agent paired. */
-async function studio(path) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+async function studio(path, phone = false) {
+  const page = await browser.newPage({ hasTouch: phone, viewport: phone ? { width: 390, height: 664 } : { width: 1280, height: 900 } });
   page.setDefaultTimeout(30_000);
   const errors = [], waiting = new Map();
   page.on('pageerror', error => errors.push(String(error)));
@@ -103,6 +103,28 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Phone relinquishes the stage while cached and restores the same tree'() {
+    const { page, stands, close } = await studio('/?tree=alder', true);
+    await stands('Alder of ada');
+    await page.evaluate(() => { window.__cachedOrbit = { yaw: 1, elevation: 0.6, distance: 4, target: [0, 2, 0] }; });
+    const transition = type => page.evaluate(type =>
+      dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
+    await page.evaluate(() => {
+      window.__held = true;
+      document.querySelector('#gd-age').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    assert.equal(await page.locator('#gd-age').getAttribute('aria-valuetext'), '6 years');
+    await transition('pagehide');
+    assert.equal(await page.locator('.gd-canvas[data-built=true]').count(), 0);
+    await transition('pageshow');
+    await page.evaluate(() => { window.__cachedOrbit = null; });
+    await transition('pagehide');
+    await transition('pageshow');
+    await page.evaluate(() => window.__release());
+    await stands('Alder of ada');
+    await page.waitForFunction(() => window.__restoredOrbit?.distance === 4);
+    await close();
+  },
   async 'Back across Explore cannot undo a wall deleted on another tree'() {
     const at = await studio('/tree/european-beech/scene'), { page } = at;
     await at.stands('European beech');
@@ -200,6 +222,27 @@ const cases = {
       await page.locator('.env-list li').first().waitFor({ state: 'hidden' });
       await at.close();
     }
+  },
+  async 'Shape starts with branch controls and explains how to grow taller'() {
+    const at = await studio('/find/o01'), { page } = at;
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    const sliders = page.locator('#drawer .dial input[type=range]:visible');
+    await sliders.first().waitFor();
+    assert.deepEqual(await sliders.evaluateAll(items => items.slice(0, 5).map(i => i.getAttribute('aria-label'))), [
+      'Side buds slider', 'Branch droop slider', 'Angle between buds slider',
+      'Branch angle slider', 'Height potential slider',
+    ]);
+    await page.getByText('About side buds', { exact: true }).click();
+    await page.getByText(/Average side buds per flush/).waitFor();
+    const hint = page.getByText('For a taller tree, try increasing Age.', { exact: true });
+    await hint.waitFor();
+    const id = await hint.getAttribute('id');
+    assert.ok(id);
+    for (const label of ['Height potential', 'Height potential slider']) {
+      assert.equal(await page.getByLabel(label, { exact: true }).getAttribute('aria-describedby'), id);
+    }
+    await at.close();
   },
   async 'Studio resumes the edited tree after Explore and a visit to another page'() {
     const at = await studio('/'), { page } = at;

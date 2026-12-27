@@ -2,8 +2,17 @@ import { InspectLod, useInspection } from "@telperion/render/inspect";
 
 import type { BuildProgress, HudMetrics } from "@telperion/render/metrics";
 
-export type LandscapeDensity = 64 | 256 | 512 | 1024;
+export type LandscapeDensity = 8 | 64 | 256 | 512 | 1024;
 export const LANDSCAPE_DENSITIES: readonly LandscapeDensity[] = [64, 256, 512, 1024];
+
+// The first eight trees stand along the flight path. The other counts add woodland.
+const PHONE_DENSITIES = [8, ...LANDSCAPE_DENSITIES] as const;
+
+export function forestStart(requested: number, phone: boolean) {
+  const choices = phone ? PHONE_DENSITIES : LANDSCAPE_DENSITIES;
+  const density = choices.find(count => count === requested) ?? (phone ? PHONE_DENSITIES[0] : 256);
+  return { density, workers: phone ? 2 : undefined };
+}
 
 export type LandscapeMood = "golden" | "mist" | "noon";
 export const LANDSCAPE_MOODS: readonly { id: LandscapeMood; label: string; shortLabel: string }[] = [
@@ -36,6 +45,7 @@ interface LandscapeHudProps {
   progress: LandscapeProgress | null;
   presented?: boolean;
   density: LandscapeDensity;
+  phone?: boolean;
   mood: LandscapeMood;
   windField: boolean;
   onToggleWindField: () => void;
@@ -275,10 +285,11 @@ export function LandscapeHud(props: LandscapeHudProps) {
                   </button>
                 ))}
               </div>
+            {props.phone && <p className="ls-memory">More trees need more memory.</p>}
             <div className="ls-controls-row">
             <div className="ls-group" role="group" aria-label="Forest density">
               <span className="ls-group-label">Trees</span>
-              {LANDSCAPE_DENSITIES.map((count) => (
+              {(props.phone ? PHONE_DENSITIES : LANDSCAPE_DENSITIES).map((count) => (
                 <button
                   key={count}
                   type="button"

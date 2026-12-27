@@ -1,3 +1,4 @@
+import { suspendJob } from "../site/page-active";
 import { memo, useEffect, useState } from "react";
 import type { TreePreset } from "telperion";
 import { wire } from "telperion/internal/wire";
@@ -15,14 +16,19 @@ function request(key: string, input: Sample) {
   // One in flight, including during React's development double mount.
   // Release the Wasm heap when the queue drains.
   const job = tail.then(() => new Promise<Preview>(resolve => {
-    worker ??= new Worker(new URL("./portrait-worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }: MessageEvent<Preview>) => resolve(data);
-    worker.onerror = event => {
-      worker?.terminate();
-      worker = undefined;
-      resolve({ error: event.message || "Preview unavailable" });
+    const release = () => { worker?.terminate(); worker = undefined; };
+    const start = () => {
+      worker ??= new Worker(new URL("./portrait-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<Preview>) => { done(); resolve(data); };
+      worker.onerror = event => {
+        done();
+        release();
+        resolve({ error: event.message || "Preview unavailable" });
+      };
+      worker.postMessage(input);
     };
-    worker.postMessage(input);
+    const done = suspendJob(release, start);
+    start();
   })).catch(error => ({ error: String(error) }));
   const done = job.then(result => {
     cache.set(key, result);
