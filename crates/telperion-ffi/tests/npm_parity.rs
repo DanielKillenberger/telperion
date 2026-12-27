@@ -2,6 +2,7 @@
 //! same wood, leaves and flowers in the same places through both bindings.
 //! npm's is run natively; `tests/parity.test.ts` holds that to the Wasm.
 use serde_json::Value;
+use std::collections::HashSet;
 use std::ffi::{CStr, CString};
 use std::{ptr, slice};
 use telperion_core::{
@@ -14,14 +15,22 @@ use telperion_ffi::*;
 /// The places of a tree's wood, leaves and flowers, as bits.
 #[derive(PartialEq)]
 struct Tree {
-    wood: Vec<u32>,
-    corners: usize,
+    wood: Vec<[u32; 3]>,
+    /// The place of every triangle's every corner, in the order drawn.
+    corners: Vec<[u32; 3]>,
     leaves: Vec<[u32; 16]>,
     flowers: Vec<[u32; 16]>,
 }
 
 fn bits(m: [f32; 16]) -> [u32; 16] {
     m.map(f32::to_bits)
+}
+
+fn places(at: &[f32]) -> Vec<[u32; 3]> {
+    let corners = at.chunks_exact(3);
+    corners
+        .map(|p| [p[0], p[1], p[2]].map(f32::to_bits))
+        .collect()
 }
 
 fn from_npm(family: &str) -> Tree {
@@ -54,12 +63,16 @@ fn from_npm(family: &str) -> Tree {
         };
         leaves.iter().map(|&l| bits(reference.unpack(l))).collect()
     };
-    let (mut wood, mut corners) = (Vec::new(), 0);
+    let (mut wood, mut corners) = (Vec::new(), Vec::new());
     for chunk in 0..meta["surfaceChunks"].as_u64().unwrap() as u32 {
         let at = telperion_wasm::chunk_ptr(chunk, 0).cast::<f32>();
         let at = unsafe { slice::from_raw_parts(at, telperion_wasm::chunk_len(chunk, 0)) };
-        wood.extend(at.iter().map(|v| v.to_bits()));
-        corners += telperion_wasm::chunk_len(chunk, 2);
+        let at = places(at);
+        // The indices are local to their chunk.
+        let index = telperion_wasm::chunk_ptr(chunk, 2).cast::<u16>();
+        let index = unsafe { slice::from_raw_parts(index, telperion_wasm::chunk_len(chunk, 2)) };
+        corners.extend(index.iter().map(|&i| at[usize::from(i)]));
+        wood.extend(at);
     }
     Tree {
         wood,
@@ -93,9 +106,11 @@ fn from_c(family: &str, seed: u32, age: u32) -> Tree {
         let placed = slice::from_raw_parts(foliage.instances, foliage.total_count as usize);
         let placed: Vec<_> = placed.iter().map(|i| bits(i.transform)).collect();
         let (leaves, flowers) = placed.split_at(foliage.leaf_count as usize);
+        let index = slice::from_raw_parts(wood.indices, wood.index_count as usize);
+        let at = places(at);
         let tree = Tree {
-            wood: at.iter().map(|v| v.to_bits()).collect(),
-            corners: wood.index_count as usize,
+            corners: index.iter().map(|&i| at[i as usize]).collect(),
+            wood: at,
             leaves: leaves.to_vec(),
             flowers: flowers.to_vec(),
         };
@@ -123,7 +138,7 @@ fn c_and_npm_grow_the_same_tree_from_the_same_family() {
         let (npm, mut c) = (from_npm(&family), from_c(&family, seed, age));
         println!(
             "{species}: {} wood vertices, {} leaves, {} flowers",
-            npm.wood.len() / 3,
+            npm.wood.len(),
             npm.leaves.len(),
             npm.flowers.len()
         );
@@ -131,7 +146,9 @@ fn c_and_npm_grow_the_same_tree_from_the_same_family() {
         assert_eq!(!npm.flowers.is_empty(), flowers);
         // C writes the vertices along the bark's seam once more, at the end.
         assert!(c.wood.len() >= npm.wood.len());
-        c.wood.truncate(npm.wood.len());
+        let grown: HashSet<_> = npm.wood.iter().collect();
+        let seam = c.wood.split_off(npm.wood.len());
+        assert!(seam.iter().all(|at| grown.contains(at)), "{species}");
         assert!(c == npm, "{species}: C and npm part");
     }
 }

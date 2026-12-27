@@ -115,7 +115,7 @@ At runtime, from Blueprint or C++:
 | `ChangeParameters(Rows)` | Changes parameters of the current tree by name and rebuilds it once, at `Seed` and `InitialAgeYears`. `Rows` is a map of paths and numbers, such as `"/canopy/scatter"` and 40. [parameters.md](parameters.md) lists the paths. A switch is 0 or 1. `"/skeleton/seed"` and `"/age"` set the two properties. |
 | `GetFamilyJson()` | Returns the tree on screen as Family JSON: every parameter, its seed and its age. `LoadFamilyJson` grows it again and Studio opens it. Cuts and neighbours are not in it. |
 
-`UTelperionSubsystem` hands out a preset's family with `GetPresetFamily(PresetId)` and blends two families with `BlendFamilies(FamilyJsonA, FamilyJsonB, Alpha)`. A blend's age may fall within a year, so grow it with `LoadFamilyJson(Blend, false)`.
+`UTelperionSubsystem` hands out a preset's family with `GetPresetFamily(PresetId)` and blends two families with `BlendFamilies(FamilyJsonA, FamilyJsonB, Alpha)`. The blend has the first family's seed and their ages blended, to the nearest year.
 
 The calls that rebuild return `false`, log the reason and keep the current tree when they cannot use what they are given: malformed JSON, an unknown parameter, a value out of range, or an age that is not a whole year.
 

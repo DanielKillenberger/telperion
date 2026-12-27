@@ -357,9 +357,9 @@ bool UTelperionTreeComponent::ChangeParameters(const TMap<FString, double>& Rows
 FString UTelperionTreeComponent::GetFamilyJson() const
 {
     FString Family;
-    if (!CurrentFamily.IsEmpty())
+    if (!CurrentFamily.IsEmpty() && MeshAge > 0u)
     {
-        TelperionFamily::Change(CurrentFamily, { { TEXT("/age"), static_cast<double>(FMath::Max(MeshAge, 1u)) } }, Family);
+        TelperionFamily::Change(CurrentFamily, { { TEXT("/age"), static_cast<double>(MeshAge) } }, Family);
     }
     return Family;
 }

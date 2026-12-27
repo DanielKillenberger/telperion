@@ -51,9 +51,9 @@ fn from_c(declaration: &str, constants: &BTreeMap<String, u64>, argument: bool) 
         "void" => "()",
         other => other,
     };
-    // An array argument is a pointer to its elements.
-    if argument && !lengths.is_empty() {
-        lengths.pop();
+    // An array argument is a pointer to its elements, and says how many.
+    let count = if argument { lengths.pop() } else { None };
+    if count.is_some() {
         words.push("*");
     }
     let mut rust = base.to_owned();
@@ -69,6 +69,9 @@ fn from_c(declaration: &str, constants: &BTreeMap<String, u64>, argument: bool) 
         };
         rust = format!("*{kind} {rust}");
     }
+    if let Some(count) = count {
+        rust = format!("{rust} x {count}");
+    }
     (name.to_owned(), rust)
 }
 
@@ -81,8 +84,9 @@ fn from_rust(declaration: &str, constants: &BTreeMap<String, u64>, argument: boo
     }
     // `*mut [f32; 4]` is C's `float out[4]`, a pointer to the first of them.
     if let Some(array) = kind.strip_prefix("*mut [").filter(|_| argument) {
-        let (element, _) = array.rsplit_once(';').expect("an array has a length");
-        kind = format!("*mut {element}");
+        let (element, count) = array.rsplit_once(';').expect("an array has a length");
+        let count = count.trim().trim_end_matches(']');
+        kind = format!("*mut {element} x {count}");
     }
     let name = name
         .trim()
@@ -125,6 +129,14 @@ fn header() -> Interface {
         }
         rest = after;
     }
+    for keyword in ["struct ", "enum ", "union "] {
+        let typedefs = text.matches(&format!("typedef {keyword}")).count();
+        assert_eq!(
+            text.matches(keyword).count(),
+            typedefs,
+            "a {keyword}without typedef"
+        );
+    }
     let mut rest = text.as_str();
     while let Some(at) = rest.find("typedef struct ") {
         rest = &rest[at + "typedef struct ".len()..];
@@ -160,7 +172,7 @@ fn rust() -> Interface {
     let mut sources = Vec::new();
     for file in fs::read_dir(Path::new(CRATE).join("src")).unwrap() {
         let path = file.unwrap().path();
-        if !path.to_str().unwrap().contains("test") {
+        if !path.file_name().unwrap().to_str().unwrap().contains("test") {
             sources.push(bare(&fs::read_to_string(path).unwrap()));
         }
     }
@@ -199,7 +211,11 @@ fn rust() -> Interface {
     }
     let mut rest = all.as_str();
     while let Some(at) = rest.find("extern \"C\" fn telperion_") {
+        let before = rest[..at].trim_end().trim_end_matches("unsafe").trim_end();
+        let before = before.trim_end_matches("pub").trim_end();
         rest = &rest[at + "extern \"C\" fn ".len()..];
+        let line = rest.lines().next().unwrap();
+        assert!(before.ends_with("#[no_mangle]"), "not exported: {line}");
         let head = &rest[..rest.find('{').unwrap()];
         let (name, arguments) = head.split_once('(').unwrap();
         let (arguments, result) = arguments.rsplit_once(')').unwrap();
@@ -269,7 +285,20 @@ fn alike<T: PartialEq + std::fmt::Debug>(
 
 #[test]
 fn the_header_is_the_library() {
-    let (header, rust) = (header(), rust());
+    let (mut header, rust) = (header(), rust());
+    // Rust writes some arrays as plain pointers. Their length only C states.
+    for (name, (arguments, _)) in &mut header.functions {
+        let Some((others, _)) = rust.functions.get(name) else {
+            continue;
+        };
+        for (argument, other) in arguments.iter_mut().zip(others) {
+            if !other.1.contains(" x ") {
+                argument
+                    .1
+                    .truncate(argument.1.find(" x ").unwrap_or(argument.1.len()));
+            }
+        }
+    }
     println!(
         "{} numbers, {} structs, {} functions",
         header.numbers.len(),

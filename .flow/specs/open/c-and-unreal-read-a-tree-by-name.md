@@ -48,12 +48,13 @@ Checked against `crates/telperion-ffi/include/telperion.h`, its Rust and its cal
 
 ## Decision Context
 
-- **Unreal asks a document for its age only when it uses it.** `LoadFamilyJson(Json, false)` grows a blend whose age falls within a year at the component's own age.
+- **Unreal asks a document for its age only when it uses it.** `LoadFamilyJson(Json, false)` grows a document whose age falls within a year at the component's own age.
+- **A blend has the first family's seed at both ends too.** The core hands back the second family unchanged at the far end and leaves the seed to its caller, so the interface sets it.
 - **A tree that lies on its side** gets the part of the wind that is level in its own space, because the solver knows no wind along a tree's axis.
 
 - **Text, not a handle.** A handle would need a call for each thing one can do to it, and an owner. Text is what the Studio downloads and the Library serves. The library hands it out, and `telperion_text_free` takes it back.
 - **Rows are named by path**, `{"/canopy/scatter": 40}`, the form Studio patches and `docs/parameters.md` already use. A Blueprint map of names and numbers is the same thing, so a switch also takes 0 and 1. `null` clears an optional parameter.
-- **A blend's age may fall between two years.** The core blends age like any row. A session states its own age, so the blend is kept as the core returns it, and only a caller that asks a document for its age is refused.
+- **A blend's age is a whole year.** The core rounds it to the nearest. A document from elsewhere may still state part of a year, and only a caller that asks for its age is refused.
 - **`telperion_session_grow_to` goes.** `telperion_session_step_year` does the same.
 - **The exact JSON reader stays out.** Without `serde_json`'s `float_roundtrip`, a number of 17 digits can read back one step off in its last bit: 2,837 of 20,000 random ones did, none of the 4,721 numbers in the shipped presets (27 Dec 2026). npm's core reads with the same reader, so C and npm agree. Turning it on for all belongs in the core.
 - **Wind 0 degrees** is what it is in npm, along the tree space's +X. In an Unreal level that is -Y, and 90 degrees is +X. An unturned tree bends as before.

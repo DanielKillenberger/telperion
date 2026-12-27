@@ -38,13 +38,32 @@ unsafe fn hand_out(family: &Family, out: *mut *mut c_char) {
     unsafe { *out = text.into_raw() };
 }
 
+/// Judges a family as the grower does. Some of its refusals name a group of
+/// rows and not the one, so the row that `base` alone would be refused with
+/// for the same reason is named first.
+fn judge(family: &Family, base: &Family) -> FfiResult<()> {
+    let Err(why) = family.validate() else {
+        return Ok(());
+    };
+    let (is, was) = (params::metadata(family), params::metadata(base));
+    let alone = |path: &str| {
+        let value = is.pointer(path)?;
+        let one = params::overlay(base, &at(path, value.clone())).ok()?;
+        let named = was.pointer(path) != Some(value) && one.validate().as_ref() == Err(&why);
+        named.then(|| format!("{path} = {value}: "))
+    };
+    let row = catalogue::entries().find_map(|entry| alone(entry.path()));
+    let (status, why) = map_core_error(why);
+    Err((status, row.unwrap_or_default() + &why))
+}
+
 /// The family a document states, judged as the grower judges it.
 ///
 /// # Safety
 /// `text` must be null or a NUL-terminated string.
 pub(crate) unsafe fn family(text: *const c_char, name: &str) -> FfiResult<Family> {
     let family = family_from_json(unsafe { read(text, name) }?)?;
-    family.validate().map_err(map_core_error)?;
+    judge(&family, &Family::default())?;
     Ok(family)
 }
 
@@ -78,16 +97,23 @@ fn cell(path: &str, value: &Value) -> FfiResult<Value> {
     Ok(value.clone())
 }
 
-/// `{"/canopy/scatter": 40}` as the nested object `params::overlay` lays.
+/// Lays `value` at `path` in the nested object that `params::overlay` reads.
+fn lay(out: &mut Value, path: &str, value: Value) {
+    let slot = path[1..].split('/').fold(out, |slot, key| &mut slot[key]);
+    *slot = value;
+}
+
+fn at(path: &str, value: Value) -> Value {
+    let mut out = json!({});
+    lay(&mut out, path, value);
+    out
+}
+
+/// `{"/canopy/scatter": 40}` as that object.
 fn nested(rows: &Map<String, Value>) -> FfiResult<Value> {
     let mut out = json!({});
     for (path, value) in rows {
-        let value = cell(path, value)?;
-        let mut slot = &mut out;
-        for key in path[1..].split('/') {
-            slot = &mut slot[key];
-        }
-        *slot = value;
+        lay(&mut out, path, cell(path, value)?);
     }
     Ok(out)
 }
@@ -161,7 +187,7 @@ pub unsafe extern "C" fn telperion_family_change(
             return refused("rows is an object of paths and values".into());
         };
         let changed = params::overlay(&base, &nested(rows)?).map_err(map_core_error)?;
-        changed.validate().map_err(map_core_error)?;
+        judge(&changed, &base)?;
         unsafe { hand_out(&changed, out_family) };
         Ok(())
     })
@@ -181,7 +207,8 @@ pub unsafe extern "C" fn telperion_family_blend(
             return null("out_family");
         }
         let a = unsafe { family(family_a, "family_a") }?;
-        let b = unsafe { family(family_b, "family_b") }?;
+        let mut b = unsafe { family(family_b, "family_b") }?;
+        b.skeleton.seed = a.skeleton.seed;
         let blended = blend::families(&a, &b, t).map_err(map_core_error)?;
         unsafe { hand_out(&blended, out_family) };
         Ok(())

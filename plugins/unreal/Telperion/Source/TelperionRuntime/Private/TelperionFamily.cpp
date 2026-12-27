@@ -5,10 +5,15 @@
 
 namespace
 {
-    /** Takes the text the library handed out, or logs why it handed out none. */
-    bool Take(TelperionStatus Status, char* Text, const FString& Asked, FString& Out)
+    /** Asks the library for a text and takes it, or logs why it handed out none. */
+    bool Take(const FString& Asked, FString& Out, TFunctionRef<TelperionStatus(char**)> Ask)
     {
-        if (Status != TELPERION_OK)
+        char* Text = nullptr;
+        if (!TelperionFamily::LibraryFits())
+        {
+            return false;
+        }
+        if (Ask(&Text) != TELPERION_OK)
         {
             UE_LOG(LogTelperion, Error, TEXT("%s refused: %s"), *Asked, *FTelperionSession::LastError());
             return false;
@@ -55,18 +60,16 @@ bool TelperionFamily::LibraryFits()
 
 bool TelperionFamily::OfPreset(const FString& PresetId, FString& Out)
 {
-    char* Text = nullptr;
-    return LibraryFits() &&
-        Take(telperion_preset_family(TCHAR_TO_UTF8(*PresetId), &Text), Text, FString::Printf(TEXT("Preset '%s'"), *PresetId), Out);
+    return Take(FString::Printf(TEXT("Preset '%s'"), *PresetId), Out,
+        [&](char** Text) { return telperion_preset_family(TCHAR_TO_UTF8(*PresetId), Text); });
 }
 
 bool TelperionFamily::Read(const FString& Document, FString& Out, int32* OutSeed, int32* OutAgeYears)
 {
-    char* Text = nullptr;
     uint32 Seed = 0u;
     uint32 Age = 0u;
-    if (!LibraryFits() ||
-        !Take(telperion_family_read(TCHAR_TO_UTF8(*Document), &Text, &Seed, OutAgeYears ? &Age : nullptr), Text, TEXT("Family JSON"), Out))
+    if (!Take(TEXT("Family JSON"), Out, [&](char** Text)
+        { return telperion_family_read(TCHAR_TO_UTF8(*Document), Text, &Seed, OutAgeYears ? &Age : nullptr); }))
     {
         return false;
     }
@@ -84,17 +87,14 @@ bool TelperionFamily::Read(const FString& Document, FString& Out, int32* OutSeed
 bool TelperionFamily::Change(const FString& Family, const TMap<FString, double>& Rows, FString& Out)
 {
     FString Json;
-    char* Text = nullptr;
-    return LibraryFits() && WriteRows(Rows, Json) &&
-        Take(telperion_family_change(TCHAR_TO_UTF8(*Family), TCHAR_TO_UTF8(*Json), &Text), Text, TEXT("Changed parameters"), Out);
+    return WriteRows(Rows, Json) && Take(TEXT("Changed parameters"), Out,
+        [&](char** Text) { return telperion_family_change(TCHAR_TO_UTF8(*Family), TCHAR_TO_UTF8(*Json), Text); });
 }
 
 bool TelperionFamily::Blend(const FString& FamilyA, const FString& FamilyB, double Alpha, FString& Out)
 {
-    char* Text = nullptr;
-    return LibraryFits() &&
-        Take(telperion_family_blend(TCHAR_TO_UTF8(*FamilyA), TCHAR_TO_UTF8(*FamilyB), FMath::Clamp(Alpha, 0.0, 1.0), &Text), Text,
-            TEXT("Blend"), Out);
+    return Take(TEXT("Blend"), Out, [&](char** Text)
+        { return telperion_family_blend(TCHAR_TO_UTF8(*FamilyA), TCHAR_TO_UTF8(*FamilyB), FMath::Clamp(Alpha, 0.0, 1.0), Text); });
 }
 
 bool TelperionFamily::At(const FString& Family, int32 Seed, int32 AgeYears, FString& Out)

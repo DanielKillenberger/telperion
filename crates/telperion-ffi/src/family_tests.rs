@@ -173,7 +173,7 @@ fn a_document_is_refused_by_the_name_of_what_is_wrong() {
         (r#"{"surface": {"lobes": 5}}"#, "/surface/lobes"),
         (
             r#"{"surface": {"radialSegments": 65}}"#,
-            "surface parameters",
+            "/surface/radialSegments = 65: ",
         ),
         (r#"{"canopy": {"scatter": "wide"}}"#, "/canopy/scatter"),
         (r#"{"age": -1}"#, "age = -1"),
@@ -262,6 +262,10 @@ fn several_rows_change_at_once_and_nothing_else_does() {
             r#"{"/surface/radialSegments": 5e9}"#,
             "/surface/radialSegments",
         ),
+        (
+            r#"{"/canopy/scatter": 12, "/surface/radialSegments": 65, "/bloom/florets": 3}"#,
+            "/surface/radialSegments = 65: ",
+        ),
         (r#"{"/canopy/scatter": null}"#, "/canopy/scatter"),
         (
             r#"{"/traits/form/crownClearFrac": 0.81}"#,
@@ -284,6 +288,14 @@ fn a_blend_is_the_cores_own() {
     let core = blend::families(&parsed(&oak), &parsed(&spruce), 0.35).unwrap();
     let mixed = blended(&oak, &spruce, 0.35).unwrap();
     assert_eq!(mixed, params::metadata(&core).to_string());
+    // The first family's seed, at either end and between.
+    let other = change(&spruce, r#"{"/skeleton/seed": 42}"#).unwrap();
+    for t in [0.0, 0.35, 1.0] {
+        for (a, b) in [(&oak, &other), (&other, &oak)] {
+            let mixed = parsed(&blended(a, b, t).unwrap());
+            assert_eq!(mixed.skeleton.seed, parsed(a).skeleton.seed, "at {t}");
+        }
+    }
     let session = create(&mixed, 7, 5).unwrap();
     unsafe { telperion_session_free(session) };
     for t in [-0.1, 1.1, f64::NAN] {

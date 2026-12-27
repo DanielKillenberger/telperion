@@ -2,6 +2,7 @@
 #include "TelperionCheckStage.h"
 
 #include "Engine/GameInstance.h"
+#include "Misc/CoreMisc.h"
 #include "TelperionSubsystem.h"
 
 namespace
@@ -19,13 +20,25 @@ namespace
         const uint32 Crc = FCrc::MemCrc32(Wood.positions, Wood.vertex_count * 3u * sizeof(float));
         return FCrc::MemCrc32(Foliage.instances, Foliage.total_count * sizeof(TelperionFoliageInstance), Crc);
     }
+
+    /** ChangeParameters where it must refuse: the engine ends a run that logged an error as a failed one. */
+    bool Refuses(UTelperionTreeComponent& Tree, const TMap<FString, double>& Rows)
+    {
+        FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion off"), *GLog);
+        const bool bChanged = Tree.ChangeParameters(Rows);
+        FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion log"), *GLog);
+        return !bChanged;
+    }
 }
 
 void CheckFamilies(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen)
 {
     UTelperionTreeComponent& Tree = *Stage.Plant(Specimen);
     UTelperionTreeComponent& Twin = *Stage.Plant(Specimen, [](UTelperionTreeComponent& Fresh) { Fresh.bAutoGenerateOnBeginPlay = false; });
-    Stage.Check(Twin.GetFamilyJson().IsEmpty() && !Twin.ChangeParameters({ { TEXT("/canopy/scatter"), 40.0 } }), TEXT("without a tree there is no family to change"));
+    Stage.Check(Twin.GetFamilyJson().IsEmpty() && Refuses(Twin, { { TEXT("/canopy/scatter"), 40.0 } }), TEXT("without a tree there is no family to change"));
+
+    Stage.Check(Twin.InitializeEmptySession(TEXT("silver-birch"), Specimen.Seed, 30) && Twin.GetFamilyJson().IsEmpty(),
+        TEXT("nor before the first year is shown"));
 
     const uint32 Planted = GrownCrc(Tree);
     Stage.Check(Planted != 0u && Twin.LoadFamilyJson(Tree.GetFamilyJson()) && Twin.Seed == Specimen.Seed &&
@@ -38,9 +51,9 @@ void CheckFamilies(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specim
     Stage.Check(Twin.LoadFamilyJson(Family) && GrownCrc(Twin) == Changed, TEXT("  and its family grows it again"));
 
     const int32 Seed = Tree.Seed;
-    Stage.Check(!Tree.ChangeParameters({ { TEXT("/canopy/scatterr"), 40.0 }, { TEXT("/skeleton/seed"), 8.0 } }) && Tree.Seed == Seed &&
+    Stage.Check(Refuses(Tree, { { TEXT("/canopy/scatterr"), 40.0 }, { TEXT("/skeleton/seed"), 8.0 } }) && Tree.Seed == Seed &&
         GrownCrc(Tree) == Changed && Tree.GetFamilyJson() == Family, TEXT("a wrong name changes nothing"));
-    Stage.Check(!Tree.ChangeParameters({ { TEXT("/age"), 9.5 } }) && Tree.InitialAgeYears == Specimen.Age && GrownCrc(Tree) == Changed,
+    Stage.Check(Refuses(Tree, { { TEXT("/age"), 9.5 } }) && Tree.InitialAgeYears == Specimen.Age && GrownCrc(Tree) == Changed,
         TEXT("nor does an age within a year"));
     Stage.Check(Tree.ChangeParameters({ { TEXT("/skeleton/seed"), 8.0 }, { TEXT("/age"), 7.0 } }) && Tree.Seed == 8 && Tree.InitialAgeYears == 7 &&
         GrownCrc(Tree) != Changed, TEXT("seed and age change by name too"));

@@ -41,8 +41,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool GetPresetFamily(const FString& PresetId, FString& OutFamilyJson) const;
 
-    /** The family Alpha of the way from A to B, Alpha in [0, 1], at A's seed. Its age may fall within a year:
-     *  grow it with LoadFamilyJson and bUseJsonSeedAndAge off. */
+    /** The family Alpha of the way from A to B, Alpha in [0, 1], at A's seed and at their ages blended,
+     *  to the nearest year. LoadFamilyJson grows it. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool BlendFamilies(
         const FString& FamilyJsonA,

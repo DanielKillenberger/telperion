@@ -91,7 +91,7 @@ typedef struct TelperionCutOutcome {
 /* The crown as it stands in summer, in tree-local Y-up metres. */
 typedef struct TelperionCrownSummary {
     double center[3];
-    double radius;                 /* How far it reaches from its axis */
+    double radius;                 /* Of the round crown fitted to the leaves: single shoots reach further */
     double half_height;
     double leaf_area;
     double extinction_k;
@@ -442,7 +442,7 @@ TelperionStatus telperion_family_read(
 TelperionStatus telperion_family_change(const char* family, const char* rows, char** out_family);
 /*
  * The family `t` of the way from family_a to family_b, t in [0, 1], at family_a's seed.
- * Its age lies between the two as well and may fall within a year: a session states its own.
+ * Its age is theirs blended, to the nearest year.
  */
 TelperionStatus telperion_family_blend(
     const char* family_a,
