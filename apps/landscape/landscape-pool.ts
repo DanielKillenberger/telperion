@@ -63,7 +63,8 @@ const MAX_WORKERS = 12;
  * memory never shrinks, so only its end gives the memory back. */
 const IDLE_MS = 1000;
 /** Memory a worker takes to grow a tree again for its full mesh, for each
- * byte of the tree's far pack: 27 to 57 over four species and five ages. */
+ * byte of the tree's far pack: 27 to 57 over four species and five ages. The
+ * pack has held gathered twigs since, 3 to 37 % more, so this errs high. */
 const NEED_PER_BYTE = 57;
 /** Memory the workers that grow standing trees again share: what the
  * browser's 1.5 GB for 1,024 trees leaves beside the page itself. */

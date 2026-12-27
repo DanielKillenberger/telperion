@@ -77,8 +77,8 @@ fn sky(empty: &Seen) -> impl Iterator<Item = usize> + '_ {
 pub(super) struct Shown {
     /// How much of the sky it hides, in pixels.
     pub(super) hides: f64,
-    /// How bright it is where it hides all, so that every picture counts the
-    /// same pixels: one of four samples hides three quarters or all, and one
+    /// How bright it is where it hides all, so that every picture counts
+    /// nearly the same pixels: one of four samples hides three quarters or all, and one
     /// brought down from many anything between, with bright sky in it.
     pub(super) light: f64,
     /// Its mean colour.
