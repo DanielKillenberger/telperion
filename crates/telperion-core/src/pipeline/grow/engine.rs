@@ -311,7 +311,7 @@ impl GrowthSession {
         arena.segs[0].sapwood = init_sol.s_final[0];
 
         let stocks = compute_arena_stocks(&arena, &traits);
-        let c_res = mc.seed_init_nsc;
+        let c_res = if traits.probe.seedling { mc.seed_init_nsc } else { 0.05 };
         let last_light = LightField::build(&[], traits.extinction_k);
 
         Self {

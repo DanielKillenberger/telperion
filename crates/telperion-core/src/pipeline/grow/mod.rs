@@ -109,4 +109,6 @@ mod stool_tests;
 #[cfg(test)]
 mod subshrub_tests;
 #[cfg(test)]
+mod posture_probe;
+#[cfg(test)]
 mod umbellate_tests;

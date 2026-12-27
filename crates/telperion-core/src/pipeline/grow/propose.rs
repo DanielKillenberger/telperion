@@ -235,7 +235,10 @@ pub fn plan_proposals_with_reiter(
             }
             SinkKind::Apex => {
                 let (heading, side) = departure(s, segs[0].key, cand, cand_reit, year, traits);
-                let limb = traits.on_limb_of(segs, cand.seg_idx, year);
+                let mut limb = traits.on_limb_of(segs, cand.seg_idx, year);
+                if traits.probe.law > 0 {
+                    (limb.twig_droop_lo, limb.twig_droop_hi) = (0., 0.);
+                }
                 CandPlan::Apex {
                     heading,
                     side,

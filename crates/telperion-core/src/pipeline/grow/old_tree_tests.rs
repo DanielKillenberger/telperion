@@ -288,7 +288,7 @@ fn sustained_loading_settles_and_unloading_relaxes() {
     let mut scratch = SagScratch::default();
     let mut run = |tr: &_, years| {
         for _ in 0..years {
-            apply_annual_creep(&mut a, g.last_light(), tr, 0.12, &mut strain, &mut scratch)
+            apply_annual_creep(&mut a, g.last_light(), 1, tr, 0.12, &mut strain, &mut scratch)
                 .unwrap();
         }
         a.segs[0].heading[2]

@@ -240,7 +240,7 @@ fn sag_into(
         if !s.alive() {
             continue;
         }
-        let w_org = arena.seg_leaf_area(i) * traits.leaf_wet_kg_m2 * leaf_load
+        let w_org = arena.seg_leaf_area(i) * traits.probe.leaf * traits.leaf_wet_kg_m2 * leaf_load
             + arena.seg_fine_vol(i) * traits.rho_green;
         let w_own = traits.rho_green * s.section * s.length;
         w_local[i] = w_org + w_own;
@@ -337,7 +337,8 @@ fn sag_into(
 
         let r_eff = norm(q_eff);
         let cap_horiz = fast_hypot(q_unbent_eff[0], q_unbent_eff[1]);
-        let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
+        let thin = if traits.probe.law > 0 && s.order > 0 { 0.001 } else { traits.primary_radius_m };
+        let min_sec = std::f64::consts::PI * thin * thin;
         // Storage parenchyma adds weight above and no stiffness here.
         let sec_stiff = (s.section - arena.seg_storage(i)).max(min_sec);
         let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
@@ -351,15 +352,16 @@ fn sag_into(
         let mut d_rot = MAT3_ID;
         let mut has_rot = false;
         let mut target = [0.; 3];
-        if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
+        let laid = traits.probe.law > 0 && s.order > 0;
+        if !laid && r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
             let horiz = fast_hypot(q_eff[0], q_eff[1]);
             let eff_reach = if horiz > 1e-12 {
                 r_eff * (cap_horiz / horiz).min(1.0)
             } else {
                 0.0
             };
-            let k = (GRAVITY * eff_reach * s.length) / (e_pa * inertia);
-            let k_bend = (GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
+            let k = (traits.probe.weight * GRAVITY * eff_reach * s.length) / (e_pa * inertia);
+            let k_bend = (traits.probe.weight * GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
             // Exact half-angle identity for `fall0 - settle_fall(fall0, k)`:
             // tan((fall0 - fall1)/2) = (1 - e^{-k}) * horiz / ((r_eff - q_z) + e^{-k} * (r_eff + q_z)).
             let delta_el = if k > 1e-12 && k_bend > 1e-12 && horiz > 1e-12 {
@@ -389,7 +391,7 @@ fn sag_into(
                 let bend = delta_el * (1.0 + compliance * greenness);
                 target = scale(axis, bend / (1.0 + bend / 0.30));
                 if s.order > 0 {
-                    let tau = dot(cross(q_eff, [0.0, 0.0, -GRAVITY]), h_turned);
+                    let tau = dot(cross(q_eff, [0.0, 0.0, -traits.probe.weight * GRAVITY]), h_turned);
                     let roll_raw =
                         (7.0 * tau * s.length / (e_pa * inertia)) * (1.0 + 6.0 * greenness);
                     let roll = if reit > 0.0 {
@@ -414,7 +416,33 @@ fn sag_into(
                 has_rot = true;
             }
         }
-        if let Some(creep) = &mut annual {
+        if laid {
+            if let Some(creep) = &mut annual {
+                let moment = scale(cross(q_eff, [0., 0., -1.]), GRAVITY * traits.probe.weight);
+                let [mx, my, r_was] = creep.strain[i].map(f64::from);
+                let added = sub(moment, [mx, my, 0.]);
+                creep.strain[i] = [moment[0] as f32, moment[1] as f32, r_m as f32];
+                let stiff = |r: f64| e_pa * std::f64::consts::PI * r.powi(4) / 4.;
+                let ei = if r_was > 0. { (stiff(r_was) * stiff(r_m)).sqrt() } else { stiff(r_m) };
+                let turn = scale(added, (1. + traits.probe.creep) * s.length / ei);
+                let along = dot(turn, h_turned);
+                let mut bend = add(turn, scale(h_turned, 6. * along));
+                // The ring laid this year lifts the limb back to the angle it left at.
+                let mid = add(base_pos, scale(d_turned, 0.5));
+                let goal = traits.bough_pitch_at(s.pa, fast_hypot(mid[0], mid[1]));
+                let off = goal - h_turned[2].clamp(-1., 1.).asin_fixed();
+                let from = if r_was > 0. { r_was } else { traits.primary_radius_m };
+                let ring = (1. / from.min(r_m) - 1. / r_m) * 4. * traits.probe.mature * s.length;
+                let up = unit_or(cross(h_turned, [0., 0., 1.]), [1., 0., 0.]);
+                bend = add(bend, scale(up, ring * off.sin_fixed()));
+                let angle = norm(bend);
+                if angle > 1e-9 {
+                    let held = angle / (1. + angle / 0.6);
+                    d_rot = rot_axis_angle_fast(scale(bend, 1. / angle), held);
+                    has_rot = true;
+                }
+            }
+        } else if let Some(creep) = &mut annual {
             // Rotate stored strain along with the parent before comparing
             // it to this year's moment. Unloading also relaxes a bent limb.
             let old = mat_vec(&r_parent, creep.strain[i].map(f64::from));
@@ -430,7 +458,7 @@ fn sag_into(
         // Living woody growth responses during annual creep:
         // - Main stem (`order == 0`): reaction-wood straightening back toward +Z.
         // - Lateral limbs (`order > 0`): gentle shade-driven epinastic opening.
-        if let Some(creep) = &annual {
+        if let (Some(creep), false) = (&annual, laid) {
             if s.order == 0 {
                 let h_xy = fast_hypot(h_turned[0], h_turned[1]);
                 if h_xy > 1e-5 {

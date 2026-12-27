@@ -77,6 +77,9 @@ impl Traits {
 
     /// `on_limb` for the limb that segment `i` stands on in `year`.
     pub(super) fn on_limb_of(&self, segs: &[Segment], i: usize, year: u32) -> Traits {
+        if self.probe.law > 0 {
+            return *self;
+        }
         if self.limb_settle_years <= 0.0 {
             return *self;
         }
