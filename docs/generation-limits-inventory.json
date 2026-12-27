@@ -3265,6 +3265,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": "if 2 . 0 * half < SLIVER_M {",
+    "classification": "numeric",
+    "reason": "A shoot's end stays straight until it turns over a length 32-bit positions can hold, a tenth of a millimetre."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . 75 * sh . bearer_radius )",
     "classification": "numeric",
     "reason": "The fork collar blends into its bearer. This sets a local socket radius without limiting growth."
@@ -3556,12 +3562,6 @@
     "site": "if bearers . is_empty ( ) | | tree_total_leaf < = 0 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "if half < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "A tip whose bud does not turn, or whose wood does not crook, stays one node; the bud's bend grows continuously from nothing with either (organic-sympodial-twigs R1)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
@@ -4012,12 +4012,6 @@
     "site": "for side in 0 . . 3 {",
     "classification": "algorithm",
     "reason": "Sweeps the wood of a coarse step from the grown tree's own curve, thin runs gathered into one stick a box; every run is still grown and counted, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
-    "site": "if ! gather . parted | | one . half < = thin * wide | | group . len ( ) = = 1 {",
-    "classification": "algorithm",
-    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/tree/roots.rs",

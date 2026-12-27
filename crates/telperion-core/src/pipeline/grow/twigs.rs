@@ -375,7 +375,9 @@ pub(super) fn bud_heading(
 /// a pair of forks, through the two shares of the internode a joint
 /// would bend through: the node its straight wood ends at, and its tip,
 /// a share on along its bud's heading from the corner a joint would
-/// have. Under kept needles it stays one node.
+/// have. Under kept needles it stays one node, and so it does until its
+/// wood crooks enough to turn over a length the mesh can hold
+/// (`SLIVER_M`): a turn over less moves its end by under a fifth of that.
 ///
 /// A curve is drawn into its last point along its last chord
 /// (`surface::frames`), which here lies half-way between the internode
@@ -387,7 +389,7 @@ fn bud_bend(pts: &[Joint], most: f64, crook: f64, out: &mut Vec<(V3, f64, V3)>) 
     let len = norm(sub(tip.at, from.at));
     let half =
         bend_reach(tip.dir, tip.bud, crook).map_or(0.0, |reach| reach.min(crook * most * len));
-    if half <= 0.0 {
+    if 2.0 * half < SLIVER_M {
         out.push((tip.at, tip.radius, tip.dir));
         return;
     }

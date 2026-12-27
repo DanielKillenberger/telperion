@@ -11,11 +11,13 @@ import { chromium } from "playwright";
 const url = process.env.BROWSER_URL ?? "http://localhost:5173";
 const { SHOTS: shots, REPORT_GPU: gpu } = process.env;
 if (shots) mkdirSync(shots, { recursive: true });
-const words = { tree: "The old olive tree in our village", wrong: "The trunk stays round and closed. The real one is hollow, and you can stand inside it." };
+const words = { tree: "The old olive tree in our village", wrong: "The trunk. It is hollow, and you can stand inside it." };
+const REASON = "No setting for it";
 
 const escape = text => text.replace(/[&<>]/g, c => `&#${c.charCodeAt(0)};`);
 const boxes = readFileSync(".github/ISSUE_TEMPLATE/1-tree.yml", "utf8").split(/^ {2}- type: /m).slice(2).map(part => ({
   id: part.match(/id: (\w+)/)[1], label: part.match(/label: (.+)/)[1], long: part.startsWith("textarea"),
+  options: [...(part.match(/options:\n((?: {8}- .+\n)+)/)?.[1] ?? "").matchAll(/- (.+)/g)].map(found => found[1]),
   says: part.match(/description: (?:\|\n\s+)?(.+)/)[1], required: part.includes("required: true"),
 }));
 /** What GitHub's form holds when this link opens it. */
@@ -23,10 +25,10 @@ const form = link => {
   const given = new URL(link).searchParams;
   return `<meta name="viewport" content="width=device-width"><title>Stand-in for GitHub</title><style>body{font:15px/1.45 system-ui;max-width:760px;margin:auto;padding:16px;color:#1f2328}
     small{color:#59636e;display:block;margin:2px 0 6px}label,h1{font-weight:600}h1{font-size:20px}em{background:#fff1c2;padding:2px 8px;border-radius:6px}
-    input,textarea{display:block;box-sizing:border-box;width:100%;font:inherit;padding:7px;margin:0 0 16px;border:1px solid #d1d9e0;border-radius:6px;field-sizing:content}</style>
+    input,textarea,select{display:block;box-sizing:border-box;width:100%;font:inherit;padding:7px;margin:0 0 16px;border:1px solid #d1d9e0;border-radius:6px;field-sizing:content}</style>
     <p><em>A stand-in for GitHub's page, filled in from the real link</em></p><h1>A tree that cannot be grown</h1><label>Title</label><input id="title" value="${escape(given.get("title")).replace(/"/g, "&quot;")}">
-    ${boxes.map(({ id, label, says, long, required }) => `<label>${label}${required ? " *" : ""}</label><small>${escape(says)}</small>
-      <textarea id="${id}" rows="${long ? 3 : 1}">${escape(given.get(id) ?? "")}</textarea>`).join("")}`;
+    ${boxes.map(({ id, label, says, long, required, options }) => `<label>${label}${required ? " *" : ""}</label><small>${escape(says)}</small>
+      ${options.length ? `<select id="${id}"><option value="">None</option>${options.map(o => `<option>${o}</option>`).join("")}</select>` : `<textarea id="${id}" rows="${long ? 3 : 1}">${escape(given.get(id) ?? "")}</textarea>`}`).join("")}`;
 };
 
 const browser = await chromium.launch({ headless: true, args: gpu ? ["--enable-unsafe-webgpu", "--enable-features=Vulkan",
@@ -41,6 +43,7 @@ async function walk(kind, screen) {
   page.on("pageerror", error => errors.push(error.message));
   const dialog = page.getByRole("dialog"), button = name => page.getByRole("button", { name, exact: true });
   const stuck = page.locator(".stuck").filter({ visible: true }), go = dialog.getByRole("link", { name: "Continue on GitHub" });
+  const what = dialog.locator("#add-wrong");
   let n = 0;
   const shot = async (name, of = page) => {
     await of.waitForTimeout(400);
@@ -49,7 +52,7 @@ async function walk(kind, screen) {
   /** The dialog holds its controls, each large enough for a finger. */
   const sound = async () => assert.deepEqual(await page.evaluate(() => {
     const at = document.querySelector("dialog[open]"), box = at.getBoundingClientRect();
-    return [...at.querySelectorAll("button,input,textarea,a")].filter(el => {
+    return [...at.querySelectorAll("button,input:not([type=radio]),textarea,a.go,.reasons label")].filter(el => {
       const r = el.getBoundingClientRect();
       return !el.closest(".tags") && (r.left < box.left || r.right > box.right + 1 || r.height < 34 || innerWidth < 500 && r.height < 43.5);
     }).map(el => el.textContent || el.id).concat(at.scrollWidth > at.clientWidth + 1 ? ["scrolls sideways"] : []);
@@ -84,30 +87,44 @@ async function walk(kind, screen) {
   await dialog.getByText("Say which tree you want.").waitFor();
   await dialog.getByLabel("Which tree is it?").fill(words.tree);
   await go.click();
-  await dialog.getByText("Say what is wrong or missing.").waitFor();
+  await dialog.getByText("Choose what stops it.").waitFor();
+  await shot("no-reason");
+  await dialog.getByRole("radio", { name: REASON }).check();
+  await go.click();
+  await dialog.getByText("Say what exactly stops it.").waitFor();
   assert.equal(context.pages().length, 1);
-  await dialog.getByLabel("What is wrong or missing?").fill(words.wrong);
+  await what.fill(words.wrong);
   await shot("filled");
   await sound();
   const github = await follow();
   assert.equal(await box(github, "tree"), words.tree);
   assert.equal(await box(github, "wrong"), words.wrong);
+  // GitHub fills no choice from a link: Studio says which one to make again.
+  assert.equal(await box(github, "reason"), "");
+  await dialog.getByText(`On GitHub, choose ${REASON} once more.`).waitFor();
   assert.match(await box(github, "address"), /^https:\/\/telperion\.killenberger\.com\/tree\/european-beech\?\/traits\//);
-  assert.match(await box(github, "details"), /^Started from: European beech\nAge: 40 years\nSeed: 1\nVersion: \d+\.\d+\.\d+, commit \w+\nChanged parameters: 1\n\//);
+  assert.match(await box(github, "details"), /^What stops it\? No setting for it\nStarted from: European beech\nAge: 40 years\nSeed: 1\nVersion: \d+\.\d+\.\d+, commit \w+\nChanged parameters: 1\n\//);
   await shot("github", github);
   await github.close();
   await dialog.getByText("It is not sent until you do.").waitFor();
   await shot("after");
 
+  // Somebody who only misses the tree, or whose tree breaks, has a way of their own.
+  const other = async name => new URL(await dialog.getByRole("link", { name }).getAttribute("href")).searchParams;
+  const wish = await other("Tell us which one"), broke = await other("Tell us what broke");
+  assert.deepEqual([wish.get("template"), wish.get("want")], ["3-idea.yml", `I would like to have this tree: ${words.tree}`]);
+  assert.equal(broke.get("template"), "2-broken.yml");
+  assert.match(broke.get("address"), /\/tree\/european-beech\?/);
+
   // Closed and opened again, the words are still there.
   await button("Close").click();
   await dialog.waitFor({ state: "hidden" });
   await stuck.click();
-  assert.equal(await dialog.getByLabel("What is wrong or missing?").inputValue(), words.wrong);
+  assert.equal(await what.inputValue(), words.wrong);
 
   // Too long for a link: copied first, then pasted there.
   const long = "樹".repeat(1500);
-  await dialog.getByLabel("What is wrong or missing?").fill(long);
+  await what.fill(long);
   await shot("too-long");
   await sound();
   await button("Copy the report").click();
@@ -138,7 +155,7 @@ async function walk(kind, screen) {
   await tile.scrollIntoViewIfNeeded();
   await shot("library");
   await sound();
-  await tile.getByRole("button", { name: "Tell us what is missing" }).click();
+  await tile.getByRole("button", { name: "Tell us what stops it" }).click();
   await dialog.getByLabel("Which tree is it?").waitFor();
   assert.equal(await dialog.count(), 1);
   await button("Close").click();

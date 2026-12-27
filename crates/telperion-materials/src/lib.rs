@@ -6,54 +6,51 @@ mod band;
 pub mod frame;
 pub mod inputs;
 pub mod outline;
+pub mod shipped;
 
 /// Canonical WGSL shader sources owned by core.
 pub mod wgsl {
+    use crate::wgsl;
+
     /// Shared compute bake prelude (`BakeInputs`, `SurfacePair`, `bake`).
-    pub const MATERIAL_BAKE: &str = include_str!("shaders/material_bake.wgsl");
+    pub const MATERIAL_BAKE: &str = wgsl!("shaders/material_bake.wgsl");
     /// 4-pass fracture-mechanics bark synthesizer.
-    pub const BARK_BAKE: &str = concat!(
-        include_str!("shaders/bark_bake.wgsl"),
-        "\n",
-        include_str!("shaders/bark_strips.wgsl"),
-        "\n",
-        include_str!("shaders/bark_papery.wgsl")
+    pub const BARK_BAKE: &str = wgsl!(
+        "shaders/bark_bake.wgsl",
+        "shaders/bark_strips.wgsl",
+        "shaders/bark_papery.wgsl"
     );
     /// How far a bark is a papery skin, for a shader that reads the plain rows.
-    pub const BARK_PAPERY: &str = include_str!("shaders/bark_papery.wgsl");
+    pub const BARK_PAPERY: &str = wgsl!("shaders/bark_papery.wgsl");
     /// 1024² SDF palmate/serrated leaf + venation + bullation + thickness synthesizer.
-    pub const LEAF_BAKE: &str = include_str!("shaders/leaf_bake.wgsl");
+    pub const LEAF_BAKE: &str = wgsl!("shaders/leaf_bake.wgsl");
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
     /// dual-lobe cuticle specular, leaf transmittance, volumetric sky visibility).
-    pub const SURFACE_MATH: &str = include_str!("shaders/material_math.wgsl");
+    pub const SURFACE_MATH: &str = wgsl!("shaders/material_math.wgsl");
     /// What a leaf and the wood take of the light in a crown; reads `SURFACE_MATH`.
-    pub const CROWN_LIGHT: &str = include_str!("shaders/crown_light.wgsl");
+    pub const CROWN_LIGHT: &str = wgsl!("shaders/crown_light.wgsl");
     /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
-    pub const MATERIAL_MATH: &str = concat!(
-        include_str!("shaders/material_math.wgsl"),
-        "\n",
-        include_str!("shaders/exfoliation.wgsl")
-    );
+    pub const MATERIAL_MATH: &str = wgsl!("shaders/material_math.wgsl", "shaders/exfoliation.wgsl");
     /// Filtered relief on mature storage tissue.
-    pub const CAMBIAL_SKIN: &str = include_str!("shaders/cambial_skin.wgsl");
+    pub const CAMBIAL_SKIN: &str = wgsl!("shaders/cambial_skin.wgsl");
     /// The bark's atlas, its view ray and its light. This and the four below
     /// read the rows as `u`, which the including module declares.
-    pub const BARK: &str = include_str!("shaders/bark.wgsl");
+    pub const BARK: &str = wgsl!("shaders/bark.wgsl");
     /// Lenticels, and the cortex of a shoot too young for bark.
-    pub const LENTICEL: &str = include_str!("shaders/lenticel.wgsl");
+    pub const LENTICEL: &str = wgsl!("shaders/lenticel.wgsl");
     /// The plate network.
-    pub const PLATES: &str = include_str!("shaders/plates.wgsl");
+    pub const PLATES: &str = wgsl!("shaders/plates.wgsl");
     /// The colour of smooth bark.
-    pub const SMOOTH: &str = include_str!("shaders/smooth.wgsl");
+    pub const SMOOTH: &str = wgsl!("shaders/smooth.wgsl");
     /// The axis of an inflorescence's rachis.
-    pub const RACHIS: &str = include_str!("shaders/rachis.wgsl");
+    pub const RACHIS: &str = wgsl!("shaders/rachis.wgsl");
     /// A flower's stalks: the rachis, the pedicel and the cup that ends it.
     /// These read their rows as `u.stalk`.
-    pub const STALK: &str = include_str!("shaders/stalk.wgsl");
+    pub const STALK: &str = wgsl!("shaders/stalk.wgsl");
     /// A stalk's vertex under its flower or its fruit, over the two above.
-    pub const ORGAN: &str = include_str!("shaders/organ.wgsl");
+    pub const ORGAN: &str = wgsl!("shaders/organ.wgsl");
     /// The whole bark at one point, unlit, over the four above.
-    pub const SKIN: &str = include_str!("shaders/skin.wgsl");
+    pub const SKIN: &str = wgsl!("shaders/skin.wgsl");
 
     /// Composed WGSL module for the 4-pass fracture bark compute bake.
     pub fn bark_bake_module() -> String {

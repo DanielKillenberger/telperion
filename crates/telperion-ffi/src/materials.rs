@@ -216,7 +216,7 @@ fn resolve_edge(resolution: u32) -> crate::FfiResult<u32> {
 /// # Safety
 /// `mesh` must be null or a valid `TelperionMesh` handle; `out_params` must be null or writable.
 #[no_mangle]
-pub unsafe extern "C" fn telperion_mesh_material_params_v2(
+pub unsafe extern "C" fn telperion_mesh_material_params(
     mesh: *const TelperionMesh,
     out_params: *mut TelperionUnifiedMaterialParams,
 ) -> TelperionStatus {

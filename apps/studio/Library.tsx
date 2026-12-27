@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { PRESETS } from "telperion";
 import { toFamily } from "@telperion/render/family";
+import { FIND, isMark } from "../../library/claim";
 import type { GrowerParams } from "@telperion/render/params";
 import { AddTree, reads, type Typed } from "./AddTree";
 import { maker, origin } from "./add-tree";
 import { Icon } from "./Dock";
-import { EMPTY, fields, type DraftState } from "./fit/draft";
-import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
+import { draftFor, EMPTY, fields, type DraftState } from "./fit/draft";
+import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card, type Summary } from "./library-live";
+import { day } from "./explore/session";
 import type { Fields } from "./publish";
 import { libraryTree } from "./trees";
 import { Portrait } from "./Portrait";
@@ -34,16 +36,22 @@ function Added({ url }: { url: string }) {
   </div>;
 }
 
-function Browser({ select, mine, make, report }: {
+function Browser({ select, mine, make, report, first, explore }: {
   select(params: GrowerParams): void;
   /** The tree this visit added, marked as new. */
   mine?: string;
   make(): void;
   report(): void;
+  /** The shelf it opens on. */
+  first: "" | "found";
+  /** To the sheet of trees nobody has claimed. */
+  explore(): void;
 }) {
   const [q, search] = useState("");
-  const [tier, filter] = useState("");
-  const [tag, choose] = useState("");
+  const [shelf, filter] = useState<string>(first);
+  const [picked, choose] = useState("");
+  // Finds stand on a shelf of their own, which the library keeps under a tag.
+  const found = shelf === "found", tier = found ? "" : shelf, tag = found ? FIND : picked;
   const [cards, show] = useState<Card[]>([]);
   const [fetching, wait] = useState(true);
   const [offline, fallback] = useState(false);
@@ -52,7 +60,7 @@ function Browser({ select, mine, make, report }: {
   const [pending, loading] = useState(false);
   const [notice, tell] = useState("");
   // The Library's whole count, and a turn that reloads the first page.
-  const [total, count] = useState<number | null>(null);
+  const [counts, count] = useState<Summary | null>(null);
   const [turn, reload] = useState(0);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
@@ -65,7 +73,8 @@ function Browser({ select, mine, make, report }: {
     let reloading = "";
     // A throw leaves the revision unseen, so the watcher offers it again on its next tick.
     const stop = watch(async (now, before) => {
-      count(now.total);
+      const held = (at: typeof now) => view.current.tag === FIND ? at.finds ?? 0 : at.total;
+      count(now);
       const { q, tag, tier, cards, offline, fetching, more } = view.current;
       if (fetching) throw Error("A page is being read");
       // An unreachable Library is asked again on its own timer, below.
@@ -73,7 +82,7 @@ function Browser({ select, mine, make, report }: {
       // The page read again for this revision arrived: it is at least as new as the summary.
       if (reloading === now.revision) { reloading = ""; return; }
       // Trees were removed: read the first page again.
-      const fewer = before ? now.total < before.total : !q && !tag && !tier && !more && now.total < cards.length;
+      const fewer = before ? held(now) < held(before) : !q && (!tag || tag === FIND) && !tier && !more && held(now) < cards.length;
       if (fewer) {
         reloading = now.revision;
         next("");
@@ -128,8 +137,9 @@ function Browser({ select, mine, make, report }: {
     } catch (error) { tell((error as Error).message); }
     finally { loading(false); }
   }
-  const tags = new Set([tag, ...cards.flatMap(c => c.tags)].filter(Boolean));
-  const waiting = !offline && total === 0 && !q && !tag && !tier;
+  const tags = new Set(found ? [] : [tag, ...cards.flatMap(c => c.tags)].filter(t => t && !isMark(t)));
+  const total = counts && (found ? counts.finds ?? 0 : counts.total);
+  const waiting = !offline && total === 0 && !q && !picked && !tier;
   // The next page is asked for before the last cards come into view.
   const end = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -143,8 +153,8 @@ function Browser({ select, mine, make, report }: {
     <div className="find">
       <input type="search" aria-label="Search trees" placeholder="Search trees…" value={q}
         onChange={e => { search(e.target.value); next(""); }}/>
-      <div className="tiers">{["", "official", "community"].map(t =>
-        <button key={t} aria-pressed={tier === t} onClick={() => { filter(t); next(""); choose(""); }}>
+      <div className="tiers">{["", "official", "community", "found"].map(t =>
+        <button key={t} aria-pressed={shelf === t} onClick={() => { if (t === shelf) return; filter(t); next(""); choose(""); show([]); }}>
           {t ? t[0].toUpperCase() + t.slice(1) : "All"}</button>)}</div>
       {total !== null && !offline && <span className="count" role="status" aria-label="Trees in the library">
         <b>{total}</b> {total === 1 ? "tree" : "trees"}</span>}
@@ -156,8 +166,8 @@ function Browser({ select, mine, make, report }: {
       {offline && <p>Library offline · Only built-in trees are available.</p>}
       {notice && <p role="status">{notice}</p>}
       {waiting && !fetching && <p className="empty" role="status">
-        <strong>The library is empty</strong>
-        <span>The first tree in it could be yours.</span></p>}
+        <strong>{found ? "Nobody has claimed a tree yet" : "The library is empty"}</strong>
+        <span>{found ? "The trees people find and name stand here." : "The first tree in it could be yours."}</span></p>}
       {!fetching && !cards.length && !waiting && <p>No matching trees.</p>}
       <div className="shelf">{cards.map(c => <button key={c.id} disabled={pending} className={c.id === mine ? "mine" : undefined} onClick={() => open(c)}>
         {c.id === mine && <em>New</em>}
@@ -165,14 +175,20 @@ function Browser({ select, mine, make, report }: {
           <OfficialPortrait id={c.id}/>}
         <strong>{c.common_name}</strong>
         {c.scientific_name && <span>{c.scientific_name}</span>}
-        <span>{c.tier === "official" ? "Official" : c.author}</span>
+        <span>{found ? `Found by ${c.author}${c.created_at ? ", " + day(c.created_at) : ""}` : c.tier === "official" ? "Official" : c.author}</span>
+        {found && <span>A find, not a species</span>}
       </button>)}
-        {(!fetching || !!cards.length) && !more && <div className="next">
+        {found && !fetching && !more && <div className="next">
+          <strong>Find one yourself</strong>
+          <p>Most of the space between the known trees nobody has looked at yet. Open the sheet, and claim a tree that has no name.</p>
+          <div className="line"><button className="accent" onClick={explore}><Icon name="leaf"/>Explore</button></div>
+        </div>}
+        {!found && (!fetching || !!cards.length) && !more && <div className="next">
           <strong>Add yours, explore with me</strong>
           <p>The species we know are only landmarks, and most of the space between them nobody has looked at yet. Explore it, with your own AI if you like, and add the tree you found or the species you made.</p>
-          <p>Some trees cannot be grown yet. Tell us which one you miss. We try to grow it, and what is really missing goes on our list. It may wait there for a while.</p>
+          <p>Some trees cannot be grown yet. Did you try one, and something stops it? Tell us what: a setting that is not there, does the wrong thing or stops too early. We test it, and what is really missing goes on our list. It may wait there for a while.</p>
           <div className="line"><button className="accent" onClick={make}><Icon name="grow"/>Make a tree</button>
-            <button onClick={report}>Tell us what is missing</button></div>
+            <button onClick={report}>Tell us what stops it</button></div>
         </div>}
       </div>
       {fetching && !cards.length && <p>Searching…</p>}
@@ -189,7 +205,7 @@ export function LibraryCard({ params, open, add }: { params: GrowerParams; open(
     <div className="panel-section-head">
       <h2>Community Library</h2>
     </div>
-    <p className="section-note">Trees people made here. Add yours.</p>
+    <p className="section-note">Trees people made or found here. Add yours.</p>
     {info && <details className="source">
       <summary>{info.name} · {info.author} · {info.licence}</summary>
       {info.provenance.notes && <p>{info.provenance.notes}</p>}
@@ -203,7 +219,8 @@ export function LibraryCard({ params, open, add }: { params: GrowerParams; open(
   </section>;
 }
 
-export type LibraryMode = "browse" | "add";
+/** `found` is browsing that opens on the shelf of finds. */
+export type LibraryMode = "browse" | "found" | "add";
 
 /** Why the tree on the canvas cannot be added as it stands, and the way on. */
 export interface Hold { say: string; act?: string; run?(): void }
@@ -212,7 +229,7 @@ export interface Hold { say: string; act?: string; run?(): void }
     it. `citations` are the sources the Fit timeline holds for the rows its
     current step moved, published with the tree as its row citations. `ask`
     counts an AI client's requests for the form, which starts it afresh. */
-export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, session, make, report, select, keep }: {
+export function LibraryDialog({ mode, open, close, params, citations, draft, ask, blend, hold, session, make, report, explore, select, keep }: {
   mode: LibraryMode | null;
   open(mode: LibraryMode): void;
   close(): void;
@@ -228,6 +245,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   /** Where the last tile leads: to making a tree, or to saying which one cannot be made. */
   make(): void;
   report(): void;
+  explore(): void;
   select(params: GrowerParams): void;
   /** The tree on the canvas is the library's now, under this name. */
   keep(params: GrowerParams): void;
@@ -262,14 +280,14 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   }, [given.published, mode, open]);
 
   // The draft is the fitted tree's; a blend has its own name and no research yet.
-  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend)) : fields(given, citations, origin(params, null));
+  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend)) : fields(draftFor(given, params), citations, origin(params, null));
   const title = mode === "add" ? "Add your tree to the library" : "Community Library";
-  return <dialog className={mode === "browse" ? "library wide" : "library"} ref={dialog} aria-label={title}
+  return <dialog className={mode && mode !== "add" ? "library wide" : "library"} ref={dialog} aria-label={title}
     onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>
     <div className="line"><h2>{title}</h2><button disabled={locked} onClick={() => dialog.current!.close()}>Close</button></div>
-    {mode === "browse" && <>
+    {mode && mode !== "add" && <>
       {added && <Added url={added}/>}
-      <Browser mine={mine} select={next => { close(); select(next); }}
+      <Browser mine={mine} first={mode === "found" ? "found" : ""} explore={() => { close(); explore(); }} select={next => { close(); select(next); }}
         make={make} report={report}/>
     </>}
     {mode === "add" && hold && <>
