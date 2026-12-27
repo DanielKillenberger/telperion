@@ -173,8 +173,10 @@ fn swing(from: f64, turn: f64) -> f64 {
 
 /// The turn the moment `added` gives a segment of heading `h`, as a rotation
 /// vector: a bend across it and a twist along it. `lever` is the arm the load
-/// hangs on, and `bend` turns newton metres into radians.
-fn yielded(added: V3, h: V3, lever: V3, bend: f64) -> V3 {
+/// hangs on, and `bend` turns newton metres into radians at once. A load that
+/// comes to stay bends the wood `creep` times as much again; one that goes
+/// gives back only what bent at once.
+fn yielded(added: V3, h: V3, lever: V3, bend: f64, creep: f64) -> V3 {
     // Wood is some fourteen times softer in shear than along the grain, and
     // a round section twice as stiff against twist as against bending.
     const TWIST: f64 = 7.0;
@@ -188,6 +190,7 @@ fn yielded(added: V3, h: V3, lever: V3, bend: f64) -> V3 {
             run.atan2_fixed(-v[2]),
         )
     };
+    let slow = |turn: f64| turn * if turn > 0.0 { 1.0 + creep } else { 1.0 };
     let mut out = [0.0; 3];
     let along = dot(added, h);
     let across = sub(added, scale(h, along));
@@ -195,7 +198,7 @@ fn yielded(added: V3, h: V3, lever: V3, bend: f64) -> V3 {
     if run > 1e-6 {
         let sink = dot(across, axis);
         out = add(
-            scale(axis, swing(fall, sink * bend / run)),
+            scale(axis, swing(fall, slow(sink * bend / run))),
             scale(sub(across, scale(axis, sink)), bend),
         );
     }
@@ -205,7 +208,7 @@ fn yielded(added: V3, h: V3, lever: V3, bend: f64) -> V3 {
         let side = dot(axis, h).signum();
         out = add(
             out,
-            scale(h, side * swing(off, side * along * TWIST * bend)),
+            scale(h, side * swing(off, slow(side * along * TWIST * bend))),
         );
     }
     out
@@ -329,16 +332,17 @@ fn sag_into(
             q_tip_turned,
             scale(d_turned, 0.5 * w_dist[i] + w_local[i] / 6.0),
         );
-        // Storage parenchyma adds weight above and no stiffness here.
-        let section = s.section - arena.seg_storage(i);
-        let radius_now = (section.max(0.0) / std::f64::consts::PI).sqrt();
+        // Storage parenchyma bears nothing, yet the fibres run all through it:
+        // they bear as thinned wood of the whole width does.
+        let radius_now = (s.section.max(0.0) / std::f64::consts::PI).sqrt();
+        let fibre = 1.0 - arena.seg_storage(i) / s.section.max(1e-18);
         // The way the segment's far end points.
         let grown = mat_vec(&r_parent, h_v);
         let mut turn = [0.0; 3];
         let mut pitch_laid = 0.0;
-        if radius_now > 0.0 && s.length > 0.0 {
-            let stiff =
-                |r: f64| traits.wood_pa(s.order, reit) * std::f64::consts::PI * r.powi(4) / 4.0;
+        if radius_now > 0.0 && fibre > 0.0 && s.length > 0.0 {
+            let pa = fibre * traits.wood_pa(s.order, reit);
+            let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
             if let Some(borne) = &mut year {
                 let [mx, my, was, laid] = borne[i].map(f64::from);
@@ -350,9 +354,14 @@ fn sag_into(
                 pitch_laid = laid;
                 let grew = was > 0.0 && radius_now > was;
                 let from = if was > 0.0 { was } else { radius_now };
-                let bend = (1.0 + traits.creep_ratio) * s.length
-                    / (stiff(from) * stiff(radius_now)).sqrt();
-                turn = yielded(sub(moment, [mx, my, 0.0]), grown, lever, bend);
+                let bend = s.length / (stiff(from) * stiff(radius_now)).sqrt();
+                turn = yielded(
+                    sub(moment, [mx, my, 0.0]),
+                    grown,
+                    lever,
+                    bend,
+                    traits.creep_ratio,
+                );
                 if grew {
                     let ring = 2.0 * traits.reaction_strain * 1e-6 * s.length;
                     let lift = ring * (1.0 / was - 1.0 / radius_now);
@@ -364,7 +373,7 @@ fn sag_into(
             } else if w_local[i] + w_dist[i] > 0.0 {
                 // What was gathered is the leaves that are gone.
                 let gone = scale(moment, -1.0);
-                turn = yielded(gone, grown, lever, s.length / stiff(radius_now));
+                turn = yielded(gone, grown, lever, s.length / stiff(radius_now), 0.0);
             }
         }
         let angle = norm(turn);
