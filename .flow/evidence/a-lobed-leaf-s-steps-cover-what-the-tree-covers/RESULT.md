@@ -1,0 +1,66 @@
+# A lobed leaf's steps cover what the tree covers: result
+
+27 Dec 2026, MacBook M3 Max, base 087aa58b9. Percent of the full tree everywhere. "Least" is the worst of eight sides. The three library trees are named by their file only.
+
+## Cause (R2)
+
+Measured on the base with the core's own count, once on the plain leaf mesh and once inside the drawn outline. On the mesh every step of the maple covers 100 %; inside the outline 86 to 98 % from the sides and 81 to 96 % from above. The steps, the forest's groups and the coarser meshes of one leaf were all sized by the mesh, while every renderer cuts the outline out of it. All three now go by the outline, by one rule.
+
+## three.js (R1, R3): Japanese maple, 40 years, ten seeds from 0.4 m up
+
+| Step | Triangles before, after | Sides before | Sides after (least) | Above before | Above after |
+|---|---|---|---|---|---|
+| 1.6 m | 190, 190 | 82 | 98.7 (94) | 79 | **93.8** |
+| 1.13 m | 404, 410 | 87 | 98.0 (95) | 81 | 96.3 |
+| 0.8 m | 816, 816 | 87 | 98.0 (96) | 83 | 98.3 |
+| 0.57 m | 3,782, 3,814 | 91 | 97.8 (95) | 87 | not asked |
+| 0.4 m | – , 4,312 | 93 | 97.6 (96) | – | not asked |
+| 0.28 to 0.07 m, one seed | | 95 to 97 | 97.9 to 98.7 | – | not asked |
+
+"Above before" is the spec's own table; "sides before" at 0.57 m and up are three sides drawn eight times as sharp, below that the spec's. In a run of three seeds that asked it, 0.57 m covers 92 to 97 % from above and 0.4 m 95 %.
+
+## three.js: the other species, sides (above), before and after
+
+| Tree | Before | After | Misses over 5 % |
+|---|---|---|---|
+| Oregon white oak, 40 | 103 to 104 (100 to 108) | 101 to 103 (96 to 108) | coarsest from above, 108, both |
+| European beech, 40 | 100 (98 to 101) | 99 to 100 (98 to 101) | none |
+| Silver birch, 40 | 100 to 101 (92 to 101) | 97 to 99 (90 to 98) | from above at 1.13 m and at 0.57 m and finer, 90 to 91; at 4.5 m, 94 |
+| Weeping willow, 40 | 100 to 101 (87 to 100) | 99 to 100 (87 to 99) | from above at 0.8 m and finer, 87 to 92 |
+| sagebrush, 15 | 100 to 102 (92 to 98) | 99 to 102 (92 to 99) | 0.4 m from above, 92, both |
+| study-b140 | 89 to 102 (82 to 102) | 93 to 97 (91 to 99) | 3.2, 2.26 m; drawn sharply the steps from 0.57 m down cover 99 to 101 (before 102 to 105) |
+| study-b452 | 91 to 98 (90 to 111) | **89 to 91** (98 to 105) | all three |
+
+- `study-b452` is 0.8 m tall with 105 leaves. Its leaves are exact: 0.0328 m2 on the tree, 0.0327 in the 0.1 m step. What is missing is wood: the step's is thinner than the tree's, and too full leaves had covered for it.
+- From above, only the far steps are fitted to what the sky sees. That is so for uncut species as well, and mending it would change them, against R4.
+
+## Our own renderer, eight sides, before and after
+
+| Tree | 70 m | 200 m |
+|---|---|---|
+| Japanese maple | 84, 100 | **73, 94** |
+| Oregon white oak | 103, 100 | 108, 107 |
+| European beech | 100, 99 | 100, not run |
+| Silver birch | 105, 102 | 101, 99 |
+| Weeping willow | 113, 112 | 108, 108 |
+| study-b140 | 83, **84** | 76, **81** |
+| sagebrush, study-b452 | under some pixels tall: no figure means anything | |
+
+- Not measured from above in this renderer.
+- **Open:** the maple covers 88 % at 100 m, 91 % at 50 m with coarse detail: from 85 to 120 m, where a group turns into those in it. Before it was 72 % and 77 %.
+- **Open, cause unknown:** study-b140 stays 16 to 19 % thin.
+- The willow's 8 to 12 % too much is older.
+
+## Cost (R4)
+
+- Steps and leaf meshes of ordinary tree, spruce, pine, date palm, cherry, telperion and laurelin at 20 years: the same to the byte. The grown maple, oak, beech, birch and willow are the same too; of their digests only the leaf's coarser meshes moved, and with them the bounds of oak and maple.
+- Maple's triangles: at most 1.5 % more.
+- Frame time of the maple's steps in three.js, wall clock, least of three rounds before and after: 0.2 m 7.4, 7.4 ms; 0.4 m 6.8, 6.9; 0.8 m 5.3, 5.7; 1.6 m 2.5, 2.5. The Mac was busy: the 0.8 m row is 7 % by the least and 4 % by the mean of the rounds, so **"at most 5 %" is not proven there**.
+- Making the steps takes longer, once per tree: maple 110 to 158 ms, oak 118 to 145, beech 399 to 487. Peak memory is unchanged (672 to 676 MB in that run, both).
+
+## Tests
+
+- `the_steps_of_cut_leaves_cover_what_those_leaves_do` and `a_leaf_hides_as_much_sky_at_every_level` fail on the base and pass (R5). `a_far_japanese_maple_is_as_full_as_the_tree_it_is` is new, at 25 and 200 m.
+- Two "what was measured and a little more" bars in `far_cover.rs` moved with the change: beech cover 0.99 to 0.985 (it is 0.990), oak light 0.95 to 0.94 (it is 0.945).
+- `a_far_oregon_white_oak…` fails on this Mac before and after, at 200 m: cover 1.090 before, 1.065 after, bar 1.065. To be read on the RTX 3080.
+- Not run here: the WebGPU half of `three-steps` for the maple, and the whole gate with `--device`.

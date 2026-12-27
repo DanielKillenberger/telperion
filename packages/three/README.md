@@ -274,13 +274,12 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
   | Oak, 40 | 108 to 112 % (98 to 119) | 101 to 105 % (88 to 126) | 104 to 106 % (94 to 113) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
   | Cherry, 40 | 99 to 101 % (92 to 110) | 98 to 99 % (94 to 105) | 105 to 114 % (98 to 122) | 100 to 101 % (97 to 105) | 95 to 97 % (91 to 99) |
   | Willow, 40 | 102 to 109 % (98 to 117) | 112 to 117 % (104 to 130) | 100 to 109 % (91 to 119) | 97 to 100 % (88 to 103) | 96 to 99 % (94 to 100) |
-  | Japanese maple, 40 | 99 % (91 to 112) | 79 to 90 % (68 to 95) | 87 to 90 % (83 to 95) | 76 to 84 % (70 to 85) | 82 to 88 % (79 to 90) |
+  | Japanese maple, 40 | 93 to 94 % (84 to 102) | 86 to 96 % (79 to 103) | 90 to 93 % (85 to 96) | 94 to 98 % (89 to 100) | 94 to 96 % (92 to 98) |
   | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
   | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
 
   - **A map seen from above.** The spruce of 60 years with the preset's own seed is 20 % darker than the tree from above in its coarsest step, more than its mean.
   - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
-  - A Japanese maple's steps also cover 10 to 14 % less than the tree from the side on average. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
   - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.
   - Without leaves a birch is 19 to 34 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. A bare oak is up to 26 % brighter with the sun and 16 % darker against it. These are of one tree each.
 - As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 2 to 13 % brighter with the sun behind you and 5 to 24 % against it, most at 12 years, some 120 m away.

@@ -1,7 +1,8 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull.
+//! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull,
+//! and for the five trees of cut leaves since a coarser leaf mesh keeps what its outline covers.
 mod pins;
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
@@ -459,9 +460,9 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "oregon-white-oak",
         0x5e8dd1e7249e0625,
         0x737582f50370c567,
-        0x697ed7c8deebbe54,
+        0xc528d6ef0c148439,
         0x0000000000000000,
-        0xeee37df81eb7023f,
+        0x29730861f77f7021,
     ),
     (
         "norway-spruce",
@@ -483,15 +484,15 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "japanese-maple",
         0x70a7e3c6eccb9aa9,
         0x15c36b0060fbf5bd,
-        0x527c3a7ffa2c8f65,
+        0x33eb2ce470a1ade9,
         0x0000000000000000,
-        0x136e8486d0613040,
+        0x6ea571ce7a59cc70,
     ),
     (
         "european-beech",
         0xdaa5861836c88fed,
         0x324d03bf3acf1655,
-        0x8584e3ac6317fa7a,
+        0x58dec82878a24e6c,
         0x0000000000000000,
         0x050d006d1ffd8896,
     ),
@@ -499,7 +500,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "silver-birch",
         0x54d37be18d152ed2,
         0x19600cd43faf93c3,
-        0x4b61b01a406505be,
+        0x35fe6f1e49cba44a,
         0x0000000000000000,
         0x25e9292f4252ac36,
     ),
@@ -507,7 +508,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "weeping-willow",
         0x1cbec5262fac5440,
         0x1d3a63c9a09cad08,
-        0xbcdd5f069fa2996c,
+        0x087268084e7c5bfe,
         0x0000000000000000,
         0xa1a3d80f05902c6a,
     ),

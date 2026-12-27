@@ -455,12 +455,15 @@ fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.99..=1.04, 0.9..=1.1]);
+    // Its groups are sized by the toothed outline: 0.990 at 25 m (27 Dec 2026).
+    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.985..=1.04, 0.9..=1.1]);
 }
 
 #[test]
 fn a_far_oregon_white_oak_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::OregonWhiteOak, 40.0, [0.955..=1.065, 0.95..=1.15]);
+    // Its groups are sized by the lobed outline: 0.945 as bright against the sun
+    // at 50 m (27 Dec 2026).
+    a_far_preset_is_as_full(Preset::OregonWhiteOak, 40.0, [0.955..=1.065, 0.94..=1.15]);
 }
 
 /// Leaves of deep lobes hide what is inside their outline. Between the two, from

@@ -41,7 +41,10 @@ Measured in the browser on 26 Dec 2026 by the builder of `a-tree-far-away-costs-
 ## Decision Context
 
 - 26 Dec 2026, host: found while checking the far steps on a species they were not fitted on. It concerns the steps that ship today as well, so it is its own piece of work.
+- 27 Dec 2026, builder: the outline's formula moved from `telperion-materials` to the core, so that the core's measure and every drawn leaf share it.
+- 27 Dec 2026, builder: steps finer than the far ones are not fitted to the view from above, in any species; to do so would change the uncut ones, against R4. Figures in `RESULT.md`.
 
 ## Open Questions
 
-None.
+- R3 is met from the sides and missed by 1 % from above in the maple's coarsest step. Is that enough to close?
+- In our own forest the maple is up to 12 % thin from 85 to 120 m, while its groups split. Its own spec?

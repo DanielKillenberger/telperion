@@ -10,6 +10,10 @@ The npm package.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
 
+**A maple far away is as full as the maple it stands for.** You change no code and no saved family.
+
+- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 21 % less than the tree from the side and up to a quarter less from above. It now covers 97 to 99 % from the side and 94 to 98 % from above, with the same number of triangles to 1.5 %. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte.
+
 ### Not in the npm package
 
 Tree Studio.

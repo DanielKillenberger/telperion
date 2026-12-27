@@ -1,0 +1,7 @@
+# Friction
+
+- 27 Dec 2026: the Studio does not start on a Mac. `apps/studio/GrowerDev.tsx` imports `./Report`, and a file system that ignores case finds `report.ts` before `Report.tsx`. Cost 10 minutes. Writing `./Report.tsx`, or another name for one of the two, removes it.
+- 27 Dec 2026: a second worktree whose `node_modules` is a link to the first loads the first one's packages in the browser, because the workspace links resolve there. Cost 5 minutes. A script that makes a worktree with its own links would remove it.
+- 27 Dec 2026: GPU timers give negative durations on this Mac, so frame times are wall clock and need a quiet machine, which four workers rarely leave. Cost about 30 minutes of repeats.
+- 27 Dec 2026: `organ_coverage` and `transmission` fail on this Mac on master as well. Each cost a run on the base to find out.
+- 27 Dec 2026: the renderer has no eight-side measure of cover; `far_cover.rs` looks from one. A probe had to be written, and it takes two minutes a tree.
