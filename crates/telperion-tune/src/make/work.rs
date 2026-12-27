@@ -179,6 +179,10 @@ impl Maker<'_> {
         ] {
             family = parts::taken(&family, &part(name)?.family, of)?;
         }
+        if let Some(breadth) = numbers::breadth(&making.target) {
+            let element = &mut family.element;
+            element.width = breadth * element.length;
+        }
         let girth = part("bark")?.trunk();
         let mut flowers = args["flowers"].as_f64();
         if args["fruit"].is_object() {
@@ -270,7 +274,6 @@ impl Maker<'_> {
     ) -> Result<Answer, Stop> {
         let (room, fresh) = (&self.shop.room, kept.is_none());
         let (solved, kept) = self.fitted(making, family, &held, kept)?;
-        let card = &self.shop.card;
         let (family, image, bare) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
             let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
@@ -284,7 +287,9 @@ impl Maker<'_> {
             let meshes = views::trees(&two(&family), sweep::nodes(metrics), room)?;
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
             let bare = m.flowers.is_some() && !bears(&meshes[1]);
-            let mut near = views::near(card, &meshes[0], &two(&family)[0], metrics)?;
+            let mut card = self.shop.card.turn()?;
+            *m.spent.entry("wait for the card").or_default() += card.waited;
+            let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
             if fresh {
                 m.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
             }
@@ -292,12 +297,13 @@ impl Maker<'_> {
                 let made = tint::matched(&family, &m.wanted, &near.bark, &near.spray)?;
                 let Some(made) = made else { break };
                 family = made;
-                near = views::near(card, &meshes[0], &two(&family)[0], metrics)?;
+                near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
             }
             if m.flowers.is_some() {
-                near.spray = views::near(card, &meshes[1], &two(&family)[1], metrics)?.spray;
+                near.spray = views::near(&mut card, &meshes[1], &two(&family)[1], metrics)?.spray;
             }
-            let whole = views::whole(card, &meshes, &two(&family))?;
+            let whole = views::whole(&mut card, &meshes, &two(&family))?;
+            drop(card);
             Ok((family, views::look(&m.photographs, whole, near), bare))
         })?;
         let n = making.steps.len() + 1;

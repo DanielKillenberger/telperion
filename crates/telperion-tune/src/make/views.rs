@@ -9,7 +9,7 @@ use telperion_render::{Shot, View};
 use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
 use super::aims::read;
-use super::card::Card;
+use super::card::{Card, Turn};
 use super::room::Room;
 use super::starts::Start;
 use super::sweep::{grown, nodes};
@@ -126,7 +126,12 @@ pub fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMes
 }
 
 /// The bark of a tree and a spray of it, from as near as their photographs.
-pub fn near(card: &Card, mesh: &TreeMesh, family: &Family, metrics: &Flat) -> Result<Near, Stop> {
+pub fn near(
+    card: &mut Turn,
+    mesh: &TreeMesh,
+    family: &Family,
+    metrics: &Flat,
+) -> Result<Near, Stop> {
     card.draw(|stage| {
         let bounds = stage.show(mesh, family, View::Whole)?;
         let spray = stage.close(bounds, &spray(metrics, 9.0))?.into();
@@ -141,7 +146,11 @@ pub struct Near {
 }
 
 /// Two trees whole, before one camera.
-pub fn whole(card: &Card, meshes: &[TreeMesh], families: &[Family; 2]) -> Result<Vec<Tile>, Stop> {
+pub fn whole(
+    card: &mut Turn,
+    meshes: &[TreeMesh],
+    families: &[Family; 2],
+) -> Result<Vec<Tile>, Stop> {
     let around = stage::union(meshes[0].bounds, meshes[1].bounds);
     let camera = stage::shot(around, &level(around));
     card.draw(|stage| {
@@ -183,7 +192,7 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
         let read = start.sweep.get().map(|s| s.base.clone());
         let metrics = read.or_else(|| grown(family, true)).unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
-        tiles.extend(card.draw(|stage| {
+        tiles.extend(card.turn()?.draw(|stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];

@@ -45,7 +45,8 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **The start.** What a sheet does not say, the tree keeps from its start: how
   full the crown is, how finely it branches, how its leaves hang. Bark, leaves
   and flowers each come whole from one start, never mixed, and may come from
-  different ones. A bark keeps its number of ridges round the new trunk, since
+  different ones. Where the sheet has a blade's length and width, the leaves take
+  their proportion from it. A bark keeps its number of ridges round the new trunk, since
   wood no thicker than a ridge shows none.
 - **Flowers and fruit.** Named with their time of year, size and colour, they
   hang on the second tree of a look, which is closed in on in that season.
@@ -94,8 +95,9 @@ minutes after its last agent.
 - **Memory.** The script holds it to `TREE_MAKER_MEMORY` (6 GB), and it runs on
   `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads
   and memory evenly, so a shrub does not wait for a forest tree.
-- **The graphics card** is opened for one picture and given back, so it keeps no
-  memory in between, and one host draws at a time.
+- **The graphics card** is opened for one look and given back, so it keeps no
+  memory in between, and one host draws at a time. The record tells how long a
+  making waited for other programs on it.
   `TREE_MAKER_CARD_LOCK` names the lock file where other programs share one. To keep every host off it for a while:
   `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
 

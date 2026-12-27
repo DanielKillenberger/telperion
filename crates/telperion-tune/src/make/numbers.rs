@@ -73,6 +73,20 @@ fn range(name: &str, field: &Value) -> Option<[f64; 2]> {
     (high > 0.0).then_some([middle - half, middle + half])
 }
 
+/// How broad a blade is beside its length, where the sheet has both of one
+/// blade: a start's leaves keep their own proportion, and are another kind's.
+pub fn breadth(sheet: &Value) -> Option<f64> {
+    let middle = |name: &str| {
+        let field = &sheet["numbers"][name];
+        let context = field["context"].as_str().unwrap_or_default();
+        let whole = NO_BLADE.iter().chain(&["fan"]).any(|w| context.contains(w));
+        let ends = field["low"].as_f64().zip(field["high"].as_f64());
+        let told = field["aim"].as_f64().or(ends.map(|(l, h)| (l + h) / 2.0));
+        told.filter(|m| *m > 0.0 && !whole)
+    };
+    Some(middle("leaf_width_m")? / middle("leaf_length_m")?)
+}
+
 /// The aims a target sheet's `numbers` support.
 pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
     let numbers = &sheet["numbers"];
@@ -152,6 +166,18 @@ mod tests {
             "limb_angle_high_deg": {"low": 0, "high": 25, "context": "inner upright canes"},
             "leaf_length_m": {"low": 0.3, "high": 0.6, "unit": "m", "context": "whole leaf"}}));
         assert_eq!(held.keys().collect::<Vec<_>>(), ["clear_share"]);
+    }
+
+    #[test]
+    fn a_blade_is_as_broad_as_the_sheet_says_and_a_fan_is_no_blade() {
+        let sheet = |context: &str| {
+            json!({"numbers": {
+            "leaf_length_m": {"low": 0.1, "high": 0.12, "context": context},
+            "leaf_width_m": {"low": 0.07, "high": 0.08, "context": context}}})
+        };
+        assert!((breadth(&sheet("one blade")).unwrap() - 0.075 / 0.11).abs() < 1e-9);
+        assert_eq!(breadth(&sheet("fan blade")), None);
+        assert_eq!(breadth(&json!({"numbers": {"leaf_width_m": null}})), None);
     }
 
     #[test]
