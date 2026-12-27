@@ -125,6 +125,14 @@ struct CloseUp {
     shown: Shown,
 }
 
+impl CloseUp {
+    /// What `seen` hides of the `bare` view, each for that of the true tree.
+    fn beside(&self, bare: &Seen, seen: &Seen) -> Shown {
+        let [bare, seen] = [bare, seen].map(|of| of.middle(SCREEN, self.side));
+        Shown::of(&bare, &seen).beside(&self.shown)
+    }
+}
+
 impl Subject {
     fn grown(preset: Preset, age: f64) -> Option<Self> {
         let mut family = preset.parameters();
@@ -281,10 +289,6 @@ fn a_far_tree_of_many_is_as_full(
             // than it truly is. So a tree unlike it may be like its close-up, or
             // lie between the two.
             let close = LazyCell::new(|| subject.close_up(scene, distance));
-            let truly = |seen: &Seen| {
-                let [bare, seen] = [&bare, seen].map(|of| of.middle(SCREEN, close.side));
-                Shown::of(&bare, &seen).beside(&close.shown)
-            };
             for (way, forest) in &mut ways {
                 let factors = [(1.0, &finest), (COARSER, &begun)];
                 for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
@@ -310,7 +314,7 @@ fn a_far_tree_of_many_is_as_full(
                             hides: true_cover,
                             light: true_light,
                             colour: true_hue,
-                        } = truly(&seen);
+                        } = close.beside(&bare, &seen);
                         println!(
                             "{at}: truly {true_cover:.3}, light {true_light:.2}, colour {true_hue:.2?}"
                         );

@@ -44,7 +44,8 @@ struct Pose {
 /// the finest by 125 triangles for 246, and the other six trees cost the same.
 /// The card's time, alone on an RTX 3080, went from the ground from 2.78 to
 /// 4.11 ms at the finest and from 1.74 to 2.33 ms as a forest begins; from
-/// high it stayed at 0.7. A ceiling lies as far over its count as before, 4 to
+/// high it stayed at 0.7. The twigs both gather for the far trees are drawn in
+/// the depth and the lit pass, twice as many as the old spruce had. A ceiling lies as far over its count as before, 4 to
 /// 7 %.
 const POSES: [Pose; 2] = [
     Pose {
@@ -53,15 +54,15 @@ const POSES: [Pose; 2] = [
         target: [0.0, 3.0, 0.0],
         ceilings: &[
             ("wide shadow", 198, 107),
-            ("depth", 76, 45),
+            ("depth", 88, 51),
             ("leaf depth", 53, 28),
-            ("lit", 128, 72),
+            ("lit", 140, 78),
         ],
         finest: &[
             ("wide shadow", 198, 107),
-            ("depth", 76, 45),
+            ("depth", 88, 51),
             ("leaf depth", 151, 78),
-            ("lit", 227, 123),
+            ("lit", 239, 129),
         ],
     },
     Pose {

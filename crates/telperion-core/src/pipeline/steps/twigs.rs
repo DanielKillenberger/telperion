@@ -37,7 +37,8 @@ pub struct TwigLevel {
     pub size: f64,
     /// How far behind its place a stick belongs: a twig has its leaves all
     /// round it, but one that stands for a box lies before half of theirs. It
-    /// is the box's width, times the share leaves have of leaves and twigs.
+    /// is the box's width, times the square of the share leaves have of leaves
+    /// and twigs: where they are few, most twigs have none before them.
     pub behind: f64,
     pub sticks: Vec<TwigStick>,
 }
@@ -104,7 +105,7 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
                 wide = found;
                 break TwigLevel {
                     size,
-                    behind: size * leafy,
+                    behind: size * leafy * leafy,
                     sticks: drawn(found).collect(),
                 };
             }
