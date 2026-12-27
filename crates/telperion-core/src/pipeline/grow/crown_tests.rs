@@ -151,16 +151,17 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
     }));
 }
 
-// Structural pins since leaves are renewed by share and a limb in debt is shed.
-// The palm renews all it loses, so its own is older.
+// Structural pins since the trunk lost its hidden rules and shed wood leaves the
+// list in the year it falls, which changes nothing that lives. The palm had no
+// such rule and sheds no wood, so its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x9a01_cf36_b4f6_0ed1),
-    (Preset::NorwaySpruce, 80, 0xb8ef_7e3e_0b59_350a),
-    (Preset::EuropeanBeech, 60, 0x8569_92d6_3c02_ab46),
-    (Preset::SilverBirch, 40, 0x955f_8e3b_04aa_6d25),
+    (Preset::Ordinary, 80, 0x1582_7fb4_d204_b085),
+    (Preset::NorwaySpruce, 80, 0x21d3_be46_7175_009d),
+    (Preset::EuropeanBeech, 60, 0x1094_a37e_2f07_d648),
+    (Preset::SilverBirch, 40, 0x1018_f9bf_e340_e4b2),
     (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
-    (Preset::Telperion, 80, 0x1509_5468_ff3f_62fb),
-    (Preset::Laurelin, 80, 0xf648_9bc9_883f_90dc),
+    (Preset::Telperion, 80, 0x345e_eee3_4dbd_2df6),
+    (Preset::Laurelin, 80, 0xd881_17be_ea61_acd3),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -312,12 +313,12 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
     }));
 }
 
-// Structural pins since leaves are renewed by share and a limb in debt is shed.
+// Structural pins since the same two changes as `PINS`.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x61b7_91aa_0740_e64f),
-    (Preset::JapaneseMaple, 40, 0xfb6c_04da_1394_1a7c),
-    (Preset::WeepingWillow, 40, 0x5f19_4508_05f4_1f02),
-    (Preset::YoshinoCherry, 40, 0xb061_9d18_73ce_03b4),
+    (Preset::ScotsPine, 60, 0x0d52_d35e_f0a3_4be4),
+    (Preset::JapaneseMaple, 40, 0xc2f1_b382_d479_d1ab),
+    (Preset::WeepingWillow, 40, 0x0c83_5350_3cca_c934),
+    (Preset::YoshinoCherry, 40, 0x0a94_8b31_f402_62ce),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

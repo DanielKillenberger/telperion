@@ -10,7 +10,7 @@ export interface GroveTree {
 }
 
 type Renderer = Pick<WebForestRenderer, "addPackedTree" | "leafCount" | "wantedHeroes" | "submitHeroMeshBytes">;
-type Pool = Pick<LandscapeWorkerPool, "clear" | "assign" | "growPacked" | "refineHero">;
+type Pool = Pick<LandscapeWorkerPool, "clear" | "assign" | "growPacked" | "admits" | "refineHero">;
 
 /**
  * The grove's trees, grown and packed on the Landscape's workers and placed
@@ -45,11 +45,12 @@ export class GroveForest {
     }
   }
 
-  /** Asks for the detail of the trees the camera came near, but for one that
-   * failed only once. Call each frame. */
+  /** Asks for the detail of the trees the camera came near as the workers have
+   * room, but for one that failed only once. Call each frame. */
   refine(renderer: Renderer, failed: (reason: unknown) => void): void {
     for (const index of renderer.wantedHeroes()) {
       if (this.refining.has(index)) continue;
+      if (!this.pool.admits(index)) break; // the most pressing goes first
       this.refining.add(index);
       this.pool.refineHero(index)
         .then(({ bytes }) => {

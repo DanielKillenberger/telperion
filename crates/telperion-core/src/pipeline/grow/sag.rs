@@ -65,7 +65,7 @@ pub struct SaggedPose {
 pub struct SagScratch {
     w_dist: Vec<f64>,
     q_dist_tip: Vec<V3>,
-    w_local: Vec<f64>,
+    pub(super) w_local: Vec<f64>,
     rots: Vec<Mat3>,
     pose: SaggedPose,
 }

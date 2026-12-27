@@ -963,10 +963,12 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // renewed by share keep more shaded shoots: the willow has 47,838 points
     // from 44,569 (48,791 from 45,430 over 25 seeds) and 164,050 vertices from
     // 154,882. Caps 3.2% over that. The fuller spruce of 27 Dec 2026 has
-    // 286,420 points from 221,214, 885,541 vertices, 796,648 triangles and 89,571 coarse points:
-    // more limbs live, and more of its leaf is drawn. Its caps are as far over.
-    // A tree that starts as a seedling bears limbs lower down and keeps some:
-    // where that took one past its cap here or above, the cap is 3.2% over it.
+    // 288,488 points from 221,214, 892,661 vertices, 804,908 triangles and
+    // 88,516 coarse points: more limbs live, and more of its leaf is drawn. Its
+    // caps are as far over.
+    // The willow grew again when the trunk lost its hidden rules: 51,301
+    // points, 175,446 vertices, 222,552 triangles and 9,691 coarse points. Over
+    // 25 seeds the points rose by 2.9%, from 48,097. Its caps are 3.2% over.
     let catalogue = [
         (Preset::JapaneseMaple, 74_800, 270_700, 314_400, 18_100),
         (Preset::OregonWhiteOak, 42_200, 148_000, 191_000, 5_000),

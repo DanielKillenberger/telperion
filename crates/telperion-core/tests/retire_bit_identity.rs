@@ -1,7 +1,8 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull.
+//! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull,
+//! and for the five trees of cut leaves since a coarser leaf mesh keeps what its outline covers.
 mod pins;
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
@@ -65,6 +66,7 @@ fn hash_curve(c: &Curve) -> u64 {
         points,
         runs,
         clusters,
+        unclustered,
         sections,
         collars,
         sites,
@@ -79,6 +81,7 @@ fn hash_curve(c: &Curve) -> u64 {
     // Dormant curves (`cambial_fluting == 0.0 && spiral_grain == 0.0`) correspond
     // bit-for-bit to legacy `(lobes = 5, lobe_depth = furrow_depth, twist_rate = 0.0)`.
     let mut h = Hasher::new();
+    assert!(unclustered.is_none());
     assert!(sites.is_empty());
     assert!(fillets
         .iter()
@@ -450,70 +453,76 @@ fn hash_meta(bounds: Bounds, motion: MotionRig) -> u64 {
 /// `a-pine-a-hair-from-itself-still-grows` (a few shoots whose end would turn
 /// over less than 0.1 mm stay straight); its leaves and the other 11 rows are
 /// untouched.
+/// The rows with a limb whose own tip is dead updated in `curve`, `wood` and what
+/// follows from them, since a side shoot that carries such a limb on is drawn as
+/// one piece with it.
+/// Every row but `date-palm` updated by
+/// `trees-lose-their-hidden-waves-and-walls` (a trunk's sine wave, the rules
+/// that began in a set year and the second count of the bright side are gone).
 const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     (
         "ordinary",
-        0xfff2c8341738c513,
-        0xe8764f2002bc1dad,
-        0xf9af87530be33397,
+        0xd2ba0b081d699b68,
+        0x9d364e59ff66406d,
+        0x5855b451b5c88c4d,
         0x0000000000000000,
-        0x148e04286b52b4ec,
+        0x0916eb9983924858,
     ),
     (
         "oregon-white-oak",
-        0xd790ddf2d4fed3f0,
-        0xe2ce86b06ecf9753,
-        0xacec3d8c040e660a,
+        0xde18d8c0135e00e1,
+        0xa50b85699a3da43d,
+        0xda4b236e0769e046,
         0x0000000000000000,
-        0x8c3e2beb40a4f6cf,
+        0xf4ed46f82cb44d10,
     ),
     (
         "norway-spruce",
-        0x5466a56c057fe0a2,
-        0x210f8bd40c865722,
-        0x5466d799c8f11f9f,
+        0x53fbc5a3bb9040cb,
+        0x73995cbc0aef0e61,
+        0x3ce6aad848f2065a,
         0x0000000000000000,
-        0x96054e8db2d03257,
+        0x550567fb3d4c522d,
     ),
     (
         "scots-pine",
-        0xb3db742558837e58,
-        0x786217eafdaafbc8,
-        0x028c0b99d60fd97e,
+        0xc2bb5f12d047d2ea,
+        0x51a7e44351ae5188,
+        0xa1bacad7ef1d7143,
         0x0000000000000000,
-        0x9308791916ea6327,
+        0xc54a2a5a6e056100,
     ),
     (
         "japanese-maple",
-        0x1c5094ecdb31776c,
-        0x0d35129a32c39cd0,
-        0xc655b0409ec9dd2d,
+        0x2036db51f99c2332,
+        0xacb6ad28298e1d56,
+        0xdb40cc15c1ba8cf0,
         0x0000000000000000,
-        0x01d0a2f0c221e122,
+        0xd492c70ec89db001,
     ),
     (
         "european-beech",
-        0x300cbc0af9466721,
-        0x20f4a89bac876c26,
-        0x291a798cc9801a67,
+        0x92ccf0dcd140233e,
+        0xdadc9edaab69c449,
+        0xf3ef5773c5c006ad,
         0x0000000000000000,
-        0x844ff181788e1e41,
+        0x23b72fbcb17ad27b,
     ),
     (
         "silver-birch",
-        0x2f39d85b66ac939b,
-        0xc7f847f9ad6749a0,
-        0xc9cb7375e68eefe2,
+        0x6fef0ece13ab90e2,
+        0xefa300388f11ca0e,
+        0xa00dbb25cb756ca3,
         0x0000000000000000,
-        0x3380955440888a48,
+        0xe1e879e54ddcbe91,
     ),
     (
         "weeping-willow",
-        0x20a267992ca50732,
-        0x25bb5c890772e9f8,
-        0xbd910ed88aaf5238,
+        0xc27cd8afc89e1562,
+        0x992fed145bc3dc8e,
+        0x3f40db135c0cead7,
         0x0000000000000000,
-        0x0f393d2826fc9c64,
+        0x41f1770bff79c1bd,
     ),
     // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
     (
@@ -530,27 +539,27 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     // foliage are untouched.
     (
         "yoshino-cherry",
-        0x8175ff0bf2fbb054,
-        0x9e7c2c23d066c28a,
-        0x60bcee8f8e0537c5,
-        0x15756210c2ff6100,
-        0x2d43b389ad17e038,
+        0x5ced6231c4a5454f,
+        0x38b9463650103b6e,
+        0x0f4a9089fe2e7aca,
+        0x3041a42c59d00696,
+        0x4deef8067838ddbf,
     ),
     (
         "telperion",
-        0x09f9f321d383d6f1,
-        0x5cd8e5db4bf16074,
-        0xa155dc82f842d094,
-        0x635e1fcbd155146a,
-        0x1b5ed6ba4090c771,
+        0x1b47f8711ff2904c,
+        0xcd06ce88afa7a0ed,
+        0x7223f84225cabca6,
+        0xc2d443b186ea9c23,
+        0x8da8328d59a3607b,
     ),
     (
         "laurelin",
-        0x49155acde5e04410,
-        0xe540dcf8490fa9dd,
-        0xb806b22e5bfde0d1,
-        0x104a156163471d10,
-        0x91acd7abace58069,
+        0x656f2189baaeaee7,
+        0x1bf0bfc44d24efb7,
+        0xa6939444e848934d,
+        0x4f019a2d5bc4dd27,
+        0x3a123c745f3779c9,
     ),
 ];
 

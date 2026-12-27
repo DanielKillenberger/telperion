@@ -77,7 +77,7 @@
 /material/plateScale = 0.195
 /material/furrowStrength = 0.95
 /material/plateCellScale = 0.065
-/material/plateElongation = 4.2
+/material/plateStretch = 4.2
 /material/plateDome = 0.15
 /material/plateEdgeLift = 0.18
 /material/plateIdentity = 0.52

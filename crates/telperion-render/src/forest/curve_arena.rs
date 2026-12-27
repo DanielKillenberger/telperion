@@ -16,11 +16,12 @@ mod standing;
 mod tessellate;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod tests;
+pub(crate) mod twigs;
 
 pub(in crate::forest) use pack::FLAG_TRUNK_COLLARS;
 pub(crate) use pack::{
     pack_detail_tree_curve, pack_tree_curve, thinnest_far, trunk_line, trunk_top, CurvePage,
-    CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES,
+    CurvePointGpu, CurveSegmentGpu, CurveSpan, POINT_BYTES, SEGMENT_BYTES, WOOD_CURVE_MIN_RADIUS,
 };
 
 use telperion_core::surface::Bounds;
@@ -44,6 +45,7 @@ use output::{WoodOutput, WoodView};
 use pipeline::CurvePipelines;
 use standing::Standing;
 use tessellate::CurveFrameConfig;
+use twigs::TwigSpan;
 
 pub(crate) const CURVE_PAGE_BYTES: u64 = 128 * 1024 * 1024 - 4096;
 /// Page sizing for unrefined 24-sided tubes. Adaptive detail counts
@@ -106,19 +108,20 @@ impl ForestCurveArena {
         full_wood: bool,
     ) -> Result<Option<CurveSpan>> {
         let (points, segments) = pack_tree_curve(curve, full_wood, &[]);
-        self.push_packed(gpu, tree_id, &points, &segments)
+        self.push_packed(gpu, tree_id, &points, &segments, TwigSpan::default())
     }
 
     /// Places a packed curve for `tree_id` in the tightest hole a replaced
     /// tree left, else at the end of a page under `page_cap` and the `u32`
     /// output prefix-sum segment bound, else on a new page. The segments
-    /// index their own points from zero.
+    /// index their own points from zero; `twigs` are the last of these.
     pub(crate) fn push_packed(
         &mut self,
         gpu: Option<&Gpu>,
         tree_id: u32,
         points: &[CurvePointGpu],
         segments: &[CurveSegmentGpu],
+        twigs: TwigSpan,
     ) -> Result<Option<CurveSpan>> {
         if points.is_empty() || segments.is_empty() {
             return Ok(None);
@@ -157,6 +160,7 @@ impl ForestCurveArena {
             segment_count: segments.len() as u32,
             first_point,
             point_count: points.len() as u32,
+            twigs,
         }))
     }
 
@@ -243,7 +247,7 @@ impl ForestCurveArena {
             let seen = tier != ForestTier::Culled;
             let is_fading = fading.contains(&i);
             let centre = (tree.world_bounds.min + tree.world_bounds.max) * 0.5;
-            let dist_sq = (centre - camera.position).length_squared();
+            let distance = (centre - camera.position).length();
             // Staging a streamed page must not replace the visible base
             // scaffold before promotion. A retiring tree still owns its
             // detail geometry until the glide reaches zero.
@@ -253,7 +257,7 @@ impl ForestCurveArena {
             if !is_fading && !prewarmed {
                 if let Some(span) = hero_pool.detail_curve_span(i) {
                     if seen {
-                        detail_visible.push((span, dist_sq));
+                        detail_visible.push((span, distance));
                         let bits = tree.detail_blend.to_bits() as u64;
                         detail_hash = detail_hash
                             .wrapping_mul(0x9e37_79b9_7f4a_7c15)
@@ -271,7 +275,7 @@ impl ForestCurveArena {
                 {
                     standing.push((span, tree.world_bounds));
                 }
-                Some(span) if seen => every_picture.push((span, is_fading, dist_sq)),
+                Some(span) if seen => every_picture.push((span, is_fading, distance)),
                 _ => {}
             }
         }

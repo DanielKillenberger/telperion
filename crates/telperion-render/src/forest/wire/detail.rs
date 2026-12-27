@@ -11,14 +11,17 @@ use telperion_core::{
 };
 
 use super::{
-    packed::{invalid, read_array, read_crown_head, write_array, write_crown_head, WireElement},
+    packed::{
+        invalid, read_array, read_crown_head, read_twigs, write_array, write_crown_head,
+        write_twigs, WireElement,
+    },
     read_element, write_element, Reader, Writer,
 };
 use crate::{
     device::{RenderError, Result},
     forest::{
         arena::{PackedFoliage, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES},
-        curve_arena::{PAGE_SEGMENT_CEILING, POINT_BYTES, SEGMENT_BYTES},
+        curve_arena::{twigs::TwigSpan, PAGE_SEGMENT_CEILING, POINT_BYTES, SEGMENT_BYTES},
         hero_detail::{HeroDetail, OrganDetail},
         hero_pool::HeroMesh,
     },
@@ -26,7 +29,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TND1";
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 const ARRAY_COUNT: usize = 8;
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 /// Magic, version and the head's length.
@@ -120,6 +123,8 @@ pub(crate) struct DetailPacket {
     counts: [usize; ARRAYS.len()],
     /// Where the first array starts.
     start: usize,
+    /// Its gathered twigs, the last of the points.
+    pub twigs: TwigSpan,
     /// The crown, its leaves and groups still among the arrays.
     pub crown: PackedFoliage,
     pub element: WireElement<Vec<u8>>,
@@ -148,6 +153,7 @@ pub(crate) fn encode_detail(hero: &HeroMesh) -> Result<Vec<u8>> {
     for (array, (_, width, _)) in arrays.iter().zip(ARRAYS) {
         head.len(array.len() / width as usize)?;
     }
+    write_twigs(&mut head, &detail.twigs);
     write_crown_head(&mut head, &detail.crown);
     WireElement::write(&mut head, &mesh.foliage.element)?;
     write_array(&mut head, &detail.wind.rig())?;
@@ -210,11 +216,13 @@ impl DetailPacket {
             *count = r.u32()? as usize;
         }
         let [points, segments, leaves, nodes, organs, states, organ_limbs, _] = counts;
+        let twigs = read_twigs(r)?;
         let crown = read_crown_head(r)?;
         let grouped: usize = crown.clusters.counts.iter().map(|&n| n as usize).sum();
         if leaves > crown.total_count as usize
             || nodes != grouped
             || (points == 0) != (segments == 0)
+            || !twigs.closes(points)
             || (organ_limbs != 0 && organ_limbs != organs)
             || states % 4 != 0
         {
@@ -243,6 +251,7 @@ impl DetailPacket {
             bytes: PacketBytes::Here(std::sync::Arc::from([])),
             counts,
             start: 0,
+            twigs,
             crown,
             element,
             wind,

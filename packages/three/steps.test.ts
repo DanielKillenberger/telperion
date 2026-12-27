@@ -43,9 +43,10 @@ describe("the steps of a tree", () => {
     made.dispose();
   });
 
-  it("cuts a lobed leaf to its outline and leaves a needle whole", () => {
-    const birch = grown("silver-birch", 6), spruce = grown("norway-spruce", 6);
-    const [cut, whole] = [birch, spruce].map(({ output, family }) => buildThreeSteps(output, family));
+  it("cuts a lobed leaf to its outline and leaves whole one whose mesh follows it", () => {
+    const oak = grown("oregon-white-oak", 6), birch = grown("silver-birch", 6);
+    const [cut, whole] = [oak, birch].map(({ output, family }) => buildThreeSteps(output, family));
+    expect(birch.output.foliage?.mask).not.toBeNull();
     expect(cut.foliage.map).not.toBeNull();
     expect(cut.foliage.alphaTest).toBe(0.5);
     expect(cut.steps[0].foliage.hasAttribute("uv")).toBe(true);
@@ -54,7 +55,7 @@ describe("the steps of a tree", () => {
   });
 
   it("writes a leaf vertex's shade and its place on the leaf as whole shares", () => {
-    const { output, family } = grown("silver-birch", 6), made = buildThreeSteps(output, family), { placements, skyVisibility, coords, flowers } = output.steps!.levels[0].foliage;
+    const { output, family } = grown("oregon-white-oak", 6), made = buildThreeSteps(output, family), { placements, skyVisibility, coords, flowers } = output.steps!.levels[0].foliage;
     const [shade, uv] = ["aShade", "uv"].map(name => made.steps[0].foliage.getAttribute(name).array), last = placements.length - 1;
     for (const v of [0, last >> 1, last]) {
       const [hue, brightness] = vary(placements[v]).map(share => Math.round(255 * share)), leaf = v < flowers;
@@ -85,7 +86,7 @@ describe("the steps of a tree", () => {
     const plain = engine.build(family, { surface: true, foliage: true });
     expect(plain.steps).toBeUndefined();
     expect(() => buildThreeSteps(plain, family)).toThrow(/steps: true/);
-    const { output } = grown("silver-birch", 6), made = buildThreeSteps(output, structuredClone(presetById("silver-birch")!));
+    const { output } = grown("oregon-white-oak", 6), made = buildThreeSteps(output, structuredClone(presetById("oregon-white-oak")!));
     let freed = 0;
     const owned: { addEventListener(type: "dispose", fn: () => void): void }[] = [made.foliage as Material, made.wood, made.foliage.map!, ...made.steps.flatMap(s => [s.foliage, s.wood])];
     owned.forEach(o => o.addEventListener("dispose", () => freed++));

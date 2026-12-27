@@ -74,6 +74,13 @@ fn bark_relief(radius: f32, ridge: f32) -> f32 {
         * (0.67 + 0.33 * smoothstep(2.5, 20.0, ratio));
 }
 
+// The girth a bark tears at. A plate needs a stem stout enough to break it; a
+// sheet of long fibres splits along the grain on a stem of any girth, so its
+// relief stands at a third of the girth.
+fn bark_tearing(radius: f32, fibre: f32) -> f32 {
+    return radius * (1.0 + 2.5 * fibre);
+}
+
 fn bark_depth(radius: f32, ridge: f32, furrow: f32) -> f32 {
     let coarse_boost = smoothstep(0.032, 0.085, ridge) * smoothstep(0.08, 0.28, radius);
     let depth_m = min(0.003 + (0.031 + 0.021 * coarse_boost) * furrow, 0.055);
@@ -123,9 +130,12 @@ fn bark_macro_slope_strength(ridge: f32, furrow: f32) -> f32 {
     return desired / baked;
 }
 
-fn bark_tile_size(ridge: f32) -> vec2f {
+// The map holds ten plates around by three along, so its height on the wood is
+// what makes a plate `1 + elongation` times as long as it is wide: 3.44 gives
+// the 4:3 above.
+fn bark_tile_size(ridge: f32, elongation: f32) -> vec2f {
     let tile_x = clamp(ridge * 12.0, 0.36, 1.44);
-    return vec2f(tile_x, tile_x * (4.0 / 3.0));
+    return vec2f(tile_x, tile_x * (4.0 / 3.0) * ((1.0 + elongation) / 4.44));
 }
 
 // A slow bend of the whole chart, three quarters of a tile long. The map comes
@@ -142,8 +152,7 @@ fn bark_bend(uv: vec4f) -> vec4f {
     return uv + vec4f(du.x, dv.x, du.y, dv.y);
 }
 
-fn bark_coords(circle: vec2f, along: f32, radius: f32, ridge: f32) -> vec4f {
-    let tile = bark_tile_size(ridge);
+fn bark_coords(circle: vec2f, along: f32, radius: f32, tile: vec2f) -> vec4f {
     let arc = circle * radius;
     // Low-frequency rest-space domain warp (~1.5 m wavelength) eliminates
     // circumferential wallpaper tiling on massive 1.2-1.5 m DBH trunks while
@@ -168,8 +177,8 @@ fn bark_coords(circle: vec2f, along: f32, radius: f32, ridge: f32) -> vec4f {
 // whorls: deflects axial bark ridges cleanly around dormant bud scars / branch eyes
 // and compresses callus rings above/below each whorl with zero cell-boundary or
 // derivative jumps. Strictly zero when `flow == 0` or on thin shoots.
-fn bark_coords_collar(circle: vec2f, along: f32, radius: f32, ridge: f32, flow: f32) -> vec4f {
-    var uv = bark_coords(circle, along, radius, ridge);
+fn bark_coords_collar(circle: vec2f, along: f32, radius: f32, tile: vec2f, flow: f32) -> vec4f {
+    var uv = bark_coords(circle, along, radius, tile);
     let warp = clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius);
     if (warp > 0.001) {
         let arc = circle * radius;
@@ -617,8 +626,8 @@ fn bark_mesh_follow(spacing: f32, ridge: f32) -> f32 {
 }
 
 // The atlas level whose texels are as wide as the mesh can follow.
-fn bark_mesh_lod(spacing: f32, ridge: f32, edge: f32) -> f32 {
-    return log2(max(0.75 * spacing * edge / bark_tile_size(ridge).x, 1.0));
+fn bark_mesh_lod(spacing: f32, tile: vec2f, edge: f32) -> f32 {
+    return log2(max(0.75 * spacing * edge / min(tile.x, tile.y), 1.0));
 }
 
 // How much steeper the relief stands than the atlas's normals were baked for.

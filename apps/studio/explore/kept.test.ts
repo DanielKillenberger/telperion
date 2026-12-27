@@ -50,6 +50,14 @@ it("knows a tree again at another age, and lets it go", () => {
   expect(keep(box, found, older, null)).toEqual([]);
 });
 
+it("knows a tree kept under a row's old name again, and lets it go", () => {
+  const box = store(), text = "?species=ordinary&seed=5&age=56&%2Fmaterial%2FplateElongation=4.2";
+  box.setItem("telperion.finds.v1", JSON.stringify([{ key: "o02", recipe: text, seed: 5, age: 56, picture: "data:a", at: 1 }]));
+  const [old] = keptFinds(box), again = fromKept(old);
+  expect(isKept([old], again.params)).toBe(true);
+  expect(keep(box, again, again.params, null)).toEqual([]);
+});
+
 it("says so where the browser has no room or keeps nothing, and loses nothing that was kept", () => {
   const box = store(20_000);
   keep(box, found, found.params, "data:a");

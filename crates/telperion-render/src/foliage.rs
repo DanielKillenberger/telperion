@@ -319,14 +319,18 @@ impl Draw {
             },
             "foliage depth",
         );
+        let seen = crate::pass::Stage {
+            vertex: "vertex",
+            fragment: "fragment_seen",
+        };
         let pipeline = crate::pass::lit_pipeline(
             gpu,
             &groups,
             &shader,
             surface,
             &buffers,
-            crate::pass::Depth::Prepassed,
-            crate::pass::Stage::LIT,
+            crate::pass::Depth::Seen,
+            seen,
             "foliage",
         );
         let plain = crate::pass::lit_pipeline(
@@ -357,8 +361,8 @@ impl Draw {
             &shader,
             output,
             &buffers,
-            crate::pass::Depth::Prepassed,
-            crate::pass::Stage::LIT,
+            crate::pass::Depth::Seen,
+            seen,
             "foliage clay",
         );
         let clay_plain = crate::pass::lit_pipeline(
@@ -393,7 +397,7 @@ impl Draw {
             &shader,
             surface,
             &buffers,
-            crate::pass::Depth::Prepassed,
+            crate::pass::Depth::Seen,
             fade_stage,
             "foliage fade",
         );

@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 464);
+    assert_eq!(paths.len(), 465);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -194,9 +194,10 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // Side buds, stalk width and the two cluster variations append 452 through 455.
     // The flower stalk's and its cup's colours append 456 through 462.
     // The joined leaf's share appends 463, the bark's moss 464, the flower
-    // stalks' branching 465; branch wood, creep and reaction
-    // strain 466 through 468. Retired `/canopy/divergence` vacated 24 and `/traits/form/limbLift` 371.
-    let expected: Vec<u16> = (0..=468)
+    // stalks' branching 465, the bark's long fibres 466; branch wood, creep and
+    // reaction strain 467 through 469. Retired `/canopy/divergence` vacated 24
+    // and `/traits/form/limbLift` 371.
+    let expected: Vec<u16> = (0..=469)
         .filter(|r| !(13..=15).contains(r) && *r != 24 && *r != 371)
         .collect();
     assert_eq!(ranks, expected);
@@ -275,6 +276,7 @@ fn every_row_names_the_stages_that_read_it() {
         "/radii/forkBalance",
         "/radii/girthHold",
         "/radii/girthFall",
+        "/material/plateElongation",
     ] {
         assert!(entry(retired).is_none(), "{retired} must not be live");
         assert!(

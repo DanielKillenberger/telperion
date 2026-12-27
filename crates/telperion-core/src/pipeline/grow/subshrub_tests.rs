@@ -104,42 +104,45 @@ fn first_extension_releases_low_laterals_and_turns_upward() {
         f.traits.form.twig_droop_lo = 0.1;
         f.traits.form.twig_droop_hi = 0.28;
         f.traits.form.shoot_orthotropy = 0.;
-        let tree = grow_closed_loop(&f.traits.to_traits(), &ModelConstants::default(), seed, 8);
-        let segs = &tree.arena.segs;
+        let traits = f.traits.to_traits();
+        let mut tree = GrowthSession::begin(traits, ModelConstants::default(), seed);
         let mut low_renewals = 0;
         let mut primary = None;
-        for (i, cane) in segs
-            .iter()
-            .enumerate()
-            .filter(|(i, s)| *i == 0 || s.flags & FLAG_STOOL != 0)
-        {
-            let Some((j, extension)) = segs
+        // Each cane in the year its first extension grew, before any lateral is shed.
+        for year in 1..=8 {
+            tree.grow_to(u32::from(year));
+            let segs = &tree.arena().segs;
+            for (i, cane) in segs
                 .iter()
                 .enumerate()
-                .find(|(_, s)| s.parent as usize == i && s.order == cane.order)
-            else {
-                continue;
-            };
-            let low = segs
-                .iter()
-                .filter(|s| {
-                    s.parent as usize == j
-                        && s.order > cane.order
-                        && s.birth_year == extension.birth_year
-                        && s.flags & FLAG_STOOL == 0
-                })
-                .map(|s| s.base[2])
-                .reduce(f32::min);
-            if i == 0 {
-                primary = low;
-                assert!(extension.heading[2] > cane.heading[2]);
-            } else if low.is_some_and(|z| (0.0..=0.08).contains(&z)) {
-                low_renewals += 1;
+                .filter(|(i, s)| *i == 0 || s.flags & FLAG_STOOL != 0)
+            {
+                let Some((j, extension)) = segs.iter().enumerate().find(|(_, s)| {
+                    s.parent as usize == i && s.order == cane.order && s.birth_year == year
+                }) else {
+                    continue;
+                };
+                let low = segs
+                    .iter()
+                    .filter(|s| {
+                        s.parent as usize == j
+                            && s.order > cane.order
+                            && s.birth_year == extension.birth_year
+                            && s.flags & FLAG_STOOL == 0
+                    })
+                    .map(|s| s.base[2])
+                    .reduce(f32::min);
+                if i == 0 {
+                    primary = low;
+                    assert!(extension.heading[2] > cane.heading[2]);
+                } else if low.is_some_and(|z| (0.0..=0.05).contains(&z)) {
+                    low_renewals += 1;
+                }
+                eprintln!(
+                    "seed {seed} yr {} start {:.3} next {:.3} low {low:?}",
+                    cane.birth_year, cane.heading[2], extension.heading[2]
+                );
             }
-            eprintln!(
-                "seed {seed} yr {} start {:.3} next {:.3} low {low:?}",
-                cane.birth_year, cane.heading[2], extension.heading[2]
-            );
         }
         assert!(
             primary.is_some_and(|z| (0.0..=0.05).contains(&z)),

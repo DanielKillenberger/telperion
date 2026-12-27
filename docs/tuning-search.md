@@ -97,7 +97,7 @@ All under `/traits/form/` unless a group is written. `docs/parameters.md` has ea
 | Leaf size, number, clumps | `/canopy/spacing` `/canopy/sizeVariation` `/canopy/limbClumping` `/canopy/basalShedding` |
 | Leaf outline | `/element/width` `/element/widestAt` `/element/tipSharpness` `/element/baseFullness` `/element/lobeDepth` `/element/cup` |
 | Leaf colour | `/material/leafFront` from dark to light; its hue by `/material/leafFrontRed` `Green` `Blue`; also `/material/brightnessRangeLow` `High`, `/material/crownShade` |
-| Bark pattern | `/material/ridgeScale` `/material/furrowStrength` `/material/plateCellScale` `/material/plateElongation` `/material/plateDome` `/material/barkMottleStrength` `/material/peelCurl` |
+| Bark pattern | `/material/ridgeScale` `/material/furrowStrength` `/material/plateCellScale` `/material/plateStretch` `/material/plateDome` `/material/barkMottleStrength` `/material/peelCurl` |
 | Bark colour, old bark | `/material/bark` `/material/mature` from dark to light; their hue by `/material/barkRed` `Green` `Blue`, `/material/matureRed` `Green` `Blue`; where it shows by `/material/matureRadius` `/material/upperBarkHeight` |
 | Where flowers stand | `/bloom/axillaryShare` `/bloom/lateralFlowering` `/bloom/oldWoodFlowering` `/bloom/flowering` |
 | Form of the flower | `/bloom/petalCup` `/bloom/petalCurl` `/bloom/petalNotch` `/bloom/petalWidth` `/bloom/open` `/bloom/spread` |

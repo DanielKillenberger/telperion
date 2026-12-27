@@ -24,6 +24,7 @@ describe("Draft", () => {
     expect(addResearch(draft, { sources: ["https://example.org/c"], replace: true })).toMatchObject({ notes: "", sources: ["https://example.org/c"], citations: {} });
     expect(() => addResearch(draft, { sources: ["ftp://example.org"] })).toThrow("invalid-research · Invalid reference URL");
     expect(() => addResearch(draft, { citations: { "/traits/nope": "x" } })).toThrow("invalid-research · Unknown citation row /traits/nope");
+    expect(() => addResearch(draft, { citations: { "/material/plateElongation": "x" } })).toThrow("is now /material/plateStretch");
     expect(() => addResearch(draft, { notes: "x".repeat(5000) })).toThrow("invalid-research · Invalid notes");
     expect(() => addResearch(draft, { sources: "https://example.org" })).toThrow("bad-argument · sources");
     expect(() => addResearch(draft, {})).toThrow("empty-research");

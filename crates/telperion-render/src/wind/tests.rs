@@ -169,11 +169,7 @@ fn worst(
 
 #[test]
 fn the_device_draws_a_brushed_twig_where_the_solver_puts_it() {
-    // On some oaks the outermost twig is a single one, too few points for the
-    // brush: on 5 of the seeds 35 to 54, and on 4 before the leaders grew
-    // straight.
-    let mut oak = Preset::OregonWhiteOak.parameters();
-    oak.skeleton.seed = 43;
+    let oak = Preset::OregonWhiteOak.parameters();
     the_device_draws_where_the_solver_puts_it(oak, WindSolver::default(), 0.5);
 }
 
@@ -184,6 +180,9 @@ fn the_device_draws_a_woken_branch_where_the_solver_puts_it() {
     let spruce = Preset::NorwaySpruce.parameters();
     the_device_draws_where_the_solver_puts_it(spruce, WindSolver::waking(), 1.5);
 }
+
+/// The points a brushed twig has about it at the least.
+const CROWD: usize = 100;
 
 fn the_device_draws_where_the_solver_puts_it(
     mut tree: Family,
@@ -227,11 +226,17 @@ fn the_device_draws_where_the_solver_puts_it(
         let c = built.foliage.instances.position(i);
         points.push([c.x as f32, c.y as f32, c.z as f32, limb as f32]);
     }
-    // The point furthest out of the crown, and a brush's row down a ray
-    // through it, as Studio lays one, pushing across the crown's edge.
-    let tip = *(points.iter())
-        .max_by(|a, b| (a[0].hypot(a[2])).total_cmp(&b[0].hypot(b[2])))
-        .unwrap();
+    // The point furthest out of the crown with a twig's worth of others about
+    // it, for on some oaks the outermost twig is too small to read; and a
+    // brush's row down a ray through it, as Studio lays one, pushing across
+    // the crown's edge.
+    points.sort_by(|a, b| (b[0].hypot(b[2])).total_cmp(&a[0].hypot(a[2])));
+    let crowded = |tip: &&[f32; 4]| {
+        let near =
+            |p: &&[f32; 4]| (0..3).map(|k| (p[k] - tip[k]).powi(2)).sum::<f32>() < radius * radius;
+        points.iter().filter(near).nth(CROWD).is_some()
+    };
+    let tip = *points.iter().find(crowded).expect("a twig to brush");
     let out = tip[0].hypot(tip[2]);
     let across = [-8.0 * tip[2] / out, 0.0, 8.0 * tip[0] / out];
     let row: Vec<Contact> = (0..6)

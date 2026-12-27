@@ -153,9 +153,9 @@ At major forks, the branch flares along the trunk and picks up its surface norma
 
 Zoom in on the tips in Tree Studio or the Forest. Fine shoots follow the bend between their nodes and narrow into buds. Look for streaks along the wood, flecks of cork and broken scar rings even on smooth shoots. Some barks also have prominent lenticels. The fixed mesh export keeps its original leaf seats and ring layout.
 
-To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `exfoliation` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateElongation` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and normally fade into shoot skin as the radius drops from 22 to 6 mm.
+To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `exfoliation` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateStretch` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and normally fade into shoot skin as the radius drops from 22 to 6 mm.
 
-For fibrous shrub bark, try `matureRadius` at 0.004 m, `plateCellScale` at 0.005 m and `plateElongation` at 16. Peeling reaches full strength on a 4 mm radius cane and disappears at 1.5 mm. A zero `matureRadius` or a value of at least 0.022 m keeps the usual 6–22 mm fade.
+For fibrous shrub bark, try `matureRadius` at 0.004 m, `plateCellScale` at 0.005 m and `plateStretch` at 16. Peeling reaches full strength on a 4 mm radius cane and disappears at 1.5 mm. A zero `matureRadius` or a value of at least 0.022 m keeps the usual 6–22 mm fade.
 
 `/traits/form/basitony` releases buds at the root collar and grows them on as further trunks, so a single seed grows a multi-stem clump such as hazel, river birch or a coppiced olive. Raise `/traits/form/basalStoolSpread` alongside basitony to let new canes take root across the crown. At 1 each cane bears its own weight at soil level. At 0 the existing clump keeps its shared trunk collar. `/traits/form/crownArrest` stops the leader near its release height and spreads the summit into radiating boughs, which gives the flat-topped crowns of baobab, umbrella acacia and stone pine.
 
@@ -540,9 +540,9 @@ both smooth.
 
 Plates are the field's second primitive, and structure rather than tint.
 `plateCellScale` (0-1 metres) is one plate's width across the run before girth
-scales it; zero leaves the field the parallel ridges it was. `plateElongation`
+scales it; zero leaves the field the parallel ridges it was. `plateStretch`
 (0-16) is how much longer a plate runs than it is wide, so an oak wears long
-blocks and a spruce round scales off one row. A furrow is where two
+blocks and a pine short plates off one row, whether the bark peels or not. A furrow is where two
 sites stand equally near, walled at a seventh of a plate's width and cut a
 twentieth of it deep. `plateFurrowWidth` (0-1) widens the flat floor of that
 furrow, up to a fifth of a plate's width, so a bigger plate carries a wider
@@ -592,6 +592,13 @@ is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a
 thick cover (a damp, shaded site). A family that does not state it has 0.5. Moss
 keeps to the lower trunk and thickens on its shaded side, on upward faces and in
 the valleys between roots.
+
+`barkFibre` (0-1) is the share of long fibres in the outer bark. Cypresses,
+junipers and redwoods have it: their bark splits along the grain and comes off in
+long flat strips that lift at an edge. At 0, the default, bark breaks into plates
+as before. Between the two the plates fade and the strips grow. A papery skin with
+lenticels or peeling curls has no fibrous layer to tear, so there it does little or
+nothing.
 
 Foliage selection compacts each level in placement-index order. Equal-depth
 leaf samples therefore resolve consistently when the same frame is redrawn.

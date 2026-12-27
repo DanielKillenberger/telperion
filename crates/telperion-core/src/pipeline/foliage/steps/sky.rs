@@ -1,5 +1,6 @@
 //! What an element hides of the sky behind it, seen from all around.
 use super::{part::Part, Element, Vec3};
+use crate::pipeline::foliage::margin::{between, Cut};
 
 /// The sky an element hides, seen from the six axes of an icosahedron.
 pub(in super::super) struct Sky {
@@ -40,6 +41,35 @@ impl Sky {
 
     /// Square metres hidden from each of the six views.
     pub(super) fn hidden_from_each(&self, positions: &[Vec3], indices: &[u32]) -> [f64; 6] {
+        self.hidden_inside(positions, indices, |_, _| None::<fn(_, _) -> _>)
+    }
+
+    /// Square metres hidden by what lies inside the leaf's outline, the mean of
+    /// the six views; all of the mesh where none cuts it.
+    pub(in super::super) fn hidden_by(
+        &self,
+        positions: &[Vec3],
+        indices: &[u32],
+        (cut, coords): (Option<&Cut>, &[f32]),
+    ) -> f64 {
+        let on = coords.as_chunks::<2>().0;
+        let each = self.hidden_inside(positions, indices, |t, corners| {
+            let on = cut.map(|cut| (cut, t.map(|i| on[i as usize])));
+            on.map(|(cut, on)| {
+                move |row, column| cut.holds(between(&on, nearest(&corners, row, column)))
+            })
+        });
+        each.iter().sum::<f64>() / each.len() as f64
+    }
+
+    /// Of each triangle, which stands at three places in the view, only the
+    /// cells that what `inside` gives for it holds, by row and column.
+    fn hidden_inside<H: Fn(usize, usize) -> bool>(
+        &self,
+        positions: &[Vec3],
+        indices: &[u32],
+        inside: impl Fn(&[u32; 3], [(f64, f64); 3]) -> Option<H>,
+    ) -> [f64; 6] {
         let mut placed = Vec::with_capacity(positions.len());
         VIEWS.map(|view| {
             let mut hit = [0_u128; GRID];
@@ -47,8 +77,15 @@ impl Sky {
             placed.clear();
             placed.extend(positions.iter().map(|&p| screen.place(p)));
             for t in indices.as_chunks::<3>().0 {
-                scan(t.map(|i| placed[i as usize]), |row, from, to| {
-                    hit[row] |= (u128::MAX >> (GRID - (to - from))) << from;
+                let corners = t.map(|i| placed[i as usize]);
+                let holds = inside(t, corners);
+                scan(corners, |row, from, to| {
+                    hit[row] |= match &holds {
+                        None => (u128::MAX >> (GRID - (to - from))) << from,
+                        Some(holds) => (from..to)
+                            .filter(|&column| holds(row, column))
+                            .fold(0, |hit, column| hit | 1 << column),
+                    };
                 });
             }
             let cells: u32 = hit.iter().map(|row| row.count_ones()).sum();
@@ -129,6 +166,15 @@ const VIEWS: [[f64; 3]; 6] = [
     [PHI, 0., 1.],
     [-PHI, 0., 1.],
 ];
+
+/// How near a cell's centre is to each corner of the triangle, one in all.
+fn nearest(corners: &[(f64, f64); 3], row: usize, column: usize) -> [f64; 3] {
+    let (x, y) = (column as f64 + 0.5, row as f64 + 0.5);
+    let [a, b, c] = corners.map(|p| (p.0 - x, p.1 - y));
+    let across = |a: (f64, f64), b: (f64, f64)| a.0 * b.1 - a.1 * b.0;
+    let near = [across(b, c), across(c, a), across(a, b)];
+    near.map(|n| n / near.iter().sum::<f64>())
+}
 
 /// The cells whose centres a triangle covers, a row and its span at a time.
 fn scan(p: [(f64, f64); 3], mut row_of: impl FnMut(usize, usize, usize)) {
