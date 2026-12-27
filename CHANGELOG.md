@@ -17,6 +17,11 @@ The npm package.
 - **Answers change where the ball is wide beside the crown.** Through a small tree the share in view moves by 0.05 to 0.18 on average, on single lines by more than half. A ball of 0.4 m behind a grown birch, beech or spruce is answered as before, to 0.002 on average. If your game compares the share with a threshold you tuned closely, look at it again.
 - **A query costs about the same or less.** With a ball of 0.4 m or more it takes a third less time or better through a spruce; the dearest case measured, that ball behind an oak at half size, takes 8 to 9 % more. A model's sight object grows by up to 13 %, about 33 KB, and a date palm's shrinks from 1.7 to 0.5 MB.
 
+### A saved tree opens as it was
+
+- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
+- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
+
 ### Not in the npm package
 
 Tree Studio.

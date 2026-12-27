@@ -192,8 +192,8 @@ export interface TreeOutput {
 // reads negative, so each is read unsigned (`>>> 0`).
 interface Exports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
-  request_alloc(n: number): number; request_ptr(): number;
-  metadata_ptr(): number; metadata_len(): number; build(): number; release(): void;
+  request_alloc(n: number): number; saved_alloc(n: number): number; request_ptr(): number;
+  metadata_ptr(): number; metadata_len(): number; build(): number; open_saved(): number; release(): void;
   buffer_ptr(slot: number): number; buffer_len(slot: number): number;
   chunk_ptr(chunk: number, field: number): number; chunk_len(chunk: number, field: number): number;
   step_ptr(step: number, field: number): number; step_len(step: number, field: number): number;
@@ -247,13 +247,32 @@ export class TreeEngine {
   private check(code: number): void {
     if (code) throw Error(`Tree core: ${(this.metadata() as { error: string }).error}`);
   }
+  /** The core with `bytes` in its request buffer. */
+  private request(bytes: Uint8Array, alloc: "request_alloc" | "saved_alloc" = "request_alloc"): Exports {
+    const e = this.e;
+    this.check(e[alloc](bytes.length));
+    new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, bytes.length).set(bytes);
+    return e;
+  }
   /** Releases native outputs; JS copies, fields among them, remain usable.
    * Wasm linear memory retains its high-water capacity for allocator reuse. */
   release(): void { this.e.release(); }
   get memoryBytes(): number { return this.e.memory.buffer.byteLength; }
+  /** A saved tree as today's parameters, whole and ready to build. `saved` is
+   * a family kept from an earlier release, or a Studio export or Library entry
+   * that holds one. A parameter younger than the tree takes the value that
+   * draws it as it was. A tree that cannot be opened is refused, by the
+   * parameter that stopped it. */
+  open(saved: unknown): Family {
+    if (typeof saved !== "object" || saved === null) throw TypeError("A saved tree is an object of its parameters");
+    const e = this.request(new TextEncoder().encode(JSON.stringify(saved, finite)), "saved_alloc");
+    this.check(e.open_saved());
+    return this.metadata() as Family;
+  }
   /** The tree `family` describes, the outputs asked for. A preset is
    * built by passing its parameters (`presetById(id)` or a constant); a
-   * preset's id is refused by name. */
+   * preset's id is refused by name. A parameter left out is the default
+   * tree's, so a saved tree goes through `open` first. */
   build(family: Family, outputs: Outputs): TreeOutput {
     try {
       return this.built(family, outputs);
@@ -268,9 +287,7 @@ export class TreeEngine {
     try {
       // Wasm would take a fraction or an oversized number as another size.
       if (edge >>> 0 !== edge) throw Error(`A map's edge is a power of two from 4, not ${edge}`);
-      const e = this.e, packed = new Uint8Array(Float32Array.from(inputs).buffer);
-      this.check(e.request_alloc(packed.length));
-      new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, packed.length).set(packed);
+      const e = this.request(new Uint8Array(Float32Array.from(inputs).buffer));
       this.check(e.bake(edge));
       const map = (n: number) => new Uint8Array(e.memory.buffer, e.map_ptr(n) >>> 0, e.map_len(n)).slice();
       return { edge, maps: [map(0), map(1)] };
@@ -300,10 +317,7 @@ export class TreeEngine {
   }
   private built(family: Family, outputs: Outputs): TreeOutput {
     const started = performance.now();
-    const request = new TextEncoder().encode(`{"family":${wire(family)},"outputs":${JSON.stringify(outputs, finite)}}`);
-    const e = this.e;
-    this.check(e.request_alloc(request.length));
-    new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, request.length).set(request);
+    const e = this.request(new TextEncoder().encode(`{"family":${wire(family)},"outputs":${JSON.stringify(outputs, finite)}}`));
     this.check(e.build());
     const transfer = performance.now();
     type Range = [first: number, end: number, error: number];
@@ -408,9 +422,8 @@ export class TreeEngine {
     return {
       wind: (strength, direction, gust) => this.check(live().motion_wind(revision, strength, direction, gust)),
       contacts: packed => {
-        const e = live(), bytes = new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength);
-        this.check(e.request_alloc(bytes.length));
-        new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, bytes.length).set(bytes);
+        live();
+        const e = this.request(new Uint8Array(packed.buffer, packed.byteOffset, packed.byteLength));
         this.check(e.motion_contacts(revision));
       },
       advance: seconds => this.check(live().motion_advance(revision, seconds)),
