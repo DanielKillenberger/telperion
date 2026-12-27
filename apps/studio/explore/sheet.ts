@@ -278,6 +278,8 @@ export function createSheets(source: Source, { stage, canvas, hands, worker = ()
       coming = blank(SHEET);
       number++;
       passed = 0;
+      // The only hand there is leaves its slow tree for the sheet now looked at.
+      if (kept && hands === 1 && wanting() === shown) pause();
       growing.forEach(hurry);
       // A sheet that was grown out of sight can still choose what it leads with.
       if (shown.tiles.length === SHEET) LARGE.forEach((place, i) => {
