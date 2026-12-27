@@ -7,6 +7,9 @@ const TWIG_LEVEL_SHIFT: u32 = 30u;
 // The width of a box in pixels at which its twigs begin to give way to those
 // of the boxes half as wide, and at which they have.
 const TWIG_SPLIT: vec2f = vec2f(8.0, 11.0);
+// The same width of the finest boxes, a thirty-second of the tree: between the
+// two it grows large enough on screen to be a near tree.
+const TWIG_NEAR: vec2f = vec2f(4.0, 11.0);
 // A flat strip, two pixels wide at most: its two sides' normals make it round.
 const TWIG_VERTS: u32 = 4u;
 const TWIG_INDICES: u32 = 6u;
@@ -50,20 +53,28 @@ fn twig_ends(twig: Twig, tree: ForestTreeGpu) -> array<vec3f, 2> {
     return segment_world(fs, tree);
 }
 
-// The share of its width a twig of this job is drawn with where a metre is
+// The radius a tree's own twig is drawn with where a metre is `pixels` long.
+fn own_twig(radius: f32, pixels: f32) -> f32 {
+    let taper = smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, radius * pixels);
+    return mix(radius * taper, max(radius, STROKE.x / pixels), ribbon_weight(radius, pixels, true));
+}
+
+// How wide a twig of this job is drawn, over what it is, where a metre is
 // `pixels` long: its size gives way to a finer one closer by and to a wider
-// one further off, and both to the tree's own twigs as they come in.
+// one further off, and both to the tree's own twigs as those come in. A near
+// tree's twigs are drawn wider than they are, so by then these are too.
 fn twig_share(job: CurveJob, twig: Twig, pixels: f32, blend: f32) -> f32 {
     let head = (job.first_point & ~TWIG_JOB) * POINT_WORDS;
     let level = job.first_seg >> TWIG_LEVEL_SHIFT;
-    let own = bitcast<f32>(points[head + 6u]) * exp2(f32(level)) * pixels;
+    let finest = bitcast<f32>(points[head + 6u]) * pixels;
+    let own = finest * exp2(f32(level));
     let finer = select(smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, own), 0.0, level == 0u);
     let wider = select(1.0 - smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, 2.0 * own), 0.0,
         level + 1u == points[head + 7u]);
-    let near = twig.radius * blend;
-    let taper = smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, near * pixels);
-    let drawn = mix(near * taper, max(near, STROKE.x / pixels), ribbon_weight(near, pixels, true));
-    return (1.0 - finer) * (1.0 - wider) * saturate(1.0 - drawn / twig.radius);
+    let near = max(twig.radius, own_twig(twig.radius, pixels));
+    let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, finest));
+    let left = max(whole - own_twig(twig.radius * blend, pixels), 0.0);
+    return (1.0 - finer) * (1.0 - wider) * left / twig.radius;
 }
 
 fn twig_pixels(ends: array<vec3f, 2>) -> f32 {

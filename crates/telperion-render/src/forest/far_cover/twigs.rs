@@ -11,10 +11,11 @@ const HEIGHTS: [f64; 2] = [4.0, 12.0];
 /// least: with fewer a twig is drawn wider than it is (`ribbon_width`).
 const TRUE: [f64; 2] = [2400.0, 400.0];
 
-/// The tree of `recipe` seen from afar covers what it truly covers, give or
-/// take `cover`, in the colour it truly has. Of a large tree a window round its
-/// middle is compared.
-fn is_the_tree_it_is(name: &str, recipe: &str, cover: RangeInclusive<f64>) {
+/// The tree of `recipe` seen from afar covers what it truly covers, in the
+/// colour it truly has, or what the full tree does from the same camera: that
+/// one's twigs are drawn wider than they are, and a tree about to become a near
+/// one shall not change. Of a large tree a window round its middle is compared.
+fn is_the_tree_it_is(name: &str, recipe: &str) {
     let family = params::parse(&serde_json::from_str(recipe).unwrap()).unwrap();
     let Some(subject) = Subject::of(family) else {
         return;
@@ -36,20 +37,37 @@ fn is_the_tree_it_is(name: &str, recipe: &str, cover: RangeInclusive<f64>) {
         let larger = TRUE[0] / window;
         let [close, afar] = [(TRUE[0], larger), (window, 1.0)].map(|(n, by)| ([n as u32; 2], by));
         let [bare, whole] = subject.bounds_on(scene, distance, close);
-        let [empty, _] = subject.bounds_on(scene, distance, afar);
+        let [empty, full] = subject.bounds_on(scene, distance, afar);
+        // The cover and the colour, over the truth's cover and brightest colour.
+        let truth = (
+            hides(&bare, &whole) / larger.powi(2),
+            mean(&bare, &whole).into_iter().fold(0.0, f64::max),
+        );
+        let look = |empty: &Seen, seen: &Seen, larger: f64| {
+            let [r, g, b] = mean(empty, seen).map(|c| c / truth.1);
+            [hides(empty, seen) / larger.powi(2) / truth.0, r, g, b]
+        };
+        let [meant, near] = [look(&bare, &whole, larger), look(&empty, &full, 1.0)];
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
             let seen = drawn_on(&mut forest, subject.tall(), distance, afar);
-            let full = hides(&empty, &seen) / (hides(&bare, &whole) / larger.powi(2));
-            let [own, meant] = [mean(&empty, &seen), mean(&bare, &whole)];
-            let hue = [0, 1, 2].map(|c| own[c] / meant[c]);
-            println!("{name} {distance:.0} m x{coarser}: cover {full:.3}, colour {hue:.2?}");
-            if !cover.contains(&full) || hue.iter().any(|c| !(0.85..=1.25).contains(c)) {
-                wrong.push((distance, coarser, full, hue));
+            let seen = look(&empty, &seen, 1.0);
+            let off = [0, 1, 2, 3].map(|i| {
+                let most = meant[i].max(near[i]);
+                (seen[i] - most).max(0.0) + (seen[i] - meant[i].min(near[i])).min(0.0)
+            });
+            println!(
+                "{name} {distance:.0} m x{coarser}: {seen:.2?} for {meant:.2?} and {near:.2?}"
+            );
+            if off[0].abs() > 0.1 || off[1..].iter().any(|c| c.abs() > 0.2) {
+                wrong.push((distance, coarser, off));
             }
         }
     }
-    assert!(wrong.is_empty(), "{name}: {wrong:?}");
+    assert!(
+        wrong.is_empty(),
+        "{name} is off in cover, red, green, blue: {wrong:.2?}"
+    );
 }
 
 macro_rules! recipe {
@@ -60,32 +78,32 @@ macro_rules! recipe {
 
 #[test]
 fn a_far_lantern_of_few_leaves_is_the_tree_it_is() {
-    is_the_tree_it_is("lantern", recipe!("lantern"), 0.9..=1.1);
+    is_the_tree_it_is("lantern", recipe!("lantern"));
 }
 
 #[test]
 fn a_far_sagebrush_is_the_tree_it_is() {
-    is_the_tree_it_is("sagebrush", recipe!("big-sagebrush"), 0.9..=1.1);
+    is_the_tree_it_is("sagebrush", recipe!("big-sagebrush"));
 }
 
 #[test]
 fn a_far_witch_hazel_is_the_tree_it_is() {
-    is_the_tree_it_is("witch hazel", recipe!("witch-hazel"), 0.9..=1.1);
+    is_the_tree_it_is("witch hazel", recipe!("witch-hazel"));
 }
 
 #[test]
 fn a_far_hawthorn_is_the_tree_it_is() {
-    is_the_tree_it_is("hawthorn", recipe!("hawthorn"), 0.9..=1.1);
+    is_the_tree_it_is("hawthorn", recipe!("hawthorn"));
 }
 
 #[test]
 fn a_far_umbrella_thorn_is_the_tree_it_is() {
-    is_the_tree_it_is("umbrella thorn", recipe!("umbrella-thorn"), 0.9..=1.1);
+    is_the_tree_it_is("umbrella thorn", recipe!("umbrella-thorn"));
 }
 
 #[test]
 fn a_far_italian_cypress_is_the_tree_it_is() {
-    is_the_tree_it_is("cypress", recipe!("italian-cypress"), 0.9..=1.1);
+    is_the_tree_it_is("cypress", recipe!("italian-cypress"));
 }
 
 /// Its twigs give way to wider ones as one walks away from it, and no step of
