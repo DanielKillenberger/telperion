@@ -2,7 +2,10 @@
 //! as the forest draws it, then with every leaf by itself in its finest mesh
 //! and every twig, from the same place at the same size. It is about as
 //! bright too.
-use std::{cell::LazyCell, ops::RangeInclusive};
+use std::{
+    cell::{LazyCell, RefCell},
+    ops::RangeInclusive,
+};
 
 use super::curve_arena::twigs::{TwigSpan, OWN_ALONE};
 use super::{
@@ -21,9 +24,11 @@ use telperion_core::{
 
 mod blossom;
 mod glide;
+mod lent;
 mod pines;
 mod shown;
 mod twigs;
+use lent::Lent;
 use shown::{linear, Seen, Shown};
 
 const DISTANCES: [f64; 4] = [25.0, 50.0, 100.0, 200.0];
@@ -64,19 +69,24 @@ fn drawn_on(
     }
 }
 
-/// Draws all that `drawn` does and looks at none of it.
+/// Draws until nothing moves any more and looks at none of it.
 fn settle(forest: &mut ForestRenderer, tall: f64, distance: f64) {
-    stills(forest, tall, distance, (SCREEN, 1.0));
+    settled(forest, &eye(tall, distance, (SCREEN, 1.0)), SCREEN);
 }
 
-fn stills(
-    forest: &mut ForestRenderer,
-    tall: f64,
-    distance: f64,
-    (screen, larger): ([u32; 2], f64),
-) -> Seen<Still> {
+/// What a tree is drawn with follows the view within six frames.
+fn settled(forest: &mut ForestRenderer, camera: &Camera, screen: [u32; 2]) {
+    let size = screen.into();
+    let frame = forest.frame("settling", size);
+    for _ in 0..6 {
+        forest.draw_blocking(camera, size, frame.target()).unwrap();
+    }
+}
+
+/// The eye before a tree, on part of a screen so many times as large.
+fn eye(tall: f64, distance: f64, (screen, larger): ([u32; 2], f64)) -> Camera {
     let part = f64::from(screen[1]) / (larger * f64::from(SCREEN[1]));
-    let camera = Camera {
+    Camera {
         // Below a shrub's middle, which else hides ground and no sky.
         position: Vec3::new(0.0, f64::min(1.7, 0.4 * tall), distance),
         target: Vec3::new(0.0, 0.5 * tall, 0.0),
@@ -86,15 +96,25 @@ fn stills(
                 .to_degrees(),
         near: 0.1,
         far: 1200.0,
-    };
+    }
+}
+
+fn stills(
+    forest: &mut ForestRenderer,
+    tall: f64,
+    distance: f64,
+    (screen, larger): ([u32; 2], f64),
+) -> Seen<Still> {
+    let camera = eye(tall, distance, (screen, larger));
+    let mut before = None;
     let mut picture = |mode, nearer| {
         forest.set_diagnostic_mode(mode);
         PETALS_NEARER.set(nearer);
-        let mut frame = || forest.render(&camera, screen[0], screen[1]).unwrap();
-        for _ in 0..6 {
-            frame();
+        // In black the same is drawn as in the light.
+        if before.replace(nearer) != Some(nearer) {
+            settled(forest, &camera, screen);
         }
-        let still = frame();
+        let still = forest.render(&camera, screen[0], screen[1]).unwrap();
         assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
         still
     };
@@ -119,12 +139,14 @@ struct Subject {
     gpu: Gpu,
     family: Family,
     tree: TreeMesh,
+    /// Itself with every leaf and twig, once it was asked for.
+    full: RefCell<Option<Whole>>,
 }
 
 /// A forest without a tree, and one with every leaf and twig of it.
 struct Whole {
-    bare: ForestRenderer,
-    tree: ForestRenderer,
+    bare: Lent,
+    tree: Lent,
 }
 
 impl Whole {
@@ -140,13 +162,6 @@ impl Whole {
         let wood = near.next().and_then(|slot| slot.detail_curve);
         assert!(wood.unwrap().twigs == TwigSpan::default(), "gathered twigs");
         [bare, whole]
-    }
-
-    /// The view without the tree, and what the tree hides of it.
-    fn bounds(&mut self, tall: f64, distance: f64, screen: ([u32; 2], f64)) -> (Seen, Shown) {
-        let [bare, whole] = self.views(tall, distance, screen);
-        let full = Shown::of(&bare, &whole);
-        (bare, full)
     }
 }
 
@@ -172,13 +187,18 @@ impl Subject {
     }
 
     fn of(family: Family) -> Option<Self> {
-        let gpu = pollster::block_on(Gpu::request(None)).ok()?;
+        let gpu = lent::gpu()?;
         let tree = mesh::drawn(&family).unwrap();
-        Some(Self { gpu, family, tree })
+        Some(Self {
+            gpu,
+            family,
+            tree,
+            full: RefCell::default(),
+        })
     }
 
-    fn stood(&self, away: f64, policy: TierPolicy, scene: SceneRow) -> ForestRenderer {
-        let mut forest = ForestRenderer::new(self.gpu.clone(), STILL_FORMAT);
+    fn stood(&self, away: f64, policy: TierPolicy, scene: SceneRow) -> Lent {
+        let mut forest = Lent::new(&self.gpu);
         let at = TreePlacement::new(Vec3::new(0.0, 0.0, away), 0.4);
         forest.add_tree(&self.tree, &self.family, at).unwrap();
         forest.set_tier_policy(policy);
@@ -192,12 +212,18 @@ impl Subject {
     }
 
     fn bounds_on(&self, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> (Seen, Shown) {
-        self.whole(scene).bounds(self.tall(), distance, screen)
+        let [bare, whole] = self.views(scene, distance, screen);
+        let full = Shown::of(&bare, &whole);
+        (bare, full)
     }
 
     /// The view without the tree and with every leaf and twig of it.
     fn views(&self, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> [Seen; 2] {
-        self.whole(scene).views(self.tall(), distance, screen)
+        let mut full = self.full.borrow_mut();
+        let full = full.get_or_insert_with(|| self.whole(scene));
+        full.bare.set_scene(scene);
+        full.tree.set_scene(scene);
+        full.views(self.tall(), distance, screen)
     }
 
     /// The view without the tree, which stands far behind the eye.
@@ -330,9 +356,8 @@ fn past_its_bar(
         let scene = under(sun);
         let mut ways = [("near", policy), ("far", alone)]
             .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
-        let mut full = subject.whole(scene);
         for (d, &distance) in distances.iter().enumerate() {
-            let (bare, whole) = full.bounds(subject.tall(), distance, (SCREEN, 1.0));
+            let (bare, whole) = subject.bounds(scene, distance);
             // Near by a full tree's twigs are drawn wider than they are, and
             // from 50 m on it drops them, which leaves it up to a half brighter
             // than it truly is. So a tree unlike it may be like its close-up, or

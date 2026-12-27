@@ -1,13 +1,13 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
+use super::lent::{gpu, Lent};
 use super::{a_far_tree_is_as_full, drawn, glide::gliding, settle, under, Shown, Subject};
 use super::{past_its_bar, Sun, TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
-    ForestRenderer, ForestTier, TreePlacement,
+    ForestTier, TreePlacement,
 };
 use crate::over_seeds::{over_seeds, worst_of};
-use crate::{Gpu, STILL_FORMAT};
 use std::sync::Arc;
 use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family};
 
@@ -27,7 +27,7 @@ fn sargent() -> Family {
 /// one time in twenty, a reading of 1 lying at its bar, as eight of them stood
 /// before the trunk lost its hidden rules.
 fn far_sargent_cherries_go_no_further(sun: Sun, most: f64) {
-    if pollster::block_on(Gpu::request(None)).is_err() {
+    if gpu().is_none() {
         return;
     }
     let survey = over_seeds("far Sargent cherries", 4, 1.0, |seed| {
@@ -74,7 +74,7 @@ fn a_far_yoshino_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
 /// over 1.44 by chance one time in twenty.
 #[test]
 fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
-    if pollster::block_on(Gpu::request(None)).is_err() {
+    if gpu().is_none() {
         return;
     }
     let survey = over_seeds("cherries in season", 5, 1.0, |seed| {
@@ -299,7 +299,7 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 /// 1.063 by chance one time in twenty. None is off by more than twice the bar.
 #[test]
 fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
-    if pollster::block_on(Gpu::request(None)).is_err() {
+    if gpu().is_none() {
         return;
     }
     let survey = over_seeds("waiting cherries", 8, 1.0, |seed| {
@@ -317,7 +317,7 @@ fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
 /// What it covers while it waits, at either detail factor.
 fn waiting(subject: &Subject) -> [f64; 2] {
     let scene = under(SUNS[0]);
-    let mut forest = ForestRenderer::new(subject.gpu.clone(), STILL_FORMAT);
+    let mut forest = Lent::new(&subject.gpu);
     let at = TreePlacement::new(Vec3::ZERO, 0.4);
     let (tree, family) = (&subject.tree, &subject.family);
     let id = forest.add_tree_streaming(tree, family, at).unwrap();
