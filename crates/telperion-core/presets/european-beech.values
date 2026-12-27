@@ -233,11 +233,11 @@
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.52
 /traits/form/heightScale = 40.0
-/traits/form/shootMaxM = 0.75
+/traits/form/shootMaxM = 0.6
 /traits/form/apicalControl = 0.05
 /traits/form/branchReadiness = 4.45
 /traits/form/paStepBranch = 0.28
-/traits/form/paAgingRate = 0.022
+/traits/form/paAgingRate = 0.02
 /traits/form/insertionPaSlope = 0.32
 /traits/form/lateralAngleTarget = 0.2
 /traits/form/lateralPitchHi = 0.1
@@ -246,7 +246,7 @@
 /traits/form/phototropism = 0.11
 /traits/form/wanderRadPerM = 0.25
 /traits/form/wanderHi = 0.95
-/traits/form/sympodialAbort = 0.5
+/traits/form/sympodialAbort = 0.4
 /traits/form/phyllotaxisRad = 2.65
 /traits/form/crownArrest = 0.2
 /traits/form/apicalRelax = 0.88
@@ -260,7 +260,7 @@
 /traits/form/twigDroopLo = 0.44
 /traits/form/twigDroopHi = 1.6
 /traits/form/twigReachM = 1.08
-/traits/form/sympodialOrderDecay = 0.9
+/traits/form/sympodialOrderDecay = 0.5
 /traits/roots/plate = 0.88
 /traits/roots/count = 7.5
 /traits/roots/buttress = 1.65

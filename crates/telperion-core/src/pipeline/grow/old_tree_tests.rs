@@ -137,14 +137,15 @@ fn broadleaf_and_synthetic_crowns() {
     // Height and highest leafy primary at seed 42 age 80.
     // Measured again once trees bent by their load: at the mean of 16 seeds a
     // birch is then 2 % taller, an oak 13 %, a beech 3 % lower, Laurelin 10 % and
-    // Telperion 9 % taller.
+    // Telperion 9 % taller. And once more when they grew among their neighbours,
+    // each species fitted anew by its photographs.
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 30.938, 29.884),
-        (Preset::OregonWhiteOak, 15.447, 12.286),
-        (Preset::EuropeanBeech, 14.308, 9.988),
+        (Preset::SilverBirch, 29.350, 25.995),
+        (Preset::OregonWhiteOak, 16.597, 14.298),
+        (Preset::EuropeanBeech, 16.481, 12.755),
         (Preset::Ordinary, 18.318, 14.775),
-        (Preset::Telperion, 11.814, 4.529),
-        (Preset::Laurelin, 11.186, 4.881),
+        (Preset::Telperion, 9.935, 5.219),
+        (Preset::Laurelin, 10.211, 6.539),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);

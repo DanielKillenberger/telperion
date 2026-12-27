@@ -151,7 +151,7 @@
 /traits/form/branchReadiness = 13.0
 /traits/form/paStepBranch = 0.135
 /traits/form/paAgingRate = 0.003
-/traits/form/insertionRad = 0.74
+/traits/form/insertionRad = 1.1
 /traits/form/insertionPaSlope = 1.1
 /traits/form/lateralAngleTarget = 0.1
 /traits/form/lateralPitchHi = 0.1
