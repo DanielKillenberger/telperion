@@ -130,9 +130,12 @@ try {
   // Phase 1: Moving tour (5.5 s) — verify active streaming in motion & smooth rAF pacing.
   // Maturity time varies across machines. Begin at the same foreground
   // chapter every time, and count only new uploads in this window.
-  const creek = page.getByRole('button', { name: /Creekside/ });
-  await creek.click();
-  await creek.blur();
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Creekside/ }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('#valley-options').waitFor({ state: 'hidden' });
+  // Space must reach the tour, not activate the button that regained focus.
+  await page.evaluate(() => document.activeElement?.blur());
   const movingSamples = [];
   for (let i = 0; i < 11; i++) {
     await page.waitForTimeout(500);
