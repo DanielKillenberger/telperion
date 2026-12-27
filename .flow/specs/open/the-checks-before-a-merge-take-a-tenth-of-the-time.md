@@ -28,7 +28,7 @@ Measured on 27 Dec 2026 on pull request 418: GitHub's Tests took over 35 minutes
 ## Decision Context
 
 - Until this lands, a merge still needs GitHub's green result on the exact head, a review and the drawing half where its inputs changed.
-- The speed reached with #457 is enough (owner, 27 Dec 2026: "that's good enough make sure that ships asap to accelerate everyone"). The criteria that ask for a tenth of the time, 4 minutes on GitHub or 2 on the card are met as far as the owner asks, with what was measured in `RESULT.md` and on #457; no further cuts are made in it.
+- Reached so far: 77 % less time, not the 90 % asked for. The owner takes that for this release of the checks (27 Dec 2026: "that's good enough make sure that ships asap to accelerate everyone"), and "we can keep pushing it down after these improvements ship at lower prio". So the criteria that ask for a tenth, 4 minutes on GitHub or 2 on the card stay unmet, and a follow-up spec takes them on; #457 waits for no unfinished cut.
 
 ## Follow-ups
 
