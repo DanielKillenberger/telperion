@@ -24,6 +24,7 @@ it("keeps a find whole, newest first, and opens the same tree again", () => {
   const list = keptFinds(box);
   expect(list.map(one => one.key)).toEqual(["o02", "o01"]);
   expect(isKept(list, fromKept(list[1]).params)).toBe(true);
+  expect(fromKept(list[1]).picture).toBe("data:a");
 });
 
 it("keeps another seed and age beside the tree as it was found, so its address still says them", () => {
@@ -31,6 +32,7 @@ it("keeps another seed and age beside the tree as it was found, so its address s
   const [one] = keep(box, found, sibling, "data:a");
   expect(one).toMatchObject({ key: "o01", seed: 77, age: older.family.age });
   expect(fromKept(one).params.seed).toBe(found.params.seed);
+  expect(fromKept(one).picture).toBeUndefined();
   expect(isKept([one], sibling)).toBe(true);
   expect(isKept([one], found.params)).toBe(false);
 });

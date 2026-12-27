@@ -112,13 +112,16 @@ export function Screens(p: ScreensProps) {
   };
   const from = view.kind === "like" ? "More like this" : view.kind === "beside" ? "Side by side" : view.mood?.name ?? "All trees";
 
+  /** The picture there is of this very tree: a link may ask for another seed or age. */
+  const pictured = find && find.params.seed === params.seed && find.params.family.age === params.family.age ? find.picture : undefined;
+
   return <>
     {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet"} turn={explore.turn}
       still={p.still && "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before."} trouble={place === "sheet" ? explore.trouble : ""}
       open={tile => { if (view.kind === "like" && tile.place === 0) back(); else void explore.load(tile).then(next => next && p.show(next)); }}
       back={back} choose={mood => { p.going(); explore.toAll(mood); }}
       keep={next => explore.like((view as Around).of, next, (view as Around).back)}/>}
-    {p.still && !explore.asked && place === "find" && <StillFind picture={find?.picture} back={p.toSheet}/>}
+    {p.still && !explore.asked && place === "find" && <StillFind picture={pictured} back={p.toSheet}/>}
     {(explore.asked || !p.still && place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
     {open && !p.still && <FindView key={find.key} phone={p.phone} picture={veil ? undefined : find.picture} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}

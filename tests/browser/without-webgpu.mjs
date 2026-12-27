@@ -66,6 +66,14 @@ try {
       // So is a tree opened by its link.
       await page.goto(site + '/find/o07');
       await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.locator('.find-picture').waitFor();
+      await quiet(page);
+
+      // At another seed and age the picture would be of another tree.
+      await page.goto(site + '/find/o07?seed=7&age=12');
+      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator('.find-picture').count(), 0);
       await quiet(page);
       assert.deepEqual(errors, []);
       await page.close();

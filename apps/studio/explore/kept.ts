@@ -51,5 +51,9 @@ export function keep(store: Storage | null, found: Find, params: GrowerParams, p
   return list;
 }
 
-/** The find behind a kept tree; its own seed and age are `Kept`'s. */
-export const fromKept = ({ key, recipe, library, from }: Kept): Find => ({ key, params: { ...asFound(fromRecipe(recipe)), library, from } });
+/** The find behind a kept tree; its own seed and age are `Kept`'s, and so is
+ *  the picture, which is the find's only where it was kept as it was found. */
+export function fromKept({ key, recipe, library, from, seed, age, picture }: Kept): Find {
+  const params = { ...asFound(fromRecipe(recipe)), library, from };
+  return { key, params, ...(seed === params.seed && age === params.family.age && { picture }) };
+}
