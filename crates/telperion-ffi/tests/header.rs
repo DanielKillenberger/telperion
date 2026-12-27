@@ -141,8 +141,13 @@ fn header() -> Interface {
     while let Some(at) = rest.find("typedef struct ") {
         rest = &rest[at + "typedef struct ".len()..];
         let name = rest.split_whitespace().next().unwrap();
-        // `typedef struct X X;` is a handle.
-        if !rest[name.len()..].trim_start().starts_with('{') {
+        let after = rest[name.len()..].trim_start();
+        if !after.starts_with('{') {
+            // Only a handle has no fields here: `typedef struct X X;`.
+            assert!(
+                after.starts_with(&format!("{name};")),
+                "typedef struct {name}"
+            );
             continue;
         }
         let (body, after) = between(rest, "{", "}");

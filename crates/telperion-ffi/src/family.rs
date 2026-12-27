@@ -209,7 +209,9 @@ pub unsafe extern "C" fn telperion_family_blend(
         let a = unsafe { family(family_a, "family_a") }?;
         let mut b = unsafe { family(family_b, "family_b") }?;
         b.skeleton.seed = a.skeleton.seed;
-        let blended = blend::families(&a, &b, t).map_err(map_core_error)?;
+        let mut blended = blend::families(&a, &b, t).map_err(map_core_error)?;
+        // The core rounds the age between the ends, and leaves an end as it is.
+        blended.age = blended.age.round();
         unsafe { hand_out(&blended, out_family) };
         Ok(())
     })

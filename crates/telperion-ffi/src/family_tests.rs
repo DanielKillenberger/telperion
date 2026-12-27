@@ -289,13 +289,18 @@ fn a_blend_is_the_cores_own() {
     let mixed = blended(&oak, &spruce, 0.35).unwrap();
     assert_eq!(mixed, params::metadata(&core).to_string());
     // The first family's seed, at either end and between.
-    let other = change(&spruce, r#"{"/skeleton/seed": 42}"#).unwrap();
+    let other = change(&spruce, r#"{"/skeleton/seed": 43}"#).unwrap();
     for t in [0.0, 0.35, 1.0] {
         for (a, b) in [(&oak, &other), (&other, &oak)] {
             let mixed = parsed(&blended(a, b, t).unwrap());
             assert_eq!(mixed.skeleton.seed, parsed(a).skeleton.seed, "at {t}");
         }
     }
+    assert_ne!(parsed(&oak).skeleton.seed, parsed(&other).skeleton.seed);
+    let part = blended(r#"{"age": 9.6}"#, r#"{"age": 20.4}"#, 0.0).unwrap();
+    assert_eq!(parsed(&part).age, 10.0);
+    let part = blended(r#"{"age": 9.6}"#, r#"{"age": 20.4}"#, 1.0).unwrap();
+    assert_eq!(parsed(&part).age, 20.0);
     let session = create(&mixed, 7, 5).unwrap();
     unsafe { telperion_session_free(session) };
     for t in [-0.1, 1.1, f64::NAN] {
