@@ -15,6 +15,11 @@ pub(super) struct Run {
 pub(super) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
+    /// How far from where it grew each run's joint is drawn, on a tree that
+    /// stores water (`samples::Standing::shift`). Read once the relief stands;
+    /// the strands added to it later move no joint.
+    #[cfg(feature = "geometry")]
+    pub shifts: std::sync::OnceLock<Vec<crate::math::Vec3>>,
     pub nodes: Vec<usize>,
     /// Endpoints of straight bearing edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
@@ -52,6 +57,8 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let mut result = Paths {
         #[cfg(feature = "geometry")]
         relief: Vec::new(),
+        #[cfg(feature = "geometry")]
+        shifts: std::sync::OnceLock::new(),
         nodes: reserved(
             n.checked_mul(2)
                 .ok_or(Error::ResourceLimit("surface paths"))?,

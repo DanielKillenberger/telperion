@@ -61,7 +61,7 @@ try {
     const family = structuredClone(ORDINARY);
     family.skeleton.seed = 42;
     const meshFree = engine.build(family, { structure: true, field: { n: 24 } });
-    check(!meshFree.surface && !meshFree.foliage && !meshFree.diagnostics.stages.surface && meshFree.diagnostics.timings.surfaceMs === 0, 'mesh-free must not invoke surface');
+    check(!meshFree.surface && !meshFree.foliage && !meshFree.diagnostics.stages.surface && meshFree.diagnostics.timings.surfaceMs === 0 && meshFree.diagnostics.timings.curveMs === 0, 'mesh-free must not invoke surface');
     // The engine grows every node as structure: no crossover splits off local
     // branches. Assert cardinality and exact replay below.
     check(meshFree.diagnostics.nodes > 0 && meshFree.diagnostics.leavesPlanned > 0 && meshFree.diagnostics.instances === 0, 'ordinary grows a tree and a leaf plan');

@@ -22,6 +22,8 @@ pub(crate) mod fluting;
 #[cfg(feature = "geometry")]
 mod frames;
 #[cfg(feature = "geometry")]
+mod joints;
+#[cfg(feature = "geometry")]
 mod limbs;
 #[cfg(feature = "geometry")]
 mod normals;

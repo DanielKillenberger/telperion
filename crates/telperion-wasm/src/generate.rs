@@ -430,7 +430,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "biologicalUnits": if places && o.element.as_ref().is_some_and(|e| e.anatomy.is_some()) { Some(retained_count) } else { None },
         // The field's grid: its side, its cell and its least corner.
         "field":grid,
-        "timings":{"growthMs":t.skeleton_ms,"surfaceMs":wood_rings+t.wood_ms,"planMs":t.plan_ms,
+        "timings":{"growthMs":t.skeleton_ms,"curveMs":t.curve_ms,"surfaceMs":wood_rings+t.wood_ms,"planMs":t.plan_ms,
             "foliageMs":leaf_rings+t.placement_ms+t.cull_ms,"fieldMs":t.field_ms,"stepsMs":t.steps_ms,"coreMs":t.total_ms},
         // Which stages ran: placement and the cull run together, the contact
         // surface only under placement with surface contact, the plan for a

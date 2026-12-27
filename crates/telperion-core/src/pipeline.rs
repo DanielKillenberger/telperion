@@ -242,6 +242,8 @@ pub struct Stages {
     pub skeleton_ms: f64,
     /// The leaf plan a field reads.
     pub plan_ms: f64,
+    /// The curves the wood is drawn from, or its rings where both are asked for.
+    pub curve_ms: f64,
     /// The rings the wood and seated leaves read, swept once.
     pub rings_ms: f64,
     /// The wood's mesh step around its rings.

@@ -37,3 +37,7 @@ Not tried: keeping each path's samples while its branches are walked.
 ## Open Questions
 
 None.
+
+## Outcome
+
+27 Dec 2026: all four criteria are met, measured in `.flow/evidence/a-tree-that-stores-water-is-sampled-once/RESULT.md`. The slow tree's curves take 0.26 s after 1.2 s of growing; they took 14 s.
