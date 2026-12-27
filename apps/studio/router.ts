@@ -176,7 +176,7 @@ function parseWeights(raw: string | null, count: 2 | 3): number[] {
     return fallback;
   }
   const sum = parts.reduce((acc, n) => acc + n, 0);
-  if (sum <= 0) return fallback;
+  if (sum <= 0 || !Number.isFinite(sum)) return fallback;
   return parts.map((n) => n / sum);
 }
 
