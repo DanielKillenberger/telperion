@@ -29,7 +29,7 @@ The cause: "read these parameters" and "open this old tree" were one call, but a
 ## Boundaries
 
 - npm trees from 0.5.0 and earlier are refused, with the version range and the migration guide in the message (host, 27 Dec 2026). They carry trunk lobes, which were replaced by something else, and lack 13 to 36 more rows. `docs/migration-0.6.0.md` converts a 0.5.0 family by hand.
-- C and Unreal keep their reader. It now shares the core's list of what may stand beside a family, and answers as before. One refusal got clearer: a key written as a whole path (`"skeleton/seed"`) is now named in it too.
+- C and Unreal keep their reader. It now shares the core's list of what may stand beside a family, and answers as before.
 - `schema_revision` stays 1. It goes to 2 with 1.0.
 - Links and trees kept in the browser are a species and what differs from it, not saved trees.
 

@@ -122,7 +122,8 @@ fn family_from_json(text: &str) -> FfiResult<Family> {
     }
     let family = params::parse(rows).map_err(|err| {
         let (status, why) = map_core_error(err);
-        match saved::unknown_path(rows) {
+        // A whole path written as one key reads as the row it names.
+        match saved::unknown_path(rows).filter(|path| catalogue::entry(path).is_none()) {
             Some(path) => (status, format!("{why} ({path})")),
             None => (status, why),
         }

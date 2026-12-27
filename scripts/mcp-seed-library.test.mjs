@@ -38,15 +38,15 @@ it("reads a preset's value file, a bare family, a submission and a Library row a
   expect(() => parseValues("/traits/form/noSuchRow = 1", family)).toThrow('line 1: expected "/row = value"');
   expect(() => parseValues("# fine\n/age = old", family)).toThrow("line 2");
 
-  const bare = entry("runs/weeping_ash-7.json", JSON.stringify(birch.family), options);
+  const bare = entry("runs/weeping_ash-7.json", JSON.stringify(birch.family), options, open);
   expect(bare).toMatchObject({ common_name: "Weeping ash 7", author: "Telperion", licence: "CC0", family: birch.family,
     seed: birch.family.skeleton.seed, age: birch.family.age });
-  expect(entry("x.json", JSON.stringify(data), options)).toMatchObject({ common_name: "Copper oak", author: "@alba", provenance: data.provenance });
+  expect(entry("x.json", JSON.stringify(data), options, open)).toMatchObject({ common_name: "Copper oak", author: "@alba", provenance: data.provenance });
   const row = { common_name: "Row oak", scientific_name: "Quercus", author: "@row", licence: "CC BY 4.0", summary: "s",
     tags_json: '["oak"]', family_json: family, provenance_json: data.provenance, params_revision: "retired" };
-  expect(entry("x.json", JSON.stringify(row), options)).toMatchObject({ common_name: "Row oak", tags: ["oak"], family,
+  expect(entry("x.json", JSON.stringify(row), options, open)).toMatchObject({ common_name: "Row oak", tags: ["oak"], family,
     params_revision: data.params_revision, provenance: data.provenance });
-  expect(entry("birch.values", text, { ...options, author: "ada" })).toMatchObject({ common_name: "Birch", author: "ada" });
+  expect(entry("birch.values", text, { ...options, author: "ada" }, open)).toMatchObject({ common_name: "Birch", author: "ada" });
 });
 
 it.each([8, 50, 500])("makes %i synthetic species the Library admits, the same every time", count => {
@@ -66,7 +66,7 @@ it("publishes a paced batch past the rate limit only where the server allows it"
   const { call, sql } = local(batch);
   const waits = [], lines = [];
   const species = synthetic(12).map(tree => ({ tree, image }));
-  const run = { send: through(call), open, sleep: async ms => { waits.push(ms); }, log: line => lines.push(JSON.parse(line)) };
+  const run = { send: through(call), sleep: async ms => { waits.push(ms); }, log: line => lines.push(JSON.parse(line)) };
   expect(await seed(species, { url: "http://localhost:8788", delayMs: 150 }, run)).toEqual({ published: 12, refused: 0 });
   expect(waits).toEqual(Array(11).fill(150));
   expect(lines.map(line => line.n)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
@@ -99,20 +99,23 @@ it("draws a missing portrait once, keeps it, and passes over a tree the Library 
   ];
   draw.mockImplementationOnce(async () => ({ image, buildMs: 42 })).mockRejectedValueOnce(Error("generator refused"));
   const counts = await seed(species, { url: "http://localhost:8788", delayMs: 0 },
-    { send: through(call), open, draw, log: line => lines.push(JSON.parse(line)) });
+    { send: through(call), draw, log: line => lines.push(JSON.parse(line)) });
   expect(counts).toEqual({ published: 1, refused: 3 });
   expect(kept).toEqual([image]);
   expect(good.metrics).toEqual({ buildMs: 42 });
-  expect(lines.map(line => line.refused)).toEqual([undefined, "Tree core: unknown parameter /retiredRow",
+  expect(lines.map(line => line.refused)).toEqual([undefined, "Unknown or retired parameter /retiredRow",
     "No portrait: generator refused", "WebP exceeds 60 KiB"]);
 });
 
 it("publishes a tree of an earlier release as today's", async () => {
   const { call, sql } = local(batch);
-  const older = saved.rosemary, tree = entry("rosemary.json", JSON.stringify({ family: older }), options);
+  const older = saved.rosemary, tree = entry("rosemary.json", JSON.stringify({ family: older }), options, open);
   expect(await seed([{ tree, image }], { url: "http://localhost:8788", delayMs: 0 },
-    { send: through(call), open, log: () => {} })).toEqual({ published: 1, refused: 0 });
+    { send: through(call), log: () => {} })).toEqual({ published: 1, refused: 0 });
   expect(JSON.parse(sql.prepare("SELECT family_json FROM trees").get().family_json)).toEqual(engine.open(older));
+  const release = JSON.parse(readFileSync("tests/fixtures/saved-0.6.2.json", "utf8"));
+  for (const [wrong, why] of [[{ schema_revision: 2 }, "newer Telperion"], [{ seed: 43 }, '"seed" is 43'], [{ age: 41 }, '"age" is 41']])
+    expect(() => entry("cherry.json", JSON.stringify({ ...release, ...wrong }), options, open)).toThrow(why);
 });
 
 it("resets a local Library and reports a refusal in the server's words", async () => {

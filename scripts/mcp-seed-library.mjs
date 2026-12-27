@@ -91,18 +91,19 @@ export function parseValues(text, base) {
 
 const titled = file => basename(file, extname(file)).replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase());
 
-/** One file as the Library's submission, its names filled from the file's name and the options. */
-export function entry(file, text, options) {
+/** One file as the Library's submission, its names filled from the file's name and the options.
+ *  `open` is the package's: it brings an older tree up to date, or throws why it cannot. */
+export function entry(file, text, options, open) {
   const base = CATALOGUE.find(tree => tree.id === options.base).family;
   const read = file.endsWith(".values") ? { family: parseValues(text, base) } : JSON.parse(text);
   const bare = read.family === undefined && read.family_json === undefined;
-  const family = bare ? read : read.family ?? read.family_json;
+  const family = open(read);
   const named = bare ? {} : read;
   return {
     common_name: named.common_name ?? titled(file), scientific_name: named.scientific_name ?? "",
     tags: named.tags ?? (named.tags_json ? JSON.parse(named.tags_json) : []),
     author: named.author ?? options.author, licence: named.licence ?? options.licence, summary: named.summary ?? "",
-    family, seed: family?.skeleton?.seed, age: family?.age,
+    family, seed: family.skeleton.seed, age: family.age,
     core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION, metrics: { buildMs: 0 },
     provenance: named.provenance ?? named.provenance_json ?? { sources: [], notes: "", citations: {} },
   };
@@ -221,22 +222,16 @@ export async function reset({ url, official, token }, send = fetch) {
 
 const HINT = "Start the local Library with --binding LOCAL_DEV=true --binding TELPERION_LOCAL_BATCH_PUBLISH=1, or set TELPERION_ADMIN_TOKEN.";
 
-/** Publishes each species in turn, opened as a saved tree. `species` are `{ tree, image?, save? }`;
+/** Publishes each species in turn. `species` are `{ tree, image?, save? }`;
  *  one without an image is drawn, and `save` keeps the drawing. A refusal of
  *  the tree itself is reported and passed over; a refusal of the publisher
  *  (limit, token, Turnstile, storage) stops the run. Returns the counts. */
-export async function seed(species, { url, delayMs, token }, { send = fetch, open, draw, log = console.log,
+export async function seed(species, { url, delayMs, token }, { send = fetch, draw, log = console.log,
   sleep = ms => new Promise(done => setTimeout(done, ms)) } = {}) {
   let published = 0, refused = 0;
   for (const [n, { tree, image, save }] of species.entries()) {
     const line = { n: n + 1, of: species.length, name: tree.common_name };
     let photo = image;
-    try { tree.family = open(tree.family); }
-    catch (error) {
-      refused++;
-      log(JSON.stringify({ ...line, refused: error.message }));
-      continue;
-    }
     try {
       if (!photo) {
         const drawn = await draw(tree.family);
@@ -266,19 +261,25 @@ async function main() {
   const token = process.env.TELPERION_ADMIN_TOKEN || undefined;
   if (!options.reset && !options.paths.length && !options.synthetic) return console.log(USAGE);
   if (options.reset) console.log(`Removed ${await reset({ ...options, token })} trees from ${options.url}`);
-  const species = [];
-  for (const file of await files(options.paths)) {
+  const species = [], paths = await files(options.paths);
+  const engine = paths.length ? await core() : undefined;
+  for (const file of paths) {
     const beside = file.replace(/\.(json|values)$/, ".webp");
-    species.push({ tree: entry(file, await readFile(file, "utf8"), options),
-      image: await readFile(beside).catch(() => undefined), save: image => writeFile(beside, image) });
+    let tree;
+    try { tree = entry(file, await readFile(file, "utf8"), options, saved => engine.open(saved)); }
+    catch (error) {
+      console.log(JSON.stringify({ file, refused: error.message }));
+      process.exitCode = 1;
+      continue;
+    }
+    species.push({ tree, image: await readFile(beside).catch(() => undefined), save: image => writeFile(beside, image) });
   }
   for (const tree of synthetic(options.synthetic)) species.push({ tree });
   if (!species.length) return;
   // Started before the first tree: a missing browser stops the run, it does not refuse every species.
   const paint = species.some(one => !one.image) ? await painter() : undefined;
   try {
-    const engine = await core();
-    const { published, refused } = await seed(species, { ...options, token }, { open: family => engine.open(family), draw: family => paint.draw(family) });
+    const { published, refused } = await seed(species, { ...options, token }, { draw: family => paint.draw(family) });
     console.log(`Published ${published} of ${species.length} species to ${options.url}` + (refused ? `, ${refused} refused` : ""));
     if (refused) process.exitCode = 1;
   } finally { await paint?.close(); }

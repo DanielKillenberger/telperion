@@ -76,6 +76,7 @@ export const SUITES = {
     inputs: [
       CORE, MATERIALS, RENDER, WASM, EXPORT, STUDIO_EXPORT, 'src', 'packages', 'apps', 'tests',
       'functions', 'library', 'migrations', 'workers', 'scripts/library-check.mjs', 'scripts/library-seed.mjs',
+      'scripts/mcp-seed-library.mjs', 'scripts/mcp-seed-library.test.mjs',
       'scripts/tree-check/cases.json', 'scripts/tree-check/rubric.md',
       'scripts/build-wasm.mjs', 'scripts/build-declarations.mjs', 'scripts/build-render.mjs', 'scripts/build-studio-export.mjs',
       'scripts/test-studio-export.mjs',

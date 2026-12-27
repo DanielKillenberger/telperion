@@ -1628,6 +1628,8 @@ fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
         assert!(params.iter().all(|&v| v == -77.0), "{document}");
         assert_eq!((seed, age), (77, 77), "{document}");
     }
+    load_family_json(r#"{"skeleton/seed": 1}"#);
+    assert_eq!(last_error(), "invalid input: unknown family parameter");
 
     let n = telperion_param_count();
     let mut params = vec![-77.0f32; n as usize + 1];
