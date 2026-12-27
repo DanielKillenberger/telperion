@@ -97,11 +97,32 @@ fn foot() -> Camera {
     }
 }
 
-fn row(bark_moss: f64) -> MaterialParams {
-    MaterialParams {
-        bark_moss,
+/// The trees a value is read over. Moss grows in patches and each tree's seed
+/// puts them elsewhere, so one bole's middle can be bare at every value.
+const TREES: u32 = 8;
+
+fn seeded(seed: u32, bark_moss: f64) -> Family {
+    let mut family = Family {
+        material: MaterialParams {
+            bark_moss,
+            ..Default::default()
+        },
         ..Default::default()
-    }
+    };
+    family.skeleton.seed = seed;
+    family
+}
+
+/// `green` at each value, the mean of the trees.
+fn over_trees(mut draw: impl FnMut(u32, f64) -> Still) -> [[f64; 2]; 5] {
+    VALUES.map(|v| {
+        let mut sum = [0.0; 2];
+        for seed in 0..TREES {
+            let read = green(&draw(seed, v));
+            sum = [sum[0] + read[0], sum[1] + read[1]];
+        }
+        sum.map(|s| s / f64::from(TREES))
+    })
 }
 
 /// The greenest that three rows of the bole's middle columns are on average,
@@ -131,19 +152,15 @@ fn the_studio_and_the_forest_draw_more_moss_as_the_value_rises() {
     studio.submit(&bole).unwrap();
     studio.set_view(View::Bare);
     studio.set_figure(false);
-    let hero = VALUES.map(|v| {
-        studio.set_material(row(v));
-        green(&render(&mut studio, &foot(), SIZE.0, SIZE.1).unwrap())
+    let hero = over_trees(|seed, v| {
+        studio.set_family(&seeded(seed, v));
+        render(&mut studio, &foot(), SIZE.0, SIZE.1).unwrap()
     });
-    let forest = VALUES.map(|v| {
+    let forest = over_trees(|seed, v| {
         let mut forest = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
-        let family = Family {
-            material: row(v),
-            ..Default::default()
-        };
         let stand = TreePlacement::new(Vec3::new(0.0, 0.0, 0.0), 0.0);
-        forest.add_tree(&bole, &family, stand).unwrap();
-        green(&forest.render(&foot(), SIZE.0, SIZE.1).unwrap())
+        forest.add_tree(&bole, &seeded(seed, v), stand).unwrap();
+        forest.render(&foot(), SIZE.0, SIZE.1).unwrap()
     });
     for (name, drawn) in [("studio", hero), ("forest", forest)] {
         eprintln!("{name}: green over red at the foot and above {drawn:?}");
