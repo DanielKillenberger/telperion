@@ -6,7 +6,8 @@
 use super::arena::{Arena, Segment};
 use super::rng::V3;
 use crate::math::Vec3;
-use crate::tree::{CutFace, CutTool, Grain, SawPlane};
+use crate::memory::reserve;
+use crate::tree::{node_key, CutFace, CutTool, Grain, SawPlane};
 
 /// A gain is kept to a sixteenth of an octave, which is 3 % of the ring at
 /// most, from 15 um to 0.9 m.
@@ -47,17 +48,22 @@ pub struct Rings {
 }
 
 impl Rings {
-    /// Writes down the year just grown. `before` holds the sections the
-    /// segments that lived through it had at its start; the others are new.
-    pub(super) fn record(&mut self, segs: &[Segment], before: &[f64]) -> crate::Result<()> {
-        let refused = |_| crate::Error::Memory {
-            store: "yearly rings",
-            needed: segs.len() as u64,
-        };
-        let first = self.years.is_empty();
+    /// Room for one more year of `standing` segments. It is asked for before
+    /// the year changes anything, so that a refused one can be tried again.
+    pub(super) fn column(&mut self, standing: usize) -> crate::Result<Vec<u8>> {
+        let years = self.years.len() + 1;
+        reserve(&mut self.years, years, "yearly rings")?;
         let mut year = Vec::new();
-        year.try_reserve_exact(segs.len()).map_err(refused)?;
-        self.years.try_reserve(1).map_err(refused)?;
+        reserve(&mut year, standing, "yearly rings")?;
+        Ok(year)
+    }
+
+    /// Writes down the year just grown in its `column`. `before` holds the
+    /// sections the segments that lived through it had at its start; the
+    /// others are new, and take their byte as they took their own place.
+    pub(super) fn record(&mut self, mut year: Vec<u8>, segs: &[Segment], before: &[f64]) {
+        let first = self.years.is_empty();
+        year.reserve_exact(segs.len());
         year.extend(segs.iter().enumerate().map(|(i, s)| {
             // The seedling's own thickness is part of its first year.
             let had = if first {
@@ -68,7 +74,6 @@ impl Rings {
             encode(radius(s.section) - had)
         }));
         self.years.push(year);
-        Ok(())
     }
 
     /// Drops the gains of segments `live` does not keep, where they lie.
@@ -153,6 +158,7 @@ fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
         },
         tool: face.tool,
         seed: face.seed,
+        wood: node_key(arena.segs[i].key, 0),
         grain: face.grain,
     }
 }
@@ -160,6 +166,17 @@ fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_year_without_room_is_refused_by_name() {
+        let mut rings = Rings::default();
+        let refused = crate::Error::Memory {
+            store: "yearly rings",
+            needed: usize::MAX as u64,
+        };
+        assert_eq!(rings.column(usize::MAX), Err(refused));
+        assert_eq!(rings.bytes(), 0);
+    }
 
     #[test]
     fn a_width_is_kept_to_three_percent_and_none_as_none() {

@@ -67,7 +67,7 @@ fn table(curve: &Curve) -> Vec<u32> {
         let taper = (taper.clamp(0.0, 0.1) as f32).to_bits();
         let sawn = face.sawn as u32;
         out.extend([*first, at as u32, sawn, face.heartwood.to_bits()]);
-        out.extend([taper, face.seed, years, 0]);
+        out.extend([taper, face.wood, years, 0]);
         out.extend(super::saw_row(saw).map(f32::to_bits));
         out.extend(super::grain_row(curve, saw).map(f32::to_bits));
         at += face.rings.len();
@@ -134,3 +134,41 @@ impl Faces {
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "../../tests/cut/wood.rs"]
 mod wood;
+
+#[cfg(test)]
+mod tests {
+    use telperion_core::{mesh::GrowthSession, presets::Preset, tree::CutTool, Solid};
+
+    /// Years laid after a break close over it. They do not choose where it
+    /// splits, nor move a split off the ring it follows.
+    #[test]
+    fn a_break_keeps_its_splits_as_the_limb_grows_on() {
+        let mut family = Preset::OregonWhiteOak.parameters();
+        (family.age, family.skeleton.seed) = (24.0, 3);
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(24.0).unwrap();
+        let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.8, 0.0], [0.0, -1.0, 0.0])]);
+        session.cut_with(&saw, &CutTool::BREAK).unwrap();
+        let mut curve = session.drawn(24.0).unwrap().curve;
+        let saw = curve.saws.iter().position(|saw| saw.years > 0).unwrap();
+        let saw = curve.saws[saw].clone();
+        let splits = |curve: &telperion_core::surface::Curve| -> Vec<f32> {
+            let last = *curve.faces[saw.lead as usize].rings.last().unwrap();
+            let row = super::super::grain_row(curve, &saw);
+            let count = row[0] as usize;
+            row[4..4 + count].iter().map(|share| share * last).collect()
+        };
+        let fresh = splits(&curve);
+        assert!(fresh.len() > 2, "{fresh:?}");
+        let rings = &mut curve.faces[saw.lead as usize].rings;
+        let last = *rings.last().unwrap();
+        rings.extend([1.3, 1.31, 1.6].map(|more| more * last));
+        for (now, then) in splits(&curve).iter().zip(&fresh) {
+            assert!(
+                (now / then - 1.0).abs() < 1e-5,
+                "{now} m, broken at {then} m"
+            );
+        }
+        assert_eq!(splits(&curve).len(), fresh.len());
+    }
+}

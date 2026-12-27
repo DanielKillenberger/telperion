@@ -175,9 +175,10 @@ fn steps(sheet: &[[u8; 4]], side: usize) -> [f64; 2] {
 }
 
 /// How often a line turns from dark to pale by more than the wood's own fibre
-/// does: once a year, where latewood ends.
+/// does: once a year, where latewood ends. The fibre dips by up to 17 levels
+/// and latewood by 60 and more.
 fn years(line: &[f64]) -> usize {
-    const TURN: f64 = 16.0;
+    const TURN: f64 = 24.0;
     let (mut low, mut high, mut dark, mut count) = (f64::MAX, f64::MIN, false, 0);
     for &green in line {
         (low, high) = (low.min(green), high.max(green));

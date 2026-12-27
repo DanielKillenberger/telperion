@@ -583,6 +583,7 @@ impl GrowthSession {
             &self.occluders,
             &self.site_sky,
         )?;
+        let column = self.arena.rings.column(self.arena.segs.len())?;
         self.age = y;
         self.climate_z = next_climate_z;
 
@@ -777,7 +778,7 @@ impl GrowthSession {
         }
         self.arena
             .rings
-            .record(&self.arena.segs, &p2b.snapshot.t_prev)?;
+            .record(column, &self.arena.segs, &p2b.snapshot.t_prev);
         if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.strain);
         }

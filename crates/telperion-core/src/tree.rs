@@ -292,6 +292,9 @@ pub struct CutFace {
     /// What made it, and the number its own unevenness is drawn from.
     pub tool: CutTool,
     pub seed: u32,
+    /// The number the wood itself is drawn from: its limb's own, whatever cuts
+    /// it, where and when.
+    pub wood: u32,
     pub grain: Grain,
 }
 

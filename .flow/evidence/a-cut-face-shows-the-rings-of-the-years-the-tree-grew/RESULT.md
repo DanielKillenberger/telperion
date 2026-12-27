@@ -118,9 +118,22 @@ Three reviewers (openai/gpt-5.6-sol; correctness, contracts, integration).
 | S8 | A shoot that takes over a sawn end hides the face | declined for now: needs R5's raised lip; in the Boundaries |
 | S9 | R11 unmet for ten species without a measured colour | declined: no measured value exists that could be found; the owner accepted the look |
 
+## Review, round 2 on 0b19e41c5: NEEDS_WORK, answered
+
+One reviewer (openai/gpt-5.6-sol). It closed S1 to S4 and S6 and accepted the three declines.
+
+| Id | Finding | Answer |
+|---|---|---|
+| S5 | The room for a year's record was asked for after the year had changed the tree | fixed: asked for before, as the light field's is, so a refused year can be tried again |
+| S10 | The cut's number also drew the wood, so another plane showed another pith and other rays | fixed: `CutFace::wood`, the limb's own number; test |
+| S11 | Years grown after a break chose its splits anew | fixed: only the years it had when it broke count, and a split stays on its ring; test |
+| S12 | 20 weak years here, 21 in the code | fixed |
+
+With other numbers for the wood, `faces::wood` counted one year too many: a fibre dipping by 16 levels where late wood dips by 60. The count now asks for 24, and eight stems all fall within the test's bounds.
+
 ## Broken wood, second version (27 Dec 2026)
 
-A break parts along the rays and along up to 20 years in which growth changed most, read from the grown rings; strong rays let a tongue run through several of them. Tongues turn with the grain and lean out. Looked at on oak (two seeds), birch and pine at full size.
+A break parts along the rays and along up to 21 years in which growth changed most, read from the grown rings; strong rays let a tongue run through several of them. Tongues turn with the grain and lean out. Looked at on oak (two seeds), birch and pine at full size.
 
 ## State for landing (27 Dec 2026), against c8cefa956
 
@@ -128,8 +141,8 @@ A break parts along the rays and along up to 20 years in which growth changed mo
 |---|---|
 | R7: `artifact_digest`, 12 presets, seeds 1 and 42 | 24 of 24 identical, each output checked not to be empty |
 | R7, R13: pictures of 12 uncut presets | the same pictures from both builds; beech, the ordinary tree, birch and Telperion alternate between a few pictures on either build |
-| R4: `cut_rings`, half-pixel shift at 5, 10, 20 m | 13, 7, 4 of 255 levels, limit 20 |
-| R4: the same at 5 m over 8 other stems | 13 to 20; one stem 26 |
+| R4: `cut_rings`, half-pixel shift at 5, 10, 20 m | 18, 6, 4 of 255 levels, limit 20 |
+| R4: the same at 5 m over 8 other stems | 12 to 20; one stem 21, one 22 |
 
 Growing an uncut tree, median of 7, two runs each, 4 threads:
 
@@ -154,9 +167,10 @@ These replace the figures of the third round, taken before the new splinters and
 
 ### Weaknesses that stay
 
-- One stem in nine flickers more than the limit at 5 m (26 levels). The test holds one named stem.
+- Two stems in nine flicker a little more than the limit at 5 m (21 and 22 levels). The test holds one named stem.
 - A tree with forty breaks costs 7.7 ms a frame on this Mac. Nobody has asked for forty breaks at once.
 - An uncut tree pays the yearly record in memory, since any limb may be cut in any year.
+- The wood's number belongs to a year's length of the limb, so two cuts further apart than that show a pith in another place.
 - The test for a fork uses a cut without a tool, since one of its points lay in the shade of a torn tuft.
 - The weaknesses listed under the earlier rounds stand, but for the pith, which now sits off the middle.
 - Not run here: the gate, the browser, three.js and Unreal.

@@ -91,10 +91,13 @@ fn wood_cut_twice_in_a_year_shows_two_different_cuts() {
         let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, height, 0.0], [0.0, -1.0, 0.0])]);
         session.cut(&saw).unwrap();
         let tree = session.drawn(20.0).unwrap();
-        tree.curve.saws.iter().find(|s| s.years > 0).unwrap().seed
+        let saw = tree.curve.saws.iter().find(|s| s.years > 0).unwrap();
+        let face = tree.curve.faces.iter().find(|f| f.at == saw.run).unwrap();
+        (saw.seed, face.wood)
     };
     let (high, low) = (cut(0.9), cut(0.85));
-    assert_ne!(high, low);
+    assert_ne!(high.0, low.0, "the tool left the same marks twice");
+    assert_eq!(high.1, low.1, "the wood changed with the cut");
 }
 
 /// A tool that shapes no surface is refused before anything is cut.

@@ -210,15 +210,18 @@ const SEEDS: usize = 4 + WEAK;
 /// How the wood under a saw's tool parts, in the row after its own: rays, bark
 /// and twist, and the shares of the radius at which it splits along
 /// a ring. Wood parts where its growth changed from one year to the next, and
-/// the harder it changed the sooner.
+/// the harder it changed the sooner. Only the years it had when it broke count,
+/// and each stays where it lies as the limb thickens.
 fn grain_row(curve: &Curve, saw: &telperion_core::surface::Saw) -> [f32; SECTION_FLOATS] {
     let face = &curve.faces[saw.lead as usize];
-    let last = face.rings.last().copied().unwrap_or(1.0).max(1e-9);
-    let width = |k: usize| face.rings[k] - if k > 0 { face.rings[k - 1] } else { 0.0 };
-    let mut jumps: Vec<(f32, f32)> = (0..face.rings.len().saturating_sub(1))
+    let now = face.rings.last().copied().unwrap_or(1.0).max(1e-9);
+    let broken = &face.rings[..face.sawn];
+    let then = broken.last().copied().unwrap_or(1.0).max(1e-9);
+    let width = |k: usize| broken[k] - if k > 0 { broken[k - 1] } else { 0.0 };
+    let mut jumps: Vec<(f32, f32)> = (0..broken.len().saturating_sub(1))
         .map(|k| {
             let change = (width(k + 1).max(1e-6) / width(k).max(1e-6)).ln().abs();
-            (change, face.rings[k] / last)
+            (change, broken[k] / then)
         })
         .filter(|(_, at)| (0.05..0.97).contains(at))
         .collect();
@@ -230,6 +233,7 @@ fn grain_row(curve: &Curve, saw: &telperion_core::surface::Saw) -> [f32; SECTION
         }
     }
     weak.sort_by(f32::total_cmp);
+    weak.iter_mut().for_each(|at| *at *= then / now);
     let own = [
         weak.len() as f64,
         face.grain.rays,
@@ -241,7 +245,7 @@ fn grain_row(curve: &Curve, saw: &telperion_core::surface::Saw) -> [f32; SECTION
     row.iter_mut().zip(words).for_each(|(to, from)| *to = from);
     // Halves of a number, since a float holds no whole one.
     row[SEEDS..].copy_from_slice(
-        &[saw.seed >> 16, face.seed & 0xffff, face.seed >> 16].map(|half| half as f32),
+        &[saw.seed >> 16, face.wood & 0xffff, face.wood >> 16].map(|half| half as f32),
     );
     row
 }
