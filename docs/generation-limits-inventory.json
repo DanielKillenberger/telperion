@@ -5862,6 +5862,18 @@
     "reason": "A cell of no breadth round the stem has no face to hold clear of it."
   },
   {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". max ( at ( end , - 1 . ) )",
+    "classification": "numeric",
+    "reason": "The most the trunk is widened under a base's outer end; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". max ( self . corners [ 1 ] [ 1 ] . abs ( ) )",
+    "classification": "numeric",
+    "reason": "The taller of a section's two half-diagonals along the stem; it does not limit generated populations."
+  },
+  {
     "path": "crates/telperion-core/src/wind.rs",
     "site": ". clamp ( 0 . 0 , 0 . 1 )",
     "classification": "algorithm",

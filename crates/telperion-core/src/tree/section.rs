@@ -101,6 +101,26 @@ impl Section {
         end.scale = end.scale.max(broad - tangent).min(2. * tangent).min(broad);
     }
 
+    /// Stand the run on a trunk drawn wider by `more` metres at a height. The
+    /// ring on the bark starts from its narrowest there, so no edge hangs off
+    /// it, and the outer end stands out from its widest. A wider trunk is
+    /// turned round less by the same metres.
+    pub(crate) fn widen(&mut self, more: impl Fn(f64) -> f64) {
+        let tall = self.corners[0][1].abs().max(self.corners[1][1].abs());
+        let at = |ring: &SectionRing, side: f64| {
+            let up = ring.rise + side * tall * ring.scale;
+            more((self.origin + self.axis * up).y)
+        };
+        let [_, on, end] = &self.rings;
+        let (least, most) = (at(on, 1.), at(on, -1.).max(at(end, -1.)));
+        let turned = on.reach / (on.reach + most);
+        self.rings[1].reach += least;
+        self.rings[2].reach += most;
+        for corner in &mut self.corners {
+            corner[0] *= turned;
+        }
+    }
+
     /// The most a full ring turns round the axis either way, in radians: the
     /// ellipse's reach and the diamond's, blended as the ring is.
     fn turn(&self) -> f64 {

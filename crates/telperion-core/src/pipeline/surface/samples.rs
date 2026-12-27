@@ -39,9 +39,16 @@ pub(super) fn sample_path(
         distance,
     };
     on.sample(run, on.shift(run), samples);
-    if let Some(section) = super::section::of(tree, paths, run) {
-        super::section::reshape(section, samples);
+    if let Some(section) = super::section::standing(tree, height, params, paths, run) {
+        super::section::reshape(&section, samples);
     }
+}
+
+/// How many times its own radius wood is drawn at a height over the ground.
+pub(super) fn flare(tree: &Tree, height: f64, params: &SurfaceParams) -> impl Fn(f64) -> f64 {
+    let radius = super::buttress::valley_flare_radius(tree, params);
+    let falloff = params.flare_falloff * height;
+    move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
 }
 
 /// What a run is sampled from, beside the runs it stands on.
@@ -64,9 +71,7 @@ impl<'a> Standing<'a> {
     }
 
     pub(super) fn flare(self) -> impl Fn(f64) -> f64 {
-        let radius = super::buttress::valley_flare_radius(self.tree, self.params);
-        let falloff = self.params.flare_falloff * self.height;
-        move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
+        flare(self.tree, self.height, self.params)
     }
 
     /// Samples `run`, whose first node is drawn `shift` from where it grew.

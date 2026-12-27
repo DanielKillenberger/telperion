@@ -424,6 +424,49 @@ fn no_face_of_a_base_runs_under_the_bark() {
     }
 }
 
+/// The surface widens the trunk toward the ground, and the lowest bases stand
+/// on the trunk as it is drawn: no point of their outer ends is under it.
+#[test]
+fn the_lowest_bases_stand_on_the_flared_trunk() {
+    let f = Preset::from_id("date-palm").unwrap().parameters();
+    let request = telperion_core::pipeline::Request {
+        curve: true,
+        ..Default::default()
+    };
+    let built = telperion_core::pipeline::build(&f, request).unwrap();
+    let curve = built.outputs.curve.expect("the wood's curves");
+    let trunk = curve.runs.iter().find(|r| r.trunk).unwrap();
+    let points = &curve.points[trunk.first as usize..][..trunk.count as usize];
+    // How far under the drawn trunk a point is.
+    let under = |p: Vec3| {
+        let k = points.partition_point(|q| q.centre.y <= p.y);
+        let (a, b) = (&points[k - 1], &points[k]);
+        let t = (p.y - a.centre.y) / (b.centre.y - a.centre.y);
+        let centre = a.centre + (b.centre - a.centre) * t;
+        a.radius + (b.radius - a.radius) * t - (p - centre).length()
+    };
+    let mut lost = (0, 0_f64);
+    for base in &curve.sections {
+        let end = &base.rings[2];
+        let mut deepest = 0_f64;
+        for k in 0..32 {
+            let (sin, cos) = (f64::from(k) * std::f64::consts::TAU / 32.).sin_cos();
+            let (centre, rim) = (base.centre(end), base.vertex(end, cos, sin));
+            for i in 0..=8 {
+                deepest = deepest.max(under(centre + (rim - centre) * (f64::from(i) / 8.)));
+            }
+        }
+        // Half a millimetre: the trunk's own rings are read straight between.
+        lost.0 += usize::from(deepest > 5e-4);
+        lost.1 = lost.1.max(deepest);
+    }
+    let (many, deep) = (lost.0, 1000. * lost.1);
+    assert!(
+        many == 0,
+        "{many} bases end under the trunk, by up to {deep:.1} mm"
+    );
+}
+
 /// The stems a table stands on: one for a single-stemmed palm.
 fn stems(_f: &telperion_core::presets::Family) -> usize {
     1

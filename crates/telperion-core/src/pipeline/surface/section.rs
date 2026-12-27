@@ -3,7 +3,8 @@
 //! past the first check here, so its sweep is the one it always was.
 use super::{
     paths::{Paths, Run},
-    Sample,
+    samples::flare,
+    Sample, SurfaceParams,
 };
 use crate::{
     math::Vec3,
@@ -16,6 +17,23 @@ pub(super) fn of<'a>(tree: &'a Tree, paths: &Paths, run: &Run) -> Option<&'a Sec
         return None;
     }
     tree.section(paths.nodes[run.end - 1])
+}
+
+/// The section a run is drawn as on the trunk as it is drawn: the surface
+/// widens the wood toward the ground, and a run borne there stands out by what
+/// the flare adds under it.
+pub(super) fn standing(
+    tree: &Tree,
+    height: f64,
+    params: &SurfaceParams,
+    paths: &Paths,
+    run: &Run,
+) -> Option<Section> {
+    let mut section = *of(tree, paths, run)?;
+    let bearer = tree.nodes[paths.nodes[run.start]].radius;
+    let flare = flare(tree, height, params);
+    section.widen(|y| bearer * (flare(y) - 1.));
+    Some(section)
 }
 
 /// Stand a sampled run's rings on its cell: each centre on the radial at the
