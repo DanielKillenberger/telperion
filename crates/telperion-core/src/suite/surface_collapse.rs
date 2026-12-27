@@ -177,6 +177,25 @@ fn a_tree_whose_shoots_lie_in_the_soil_builds() {
     honest(&mesh);
 }
 
+/// A shoot that thins to nothing ends in rings of no area: left out of the
+/// mesh, and no fault, however many of a tree's shoots end so.
+#[test]
+fn a_tree_whose_shoots_thin_to_nothing_builds() {
+    let mut tree = run(Vec3::ZERO, &[(0.0, 1.0), (4.0, 0.8), (8.0, 0.5)]);
+    for i in 0..8 {
+        let mut last = 1;
+        for (out, radius) in [(2.0, 0.25), (4.0, 0.1), (6.0, 1e-9)] {
+            let next = tree.nodes.len() as u32;
+            let at = Vec3::new(out, 4.0 + out, 2.0 * f64::from(i) - 8.0);
+            tree.nodes.push(node(at, Some(last), radius));
+            last = next;
+        }
+    }
+    let mesh = build(&tree, 24.0, &params()).expect("thin wood is no fault");
+    assert_eq!(mesh.dropped, 0);
+    honest(&mesh);
+}
+
 /// Rings stacked a micrometre apart a hundred kilometres up: one float32
 /// position, so the strips between them sweep no area at all.
 fn stacked(rings: usize) -> Tree {
