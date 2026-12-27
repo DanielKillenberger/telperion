@@ -44,6 +44,14 @@ impl Aim {
         (on(value) - (on(self.high) + on(self.low)) / 2.0) / half.max(1e-9)
     }
 
+    /// What a stand costs: the square of its miss, and beyond the largest one
+    /// evenly more, so a crown is never given up for a measure and a far size
+    /// still shows which way is nearer.
+    pub fn cost(&self, stand: Option<f64>) -> f64 {
+        let beyond = stand.map_or(0.0, |at| (at.abs() - THERE - FAR).max(0.0));
+        self.weight * (self.miss(stand).powi(2) + 2.0 * FAR * beyond)
+    }
+
     /// How far a stand misses, zero well inside the range.
     pub fn miss(&self, stand: Option<f64>) -> f64 {
         let Some(at) = stand else { return FAR };
@@ -71,7 +79,7 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
     match name {
         "trunk_m" => at("dbh_m"),
         "leaf_length_m" => at("foliage_length_m.median"),
-        "stems" => at("equal_stems.foot"),
+        "stems" => at("equal_stems.canes").or(at("equal_stems.foot")),
         "fork_at" => at("equal_stems.from"),
         "limb_low_deg" => at("limb_angle_deg.low"),
         "limb_middle_deg" => at("limb_angle_deg.middle"),
@@ -85,8 +93,8 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
 }
 
 /// What a tree keeps of the one it starts from where nothing says otherwise:
-/// each with the width it may drift by and how
-/// much it counts. A crown thinned to reach a size is no crown of its kind.
+/// each with the width it may drift by and how much it counts. A crown thinned
+/// to reach a size is no crown of its kind.
 const START: &str = "the start";
 const KEPT: [(&str, f64, f64); 6] = [
     ("sky", 0.06, 1.0),
@@ -140,8 +148,11 @@ const FROM_MOST: f64 = 0.4;
 const FROM_LEAST: f64 = 2.5;
 /// How low a size stated for the grown plant may reach at the age asked.
 const YOUNG: f64 = 0.7;
-/// How much a reading of one photograph counts beside a number.
-const READING: f64 = 0.5;
+/// How much a share or an angle read off one photograph counts beside a
+/// number, and a size of other trees, the plant when grown or one among
+/// neighbours, beside one near the age and in the open. The height counts
+/// whole: the others are measured against it.
+const WEAK: f64 = 0.5;
 
 /// The range of one number: about the middle of the trees measured where the
 /// sheet has it, wide enough for two plants of a kind.
@@ -167,21 +178,27 @@ fn range(field: &Value) -> Option<[f64; 2]> {
 
 /// The aims a target sheet's `numbers` support.
 pub fn of_sheet(sheet: &Value) -> Vec<Aim> {
+    let numbers = &sheet["numbers"];
     let mut aims: Vec<Aim> = Vec::new();
     for (number, name) in SHEET {
-        let field = &sheet["numbers"][number];
+        let field = &numbers[number];
         let context = field["context"].as_str().unwrap_or_default();
         let blade = name != "leaf_length_m" || !NO_BLADE.iter().any(|w| context.contains(w));
         let clear = name == "clear_trunk_m" && aims.iter().any(|a| a.name == "clear_share");
-        let Some([low, high]) = range(field).filter(|_| blade && !clear) else {
+        let other = field["at_age"] == false || field["grown"] == "forest";
+        let other = other && field["unit"] == "m";
+        // Their width says less than this one's proportions.
+        let wide = other && name == "crown_width_m" && numbers["crown_width_share"].is_object();
+        let Some([low, high]) = range(field).filter(|_| blade && !clear && !wide) else {
             continue;
         };
+        let read = field["basis"] == "photograph" && field["unit"] != "count";
         aims.push(Aim {
             name: name.into(),
             low,
             high,
-            weight: match field["basis"] == "photograph" {
-                true => READING,
+            weight: match read || (other && name != "height_m") {
+                true => WEAK,
                 false => 1.0,
             },
             from: field["source"].as_str().unwrap_or("the sheet").into(),
@@ -203,7 +220,7 @@ pub const SEEN: [(&str, f64, &str); 13] = [
     ("limb_middle_deg", 12.0, "the same for limbs at mid crown"),
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
     ("sky", 0.06, "share of the leafy crown's outline where sky or background shows through: 0.05 a solid crown, 0.2 airy, 0.4 thin"),
-    ("stems", 0.6, "stems of about equal thickness at the ground"),
+    ("stems", 0.6, "stems from the ground, thin canes counted"),
     ("fork_at", 0.12, "height the trunk divides into equal stems at, as a share of the height; 1 where one leader runs to the top"),
     ("leaf_hang_deg", 15.0, "how far leaves point below level; negative where they stand up"),
 ];
@@ -310,9 +327,9 @@ mod tests {
             "stem_count": {"low": 1, "high": 1, "unit": "count", "basis": "photograph"},
             "limb_angle_low_deg": null}));
         assert!(near(held["height_m"], [25.5, 34.5, 1.0]), "{held:?}");
-        assert!(near(held["crown_width_m"], [7.0, 20.0, 1.0]), "{held:?}");
+        assert!(near(held["crown_width_m"], [7.0, 20.0, 0.5]), "{held:?}");
         assert!(near(held["trunk_m"], [0.2, 0.5, 1.0]), "{held:?}");
-        assert!(near(held["stems"], [0.85, 1.15, 0.5]), "{held:?}");
+        assert!(near(held["stems"], [0.85, 1.15, 1.0]), "{held:?}");
         assert_eq!(held.len(), 4);
     }
 
@@ -323,6 +340,24 @@ mod tests {
             "clear_trunk_open_share": {"low": 0.05, "high": 0.2, "unit": "share"},
             "leaf_length_m": {"low": 0.3, "high": 0.6, "unit": "m", "context": "whole leaf"}}));
         assert_eq!(held.keys().collect::<Vec<_>>(), ["clear_share"]);
+    }
+
+    #[test]
+    fn a_width_of_some_grown_plant_gives_way_to_the_photographs_proportions() {
+        let share = json!({"low": 0.4, "high": 0.6, "unit": "share", "basis": "photograph"});
+        let mut width = json!({"low": 2.0, "high": 4.0, "unit": "m", "at_age": false});
+        let numbers = |w: &Value| json!({"crown_width_m": w, "crown_width_share": share});
+        assert_eq!(aims(numbers(&width)).len(), 1);
+        width["at_age"] = json!(true);
+        assert_eq!(aims(numbers(&width)).len(), 2);
+    }
+
+    #[test]
+    fn what_is_farther_off_always_costs_more() {
+        let sky = &of_sheet(&json!({"numbers": {
+            "height_m": {"low": 5., "high": 7., "unit": "m"}}}))[0];
+        let costs = [0.0, 1.0, 4.0, 8.0, 20.0].map(|at| sky.cost(Some(at)));
+        assert!(costs.is_sorted_by(|a, b| a < b), "{costs:?}");
     }
 
     #[test]

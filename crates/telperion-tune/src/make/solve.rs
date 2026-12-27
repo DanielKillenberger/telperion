@@ -53,6 +53,10 @@ const MIXES: usize = 4;
 const ROUNDS: f64 = 6.0;
 /// The farthest one round moves a row, as a share of its range.
 const LEASH: f64 = 0.3;
+/// The rounds a tree gets before its time counts strictly.
+const FEWEST: usize = 3;
+/// The rounds without gain after which more time would find none.
+const IDLE: usize = 6;
 /// What moving away from the start costs, a row's whole range squared.
 const HOME: f64 = 1.0;
 /// How far a row moved by hand gives way beside one that was not.
@@ -75,9 +79,15 @@ struct Point {
 }
 
 fn missed(aims: &[Aim], stands: &[Option<f64>]) -> f64 {
-    (aims.iter().zip(stands))
-        .map(|(a, s)| a.weight * a.miss(*s).powi(2))
-        .sum()
+    aims.iter().zip(stands).map(|(a, s)| a.cost(*s)).sum()
+}
+
+/// Whether the row stands at the zero that says the tree lacks what it moves,
+/// a rosette or a stool of stems. Whether it has one is said by hand; opened by
+/// a measure, it makes another kind of tree, often with a thousand times the
+/// leaves.
+fn absent(row: &Row, family: &Family) -> bool {
+    row.entry.info().bounds.low == 0.0 && row.entry.get(family).number() == Some(0.0)
 }
 
 /// Brings `family` towards `aims` by the `rows` that shape it, for about
@@ -96,7 +106,9 @@ pub fn solve(
     time: Duration,
 ) -> Result<Solved, String> {
     let begun = Instant::now();
-    let moving: Vec<&Row> = (rows.iter()).filter(|r| shapes(r)).collect();
+    let moving: Vec<&Row> = (rows.iter())
+        .filter(|r| shapes(r) && !absent(r, family))
+        .collect();
     let ease: Vec<f64> = (moving.iter())
         .map(|r| {
             if held.contains(r.entry.path()) {
@@ -151,7 +163,9 @@ pub fn solve(
     let mut best = judged(family.clone(), home.clone(), &first);
     let mut draw = Draw(1);
     let (mut count, mut rounds, mut idle, mut leash) = (seeds.len(), 0, 0, LEASH);
-    while begun.elapsed() < time && idle < 3 && missed(aims, &best.stands) > 0.02 {
+    // On a busy computer the first rounds may take twice the time.
+    let over = |rounds: usize| begun.elapsed() > time * if rounds <= FEWEST { 2 } else { 1 };
+    while !over(rounds + 1) && idle < IDLE && missed(aims, &best.stands) > 0.02 {
         rounds += 1;
         let misses: Vec<f64> = (aims.iter().zip(&best.stands))
             .map(|(a, s)| s.map_or(0.0, |s| a.miss(Some(s))) * a.weight.sqrt())
@@ -203,7 +217,7 @@ pub fn solve(
         // A try of far larger trees may not hold the maker up: what has not
         // begun when the time is over is left out.
         let grew = room.each(size, &trees, |(p, s)| {
-            let late = begun.elapsed() > time;
+            let late = over(rounds);
             (!late)
                 .then(|| grown(&seeded(&points[*p].0, *s), heavy))
                 .flatten()
@@ -226,7 +240,8 @@ pub fn solve(
             }
             _ => {
                 idle += 1;
-                leash *= 0.5;
+                // Shorter steps first, then other rows with long ones again.
+                leash = if idle % 3 == 0 { LEASH } else { 0.5 * leash };
             }
         }
     }
@@ -280,8 +295,10 @@ mod tests {
         let mut family = all[0].clone();
         family.age = 12.0;
         let mut rows = rows_of(&all);
-        rows.retain(|r| MOVED.contains(&r.entry.path()));
-        assert_eq!(rows.len(), MOVED.len());
+        // A maple has no rosettes: the row is given and must stay.
+        let absent = "/traits/form/rosetteLeafCap";
+        rows.retain(|r| MOVED.contains(&r.entry.path()) || r.entry.path() == absent);
+        assert_eq!(rows.len(), MOVED.len() + 1);
         let room = Room::new(4);
         let known = sweep(&family, &rows, 1, &room).unwrap();
         let aim = |name: &str, by: f64| {

@@ -149,7 +149,7 @@ taken of the tree at each seed at the brief's age: `height_m`,
 from two sides), `leaf_hang_deg` (how far the middle leaf points below
 level), `equal_stems` (stems at least half as thick as the thickest at half
 the height, their mean lean from upright as `.lean_deg`, and those at the
-foot as `.foot`),
+foot as `.foot` and, down to a quarter as thick, as `.canes`),
 `root_plate` (the plate the roots got, and as `.short_by` how much less that
 is than the species strives for, where `coarseRootRatio` cannot pay for it),
 the foliage length and width as `.min`, `.median` and `.max`, and the rest

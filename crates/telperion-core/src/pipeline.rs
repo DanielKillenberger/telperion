@@ -54,6 +54,10 @@ pub struct Request {
     /// motion are the same, and the build is shorter.
     pub curve_tables: bool,
     pub leaves: bool,
+    /// Whether those leaves are drawn: their simplified copies, and the
+    /// flowers among them. A measurement of the crown reads neither, and
+    /// without them a finely divided leaf costs a tenth of its build.
+    pub leaves_drawn: bool,
     /// The field read out to a grid (fn-257 R8).
     pub field: Option<FieldRequest>,
     pub structure: bool,
@@ -92,6 +96,7 @@ impl Default for Request {
             curve: false,
             curve_tables: true,
             leaves: false,
+            leaves_drawn: true,
             field: None,
             structure: false,
             motion: false,

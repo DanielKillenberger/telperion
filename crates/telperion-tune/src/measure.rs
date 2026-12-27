@@ -130,8 +130,8 @@ pub fn flat(metrics: &Value) -> Flat {
             out.insert(key.clone(), Some(value));
         }
         for part in [
-            "min", "median", "max", "stems", "foot", "from", "lean_deg", "short_by", "low",
-            "middle", "high",
+            "min", "median", "max", "stems", "foot", "canes", "from", "lean_deg", "short_by",
+            "low", "middle", "high",
         ] {
             if let Some(value) = entry[part].as_f64() {
                 out.insert(format!("{key}.{part}"), Some(value));

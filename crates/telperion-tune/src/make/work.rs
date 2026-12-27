@@ -207,25 +207,21 @@ impl Maker<'_> {
         self.solve_and_look(making, family, held, Some(kept), said)
     }
 
-    /// Solves the measures from `family`, draws what came of it and keeps it
-    /// as the next step. A tree fresh from its start, of which nothing is
-    /// `kept` yet, is coloured by the photographs first.
-    pub fn solve_and_look(
+    /// Solves the measures from `family`, and what it keeps of its start: a
+    /// tree fresh from there keeps what it measures at this age, unsolved.
+    fn fitted(
         &self,
         making: &mut Making,
-        family: Family,
-        held: BTreeSet<String>,
+        family: &Family,
+        held: &BTreeSet<String>,
         kept: Option<Vec<Aim>>,
-        said: Value,
-    ) -> Result<Answer, Stop> {
+    ) -> Result<(solve::Solved, Vec<Aim>), Stop> {
         let room = &self.shop.room;
-        let fresh = kept.is_none();
-        let time = if fresh { FIRST } else { AGAIN };
+        let time = if kept.is_none() { FIRST } else { AGAIN };
         let known = known(&self.shop.starts, &making.from);
         let mut aims = making.aims.clone();
-        // What the start holds is what it measures at this age, unsolved.
         let kept = kept.unwrap_or_else(|| {
-            let first = seeded(&family, SEEDS[0]);
+            let first = seeded(family, SEEDS[0]);
             making.heavy = known.iter().any(|(_, s)| s.heavy);
             let grown = match making.heavy {
                 true => sweep::grown(&first, true),
@@ -236,26 +232,30 @@ impl Maker<'_> {
             };
             aims::kept(&grown.unwrap_or_default(), &aims)
         });
-        aims.extend(
-            kept.iter()
-                .filter(|k| !making.aims.iter().any(|a| a.name == k.name))
-                .cloned(),
-        );
-        let heavy = making.heavy;
+        let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
+        aims.extend(kept.iter().filter(untold).cloned());
+        let (rows, heavy) = (&self.shop.rows, making.heavy);
         let solved = making.timed("solve", |_| {
-            solve::solve(
-                &family,
-                &aims,
-                &self.shop.rows,
-                &known,
-                &held,
-                &SEEDS[..2],
-                heavy,
-                room,
-                time,
-            )
+            let seeds = &SEEDS[..2];
+            solve::solve(family, &aims, rows, &known, held, seeds, heavy, room, time)
         });
         let solved = solved.map_err(|why| refuse("build-refused", why))?;
+        Ok((solved, kept))
+    }
+
+    /// Fits `family`, draws what came of it and keeps it as the next step. A
+    /// tree fresh from its start, of which nothing is `kept` yet, is coloured
+    /// by the photographs first.
+    pub fn solve_and_look(
+        &self,
+        making: &mut Making,
+        family: Family,
+        held: BTreeSet<String>,
+        kept: Option<Vec<Aim>>,
+        said: Value,
+    ) -> Result<Answer, Stop> {
+        let (room, fresh) = (&self.shop.room, kept.is_none());
+        let (solved, kept) = self.fitted(making, &family, &held, kept)?;
         let card = &self.shop.card;
         let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);

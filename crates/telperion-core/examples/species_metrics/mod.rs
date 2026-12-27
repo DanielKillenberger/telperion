@@ -551,6 +551,7 @@ const SAMPLE: usize = 1500;
 pub fn outline(family: &Family, detail: Detail) -> Result<Specimen, String> {
     let request = Request {
         leaves: true,
+        leaves_drawn: false,
         detail,
         ..Request::default()
     };

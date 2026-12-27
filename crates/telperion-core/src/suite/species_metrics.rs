@@ -422,6 +422,12 @@ fn nearly_equal_stems_are_counted_at_half_height_and_at_the_foot() {
     thin.nodes[3].base_radius = 0.05;
     assert_eq!(stems(&thin)["value"], 1);
     assert_eq!(stems(&thin)["from"], 1.0);
+    // At the foot a shrub's thinner canes count too, down to a quarter.
+    let mut shrub = forked(0.1, 4.0, false);
+    shrub.nodes[3].radius = 0.07;
+    shrub.nodes[3].start_radius = 0.07;
+    let shrub = stems(&shrub);
+    assert_eq!((&shrub["foot"], &shrub["canes"]), (&json!(1), &json!(2)));
 }
 #[test]
 fn leaves_are_read_for_their_hang_and_the_gaps_between_them() {

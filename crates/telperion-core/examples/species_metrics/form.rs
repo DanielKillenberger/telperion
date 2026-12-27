@@ -10,6 +10,9 @@ use telperion_core::{foliage::Instances, math::Vec3, tree::Tree};
 const CELLS: usize = 32;
 /// A stem counts beside the widest from this share of its thickness.
 const NEARLY: f64 = 0.5;
+/// A stem at the foot this share as thick as the widest is one of a shrub's
+/// canes, as somebody counting them sees it.
+const CANE: f64 = 0.25;
 /// The parts of the height the first fork is looked for in.
 const LEVELS: usize = 20;
 
@@ -70,9 +73,10 @@ fn open(at: &[Vec3], side: fn(&Vec3) -> f64) -> Option<f64> {
     Some(empty as f64 / inside as f64)
 }
 
-/// The nodes whose edge crosses `level` and is nearly as thick as the
-/// widest there, one an axis: a limb that dips through it twice is one stem.
-fn crossing(tree: &Tree, axis: &[usize], level: f64) -> Vec<usize> {
+/// The nodes whose edge crosses `level` and is at least `share` as thick as
+/// the widest there, one an axis: a limb that dips through it twice is one
+/// stem.
+fn crossing(tree: &Tree, axis: &[usize], level: f64, share: f64) -> Vec<usize> {
     let mut widest = BTreeMap::<usize, (f64, usize)>::new();
     for (i, n) in tree.nodes.iter().enumerate().skip(1) {
         let from = tree.nodes[n.parent.unwrap() as usize].position.y;
@@ -80,15 +84,15 @@ fn crossing(tree: &Tree, axis: &[usize], level: f64) -> Vec<usize> {
         if (from <= level) == (to <= level) {
             continue;
         }
-        let share = (level - from) / (to - from);
-        let radius = n.start_radius + (n.radius - n.start_radius) * share;
+        let along = (level - from) / (to - from);
+        let radius = n.start_radius + (n.radius - n.start_radius) * along;
         let held = widest.entry(axis[i]).or_insert((radius, i));
         if radius > held.0 {
             *held = (radius, i);
         }
     }
     let most = widest.values().map(|(r, _)| *r).fold(0., f64::max);
-    let nearly = |(r, i): &(f64, usize)| (*r >= NEARLY * most).then_some(*i);
+    let nearly = |(r, i): &(f64, usize)| (*r >= share * most).then_some(*i);
     widest.values().filter_map(nearly).collect()
 }
 
@@ -108,20 +112,22 @@ fn lean(tree: &Tree, i: usize, reach: f64) -> f64 {
 }
 
 /// The nearly equal stems at half the tree's height, with how far they lean
-/// on average, those at its foot, and the share of the height from which there
-/// is more than one, 1 where there never is. `axis` names each node's own axis.
+/// on average, those at its foot, all canes there, and the share of the height
+/// from which there is more than one, 1 where there never is. `axis` names each node's own axis.
 pub fn equal_stems(tree: &Tree, axis: &[usize], ground: f64, height: f64) -> Value {
-    let half = crossing(tree, axis, ground + height / 2.);
+    let half = crossing(tree, axis, ground + height / 2., NEARLY);
     if half.is_empty() {
         return missing("no stem reaches half the height");
     }
-    let foot = crossing(tree, axis, ground + (height / 10.).min(0.3));
+    let foot = |share| crossing(tree, axis, ground + (height / 10.).min(0.3), share).len();
     let leans = half.iter().map(|&i| lean(tree, i, height / 10.));
     let mut v = scalar(half.len(), "measured_proxy");
     v["lean_deg"] = json!(leans.sum::<f64>() / half.len() as f64);
-    v["foot"] = json!(foot.len());
+    v["foot"] = json!(foot(NEARLY));
+    v["canes"] = json!(foot(CANE));
     let share = |level: usize| level as f64 / LEVELS as f64;
-    let parted = |level: &usize| crossing(tree, axis, ground + height * share(*level)).len() > 1;
+    let parted =
+        |level: &usize| crossing(tree, axis, ground + height * share(*level), NEARLY).len() > 1;
     v["from"] = json!(share((1..LEVELS).find(parted).unwrap_or(LEVELS)));
     v
 }

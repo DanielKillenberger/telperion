@@ -14,3 +14,12 @@ The ten pilots' changes had to be laid over presets by hand and carry a retired 
 
 ## 2026-12-27, 14:53: reading every start anew takes minutes
 A change of the scale the parameters are moved on makes every start's reading old: 19 starts, about half an hour beside other builders, the lime alone several minutes. Older readings serve meanwhile.
+
+## 2026-12-27, 15:50: some tries of the solver took 12 seconds each
+On the thorn acacia a round tried trees whose size in nodes was the same and whose leaves were a thousand times more, so a fit held one round. Found after about an hour with a debugger's samples: the solver opened a rosette (`rosetteLeafCap` from 0) to reach a height, and every leaflet was then placed singly. Removed since: rows at the zero that means "none" are left to the agent. What would have shortened it: the time a try took and the rows it moved, printed for the slowest try.
+
+## 2026-12-27, 15:50: measured trees built copies of leaves nobody saw
+A measured crown built every leaf's simplified copies and the flowers, up to three quarters of its time. Removed since with `leaves_drawn`.
+
+## 2026-12-27, all afternoon: a busy computer
+Load stood at 25 to 75 on 32 cores, so the same fit took 13 or 31 s. The solver is bound by time and grows fewer trees then; its first three rounds may now take twice the time.
