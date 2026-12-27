@@ -172,6 +172,11 @@ pub fn weighed(family: &Family) -> Option<(Flat, bool)> {
 const YOUNGER: f64 = 0.7;
 const LEAST: f64 = 5.0;
 
+/// The next age to try; the engine grows whole years only.
+fn younger(age: f64) -> Option<f64> {
+    Some((age * YOUNGER).round()).filter(|age| *age >= LEAST)
+}
+
 /// `family` at its age, or at the oldest tried it still bears leaves at, with
 /// what it measures there and whether it is heavy.
 pub fn leafy(mut family: Family, heavy: bool) -> (Family, Flat, bool) {
@@ -193,11 +198,11 @@ pub fn leafy(mut family: Family, heavy: bool) -> (Family, Flat, bool) {
         } else {
             brink = true;
         }
-        family.age = (family.age * YOUNGER).round(); // the engine grows whole years
-        if family.age < LEAST {
+        let Some(age) = younger(family.age) else {
             family.age = asked;
             return (family, tree, heavy);
-        }
+        };
+        family.age = age;
     }
 }
 
@@ -290,11 +295,13 @@ mod tests {
     use telperion_core::params;
 
     #[test]
-    fn a_start_that_stands_bare_is_grown_at_a_younger_whole_year() {
-        let mut family = params::by_identity("red-frangipani").unwrap();
-        family.age = 150.0;
-        let (family, tree, _) = leafy(family, false);
-        assert!(family.age < 150.0 && family.age.fract() == 0.0);
-        assert!(read(&tree, "leaf_cover").unwrap() > 0.0);
+    fn a_bare_start_is_tried_at_ages_the_engine_grows() {
+        let mut family = params::by_identity("silver-birch").unwrap();
+        let ages: Vec<f64> = std::iter::successors(Some(43.0), |age| younger(*age)).collect();
+        assert_eq!(ages, [43.0, 30.0, 21.0, 15.0, 11.0, 8.0, 6.0]);
+        for age in ages.into_iter().skip(4) {
+            family.age = age;
+            assert!(grown(&family, false).is_some(), "{age} years");
+        }
     }
 }
