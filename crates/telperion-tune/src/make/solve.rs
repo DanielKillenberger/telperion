@@ -9,7 +9,7 @@ use telperion_core::Family;
 
 use super::aims::{read, Aim};
 use super::room::Room;
-use super::sweep::{grown, mean, nodes, shapes, Known, Row};
+use super::sweep::{grown, mean, nodes, shapes, Known, Row, Sweep};
 use crate::measure::Flat;
 use crate::pictures::seeded;
 use crate::rows::{self, Change};
@@ -82,12 +82,32 @@ fn missed(aims: &[Aim], stands: &[Option<f64>]) -> f64 {
     aims.iter().zip(stands).map(|(a, s)| a.cost(*s)).sum()
 }
 
-/// Whether the row stands at the zero that says the tree lacks what it moves,
-/// a rosette or a stool of stems. Whether it has one is said by hand; opened by
-/// a measure, it makes another kind of tree, often with a thousand times the
-/// leaves.
-fn absent(row: &Row, family: &Family) -> bool {
-    row.entry.info().bounds.low == 0.0 && row.entry.get(family).number() == Some(0.0)
+/// The most a first step from zero changes the trunk or the number of leaves
+/// of a tree that stays of its kind.
+const KIND: f64 = 1.6;
+
+/// Whether the row stands at a zero that says the tree lacks what it moves, as
+/// a rosette or a leaf's lobes. Whether it has one is said by hand; opened by
+/// a measure, it makes another kind of tree, often with hundreds of times the
+/// leaves. A growth row whose first step leaves the tree of its kind is no
+/// such row: its zero is only little.
+fn absent(row: &Row, family: &Family, known: &Known) -> bool {
+    let path = row.entry.path();
+    let zero = row.entry.get(family).number() == Some(0.0);
+    if row.entry.info().bounds.low != 0.0 || !zero {
+        return false;
+    }
+    let turned = |(_, sweep): &(f64, &Sweep)| {
+        let ends = sweep.effects.get(path).into_iter().flatten().flatten();
+        let mut all = ends.flat_map(|(_, metrics)| {
+            ["trunk_m", "pre_cull_instances"].map(|name| {
+                let by = read(metrics, name)? / read(&sweep.base, name)?.max(1e-9);
+                Some(by.max(1e-9).ln().abs() > KIND.ln())
+            })
+        });
+        all.any(|turned| turned == Some(true))
+    };
+    !path.starts_with("/traits/form/") || known.iter().any(turned)
 }
 
 /// Brings `family` towards `aims` by the `rows` that shape it, for about
@@ -107,7 +127,7 @@ pub fn solve(
 ) -> Result<Solved, String> {
     let begun = Instant::now();
     let moving: Vec<&Row> = (rows.iter())
-        .filter(|r| shapes(r) && !absent(r, family))
+        .filter(|r| shapes(r) && !absent(r, family, known))
         .collect();
     let ease: Vec<f64> = (moving.iter())
         .map(|r| {
