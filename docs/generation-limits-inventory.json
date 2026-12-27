@@ -3744,6 +3744,12 @@
     "reason": "Mirrors root_oval_load aspect floor (1 + max buttress = 31 with headroom) in emitted_aspect."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/roots.rs",
+    "site": ". max ( 1e - 300 )",
+    "classification": "numeric",
+    "reason": "Keeps a subnormal reach above zero once the bare collars take 1e-8 of it, so no root is lost to underflow; it limits no reach."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps.rs",
     "site": "const COARSEST : f64 = 1 . 0 / 8 . 0 ;",
     "classification": "algorithm",
@@ -4197,13 +4203,7 @@
     "path": "crates/telperion-core/src/pipeline/roots.rs",
     "site": "for _ in 0 . . 16 {",
     "classification": "algorithm",
-    "reason": "16-iteration bisection solving smooth distal reach retraction when drawn root volume hits coarseRootRatio biomass."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/roots.rs",
-    "site": "for _ in 0 . . 16 {",
-    "classification": "algorithm",
-    "reason": "16-iteration bisection retracting trunk-core anchor length under small coarseRootRatio while preserving collar modulus."
+    "reason": "16-iteration bisection for the largest reach, anchor length or collar size whose drawn root volume fits the coarseRootRatio biomass."
   },
   {
     "path": "crates/telperion-core/src/pipeline/roots.rs",
@@ -5812,6 +5812,12 @@
     "site": ". max ( 1 )",
     "classification": "numeric",
     "reason": "Division guard for a limb profile of one ring."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". truncate ( first + 1 )",
+    "classification": "algorithm",
+    "reason": "Short pieces that together are still no beam stay branches of their own; every run is read and the wood is unchanged."
   },
   {
     "path": "crates/telperion-core/src/wind/contact.rs",
@@ -7846,5 +7852,23 @@
     "site": "if ! edge . is_power_of_two ( ) | | edge < 4 {",
     "classification": "algorithm",
     "reason": "A baked map's mips halve down to one texel, so its edge is a power of two; it is a drawing size, asked for by the renderer, and limits no tree."
+  },
+  {
+    "path": "crates/telperion-core/src/params/saved.rs",
+    "site": "const LIMIT : usize = 1 < < 20 ;",
+    "classification": "algorithm",
+    "reason": "The bytes of a saved document that is read, sources and notes included; a tree's parameters are 8 kB of it, so it limits no tree."
+  },
+  {
+    "path": "crates/telperion-core/src/params/saved.rs",
+    "site": "const STEPS : & [ ( u64 , fn ( & mut Value ) ) ] = & [ ( 1 , drop_retired ) , ( 1 , answer_younger ) ] ;",
+    "classification": "algorithm",
+    "reason": "The conversions of an older saved tree with the `schema_revision` each one ends at; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/params/saved.rs",
+    "site": "if family . age < 1 . 0 | | family . age . fract ( ) ! = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "The grower's own rule, that a tree grows whole years and one at least, said when a saved tree is opened; it caps no age."
   }
 ]

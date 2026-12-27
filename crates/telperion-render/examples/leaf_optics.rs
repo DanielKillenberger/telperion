@@ -64,7 +64,7 @@ fn studio(root: &Path, gpu: Gpu, scene: SceneRow) {
         family.skeleton.seed = 42;
         family.age = f64::from(age);
         renderer.set_scene(scene);
-        let tree = mesh::build(&family).unwrap();
+        let tree = mesh::drawn(&family).unwrap();
         renderer.submit(&tree).unwrap();
         // Match the UE instance, including any leaves carried on the same shoot.
         let element = tree.foliage.element;

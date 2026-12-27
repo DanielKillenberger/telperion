@@ -113,7 +113,7 @@ fn draws(
     size: u32,
 ) -> Result<(Submitted, FrameStats, usize), telperion_core::Error> {
     let family = params::parse(value)?;
-    let tree = mesh::build(&family)?;
+    let tree = mesh::drawn(&family)?;
     let submitted = renderer
         .submit(&tree)
         .expect("a compact tree fits the device");
@@ -273,7 +273,7 @@ fn a_frame_is_drawn_at_the_count_the_device_offers_and_read_back_resolved() {
         "the renderer draws at a count the device did not offer"
     );
     let family = common::ordinary();
-    let tree = mesh::build(&family).expect("the core built the tree");
+    let tree = mesh::drawn(&family).expect("the core built the tree");
     renderer.submit(&tree).expect("the tree fits the device");
     renderer.set_material(family.material);
     let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);

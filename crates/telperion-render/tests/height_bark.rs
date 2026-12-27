@@ -83,7 +83,7 @@ fn a_row_with_no_upper_bark_height_is_byte_identical_even_with_span_set() {
     let mut family = common::ordinary();
     family.material.ridge_scale = 0.02;
     family.material.furrow_strength = 0.5;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     let camera = telperion_render::hero_pose(tree.bounds, 1.0, telperion_render::GROUND_REACH);

@@ -47,7 +47,7 @@ fn a_row_with_no_mature_radius_draws_the_bark_whatever_old_bark_it_states() {
     let mut family = common::ordinary();
     family.material.ridge_scale = 0.02;
     family.material.furrow_strength = 0.5;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     let camera = telperion_render::hero_pose(tree.bounds, 1.0, telperion_render::GROUND_REACH);

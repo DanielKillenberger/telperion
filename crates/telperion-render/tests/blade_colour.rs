@@ -8,7 +8,7 @@ use telperion_render::{render, Camera, Level, Renderer, SceneRow, View, STILL_FO
 fn blade_colour_rows_survive_levels_and_the_back_has_no_cuticle() {
     let Some(gpu) = common::gpu() else { return };
     let family = common::ordinary();
-    let mut tree = mesh::build(&family).unwrap();
+    let mut tree = mesh::drawn(&family).unwrap();
     tree.foliage.element = executor::element(ElementParams {
         cup: 0.0,
         curl: 0.0,
@@ -97,7 +97,7 @@ fn a_matte_needle_row_is_inert_even_with_scales_and_tints_set() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = common::ordinary();
     family.element.section_roundness = 1.0;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.set_view(View::Leaf);
     for level in 0..tree.foliage.element.levels.len() {

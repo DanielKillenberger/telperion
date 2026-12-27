@@ -1,6 +1,6 @@
 //! fn-246's frame probe, extended for fn-259's scorecard: what one shipped
 //! tree costs to start, to rebuild and to draw on the harness's route
-//! (`mesh::build`, then `Renderer::submit`), natively at 1920x1080 with the renderer's multisampling, and what it
+//! (`mesh::drawn`, then `Renderer::submit`), natively at 1920x1080 with the renderer's multisampling, and what it
 //! holds afterwards. Prints one JSON line.
 //!
 //!   cargo run --profile ci -p telperion-render --example frames -- <preset> [full|relief-off|parallax-off|no-rachis] [view...]
@@ -9,7 +9,7 @@
 //!   requested) through the programs, the first build and its first frame
 //!   at the hero pose to the device's fence; shader compilation included.
 //! - `warm_ms`: a second build of the same tree in the same process
-//!   (`mesh::build` and its submission) to a fenced hero frame.
+//!   (`mesh::drawn` and its submission) to a fenced hero frame.
 //! - `views`: frame time per view, then `peak_rss_mb` (the process's
 //!   `VmHWM`) and `device_memory` with its source, read last with the tree
 //!   up, as on a page.
@@ -72,7 +72,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let started = Instant::now();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let frame = Frame::new(&renderer, "frames", SIZE);
-    renderer.submit(&mesh::build(&family)?)?;
+    renderer.submit(&mesh::drawn(&family)?)?;
     renderer.set_family(&family);
     renderer.set_material(material);
     let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);
@@ -88,7 +88,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ("null".to_owned(), "null".to_owned(), "null".to_owned())
     } else {
         let rebuilt = Instant::now();
-        renderer.submit(&mesh::build(&family)?)?;
+        renderer.submit(&mesh::drawn(&family)?)?;
         renderer.draw(&hero, SIZE, frame.target());
         wait(&renderer);
         let warm_ms = ms(rebuilt);

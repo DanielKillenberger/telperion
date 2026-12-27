@@ -4,9 +4,9 @@
 //! Keeps zero extra crate dependencies and validates every length against the
 //! remaining input bytes so malformed buffers return `RenderError::InvalidInput`
 //! without panicking or over-allocating.
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 use telperion_core::{
-    foliage::{Element, Instances, Level, Reference},
+    foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
     math::Vec3,
     mesh::{Foliage, GrowthSession, TreeMesh},
     motion::MotionRig,
@@ -85,7 +85,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 12;
+const VERSION: u32 = 13;
 
 pub(super) struct Writer {
     pub(super) out: Vec<u8>,
@@ -131,6 +131,11 @@ impl Writer {
         })?;
         self.u32(len);
         Ok(())
+    }
+
+    fn span(&mut self, span: &Range<usize>) -> Result<()> {
+        self.len(span.start)?;
+        self.len(span.end)
     }
 }
 
@@ -210,6 +215,17 @@ impl<'a> Reader<'a> {
         }
         Ok(n)
     }
+
+    /// A range of `len` things.
+    fn span(&mut self, len: usize) -> Result<Range<usize>> {
+        let (start, end) = (self.u32()? as usize, self.u32()? as usize);
+        if start > end || end > len {
+            return Err(RenderError::InvalidInput(
+                "element anatomy range out of bounds".into(),
+            ));
+        }
+        Ok(start..end)
+    }
 }
 
 fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
@@ -217,32 +233,98 @@ fn write_foliage(w: &mut Writer, f: &Foliage) -> Result<()> {
     write_instances(w, f)
 }
 
-fn write_element(w: &mut Writer, e: &Element) -> Result<()> {
-    w.f64(e.section_roundness);
-    w.f64(e.stalk);
-    w.len(e.positions.len())?;
-    for &p in &e.positions {
+/// Takes the element apart by name, so that a new field does not compile until
+/// it is sent: one left behind changes the leaves a tree sent here draws.
+fn write_element(w: &mut Writer, element: &Element) -> Result<()> {
+    let Element {
+        section_roundness,
+        positions,
+        indices,
+        coords,
+        anatomy,
+        level_indices,
+        levels,
+        stalk,
+    } = element;
+    w.f64(*section_roundness);
+    w.f64(*stalk);
+    w.len(positions.len())?;
+    for &p in positions {
         w.vec3(p);
     }
-    w.len(e.indices.len())?;
-    for &idx in &e.indices {
+    w.len(indices.len())?;
+    for &idx in indices {
         w.u32(idx);
     }
-    w.len(e.coords.len())?;
-    for &c in &e.coords {
+    w.len(coords.len())?;
+    for &c in coords {
         w.f32(c);
     }
-    w.len(e.level_indices.len())?;
-    for &idx in &e.level_indices {
+    w.len(level_indices.len())?;
+    for &idx in level_indices {
         w.u32(idx);
     }
-    w.len(e.levels.len())?;
-    for l in &e.levels {
-        w.u32(l.indices.start);
-        w.u32(l.indices.end);
-        w.f64(l.deviation);
+    w.len(levels.len())?;
+    for Level { indices, deviation } in levels {
+        w.u32(indices.start);
+        w.u32(indices.end);
+        w.f64(*deviation);
     }
-    Ok(())
+    write_anatomy(w, anatomy.as_ref())
+}
+
+fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()> {
+    let Some(anatomy) = anatomy else {
+        w.u8(0);
+        return Ok(());
+    };
+    let AnatomyGeometry {
+        unit,
+        outline,
+        vertices,
+        indices,
+        sections,
+    } = anatomy;
+    w.u8(match unit {
+        FoliageUnit::Leaf => 1,
+        FoliageUnit::Needle => 2,
+    });
+    for &value in outline {
+        w.f32(value);
+    }
+    w.span(vertices)?;
+    w.span(indices)?;
+    w.len(sections.len())?;
+    sections.iter().try_for_each(|section| w.span(section))
+}
+
+fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyGeometry>> {
+    let unit = match r.u8()? {
+        0 => return Ok(None),
+        1 => FoliageUnit::Leaf,
+        2 => FoliageUnit::Needle,
+        _ => {
+            return Err(RenderError::InvalidInput(
+                "element of an unknown foliage unit".into(),
+            ))
+        }
+    };
+    let mut outline = [0.0; 8];
+    for value in &mut outline {
+        *value = r.f32()?;
+    }
+    let vertices = r.span(element.positions.len())?;
+    let indices = r.span(element.indices.len())?;
+    let sections = (0..r.count(8)?)
+        .map(|_| r.span(element.positions.len()))
+        .collect::<Result<_>>()?;
+    Ok(Some(AnatomyGeometry {
+        unit,
+        outline,
+        vertices,
+        indices,
+        sections,
+    }))
 }
 
 fn write_instances(w: &mut Writer, f: &Foliage) -> Result<()> {
@@ -367,7 +449,7 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
             deviation,
         });
     }
-    Ok(Element {
+    let mut element = Element {
         section_roundness,
         positions,
         indices,
@@ -376,7 +458,9 @@ fn read_element(r: &mut Reader<'_>) -> Result<Element> {
         level_indices,
         levels,
         stalk,
-    })
+    };
+    element.anatomy = read_anatomy(r, &element)?;
+    Ok(element)
 }
 
 /// Encodes a drawn `TreeMesh` (curve + foliage + optional organ + bounds + motion)
@@ -398,8 +482,7 @@ fn tree_mesh_bytes(mesh: &TreeMesh) -> usize {
 fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     w.out.extend_from_slice(MAGIC);
     w.u32(VERSION);
-    // The worker mesh omits section metadata for morphing. Carry only
-    // the atlas descriptor alongside it, leaving that geometry unchanged.
+    // The atlas descriptor comes ahead, for a reader that wants no more.
     let blade = anatomy(&mesh.foliage.element)?;
     for value in blade.span.into_iter().chain(blade.outline) {
         w.f32(value);
@@ -887,6 +970,10 @@ mod tests {
                 original.foliage.element.levels
             );
             assert_eq!(
+                decoded.foliage.element.anatomy,
+                original.foliage.element.anatomy
+            );
+            assert_eq!(
                 decoded.foliage.instances.reference,
                 original.foliage.instances.reference
             );
@@ -899,6 +986,34 @@ mod tests {
                 original.foliage.instances.source_prefix
             );
             assert_eq!(decoded.organ.is_some(), original.organ.is_some());
+        }
+    }
+
+    #[test]
+    fn every_species_leaf_arrives_whole() {
+        for &(_, name, ..) in telperion_core::presets::CATALOGUE {
+            let preset = telperion_core::presets::Preset::from_id(name).unwrap();
+            let mut family = preset.parameters();
+            family.age = 6.;
+            let sent = mesh::drawn(&family).unwrap().foliage.element;
+            let mut w = Writer::new(0);
+            write_element(&mut w, &sent).unwrap();
+            let read = read_element(&mut Reader::new(&w.out)).unwrap();
+            macro_rules! same {
+                ($($field:ident),*) => {$(
+                    assert_eq!(read.$field, sent.$field, "{name} lost {}", stringify!($field));
+                )*};
+            }
+            same!(section_roundness, stalk, positions, indices, coords);
+            same!(level_indices, levels, anatomy);
+            assert_eq!(read, sent, "{name} lost a field not named above");
+            let without = Element {
+                anatomy: None,
+                ..sent
+            };
+            let mut bare = Writer::new(0);
+            write_element(&mut bare, &without).unwrap();
+            println!("{name}: {} bytes of anatomy", w.out.len() - bare.out.len());
         }
     }
 
