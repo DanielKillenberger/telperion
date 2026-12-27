@@ -117,7 +117,7 @@ pub fn flank_at(h: V3, side: V3) -> f64 {
 }
 
 /// The short way round the circle, in (-pi, pi].
-fn short_way(angle: f64) -> f64 {
+pub fn short_way(angle: f64) -> f64 {
     let way = angle.rem_euclid(std::f64::consts::TAU);
     if way > std::f64::consts::PI {
         way - std::f64::consts::TAU

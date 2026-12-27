@@ -4,10 +4,54 @@
 //! Every term is a trait by degree. Zero species branches.
 
 use super::rng::{
-    add, any_perp, cross, dot, key_mix, norm, rodrigues, scale, sub, unit_f64, unit_or, V3,
+    add, any_perp, cross, dot, from_birth, key_mix, norm, rodrigues, scale, short_way, sub,
+    unit_f64, unit_or, V3,
 };
 use super::traits::Traits;
 use crate::math::Transcendental;
+
+/// Where round its limb a twig is set, as angles from the limb's side. All of
+/// it stands for the limb's life.
+pub(super) struct TwigPlace {
+    /// Its turn on the spiral.
+    pub spiral: f64,
+    pub jitter: f64,
+    /// The flank it leans to: 0 for the one, half a turn for the other.
+    pub flank: f64,
+    /// How far it leans there on a level limb, in `[0, 1]`.
+    pub planarity: f64,
+    /// Its turn in a pair, and how far it stands so, in `[0, 1]`.
+    pub pair: f64,
+    pub paired: f64,
+}
+
+impl TwigPlace {
+    /// Its turn on a limb `level` in `[0, 1]`, 0 when plumb, whose level flank
+    /// stands at `flank` now and stood at `born` at its birth. The way round
+    /// to the flank and to the pair is the short one at birth, so a twig turns
+    /// with its limb and never leaps.
+    pub fn turn(&self, level: f64, flank: f64, born: f64) -> f64 {
+        let to = self.flank - self.spiral;
+        let lean = |share: f64, flank: f64| {
+            if self.planarity > 0.0 {
+                self.spiral
+                    + self.planarity * share * from_birth(flank + to, born + to)
+                    + self.jitter
+            } else {
+                self.spiral + self.jitter
+            }
+        };
+        let now = lean(level, flank);
+        if self.paired > 0.0 {
+            // The pair's way round is told on the limb laid level at birth,
+            // which stands still, and not on the limb as it lies now.
+            let then = lean(1.0, born);
+            now + self.paired * (short_way(self.pair - then) + (then - now))
+        } else {
+            now
+        }
+    }
+}
 
 /// What one shoot carries along its length, so its internodes curve
 /// together instead of each drawing its own turn.
@@ -485,6 +529,37 @@ mod tests {
 
     fn turn(a: V3, b: V3) -> f64 {
         turn_between(a, b)
+    }
+
+    /// A limb that comes up to plumb, or whose level flank turns by up to a
+    /// quarter, turns its twigs a little with every little step.
+    #[test]
+    fn a_twig_turns_with_its_limb_and_never_leaps() {
+        use std::f64::consts::{FRAC_PI_2, PI, TAU};
+        let steps = |place: &TwigPlace, born: f64, turned: f64| {
+            let at = |i: i32| {
+                let share = f64::from(i) / 200.0;
+                place.turn(share, born + turned * share, born)
+            };
+            let turns = (0..200).map(|i| short_way(at(i + 1) - at(i)).abs());
+            turns.fold(0.0, f64::max).to_degrees()
+        };
+        let mut sharpest = 0.0f64;
+        for k in 0..20_000 {
+            let draw = |n| unit_f64(key_mix(k, n, 0, 0));
+            let place = TwigPlace {
+                spiral: draw(1) * 9.0 * TAU,
+                jitter: 0.5 * (draw(2) - 0.5),
+                flank: PI * f64::from((k & 1) as u32),
+                planarity: draw(3),
+                pair: draw(4) * 9.0 * TAU,
+                paired: draw(5),
+            };
+            let born = FRAC_PI_2 * f64::from((k % 4) as u32);
+            sharpest = sharpest.max(steps(&place, born, PI * (draw(6) - 0.5)));
+        }
+        println!("sharpest {sharpest:.2} degrees");
+        assert!(sharpest < 3.0, "a twig leaps by {sharpest:.1} degrees");
     }
 
     /// A shoot that wants to fall plumb while it swings round, laid at

@@ -102,7 +102,7 @@ On WebGPU, the same ages: cover 98.9 to 100.2 %, from one side never under 96.7 
 
 At 25 and 40 years down to 7 cm, both renderers: cover 99.0 to 100.3 %, outline within two pixels. Past the bar with the sun: groups of 7 cm (110.6 to 112.8 %), and at 40 years groups of 1.60 m from 400 m, 113.4 % on WebGL and 111.1 % on WebGPU. The steps of 25 years that were too dark against the sun on WebGPU (87 to 89 % allowed until now) read 93.6 to 96.9 % and need no exception.
 
-**The bright far steps are not one tree's.** With the sun, WebGL, four seeds (the preset's own, 1, 2, 3), both sets of rows on the final law:
+**The bright far steps are not one tree's.** With the sun, WebGL, four seeds (the preset's own, 42, and 43 to 45), both sets of rows on the final law:
 
 | Step | Shipped | Proposed |
 | --- | --- | --- |
@@ -119,6 +119,40 @@ So the shipped spruce passes the bar there too, on another seed. The fuller one 
 | 30 | 20 cm | 112k | 140k | 24 % |
 | 30 | 10 cm | 336k | 455k | 36 % |
 | 60 | 20 cm | 415k | 441k | 6 % |
+
+**Each step**, leaves + wood, mean of ten seeds (the preset's own and the nine after it), 0.6.2 against this branch. A coarsest step some seeds do not have says how many do:
+
+| Age | Step | Shipped | Proposed | Preset's own seed |
+| --- | --- | --- | --- | --- |
+| 12 | 1.60 m | 80+14 (6 trees) | 125+30 (9 trees) | 78+12 to 170+30 |
+| 12 | 1.13 m | 170+31 | 263+61 | 188+36 to 326+78 |
+| 12 | 0.80 m | 336+73 | 533+131 | 364+72 to 690+156 |
+| 12 | 0.57 m | 669+157 | 987+463 | 708+198 to 988+1,080 |
+| 12 | 0.40 m | 909+1,101 | 1,508+1,702 | 950+1,230 to 1,892+2,156 |
+| 12 | 0.28 m | 1,747+2,124 | 2,897+1,865 | 1,944+2,300 to 3,740+1,292 |
+| 12 | 0.20 m | 3,195+1,421 | 5,577+1,967 | 3,538+1,324 to 6,892+2,308 |
+| 30 | 4.53 m | 108+20 (5 trees) | 109+24 (4 trees) | 118+18 to 120+30 |
+| 30 | 3.20 m | 194+48 | 198+56 | 220+66 to 254+66 |
+| 30 | 2.26 m | 428+110 | 417+118 | 536+120 to 546+144 |
+| 30 | 1.60 m | 761+499 | 798+470 | 694+1,074 to 772+1,346 |
+| 30 | 1.13 m | 1,198+1,843 | 1,231+2,081 | 1,458+2,048 to 1,610+2,528 |
+| 30 | 0.80 m | 2,320+1,377 | 2,435+1,306 | 2,842+1,320 to 3,210+1,560 |
+| 30 | 0.57 m | 4,414+2,235 | 4,837+2,476 | 5,378+2,566 to 6,260+3,026 |
+| 30 | 0.40 m | 8,316+4,275 | 9,305+4,838 | 10,254+4,926 to 12,234+5,852 |
+| 30 | 0.28 m | 15,488+8,375 | 17,953+9,324 | 19,096+9,680 to 23,616+11,488 |
+| 30 | 0.20 m | 28,184+15,196 | 34,270+17,050 | 34,182+17,416 to 45,146+21,162 |
+| 60 | 9.05 m | 60+14 (7 trees) | 67+15 (4 trees) | 64+18 to 72+18 |
+| 60 | 6.40 m | 139+31 | 138+39 | 176+36 to 166+48 |
+| 60 | 4.53 m | 305+83 | 301+88 | 366+96 to 374+108 |
+| 60 | 3.20 m | 564+587 | 606+427 | 556+1,286 to 560+1,292 |
+| 60 | 2.26 m | 973+2,017 | 953+2,029 | 1,244+2,258 to 1,170+2,608 |
+| 60 | 1.60 m | 1,933+1,276 | 1,850+1,360 | 2,390+1,470 to 2,358+1,542 |
+| 60 | 1.13 m | 3,870+2,307 | 3,674+2,438 | 4,878+2,714 to 4,736+2,978 |
+| 60 | 0.80 m | 7,471+4,454 | 7,236+4,662 | 9,456+5,310 to 9,376+5,460 |
+| 60 | 0.57 m | 14,404+8,718 | 14,137+9,259 | 18,312+10,222 to 18,474+10,976 |
+| 60 | 0.40 m | 27,489+17,317 | 27,605+18,081 | 35,060+20,794 to 36,118+21,658 |
+| 60 | 0.28 m | 51,806+33,486 | 53,388+34,437 | 65,650+40,038 to 69,978+42,288 |
+| 60 | 0.20 m | 95,560+60,687 | 103,014+61,630 | 120,056+72,802 to 135,134+75,712 |
 
 Asked for 7 cm at 30 years, the shipped tree stops at 10 cm; the proposed one makes the 7 cm step, 315k triangles more.
 
@@ -277,7 +311,7 @@ The Scots pine drops leaf by the same rule and more of it: 66 to 73 % at 12 year
 
 ### Every distant step on ten seeds (R4)
 
-Seeds 1 to 9 and the preset's own, at 9, 12, 25, 30, 40 and 60 years, WebGL and WebGPU, with the coarser steps for games merged. Share of what the tree itself shows, the mean of the ten; "far" are the steps wider than an eighth of the tree. No new kind of defect.
+Seeds 42, the preset's own, to 51, at 9, 12, 25, 30, 40 and 60 years, WebGL and WebGPU, with the coarser steps for games merged. Share of what the tree itself shows, the mean of the ten; "far" are the steps wider than an eighth of the tree. No new kind of defect.
 
 | Age | Cover, all steps | Finer steps, sun behind | Far, sun behind | Far, against the sun | Far, from above |
 | --- | --- | --- | --- | --- | --- |
@@ -296,7 +330,13 @@ The test of cut trees found single twigs of the fuller spruce turning by up to 1
 
 A limb now keeps, in two spare bits, which side was level when it was born, and its twigs keep turning that way; the lean also fades on a limb near plumb, which has no level side. The test `no_twig_leaps_round_its_limb` follows trees for three years, whole and cut: before, all 8 seeds failed (mean 145 degrees); now 24 of 24 pass (mean 26, worst 34.5; the bar is 45).
 
-This moves twigs on every tree with flat sprays. The geometry of the birch, oak, cherry and palm presets is byte for byte the same, that of the other eight moved. The spruce at 30 years, seeds 1 and 42, before and after:
+This moves twigs on every tree with flat sprays. The same rule serves twigs that stand in pairs. The review found a leap left there, on trees that pair their twigs only in part, as the Japanese maple does (19 %): the reference for the way round followed the limb's present slope. It now stands still for the limb's life. `a_twig_turns_with_its_limb_and_never_leaps` sweeps 20,000 twigs over slope and flank: 180 degrees at one small step before, 1.5 now. On whole maples it was rare, none on 24 trees over three years.
+
+The geometry of the birch, oak, cherry and palm presets is byte for byte the same, that of the other eight moved. Seven of them, above before and below after, from the left: Japanese maple, beech, willow, Scots pine, the ordinary tree, Telperion, Laurelin. The outlines are the same; single twigs differ. (Bark marks sit elsewhere too: that is #419, on master.)
+
+![Seven presets, before and after the leap fix](leap-presets.jpg)
+
+The spruce at 30 years, seeds 1 and 42, before and after:
 
 ![30 years, before and after the leap fix](leap-30.jpg)
 

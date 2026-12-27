@@ -205,9 +205,9 @@ The steps reach far enough for a map seen whole. The coarsest is for a tree some
 
 | Tree | Coarsest step, `error` | Triangles, leaves + wood |
 | --- | --- | --- |
-| Norway spruce, 12 years | 1.6 m | 78 + 12 |
-| Norway spruce, 30 years | 4.5 m | 118 + 18 |
-| Norway spruce, 60 years | 9.1 m | 64 + 18 |
+| Norway spruce, 12 years | 1.6 m | 170 + 30 |
+| Norway spruce, 30 years | 4.5 m | 120 + 30 |
+| Norway spruce, 60 years | 9.1 m | 72 + 18 |
 | Silver birch, 40 years | 4.5 m | 136 + 42 |
 | Oregon white oak, 40 years | 3.2 m | 130 + 30 |
 | Scots pine, 40 years | 3.2 m | 68 + 18 |

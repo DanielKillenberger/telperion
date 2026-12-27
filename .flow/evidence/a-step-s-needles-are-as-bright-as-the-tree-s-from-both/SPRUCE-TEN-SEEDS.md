@@ -1,6 +1,6 @@
 # The Norway spruce's steps on ten seeds, before this spec
 
-27 Dec 2026, on the fuller spruce (`a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open`), `tests/browser/three-steps.mjs`'s measure in headless Chromium on an RTX 3080. Seeds 1 to 9 and the preset's own. A step's brightness as a share of the tree's, mean of the ten; "far" are the steps wider than an eighth of the tree, their mean from the lowest to the highest step, single trees in brackets.
+27 Dec 2026, on the fuller spruce (`a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open`), `tests/browser/three-steps.mjs`'s measure in headless Chromium on an RTX 3080. Seeds 42, the preset's own, to 51. A step's brightness as a share of the tree's, mean of the ten; "far" are the steps wider than an eighth of the tree, their mean from the lowest to the highest step, single trees in brackets.
 
 ## 60 years
 
