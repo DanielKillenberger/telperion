@@ -14,7 +14,7 @@ use super::starts::{self, Start};
 use super::sweep::{self, Sweep};
 use super::tint::Wanted;
 use super::{alike, causes, numbers, record, solve, tint, views};
-use super::{Maker, Making, Step, AGAIN, FIRST, LOOKS, SEEDS, STEPS};
+use super::{Maker, Making, Step, AGAIN, FIRST, LATE, LOOKS, SEEDS, STEPS};
 use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
@@ -61,6 +61,12 @@ impl Making {
         eprintln!("tune: {} {name} {seconds:.1} s", self.slug);
         *self.spent.entry(name).or_default() += seconds;
         done
+    }
+
+    /// The seconds since `begin`, without those it waited for the card.
+    fn own(&self) -> f64 {
+        let waited = self.spent.get("wait for the card").unwrap_or(&0.0);
+        self.begun.elapsed().as_secs_f64() - waited
     }
 
     pub fn step(&self, n: Option<u64>) -> Result<&Step, Stop> {
@@ -213,6 +219,10 @@ impl Maker<'_> {
             let why = format!("{LOOKS} looks are used; call finish, with `look` to name the best");
             return Err(refuse("no-look-left", why));
         }
+        if making.own() > LATE {
+            let why = "the time is used; call finish, with `look` to name the best";
+            return Err(refuse("no-time-left", why));
+        }
         let from = making.step(args["back_to"].as_u64())?;
         let moves = Move::all(&args["moves"])?;
         let (family, moved) = moves::made(&from.family, rows, &moves)?;
@@ -331,7 +341,8 @@ impl Maker<'_> {
             false => "",
         };
         let text = format!(
-            "Look {n} of {LOOKS}. The solver grew {} trees in {} rounds.\n{younger}{bare}{}",
+            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{younger}{bare}{}",
+            making.own(),
             solved.grown,
             solved.rounds,
             aims::table(&making.aims, &solved.metrics)

@@ -49,6 +49,9 @@ const STEPS: &str = include_str!("instructions.md");
 const INSTRUCTIONS: &str = "Makes the tree of a named species. Call begin; it tells the steps.";
 /// The most looks a tree gets, the first included.
 const LOOKS: usize = 6;
+/// The seconds after which no further look is begun, waits for the card not
+/// counted: a look and `finish` still fit into five minutes.
+const LATE: f64 = 190.0;
 /// The seeds a tree is judged at: the first two are looked at and solved, the
 /// others are only checked at the end.
 const SEEDS: [u32; 4] = [1, 2, 3, 4];
