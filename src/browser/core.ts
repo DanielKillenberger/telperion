@@ -184,7 +184,7 @@ export interface TreeOutput {
 // reads negative, so each is read unsigned (`>>> 0`).
 interface Exports extends WebAssembly.Exports {
   memory: WebAssembly.Memory;
-  request_alloc(n: number): number; request_ptr(): number;
+  request_alloc(n: number): number; saved_alloc(n: number): number; request_ptr(): number;
   metadata_ptr(): number; metadata_len(): number; build(): number; open_saved(): number; release(): void;
   buffer_ptr(slot: number): number; buffer_len(slot: number): number;
   chunk_ptr(chunk: number, field: number): number; chunk_len(chunk: number, field: number): number;
@@ -240,9 +240,9 @@ export class TreeEngine {
     if (code) throw Error(`Tree core: ${(this.metadata() as { error: string }).error}`);
   }
   /** The core with `bytes` in its request buffer. */
-  private request(bytes: Uint8Array): Exports {
+  private request(bytes: Uint8Array, alloc: "request_alloc" | "saved_alloc" = "request_alloc"): Exports {
     const e = this.e;
-    this.check(e.request_alloc(bytes.length));
+    this.check(e[alloc](bytes.length));
     new Uint8Array(e.memory.buffer, e.request_ptr() >>> 0, bytes.length).set(bytes);
     return e;
   }
@@ -257,7 +257,7 @@ export class TreeEngine {
    * parameter that stopped it. */
   open(saved: unknown): Family {
     if (typeof saved !== "object" || saved === null) throw TypeError("A saved tree is an object of its parameters");
-    const e = this.request(new TextEncoder().encode(JSON.stringify(saved, finite)));
+    const e = this.request(new TextEncoder().encode(JSON.stringify(saved, finite)), "saved_alloc");
     this.check(e.open_saved());
     return this.metadata() as Family;
   }

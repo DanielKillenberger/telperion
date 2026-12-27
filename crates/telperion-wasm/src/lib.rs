@@ -66,9 +66,6 @@ fn refuse(e: &mut Engine, code: u32, message: &str) -> u32 {
         .into_bytes();
     code
 }
-/// The most bytes a request holds. A tree's parameters are 8 kB; a saved
-/// document brings its sources and notes along.
-const REQUEST: u32 = 1 << 20;
 fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     v.clear();
     v.try_reserve(len)
@@ -76,18 +73,26 @@ fn reserve<T: Default + Clone>(v: &mut Vec<T>, len: usize) -> Result<()> {
     v.resize(len, T::default());
     Ok(())
 }
-#[no_mangle]
-pub extern "C" fn request_alloc(len: u32) -> u32 {
+fn alloc(len: u32, most: usize, too_large: &'static str) -> u32 {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
         e.input.clear();
-        let result = if len > REQUEST {
-            Err(Error::InvalidInput("request exceeds 1 MiB"))
+        let result = if len as usize > most {
+            Err(Error::InvalidInput(too_large))
         } else {
             reserve(&mut e.input, len as usize)
         };
         status(&mut e, result.map(|_| json!(null)))
     })
+}
+#[no_mangle]
+pub extern "C" fn request_alloc(len: u32) -> u32 {
+    alloc(len, 65536, "request exceeds 64 KiB")
+}
+/// `request_alloc` for `open_saved`, whose document holds more than a request.
+#[no_mangle]
+pub extern "C" fn saved_alloc(len: u32) -> u32 {
+    alloc(len, params::saved::LIMIT, params::saved::TOO_LARGE)
 }
 #[no_mangle]
 pub extern "C" fn request_ptr() -> *const u8 {
@@ -113,10 +118,7 @@ pub extern "C" fn preset(id: u32) -> u32 {
 pub extern "C" fn open_saved() -> u32 {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
-        let opened = serde_json::from_slice(&e.input)
-            .map_err(|error| format!("a saved tree is JSON: {error}"))
-            .and_then(|document| params::saved::open(&document));
-        match opened {
+        match params::saved::read(&e.input) {
             Ok(family) => status(&mut e, Ok(params::saved::stated(&family))),
             Err(why) => refuse(&mut e, 1, &why),
         }

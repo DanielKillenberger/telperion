@@ -33,6 +33,52 @@ fn refusal(tree: &Value) -> String {
     open(tree).err().expect("refused")
 }
 
+/// The rows a tree may leave out, by group. The stored trees state few of
+/// them, so this list holds the names: one that goes needs a step that opens
+/// the trees that state it, and a new one is added here once a tree without it
+/// draws as before.
+const LEFT_OUT: [(&str, &str); 4] = [
+    ("canopy", "size"),
+    (
+        "material",
+        "leafFrontRed leafFrontGreen leafFrontBlue leafBackRed leafBackGreen leafBackBlue \
+         marginRed marginGreen marginBlue",
+    ),
+    (
+        "bloom",
+        "florets rachis droop pedicel spread taper petals open petalLength petalWidth \
+         petalWidest petalCup petalCurl stamens stamenLength stamenWidth scatter opens lasts \
+         stagger",
+    ),
+    (
+        "flowering internode primary",
+        "age0 age1 age2 age3 age4 age5 age6 age7 age8 age9 age10 age11 age12 age13 age14",
+    ),
+];
+
+#[test]
+fn the_rows_a_tree_may_leave_out_are_the_ones_known() {
+    let ordinary = Family::default();
+    let optional = |e: &catalogue::Entry| {
+        let kind = e.get(&ordinary).kind();
+        matches!(kind, Kind::OptionalReal | Kind::OptionalSize)
+    };
+    let mut today: Vec<_> = catalogue::entries()
+        .filter(optional)
+        .map(|e| e.path().to_owned())
+        .collect();
+    for (groups, rows) in LEFT_OUT {
+        for group in groups.split(' ') {
+            for row in rows.split_whitespace() {
+                let path = format!("/supernatural/{group}/{row}");
+                let at = today.iter().position(|known| *known == path);
+                today.remove(at.unwrap_or_else(|| panic!("{path} is gone")));
+            }
+        }
+    }
+    assert!(today.is_empty(), "new: {today:?}");
+}
+
 /// A row the catalogue gains without an answer in `YOUNGER` fails here by
 /// name, and so does one it loses without a place in `DROPPED`.
 #[test]
@@ -130,6 +176,41 @@ fn an_older_tree_stands_in_full_leaf_at_its_point_of_flowering() {
     }
 }
 
+/// The dates are rewritten, which must not hide that they were wrong.
+#[test]
+fn an_older_tree_with_wrong_dates_is_refused_by_name() {
+    let older = december("rosemary");
+    assert!(refusal(&without(older.clone(), &["/bloom/opens"])).contains("states no /bloom/opens"));
+    for (path, value, why) in [
+        ("/bloom/opens", Value::Null, "/bloom/opens"),
+        ("/bloom/opens", json!("soon"), "/bloom/opens"),
+        ("/bloom/lasts", json!("long"), "/bloom/lasts"),
+        (
+            "/bloom/seasonAdvance",
+            json!("late"),
+            "/bloom/seasonAdvance",
+        ),
+        ("/bloom/seasonAdvance", json!(30), "season advance"),
+        (
+            "/supernatural/bloom/opens",
+            json!("soon"),
+            "/supernatural/bloom/opens",
+        ),
+    ] {
+        let refused = refusal(&put(older.clone(), path, value));
+        assert!(refused.contains(why), "{path}: {refused}");
+    }
+}
+
+#[test]
+fn a_document_is_read_as_it_was_written() {
+    let written = today().to_string();
+    assert_eq!(metadata(&read(written.as_bytes()).unwrap()), today());
+    let refusal = |bytes: &[u8]| read(bytes).err().expect("refused");
+    assert!(refusal(b"{").contains("a saved tree is JSON"));
+    assert_eq!(refusal(&vec![b' '; LIMIT + 1]), TOO_LARGE);
+}
+
 #[test]
 fn a_document_opens_by_the_family_it_holds() {
     let (seed, age) = (today()["skeleton"]["seed"].clone(), today()["age"].clone());
@@ -189,6 +270,8 @@ fn what_cannot_be_opened_is_refused_by_name() {
             "/skeleton/envelope",
         ),
         (put(today(), "/age", json!(-3)), "age"),
+        (put(today(), "/age", json!(0)), "whole years"),
+        (put(today(), "/age", json!(1.5)), "whole years"),
     ];
     for (tree, why) in cases {
         let refused = refusal(&tree);

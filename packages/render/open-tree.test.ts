@@ -11,6 +11,7 @@ it("opens a saved tree on a page as the package does", async () => {
   const refusal = (open: () => unknown) => { try { open(); } catch (error) { return (error as Error).message; } };
   for (const broken of [{ age: 3 }, { ...stored.rosemary, sparkle: 1 }])
     expect(`Tree core: ${refusal(() => openTree(broken))}`).toBe(refusal(() => engine.open(broken)));
+  expect(() => openTree({ notes: "x".repeat(2 ** 20) })).toThrow("exceeds 1 MiB");
   expect(() => openTree(undefined)).toThrow("an object of its parameters");
   engine.dispose();
 });

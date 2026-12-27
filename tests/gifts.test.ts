@@ -133,6 +133,21 @@ describe("designing in words", () => {
     expect((await plants(lib, token, { ...details, revision: changed.revision })).status).toBe(201);
   });
 
+  it("refuses a design the core cannot open before it is saved, and a stored gift by its reason", async () => {
+    const lib = local(), { token } = await minted(lib);
+    await designs(lib, token, "a cherry");
+    const before = await (await lib.call("gifts/" + token)).json();
+    const rows = [["Low", 0.4], ["High", 0]].map(([end, value]) => ({ path: "/material/hueRange" + end, value }));
+    const refused = await draft(lib, token, { design: { rows }, revision: before.revision });
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error).toContain("leaf hue range");
+    expect(await (await lib.call("gifts/" + token)).json()).toEqual(before);
+    lib.sql.prepare("UPDATE gifts SET age=age+1").run();
+    const stored = await lib.call("gifts/" + token);
+    expect(stored.status).toBe(500);
+    expect((await stored.json()).error).toContain('"age" is');
+  });
+
   it("holds the turn cap atomically and refuses with 429 after the last turn", async () => {
     expect(MAX_TURNS).toBe(100);
     const lib = local();

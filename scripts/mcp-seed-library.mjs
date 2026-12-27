@@ -154,15 +154,19 @@ export function synthetic(count) {
   });
 }
 
+async function core() {
+  const { initializeTreeCore } = await import("../dist/telperion.js").catch(() => {
+    throw Error("Run `npm run build` first: the package opens the trees and draws the portraits.");
+  });
+  return initializeTreeCore();
+}
+
 /** Draws portraits the way Studio's publish does: the package grows the tree,
  *  Studio's rasteriser paints it, and a headless Chromium encodes the WebP. */
 export async function painter() {
-  const { initializeTreeCore } = await import("../dist/telperion.js").catch(() => {
-    throw Error("Run `npm run build` first: the package draws the portraits.");
-  });
   const { portrait } = await import("../apps/studio/portrait-raster.ts");
   const { chromium } = await import("playwright");
-  const engine = await initializeTreeCore();
+  const engine = await core();
   const browser = await chromium.launch({ headless: true }).catch(error => {
     throw Error("Cannot start Chromium to encode portraits (try `npx playwright install chromium`): " + error.message.split("\n")[0]);
   });
@@ -217,16 +221,22 @@ export async function reset({ url, official, token }, send = fetch) {
 
 const HINT = "Start the local Library with --binding LOCAL_DEV=true --binding TELPERION_LOCAL_BATCH_PUBLISH=1, or set TELPERION_ADMIN_TOKEN.";
 
-/** Publishes each species in turn. `species` are `{ tree, image?, save? }`;
+/** Publishes each species in turn, opened as a saved tree. `species` are `{ tree, image?, save? }`;
  *  one without an image is drawn, and `save` keeps the drawing. A refusal of
  *  the tree itself is reported and passed over; a refusal of the publisher
  *  (limit, token, Turnstile, storage) stops the run. Returns the counts. */
-export async function seed(species, { url, delayMs, token }, { send = fetch, draw, log = console.log,
+export async function seed(species, { url, delayMs, token }, { send = fetch, open, draw, log = console.log,
   sleep = ms => new Promise(done => setTimeout(done, ms)) } = {}) {
   let published = 0, refused = 0;
   for (const [n, { tree, image, save }] of species.entries()) {
     const line = { n: n + 1, of: species.length, name: tree.common_name };
     let photo = image;
+    try { tree.family = open(tree.family); }
+    catch (error) {
+      refused++;
+      log(JSON.stringify({ ...line, refused: error.message }));
+      continue;
+    }
     try {
       if (!photo) {
         const drawn = await draw(tree.family);
@@ -267,7 +277,8 @@ async function main() {
   // Started before the first tree: a missing browser stops the run, it does not refuse every species.
   const paint = species.some(one => !one.image) ? await painter() : undefined;
   try {
-    const { published, refused } = await seed(species, { ...options, token }, { draw: family => paint.draw(family) });
+    const engine = await core();
+    const { published, refused } = await seed(species, { ...options, token }, { open: family => engine.open(family), draw: family => paint.draw(family) });
     console.log(`Published ${published} of ${species.length} species to ${options.url}` + (refused ? `, ${refused} refused` : ""));
     if (refused) process.exitCode = 1;
   } finally { await paint?.close(); }

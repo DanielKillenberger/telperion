@@ -103,6 +103,21 @@ pub fn unknown_path(rows: &Value) -> Option<String> {
     unknown(rows, &metadata(&Family::default()), "")
 }
 
+/// The most bytes a saved document may hold. Its parameters are 8 kB; its
+/// sources and notes come along.
+pub const LIMIT: usize = 1 << 20;
+pub const TOO_LARGE: &str = "a saved tree exceeds 1 MiB";
+
+/// `open` for a document as it was written.
+pub fn read(document: &[u8]) -> Result<Family, String> {
+    if document.len() > LIMIT {
+        return Err(TOO_LARGE.into());
+    }
+    let document =
+        serde_json::from_slice(document).map_err(|why| format!("a saved tree is JSON: {why}"))?;
+    open(&document)
+}
+
 /// The tree a saved document holds, as today's parameters: `document` is a
 /// family's rows, or an export or Library entry that carries them. It comes
 /// back whole and judged, or the refusal says what could not be opened.
@@ -150,6 +165,12 @@ pub fn open(document: &Value) -> Result<Family, String> {
     }
     let family = parse(&tree).map_err(|e| e.to_string())?;
     family.validate().map_err(|e| e.to_string())?;
+    if family.age < 1.0 || family.age.fract() != 0.0 {
+        return Err(format!(
+            "age = {}: a tree grows whole years, one at least",
+            family.age
+        ));
+    }
     if let Some(field) = field {
         beside(document, field, &family)?;
     }
@@ -202,13 +223,19 @@ fn answer_younger(tree: &mut Value) {
             .unwrap_or(0.0004);
         answer(tree, "/bloom/pedicelWidth", width);
     }
-    if tree.pointer("/bloom/displayPhase").is_none() {
-        rest_in_summer(tree);
+    let undated = tree.pointer("/bloom/displayPhase").is_none();
+    if undated {
+        answer(tree, "/bloom/displayPhase", 0.5);
     }
     for &(path, value) in YOUNGER {
         if tree.pointer(path).is_none() {
             answer(tree, path, value);
         }
+    }
+    // The dates are written over, so what the tree states is judged first; a
+    // value that is wrong stays, and `open` refuses it by name.
+    if undated && parse(tree).is_ok_and(|family| family.validate().is_ok()) {
+        rest_in_summer(tree);
     }
 }
 
@@ -217,17 +244,19 @@ fn answer_younger(tree: &mut Value) {
 /// flower now share one calendar, so the flowers open on the date that puts
 /// them at that same point when the leaves are full.
 fn rest_in_summer(tree: &mut Value) {
-    let Some(lasts) = number(tree, "/bloom/lasts") else {
+    let (Some(lasts), Some(_), Some(advance)) = (
+        number(tree, "/bloom/lasts"),
+        number(tree, "/bloom/opens"),
+        number(tree, "/bloom/seasonAdvance"),
+    ) else {
         return;
     };
-    let advance = number(tree, "/bloom/seasonAdvance").unwrap_or(0.0);
     let opening = |shown: f64| (((0.5 - 0.5 * shown - advance) % 1.0) + 1.0) % 1.0;
     let glow = number(tree, "/supernatural/bloom/lasts");
     if glow.is_some() || number(tree, "/supernatural/bloom/opens").is_some() {
         let opens = opening(glow.unwrap_or(lasts));
         answer(tree, "/supernatural/bloom/opens", opens);
     }
-    answer(tree, "/bloom/displayPhase", 0.5);
     answer(tree, "/bloom/seasonAdvance", 0.0);
     answer(tree, "/bloom/opens", opening(lasts));
 }

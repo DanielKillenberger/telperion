@@ -19,6 +19,7 @@ export interface ValleyGift {
   readonly id: string;
   readonly slotIndex: number;
   readonly familyJson: Family;
+  readonly seed: number;
   readonly age: number;
   readonly carving: Carving;
   readonly faceUrl: string;
@@ -38,7 +39,7 @@ const finite = (...values: unknown[]) => values.every(v => typeof v === "number"
 function valid(raw: unknown): raw is ValleyGift {
   const g = raw as ValleyGift | null;
   const c = g?.carving;
-  return !!g && typeof g.id === "string" && Number.isInteger(g.slotIndex) && finite(g.age) &&
+  return !!g && typeof g.id === "string" && Number.isInteger(g.slotIndex) && finite(g.seed, g.age) &&
     !!g.familyJson && typeof g.familyJson === "object" && typeof g.faceUrl === "string" &&
     g.faceUrl.startsWith("/api/gifts/assets/") && !!c &&
     finite(c.yMin, c.yMax, c.yaw, c.halfAngle, c.relief, c.burn);
@@ -67,7 +68,7 @@ export function placeGifts(gifts: readonly ValleyGift[]): PlacedGift[] {
     const clearing = clearings[gift.slotIndex];
     if (!clearing) continue;
     let family: string;
-    try { family = wire(openTree(gift.familyJson)); } catch (error) {
+    try { family = wire(openTree({ family: gift.familyJson, seed: gift.seed, age: gift.age })); } catch (error) {
       console.warn(`Gift tree ${gift.id} could not be opened`, error);
       continue;
     }

@@ -1,11 +1,15 @@
 import { expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
+import saved from "../tests/fixtures/library-50684d316464c391.json" with { type: "json" };
+import { TreeEngine } from "../src/browser/core.ts";
 import { data, family, image, local } from "../tests/fixtures/library-env.ts";
 import { CATALOGUE } from "../src/browser/presets.generated.ts";
 import { validateFamily } from "../library/schema.ts";
 import { entry, parse, parseValues, reset, seed, synthetic } from "./mcp-seed-library.mjs";
 
 const options = parse([]);
+const engine = await TreeEngine.create(readFileSync("src/browser/telperion.wasm"));
+const open = tree => engine.open(tree);
 // The fixture answers `/api/…` paths; the script asks whole URLs.
 const through = call => (url, init) => call(new URL(url).pathname.slice(5) + new URL(url).search, init);
 const batch = { LOCAL_DEV: "true", TELPERION_LOCAL_BATCH_PUBLISH: "1" };
@@ -62,7 +66,7 @@ it("publishes a paced batch past the rate limit only where the server allows it"
   const { call, sql } = local(batch);
   const waits = [], lines = [];
   const species = synthetic(12).map(tree => ({ tree, image }));
-  const run = { send: through(call), sleep: async ms => { waits.push(ms); }, log: line => lines.push(JSON.parse(line)) };
+  const run = { send: through(call), open, sleep: async ms => { waits.push(ms); }, log: line => lines.push(JSON.parse(line)) };
   expect(await seed(species, { url: "http://localhost:8788", delayMs: 150 }, run)).toEqual({ published: 12, refused: 0 });
   expect(waits).toEqual(Array(11).fill(150));
   expect(lines.map(line => line.n)).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
@@ -70,14 +74,14 @@ it("publishes a paced batch past the rate limit only where the server allows it"
   expect(sql.prepare("SELECT count(*) AS n FROM trees WHERE status='published'").get()).toEqual({ n: 12 });
 
   // Without the flag the same batch meets the public limit, and the run stops there.
-  const open = local();
-  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0 }, { ...run, send: through(open.call) }))
+  const limited = local();
+  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0 }, { ...run, send: through(limited.call) }))
     .rejects.toThrow(/Publishing stopped at .* \(429\): Publish limit reached\. Start the local Library/);
-  expect(open.sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 5 });
+  expect(limited.sql.prepare("SELECT count(*) AS n FROM trees").get()).toEqual({ n: 5 });
   // A wrong token is refused before the first tree, a right one publishes them all.
-  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0, token: "guess" }, { ...run, send: through(open.call) }))
+  await expect(seed(species, { url: "http://localhost:8788", delayMs: 0, token: "guess" }, { ...run, send: through(limited.call) }))
     .rejects.toThrow("(401): Unauthorized");
-  expect(await seed(species, { url: "http://localhost:8788", delayMs: 0, token: "test-admin" }, { ...run, send: through(open.call) }))
+  expect(await seed(species, { url: "http://localhost:8788", delayMs: 0, token: "test-admin" }, { ...run, send: through(limited.call) }))
     .toEqual({ published: 12, refused: 0 });
 });
 
@@ -95,12 +99,20 @@ it("draws a missing portrait once, keeps it, and passes over a tree the Library 
   ];
   draw.mockImplementationOnce(async () => ({ image, buildMs: 42 })).mockRejectedValueOnce(Error("generator refused"));
   const counts = await seed(species, { url: "http://localhost:8788", delayMs: 0 },
-    { send: through(call), draw, log: line => lines.push(JSON.parse(line)) });
+    { send: through(call), open, draw, log: line => lines.push(JSON.parse(line)) });
   expect(counts).toEqual({ published: 1, refused: 3 });
   expect(kept).toEqual([image]);
   expect(good.metrics).toEqual({ buildMs: 42 });
-  expect(lines.map(line => line.refused)).toEqual([undefined, "Unknown or retired parameter /retiredRow",
+  expect(lines.map(line => line.refused)).toEqual([undefined, "Tree core: unknown parameter /retiredRow",
     "No portrait: generator refused", "WebP exceeds 60 KiB"]);
+});
+
+it("publishes a tree of an earlier release as today's", async () => {
+  const { call, sql } = local(batch);
+  const older = saved.rosemary, tree = entry("rosemary.json", JSON.stringify({ family: older }), options);
+  expect(await seed([{ tree, image }], { url: "http://localhost:8788", delayMs: 0 },
+    { send: through(call), open, log: () => {} })).toEqual({ published: 1, refused: 0 });
+  expect(JSON.parse(sql.prepare("SELECT family_json FROM trees").get().family_json)).toEqual(engine.open(older));
 });
 
 it("resets a local Library and reports a refusal in the server's words", async () => {

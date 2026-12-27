@@ -42,5 +42,6 @@ describe("a saved tree through the package", () => {
     expect(() => engine.open({ ...rosemary, age: NaN })).toThrow('"age" is NaN');
     expect(() => engine.open({ ...rosemary, bloom: {} })).toThrow("states no /bloom/");
     expect(() => engine.open({ ...rosemary, notes: "x".repeat(2 ** 20) })).toThrow("exceeds 1 MiB");
+    expect(() => engine.build({ ...presetById("european-beech"), notes: "x".repeat(2 ** 16) } as Family, {})).toThrow("request exceeds 64 KiB");
   });
 });

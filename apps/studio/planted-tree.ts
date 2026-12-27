@@ -45,8 +45,7 @@ export async function plantedTree(id: string, signal: AbortSignal): Promise<Remo
   if (tree.id !== id || !tree.faceUrl.startsWith("/api/gifts/assets/")) throw Error("Invalid gift tree");
   const base = presetToParams(presetById(tree.favoriteTree));
   await loadModule();
-  const family = openTree(tree.familyJson);
-  family.age = tree.age;
+  const family = openTree({ family: tree.familyJson, seed: tree.seed, age: tree.age });
   const map = await decodeMap(tree.faceUrl);
   signal.throwIfAborted();
   const name = tree.recipientName ? `${tree.recipientName}’s tree` : "Gift tree";
