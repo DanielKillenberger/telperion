@@ -19,9 +19,11 @@ impl SurfaceMesh {
     /// girths, so the wood must be built with `Request::bark_ages`.
     pub fn keep_limbs(&mut self, under: f64) -> Result<()> {
         // The girth as `limbsOf` of `telperion/forest` reads it, over the
-        // range that crosses in sixteen bits, so both keep the same triangles.
+        // range that crosses in sixteen bits and starts over past 1,024 m, so
+        // both keep the same triangles.
         let top = f64::from(u16::MAX);
-        let range = (self.along / 1024.0 * top).round() / top * 1024.0;
+        let crossed = (self.along / 1024.0 * top).round() as u64 as u16;
+        let range = f64::from(crossed) / top * 1024.0;
         let least = top * (under / range).sqrt();
         let mut runs = reserved(self.run_table.len())?;
         let mut chunks = Vec::new();
@@ -72,5 +74,52 @@ impl SurfaceMesh {
         }
         (self.runs, self.run_table, self.chunks) = (runs.len(), runs, chunks);
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two triangles on wood of `girths`, over a path of `along` metres.
+    fn wood(along: f64, girths: [u16; 6]) -> SurfaceMesh {
+        SurfaceMesh {
+            chunks: vec![SurfaceChunk {
+                positions: (0..18u8).map(f32::from).collect(),
+                normals: vec![0; 12],
+                coords: vec![0; 12],
+                sky_visibility: vec![0; 6],
+                ages: vec![0; 12],
+                girths: girths.to_vec(),
+                indices: vec![0, 1, 2, 5, 4, 3],
+            }],
+            along,
+            runs: 1,
+            run_table: vec![WoodRun {
+                chunk: 0,
+                run: 7,
+                span: SurfaceRun {
+                    first_index: 0,
+                    index_count: 6,
+                    largest_radius: 1.0,
+                },
+            }],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn limbs_are_judged_over_the_range_the_page_gets() {
+        // 1,100 m cross as 76 m: a centimetre is code 752 there, not 198.
+        for (along, thin, thick) in [(1100.0, 751, 752), (76.0, 751, 752), (1000.0, 207, 208)] {
+            let mut mesh = wood(along, [thin, thick, thick, thick, thick, thick]);
+            mesh.keep_limbs(0.01).unwrap();
+            let [left] = &mesh.chunks[..] else {
+                panic!("{along} m keep {} chunks", mesh.chunks.len());
+            };
+            assert_eq!(left.indices, [0, 1, 2], "{along} m");
+            assert_eq!(left.positions, [15., 16., 17., 12., 13., 14., 9., 10., 11.]);
+            assert_eq!((mesh.runs, mesh.run_table[0].span.index_count), (1, 3));
+        }
     }
 }

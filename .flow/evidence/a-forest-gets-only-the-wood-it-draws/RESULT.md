@@ -20,3 +20,5 @@
 **In the repository.** `packages/three/forest.test.ts` compares the limbs with those the forest cuts from the whole wood, for a spruce, an oak and a cherry of 15 years with motion: the same triangles, bounds, leaves, organs and steps. A second test holds the refusal without `steps`.
 
 **Not compared:** a forest on a hardware card, and WebGPU. The arrays the forest draws from are equal, so nothing there can differ by this change.
+
+**Found on the way, not changed.** The bark's range crosses to the page in sixteen bits over 1,024 m (`src/browser/core.ts`, `chunks`) and starts over past that, so wood whose path is longer gets a wrong bark scale and loses limbs in a forest. That was so before; the limbs are judged by the same wrapped range, held by `limbs_are_judged_over_the_range_the_page_gets`. No shipped tree comes near it.
