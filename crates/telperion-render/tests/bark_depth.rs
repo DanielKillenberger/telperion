@@ -67,7 +67,7 @@ fn the_depth_row_moves_no_wood_and_changes_the_picture() {
         "the row must arrive off, so an older document renders as it did"
     );
     // Depth is a shading term and moves no vertex: the core builds one wood,
-    // and the row cannot reach it. The fn-24 identity pins hash this mesh.
+    // and the row cannot reach it.
     let row = family.material;
     let lit = {
         let mut without = family.clone();

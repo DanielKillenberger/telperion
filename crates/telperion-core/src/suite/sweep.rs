@@ -267,7 +267,7 @@ fn walk(a: &str, b: &str, step: usize) -> Family {
     blend::families(&family(a), &family(b), at(step)).unwrap_or_else(|e| panic!("{a}->{b}: {e}"))
 }
 
-/// FNV-1a over the bytes, the pattern the identity pins already hash with.
+/// FNV-1a over the bytes.
 fn fnv(bytes: impl IntoIterator<Item = u8>) -> u64 {
     let mut hash = 14695981039346656037_u64;
     for byte in bytes {

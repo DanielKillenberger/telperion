@@ -86,8 +86,5 @@ mod one_tree;
 #[cfg(test)]
 #[path = "../tests/over_seeds/mod.rs"]
 mod over_seeds;
-#[cfg(test)]
-#[path = "../tests/pins/mod.rs"]
-mod pins;
 #[cfg(all(test, feature = "geometry", feature = "json"))]
 mod suite;

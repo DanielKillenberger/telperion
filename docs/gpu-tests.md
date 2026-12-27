@@ -83,7 +83,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
   WebGPU flag: `npm run test:bindings` (`scripts/test-bindings.mjs`)
   builds the core, serves the source on a free port and runs it alone.
   CI's `bindings` job runs it unless `scripts/ci-key.mjs` finds its inputs
-  proven by a green run. That job and `three-newest` keep only the paths their
+  proven by a green run. That job keeps only the paths its
   key covers, with an empty crate for each one they do not build, so a test
   that reads a new file fails there until the file is listed. A check that needs an adapter does not belong in it.
 - **The moving Three.js tree needs WebGL 2 and no adapter.**
@@ -91,23 +91,24 @@ GPU process can take WebGPU away until a reboot (fn-235).
   and runs the bend's GLSL through transform feedback against `deformPoint`:
   `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
   its software renderer (SwiftShader), beside the binding suite in CI's
-  `bindings` job. CI splits the command into four parts that run side by side
-  (`--part=1/4`): each of the three trees that take long, and all the rest.
+  `bindings` job.
   With no WebGL 2 context the run is `inconclusive` and fails.
   `three-light.mjs` measures the light in the crown, and
   `three-versions.mjs` draws an oak and a cherry with both renderers.
 - **A tree's steps of detail need the same.**
-  `tests/browser/three-steps.mjs`, run by the same command, draws young trees
-  leaf by leaf and at each step of `buildThreeSteps`, and holds the pictures'
-  height, outline, cover and brightness together, the steps for a tree a few
-  pixels tall from overhead too. The light is held to the
-  tree drawn many times as sharp: a needle narrower than a pixel is lit
-  wrongly by any card. The steps that may miss a bar are listed there by name,
-  each with its own bound. The steps of a hundred triangles or a few are held
-  by the mean of three trees of fixed seeds, of ten on a graphics card. Grown
-  trees need that card, and are held with each renderer, `webgl` and `webgpu`,
-  all six in a run or the species named: `STEPS_TREES="webgl silver-birch" npm
-  run test:three -- three-steps`.
+  `tests/browser/three-steps.mjs`, run by the same command, draws a spruce of
+  nine years in its step of 0.28 m against the sun, and a birch of eight in
+  every near step of `buildThreeSteps`, beside the tree leaf by leaf. It holds
+  the pictures' height, outline, cover and brightness together. The light is
+  held to the tree drawn many times as sharp: a needle narrower than a pixel is
+  lit wrongly by any card. The steps that may miss a bar are listed there by
+  name, each with its own bound.
+  Before a release the same file draws a bare oak, `STEPS_TREES=winter`, and on
+  a graphics card the six grown trees, with each renderer, `webgl` and
+  `webgpu`, all six in a run or the species named:
+  `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. Those
+  runs hold the steps for a tree a few pixels tall too, from overhead as well,
+  by the mean of trees of fixed seeds: ten on the card, three in software.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
   models as the README of `telperion/three` instances them, at 1920×1080, from
@@ -118,8 +119,8 @@ GPU process can take WebGPU away until a reboot (fn-235).
   no timer: `npm run build`, then `npm run bench:game` with nothing else on the
   card. `-- --counts` leaves the times out.
 - **It runs on two versions of three.** The installed three is the lowest the
-  peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
-  job, fetches the one npm's `latest` tag names at that moment, runs the same
+  peer range allows. `npm run test:three -- --newest`, run before
+  a release and in no CI job, fetches the one npm's `latest` tag names at that moment, runs the same
   checks and holds its pictures against the lowest one's. It is red when the
   newest three draws the tree wrong, or right but outside the peer range; the
   message names the version, when it was published and that the change under

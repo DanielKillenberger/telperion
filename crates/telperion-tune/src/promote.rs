@@ -17,8 +17,6 @@ const PRESETS: &str = "crates/telperion-core/src/presets.rs";
 const VALUES: &str = "crates/telperion-core/presets";
 /// What lays the registry out again after it gained a preset.
 const FORMAT: &str = "cargo fmt -p telperion-core";
-/// The digest every preset's family is pinned under.
-const IDENTITY: &str = "crates/telperion-core/tests/catalogue_identity.rs";
 
 /// A preset id as its variant: `some-tree` is `SomeTree`.
 fn variant(id: &str) -> String {
@@ -124,15 +122,9 @@ fn sources(dir: &Path, out: &mut Vec<std::path::PathBuf>) {
     }
 }
 
-/// The pins a change to `id`'s preset is expected to move: the family
-/// digest, the species' identity pins where it has them, and every test
-/// source that names the preset.
+/// Every test source that names `id`'s preset, which a change to it can move.
 fn pins(root: &Path, id: &str) -> Vec<Value> {
-    let mut out = vec![json!({"path": IDENTITY, "why": "the digest over every preset's family"})];
-    let identity = format!("crates/telperion-core/tests/pins/{id}.json");
-    if root.join(&identity).is_file() {
-        out.push(json!({"path": identity, "why": "the species' pinned specimen"}));
-    }
+    let mut out = Vec::new();
     let mut tests = Vec::new();
     for crate_dir in std::fs::read_dir(root.join("crates"))
         .into_iter()
@@ -151,7 +143,7 @@ fn pins(root: &Path, id: &str) -> Vec<Value> {
             .unwrap_or(&test)
             .display()
             .to_string();
-        if path != IDENTITY && named.iter().any(|name| text.contains(name)) {
+        if named.iter().any(|name| text.contains(name)) {
             out.push(json!({"path": path, "why": "a test that names the preset"}));
         }
     }

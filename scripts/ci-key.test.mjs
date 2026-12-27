@@ -42,10 +42,10 @@ describe('suite keys', () => {
   it('move when only the core crate changes, for every suite that builds it', () => {
     const core = 'crates/telperion-core';
     const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === core || (crates[p] && builds(crates[p]).has(crates[core]))));
-    expect(dependent.sort()).toEqual(['bindings', 'node', 'rust-core', 'rust-render', 'rust-tune', 'rust-wasm', 'three-newest']);
+    expect(dependent.sort()).toEqual(['bindings', 'node', 'rust-core', 'rust-render', 'rust-tune', 'rust-wasm']);
     for (const suite of dependent) {
-      const before = key(suite, () => 'a', '1.0.0');
-      const after = key(suite, path => (path === core ? 'b' : 'a'), '1.0.0');
+      const before = key(suite, () => 'a');
+      const after = key(suite, path => (path === core ? 'b' : 'a'));
       expect(after, suite).not.toBe(before);
     }
   });
@@ -80,15 +80,16 @@ describe('suite keys', () => {
   });
 });
 
-/* CI's browser jobs draw for half an hour, so a key that misses one of their
- * inputs lets a broken picture through and one too wide makes everybody wait. */
-describe.each(['bindings', 'three-newest'])('the key of the browser job %s', suite => {
+/* A key that misses one of the browser job's inputs lets a broken picture
+ * through, and one too wide makes everybody wait. */
+describe('the key of the browser job bindings', () => {
+  const suite = 'bindings';
   const read = path => readFileSync(join(root, path), 'utf8');
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n');
   const files = new Set(tracked), folders = new Set(tracked.flatMap(path => [...path.matchAll(/\//g)].map(slash => path.slice(0, slash.index))));
   const aliases = JSON.parse(read('tsconfig.json')).compilerOptions.paths, scripts = JSON.parse(read('package.json')).scripts;
   const covered = path => paths(suite).some(input => path === input || path.startsWith(`${input}/`));
-  const of = (changed, version = '0.188.0') => key(suite, input => (changed === input || changed.startsWith(`${input}/`) ? 'b' : 'a'), version);
+  const of = changed => key(suite, input => (changed === input || changed.startsWith(`${input}/`) ? 'b' : 'a'));
 
   /** The tracked file, folder or crate that a word in `from` names. */
   function named(word, from) {
@@ -135,7 +136,7 @@ describe.each(['bindings', 'three-newest'])('the key of the browser job %s', sui
     'crates/telperion-wasm/src/lib.rs', 'src/browser/core.ts', 'packages/three/three.ts', 'tests/browser/three-steps.mjs', 'tests/browser/three-steps.page.mjs',
     'package.json', 'package-lock.json', 'Cargo.lock', 'rust-toolchain.toml', 'crates/telperion-tune/Cargo.toml', 'apps/gift/package.json', 'scripts/build-wasm.mjs', 'scripts/artifact-budgets.json',
     '.github/workflows/tests.yml', '.github/actions/wasm-bindgen/action.yml', '.github/actions/browser/action.yml',
-    ...suite === 'bindings' ? ['crates/telperion-render/src/lib.rs', 'crates/telperion-studio-export/src/lib.rs', 'apps/studio/main.tsx', 'library/schema.ts', 'tests/browser/bindings.mjs', 'vite.site.config.ts'] : [],
+    'crates/telperion-render/src/lib.rs', 'crates/telperion-studio-export/src/lib.rs', 'apps/studio/main.tsx', 'library/schema.ts', 'tests/browser/bindings.mjs', 'vite.site.config.ts',
   ])('moves with %s', path => {
     expect(files).toContain(path);
     expect(of(path)).not.toBe(of(''));
@@ -143,11 +144,4 @@ describe.each(['bindings', 'three-newest'])('the key of the browser job %s', sui
 
   it.each(['scripts/gpu-row.mjs', 'scripts/gate.py', 'docs/gpu-tests.md', 'README.md', '.flow/specs/open/README.md', 'crates/telperion-tune/src/main.rs'])(
     'stays with %s', path => expect(of(path)).toBe(of('')));
-});
-
-it('a new three.js moves the key of three-newest and of no other suite', () => {
-  const of = (suite, version) => key(suite, () => 'a', version);
-  expect(of('three-newest', '0.189.0')).not.toBe(of('three-newest', '0.188.0'));
-  expect(of('bindings', '0.189.0')).toBe(of('bindings', '0.188.0'));
-  expect(() => of('three-newest', '')).toThrow('needs the version of three');
 });

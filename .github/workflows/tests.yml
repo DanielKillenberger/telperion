@@ -59,10 +59,13 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
+# A job over 15 minutes is stopped and fails, and GitHub names the limit: a check
+# that grew that slow is made faster or deleted, never waited for.
 jobs:
   # Formatting is checked on every run; no receipt skips it.
   fmt:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Install the pinned Rust toolchain
@@ -76,6 +79,7 @@ jobs:
   # request reads master's receipts and master writes its own.
   receipts:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # A lookup that misses leaves cache-hit empty, and an empty field collapses
     # where a consumer splits on whitespace, so each hit is published as the
     # literal true or false.
@@ -168,6 +172,7 @@ jobs:
     needs: receipts
     if: needs.receipts.outputs.rust-core != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -187,6 +192,7 @@ jobs:
     needs: receipts
     if: needs.receipts.outputs.rust-core != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Install the pinned Rust toolchain
@@ -203,6 +209,7 @@ jobs:
     needs: receipts
     if: needs.receipts.outputs.rust-render != 'true' || needs.receipts.outputs.rust-tune != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
@@ -216,6 +223,7 @@ jobs:
     needs: receipts
     if: needs.receipts.outputs.rust-wasm != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/nextest
@@ -225,6 +233,7 @@ jobs:
   ffi:
     name: native FFI & C++ harness
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Install the pinned Rust toolchain
@@ -255,6 +264,7 @@ jobs:
     needs: [receipts, core, core-plan, render, wasm]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Write the receipts of the crates whose jobs were green
         env:
@@ -299,6 +309,7 @@ jobs:
     needs: receipts
     if: needs.receipts.outputs.node != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
 
@@ -331,22 +342,22 @@ jobs:
             npm test
             npm run typecheck
 
-  # The binding in a headless Chromium with no WebGPU, and the Three.js tree
-  # there with WebGL 2 on its software renderer. The installed three is the
-  # lowest the package's peer range allows. The site is built for the last
-  # command, which checks the Studio's GLB export and colliders on it.
-  # tests/browser/field.mjs needs WebGPU and runs in no job (docs/gpu-tests.md).
-  # The trees that take long are drawn one to a part (scripts/test-three.mjs),
-  # and the first part does all the rest.
+  # The Three.js tree in a headless Chromium with no WebGPU, on WebGL 2 and its
+  # software renderer; beside it the binding, and the built site's GLB export,
+  # colliders and address. The installed three is the lowest the package's peer
+  # range allows; the newest, and grown trees, are drawn before a release
+  # (AGENTS.md). tests/browser/field.mjs needs WebGPU and runs in no job
+  # (docs/gpu-tests.md).
   bindings:
-    name: bindings ${{ matrix.part }}/4
+    name: bindings ${{ matrix.what }}
     needs: receipts
     if: needs.receipts.outputs.bindings != 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        what: [three, site]
     steps:
       - uses: actions/checkout@v7
 
@@ -354,96 +365,36 @@ jobs:
         with:
           suite: bindings
 
-      - run: npm run test:three -- --part=${{ matrix.part }}/${{ strategy.job-total }}
+      - if: matrix.what == 'three'
+        run: npm run test:three
 
-      - if: matrix.part == 1
+      - if: matrix.what == 'site'
         run: |
           npm run test:bindings
           npm run site:build
           npm run studio:export:verify
 
-  # The newest three.js, npm's `latest` tag at the moment of the run, is an
-  # input of three-newest that no commit holds. It is read in a job of its own,
-  # so that npm out of reach stops that suite and no other.
-  three-receipt:
-    runs-on: ubuntu-latest
-    outputs:
-      hit: ${{ steps.receipt.outputs.cache-hit == 'true' }}
-      key: ${{ steps.key.outputs.key }}
-      three: ${{ steps.key.outputs.three }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - id: key
-        name: Compute the receipt key with npm's newest three
-        run: |
-          three=$(npm view three dist-tags.latest)
-          key=$(node scripts/ci-key.mjs three-newest "$three")
-          printf '%s\n' "three=$three" "key=$key" >> "$GITHUB_OUTPUT"
-
-      - id: receipt
-        uses: actions/cache/restore@v6
-        with:
-          path: ${{ runner.temp }}/receipts/three-newest
-          key: ${{ steps.key.outputs.key }}
-          lookup-only: true
-
-      - name: Report the receipt
-        env:
-          SAID: >-
-            - three-newest on three ${{ steps.key.outputs.three }}: receipt ${{ steps.key.outputs.key }}
-            ${{ steps.receipt.outputs.cache-hit == 'true' && 'found, the suite is skipped.' || 'missing, the suite runs.' }}
-        run: echo "$SAID" | tee -a "$GITHUB_STEP_SUMMARY"
-
-  # The same tree on the newest three. A job of its own, so that a new release
-  # of three.js shows as red here and nowhere else, and its message says that
-  # the change is not at fault. three's install scripts do not run, and the
-  # job holds no secret.
-  three-newest:
-    name: three-newest ${{ matrix.part }}/4
-    needs: three-receipt
-    if: needs.three-receipt.outputs.hit != 'true'
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: ./.github/actions/browser
-        with:
-          suite: three-newest
-
-      - run: npm run test:three -- --newest=${{ needs.three-receipt.outputs.three }} --part=${{ matrix.part }}/${{ strategy.job-total }}
-
-  # A browser suite's receipt is written once all of its parts are green.
+  # The browser suite's receipt is written once both of its parts are green.
   browser-receipts:
-    needs: [receipts, three-receipt, bindings, three-newest]
-    if: ${{ !cancelled() }}
+    needs: [receipts, bindings]
+    if: ${{ !cancelled() && needs.bindings.result == 'success' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - if: needs.bindings.result == 'success'
-        uses: ./.github/actions/suite
+      - uses: ./.github/actions/suite
         with:
           suite: bindings
           key: ${{ needs.receipts.outputs.bindings-key }}
           hit: ${{ needs.receipts.outputs.bindings }}
-          run: echo "bindings is green in all of its parts."
-      - if: needs.three-newest.result == 'success'
-        uses: ./.github/actions/suite
-        with:
-          suite: three-newest
-          key: ${{ needs.three-receipt.outputs.key }}
-          hit: ${{ needs.three-receipt.outputs.hit }}
-          run: echo "three-newest is green in all of its parts."
+          run: echo "bindings is green in both of its parts."
 
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked
   # from the tarball, and the tarball is uploaded beside its sha256.
   package:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     # The size check reads the base's package artifact and the PR's Decisions.
     permissions:
       contents: read

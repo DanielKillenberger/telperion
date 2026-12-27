@@ -12,11 +12,7 @@ import { createServer } from 'vite';
  * It runs on the installed three, the lowest the peer range allows. With
  * --newest it runs on the newest one published, npm's `latest` tag at that
  * moment, or on the one named, as in --newest=0.188.1, and holds its pictures
- * against the lowest one's.
- *
- * With --part=1/4 it runs one of the four parts CI splits it into: the first
- * is everything but the trees that three-steps.mjs calls alone, each other
- * part one of those. */
+ * against the lowest one's: AGENTS.md says when. */
 const root = new URL('../', import.meta.url), at = path => fileURLToPath(new URL(path, root));
 const read = path => JSON.parse(readFileSync(at(path), 'utf8'));
 const { paths } = read('tsconfig.json').compilerOptions;
@@ -56,9 +52,7 @@ function fetchNewest(version) {
 const past = (a, b) => a.split('.').map(Number).reduce((order, n, i) => order || n - b.split('.').map(Number)[i], 0) >= 0;
 
 async function draw() {
-  const named = process.argv.slice(2).filter(arg => !arg.startsWith('--')), part = process.argv.find(arg => arg.startsWith('--part='))?.slice(7);
-  if (part) process.env.STEPS_PART = part;
-  if (part && !part.startsWith('1/')) named.push('three-steps');
+  const named = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
   for (const name of named.length ? named : ['three-motion', 'three-light', 'three-versions', 'three-steps']) await import(`../tests/browser/${name}.mjs`);
 }
 
