@@ -31,8 +31,8 @@ const site = `http://127.0.0.1:${server.httpServer.address().port}`;
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 
 /** The Studio at `path` with an agent paired. */
-async function studio(path) {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+async function studio(path, phone = false) {
+  const page = await browser.newPage({ hasTouch: phone, viewport: phone ? { width: 390, height: 664 } : { width: 1280, height: 900 } });
   page.setDefaultTimeout(30_000);
   const errors = [], waiting = new Map();
   page.on('pageerror', error => errors.push(String(error)));
@@ -103,6 +103,17 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Phone relinquishes the stage while cached and restores the same tree'() {
+    const { page, stands, close } = await studio('/?tree=alder', true);
+    await stands('Alder of ada');
+    const transition = type => page.evaluate(type =>
+      dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
+    await transition('pagehide');
+    assert.equal(await page.locator('.gd-canvas[data-built=true]').count(), 0);
+    await transition('pageshow');
+    await stands('Alder of ada');
+    await close();
+  },
   async 'Back across Explore cannot undo a wall deleted on another tree'() {
     const at = await studio('/tree/european-beech/scene'), { page } = at;
     await at.stands('European beech');

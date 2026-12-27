@@ -7,6 +7,15 @@ type Sample = TreePreset | string;
 const cache = new Map<string, Preview | Promise<Preview>>();
 let worker: Worker | undefined;
 let tail = Promise.resolve();
+let retry: (() => void) | undefined;
+
+// The page is being frozen. Resume the unfinished portrait on a fresh worker.
+export function pausePortraits() {
+  if (!worker || !retry) return;
+  worker.terminate();
+  worker = undefined;
+  window.addEventListener("pageshow", retry, { once: true });
+}
 
 function request(key: string, input: Sample) {
   const cached = cache.get(key);
@@ -15,16 +24,21 @@ function request(key: string, input: Sample) {
   // One in flight, including during React's development double mount.
   // Release the Wasm heap when the queue drains.
   const job = tail.then(() => new Promise<Preview>(resolve => {
-    worker ??= new Worker(new URL("./portrait-worker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }: MessageEvent<Preview>) => resolve(data);
-    worker.onerror = event => {
-      worker?.terminate();
-      worker = undefined;
-      resolve({ error: event.message || "Preview unavailable" });
+    const start = () => {
+      worker ??= new Worker(new URL("./portrait-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }: MessageEvent<Preview>) => resolve(data);
+      worker.onerror = event => {
+        worker?.terminate();
+        worker = undefined;
+        resolve({ error: event.message || "Preview unavailable" });
+      };
+      worker.postMessage(input);
     };
-    worker.postMessage(input);
+    retry = start;
+    start();
   })).catch(error => ({ error: String(error) }));
   const done = job.then(result => {
+    retry = undefined;
     cache.set(key, result);
     if (tail === done) {
       worker?.terminate();

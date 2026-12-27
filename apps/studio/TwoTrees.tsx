@@ -57,6 +57,7 @@ export function useTwoTrees(
   ready: boolean,
   fail: (message: string) => void,
   initialPair?: Ids | null,
+  pageActive = true,
 ): TwoTrees {
   const [pair, setPair] = useState<Pair | null>(() =>
     initialPair ? { shown: null, asked: initialPair, leaving: false } : null,
@@ -69,8 +70,12 @@ export function useTwoTrees(
   useEffect(() => {
     if (ready) return;
     scene.current = null;
-    setPair(now => (now !== null && now.shown === null && !now.leaving ? now : null));
-  }, [ready]);
+    setPair(now => {
+      if (!now || now.leaving) return null;
+      if (!pageActive) return { ...now, shown: null };
+      return now.shown === null ? now : null;
+    });
+  }, [ready, pageActive]);
 
   useEffect(() => {
     const live = stage.current;
