@@ -451,10 +451,10 @@ fn a_japanese_maple_stays_as_full_while_its_leaves_change_shape() {
         };
         let mut forest = subject.stood(0.0, TierPolicy::default(), scene);
         for ((distance, coarser), full) in ways.into_iter().zip(&mut full) {
-            let [bare, whole] = subject.bounds(scene, distance);
+            let (bare, whole) = subject.bounds(scene, distance);
             forest.coarser = coarser;
             let seen = drawn(&mut forest, subject.tall(), distance);
-            *full += hidden(&bare, &whole, &seen)[0] / f64::from(TREES);
+            *full += Shown::of(&bare, &seen).beside(&whole).hides / f64::from(TREES);
         }
     }
     assert!(
