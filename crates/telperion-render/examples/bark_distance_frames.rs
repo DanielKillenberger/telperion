@@ -298,7 +298,7 @@ fn main() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let mut family = Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = 7;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     renderer.submit(&tree).unwrap();
     renderer.set_material(family.material);
     // The stills in the test's own order, first after the submit: the

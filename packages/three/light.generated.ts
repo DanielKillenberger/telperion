@@ -1,7 +1,7 @@
 /* Written by `cargo run -p telperion-materials --features three --example emit_three` from
  * the reference renderer's own maths (`crates/telperion-materials/src/shaders/three.wgsl`):
  * change that, never this. */
-export const LIGHT_GLSL = `struct Tae{float aa;float ab;float ac;float ad;};struct Tai{vec3 af;vec3 ag;float ah;};const float t_aj=1040.0;const float t_ak=-1048.0;const float t_al=.8;const vec3 t_am=vec3(.86,1.0,.46);vec3 t_at(vec3 an,float ao){vec3 ar=vec3(.5773503);float as=ao*6.2831855;return((an*cos(as))+(cross(ar,an)*sin(as)))+((ar*dot(ar,an))*(1.0-cos(as)));}
+export const LIGHT_GLSL: string = `struct Tae{float aa;float ab;float ac;float ad;};struct Tai{vec3 af;vec3 ag;float ah;};const float t_aj=1040.0;const float t_ak=-1048.0;const float t_al=.8;const vec3 t_am=vec3(.86,1.0,.46);vec3 t_at(vec3 an,float ao){vec3 ar=vec3(.5773503);float as=ao*6.2831855;return((an*cos(as))+(cross(ar,an)*sin(as)))+((ar*dot(ar,an))*(1.0-cos(as)));}
 float t_ay(float au,float av){if(av<=.0){return max(au,.0);}
 return max(au+av,.0)/(1.0+av);}
 vec2 t_bb(vec4 az){return(az.xy-vec2(.5019608))/vec2(.49);}
@@ -63,7 +63,7 @@ vec3 tree_ambient(float vy,float vz,float wa,vec3 wb,vec3 wc,vec3 wd,vec4 we,flo
 Tae _e23=tree_shade(vz,we);vec3 xb=wi*_e23.ad;vec3 _e31=t_ml(wd,we.w,(vy<.75)?wd:t_am);Tai _e34=t_my(wj,xb,_e31,_e23.ab,_e23.ac);vec3 _e37=t_np(_e23,_e34,wh,xb,wa,we.w,.0);vec3 _e38=t_nz(_e23,xb,_e31,wc);vec3 xe=_e37+_e38;vec3 xf=mix(_e34.af,_e34.ag,.5+(.5*wa));vec3 _e53=t_ot(wj,xb,1.0,wk,_e31,_e23.ac,wb,wg);return((wb*xe)+((wc*xf)*wf))+_e53;}
 float tree_reflected(float xh,float xi,vec4 xj,float xk){if(xh<.25){float _e9=t_pb(1.0-xi,xj.x);return 1.0-_e9;}
 Tae _e12=tree_shade(xi,xj);float _e13=t_ow(_e12);return(_e13*xk)/.04;}`;
-export const LIGHT_WGSL = `struct Tae{aa:f32,
+export const LIGHT_WGSL: string = `struct Tae{aa:f32,
 ab:f32,
 ac:f32,
 ad:f32,

@@ -340,7 +340,7 @@ fn the_wall_clock_is_the_one_number_the_gpu_verdict_does_not_govern() {
 #[test]
 fn a_session_on_a_device_never_reports_a_percentile_it_did_not_earn() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
 
@@ -386,7 +386,7 @@ fn a_session_on_a_device_never_reports_a_percentile_it_did_not_earn() {
 #[test]
 fn a_device_session_times_the_selection_pass_and_counts_what_it_chose() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
     let crown = tree.foliage_instances();

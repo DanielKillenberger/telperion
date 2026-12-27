@@ -35,6 +35,8 @@ struct Pose {
     finest: &'static [Cost],
 }
 
+/// The leaves are drawn twice on purpose: once for their depth alone, then once
+/// more to be shaded only where they are seen.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
@@ -43,11 +45,13 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 155, 87),
             ("depth", 66, 39),
+            ("leaf depth", 44, 23),
             ("lit", 110, 62),
         ],
         finest: &[
             ("wide shadow", 155, 87),
             ("depth", 66, 39),
+            ("leaf depth", 105, 55),
             ("lit", 171, 94),
         ],
     },
@@ -58,11 +62,13 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 585, 340),
             ("depth", 356, 228),
+            ("leaf depth", 1_415, 1_145),
             ("lit", 1_775, 1_377),
         ],
         finest: &[
             ("wide shadow", 585, 340),
             ("depth", 356, 228),
+            ("leaf depth", 1_990, 1_740),
             ("lit", 6_800, 5_080),
         ],
     },

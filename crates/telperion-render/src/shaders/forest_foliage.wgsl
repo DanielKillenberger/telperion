@@ -26,9 +26,8 @@ struct Varying {
     @location(4) @interpolate(flat) unit: vec4<u32>,
 };
 
-fn forest_rotate_y(v: vec3<f32>, s: f32, c: f32) -> vec3<f32> {
-    return vec3<f32>(v.x * c + v.z * s, v.y, -v.x * s + v.z * c);
-}
+/// The leaves' records, in the order of `packed`, as far as they are worked out.
+@group(3) @binding(6) var<storage, read> records: array<LeafRecord>;
 
 fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     return aerial_haze(world, radiance);
@@ -55,23 +54,26 @@ fn vertex(
     @location(4) pivot: vec4f,
     @location(5) face: vec3f,
 ) -> Varying {
-    let item = packed[draw_slot.x + instance];
-    let detail = (item.tree_id & 0x80000000u) != 0u;
-    let tree_id = item.tree_id & 0x7fffffffu;
-    let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let mat_id = u32(tree.sin_cos_mat_h.z + 0.5);
+    let index = draw_slot.start + instance;
+    let ready = index < draw_slot.ready;
+    var leaf: LeafRecord;
+    if (ready) {
+        leaf = records[index];
+    } else {
+        leaf = leaf_record(packed[index]);
+    }
 
     // 1. Continuous ElementBucket vertex geomorphing (`lod_morph in [0, 1]`):
     //    - Nested levels (`mt.pos.w == 0`): linear collapse onto coarse section vertices.
-    //    - Disjoint levels (`draw_slot.w != 0`, e.g. coarse envelope vs needle spray):
+    //    - Disjoint levels (`draw_slot.apart != 0`, e.g. coarse envelope vs needle spray):
     //      one shrinks as the other grows (`handed_over`), with
     //      exact discrete triangle sets at both `lod_morph = 0` and `lod_morph = 1`.
-    let lod_morph = f32((item.limb_morph >> 16u) & 0xFFFFu) * (1.0 / 65535.0);
+    let lod_morph = record_morph(leaf.bits);
     var mesh_pos = position;
     var mesh_nrm = normal;
     var mesh_uv = template_uv;
-    if (draw_slot.y > 0u && (lod_morph > 0.0 || draw_slot.w != 0u)) {
-        let m_idx = min(draw_slot.y * draw_slot.z + vertex_idx, arrayLength(&morph_targets) - 1u);
+    if (draw_slot.level > 0u && (lod_morph > 0.0 || draw_slot.apart != 0u)) {
+        let m_idx = min(draw_slot.level * draw_slot.vertices + vertex_idx, arrayLength(&morph_targets) - 1u);
         let mt = morph_targets[m_idx];
         if (mt.pos.w > 0.5) {
             let s = handed_over(lod_morph).y;
@@ -88,21 +90,17 @@ fn vertex(
         }
     }
 
-    // 2. The leaf or cluster, part-way from its parent while a group splits.
-    let leaf = forest_leaf(item, tree, tree_id);
-
-    let sin_y = tree.sin_cos_mat_h.x;
-    let cos_y = tree.sin_cos_mat_h.y;
-    let mat = forest_material(mat_id);
-
-    let tint = forest_leaf_tint(leaf, mat);
+    // 2. The leaf's own shape.
+    let mat = forest_material(leaf.material);
+    let tint = unpack2x16snorm(leaf.tint_warmth).x;
     let fold = max(-tint, 0.0) + smoothstep(0.62, 1.0, tint);
     let coord = sheet_coord(mesh_uv, sheet, mat.bark_height.z);
-    let seed_shape = forest_seed(leaf, sheet, pivot, 0u);
+    let split = record_split(leaf.bits, index);
+    let seed_shape = forest_seed(leaf, split, sheet, pivot, 0u);
     var expanded = mesh_pos;
     var curl_pos = mesh_pos;
     var curl_nrm = mesh_nrm;
-    let chir = forest_chirality(leaf, tree_id, mat);
+    let chir = record_chirality(leaf.bits);
     let lod_keep = 1.0 - lod_morph;
     if (!is_clay() && coord.x > 0.0 && lod_keep > 0.001) {
         let delta = leaf_offset(sheet, curl_nrm, coord.x, seed_shape, mat.bark_height.z) * lod_keep;
@@ -112,17 +110,16 @@ fn vertex(
             vec2f(leaf_half_width(sheet, coord.y), 0.0));
         curl_pos += sheet_face(face, curl_nrm) * (curl.x * lod_keep);
         if (sheet.w < 1024.0) {
-            let spray_up = vec3f(leaf.rot[0].y, leaf.rot[1].y, leaf.rot[2].y);
             var q = leaf_blade_pose(
                 sheet,
-                forest_seed(leaf, sheet, pivot, 1u),
-                forest_seed(leaf, sheet, pivot, 2u),
-                leaf.sky,
+                forest_seed(leaf, split, sheet, pivot, 1u),
+                forest_seed(leaf, split, sheet, pivot, 2u),
+                unpack2x16unorm(leaf.sky_lit).x,
                 mat.leaf_detail.x,
                 mat.bark_height.z,
                 mat.leaf_pose.x,
                 mat.leaf_pose.y,
-                spray_up,
+                from_octahedral(leaf.up),
                 chir,
             );
             let q_id = vec4f(0.0, 0.0, 0.0, 1.0);
@@ -136,40 +133,14 @@ fn vertex(
     curl_pos.x *= chir;
     expanded.x *= chir;
     curl_nrm.x *= chir;
-    curl_pos *= leaf.stretch;
-    curl_nrm = normalize(curl_nrm / leaf.stretch);
+    let stretch = record_stretch(leaf);
+    curl_pos *= stretch * leaf.scale;
+    curl_nrm = normalize(curl_nrm / stretch);
 
-    var local_pos = leaf.seat + leaf.rot * (curl_pos * leaf.scale);
-    var local_nrm = leaf.rot * curl_nrm;
-
-    // INSPECT let rest = local_pos;
-    // Every leaf of a felled tree turns with it and sways no more.
-    let felled = fell_cut(tree.fell);
-    if (felled) {
-        local_pos = fell_point(local_pos, tree.fell);
-        local_nrm = fell_direction(local_nrm, tree.fell);
-    } else if (wind_domain.z > 0.0 || tree.wind_meta.y > 0.0 || u.wind.z > 0.0) {
-        let xform = forest_wind(leaf.seat, vec4f(tree.pos_yaw.xz, tree.sin_cos_mat_h.xy),
-            tree.sin_cos_mat_h.w, tree.wind_sway.xyw, tree.wind_meta.xyz,
-            item.limb_morph & 0xFFFFu, select(BASE_OWNER, DETAIL_OWNER, detail), true);
-        var q_hinge = leaf_hinge_quat(leaf.seat, leaf.seed, u.wind.w, xform.gust, 0.35);
-        if (leaf.anchored) {
-            let q_hp = leaf_hinge_quat(leaf.seat, leaf.parent_seed, u.wind.w, xform.gust, 0.35);
-            let q_ha = select(q_hinge, -q_hinge, dot(q_hp, q_hinge) < 0.0);
-            let q_hm = mix(q_hp, q_ha, leaf.split);
-            let q_hl = length(q_hm);
-            q_hinge = select(q_hinge, q_hm / q_hl, q_hl > 1e-6);
-        }
-        let h_pos = qrot(q_hinge, curl_pos * leaf.scale);
-        let h_nrm = qrot(q_hinge, curl_nrm);
-        local_pos = leaf.seat + leaf.rot * h_pos;
-        local_nrm = leaf.rot * h_nrm;
-        local_pos = xform.pos + qrot(xform.rot, local_pos - leaf.seat);
-        local_nrm = qrot(xform.rot, local_nrm);
-    }
-
-    let world_pos = forest_rotate_y(local_pos, sin_y, cos_y) + tree.pos_yaw.xyz;
-    let world_nrm = forest_rotate_y(local_nrm, sin_y, cos_y);
+    // 3. Where it is.
+    let turn = record_turn(leaf);
+    let world_pos = vec3f(leaf.x, leaf.y, leaf.z) + qrot(turn, curl_pos);
+    let world_nrm = qrot(turn, curl_nrm);
 
     var out: Varying;
     out.clip = u.view_projection * vec4<f32>(world_pos, 1.0);
@@ -177,12 +148,34 @@ fn vertex(
     out.mesh_pos = expanded;
     out.coord = coord;
     out.lateral = leaf_lateral(sheet, coord.y);
-    let seed_edge = bitcast<vec2<u32>>(forest_seed(leaf, sheet, pivot, 4u));
-    out.unit = vec4<u32>(draw_slot.x + instance, vertex_idx, seed_edge);
+    let seed_edge = bitcast<vec2<u32>>(forest_seed(leaf, split, sheet, pivot, 4u));
+    out.unit = vec4<u32>(index, vertex_idx | select(NO_RECORD, 0u, ready), seed_edge);
+    // INSPECT let item = packed[index];
+    // INSPECT let tree = trees[min(item.tree_id & 0x7fffffffu, arrayLength(&trees) - 1u)];
+    // INSPECT let still = forest_leaf(item, tree, item.tree_id & 0x7fffffffu);
+    // INSPECT let rest = tree.pos_yaw.xyz + forest_rotate_y(still.seat + qrot(still.turn, curl_pos), tree.sin_cos_mat_h.x, tree.sin_cos_mat_h.y);
     // INSPECT var cluster = 0u;
     // INSPECT if ((item.node_id & 0x80000000u) != 0u) { cluster = (clusters[item.node_id & 0x7FFFFFFFu].sky_vis >> 9u) & 3u; }
-    // INSPECT out.inspection = inspect_leaf((u32(tree.crown_min_valid.w) >> 2u) & 3u, draw_slot.y, cluster, select(distance(rest, local_pos), 0.0, felled));
+    // INSPECT out.inspection = inspect_leaf((u32(tree.crown_min_valid.w) >> 2u) & 3u, draw_slot.level, cluster, select(distance(rest, world_pos), 0.0, fell_cut(tree.fell)));
     return out;
+}
+
+/// A blade's outline at a pixel.
+struct Outline {
+    coord: vec2f,
+    surface: vec4f,
+    field: f32,
+    alpha: f32,
+};
+
+fn outline(in: Varying, blade: Blade, mat: ForestMaterialGpu) -> Outline {
+    // How much the margin varies: not a shaft's, and not in clay.
+    let ragged = select(mat.bark_height.z, 0.0, blade.mark >= 1024.0 || is_clay());
+    let coord = leaf_sdf_warp_coord(in.coord, blade.seed_edge, ragged);
+    let uv = vec2f(coord.x, 0.5 + 0.5 * coord.y);
+    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, i32(mat.atlas_layers.y));
+    let field = leaf_edge_cut(coord, surface.z, blade.seed_edge, ragged, mat.phenology.x);
+    return Outline(coord, surface, field, leaf_alpha(field, coord, false));
 }
 
 fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32> {
@@ -197,17 +190,13 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
     let dpdy_c = dpdy(in.coord);
     let d_lateral = vec2f(dpdx(in.lateral), dpdy(in.lateral));
     let mat = forest_material(blade.mat_id);
-    // How much the margin varies: not a shaft's, and not in clay.
-    let ragged = select(mat.bark_height.z, 0.0, blade.mark >= 1024.0 || is_clay());
-    let wcoord = leaf_sdf_warp_coord(in.coord, blade.seed_edge, ragged);
-    let uv = vec2f(wcoord.x, 0.5 + 0.5 * wcoord.y);
-    let layer = i32(mat.atlas_layers.y);
-    let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, layer);
-    let surface = textureSample(leaf_atlas_b, leaf_clamp, uv, layer);
-    let field = leaf_edge_cut(wcoord, surface.z, blade.seed_edge, ragged, mat.phenology.x);
-    let alpha = leaf_alpha(field, wcoord, false);
+    let edge = outline(in, blade, mat);
+    let surface = edge.surface;
+    let alpha = edge.alpha;
+    let uv = vec2f(edge.coord.x, 0.5 + 0.5 * edge.coord.y);
+    let shape = textureSample(leaf_atlas_a, leaf_clamp, uv, i32(mat.atlas_layers.y));
     let width = max(pixel.x, pixel.y);
-    let margin = leaf_margin_seen(leaf_margin(field, mat.margin.w), mat.leaf_colour_detail.y, width);
+    let margin = leaf_margin_seen(leaf_margin(edge.field, mat.margin.w), mat.leaf_colour_detail.y, width);
     if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
     // INSPECT if (u.ray_forward.w > 0.0) { return vec4f(in.inspection, alpha); }
     // Under 4x MSAA, a leaf that takes none of the pixel's samples: skip
@@ -346,6 +335,17 @@ fn shade_forest_foliage(in: Varying, blade: Blade, front_raw: bool) -> vec4<f32>
 
 fn leaf_pixel(blade: Blade, colour: vec4f) -> LeafPixel {
     return LeafPixel(colour, select(leaf_samples(colour.a, blade.key), 1u, single_sample));
+}
+
+/// Only where the leaf is. Every leaf goes through this before any is shaded:
+/// cutting its own samples out keeps the card from passing over a leaf behind
+/// another, and shading is the dear part.
+@fragment
+fn fragment_depth(in: Varying) -> @builtin(sample_mask) u32 {
+    let blade = blade_of(in.unit);
+    let alpha = outline(in, blade, forest_material(blade.mat_id)).alpha;
+    if (single_sample && !leaf_takes(alpha, blade.key)) { discard; }
+    return select(leaf_samples(alpha, blade.key), 1u, single_sample);
 }
 
 @fragment

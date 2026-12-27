@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     foliage::{Element, Instances},
-    math::Vec3,
+    math::{sort_by, Vec3},
 };
 use std::ops::Range;
 
@@ -83,7 +83,7 @@ pub(super) struct Stamp {
 impl Stamp {
     fn new(element: &Element, indices: &[u32]) -> Self {
         let mut drawn = indices.to_vec();
-        drawn.sort_unstable();
+        sort_by(&mut drawn, u32::cmp);
         drawn.dedup();
         let points: Vec<Vec3> = drawn
             .iter()

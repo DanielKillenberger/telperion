@@ -135,6 +135,12 @@ impl ForestRenderer {
         Ok(self.admit(tree, assignment))
     }
 
+    /// The leaves tree `tree_id`'s whole crown bears, drawn or not.
+    pub fn leaf_count(&self, tree_id: usize) -> u32 {
+        let crown = self.trees.get(tree_id).and_then(|tree| tree.foliage);
+        crown.map_or(0, |crown| crown.total_count)
+    }
+
     /// Replaces streamed tree `tree_id` by its next packed state, where it
     /// stands and dressed as it was. A near tree stays near where `hero` is
     /// the same state's full mesh, or its detail is ready (`stage_next`), and

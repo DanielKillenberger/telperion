@@ -10,7 +10,7 @@ use super::{
     pipeline::FoliageSelectPipelines,
     slot::{
         FoliageSelectJob, FoliageSelectSlot, JOB_FLAG_FINEST, JOB_LEAVES_SHIFT, JOB_LEAVES_STEPS,
-        PACKED_LEAF_BYTES,
+        PACKED_LEAF_BYTES, RECORD_BYTES,
     },
 };
 use crate::{
@@ -40,6 +40,12 @@ pub(super) const THINNED_TO_WIDTH: f32 = 0.25;
 /// The leaves, or flowers, of a crown up to which it is drawn as finely as at a detail
 /// factor of 1, and from which it is drawn as coarsely as the factor says.
 const FEW_LEAVES: [f32; 2] = [2_000.0, 20_000.0];
+
+/// The leaves a pass can hold records of before it knows how many it draws.
+const FIRST_RECORDS: u64 = 1 << 16;
+/// What the records may take of the card, some 1.4 million leaves: the leaves
+/// past it are worked out where they are drawn.
+const RECORDS_TOTAL: u64 = 95_000_000;
 
 /// Compute scratch buffers owned by a pass state (`leaf_meta` and per-group
 /// level counts) so concurrent passes never destroy each other's bound scratch.
@@ -301,6 +307,11 @@ struct FoliagePassKey {
 pub(crate) struct FoliagePassState {
     scratch: FoliageScratch,
     out_packed: Option<Owned>,
+    /// What is the same all over each of the first of them; those past its end
+    /// are drawn without.
+    records: Option<Owned>,
+    /// Whether it makes any records at all.
+    recorded: bool,
     out_gen: u64,
     global_cursor: Owned,
     feedback: FoliageFeedback,
@@ -312,6 +323,9 @@ pub(crate) struct FoliagePassState {
     slot_align: u64,
     #[cfg(test)]
     test_speculative_cap: Option<u64>,
+    /// The most records it may hold, for a test of the leaves past them.
+    #[cfg(test)]
+    pub(crate) test_records: Option<u64>,
 }
 
 impl FoliagePassState {
@@ -331,6 +345,8 @@ impl FoliagePassState {
         Self {
             scratch: FoliageScratch::new(),
             out_packed: None,
+            records: None,
+            recorded: false,
             out_gen: 0,
             global_cursor,
             feedback: FoliageFeedback::new(gpu),
@@ -342,6 +358,16 @@ impl FoliagePassState {
             slot_align,
             #[cfg(test)]
             test_speculative_cap: None,
+            #[cfg(test)]
+            test_records: None,
+        }
+    }
+
+    /// One that makes a record of each leaf it draws.
+    pub(super) fn recorded(gpu: &Gpu) -> Self {
+        Self {
+            recorded: true,
+            ..Self::new(gpu)
         }
     }
 
@@ -353,6 +379,7 @@ impl FoliagePassState {
         self.slots.clear();
         self.scratch.clear();
         self.out_packed = None;
+        self.records = None;
         self.out_gen = self.out_gen.wrapping_add(1);
         self.cache_key = None;
         self.active_candidates = 0;
@@ -379,6 +406,7 @@ impl FoliagePassState {
     pub(crate) fn bytes(&self) -> u64 {
         self.scratch.bytes()
             + self.out_packed.as_ref().map_or(0, |b| b.size())
+            + self.records.as_ref().map_or(0, |b| b.size())
             + self.global_cursor.size()
             + self.feedback.bytes()
             + self
@@ -542,6 +570,46 @@ impl FoliagePassState {
         Ok((drawn, tris, self.feedback.has_pending_growth()))
     }
 
+    /// How many leaves it can hold records of.
+    pub(super) fn record_room(&self) -> u32 {
+        match (&self.records, self.recorded) {
+            (Some(records), true) => (records.size() / RECORD_BYTES) as u32,
+            _ => 0,
+        }
+    }
+
+    /// Makes room for the records of all the leaves last drawn, and some more,
+    /// and says whether it had to. Until it is there, and where the device has
+    /// none, the rest is drawn without them.
+    fn make_room(&mut self, gpu: &Gpu, hard_limit: u64) -> bool {
+        let drawn = self.feedback.demand_instances();
+        if self.records.is_some() && (!self.recorded || drawn <= u64::from(self.record_room())) {
+            return false;
+        }
+        let most = hard_limit.min(RECORDS_TOTAL) / RECORD_BYTES;
+        #[cfg(test)]
+        let most = self.test_records.unwrap_or(most);
+        let wanted = match self.recorded {
+            true => (drawn + drawn / 8).max(FIRST_RECORDS).min(most),
+            // A binding holds one at least.
+            false => 1,
+        };
+        let short = self.records.is_none() || wanted > u64::from(self.record_room());
+        if short {
+            self.records = Some(Owned::create(
+                gpu,
+                &wgpu::BufferDescriptor {
+                    label: Some("forest leaf records"),
+                    size: wanted * RECORD_BYTES,
+                    usage: wgpu::BufferUsages::STORAGE,
+                    mapped_at_creation: false,
+                },
+            ));
+            self.out_gen = self.out_gen.wrapping_add(1);
+        }
+        short
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn prepare(
         &mut self,
@@ -572,6 +640,7 @@ impl FoliagePassState {
             self.mark_idle();
             return Err(err);
         }
+        let more_records = self.make_room(gpu, hard_limit);
         let Some(trees_buf) = gpu_table.trees_buffer() else {
             self.mark_idle();
             return Ok(());
@@ -600,10 +669,12 @@ impl FoliagePassState {
             force_coarsest,
             culling,
         };
-        if self.cache_key.as_ref() == Some(&key) {
+        let same = self.cache_key.as_ref() == Some(&key);
+        if same && !more_records {
             self.dirty = false;
             return Ok(());
         }
+        self.cache_key = None;
 
         let base_cfg = frame_config(camera, viewport, culling, force_coarsest);
         let mut jobs_map: BTreeMap<(u32, u32), SlotJobs> = BTreeMap::new();
@@ -829,9 +900,15 @@ impl FoliagePassState {
         let est_out = max_surviving_out.max(1);
         #[cfg(test)]
         let est_out = self.test_speculative_cap.take().unwrap_or(est_out);
+        // The same picture again, for its records, fits where it is.
+        let measured = if same {
+            0
+        } else {
+            self.feedback.cap_instances()
+        };
         let target_out = est_out
             .min(max_out_limit)
-            .max(self.feedback.cap_instances().min(max_out_limit))
+            .max(measured.min(max_out_limit))
             .max(1);
 
         let needed_bytes = target_out.saturating_mul(PACKED_LEAF_BYTES).div_ceil(256) * 256;
@@ -863,10 +940,12 @@ impl FoliagePassState {
             .min(u64::from(u32::MAX)) as u32;
         self.feedback.record_limit(max_output);
 
+        let record_room = self.record_room();
         let (scratch_meta, scratch_groups, scratch_gen) =
             self.scratch
                 .reserve(gpu, max_slot_candidates, max_slot_levels, hard_limit)?;
         let out_packed: &wgpu::Buffer = self.out_packed.as_ref().unwrap();
+        let records: (&wgpu::Buffer, u32) = (self.records.as_ref().unwrap(), record_room);
 
         for (&bp, slot) in &mut self.slots {
             if !jobs_map.contains_key(&bp) {
@@ -921,6 +1000,7 @@ impl FoliagePassState {
                 scratch_gen,
                 &self.global_cursor,
                 out_packed,
+                records,
                 self.out_gen,
                 jobs,
                 *cand_count,
@@ -957,6 +1037,16 @@ impl FoliagePassState {
         }
         for slot in self.slots.values() {
             slot.dispatch(pipelines, pass);
+        }
+    }
+
+    pub(super) fn records(&self) -> bool {
+        self.recorded && self.active_candidates > 0
+    }
+
+    pub(super) fn record(&self, pass: &mut wgpu::ComputePass<'_>) {
+        for slot in self.slots.values() {
+            slot.record(pass);
         }
     }
 

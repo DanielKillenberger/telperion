@@ -8,7 +8,7 @@ use telperion_render::{hero_pose, render, Level, Renderer, View, GROUND_REACH, S
 fn veins_draw_at_every_blade_level_and_never_on_a_round_section() {
     let Some(gpu) = common::gpu() else { return };
     let family = common::ordinary();
-    let mut tree = mesh::build(&family).unwrap();
+    let mut tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.set_view(View::Leaf);
     for roundness in [0.0, 1.0] {
@@ -55,7 +55,7 @@ fn transmission_reaches_the_drawn_leaf_through_the_material_uniform() {
     use telperion_render::{Camera, SceneRow};
     let Some(gpu) = common::gpu() else { return };
     let family = common::ordinary();
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_view(View::Leaf);
