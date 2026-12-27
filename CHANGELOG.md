@@ -30,11 +30,16 @@ The npm package.
 
 Tree Studio.
 
+- **Studio opens on trees nobody has named.** Ask for twelve others and they grow on your own machine, without end and without showing a tree twice in a visit. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known trees**, and every link to one still opens it.
 - **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
 - **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
 - **C takes the wind's direction in degrees**, not radians, and a crown's centre has Y up. Unreal's wind is unchanged: 0 degrees blows every tree toward the world's -Y and 90 toward +X, however it is turned.
 - **A game with the Unreal plugin can be packaged again.** Cooking stopped because the plugin preferred a default leaf material older than its own code.
+
+The landscape page.
+
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood. Two seconds later it now holds 2.0 to 2.3 GB while the tour runs, and about 0.7 GB once you stop it. It still needs about 8.1 GB while the trees grow. No tree changes. A tree is grown again for its full mesh each time you come near it, so the slowest took 1.9 s where it took 1.0 s, on a Mac with 64 trees. The grove page grows its trees on the same workers, so it lets them go too; its memory was not measured.
 
 ## 0.6.2
 

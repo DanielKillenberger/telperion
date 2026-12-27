@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { discardMismatchedHeroes, LandscapeWorkerPool } from "./landscape-pool";
+import { discardMismatchedHeroes, LandscapeWorkerPool, type Neighborhood } from "./landscape-pool";
 import type { WorkerRequest, WorkerResponse } from "./landscape-worker";
 
 const crown = { center: [0, 1, 0], radius: 1, half_height: 1, leaf_area: 2, extinction_k: 0.5 } as const;
@@ -9,6 +9,8 @@ class TestWorker {
   onmessage!: (event: { data: WorkerResponse }) => void;
   constructor() { workers.push(this); }
   postMessage(message: WorkerRequest) { this.messages.push(message); }
+  ended = false;
+  terminate() { this.ended = true; }
   finish(index: number) {
     const job = this.messages[index];
     if (job.type === "clear") throw new Error("no reply for clear");
@@ -24,6 +26,7 @@ class TestWorker {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   workers.length = 0;
 });
@@ -42,8 +45,11 @@ it("sends mature refinements before queued growth on the owning worker, in order
   first.finish(1);
   expect(first.messages[2]).toMatchObject({ type: "refine", specId: 6 });
   first.finish(2);
-  expect(first.messages[3]).toMatchObject({ type: "grow", specId: 2 });
+  // A tree grown whole stands: its session goes before the next one grows.
+  expect(first.messages[3]).toMatchObject({ type: "release", specId: 0 });
   first.finish(3);
+  expect(first.messages[4]).toMatchObject({ type: "grow", specId: 2 });
+  first.finish(4);
   await Promise.all(jobs);
 });
 
@@ -136,9 +142,69 @@ it("releases a tree after the work queued for it, and begins its id anew", async
   worker.finish(1);
   await gone;
   void pool.stepTree(3, "{oak}", 1);
-  expect(worker.messages.slice(1)).toMatchObject([
-    { type: "release", specId: 3 }, { type: "step", specId: 3, familyJson: "{oak}" },
-  ]);
+  expect(worker.messages[1]).toMatchObject({ type: "release", specId: 3 });
+  // It held no other tree, so it ended.
+  expect(workers[1].messages).toMatchObject([{ type: "step", specId: 3, familyJson: "{oak}" }]);
+});
+
+it("lets a standing tree go, ends the worker that holds none, and grows the tree again when asked", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1);
+  const near: Neighborhood = [[0, 0, 0, 0], [[[1, 0, 0, 0], crown]]];
+  const years = [{ targetAge: 1, neighborJson: undefined }, { targetAge: 2, neighborJson: JSON.stringify(near) }];
+  void pool.stepTree(3, "{birch}", 1);
+  void pool.stepTree(3, "{birch}", 2, near);
+  void pool.stepTree(5, "{oak}", 1);
+  pool.rest(3);
+  pool.rest(3);
+  const [first] = workers;
+  [0, 1, 2, 3].forEach(i => first.finish(i));
+  expect(first.messages.slice(3)).toMatchObject([{ type: "release", specId: 3 }]);
+  // Tree 5 still grows, so its worker stays.
+  vi.advanceTimersByTime(60_000);
+  expect(first.ended).toBe(false);
+  // It held a share of the forest: with none left it ends at once.
+  pool.rest(5);
+  first.finish(4);
+  expect(first.ended).toBe(true);
+  // A new worker grows a tree again for its mesh, and waits a while for more.
+  const hero = pool.refineHero(3);
+  const second = workers[1];
+  expect(second.messages).toEqual([{ type: "refine", jobId: expect.any(Number), specId: 3, again: { familyJson: "{birch}", years } }]);
+  second.finish(0);
+  await hero;
+  vi.advanceTimersByTime(900);
+  void pool.refineHero(5);
+  vi.advanceTimersByTime(60_000);
+  expect(second.ended).toBe(false);
+  second.finish(1);
+  vi.advanceTimersByTime(1000);
+  expect(second.ended).toBe(true);
+  // Another takes the tree on from its seed, then holds it.
+  void pool.stepTree(3, "{birch}", 3);
+  const third = workers[2];
+  expect(third.messages).toMatchObject([{ type: "step", specId: 3, targetAge: 3, again: { familyJson: "{birch}", years } }]);
+  third.finish(0);
+  void pool.stepTree(3, "{birch}", 4);
+  expect(third.messages[1]).toMatchObject({ type: "step", targetAge: 4, again: undefined });
+  third.finish(1);
+  vi.advanceTimersByTime(60_000);
+  expect(third.ended).toBe(false);
+  // A standing tree that leaves the forest needs no worker.
+  await pool.release(5);
+  expect(third.messages).toHaveLength(2);
+});
+
+it("shares the Heroes of standing trees among the freest workers", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(2);
+  for (const id of [0, 2, 4]) void pool.growPacked(id, "{}");
+  void pool.refineHero(0);
+  void pool.refineHero(2);
+  expect(workers[1].messages).toMatchObject([{ type: "refine", specId: 0 }]);
+  workers[1].finish(0);
+  expect(workers[1].messages[1]).toMatchObject({ type: "refine", specId: 2 });
 });
 
 it("drops late and ahead-of-display Hero results before upload", () => {

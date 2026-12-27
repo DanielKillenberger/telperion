@@ -111,7 +111,8 @@ function handle(worker: WebStudioWorker, msg: GrowthWorkerRequest): void {
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    scope.postMessage({ type: "error", requestId, message });
+    // A trap leaves the module broken; anything else is the generator's own answer.
+    scope.postMessage({ type: "error", requestId, message, ...(error instanceof WebAssembly.RuntimeError && { fault: true }) });
   }
 }
 
@@ -137,7 +138,7 @@ scope.onmessage = (ev: MessageEvent<unknown>) => {
     } catch (error) {
       if (msg.type === "release") return;
       const message = error instanceof Error ? error.message : String(error);
-      scope.postMessage({ type: "error", requestId: msg.requestId, message });
+      scope.postMessage({ type: "error", requestId: msg.requestId, message, fault: true });
     }
   });
 };
