@@ -11,10 +11,10 @@ pub(crate) struct FoliageSelectPipelines {
     pub(super) prefix_layout: wgpu::BindGroupLayout,
     pub(super) finalize_layout: wgpu::BindGroupLayout,
     pub(super) scatter_layout: wgpu::BindGroupLayout,
-    pub(super) classify: wgpu::ComputePipeline,
-    pub(super) prefix: wgpu::ComputePipeline,
-    pub(super) finalize: wgpu::ComputePipeline,
-    pub(super) scatter: wgpu::ComputePipeline,
+    pub(super) classify: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) prefix: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) finalize: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) scatter: crate::later::Later<wgpu::ComputePipeline>,
 }
 
 fn entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntry {
@@ -32,11 +32,8 @@ fn entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntr
 
 impl FoliageSelectPipelines {
     pub(crate) fn new(gpu: &Gpu) -> Self {
-        let module = shaders::module(
-            gpu,
-            "forest foliage select",
-            shaders::forest_foliage_select(),
-        );
+        let module =
+            crate::later::Module::new(gpu, "forest foliage select", shaders::forest_foliage_select);
         let uniform = |b| entry(b, wgpu::BufferBindingType::Uniform);
         let ro = |b| entry(b, wgpu::BufferBindingType::Storage { read_only: true });
         let rw = |b| entry(b, wgpu::BufferBindingType::Storage { read_only: false });
@@ -70,23 +67,15 @@ impl FoliageSelectPipelines {
                 ro(12),
             ],
         );
-        let pipe = |label, bgl: &wgpu::BindGroupLayout, ep| {
-            let pl = gpu
+        let pipe = |label, bgl: &wgpu::BindGroupLayout, entry| {
+            let layout = gpu
                 .device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some(label),
                     bind_group_layouts: &[Some(bgl)],
                     immediate_size: 0,
                 });
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&pl),
-                    module: &module,
-                    entry_point: Some(ep),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
+            crate::later::Later::entry(gpu, label, Some(layout), &module, entry)
         };
         Self {
             classify: pipe("forest foliage classify", &classify_layout, "classify"),

@@ -752,7 +752,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     Mat->bAlwaysEvaluateWorldPositionOffset = false;
 
     // Wood UVs:
-    //   UV0 = (along_m, angle_turn)
+    //   UV0 = (along_m, angle_turn), both from where the tree's seed starts its bark
     //   UV1 = (bark maturation, LimbId + 0.2 * share of the bark's relief the mesh carries)
     //   UV2 = (radius_m, volumetric_sky_visibility)
     //   UV3 = (parent_along_m * share, parent_radius_m * share) for welded root/branch collars

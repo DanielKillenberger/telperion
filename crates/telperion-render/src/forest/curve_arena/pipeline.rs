@@ -11,12 +11,12 @@ pub(crate) struct CurvePipelines {
     pub(super) scan_blocks_layout: wgpu::BindGroupLayout,
     pub(super) scan_add_layout: wgpu::BindGroupLayout,
     pub(super) emit_layout: wgpu::BindGroupLayout,
-    pub(super) count: wgpu::ComputePipeline,
-    pub(super) scan_local: wgpu::ComputePipeline,
-    pub(super) scan_blocks: wgpu::ComputePipeline,
-    pub(super) scan_add: wgpu::ComputePipeline,
-    pub(super) emit: wgpu::ComputePipeline,
-    pub(super) emit_slices: wgpu::ComputePipeline,
+    pub(super) count: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) scan_local: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) scan_blocks: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) scan_add: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) emit: crate::later::Later<wgpu::ComputePipeline>,
+    pub(super) emit_slices: crate::later::Later<wgpu::ComputePipeline>,
 }
 
 fn layout_entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLayoutEntry {
@@ -34,7 +34,7 @@ fn layout_entry(binding: u32, ty: wgpu::BufferBindingType) -> wgpu::BindGroupLay
 
 impl CurvePipelines {
     pub(crate) fn new(gpu: &Gpu) -> Self {
-        let module = shaders::module(gpu, "forest curve", shaders::forest_curve());
+        let module = crate::later::Module::new(gpu, "forest curve", shaders::forest_curve);
         let uniform = |b| layout_entry(b, wgpu::BufferBindingType::Uniform);
         let ro = |b| layout_entry(b, wgpu::BufferBindingType::Storage { read_only: true });
         let rw = |b| layout_entry(b, wgpu::BufferBindingType::Storage { read_only: false });
@@ -70,22 +70,14 @@ impl CurvePipelines {
             ],
         );
         let pipe = |label, bgl: &wgpu::BindGroupLayout, entry| {
-            let pl = gpu
+            let layout = gpu
                 .device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some(label),
                     bind_group_layouts: &[Some(bgl)],
                     immediate_size: 0,
                 });
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&pl),
-                    module: &module,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
+            crate::later::Later::entry(gpu, label, Some(layout), &module, entry)
         };
         Self {
             count: pipe("forest curve count", &count_layout, "count_segments"),

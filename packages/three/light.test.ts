@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { BufferAttribute, Matrix4, MeshStandardMaterial, ShaderLib, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { BufferAttribute, Matrix4, MeshStandardMaterial, ShaderLib, Vector2, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
 import { PRESETS } from "telperion";
 import type { Bark } from "./bark";
 import { BARK } from "./bark-glsl.generated";
@@ -44,7 +44,7 @@ it("steps a leaf's shadow toward each sun, inside Three.js's own shadow guard", 
 });
 
 it("draws the bark and the leaves from their maps on one material, under a program of its own", () => {
-  const material = new MeshStandardMaterial(), bark = bare(true), leaf = { ...bare(false), margin: 0.2 };
+  const material = new MeshStandardMaterial(), bark = { ...bare(true), place: new Vector2() }, leaf = { ...bare(false), margin: 0.2 };
   lightTree(material, oak, undefined, { bark, leaf });
   const { fragmentShader, uniforms } = compiled(material);
   expect(fragmentShader).toContain("mat4 bark = tree_bark(");
@@ -56,13 +56,14 @@ it("draws the bark and the leaves from their maps on one material, under a progr
 });
 
 it("draws a bark's marks with a shader of its own, and no bark until that shader has come", () => {
-  const material = new MeshStandardMaterial(), marks: NonNullable<Bark["marks"]> = { rows: new Matrix4() }, bark = { ...bare(true), marks };
+  const material = new MeshStandardMaterial(), marks: NonNullable<Bark["marks"]> = { rows: new Matrix4() }, bark = { ...bare(true), place: new Vector2(0.25, 3), marks };
   lightTree(material, oak, undefined, { bark });
   expect(compiled(material).fragmentShader).not.toContain("tree_bark(");
   marks.shader = MARKED;
   const { fragmentShader, uniforms } = compiled(material);
   expect(fragmentShader).toContain(MARKED.glsl);
   expect(uniforms.barkMarks.value).toBe(marks.rows);
+  expect(uniforms.barkPlace.value).toBe(bark.place);
   expect(material.customProgramCacheKey()).toMatch(/:crown:bark:marks$/);
   // The marks change the plain text and keep most of it.
   for (const [plain, marked] of [[BARK, MARKED.glsl], [WGSL_BARK, MARKED.wgsl]]) {

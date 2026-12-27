@@ -5,7 +5,7 @@
 filter = 'test(/^suite::species::/)'
 priority = 100
 
-# The local gate (fn-304; `python3 scripts/gate.py` runs it). Four tests at
+# The local gate (fn-304; AGENTS.md says when it runs). Four tests at
 # once, rayon at 4, measured inside 8 GB: the tests that peaked at 1.5 GiB
 # or more on the measured runs take one turn between them, and the other
 # device tests take the card one at a time beside it. A test is in one group:

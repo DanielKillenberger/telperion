@@ -1,0 +1,17 @@
+# Friction
+
+- 26 Dec 2026: survey of 40 species. The first draw jobs grew their trees and then waited for the card while holding up to 24 GB, so I cancelled them and ran fewer, smaller ones. Minutes not measured. A way to hold the card only for the drawing part of a job would have removed it.
+- 26 Dec 2026: stored library families are refused as they are (`/canopy/divergence` is retired) and need `library/hydrate.ts` first. The refusal could name that step.
+- 26 Dec 2026: a timing run of the 1,024-tree forest and a small test both waited over 10 minutes for the desk's memory and the card's, taken by other checkouts' gates and builds.
+
+## 26 Dec 2026, timing the 1,000-tree forest for F1
+
+Each timed run grows its 1,024 trees again (5 to 6 minutes) and then waits up to 15 minutes in the queue, for 20 seconds of measuring. Six runs took about two hours. One run read 0.4 ms high in every pass while it held the desk quiet, so a single run per build proves nothing. What would remove it: a program that keeps the grown trees on disk, or that swaps only the shaders and measures both builds inside one quiet window.
+
+## 26 Dec 2026, `bark_marks` takes minutes
+
+`bark_marks` took 439 s on a desk with a load of about 20. It draws 40 stills and builds a new renderer for each. The gate cuts a test off at 120 s. What would remove it: one renderer per place for all its stills, or one test per species. Done on 27 Dec 2026: one renderer per place, two tests, 42 s together, every seed and species still drawn.
+
+- **27 Dec 2026.** After fixing a review finding in one TypeScript file, four vitest files took 6 min 20 s: 1 min 38 s built a release binary the four do not read (`tests/release-binaries.setup.ts` runs for every file), and 288 s built each shipped tree once for `three.test.ts`. What would have removed it: the release build started only by the tests that read it.
+
+- **27 Dec 2026.** `npm run test:landscape` failed on pace on a desk with a load of 56, after a 2 min 19 s renderer build and a 2 min run. Its picture and error checks passed, but one exit code covers both. What would have removed it: a flag that reports pace without failing on it when the card is shared.

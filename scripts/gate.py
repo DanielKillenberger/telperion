@@ -2,8 +2,11 @@
 """The local gate (fn-304): the workspace's tests under nextest's `gate`
 profile, inside its budgets, running only what a change can affect (fn-322).
 
-  python3 scripts/gate.py [--base <ref>] [--full]
-  python3 scripts/gate.py --device [--base <ref>] [--full]
+  python3 scripts/gate.py --device [--base <ref>] [--full]   for a pull request
+  python3 scripts/gate.py [--base <ref>] [--full]            before a release, both
+
+GitHub's green Tests run on a pull request's exact head stands for the second
+command (owner, 27 Dec 2026). Each command is green on its own suites alone.
 
 Each of `scripts/ci-key.mjs`'s suites keeps a receipt under its key, written
 only after the suite passes. The Rust suites' and the device parts' receipts lie
@@ -19,9 +22,9 @@ recording (`.config/nextest-user.toml`), and the suites only if those pass.
 
 The tests that open a graphics device run apart from the rest, in parts of a
 few minutes, each with a receipt of its own. `--device` runs them, and only
-them, two parts side by side and then, alone, the part that times frames. The
-gate is green only when every suite and every part has its receipt: whatever has
-none is named, and the exit code is then 2 when nothing failed. A device test
+them, two parts side by side and then, alone, the part that times frames. A
+command is green only when each of its suites has its receipt: whatever has
+none is named, and the exit code is then 1. A device test
 skips where no card answers, and passes: so the card is asked before the parts
 and after each one. A part's receipt is written as soon as it passed and the card
 still answers, with the seconds it took, so a stopped run goes on where it stopped
@@ -271,33 +274,6 @@ NO_GEOMETRY = ("core without geometry", [
     ["cargo", "build", "--profile", "ci", "-p", "telperion-core", "--no-default-features"],
     ["cargo", "test", "--profile", "ci", "-p", "telperion-core", "--no-default-features", "--lib"],
 ])
-# CI jobs in `.github/workflows/tests.yml` that the local gate does not run:
-# printed at the end so a green gate is not mistaken for green CI.
-CI_NOT_RUN = (
-    ("fmt", "cargo fmt --all --check"),
-    (
-        "native FFI & C++ harness",
-        "cargo test --profile ci -p telperion-materials --all-features && "
-        "cargo build --profile ci -p telperion-ffi && "
-        "cargo test --profile ci -p telperion-ffi && "
-        "g++ -std=c++17 -Wall -Wextra -Werror -Icrates/telperion-ffi/include "
-        "crates/telperion-ffi/tests/ffi_smoke.cpp -Ltarget/ci -ltelperion_ffi "
-        "-Wl,-rpath,'$ORIGIN' -o target/ci/ffi_smoke && ./target/ci/ffi_smoke && "
-        "python3 -m py_compile scripts/fetch-swissalti3d.py && "
-        "python3 -m unittest -v scripts/test_fetch_swissalti3d.py && "
-        "python3 -m unittest discover -s scripts/tree-check",
-    ),
-    (
-        "bindings (binding, Three.js, Studio export)",
-        "npm run test:bindings && npm run test:three && npm run site:build && npm run studio:export:verify",
-    ),
-    ("three-newest (the Three.js tree on npm's newest three)", "npm run test:three -- --newest"),
-    (
-        "package tarball check",
-        'tarball=$(npm pack --json | jq -r \'.[0].filename\') && '
-        'rm -rf dist && tar -xzf "$tarball" --strip-components=1 package/dist && npm run test:dist',
-    ),
-)
 
 
 def ci_check(name: str, commands: list[list[str]]) -> list[str]:
@@ -379,7 +355,7 @@ def remove_receipt(suite: str, key: str) -> None:
 
 def device_seconds(kept: dict[str, list[str]], line: int) -> float:
     """What the device parts with a receipt took together, over however many runs."""
-    return sum(float(lines[line]) for part in DEVICE if (lines := kept[part]))
+    return sum(float(lines[line]) for lines in kept.values() if lines)
 
 
 @cache
@@ -627,17 +603,17 @@ def main() -> int:
         print("gate: the keys read the commit; commit or remove first:\n  " + "\n  ".join(found), file=sys.stderr)
         return 1
     started_on()
-    keys = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite in RUST}
-    keys["node"] = keys["package"] = node("scripts/ci-key.mjs", "node")
-    card = card_and_driver()
-    drawn = {suite: local_key(node("scripts/ci-key.mjs", suite), card) for suite, _ in DEVICE.values()}
-    keys |= {part: drawn[suite] for part, (suite, _) in DEVICE.items()}
+    if args.device:
+        card = card_and_driver()
+        drawn = {suite: local_key(node("scripts/ci-key.mjs", suite), card) for suite, _ in DEVICE.values()}
+        keys = {part: drawn[suite] for part, (suite, _) in DEVICE.items()}
+    else:
+        keys = {suite: local_key(node("scripts/ci-key.mjs", suite)) for suite in RUST}
+        keys["node"] = keys["package"] = node("scripts/ci-key.mjs", "node")
     # Read once: another checkout may write or remove a receipt at any time.
     kept = {suite: receipt(suite, key) for suite, key in keys.items()}
     running = []
     for suite, key in keys.items():
-        if args.device != (suite in DEVICE):
-            continue
         if args.full:
             # A run that fails must not leave an earlier green receipt behind it.
             remove_receipt(suite, key)
@@ -697,27 +673,22 @@ def main() -> int:
             write_receipt("node", keys["node"])
     if parts:
         failed = run_device(parts, keys, kept, listed)
-    # What has none yet may have one now, from the other half or another checkout.
+    # What has none yet may have one now, from this run or another checkout.
     kept = {suite: kept[suite] or receipt(suite, key) for suite, key in keys.items()}
-    drawn_for = device_seconds(kept, 2)
     if args.device:
+        drawn_for = device_seconds(kept, 2)
         print(f"gate: the device parts {device_seconds(kept, 1):.0f} s, {drawn_for:.0f} processor seconds "
               f"against {DEVICE_TOTAL}")
-    if drawn_for > DEVICE_TOTAL:
-        failed.append("the device parts' budget; --device --full measures it again")
+        if drawn_for > DEVICE_TOTAL:
+            failed.append("the device parts' budget; --device --full measures it again")
     without = [suite for suite in keys if suite not in failed and not kept[suite]]
     if without:
-        print("gate: did not run: " + ", ".join(without), file=sys.stderr)
+        print("gate: without a receipt: " + ", ".join(without), file=sys.stderr)
     if failed:
         print("gate: failed: " + ", ".join(failed), file=sys.stderr)
+    if failed or without:
         return 1
-    if without:
-        print("gate: not green yet", file=sys.stderr)
-        return 2
-    print("gate: green")
-    print("gate: CI jobs not run here (.github/workflows/tests.yml):")
-    for job, cmd in CI_NOT_RUN:
-        print(f"  {job}: {cmd}")
+    print("gate: green, " + ("the tests that draw" if args.device else "all but the tests that draw"))
     return 0
 
 

@@ -524,7 +524,11 @@ impl BloomParams {
     pub fn flowers(&self) -> Option<bool> {
         let buds = self.old_wood_flowering > 0. || self.lateral_flowering > 0.;
         (self.flowering > 0. || buds).then(|| {
-            fruit::active(self) || buds || self.axillary_share > 0. || self.pedicel_variation > 0.
+            fruit::active(self)
+                || buds
+                || self.axillary_share > 0.
+                || self.pedicel_variation > 0.
+                || self.forks()
         })
     }
 }

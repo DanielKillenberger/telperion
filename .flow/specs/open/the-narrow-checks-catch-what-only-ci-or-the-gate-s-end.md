@@ -9,6 +9,8 @@ The friction reports of the leaf pull requests (#350, #352, #356, #376, #377) na
 
 The entries come from the builders' reports. The builder checks each against today's master first and drops one that no longer holds, saying so.
 
+> **R2 withdrawn, 27 Dec 2026:** GitHub's green Tests run, which runs `test:bindings`, now stands for the gate's first half (owner). The rest stands.
+
 ## Acceptance Criteria
 
 - **R1:** The test that refuses the words "needle" and "blade" in shared shaders runs with the guards that start before the gate, and a shader with such a word is refused there. (Reported cost: 25 min, CI alone said so.)

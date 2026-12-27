@@ -221,21 +221,8 @@ fn frame_of(acquired: wgpu::CurrentSurfaceTexture) -> Result<wgpu::SurfaceTextur
 /// held Chrome's GPU process until its watchdog ended it (fn-243). A program
 /// the browser refuses, or the device lost meanwhile, is the error by name.
 async fn compile_programs(gpu: &Gpu, sites: bool, burls: bool) -> Result<()> {
-    let [validation, memory] = gpu.scopes();
     crate::curve::passes(gpu, sites, burls);
-    // An active curve can start compilation while the page is accepting
-    // other uploads. Only capture errors from these pipeline requests.
-    let (memory, validation) = (memory.pop(), validation.pop());
-    let ready = crate::programs::ready(gpu).await;
-    let (memory, validation) = (memory.await, validation.await);
-    let scoped = match memory.or(validation) {
-        Some(error) => Err(RenderError::DeviceRefused {
-            requirement: "the wood's programs".into(),
-            detail: error.to_string(),
-        }),
-        None => Ok(()),
-    };
-    crate::programs::first_cause(gpu.lost(), ready, scoped)
+    crate::programs::ready(gpu).await
 }
 
 fn canvas_view(frame: &wgpu::SurfaceTexture, format: wgpu::TextureFormat) -> wgpu::TextureView {

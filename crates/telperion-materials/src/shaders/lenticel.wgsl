@@ -64,7 +64,7 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
     let kept = bark_pass(max(footprint.x / min(0.5 * radius, row.y), footprint.y / pitch));
     if (kept <= 0.0) { return mean; }
     let p = vec3(circle * radius / across, along / pitch);
-    let base = floor(p);
+    let base = vec3i(floor(p));
     let tangent = vec2(-circle.y, circle.x);
     // The cells the box reaches: across the arc in the plane the circle is
     // embedded in, where only the cells the circle passes near hold a dash
@@ -84,10 +84,11 @@ fn lenticel_dash(circle: vec2<f32>, along: f32, radius: f32, footprint: vec2<f32
     var clear = vec2(1.0);
     for (var y = -reach; y <= reach; y++) {
         for (var x = -reach; x <= reach; x++) {
-            let cell = base.xy + vec2(f32(x), f32(y));
+            // In whole numbers, as `bark_beside` steps.
+            let cell = vec2f(base.xy + vec2i(x, y));
             if (abs(length(cell + vec2(0.5)) - ring) > 1.5) { continue; }
         for (var z = rows.x; z <= rows.y; z++) {
-            let id = vec3(cell, base.z + f32(z));
+            let id = vec3(cell, f32(base.z + z));
             let a = bark_hash(id.xy + vec2(29.0, 13.0) * id.z + vec2(3.1, 47.9));
             let b = bark_hash(id.xy + vec2(17.0, 37.0) * id.z + vec2(71.3, 23.7));
             let present = smooth_presence(LENTICEL_SHARE, fract(a * 91.7 + b * 13.9));

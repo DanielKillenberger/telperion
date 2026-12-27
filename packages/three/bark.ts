@@ -6,9 +6,9 @@
  * A wood vertex says where it stands on the bark by `aBark`, four unorm16
  * (`SurfaceChunk.barkChart`): metres along the wood over `range`, the turn
  * round the limb, the square root of the limb's radius over `range`, and
- * `range` over 1024 m. A vertex without it, a leaf's in a merged mesh, keeps
+ * `range` over 1024 m. The tree's `barkPlace` is added to the first two. A vertex without it, a leaf's in a merged mesh, keeps
  * its plain colour. */
-import { Matrix4 } from "three";
+import { Matrix4, type Vector2 } from "three";
 import type { Family } from "telperion";
 import { BARK } from "./bark-glsl.generated";
 import type { MARKED } from "./marks";
@@ -50,25 +50,30 @@ export function barkRows(m: Family["material"]): Matrix4[] {
 
 /** A bark's surface and, where it has marks, their rows and the shader that
  * draws them, once it has come. */
-export interface Bark extends Surface { marks?: { rows: Matrix4; shader?: typeof MARKED } }
+export interface Bark extends Surface {
+  /** Where the tree's own bark starts on its species' maps (`Diagnostics.barkPlace`). */
+  place: Vector2;
+  marks?: { rows: Matrix4; shader?: typeof MARKED };
+}
 /** Whether the bark can be drawn: one with marks waits for their shader, so
  * that Three.js compiles a bark once. */
 export const drawable = (bark?: Bark): bark is Bark => !!bark && (!bark.marks || !!bark.marks.shader);
 
-export const barkUniforms = ({ maps: [a, b], shown, marks }: Bark, m: Family["material"]) =>
-  ({ bark_atlas_a: a, bark_atlas_b: b, barkShown: shown, barkRows: { value: barkRows(m) }, ...marks && { barkMarks: { value: marks.rows } } });
+export const barkUniforms = ({ maps: [a, b], shown, place, marks }: Bark, m: Family["material"]) =>
+  ({ bark_atlas_a: a, bark_atlas_b: b, barkShown: shown, barkRows: { value: barkRows(m) }, barkPlace: { value: place }, ...marks && { barkMarks: { value: marks.rows } } });
 
 /** Before the vertex stage: what it reads and hands on. */
 export const BARK_VERTEX_DECLARED = /* glsl */ `
 attribute vec4 aBark;
+uniform vec2 barkPlace;
 varying vec4 vBark;
 varying vec3 vBarkPlace, vBarkEye;
 `;
 /** After `project_vertex`: the point and the eye in the tree's own metres
  * about its foot, whichever way the tree is placed. */
 export const BARK_VERTEX = /* glsl */ `
-float barkRange = aBark.w * 1024.0;
-vBark = vec4(aBark.x * barkRange, cos(aBark.y * PI2), sin(aBark.y * PI2), aBark.z * aBark.z * barkRange);
+float barkRange = aBark.w * 1024.0, barkTurn = (aBark.y + barkPlace.x) * PI2;
+vBark = vec4(aBark.x * barkRange + barkPlace.y, cos(barkTurn), sin(barkTurn), aBark.z * aBark.z * barkRange);
 mat4 barkStand = modelMatrix;
 #ifdef USE_BATCHING
 barkStand = barkStand * batchingMatrix;

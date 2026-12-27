@@ -110,11 +110,13 @@ struct Relief<'a> {
     furrows: f32,
     spacing: f64,
     maps: BakedMapPair,
+    /// Where the tree's bark starts on the map (`inputs::bark_place`).
+    place: [f32; 2],
 }
 
 impl<'a> Relief<'a> {
     /// `None` where no wood of this bark could carry any.
-    fn new(mat: &'a MaterialParams, bake: &BarkBakeInputs) -> Option<Self> {
+    fn new(mat: &'a MaterialParams, bake: &BarkBakeInputs, place: [f32; 2]) -> Option<Self> {
         let ridge = mat.ridge_scale as f32;
         let furrows = 1.0 - smoothstep_f32(0.08, 0.35, effective_papery(mat));
         let deepest = mat.furrow_strength.max(mat.mature_furrow_strength) as f32;
@@ -124,6 +126,7 @@ impl<'a> Relief<'a> {
             furrows,
             spacing: 0.5 * f64::from(ridge),
             maps: bake_bark_maps(bake, RELIEF_BAKE_EDGE, true),
+            place,
         })
     }
 
@@ -170,6 +173,8 @@ impl<'a> Relief<'a> {
         if share <= 0.0 {
             return 0.0;
         }
+        let [turn, rise] = self.place;
+        let (angle, along) = (angle + turn * std::f32::consts::TAU, along + rise);
         let circle = [angle.cos(), angle.sin()];
         let flow = bark_relief_cpu(radius, self.ridge)
             * smoothstep_f32(0.012, 0.032, self.ridge)
@@ -228,6 +233,8 @@ pub(crate) fn finalize_wood_buffers(
     along_max: f32,
     mat: &MaterialParams,
     growth: Option<&telperion_core::mesh::GrowthMetadata>,
+    // Where the tree's bark starts on its species' map (`inputs::bark_place`).
+    [turn, rise]: [f32; 2],
     // The share of the relief in the mesh, for a run at a radius and height.
     carried: &dyn Fn(u32, f64, f64) -> f64,
 ) -> OwnedWoodBuffers {
@@ -256,7 +263,7 @@ pub(crate) fn finalize_wood_buffers(
     };
     let inv_tau = 1.0 / std::f32::consts::TAU;
     for uv in coords.chunks_exact_mut(2) {
-        uv[1] = (uv[1] * inv_tau).rem_euclid(1.0);
+        uv[1] = (uv[1] * inv_tau + turn).rem_euclid(1.0);
     }
     // Keep effective buttressed radii & root-valley concavity aligned across seam duplication.
     let mut dummy_radii;
@@ -364,6 +371,16 @@ pub(crate) fn finalize_wood_buffers(
             .map(|(v, &pos)| g.collapse_delta(run_ids[v], coords[v * 2], pos))
             .collect()
     });
+    // Last, since everything above reads the distance from the foot.
+    for uv in coords.as_chunks_mut::<2>().0 {
+        uv[0] += rise;
+    }
+    for contact in contacts_vec.as_chunks_mut::<4>().0 {
+        if contact[3] > 0.0 {
+            contact[0] += rise;
+            contact[1] += turn * std::f32::consts::TAU;
+        }
+    }
     OwnedWoodBuffers {
         collapse_deltas,
         positions,
@@ -395,8 +412,9 @@ pub(crate) fn build_lod0_relief_wood(
     bark_bake_inputs: &BarkBakeInputs,
     along_max: f32,
     growth: Option<&telperion_core::mesh::GrowthMetadata>,
+    place: [f32; 2],
 ) -> Option<OwnedWoodBuffers> {
-    let relief = Relief::new(mat, bark_bake_inputs)?;
+    let relief = Relief::new(mat, bark_bake_inputs, place)?;
     let qualifying: Vec<bool> = curve
         .runs
         .iter()
@@ -654,6 +672,7 @@ pub(crate) fn build_lod0_relief_wood(
         along_max,
         mat,
         growth,
+        place,
         &|run, radius, y| {
             let run = run as usize;
             if qualifying[run] {
@@ -682,7 +701,8 @@ mod tests {
                 peel_curl,
                 ..MaterialParams::default()
             };
-            let relief = Relief::new(&mat, &BarkBakeInputs::from_material(&mat)).expect("furrowed");
+            let relief = Relief::new(&mat, &BarkBakeInputs::from_material(&mat), [0.0; 2])
+                .expect("furrowed");
             let chart = [1.0, 0.0, 0.2];
             // What a unit of height adds, whatever the atlas reads there.
             let taken = relief.lift(chart, true, 1.0, 1.0) - relief.lift(chart, true, 1.0, 0.0);
