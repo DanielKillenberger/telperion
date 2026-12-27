@@ -219,7 +219,8 @@ pub fn solve(
                             .map(|i| slopes[i][r] * aims[i].weight.sqrt() * pull[i])
                             .sum();
                         let to = best.places[r] - open[r] * step.clamp(-leash, leash);
-                        to.clamp(best.places[r].min(-0.1), best.places[r].max(1.1))
+                        let past = moving[r].past();
+                        to.clamp(best.places[r].min(-past), best.places[r].max(1.0 + past))
                     })
                     .collect();
                 let changes: Vec<Change> = (moving.iter().zip(&places).zip(&best.places))

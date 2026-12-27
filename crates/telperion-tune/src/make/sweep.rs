@@ -52,6 +52,16 @@ impl Row {
         self.low > 0.0 && self.high > 3.0 * self.low
     }
 
+    /// How far past the known trees the row may go, as a share of its range: a
+    /// size may leave them, for a dwarf shrub is smaller than any.
+    pub fn past(&self) -> f64 {
+        if self.by_ratio() {
+            0.5
+        } else {
+            0.1
+        }
+    }
+
     /// Where `value` stands on the range.
     pub fn at(&self, value: f64) -> f64 {
         match self.by_ratio() {
