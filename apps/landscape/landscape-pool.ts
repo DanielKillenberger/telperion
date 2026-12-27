@@ -46,14 +46,17 @@ interface Slot {
   readonly queue: PendingJob[];
   /** Trees whose session it holds. */
   readonly holds: Set<number>;
+  /** Its worker grew a share of the forest: its memory is that large. */
+  spent: boolean;
   idle?: ReturnType<typeof setTimeout>;
 }
 
 /** Most workers a pool starts. Each is a whole Wasm instance holding its
  * trees' sessions, and the render thread shows what all of them pack. */
 const MAX_WORKERS = 12;
-/** Milliseconds an idle worker that holds no tree waits for work before it
- * ends. Wasm memory never shrinks, so only its end gives the memory back. */
+/** Milliseconds an idle worker that grew one tree at a time waits for more.
+ * One that held a share of the forest ends as soon as it holds none: Wasm
+ * memory never shrinks, so only its end gives the memory back. */
 const IDLE_MS = 1000;
 
 /**
@@ -79,7 +82,7 @@ export class LandscapeWorkerPool {
         ? navigator.hardwareConcurrency
         : 4;
     const count = workerCount ?? Math.min(MAX_WORKERS, Math.max(2, cores - 1));
-    this.slots = Array.from({ length: count }, () => ({ queue: [], holds: new Set<number>() }));
+    this.slots = Array.from({ length: count }, () => ({ queue: [], holds: new Set<number>(), spent: false }));
     for (const slot of this.slots) this.start(slot);
   }
 
@@ -116,10 +119,13 @@ export class LandscapeWorkerPool {
   private idle(slot: Slot): void {
     clearTimeout(slot.idle);
     if (slot.holds.size) return;
-    slot.idle = setTimeout(() => {
+    const end = () => {
       slot.worker?.terminate();
       slot.worker = undefined;
-    }, IDLE_MS);
+      slot.spent = false;
+    };
+    if (slot.spent) end();
+    else slot.idle = setTimeout(end, IDLE_MS);
   }
 
   get size(): number {
@@ -236,7 +242,10 @@ export class LandscapeWorkerPool {
       const slot = job.type === "refine" && job.again ? this.freest() : this.slotOf(id);
       const { queue, holds } = slot;
       if (job.type === "release") holds.delete(id);
-      else if (job.type === "step" || job.type === "grow") holds.add(id);
+      else if (job.type === "step") {
+        holds.add(id);
+        slot.spent = true;
+      }
       // Only the head has crossed the worker boundary. Pass waiting years
       // of other trees, keeping same-session dependencies and Hero order.
       let at = queue.length;
@@ -273,6 +282,7 @@ export class LandscapeWorkerPool {
     for (const slot of this.slots) {
       slot.holds.clear();
       slot.worker?.postMessage(req);
+      slot.spent = false; // the next valley grows in it
       this.idle(slot);
     }
   }

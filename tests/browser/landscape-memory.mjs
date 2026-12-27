@@ -1,22 +1,30 @@
 /* Where the browser's memory goes on the landscape page once its trees stand:
  * by process, by Wasm module and in the page's own JavaScript heap. A
  * measurement, run by hand: 1,024 trees take 14 GB.
+ * `GROW=1` opens the page as a visitor does, growing every year, and weighs it
+ * two seconds after the last tree stands. On a Mac a process weighs what
+ * `footprint` says; its card has no memory of its own, so the graphics process
+ * holds that too and is listed but left out of the total.
  * `BROWSER_URL=<npm run dev> node tests/browser/landscape-memory.mjs`. */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 
-const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080' } = process.env;
+const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', GROW } = process.env;
+const mac = process.platform === 'darwin', run = promisify(execFile);
 const [width, height] = SIZE.split('x').map(Number);
 const MIB = 1024 * 1024, mib = bytes => Math.round(bytes / MIB);
 const server = await chromium.launchServer({ headless: true, args: [
-  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan',
-  '--disable-vulkan-surface', '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
+  '--headless=new', '--no-sandbox', '--enable-unsafe-webgpu', ...mac ? ['--use-angle=metal', '--enable-gpu']
+    : ['--enable-features=Vulkan', '--use-angle=vulkan', '--disable-vulkan-surface'], '--ignore-gpu-blocklist', '--disable-background-timer-throttling',
   '--disable-renderer-backgrounding',
 ] });
 const root = server.process().pid;
 
 /** What each of the browser's processes holds, shared pages by share, in MiB. */
 async function processes() {
+  if (mac) return footprints();
   const parent = new Map();
   for (const pid of (await readdir('/proc')).filter(name => /^\d+$/.test(name))) {
     const stat = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => '');
@@ -32,7 +40,21 @@ async function processes() {
   }
   return Object.fromEntries(Object.entries(held).map(([kind, size]) => [kind, Math.round(size)]));
 }
-const sum = held => Object.values(held).reduce((a, b) => a + b, 0);
+/** The same on a Mac: the footprint of each process. */
+async function footprints() {
+  const { stdout } = await run('ps', ['-axo', 'pid=,ppid=,command=']);
+  const all = new Map(stdout.split('\n').map(line => /^\s*(\d+)\s+(\d+)\s+(.*)/.exec(line)).filter(Boolean)
+    .map(([, pid, parent, command]) => [+pid, { parent: +parent, command }]));
+  const ours = pid => pid === root || (all.has(pid) && ours(all.get(pid).parent));
+  const held = {};
+  await Promise.all([...all.keys()].filter(ours).map(async pid => {
+    const report = await run('footprint', ['-f', 'bytes', `${pid}`]).then(r => r.stdout, () => '');
+    const kind = /--type=([\w-]+)/.exec(all.get(pid).command)?.[1] ?? 'browser';
+    held[kind] = (held[kind] ?? 0) + +(/Footprint: (\d+) B/.exec(report)?.[1] ?? 0) / MIB;
+  }));
+  return Object.fromEntries(Object.entries(held).map(([kind, size]) => [kind, Math.round(size)]));
+}
+const sum = held => Object.entries(held).reduce((all, [kind, size]) => mac && kind === 'gpu-process' ? all : all + size, 0);
 
 /** In a page or a worker: how large its renderer module's memory is. */
 const wasm = async () => {
@@ -55,13 +77,20 @@ try {
       await new Promise(done => setTimeout(done, 1000));
     }
   })();
-  await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}&bench=1`);
+  await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}${GROW ? '' : '&bench=1'}`);
   if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
-  await page.waitForFunction(() => document.querySelector('.ls-error-body') || window.__landscapeBench?.frames.length > 10, null, { timeout: 240_000 });
+  await page.waitForFunction(() => document.querySelector('.ls-error-body') || window.__landscapeBench?.frames.length > 10
+    || performance.getEntriesByName('valley-mature').length, null, { timeout: 600_000 });
   const stopped = await page.locator('.ls-error-body').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
-  const drawn = await page.evaluate(() => window.__landscapeBench.density);
+  if (GROW) out.lastTreeMs = await page.evaluate(() => Math.round(performance.getEntriesByName('valley-mature')[0].startTime));
+  const drawn = GROW ? +DENSITY : await page.evaluate(() => window.__landscapeBench.density);
   if (drawn !== +DENSITY) throw Error(`the page has no density ${DENSITY}; it drew ${drawn}`);
+  if (GROW) {
+    await page.waitForTimeout(2000);
+    const held = await processes();
+    out.twoSecondsAfter = { total: sum(held), ...held };
+  }
   watching = false;
   await watched;
   out.peakWhileGrowing = peak;
@@ -81,8 +110,8 @@ try {
     if (!/landscape-worker/.test(worker.url())) continue;
     out.workerWasm.push(of(await worker.evaluate(`(${wasm})()`)));
   }
-  out.card = await page.evaluate(() => Math.round(window.__landscapeBench.renderer.gpuBytes() / 1024 / 1024));
-  const probe = await page.evaluate(() => window.__landscapeBench.renderer.arenaProbe?.());
+  out.card = GROW ? undefined : await page.evaluate(() => Math.round(window.__landscapeBench.renderer.gpuBytes() / 1024 / 1024));
+  const probe = await page.evaluate(() => window.__landscapeBench?.renderer.arenaProbe?.());
   if (probe) out.arrays = JSON.parse(probe).map(([name, ...sizes]) => `${name}: ${sizes.map(n => (n / 1024 / 1024).toFixed(1)).join(' / ')}`);
 } finally {
   await browser.close();

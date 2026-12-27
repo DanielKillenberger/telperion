@@ -142,9 +142,9 @@ it("releases a tree after the work queued for it, and begins its id anew", async
   worker.finish(1);
   await gone;
   void pool.stepTree(3, "{oak}", 1);
-  expect(worker.messages.slice(1)).toMatchObject([
-    { type: "release", specId: 3 }, { type: "step", specId: 3, familyJson: "{oak}" },
-  ]);
+  expect(worker.messages[1]).toMatchObject({ type: "release", specId: 3 });
+  // It held no other tree, so it ended.
+  expect(workers[1].messages).toMatchObject([{ type: "step", specId: 3, familyJson: "{oak}" }]);
 });
 
 it("lets a standing tree go, ends the worker that holds none, and grows the tree again when asked", async () => {
@@ -164,31 +164,36 @@ it("lets a standing tree go, ends the worker that holds none, and grows the tree
   // Tree 5 still grows, so its worker stays.
   vi.advanceTimersByTime(60_000);
   expect(first.ended).toBe(false);
+  // It held a share of the forest: with none left it ends at once.
   pool.rest(5);
   first.finish(4);
-  // Work that comes in time keeps the worker.
-  vi.advanceTimersByTime(900);
-  const hero = pool.refineHero(3);
-  vi.advanceTimersByTime(60_000);
-  expect(first.ended).toBe(false);
-  expect(first.messages[5]).toEqual({ type: "refine", jobId: expect.any(Number), specId: 3, again: { familyJson: "{birch}", years } });
-  first.finish(5);
-  await hero;
-  vi.advanceTimersByTime(1000);
   expect(first.ended).toBe(true);
-  // A new worker takes the tree on from its seed, then holds it again.
-  void pool.stepTree(3, "{birch}", 3);
+  // A new worker grows a tree again for its mesh, and waits a while for more.
+  const hero = pool.refineHero(3);
   const second = workers[1];
-  expect(second.messages).toMatchObject([{ type: "step", specId: 3, targetAge: 3, again: { familyJson: "{birch}", years } }]);
+  expect(second.messages).toEqual([{ type: "refine", jobId: expect.any(Number), specId: 3, again: { familyJson: "{birch}", years } }]);
   second.finish(0);
-  void pool.stepTree(3, "{birch}", 4);
-  expect(second.messages[1]).toMatchObject({ type: "step", targetAge: 4, again: undefined });
-  second.finish(1);
+  await hero;
+  vi.advanceTimersByTime(900);
+  void pool.refineHero(5);
   vi.advanceTimersByTime(60_000);
   expect(second.ended).toBe(false);
+  second.finish(1);
+  vi.advanceTimersByTime(1000);
+  expect(second.ended).toBe(true);
+  // Another takes the tree on from its seed, then holds it.
+  void pool.stepTree(3, "{birch}", 3);
+  const third = workers[2];
+  expect(third.messages).toMatchObject([{ type: "step", specId: 3, targetAge: 3, again: { familyJson: "{birch}", years } }]);
+  third.finish(0);
+  void pool.stepTree(3, "{birch}", 4);
+  expect(third.messages[1]).toMatchObject({ type: "step", targetAge: 4, again: undefined });
+  third.finish(1);
+  vi.advanceTimersByTime(60_000);
+  expect(third.ended).toBe(false);
   // A standing tree that leaves the forest needs no worker.
   await pool.release(5);
-  expect(second.messages).toHaveLength(2);
+  expect(third.messages).toHaveLength(2);
 });
 
 it("shares the Heroes of standing trees among the freest workers", async () => {
