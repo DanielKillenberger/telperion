@@ -5814,6 +5814,12 @@
     "reason": "Division guard for a limb profile of one ring."
   },
   {
+    "path": "crates/telperion-core/src/wind/branch.rs",
+    "site": ". truncate ( first + 1 )",
+    "classification": "algorithm",
+    "reason": "Short pieces that together are still no beam stay branches of their own; every run is read and the wood is unchanged."
+  },
+  {
     "path": "crates/telperion-core/src/wind/contact.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",
