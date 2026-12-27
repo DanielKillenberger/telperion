@@ -48,6 +48,10 @@ A tree's shape comes from its parameters, its light and its wood. The grower als
     The birch's light is the one that got worse. The bare oak is drawn from the shipped seed: a step moves the topmost twig past the bar on 3 oaks of 10, 7 before, and on the seed used until now.
 - **Oak 1 for oak 42** in the native harness's felled tree (`ffi_smoke.cpp`): 11 of 24 oaks meet all its checks on either grower.
 
+## Friction
+
+- `three-steps.mjs` could not survey one step over many seeds on the card, which cost about an hour and a half: proposed, a line in the open spec `the-grown-trees-steps-are-measured-in-parts-of-ten-minutes`, for the host to decide.
+
 ## Open Questions
 
 None.
