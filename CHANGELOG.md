@@ -19,6 +19,7 @@ The npm package.
 
 - **A parameter a hair from its end no longer fails.** On a date palm this was `leafletFanSpread` just under 1, or `skirtLength` or `leafBaseWidth` just above 0; on a beech `oppositeBranching` just under 1.
 - **A tree whose shoots lie on the ground builds,** and so does a palm whose stem takes 40 years or more to rise. Of 3,000 trees with every parameter drawn at random, 4 were refused before and none is now.
+- **Root tips and twigs under 0.1 mm thick can no longer add up to that error.** Far from the trunk they can be too thin for the mesh to hold.
 - **`leafBaseWidth` changes a palm's boots by degree from 0 on.** Just above 0 the round peg used to jump to a thin plate. Saved palms with a width under about 0.3 look slightly different.
 - A Japanese maple loses a few twigs shorter than 0.1 mm and a date palm's leaf bases move by up to 0.02 mm. On some seeds Telperion and the ordinary tree lose one such twig. Every other shipped tree is the same.
 

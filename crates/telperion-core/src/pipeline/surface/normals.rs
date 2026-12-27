@@ -20,12 +20,14 @@ fn corner(positions: &[f32], index: u32) -> Result<Vec3> {
 /// `keep`. `positions` and `normals` are the run's own, from its base.
 /// Returns the triangles dropped for a fault: not those whose corners all lie
 /// on the soil, where wood under it is set down (`build::clear`) and what
-/// stood on edge spans no area.
+/// stood on edge spans no area, nor those `thin` says are of wood too thin to
+/// span any.
 pub(super) fn accumulate(
     positions: &[f32],
     run: &Run,
     segments: u32,
     normals: &mut [f32],
+    mut thin: impl FnMut([u32; 3]) -> Result<bool>,
     mut keep: impl FnMut([u32; 3]),
 ) -> Result<usize> {
     let mut dropped = 0;
@@ -40,7 +42,8 @@ pub(super) fn accumulate(
             return Err(Error::InvalidInput("surface float32 position overflow"));
         }
         if normal.length_squared() == 0.0 {
-            dropped += usize::from([a, b, c].iter().any(|p| p.y != 0.0));
+            let on_soil = [a, b, c].iter().all(|p| p.y == 0.0);
+            dropped += usize::from(!on_soil && !thin(t)?);
             return Ok(());
         }
         for &index in &t {

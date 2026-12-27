@@ -1,5 +1,7 @@
 //! The sweep itself: one closed shell over every solved path.
 use super::*;
+use crate::pipeline::SLIVER_M;
+use std::cell::OnceCell;
 /// The most triangles a tree may drop: two rings' worth, the strips on both
 /// sides of each ring collapsed to a point. Past it the collapse is a fault
 /// upstream, and the build fails naming the count.
@@ -353,15 +355,23 @@ pub(super) fn shade(
         index_count: 0,
     };
     let normals = &mut normals[..vertices * 3];
-    let dropped = normals::accumulate(positions, &at, segments as u32, normals, keep)?;
-    let mut frame = None;
-    normals::normalize(normals, |j| {
-        if frame.is_none() {
-            frame = Some(resweep.frames(run)?);
-        }
-        let frame = frame.as_deref().expect("swept on first use");
-        Ok(facing(frame, segments, j))
-    })?;
+    let swept = OnceCell::new();
+    let swept = || {
+        let swept = swept.get_or_init(|| resweep.run(run));
+        swept.as_ref().map_err(Clone::clone)
+    };
+    // The ring a vertex stands on, or the one its cap closes.
+    let ring = |v: u32| match v as usize / segments {
+        ring if ring < count => ring,
+        _ => (v as usize - count * segments) * (count - 1),
+    };
+    let thin = |t: [u32; 3]| {
+        let (samples, _) = swept()?;
+        let r = t.map(|v| samples[ring(v)].r);
+        Ok(r.iter().any(|r| 2.0 * r < SLIVER_M))
+    };
+    let dropped = normals::accumulate(positions, &at, segments as u32, normals, thin, keep)?;
+    normals::normalize(normals, |j| Ok(facing(&swept()?.1, segments, j)))?;
     Ok(dropped)
 }
 
