@@ -112,7 +112,9 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::SilverBirch, 0x7eba78b348adca3d),
         (Preset::WeepingWillow, 0xa162a1547a0e734b),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0x8d8224997aaca815),
+        // every-point-of-the-tree-space-builds: the years pressed into the soil
+        // keep a tenth of a millimetre each.
+        (Preset::DatePalm, 0x7e6cf51c5e5a5395),
         // Spring foliage and blossom placement contribute to the mesh digest.
         (Preset::YoshinoCherry, 0x9adb395ff40cb03c),
     ];

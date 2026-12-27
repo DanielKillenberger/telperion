@@ -492,6 +492,8 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x0000000000000000,
         0xc54a2a5a6e056100,
     ),
+    // every-point-of-the-tree-space-builds: twin twigs shorter than a tenth
+    // of a millimetre go; no leaf moves.
     (
         "japanese-maple",
         0x2036db51f99c2332,
@@ -525,10 +527,12 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x41f1770bff79c1bd,
     ),
     // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
+    // every-point-of-the-tree-space-builds: one year of the stem
+    // keeps a tenth of a millimetre in the soil, 0.022 mm more; no leaf moves.
     (
         "date-palm",
-        0x592b5e91da888d1e,
-        0x678c08e640a73f89,
+        0x34dcdad0c2364cda,
+        0x0176d6efcec10732,
         0x00894d9d390df762,
         0x0000000000000000,
         0xe53c10e800a713a6,

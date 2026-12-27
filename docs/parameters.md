@@ -626,7 +626,7 @@ Degrees from the stem's axis a base points: 0 flat against the trunk, 90 square 
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 10, as invalid input `leaf base pitch`
 - dormant: no leaf base
-- note: Clamped clear of the axis where `leafBaseWidth` is above zero.
+- note: Held clear of the axis, by up to 15 degrees, as `leafBaseWidth` packs the bases.
 - blend: degrees along the shorter arc; tuning: `leaf_base_pitch` (degrees from the stem's axis a base points: 0 flat against the trunk, 90 square out), window its bounds (validated bound), steps 5 and 15
 
 ### `/canopy/leafBaseWeathering`
@@ -641,14 +641,13 @@ How far the lowest and oldest base is worn back against the newest, in both its 
 
 ### `/canopy/leafBaseWidth`
 
-How broad a retained base is across the trunk, as a share of the cell the crown's spiral gives it on the bark: at 1 every base meets its neighbours edge to edge whatever the count and the trunk's girth, below it the bark shows between them and above it they crowd into each other. At zero the base is the round peg the radius row sizes and the lattice rows say nothing; any rise packs the bases into the lattice.
+How broad a retained base is across the trunk, as a share of the cell the crown's spiral gives it on the bark: at 1 every base meets its neighbours edge to edge whatever the count and the trunk's girth, below it the bark shows between them and above it they crowd into each other. At zero the base is the round peg the radius row sizes; as the width rises it turns into its cell by degree, and is all cell once that is half as broad as the peg, at 1 at the latest.
 
 - real, share of the lattice cell, [0, 2], default 0
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 12, as invalid input `leaf base width`
 - dormant: no leaf base
-- note: Above zero bases pack into a lattice of flat-faced boots.
-- blend: linear; tuning: `leaf_base_width` (how broad a retained base is across the trunk as a share of the cell the crown's spiral gives it: 1 meets its neighbours edge to edge; at zero the base is a round peg and any rise packs the bases into the lattice), window its bounds (validated bound), steps 0.05 and 0.2
+- blend: linear; tuning: `leaf_base_width` (how broad a retained base is across the trunk as a share of the cell the crown's spiral gives it: 1 meets its neighbours edge to edge; at zero the base is a round peg, which turns into its cell as this rises), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseFlatness`
 

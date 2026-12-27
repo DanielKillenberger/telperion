@@ -21,14 +21,18 @@
 //! trunk's lattice are one sequence with one divergence and nothing authors a
 //! second spiral.
 //!
-//! At a width the bases pack: each is drawn as the cell that spiral gives it
-//! on the bark, carried outward as a wedge, so neighbours meet edge to edge
-//! and the trunk reads as the diamond lattice of flat-faced boots.
+//! Every base is drawn as one outline on the bark, carried outward as a wedge.
+//! At no width that is the round peg its radius sizes; as the width rises it
+//! turns into the cell the spiral gives it, so neighbours come to meet edge to
+//! edge and the trunk reads as the diamond lattice of flat-faced boots.
 use super::lattice;
 use crate::support::{organ, organs};
 use crate::{
     math::{Transcendental, Vec3},
-    pipeline::foliage::{self, CanopyParams},
+    pipeline::{
+        foliage::{self, CanopyParams},
+        SLIVER_M,
+    },
     tree::{Node, NodeKind, Section, SectionRing, Tree},
     Error, Result,
 };
@@ -46,6 +50,14 @@ const WORN: f64 = 0.05;
 /// lying along the axis would never leave it.
 const UPRIGHT: f64 = 15.;
 
+/// How many times its own reach behind the stem a round peg's outline is
+/// centred. A cell widens outward with its angle round the axis; seen from
+/// this far back the angle hardly opens, and a peg stays as broad as it is.
+const BEHIND: f64 = 32.;
+
+/// The sine of [`UPRIGHT`].
+const LEAN: f64 = 0.258_819_045_102_520_8;
+
 /// One retained base: the stem node it is borne on, the point it leaves the
 /// axis, the radial its place on the spiral puts it on, the heading it stands
 /// on, how far down the spiral it is, the stem's own girth and axis where it
@@ -55,8 +67,8 @@ const UPRIGHT: f64 = 15.;
 ///
 /// The radial is the spiral itself, square to the stem's own axis where the
 /// base leaves it; the heading is that radial leaned back toward the axis by
-/// the pitch the row states, held at least [`UPRIGHT`] off the axis when the
-/// bases pack.
+/// the pitch the row states, held at least [`UPRIGHT`] off the axis as the
+/// base packs.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LeafBase {
     pub at: usize,
@@ -71,16 +83,77 @@ pub struct LeafBase {
     pub cell: [[f64; 2]; 2],
 }
 
+impl LeafBase {
+    /// How far weathering leaves it of its length and girth: one row wears
+    /// the foot of the trunk away, the lowest and oldest base the most.
+    fn wear(&self, p: &CanopyParams) -> f64 {
+        (1. - p.leaf_base_weathering * self.age).max(WORN)
+    }
+
+    /// Its radius as a round peg, in metres.
+    fn peg(&self, p: &CanopyParams) -> f64 {
+        self.girth * p.leaf_base_radius * self.establishment
+    }
+
+    /// The metres it stands out of the bark.
+    fn length(&self, p: &CanopyParams) -> f64 {
+        p.leaf_base_length * self.wear(p) * self.establishment
+    }
+
+    /// How far it is its cell, from the round peg at no width to 1: all cell
+    /// once that is half as broad as the peg, and at full width at the latest.
+    fn packed(&self, p: &CanopyParams) -> f64 {
+        let half = p.leaf_base_width * self.establishment * self.narrow();
+        (2. * half / self.peg(p)).max(p.leaf_base_width).min(1.)
+    }
+
+    /// Half the breadth of its whole cell at the narrowest, in metres.
+    fn narrow(&self) -> f64 {
+        let [a, b] = self.metres();
+        (a[0] * b[1] - a[1] * b[0]) / a[0].hypot_fixed(a[1]).max(b[0].hypot_fixed(b[1]))
+    }
+
+    /// Its whole cell's half-diagonals in metres round the bark and along it.
+    fn metres(&self) -> [[f64; 2]; 2] {
+        self.cell.map(|[round, along]| [round * self.bark, along])
+    }
+
+    /// Its outline on the bark, two half-diagonals in metres round it and
+    /// along it: the round peg and its cell, each by its share.
+    fn outline(&self, p: &CanopyParams) -> [[f64; 2]; 2] {
+        let [a, b] = self.metres();
+        let width = p.leaf_base_width * self.establishment;
+        // The peg's own half-diagonals: along the cell's first, and square to it.
+        let round = (1. - self.packed(p)) * self.peg(p) / a[0].hypot_fixed(a[1]);
+        [(a, a), ([-a[1], a[0]], b)]
+            .map(|(peg, cell)| [0, 1].map(|k| peg[k] * round + cell[k] * width))
+    }
+
+    /// Half its breadth at the narrowest, in metres.
+    fn breadth(&self, p: &CanopyParams) -> f64 {
+        let cell = p.leaf_base_width * self.establishment * self.narrow();
+        (1. - self.packed(p)) * self.peg(p) + cell
+    }
+
+    /// The way it stands: the radial leaned back toward the axis by the pitch
+    /// the row states, a cell held clear of the axis.
+    fn lean(&self, p: &CanopyParams) -> Vec3 {
+        let clear = UPRIGHT * self.packed(p);
+        let pitch = p.leaf_base_pitch.clamp(clear, 180. - clear);
+        let (lean, upright) = pitch.to_radians().sin_cos_fixed();
+        (self.axis * upright + self.radial * lean).normalized()
+    }
+
+    /// Whether there is any wood of it to hang.
+    fn stands(&self, p: &CanopyParams) -> bool {
+        self.length(p) >= SLIVER_M && 2. * self.breadth(p) >= SLIVER_M
+    }
+}
+
 /// Whether this table clothes a trunk at all. At no count or no length the
 /// trunk is bare and the bark is what it always was.
 fn bearing(p: &CanopyParams) -> bool {
     p.leaf_bases > 0. && p.leaf_base_length > 0.
-}
-
-/// Whether this table packs its bases into the lattice rather than hanging
-/// round pegs. At no width every base is the peg it always was.
-fn packed(p: &CanopyParams) -> bool {
-    p.leaf_base_width > 0.
 }
 
 /// Where this table's retained bases stand on this tree, newest first, in the
@@ -119,11 +192,6 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         let (reference, _) = foliage::frame(rosette.axis);
         let oldest = f64::from(bases.saturating_sub(1));
         let spacing = clothed / oldest.max(1.);
-        let pitch = if packed(p) {
-            p.leaf_base_pitch.clamp(UPRIGHT, 180. - UPRIGHT)
-        } else {
-            p.leaf_base_pitch
-        };
         let first = out.len();
         for k in 0..bases {
             let age = if oldest > 0. {
@@ -132,21 +200,18 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
                 0.
             };
             let want = top + clothed * age;
-            let (at, mut from, mut axis, girth) = along(tree, &stem, &depth, want);
-            if packed(p) {
-                (from, axis) = centreline(tree, &stem, &depth, top, want, girth);
-            }
+            let (at, _, _, girth) = along(tree, &stem, &depth, want);
+            let (from, axis) = centreline(tree, &stem, &depth, top, want, girth);
             let (sin, cos) = ((crown.rosette_fronds + f64::from(k))
                 * p.rosette_divergence.to_radians())
             .sin_cos_fixed();
             let (normal, binormal) = carried(rosette.axis, axis, reference);
             let radial = (normal * cos + binormal * sin).normalized();
-            let (lean, upright) = pitch.to_radians().sin_cos_fixed();
             out.push(LeafBase {
                 at,
                 from,
                 radial,
-                heading: (axis * upright + radial * lean).normalized(),
+                heading: radial,
                 age,
                 establishment,
                 girth,
@@ -159,10 +224,10 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         // a height, so the bases of a tapering stem still share one tiling.
         let bases = &mut out[first..];
         let bark = bases.iter().map(|b| b.girth).sum::<f64>() / bases.len() as f64;
-        // Packed bases stand on the smoothed centreline, which is shorter than
+        // The bases stand on the smoothed centreline, which is shorter than
         // the polyline by every turn smoothed away; the lattice's rows are set
         // the distance its bases actually stand apart along it.
-        let pitch = if packed(p) && bases.len() > 1 {
+        let pitch = if bases.len() > 1 {
             let length: f64 = bases
                 .windows(2)
                 .map(|w| w[0].from.distance(w[1].from))
@@ -174,8 +239,10 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         let cell = lattice::cell(bark, pitch, p.rosette_divergence, 1.);
         for base in bases {
             (base.bark, base.cell) = (bark, cell);
+            base.heading = base.lean(p);
         }
     }
+    out.retain(|base| base.stands(p));
     out
 }
 
@@ -198,7 +265,13 @@ pub fn clothe(tree: &mut Tree, p: &CanopyParams, blade: f64) -> Result<()> {
     let axes = foliage::rachises(tree, p, blade);
     let tail = 2 * table.len() + axes.iter().map(|a| a.points.len()).sum::<usize>();
     if clothed(tree, (&table, &axes), p, tail) {
-        tree.clothing = Some(tree.nodes.len() - tail);
+        let start = tree.nodes.len() - tail;
+        tree.clothing = Some(start);
+        // A stored tree keeps its nodes and not the outlines of its bases.
+        let (_, sections) = hung((&table, &axes), p, start);
+        if !tree.sections.ends_with(&sections) {
+            tree.sections.extend(sections);
+        }
         return Ok(());
     }
     let bases = room(tree.nodes.len(), 2 * table.len(), "leaf base nodes")?;
@@ -237,11 +310,12 @@ fn clothed(
         return false;
     }
     let (nodes, sections) = hung(table, p, start);
-    tree.nodes[start..] == nodes[..] && tree.sections.ends_with(&sections)
+    tree.nodes[start..] == nodes[..]
+        && (tree.sections.is_empty() || tree.sections.ends_with(&sections))
 }
 
 /// The bases' nodes, then the axes', the first standing at node `start`,
-/// and the cells the packed bases are drawn as.
+/// and the outlines the bases are drawn as.
 fn hung(
     (table, axes): (&[LeafBase], &[foliage::Rachis]),
     p: &CanopyParams,
@@ -253,15 +327,13 @@ fn hung(
 }
 
 /// The two nodes of every base in the table, the first standing at node
-/// `start`, and the cells the packed ones are drawn as.
+/// `start`, and the outlines they are drawn as.
 fn bases(table: &[LeafBase], p: &CanopyParams, start: usize) -> (Vec<Node>, Vec<Section>) {
     let mut nodes = Vec::with_capacity(2 * table.len());
     let mut sections = Vec::new();
     for base in table {
-        // One row wears the foot of the trunk away: the lowest and oldest base
-        // is worn back in its reach out of the bark and in its girth alike.
-        let wear = (1. - p.leaf_base_weathering * base.age).max(WORN);
-        let thick = (base.girth * p.leaf_base_radius * base.establishment).max(1e-6);
+        let wear = base.wear(p);
+        let thick = base.peg(p).max(1e-6);
         let leaves = (start + nodes.len()) as u32;
         // The point it leaves the axis: a run of its own, so no stem run is
         // ever continued into a base, and wood rather than twig, so no base is
@@ -277,22 +349,15 @@ fn bases(table: &[LeafBase], p: &CanopyParams, start: usize) -> (Vec<Node>, Vec<
             stem: false,
             ..Node::root()
         });
-        // A packed base stands its length out of the bark, where its cell is;
+        // A cell stands its length out of the bark, where its place on it is;
         // a peg stands it out of a girth's reach along its heading.
-        let emerges = if packed(p) {
-            base.girth / base.radial.dot(base.heading)
-        } else {
-            base.girth
-        };
-        let reach = emerges + p.leaf_base_length * wear * base.establishment;
-        let mut tip = base.from + base.heading * reach;
-        if packed(p) {
-            let drawn = section(base, p, leaves + 1, emerges, reach, wear);
-            tip = drawn.centre(&drawn.rings[2]);
-            sections.push(drawn);
-        }
+        let packed = base.packed(p);
+        let lean = base.radial.dot(base.heading).max(LEAN);
+        let emerges = (1. - packed) * base.girth + packed * base.girth / lean;
+        let reach = emerges + base.length(p);
+        let drawn = section(base, p, leaves + 1, emerges, reach, wear);
         nodes.push(Node {
-            position: tip,
+            position: drawn.centre(&drawn.rings[2]),
             parent: Some(leaves),
             radius: thick * wear,
             start_radius: thick,
@@ -302,13 +367,14 @@ fn bases(table: &[LeafBase], p: &CanopyParams, start: usize) -> (Vec<Node>, Vec<
             stem: false,
             ..Node::root()
         });
+        sections.push(drawn);
     }
     (nodes, sections)
 }
 
-/// The cell a packed base is drawn as: its stem's cell at the row's width,
+/// The wedge a base is drawn as: its outline (`LeafBase::outline`),
 /// standing inside the trunk, on the bark and at the outer end, and worn at
-/// the end as the base is worn. A base where the stem is thinner than the
+/// the end as the base is worn. A cell where the stem is thinner than the
 /// lattice's girth is raised along the axis by the difference its heading
 /// makes, so it meets the bark at the height its neighbours meet it.
 fn section(
@@ -319,24 +385,35 @@ fn section(
     reach: f64,
     wear: f64,
 ) -> Section {
-    let lean = base.radial.dot(base.heading);
-    let upright = base.axis.dot(base.heading);
-    let lift = (base.bark - base.girth) * upright / lean;
+    let packed = base.packed(p);
+    let (lean, upright) = (base.radial.dot(base.heading), base.axis.dot(base.heading));
+    let lift = packed * (base.bark - base.girth) * upright / lean.max(LEAN);
+    let behind = (1. - packed) * BEHIND * reach;
+    // A cell's outline lies on the bark; a peg's stands square to its heading.
+    let (sin, cos) = ((1. - packed) * upright.atan2_fixed(lean)).sin_cos_fixed();
+    let axis = base.axis * cos - base.radial * sin;
+    let radial = base.radial * cos + base.axis * sin;
     let ring = |along: f64, scale: f64| SectionRing {
-        reach: along * lean,
-        rise: along * upright + lift,
+        reach: along * radial.dot(base.heading) + lift * sin + behind,
+        rise: along * axis.dot(base.heading) + lift * cos,
         scale,
     };
+    // A cell is an angle round the axis, to the bit the one its stem shares.
     let width = p.leaf_base_width * base.establishment;
-    let [a, b] = base.cell;
+    let corners = match packed < 1. {
+        true => base
+            .outline(p)
+            .map(|[round, along]| [round / (base.bark + behind), along]),
+        false => base.cell.map(|c| c.map(|v| v * width)),
+    };
     Section {
         node,
-        origin: base.from,
-        axis: base.axis,
-        radial: base.radial,
+        origin: base.from - radial * behind,
+        axis,
+        radial,
         across: base.axis.cross(base.radial),
-        corners: [a.map(|v| v * width), b.map(|v| v * width)],
-        flatness: p.leaf_base_flatness,
+        corners,
+        flatness: p.leaf_base_flatness * packed,
         rings: [ring(emerges / 2., 1.), ring(emerges, 1.), ring(reach, wear)],
     }
 }

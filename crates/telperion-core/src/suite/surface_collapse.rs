@@ -2,7 +2,8 @@
 //! run rather than failing the tree. The run's span in the index buffer
 //! shrinks by exactly what it dropped, a vertex left with no triangle faces
 //! the way its ring does, and a tree that drops more than two rings' worth
-//! still fails, naming the count.
+//! still fails, naming the count. Wood on the soil and wood under a tenth of a
+//! millimetre thick may span no area, and does not count.
 use telperion_core::{
     math::Vec3,
     surface::{build, SurfaceChunk, SurfaceMesh, SurfaceParams, WoodRun},
@@ -91,7 +92,8 @@ fn a_ring_collapsed_to_one_point_drops_the_strips_that_meet_it() {
         let chunk = &mesh.chunks[0];
         assert_eq!(corner(chunk, SEGMENTS as u16 + k), Vec3::new(0.0, 4.0, 0.0));
     }
-    assert_eq!(mesh.dropped, 2 * SEGMENTS);
+    // It has no thickness, so they are no fault.
+    assert_eq!(mesh.dropped, 0);
     assert_eq!(mesh.triangles(), WHOLE - 2 * SEGMENTS);
     honest(&mesh);
 }
@@ -129,7 +131,7 @@ fn the_run_table_shrinks_only_the_run_that_dropped() {
     };
     let whole = build(&fork(0.25), 24.0, &params()).unwrap();
     let mesh = build(&fork(1e-300), 24.0, &params()).unwrap();
-    assert_eq!((whole.dropped, mesh.dropped), (0, 2 * SEGMENTS));
+    assert_eq!((whole.dropped, mesh.dropped), (0, 0));
     assert_eq!(whole.run_table.len(), 2);
     assert_eq!(mesh.run_table[0], whole.run_table[0]);
     assert_eq!(
@@ -151,6 +153,80 @@ fn the_run_table_shrinks_only_the_run_that_dropped() {
     assert_eq!(trunk.0, 0);
     assert!(trunk.1 < limb.0);
     assert_eq!(limb.1 as usize, mesh.vertices() - 1);
+}
+
+/// Wood below the soil is set onto it, so a shoot that ends lying there ends
+/// in a cap of no area: left out of the mesh, and no fault, however many of
+/// a weeping tree's shoots lie so.
+#[test]
+fn a_tree_whose_shoots_lie_in_the_soil_builds() {
+    let mut tree = run(Vec3::ZERO, &[(0.0, 1.0), (4.0, 0.8), (8.0, 0.5)]);
+    for i in 0..8 {
+        let side = [1.0, -1.0][i % 2];
+        let mut last = 1;
+        for (out, y) in [(2.0, 3.0), (4.0, -1.0), (6.0, -1.0), (8.0, -1.0)] {
+            let next = tree.nodes.len() as u32;
+            let at = Vec3::new(side * out, y, 2.0 * i as f64 - 8.0);
+            tree.nodes.push(node(at, Some(last), 0.25));
+            last = next;
+        }
+    }
+    let mesh = build(&tree, 24.0, &params()).expect("wood in the soil is no fault");
+    assert_eq!(mesh.dropped, 0);
+    let tips = mesh.run_table.iter().skip(1);
+    let flat = tips.filter(|r| r.span.index_count as usize % (6 * SEGMENTS) != 0);
+    assert_eq!(flat.count(), 8, "each tip's cap is left out");
+    honest(&mesh);
+}
+
+/// A shoot that thins to nothing ends in rings of no area: left out of the
+/// mesh, and no fault, however many of a tree's shoots end so.
+#[test]
+fn a_tree_whose_shoots_thin_to_nothing_builds() {
+    let mut tree = run(Vec3::ZERO, &[(0.0, 1.0), (4.0, 0.8), (8.0, 0.5)]);
+    for i in 0..8 {
+        let mut last = 1;
+        for (out, radius) in [(2.0, 0.25), (4.0, 0.1), (6.0, 1e-9)] {
+            let next = tree.nodes.len() as u32;
+            let at = Vec3::new(out, 4.0 + out, 2.0 * f64::from(i) - 8.0);
+            tree.nodes.push(node(at, Some(last), radius));
+            last = next;
+        }
+    }
+    let mesh = build(&tree, 24.0, &params()).expect("thin wood is no fault");
+    assert_eq!(mesh.dropped, 0);
+    honest(&mesh);
+}
+
+/// A hundred kilometres out, wood of two millimetres falls onto its axis:
+/// a fault, whatever thin wood stands between.
+#[test]
+fn thick_wood_beside_thin_wood_still_counts() {
+    let far = Vec3::new(1e5, 0.0, 1e5);
+    let radii = [1.0, 1.0, 1e-3, 1e-5, 1e-3, 1e-5, 1e-3];
+    let rings: Vec<_> = (0..).map(|i| f64::from(i) * 4.0).zip(radii).collect();
+    // Each thick ring's edge of the strips beside it, and its cap.
+    assert_eq!(
+        build(&run(far, &rings), 24.0, &params()),
+        Err(Error::InvalidValue {
+            field: "surface triangles collapsed in float32",
+            value: (6 * SEGMENTS).to_string(),
+        })
+    );
+}
+
+/// Only wood that is set onto the soil may lie flat there: a trunk's foot is
+/// not, and its lost cap counts.
+#[test]
+fn a_trunk_that_loses_its_foot_on_the_soil_counts() {
+    let far = Vec3::new(1e5, 0.0, 1e5);
+    let mesh = build(
+        &run(far, &[(0.0, 1e-3), (4.0, 1.0), (8.0, 1.0)]),
+        24.0,
+        &params(),
+    );
+    // The cap, and the foot's own edge of the strip above it.
+    assert_eq!(mesh.unwrap().dropped, 2 * SEGMENTS);
 }
 
 /// Rings stacked a micrometre apart a hundred kilometres up: one float32
