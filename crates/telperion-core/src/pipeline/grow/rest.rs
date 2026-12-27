@@ -9,8 +9,9 @@ use crate::{Error, Result};
 
 /// In place of a cohort's count: the cohort follows whole.
 const WHOLE: u16 = u16::MAX;
-/// The bytes of such a cohort.
+/// The bytes of such a cohort, and of any other.
 const WHOLE_BYTES: usize = 24;
+const SHORT_BYTES: usize = 4;
 
 /// The segments and cohorts of a session, small.
 pub struct Small {
@@ -220,11 +221,10 @@ fn whole_shoots(session: &GrowthSession, birth_year: u16, count: u32) -> Option<
 
 fn write_cohorts(session: &GrowthSession) -> Result<Box<[u8]>> {
     let arena: &Arena = session.arena();
-    let mut out: Vec<u8> = room(4 * arena.cohorts.len())?;
-    for c in (0..arena.segs.len()).flat_map(|i| arena.seg_cohorts(i)) {
-        // Few follow whole, so the room for them is taken as they come.
-        out.try_reserve(WHOLE_BYTES)
-            .map_err(|_| no_room(WHOLE_BYTES))?;
+    let all = arena.cohorts.len();
+    let mut out: Vec<u8> = room(SHORT_BYTES * all)?;
+    let live = (0..arena.segs.len()).flat_map(|i| arena.seg_cohorts(i));
+    for (i, c) in live.enumerate() {
         out.extend(c.birth_year.to_le_bytes());
         let held = [c.leaf_area, c.wood_vol].map(f64::to_bits);
         let count = u16::try_from(c.shoot_count).unwrap_or(WHOLE);
@@ -232,6 +232,9 @@ fn write_cohorts(session: &GrowthSession) -> Result<Box<[u8]>> {
         if count != WHOLE && given.map(|x| x.map(f64::to_bits)) == Some(held) {
             out.extend(count.to_le_bytes());
         } else {
+            // Few come whole. The room of those after it stays theirs.
+            let more = WHOLE_BYTES + SHORT_BYTES * (all - i);
+            out.try_reserve(more).map_err(|_| no_room(more))?;
             out.extend(WHOLE.to_le_bytes());
             out.extend(c.shoot_count.to_le_bytes());
             out.extend(held.into_iter().flat_map(u64::to_le_bytes));
