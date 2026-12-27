@@ -22,7 +22,7 @@ Not tried: keeping each path's samples while its branches are walked.
 
 - **R1:** No path is sampled again to place a branch that stands on it. A test counts the samples of a water-storing tree with branches on branches: red today, green after.
 - **R2:** Every tree is the same, byte for byte: all known trees, and at least six that store water, among them the slow one above.
-- **R3:** The slow tree's curves take less time than its growing, measured before and after on the same quiet machine. No other tree gets slower, and the peak memory of the largest known tree does not rise by more than a twentieth.
+- **R3:** The slow tree's curves take less time than its growing, measured before and after on the same machine. No other tree gets slower, shown by the instructions each build runs, with clock times beside them as support; and the peak memory of the largest known tree does not rise by more than a twentieth.
 - **R4:** The time the curves take is reported beside the other stages, for a tree drawn from its curves too.
 
 ## Boundaries
@@ -33,7 +33,12 @@ Not tried: keeping each path's samples while its branches are walked.
 ## Decision Context
 
 - 27 Dec 2026, host: found while the explorer's new trees were compared; the generator was outside that work. "Its own small spec and its own pull request, after this one. Same bytes, shown."
+- Host, 27 Dec 2026: instruction counts replace the quiet-machine timing, because the machine is shared all evening. The work runs on one core, the output is the same to the byte, and the counts repeat to 0.01 % at any load. No time was taken on a quiet machine.
 
 ## Open Questions
 
 None.
+
+## Outcome
+
+27 Dec 2026: all four criteria are met, measured in `.flow/evidence/a-tree-that-stores-water-is-sampled-once/RESULT.md`. The slow tree's curves take 0.26 s after 1.2 s of growing; they took 14 s.

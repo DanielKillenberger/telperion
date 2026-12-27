@@ -10,6 +10,13 @@ You change no code, and no tree grows differently.
 
 - **A shoot thinner than a pixel is lit as a whole.** It took the light of its sunny or its shaded side by chance, which strewed dark dots over a crown seen from afar. It now takes the mean of both, under `WebGLRenderer` and `WebGPURenderer`. In Three.js the change is small.
 
+### A tree that stores water is ready sooner
+
+You change no code, and every tree is the same to the byte.
+
+- **A thick stem with many branches no longer waits for its limbs.** Where `storageParenchyma` is above 0, the limbs of a tree of 250,000 nodes took 14 s after 1.3 s of growing. They now take 0.3 s.
+- **`diagnostics.timings.curveMs` says how long the limbs took.** A tree drawn from its limbs reported no time for them.
+
 ### Trees grow by fewer hidden rules
 
 You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
