@@ -2243,12 +2243,12 @@ How strongly deep unweathered fissure walls and fresh cross-cracks expose inner 
 
 ### `/material/barkFibre`
 
-The share of the outer bark that is sheets of long phloem fibre. Such bark tears along the grain as the stem swells and comes off in long flat strips that lift at an edge, where bark without it breaks into plates.
+The share of the outer bark that is sheets of long phloem fibre. Such bark tears along the grain as the stem swells and comes off in long flat strips that lift at an edge, where bark without it breaks into plates. It tears less the more the bark is a thin papery skin, with lenticels or peeling curls: that has no fibrous layer under it.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 139, as invalid input `bark fibre`
-- dormant: `ridgeScale` zero
+- dormant: `ridgeScale` zero, or bark that is all lenticels (`lenticelStrength`) or papery peel (`peelCurl`)
 - blend: linear; tuning: `material_bark_fibre` (the share of long fibres in the outer bark, which tears it into strips), window its bounds (validated bound), steps 0.2 and 0.4
 
 ### `/material/exfoliation`

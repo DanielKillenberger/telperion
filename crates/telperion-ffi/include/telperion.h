@@ -240,7 +240,9 @@ typedef struct TelperionBakedMapsView {
     const uint8_t* atlas_b;        /* Linear RGBA8 mip chain: bark=(rough,lichen,detail_z,detail_w), leaf=(grain,mottle,sdf_margin,var8x) */
 } TelperionBakedMapsView;
 
-/* Full continuous Path B material parameters + cache hashes for WebGPU <-> UE5 visual parity. */
+/* Full continuous Path B material parameters + cache hashes for WebGPU <-> UE5 visual parity.
+ * /material/barkFibre is in the bark atlas alone: a renderer of your own draws its strips, and stands
+ * the relief of thin stems as on plated bark. */
 typedef struct TelperionUnifiedMaterialParams {
     uint64_t bark_param_hash;
     uint64_t leaf_param_hash;

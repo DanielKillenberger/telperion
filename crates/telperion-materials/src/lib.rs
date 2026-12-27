@@ -360,6 +360,32 @@ mod tests {
         assert!(seam(&|x| (at(&strips, x, EDGE - 1) - at(&strips, x, 0)).abs()) < 2.0 * along);
     }
 
+    /// A papery skin has no fibrous layer to tear: the more a bark is one, the
+    /// less the fibres move its map, down to not at all.
+    #[test]
+    fn long_fibres_sleep_under_a_papery_skin() {
+        let mut m = Preset::from_id("oregon-white-oak")
+            .unwrap()
+            .parameters()
+            .material;
+        m.ridge_scale = 0.06;
+        let mut moved = |curl: f64| {
+            m.peel_curl = curl;
+            let [plain, torn] = [0.0, 1.0].map(|fibre| {
+                m.bark_fibre = fibre;
+                cpu::bake_bark_maps(&BarkBakeInputs::from_material(&m), 128, false).atlas_a
+            });
+            let apart = plain
+                .iter()
+                .zip(&torn)
+                .map(|(a, b)| u64::from(a.abs_diff(*b)));
+            apart.sum::<u64>()
+        };
+        let [ridged, between, papery] = [0.0, 0.04, 1.0].map(&mut moved);
+        assert!(ridged > between && between > 0, "{ridged}, {between}");
+        assert_eq!(papery, 0);
+    }
+
     #[test]
     fn cpu_leaf_bake_resolves_maple_7_rays_oak_5_lobes_and_opaque_spruce() {
         for (preset_id, expected_islands, sweep_mode) in [

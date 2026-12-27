@@ -1088,11 +1088,13 @@ crate::catalogue::rows! {
         },
         /// The share of the outer bark that is sheets of long phloem fibre. Such bark
         /// tears along the grain as the stem swells and comes off in long flat strips
-        /// that lift at an edge, where bark without it breaks into plates.
+        /// that lift at an edge, where bark without it breaks into plates. It tears less
+        /// the more the bark is a thin papery skin, with lenticels or peeling curls: that
+        /// has no fibrous layer under it.
         pub bark_fibre: f64 = "barkFibre" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 466,
             check: input(Site::Material, 139, "bark fibre"),
-            applies: "`ridgeScale` zero",
+            applies: "`ridgeScale` zero, or bark that is all lenticels (`lenticelStrength`) or papery peel (`peelCurl`)",
             dial: bounded("material_bark_fibre", "the share of long fibres in the outer bark, which tears it into strips",
                 [0.2, 0.4]),
         },

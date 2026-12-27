@@ -593,7 +593,9 @@ the valleys between roots.
 `barkFibre` (0-1) is the share of long fibres in the outer bark. Cypresses,
 junipers and redwoods have it: their bark splits along the grain and comes off in
 long flat strips that lift at an edge. At 0, the default, bark breaks into plates
-as before. Between the two the plates fade and the strips grow.
+as before. Between the two the plates fade and the strips grow. A papery skin with
+lenticels or peeling curls has no fibrous layer to tear, so there it does little or
+nothing.
 
 Foliage selection compacts each level in placement-index order. Equal-depth
 leaf samples therefore resolve consistently when the same frame is redrawn.

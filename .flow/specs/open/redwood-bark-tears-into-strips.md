@@ -19,7 +19,7 @@ The outer bark of these trees holds sheets of long phloem fibre with soft cells 
 
 ## The rule
 
-`/material/barkFibre` (0 to 1) is the share of long fibres in the outer bark. At 0 the plates stand as they are. As it rises they fade, and strips grow in four layers: more of them, wider and longer. It also lets relief stand on a thinner stem (`bark_tearing`) and bends the grain less around knots (`bark_flow`).
+`/material/barkFibre` (0 to 1) is the share of long fibres in the outer bark. At 0 the plates stand as they are. As it rises they fade, and strips grow in four layers: more of them, wider and longer. It also lets relief stand on a thinner stem (`bark_tearing`) and bends the grain less around knots (`bark_flow`). A papery skin, with lenticels or peeling curls, has no fibrous layer under it, so there all of this goes to sleep.
 
 ## Acceptance Criteria
 
@@ -38,5 +38,5 @@ Two pieces the owner's yes leaves for their own specs:
 ## Open
 
 - **Rows.** The three trees live in the library, not here, and get their rows only once the rule is live: `.flow/evidence/redwood-bark-tears-into-strips/rows.json`. The coast redwood's and the giant sequoia's are a first try.
-- **Unreal.** The map carries the strips. The material does not read `barkFibre`, so young stems stay smoother there and the grain bends as before around knots.
+- **Unreal.** The map carries the strips. The material does not read `barkFibre`, so young stems stay smoother there and the grain bends as before around knots. The C interface gives it no number yet: it comes with the material that reads it.
 - **Live check** of the Studio, the forest and three.js before the owner inspects them there.

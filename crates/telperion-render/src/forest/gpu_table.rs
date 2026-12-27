@@ -136,15 +136,7 @@ impl ForestTreeGpu {
     }
 
     pub(crate) fn set_bark_relief(&mut self, m: &MaterialParams) {
-        let smoothstep = |e0: f64, e1: f64, x: f64| -> f64 {
-            let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
-            t * t * (3.0 - 2.0 * t)
-        };
-        let eff_lenticel = m.lenticel_strength
-            * smoothstep(0.0, 0.001, m.lenticel_length)
-            * smoothstep(0.0, 1.0, m.lenticel_density);
-        let papery = (eff_lenticel + m.peel_curl).clamp(0.0, 1.0);
-        let papery_gate = 1.0 - smoothstep(0.08, 0.35, papery);
+        let papery_gate = papery_gate(m);
         let yf = (m.furrow_strength * papery_gate) as f32;
         let mf = (m.mature_furrow_strength * papery_gate) as f32;
         if m.ridge_scale > 0.004 && (yf > 0.14 || mf > 0.14) {
@@ -162,7 +154,20 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`464` bytes, 16-byte aligned).
+/// One on ridged bark, zero on a papery skin: `skin.wgsl`'s own.
+fn papery_gate(m: &MaterialParams) -> f64 {
+    let smoothstep = |e0: f64, e1: f64, x: f64| -> f64 {
+        let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
+        t * t * (3.0 - 2.0 * t)
+    };
+    let eff_lenticel = m.lenticel_strength
+        * smoothstep(0.0, 0.001, m.lenticel_length)
+        * smoothstep(0.0, 1.0, m.lenticel_density);
+    let papery = (eff_lenticel + m.peel_curl).clamp(0.0, 1.0);
+    1.0 - smoothstep(0.08, 0.35, papery)
+}
+
+/// Deduplicated material row read by batched forest shaders (`480` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -195,7 +200,7 @@ pub(crate) struct ForestMaterialGpu {
     pub atlas_layers: [u32; 4],
     pub shedding: [[f32; 4]; 4],
     pub inner_bark: [f32; 4],
-    /// What the outer bark is made of: `(bark_fibre, reserved, reserved, reserved)`.
+    /// What the outer bark is made of: `(the long fibres that tear, reserved, reserved, reserved)`.
     pub bark_tissue: [f32; 4],
 }
 
@@ -227,7 +232,7 @@ impl ForestMaterialGpu {
                 m.inner_bark_blue,
                 m.inner_bark_exposure,
             ),
-            bark_tissue: [m.bark_fibre as f32, 0.0, 0.0, 0.0],
+            bark_tissue: [(m.bark_fibre * papery_gate(m)) as f32, 0.0, 0.0, 0.0],
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
