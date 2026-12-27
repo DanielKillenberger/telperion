@@ -54,7 +54,8 @@ Shown by runs on 27 Dec 2026, from master (087aa58b9), Apple M3 Max:
 
 - 27 Dec 2026, host: its own branch, so that it can land without the steps of lobed leaves; the four readings only on the leaf's edge; timed by wall clock.
 - 27 Dec 2026, builder: the colour pass draws only at samples of exactly the leaf's own depth. Both passes run the same vertex code on the same data, marked invariant; the two pictures differ by 0.05 of 255.
+- 27 Dec 2026, host: the forest's near trees are a spec of their own, after #417: `the-forest-s-near-leaves-keep-their-points-from-ten-metres`.
 
 ## Open Questions
 
-- Should the forest's near trees get the same rule? Their cost is not measured.
+None.
