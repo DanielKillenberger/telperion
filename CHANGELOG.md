@@ -97,7 +97,7 @@ C and the Unreal plugin.
 
 The landscape page.
 
-- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs about 3.6 GB, where it took 9.9, and flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs at most about 2.4 GB on a Mac, where it took 8.2, and planting takes about 5 s longer. On a desktop computer, flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
 
 ## 0.6.2
 

@@ -8,20 +8,24 @@ class TestWorker {
   messages: WorkerRequest[] = [];
   onmessage!: (event: { data: WorkerResponse }) => void;
   constructor() { workers.push(this); }
-  postMessage(message: WorkerRequest) { this.messages.push(message); }
+  postMessage(message: WorkerRequest) { if (message.type !== "module") this.messages.push(message); }
   ended = false;
   /** Bytes of each mesh it answers with. */
   static mesh = 1;
+  /** Bytes it says its memory has beyond its trees. */
+  static spare = 0;
   terminate() { this.ended = true; }
   finish(index: number) {
     const job = this.messages[index];
-    if (job.type === "clear") throw new Error("no reply for clear");
+    if (job.type === "clear" || job.type === "lend" || job.type === "module") throw new Error(`no reply for ${job.type}`);
     const { jobId } = job;
     this.onmessage({
       data: job.type === "step"
-        ? { type: "grown", jobId, crown, age: job.targetAge }
-        : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2) }
+        ? { type: "grown", jobId, crown, age: job.targetAge, spare: TestWorker.spare }
+        : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2), spare: TestWorker.spare }
         : job.type === "release" ? { type: "released", jobId }
+        : job.type === "start" ? { type: "started", jobId }
+        : job.type === "take" ? { type: "taken", jobId }
         : { type: "mesh", jobId, buffer: new ArrayBuffer(TestWorker.mesh), age: 8 },
     });
   }
@@ -32,6 +36,120 @@ afterEach(() => {
   vi.unstubAllGlobals();
   workers.length = 0;
   TestWorker.mesh = 1;
+  TestWorker.spare = 0;
+});
+
+/** A pool of one worker that holds trees 3 and 5 and has just grown past
+ * them, a pack of tree 3 at work and tree 3's end waiting. */
+async function swollen() {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(1), [old] = workers;
+  const steps = [pool.stepTree(3, "{birch}", 1), pool.stepTree(5, "{oak}", 1)];
+  const packed = pool.packYear(3, { fullWood: true, passing: true, hero: false });
+  pool.rest(3);
+  old.finish(0);
+  expect(workers).toHaveLength(1);
+  TestWorker.spare = 801 * 1024 * 1024;
+  old.finish(1);
+  await Promise.all(steps);
+  return { pool, old, next: workers[1], packed };
+}
+const fail = (worker: TestWorker, index: number, specId?: number) => {
+  const { jobId } = worker.messages[index] as { jobId: number };
+  worker.onmessage({ data: { type: "error", jobId, message: "no room", specId } });
+};
+const types = (worker: TestWorker) => worker.messages.map(m => m.type);
+
+it("moves a worker's trees to a new one once its memory is far larger than they are", async () => {
+  const { old, next, packed } = await swollen();
+  // The old one works on while the new one starts.
+  expect(types(old)).toEqual(["step", "step", "pack"]);
+  expect(types(next)).toEqual(["start"]);
+  next.finish(0);
+  await Promise.resolve();
+  expect(types(old)).toEqual(["step", "step", "pack"]);
+  old.finish(2);
+  expect((await packed).age).toBe(1);
+  expect(types(old)).toEqual(["step", "step", "pack", "lend"]);
+  // Tree 3 is about to be let go, and moves for the work it may have before.
+  expect(next.messages[1]).toMatchObject({ type: "take", specIds: [5, 3] });
+  expect(old.ended).toBe(false);
+  next.finish(1);
+  await vi.waitFor(() => expect(old.ended).toBe(true));
+  expect(next.messages[2]).toMatchObject({ type: "release", specId: 3 });
+});
+
+it("keeps every tree where it was when one cannot be handed over", async () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const { pool, old, next } = await swollen();
+  next.finish(0);
+  await Promise.resolve();
+  old.finish(2);
+  fail(next, 1, 5);
+  await vi.waitFor(() => expect(next.ended).toBe(true));
+  expect(warn).toHaveBeenCalledExactlyOnceWith("Tree 5 keeps its worker: no room");
+  expect(old.ended).toBe(false);
+  expect(types(old).slice(3)).toEqual(["lend", "release"]);
+  old.finish(4);
+  // No other try while tree 5 is there; the next once it stands.
+  void pool.stepTree(7, "{oak}", 1);
+  old.finish(5);
+  expect(workers).toHaveLength(2);
+  pool.rest(5);
+  old.finish(6);
+  void pool.stepTree(7, "", 2);
+  old.finish(7);
+  expect(workers).toHaveLength(3);
+  warn.mockRestore();
+});
+
+it("replaces two workers at a time, and the others work on", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(3);
+  TestWorker.spare = 801 * 1024 * 1024;
+  for (const year of [1, 2]) for (const id of [0, 1, 2]) void pool.stepTree(id, "{}", year);
+  const olds = workers.slice(0, 3);
+  for (const old of olds) old.finish(0);
+  expect(workers).toHaveLength(5);
+  expect(olds.map(types)).toEqual([["step", "step"], ["step", "step"], ["step", "step"]]);
+  // One is done: the third's turn comes with its next job.
+  workers[3].finish(0);
+  await Promise.resolve();
+  olds[0].finish(1);
+  workers[3].finish(1);
+  await vi.waitFor(() => expect(olds[0].ended).toBe(true));
+  olds[2].finish(1);
+  expect(workers).toHaveLength(6);
+});
+
+it("replaces the worker with the most room, once all together have too much", async () => {
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(3);
+  for (const year of [1, 2]) for (const id of [0, 1, 2]) void pool.stepTree(id, "{}", year);
+  const olds = workers.slice(0, 3);
+  for (const [i, mebibytes] of [200, 500, 80].entries()) {
+    TestWorker.spare = mebibytes * 1024 * 1024;
+    olds[i].finish(0);
+  }
+  expect(workers).toHaveLength(3);
+  TestWorker.spare = 101 * 1024 * 1024;
+  olds[2].finish(1);
+  expect(workers).toHaveLength(4);
+  workers[3].finish(0);
+  await Promise.resolve();
+  olds[1].finish(1);
+  expect(types(olds[1]).at(-1)).toBe("lend");
+});
+
+it("ends a move at a reset, and the next valley grows in the old worker", async () => {
+  const { pool, old, next } = await swollen();
+  next.finish(0);
+  await Promise.resolve();
+  old.finish(2);
+  pool.clear();
+  expect(next.ended).toBe(true);
+  void pool.stepTree(8, "{birch}", 1).catch(() => {});
+  expect(old.messages.slice(4)).toMatchObject([{ type: "clear" }, { type: "step", specId: 8 }]);
 });
 
 it("sends mature refinements before queued growth on the owning worker, in order", async () => {

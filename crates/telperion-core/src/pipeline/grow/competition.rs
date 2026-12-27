@@ -58,7 +58,7 @@ impl CrownSummary {
 /// A neighbour transformed into the receiving tree's growth coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
-pub struct ExternalCanopy(CrownSummary);
+pub struct ExternalCanopy(pub(super) CrownSummary);
 
 impl ExternalCanopy {
     /// Both roots are world [x, y, z] in metres, Y up. Both yaws are in

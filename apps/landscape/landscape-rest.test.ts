@@ -11,14 +11,23 @@ import type { CrownSummary, WorkerRequest, WorkerResponse } from "./landscape-wo
 class InlineWorker {
   onmessage!: (event: { data: WorkerResponse }) => void;
   static script: (event: { data: WorkerRequest }) => void;
+  /** Says after every job that its memory is far too large. */
+  static swollen = false;
+  static taken = 0;
   postMessage(data: WorkerRequest) {
-    vi.stubGlobal("postMessage", (reply: WorkerResponse) => this.onmessage({ data: reply }));
+    vi.stubGlobal("postMessage", (reply: WorkerResponse) => {
+      if (reply.type === "taken") InlineWorker.taken++;
+      this.onmessage({ data: "spare" in reply && InlineWorker.swollen ? { ...reply, spare: Infinity } : reply });
+    });
     InlineWorker.script({ data });
   }
   terminate() {}
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  InlineWorker.swollen = false;
+});
 
 /** Workers that run the page's own script here. */
 async function inlineWorkers() {
@@ -28,7 +37,7 @@ async function inlineWorkers() {
   vi.stubGlobal("Worker", InlineWorker);
 }
 
-it("a tree let go and grown again is the tree that was kept, its mesh and ten years on", async () => {
+it("a tree let go and grown again, or moved after every job, is the tree that was kept", async () => {
   await inlineWorkers();
   const pack = { fullWood: false, passing: false, hero: true };
   for (const [id, preset] of (["silver-birch", "european-beech", "oregon-white-oak", "norway-spruce"] as const).entries()) {
@@ -40,7 +49,8 @@ it("a tree let go and grown again is the tree that was kept, its mesh and ten ye
     const crown = (age: number): CrownSummary =>
       ({ center: [0, 0.3 * age, 0], radius: 0.1 * age, half_height: 0.25 * age, leaf_area: 3 * age, extinction_k: 0.5 });
     const near = (age: number): Neighborhood => [[0, 0, 0, 0.4], [[[3, 0, 1, 1.1], crown(age)]]];
-    const grow = async (rests: boolean) => {
+    const grow = async (rests: boolean, moves = false) => {
+      InlineWorker.swollen = moves;
       const pool = new LandscapeWorkerPool(1);
       pool.clear(); // the script outlives its worker here
       const seen: Uint8Array[] = [];
@@ -62,8 +72,12 @@ it("a tree let go and grown again is the tree that was kept, its mesh and ten ye
       return seen;
     };
     const [kept, again] = [await grow(false), await grow(true)];
+    const before = InlineWorker.taken, moved = await grow(false, true);
+    expect(InlineWorker.taken - before).toBeGreaterThanOrEqual(28);
     expect(kept).toHaveLength(6);
-    kept.forEach((bytes, i) => expect(Buffer.from(bytes).equals(again[i]), `${preset}, part ${i}`).toBe(true));
+    for (const other of [again, moved]) {
+      kept.forEach((bytes, i) => expect(Buffer.from(bytes).equals(other[i]), `${preset}, part ${i}`).toBe(true));
+    }
   }
 }, 60_000);
 

@@ -1,6 +1,6 @@
 # A growing tree needs a fraction of today's memory: result
 
-27 Dec 2026, a MacBook three other workers shared (load 15 to 27). Base ec36a29a8. The highest moment while planting 1,024 trees falls from 7.8 to about 3.3 GB. The base was read once a second, the new build every 300 ms, so the gain is if anything larger; both are read alike on the desk (R8). On the owner's desk 1.2 to 1.3 GB are left 2 s after the last tree, so the 1.5 GB bar is met there; while planting it is not (R5, R8).
+27 Dec 2026, a MacBook shared with other work. **Planting 1,024 trees now takes at most about 2.3 GiB (2.4 GB), where it took 7.6 (8.2 GB).** Now: 2,245 MiB for the page's process by the system's own record of its peak, and 31 for the browser's others. Before: 7,754 to 7,832 MiB, read once a second on base ec36a29a8, so its true peak may be higher. The parts below were measured as they were built, by readings a second or 300 ms apart unless they say otherwise, and are compared only within their own table. Planting takes about 5 s longer. On the owner's desk 1.2 to 1.3 GB are left 2 s after the last tree, so the 1.5 GB bar is met there (R8); while planting it is not. The desk was read before the trees waited small and workers were replaced, and nothing here was measured again after the rebase onto the first landing.
 
 ## R1: what the growing valley holds
 
@@ -121,18 +121,184 @@ Twelve workers hold about 90 MiB of growing trees each. On top comes the last pa
   | three | 2,042 | x1.10 |
   | three | 1,704 | x3.0 |
 
-  No split within a tenth more time saves more than 5 %. The growing trees alone are 1,087 MiB wherever they stand, and the page about 450 beside its workers: with no room at all for packing that is 1.6 GB. Under 1.5 GB takes smaller trees in memory, not another place for them.
-- **Replacing a worker after its largest pack: not built. It would need**
-  - a session that can be written out and read back exactly: segments, cohorts, strain, light, random state, and the traits of a creep that is still owed;
-  - a test that a tree carried over grows on byte for byte;
-  - its size and time measured: a worker holds about 90 MiB of trees, once in the old worker, once in the new and once on the way;
-  - an order in the pool: jobs queued for a tree wait until the new worker has it, and a worker that fails on the way loses no tree.
+  No split within a tenth more time saves more than 5 %. The growing trees alone are 1,087 MiB wherever they stand, and the page about 450 beside its workers: with no room at all for packing that is 1.6 GB. Smaller trees in memory are needed for 1.5 GB, and are not enough (next section).
+- **Replacing a worker after its largest pack: built since** (below).
+
+## What the growing trees could hold
+
+Worked out on paper first; what of it is built is in the next section. The valley's 1,024 trees in year 44, their fullest: 5,860,953 segments, 8,945,672 cohorts of shoots, 1,088 MiB. Each rule was compared bit for bit with every segment and cohort, and with all 12 shipped species, two seeds, every fifth year to 60 or to their own age. "Next" is a segment that carries its parent on, 87 % of them.
+
+| what is held | bytes each | rule | holds | bytes after | saves, MiB | risk |
+|---|---|---|---|---|---|---|
+| cohort: leaf area | 8 | count x a shoot's leaf | all | 0 | 68 | low |
+| cohort: wood | 8 | count x a shoot's wood of its year | all | 0, one number a year | 68 | low |
+| cohort: count, birth year, padding | 8 | count fits 16 bits | all | 4 | 34 | low |
+| dormant buds | 8 | stock x length, decayed once a year | all but 1 in the valley; Japanese maple 99.98 % | 0 | 45 | low |
+| key | 8 | hashed from the parent's | all "next" | 0, others 8 | 39 | low |
+| length of the path to the ground | 8 | parent's + own length | all "next" | 0, others 8 | 39 | low |
+| physiological age | 8 | the parent's, a year on | all "next" | 0, others 8 | 39 | low |
+| first cohort | 4 | the cohorts run on in order | all | 0 | 22 | low |
+| drive | 4 | from the parent's and the key | all | 0 | 22 | low |
+| recruitment | 4 | the parent's | all "next" | 0, others 4 | 19 | low |
+| room kept in the segment list | 2 | nobody uses it | | 0 | 13 | low |
+| most leaf ever carried | 8 | whole shoots x leaf, and the rounding | all | 6 | 11 | low |
+| birth year | 2 | the parent's + 1 | 99.8 % of "next" | 0, others 2 | 10 | low |
+| leaf density of the last year | 4 a cell | 77 % of the cells are zero | | 1 | 15 | low |
+| **together** | | | | | **about 445** | |
+| base, tip, heading, side | 48 | a third coordinate from the other two, and the rounding | 97 to 99 % | about 40, not worked out | up to 50 | middle |
+| length, section, sapwood | 24 | none found | | 24 | 0 | |
+| creep strain | 12 | none found | | 12 | 0 | |
+| parent, order, flags, debt, wound, number of cohorts | 10 | | | 10 | 0 | |
+| light of the last year | 4 a cell | none found | | 4 | 0 | |
+
+Shed wood: none is held. The trees would go from 1,088 to about 640 MiB. Making length, section and sapwood 32-bit would save 67 more and change every tree.
+
+A rule only holds where it was looked at. So a tree would be written small between its years and read back whole before the next: what a rule does not give back bit for bit is stored as it is, and no tree can change. The growth itself is not touched.
+
+**What it is worth in the page.** One run with every worker's size read while planting, 1,024 trees, at the highest moment, 3,161 MiB: the workers 2,607 (197 to 269 each), JavaScript's buffers 195, the rest of the page 360. The trees are at most 1,088 of the workers' 2,607. The other 1,500 or more are room that packs and near meshes once took and Wasm never gives back. The workers are nearly that large by 110 s and keep it to the end, when few trees still grow. So the 445 would bring the page to about 2.7 GiB. With the page's own 555 and trees of 640, 1.5 GB leaves 235 MiB for all twelve workers to pack in, and one old tree's pack alone needs up to 116.
+
+## A growing tree waits small
+
+Built: the landscape's workers write a tree small after each job and read it back before the next. All rules of the table's upper part but the last year's leaf density. The valley's 1,024 trees natively, four threads, their fullest year (44):
+
+| step | trees, MiB | read back, s | write, s | growing, s | crowns |
+|---|---|---|---|---|---|
+| before | 1,087 | 0 | 0 | 143 to 147 | e4e2ef9477f80cbb |
+| cohorts | 916 | 1.2 | 1.3 | 143 | the same |
+| and segments | **661** | 5.1 | 6.8 | 140 | the same |
+
+All in seconds of processor time. The bud rule alone is 1.7 s for 44 MiB.
+
+The page, 1,024 trees, one command and one definition:
+
+| | highest while planting | its workers | last tree stands |
+|---|---|---|---|
+| before, one run | 3,161 MiB | 2,607 | 182.3 s |
+| after, first run | 2,951 | not all read | 182.3 s |
+| after, second run | 2,882 | 2,248 | 182.3 s |
+
+- **Time in the page:** a timer in the first run's workers counted 37 s of writing and reading back in 2,076 s of work, 1.8 %, packs' own waking included. The limit was 3 %.
+- **Less than was hoped:** 210 to 280 MiB, not the 426 the trees lost. The page is at its highest at 163 s, when few trees still grow, and what the workers then hold is room that packs once took.
+- **The same trees:** a test rests all 12 shipped species after every year to 26, and two cut trees, and compares every field with the tree that never rested. Breaking one rule for the segments and one for the cohorts turned it red.
+- **Out of memory:** a tree that cannot be written small waits as it is, and one that cannot be read back stays written. No test forces either.
+
+## Ending swollen workers, on paper
+
+Nothing built, and worked out before the trees waited small in the page: of that, 210 to 280 MiB are now had, so ending workers would bring the rest, at best about 1,150 MiB. A worker's memory never shrinks, so one that packed a large tree is ended after that job and a new one takes its place. The model deals 1,024 trees' measured held bytes and pack room to twelve workers, all in the same year, in the page's order. It has every worker ended once it is more than the given room above what it holds.
+
+| ended when this much is spare | peak, trees at 916 MiB | peak, trees at 640 | ended, at 640 | starting them adds |
+|---|---|---|---|---|
+| never | 1,565 | 1,350 | 0 | 0 |
+| 60 MiB | 1,533 | 1,298 | 110 | 0.8 s |
+| **40 MiB** | **1,443** | **1,185** | **490** | **3.7 s** |
+| 30 MiB | 1,406 | 1,143 | 1,155 | 8.7 s |
+| 20 MiB | 1,381 | 1,163 | 3,328 | 25 s |
+| after every job | 1,398 | 1,136 | 60,169 | 451 s |
+
+Workers and trees together, MiB; the page's other 555 come on top. Between jobs each tree lies in the page in its small form, goes to whichever worker is free and comes back. That moves 31 GiB each way over the whole planting, 5 MiB for the largest tree (measured below: it costs memory, not time). The other way, trees staying in their worker and moved when it ends, has the same peak (1,187, 397 ended) but holds up to one worker's trees twice at each handover and needs the same portable form.
+
+- **Copying, measured** with twelve workers and buffers of the modelled sizes, no growing: all 60,169 hand-overs take 3 s in and 7 s out of the workers' time. Years 42 to 46 at about the real pace, the page's process at its highest: 743 MiB with nothing copied, 1,376 with every job carrying its tree. About 110 of the difference is trees that grew, about 520 used buffers not collected yet. With 20 % slack and buffers used again about 370 remain. Emptying used buffers by hand took it to 11 GiB in the flat-out run. The real page may collect more often. So trees that stay in their worker and move only when it ends are the better way.
+- **Start of a worker, measured:** its first birch of 30 years takes 350 to 361 ms, later ones 265 to 274, so about 0.09 s. One worker alone in a page; with twelve busy it is not measured.
+- **What it brings:** about 1,740 MiB for the page at 40 MiB spare, against 3,161 today. **Not 1.5 GB (1,430 MiB):** 310 are missing, and ending workers more often finds at most 50 of them. The rest is the page's own 555 and twelve trees being packed at once.
+- **How far to trust it:** never ending a worker gives 1,749 in the model with trees as they were, where the page's workers measured 2,607. The missing 860 are near meshes, holes in the memory and packs the model does not have. Ending a worker by its real size clears what is left of them after a job, not what a job takes while it runs. So 1,740 is the low end.
+- **Needs:** a tree's whole state as bytes, the light, strain and random state too. Today `Resting` writes only part of it and the rest stays a Rust value.
+
+## Ending swollen workers, built
+
+A worker that ends a job more than 40 MiB above its trees is replaced. The next worker starts while the old one works on, fetches the trees from it directly between two jobs, and then the old one ends. Two at a time. The page, 1,024 trees, the same command and definition:
+
+| | highest while planting | last tree stands | workers replaced |
+|---|---|---|---|
+| step 1 only | 2,951 and 2,882 MiB | 182.3 and 182.3 s | 0 |
+| and workers replaced | **2,297 and 2,268** | 187.3 and 193.3 s | 716 and 745 |
+| neither step, on `near-trees-grow-again-as-room-allows` (ebc4f6f83), one run | 3,203 | 176.9 s | 0 |
+| both steps on it, one run | **2,237** | 197.2 s | 704 |
+
+- **No tree refused** in any of the valley's runs, 64 or 1,024 trees. One that is would be named with its reason in the console, and its worker keeps all its trees and is not tried again until that tree stands.
+- **Time: planting is slower, so R4 is not met.** 5 to 11 s more than step 1 alone, and 20 s more, 11 %, for both steps in the one pair of runs on the same base. Handing over holds a worker up for 71 to 74 ms at the median, 48 to 53 s of all workers' time together. The rest is new workers starting beside those that grow.
+- **Far from the 1,740 on paper.** The model had no turns, no trees held twice and no buffers waiting to be collected, and a pack leaves room again right after a move. Without turns most of planting ran at about 1,750 to 2,000, but once all twelve were replaced at the same moment and the page stood at 2,828.
+- **On the way there:** trees handed over one by one through the page's own thread gave 2,173 MiB and 222 s. Four at a time: 2,257 and 191.5 s, one run, no better than two within what runs differ.
+- **After planting** the most in the first seconds of the tour is 1,066 and 1,010 MiB, from 1,279 and 1,264.
+
+**Still above 1.5 GB by about 850 MiB.** What holds it: the page's own 555, trees growing at most 661, and the room of twelve packs at once.
+
+## The time taken out again
+
+Measured on the built site, not the dev server: only the landscape page, built the same way for both versions. The Mac was never quiet; foreign compilers took between a sixth and nearly two of its 14 cores.
+
+- **The compiled module goes to every worker.** The page compiles it once. A new worker starts in 6 ms with 64 trees, before 85 to 142, and in 27 to 42 ms with 1,024.
+- **A worker is replaced only when all together are too large**, the one with the most room first, not each by its own 40 MiB.
+- **A tree is written small only after a year it grew.** A pack or a full mesh reads it and leaves it small as it was. A standing tree grown again for its near mesh, some 500 times while planting, was written and read after each of its years; now it stays awake.
+
+What a threshold brings, one run each, in this order. The peak is the system's own record for the page's process (`phys_footprint_peak`); add about 31 MiB for the browser's others. The sampled peaks used until now miss short spikes and flattered the cut: 1,040 MiB there, 890 here.
+
+| replaced past, together | peak, MiB | started | trees moved, worker s | last tree, s | a year grown again, ms |
+|---|---|---|---|---|---|
+| 480 MiB | 2,170 | 520 | 36 | 191.3 | 13.3 |
+| 300 MiB | 2,219 | 805 | 59 | 202.3 | 13.6 |
+| never | 2,794 | 0 | 0 | 205.4 | 14.4 |
+| **800 MiB, built** | **2,245** | **264** | **17** | **208.5** | **14.2** |
+| neither step (`fe8647e87`) | 3,183 | 0 | 0 | 203.7 | 14.3 |
+
+The last column is how busy the Mac was: both versions do that work in the same way. Only the last three rows had the same.
+
+Three pairs in alternating order, `56fa371d5` against neither step, sampled peaks:
+
+| pair | last tree, s | peak, MiB | compilers beside it, cores | a year grown again, ms |
+|---|---|---|---|---|
+| 1, base first | 179.7 → 191.6 | 3,155 → 2,125 | 0.9 → 1.6 | 12.5 → 13.5 |
+| 2, base second | 180.2 → 187.5 | 3,132 → 2,060 | 0.5 → 1.4 | 12.4 → 12.8 |
+| 3, base first | 184.3 → 194.1 | 3,119 → 2,112 | 0.8 → 1.6 | 13.0 → 13.4 |
+
+- **About 5 s more, measured beside other work, is accepted** (host, 27 Dec 2026). The pairs say 9.7 s more. Every new run of them had more compilers beside it. With each run divided by its own last column the difference is about 5 s, and the one neighbouring pair on an equally busy Mac says 4.8.
+- **Where the rest sits,** in worker seconds, twelve to one second of planting: about 30 in the years, of which writing small and reading back is about 24 (9 % of a year, the same build with and without it), and 16 in moving trees. Writing a segment in one piece instead of field by field gained under 1 % and was dropped.
+- **The threshold hardly moves the time.** Half the replacements save about 1.6 s on paper, less than two runs differ, and the peaks of 300, 480 and 800 lie within 75 MiB.
+
+## What the page itself holds
+
+At 150 s of planting, from the system's own list of the process, MiB:
+
+| what | size | can it go |
+|---|---|---|
+| finished full meshes that wait for the card or a near place, 20 of them | 119 | partly: the page asks for as many as twelve while up to 18 wait |
+| other buffers and the browser's own, 109 of it still there once every worker has ended | 153 | the 109 no |
+| JavaScript of the page: every tree's history and the page | 41 | little |
+| JavaScript of the workers | about 60 | little |
+| compiled code and the engine's own | about 92 | only with a smaller module |
+| the page's own Wasm | 60 | no |
+| the browser's other processes | 31 | no |
+| **together** | **about 555** | **70 to 120** |
+
+Collecting garbage by hand at four moments freed nothing that showed. Packed years waiting for their frame, the first suspect, are 0 to 2 at a time.
+
+**So the page's part does not bring 1.5 GB.** Without the meshes that wait the peak stays near 2.1 GiB. The workers hold about 1,400 of it: at most 661 are trees, the rest is room of packs.
+
+## Standing trees kept small after the first time: no time gained
+
+The tour's lap is 25 s, and each lap asks for the full mesh of the same 140 or so standing trees, 520 times while planting, 270 to 280 worker seconds. That was put down here to growing them again, and keeping them was expected to save 15 s. **That was wrong.** Built (`cac6c75e9`) and measured against the head before it, then taken out again (host, 27 Dec 2026). Three pairs in alternating order, the system's own peak:
+
+| pair | last tree, s | peak, MiB | full meshes made | worker s for them |
+|---|---|---|---|---|
+| 1, kept first | 197 → 196 | 2,345 → 2,401 | 533 → 596 | 269 → 248 |
+| 2, kept second | 212 → 220 | 2,245 → 2,327 | 518 → 628 | 280 → 299 |
+| 3, kept first | 209 → 224 | 2,196 → 2,272 | 521 → 625 | 277 → 296 |
+| mean | 206 → 213 | 2,262 → 2,333 | | |
+
+- **Most of such a job is the mesh, not the growing.** A kept tree's takes 373 to 428 ms, one grown again 505 to 540. In node at 45 years a birch grows in 53 ms and its full mesh takes 486; a spruce 238 and 444.
+- **What is saved is spent at once.** A mesh that is ready sooner leaves its worker free for the next, and the page asks for about 100 more.
+- It costs about 70 MiB. Other work ran beside all six runs.
+- The trees are the same: a test compares every pack and mesh of a kept tree, moved between workers and grown on, with the tree that never left.
+- What would take those 20 s out is not making near meshes of standing trees until planting is done.
 
 ## R7: the live check, passed on the desk
 
 `tests/browser/landscape.mjs`, 256 trees: both 55 ms limits missed at 100 ms, everything else passes. Master missed both on this Mac the same night, at 300 and 333 ms under more load. On the desk it passes (27 Dec 2026, 256 trees): 95th percentile between pictures 16.8 ms growing and 16.7 ms on the tour, limit 55, no errors, 16 full trees while moving.
 
+With all steps it passes on the MacBook too: 95th percentile 50 ms while growing and on the tour, before the rebase.
+
 ## R8: the owner's desk, met
+
+Read before trees waited small and workers were replaced.
 
 27 Dec 2026, 12:27 to 12:38, `GROW=1 TOUR=40 node tests/browser/landscape-memory.mjs`, 1,024 trees, weighed once a second, MiB. Nothing else drew; another project's tests used the processor. The standing forest alone (#434) and master before it were read the same way that morning:
 
