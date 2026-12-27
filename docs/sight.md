@@ -86,7 +86,7 @@ Measured in Node on a desktop that was also running other builds, 64 cells, a 0.
 | | |
 |---|---|
 | One query, one tree | 0.2 to 0.35 us by species, 0.6 us for a date palm; 0.04 us when the line misses the tree |
-| The same with a tree scaled unevenly | about 5 % more |
+| The same with a tree scaled unevenly, a 0.6 m target | 0 to 7 % more |
 | The same with a small tree or a target of 1 m | 0.3 to 0.8 us |
 | One question among 4,000 spruces, a line of 30 to 200 m | 1.5 to 2.4 us with 8 m from tree to tree, 2.1 to 2.8 us with 5 m |
 | 32 lines of 100 or 200 m in one tick, the same trees | 0.2 ms; 0.3 to 0.4 ms at the 99th percentile |

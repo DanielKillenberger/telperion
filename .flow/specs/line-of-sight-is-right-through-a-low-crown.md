@@ -37,7 +37,7 @@ Measured by the builder of `line-of-sight-works-for-trees-scaled-unevenly` (#390
 - Five rays in cells twice as large, each in every third layer. Six rays were no more accurate (mean error 0.053 against 0.054 over 117 figures) and put an oak query over R4's limit.
 - The growth steps of a limb that lie on one straight taper are one segment. This pays for the rays: the limbs were most of a query's time.
 - R2 is reached on the page's second way for the halved birch, with 90 to 93 % for a ball: `docs/sight.md` says so and why.
-- A target of 0 m is one line, so nothing changes for it.
+- A target of 0 m is one line and is read as before; only the joined limbs move it, by at most 0.4 points.
 
 Result: `.flow/evidence/line-of-sight-is-right-through-a-low-crown/RESULT.md`.
 
