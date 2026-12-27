@@ -25,6 +25,8 @@ A tree taken out of Studio as a file has its flower stalks where Studio draws th
 - **The rest was the test.** It compared the file's pieces with Studio's in order and lost its place in two cases, after which every later pair was wrong: a flower whose stalk has no length yet (seed 3), and an axis on the ground whose last piece is 5 µm long in the file and under 1 µm in Studio (seeds 4, 9 and 10). The "centimetres" reported before were such false pairs. It now pairs these cases rightly, still leaves no piece of either side over, and judges 12 trees where it judged one.
 - **On the ground** the file lifts an axis by its own thickness and Studio flattens it. That was decided with "Exported models have flower stalks" and stays.
 - Red before the fix, in commit fa44dd4f5: `off Studio's: ["grounded 1: 0.0000053935921467768465 m", "grounded 3: 0.000005536769451981689 m", "grounded 6: 0.000005141612179549709 m", "grounded 9: 0.000005046173437306125 m", "grounded 11: 0.000005221686943013443 m"]`. After it: `test result: ok. 4 passed; 0 failed`.
+- **The test is held to its word** (review, 27 Dec 2026). A piece on the ground may be missing only when it has no length sideways; a foot may stand 3 mm off only in a cluster whose stalks end within a petal's length of the ground; and every tree that misses is named, whatever is wrong with it. With pieces under 40 µm taken out of the file it names seven trees, with the old turn the five above.
+- **R4** was run on Linux: `telperion-export yoshino-cherry` writes the same 47,581,664 bytes before and after both repairs.
 
 ## Open Questions
 
