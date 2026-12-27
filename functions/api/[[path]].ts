@@ -136,11 +136,11 @@ async function route(request: Request, env: Env) {
     for (const key of ["family_json", "tags_json", "metrics_json", "provenance_json"]) row[key] = JSON.parse(String(row[key]));
     return Response.json(row);
   }
-  const thumb = path.match(/^\/api\/thumbs\/([\w-]+\.webp)$/);
+  const thumb = path.match(/^\/api\/thumbs\/([\w-]+\.(webp|jpg))$/);
   if (thumb) {
     const obj = await env.THUMBS.get(thumb[1]);
     if (obj) return new Response(obj.body, { headers: {
-      "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable",
+      "Content-Type": thumb[2] === "jpg" ? "image/jpeg" : "image/webp", "Cache-Control": "public, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",
     } });

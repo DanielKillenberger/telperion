@@ -39,6 +39,16 @@ Which trees lead a sheet is a second rule (`looks.ts`): it chooses by looks and 
 - `tests/browser/studio-phone.mjs`, `studio-address.mjs`, `public-library.mjs`: the Studio under the new bar.
 - Pictures of the sheet, an open tree, the claim, the card, the kept trees and the landing page were looked at at 1280 x 900, 390 x 844 and, but for the landing page, 375 x 812.
 
+## Going on from a tree (R3, R5, R6, R9, R14)
+
+Walked on 27 Dec 2026 against a local library, `tests/browser/explore-further.mjs`, at 1280 x 900, 390 x 844 and 375 x 812; every picture was looked at.
+
+- All four moods, small steps with the bark kept, three steps further out and back to the start, twelve ages and siblings, and a known beech gone on from.
+- While a sheet grew, the page stood still for 17 to 67 ms at most in fourteen of fifteen runs, and for 217 ms in one, on a desktop.
+- An AI client found a small tree, took a step with the crown kept, two steps further out with the bark kept, and got as far as the filled-in form; the visitor sends it. Two calls answered "running" after 12 s and the third had the tree.
+- Under the Studio, `studio-phone.mjs` passed at its six sizes. At 320 x 568 "Explore from here" stands before the foot of the tree.
+- Not measured: a real phone, a real Safari, and the first visit to a sheet of small steps by its link.
+
 ## Names and finders' names
 
 What the library has today: a human check, a limit on how many trees one visitor can publish, a limit on length, and deletion by the owner. Proposed as the smallest thing missing, and not built: refuse links and invisible characters in a name, and a "Report this name" link on a claimed tree.

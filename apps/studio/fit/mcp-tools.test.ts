@@ -340,8 +340,8 @@ describe("MCP tools", () => {
     expect(await go(hidden, "publish_to_library", named)).toMatchObject({ status: "published" });
     const failed = fakeStudio();
     await own(failed.host);
-    failed.host.send = async () => { throw Error("Cannot encode a WebP under 60 KiB in this browser."); };
+    failed.host.send = async () => { throw Error("Cannot encode a picture under 60 KiB in this browser."); };
     expect(await refusal(failed.host, "publish_to_library", named))
-      .toBe("publish-refused · Cannot encode a WebP under 60 KiB in this browser.");
+      .toBe("publish-refused · Cannot encode a picture under 60 KiB in this browser.");
   });
 });

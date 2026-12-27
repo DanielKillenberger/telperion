@@ -18,7 +18,8 @@ export const KEEPALIVE_MS = 30_000;
 
 export const LIVE_TOOLS = [
   "get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline",
-  "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
+  "select_preset", "set_tree_basics", "apply_patch", "revert_to_step",
+  "find_new_tree", "more_like_this", "go_further_out", "claim_tree", "add_research", "remove_research",
   "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
   "try_parameters", "check_tree", "file_engine_gap",
 ] as const;

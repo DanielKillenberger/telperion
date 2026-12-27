@@ -104,7 +104,7 @@ it("draws a missing portrait once, keeps it, and passes over a tree the Library 
   expect(kept).toEqual([image]);
   expect(good.metrics).toEqual({ buildMs: 42 });
   expect(lines.map(line => line.refused)).toEqual([undefined, "Unknown or retired parameter /retiredRow",
-    "No portrait: generator refused", "WebP exceeds 60 KiB"]);
+    "No portrait: generator refused", "Picture exceeds 60 KiB"]);
 });
 
 it("publishes a tree of an earlier release as today's", async () => {
