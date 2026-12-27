@@ -17,6 +17,8 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - **R5:** The highest moment while planting 1,024 trees is measured before and after with one command and one definition. Where it stays above 1.5 GB, the result says what holds the rest and what each next cut would save.
 - **R6:** What ordering the large trees could save is worked out from the valley's own sizes before anything is built.
 - **R7:** The live landscape check passes (`docs/gpu-tests.md`, "Live harness proof").
+- **R8:** On the owner's desk the browser holds at most 1.5 GB two seconds after the last of 1,024 trees, in two runs. This takes over R4 of `a-tree-that-stands-costs-its-worker-no-growth-memory`, which read 2,292 and 2,032 MiB there (host, 27 Dec 2026).
+- **R9:** The grove asks for near trees by the same rule (host, 27 Dec 2026).
 
 ## Boundaries
 
@@ -32,6 +34,7 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - A pack holds clusters only for the wood its reader draws, and the crown no record for each leaf. The curve stays in full precision while it is traced, because the far crown reads it; the card's own form would change trees.
 - Letting the session go before the last drawing, and handing emptied buffers back in the page, were built, measured without a gain and dropped.
 - Standing trees are grown again for their near mesh as their size leaves room, the nearest first and always one, not twelve at once (host, 27 Dec 2026). "No fewer workers" holds for the forest's growth.
+- A worker with trees still to grow whole takes a near tree at once, as before: the grove would else show no full mesh until a worker had grown its whole share.
 - The large trees are not gathered in few workers: at most 5 % less for a tenth more time (RESULT.md, "What is left").
 
 Result so far: `.flow/evidence/a-growing-tree-needs-a-fraction-of-today-s-memory/RESULT.md`

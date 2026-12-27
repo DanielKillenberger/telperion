@@ -131,3 +131,11 @@ Twelve workers hold about 90 MiB of growing trees each. On top comes the last pa
 ## R7: the live check, open
 
 `tests/browser/landscape.mjs`, 256 trees: both 55 ms limits missed at 100 ms, everything else passes. Master missed both on this Mac the same night, at 300 and 333 ms under more load. It needs the desk.
+
+## R8: the owner's desk, open
+
+To be read there: R4 of the standing forest in two runs, the peak while planting, the waits of the near trees.
+
+## R9: the grove
+
+It asks the pool before each near tree, in order, and stops at the first that does not fit (`grove-forest.test.ts`). While a worker still has trees to grow whole, a near tree goes there at once and passes the ones waiting, as before (`landscape-pool.test.ts`).
