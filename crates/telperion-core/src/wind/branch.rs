@@ -64,7 +64,10 @@ impl Branch {
         let chord = tip.sub(pivot);
         let long = chord.len();
         let len = long.max(0.08);
-        let radius = (run.largest_radius as f32).max(0.001);
+        let girths = pieces
+            .iter()
+            .map(|&p| curve.runs[p as usize].largest_radius);
+        let radius = (girths.fold(0.0, f64::max) as f32).max(0.001);
         let trunk = run.trunk || (!run.root && parent == NONE);
         Self {
             run: pieces[0],

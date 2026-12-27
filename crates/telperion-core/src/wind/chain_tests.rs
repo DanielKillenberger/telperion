@@ -5,8 +5,9 @@ use super::{
     push_tests::{stroke, Branch, Tree},
 };
 use crate::{
+    math::Vec3,
     presets::Preset,
-    surface::{Curve, CurveRun},
+    surface::{Curve, CurvePoint, CurveRun},
 };
 
 /// The least length of a beam, in radii.
@@ -47,6 +48,8 @@ impl Tree {
         }
         curve.runs[first].count = (curve.points.len() - from) as u32;
         curve.runs[first].first = from as u32;
+        let girth = |&p: &usize| self.built.curve.runs[p].largest_radius;
+        curve.runs[first].largest_radius = pieces.iter().map(girth).fold(0.0, f64::max);
         let left = |run: usize| run - gone.iter().filter(|&&g| g < run).count();
         for run in curve.runs.iter_mut().filter(|r| r.parent != u32::MAX) {
             let on = run.parent as usize;
@@ -93,6 +96,53 @@ fn a_chain_of_short_pieces_bends_as_one_run_does() {
         assert!(*one > 1.0, "one run turns {turns:.3?}");
         assert!((pieces - one).abs() < 0.01 * one, "{turns:.3?}");
     }
+}
+
+/// A limb of two short pieces is as thick as its thickest, as the same wood in
+/// one run is: neither is a twig because its base is thinner than one.
+#[test]
+fn a_chain_is_as_thick_as_its_thickest_piece() {
+    let at = |x: f64, y: f64, radius: f64| CurvePoint {
+        centre: Vec3::new(x, y, 0.0),
+        radius,
+        along: x + y,
+        normal: Vec3::X,
+        binormal: Vec3::Z,
+        sky_visibility: 1.0,
+    };
+    let run = |first, count, parent, largest_radius| CurveRun {
+        first,
+        count,
+        trunk: parent == u32::MAX,
+        aerial: false,
+        cut: false,
+        root: false,
+        parent,
+        section: None,
+        largest_radius,
+    };
+    let limb = [
+        (0.0, 0.0019),
+        (0.018, 0.0019),
+        (0.018, 0.0021),
+        (0.036, 0.0021),
+    ];
+    let mut points = vec![at(0.0, 0.0, 0.05), at(0.0, 2.0, 0.05)];
+    points.extend(limb.map(|(x, radius)| at(x, 1.0, radius)));
+    let read = |limb: &[CurveRun]| {
+        let runs = [&[run(0, 2, u32::MAX, 0.05)], limb].concat();
+        let points = points.clone();
+        let all = Branches::read(&Curve {
+            points,
+            runs,
+            ..Curve::default()
+        });
+        assert_eq!(all.list.len(), 2, "the limb is one branch");
+        (all.list[1].bends, all.list[1].radius)
+    };
+    let one = read(&[run(2, 4, 0, 0.0021)]);
+    assert_eq!(one, (true, 0.0021));
+    assert_eq!(read(&[run(2, 2, 0, 0.0019), run(4, 2, 1, 0.0021)]), one);
 }
 
 /// Pieces that only name each other as bearer have no end to follow: each is

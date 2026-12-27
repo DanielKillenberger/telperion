@@ -18,6 +18,8 @@ Base 087aa58b9, 27 Dec 2026, Apple M-series Mac shared with other builds. "Cut" 
 
 Tolerance 1 %: the solver sees the same beam either way, so only rounding is left. The measured difference is 0 to four decimals.
 
+Review round 1 found that a chain took its thickness from its first piece alone, so one that starts thinner than a twig and grows thicker never bent. It now takes its thickest piece's, as one run does (`chain_tests::a_chain_is_as_thick_as_its_thickest_piece`, red before). R3 and R4 were measured before that repair and not again. It cannot reach a branch of one piece, and a thicker chain needs more length to be joined, so a tree without a chain still has none; the chain counts below may be slightly high.
+
 ## R3: other trees are unchanged
 
 Digest of every pose, twig, limb and run map over 90 steps in wind 0.8 with a hand on the crown for 30 of them, with and without waking branches, on the 12 shipped trees and 18 cut ones.
@@ -38,7 +40,7 @@ Norway spruce, 75,974 runs, 384 limbs of its own. Two binaries by turns, five ro
 
 ## Checks
 
-Green: all 53 `wind::` tests, `generation_limit_guard`, `stool`, the FFI's wind tests, the render crate's felling, near-wind, contact and wind tests (38, on this Mac's card), `compile_size` and `every_shader_parses_and_validates`, fmt. Clippy names nothing in the changed files. Not run: the full gate, its drawing half, the live browser.
+Green on the Mac, before the review: all 53 `wind::` tests, `generation_limit_guard`, `stool`, the FFI's wind tests, the render crate's felling, near-wind, contact and wind tests (38, on this Mac's card), `compile_size` and `every_shader_parses_and_validates`, fmt. Clippy names nothing in the changed files. Green on the Linux machine: `check:pins`, the shader checks and, after the repair, all 54 `wind::` tests and `generation_limit_guard`. Not run: the drawing half of the gate, the live browser.
 
 ## Left as it is
 
