@@ -294,11 +294,13 @@ fn the_join_is_dormant_where_the_row_says() {
             rachis_length: 0.,
             ..p
         },
-        CanopyParams {
-            pinna_continuation: 0.3,
-            ..p
-        },
     ] {
         assert_eq!(share(&dormant, &blade()), 0.);
     }
+    // Leaflets that divide again stay free: it joins their small blades.
+    let divided = CanopyParams {
+        pinna_continuation: 0.3,
+        ..p
+    };
+    assert_eq!((share(&divided, &blade()), sheeted(&divided)), (0.5, 0.));
 }

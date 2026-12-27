@@ -376,8 +376,41 @@ crate::catalogue::rows! {
             dial: bounded("leaflet_taper", "how much smaller the basal leaflets are than \
                 the last; at zero every leaflet is the one size", [0.05, 0.2]),
         },
+        /// How much of its blades an axis's young tip needs to reach full
+        /// strength, from the first on. `leaflet_taper` acts over that span
+        /// only: at one the leaflets lengthen all the way to the leaf's tip,
+        /// at a sixth over the lowest few pairs. The longest pair follows
+        /// from this rise and `leaflet_decline`'s loss. Leaflets divided
+        /// again (`pinna_continuation`) bear their own small blades by both.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_establishment"))]
+        pub leaflet_establishment: f64 = "leafletEstablishment" "share"
+            Bounds::closed(0.01, 1.0) => [Plan, Expand] {
+            wire: 480,
+            check: input(Site::Rosette, 33, "leaflet establishment"),
+            applies: "`leafletTaper` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("leaflet_establishment", "how much of a compound leaf's length its \
+                tip needs to reach full strength, over which the lowest leaflets lengthen",
+                [0.05, 0.2]),
+        },
+        /// How much of its strength an axis's tip has lost by its end, by the
+        /// square of the way there, so the last leaflets are the smallest. A
+        /// fern's frond runs to nearly nothing (0.95); a date palm's top
+        /// leaflets keep about half the middle ones' length (0.54 to 0.68
+        /// over three cultivars). At zero the tip never tires.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub leaflet_decline: f64 = "leafletDecline" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 481,
+            check: input(Site::Rosette, 34, "leaflet decline"),
+            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            dial: bounded("leaflet_decline", "how much strength a compound leaf's tip has lost \
+                by its end, so its last leaflets are smaller", [0.05, 0.2]),
+        },
         /// How strongly a compound leaflet continues to bear smaller blades
-        /// along its midrib. At zero the leaflet remains undivided.
+        /// along its midrib. At zero the leaflet remains undivided. The small
+        /// blades are the element's own outline, blunt or pointed, with its
+        /// teeth, and their number follows from its length over its width.
         #[cfg_attr(feature = "json", serde(default))]
         pub pinna_continuation: f64 = "pinnaContinuation" "share"
             Bounds::closed(0.0, 1.0) => [Plan, Expand] {
@@ -403,14 +436,16 @@ crate::catalogue::rows! {
         /// segment, and its whole blade keeps its shape in every view.
         /// Between 0 and 0.1 the margin's teeth and lobes fade out, and a
         /// frond made while the crown establishes is the mature blade drawn
-        /// smaller, a simplification.
+        /// smaller, a simplification. Where the leaflets divide again
+        /// (`pinna_continuation`) it joins their small blades instead, one
+        /// order down, and the leaflets stay free.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_join: f64 = "leafletJoin" "share"
             Bounds::closed(0.0, 0.95) => [Plan, Expand] {
             wire: 463,
             check: input(Site::Rosette, 32, "leaflet join"),
             applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette \
-                beside `cauline` leaves, or `pinnaContinuation` dividing the leaflets",
+                beside `cauline` leaves",
             dial: bounded("leaflet_join", "how far neighbouring segments of a divided leaf \
                 stay joined from the base; at zero each is its own blade", [0.05, 0.2]),
         },
@@ -642,6 +677,19 @@ crate::catalogue::rows! {
             dial: bounded("frond_early_share", "the share of a mature frond's size a crown's \
                 first frond is made at, and of its stem's girth where first laid", [0.05, 0.15]),
         },
+        /// How far the fronds of a crown differ in vigour, each by one draw
+        /// from its own key: a strong one is that share longer in all its
+        /// parts and stands that share steeper, a weak one is shorter and
+        /// leans further out. At zero every frond is the crown's mean.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub frond_variation: f64 = "frondVariation" "share"
+            Bounds::closed(0.0, 0.9) => [Plan, Expand] {
+            wire: 482,
+            check: input(Site::Rosette, 35, "frond variation"),
+            applies: "`rosetteFronds` zero",
+            dial: bounded("frond_variation", "how far a crown's fronds differ in vigour, and so \
+                in length and in lean", [0.05, 0.2]),
+        },
         /// Flattens shoot foliage orientation and placement from 3D radial
         /// scatter (0, dormant) into planar, overlapping, forward-imbricated
         /// conifer branchlet sprays hugging the lateral shoot plane (1).
@@ -767,6 +815,9 @@ impl Default for CanopyParams {
             leaflet_fan_spread: 0.,
             leaflet_fan_arc: crate::ranges::default_leaflet_fan_arc(),
             leaflet_taper: 0.,
+            // Neutral: the taper acts over the whole leaf and no tip tires.
+            leaflet_establishment: crate::ranges::default_leaflet_establishment(),
+            leaflet_decline: 0.,
             leaflet_join: 0.,
             pinna_continuation: 0.,
             // Neutral: the trunk carries no retained base and no frond bears a
@@ -788,6 +839,8 @@ impl Default for CanopyParams {
             frond_life: 0.0,
             frond_establishment: 0.0,
             frond_early_share: 0.0,
+            // Neutral: every frond has the crown's mean vigour.
+            frond_variation: 0.0,
             spray_flatten: 0.0,
             opposite_leaves: 0.0,
             axillary_flush: 0.0,

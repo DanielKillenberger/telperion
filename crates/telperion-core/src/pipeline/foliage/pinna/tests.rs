@@ -220,8 +220,8 @@ fn pinna_fern_pairs_reflect_across_the_axis_with_consistent_winding() {
     let e = &mut f.element;
     e.length = 0.36;
     e.width = 0.056;
-    e.serration_depth = 1.;
-    e.serration_count = 96.;
+    e.serration_depth = 0.;
+    (e.tip_sharpness, e.base_fullness) = (1.6, 0.85);
     let p = &mut f.canopy;
     p.acanthophylls = 0.;
     p.pinna_continuation = 1.;
@@ -254,6 +254,113 @@ fn pinna_fern_pairs_reflect_across_the_axis_with_consistent_winding() {
             assert_eq!(uv(left), uv(6 + right));
         }
     }
+}
+
+/// A male fern's leaflet, its small blades blunt, toothed and joined.
+fn fern(join: f64) -> (ElementParams, CanopyParams) {
+    let e = ElementParams {
+        length: 0.135,
+        width: 0.033,
+        connector_length: 0.001,
+        widest_at: 0.5,
+        base_fullness: 0.2,
+        tip_sharpness: 0.1,
+        cup: 0.03,
+        serration_count: 40.,
+        serration_depth: 1.,
+        axial_segments: 13,
+        ..ElementParams::default()
+    };
+    let p = CanopyParams {
+        rosette_fronds: 12.,
+        cauline: 0.,
+        leaflet_count: 70.,
+        rachis_length: 0.8,
+        pinna_continuation: 1.,
+        leaflet_taper: 0.42,
+        leaflet_establishment: 0.16,
+        leaflet_decline: 0.95,
+        leaflet_join: join,
+        ..CanopyParams::default()
+    };
+    (e, p)
+}
+
+/// The pair number follows from the leaflet's length over its width: the 8
+/// of a broad leaflet and a male fern's own 13 to 14, by one law.
+#[test]
+fn small_leaflets_number_follows_from_their_own_spacing() {
+    for (width, pairs) in [(0.054, 8), (0.033, 13), (0.031, 14)] {
+        let (mut leaf, mut p) = fern(0.);
+        leaf.width = width;
+        (leaf.serration_depth, leaf.tip_sharpness, leaf.base_fullness) = (0., 1.6, 0.85);
+        p.leaflet_decline = 0.;
+        let raw = executor::element(leaf).unwrap();
+        let blade = raw.anatomy.as_ref().unwrap().vertices.end;
+        let e = divide(raw, &leaf, &p, 1).unwrap();
+        // The two ends are widened by two vertices each (`ends`).
+        let own = e.anatomy.unwrap().vertices.end - blade - 4;
+        assert_eq!(own, 12 * pairs, "{width}");
+    }
+}
+
+/// Every step of a joined, toothed leaflet keeps its area, and each finer
+/// one strays less and draws more.
+#[test]
+fn a_joined_leaflets_steps_still_look_like_it() {
+    for join in [0.001, 0.25, 0.95] {
+        let (leaf, p) = fern(join);
+        let raw = executor::element(leaf).unwrap();
+        let slots = raw.levels.len();
+        let e = divide(raw, &leaf, &p, 1).unwrap();
+        e.validate().unwrap();
+        assert_eq!(e.levels.len(), slots + 1, "one step more than the leaf");
+        let area = |r: &std::ops::Range<u32>| -> f64 {
+            let list = &e.level_indices[r.start as usize..r.end as usize];
+            let each = list.chunks_exact(3).map(|t| {
+                let [a, b, c] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
+                (b - a).cross(c - a).z.abs()
+            });
+            each.sum()
+        };
+        let whole = area(&e.levels.last().unwrap().indices);
+        for l in &e.levels {
+            let share = area(&l.indices) / whole;
+            println!(
+                "join {join} dev {:.5} tris {} share {share:.3}",
+                l.deviation,
+                l.indices.len() / 3
+            );
+            assert!((0.7..1.15).contains(&share), "{share}");
+        }
+    }
+}
+
+/// The join draws the small blades' web by degree: the leaflet's area moves
+/// with it and never jumps, from no join and as a pair comes out.
+#[test]
+fn the_join_and_a_new_pair_move_the_leaflet_by_degree() {
+    let drawn = |width: f64, join: f64| {
+        let (mut leaf, p) = fern(join);
+        leaf.width = width;
+        // Two crossings of a tooth's row would move the outline's samples.
+        leaf.serration_depth = 0.;
+        let e = divide(executor::element(leaf).unwrap(), &leaf, &p, 1).unwrap();
+        projected(&e, e.anatomy.as_ref().unwrap().indices.end)
+    };
+    let mut last = drawn(0.033, 0.);
+    for step in 1..=95 {
+        let next = drawn(0.033, step as f64 / 100.);
+        assert!(
+            (next / last - 1.).abs() < 0.06,
+            "join {step}: {last} to {next}"
+        );
+        last = next;
+    }
+    // `q` crosses 13 where three lengths over the width are 12.
+    let width = 3. * 0.135 / 12.;
+    let (few, many) = (drawn(width * 1.00001, 0.25), drawn(width * 0.99999, 0.25));
+    assert!((few / many - 1.).abs() < 1e-3, "{few} to {many}");
 }
 
 #[test]

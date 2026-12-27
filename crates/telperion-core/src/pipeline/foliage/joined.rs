@@ -40,14 +40,23 @@ const PLEAT: f64 = 0.25;
 const FINGERS: u32 = 0x6a01_4ed5;
 
 /// The join these rows draw: none where the leaf groups no segments or is a
-/// card, where one element serves two kinds of leaf (a mixed crown), and
-/// where the leaflets are divided again (`pinnaContinuation`).
+/// card, and where one element serves two kinds of leaf (a mixed crown).
 pub(crate) fn share(p: &CanopyParams, leaf: &ElementParams) -> f64 {
     let mixed = p.rosette_fronds > 0. && p.cauline > 0.;
     let grouped = organs::leaflets(p) >= 2 && p.size > 0.;
-    match grouped && !mixed && !leaf.card && !pinna::active(p, leaf) {
+    match grouped && !mixed && !leaf.card {
         true => p.leaflet_join,
         false => 0.,
+    }
+}
+
+/// The join the leaflets themselves are drawn by: none where they divide
+/// again (`pinnaContinuation`), whose own small blades it joins instead.
+pub(crate) fn sheeted(p: &CanopyParams) -> f64 {
+    if pinna::divides(p) {
+        0.
+    } else {
+        p.leaflet_join
     }
 }
 

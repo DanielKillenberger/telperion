@@ -72,6 +72,9 @@ pub const fn default_cauline() -> f64 {
 pub const fn default_leaflet_pitch() -> f64 {
     45.0
 }
+pub const fn default_leaflet_establishment() -> f64 {
+    1.0
+}
 pub const fn default_leaflet_fan_arc() -> f64 {
     180.0
 }

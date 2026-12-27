@@ -87,7 +87,7 @@ pub(crate) fn compound(
         true => hastula + Vec3::Y * (p.rachis_length * t),
         false => hastula,
     };
-    if p.leaflet_join > 0. {
+    if joined::sheeted(p) > 0. {
         let segments: Vec<_> = stood(p, count, hastula, rachis).collect();
         return webbed(&base, leaf, p, &segments, hastula);
     }

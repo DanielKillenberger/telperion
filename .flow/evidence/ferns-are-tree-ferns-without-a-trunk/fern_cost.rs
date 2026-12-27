@@ -123,7 +123,7 @@ fn many(family: &Family, out: &Path, count: u32) -> Result<(), String> {
     println!("{count} ferns: grown {grown:.2} s on one thread, uploaded {sent:.2} s, host {:.1} MB", host as f64 / MB);
     let edge = f64::from(side) * 0.625;
     let low = view(Vec3::new(0.3, 0.75, edge - 1.), Vec3::new(0., 0.35, 0.));
-    let high = view(Vec3::new(edge, 7., edge + 6.), Vec3::ZERO);
+    let high = view(Vec3::new(edge * 0.4, edge * 0.95, edge * 1.6), Vec3::new(0., 0.2, edge * 0.1));
     let usual = TierPolicy::default();
     let full = TierPolicy { forced: Some(ForestTier::Hero), max_heroes: count as usize, ..usual };
     for (name, policy) in [("full", full), ("default", usual)] {

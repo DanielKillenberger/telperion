@@ -111,7 +111,6 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
         "no dead frond" => p.skirt_fronds <= 0. || p.skirt_length <= 0. || p.rosette_fronds <= 0.,
         "a card" => e.card,
         "a rosette beside `cauline` leaves" => p.rosette_fronds > 0. && p.cauline > 0.,
-        "`pinnaContinuation` dividing the leaflets" => super::super::pinna::active(p, e),
         "a frond still establishing" => {
             p.rosette_fronds > 0. && p.frond_establishment > 0. && f.age < p.frond_establishment
         }

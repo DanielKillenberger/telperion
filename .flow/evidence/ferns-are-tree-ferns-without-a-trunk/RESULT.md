@@ -1,37 +1,62 @@
 # Ferns are tree ferns without a trunk
 
-27 Dec 2026, on `490291c00`, Apple M3 Max, `ci` profile. No code changed.
+27 Dec 2026, on `490291c00`, Apple M3 Max, `ci` profile.
 
-**The hypothesis holds.** `male-fern.json` and `tree-fern.json` are the date palm moved by rows alone. A six-step walk between them (`headless --preset date-palm --family tree-fern.json --to date-palm --to-family male-fern.json --frames 6`) has no broken step. At two metres the male fern reads as one ([picture](male-fern-2m.jpg)). At half a metre it fails on its smallest leaflets ([picture](male-fern-close.jpg)).
+**A male fern holds up at half a metre.** Fronds narrow to both ends, small leaflets are blunt, toothed and joined, fronds of one crown differ, and stalks are green ([2 m](male-fern-2m.jpg), [half a metre](male-fern-close.jpg)). Three new rows, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after. A six-step walk from `tree-fern.json` to `male-fern.json` has no broken step.
 
-Fitted by eye: number of fronds, lean, bend, colour. No source for fronds per crown was found. The leaflet is 5.4 cm wide where NYBG gives 4, set wide to close the gaps the diamonds leave, and has 8 pairs of small leaflets. The date palm's `/traits/wood` physiology is unchanged, so it is not a fern's. The male fern is drawn at age 1, with a full crown, to keep the stem low.
+Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
 
-## Gaps
-
-| Gap | Kind | Row |
+| File | Plant | How |
 |---|---|---|
-| Frond ends as if cut off | wrong | `leafletTaper` |
-| Smallest leaflets are diamonds, free at the base, 8 pairs by proportion | wrong | `pinnaContinuation` |
-| Fronds of a crown are alike | missing | |
-| Stalk wears the bark, no scales | wrong, missing | `/material/bark*` |
-| Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |
-| No uncurling, and the crown's year is fixed | missing, wrong | `frondLife` |
-| No third division | missing | `pinnaContinuation` |
-| No creeping stem; one try with `basitony`, `basalStoolSpread` and `basalBudRelease` at 1 gave one plant | not reached | |
-| Forest view turns distant ferns into a few large leaves | wrong | `TierPolicy` prefixes |
+| `male-fern.json`, `tree-fern.json` | male fern, Dicksonia | rows fitted to NYBG's and PlantNET's measures; frond number, lean, bend and colour by eye |
+| `indigo-fern.json` | 30 cm, indigo, silver beneath | `/supernatural/material`, `backReflectance` |
+| `lantern-fern.json` | tree fern with glowing flowers on its trunk | `budStockPerM` 30, `oldWoodFlowering`, `/supernatural/light` |
+| `twisted-fern.json` | tree fern with a writhing trunk | `/skeleton/bias/supernatural` |
+| `laurelin-fern.json` | tree fern 8 % of the way to Laurelin | `blend::families(laurelin, tree-fern, 0.92)` |
+
+## Small leaflet steps
+
+The renderer takes the coarsest step whose error is under half a pixel. Distances are for a full-size leaflet at 1080 lines and a 40 degree view; smaller leaflets change nearer.
+
+| Triangles a leaflet | A fern (1,050) | Error | From |
+|---|---|---|---|
+| 874 | 917,700 | 0 | 0 m |
+| 198 | 207,900 | 0.8 mm | 2.4 m |
+| 64 | 67,200 | 4.0 mm | 12 m |
+| 8 | 8,400 | 6.9 mm | 20 m |
+
+The 8-triangle step keeps about 77 % of the leaflet's area, the others 95 % or more, measured on the test leaf.
 
 ## Cost
 
-`fern_cost.rs`: copy to `crates/telperion-render/examples/`, then `fern_cost male-fern.json <out> 300`.
+`fern_cost.rs`: copy to `crates/telperion-render/examples/`, then `fern_cost male-fern.json <out> 300`. Other builders kept the load at 20 to 35, so times are upper bounds.
 
 | | One | 300, a seed each |
 |---|---|---|
-| Leaf triangles by level | 8,400 / 16,800 / 75,600 / 138,600 | times 300 |
-| Meshed stalk and stem triangles | 28,184 | 8.5 million |
-| Placements + shared leaflet | 67,200 + 9,780 B | 20 MB, leaflet shared |
-| Meshed wood | 678,144 B | 203 MB |
-| Drawn, forest view, low camera | | 21.1 million forced full, 12.0 million default |
-| Forest view GPU bytes less post, atlas | | 223 MB full, 178 MB default |
-| Grow and draw-ready, one thread | 2.0 ms best median, 12.6 to 13.0 loaded | 6.5 to 7.6 s, loaded |
+| Meshed stalk and stem | 29,216 triangles, 703 kB | 8.8 million, 211 MB |
+| Placements + shared leaflet | 67 kB + 48 kB | 20 MB, leaflet shared |
+| Grow and draw-ready, one thread | 4.5 ms | 1.3 to 1.5 s |
+| Added to the forest view | | 4.7 s |
+| Drawn, camera among them, all full | | 23.9 million triangles, 36 ms |
+| The same, usual thinning | | 16.3 million triangles, 23 ms |
 
-**Inconclusive: frame time.** Load average was 25 to 34. 300 ferns took 37 to 77 ms and 25 ferns 57 to 63 ms, so the machine set the number. Adding 300 ferns to the forest took 63 and 82 s, mostly waiting; the cause is unknown.
+The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on the same path. The difference is unexplained, most likely the machine's load.
+
+## Gaps left
+
+| Gap | Kind | Where |
+|---|---|---|
+| Leaf-edge mirror and margin colour do not show on a divided leaflet: the band is read from the undivided leaf's outline in the atlas | wrong | `foliage.wgsl`, `leaf_edge_cut` |
+| Only flowers emit light; no part of a leaf can glow | missing | `/supernatural/light` |
+| The supernatural bend moves the stem, not the fronds | missing | `/skeleton/bias/supernatural` |
+| Flowers sit on the stem only, never on a frond | missing | `wood_buds.rs` |
+| A dead frond's stalk is as green as a living one's | wrong | `/material/shoot*` |
+| Brown scales on the stalk | missing | proposal in the spec |
+| Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |
+| Every crown has the same number of fronds | missing | `rosetteFronds` |
+| No uncurling; the crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
+| No third division | missing | `pinnaContinuation` |
+| No creeping stem | not reached | |
+| Forest view turns distant ferns into a few large leaves | wrong | `TierPolicy` prefixes |
+
+No source for fronds per crown was found. The date palm's `/traits/wood` physiology is unchanged, so it is not a fern's. The male fern is drawn at age 1, with a full crown, to keep the stem low.

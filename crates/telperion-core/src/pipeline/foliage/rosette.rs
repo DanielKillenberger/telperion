@@ -32,7 +32,7 @@
 //! The rows, their rails and the apices are read with the placement compiled
 //! out, so the leaf plan can tell a frond crown from a clothed one; only the
 //! placing itself needs the `geometry` feature.
-use super::organs::{apex, frond_key, frond_leaflets, placement};
+use super::organs::{apex, frond_key, frond_leaflets, placement, vigour};
 use super::{
     crown::{Crown, Split},
     CanopyParams,
@@ -187,7 +187,7 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
         }
         let crown = Crown::of(tree, &p);
         for serial in crown.serials() {
-            let leaves = match p.leaflet_join > 0. {
+            let leaves = match super::joined::sheeted(&p) > 0. {
                 true => 1,
                 false => {
                     let key = frond_key(stem, serial);
@@ -258,11 +258,13 @@ fn fronds<'t>(
     let total = fronds + skirt(p);
     let (normal, binormal) = frame(rosette.axis);
     let (rosette, p) = (*rosette, *p);
+    let stem = stem_node(tree, &rosette);
     let mut above = 0.0;
     crown.serials().map(move |serial| {
         let unfolded = crown.unfolded(serial as f64);
         let established = crown.established(serial as f64);
         let k = above;
+        let vigour = vigour(&p, frond_key(stem, serial));
         above += unfolded;
         let (sin, cos) = (serial as f64 * p.rosette_divergence.to_radians()).sin_cos_fixed();
         let radial = normal * cos + binormal * sin;
@@ -273,7 +275,7 @@ fn fronds<'t>(
                 0.
             };
             (
-                (p.rosette_pitch + p.rosette_pitch_spread * age).to_radians(),
+                (p.rosette_pitch + p.rosette_pitch_spread * age).to_radians() * (2. - vigour),
                 p.rosette_depth * age,
                 1.0,
             )
@@ -295,7 +297,7 @@ fn fronds<'t>(
         let (a, b) = (living(k), dead(k.max(fronds)));
         let mix = |x: f64, y: f64| x + (y - x) * turned;
         let (pitch, depth, length) = (mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2));
-        let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale;
+        let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale * vigour;
         let canopy = CanopyParams {
             size: p.size * length * share,
             rachis_length: p.rachis_length * length * share,
@@ -402,7 +404,7 @@ pub(super) fn clothe(
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
         let girth = super::rachis::girth(&table, &apex);
-        if p.leaflet_join > 0. {
+        if super::joined::sheeted(p) > 0. {
             reserve(out, 1, apex)?;
             let leaf = (table, count, frond.split, girth);
             joined(at, heading, leaf, sheet, &mut rng, (wedge, out))?;
