@@ -105,6 +105,13 @@ describe("a walk's address", () => {
     const find: Find = { key: keyOf(11), params: from };
     expect(standing(find, from)).toBe(find);
     expect(standing(find, { ...from, seed: 5 }).key).toMatch(/~s5$/);
+    // Claimed where it stands, a walk from it begins at its card.
+    const library = { id: "0123456789", name: "Lantern", author: "Mira", licence: "CC0 1.0", provenance: { notes: "", sources: [], citations: {} }, found: 1 };
+    const claimed = standing(find, { ...from, library });
+    expect(claimed.key).toBe("t_0123456789");
+    expect(standing({ ...find, params: { ...from, library } }, { ...from, library, seed: 5 }).key).toMatch(/^t_0123456789~\w{4}~s5$/);
+    const next = near(claimed.params, [], 2);
+    expect([next.library, next.from]).toEqual([undefined, library]);
     const beech = presetToParams(PRESETS.find(tree => tree.id === "european-beech")!);
     expect(standing(null, { ...beech, seed: beech.seed + 1 }).key).toMatch(/^t_european-beech~\w{4}~s/);
     expect(standing(null, near(beech, [], 2)).key).toMatch(/^r_/);
@@ -116,6 +123,7 @@ describe("a walk's address", () => {
     const shaped = { ...mine, family: near(mine, [], 2).family }, on = standing(null, shaped);
     expect(on.key).toMatch(/^r_/);
     expect(on.params.library).toBeUndefined();
+    expect(on.params.from).toBe(mine.library);
     expect(text(on.params)).toBe(text(shaped));
     expect(tagsFor(["Found-In-Explorer", "found-in-explorer", "Crooked"], shaped)).toEqual(["Crooked"]);
     // Shaped until it is a known tree again, it is that tree.

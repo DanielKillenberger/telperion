@@ -152,7 +152,8 @@ async function walk(kind) {
   // What is missing is said beside its field.
   await click("Add to library");
   await dialog.getByRole("img", { name: "Your tree" }).waitFor({ timeout: 60_000 });
-  assert.equal(await field("Licence").inputValue(), "CC BY 4.0");
+  assert.equal(await field("Licence").count(), 0);
+  await page.getByText("Anyone may use your tree for anything, without naming you.").waitFor();
   await shot("form");
   await add.click();
   await says("Give your tree a name");
@@ -245,7 +246,7 @@ async function walk(kind) {
   await reshape();
   if (phone) await click("Close Edit");
   await click("Add to library");
-  assert.deepEqual([await field("Your name").inputValue(), await field("Licence").inputValue(), await field("Name of your tree").inputValue()], ["Mira", "CC BY 4.0", ""]);
+  assert.deepEqual([await field("Your name").inputValue(), await field("Name of your tree").inputValue()], ["Mira", ""]);
   await click("Close");
 
   // The library with nothing in it, and out of reach.
@@ -274,7 +275,7 @@ async function walk(kind) {
   await dialog.locator(".shelf button").filter({ hasText: name }).click();
   await dialog.waitFor({ state: "hidden" });
   if (phone) await click("Edit");
-  await page.getByText(name + " · Mira · CC BY 4.0").click();
+  await page.getByText(name + " · Mira · CC0 1.0").click();
   await page.getByText("Started from European beech.").waitFor();
   const api = url.origin + "/api/trees/" + new URL(link).searchParams.get("tree");
   const original = await (await page.request.get(api)).json();

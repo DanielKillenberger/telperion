@@ -6,9 +6,10 @@ import { entryOf, fromRecipe, recipe } from "../trees";
 import { asFound, type Find } from "./finds";
 
 /** `recipe` is the tree as it was found, so its address stays the one it had;
- *  `seed` and `age` are those it was kept at, and `library` its card once claimed. */
+ *  `seed` and `age` are those it was kept at, `library` its card once
+ *  claimed, and `from` the card of the one it was gone on from. */
 export interface Kept {
-  key: string; recipe: string; seed: number; age: number; picture: string; at: number; library?: GrowerParams["library"];
+  key: string; recipe: string; seed: number; age: number; picture: string; at: number; library?: GrowerParams["library"]; from?: GrowerParams["library"];
 }
 const STORE = "telperion.finds.v1";
 
@@ -40,10 +41,10 @@ export const isKept = (list: readonly Kept[], params: GrowerParams) => {
 /** Keeps the tree as it stands, newest first, or lets it go where `picture`
  *  is null. Throws in words where the browser has no room. */
 export function keep(store: Storage | null, found: Find, params: GrowerParams, picture: string | null): Kept[] {
-  const { library, seed, family: { age } } = params;
+  const { library, from, seed, family: { age } } = params;
   const text = recipe(library ? entryOf(params) : found.params), own = self(text, seed);
   const others = keptFinds(store).filter(one => self(one.recipe, one.seed) !== own);
-  const list = picture === null ? others : [{ key: found.key, recipe: text, seed, age, picture, at: Date.now(), library }, ...others];
+  const list = picture === null ? others : [{ key: found.key, recipe: text, seed, age, picture, at: Date.now(), library, from }, ...others];
   if (!store) throw Error("This browser keeps nothing for this page. Claim the tree, or copy its link.");
   try { store.setItem(STORE, JSON.stringify(list)); }
   catch { throw Error("This browser has no room left for another tree. Let one go, or claim this one."); }
@@ -51,4 +52,4 @@ export function keep(store: Storage | null, found: Find, params: GrowerParams, p
 }
 
 /** The find behind a kept tree; its own seed and age are `Kept`'s. */
-export const fromKept = ({ key, recipe, library }: Kept): Find => ({ key, params: { ...asFound(fromRecipe(recipe)), library } });
+export const fromKept = ({ key, recipe, library, from }: Kept): Find => ({ key, params: { ...asFound(fromRecipe(recipe)), library, from } });

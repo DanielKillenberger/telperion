@@ -29,7 +29,6 @@ const USAGE = `Usage: node scripts/mcp-seed-library.mjs [files or folders…] [o
   --include-official  with --reset-local, remove the seeded official trees too
   --base <preset>     the preset a .values file's rows are applied over (default ordinary)
   --author <name>     for files that name no author (default Telperion)
-  --licence <name>    for files that name no licence (default CC0)
 
   TELPERION_ADMIN_TOKEN, when set, is sent as the bearer token.`;
 
@@ -39,7 +38,7 @@ const rows = new Map(PARAMETERS.map(row => [row.path, row]));
 /** The command line as options; throws the sentence to print on a bad one. */
 export function parse(argv) {
   const options = { paths: [], url: "http://localhost:8788", delayMs: 0, synthetic: 0, reset: false,
-    official: false, base: "ordinary", author: "Telperion", licence: "CC0" };
+    official: false, base: "ordinary", author: "Telperion" };
   const whole = (flag, raw, max) => {
     if (!/^\d+$/.test(raw ?? "") || Number(raw) > max) throw Error(`${flag} takes a whole number from 0 to ${max}`);
     return Number(raw);
@@ -54,7 +53,6 @@ export function parse(argv) {
     else if (arg === "--include-official") options.official = true;
     else if (arg === "--base") options.base = value();
     else if (arg === "--author") options.author = value();
-    else if (arg === "--licence") options.licence = value();
     else if (arg.startsWith("-")) throw Error("Unknown option " + arg);
     else options.paths.push(arg);
   }
@@ -102,7 +100,7 @@ export function entry(file, text, options, open) {
   return {
     common_name: named.common_name ?? titled(file), scientific_name: named.scientific_name ?? "",
     tags: named.tags ?? (named.tags_json ? JSON.parse(named.tags_json) : []),
-    author: named.author ?? options.author, licence: named.licence ?? options.licence, summary: named.summary ?? "",
+    author: named.author ?? options.author, licence: named.licence, summary: named.summary ?? "",
     family, seed: family.skeleton.seed, age: family.age,
     core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION, metrics: { buildMs: 0 },
     provenance: named.provenance ?? named.provenance_json ?? { sources: [], notes: "", citations: {} },
@@ -146,7 +144,7 @@ export function synthetic(count) {
     family.skeleton.seed = 1 + Math.floor(random() * 99999);
     return {
       common_name: `${picks[0].name.split(" ").at(-1)} × ${picks[1].name.split(" ").at(-1)} ${String(n + 1).padStart(3, "0")}`,
-      scientific_name: "", tags: ["synthetic"], author: "Telperion", licence: "CC0",
+      scientific_name: "", tags: ["synthetic"], author: "Telperion",
       summary: "A rehearsal blend of " + picks.map(tree => tree.name).join(", "),
       family, seed: family.skeleton.seed, age: family.age, core_version: CORE_VERSION,
       params_revision: PARAMETERS_REVISION, metrics: { buildMs: 0 },
