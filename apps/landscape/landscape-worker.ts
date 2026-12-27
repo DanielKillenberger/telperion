@@ -19,6 +19,18 @@ export interface PackRequest {
   readonly hero: boolean;
 }
 
+/** One year of a tree: the age it took it to, and its neighbourhood then. */
+export interface TreeYear {
+  readonly targetAge: number;
+  readonly neighborJson?: string;
+}
+
+/** All a tree's growth depends on: its family, and every year it took. */
+export interface TreeHistory {
+  readonly familyJson: string;
+  readonly years: readonly TreeYear[];
+}
+
 export type WorkerRequest =
   | {
       /** The whole tree at once, as a coarse mesh (the one-shot valley). */
@@ -36,6 +48,8 @@ export type WorkerRequest =
       readonly familyJson: string;
       readonly targetAge: number;
       readonly neighborJson?: string;
+      /** Grown again first: the tree stood, and no worker holds it. */
+      readonly again?: TreeHistory;
     }
   | {
       /** The year the tree's session stands at, packed for display. */
@@ -43,14 +57,18 @@ export type WorkerRequest =
       readonly jobId: number;
       readonly specId: number;
       readonly pack: PackRequest;
+      /** Grown again for this pack only: the tree stands. */
+      readonly again?: TreeHistory;
     }
   | {
       readonly type: "refine";
       readonly jobId: number;
       readonly specId: number;
+      /** Grown again for this mesh only: the tree stands. */
+      readonly again?: TreeHistory;
     }
   | {
-      /** The tree left the forest: its session goes. */
+      /** The tree stands, or left the forest: its session goes. */
       readonly type: "release";
       readonly jobId: number;
       readonly specId: number;
@@ -119,7 +137,15 @@ function transferable(bytes: Uint8Array): ArrayBuffer {
 
 type RequestOf<K extends WorkerRequest["type"]> = Extract<WorkerRequest, { type: K }>;
 
+/** Grows a tree that stood through every year it took, as it took them. */
+function growAgain(w: WebTreeWorker, specId: number, { familyJson, years }: TreeHistory): void {
+  for (const { targetAge, neighborJson } of years) {
+    w.stepTreeYear(specId, familyJson, targetAge, neighborJson);
+  }
+}
+
 function step(w: WebTreeWorker, msg: RequestOf<"step">): void {
+  if (msg.again) growAgain(w, msg.specId, msg.again);
   const crown = JSON.parse(
     w.stepTreeYear(msg.specId, msg.familyJson, msg.targetAge, msg.neighborJson),
   ) as CrownSummary;
@@ -127,12 +153,14 @@ function step(w: WebTreeWorker, msg: RequestOf<"step">): void {
   scope.postMessage({ type: "grown", jobId: msg.jobId, crown, age });
 }
 
-function pack(w: WebTreeWorker, { jobId, specId, pack }: RequestOf<"pack">): void {
+function pack(w: WebTreeWorker, { jobId, specId, pack, again }: RequestOf<"pack">): void {
+  if (again) growAgain(w, specId, again);
   const packed = transferable(w.packTree(specId, pack.fullWood, pack.passing, pack.hero));
   const refined = w.takeHero();
   const hero = refined && transferable(refined);
   const age = w.currentAge(specId);
   if (age === undefined) throw new Error(`Tree ${specId} was packed without a session`);
+  if (again) w.release(specId);
   scope.postMessage({ type: "packed", jobId, age, packed, hero }, hero ? [packed, hero] : [packed]);
 }
 
@@ -156,8 +184,10 @@ scope.onmessage = (ev: MessageEvent<WorkerRequest>) => {
       if (msg.type === "floor") {
         bytes = WebForestRenderer.landscapeFloorBytes(msg.count);
       } else if (msg.type === "refine") {
+        if (msg.again) growAgain(w, msg.specId, msg.again);
         bytes = w.refineHero(msg.specId);
         age = w.currentAge(msg.specId);
+        if (msg.again) w.release(msg.specId);
       } else {
         bytes = w.growPacked(msg.specId, msg.familyJson);
       }

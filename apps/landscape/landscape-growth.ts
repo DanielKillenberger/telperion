@@ -67,7 +67,7 @@ export type GrowthRenderer = Pick<
   WebForestRenderer,
   "addPackedTree" | "updatePackedTree" | "stageHero" | "needsHeroRefresh" | "viewScales"
 >;
-type GrowthPool = Pick<LandscapeWorkerPool, "assign" | "stepTree" | "packYear" | "refineNow" | "heroSource">;
+type GrowthPool = Pick<LandscapeWorkerPool, "assign" | "stepTree" | "packYear" | "rest" | "refineNow" | "heroSource">;
 
 interface Pack {
   age: number;
@@ -187,6 +187,7 @@ export class ForestGrowth {
       this.metrics.growthStepsApplied += tree.horizon - last;
       this.disturb(tree.placement[0], tree.placement[2]);
       this.showLast(id, last);
+      this.pool.rest(id);
     }
     return this.treeIds[id];
   }
@@ -222,6 +223,8 @@ export class ForestGrowth {
       this.packing[id]--;
       if (this.live && wanted()) this.waiting(id).push({ ...pack });
     }).catch((reason: unknown) => { this.error ??= reason; });
+    // It stands now, and a worker holds only trees that grow.
+    if (year === this.goal(id)) this.pool.rest(id);
   }
 
   /** Ends the growth of a valley that was reset under it. */
@@ -259,7 +262,7 @@ export class ForestGrowth {
   }
 
   /** The Hero mesh of a tree whose session is ahead of the year on screen
-   * comes with the next year it shows; a settled tree's worker has it. */
+   * comes with the next year it shows; a settled tree is grown again for it. */
   private heroFor(id: number): Promise<HeroMesh> | undefined {
     // A felled tree's worker is at its last year; the screen may not be yet.
     const at = this.felled.has(id) ? this.shownAge[id] : this.simAge[id];
