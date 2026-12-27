@@ -381,6 +381,7 @@ impl GrowthSession {
         (tool, grain): (&CutTool, Grain),
     ) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
+        tool.validate()?;
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
         let mut ended = Ended::default();
@@ -776,7 +777,7 @@ impl GrowthSession {
         }
         self.arena
             .rings
-            .record(&self.arena.segs, &p2b.snapshot.t_prev);
+            .record(&self.arena.segs, &p2b.snapshot.t_prev)?;
         if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.strain);
         }

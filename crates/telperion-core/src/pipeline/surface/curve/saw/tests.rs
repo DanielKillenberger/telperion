@@ -79,3 +79,55 @@ fn every_cut_is_its_own_and_stays_it() {
     let other = marks(&sawn(Preset::JapaneseMaple, 48.0, 0.6));
     assert!(other.iter().all(|cut| cut.1 != first[0].1));
 }
+
+/// A second cut on the same wood in the same year is another cut.
+#[test]
+fn wood_cut_twice_in_a_year_shows_two_different_cuts() {
+    let mut family = Preset::SilverBirch.parameters();
+    (family.age, family.skeleton.seed) = (20.0, 7);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    let mut cut = |height: f64| {
+        let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, height, 0.0], [0.0, -1.0, 0.0])]);
+        session.cut(&saw).unwrap();
+        let tree = session.drawn(20.0).unwrap();
+        tree.curve.saws.iter().find(|s| s.years > 0).unwrap().seed
+    };
+    let (high, low) = (cut(0.9), cut(0.85));
+    assert_ne!(high, low);
+}
+
+/// A tool that shapes no surface is refused before anything is cut.
+#[test]
+fn a_tool_with_senseless_numbers_cuts_nothing() {
+    use crate::tree::CutTool;
+    let mut family = Preset::SilverBirch.parameters();
+    family.age = 6.0;
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(6.0).unwrap();
+    let before = session.drawn(6.0).unwrap();
+    let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [0.0, -1.0, 0.0])]);
+    for wrong in [
+        CutTool {
+            chip: f64::NAN,
+            ..CutTool::AXE
+        },
+        CutTool {
+            splinter: -1.0,
+            ..CutTool::BREAK
+        },
+        CutTool {
+            roof: f64::INFINITY,
+            ..CutTool::AXE
+        },
+        CutTool {
+            stroke: 0.001,
+            ..CutTool::NONE
+        },
+    ] {
+        assert!(session.cut_with(&saw, &wrong).is_err(), "{wrong:?}");
+    }
+    let after = session.drawn(6.0).unwrap();
+    assert_eq!(before.curve.points.len(), after.curve.points.len());
+    assert!(session.cut_with(&saw, &CutTool::NONE).is_ok());
+}

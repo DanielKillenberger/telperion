@@ -16,7 +16,7 @@ struct Timber {
     sawn: u32, // the years it had
     count: u32, // and those with what grew since
     heartwood: f32,
-    seed: f32,
+    seed: u32,
     sap: vec4f, // colour, latewood's darkness
     heart: vec4f, // colour, latewood's share of a year
     bast: vec4f, // colour, the bark's share of the radius
@@ -82,8 +82,8 @@ fn timber_rays(wood: Timber, circle: vec2f, away: f32, along: f32, across: f32, 
         let spoke = floor(s) + spokes * 7.0;
         // A sheet is a hand's breadth tall at most and the next stands beside it.
         let reach = 0.03;
-        let stack = along / reach + 7.0 * timber_dice(vec3f(spoke, 3.0, wood.seed));
-        let dice = timber_dice(vec3f(spoke, floor(stack), wood.seed + 1.0));
+        let stack = along / reach + 7.0 * tool_dice(vec2f(spoke, 3.0), wood.seed).x;
+        let dice = tool_dice(vec2f(spoke, floor(stack)), wood.seed + 1u).x;
         let wide = 0.00012 + 0.00016 * fract(dice * 17.0);
         let off = abs(fract(s) - 0.25 - 0.5 * dice) * away * 6.2831853 / spokes;
         let seen = saturate((wide + 0.5 * across - off) / across) * min(1.0, 2.0 * wide / across);
@@ -118,13 +118,14 @@ fn timber(wood: Timber, at: vec3f, normal: vec3f, dx: vec3f, dy: vec3f,
 
     let place = vec3f(circle * away, along);
     // In a loop the noise is compiled once.
+    let own = 700.0 * tool_dice(vec2f(5.0, 9.0), wood.seed);
     var asked = array(
         place * vec3f(1700.0, 1700.0, 70.0), // single fibres
         place * vec3f(420.0, 420.0, 11.0), // bundles of them
-        vec3f(circle * (2.1 + 1.4 * away / wood.radius), along * 5.0) + wood.seed, // the years' sway
-        place * vec3f(46.0, 46.0, 6.0) - wood.seed, // and their buckling
-        place * vec3f(9.0, 9.0, 3.0) + 3.0 * wood.seed, // damp and dry
-        place * vec3f(150.0, 150.0, 5.0) + wood.seed);
+        vec3f(circle * (2.1 + 1.4 * away / wood.radius), along * 5.0) + own, // the years' sway
+        place * vec3f(46.0, 46.0, 6.0) - own, // and their buckling
+        place * vec3f(9.0, 9.0, 3.0) + own.zxy, // damp and dry
+        place * vec3f(150.0, 150.0, 5.0) + own.yzx);
     var kept = array(bark_pass(max(across * 850.0, span.z * 35.0)), bark_pass(max(across * 210.0, span.z * 6.0)),
         1.0, bark_pass(across * 23.0), 1.0, bark_pass(across * 75.0));
     var drawn: array<f32, 6>;
@@ -154,13 +155,13 @@ fn timber(wood: Timber, at: vec3f, normal: vec3f, dx: vec3f, dy: vec3f,
     out *= 1.0 - 0.8 * wood.grain.x * bands.y * hole;
     let rays = timber_rays(wood, circle, away, along, span.y, span.z);
     out *= mix(vec3f(1.0), vec3f(1.22, 1.25, 1.30), wood.grain.y * rays * step(wood.grain.z, r));
-    out *= mix(vec3f(1.0), vec3f(0.55, 0.42, 0.33), 0.8 * (1.0 - smoothstep(wood.grain.z - h, wood.grain.z + h, r)));
+    out *= mix(vec3f(1.0), vec3f(0.55, 0.42, 0.33), 0.8 * (1.0 - smoothstep(wood.grain.z - 1.5 * h, wood.grain.z + 1.5 * h, r)));
     // Fibres cut across drink the light, and side by side they give it back.
     out *= mix(1.10, 1.0, ends) + mix(0.34, 0.20, ends) * drawn[0] + mix(0.22, 0.10, ends) * drawn[1];
     out *= vec3f(1.0) + vec3f(0.24, 0.34, 0.46) * drawn[4];
     // It opens from the pith as it dries, along a ray or two.
     for (var k = 0; k < 3; k++) {
-        let split = vec2f(timber_dice(vec3f(f32(k), 21.0, wood.seed)), timber_dice(vec3f(f32(k), 22.0, wood.seed)));
+        let split = tool_dice(vec2f(f32(k), 21.0), wood.seed).xy;
         let toward = 6.2831853 * split.x + 5.0 * drawn[3] * within;
         let to = vec2f(cos(toward), sin(toward));
         let run = dot(circle, to) * within;

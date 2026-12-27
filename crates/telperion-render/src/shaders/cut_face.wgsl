@@ -51,7 +51,8 @@ struct CutLook {
 };
 
 // The surface at one pixel: the mesh carries what is broad, this what is fine.
-fn cut_surface(row: u32, rest: vec3f, dx: vec3f, dy: vec3f, rho: f32) -> CutLook {
+// `light` is where the sun stands for a limb that wind has not moved.
+fn cut_surface(row: u32, rest: vec3f, dx: vec3f, dy: vec3f, rho: f32, light: vec3f) -> CutLook {
     let tool = cut_tool(row);
     let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u);
     let plane = cut_vec(b + 8u);
@@ -66,7 +67,7 @@ fn cut_surface(row: u32, rest: vec3f, dx: vec3f, dy: vec3f, rho: f32) -> CutLook
     let step = max(0.7 * pixel, 0.0003);
     // How far relief throws its shade, by the size of what stands there.
     let reach = clamp(0.25 * tool.splinter.x * tool.breadth + 0.35 * tool.chip.x + 2.0 * tool.hinge, 0.004, 0.06);
-    let sun = turned_about(u.sun_direction.xyz, axis, -turn);
+    let sun = turned_about(light, axis, -turn);
     let flat_sun = sun * axes;
     let level = max(length(flat_sun), 1e-4);
     let climb = dot(sun, axis) / level;

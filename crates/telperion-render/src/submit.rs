@@ -82,10 +82,17 @@ pub(crate) fn fits_count(limits: &wgpu::Limits, mesh: &TreeMesh, instances: usiz
             bytes(
                 curve.sections.len()
                     + curve.sites.len()
-                    + telperion_core::surface::Fillet::SECTIONS * curve.fillets.len(),
+                    + telperion_core::surface::Fillet::SECTIONS * curve.fillets.len()
+                    + usize::from(!curve.saws.is_empty())
+                    + 2 * curve.saws.len(),
                 4 * SECTION_FLOATS,
             ),
             binding,
+        ),
+        (
+            "wood cut faces",
+            bytes(crate::curve::faces::words(curve), size_of::<u32>()),
+            stored,
         ),
         (
             "foliage level indices",

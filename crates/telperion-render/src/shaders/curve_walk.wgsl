@@ -26,6 +26,7 @@ struct Cluster {
     largest: f32,
     run: u32,
     saw: u32, // CUT
+    tall: bool, // CUT
 };
 
 fn snorm23(w: u32) -> f32 {
@@ -86,7 +87,8 @@ fn cluster(i: u32) -> Cluster {
     c.reach = bitcast<f32>(clusters[b + 8u]);
     c.largest = bitcast<f32>(clusters[b + 9u]);
     c.run = clusters[b + 16u];
-    c.saw = c.count >> 6u; // CUT
+    c.saw = (c.count >> 6u) & 0x3fffffu; // CUT
+    c.tall = (c.count >> 28u) != 0u; // CUT
     c.count &= 63u; // CUT
     return c;
 }
@@ -390,6 +392,7 @@ struct Walk {
     ribbon_start: u32,   // vertex indices, and its sides
     sides: u32,
     run_flags: u32,       // constant across all rings of this cluster
+    tall: bool,          // whether its sawn face stands high and low // CUT
     trunk: bool,         // the cluster is a trunk's run's
     aerial: bool,
     root: bool,          // the cluster is a surface root run's
@@ -413,11 +416,8 @@ const GROUNDED: u32 = 512u;
 const RELIEF_ELIGIBLE: u32 = 1024u;
 // The cap at a cut run's end is the face the saw left.
 const FACE: u32 = 2048u;
-// Above the flags, one more than the section row of the saw's plane, and in
-// the highest bit whether its face stands high and low.
+// Above the flags, one more than the saw's place among pairs of section rows.
 const SAW_SHIFT: u32 = 12u; // CUT
-const SAW_ROW: u32 = 0x7ffffu; // CUT
-const SAW_TALL: u32 = 0x80000000u; // CUT
 
 // How many rings a face is drawn in, its middle the last: more where a blade // CUT
 // or no blade left it high and low. // CUT
@@ -476,7 +476,7 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
         if (!before) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after && (flags >> SAW_SHIFT) != 0u && (flags & FACE) != 0u) { // CUT
-            let inner = face_levels(ring.sides, (flags & SAW_TALL) != 0u) - 1u; // CUT
+            let inner = face_levels(ring.sides, (*w).tall) - 1u; // CUT
             (*w).counts.y += inner * ring.sides; // CUT
             (*w).counts.z += 6u * inner * ring.sides; // CUT
         } // CUT
@@ -583,6 +583,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 | select(0u, RELIEF_ELIGIBLE, c.relief);
     w.run = c.run;
     w.run_flags |= c.saw << SAW_SHIFT; // CUT
+    w.tall = c.tall; // CUT
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
     }

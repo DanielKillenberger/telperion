@@ -7,7 +7,7 @@ use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use super::twigs::SegSpan;
 use crate::math::Transcendental;
-use crate::tree::{node_key, CutTool, Grain};
+use crate::tree::{mix32, node_key, CutTool, Grain};
 use std::collections::BTreeSet;
 
 /// A segment keeps an end shorter than this, and loses a stub shorter than
@@ -256,6 +256,15 @@ fn hand_on(segs: &mut [Segment], ends: &[usize], heirs: &mut BTreeSet<u64>) {
     }
 }
 
+/// The number a cut's unevenness is drawn from: the wood it went through, the
+/// year, and where, so that a second cut on the same wood is another cut.
+fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
+    let place = normal.iter().chain([offset]).fold(0u64, |sum, v| {
+        sum.rotate_left(17).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ v.to_bits()
+    });
+    mix32(node_key(key, year as usize) ^ node_key(place, 0))
+}
+
 /// One pass of a cut against the limbs as they are `drawn`. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
@@ -335,7 +344,7 @@ pub(super) fn sever(
             heartwood: radius(heartwood.max(0.0)),
             plane,
             tool: *tool,
-            seed: node_key(s.key, year as usize),
+            seed: cut_seed(s.key, year, &plane),
             grain,
         });
     }

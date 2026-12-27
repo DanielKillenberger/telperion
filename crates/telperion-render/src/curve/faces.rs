@@ -13,6 +13,12 @@ const ROW: usize = 8 + 2 * SECTION_FLOATS;
 /// The wood's look, as the shader's `cut_look` reads it.
 pub(crate) type Look = [f32; COUNT];
 
+/// The words a tree's faces take on the card.
+pub(crate) fn words(curve: &Curve) -> usize {
+    let years: usize = curve.faces.iter().map(|face| face.rings.len()).sum();
+    ROWS + ROW * curve.faces.len() + years
+}
+
 pub(crate) struct Faces {
     buffer: Owned,
     group: wgpu::BindGroup,
@@ -51,7 +57,7 @@ fn table(curve: &Curve) -> Vec<u32> {
     let mut out = vec![rows.len() as u32, 0, 0, 0];
     let mut at = ROWS + ROW * rows.len();
     for (first, face) in &rows {
-        let counts = face.sawn as u32 | (face.rings.len() as u32) << 16;
+        let years = face.rings.len() as u32;
         let run = &curve.runs[face.at as usize];
         let last = (run.first + run.count - 1) as usize;
         let [a, b] = [&curve.points[last - 1], &curve.points[last]];
@@ -59,8 +65,9 @@ fn table(curve: &Curve) -> Vec<u32> {
         let k = curve.saws.binary_search_by_key(&face.at, |saw| saw.run);
         let saw = &curve.saws[k.expect("a face has its saw")];
         let taper = (taper.clamp(0.0, 0.1) as f32).to_bits();
-        out.extend([*first, at as u32, counts, face.heartwood.to_bits(), taper]);
-        out.extend([((face.seed % 4096) as f32).to_bits(), 0, 0]);
+        let sawn = face.sawn as u32;
+        out.extend([*first, at as u32, sawn, face.heartwood.to_bits()]);
+        out.extend([taper, face.seed, years, 0]);
         out.extend(super::saw_row(saw).map(f32::to_bits));
         out.extend(super::grain_row(curve, saw).map(f32::to_bits));
         at += face.rings.len();

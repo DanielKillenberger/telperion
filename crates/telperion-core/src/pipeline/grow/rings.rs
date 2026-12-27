@@ -43,15 +43,22 @@ pub(super) fn radius(section: f64) -> f64 {
 /// first.
 #[derive(Debug, Clone, Default)]
 pub struct Rings {
-    years: Vec<Box<[u8]>>,
+    years: Vec<Vec<u8>>,
 }
 
 impl Rings {
     /// Writes down the year just grown. `before` holds the sections the
     /// segments that lived through it had at its start; the others are new.
-    pub(super) fn record(&mut self, segs: &[Segment], before: &[f64]) {
+    pub(super) fn record(&mut self, segs: &[Segment], before: &[f64]) -> crate::Result<()> {
+        let refused = |_| crate::Error::Memory {
+            store: "yearly rings",
+            needed: segs.len() as u64,
+        };
         let first = self.years.is_empty();
-        let gains = segs.iter().enumerate().map(|(i, s)| {
+        let mut year = Vec::new();
+        year.try_reserve_exact(segs.len()).map_err(refused)?;
+        self.years.try_reserve(1).map_err(refused)?;
+        year.extend(segs.iter().enumerate().map(|(i, s)| {
             // The seedling's own thickness is part of its first year.
             let had = if first {
                 0.0
@@ -59,19 +66,16 @@ impl Rings {
                 before.get(i).map_or(0.0, |&b| radius(b))
             };
             encode(radius(s.section) - had)
-        });
-        self.years.push(gains.collect());
+        }));
+        self.years.push(year);
+        Ok(())
     }
 
-    /// Drops the gains of segments `live` does not keep.
+    /// Drops the gains of segments `live` does not keep, where they lie.
     pub(super) fn retain(&mut self, live: impl Fn(usize) -> bool) {
         for year in &mut self.years {
-            let kept: Vec<u8> = year
-                .iter()
-                .enumerate()
-                .filter_map(|(i, &gain)| live(i).then_some(gain))
-                .collect();
-            *year = kept.into();
+            let mut i = 0..;
+            year.retain(|_| live(i.next().unwrap_or(0)));
         }
     }
 
@@ -87,7 +91,7 @@ impl Rings {
     #[cfg(test)]
     pub(super) fn bytes(&self) -> usize {
         self.years.iter().map(|y| y.len()).sum::<usize>()
-            + self.years.len() * std::mem::size_of::<Box<[u8]>>()
+            + self.years.len() * std::mem::size_of::<Vec<u8>>()
     }
 }
 

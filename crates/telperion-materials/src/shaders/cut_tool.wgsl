@@ -5,7 +5,7 @@
 struct CutTool {
     origin: vec3f, // the middle of the thickest limb the cut went through
     breadth: f32, // and its radius
-    seed: f32,
+    seed: u32,
     stroke: vec3f, // depth, spacing, the circle they bend along
     step: f32,
     hinge: f32,
@@ -14,15 +14,18 @@ struct CutTool {
     splinter: vec2f, // length as a share of the breadth, width
     torn: f32,
     // The wood it met: its rays, the bark's share, how far the grain turns in a
-    // metre, its number, and the shares at which it parts along a year.
-    grain: vec4f,
-    wood: f32,
+    // metre; its number, and the shares at which it parts along a year.
+    grain: vec3f,
+    wood: u32,
     weak: u32,
     weak_count: u32,
 };
 
-fn tool_dice(cell: vec2f, seed: f32) -> vec3f {
-    var h = bitcast<vec3u>(vec3i(vec2i(cell), i32(seed)));
+// A whole number from its halves: a float holds no more than 24 bits of one.
+fn tool_whole(low: f32, high: f32) -> u32 { return u32(low) | u32(high) << 16u; }
+
+fn tool_dice(cell: vec2f, seed: u32) -> vec3f {
+    var h = vec3u(bitcast<vec2u>(vec2i(cell)), seed);
     h = h * 1664525u + 1013904223u;
     h.x += h.y * h.z; h.y += h.z * h.x; h.z += h.x * h.y;
     h = h ^ (h >> vec3u(16u));
@@ -30,7 +33,7 @@ fn tool_dice(cell: vec2f, seed: f32) -> vec3f {
     return vec3f(h >> vec3u(8u)) / 16777216.0;
 }
 
-fn tool_noise(p: vec2f, seed: f32) -> f32 {
+fn tool_noise(p: vec2f, seed: u32) -> f32 {
     let c = floor(p);
     let f = p - c;
     let w = f * f * (3.0 - 2.0 * f);
@@ -43,7 +46,7 @@ fn tool_noise(p: vec2f, seed: f32) -> f32 {
 
 // Splinters: blades of wood with upright sides and a top that slants, most of
 // them short and a few long.
-fn tool_splinters(p: vec2f, seed: f32) -> f32 {
+fn tool_splinters(p: vec2f, seed: u32) -> f32 {
     let base = floor(p);
     var top = 0.0;
     for (var k = 0; k < 9; k++) {
@@ -66,13 +69,13 @@ fn tool_splinters(p: vec2f, seed: f32) -> f32 {
 // widens; this is the share a place `at` lies at.
 const PITH_ASIDE: f32 = 0.16;
 
-fn pith_at(wood: f32) -> vec2f {
+fn pith_at(wood: u32) -> vec2f {
     let dice = tool_dice(vec2f(1.0, 7.0), wood);
     let bearing = 6.2831853 * dice.x;
     return PITH_ASIDE * mix(0.35, 1.0, dice.y) * vec2f(cos(bearing), sin(bearing));
 }
 
-fn grown_share(at: vec2f, wood: f32) -> f32 {
+fn grown_share(at: vec2f, wood: u32) -> f32 {
     let aside = pith_at(wood);
     let off = at - aside;
     let lean = dot(off, aside);
@@ -102,7 +105,7 @@ fn tool_tongues(tool: CutTool, q: vec2f, edge: f32, pixel: f32) -> f32 {
     let inner = year < 0.28;
     let rays = max(round(6.2831853 * r / max(tool.splinter.y, 0.13 * r) * select(1.0, 0.3, inner)), 5.0);
     let turn = atan2(off.y, off.x) / 6.2831853 + 0.5
-        + 0.035 * tool_noise(vec2f(year * 5.0, 2.0), tool.seed + 20.0) + 0.008 * tool_noise(vec2f(year * 23.0, 3.0), tool.seed);
+        + 0.035 * tool_noise(vec2f(year * 5.0, 2.0), tool.seed + 20u) + 0.008 * tool_noise(vec2f(year * 23.0, 3.0), tool.seed);
     let s = turn * rays;
     var ray = floor(s);
     var sides = vec2f(ray + tool_ray(tool, ray, rays), ray + 1.0 + tool_ray(tool, ray + 1.0, rays));
@@ -143,13 +146,13 @@ fn tool_tongues(tool: CutTool, q: vec2f, edge: f32, pixel: f32) -> f32 {
     let wall = min(min(u, 1.0 - u) * wide, min(v, 1.0 - v) * thick) / max(0.0022, pixel);
     let stair = 0.07 * floor(slant * 4.0 + more.z);
     let way = q / max(length(q), 1e-6);
-    let torn = 0.24 * way.x * edge + 0.10 * tool_noise(way * 3.1, tool.seed + 22.0)
-        + 0.13 * tool_noise(way * 9.0, tool.seed + 23.0) * (0.3 + tool_dice(vec2f(1.0, 5.0), tool.seed).y)
-        + 0.05 * tool_noise(way * 27.0 + 40.0 * tool_noise(way * 1.7, tool.seed), tool.seed + 24.0) - 0.05;
+    let torn = 0.24 * way.x * edge + 0.10 * tool_noise(way * 3.1, tool.seed + 22u)
+        + 0.13 * tool_noise(way * 9.0, tool.seed + 23u) * (0.3 + tool_dice(vec2f(1.0, 5.0), tool.seed).y)
+        + 0.05 * tool_noise(way * 27.0 + 40.0 * tool_noise(way * 1.7, tool.seed), tool.seed + 24u) - 0.05;
     return mix(stair, torn, bark) + tall * top * fray * saturate(wall)
         // What tore off short is a field of stubs.
-        + 0.055 * tool_kept(pixel, 0.010) * tool_splinters(q * 85.0, tool.seed + 21.0)
-        + 0.030 * tool_kept(pixel, 0.004) * tool_splinters(q * 230.0, tool.seed + 25.0);
+        + 0.055 * tool_kept(pixel, 0.010) * tool_splinters(q * 85.0, tool.seed + 21u)
+        + 0.030 * tool_kept(pixel, 0.004) * tool_splinters(q * 230.0, tool.seed + 25u);
 }
 
 // How far a ray strays from its even place, so no two tongues are as broad.
@@ -188,7 +191,7 @@ fn tool_unspun(tool: CutTool, axis: vec3f, at: vec3f, up: f32) -> vec3f {
 
 // The way a tool lies on the face, by its seed.
 fn tool_turned(tool: CutTool, q: vec2f) -> vec2f {
-    let turn = 6.2831853 * fract(tool.seed * 0.6180340);
+    let turn = 6.2831853 * tool_dice(vec2f(13.0, 17.0), tool.seed).x;
     return vec2f(q.x * cos(turn) + q.y * sin(turn), q.y * cos(turn) - q.x * sin(turn));
 }
 
@@ -208,31 +211,32 @@ fn tool_height(tool: CutTool, at: vec2f, edge: f32, pixel: f32) -> f32 {
     // The first cut stops short of the far side; the second comes from there,
     // and what stood between tore.
     let meet = r * mix(0.25, 0.6, dice.x) + 0.05 * r * tool_noise(vec2f(q.y / r * 3.0, 1.0), tool.seed);
-    let past = smoothstep(-0.0008 - pixel, 0.0008 + pixel, q.x - meet);
+    let soft = 0.0008 + pixel + 4.0 * max(pixel - 0.001, 0.0);
+    let past = smoothstep(-soft, soft, q.x - meet);
     if (tool.stroke.x > 0.0) {
         let side = mix(-1.0, 1.0, past);
         let pivot = vec2f(side * (r + tool.stroke.z), (dice.y - 0.5) * r);
         let run = length(q - pivot) / tool.stroke.y + 1.6 * tool_noise(q / r * 2.3 + 5.0, tool.seed);
         // A stroke rides over the last one or digs in: soft bands of their own
         // breadth, some hardly there, and now and then a tooth that caught.
-        let bite = 0.35 + 1.3 * smoothstep(-0.25, 0.3, tool_noise(q / r * 3.1, tool.seed + 9.0));
+        let bite = 0.35 + 1.3 * smoothstep(-0.25, 0.3, tool_noise(q / r * 3.1, tool.seed + 9u));
         let bands = tool_noise(vec2f(run, 5.0 + 9.0 * past), tool.seed)
-            + 0.5 * tool_noise(vec2f(run * 2.3, 6.0 + 9.0 * past), tool.seed);
+            + 0.5 * tool_kept(pixel, 0.3 * tool.stroke.y) * tool_noise(vec2f(run * 2.3, 6.0 + 9.0 * past), tool.seed);
         let caught = tool_dice(vec2f(floor(run * 0.5), 7.0 + past), tool.seed);
         let groove = step(0.82, caught.x) * (1.0 - smoothstep(0.0, 0.09, abs(fract(run * 0.5) - 0.5)))
-            * smoothstep(-0.1, 0.2, tool_noise(q / r * 2.0, tool.seed + 11.0));
-        h += tool.stroke.x * tool_kept(pixel, tool.stroke.y) * (bite * bands - 0.6 * groove * tool_kept(pixel, 0.3 * tool.stroke.y));
-        h += 3.0 * tool.stroke.x * tool_noise(q / r * 1.7, tool.seed + 1.0);
+            * smoothstep(-0.1, 0.2, tool_noise(q / r * 2.0, tool.seed + 11u));
+        h += tool.stroke.x * tool_kept(pixel, 0.6 * tool.stroke.y) * (bite * bands - 0.6 * groove * tool_kept(pixel, 0.3 * tool.stroke.y));
+        h += 3.0 * tool.stroke.x * tool_noise(q / r * 1.7, tool.seed + 1u);
         // The cut fibres stand up a little, more where the teeth were dull.
-        h += 0.22 * bite * tool.stroke.x * tool_kept(pixel, 0.0018) * tool_noise(q * 1100.0, tool.seed + 2.0);
+        h += 0.22 * bite * tool.stroke.x * tool_kept(pixel, 0.0018) * tool_noise(q * 1100.0, tool.seed + 2u);
     }
     h += tool.step * past;
     if (tool.hinge > 0.0) {
         // Fibres pulled out in tufts along the line, not all of the way.
-        let wide = r * mix(0.05, 0.13, dice.z) * (1.0 + 1.6 * tool_noise(vec2f(q.y / r * 4.0, 7.0), tool.seed + 8.0));
+        let wide = r * mix(0.05, 0.13, dice.z) * (1.0 + 1.6 * tool_noise(vec2f(q.y / r * 4.0, 7.0), tool.seed + 8u));
         let band = 1.0 - smoothstep(0.1, 1.0, abs(q.x - meet) / wide);
-        let tuft = smoothstep(-0.16, 0.3, tool_noise(vec2f(q.y / r * 6.0, q.x / r * 9.0), tool.seed + 7.0));
-        h += tool.hinge * tool_kept(pixel, 0.008) * band * tuft * (0.25 + 0.9 * tool_kept(pixel, 0.0025) * tool_splinters(q * vec2f(420.0, 170.0), tool.seed));
+        let tuft = smoothstep(-0.16, 0.3, tool_noise(vec2f(q.y / r * 6.0, q.x / r * 9.0), tool.seed + 7u));
+        h += tool.hinge * tool_kept(pixel, 0.005) * band * tuft * (0.25 + 0.9 * tool_kept(pixel, 0.0025) * tool_splinters(q * vec2f(420.0, 170.0), tool.seed));
     }
     if (tool.roof > 0.0) {
         // An axe works down from both sides of a ridge that no one ruled, and
@@ -243,7 +247,7 @@ fn tool_height(tool: CutTool, at: vec2f, edge: f32, pixel: f32) -> f32 {
         let crest = r * mix(0.05, 0.10, dice.z);
         h += tool.roof * steep * (0.42 * r - max(abs(bent), 0.6 * crest));
         h += 0.22 * tool.roof * r * (1.0 - smoothstep(0.4 * crest, crest, abs(bent)))
-            * (tool_splinters(q / vec2f(0.055, 0.11) / r * vec2f(1.0, 0.8), tool.seed + 12.0) - 0.05);
+            * (tool_splinters(q / vec2f(0.055, 0.11) / r * vec2f(1.0, 0.8), tool.seed + 12u) - 0.05);
     }
     if (tool.chip.x > 0.0) {
         // Each blow leaves a flat floor as broad as the blade that leans its own
@@ -263,13 +267,13 @@ fn tool_height(tool: CutTool, at: vec2f, edge: f32, pixel: f32) -> f32 {
         }
         h += blade * tool.chip.y * min(floor_of, 0.34);
         // The nicks in its edge draw fine lines the way it went.
-        h += 0.00025 * tool_kept(pixel, 0.0028) * tool_noise(vec2f(q.y * 700.0, q.x * 12.0), tool.seed + 3.0);
+        h += 0.00025 * tool_kept(pixel, 0.0028) * tool_noise(vec2f(q.y * 700.0, q.x * 12.0), tool.seed + 3u);
     }
     if (tool.splinter.x > 0.0) { h += tool.splinter.x * r * tool_tongues(tool, q, edge, pixel); }
     // The bark lets go in pieces, a little below the wood.
     let bark = smoothstep(0.93, 0.985, edge);
     let bearing = atan2(q.y, q.x) * max(r, 0.03) * 38.0;
-    let away = tool_noise(vec2f(bearing, 2.0), tool.seed + 6.0) + 0.5 * tool_noise(vec2f(bearing * 3.7, 9.0), tool.seed + 6.0);
+    let away = tool_noise(vec2f(bearing, 2.0), tool.seed + 6u) + 0.5 * tool_noise(vec2f(bearing * 3.7, 9.0), tool.seed + 6u);
     return h - tool.torn * bark * smoothstep(-0.12, 0.35, away);
 }
 

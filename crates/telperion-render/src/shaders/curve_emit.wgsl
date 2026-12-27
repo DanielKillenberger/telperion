@@ -241,12 +241,25 @@ fn sawn(at: array<vec3f, 2>, saw: u32, rim: bool, mesh: f32) -> array<vec3f, 2> 
     return array(on, normalize(at[1] - along * dot(at[1], n) * f32(past > 0.0 || rim))); // CUT
 } // CUT
 
+// One more than the section row of the saw a ring's flags name. // CUT
+fn saw_of(flags: u32) -> u32 { // CUT
+    let pair = flags >> SAW_SHIFT; // CUT
+    return select(0u, 2u * pair - 1u, pair != 0u); // CUT
+} // CUT
+
+fn saw_tall(flags: u32) -> bool { // CUT
+    let b = (saw_of(flags) - 1u) * SECTION_FLOATS; // CUT
+    return sections[b + 24u] + sections[b + 25u] > 0.0; // CUT
+} // CUT
+
 fn section_tool(s: u32) -> CutTool { // CUT
     let b = s * SECTION_FLOATS + 12u; // CUT
-    return CutTool(section_vec(s, 12u), sections[b + 3u], sections[b + 4u], section_vec(s, 17u), sections[b + 8u], // CUT
+    let own = tool_whole(sections[b + 4u], sections[b + 41u]); // CUT
+    let wood = tool_whole(sections[b + 42u], sections[b + 43u]); // CUT
+    return CutTool(section_vec(s, 12u), sections[b + 3u], own, section_vec(s, 17u), sections[b + 8u], // CUT
         sections[b + 9u], vec2f(sections[b + 10u], sections[b + 11u]), sections[b + 12u], // CUT
         vec2f(sections[b + 13u], sections[b + 14u]), sections[b + 15u], // CUT
-        vec4f(sections[b + 17u], sections[b + 18u], sections[b + 19u], sections[b + 20u]), sections[b + 20u], b + 21u, u32(sections[b + 16u])); // CUT
+        section_vec(s + 1u, 1u), wood, b + 20u, u32(sections[b + 16u])); // CUT
 } // CUT
 
 fn tool_weak(at: u32) -> f32 { return sections[at]; } // CUT
@@ -293,9 +306,10 @@ fn face_quads(lane: u32, t: u32, at: u32, rim: u32, sides: u32, tall: bool) { //
     } // CUT
 } // CUT
 
-// The rim's angle says its limb's years too: `cut_face.wgsl`, `cut_rim`. // CUT
+// The rim's angle says its limb's years too: `cut_face.wgsl`, `cut_rim`. They // CUT
+// only settle which of two merged limbs lies on top, so a hundred thousand do. // CUT
 fn rim_angle(angle: f32, saw: u32) -> f32 { // CUT
-    return 64.0 + angle - TAU * floor(angle / TAU) + 8.0 * sections[(saw - 1u) * SECTION_FLOATS + 7u]; // CUT
+    return 64.0 + angle - TAU * floor(angle / TAU) + 8.0 * min(sections[(saw - 1u) * SECTION_FLOATS + 7u], 131000.0); // CUT
 } // CUT
 
 fn triangle(at: u32, a: u32, b: u32, c: u32) {
@@ -423,7 +437,7 @@ fn emit_ring(r: u32,lane:u32) {
                 at=socket_weld(socket,p,at[0],at[1],rate,cfg.flute_extra.x,cfg.cambial_fluting,&chart);
             }
             let rim = (flags & (FACE | CAP_END)) == (FACE | CAP_END); // CUT
-            let saw = (flags >> SAW_SHIFT) & SAW_ROW; // CUT
+            let saw = saw_of(flags); // CUT
             if (saw != 0u) { // CUT
                 if (rim) { // CUT
                     // The face's own vertices follow the cap's middle one. // CUT
@@ -434,7 +448,7 @@ fn emit_ring(r: u32,lane:u32) {
                     var flat = on; // CUT
                     for (var j = 0; j < 2; j++) { flat[j] = on[j] - axis * ((dot(n, on[j]) - sections[b + 3u]) / dot(axis, n)); } // CUT
                     let cap_at = v + sides + select(0u, 3u, (flags & RIBBON) != 0u) + select(0u, 1u, (flags & CAP_START) != 0u); // CUT
-                    put_face(cap_at, k, sides, flat[0], flat[1], q, saw, (flags & SAW_TALL) != 0u, p.radius); // CUT
+                    put_face(cap_at, k, sides, flat[0], flat[1], q, saw, saw_tall(flags), p.radius); // CUT
                 } // CUT
                 let whole = at[0]; // CUT
                 at = sawn(at, saw, rim, TAU * p.radius / f32(sides)); // CUT
@@ -489,7 +503,7 @@ fn emit_ring(r: u32,lane:u32) {
     if ((flags & CAP_END) != 0u) {
         p.centre+=tangent(p)*pole;
         p.along+=pole;
-        if ((flags & FACE) != 0u && (flags >> SAW_SHIFT) != 0u) { face_quads(lane, t, v, polygon, sides, (flags & SAW_TALL) != 0u); return; } // CUT
+        if ((flags & FACE) != 0u && (flags >> SAW_SHIFT) != 0u) { face_quads(lane, t, v, polygon, sides, saw_tall(flags)); return; } // CUT
         cap(lane,t, v, p, polygon, sides, 1.0);
         if ((flags & FACE) != 0u && lane == 0u) {
             // A cut face's middle names its run by its first point, split so

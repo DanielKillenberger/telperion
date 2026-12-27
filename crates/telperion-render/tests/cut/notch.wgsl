@@ -16,7 +16,7 @@ struct Piece { in_wood: f32, plane: i32 };
 
 fn blade(k: u32) -> CutTool {
     var tool = cut_tool(1u);
-    tool.seed += f32(k) * 17.0;
+    tool.seed += k * 17u;
     tool.roof = 0.0;
     tool.torn = 0.0;
     tool.breadth = tool.breadth * 0.8;

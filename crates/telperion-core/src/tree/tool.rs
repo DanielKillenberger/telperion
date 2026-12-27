@@ -102,6 +102,17 @@ impl CutTool {
         ]
     }
 
+    /// Refuses numbers that shape no surface: one that is not finite or below
+    /// zero, or a stroke with nothing between it and the next.
+    pub(crate) fn validate(&self) -> crate::Result<()> {
+        let sound = |v: &f64| (0.0..=f64::from(f32::MAX)).contains(v);
+        let apart = self.stroke == 0.0 || self.stroke_spacing >= f64::from(f32::MIN_POSITIVE);
+        if !self.numbers().iter().all(sound) || !apart {
+            return Err(crate::Error::InvalidInput("cut tool"));
+        }
+        Ok(())
+    }
+
     /// The furthest the surface stands off the cut's plane on a limb of
     /// `radius`.
     pub fn relief(&self, radius: f64) -> f64 {

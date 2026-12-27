@@ -18,9 +18,11 @@ Owner, 26 Dec 2026, with a picture of a birch sawn off at the stem and at one li
 - A search of the sources on 26 Dec 2026 found nothing that colours a cut face as wood or draws rings on it.
 - The grower works out each year's sapwood and heartwood. Not known: whether the thickness added in each year is still there for a limb when it is cut, or has to be kept, and what keeping it costs.
 
-## Paused on 27 Dec 2026
+## Accepted on 27 Dec 2026
 
-The host paused this work so that 1.0 comes sooner; it goes on after the species run. Open are: the owner's look at the page (birch's warmth, axe and break); the review, whose first round on 8d61f5494 ended NEEDS_WORK from all three reviewers and whose findings stand in RESULT.md, none of them answered yet; the new splinters, which follow the rays, the years in which growth changed and the twist of the grain, are built and on the page, but `cut_rings` (24 levels of change at 5 m where 20 are allowed) and `faces::wood` (49 years counted along the grain where 46 are the most) fail with them, and their cost is not measured; and the wire numbers, to be renumbered from 467 once #437 and the redwood bark have landed, since the redwood bark's own row is 466.
+Owner, on the page of cuts: "those cuts are absolutely awesome!" The look is accepted as shown, for saw, axe, break, slanted cut, notch and split, and does not change any more. The one exception is the broken oak, whose splinters may become less even.
+
+This settles R8, and R11 as far as the owner's eye goes: birch and beech were held against measured colours, the other ten species have none and stand as accepted.
 
 ## Acceptance Criteria
 
@@ -46,6 +48,7 @@ Owner, 27 Dec 2026, on the first pictures: "Yes, but make the birch warmer. And 
 - The renderer cuts limb ends. A notch is shown in a test scene only.
 - No baked ring picture.
 - The fall of the cut limb itself belongs to the game or the felling demo.
+- Later work, not in this landing: the face in three.js and Unreal (moved, see Decision Context), on the piece that falls (the rest of R6) and in our forest view; the wound closing over with a raised lip, and the face staying in view when a shoot takes the sawn end over (R5 is a flat rim today); choosing a tool from the Studio or a web page, which cut as with a chainsaw while Rust chooses freely.
 
 ## Decision Context
 
@@ -61,6 +64,10 @@ Owner, 27 Dec 2026, on the first pictures: "Yes, but make the birch warmer. And 
 - 27 Dec 2026, builder, R10: the mesh follows the tool's surface and does not only shade it, since a break seen from the side is all outline. `CutTool` has eleven numbers; one at zero leaves its part out.
 - 27 Dec 2026, builder, R10: the pith no longer sits in the middle. A ray from the middle of a face therefore passes the first few years by, and `cut_rings` allows for up to six.
 - 27 Dec 2026, builder, provisional, R11: measured birch boards are a pale cream, photographs of cut ends are more orange. The colour follows the photographs, as the owner asked for a warmer one.
+
+- 27 Dec 2026, builder: the fifteen rows of a sawn face are wire 467 to 481, after the redwood bark's 466.
+- 27 Dec 2026, builder, from the review: a cut's number comes from its place, its year and its plane, so two cuts in one year differ; and a tool whose numbers make no sense is refused by name before anything is cut.
+- 27 Dec 2026, host: the engine half of R6, three.js and Unreal, moves to the spec "Games cut trees and see real wood in every engine". The tool stays an argument of the cut and not a setting of the tree, and `timber.wgsl` reads only values a mesh material can carry. Checked, builder: both hold. Besides plain numbers the wood asks for one list, the outer edges of the limb's years, through `timber_edge(k)`; an engine has to bind it as a small texture or buffer.
 
 ## Open Questions
 

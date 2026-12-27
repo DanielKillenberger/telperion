@@ -29,10 +29,9 @@ fn cut_row(run: u32) -> u32 {
 
 fn cut_timber(row: u32) -> Timber {
     let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u);
-    let counts = cuts[b + 2u];
     let place = cut_vec(b + 16u);
     return Timber(place.xyz, place.w, cut_vec(b + 12u).xyz, timber_edge(b + 4u),
-        cuts[b + 1u], counts & 0xffffu, counts >> 16u, timber_edge(b + 3u), timber_edge(b + 5u),
+        cuts[b + 1u], cuts[b + 2u], cuts[b + 6u], timber_edge(b + 3u), cuts[b + 5u],
         cut_vec(0u), cut_vec(4u), cut_vec(8u), cut_vec(12u));
 }
 
@@ -42,8 +41,9 @@ fn cut_tool(row: u32) -> CutTool {
     let a = cut_vec(b + 4u);
     let c = cut_vec(b + 8u);
     let d = cut_vec(b + 12u);
-    return CutTool(start.xyz, start.w, a.x, a.yzw, c.x, c.y, c.zw, d.x, d.yz, d.w,
-        cut_vec(b + 17u), timber_edge(b + 20u), b + 21u, u32(timber_edge(b + 16u)));
+    let own = tool_whole(a.x, timber_edge(b + 41u));
+    return CutTool(start.xyz, start.w, own, a.yzw, c.x, c.y, c.zw, d.x, d.yz, d.w,
+        cut_vec(b + 17u).xyz, tool_whole(timber_edge(b + 42u), timber_edge(b + 43u)), b + 20u, u32(timber_edge(b + 16u)));
 }
 
 fn tool_weak(at: u32) -> f32 { return timber_edge(at); }

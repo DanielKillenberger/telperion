@@ -78,14 +78,14 @@ pub(crate) fn passes(gpu: &Gpu, variant: usize) -> &[Program] {
 }
 
 /// The clusters with the limb each sways with and, above the count of a sawn
-/// one's points, one more than the section row of its saw's plane: the last
-/// rows of `sections`, a row a saw.
+/// one's points, one more than the place of its saw among pairs of `sections`.
 fn pack_clusters(
     curve: &Curve,
     run_to_limb: &[u32],
     sections: usize,
 ) -> Vec<[u32; GPU_CLUSTER_WORDS]> {
-    let first = sections - 2 * curve.saws.len();
+    // The saws' rows are the last, two each from an even one.
+    let first = (sections / 2 - curve.saws.len()) as u32;
     let packed = curve.packed_clusters().into_iter().zip(&curve.clusters);
     packed
         .map(|(core, c)| {
@@ -93,10 +93,10 @@ fn pack_clusters(
             words[..CLUSTER_WORDS].copy_from_slice(&core);
             words[CLUSTER_WORDS] = run_to_limb.get(c.run as usize).copied().unwrap_or(0);
             if let Ok(saw) = curve.saws.binary_search_by_key(&c.run, |saw| saw.run) {
-                // Its highest bit says that the face stands high and low.
+                // Over it, whether the face stands high and low.
                 let tool = &curve.saws[saw].tool;
-                let tall = u32::from(tool.roof + tool.splinter > 0.0) << 19;
-                words[1] |= ((first + 2 * saw + 1) as u32 | tall) << 6;
+                let tall = u32::from(tool.roof + tool.splinter > 0.0) << 28;
+                words[1] |= (first + saw as u32 + 1) << 6 | tall;
             }
             words
         })
@@ -194,7 +194,7 @@ fn saw_row(saw: &telperion_core::surface::Saw) -> [f32; SECTION_FLOATS] {
         [at.x, at.y, at.z, saw.radius],
         [from.x, from.y, from.z, saw.breadth],
     ];
-    let seed = [f64::from(saw.seed % 4096)];
+    let seed = [f64::from(saw.seed & 0xffff)];
     let words = place.as_flattened().iter().chain(&seed).copied();
     let mut row = [0.0; SECTION_FLOATS];
     for (to, from) in row.iter_mut().zip(words.chain(saw.tool.numbers())) {
@@ -203,11 +203,12 @@ fn saw_row(saw: &telperion_core::surface::Saw) -> [f32; SECTION_FLOATS] {
     row
 }
 
-/// As many weak years as a row has room for.
-const WEAK: usize = 20;
+/// As many weak years as a row has room for, and what stands after them.
+const WEAK: usize = 21;
+const SEEDS: usize = 4 + WEAK;
 
-/// How the wood under a saw's tool parts, in the row after its own: rays,
-/// bark, twist and seed, and the shares of the radius at which it splits along
+/// How the wood under a saw's tool parts, in the row after its own: rays, bark
+/// and twist, and the shares of the radius at which it splits along
 /// a ring. Wood parts where its growth changed from one year to the next, and
 /// the harder it changed the sooner.
 fn grain_row(curve: &Curve, saw: &telperion_core::surface::Saw) -> [f32; SECTION_FLOATS] {
@@ -234,11 +235,14 @@ fn grain_row(curve: &Curve, saw: &telperion_core::surface::Saw) -> [f32; SECTION
         face.grain.rays,
         face.grain.bark,
         saw.twist,
-        f64::from(face.seed % 4096),
     ];
     let mut row = [0.0; SECTION_FLOATS];
     let words = own.map(|v| v as f32).into_iter().chain(weak);
     row.iter_mut().zip(words).for_each(|(to, from)| *to = from);
+    // Halves of a number, since a float holds no whole one.
+    row[SEEDS..].copy_from_slice(
+        &[saw.seed >> 16, face.seed & 0xffff, face.seed >> 16].map(|half| half as f32),
+    );
     row
 }
 
@@ -276,6 +280,9 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
             sections[start][5] =
                 f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
         }
+    }
+    if !curve.saws.is_empty() && sections.len() % 2 == 1 {
+        sections.push([0.0; SECTION_FLOATS]);
     }
     let rows = |saw| [saw_row(saw), grain_row(curve, saw)];
     sections.extend(curve.saws.iter().flat_map(rows));

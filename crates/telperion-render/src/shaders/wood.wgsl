@@ -22,6 +22,7 @@ struct Varying {
     @location(10) relief: vec3f,
     @location(4) face: f32, // CUT
     @location(5) @interpolate(flat) row: u32, // CUT
+    @location(9) @interpolate(flat) swung: vec4f, // CUT
 };
 
 const LIMBS = 1u;
@@ -52,6 +53,7 @@ fn vertex(
     var out: Varying;
     var pos = position;
     var nrm = normal;
+    var swung = vec4f(0.0, 0.0, 0.0, 1.0); // CUT
     let limb_id = limb & 0x00FFFFFFu;
     let wood_sky = f32((limb >> 24u) & 0xFFu) * (1.0 / 255.0);
     if (wind_domain.z > 0.0 || u.wind.z > 0.0 || u.contact.x > 0.0) {
@@ -59,8 +61,10 @@ fn vertex(
         let xform = studio_wind(blend_far_wind(position, eval_limb(position, limbs[idx]), u.motion_gust.yzw, u.plate_profile.z), u.motion_trunk.x);
         pos = xform.pos;
         nrm = qrot(xform.rot, normal);
+        swung = xform.rot; // CUT
     }
     nrm = normalize(nrm);
+    out.swung = swung; // CUT
     var lift = 0.0;
     var held = 1.0;
     // INSPECT out.inspection = inspect_wood(0u, vertex_id, coord.x, distance(pos, position));
@@ -94,7 +98,7 @@ fn vertex(
     if (middle) { mark_cut(&out, raw_coord); } // CUT
     // The bark's height at the rim is none of the wood's years. // CUT
     var years = -cut_rim(raw_coord.y) * lift / max(radius, 1e-4); // CUT
-    if (middle && out.row > 0u) { years = out.face * f32(cut_timber(out.row).count); } // CUT
+    if (middle && out.row > 0u) { years = out.face * min(f32(cut_timber(out.row).count), 131000.0); } // CUT
     if (years != 0.0) { out.clip.z = cut_first(years, pos, out.clip); } // CUT
     out.rest = vec4f(position, offset);
     out.relief = vec3f(unpack_low(normal.z), lift, held);
@@ -187,7 +191,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let sawn = in.face > 0.0 && in.row > 0u; // CUT
     var facing = base_normal; // CUT
     var cut: CutLook; // CUT
-    if (sawn) { cut = cut_surface(in.row, in.rest.xyz, sx, sy, 1.0 - in.face); facing = cut.normal; } // CUT
+    if (sawn) { cut = cut_surface(in.row, in.rest.xyz, sx, sy, 1.0 - in.face, qrot(vec4f(-in.swung.xyz, in.swung.w), u.sun_direction.xyz)); facing = qrot(in.swung, cut.normal); } // CUT
     // The sun sees a face in rings of its own number: room for the difference. // CUT
     let room = 0.003 + 1.5 * max(length(dx), length(dy)); // CUT
     let map_shadow = sunlight_at(in.world - base_normal * select(in.relief.y, -min(room, 0.05), sawn), facing, in.clip.xy); // CUT

@@ -1,6 +1,6 @@
 # A cut face shows the rings: first version, 27 Dec 2026
 
-R1 answered; R2 to R4 and R7 built in our own renderer. R5 is a flat first step, R6 is not built, R8 waits for the owner. No review and no gate yet.
+R1 answered; R2 to R4 and R7 built in our own renderer. R5 is a flat first step, R6 is not built. The owner accepted the look on 27 Dec 2026 (R8). The sections below follow the work in order; the last one holds the figures that count.
 
 ## R1: what a cut looked like, and where the radii come from
 
@@ -102,20 +102,61 @@ The frame rate of the uncut tree is no fair base: it has three times the triangl
 - Knots, sawdust and stains are not drawn.
 - The step line of a saw cut is straight across the whole face.
 
-## Review, round 1 on 8d61f5494 (27 Dec 2026): NEEDS_WORK, not answered
+## Review, round 1 on 8d61f5494 (27 Dec 2026): NEEDS_WORK, answered
 
-Three reviewers (openai/gpt-5.6-sol; correctness, contracts, integration). Nothing below has been checked or fixed.
+Three reviewers (openai/gpt-5.6-sol; correctness, contracts, integration).
 
-- **Same marks twice.** A second cut on the same wood in one year gets the same seed, and the renderer keeps 12 bits of it.
-- **A tool's numbers are not checked.** `NaN`, a negative size or a stroke without spacing pass `cut_with` and break the shader.
-- **Only Rust can choose the tool.** The Studio and the web page always cut with the chainsaw.
-- **The forest drops cut faces** and draws the old bark cap, so the changelog's "our own renderer" is too wide.
-- **A shoot that takes over a sawn end hides the face** (known, R5).
-- **Wind turns the limb but not the light on its face.**
-- **Limits the packing sets:** ring counts of 16 bits, a saw's row beside a flag at bit 19, and new buffers outside the check that refuses a tree too large by name.
-- **The yearly record allocates without a named refusal** when memory runs out.
-- **R11 is not met** for the ten species without a measured colour.
+| Id | Finding | Answer |
+|---|---|---|
+| S1 | A second cut in one year got the same marks; 12 bits of the seed were kept | fixed: the plane goes into the seed and all 32 bits are carried; test |
+| S2 | A tool's senseless numbers broke the shader | fixed: `CutTool::validate` refuses them before the cut; test |
+| S3 | Wind turned the limb and not the light on its face | fixed: the face's normal turns with the limb |
+| S4 | Ring counts of 16 bits, a saw's row beside a flag, buffers outside the size check | fixed: whole words, rows in pairs under a flag of their own, both tables counted before drawing |
+| S5 | The yearly record allocated without a named refusal | fixed: refused as "yearly rings" |
+| S6 | Changelog said "our own renderer", the forest draws the old end | fixed: the changelog names the single tree and the forest |
+| S7 | Only Rust can choose the tool | declined: no criterion asks for it; in the spec's Boundaries |
+| S8 | A shoot that takes over a sawn end hides the face | declined for now: needs R5's raised lip; in the Boundaries |
+| S9 | R11 unmet for ten species without a measured colour | declined: no measured value exists that could be found; the owner accepted the look |
 
 ## Broken wood, second version (27 Dec 2026)
 
-A break parts along the rays and along up to 20 years in which growth changed most, read from the grown rings; strong rays let a tongue run through several of them. Tongues turn with the grain and lean out. Looked at on oak (two seeds), birch and pine at full size. A timing run is void: the machine stood at a load of 30.
+A break parts along the rays and along up to 20 years in which growth changed most, read from the grown rings; strong rays let a tongue run through several of them. Tongues turn with the grain and lean out. Looked at on oak (two seeds), birch and pine at full size.
+
+## State for landing (27 Dec 2026), against c8cefa956
+
+| Check | Result |
+|---|---|
+| R7: `artifact_digest`, 12 presets, seeds 1 and 42 | 24 of 24 identical, each output checked not to be empty |
+| R7, R13: pictures of 12 uncut presets | the same pictures from both builds; beech, the ordinary tree, birch and Telperion alternate between a few pictures on either build |
+| R4: `cut_rings`, half-pixel shift at 5, 10, 20 m | 13, 7, 4 of 255 levels, limit 20 |
+| R4: the same at 5 m over 8 other stems | 13 to 20; one stem 26 |
+
+Growing an uncut tree, median of 7, two runs each, 4 threads:
+
+| Tree | Before | After |
+|---|---|---|
+| Oregon white oak, 60 years | 45.0, 45.2 ms | 45.2, 45.3 ms |
+| Norway spruce, 60 years | 621, 612 ms | 610, 597 ms |
+| Silver birch, 40 years | 34.6, 35.3 ms | 36.2, 34.4 ms |
+
+It keeps the yearly record named under R1 in memory: 1.5 KB to 1.3 MB.
+
+R13, an oak of 60 years with 38 faces, 1920 x 1080 from 5 m, with readback, two runs on a quiet M-series Mac:
+
+| Tool | Median frame | Over the same faces with no tool |
+|---|---|---|
+| none | 10.8 ms | |
+| chainsaw | 13.2, 12.9 ms | about 2.2 ms |
+| axe | 15.4, 15.1 ms | about 4.4 ms |
+| break | 18.7, 18.5 ms | about 7.7 ms |
+
+These replace the figures of the third round, taken before the new splinters and with 42 faces.
+
+### Weaknesses that stay
+
+- One stem in nine flickers more than the limit at 5 m (26 levels). The test holds one named stem.
+- A tree with forty breaks costs 7.7 ms a frame on this Mac. Nobody has asked for forty breaks at once.
+- An uncut tree pays the yearly record in memory, since any limb may be cut in any year.
+- The test for a fork uses a cut without a tool, since one of its points lay in the shade of a torn tuft.
+- The weaknesses listed under the earlier rounds stand, but for the pith, which now sits off the middle.
+- Not run here: the gate, the browser, three.js and Unreal.
