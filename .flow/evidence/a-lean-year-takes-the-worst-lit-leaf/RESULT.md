@@ -64,3 +64,18 @@ the last bit.
 - Core library: 972 pass. The 6 that fail are those that fail on the base.
 - Core integration: 18 of 22 suites pass; the 4 red ones are red on the base.
 - Not run: browser, node, the drawing half of the gate, a timing.
+
+## Review
+
+Two rounds on the change's own diff: three findings, all fixed, then none.
+
+Left as it is:
+
+- The search tries fewer shoots by quarters, then halves the gap. More shoots are
+  not always worse, so it need not find the largest crown that would hold.
+- Leaves go in whole shoots; where one holds many square metres that is coarse.
+- After the turn, a short year may still renew fewer shoots than were wanted, and
+  shoots newly opened in the same year are not foreseen.
+- Each try lights the whole plant again. Shipped trees never get there.
+- No test makes only the second light build fail, so the restored leaf peaks are
+  covered by reading alone.
