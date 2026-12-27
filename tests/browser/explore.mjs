@@ -21,8 +21,8 @@ async function walk(kind) {
   const button = name => page.getByRole("button", { name, exact: true });
   const main = page.locator(".find-acts .claim");
   const stands = async says => {
-    await page.waitForFunction(() => document.querySelector(".gpu-help") || document.querySelector(".find-acts .claim:enabled"), null, { timeout: 90_000 });
-    if (await page.locator(".gpu-help").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
+    await page.waitForFunction(() => document.querySelector(".find-still") || document.querySelector(".find-acts .claim:enabled"), null, { timeout: 90_000 });
+    if (await page.locator(".find-still").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
     await main.filter({ hasText: says }).waitFor();
   };
   const path = () => page.evaluate(() => location.pathname + location.search);
