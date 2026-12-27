@@ -214,6 +214,8 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
     ] {
         assert_eq!(emitted["material"][key], json!(0.0), "{key}");
     }
+    // The plates every bark drew before the row shaped them.
+    assert_eq!(emitted["material"]["plateStretch"], 3.44);
     let mut stripped = emitted;
     for (key, _, _, _) in FIELDS {
         assert!(stripped["material"]
@@ -223,8 +225,6 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
             .is_some());
     }
     assert_json_eq(&stripped, &old);
-    // The plates every bark drew before the row shaped them.
-    assert_eq!(emitted["material"]["plateStretch"], 3.44);
 }
 
 fn brief(v: &serde_json::Value) -> String {
