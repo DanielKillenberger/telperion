@@ -15,14 +15,14 @@ import { promisify } from 'node:util';
  * at or under 3.5 GiB of the 32-bit binding's 4 GiB (fn-291), and printed:
  * the check that every shipped preset at its own seed (42) builds in Wasm,
  * in place of the kept-phytomer ceiling (fn-369). One more case must be
- * refused by name: a tree the machine cannot hold, which takes a minute. One
+ * refused by name: a tree the machine cannot hold, which takes half a minute. One
  * mints a gift's card from the package (test-gift-card.mjs). One moves: an oak
  * built with `motion` sways under wind and stands at rest without it. And
  * one is drawn: `telperion/three`, imported by the package's own name as a
  * consumer does, makes that oak a Three.js group that moves. */
 const dist = new URL('../dist/', import.meta.url);
 const LIMIT = 3.5 * 2 ** 30;
-const REFUSED_AGE = 80;
+const REFUSED_AGE = 28;
 const SEEDS = [1, 7, 42];
 
 /** One case: build it, check its wood chunks and its memory, report a row. */

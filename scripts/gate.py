@@ -237,7 +237,7 @@ def processor_seconds(path: str) -> float:
 def draw(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]]) -> list[str]:
     """Runs the parts, with their receipts in `kept`; what failed."""
     env = drawing_env()
-    ask = nextest("run", "--run-ignored", "only", "-E", "test(=a_graphics_card_answers)")
+    ask = nextest("run", "--run-ignored", "only", "-E", "test(=headless::a_graphics_card_answers)")
     if subprocess.run(ask, cwd=ROOT, env=env).returncode:
         return ["the graphics card, which did not answer"]
     failed, gone = [], []

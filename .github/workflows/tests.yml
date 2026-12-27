@@ -346,7 +346,7 @@ jobs:
   # The Three.js tree in a headless Chromium with no WebGPU, on WebGL 2 and its
   # software renderer. The installed three is the lowest the package's peer
   # range allows; the newest, and grown trees, are drawn before a release
-  # (`npm run release:check`). The steps of the spruce take as long as all else.
+  # (`npm run release:check`). Each tree's steps take as long as all else.
   three:
     name: three ${{ matrix.what }}
     needs: [receipts, modules]
@@ -357,8 +357,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - what: all but the spruce
+          - what: all but the steps
+            only: three-motion three-light three-versions
+          - what: birch
             tree: silver-birch
+            only: three-steps
           - what: spruce
             tree: norway-spruce
             only: three-steps
