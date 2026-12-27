@@ -42,7 +42,13 @@ interface Growing { wanted: Wanted; again: boolean; since: number; bell?: Return
 /** What a tree answers that is let go for a later sheet. */
 const SLOW = Symbol("slow");
 /** `stopped` where one tree after another failed to grow or to be drawn. */
-export interface SheetState { tiles: readonly Tile[]; size: number; number: number; stopped: boolean }
+export interface SheetState {
+  tiles: readonly Tile[];
+  photographs: readonly Tile[];
+  size: number;
+  number: number;
+  stopped: boolean;
+}
 
 /** How many trees grow at once: never more than half the machine's threads, and
  *  few enough that a phone keeps its memory. */
@@ -64,6 +70,9 @@ export function createSheets(source: Source, tools: Tools) {
   const { stage, canvas, hands, prefetch = true } = tools;
   const preview = !prefetch && source.strange ? phonePreviewWorker : undefined;
   const worker = tools.worker ?? (() => new GrowthWorkerClient(preview));
+  // The source's photographs belong to the view, even if the visitor
+  // turns the first sheet before either they or the adapter arrive.
+  let photographs: readonly Tile[] = source.first.slice();
   let shown: Leaf = { tiles: source.first, taken: source.first.flatMap(tile => tile.glance ?? []), size: source.size };
   let coming = blank(source.goesOn ? SHEET : 0);
   let number = 0, passed = 0, failed = 0, refused = 0;
@@ -82,7 +91,7 @@ export function createSheets(source: Source, tools: Tools) {
   let state: SheetState;
   const listeners = new Set<() => void>();
   const tell = () => {
-    state = { tiles: [...shown.tiles], size: shown.size, number, stopped: failed >= GIVE_UP };
+    state = { tiles: [...shown.tiles], photographs, size: shown.size, number, stopped: failed >= GIVE_UP };
     for (const listener of listeners) listener();
   };
   tell();
@@ -257,7 +266,8 @@ export function createSheets(source: Source, tools: Tools) {
 
   const opened = shown;
   void source.soon?.().then(tiles => {
-    if (shown !== opened) return;
+    photographs = photographs.concat(tiles);
+    if (shown !== opened) return tell();
     const early = tiles.slice(0, shown.size - Math.max(shown.tiles.length, shown.taken.length));
     shown.tiles.push(...early);
     shown.taken.push(...early.flatMap(tile => tile.glance ?? []));

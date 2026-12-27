@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { PRESETS, type TreePreset } from "telperion";
 import { useClaimedTrees } from "./claimed";
-import { fromEntry, OPENING_KEYS } from "./address";
+import { fromEntry } from "./address";
 import { opening, openingPicture } from "./finds";
 import type { Explore } from "./session";
 import type { Tile } from "./sources";
@@ -48,10 +48,7 @@ export function useGallery({ view, sheet, catalogue, search, setSearch }: Explor
     if (view.kind !== "all") return sheet;
     const matching = mood ? new Set(known?.filter(tree => tree.moods?.includes(mood)).map(tree => tree.id)) : undefined;
     const trees = species(PRESETS, query, matching);
-    // The first device request may be for a whole new sheet. If the
-    // adapter refuses, replace unfillable spaces with real photographs.
-    const pictures: readonly Tile[] = still && !mood && sheet.tiles.length < sheet.size
-      ? OPENING_KEYS.map(key => ({ key, picture: openingPicture(key) })) : sheet.tiles;
+    const pictures = still && sheet.tiles.length < sheet.size ? sheet.photographs : sheet.tiles;
     const size = still ? pictures.length : sheet.size;
     const fresh = pictures.map(tile => {
       const entry = data?.finds.find(find => find.key === tile.key);

@@ -84,7 +84,10 @@ percent-encoded and legacy numeric find warnings passed on phones.
 For a filtered gallery, the fallback must use the pictures the filter
 already selected. The under-eight-metres check failed on all three
 sizes when the whole opening set replaced those pictures. It passed on all
-three with the matching set retained and no empty positions.
+three with the matching set retained and no empty positions. A turn
+while waiting for an adapter also lost all six matching cards. The view
+now retains its original photographs independently of the live sheet.
+The delayed refusal test on a phone recovered the same six cards.
 
 **700 MiB remains unmet.** Rendering can still require large curve buffers,
 a persistent page heap and a separate growth heap. No physical iPhone

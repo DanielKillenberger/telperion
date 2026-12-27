@@ -122,6 +122,27 @@ try {
       assert.deepEqual(errors, []);
       await page.close();
 
+      // A turn while the adapter is pending must not discard the stills.
+      if (size[0] === 390) {
+        const delayed = await visit(size, `export const createStage = () => new Promise((_, reject) => {
+          window.refuse = () => reject(new Error(${JSON.stringify(RAW)}));
+        });`);
+        const phone = delayed.page;
+        await phone.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: {} }));
+        await phone.goto(site + '/?new&mood=small');
+        await phone.waitForFunction(() => !!window.refuse);
+        const cards = () => phone.locator('button.tile').evaluateAll(list => list.map(card => card.dataset.find));
+        await phone.locator('[data-find=o19]').waitFor();
+        const pictured = await cards();
+        await phone.getByText('Twelve others').click();
+        assert.deepEqual(await cards(), []);
+        await phone.evaluate(() => window.refuse());
+        await phone.getByText('Open a picture or browse known trees').waitFor();
+        assert.deepEqual(await cards(), pictured);
+        assert.deepEqual(delayed.errors, []);
+        await phone.close();
+      }
+
       const studio = await visit(size, MOCK_STAGE_ESM);
       await studio.page.goto(site + '/studio/');
       await studio.page.locator('.workspace-title').first().waitFor();
