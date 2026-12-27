@@ -21,9 +21,10 @@ const LIMIT = 60_000;
  * 3,000, and the smallest picture with a tree 38,000. */
 const PICTURE = 20_000;
 
-/** Each page's address, and whether it shows its trees. The Grove still grows
- * them on its own thread at every visit, so its longest task is told and not
- * judged. */
+/** Each page's address, whether it is as far as it is watched, and what sets
+ * it apart. The Grove still grows its trees on its own thread at every visit,
+ * so its longest task is told and not judged. The valley is a small Landscape
+ * watched until its last tree is grown, near trees and all. */
 const PAGES = {
   home: ['/', () => !/Starting renderer|Growing…|Preparing the picture/.test(document.body.innerText)
     && /foliage instances/.test(document.body.innerText)],
@@ -32,7 +33,11 @@ const PAGES = {
     return m?.ready && m.treesSprouted > 0 && !m.stats.skipped && m.totalFrames > 10;
   }],
   grove: ['/grove', () => window.__gpu.programs > 0 && !/Initializing/.test(document.body.innerText)
-    && /\b[1-9]\d* FPS/i.test(document.body.innerText), 'grows on its own thread'],
+    && /\b[1-9]\d* FPS/i.test(document.body.innerText), { growsHere: true }],
+  valley: ['/landscape?density=64', () => {
+    const m = window.__landscapeMetrics;
+    return m?.ready && !m.loading && m.heroUploads > 0 && !m.stats.skipped;
+  }, { limit: 240_000 }],
 };
 
 /** Counts what the page asks the device for, before any of its code runs. */
@@ -84,7 +89,7 @@ const picture = page => page.evaluate(() => new Promise(done => requestAnimation
   .then(data => Buffer.from(data, 'base64'));
 
 async function visit(name) {
-  const [path, shown, growsHere] = PAGES[name];
+  const [path, shown, { growsHere = false, limit = LIMIT } = {}] = PAGES[name];
   const cache = await mkdtemp(join(tmpdir(), 'first-visit-'));
   const browser = await chromium.launch({
     headless: true, channel: 'chromium',
@@ -97,8 +102,12 @@ async function visit(name) {
     await context.route('https://bystander.test/', route => route.fulfill({ contentType: 'text/html', body: '' }));
     const other = await context.newPage();
     await other.goto('https://bystander.test/');
-    // A browser still starting refuses its first requests.
-    const adapter = await other.waitForFunction(async () => !!await navigator.gpu?.requestAdapter(), null,
+    // A browser still starting refuses its first requests, and one without a
+    // graphics card may offer a software adapter, which the renderer refuses.
+    const adapter = await other.waitForFunction(async () => {
+      const info = (await navigator.gpu?.requestAdapter())?.info;
+      return info && !info.isFallbackAdapter && !/swiftshader|llvmpipe/i.test(`${info.architecture} ${info.description}`);
+    }, null,
       { timeout: 10_000, polling: 250 }).then(() => true, () => false);
     if (!adapter) return { name, noAdapter: true };
     const page = await context.newPage();
@@ -109,20 +118,21 @@ async function visit(name) {
     await other.evaluate(askAgain);
     const from = Date.now();
     await page.goto(BASE_URL + path, { waitUntil: 'commit' });
-    let ready = await page.waitForFunction(shown, null, { timeout: LIMIT, polling: 100 }).then(() => true, () => false);
+    let ready = await page.waitForFunction(shown, null, { timeout: limit, polling: 100 }).then(() => true, () => false);
     let still;
     while (ready && (still = await picture(page)).length < PICTURE) {
-      ready = Date.now() - from < LIMIT;
+      ready = Date.now() - from < limit;
       await page.waitForTimeout(250);
     }
     const seconds = (Date.now() - from) / 1000;
+    const says = ready ? '' : await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 300));
     const gpu = await page.evaluate(() => window.__gpu);
     const waits = await other.evaluate(() => {
       const { longest, asked, since } = window.__waits;
       return { asked, longest: Math.round(Math.max(longest, since === null ? 0 : performance.now() - since)) };
     });
     if (process.env.STILLS_DIR && still) await writeFile(join(process.env.STILLS_DIR, `${name}.jpg`), still);
-    return { name, growsHere, ready, seconds, ...gpu, ...waits, errors };
+    return { name, growsHere, limit, ready, says, still: still?.length ?? 0, seconds, ...gpu, ...waits, errors };
   } finally {
     await Promise.race([browser.close(), new Promise(done => setTimeout(done, 5_000))]);
     await rm(cache, { recursive: true, force: true });
@@ -138,13 +148,13 @@ for (const name of (process.env.PAGES ?? Object.keys(PAGES).join(',')).split(','
   }
   const faults = [
     !seen.growsHere && seen.task > LONGEST_WAIT && `the page's own thread was held for ${seen.task} ms`,
-    !seen.ready && `showed no tree in ${LIMIT / 1000} s`,
+    !seen.ready && `was not there in ${seen.limit / 1000} s: a picture of ${seen.still} bytes, and the page says "${seen.says}"`,
     seen.synchronous.length > 0 && `${seen.synchronous.length} programs made synchronously (${seen.synchronous.slice(0, 4).join(', ')}, …)`,
     seen.together > 1 && `${seen.together} shader modules handed over in one task`,
     seen.longest > LONGEST_WAIT && `another tab waited ${seen.longest} ms for the GPU process`,
     ...seen.errors.map(error => `error: ${error}`),
   ].filter(Boolean);
-  console.log(`${faults.length ? 'FAIL' : 'PASS'} ${name}: ${seen.seconds.toFixed(1)} s to a tree, ${seen.modules} modules, `
+  console.log(`${faults.length ? 'FAIL' : 'PASS'} ${name}: ${seen.seconds.toFixed(1)} s, ${seen.modules} modules, `
     + `${seen.programs} programs, another tab waited ${seen.longest} ms at most (${seen.asked} asks), longest task ${seen.task} ms`);
   for (const fault of faults) console.log(`  ${fault}`);
   failed ||= faults.length > 0;

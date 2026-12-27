@@ -1,7 +1,7 @@
 //! Browser WebGPU wrapper around `ForestRenderer`: one canvas, one device,
 //! and an arbitrary grove of unique placed trees rendered in shared passes.
 use std::{
-    cell::{Cell, RefCell},
+    cell::{OnceCell, RefCell},
     rc::Rc,
     sync::{
         atomic::{AtomicU32, Ordering},
@@ -56,8 +56,9 @@ struct LiveForest {
     forest: ForestRenderer,
     camera: Camera,
     stats: crate::ForestStats,
-    /// Programs stated since the last frame, while the browser compiles them.
-    compiling: Option<Rc<Cell<Option<Result<()>>>>>,
+    /// Programs stated since the last frame, while the browser compiles them;
+    /// kept where it refused one, so every later draw says so too.
+    compiling: Option<Rc<OnceCell<Result<()>>>>,
     /// Number of submitted GPU frames currently in flight.
     in_flight: Arc<AtomicU32>,
 }
@@ -119,24 +120,24 @@ impl LiveForest {
     /// Whether everything the next frame draws through is compiled. What
     /// ground, trees or a scene brought since the last one is asked for in
     /// the background, and the last picture stays up meanwhile.
-    fn programs_ready(&mut self) -> Result<bool> {
+    fn programs_ready(&mut self) -> std::result::Result<bool, JsError> {
         self.forest.expect();
         let gpu = self.forest.gpu();
         if self.compiling.is_none() && !gpu.programs.borrow().is_empty() {
-            let (gpu, compiled) = (gpu.clone(), Rc::new(Cell::new(None)));
+            let (gpu, compiled) = (gpu.clone(), Rc::new(OnceCell::new()));
             self.compiling = Some(compiled.clone());
             wasm_bindgen_futures::spawn_local(async move {
-                compiled.set(Some(crate::programs::ready(&gpu).await));
+                let _ = compiled.set(crate::programs::ready(&gpu).await);
             });
         }
         let Some(compiling) = &self.compiling else {
             return Ok(true);
         };
-        let Some(compiled) = compiling.take() else {
-            return Ok(false);
-        };
-        self.compiling = None;
-        compiled?;
+        match compiling.get() {
+            None => return Ok(false),
+            Some(Err(error)) => return Err(JsError::new(&error.to_string())),
+            Some(Ok(())) => self.compiling = None,
+        }
         Ok(self.forest.gpu().programs.borrow().is_empty())
     }
 
@@ -401,7 +402,7 @@ impl WebForestRenderer {
         if let Some(lost) = live.forest.gpu().lost() {
             return Err(js_val(lost));
         }
-        if !live.programs_ready().map_err(js_val)? {
+        if !live.programs_ready()? {
             return Ok(stats_json(live.stats, live.forest.shadow_cached(), true));
         }
         let prev = live

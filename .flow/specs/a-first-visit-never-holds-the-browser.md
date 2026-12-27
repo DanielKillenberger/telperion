@@ -10,10 +10,12 @@ A visitor reported that their whole browser froze for about 10 seconds the first
 ## Acceptance Criteria
 
 - **R1** On a first visit (fresh profile, empty driver cache) to home, Landscape and Grove, a second tab that asks the GPU process for an answer every 100 ms never waits more than 2 s, on the whole machine; the home page also on two cores.
-- **R2** No program is made synchronously and no JavaScript task hands over more than one shader module, on any of the three pages, up to their first picture. In Landscape no program is made synchronously until its trees are grown.
+- **R2** No program is made synchronously and no JavaScript task hands over more than one shader module, on any of the three pages, up to their first picture. In a small Landscape both hold until its last tree is grown.
 - **R3** The page's own thread is held for at most 2 s on home and Landscape. [inferred: the same bound as R1]
 - **R4** A settled picture is the same as on master, pixel for pixel, or each difference is explained by a control of master against itself.
 - **R5** A test in the repository shows R1 to R3, red on master and green here, and a native test shows that a forest's frame draws through no program its page was not told to wait for.
+
+Evidence: `.flow/evidence/a-first-visit-never-holds-the-browser/RESULT.md`.
 
 ## Boundaries
 

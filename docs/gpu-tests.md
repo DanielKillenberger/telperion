@@ -173,8 +173,8 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     moving view and the two stopped views.
   - **A first visit to each page:** `npm run test:first-visit`
     (`scripts/test-first-visit.mjs` -> `tests/browser/first-visit.mjs`). It
-    opens home, Landscape and Grove with a fresh profile and an empty driver
-    cache while a second tab times the GPU process, and fails where that tab
+    opens home, Landscape, Grove and a small Landscape until its last tree is
+    grown (`valley`) with a fresh profile and an empty driver cache while a second tab times the GPU process, and fails where that tab
     waited over 2 s, a program was made synchronously, or one task handed over
     several shaders. Run it after a change to what a page asks the device for.
     `PAGES=home` picks pages, `BROWSER_URL` a served site, and `STILLS_DIR`
