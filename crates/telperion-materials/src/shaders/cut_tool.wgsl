@@ -22,7 +22,7 @@ struct CutTool {
 };
 
 // A whole number from its halves: a float holds no more than 24 bits of one.
-fn tool_whole(low: f32, high: f32) -> u32 { return u32(low) | u32(high) << 16u; }
+fn tool_whole(low: f32, high: f32) -> u32 { return u32(low) | (u32(high) << 16u); }
 
 fn tool_dice(cell: vec2f, seed: u32) -> vec3f {
     var h = vec3u(bitcast<vec2u>(vec2i(cell)), seed);

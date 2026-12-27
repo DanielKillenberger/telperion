@@ -165,6 +165,12 @@ R13, an oak of 60 years with 38 faces, 1920 x 1080 from 5 m, with readback, two 
 
 These replace the figures of the third round, taken before the new splinters and with 42 faces.
 
+### In Chrome
+
+Chrome 27 Dec 2026, Metal, the built renderer module on a page of its own: birch and oak of 30 years, seed 1, drawn uncut, sawn at 0.8 m, drawn again, then 30 frames of wind. No error, both faces looked at. The first try failed: Chrome refuses `a | b << c` without brackets, which `tool_whole` had since the answers to round 1 and the native compiler lets pass. Fixed.
+
+The Studio page does not load on this Mac, on the base either: `Sheet.tsx` and `sheet.ts`, `Report.tsx` and `report.ts` are one name to a disk that ignores case.
+
 ### Weaknesses that stay
 
 - Two stems in nine flicker a little more than the limit at 5 m (21 and 22 levels). The test holds one named stem.
@@ -173,4 +179,4 @@ These replace the figures of the third round, taken before the new splinters and
 - The wood's number belongs to a year's length of the limb, so two cuts further apart than that show a pith in another place.
 - The test for a fork uses a cut without a tool, since one of its points lay in the shade of a torn tuft.
 - The weaknesses listed under the earlier rounds stand, but for the pith, which now sits off the middle.
-- Not run here: the gate, the browser, three.js and Unreal.
+- Not run here: the gate, the Studio page itself, three.js and Unreal.
