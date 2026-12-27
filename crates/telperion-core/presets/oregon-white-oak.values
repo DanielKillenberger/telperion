@@ -180,7 +180,10 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 200.0
 /traits/form/shootMaxM = 1.2
-/traits/form/apicalControl = 0.4
+# 0.4 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.4 grew one
+# into a second stem; a leader that holds it back is set by eye.
+/traits/form/apicalControl = 0.6
 /traits/form/branchReadiness = 1.98
 /traits/form/paStepBranch = 0.25
 /traits/form/paAgingRate = 0.004
@@ -213,7 +216,6 @@
 # Tuned with `tune`: session v2-40, iteration 796.
 /traits/form/boughUpturn = 0.6
 /traits/form/twigRadialScale = 0.18
-/traits/form/limbLift = 0.06
 /traits/form/apicalRelax = 1.0
 /traits/form/apicalRelaxHeightM = 14.0
 /traits/form/sympodialOrderDecay = 0.95

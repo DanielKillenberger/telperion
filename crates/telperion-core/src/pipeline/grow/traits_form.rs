@@ -198,30 +198,23 @@ crate::catalogue::rows! {
             wire: 357, check: value(Site::Traits, 37, "twigForkProb"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Annual recovery toward the lateral pitch in shade, in radians
-        /// per unit of vertical direction deficit on young lateral wood.
-        #[cfg_attr(feature = "json", serde(default))]
-        pub limb_lift: f64 = "limbLift" "rad" Bounds::closed(0.0, 0.25) => [Grow] {
-            wire: 371, check: value(Site::Traits, 38, "limbLift"), growth: Growth::Same,
-            blend: Blend::Linear, dial: TRAIT,
-        },
         /// Share of apical control a tree gives up toward lateral parity as
         /// its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub apical_relax: f64 = "apicalRelax" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 384, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
+            wire: 384, check: value(Site::Traits, 38, "apicalRelax"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Tree height at which apical relaxation completes; at zero, eases over heightScale.
         #[cfg_attr(feature = "json", serde(default))]
         pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 60.0) => [Grow] {
-            wire: 388, check: value(Site::Traits, 40, "apicalRelaxHeightM"), growth: Growth::Same,
+            wire: 388, check: value(Site::Traits, 39, "apicalRelaxHeightM"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
         /// Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub sympodial_order_decay: f64 = "sympodialOrderDecay" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 389, check: value(Site::Traits, 41, "sympodialOrderDecay"), growth: Growth::Same,
+            wire: 389, check: value(Site::Traits, 40, "sympodialOrderDecay"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
@@ -311,7 +304,6 @@ impl Default for FormTraits {
             twig_plagiotropy: 0.42,
             twig_light_seek: 0.55,
             twig_fork_prob: 0.82,
-            limb_lift: 0.0,
             apical_relax: 0.0,
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,

@@ -32,6 +32,15 @@ A trunk is bare where neighbours once took the light from the side and its low l
 You change no code, and every bark looks as before until you set the new parameter.
 
 - **`barkFibre` (0-1) is the share of long fibres in the outer bark.** Redwoods, cypresses and junipers have it. Their bark comes off in long flat strips instead of breaking into plates.
+### Limbs hang by what they carry, and every tree starts as a seedling
+
+You change no code, but **every tree grows differently**, a saved one too: the same seed gives a different tree of the same character. The date palm barely changes.
+
+- **A limb bends under its own load, year by year.** The weight each year adds, leaves included, bends the wood that is there to bear it, and the bend stays. A limb whose rings still widen lifts itself; one that starves sinks. So a Norway spruce's limbs rise at the top, lie level in the middle and hang below with their tips turned up, and no parameter says how an old limb hangs.
+- **A tree starts as a real seedling.** Every tree began as a bare stem half a metre long with food for years. Now it starts 6 to 10 cm tall, and its own leaves pay for the rest. First limbs therefore start nearer the ground, on grown trees too.
+- **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
+- **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
+- **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
 
 ### No two trunks carry the same bark marks
 
@@ -81,7 +90,6 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
 - **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 728 MB with `finest: 0.07` where they held 515, 41 % more, and 364 MB with 0.2 where they held 300, 21 % more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13.
-- **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
 
 ### Fixed
 

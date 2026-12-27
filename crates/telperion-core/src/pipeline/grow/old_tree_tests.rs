@@ -275,36 +275,68 @@ fn differentiation_and_annual_state_survive_blends_and_pauses() {
     }
 }
 
-#[test]
-fn sustained_loading_settles_and_unloading_relaxes() {
-    use super::super::sag::{apply_annual_creep, SagScratch};
-    // A single horizontal beam in full light, without postural growth.
-    let g = session(Preset::NorwaySpruce, 42);
-    let mut tr = *g.traits();
-    tr.branch_readiness = 0.0;
-    tr.limb_lift = 0.;
-    let mut a = g.arena().clone();
+/// A level limb one metre long, `r` metres thick and bearing nothing but
+/// itself, and the pitch it stands at once `radii` have been laid in turn. A
+/// hand may push it to the pitch `pushed` after its first year.
+fn pushed_after(tr: &super::super::traits::Traits, radii: &[f64], pushed: Option<f64>) -> f64 {
+    use super::super::sag::{bend_year, SagScratch};
+    let mut a = session(Preset::NorwaySpruce, 42).arena().clone();
     let s = &mut a.segs[0];
     s.order = 1;
+    s.length = 1.;
     s.base = [0., 0., 5.];
-    s.tip = [s.length as f32, 0., 5.];
+    s.tip = [1., 0., 5.];
     s.heading = [1., 0., 0.];
     s.side = [0., 1., 0.];
-    let mut strain = Vec::new();
-    let mut scratch = SagScratch::default();
-    let mut run = |tr: &_, years| {
-        for _ in 0..years {
-            apply_annual_creep(&mut a, g.last_light(), tr, 0.12, &mut strain, &mut scratch)
-                .unwrap();
+    let (mut borne, mut scratch) = (Vec::new(), SagScratch::default());
+    for (year, r) in radii.iter().enumerate() {
+        if let (1, Some(dip)) = (year, pushed) {
+            let (s, dip) = (&mut a.segs[0], dip as f32);
+            s.heading = [dip.cos(), 0., dip.sin()];
+            s.tip = [dip.cos(), 0., 5. + dip.sin()];
         }
-        a.segs[0].heading[2]
-    };
-    let settled = run(&tr, 100);
-    assert!(settled < -1e-4);
-    assert!((run(&tr, 100) - settled).abs() < 1e-5);
-    tr.rho_green = 0.;
-    tr.leaf_wet_kg_m2 = 0.;
-    assert!(run(&tr, 100).abs() < 1e-5);
+        a.segs[0].section = std::f64::consts::PI * r * r;
+        bend_year(&mut a, tr, &mut borne, &mut scratch).unwrap();
+    }
+    let s = &a.segs[0];
+    f64::from(s.tip[2] - s.base[2]).atan2(f64::from(s.tip[0]))
+}
+
+fn pitch_after(tr: &super::super::traits::Traits, radii: &[f64]) -> f64 {
+    pushed_after(tr, radii, None)
+}
+
+#[test]
+fn a_limb_keeps_the_bend_its_thinner_wood_took() {
+    let mut tr = *session(Preset::NorwaySpruce, 42).traits();
+    tr.reaction_strain = 0.;
+    let young = pitch_after(&tr, &[0.003]);
+    assert!(young < -0.1, "a thin shoot sinks: {young}");
+    // The same shoot, five times as stiff once it is half as thick again,
+    // does not rise: what the year added sinks it further.
+    let old = pitch_after(&tr, &[0.003, 0.0045]);
+    assert!(old < young, "{old} {young}");
+    let stiff = pitch_after(&tr, &[0.0045]);
+    assert!(
+        stiff > 0.5 * old,
+        "wood thick from the start holds: {stiff} {old}"
+    );
+    // An unchanged load moves nothing more.
+    let still = pitch_after(&tr, &[0.003; 6]);
+    assert!((still - young).abs() < 0.02, "{still} {young}");
+}
+
+#[test]
+fn a_widening_limb_turns_back_to_the_pitch_it_was_laid_at_and_a_starved_one_does_not() {
+    let mut tr = *session(Preset::NorwaySpruce, 42).traits();
+    (tr.rho_green, tr.leaf_wet_kg_m2) = (0., 0.);
+    // Laid level, then pushed half a radian down or up.
+    for pushed in [-0.5, 0.5] {
+        let back = pushed_after(&tr, &[0.002, 0.004], Some(pushed));
+        assert!(back.abs() < 0.9 * 0.5 && back * pushed > 0., "{back}");
+        assert!((pushed_after(&tr, &[0.002, 0.002], Some(pushed)) - pushed).abs() < 1e-6);
+    }
+    assert!(pushed_after(&tr, &[0.002, 0.004], None).abs() < 1e-6);
 }
 
 #[test]

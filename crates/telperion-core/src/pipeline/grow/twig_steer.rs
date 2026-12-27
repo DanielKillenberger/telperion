@@ -4,8 +4,8 @@
 //! Every term is a trait by degree. Zero species branches.
 
 use super::rng::{
-    add, any_perp, cross, dot, from_birth, key_mix, norm, rodrigues, scale, short_way, sub,
-    unit_f64, unit_or, V3,
+    add, any_perp, cross, dot, key_mix, norm, rodrigues, scale, short_way, sub, unit_f64, unit_or,
+    V3,
 };
 use super::traits::Traits;
 use crate::math::Transcendental;
@@ -28,19 +28,18 @@ pub(super) struct TwigPlace {
 
 impl TwigPlace {
     /// Its turn on a limb `level` in `[0, 1]`, 0 when plumb, whose level flank
-    /// stands at `flank` now and stood at `born` at its birth. The way round
-    /// to the flank and to the pair is the short one at birth, told on the
-    /// limb laid level, so a twig turns with its limb and never leaps.
-    pub fn turn(&self, level: f64, flank: f64, born: f64) -> f64 {
-        let to = self.flank - self.spiral;
-        let lean =
-            |level: f64, flank: f64| self.planarity * level * from_birth(flank + to, born + to);
+    /// stood at `born` at its birth and has `turned` since. The way round to
+    /// the flank and to the pair is the short one at birth, told on the limb
+    /// laid level, so a twig turns with its limb and never leaps.
+    pub fn turn(&self, level: f64, turned: f64, born: f64) -> f64 {
+        let way = short_way(born + self.flank - self.spiral);
+        let lean = |level: f64, turned: f64| self.planarity * level * (way + turned);
         let mut turn = self.spiral + self.jitter;
         if self.planarity > 0.0 {
-            turn = self.spiral + lean(level, flank) + self.jitter;
+            turn = self.spiral + lean(level, turned) + self.jitter;
         }
         if self.paired > 0.0 {
-            let then = self.spiral + lean(1.0, born);
+            let then = self.spiral + lean(1.0, 0.0);
             turn += self.paired * (then + short_way(self.pair - then) - turn);
         }
         turn
@@ -526,7 +525,7 @@ mod tests {
     }
 
     /// A limb that comes up to plumb, or whose level flank turns by up to a
-    /// quarter, while its twigs' spread halves, turns them a little with every
+    /// half, while its twigs' spread halves, turns them a little with every
     /// little step.
     #[test]
     fn a_twig_turns_with_its_limb_and_never_leaps() {
@@ -536,7 +535,7 @@ mod tests {
             let mut at = |i: i32| {
                 let share = f64::from(i) / 200.0;
                 place.jitter = spread * (1.0 - 0.5 * share);
-                place.turn(share, born + turned * share, born)
+                place.turn(share, turned * share, born)
             };
             let turns = (0..200).map(|i| short_way(at(i + 1) - at(i)).abs());
             turns.fold(0.0, f64::max).to_degrees()
@@ -553,7 +552,7 @@ mod tests {
                 paired: draw(5),
             };
             let born = FRAC_PI_2 * f64::from((k % 4) as u32);
-            sharpest = sharpest.max(steps(&mut place, born, PI * (draw(6) - 0.5)));
+            sharpest = sharpest.max(steps(&mut place, born, 2.0 * PI * (draw(6) - 0.5)));
         }
         println!("sharpest {sharpest:.2} degrees");
         assert!(sharpest < 3.0, "a twig leaps by {sharpest:.1} degrees");

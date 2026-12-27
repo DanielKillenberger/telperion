@@ -466,15 +466,15 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x9d364e59ff66406d,
         0x5855b451b5c88c4d,
         0x0000000000000000,
-        0x0916eb9983924858,
+        0x148e04286b52b4ec,
     ),
     (
         "oregon-white-oak",
-        0xde18d8c0135e00e1,
-        0xa50b85699a3da43d,
-        0xda4b236e0769e046,
+        0xd790ddf2d4fed3f0,
+        0xe2ce86b06ecf9753,
+        0xacec3d8c040e660a,
         0x0000000000000000,
-        0xf4ed46f82cb44d10,
+        0x8c3e2beb40a4f6cf,
     ),
     (
         "norway-spruce",
@@ -494,9 +494,9 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "japanese-maple",
-        0x2036db51f99c2332,
-        0xacb6ad28298e1d56,
-        0xdb40cc15c1ba8cf0,
+        0x1c5094ecdb31776c,
+        0x0d35129a32c39cd0,
+        0xc655b0409ec9dd2d,
         0x0000000000000000,
         0xd492c70ec89db001,
     ),
@@ -510,11 +510,11 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "silver-birch",
-        0x6fef0ece13ab90e2,
-        0xefa300388f11ca0e,
-        0xa00dbb25cb756ca3,
+        0x2f39d85b66ac939b,
+        0xc7f847f9ad6749a0,
+        0xc9cb7375e68eefe2,
         0x0000000000000000,
-        0xe1e879e54ddcbe91,
+        0x3380955440888a48,
     ),
     (
         "weeping-willow",
@@ -522,16 +522,16 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         0x992fed145bc3dc8e,
         0x3f40db135c0cead7,
         0x0000000000000000,
-        0x41f1770bff79c1bd,
+        0x0f393d2826fc9c64,
     ),
     // rosette-collar-sweep: unfolded stem rings, aerial roots absent.
     (
         "date-palm",
-        0x592b5e91da888d1e,
-        0x678c08e640a73f89,
-        0x00894d9d390df762,
+        0xf3bdd3e1caba88f1,
+        0x9ef5b89d34f86036,
+        0x34abac6fbd79b04c,
         0x0000000000000000,
-        0xe53c10e800a713a6,
+        0x7831e4ce83304ceb,
     ),
     // cherry-flowers-that-hold-up-close: the three flowering trees' organs
     // take smooth petals and stalks of their own width, and the bounds
@@ -539,11 +539,11 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     // foliage are untouched.
     (
         "yoshino-cherry",
-        0x5ced6231c4a5454f,
-        0x38b9463650103b6e,
-        0x0f4a9089fe2e7aca,
-        0x3041a42c59d00696,
-        0x4deef8067838ddbf,
+        0x8175ff0bf2fbb054,
+        0x9e7c2c23d066c28a,
+        0x60bcee8f8e0537c5,
+        0x15756210c2ff6100,
+        0x2d43b389ad17e038,
     ),
     (
         "telperion",

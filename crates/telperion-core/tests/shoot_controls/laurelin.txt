@@ -187,7 +187,6 @@
 /traits/form/twigLightSeek = 0.16
 /traits/form/twigForkProb = 0.9
 /traits/form/boughUpturn = -0.45
-/traits/form/limbLift = 0.145
 /supernatural/light/red = 1
 /supernatural/light/green = 0.49
 /supernatural/light/blue = 0.052

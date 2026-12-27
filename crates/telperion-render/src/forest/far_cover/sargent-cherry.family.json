@@ -433,7 +433,6 @@
    "lateralAngleTarget": 0.66,
    "lateralPitchHi": -0.06,
    "lateralPlanarity": 0.0,
-   "limbLift": 0.25,
    "oppositeBranching": 0.0,
    "paAgingRate": 0.0025,
    "paStepBranch": 0.23,

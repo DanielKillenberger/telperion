@@ -112,9 +112,9 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         (Preset::SilverBirch, 0x7eba78b348adca3d),
         (Preset::WeepingWillow, 0xa162a1547a0e734b),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
-        (Preset::DatePalm, 0x8d8224997aaca815),
+        (Preset::DatePalm, 0xefdb436199236774),
         // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x9adb395ff40cb03c),
+        (Preset::YoshinoCherry, 0x897ae87eb54dbb3e),
     ];
     crate::pins::hold(expected.map(|(preset, was)| {
         let mut f = preset.parameters();

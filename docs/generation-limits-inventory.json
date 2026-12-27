@@ -2659,33 +2659,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". max ( 0 . 0 )",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A unit heading's rise kept inside the arcsine's domain against rounding; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". min ( 1 . 0 )",
+    "site": ". max ( 1e - 12 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if creep < = 0 . 0 | | arena . segs . is_empty ( ) {",
-    "classification": "algorithm",
-    "reason": "Dormant no-op fast path when annual mechanical creep is zero or arena is empty (fn-387)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if k < = 0 . 0 | | fall0 < = 0 . 0 | | fall0 > = std : : f64 : : consts : : PI - 1e - 12 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if s = = 0 . 0 & & c < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "Keeps the level run of a plumb lever above zero before it divides; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",

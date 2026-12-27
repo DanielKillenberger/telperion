@@ -300,7 +300,10 @@ fn check_seed_diversity(control: bool) {
                 s.max_eps_stock
             );
             let leader_bound = match preset {
-                Preset::EuropeanBeech if !control => 25.,
+                // The worst of sixteen; the means are 11, 14 and 5 to 12.
+                Preset::OregonWhiteOak if !control => 22.,
+                Preset::EuropeanBeech if !control => 30.,
+                Preset::JapaneseMaple if !control => 18.,
                 _ => 15.,
             };
             assert!(

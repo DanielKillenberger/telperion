@@ -13,7 +13,7 @@ use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapsh
 use super::pass2::{collect_light_deposits, run_pass2a_summer_walled, run_pass2b_turnover};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
-    apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
+    bend_year, sag_tree, try_sag_tree, try_sag_tree_at_load, Borne, SagScratch, SaggedPose,
 };
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
@@ -27,7 +27,6 @@ use crate::pipeline::foliage::CanopyParams;
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
-const ANNUAL_CREEP_FRAC: f64 = 0.12;
 const TAG_GENOTYPE: u64 = 0x4745_4E4F_5459_5045;
 const TAG_SITE_SKY: u64 = 0x5349_5445_534B_5931;
 const TAG_TILT: u64 = 0x5449_4C54_454D_4552;
@@ -119,7 +118,7 @@ pub struct GrowthSession {
     solver_scratch: SolverScratch,
     sag_scratch: SagScratch,
     // Delayed rotation of each section. Unlike scratch this survives a pause.
-    strain: Vec<[f32; 3]>,
+    borne: Vec<Borne>,
     /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
     site_sky: [(V3, f64); 9],
     /// How near this seed's wall stands (`pass2::Wall`), apart from its height.
@@ -234,8 +233,7 @@ impl GrowthSession {
         let (sp, cp) = phi_tilt.sin_cos_fixed();
         let init_heading: V3 = [st * cp, st * sp, ct];
         let init_side = parallel_transport([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], init_heading);
-        // Shorter internodes keep the same initial complement of collar buds.
-        let initial = traits.shoot_max_m * traits.establishment(1.);
+        let initial = traits.first_shoot_m(&mc);
         let init_tip = [
             (init_heading[0] * initial) as f32,
             (init_heading[1] * initial) as f32,
@@ -272,6 +270,7 @@ impl GrowthSession {
                 sapwood: 0.0,
                 pa: 0.0,
                 peak_distal_leaf: 0.0,
+                // A short first shoot keeps a full year's collar buds.
                 dormant_buds: traits.bud_stock_per_m * traits.shoot_max_m,
                 cohort_start: 0,
                 cohort_len: init_list.len() as u16,
@@ -328,7 +327,7 @@ impl GrowthSession {
             pending_creep: None,
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
-            strain: Vec::new(),
+            borne: Vec::new(),
             site_sky,
             wall_nearness,
             climate_z: 0.0,
@@ -402,7 +401,7 @@ impl GrowthSession {
                 }
                 return Ok(total);
             };
-            compact_dead(&mut self.arena, &mut self.strain);
+            compact_dead(&mut self.arena, &mut self.borne);
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;
@@ -512,12 +511,10 @@ impl GrowthSession {
     /// sections stay invariant so carbon stocks conserve to machine precision.
     fn creep(&mut self) -> crate::Result<()> {
         if let Some(traits) = &self.pending_creep {
-            apply_annual_creep(
+            bend_year(
                 &mut self.arena,
-                &self.last_light,
                 traits,
-                ANNUAL_CREEP_FRAC,
-                &mut self.strain,
+                &mut self.borne,
                 &mut self.sag_scratch,
             )?;
             self.pending_creep = None;
@@ -752,7 +749,7 @@ impl GrowthSession {
             s.wound >>= 1;
         }
         if p2b.detached_count > 0 {
-            compact_dead(&mut self.arena, &mut self.strain);
+            compact_dead(&mut self.arena, &mut self.borne);
         }
 
         let new_stocks = compute_arena_stocks(&self.arena, traits);
@@ -813,9 +810,9 @@ pub fn grow_closed_loop(traits: &Traits, mc: &ModelConstants, seed: u64, age: u3
 /// Drops dead segments and their wood strain together, in the arena's stable
 /// order. New segments form a suffix whose initial strain is zero and is
 /// appended by the creep pass.
-fn compact_dead(arena: &mut Arena, strain: &mut Vec<[f32; 3]>) {
+fn compact_dead(arena: &mut Arena, borne: &mut Vec<Borne>) {
     let mut old = arena.segs.iter();
-    strain.retain(|_| old.next().unwrap().alive());
+    borne.retain(|_| old.next().unwrap().alive());
     arena.compact_dead();
 }
 

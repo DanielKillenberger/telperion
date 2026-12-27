@@ -21,6 +21,25 @@ pub const fn default_reach_probe_steps() -> u32 {
 pub const fn default_storage_focus() -> f64 {
     0.5
 }
+/// A broadleaf's limbs: maple's, 9.27 GPa against 10.76 in its stem (Gurau et
+/// al. 2008, Wood and Fiber Science 40(4), table 2).
+pub const fn default_limb_moe_share() -> f64 {
+    0.86
+}
+/// Hardwood branches give 0.473 of their first bend again within days (Ray
+/// and Bret-Harte 2019, Frontiers in Plant Science 10:59, 168 species); twice
+/// that over years, the ratio fitted by eye on the Norway spruce.
+pub const fn default_creep_ratio() -> f64 {
+    0.95
+}
+/// Tension wood less the wood opposite, 2,427 - 587: the mean of 36 leaning
+/// trunks of 30 hardwoods (Thibaut and Gril 2021, Peer Community Journal 1:e46,
+/// table 2). Conifers come to the same: compression wood strains as far the
+/// other way and is half as stiff as wood opposite (their figure 14), so the
+/// pair push like some 1,750.
+pub const fn default_reaction_strain() -> f64 {
+    1840.0
+}
 /// Two parts: a fork's primary and one sibling.
 pub const fn default_fork_ways() -> f64 {
     2.0

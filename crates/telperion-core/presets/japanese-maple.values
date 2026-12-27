@@ -4,7 +4,10 @@
 # A short leader, low spreading limbs and planar sprays.
 /traits/form/heightScale = 15.0
 /traits/form/shootMaxM = 0.56
-/traits/form/apicalControl = 0.36
+# 0.36 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.36 grew one
+# into a second stem; a leader that holds it back is set by eye.
+/traits/form/apicalControl = 0.5
 /traits/form/apicalRelax = 0.85
 /traits/form/branchReadiness = 2.12
 /traits/form/paStepBranch = 0.15
@@ -20,7 +23,6 @@
 /traits/form/sympodialAbort = 0.36
 /traits/form/phyllotaxisRad = 1.5707963267948966
 /traits/form/lateralPlanarity = 0.81
-/traits/form/limbLift = 0.23
 /traits/form/neighbourCloseness = 0.25
 /traits/form/basitony = 0.42
 /traits/form/basalDecumbency = 0.15

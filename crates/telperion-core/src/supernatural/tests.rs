@@ -222,7 +222,7 @@ fn the_two_trees_keep_their_own_habits_without_the_group() {
         if preset != Preset::EuropeanBeech {
             tree.supernatural.enabled = true;
             assert_ne!(mesh(&tree), natural);
-            plain.traits.form.limb_lift = 0.;
+            plain.traits.wood.reaction_strain = 0.;
             assert_ne!(mesh(&plain), natural);
         }
     }

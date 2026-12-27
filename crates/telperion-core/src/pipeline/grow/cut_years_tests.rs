@@ -193,8 +193,9 @@ fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
 
 /// Every primary twig drawn, by its limb's key and its number: the share of
 /// the limb's drawn length it leaves at, its way out in the limb's own frame
-/// (the limb itself sinks with the years) and its length.
-type Seats = HashMap<(u64, u64), (f64, Vec3, f64)>;
+/// (the limb itself sinks with the years), its length, and which way is up in
+/// that frame, longer the higher the twig leaves.
+type Seats = HashMap<(u64, u64), (f64, Vec3, f64, Vec3)>;
 
 fn seats(g: &Grown) -> Seats {
     let (s, arena) = (&g.session, g.session.arena());
@@ -223,15 +224,18 @@ fn seats(g: &Grown) -> Seats {
             let along = (at - foot).dot(way) / way.dot(way);
             let out_way = (tree.nodes[n].position - at).normalized();
             let (ahead, side) = (yup(pose.headings[i]), yup(pose.sides[i]));
-            let [x, y, z] = [ahead, side, ahead.cross(side)].map(|axis| out_way.dot(axis));
-            let out_way = Vec3::new(x, y, z);
+            let framed = |v: Vec3| {
+                let [x, y, z] = [ahead, side, ahead.cross(side)].map(|axis| v.dot(axis));
+                Vec3::new(x, y, z)
+            };
+            let (out_way, up) = (framed(out_way), framed(Vec3::Y) * at.y);
             let branch = tree.nodes[n].branch;
             let mut length = 0.;
             for node in tree.nodes[n..].iter().take_while(|m| m.branch == branch) {
                 length += (node.position - at).length();
                 at = node.position;
             }
-            out.insert((limb.key, tw), (along, out_way, length));
+            out.insert((limb.key, tw), (along, out_way, length, up));
         }
     }
     out
@@ -242,24 +246,28 @@ fn quantiles(mut v: Vec<f64>) -> [f64; 3] {
     [0.5, 0.9, 1.].map(|q| v[(q * (v.len() - 1) as f64) as usize])
 }
 
+fn degrees_between(a: Vec3, b: Vec3) -> f64 {
+    let cos = a.normalized().dot(b.normalized());
+    cos.clamp(-1., 1.).acos().to_degrees()
+}
+
 /// How far the twigs of `ids` slid along their limbs and turned since `was`.
 fn drift(was: &Seats, now: &Seats, ids: &HashMap<(u64, u64), f64>) -> (usize, [f64; 3], [f64; 3]) {
     let both = ids
         .keys()
         .filter_map(|id| Some((was.get(id)?, now.get(id)?)));
     let (slid, turned): (Vec<f64>, Vec<f64>) = both
-        .map(|(a, b)| {
-            (
-                (a.0 - b.0).abs(),
-                a.1.dot(b.1).clamp(-1., 1.).acos().to_degrees(),
-            )
-        })
+        .map(|(a, b)| ((a.0 - b.0).abs(), degrees_between(a.1, b.1)))
         .unzip();
     (slid.len(), quantiles(slid), quantiles(turned))
 }
 
-/// The most degrees one twig of `tree` turns on its limb in one of the next
-/// three years, whole or cut at 0.6 of its height.
+/// Under this height, in metres, the soil steers a twig, not its limb.
+const OVER_SOIL: f64 = 1.0;
+
+/// The most degrees one twig of `tree` turns on its limb, past what the limb
+/// itself turned, in one of the next three years, whole or cut at 0.6 of its
+/// height. A limb below a cut rights itself fast, and its twigs turn with it.
 fn sharpest_turn(tree: Specimen, cut: bool) -> f64 {
     let mut grown = grown(tree);
     if cut {
@@ -269,24 +277,33 @@ fn sharpest_turn(tree: Specimen, cut: bool) -> f64 {
     let years = (1..=3).map(|year| {
         grown.session.grow_to(tree.1 as u32 + year);
         let now = seats(&grown);
-        let twigs = now.keys().map(|&id| (id, 0.)).collect();
-        let (_, _, turned) = drift(&was, &now, &twigs);
+        let past_its_limb = now.iter().filter_map(|(id, b)| {
+            let a = was.get(id)?;
+            let free = a.3.length().min(b.3.length()) > OVER_SOIL;
+            free.then(|| degrees_between(a.1, b.1) - degrees_between(a.3, b.3))
+        });
+        let sharpest = worst_of(past_its_limb);
         was = now;
-        turned[2]
+        sharpest
     });
     worst_of(years)
 }
 
 /// A twig turns with the years and never leaps to another side of its limb.
 /// Before a limb kept where its flank stood at birth, some 36 twigs of a
-/// spruce leapt by 80 to 150 degrees each year, on every seed.
+/// spruce leapt by 80 to 150 degrees each year, on every seed. The limbs below
+/// a cut swing up by as much as 50 degrees in a year; one that passes near
+/// plumb on its way finds its level flank there, and its twigs turn to it: far,
+/// and not to the other side.
 #[test]
 fn no_twig_leaps_round_its_limb() {
-    let spruce = |seed| {
-        let tree = (Preset::NorwaySpruce, 30., seed);
-        worst_of([false, true].map(|cut| sharpest_turn(tree, cut)))
-    };
-    over_seeds("a spruce's sharpest twig", 8, 45., spruce).holds(7, 69.);
+    for (name, cut, bar, worst) in [
+        ("a spruce's sharpest twig", false, 45., 69.),
+        ("a topped spruce's sharpest twig", true, 90., 135.),
+    ] {
+        let spruce = |seed| sharpest_turn((Preset::NorwaySpruce, 30., seed), cut);
+        over_seeds(name, 8, bar, spruce).holds(7, worst);
+    }
 }
 
 #[test]
@@ -368,6 +385,10 @@ fn lost_leaf(tree: Specimen) -> f64 {
         for (year, least) in [0.93, 0.99].into_iter().enumerate() {
             let part = cut[year] / whole[year];
             println!("{tree:?} {share} +{}: {part:.3}", 10 * year);
+            // The cut can take a tree's life: it then grows and draws no leaf.
+            if cut[year].is_nan() {
+                continue;
+            }
             worst = worst_of([worst, (1. - part) / (1. - least), (part - 1.) / 0.01]);
         }
     }

@@ -28,7 +28,6 @@ fn synthetic_ash_olive(seed: u32, age: f64, opposite: f64) -> Family {
     f.traits.form.apical_control = 0.36;
     f.traits.form.apical_relax = 0.85;
     f.traits.form.apical_relax_height_m = 4.5;
-    f.traits.form.limb_lift = 0.18;
     f.traits.form.branch_readiness = 2.05;
     f.traits.form.insertion_rad = 0.62;
     f.traits.form.lateral_planarity = 0.0;
@@ -54,7 +53,6 @@ fn synthetic_maple_dogwood(seed: u32, age: f64, opposite: f64) -> Family {
     f.traits.form.shoot_max_m = 0.82;
     f.traits.form.apical_control = 0.38;
     f.traits.form.apical_relax = 0.85;
-    f.traits.form.limb_lift = 0.175;
     f.traits.form.branch_readiness = 2.15;
     f.traits.form.insertion_rad = 0.62;
     f.traits.form.lateral_planarity = 0.0;
@@ -81,7 +79,6 @@ fn isolated_woody_decussate_shoot(seed: u32, opposite: f64) -> Family {
     f.traits.form.shoot_max_m = 0.65;
     f.traits.form.apical_control = 0.72;
     f.traits.form.apical_relax = 0.0;
-    f.traits.form.limb_lift = 0.18;
     f.traits.form.branch_readiness = 2.4;
     f.traits.form.insertion_rad = 0.62;
     f.traits.form.lateral_planarity = 0.0;

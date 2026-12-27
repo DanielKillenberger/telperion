@@ -29,7 +29,6 @@ pub fn rising_spruce() -> Family {
     form.lateral_pitch_hi = -0.75;
     form.bough_upturn = 1.45;
     form.upturn_half_m = 1.18;
-    form.limb_lift = 0.105;
     form.tropism_hi = 0.1;
     form.twig_droop_lo = 0.18;
     family

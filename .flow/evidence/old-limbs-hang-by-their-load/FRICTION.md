@@ -1,0 +1,2 @@
+- 27 Dec 2026: the core's own tests took 356 to 506 s with other work on the machine (load 25 to 35), 73 s without. Three waits, some 15 minutes. A quieter machine would have removed it.
+- 27 Dec 2026: the local `master` was 258 commits behind, so the first Wasm comparison was 24 % off and had to be built again: 2 minutes. Compare against the branch's own start.

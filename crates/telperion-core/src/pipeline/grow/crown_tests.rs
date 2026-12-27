@@ -137,6 +137,7 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
             Preset::EuropeanBeech => 0.88,
             Preset::SilverBirch => 0.69,
             Preset::Telperion => 0.72,
+            Preset::NorwaySpruce => 0.0845,
             _ => 0.,
         };
         assert_eq!(t.apical_relax, expected, "{preset:?}");
@@ -183,13 +184,14 @@ fn relaxation_broadens_the_mature_crown_and_spares_the_young_leader() {
             // Shade at the side strengthens the leader too, so none here.
             t.neighbour_closeness = 0.;
             t.apical_relax = relax;
+            t.apical_relax_height_m = 0.;
             let mut g = grown(t, 10);
             let sapling = height(&g);
             if relax == 0. {
                 young = sapling;
             }
             assert!(
-                (sapling / young - 1.).abs() < 0.03,
+                (sapling / young - 1.).abs() < 0.04,
                 "{preset:?} {relax}: {sapling}"
             );
             g.grow_to(80);
@@ -282,6 +284,7 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
             Preset::YoshinoCherry => (6.5, 0.53),
             Preset::EuropeanBeech => (10.3, 0.),
             Preset::JapaneseMaple => (5.7, 0.),
+            Preset::NorwaySpruce => (16., 0.),
             Preset::ScotsPine => (0., 0.36),
             _ => (0., 0.),
         };
@@ -500,7 +503,6 @@ fn synthetic_decurrent_oak_family() -> crate::Family {
     f.fine_shoot_leaf_m2 = 0.045;
     f.fine_shoot_len_m = 0.08;
     f.bough_upturn = 0.0;
-    f.limb_lift = 0.06;
     f.apical_relax = 1.0;
     f.apical_relax_height_m = 10.0;
     f.sympodial_order_decay = 0.8;

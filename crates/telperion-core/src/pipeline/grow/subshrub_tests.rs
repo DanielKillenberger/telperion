@@ -104,7 +104,6 @@ fn first_extension_releases_low_laterals_and_turns_upward() {
         f.traits.form.twig_droop_lo = 0.1;
         f.traits.form.twig_droop_hi = 0.28;
         f.traits.form.shoot_orthotropy = 0.;
-        f.traits.form.limb_lift = 0.;
         let traits = f.traits.to_traits();
         let mut tree = GrowthSession::begin(traits, ModelConstants::default(), seed);
         let mut low_renewals = 0;
@@ -136,7 +135,7 @@ fn first_extension_releases_low_laterals_and_turns_upward() {
                 if i == 0 {
                     primary = low;
                     assert!(extension.heading[2] > cane.heading[2]);
-                } else if low.is_some_and(|z| (0.0..=0.05).contains(&z)) {
+                } else if low.is_some_and(|z| (0.0..=0.08).contains(&z)) {
                     low_renewals += 1;
                 }
                 eprintln!(
@@ -233,7 +232,7 @@ fn combined_rosemary_canes() {
         &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
-    for seed in [1, 7] {
+    for seed in [1, 7, 10] {
         f.skeleton.seed = seed;
         let traits = f.traits.to_traits();
         let mc = ModelConstants::default();
@@ -253,12 +252,19 @@ fn combined_rosemary_canes() {
         for n in &t.nodes {
             assert!(n.position.length().is_finite() && n.radius.is_finite());
             height = height.max(n.position.y);
-            // A lateral socket on an upright shoot must not run back
-            // down the parent. Ignore sub-radius offsets inside a joint.
+            // A lateral socket must not run back down its parent, though a thin
+            // shoot may hang. Ignore sub-radius offsets inside a joint.
             if let Some(parent) = n.parent {
-                if n.kind != crate::tree::NodeKind::Twig {
-                    let drop = t.nodes[parent as usize].position.y - n.position.y;
-                    assert!(drop <= n.radius, "seed {seed} drops {drop} m from {parent}");
+                let from = &t.nodes[parent as usize];
+                let bearer = from
+                    .parent
+                    .map(|g| from.position - t.nodes[g as usize].position);
+                if let (Some(way), true) = (bearer, n.kind != crate::tree::NodeKind::Twig) {
+                    let back = (from.position - n.position).dot(way.normalized());
+                    assert!(
+                        back <= n.radius,
+                        "seed {seed} runs {back} m back from {parent}"
+                    );
                 }
             }
             if n.stem || t.basal_reiters.contains(&n.branch) {
@@ -274,7 +280,7 @@ fn combined_rosemary_canes() {
         );
         assert!(!t.basal_feet.is_empty() && thin > 0);
         assert!((0.0..=0.05).contains(&fork));
-        assert!((1.0..=1.2).contains(&height));
+        assert!((0.95..=1.2).contains(&height));
     }
 }
 

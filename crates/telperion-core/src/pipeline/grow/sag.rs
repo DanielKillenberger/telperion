@@ -2,7 +2,6 @@
 //! and pre-vs-post-sag moment/stress delta measurement.
 
 use super::arena::Arena;
-use super::light::LightField;
 use super::mechanics::stress_of_section;
 use super::rng::{
     add, cross, dot, mat_mul, mat_vec, norm, rot_axis_angle, scale, sub, unit_or, Mat3, MAT3_ID, V3,
@@ -40,37 +39,6 @@ fn fast_sin_cos(a: f64) -> (f64, f64) {
     }
 }
 
-/// Deterministic `exp(-k)` accurate to `< 2e-15` for `0 <= k <= 0.15`, else `(-k).exp_fixed()`.
-#[inline]
-fn fast_exp_neg(k: f64) -> f64 {
-    if (0.0..=0.15).contains(&k) {
-        1.0 - k
-            * (1.0
-                - k * (0.5
-                    - k * (1.0 / 6.0
-                        - k * (1.0 / 24.0
-                            - k * (1.0 / 120.0
-                                - k * (1.0 / 720.0
-                                    - k * (1.0 / 5040.0
-                                        - k * (1.0 / 40_320.0 - k * (1.0 / 362_880.0)))))))))
-    } else {
-        (-k).exp_fixed()
-    }
-}
-
-/// Deterministic `atan(t)` accurate to `< 1e-14` for `0 <= t <= 0.10`, else `t.atan2_fixed(1.0)`.
-#[inline]
-fn fast_atan_pos(t: f64) -> f64 {
-    if (0.0..=0.10).contains(&t) {
-        let t2 = t * t;
-        t * (1.0
-            + t2 * (-1.0 / 3.0
-                + t2 * (0.2 + t2 * (-1.0 / 7.0 + t2 * (1.0 / 9.0 - t2 * (1.0 / 11.0))))))
-    } else {
-        t.atan2_fixed(1.0)
-    }
-}
-
 /// Rodrigues 3x3 rotation matrix using `fast_sin_cos` for small creep angles.
 #[inline]
 fn rot_axis_angle_fast(axis: V3, angle: f64) -> Mat3 {
@@ -82,22 +50,6 @@ fn rot_axis_angle_fast(axis: V3, angle: f64) -> Mat3 {
         [t * x * y + z * s, t * y * y + c, t * y * z - x * s],
         [t * x * z - y * s, t * y * z + x * s, t * z * z + c],
     ]
-}
-
-/// Analytic hanging-settle map matching `crates/telperion-space/src/sag/turn.rs`.
-/// `fall0` is angle in [0, pi] from straight down (-Z); returns settled `fall` in [0, fall0].
-#[inline]
-pub fn settle_fall(fall0: f64, k: f64) -> f64 {
-    if k <= 0.0 || fall0 <= 0.0 || fall0 >= std::f64::consts::PI - 1e-12 {
-        return fall0;
-    }
-    let half = 0.5 * fall0;
-    let s = half.sin_fixed() * (-k).exp_fixed();
-    let c = half.cos_fixed().max(0.0);
-    if s == 0.0 && c <= 0.0 {
-        return 0.0;
-    }
-    2.0 * s.atan2_fixed(c)
 }
 
 #[derive(Debug, Clone, Default)]
@@ -129,19 +81,19 @@ fn refill<T: Clone>(v: &mut Vec<T>, n: usize, fill: T, needed: u64) -> crate::Re
     Ok(())
 }
 
-/// Pass 5: integrated cantilever Euler-Bernoulli sag with `sag/turn.rs` analytic settle.
+/// The tree as it stands in full leaf.
 pub fn sag_tree(arena: &Arena, traits: &Traits) -> SaggedPose {
     try_sag_tree_at_load(arena, traits, 1.0).expect("native sag allocation")
 }
 
-/// Fallible Pass 5 sag at full summer leaf load (`leaf_load = 1.0`).
+/// Fallible `sag_tree`.
 pub fn try_sag_tree(arena: &Arena, traits: &Traits) -> crate::Result<SaggedPose> {
     try_sag_tree_at_load(arena, traits, 1.0)
 }
 
-/// Fallible Pass 5 elastic sag at seasonal foliage load (`leaf_load` in `[0, 1]`):
-/// bare deciduous winter (`0.0`) relieves leaf mass so limbs visibly spring upward;
-/// full summer (`1.0`) is bit-identical to `try_sag_tree`.
+/// The tree with `leaf_load` of its leaves, in `[0, 1]`. Its wood has grown
+/// under a full crown, so a full one leaves it as it stands and a bare one
+/// lets it spring up by what the leaves weighed.
 pub fn try_sag_tree_at_load(
     arena: &Arena,
     traits: &Traits,
@@ -152,58 +104,113 @@ pub fn try_sag_tree_at_load(
     Ok(scratch.pose)
 }
 
-struct Creep<'a> {
-    light: &'a LightField,
-    fraction: f64,
-    strain: &'a mut [[f32; 3]],
-}
+/// What each segment last bore: the level part of its bending moment, in
+/// newton metres, the radius of the wood that bore it, and the pitch the
+/// segment was laid at, in radians.
+pub type Borne = [f32; 4];
 
-/// Bake annual living wood biomechanics into `arena.segs` at each cycle end:
-/// - green-wood viscoelastic creep (stronger on slender juvenile wood, stiffening as wood thickens),
-/// - 3D asymmetric torsional roll around the branch axis under off-axis side-branch mass,
-/// - shade-driven epinastic branch opening on lateral limbs,
-/// - reaction-wood straightening on leaning main-stem leaders.
-/// Every rotation is rigid and leaves segment `length` and `section` untouched (exact carbon conservation).
-pub fn apply_annual_creep(
+/// How far wood must stand off its own pitch, in radians, before its new ring
+/// pulls with all its strength. Leaning sugi stems pulled harder up to 30
+/// degrees and no harder past it (Yamashita et al. 2007, Annals of Botany
+/// 99:487, abstract).
+const FULL_LEAN: f64 = std::f64::consts::FRAC_PI_6;
+
+/// Bends the living wood by one year. The load the year added bends the wood
+/// that is there to bear it, and the bend stays, since the next ring is laid
+/// round a limb already bent. The ring laid this year pulls as it matures, by
+/// `reactionStrain`, and turns the limb back towards the pitch it was laid at.
+/// A limb whose rings still widen holds itself up; one that starves sinks
+/// under what it carries. Both follow the curvature of a branch that widens
+/// under load, `d(curvature)/dR = 4 (dM/dR) / (pi E R^4) - 2 strain / R^2`
+/// (Van Rooij et al. 2023, Peer Community Journal 3:e78, eqs 10 and 17: the
+/// ring's strain swings by half the difference between its two sides).
+/// Lengths and sections stay as they are, so no carbon moves.
+pub fn bend_year(
     arena: &mut Arena,
-    light: &LightField,
     traits: &Traits,
-    creep: f64,
-    strain: &mut Vec<[f32; 3]>,
+    borne: &mut Vec<Borne>,
     scratch: &mut SagScratch,
 ) -> crate::Result<()> {
-    if creep <= 0.0 || arena.segs.is_empty() {
+    if arena.segs.is_empty() {
         return Ok(());
     }
     let n = arena.segs.len();
-    strain
-        .try_reserve_exact(n - strain.len())
+    borne
+        .try_reserve_exact(n - borne.len())
         .map_err(|_| crate::Error::Memory {
             store: "wood strain",
-            needed: (n * std::mem::size_of::<[f32; 3]>()) as u64,
+            needed: (n * std::mem::size_of::<Borne>()) as u64,
         })?;
-    strain.resize(n, [0.; 3]);
-    let annual = Creep {
-        light,
-        fraction: creep,
-        strain,
-    };
-    sag_into(scratch, arena, traits, 1.0, Some(annual))?;
+    borne.resize(n, [0.; 4]);
+    sag_into(scratch, arena, traits, 1.0, Some(borne))?;
     let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
             continue;
         }
-        let b = pose.bases[i];
-        let t = pose.tips[i];
-        let h = pose.headings[i];
-        let sd = pose.sides[i];
-        s.base = [b[0] as f32, b[1] as f32, b[2] as f32];
-        s.tip = [t[0] as f32, t[1] as f32, t[2] as f32];
-        s.heading = [h[0] as f32, h[1] as f32, h[2] as f32];
-        s.side = [sd[0] as f32, sd[1] as f32, sd[2] as f32];
+        s.base = pose.bases[i].map(|x| x as f32);
+        s.tip = pose.tips[i].map(|x| x as f32);
+        s.face(pose.headings[i], pose.sides[i]);
     }
     Ok(())
+}
+
+/// How far a lever at `from` radians off the plumb line swings towards it
+/// under a load that would turn it by `turn` if it stood level, or away from
+/// it as a load is lifted. It never passes the plumb line, however slender
+/// the wood: without this a year's weight would wind a thin shoot round.
+fn swing(from: f64, turn: f64) -> f64 {
+    let (s, c) = (0.5 * from).sin_cos_fixed();
+    let left = (-turn.abs()).exp_fixed();
+    let (s, c) = if turn > 0.0 {
+        (s * left, c)
+    } else {
+        (s, c * left)
+    };
+    from - 2.0 * s.atan2_fixed(c)
+}
+
+/// The turn the moment `added` gives a segment of heading `h`, as a rotation
+/// vector: a bend across it and a twist along it. `lever` is the arm the load
+/// hangs on, and `bend` turns newton metres into radians at once. A load that
+/// comes to stay bends the wood `creep` times as much again; one that goes
+/// gives back only what bent at once.
+fn yielded(added: V3, h: V3, lever: V3, bend: f64, creep: f64) -> V3 {
+    // Wood is some fourteen times softer in shear than along the grain, and
+    // a round section twice as stiff against twist as against bending.
+    const TWIST: f64 = 7.0;
+    const DOWN: V3 = [0.0, 0.0, -1.0];
+    // Towards the plumb line from `v`, and how far it is.
+    let plumb = |v: V3| {
+        let run = fast_hypot(v[0], v[1]);
+        (
+            scale(cross(v, DOWN), 1.0 / run.max(1e-12)),
+            run,
+            run.atan2_fixed(-v[2]),
+        )
+    };
+    let slow = |turn: f64| turn * if turn > 0.0 { 1.0 + creep } else { 1.0 };
+    let mut out = [0.0; 3];
+    let along = dot(added, h);
+    let across = sub(added, scale(h, along));
+    let (axis, run, fall) = plumb(h);
+    if run > 1e-6 {
+        let sink = dot(across, axis);
+        out = add(
+            scale(axis, swing(fall, slow(sink * bend / run))),
+            scale(sub(across, scale(axis, sink)), bend),
+        );
+    }
+    let arm = sub(lever, scale(h, dot(lever, h)));
+    let (axis, run, off) = plumb(arm);
+    if run > 1e-9 {
+        let side = dot(axis, h).signum();
+        out = add(
+            out,
+            scale(h, side * swing(off, slow(side * along * TWIST * bend))),
+        );
+    }
+    out
 }
 
 /// The sag pass written into `scratch.pose`, every buffer refilled before it is read.
@@ -212,7 +219,7 @@ fn sag_into(
     arena: &Arena,
     traits: &Traits,
     leaf_load: f64,
-    mut annual: Option<Creep<'_>>,
+    mut year: Option<&mut Vec<Borne>>,
 ) -> crate::Result<()> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -237,10 +244,13 @@ fn sag_into(
         if !s.alive() {
             continue;
         }
-        let w_org = arena.seg_leaf_area(i) * traits.leaf_wet_kg_m2 * leaf_load
-            + arena.seg_fine_vol(i) * traits.rho_green;
-        let w_own = traits.rho_green * s.section * s.length;
-        w_local[i] = w_org + w_own;
+        let leaf = arena.seg_leaf_area(i) * traits.leaf_wet_kg_m2;
+        w_local[i] = if year.is_some() {
+            let wood = arena.seg_fine_vol(i) + s.section * s.length;
+            leaf + wood * traits.rho_green
+        } else {
+            leaf * (1.0 - leaf_load)
+        };
 
         let b = s.base_v3();
         let t = s.tip_v3();
@@ -276,7 +286,6 @@ fn sag_into(
     refill(sides, n, [1.0, 0.0, 0.0], needed)?;
     refill(rots, n, MAT3_ID, needed)?;
 
-    let e_pa = traits.moe_pa();
     for i in 0..n {
         let s = &segs[i];
         if !s.alive() {
@@ -291,9 +300,15 @@ fn sag_into(
             (MAT3_ID, b)
         } else {
             let p = s.parent as usize;
-            let local_off = sub(b, segs[p].base_v3());
             let mut rot = rots[p];
-            let mut pos = add(bases[p], mat_vec(&rot, local_off));
+            // It keeps its place along its bearer, whose far end moved by half
+            // its turn, and turns with it by the whole.
+            let off = sub(b, segs[p].base_v3());
+            let line = sub(segs[p].tip_v3(), segs[p].base_v3());
+            let along = dot(off, line) / dot(line, line).max(1e-18);
+            let beside = mat_vec(&rot, sub(off, scale(line, along)));
+            let moved = scale(sub(tips[p], bases[p]), along);
+            let mut pos = add(bases[p], add(moved, beside));
             if s.flags & super::arena::FLAG_STOOL != 0 {
                 let w = super::trait_curves::smoothstep(0., 0.5, traits.basal_stool_spread);
                 pos = add(scale(pos, 1. - w), scale(b, w));
@@ -313,239 +328,78 @@ fn sag_into(
 
         let d_unbent = sub(t, b);
         let d_turned = mat_vec(&r_parent, d_unbent);
-        let h_turned = unit_or(d_turned, mat_vec(&r_parent, h_v));
         let q_tip_turned = mat_vec(&r_parent, q_dist_tip[i]);
 
-        // Integrated effective cantilever 3D lever: matches FL^2/(2EI), wL^3/(6EI), M0*L/(EI).
-        let q_eff = add(
-            q_tip_turned,
-            add(
-                scale(d_turned, 0.5 * w_dist[i]),
-                scale(d_turned, (1.0 / 6.0) * w_local[i]),
-            ),
-        );
-        let q_unbent_eff = add(
-            q_dist_tip[i],
-            add(
-                scale(d_unbent, 0.5 * w_dist[i]),
-                scale(d_unbent, (1.0 / 6.0) * w_local[i]),
-            ),
-        );
-
-        let r_eff = norm(q_eff);
-        let cap_horiz = fast_hypot(q_unbent_eff[0], q_unbent_eff[1]);
-        let min_sec = std::f64::consts::PI * traits.primary_radius_m * traits.primary_radius_m;
-        // Storage parenchyma adds weight above and no stiffness here.
-        let sec_stiff = (s.section - arena.seg_storage(i)).max(min_sec);
-        let inertia = (sec_stiff * sec_stiff) / (4.0 * std::f64::consts::PI);
-        // Smooth juvenile green-wood compliance: slender shoots flex/creep much
-        // more than thick lignified limbs and trunks (`0.5` at r = 1.8 cm).
-        let r_m = (sec_stiff / std::f64::consts::PI).sqrt();
-        let r_norm = r_m / 0.018;
-        let greenness = 1.0 / (1.0 + r_norm * r_norm);
-
         let reit = arena.seg_reiter(i);
-        let mut d_rot = MAT3_ID;
-        let mut has_rot = false;
-        let mut target = [0.; 3];
-        if r_eff > 1e-12 && inertia > 1e-18 && s.length > 0.0 {
-            let horiz = fast_hypot(q_eff[0], q_eff[1]);
-            let eff_reach = if horiz > 1e-12 {
-                r_eff * (cap_horiz / horiz).min(1.0)
-            } else {
-                0.0
-            };
-            let k = (GRAVITY * eff_reach * s.length) / (e_pa * inertia);
-            let k_bend = (GRAVITY * horiz.min(cap_horiz) * s.length) / (e_pa * inertia);
-            // Exact half-angle identity for `fall0 - settle_fall(fall0, k)`:
-            // tan((fall0 - fall1)/2) = (1 - e^{-k}) * horiz / ((r_eff - q_z) + e^{-k} * (r_eff + q_z)).
-            let delta_el = if k > 1e-12 && k_bend > 1e-12 && horiz > 1e-12 {
-                let ek = fast_exp_neg(k);
-                let num = (1.0 - ek) * horiz;
-                let den = (r_eff - q_eff[2]) + ek * (r_eff + q_eff[2]);
-                if den > 1e-30 {
-                    (2.0 * fast_atan_pos(num / den)).min(k_bend).max(0.0)
+        // The bend a load gives a beam fixed at its base, as the turn of its
+        // whole length: half the load past its end and a sixth of its own.
+        let lever = add(
+            q_tip_turned,
+            scale(d_turned, 0.5 * w_dist[i] + w_local[i] / 6.0),
+        );
+        // Storage parenchyma bears nothing, yet the fibres run all through it:
+        // they bear as thinned wood of the whole width does.
+        let radius_now = (s.section.max(0.0) / std::f64::consts::PI).sqrt();
+        let fibre = 1.0 - arena.seg_storage(i) / s.section.max(1e-18);
+        // The way the segment's far end points.
+        let grown = mat_vec(&r_parent, h_v);
+        let mut turn = [0.0; 3];
+        let mut pitch_laid = 0.0;
+        if radius_now > 0.0 && fibre > 0.0 && s.length > 0.0 {
+            let pa = fibre * traits.wood_pa(s.order, reit);
+            let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
+            let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
+            if let Some(borne) = &mut year {
+                let [mx, my, was, laid] = borne[i].map(f64::from);
+                let laid = if was > 0.0 {
+                    laid
                 } else {
-                    0.0
-                }
-            } else {
-                0.0
-            };
-            let axis = unit_or(cross(q_eff, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
-            if annual.is_some() {
-                // Finite delayed compliance, including off-axis torsion (G ~ E/14).
-                let compliance = if s.order > 0 {
-                    if reit > 0.0 {
-                        5.0 + reit * (0.5 - 5.0)
-                    } else {
-                        5.0
-                    }
-                } else {
-                    0.5
+                    grown[2].clamp(-1.0, 1.0).asin_fixed()
                 };
-                let bend = delta_el * (1.0 + compliance * greenness);
-                target = scale(axis, bend / (1.0 + bend / 0.30));
-                if s.order > 0 {
-                    let tau = dot(cross(q_eff, [0.0, 0.0, -GRAVITY]), h_turned);
-                    let roll_raw =
-                        (7.0 * tau * s.length / (e_pa * inertia)) * (1.0 + 6.0 * greenness);
-                    let roll = if reit > 0.0 {
-                        roll_raw * (1.0 - reit)
-                    } else {
-                        roll_raw
-                    };
-                    target = add(target, scale(h_turned, roll / (1.0 + roll.abs() / 0.35)));
+                pitch_laid = laid;
+                let grew = was > 0.0 && radius_now > was;
+                let from = if was > 0.0 { was } else { radius_now };
+                let bend = s.length / (stiff(from) * stiff(radius_now)).sqrt();
+                turn = yielded(
+                    sub(moment, [mx, my, 0.0]),
+                    grown,
+                    lever,
+                    bend,
+                    traits.creep_ratio,
+                );
+                if grew {
+                    let ring = 2.0 * traits.reaction_strain * 1e-6 * s.length;
+                    let lift = ring * (1.0 / was - 1.0 / radius_now);
+                    let off = traits.held_pitch(s, laid, base_pos[2], reit)
+                        - grown[2].clamp(-1.0, 1.0).asin_fixed();
+                    let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
+                    turn = add(turn, scale(up, lift * (off / FULL_LEAN).clamp(-1.0, 1.0)));
                 }
-            } else if delta_el > 1e-12 {
-                let flex_mult = if s.order > 0 {
-                    if reit > 0.0 {
-                        3.5 + reit * (1.0 - 3.5)
-                    } else {
-                        3.5
-                    }
-                } else {
-                    1.0
-                };
-                let raw = delta_el * (1.0 + flex_mult * greenness * leaf_load);
-                d_rot = rot_axis_angle_fast(axis, raw / (1.0 + raw / 0.30));
-                has_rot = true;
+            } else if w_local[i] + w_dist[i] > 0.0 {
+                // What was gathered is the leaves that are gone.
+                let gone = scale(moment, -1.0);
+                turn = yielded(gone, grown, lever, s.length / stiff(radius_now), 0.0);
             }
         }
-        if let Some(creep) = &mut annual {
-            // Rotate stored strain along with the parent before comparing
-            // it to this year's moment. Unloading also relaxes a bent limb.
-            let old = mat_vec(&r_parent, creep.strain[i].map(f64::from));
-            let delta = scale(sub(target, old), creep.fraction);
-            creep.strain[i] = add(old, delta).map(|x| x as f32);
-            let angle = norm(delta);
-            if angle > 1e-12 {
-                d_rot = rot_axis_angle_fast(scale(delta, 1.0 / angle), angle);
-                has_rot = true;
-            }
-        }
+        let angle = norm(turn);
+        let has_rot = angle > 1e-12;
+        let d_rot = if has_rot {
+            rot_axis_angle_fast(scale(turn, 1.0 / angle), angle)
+        } else {
+            MAT3_ID
+        };
 
-        // Living woody growth responses during annual creep:
-        // - Main stem (`order == 0`): reaction-wood straightening back toward +Z.
-        // - Lateral limbs (`order > 0`): gentle shade-driven epinastic opening.
-        if let Some(creep) = &annual {
-            if s.order == 0 {
-                let h_xy = fast_hypot(h_turned[0], h_turned[1]);
-                if h_xy > 1e-5 {
-                    let lean = h_xy.atan2_fixed(h_turned[2]);
-                    let response = 1.0
-                        - traits.branch_activity()
-                            * (1.0 - 0.55 * traits.whorl_strength)
-                            * (0.72 - 0.20 * f64::from(s.drive));
-                    // Lignified lower bole wood freezes juvenile sweep faster
-                    // while columnar monocots (`secondary_growth == 0`) still stand upright.
-                    let g_eff = greenness * (0.50 + 0.50 * greenness);
-                    let active = g_eff + (1.0 - g_eff) * (1.0 - traits.secondary_growth);
-                    let arrest_keep = if traits.crown_arrest > 0.0 {
-                        1.0 - traits.crown_release_at(base_pos[2])
-                    } else {
-                        1.0
-                    };
-                    let raw_up = lean * 0.12 * active * response * arrest_keep;
-                    let delta_up = raw_up / (1.0 + raw_up / 0.06);
-                    if delta_up > 1e-12 {
-                        let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
-                        let up_rot = rot_axis_angle_fast(up_ax, delta_up);
-                        d_rot = if has_rot {
-                            mat_mul(&up_rot, &d_rot)
-                        } else {
-                            up_rot
-                        };
-                        has_rot = true;
-                    }
-                }
-            } else {
-                let mid_p = add(base_pos, scale(d_turned, 0.5));
-                let l_here = creep.light.sample(mid_p);
-                let shade = if l_here < 0.75 {
-                    (0.75 - l_here) / 0.75
-                } else {
-                    0.0
-                };
-                let open_env = if h_turned[2] > -0.25 {
-                    (h_turned[2] + 0.25) / 1.25
-                } else {
-                    0.0
-                };
-                // Lateral posture responds to inclination independently of
-                // how buds are arranged around the parent.
-                let reach = fast_hypot(mid_p[0], mid_p[1]);
-                let goal_raw = traits.bough_pitch_at(s.pa, reach).sin_fixed();
-                let goal = if traits.crown_arrest > 0.0 && goal_raw > 0.0 {
-                    goal_raw * (1.0 - traits.crown_ceiling_at(mid_p[2]))
-                } else {
-                    goal_raw
-                };
-                let (lift, recovery) = if h_turned[2] < goal {
-                    let deficit = goal - h_turned[2];
-                    let lift = traits.branch_activity()
-                        * (1.0 - s.pa)
-                        * (0.018 + 0.014 * f64::from(s.drive))
-                        * deficit;
-                    // Reaction wood can maintain pitch even in shade.
-                    (lift, traits.limb_lift * (1.0 - s.pa) * deficit)
-                } else {
-                    (0.0, 0.0)
-                };
-                let delta_open_raw =
-                    (0.014 * shade * open_env - lift * l_here - recovery) * greenness;
-                let delta_open = if reit > 0.0 {
-                    delta_open_raw * (1.0 - reit)
-                } else {
-                    delta_open_raw
-                };
-                if delta_open.abs() > 1e-12 {
-                    let open_ax = unit_or(cross(h_turned, [0.0, 0.0, -1.0]), [1.0, 0.0, 0.0]);
-                    let open_rot = rot_axis_angle_fast(open_ax, delta_open);
-                    d_rot = if has_rot {
-                        mat_mul(&open_rot, &d_rot)
-                    } else {
-                        open_rot
-                    };
-                    has_rot = true;
-                }
-                if reit > 0.0 {
-                    let h_xy = fast_hypot(h_turned[0], h_turned[1]);
-                    if h_xy > 1e-5 {
-                        let lean = h_xy.atan2_fixed(h_turned[2]);
-                        let response = 1.0
-                            - traits.branch_activity()
-                                * (1.0 - 0.55 * traits.whorl_strength)
-                                * (0.72 - 0.20 * f64::from(s.drive));
-                        let g_eff = greenness * (0.50 + 0.50 * greenness);
-                        let active = g_eff + (1.0 - g_eff) * (1.0 - traits.secondary_growth);
-                        // Gentle reaction-wood stabilization on reiterated basal stems,
-                        // faded smoothly near the collar so natural outward clump splay persists.
-                        let collar_fade = super::trait_curves::smoothstep(
-                            0.5 * traits.shoot_max_m,
-                            2.5 * traits.shoot_max_m,
-                            s.path_len,
-                        );
-                        let arrest_keep = if traits.crown_arrest > 0.0 {
-                            1.0 - traits.crown_release_at(base_pos[2])
-                        } else {
-                            1.0
-                        };
-                        let raw_up =
-                            lean * 0.12 * active * response * reit * collar_fade * arrest_keep;
-                        let delta_up = raw_up / (1.0 + raw_up / 0.06);
-                        if delta_up > 1e-12 {
-                            let up_ax = unit_or(cross(h_turned, [0.0, 0.0, 1.0]), [1.0, 0.0, 0.0]);
-                            let up_rot = rot_axis_angle_fast(up_ax, delta_up);
-                            d_rot = if has_rot {
-                                mat_mul(&up_rot, &d_rot)
-                            } else {
-                                up_rot
-                            };
-                            has_rot = true;
-                        }
-                    }
-                }
-            }
+        if let Some(borne) = &mut year {
+            // A limb that sank bears its load on a shorter arm from now on.
+            // Its chord takes half the turn its tip does.
+            let arm = add(lever, mat_vec(&d_rot, lever));
+            let arm = scale(unit_or(arm, [0.0; 3]), norm(lever));
+            borne[i] = [
+                (-GRAVITY * arm[1]) as f32,
+                (GRAVITY * arm[0]) as f32,
+                radius_now as f32,
+                pitch_laid as f32,
+            ];
         }
 
         let mut r_here = if has_rot {
@@ -692,41 +546,5 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
         p50_rel_moment_diff: pct(0.50),
         p90_rel_moment_diff: pct(0.90),
         max_post_sag_stress_mpa: max_stress,
-    }
-}
-
-#[cfg(test)]
-mod fast_trig_tests {
-    use super::*;
-
-    #[test]
-    fn half_angle_delta_el_matches_settle_fall() {
-        for &angle in &[0.001_f64, 0.05, 0.4, 1.2, 1.570_796_3, 2.5, 3.1] {
-            let horiz = angle.sin_fixed();
-            let qz = -angle.cos_fixed();
-            let r_eff = 1.0_f64;
-            for &k in &[1e-6_f64, 1e-3, 0.04, 0.14, 0.5, 2.5] {
-                let want = angle - settle_fall(angle, k);
-                let ek = fast_exp_neg(k);
-                let num = (1.0 - ek) * horiz;
-                let den = (r_eff - qz) + ek * (r_eff + qz);
-                let got = 2.0 * fast_atan_pos(num / den);
-                assert!(
-                    (got - want).abs() < 1e-11,
-                    "angle={angle} k={k}: got={got} want={want}"
-                );
-            }
-        }
-    }
-
-    #[test]
-    fn fast_sin_cos_matches_fixed_within_ulp() {
-        for i in -12..=12 {
-            let a = f64::from(i) * 0.01;
-            let (s, c) = fast_sin_cos(a);
-            let (ws, wc) = a.sin_cos_fixed();
-            assert!((s - ws).abs() < 1e-14, "sin({a}): {s} vs {ws}");
-            assert!((c - wc).abs() < 1e-14, "cos({a}): {c} vs {wc}");
-        }
     }
 }
