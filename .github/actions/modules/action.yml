@@ -1,0 +1,70 @@
+name: The Wasm modules the tests load
+description: >-
+  Brings the three modules and parity.test.ts's native program, which one job
+  builds and the others only load. One cargo run builds the modules, so the core
+  compiles once for all of them, and without the fat link, as the ci profile
+  builds the test binaries; the package job links and measures what ships. They
+  are kept under the hash of their crates, so a change that touches none builds
+  none. The npm scripts then only place them (WASM_BUILT).
+
+inputs:
+  build:
+    description: Whether to build what is not kept, instead of failing.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      run: echo "key=$(node scripts/ci-key.mjs modules)" >> "$GITHUB_OUTPUT"
+
+    - id: kept
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          target/wasm32-unknown-unknown/release/telperion_*.wasm
+          target/release/examples/node_buffer
+        key: ${{ steps.key.outputs.key }}
+        lookup-only: ${{ inputs.build == 'true' }}
+        fail-on-cache-miss: ${{ inputs.build != 'true' }}
+
+    - if: inputs.build == 'true' && steps.kept.outputs.cache-hit != 'true'
+      name: Install the pinned Rust toolchain
+      shell: bash
+      run: rustup toolchain install
+
+    - if: inputs.build == 'true' && steps.kept.outputs.cache-hit != 'true'
+      uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true
+
+    # The two builds share no directory, so neither waits for the other's lock.
+    - if: inputs.build == 'true' && steps.kept.outputs.cache-hit != 'true'
+      name: Build them
+      shell: bash
+      env:
+        CARGO_PROFILE_RELEASE_LTO: 'off'
+        CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      run: |
+        CARGO_TARGET_DIR="$RUNNER_TEMP/native" cargo build --release -p telperion-core --example node_buffer &
+        cargo build --release --target wasm32-unknown-unknown -p telperion-wasm -p telperion-render -p telperion-studio-export
+        wait $!
+        mkdir -p target/release/examples
+        cp "$RUNNER_TEMP/native/release/examples/node_buffer" target/release/examples/
+
+    - if: inputs.build == 'true' && steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          target/wasm32-unknown-unknown/release/telperion_*.wasm
+          target/release/examples/node_buffer
+        key: ${{ steps.key.outputs.key }}
+
+    - if: inputs.build != 'true'
+      uses: ./.github/actions/wasm-bindgen
+
+    - if: inputs.build != 'true'
+      shell: bash
+      run: echo WASM_BUILT=1 >> "$GITHUB_ENV"

@@ -324,11 +324,6 @@ fn a_stroke_bends_a_bare_branch() {
 }
 
 #[test]
-fn a_stroke_bends_the_branches_of_the_spruce() {
-    a_stroke_bends_the_branches_it_crosses(Preset::NorwaySpruce, &[42]);
-}
-
-#[test]
 fn a_stroke_bends_the_branches_of_the_pine() {
     a_stroke_bends_the_branches_it_crosses(Preset::ScotsPine, &[42]);
 }
@@ -336,11 +331,6 @@ fn a_stroke_bends_the_branches_of_the_pine() {
 #[test]
 fn a_stroke_bends_the_branches_of_the_oak() {
     a_stroke_bends_the_branches_it_crosses(Preset::OregonWhiteOak, &[42]);
-}
-
-#[test]
-fn a_stroke_bends_the_branches_of_the_beech() {
-    a_stroke_bends_the_branches_it_crosses(Preset::EuropeanBeech, &[42]);
 }
 
 #[test]

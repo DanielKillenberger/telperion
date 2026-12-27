@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
  *
  * The crown's light is written into Three.js's own shaders and lighting
  * model, whose inner names change between releases. This draws an oak and a
- * cherry with WebGLRenderer and WebGPURenderer, under a sky and under an environment,
+ * cherry with WebGLRenderer and WebGPURenderer, one under a sky and one under an environment,
  * and holds the two renderers together and, where BROWSER_LOWEST serves the
  * lowest version of three beside BROWSER_URL's newest, the two versions.
  * WebGPURenderer draws on WebGL 2 here, with the same node graph in GLSL;

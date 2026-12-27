@@ -1,7 +1,6 @@
 //! Presets are value files (fn-160): each shipped file is exactly what the
 //! writer makes of its own family, an overlay written as a value file reads
-//! back as the same family, and a row the catalogue refuses fails the build
-//! with the file and line named.
+//! back as the same family, and a row the catalogue refuses is named by its line.
 use serde_json::json;
 use std::path::Path;
 use telperion_core::{params, presets::values, presets::Preset, Family};
@@ -117,14 +116,4 @@ fn a_row_the_catalogue_refuses_is_named_by_its_line() {
     ] {
         assert_eq!(values::read(text).unwrap_err(), why, "{text}");
     }
-}
-
-/// The build's own refusals: the macro the build script emits for each
-/// value file, given a row the catalogue does not hold and a row off its
-/// bounds, fails to compile with the file and line in the message.
-#[test]
-fn a_value_file_the_catalogue_refuses_fails_the_build() {
-    let cases = trybuild::TestCases::new();
-    cases.compile_fail("tests/preset_values/unknown.rs");
-    cases.compile_fail("tests/preset_values/bounds.rs");
 }

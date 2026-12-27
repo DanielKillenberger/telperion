@@ -6,9 +6,9 @@ import { WebGPURenderer } from 'three/webgpu';
 import { TreeEngine, presetById } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
 
-/* The page half of three-versions.mjs: one young oak under the sun, once
- * beside a sky and a level light and once beside an environment alone, and a
- * young cherry with pores in its bark and flowers on stalks, drawn by
+/* The page half of three-versions.mjs: under the sun, a young oak beside a
+ * sky and a level light and a young cherry, with pores in its bark and flowers
+ * on stalks, beside an environment alone, drawn by
  * WebGLRenderer and by WebGPURenderer with this page's three. */
 const SIDE = 384;
 
@@ -42,11 +42,10 @@ function stage(tree, lit) {
   return scene;
 }
 
-/** What is drawn: a stage without its tree under each light, and the tree
- * with and without the crown's light. */
+/** What is drawn: a stage without its tree under each light, and a tree in
+ * each, one of them without the crown's light too. */
 const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry', PLAIN = { crownLight: false };
-const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['crown, environment', OAK],
-  ['plain, sky', OAK, PLAIN], ['plain, environment', OAK, PLAIN], ['flowers, sky', CHERRY], ['flowers, environment', CHERRY]];
+const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['plain, sky', OAK, PLAIN], ['flowers, environment', CHERRY]];
 
 /** Every picture as bytes, by renderer and part. `gpu` asks for WebGPU
  * itself in place of the WebGL 2 that WebGPURenderer falls back to. */

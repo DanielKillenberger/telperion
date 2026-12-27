@@ -244,7 +244,7 @@ pub fn solve_mechanical_section(
 }
 
 /// Reusable per-solve scratch buffers avoiding multi-MB heap churn across solver probes.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct SectionScratch {
     a_above: Vec<f64>,
     w_sub: Vec<f64>,

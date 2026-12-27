@@ -85,7 +85,7 @@ const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan 
 // four pixels off, seven before the trees of 27 Dec 2026, and the next seed is
 // one of them.
 const WINTER = [{ presetId: 'oregon-white-oak', age: 12, bare: true }];
-const trees = grown ? GROWN : api === 'winter' ? WINTER : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
+const SMALL = [
   // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
   // dark: 84 % on b991dd371 and 95 % now. A younger tree does not show it. From
   // two sides, since the whole tree takes long to draw; the core's own test and
@@ -93,7 +93,10 @@ const trees = grown ? GROWN : api === 'winter' ? WINTER : JSON.parse(process.env
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 2, suns: [-1] },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
   { presetId: 'silver-birch', age: 8, near: true, api: 'nodes' },
-]));
+];
+// A pull request's two, or the one named: the spruce takes as long as all else does.
+const named = SMALL.filter(tree => tree.presetId === api);
+const trees = grown ? GROWN : api === 'winter' ? WINTER : named.length ? named : api ? JSON.parse(process.env.STEPS_TREES) : SMALL;
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
 const within = (share, [low, high]) => share >= low && share <= high;
 const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;

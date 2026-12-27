@@ -129,9 +129,10 @@ fn faced(curve: &Curve) -> impl Iterator<Item = (&CurveRun, Vec<&[CurvePoint]>)>
 fn deepest(tree: Specimen) -> (f64, f64) {
     let bloom = tree.0.parameters().bloom;
     let stalk = bloom.rachis + bloom.pedicel;
-    let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
+    let standing = grown(tree, 0.);
+    let whole = standing.drawn_growth(tree.1).unwrap();
     let deep = regions(&whole).into_iter().map(|(name, region)| {
-        let mut session = grown(tree, 0.);
+        let mut session = standing.clone();
         session.cut(&region).unwrap();
         let left = session.drawn_growth(tree.1).unwrap();
         let (wood, foot) = overshoot(&left, &region, stalk);
@@ -169,10 +170,11 @@ fn a_cut_leaves_nothing_drawn_inside_it() {
 /// The share of a cut tree's faces with wood of a side twig or limb more than
 /// half the face's radius in front of them, within their outline.
 fn grown_over(tree: Specimen) -> f64 {
-    let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
+    let standing = grown(tree, 0.);
+    let whole = standing.drawn_growth(tree.1).unwrap();
     let (mut faces, mut over) = (0, 0);
     for (_, region) in regions(&whole) {
-        let mut session = grown(tree, 0.);
+        let mut session = standing.clone();
         session.cut(&region).unwrap();
         let curve = session.drawn_growth(tree.1).unwrap().curve;
         for (run, on) in faced(&curve) {
@@ -210,9 +212,9 @@ fn no_twig_stands_on_a_cut_face() {
 #[test]
 fn a_cut_end_shows_a_face_and_no_bud() {
     let tree = TREES[0];
-    let whole = grown(tree, 0.).drawn_growth(tree.1).unwrap();
-    assert!(whole.curve.runs.iter().all(|r| !r.cut));
     let mut session = grown(tree, 0.);
+    let whole = session.drawn_growth(tree.1).unwrap();
+    assert!(whole.curve.runs.iter().all(|r| !r.cut));
     session.cut(&above(0.6 * whole.bounds.max.y)).unwrap();
     let curve = session.drawn_growth(tree.1).unwrap().curve;
     let buds = curve.shoot_links();
