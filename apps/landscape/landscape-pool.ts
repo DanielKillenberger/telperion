@@ -1,4 +1,4 @@
-import type { CrownSummary, PackRequest, WorkerRequest, WorkerResponse } from "./landscape-worker";
+import type { CrownSummary, PackRequest, TreeHistory, WorkerRequest, WorkerResponse } from "./landscape-worker";
 
 export type Placement = [x: number, y: number, z: number, yaw: number];
 /** A tree's own placement, then each neighbour's placement and latest crown. */
@@ -31,19 +31,40 @@ interface PendingJob {
   reject: (err: Error) => void;
 }
 
+/** What a tree grew from, kept to grow it again once no worker holds it. */
+interface Kept {
+  readonly family: string;
+  /** Each year's age and neighbourhood; the crowns are shared by reference. */
+  readonly years: [age: number, neighborhood?: Neighborhood][];
+  /** It stands: its session is gone. */
+  standing: boolean;
+}
+
+/** A place for a worker: it runs while there is work or a session to hold. */
+interface Slot {
+  worker?: Worker;
+  readonly queue: PendingJob[];
+  /** Trees whose session it holds. */
+  readonly holds: Set<number>;
+  idle?: ReturnType<typeof setTimeout>;
+}
+
 /** Most workers a pool starts. Each is a whole Wasm instance holding its
  * trees' sessions, and the render thread shows what all of them pack. */
 const MAX_WORKERS = 12;
+/** Milliseconds an idle worker that holds no tree waits for work before it
+ * ends. Wasm memory never shrinks, so only its end gives the memory back. */
+const IDLE_MS = 1000;
 
 /**
- * Pool of module Web Workers that hold every tree's `GrowthSession`: they
- * step its years, pack the years the page shows and refine its Hero mesh,
- * all off the browser render thread.
+ * Pool of module Web Workers that hold every growing tree's `GrowthSession`:
+ * they step its years, pack the years the page shows and refine its Hero
+ * mesh, all off the browser render thread. A tree that stands (`rest`) is
+ * held by none; asked for again, it is grown again through the same years.
  */
 export class LandscapeWorkerPool {
-  private readonly workers: { worker: Worker; queue: PendingJob[] }[];
-  /** Trees whose session a worker already holds: their family is not resent. */
-  private readonly begun = new Set<number>();
+  private readonly slots: Slot[];
+  private readonly trees = new Map<number, Kept>();
   /** The worker each dealt tree lives on (`assign`). */
   private readonly owner = new Map<number, number>();
   private nextJobId = 1;
@@ -58,34 +79,55 @@ export class LandscapeWorkerPool {
         ? navigator.hardwareConcurrency
         : 4;
     const count = workerCount ?? Math.min(MAX_WORKERS, Math.max(2, cores - 1));
-    this.workers = Array.from({ length: count }, () => {
-      const worker = new Worker(new URL("./landscape-worker.ts", import.meta.url), {
-        type: "module",
-      });
-      const queue: PendingJob[] = [];
-      worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
-        const msg = ev.data;
-        const job = queue[0];
-        if (job?.request.jobId !== msg.jobId) return; // reply from a cleared valley
-        queue.shift();
-        if (queue.length) worker.postMessage(queue[0].request);
-        if (msg.type === "error") job.reject(new Error(msg.message));
-        else job.resolve(msg);
-      };
-      worker.onerror = (ev: ErrorEvent) => {
-        const err = new Error(ev.message || "Tree worker crashed");
-        this.cancel(err);
-      };
-      return { worker, queue };
+    this.slots = Array.from({ length: count }, () => ({ queue: [], holds: new Set<number>() }));
+    for (const slot of this.slots) this.start(slot);
+  }
+
+  private start(slot: Slot): Worker {
+    const { queue } = slot;
+    const worker = new Worker(new URL("./landscape-worker.ts", import.meta.url), {
+      type: "module",
     });
+    worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
+      const msg = ev.data;
+      const job = queue[0];
+      if (job?.request.jobId !== msg.jobId) return; // reply from a cleared valley
+      queue.shift();
+      if (queue.length) this.send(slot);
+      else this.idle(slot);
+      if (msg.type === "error") job.reject(new Error(msg.message));
+      else job.resolve(msg);
+    };
+    worker.onerror = (ev: ErrorEvent) => {
+      const err = new Error(ev.message || "Tree worker crashed");
+      this.cancel(err);
+    };
+    slot.worker = worker;
+    return worker;
+  }
+
+  /** Hands the job at the head of the queue to its worker. */
+  private send(slot: Slot): void {
+    clearTimeout(slot.idle);
+    (slot.worker ?? this.start(slot)).postMessage(slot.queue[0].request);
+  }
+
+  /** Ends a worker that nothing needs, unless work comes first. */
+  private idle(slot: Slot): void {
+    clearTimeout(slot.idle);
+    if (slot.holds.size) return;
+    slot.idle = setTimeout(() => {
+      slot.worker?.terminate();
+      slot.worker = undefined;
+    }, IDLE_MS);
   }
 
   get size(): number {
-    return this.workers.length;
+    return this.slots.length;
   }
 
   private cancel(err: Error): void {
-    for (const { queue } of this.workers) {
+    for (const { queue } of this.slots) {
       for (const job of queue) job.reject(err);
       queue.length = 0;
     }
@@ -104,9 +146,33 @@ export class LandscapeWorkerPool {
     });
   }
 
+  /** Grows tree `specId` whole, without neighbours, and lets it stand. */
   growPacked(specId: number, familyJson: string): Promise<Uint8Array> {
-    return this.request<"mesh">({ type: "grow", specId, familyJson })
-      .then(({ buffer }) => new Uint8Array(buffer));
+    const horizon = 0xffff_ffff; // the worker stops at the family's own age
+    this.trees.set(specId, { family: familyJson, years: [[horizon]], standing: false });
+    const mesh = this.request<"mesh">({ type: "grow", specId, familyJson });
+    this.rest(specId);
+    return mesh.then(({ buffer }) => new Uint8Array(buffer));
+  }
+
+  /** Tree `specId` stands at the age it was asked for: the worker lets its
+   * session go once the work already queued for the tree is done. */
+  rest(specId: number): void {
+    const tree = this.trees.get(specId);
+    if (!tree || tree.standing) return;
+    tree.standing = true;
+    // A reset cancels this; the session goes with it.
+    this.request<"released">({ type: "release", specId }).catch(() => {});
+  }
+
+  /** How to grow a standing tree again; none for one a worker holds. */
+  private again(specId: number): TreeHistory | undefined {
+    const tree = this.trees.get(specId);
+    if (!tree?.standing) return undefined;
+    return {
+      familyJson: tree.family,
+      years: tree.years.map(([targetAge, near]) => ({ targetAge, neighborJson: near && JSON.stringify(near) })),
+    };
   }
 
   /** Grows tree `specId` to `targetAge` under its neighbours' crowns. */
@@ -116,10 +182,14 @@ export class LandscapeWorkerPool {
     targetAge: number,
     neighborhood?: Neighborhood,
   ): Promise<GrownYear> {
-    const known = this.begun.has(specId);
-    this.begun.add(specId);
+    const known = this.trees.get(specId);
+    const tree = known ?? { family: familyJson, years: [], standing: false };
+    this.trees.set(specId, tree);
+    const again = this.again(specId);
+    tree.standing = false;
+    tree.years.push([targetAge, neighborhood]);
     const { crown, age } = await this.request<"grown">({
-      type: "step", specId, targetAge,
+      type: "step", specId, targetAge, again,
       familyJson: known ? "" : familyJson,
       neighborJson: neighborhood && JSON.stringify(neighborhood),
     });
@@ -138,9 +208,9 @@ export class LandscapeWorkerPool {
     return this.heroSource?.(specId) ?? this.refineNow(specId);
   }
 
-  /** The full mesh of the year the worker's session stands at. */
+  /** The full mesh of the last year tree `specId` took. */
   async refineNow(specId: number): Promise<HeroMesh> {
-    const { buffer, age } = await this.request<"mesh">({ type: "refine", specId });
+    const { buffer, age } = await this.request<"mesh">({ type: "refine", specId, again: this.again(specId) });
     if (age === undefined) throw new Error("Missing Hero age");
     return { bytes: new Uint8Array(buffer), age };
   }
@@ -148,8 +218,9 @@ export class LandscapeWorkerPool {
   /** Lets go of all the worker holds of tree `specId`, which left the
    * forest. Work queued for it before still runs. */
   async release(specId: number): Promise<void> {
-    this.begun.delete(specId);
-    await this.request<"released">({ type: "release", specId });
+    const held = this.trees.get(specId)?.standing === false;
+    this.trees.delete(specId);
+    if (held) await this.request<"released">({ type: "release", specId });
   }
 
   growFloor(count: number): Promise<Uint8Array> {
@@ -162,7 +233,10 @@ export class LandscapeWorkerPool {
     const jobId = this.nextJobId++;
     return new Promise<Reply>((resolve, reject) => {
       const id = job.type === "floor" ? 0 : job.specId;
-      const { worker, queue } = this.workers[this.owner.get(id) ?? id % this.size];
+      const slot = job.type === "refine" && job.again ? this.freest() : this.slotOf(id);
+      const { queue, holds } = slot;
+      if (job.type === "release") holds.delete(id);
+      else if (job.type === "step" || job.type === "grow") holds.add(id);
       // Only the head has crossed the worker boundary. Pass waiting years
       // of other trees, keeping same-session dependencies and Hero order.
       let at = queue.length;
@@ -175,19 +249,31 @@ export class LandscapeWorkerPool {
         }
       }
       queue.splice(at, 0, { request: { ...job, jobId }, resolve, reject });
-      if (at === 0) worker.postMessage(queue[0].request);
+      if (at === 0) this.send(slot);
     }) as Promise<ReplyTo<K>>;
+  }
+
+  private slotOf(specId: number): Slot {
+    return this.slots[this.owner.get(specId) ?? specId % this.size];
+  }
+
+  /** The slot with the least work, one whose worker runs before another. */
+  private freest(): Slot {
+    const work = ({ worker, queue }: Slot) => queue.length + (worker ? 0 : 0.5);
+    return this.slots.reduce((best, slot) => (work(slot) < work(best) ? slot : best));
   }
 
   clear(): void {
     if (this.disposed) return;
     this.cancel(new Error("Valley reset"));
-    this.begun.clear();
+    this.trees.clear();
     this.owner.clear();
     this.heroSource = null;
     const req: WorkerRequest = { type: "clear" };
-    for (const { worker } of this.workers) {
-      worker.postMessage(req);
+    for (const slot of this.slots) {
+      slot.holds.clear();
+      slot.worker?.postMessage(req);
+      this.idle(slot);
     }
   }
 
@@ -195,8 +281,9 @@ export class LandscapeWorkerPool {
     if (this.disposed) return;
     this.disposed = true;
     this.cancel(new Error("Worker pool disposed"));
-    for (const { worker } of this.workers) {
-      worker.terminate();
+    for (const { worker, idle } of this.slots) {
+      clearTimeout(idle);
+      worker?.terminate();
     }
   }
 }
