@@ -91,6 +91,7 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
         "limb_high_deg" => at("limb_angle_deg.high"),
         "leaf_cover" => Some(at("foliage_area_m2")? / at("crown_width_m")?.powi(2).max(1e-6)),
         "sky" => at("crown_sky_share"),
+        "shoots" => at("crown_shoot_share"),
         "layers" => at("crown_layers"),
         "branches" => at("branch_count").map(|n| n.max(1.0).ln()),
         "clear_share" => Some(at("clear_trunk_m")? / at("height_m")?),
@@ -103,7 +104,8 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
 /// counts. A crown thinned to reach a size is no crown of its kind, and a trunk
 /// no measure holds is made as thick as serves the others.
 const START: &str = "the start";
-const KEPT: [(&str, f64, f64, f64); 9] = [
+const KEPT: [(&str, f64, f64, f64); 10] = [
+    ("shoots", 0.03, 0.0, 1.0),
     ("twig_hang_deg", 12.0, 0.0, 0.5),
     ("layers", 0.05, 0.0, 0.5),
     ("sky", 0.04, 0.0, 1.0),
@@ -130,7 +132,8 @@ pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
             let width = by + share * at;
             (width > 0.0).then(|| Aim {
                 name: name.to_string(),
-                low: at - width,
+                // Nobody misses a shoot that stands out of the crown.
+                low: if *name == "shoots" { 0.0 } else { at - width },
                 high: at + width,
                 weight: *weight,
                 from: START.into(),
@@ -142,7 +145,7 @@ pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
 
 /// What the maker reads off a photograph: the name it is told by, the aim,
 /// how far one reading may be off, and what it means.
-pub const SEEN: [(&str, f64, &str); 16] = [
+pub const SEEN: [(&str, f64, &str); 17] = [
     ("width_at_10", 0.08, "crown width at a tenth of the height, as a share of the tree's height"),
     ("width_at_30", 0.08, "the same at three tenths"),
     ("width_at_50", 0.08, "the same at half the height"),
@@ -153,6 +156,7 @@ pub const SEEN: [(&str, f64, &str); 16] = [
     ("limb_middle_deg", 12.0, "the same for limbs at mid crown"),
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
     ("sky", 0.04, "share of the leafy crown's outline that is holes where sky or background shows, notches between limbs not counted: 0.02 a solid crown, 0.1 airy, 0.2 thin"),
+    ("shoots", 0.03, "share of the leafy crown's outline that is lone shoots and thin sprays standing out of its masses: 0.04 a closed crown, 0.1 a loose one, 0.2 ragged with whips"),
     ("layers", 0.05, "how the leafy masses lie: 0 in rounded masses, 0.1 in flat layers with gaps between, 0.2 in level shelves as an old cedar's, -0.1 in upright plumes"),
     ("trunk_share", 0.012, "trunk thickness at a man's breast height as a share of the tree's height, where no trunk_m is given: 0.02 slender, 0.04 usual, 0.08 stout"),
     ("stems", 0.6, "stems from the ground, thin canes counted"),

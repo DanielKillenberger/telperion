@@ -1,6 +1,7 @@
 //! How much sky a crown lets through, as a photograph from the side shows it:
 //! the holes in its outline that leaves close on every side. A notch between two
 //! limbs is no hole, and where leaves fill some of a spot the eye sees crown.
+//! And how much of that outline is lone shoots that stand out of its masses.
 use telperion_core::{foliage::Instances, math::Vec3};
 
 /// Cells across the crown's longer side, about what a picture of it resolves.
@@ -13,20 +14,49 @@ const FACING: f64 = 0.5;
 /// this comes within a few hundredths of the holes counted in drawn trees.
 const CROWN: f64 = 0.3;
 
-type Side = fn(&Vec3) -> f64;
+/// Half the breadth, in cells, up to which a part of the outline is no mass but
+/// a shoot: with `CELLS`, a twentieth of the crown's longer side across.
+const SHOOT: usize = 3;
 
-/// The sky through `leaves`, `area` square metres together, seen along both
+type Side = fn(&Vec3) -> f64;
+type Outline = [[bool; CELLS]];
+
+/// What a crown's outline shows from the side, as shares of its area.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Shares {
+    pub sky: f64,
+    pub shoots: f64,
+}
+
+/// The outline of `leaves`, `area` square metres together, seen along both
 /// level axes; none where they have no width and height.
-pub fn share(leaves: &Instances, area: f64) -> Option<f64> {
+pub fn shares(leaves: &Instances, area: f64) -> Option<Shares> {
     let kept = (0..leaves.len()).filter(|i| leaves.reference.scale(leaves.leaves[*i]) > 0.0);
     of(&kept.map(|i| leaves.position(i)).collect::<Vec<_>>(), area)
 }
 
-fn of(at: &[Vec3], area: f64) -> Option<f64> {
+fn of(at: &[Vec3], area: f64) -> Option<Shares> {
     let each = FACING * area / at.len().max(1) as f64;
     let sides: [Side; 2] = [|p| p.x, |p| p.z];
-    let [a, b] = sides.map(|side| Some(holes(&crown(at, side, each)?)));
-    Some((a? + b?) / 2.0)
+    let [a, b] = sides.map(|side| {
+        let crown = crown(at, side, each)?;
+        let whole = closed(&crown);
+        let all = cells(&whole).max(1.0);
+        let masses = near(&near(&whole, false), true);
+        Some((
+            1.0 - cells(&crown) / all,
+            1.0 - cells(&masses).min(all) / all,
+        ))
+    });
+    let (a, b) = (a?, b?);
+    Some(Shares {
+        sky: (a.0 + b.0) / 2.0,
+        shoots: (a.1 + b.1) / 2.0,
+    })
+}
+
+fn cells(outline: &Outline) -> f64 {
+    outline.iter().flatten().filter(|held| **held).count() as f64
 }
 
 /// Which cells read as crown, each leaf covering a square of its size and
@@ -60,25 +90,33 @@ fn crown(at: &[Vec3], side: Side, each: f64) -> Option<Vec<[bool; CELLS]>> {
     Some(layers.into_iter().map(|row| row.map(covered)).collect())
 }
 
-/// The share of the outline that is holes.
-fn holes(crown: &[[bool; CELLS]]) -> f64 {
-    let (mut held, mut open) = (0.0, 0.0);
-    for y in 0..CELLS {
-        for x in 0..CELLS {
-            let before = |v: usize| v.saturating_sub(REACH)..v;
-            let after = |v: usize| v + 1..(v + 1 + REACH).min(CELLS);
-            if crown[y][x] {
-                held += 1.0;
-            } else if before(x).any(|x| crown[y][x])
+/// The crown and the holes in it.
+fn closed(crown: &Outline) -> Vec<[bool; CELLS]> {
+    let of = |y: usize, x: usize| {
+        let before = |v: usize| v.saturating_sub(REACH)..v;
+        let after = |v: usize| v + 1..(v + 1 + REACH).min(CELLS);
+        crown[y][x]
+            || before(x).any(|x| crown[y][x])
                 && after(x).any(|x| crown[y][x])
                 && before(y).any(|y| crown[y][x])
                 && after(y).any(|y| crown[y][x])
-            {
-                open += 1.0;
-            }
-        }
-    }
-    open / f64::max(held + open, 1.0)
+    };
+    (0..CELLS)
+        .map(|y| std::array::from_fn(|x| of(y, x)))
+        .collect()
+}
+
+/// The cells with one that is `held` within `SHOOT` of them, or, for `false`,
+/// those with none that is not. The first after the second leaves the masses.
+fn near(outline: &Outline, held: bool) -> Vec<[bool; CELLS]> {
+    let about = |v: usize| v.saturating_sub(SHOOT)..(v + SHOOT + 1).min(CELLS);
+    let of = |y: usize, x: usize| {
+        let any = about(y).any(|y| outline[y][about(x)].contains(&held));
+        any == held
+    };
+    (0..CELLS)
+        .map(|y| std::array::from_fn(|x| of(y, x)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -87,7 +125,7 @@ mod tests {
 
     /// A wall of leaves a tenth of a metre apart, ten metres each way, without
     /// those `gone` says are missing.
-    fn wall(gone: impl Fn(f64, f64) -> bool) -> f64 {
+    fn wall(gone: impl Fn(f64, f64) -> bool) -> Shares {
         let ticks = || (0..=100).map(|i| f64::from(i) / 10.0);
         let at = ticks().flat_map(|a| ticks().map(move |y| (a, y)));
         let at: Vec<Vec3> = at
@@ -99,10 +137,19 @@ mod tests {
 
     #[test]
     fn a_hole_is_sky_and_a_notch_is_not() {
-        assert_eq!(wall(|_, _| false), 0.0);
-        let hole = wall(|a, y| (a - 5.0).abs() < 0.35 && (y - 5.0).abs() < 0.35);
+        assert_eq!(wall(|_, _| false).sky, 0.0);
+        let hole = wall(|a, y| (a - 5.0).abs() < 0.35 && (y - 5.0).abs() < 0.35).sky;
         assert!((0.002..0.01).contains(&hole), "{hole}");
-        assert_eq!(wall(|a, y| (a - 5.0).abs() < 0.35 && y > 5.0), 0.0);
+        assert_eq!(wall(|a, y| (a - 5.0).abs() < 0.35 && y > 5.0).sky, 0.0);
         assert_eq!(of(&[Vec3::ZERO], 1.0), None);
+    }
+
+    #[test]
+    fn a_lone_shoot_is_told_from_a_mass() {
+        assert_eq!(wall(|_, _| false).shoots, 0.0);
+        // Four metres of a shoot a third of a metre broad, over a mass.
+        let shoot = wall(|a, y| y > 6.0 && (a - 5.0).abs() > 0.16).shoots;
+        assert!((0.01..0.05).contains(&shoot), "{shoot}");
+        assert_eq!(wall(|a, y| y > 6.0 && (a - 5.0).abs() > 1.5).shoots, 0.0);
     }
 }

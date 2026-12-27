@@ -36,7 +36,7 @@ pub fn absent(row: &Row, family: &Family, known: &Known) -> bool {
 
 /// A blade's length; its width goes with it, or a blade of the length asked for
 /// would be made a thread, and a crown of threads holds a billion of them.
-const LENGTH: &str = "/element/length";
+pub const LENGTH: &str = "/element/length";
 pub const WIDTH: &str = "/element/width";
 
 /// Whether a measure may move the row: growth and form, a blade's length, and
@@ -45,6 +45,24 @@ pub const WIDTH: &str = "/element/width";
 pub fn measured(path: &str, family: &Family) -> bool {
     let fronds = family.canopy.rosette_fronds > 0.0;
     path.starts_with("/traits/form/") || path == LENGTH || (fronds && path.starts_with("/canopy/"))
+}
+
+/// Whether a blade's length is what the tree's leaves measure: of a leaf of
+/// several blades it is only a part.
+pub fn whole(family: &Family) -> bool {
+    family.canopy.leaflet_count <= 1.0 && family.canopy.rosette_fronds <= 0.0
+}
+
+/// `family` with its blades scaled by `by`.
+pub fn sized(family: &Family, by: f64) -> Option<Family> {
+    let row = rows::live().find(|e| e.path() == LENGTH)?;
+    let b = row.info().bounds;
+    let change = Change {
+        path: LENGTH.into(),
+        kind: row.get(family).kind(),
+        value: Some((row.get(family).number()? * by).clamp(b.low, b.high)),
+    };
+    rows::lay(family, &whole_blades(vec![change], family)).ok()
 }
 
 /// Whether the row says how twigs carry the leaves. That is the crown's texture:

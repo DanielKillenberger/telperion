@@ -88,12 +88,13 @@ pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
         kept.map(|area| area / detail.foliage_prefix)
     };
     let (leaf, area) = (whole("leaf_area_m2"), whole("foliage_area_m2"));
-    let sky = area.and_then(|area| sky::share(&built.leaves, area));
+    let outline = area.and_then(|area| sky::shares(&built.leaves, area));
     let layers = layers::share(&built.leaves);
     let mut read = flat(&profiled(built));
     read.insert("leaf_area_m2".into(), leaf);
     read.insert("foliage_area_m2".into(), area);
-    read.insert("crown_sky_share".into(), sky);
+    read.insert("crown_sky_share".into(), outline.map(|o| o.sky));
+    read.insert("crown_shoot_share".into(), outline.map(|o| o.shoots));
     read.insert("crown_layers".into(), layers);
     Ok(read)
 }

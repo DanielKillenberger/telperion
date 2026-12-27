@@ -257,7 +257,13 @@ impl Maker<'_> {
         let mut aims = making.aims.clone();
         let kept = kept.unwrap_or_else(|| {
             let heavy = known.iter().any(|(_, s)| s.heavy);
-            let (family, grown, heavy) = sweep::leafy(family.clone(), heavy);
+            let (family, mut grown, heavy) = sweep::leafy(family.clone(), heavy);
+            // A tree between two may throw whips neither has.
+            let of = |s: &Sweep| s.base.get("crown_shoot_share").copied().flatten();
+            let most = known.iter().filter_map(|(_, s)| of(s)).reduce(f64::max);
+            if let Some(Some(is)) = grown.get_mut("crown_shoot_share") {
+                *is = is.min(most.unwrap_or(*is));
+            }
             (making.heavy, making.age) = (heavy, family.age);
             let mut kept = aims::kept(&grown, &aims);
             kept.push(alike::aim());

@@ -9,7 +9,7 @@ use telperion_core::Family;
 
 use super::aims::{read, Aim};
 use super::alike::{likest, APART};
-use super::free::{absent, measured, texture, whole_blades};
+use super::free::{absent, measured, sized, texture, whole, whole_blades, LENGTH};
 use super::room::Room;
 use super::sweep::{grown, mean, nodes, shapes, Known, Row};
 use crate::measure::Flat;
@@ -45,6 +45,8 @@ impl Draw {
         ((z ^ (z >> 31)) >> 11) as f64 / (1u64 << 53) as f64
     }
 }
+
+const LEAF: &str = "leaf_length_m";
 
 /// How dear a step is beside a miss: small, and large steps are dear.
 const DAMPING: [f64; 4] = [0.3, 2.0, 10.0, 40.0];
@@ -106,8 +108,34 @@ pub fn solve(
     time: Duration,
 ) -> Result<Solved, String> {
     let begun = Instant::now();
+    // Until it is grown, the start's own size stands for the tree's.
+    let size = known
+        .iter()
+        .map(|(_, s)| nodes(&s.base))
+        .fold(1.0, f64::max);
+    let grow = |family: &Family| -> Result<(Vec<Flat>, f64), String> {
+        let at = Instant::now();
+        let trees = room.each(size, seeds, |s| grown(&seeded(family, *s), heavy));
+        let trees = trees.into_iter().collect::<Option<_>>();
+        let trees = trees.ok_or("the tree the solver starts from does not grow")?;
+        Ok((trees, at.elapsed().as_secs_f64()))
+    };
+    let (mut first, mut each) = grow(family)?;
+    // A blade is made as long as asked before all else, and no other measure
+    // may trade that away.
+    let blade = aims.iter().find(|a| a.name == LEAF && whole(family));
+    let is = blade.and_then(|_| read(&mean(&first), LEAF));
+    let sized = blade.zip(is).and_then(|(aim, is)| {
+        let off = !(aim.low..=aim.high).contains(&is) && is > 0.0;
+        off.then(|| sized(family, (aim.low + aim.high) / 2.0 / is))?
+    });
+    if let Some(sized) = &sized {
+        (first, each) = grow(sized)?;
+    }
+    let family = sized.as_ref().unwrap_or(family);
     let moving: Vec<&Row> = (rows.iter())
         .filter(|r| shapes(r) && measured(r.entry.path(), family) && !absent(r, family, known))
+        .filter(|r| blade.is_none() || r.entry.path() != LENGTH)
         .collect();
     let ease: Vec<f64> = (moving.iter())
         .map(|r| {
@@ -146,19 +174,8 @@ pub fn solve(
             cost,
         }
     };
-    // Until it is grown, the start's own size stands for the tree's.
-    let size = known
-        .iter()
-        .map(|(_, s)| nodes(&s.base))
-        .fold(1.0, f64::max);
-    let first: Vec<Flat> = room
-        .each(size, seeds, |s| grown(&seeded(family, *s), heavy))
-        .into_iter()
-        .collect::<Option<_>>()
-        .ok_or("the tree the solver starts from does not grow")?;
     let size = nodes(&first[0]);
     // What one tree took says how many a round may grow, for a few rounds.
-    let each = begun.elapsed().as_secs_f64();
     let fits = time.as_secs_f64() * room.fits(size) as f64 / each.max(1e-3) / ROUNDS;
     let tried = ((fits / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
     let mut best = judged(family.clone(), home.clone(), &first);

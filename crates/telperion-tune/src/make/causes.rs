@@ -117,7 +117,7 @@ fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
 
 /// The measures an effect is told in: the word for it, and the least change
 /// that counts; zero for a size, whose change is told as a share.
-const TOLD: [(&str, &str, f64); 15] = [
+const TOLD: [(&str, &str, f64); 16] = [
     ("height_m", "height", 0.0),
     ("crown_width_m", "width", 0.0),
     ("trunk_m", "trunk", 0.0),
@@ -130,6 +130,7 @@ const TOLD: [(&str, &str, f64); 15] = [
     ("leaf_hang_deg", "leaves hang", 4.0),
     ("twig_hang_deg", "twigs hang", 4.0),
     ("sky", "sky through crown", 0.015),
+    ("shoots", "lone shoots", 0.02),
     ("leaf_cover", "leaf cover", 0.0),
     ("leaf_length_m", "leaf length", 0.0),
     ("width_at_90", "width at top", 0.05),
