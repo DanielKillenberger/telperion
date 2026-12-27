@@ -91,8 +91,8 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
     return work;
   }
 
-  /** The next number, taken for a sheet where it stands and is worth a place. */
-  async function round(hand: ReturnType<typeof worker>, signal: AbortSignal) {
+  /** The next number, taken for a sheet where it stands and is worth a place. Says whether it was built. */
+  async function round(hand: ReturnType<typeof worker>, signal: AbortSignal): Promise<boolean> {
     const find: Find = { key: keyOf(next), params: candidate(next) };
     next = next + 1 >>> 0;
     const family = toFamily(find.params), text = wire(family);
@@ -102,11 +102,11 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       throw error;
     });
     signal.throwIfAborted();
-    if (typeof grown === "string") return;
+    if (typeof grown === "string") return false;
     refused = 0;
-    if (!stands(grown).stands) return;
+    if (!stands(grown).stands) return false;
     const leaf = wanting(), at = glance(family, grown);
-    if (!leaf || worth(at, leaf.taken) < BAR - YIELD * passed++) return;
+    if (!leaf || worth(at, leaf.taken) < BAR - YIELD * passed++) return false;
     passed = 0;
     find.glance = at;
     leaf.taken.push(at);
@@ -114,9 +114,10 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       const picture = await draw(find, await hand.build(text, false), signal);
       const tile = { key: find.key, picture, find: { ...find, picture } };
       // Its sheet may have been turned away meanwhile.
-      if (leaf !== shown && leaf !== coming) return forget(tile);
+      if (leaf !== shown && leaf !== coming) { forget(tile); return true; }
       leaf.tiles.push(tile);
       if (leaf === shown) tell();
+      return true;
     } catch (error) {
       leaf.taken = leaf.taken.filter(other => other !== at);
       throw error;
@@ -130,8 +131,10 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       let bell: ReturnType<typeof setTimeout> | undefined;
       const late = new Promise<never>((_, reject) => { bell = setTimeout(() => reject(Error("late")), PATIENCE); });
       try {
-        await Promise.race([round(hand, signal), late]);
+        const built = await Promise.race([round(hand, signal), late]);
         failed = 0;
+        // A module keeps the memory of the largest tree it ever built, so each builds one.
+        if (built) { hand.dispose(); hand = worker(); }
       }
       catch {
         // A worker that failed or takes too long is not asked again.

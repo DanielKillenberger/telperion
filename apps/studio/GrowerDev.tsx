@@ -287,8 +287,6 @@ export function GrowerDev() {
   const explore = useExplore({ route: initialLink.route, stage: stageRef, canvas: canvasRef, ready, small: mobile });
   const { place, find, asked } = explore;
   const studio = place === "known";
-  /* The tree the Studio held before a find took its place, to put back. */
-  const known = useRef<{ params: GrowerParams; find: Find | null } | null>(null);
 
   // What the last build cost and what went up. The surface is allowed
   // to cost more than the tube viewer did; it is not allowed to cost it
@@ -336,6 +334,9 @@ export function GrowerDev() {
     loadAttempt,
   );
   const exploring = studio && tab === "Blend";
+  /* The Studio's tree, and the find it is, as last seen there: put back on the way to it. */
+  const known = useRef({ params: edited, find });
+  if (studio) known.current = { params: edited, find };
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
   // A blend whose species are here waits for the core alone: the tree last
@@ -990,7 +991,6 @@ export function GrowerDev() {
         return;
       }
       explore.leave();
-      known.current = null;
 
       const nextWind = decoded.route.wind;
       pendingWindRef.current = nextWind;
@@ -1147,10 +1147,8 @@ export function GrowerDev() {
   /* A find on the canvas, from the sheet, an address, the library or this device. */
   const showFind = (next: Find, at?: { seed: number | null; age: number | null }, replace = false) => {
     const seed = at?.seed ?? next.params.seed, age = at?.age ?? next.params.family.age;
-    const before = known.current ?? { params: edited, find: studio ? find : null };
     if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
       return explore.setTrouble("Disconnect AI Fit to open this tree.");
-    known.current = before;
     if (two.asked !== null) two.leave();
     if (replace) navIntentRef.current = "replace";
     setTab("Trees");
@@ -1162,11 +1160,10 @@ export function GrowerDev() {
     if (studio) return;
     const back = known.current;
     // It was in the Studio already, so nothing is asked of it again.
-    if (back && !showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
+    if (!showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
     markNav("push");
-    if (back) setSeedText(String(back.params.seed));
-    known.current = null;
-    explore.leave(back?.find);
+    setSeedText(String(back.params.seed));
+    explore.leave(back.find);
   };
   const toSheet = () => {
     if (place === "sheet") return;
@@ -1176,7 +1173,6 @@ export function GrowerDev() {
   };
   const showEntry = (next: GrowerParams) => {
     if (next.library?.found) return showFind({ key: next.library.id, params: next });
-    known.current = null;
     explore.leave();
     showLibraryTree(next);
   };
@@ -1319,7 +1315,7 @@ export function GrowerDev() {
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
       setAge={setAge} reseed={reroll} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
-      shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); known.current = null; explore.leave(); }}
+      shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
       still={issue ? "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before." : null}/>
     {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
     {!mobile && studio && !paired && (environmentBar || rigs)}
