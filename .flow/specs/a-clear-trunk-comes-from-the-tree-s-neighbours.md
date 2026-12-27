@@ -17,6 +17,8 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 - **R5:** A tree saved with the old pair opens, its pair turned into the nearest closeness. The largest and the median change of bare trunk over the library are recorded here, with pictures of the three worst.
 - **R6:** Studio has one slider where the clear trunk was, "Grown among neighbours", from "in the open" to "in a dense wood". An untouched species keeps its own value.
 - **R7:** A tree in a wood keeps its height by two causes and not by a height entered per species: the leader answers side light it lost, and the wind reaches a sheltered crown less (Decision Context, "Height"). The remainder against the open is recorded here.
+- **R9:** No tuft is left alone at the foot of a clear trunk more often than before this change. A tuft stands alone where the trunk bears no leafy limb over a tenth of the height while under a tenth of the leaf hangs below that stretch.
+- **R10:** A seedling lives in the closest wood, in every shipped species.
 - **R8:** The owner sees all twelve species before any merge: today, new and in the open, two seeds each, same age and camera, one large picture at a time, with height, crown radius, trunk thickness and bare share, and a plain word where the new tree is worse.
 
 ## Boundaries
@@ -28,9 +30,27 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 
 ## Decision Context
 
-**The wood.** The tree stands in the middle of a round gap in a level wood. The gap's radius is 0.15 × the tree's height ÷ closeness. The wood is 0.7 of the tree's height tall, because the tree we draw is the one that got ahead of its neighbours; its leaves fill the upper half of that evenly, five layers deep, and take light as the tree's own do. For each of the nine sky directions a ray leaves the gap at some height and pays for the leaf above it along its slant.
+**The wood.** The tree stands in the middle of a round gap in a level wood. The gap's radius is 0.1 × the tree's height ÷ closeness. The wood is half as tall as the tree, because the tree we draw is the one that got ahead of its neighbours; its leaves fill the upper half of that evenly, five layers deep, and take light as the tree's own do. For each of the nine sky directions a ray leaves the gap at some height and pays for the leaf above it along its slant.
 
-0.15, 0.7, one half and 5 are chosen, not sourced. Tried for the height: 1.0, 0.85 and 0.7 of the tree. At 1.0 the neighbours shade the top as well: the pine at 80 years stood 9.5 to 10.2 m tall instead of 12.8 (one seed). Leaves from 0.3 of the wood's height up instead of 0.5 gave nearly the same trees. Also tried and dropped: rings of copies of the tree at touching distance. They clear the trunk only once they starve the whole tree (pine at 80: trunk 0.26 m instead of 0.47).
+A wood lower than a cell of the light lattice (0.5 m) shades the share of the cell it fills. Without that a seedling of 6 to 10 cm stood wholly in the shade of a wood 4 cm tall, and every Scots pine died of it at a closeness of 0.3 or more.
+
+0.1, the height's one half, the leaves' one half and 5 are chosen, not sourced. The gap was 0.15 until the wood became lower: pine and cherry then stood at the end of the range, and 0.1 leaves room for a closer wood. **Every table and closeness below was measured with 0.15 and 0.7 and on the limb law of that day, unless it says otherwise; two thirds of a closeness there is the same gap now.** They are measured anew once the limb law is final. Tried for the height: 1.0, 0.85 and 0.7 of the tree, and 0.6 to 0.3 later (next heading). At 1.0 the neighbours shade the top as well: the pine at 80 years stood 9.5 to 10.2 m tall instead of 12.8 (one seed). Leaves from 0.3 of the wood's height up instead of 0.5 gave nearly the same trees. Also tried and dropped: rings of copies of the tree at touching distance. They clear the trunk only once they starve the whole tree (pine at 80: trunk 0.26 m instead of 0.47).
+
+**The tuft alone at the foot.** With a wood 0.7 as tall as the tree, cherry, beech, Laurelin and Telperion often kept one limb near the ground under a long bare stretch. The cause, measured on 27 Dec 2026 on the law that lets limbs hang by their load: such a wood keeps the trunk equally dark up to 0.6 of the height, so every common limb there starves. A limb of the first two or three years is no common limb. Its foot is low, but it climbed with the tree and its leaves stand in light: on one cherry of 40 years the lowest limb, born in year 2, gets 0.26 of the light and earns 0.32 against a cost of 0.27, while the next one, 2.6 m higher, gets 0.11 and loses. In a wood half as tall the light begins lower, the limbs between live, and no stretch opens.
+
+Trees with a tuft alone, of 16 in each case, at 40 and at 80 years:
+
+| Species | Before the change | Wood of 0.7 at closeness 0.7 | Wood of 0.5 at 0.35 | Wood of 0.5 at 0.7 |
+|---|---|---|---|---|
+| Yoshino cherry | 5, 9 | 7, 7 | 0, 0 | 1, 1 |
+| Scots pine | 2, 2 | 0, 1 | 0, 0 | 1, 1 |
+| European beech | 1, 1 | 0, 0 | 0, 0 | 3, 2 |
+| Laurelin | 3, 8 | 8, 6 | 2, 1 | 5, 2 |
+| Telperion | 0, 1 | 8, 7 | 0, 0 | 1, 2 |
+
+The price is bare trunk: at 0.7 the cherry is bare for .45 of its height at 80 years where the taller wood made it .58, the pine .42 for .51. Lower woods still, 0.4 and 0.3, cleared less.
+
+The light lattice also ended at the lowest leaf, so what hung below it read an open sky: at 1.1 m under a cherry .37 of the light where 1.8 m had .11. It reaches the ground now. On this law it changes the counts by no more than one tree in 16. Tried and dropped: charging a limb for the shoots it renews (16 tufts of 160 instead of 19 at 0.7), a limb that must earn towards the tree's average, and a youth in the wood with an old age in the open; none did anything to be seen.
 
 **Bare trunk by closeness**, throwaway code, medians of six seeds at 80 years. The share of the height below which 3 % of the leaves hang:
 
