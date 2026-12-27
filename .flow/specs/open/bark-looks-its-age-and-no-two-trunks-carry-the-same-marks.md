@@ -55,4 +55,5 @@ Unknown, to be found out before a fix is chosen: whether F1 holds for every spec
 
 ## Open Questions
 
+- A find claimed in the explorer before `plateStretch` is live keeps a mark made with the old row's name, so the same tree could be claimed a second time. The public library held no claimed find on 27 Dec 2026, the day the explorer went live, so no migration is built (review finding S14, declined). Ask the library again just before this merges (`/api/trees?tag=found-in-explorer`): a find that stands there by then has its mark worked out anew.
 - Our forest draws neither the patches of tone from plate to plate nor the curling strips that Studio and three.js draw (R7). To draw them there takes the bark's plate rows (cell width, dome, rim, identity, furrow width) in the forest's material record, 32 bytes a material more, and one read of the plate network per lit bark pixel, whose time on the 1,000-tree forest is unmeasured. Not built here.
