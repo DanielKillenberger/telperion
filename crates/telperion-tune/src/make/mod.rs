@@ -3,12 +3,14 @@
 //! draws; the agent reads photographs, names causes and says which rows to
 //! move by degree. `docs/tree-maker.md` is how it works.
 mod aims;
+mod card;
 mod causes;
 mod host;
 mod mcp;
 mod moves;
 mod parts;
 mod record;
+mod refit;
 mod room;
 mod solve;
 mod starts;
@@ -31,8 +33,8 @@ use crate::args::Args;
 use crate::measure::Flat;
 use crate::pictures::Tile;
 use crate::reply::{refuse, Done, Stop};
-use crate::stage::Stage;
 use aims::Aim;
+use card::Card;
 use room::Room;
 use starts::Start;
 use sweep::Row;
@@ -85,7 +87,7 @@ struct Making {
 struct Shop {
     species: PathBuf,
     room: Room,
-    stage: Mutex<Stage>,
+    card: Card,
     starts: Vec<Start>,
     rows: Vec<Row>,
 }
@@ -102,9 +104,10 @@ const THREADS: u64 = 8;
 /// `tune serve --species DIR [--threads N]`: joins the computer's one server
 /// for these species, which it starts where there is none, until the agent
 /// leaves. `--host` is that server; `--learn` only reads what each parameter
-/// does to every start and ends.
+/// does to every start and ends; `--refit SLUG|all` fits finished trees to
+/// their measures again.
 pub fn serve(args: &Args) -> Done {
-    args.only(&["--species", "--threads", "--learn", "--host"])?;
+    args.only(&["--species", "--threads", "--learn", "--host", "--refit"])?;
     let io = |e: std::io::Error| refuse("io", e.to_string());
     let species = args.value("--species").map(Path::new);
     let species = species.ok_or_else(|| Stop::Usage("serve needs --species DIR".into()))?;
@@ -114,7 +117,7 @@ pub fn serve(args: &Args) -> Done {
     let build = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
     let key = format!("{:?} {}", build.map_err(io)?, species.display());
     let socket = host::socket(&starts::digest(&key));
-    if !args.has("--host") && !args.has("--learn") {
+    if !args.has("--host") && !args.has("--learn") && args.value("--refit").is_none() {
         let species = species.display().to_string();
         let all = ["serve", "--host", "--species", &species, "--threads"];
         let mut all: Vec<String> = all.map(String::from).to_vec();
@@ -143,29 +146,34 @@ pub fn serve(args: &Args) -> Done {
         }
         return Ok(json!({"learnt": starts.len()}));
     }
-    let stage = Mutex::new(Stage::open()?);
     let shop = Shop {
         species,
         room,
-        stage,
+        card: Card::new(),
         starts,
         rows,
     };
-    std::thread::scope(|scope| {
-        // The first picture readies the renderer; nobody waits for it.
-        scope.spawn(|| views::warm(&shop.stage, &shop.starts));
-        host::host(&socket, |stream| {
-            let maker = Maker {
-                shop: &shop,
-                makings: Mutex::default(),
-            };
-            let served = stream
-                .try_clone()
-                .and_then(|from| mcp::serve(&maker, INSTRUCTIONS, BufReader::new(from), stream));
-            if let Err(why) = served {
-                eprintln!("tune: an agent left: {why}");
-            }
-        })
+    if let Some(name) = args.value("--refit") {
+        let mut done = BTreeMap::new();
+        for slug in refit::named(&shop.species, name) {
+            let told = refit::refit(&shop, &slug).unwrap_or_else(|why| format!("{why:?}"));
+            eprintln!("tune: {slug}: {told}");
+            done.insert(slug, told);
+        }
+        return Ok(json!(done));
+    }
+    let between = || shop.card.rest();
+    host::host(&socket, between, |stream| {
+        let maker = Maker {
+            shop: &shop,
+            makings: Mutex::default(),
+        };
+        let served = stream
+            .try_clone()
+            .and_then(|from| mcp::serve(&maker, INSTRUCTIONS, BufReader::new(from), stream));
+        if let Err(why) = served {
+            eprintln!("tune: an agent left: {why}");
+        }
     })
     .map_err(io)?;
     Ok(Value::Null)

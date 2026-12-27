@@ -2,7 +2,6 @@
 //! whole and close, at two seeds. The whole trees share one camera at a
 //! person's eye level; the close shots stand as near as their photographs.
 use std::path::Path;
-use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
 use telperion_core::{mesh::TreeMesh, surface::Bounds, Family};
@@ -10,6 +9,7 @@ use telperion_render::{Shot, View};
 use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
 use super::aims::read;
+use super::card::Card;
 use super::room::Room;
 use super::starts::Start;
 use super::sweep::{grown, nodes};
@@ -17,7 +17,7 @@ use crate::measure::Flat;
 use crate::pictures::{seeded, Tile};
 use crate::reply::{refuse, Refusal, Stop};
 use crate::sheet::{self, Image, Sheet};
-use crate::stage::{self, Stage, TILE};
+use crate::stage::{self, TILE};
 
 /// The photograph in the JPEG or PNG file at `path`.
 pub fn photograph(path: &Path) -> Result<Image, String> {
@@ -133,16 +133,11 @@ pub struct Ours {
     pub spray: Image,
 }
 
-pub fn ours(
-    stage: &Mutex<Stage>,
-    families: [Family; 2],
-    metrics: &Flat,
-    room: &Room,
-) -> Result<Ours, Stop> {
+pub fn ours(card: &Card, families: [Family; 2], metrics: &Flat, room: &Room) -> Result<Ours, Stop> {
     let meshes = trees(&families, nodes(metrics), room)?;
     let around = stage::union(meshes[0].bounds, meshes[1].bounds);
     let camera = stage::shot(around, &level(around));
-    drawing(stage, |stage| {
+    card.draw(|stage| {
         let mut whole = |at: usize| -> Result<(Bounds, Tile), Refusal> {
             let bounds = stage.show(&meshes[at], &families[at], View::Whole)?;
             Ok((bounds, ("ours".to_string(), stage.still(&camera)?.into())))
@@ -173,51 +168,20 @@ pub fn look(photographs: &[Tile], ours: Ours) -> Image {
     Sheet::default().row(above).row(below).compose().0
 }
 
-/// Draws the smallest of the starts, whose picture nobody sees: the first one
-/// a renderer draws compiles its shaders.
-pub fn warm(stage: &Mutex<Stage>, starts: &[Start]) {
-    let size = |s: &&Start| s.sweep.get().map_or(f64::MAX, |s| nodes(&s.base)) as u64;
-    let Some(start) = starts.iter().min_by_key(size) else {
-        return;
-    };
-    if let Ok(mesh) = stage::grown(&start.family) {
-        let _ = drawing(stage, |stage| {
-            let bounds = stage.show(&mesh, &start.family, View::Whole)?;
-            stage.close(bounds, &level(bounds))
-        });
-    }
-}
-
-/// Draws once no other agent's picture is being drawn. A card others use too
-/// may refuse a frame, and its device draws no more: a new one then tries once.
-fn drawing<T>(
-    stage: &Mutex<Stage>,
-    work: impl Fn(&mut Stage) -> Result<T, Refusal>,
-) -> Result<T, Stop> {
-    let mut stage = stage.lock().unwrap_or_else(PoisonError::into_inner);
-    let first = work(&mut stage);
-    if let Err(why) = &first {
-        eprintln!("tune: drawing again: {}", why.message);
-        *stage = Stage::open()?;
-        return Ok(work(&mut stage)?);
-    }
-    Ok(first?)
-}
-
 /// How many starts stand in one row, and how large each of their pictures is.
 const ACROSS: usize = 5;
 const SMALL: (u32, u32) = (102, 128);
 
 /// Every start at its own age, each framed by itself and numbered from 1,
 /// with its bark and a spray beside it.
-fn gallery(stage: &Mutex<Stage>, starts: &[Start], room: &Room) -> Result<Image, Stop> {
+fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
     let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
     let mut tiles: Vec<Image> = Vec::new();
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
         let read = start.sweep.get().map(|s| s.base.clone());
         let metrics = read.or_else(|| grown(family, true)).unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
-        tiles.extend(drawing(stage, |stage| {
+        tiles.extend(card.draw(|stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];
@@ -237,7 +201,7 @@ fn gallery(stage: &Mutex<Stage>, starts: &[Start], room: &Room) -> Result<Image,
 /// The photographs in one row over the starts, which are drawn once and kept
 /// at `gallery_at`.
 pub fn first(
-    stage: &Mutex<Stage>,
+    card: &Card,
     photographs: &[Tile],
     starts: &[Start],
     gallery_at: &Path,
@@ -246,7 +210,7 @@ pub fn first(
     let below = match photograph(gallery_at) {
         Ok(image) => image,
         Err(_) => {
-            let image = gallery(stage, starts, room)?;
+            let image = gallery(card, starts, room)?;
             save(&image, gallery_at)?;
             image
         }

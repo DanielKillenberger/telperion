@@ -1,7 +1,7 @@
 //! Bark and leaf colour read off the photographs: the middle of the trunk's
 //! and of the leaves' photograph beside the same middle of our picture. A
-//! photograph's light is unknown, so its hue counts in full and its
-//! brightness by half.
+//! photograph's light is unknown, blue in the shade and yellow at evening, so
+//! its hue counts in good part and its brightness by half.
 use telperion_core::Family;
 
 use super::moves::CHANNELS;
@@ -12,6 +12,13 @@ use crate::rows::{self, Change};
 use crate::sheet::Image;
 
 type Colour = [f64; 3];
+
+/// How much of a photograph's hue, and of its brightness, counts.
+const HUE: f64 = 0.7;
+const LIGHT: f64 = 0.5;
+/// Colours neither photograph shows: green shoots, what grows on bark, and
+/// light through a leaf.
+const UNSEEN: [&str; 3] = ["shoot", "lichen", "transmission"];
 
 /// An sRGB byte as the light it stands for.
 pub fn linear(v: u8) -> f64 {
@@ -70,7 +77,7 @@ fn factor(theirs: Colour, ours: Colour) -> Colour {
     ours.map(|o| {
         let own = theirs[at] / o.max(1e-4);
         at += 1;
-        (own / whole * whole.sqrt()).clamp(0.4, 2.5)
+        ((own / whole).powf(HUE) * whole.powf(LIGHT)).clamp(0.4, 2.5)
     })
 }
 
@@ -92,6 +99,10 @@ pub fn matched(
         for entry in rows::live().filter(|e| parts::of(e) == Some(part)) {
             let channel = CHANNELS.iter().position(|c| entry.path().ends_with(c));
             let bounds = entry.info().bounds;
+            let name = entry.path().rsplit('/').next().unwrap_or_default();
+            if UNSEEN.iter().any(|w| name.starts_with(w)) {
+                continue;
+            }
             // Where less than nothing is admitted the row is a tint on another.
             let (Some(channel), true) = (channel, bounds.low >= 0.0) else {
                 continue;

@@ -36,7 +36,7 @@ impl Tools for Maker<'_> {
                 "Starts from one known tree or a blend, fits every measure and returns look 1.",
                 json!({"species": species, "seen": seen,
                     "flowers": number("Only for showy flowers: when they stand open, as a share of the year (May 0.38). The second tree of a sheet is then shown in flower"),
-                    "flower_colour": {"type": "string", "description": "#rrggbb, from the photograph"},
+                    "flower_colour": {"type": "string", "description": "#rrggbb, from the photograph; with flowers"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
                     "leaves": {"type": "string", "description": "The start whose leaves are nearest in shape"},
                     "from": {"type": "object",

@@ -290,6 +290,15 @@ pub fn table(aims: &[Aim], metrics: &Flat) -> String {
     out
 }
 
+/// The aims alone, as `record` tells them.
+pub fn wire(aims: &[Aim]) -> Value {
+    let each = aims.iter().map(|a| {
+        let told = json!({"range": [a.low, a.high], "weight": a.weight, "from": a.from});
+        (a.name.clone(), told)
+    });
+    Value::Object(each.collect())
+}
+
 /// The aims as the record keeps them.
 pub fn record(aims: &[Aim], metrics: &Flat) -> Value {
     let told: BTreeMap<&str, Value> = (aims.iter().filter(|a| a.weight >= 1.0))

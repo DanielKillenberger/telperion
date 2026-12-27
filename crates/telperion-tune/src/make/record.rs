@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use telperion_core::params;
 
 use super::aims::{self, read, round, Aim};
+use super::refit;
 use super::room::Room;
 use super::starts::{shown, Start};
 use super::sweep::{grown, nodes};
@@ -178,12 +179,17 @@ pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String
         .map(|(i, s)| json!({"look": i + 1, "said": s.said, "aims": aims::record(&m.aims, &s.metrics)}))
         .collect();
     let spent: BTreeMap<_, _> = m.spent.iter().map(|(k, v)| (*k, round(*v))).collect();
-    let record = json!({
+    let mut record = json!({
         "species": m.slug, "generator": GENERATOR, "age": family.age, "from": m.from,
         "look": look, "sheet": format!("look-{look}.jpg"), "seeds": SEEDS,
         "aims": aims::record(&m.aims, &mean), "severe": severe, "gaps": gaps, "left": left,
         "seconds": round(m.begun.elapsed().as_secs_f64()), "spent": spent, "steps": steps,
     });
+    if let (Some(all), Value::Object(keeps)) =
+        (record.as_object_mut(), refit::keeps(m, look as usize))
+    {
+        all.extend(keeps);
+    }
     write_json(&m.made.join("record.json"), &record)?;
     let faults = match severe.is_empty() {
         true => "No severe fault a number sees.".to_string(),

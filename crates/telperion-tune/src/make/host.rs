@@ -18,9 +18,14 @@ const NAP: Duration = Duration::from_millis(50);
 /// The socket of the host `key` names: agents of one species folder and one
 /// build of `tune` share it.
 pub fn socket(key: &str) -> PathBuf {
+    beside(&format!("{key}.sock"))
+}
+
+/// A file of the servers' own, gone with the login session.
+pub fn beside(name: &str) -> PathBuf {
     let run = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from);
     let run = run.unwrap_or_else(std::env::temp_dir);
-    run.join(format!("telperion-tree-maker-{key}.sock"))
+    run.join(format!("telperion-tree-maker.{name}"))
 }
 
 /// The host at `socket`, started with `arguments` where none answers.
@@ -62,8 +67,13 @@ pub fn carry(socket: &Path, arguments: &[String]) -> std::io::Result<()> {
 }
 
 /// Answers every agent that joins at `socket`, each on its own thread, until
-/// none has been there for a while. A second host on one socket leaves.
-pub fn host(socket: &Path, answer: impl Fn(UnixStream) + Sync) -> std::io::Result<()> {
+/// none has been there for a while; `between` is done over and over beside it.
+/// A second host on one socket leaves.
+pub fn host(
+    socket: &Path,
+    between: impl Fn(),
+    answer: impl Fn(UnixStream) + Sync,
+) -> std::io::Result<()> {
     if UnixStream::connect(socket).is_ok() {
         return Ok(());
     }
@@ -73,6 +83,7 @@ pub fn host(socket: &Path, answer: impl Fn(UnixStream) + Sync) -> std::io::Resul
     let (here, mut last) = (AtomicUsize::new(0), Instant::now());
     std::thread::scope(|scope| {
         while here.load(Ordering::Relaxed) > 0 || last.elapsed() < IDLE {
+            between();
             if here.load(Ordering::Relaxed) > 0 {
                 last = Instant::now();
             }

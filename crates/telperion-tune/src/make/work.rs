@@ -96,7 +96,7 @@ impl Maker<'_> {
         let made = record::fresh(&folder)?;
         let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
         let image = views::first(
-            &self.shop.stage,
+            &self.shop.card,
             &photographs,
             &self.shop.starts,
             &gallery,
@@ -134,8 +134,18 @@ impl Maker<'_> {
         })
     }
 
+    /// Reads what each parameter does to the trees this one starts from.
+    pub fn learnt(&self, making: &mut Making) -> Result<(), Stop> {
+        let shop = self.shop;
+        let folder = shop.species.join(starts::FOLDER);
+        making.timed("learn", |m| {
+            let named = |s: &&Start| m.from.iter().any(|(id, _)| *id == s.id);
+            let mut each = shop.starts.iter().filter(named);
+            each.try_for_each(|start| start.learn(&shop.rows, &folder, &shop.room, false))
+        })
+    }
+
     pub fn start(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
-        let room = &self.shop.room;
         if making.steps.len() >= LOOKS {
             return Err(refuse("no-look-left", "call finish"));
         }
@@ -154,22 +164,14 @@ impl Maker<'_> {
         }
         let flowers = args["flowers"].as_f64();
         starts::flowering(&mut family, flowers);
-        if let Some(colour) = args["flower_colour"].as_str() {
-            starts::petals(&mut family, colour)?;
+        if flowers.is_some() {
+            starts::petals(&mut family, text(args, "flower_colour")?)?;
         }
         let mut aims = aims::of_sheet(&making.target);
         aims::lay(&mut aims, &args["seen"])?;
-        let folder = self.shop.species.join(starts::FOLDER);
-        let read = making.timed("learn", |_| -> Result<(), Stop> {
-            let named = |s: &&Start| from.iter().any(|(id, _)| *id == s.id);
-            for start in self.shop.starts.iter().filter(named) {
-                start.learn(&self.shop.rows, &folder, room, false)?;
-            }
-            Ok(())
-        });
-        read?;
         making.aims = aims;
         making.from = from;
+        self.learnt(making)?;
         making.flowers = flowers;
         let mut said = args.clone();
         said.as_object_mut().map(|said| said.remove("species"));
@@ -196,7 +198,7 @@ impl Maker<'_> {
     /// Solves the measures from `family`, draws what came of it and keeps it
     /// as the next step. A tree fresh from its start, of which nothing is
     /// `kept` yet, is coloured by the photographs first.
-    fn solve_and_look(
+    pub fn solve_and_look(
         &self,
         making: &mut Making,
         family: Family,
@@ -242,17 +244,17 @@ impl Maker<'_> {
             )
         });
         let solved = solved.map_err(|why| refuse("build-refused", why))?;
-        let stage = &self.shop.stage;
+        let card = &self.shop.card;
         let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
             let two = |family: &Family| {
                 let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
                 [at(SEEDS[0], None), at(SEEDS[1], m.flowers)]
             };
-            let mut drawn = views::ours(stage, two(&family), metrics, room)?;
+            let mut drawn = views::ours(card, two(&family), metrics, room)?;
             if fresh {
                 family = tint::matched(&family, &m.photographs, &drawn.bark, &drawn.spray)?;
-                drawn = views::ours(stage, two(&family), metrics, room)?;
+                drawn = views::ours(card, two(&family), metrics, room)?;
             }
             Ok((family, views::look(&m.photographs, drawn)))
         })?;
