@@ -63,6 +63,8 @@ fn a_forests_first_picture_holds_all_its_wood_and_later_ones_follow_the_eye() {
         return;
     };
     let (mut forest, mut camera) = clearing(gpu.clone());
+    // None in full detail: which trees were would change with the oak there.
+    forest.policy.max_heroes = 0;
     let size = (1280, 720);
     let frame = forest.frame("clearing", size);
     let wood = |forest: &mut ForestRenderer, camera: &Camera| {
@@ -90,6 +92,7 @@ fn a_forests_first_picture_holds_all_its_wood_and_later_ones_follow_the_eye() {
     let settled = |forest: &mut ForestRenderer| (0..GROUPS).map(|_| wood(forest, &camera).1).last();
     let stood = settled(&mut forest);
     let mut without = ForestRenderer::new(gpu.clone(), STILL_FORMAT);
+    without.policy.max_heroes = 0;
     birches(&mut without);
     let birches = settled(&mut without);
     assert!(
