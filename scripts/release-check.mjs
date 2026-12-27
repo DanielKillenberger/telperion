@@ -16,8 +16,8 @@ export const CHECKS = [
   { name: 'drawn', holds: 'every test that draws, none of them by an earlier receipt', run: ['python3', 'scripts/gate.py', '--full'] },
   { name: 'newest', holds: "the Three.js tree on npm's newest three.js", run: ['npm', 'run', 'test:three', '--', '--newest'] },
   { name: 'winter', holds: 'the steps of a bare tree', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'winter' } },
-  { name: 'webgl', holds: 'the steps of six grown trees, WebGLRenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgl' } },
-  { name: 'webgpu', holds: 'the steps of six grown trees, WebGPURenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgpu' } },
+  { name: 'webgl', holds: 'the steps of seven grown trees, WebGLRenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgl' } },
+  { name: 'webgpu', holds: 'the steps of seven grown trees, WebGPURenderer', run: ['npm', 'run', 'test:three', '--', 'three-steps'], env: { STEPS_TREES: 'webgpu' } },
   { name: 'bake', holds: "the sky's bake in its time, on a quiet card", run: ['cargo', 'test', '--profile', 'ci', '-p', 'telperion-render', '--lib', '--', '--ignored', 'the_bake_costs_under_150_microseconds'] },
   // Chrome's own compiler, from Dawn's newest release: it refuses WGSL that naga takes.
   { name: 'tint', holds: 'every shader through Tint', run: ['bash', '-ec', `

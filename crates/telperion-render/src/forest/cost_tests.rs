@@ -45,8 +45,14 @@ struct Pose {
 /// The card's time, alone on an RTX 3080, went from the ground from 2.78 to
 /// 4.11 ms at the finest and from 1.74 to 2.33 ms as a forest begins; from
 /// high it stayed at 0.7. The twigs both gather for the far trees are drawn in
-/// the depth and the lit pass, twice as many as the old spruce had. A ceiling lies as far over its count as before, 4 to
-/// 7 %.
+/// the depth and the lit pass, twice as many as the old spruce had. A ceiling
+/// lies as far over its count as before, 4 to 7 %.
+///
+/// Two rows of leaf depth as a forest begins were counted again on 27 Dec 2026,
+/// after the trunk lost its hidden rules and every seed grew another tree. The
+/// spruce of 20 years before the eye has 2 % fewer vertices at the finest and
+/// 8 % more here, 126 thousand; the other seven trees even out. From high the
+/// count fell by 2 %.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
@@ -55,7 +61,7 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 198, 107),
             ("depth", 88, 51),
-            ("leaf depth", 53, 28),
+            ("leaf depth", 52, 27),
             ("lit", 140, 78),
         ],
         finest: &[
@@ -72,7 +78,7 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 870, 505),
             ("depth", 521, 332),
-            ("leaf depth", 2_410, 1_945),
+            ("leaf depth", 2_530, 2_060),
             ("lit", 2_950, 2_302),
         ],
         finest: &[

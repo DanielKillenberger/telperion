@@ -65,3 +65,10 @@ A tree's shape comes from its parameters, its light and its wood. The grower als
 ## Open Questions
 
 None.
+
+## Two drawing tests after the joining (27 Dec 2026)
+
+Both pass on master e7e266674 and failed on the joined head 2f627c059, each alone on the same card. No bar moved but the one row named here.
+
+- **A far oak's outline (`bark_displacement`).** At 13 m a pixel spans 36 mm, so the mesh follows no ridge (`bark_mesh_follow` is 0) and the outline cannot move. The fault was the test's: its mask read colour, and a pixel the wood fills a tenth of could pass its limit by the bark's own shade, by 3 of 255 at most. Of seeds 1 to 24, 7 oaks had such a pixel on master and 11 joined. The far view is now drawn black, as `far_cover` reads cover, and any pixel that differs counts: 0 on all 24 oaks. The test asks seeds 4 and 7 and allows none. With a relief that never fades it stops at oak 4, 376 of whose 3,366 black pixels move.
+- **The small wood's leaf depth (`cost_tests`).** Counted after each join, the row rose with this change: 2,304 to 2,428 thousand vertices, 1,861 to 1,979 thousand triangles. It is one tree, the spruce of 20 years before the eye: 2 % fewer vertices at the finest, 8 % more as a forest begins, 126 thousand. The other seven even out. By the file's own rule, 4 to 7 % over the count, the row goes from 2,410 and 1,945 to 2,530 and 2,060 thousand. From high the same pass fell by 2 % and its row goes from 53 and 28 to 52 and 27.
