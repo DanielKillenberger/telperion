@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { PRESETS, presetById } from "telperion";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { readRow } from "@telperion/render/rows";
@@ -6,6 +7,9 @@ import { PARAMETERS } from "telperion/internal/parameters";
 import { AXES, blend, choose, differences, labels, LABEL_CHARS, locate, nearest, point, short, space, spaceOf, triangle, turn } from "./tree-space";
 import { synthetic } from "../../scripts/mcp-seed-library.mjs";
 import { fromRecipe, recipe } from "./trees";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 const ids = ["oregon-white-oak", "norway-spruce", "silver-birch"];
 
@@ -38,6 +42,32 @@ describe("tree space", () => {
       expect(result.family).toEqual(presetToParams(tree).family);
       expect(toFamily(result).skeleton.seed).toBe(7);
     }
+    const own = presetToParams(tree).family;
+    for (const { id } of PRESETS) {
+      expect(blend(space([tree.id, id]), [1, 0], 7).family).toStrictEqual(own);
+      expect(blend(space([id, tree.id]), [0, 1], 7).family).toStrictEqual(own);
+    }
+  });
+
+  it("reads a height of zero as the tree's own, for two species and for three, in any order", () => {
+    const [oak, spruce, birch] = ids.map(id => presetById(id).traits.form);
+    expect([spruce.apicalRelaxHeightM, birch.apicalRelaxHeightM]).toEqual([0, 0]);
+    const relax = (mix: [id: string, weight: number][]) =>
+      blend(space(mix.map(([id]) => id)), mix.map(([, weight]) => weight), 1).family.traits.form.apicalRelaxHeightM;
+    const own = (row: typeof oak) => row.apicalRelaxHeightM || Math.min(row.heightScale, 60);
+    expect(relax([[ids[2], 1 - 1e-6], [ids[0], 1e-6]])).toBeCloseTo(own(birch), 3);
+    const third = [[ids[0], .2], [ids[1], .3], [ids[2], .5]] as [string, number][];
+    const mean = .2 * own(oak) + .3 * own(spruce) + .5 * own(birch);
+    for (const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])
+      expect(relax(order.map(i => third[i]))).toBeCloseTo(mean, 9);
+    expect(relax([[ids[1], .5], [ids[2], .5]])).toBe(0);
+  });
+
+  it("gives a species of any digits back to the last bit from any corner", () => {
+    const mixed = blend(space(ids), [.27, .52, .21], 1).family;
+    const oak = presetToParams(presetById(ids[0])).family;
+    for (const [i, trees] of [[mixed, oak, oak], [oak, mixed, oak], [oak, oak, mixed]].entries())
+      expect(JSON.stringify(blend(spaceOf(trees), [0,1,2].map(j => Number(i === j)), 1).family)).toBe(JSON.stringify(mixed));
   });
 
   it("removes identical and seed rows and ranks by normalized movement", () => {
@@ -51,12 +81,16 @@ describe("tree space", () => {
     expect(space([ids[1],ids[1]]).traits).toEqual([]);
   });
 
-  it("mixes linear channels and chooses the first strongest switch on a tie", () => {
+  it("mixes linear channels, and lets the supernatural in by degree", () => {
     const plane = space([ids[0], "telperion", "laurelin"]);
     const weights = [.2,.3,.5];
     const { family } = blend(plane, weights, 91);
     expect(family.supernatural.enabled).toBe(true);
-    expect(blend(plane, [.5,.5,0], 91).family.supernatural.enabled).toBe(false);
+    // From the first step the group is on and draws what the oak drew.
+    const first = blend(plane, [1 - 1e-6, 1e-6, 0], 91).family;
+    expect(first.supernatural.enabled).toBe(true);
+    expect(first.supernatural.material.leafFrontRed).toBeCloseTo(presetById(ids[0]).material.leafFrontRed, 5);
+    expect(blend(plane, [1,0,0], 91).family.supernatural.enabled).toBe(false);
     const red = plane.traits.find(t => t.row.path === "/material/leafFrontRed")!;
     expect(family.material.leafFrontRed).toBeCloseTo(
       weights.reduce((sum, w, i) => sum + w * Number(red.values[i]), 0), 12);
