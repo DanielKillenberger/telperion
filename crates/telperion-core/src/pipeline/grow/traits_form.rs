@@ -289,7 +289,7 @@ impl Default for FormTraits {
             bough_upturn: 0.0,
             upturn_half_m: 1.0,
             twig_radial_scale: 0.0,
-            neighbour_closeness: 0.15,
+            neighbour_closeness: 0.1,
             primary_radius_m: 0.006,
             secondary_growth: 1.0,
             cauline_frac: 1.0,

@@ -196,5 +196,5 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
 /// the bare trunk, the crown's width and the trunk's thickness alike: the
 /// bare trunk alone asks for a wood so close that the crown loses a third.
 pub(super) fn closeness(bare: f64, strength: f64) -> f64 {
-    bare * bare * (0.45 + 0.05 * strength)
+    bare * bare * (0.6 + 0.07 * strength)
 }
