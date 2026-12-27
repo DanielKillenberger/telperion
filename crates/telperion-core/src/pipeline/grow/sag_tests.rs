@@ -45,6 +45,19 @@ fn a_big_cut_lets_a_limb_spring_by_all_it_took_off() {
 }
 
 #[test]
+fn a_side_shoot_bends_with_its_whole_first_body() {
+    let mut traits = Preset::SilverBirch.parameters().traits.to_traits();
+    traits.primary_radius_m = 0.06;
+    let whole = 0.024_f64.powi(2);
+    for share in [0.0, 0.5, 1.0] {
+        traits.secondary_growth = share;
+        assert!((traits.first_body_m2(1) - whole).abs() < 1e-12);
+        // A stem's section holds the rest already.
+        assert!((traits.first_body_m2(0) - share * whole).abs() < 1e-12);
+    }
+}
+
+#[test]
 fn a_ring_turns_wood_to_its_pitch_and_never_past_it() {
     for off in [-2.0, -0.6, -0.1, 0.0, 0.01, 0.5236, 1.5] {
         let mut last = 0.0;

@@ -452,7 +452,7 @@ fn sag_into(
         // Storage parenchyma bears nothing, yet the fibres run all through it:
         // they bear as thinned wood of the whole width does.
         let wood = s.section.max(0.0) / std::f64::consts::PI;
-        let radius_now = (wood + traits.first_body_m2()).sqrt();
+        let radius_now = (wood + traits.first_body_m2(s.order)).sqrt();
         let fibre = 1.0 - arena.seg_storage(i) / s.section.max(1e-18);
         // The way the segment's far end points.
         let grown = mat_vec(&r_parent, h_v);

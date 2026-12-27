@@ -49,20 +49,20 @@ None of these is shipped; they were measured, not looked at. Spruce (0.2) and pi
 
 ## Trees the law keeps small
 
-A shoot now bends with the body it was born with, not with its first sliver of wood alone: a radius of 0.4 of `primaryRadiusM`, the reference radius the shoots' droop already used, added to the wood's section. Its stiffness is taken as the wood's; no source was found for that. With it the white oak that bears 100 leaf clusters on every tip stands again (it had stayed at 1.5 m at 19 years, from 7.9). The full `primaryRadiusM` was tried and not taken: 6 mm is far too thick for a spruce's shoot, thin shoots stopped sinking and the pine came out a fifth narrower at 40 years.
+A shoot now bends with the body it was born with, not with its first sliver of wood alone: a radius of 0.4 of `primaryRadiusM`, the reference radius the shoots' droop already used, added to the wood's section (a stem's section already holds a share of it). Its stiffness is taken as the wood's; no source was found for that. With it the white oak that bears 100 leaf clusters on every tip stands again (it had stayed at 1.5 m at 19 years, from 7.9). The full `primaryRadiusM` was tried and not taken: 6 mm is far too thick for a spruce's shoot, thin shoots stopped sinking and the pine came out a fifth narrower at 40 years.
 
 Counted on random points of the space, each a blend of three presets, then with some `/traits/form` rows drawn anywhere in their bounds. Trees with leaves before, at 40 years, below 0.75 of the height they had under the old creep, with the same seedling. Found with 4 seeds a point, confirmed with 12:
 
 | Points | Below 0.75 | Of |
 |---|---|---|
 | Blends of presets | 1 | 200 |
-| and 3 random rows | 5 | 195 |
+| and 3 random rows | 3 | 195 |
 | and 10 random rows | 13 | 180 |
 
-- Most are trees that cannot carry themselves; with weightless wood they come to three quarters of the old height or more. Either their stem hardly thickens (`secondaryGrowth` of 0.11 or less), or 400 leaf clusters and more sit on every tip of a shoot some 6 mm thick.
-- The rest are as low with weightless wood. Most of these have a crooked axis (`wanderRadPerM` above 2) and the old creep pulled any stem upright for nothing; now only a new ring does.
+- 10 of the 17 are trees that cannot carry themselves; with weightless wood they come to three quarters of the old height or more. Their stem thickens little (`secondaryGrowth` of 0.31 or less), or 400 leaf clusters and more sit on every tip of a thin shoot.
+- The other 7 stay below that with weightless wood too. Three of them have a crooked axis (`wanderRadPerM` above 2): the old creep pulled any stem upright for nothing, and now only a new ring does. The cause of the other four was not looked for.
 
-The seedling keeps more trees small than the law does, under the old creep as under this law. It starts with nothing in reserve and as long as its first leaves dress. At 19 years, below 0.75 of the height a half-metre start gave: 2 of 200, 12 of 195, 30 of 180. No blend is without leaves, but 2 of 195 and 8 of 180 are. It hits points whose one shoot bears 3 m2 of leaf or more (14 of 21; the shipped presets end at 2.81): the seedling opens three such shoots at once and cannot pay for them. Not changed here.
+The seedling keeps more trees small than the law does, under the old creep as under this law. It starts with nothing in reserve and as long as its first leaves dress. At 19 years, below 0.75 of the height a half-metre start gave: 2 of 200, 12 of 195, 30 of 180. No blend is without leaves then, but 2 of 195 and 9 of 180 are (2 and 6 under the old creep), where 3 of all are with the half-metre start. It hits points whose one shoot bears 3 m2 of leaf or more (14 of 21; the shipped presets end at 2.81): the seedling opens three such shoots at once and cannot pay for them. Not changed here.
 
 ## Known limits
 
