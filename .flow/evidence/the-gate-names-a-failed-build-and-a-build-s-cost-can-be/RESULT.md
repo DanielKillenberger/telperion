@@ -45,7 +45,7 @@ Ryzen 9 5950X, 27 Dec 2026, load 12.3 to 11.4 from other work, release build. Mi
 | european-beech | -0.184 % | +0.859 % |
 | scots-pine with `slow-tree.json` | -87.868 % | not counted |
 
-The two profiles disagree in sign, so the command counts the one that ships.
+At seed 1 the release builds gave -0.017, -0.112, -0.126 and -0.192 % for the first four. The two profiles disagree in sign on the same trees, so the command counts the one that ships.
 
 ## A refusing kernel
 
