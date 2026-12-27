@@ -40,6 +40,17 @@ export interface FindViewProps {
   shape(): void;
 }
 
+/** A find where the browser can grow none: its picture, and why it is only that. */
+export function StillFind({ picture, back }: { picture?: string; back(): void }) {
+  return <>
+    {picture && <img className="find-picture still" src={picture} alt=""/>}
+    <div className="find-top find-still">
+      <button className="glass round-end" aria-label="All trees" onClick={back}><Icon name="back"/><span>All trees</span></button>
+      <div className="find-name"><p role="status">This browser cannot grow this tree: that needs WebGPU, which a current Chrome, Edge or Safari has.</p></div>
+    </div>
+  </>;
+}
+
 /** One find over the whole screen: what is known of it, and what one can do. */
 export function FindView(p: FindViewProps) {
   const [near, setNear] = useState(false);

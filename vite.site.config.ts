@@ -15,7 +15,7 @@ const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-for
 const commit = spawnSync("git", ["rev-parse", "--short=9", "HEAD"], { encoding: "utf8" }).stdout?.trim();
 const build = JSON.parse(readFileSync("package.json", "utf8")).version + (commit ? `, commit ${commit}` : "");
 
-const SPA_ROUTE = /^\/(tree(\/|$)|find(\/|$)|blend(\/|$)|two-trees(\/|$))/;
+const SPA_ROUTE = /^\/(studio$|tree(\/|$)|find(\/|$)|blend(\/|$)|two-trees(\/|$))/;
 const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
 /** A gift's one-time page: hidden, linked from nowhere (`apps/gift`). */
 const GIFT_ROUTE = /^\/gift\/[A-Za-z0-9_-]+$/;
