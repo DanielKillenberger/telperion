@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Box3, type BufferGeometry, type Material } from "three";
-import { TreeEngine, presetById, type Family, type TreeOutput } from "telperion";
+import { ORDINARY, TreeEngine, presetById, type Family, type TreeOutput } from "telperion";
 import { vary } from "./colour";
 import { KIND } from "./light";
 import { buildThreeSteps } from "./three";
@@ -61,6 +62,14 @@ describe("the steps of a tree", () => {
       expect([...uv.slice(2 * v, 2 * v + 2)]).toEqual((leaf ? [coords[2 * v], 0.5 + 0.5 * coords[2 * v + 1]] : [0.5, 0.5]).map(share => Math.round(65535 * share)));
     }
     made.dispose();
+  });
+
+  it("comes with the twigs of a shrub whose opposite shoots leave their joints as one", () => {
+    const over = (base: Record<string, unknown>, own: Record<string, unknown>): Record<string, unknown> => ({ ...base, ...Object.fromEntries(Object.entries(own).map(([key, value]) =>
+      [key, value && typeof value === "object" ? over(base[key] as Record<string, unknown>, value as Record<string, unknown>) : value])) });
+    const recipe = JSON.parse(readFileSync(new URL("../../crates/telperion-core/tests/rosemary.json", import.meta.url), "utf8"));
+    const { twigs } = engine.build({ ...over({ ...ORDINARY }, recipe), skeleton: { ...ORDINARY.skeleton, seed: 1 } } as unknown as Family, { surface: true, foliage: true, steps: true }).steps!;
+    expect(twigs!.wood.indices.length).toBeGreaterThan(0);
   });
 
   it("gives only the coarser steps to a game that never comes close", () => {
