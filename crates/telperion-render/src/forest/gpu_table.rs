@@ -195,6 +195,8 @@ pub(crate) struct ForestMaterialGpu {
     pub atlas_layers: [u32; 4],
     pub shedding: [[f32; 4]; 4],
     pub inner_bark: [f32; 4],
+    /// What the outer bark is made of: `(bark_fibre, reserved, reserved, reserved)`.
+    pub bark_tissue: [f32; 4],
 }
 
 impl ForestMaterialGpu {
@@ -225,6 +227,7 @@ impl ForestMaterialGpu {
                 m.inner_bark_blue,
                 m.inner_bark_exposure,
             ),
+            bark_tissue: [m.bark_fibre as f32, 0.0, 0.0, 0.0],
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -714,6 +717,7 @@ mod tests {
             matches_offset!(leaf_pose);
             matches_offset!(bark_tint);
             matches_offset!(bark_height);
+            matches_offset!(bark_tissue);
             matches_offset!(atlas_layers);
         }
     }
@@ -723,7 +727,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 240);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 464);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 480);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);

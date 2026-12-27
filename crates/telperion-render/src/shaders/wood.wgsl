@@ -27,7 +27,7 @@ const LIMBS = 1u;
 // The mesh's relief at a chart (along, angle, radius) of the wood.
 fn mesh_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32) -> f32 {
     let ridge = u.bark_detail.x;
-    let flow = bark_relief(chart.z, ridge) * bark_flow(ridge) * papery_gate();
+    let flow = bark_relief(chart.z, ridge) * bark_flow(ridge, u.moss.w) * papery_gate();
     let furrow = bark_furrow(bark_age(chart.z, max(height, 0.0)));
     let share = mesh_share(chart.z, furrow);
     return bark_mesh_lift(chart, ridge, u.plate.y, share * relief_metres(chart.z, furrow, share), flow,
@@ -122,7 +122,7 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
-    let flow = bark_flow(u.bark_detail.x)
+    let flow = bark_flow(u.bark_detail.x, u.moss.w)
         * (1.0 - smoothstep(0.08, 0.35, skin));
     let frame = bark_frame_collar(in.world, in.surface, radius, u.bark_detail.x, u.plate.y,
         bark_relief(radius, u.bark_detail.x)*flow);

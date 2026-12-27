@@ -11,6 +11,7 @@
 //! Pass 4: periodic 4×4 symmetric tent mip chain with Toksvig normal-variance
 //!         roughness preservation.
 
+use super::strips::torn_strips;
 use super::threads::*;
 use super::{clamp01, dequantize_unorm8, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
 use crate::inputs::BarkBakeInputs;
@@ -18,7 +19,7 @@ use crate::inputs::BarkBakeInputs;
 const TAU: f32 = 6.28318530718;
 
 #[inline]
-fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+pub(super) fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
     let ci_x = cx.round() as i32;
     let ci_y = cy.round() as i32;
     let pi_x = px.round() as i32;
@@ -35,7 +36,7 @@ fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
 }
 
 #[inline]
-fn site01(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+pub(super) fn site01(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
     0.5 + 0.5 * site(cx, cy, px, py)
 }
 
@@ -45,7 +46,7 @@ fn retained(pixel: f32) -> f32 {
 }
 
 #[inline]
-fn band(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+pub(super) fn band(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 {
     let keep = retained((px * cx).max(py * cy));
     if keep <= 0.0 {
         return 0.0;
@@ -570,7 +571,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     let dry = scales * ridged * (1.0 - loose);
     let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent[1] - 1.40 * lent[0]);
+    let mut total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent[1] - 1.40 * lent[0]);
     let micro_relief = ridged
         * (1.0 - loose)
         * (0.50 * bridge_zone * bridge_fine
@@ -580,7 +581,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
             + 0.26 * scales * sub_shingle
             - 0.40 * plate_craze
             + 0.28 * (rough_cork - 0.25));
-    let fibre_signal = grain
+    let mut fibre_signal = grain
         + threads
         + fray
         + loose
@@ -588,17 +589,29 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
                 - 0.34 * skin * paper_tear)
         + 0.48 * micro_relief;
 
-    let plate_tone = ridged
+    let mut plate_tone = ridged
         * (1.0 - loose)
         * (0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
             + 0.09 * band(qx, qy, 9.0, 5.0, px, py)
             + 0.06 * med);
 
+    let share = v[13] * ridged * (1.0 - loose);
+    let mut hairs = 0.0;
+    if v[13] > 0.0 {
+        let strips = torn_strips([ux, uy], [px, py], v[13], v[12]);
+        total_h = mix(total_h, strips[0], share);
+        fibre_signal = mix(fibre_signal, 0.6 * strips[1], share);
+        plate_tone = mix(plate_tone, 0.22 * strips[2], share);
+        hairs = strips[3];
+    }
+
     let fleck_hi = band(ux, uy, 317.0, 293.0, px, py);
     let fleck_pin = band(ux + 0.13, uy + 0.29, 461.0, 419.0, px, py);
-    let micro_fleck =
+    let mut micro_fleck =
         (0.34 * chips + 0.34 * grit + 0.24 * fleck_hi + 0.18 * fleck_pin + 0.22 * fibre * grain_on)
             * smoothstep(0.0, 0.002, px_x + py_w * pz_x);
+
+    micro_fleck = mix(micro_fleck, hairs, share);
 
     [total_h, fibre_signal, plate_tone, micro_fleck]
 }

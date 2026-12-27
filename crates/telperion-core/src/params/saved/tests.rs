@@ -91,8 +91,11 @@ fn every_release_saved_a_tree_that_opens() {
     }
     let document: Value = serde_json::from_str(RELEASE).unwrap();
     let family = open(&document).unwrap_or_else(|why| panic!("0.6.2: {why}"));
+    // The rows the release did not have.
     assert_eq!(family.material.plate_stretch, 3.44);
-    for entry in catalogue::entries().filter(|e| e.path() != "/material/plateStretch") {
+    assert_eq!(family.material.bark_fibre, 0.0);
+    let since = ["/material/plateStretch", "/material/barkFibre"];
+    for entry in catalogue::entries().filter(|e| !since.contains(&e.path())) {
         let saved = document["family"].pointer(entry.path());
         let saved = saved.cloned().unwrap_or(Value::Null);
         assert_eq!(number_or(&entry.get(&family).encode()), number_or(&saved));

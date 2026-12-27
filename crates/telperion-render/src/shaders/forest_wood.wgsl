@@ -48,6 +48,7 @@ struct ForestMaterialGpu {
     atlas_layers: vec4<u32>, // bark, leaf, lenticel dimensions, strength/tint
     shedding: array<vec4f, 4>,
     inner_bark: vec4<f32>,
+    bark_tissue: vec4f, // long fibres, reserved
 };
 
 @group(1) @binding(0) var<storage, read> trees: array<ForestTreeGpu>;
@@ -118,8 +119,8 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
         mat.bark_height.x, mat.bark_height.y);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let taken = bark_mesh_share(chart.z, ridge, furrow * tree.bark_relief_b.z)
-        * bark_relief_metres(chart.z, ridge, furrow, mat.bark_extra.w);
-    let flow = bark_relief(chart.z, ridge) * bark_flow(ridge);
+        * bark_relief_metres(bark_tearing(chart.z, mat.bark_tissue.x), ridge, furrow, mat.bark_extra.w);
+    let flow = bark_relief(chart.z, ridge) * bark_flow(ridge, mat.bark_tissue.x);
     return bark_mesh_lift(chart, ridge, mat.shedding[3].y, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
@@ -330,13 +331,13 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
     let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
-    let metres = grown * bark_relief_metres(radius, mat.bark_profile.x, furrow, mat.bark_extra.w);
+    let metres = grown * bark_relief_metres(bark_tearing(radius, mat.bark_tissue.x), mat.bark_profile.x, furrow, mat.bark_extra.w);
     var hit = bark_trace(in.surface, radius, in.world, n, footprint, metres,
         furrow * in.relief.w, in.relief.z, mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
     var sample = bark_surface(in.surface, hit, radius, frame, n, mat.bark_profile.x * grown,
         bark_macro_slope_strength(mat.bark_profile.x * grown, furrow * grown), i32(mat.atlas_layers.x), mat.bark_grain.xy, in.world, mix(1.0,papery_f,grown),
-        furrowed, metres, mat.bark_profile.x);
+        furrowed, metres, mat.bark_profile.x, mat.bark_tissue.x);
     var shoot:WoodSkin;
     if (grown<1.0) {
         let dim=unpack2x16unorm(mat.atlas_layers.z)*vec2f(400.0,0.5);
@@ -395,7 +396,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         rough = saturate(rough - 0.19 * peel.fresh); // PEEL
         visibility *= 1.0 - peel.shadow; // PEEL
     } // PEEL
-    let ridge_mature = bark_relief(radius, mat.bark_profile.x)
+    let ridge_mature = bark_relief(bark_tearing(radius, mat.bark_tissue.x), mat.bark_profile.x)
         * smoothstep(0.015, 0.032, mat.bark_profile.x)
         * smoothstep(0.02, 0.12, furrow);
     let old_skin=WoodSkin(sample, colour, rough, patch_cover, visibility, 0.0, hit.shade,
@@ -435,7 +436,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let ny = dpdy(n);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     let ridge_flow = bark_relief(radius, mat.bark_profile.x)
-        * bark_flow(mat.bark_profile.x)
+        * bark_flow(mat.bark_profile.x, mat.bark_tissue.x)
         * smoothstep(0.02, 0.14, furrow);
     let frame = bark_frame_collar(in.world, in.surface, radius, mat.bark_profile.x, mat.shedding[3].y, ridge_flow);
     let w = in.radius_depth_height.w;
@@ -443,7 +444,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     var flow = 0.0;
     if (w > 0.001) {
         let pa = bark_age_eval(pr, above, mat.bark_mature.w, mat.bark_detail.x, mat.bark_height.x, mat.bark_height.y);
-        flow = bark_relief(pr, mat.bark_profile.x)*bark_flow(mat.bark_profile.x)
+        flow = bark_relief(pr, mat.bark_profile.x)*bark_flow(mat.bark_profile.x, mat.bark_tissue.x)
             * smoothstep(0.02, 0.14, mix(mat.bark_detail.w, mat.bark_profile.z, pa));
     }
     let parent = parent_frame(in.world, in.parent, w, mat.bark_profile.x, mat.shedding[3].y, flow);

@@ -462,7 +462,7 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let dry = scales * ridged * (1.0 - loose);
     let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent.y - 1.40 * lent.x);
+    var total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent.y - 1.40 * lent.x);
     let micro_relief = ridged * (1.0 - loose) * (
         0.50 * bridge_zone * bridge_fine
         + 0.65 * strata_detail
@@ -472,23 +472,34 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         - 0.40 * plate_craze
         + 0.28 * (rough_cork - 0.25)
     );
-    let fibre_signal = grain + threads + fray
+    var fibre_signal = grain + threads + fray
         + loose * (0.34 * lent.y - 0.78 * lent.z + 0.24 * skin * paper_curl + 0.14 * paper_fine - 0.34 * skin * paper_tear)
         + 0.48 * micro_relief;
 
     // Zero-mean smooth per-ridge & multi-scale tonal variation (strictly continuous
     // across transverse cell boundaries so zero horizontal shingle tone bands appear).
-    let plate_tone = ridged * (1.0 - loose) * (
+    var plate_tone = ridged * (1.0 - loose) * (
         0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
         + 0.09 * band(q, vec2f(9.0, 5.0), pixel)
         + 0.06 * med
     );
 
+    let share = p.w.y * ridged * (1.0 - loose);
+    var strips = vec4f(0.0);
+    if (p.w.y > 0.0) {
+        strips = torn_strips(uv, pixel, p.w.y, p.w.x);
+        total_h = mix(total_h, strips.x, share);
+        fibre_signal = mix(fibre_signal, 0.6 * strips.y, share);
+        plate_tone = mix(plate_tone, 0.22 * strips.z, share);
+    }
+
     // Dense mm-scale cork flecking (breaks smooth CG gradients).
     let fleck_hi = band(uv, vec2f(317.0, 293.0), pixel);
     let fleck_pin = band(uv + vec2f(0.13, 0.29), vec2f(461.0, 419.0), pixel);
-    let micro_fleck = (0.34 * chips + 0.34 * grit + 0.24 * fleck_hi + 0.18 * fleck_pin + 0.22 * fibre * grain_on)
+    var micro_fleck = (0.34 * chips + 0.34 * grit + 0.24 * fleck_hi + 0.18 * fleck_pin + 0.22 * fibre * grain_on)
         * smoothstep(0.0, 0.002, p.x.x + p.y.w * p.z.x);
+
+    micro_fleck = mix(micro_fleck, strips.w, share);
 
     return vec4f(total_h, fibre_signal, plate_tone, micro_fleck);
 }

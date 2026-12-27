@@ -610,9 +610,9 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     let frame = BarkFrame(dx, dy, vec3f(0.0, 0.0, 0.0), vec3f(0.0003, 0.0, 0.0), vec2f(-circle.y, circle.x) * 0.0016, vec2f(0.0), uv, ux, uy, u.plate.y);
     let hit = BarkHit(surface, uv, 1.0);
     u.eye = vec4f(world.x, world.y, world.z - 0.45, 0.0);
-    let near_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0, u.bark_detail.x);
+    let near_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0, u.bark_detail.x, 0.0);
     u.eye = vec4f(world.x, world.y, world.z - 4.0, 0.0);
-    let far_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0, u.bark_detail.x);
+    let far_s = bark_surface(surface, hit, 0.18, frame, n, u.bark_detail.x, 0.32, 0, vec2f(0.0), world, 0.0, 0.0, 0.0, u.bark_detail.x, 0.0);
     result[id.x] = vec4f(near_s.detail.z - far_s.detail.z, length(near_s.normal - far_s.normal), 0.0, 0.0);
 "#,
     ) else {

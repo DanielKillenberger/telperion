@@ -22,7 +22,7 @@ fn mesh_share(radius: f32, furrow: f32) -> f32 {
 
 // Metres of relief for one unit of height, the same for the mesh and the ray.
 fn relief_metres(radius: f32, furrow: f32, share: f32) -> f32 {
-    return bark_relief_metres(radius, u.bark_detail.x, furrow,
+    return bark_relief_metres(bark_tearing(radius, u.moss.w), u.bark_detail.x, furrow,
         u.bark_structure.z * (1.0 + plate_proud() * (1.0 - share)));
 }
 
@@ -46,7 +46,7 @@ fn bark_height(circle: vec2f, along: f32, radius: f32, furrow: f32, footprint: v
 }
 
 fn parallax_scale(radius: f32, furrow: f32) -> f32 {
-    return bark_depth(radius, u.bark_detail.x, furrow) * (1.0 + plate_proud());
+    return bark_depth(bark_tearing(radius, u.moss.w), u.bark_detail.x, furrow) * (1.0 + plate_proud());
 }
 
 // How old the bark is at a radius and height above the tree's foot:
@@ -139,7 +139,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         ;
 
     let strength = bark_macro_slope_strength(u.bark_detail.x, furrow);
-    let scale = smoothstep(1.0, 2.5, radius / max(u.bark_detail.x, 0.0001));
+    let scale = smoothstep(1.0, 2.5, bark_tearing(radius, u.moss.w) / max(u.bark_detail.x, 0.0001));
     let furrowed = mesh_share(radius, furrow);
     let metres = grown * relief_metres(radius, furrow, furrowed);
     let above = max(in.world.y, 0.0);
@@ -180,7 +180,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     }
     var sample = bark_surface(in.surface, hit, radius, frame, base_normal,
         grown*u.bark_detail.x, mix(0.32,strength,grown), i32(u.atlas_layers.x), u.grain.xy, in.world, mix(1.0,skin,grown),
-        furrowed, metres, u.bark_detail.x);
+        furrowed, metres, u.bark_detail.x, u.moss.w);
     var shoot:WoodSkin;
     if (grown<1.0) {
         shoot=shoot_skin(in.surface,radius,sample,frame,footprint,
@@ -282,7 +282,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         rough = saturate(rough - 0.19 * peel.fresh); // PEEL
         visibility *= 1.0 - peel.shadow; // PEEL
     } // PEEL
-    let ridge_mature = bark_relief(radius, u.bark_detail.x)
+    let ridge_mature = bark_relief(bark_tearing(radius, u.moss.w), u.bark_detail.x)
         * smoothstep(0.015, 0.032, u.bark_detail.x)
         * (1.0 - smoothstep(0.08, 0.35, skin));
     let old_skin=WoodSkin(sample, colour, rough, cover, visibility, groove, hit.shade,

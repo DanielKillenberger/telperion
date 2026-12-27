@@ -110,7 +110,7 @@ fn bark_shallow(radius: f32, ridge: f32, skin: f32) -> f32 {
 
 fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: vec3f,
     ridge: f32, strength: f32, layer: i32, grain: vec2f, world: vec3f, papery: f32,
-    furrowed: f32, metres: f32, whole_ridge: f32) -> BarkSample {
+    furrowed: f32, metres: f32, whole_ridge: f32, fibre: f32) -> BarkSample {
     let circle = normalize(surface.yz);
     let uv = hit.uv;
     let w = bark_blend(circle);
@@ -158,7 +158,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     // Only the macro profile drives parallax and horizon shadow.
     let mature = wood_maturity(radius);
     let skin = mix(0.45 * kept * (1.0-blur), 1.0, mature);
-    let relief = kept * mature * bark_relief(radius, whole_ridge);
+    let relief = kept * mature * bark_relief(bark_tearing(radius, fibre), whole_ridge);
     // Linear un-squashed signed height from BarkAtlasA.z (no double compression).
     let depth = packed.z - centre;
     let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
@@ -628,9 +628,10 @@ fn bark_groove_slope(groove: f32, dx: vec3f, dy: vec3f) -> vec2f {
 }
 
 // How far the bark's pattern follows the limb's own twist and collars: ridged
-// bark does, fine bark does not.
-fn bark_flow(ridge: f32) -> f32 {
-    return smoothstep(0.012, 0.032, ridge);
+// bark does, fine bark does not. Sheets of long `fibre` bend round a knot
+// without turning back on themselves.
+fn bark_flow(ridge: f32, fibre: f32) -> f32 {
+    return smoothstep(0.012, 0.032, ridge) * (1.0 - 0.8 * fibre);
 }
 
 // The share of the sun a furrow `recess` deep loses to its own walls, most

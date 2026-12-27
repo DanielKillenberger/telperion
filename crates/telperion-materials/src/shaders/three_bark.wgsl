@@ -47,7 +47,7 @@ fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
     let arc = circle * radius;
     let in = Varying(normal, place, vec3f(chart.x, circle), vec4f(radius, place.y, 1.0, 0.0), vec3f(0.0, 0.0, 1.0));
     let footprint = vec2f(length(dpdx(arc)) + length(dpdy(arc)), fwidth(chart.x));
-    let flow = bark_flow(u.bark_detail.x) * papery_gate();
+    let flow = bark_flow(u.bark_detail.x, u.moss.w) * papery_gate();
     let frame = bark_frame_collar(place, in.surface, radius, u.bark_detail.x, u.plate.y,
         bark_relief(radius, u.bark_detail.x) * flow);
     let skin = hero_skin(in, frame, footprint, 0.0);

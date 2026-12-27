@@ -12,7 +12,11 @@ pub mod wgsl {
     /// Shared compute bake prelude (`BakeInputs`, `SurfacePair`, `bake`).
     pub const MATERIAL_BAKE: &str = include_str!("shaders/material_bake.wgsl");
     /// 4-pass fracture-mechanics bark synthesizer.
-    pub const BARK_BAKE: &str = include_str!("shaders/bark_bake.wgsl");
+    pub const BARK_BAKE: &str = concat!(
+        include_str!("shaders/bark_bake.wgsl"),
+        "\n",
+        include_str!("shaders/bark_strips.wgsl")
+    );
     /// 1024² SDF palmate/serrated leaf + venation + bullation + thickness synthesizer.
     pub const LEAF_BAKE: &str = include_str!("shaders/leaf_bake.wgsl");
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,
@@ -310,6 +314,50 @@ mod tests {
         // 2x2 and 1x1 mips must settle normals flat (128, 128).
         let mip_last = a.mip_a(a.mip_count - 1).unwrap();
         assert_eq!(&mip_last[0..2], &[128, 128]);
+    }
+
+    /// The share of long fibres turns plates into strips by degree: a trace of
+    /// it moves the map a trace, more of it moves it further, and what stands
+    /// at the end runs along the wood and still comes round at the map's edge.
+    #[test]
+    fn long_fibres_tear_the_bark_into_strips_by_degree() {
+        const EDGE: usize = 256;
+        let mut m = Preset::from_id("oregon-white-oak")
+            .unwrap()
+            .parameters()
+            .material;
+        m.ridge_scale = 0.06;
+        let mut heights = |fibre: f64| -> Vec<f32> {
+            m.bark_fibre = fibre;
+            let maps = cpu::bake_bark_maps(&BarkBakeInputs::from_material(&m), EDGE as u32, false);
+            let texels = maps.atlas_a.chunks_exact(4);
+            texels.map(|t| f32::from(t[2]) / 255.0).collect()
+        };
+        let apart = |a: &[f32], b: &[f32]| {
+            a.iter().zip(b).map(|(a, b)| (a - b).abs()).sum::<f32>() / a.len() as f32
+        };
+        let plates = heights(0.0);
+        let [trace, half, strips] = [0.01, 0.5, 1.0].map(&mut heights);
+        assert!(apart(&plates, &trace) < 0.006);
+        assert!(apart(&plates, &trace) < apart(&plates, &half));
+        assert!(apart(&plates, &half) < apart(&plates, &strips));
+
+        let at = |h: &[f32], x: usize, y: usize| h[(y % EDGE) * EDGE + x % EDGE];
+        // Mean step to a neighbour, around the stem and along it.
+        let steps = |h: &[f32]| {
+            let mut sum = [0.0f32; 2];
+            for i in 0..EDGE * EDGE {
+                let (x, y) = (i % EDGE, i / EDGE);
+                sum[0] += (at(h, x + 1, y) - at(h, x, y)).abs();
+                sum[1] += (at(h, x, y + 1) - at(h, x, y)).abs();
+            }
+            sum.map(|s| s / (EDGE * EDGE) as f32)
+        };
+        let [around, along] = steps(&strips);
+        assert!(around > 2.0 * along, "{around} around, {along} along");
+        let seam = |f: &dyn Fn(usize) -> f32| (0..EDGE).map(f).sum::<f32>() / EDGE as f32;
+        assert!(seam(&|y| (at(&strips, EDGE - 1, y) - at(&strips, 0, y)).abs()) < 2.0 * around);
+        assert!(seam(&|x| (at(&strips, x, EDGE - 1) - at(&strips, x, 0)).abs()) < 2.0 * along);
     }
 
     #[test]

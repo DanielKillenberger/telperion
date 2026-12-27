@@ -554,7 +554,7 @@ fn build_uniforms(
             m.inner_bark_blue,
             m.inner_bark_exposure,
         ),
-        moss: [m.bark_moss as f32, turn, rise, 0.0],
+        moss: [m.bark_moss as f32, turn, rise, m.bark_fibre as f32],
     }
 }
 

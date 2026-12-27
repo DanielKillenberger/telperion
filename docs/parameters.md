@@ -2241,6 +2241,16 @@ How strongly deep unweathered fissure walls and fresh cross-cracks expose inner 
 - checked: Material site, rank 130, as invalid input `inner bark exposure`
 - blend: linear; tuning: `material_inner_bark_exposure` (how strongly deep fissure walls reveal inner periderm tissue), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/material/barkFibre`
+
+The share of the outer bark that is sheets of long phloem fibre. Such bark tears along the grain as the stem swells and comes off in long flat strips that lift at an edge, where bark without it breaks into plates.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 139, as invalid input `bark fibre`
+- dormant: `ridgeScale` zero
+- blend: linear; tuning: `material_bark_fibre` (the share of long fibres in the outer bark, which tears it into strips), window its bounds (validated bound), steps 0.2 and 0.4
+
 ### `/material/exfoliation`
 
 Propensity for successive shedding to reveal tissue of different ages.

@@ -74,6 +74,13 @@ fn bark_relief(radius: f32, ridge: f32) -> f32 {
         * (0.67 + 0.33 * smoothstep(2.5, 20.0, ratio));
 }
 
+// The girth a bark tears at. A plate needs a stem stout enough to break it; a
+// sheet of long fibres splits along the grain on a stem of any girth, so its
+// relief stands at a third of the girth.
+fn bark_tearing(radius: f32, fibre: f32) -> f32 {
+    return radius * (1.0 + 2.5 * fibre);
+}
+
 fn bark_depth(radius: f32, ridge: f32, furrow: f32) -> f32 {
     let coarse_boost = smoothstep(0.032, 0.085, ridge) * smoothstep(0.08, 0.28, radius);
     let depth_m = min(0.003 + (0.031 + 0.021 * coarse_boost) * furrow, 0.055);

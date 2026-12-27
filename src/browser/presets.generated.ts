@@ -131,6 +131,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.068,
+        "barkFibre": 0,
         "barkGrainScale": 0,
         "barkGrainStrength": 0,
         "barkGreen": 0.105,
@@ -566,6 +567,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.13,
+        "barkFibre": 0,
         "barkGrainScale": 0.0025,
         "barkGrainStrength": 0.22,
         "barkGreen": 0.145,
@@ -1001,6 +1003,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.038,
+        "barkFibre": 0,
         "barkGrainScale": 0.0018,
         "barkGrainStrength": 0.18,
         "barkGreen": 0.048,
@@ -1436,6 +1439,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.065,
+        "barkFibre": 0,
         "barkGrainScale": 0,
         "barkGrainStrength": 0,
         "barkGreen": 0.126,
@@ -1871,6 +1875,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.142,
+        "barkFibre": 0,
         "barkGrainScale": 0.002,
         "barkGrainStrength": 0.24,
         "barkGreen": 0.163,
@@ -2306,6 +2311,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.207,
+        "barkFibre": 0,
         "barkGrainScale": 0.002,
         "barkGrainStrength": 0.3,
         "barkGreen": 0.2,
@@ -2741,6 +2747,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.82,
+        "barkFibre": 0,
         "barkGrainScale": 0.002,
         "barkGrainStrength": 0.15,
         "barkGreen": 0.86,
@@ -3176,6 +3183,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.06,
+        "barkFibre": 0,
         "barkGrainScale": 0.0025,
         "barkGrainStrength": 0.22,
         "barkGreen": 0.082,
@@ -3611,6 +3619,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.049,
+        "barkFibre": 0,
         "barkGrainScale": 0.005,
         "barkGrainStrength": 0.26,
         "barkGreen": 0.066,
@@ -4046,6 +4055,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.022,
+        "barkFibre": 0,
         "barkGrainScale": 0.002,
         "barkGrainStrength": 0.15,
         "barkGreen": 0.023,
@@ -4481,6 +4491,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.29,
+        "barkFibre": 0,
         "barkGrainScale": 0.002,
         "barkGrainStrength": 0.3,
         "barkGreen": 0.26,
@@ -4959,6 +4970,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
       },
       "material": {
         "barkBlue": 0.034,
+        "barkFibre": 0,
         "barkGrainScale": 0.002,
         "barkGrainStrength": 0.3,
         "barkGreen": 0.15,

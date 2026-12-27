@@ -36,7 +36,7 @@ const ROWS: readonly Row[] = [
   "plateCellScale", "plateStretch", "plateDome", "plateEdgeLift",
   "plateEdgeShape", "plateEdgeShape", "plateEdgeShape", "plateEdgeShape",
   "barkGrainScale", "barkGrainStrength", "bladeGrainScale", "bladeGrainStrength",
-  "barkMoss", "barkMoss", "barkMoss", "barkMoss",
+  "barkMoss", "barkMoss", "barkMoss", "barkFibre",
 ];
 
 /** `ROWS` of a material, sixteen numbers a matrix, each finite or refused by name. */
