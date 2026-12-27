@@ -320,9 +320,9 @@ fn past_its_bar(
             wrong.push((at.to_owned(), to, past[0].min(past[1])));
         }
     };
-    // A full tree too stops drawing its twigs once they are thin, which the
-    // groups go on standing for: they cover up to 7 % more of a tree in blossom
-    // than it does. It is less than of the tree on a picture four times larger.
+    // A tree in blossom may cover a little more: up to 7 % was measured while its
+    // groups stood for the thin twigs too, which now have strips of their own. It
+    // was less than of the tree on a picture four times larger.
     let most = if blossoms { 1.08 } else { 1.05 };
     let finest = [0.95..=most, 0.8..=1.2];
     let truth = blossoms.then(|| subject.truth(under(SUNS[0])));
@@ -387,6 +387,7 @@ fn past_its_bar(
                     if let Some(truth) = truth.filter(|_| distance > 25.0) {
                         let cover = shown.spread(distance) / truth;
                         println!("{at}: {cover:.3} of the larger picture");
+                        assert!(cover.is_finite(), "{at}: neither picture shows it");
                         read(&at, [cover; 2], &(0.93..=1.02));
                     }
                 }
