@@ -56,6 +56,10 @@ export type Place = "name" | "author" | "licence" | "species" | "tags" | "notes"
 export interface Trouble { at: Place; say: string }
 
 const PLACES: [RegExp, Place, string][] = [
+  [/^The common name holds a link/, "name", "A tree's name cannot hold a link. Use plain words."],
+  [/^The author holds a link/, "author", "This name cannot hold a link. Write a name or a nickname."],
+  [/^The common name holds a hidden/, "name", "This name holds a character nobody can see. Clear it and type it again."],
+  [/^The author holds a hidden/, "author", "This name holds a character nobody can see. Clear it and type it again."],
   [/^Invalid common name/, "name", "Give your tree a name, up to 80 characters."],
   [/^Invalid author/, "author", "Write the name to show under your tree, up to 64 characters."],
   [/^Invalid licence/, "licence", "Choose a licence."],
@@ -64,7 +68,7 @@ const PLACES: [RegExp, Place, string][] = [
   [/^Invalid notes/, "notes", "Keep the notes under 4,096 characters."],
   [/^Invalid (sources|reference URL)/, "sources", "Each source is a web address that starts with https://, up to 12 of them with spaces between."],
   [/^JSON exceeds/, "notes", "The notes and sources are too long to store together. Shorten them, then add the tree again."],
-  [/WebP/, "send", "The picture of this tree is too detailed to store. Give the tree fewer leaves or a younger age, then add it again."],
+  [/60 KiB/, "send", "The picture of this tree is too detailed to store. Give the tree fewer leaves or a younger age, then add it again."],
   [/^Library storage limit/, "send", "The library is full for now. Keep your tree under Saved Looks on the Trees tab and try again another day."],
   [/^Somebody is claiming/, "send", "Somebody is claiming this very tree at this moment. Try again in a minute to see whether it is still free."],
   [/^Generator changed/, "send", "Studio has been updated since you opened it. Save your tree under Saved Looks on the Trees tab, reload the page, open it there and add it again."],

@@ -91,13 +91,13 @@ const day = 24 * hour;
 
 export async function publish(request: Request, env: Env) {
   const free = await trusted(request, env);
-  const { tree: t, image } = await upload(request);
+  const { tree: t, image, ending } = await upload(request);
   const hash = free ? "" : await identity(request, env);
   const tags = await claimed(t.tags, t.family);
   // A find is known by the mark in its second tag; no other tree is asked about.
   const mark = tags[0] === FIND ? tags[1] : "";
   const id = crypto.randomUUID();
-  const key = id + ".webp";
+  const key = `${id}.${ending}`;
   const now = Date.now();
   const db = env.DB;
   // D1 batches are transactions. Both competing writers and the rate
