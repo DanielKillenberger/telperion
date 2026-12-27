@@ -107,16 +107,16 @@ fn a_lobed_leaf_keeps_its_points_from_ten_pixels_up() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.set_view(View::Whole);
     renderer.set_figure(false);
-    // With one cut for all four samples the maple stood at 0.325, 0.296 and 0.268,
-    // the oak at 0.250, 0.239 and 0.296; with a cut for each at 0.293, 0.246 and
-    // 0.197, and at 0.229, 0.225 and 0.210. Measured on the coarsest mesh.
+    // With one cut for all four samples the maple stood at 0.328, 0.231 and 0.205,
+    // the oak at 0.228, 0.236 and 0.195; with a cut for each at 0.259, 0.209 and
+    // 0.165, and at 0.217, 0.205 and 0.178. Measured on an RTX 3080.
     for (preset, wide, bar) in [
-        (Preset::JapaneseMaple, 10.0, 0.31),
-        (Preset::JapaneseMaple, 16.0, 0.27),
-        (Preset::JapaneseMaple, 25.0, 0.23),
-        (Preset::OregonWhiteOak, 10.0, 0.24),
-        (Preset::OregonWhiteOak, 16.0, 0.232),
-        (Preset::OregonWhiteOak, 25.0, 0.25),
+        (Preset::JapaneseMaple, 10.0, 0.29),
+        (Preset::JapaneseMaple, 16.0, 0.22),
+        (Preset::JapaneseMaple, 25.0, 0.185),
+        (Preset::OregonWhiteOak, 10.0, 0.2225),
+        (Preset::OregonWhiteOak, 16.0, 0.22),
+        (Preset::OregonWhiteOak, 25.0, 0.1865),
     ] {
         let off = error(&mut renderer, preset, wide);
         assert!(off < bar, "{preset:?}, {wide} pixels wide: {off:.3} off");

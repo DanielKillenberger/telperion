@@ -725,9 +725,17 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
     return leaf_pixel(in, shade_foliage(in, front));
 }
 
+/// A leaf whose cut depth stands already: the depth says which samples it
+/// holds, and asking for the cut again would cost a frame 5 % more. Where two
+/// leaves are exactly as near, the later one colours the samples of both.
 @fragment
-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
-    let out = leaf_pixel(in, shade_foliage(in, front));
+fn fragment_seen(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    return shade_foliage(in, front);
+}
+
+@fragment
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    let out = shade_foliage(in, front);
     if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
         discard;
     }
