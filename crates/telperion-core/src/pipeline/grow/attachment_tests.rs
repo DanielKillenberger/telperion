@@ -818,3 +818,36 @@ fn close_buds_on_a_bent_shoot_keep_their_own_joints() {
         );
     }
 }
+
+/// The soil presses a young palm's years together. The youngest may have grown
+/// next to nothing, straight up or aslant: it stands no lower than the others.
+#[test]
+fn a_stems_shortest_year_stands_on_the_ones_below() {
+    use super::{
+        convert::{tree_from_parts, SeasonPose},
+        grow_closed_loop, ModelConstants,
+    };
+    let mut palm = Preset::DatePalm.parameters();
+    palm.canopy.frond_establishment = 100.;
+    let (traits, input) = (
+        palm.traits.to_traits(),
+        pipeline::GrowInput::of(&palm).unwrap(),
+    );
+    let mut g = grow_closed_loop(&traits, &ModelConstants::default(), 1, 3);
+    let height = |i: &usize| g.sagged.tips[*i][2];
+    let top = (0..g.arena.segs.len())
+        .max_by(|a, b| height(a).total_cmp(&height(b)))
+        .unwrap();
+    let [x, y, z] = g.sagged.bases[top];
+    for [aside, up] in [[0., 5e-5], [3e-5, 4e-5], [0., 1e-4], [9e-5, 9e-5]] {
+        g.sagged.tips[top] = [x + aside, y, z + up];
+        let summer = SeasonPose::summer();
+        let tree =
+            tree_from_parts(&g.arena, &g.light, &g.sagged, 3, &traits, &input, summer).unwrap();
+        for node in tree.nodes.iter().skip(1).filter(|n| n.stem) {
+            let below = &tree.nodes[node.parent.unwrap() as usize];
+            let rise = node.position.y - below.position.y;
+            assert!(rise > 5e-5, "{aside} aside, {up} up: rises {rise}");
+        }
+    }
+}

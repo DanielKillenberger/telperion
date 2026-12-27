@@ -229,12 +229,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
-    "site": ". clamp ( UPRIGHT , 180 . - UPRIGHT )",
-    "classification": "numeric",
-    "reason": "A packed base leans at least 15 degrees off its stem axis so its wedge leaves the bark at its cell; it bounds an angle, not a generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
     "site": ". max ( 1 . )",
     "classification": "numeric",
     "reason": "Spacing between bases divides by the base count less one, held at one for a single base; it does not limit generated populations."
@@ -268,6 +262,36 @@
     "site": "for k in 0 . . SAMPLES {",
     "classification": "algorithm",
     "reason": "The centreline average over SAMPLES points; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( b [ 0 ] . hypot_fixed ( b [ 1 ] ) )",
+    "classification": "numeric",
+    "reason": "The longer of a base's two half-diagonals, which its area is divided by for its breadth; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". clamp ( clear , 180 . - clear )",
+    "classification": "numeric",
+    "reason": "A base leans off its stem axis by up to 15 degrees, by the share it is packed, so a cell's wedge leaves the bark; a round peg keeps every pitch. It bounds an angle, not a generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( LEAN )",
+    "classification": "numeric",
+    "reason": "The sine of a packed base's least lean, the divisor of how far along its heading it leaves the bark, held positive for a peg along the axis; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( LEAN )",
+    "classification": "numeric",
+    "reason": "The sine of a packed base's least lean, the divisor of how far along its heading it leaves the bark, held positive for a peg along the axis; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "The share a base is packed into its cell; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
@@ -1672,6 +1696,18 @@
     "site": "if dz < = - c . half_height | | c . leaf_area = = 0 . | | c . extinction_k = = 0 . {",
     "classification": "numeric",
     "reason": "Skip transparent crowns and crowns entirely below this slice."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( bearer . y + rose . min ( SLIVER_M ) )",
+    "classification": "numeric",
+    "reason": "Stem wood the soil presses down stands no lower on its bearer than it rose, up to the least length of a piece of wood; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Stem wood the soil presses down stands no lower on its bearer than it rose, up to the least length of a piece of wood; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
@@ -3703,12 +3739,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
-    "site": "while len - along > 1e - 9 {",
-    "classification": "numeric",
-    "reason": "A shoot is laid until its length is, to a nanometre of rounding; every internode has positive length, so the loop ends, and it sets no cap on a shoot's internodes (organic-sympodial-twigs)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "A primary shorter than the reference internode has no expected flanks."
@@ -3724,6 +3754,12 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "Only positive bud stock beyond the bearer contributes further laterals."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/twigs.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "The buried start of a fading shoot stays long enough to be a piece of wood, so its joints keep their numbers; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood_buds.rs",
@@ -6816,7 +6852,7 @@
     "reason": "Exact O(1) dormancy fast-path when a tree has no cambial storage parenchyma swell."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "path": "crates/telperion-core/src/pipeline/surface/joints.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Conservative upper-bound factor on fork_swell radius expansion for parent-smoothing eligibility."

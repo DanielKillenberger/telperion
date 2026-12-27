@@ -1,0 +1,36 @@
+---
+id: bark-breaks-into-plates-and-flakes-never-into-level-bands
+title: Bark breaks into plates and flakes, never into level bands
+---
+
+## Goal
+
+Bark is the most common reason a made species is not good enough. In the tree maker's trials of 27 Dec 2026, 11 of 30 species showed bark whose cracks line up in level bands around the trunk, or plates that are too short, and 3 could not show bark that flakes off in patches. By a word count over the 191 species sheets, about 109 speak of plates or ridges and about 42 of flaking or peeling (near, not exact). A hemlock's trunk looks wrapped in rings; a London plane has plain pale bark where it should be a map of patches.
+
+After this, cracked bark breaks the way growing bark does, with cracks that start at different heights and never add up to a ring, and a plane, a sycamore or a lacebark pine sheds flakes with sharp edges that show younger, differently coloured bark beneath.
+
+## Acceptance Criteria
+
+- **R1:** The cause of the level bands is found and shown first: which stage lines the cracks up around the trunk, with a measure of it (how much the crack pattern at one height agrees with itself around the stem) that reads high on today's western hemlock and low on photographs or on bark judged good. The measure becomes a test that is red before the change.
+- **R2:** The bands are gone at their cause on every species that has cracked bark, with plate length and width still set by their existing rows. No species or preset branch.
+- **R3:** Bark that flakes in patches can be reached by degree from smooth bark, through a cause and not a painted pattern: the outer bark is shed where it has been stretched and has aged, and what lies beneath is younger. Its edges are sharp, its patches differ in size and age, and the colours follow the age of what is exposed. An existing row is used if one can express it once a restriction is lifted; a new row is added only if none can, and the record says why.
+- **R4:** Shown beside photographs, trunk filling the picture at noon and in low sun: western hemlock, London plane, English oak, Scots pine, Norway spruce, black walnut, and the redwood the owner praised, before and after. The redwood, the birch and the beech keep their look.
+- **R5:** It holds with distance and in motion: no shimmer or jump between near and far bark, in our renderer, in three.js and in what the exported model carries, each named in the result.
+- **R6:** Cost on the card at 1440p for a trunk filling the picture is measured before and after; more than 5 % is brought to the host.
+- **R7:** The hard-edged dark patches on palm leaf bases (seen on the shipped date palm; the command is in the Decision Context) are explained and mended, as a pull request of its own if that is quicker.
+
+## Boundaries
+
+- The bark's mathematics belong in the core; no images or scanned textures.
+- Not here: spines (their own spec), strips that hang free of the trunk in 3D (parked), swollen or hollow trunks, fruit.
+- The redwood's strips stay as merged.
+
+## Decision Context
+
+- Host, 27 Dec 2026: chosen as the next engine work because it touches the most of the 191 species, by the tree maker's own count.
+- To see the dark patches: `target/ci/examples/headless --preset date-palm --seed 1 --no-figure --out boots.png --camera '{"azimuth":205,"elevation":0,"targetHeight":0.15,"distance":4}'`. Reported by the tree maker's builder; the cause was not looked for.
+- The three botanical checks: growth and age stretch and shed the bark (a cause, not an outcome); R3 asks for existing rows first; the pattern comes from the tree's own seed, so two trunks differ.
+
+## Open Questions
+
+- Whether the flaking needs a new row is unknown until R1 and R3 are looked at.

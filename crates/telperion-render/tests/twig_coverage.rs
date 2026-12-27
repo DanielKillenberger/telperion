@@ -140,6 +140,69 @@ fn standalone_shoot_is_connected() {
     }
 }
 
+/// The light each row of pixels takes from one shoot under a low sun at its
+/// side, against nothing: the darkest and the brightest row over the middle one.
+fn light_along(still: &Still) -> [f64; 2] {
+    let rows = still.rgba.chunks(4 * still.width as usize);
+    let mut rows: Vec<f64> = rows
+        .map(|row| row.chunks(4).map(|p| common::linear(p[1])).sum())
+        .skip(SIZE as usize / 2 + 5 - PPM as usize)
+        .take(PPM as usize - 15)
+        .collect();
+    rows.sort_by(f64::total_cmp);
+    let middle = rows[rows.len() / 2];
+    [rows[0] / middle, rows[rows.len() - 1] / middle]
+}
+
+/// A shoot under a pixel is lit as the whole of its round, not by the side a
+/// sample chances on, which strewed black pixels over a crown of needles.
+#[test]
+fn a_shoot_under_a_pixel_shows_no_black_pixels() {
+    let Some(gpu) = common::gpu() else { return };
+    let (family, mesh) = shoot(0.00075);
+    let scene = SceneRow {
+        sun_azimuth: 90.0,
+        sun_elevation: 10.0,
+        ..common::unlit()
+    };
+    let mut studio = Renderer::new(gpu.clone(), STILL_FORMAT);
+    studio.set_scene(scene);
+    studio.set_figure(false);
+    studio.submit(&mesh).unwrap();
+    studio.set_family(&family);
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(scene);
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        ..Default::default()
+    });
+    forest
+        .add_tree(&mesh, &family, TreePlacement::new(Vec3::ZERO, 0.0))
+        .unwrap();
+    // Across the view, then leaning 45 degrees into it.
+    for lean in [0.0_f64, 45.0] {
+        let mut view = camera(2.0);
+        let (up, back) = lean.to_radians().sin_cos();
+        view.position = view.target + Vec3::new(0.0, up, back) * 2.0;
+        for _ in 0..16 {
+            forest.render(&view, 64, 64).unwrap();
+        }
+        let stills = [
+            ("Studio", render(&mut studio, &view, SIZE, SIZE).unwrap()),
+            ("forest", forest.render(&view, SIZE, SIZE).unwrap()),
+        ];
+        for (name, still) in stills {
+            let [darkest, brightest] = light_along(&still);
+            eprintln!("{name}, {lean}: {darkest:.2} to {brightest:.2} of the middle row");
+            // By chance of side they read 0.43 to 1.54, and 0.71 to 1.29 as a whole.
+            assert!(
+                darkest > 0.65 && brightest < 1.35,
+                "{name}, {lean}: {darkest:.2} to {brightest:.2}"
+            );
+        }
+    }
+}
+
 #[test]
 fn eight_streamed_shoots_are_connected() {
     let Some(gpu) = common::gpu() else { return };

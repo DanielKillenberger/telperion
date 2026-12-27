@@ -2,8 +2,8 @@
 //! picker (`WebWoodPicker`): runs all CPU botanical growth, environment cuts,
 //! and pre-upload buffer packing off the main WebGPU render thread.
 use serde_json::json;
-use telperion_core::mesh::{self, GrowthSession, WoodPickSnapshot};
-use wasm_bindgen::prelude::*;
+use telperion_core::mesh::{self, GrowthSession, TreeMesh, WoodPickSnapshot};
+use wasm_bindgen::{prelude::*, JsCast};
 
 // The one measuring module, shared with `tune` and `species_measure`.
 #[path = "../../../telperion-core/examples/species_metrics/mod.rs"]
@@ -15,14 +15,49 @@ use super::{
 };
 use crate::{
     environment,
-    studio_wire::{decode_wood_pick, encode_studio_packet, encode_wood_pick},
+    studio_wire::{decode_wood_pick, encode_wood_pick, Packer},
 };
+
+#[wasm_bindgen]
+extern "C" {
+    /// The page's byte array, whose refusal comes back as an error.
+    #[wasm_bindgen(js_name = Uint8Array, extends = js_sys::Uint8Array)]
+    type PageBytes;
+    #[wasm_bindgen(constructor, js_class = "Uint8Array", catch)]
+    fn new(bytes: u32) -> std::result::Result<PageBytes, JsValue>;
+}
+
+/// `mesh` as an `STP1` packet in the page's memory, written there piece by
+/// piece: this module's own memory never shrinks, and a whole packet in it
+/// would stay for as long as the worker lives.
+fn packed(
+    mesh: &TreeMesh,
+    colouring: f64,
+    include_wind_maps: bool,
+) -> std::result::Result<js_sys::Uint8Array, JsError> {
+    let packer = Packer::new(mesh, colouring, include_wind_maps).map_err(js_error)?;
+    let bytes = packer.bytes();
+    let refused = || JsError::new(&format!("the page has no {bytes} bytes for this tree"));
+    let page = u32::try_from(bytes).map_err(|_| refused())?;
+    let page = PageBytes::new(page).map_err(|_| refused())?;
+    let mut at = 0;
+    packer
+        .write(&mut |piece| {
+            let end = at + piece.len() as u32;
+            page.subarray(at, end).copy_from(piece);
+            at = end;
+        })
+        .map_err(js_error)?;
+    Ok(page.unchecked_into())
+}
 
 /// Single-tree Studio growth worker state held inside a dedicated Web Worker.
 #[wasm_bindgen]
 pub struct WebStudioWorker {
     session: Option<GrowthSession>,
     last_pick: Option<Vec<u8>>,
+    /// The tree last glimpsed, by its family's text, until it is built.
+    glimpsed: Option<(String, TreeMesh)>,
 }
 
 impl Default for WebStudioWorker {
@@ -38,6 +73,7 @@ impl WebStudioWorker {
         Self {
             session: None,
             last_pick: None,
+            glimpsed: None,
         }
     }
 
@@ -45,6 +81,7 @@ impl WebStudioWorker {
     pub fn release(&mut self) {
         self.session = None;
         self.last_pick = None;
+        self.glimpsed = None;
     }
 
     /// Whole years grown in the retained session, or 0 when none is held.
@@ -58,19 +95,36 @@ impl WebStudioWorker {
     }
 
     /// Builds a complete tree at its requested age (releasing any held session)
-    /// and returns a packed `STP1` buffer ready for zero-copy transfer.
+    /// and returns a packed `STP1` buffer ready for zero-copy transfer. The tree
+    /// just glimpsed is packed as it stands and not grown again.
     pub fn build(
         &mut self,
         family: &str,
         include_wind_maps: bool,
-    ) -> std::result::Result<Box<[u8]>, JsError> {
+    ) -> std::result::Result<js_sys::Uint8Array, JsError> {
+        let glimpsed = self.glimpsed.take();
         self.release();
-        let family = parsed(family)?;
-        let built = mesh::drawn(&family).map_err(core_error)?;
+        let text = family;
+        let family = parsed(text)?;
+        let built = match glimpsed {
+            Some((of, built)) if of == text => built,
+            _ => mesh::drawn(&family).map_err(core_error)?,
+        };
         let [autumn, flush, ..] = family.leaf_phase(family.age);
         let tint = f64::from(autumn) - f64::from(flush);
-        let bytes = encode_studio_packet(&built, tint, include_wind_maps).map_err(js_error)?;
-        Ok(bytes.into_boxed_slice())
+        packed(&built, tint, include_wind_maps)
+    }
+
+    /// Grows `family` as it is drawn, keeps it for `build`, and returns the few
+    /// measures a sheet of trees chooses by, as JSON.
+    pub fn glimpse(&mut self, family: &str) -> std::result::Result<String, JsError> {
+        self.release();
+        let text = family;
+        let (tree, built) = mesh::drawn_with_tree(&parsed(text)?).map_err(core_error)?;
+        let seen =
+            species_metrics::glimpse::read(&tree, &built).map_err(|why| JsError::new(&why))?;
+        self.glimpsed = Some((text.to_owned(), built));
+        Ok(seen.to_string())
     }
 
     /// Builds `family` as a mesh and returns its measures as JSON, with the
@@ -143,7 +197,7 @@ impl WebStudioWorker {
         unfolding: bool,
         include_wind_maps: bool,
         include_pick_wood: bool,
-    ) -> std::result::Result<Box<[u8]>, JsError> {
+    ) -> std::result::Result<js_sys::Uint8Array, JsError> {
         let session = self
             .session
             .as_mut()
@@ -155,14 +209,14 @@ impl WebStudioWorker {
             let c = session.seasonal_tint(at).map_err(core_error)?;
             (session.drawn(at).map_err(core_error)?, c)
         };
-        let bytes = encode_studio_packet(&built, colouring, include_wind_maps).map_err(js_error)?;
+        let packet = packed(&built, colouring, include_wind_maps)?;
         self.last_pick = if include_pick_wood {
             let snap = session.pick_snapshot().map_err(core_error)?;
             Some(encode_wood_pick(&snap).map_err(js_error)?)
         } else {
             None
         };
-        Ok(bytes.into_boxed_slice())
+        Ok(packet)
     }
 
     /// Takes the `WPK1` wood-pick snapshot staged by the preceding `step`.

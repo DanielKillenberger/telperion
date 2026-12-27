@@ -15,7 +15,9 @@
 
 **On the card, the same numbers.** All 16 far-tree tests were run with the binary of 256db10a1 and with one of this change (merged with `the-renderer-ships-no-shader-comments`, whose pictures are the same to the byte), each in a process of its own. All pass with both, and every line of values they print is the same, to the two to four decimals they print. Three runs, two of the old binary and one of the new, first stopped with the card out of memory, since three tests ran at once beside other users; run alone they passed.
 
-**Time in that run:** 779 processor seconds before, 458 after, all 16 together. The card and the machine were shared, so this shows the direction and is no measure of the saving. The drawing half on a quiet machine gives that.
+**Time in that run:** 779 processor seconds before, 458 after, all 16 together. The card and the machine were shared, so this shows the direction and is no measure of the saving.
+
+**The drawing half, whole:** 764 processor seconds with this change, 962 that morning without it, both over all parts and run by the parent chat. The 198 s are not this change's alone, since the later run held other changes too.
 
 ## Repeats left alone
 

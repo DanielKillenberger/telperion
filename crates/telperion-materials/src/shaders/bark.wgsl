@@ -65,6 +65,13 @@ fn wood_ambient_ibl(n: vec3f, occlusion: f32, leaf: vec3f, direct: f32, ibl: vec
     return wood_sky_light(n.y, occlusion, ibl, floor_sun*u.ground_colour.rgb, floor_sun*leaf, direct);
 }
 
+// What a shoot too thin to show its sides returns, from its `round_mean`:
+// its own pigment under the crown's sky and the share `shadow` of the sun.
+fn wood_thin(whole: vec4f, pigment: vec3f, occlusion: f32, leaf: vec3f, shadow: f32, open: f32, ibl: vec3f) -> vec3f {
+    let direct = whole.w * shadow;
+    return pigment * (wood_ambient_ibl(whole.xyz, occlusion, leaf, direct, ibl) * open + u.sun.rgb * direct);
+}
+
 // Take all derivatives before branching on projected radius. Both the
 // view walk and the atlas sampler see the same undisturbed gradients.
 struct BarkFrame {

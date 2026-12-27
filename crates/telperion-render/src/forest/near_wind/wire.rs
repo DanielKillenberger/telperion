@@ -20,7 +20,7 @@ pub(super) fn refused(what: &str) -> RenderError {
 
 /// A request being written: its serial and clock, then each tree.
 pub(super) struct Request {
-    w: Writer,
+    w: Writer<'static>,
 }
 
 impl Request {

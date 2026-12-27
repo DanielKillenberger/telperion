@@ -163,6 +163,25 @@ fn rosette_collar_rings_advance_at_every_azimuth() {
     }
 }
 
+/// However long the stem waits at the ground, no piece of it turns back down.
+#[test]
+fn a_stem_that_waits_long_still_rises() {
+    for (years, age) in [(45., 3.), (45., 12.), (100., 2.), (100., 8.), (60., 20.)] {
+        let mut palm = family("date-palm", 1, age);
+        palm.canopy.frond_establishment = years;
+        let (tree, _) = grown(&palm);
+        let nodes = grew(&tree);
+        for (i, node) in nodes.iter().enumerate().skip(1).filter(|(_, n)| n.stem) {
+            let below = &nodes[node.parent.unwrap() as usize];
+            let rise = node.position.y - below.position.y;
+            assert!(
+                rise > 9.9e-5,
+                "{years} years, age {age}: node {i} rises {rise}"
+            );
+        }
+    }
+}
+
 /// R2, R3: the fronds a young palm made are small, its crown narrow. At
 /// its shipped age the stem reaches its full girth down to the ground.
 #[test]

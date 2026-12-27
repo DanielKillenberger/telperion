@@ -37,7 +37,9 @@ export interface Outputs {
   steps?: boolean | { finest: number };
 }
 export type { Bounds } from "../field/types";
-export interface Timings { growthMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; stepsMs: number; coreMs: number; transferMs: number; buildMs: number }
+/** What each stage took. `curveMs` is the limbs a tree is drawn from, `surfaceMs` the
+ * wood as a mesh beside them. */
+export interface Timings { growthMs: number; curveMs: number; surfaceMs: number; planMs: number; foliageMs: number; fieldMs: number; stepsMs: number; coreMs: number; transferMs: number; buildMs: number }
 /** Which stages a build ran. `foliage` is the placement and the cull together;
  * `contacts` the wood's contact surface under placement; `plan` the leaf plan
  * a field request read. */

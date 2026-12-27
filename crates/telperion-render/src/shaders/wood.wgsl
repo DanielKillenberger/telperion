@@ -119,6 +119,11 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let dy = dpdy(in.world);
     let nx = dpdx(base_normal);
     let ny = dpdy(base_normal);
+    // A shoot under a pixel is lit as the whole of its round, not at one point.
+    let to_eye = normalize(u.eye.xyz - in.world);
+    let course = round_course(dx, dy, in.surface.yz, dpdx(in.surface.yz), dpdy(in.surface.yz));
+    let whole = round_mean(course, to_eye, u.sun_direction.xyz);
+    let resolved = round_resolved(radius * in.clip.w * u.eye.w);
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
@@ -131,8 +136,9 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         bark_relief(in.parent.w/max(w, 0.001), u.bark_detail.x)*flow);
     let relief = cambial_skin(in.surface, radius, parent, w, in.maturity, u.bark_detail.x, base_normal, in.world, max(length(nx),length(ny)), frame); // BURL
     let contact = socket_contact(in.surface.x, parent.surface.x, radius, parent.radius, w);
-    var mat = hero_skin(in, frame, footprint, contact);
-    if (w > 0.001) {
+    var mat: WoodSkin;
+    if (resolved > 0.0) { mat = hero_skin(in, frame, footprint, contact); }
+    if (resolved > 0.0 && w > 0.001) {
         var bearer = in;
         bearer.surface = parent.surface;
         bearer.radius_height_sky.x = parent.radius;
@@ -153,10 +159,24 @@ fn shade_wood(in: Varying) -> vec4<f32> {
         n = relief_normal(n, in.world, dx, dy, slope.x, slope.y);
     }
     var ss = screen_occlusion(in.clip.xy, in.world);
+    // The sun's map holds the smooth wood; the bark shades itself.
+    let map_shadow = sunlight_at(in.world - base_normal * in.relief.y, mix(whole.xyz, base_normal, resolved), in.clip.xy);
+    var crown_occ = 0.0;
+    if (u.crown_shade.w > 0.5) {
+        crown_occ = wood_occlusion(in.radius_height_sky.z, u.bark_colour_detail.w);
+    } else {
+        crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
+    }
+    var mean = vec3f(0.0);
+    if (resolved < 1.0) {
+        let old = mix(u.bark.rgb, u.mature.rgb, bark_age(radius, max(in.radius_height_sky.y, 0.0)));
+        let pigment = mix(old, u.shoot.rgb, bark_youth(radius, u.shoot.w));
+        mean = wood_thin(whole, pigment, crown_occ, u.leaf_front.rgb, min(map_shadow, ss.y), ss.x, ibl_diffuse(whole.xyz))
+            + pigment * bloom_light(in.world, whole.xyz);
+        if (resolved <= 0.0) { return vec4f(tone(mean + veil(in.world)), 1.0); }
+    }
     let carried = mesh_share(radius, bark_furrow(bark_age(radius, max(in.radius_height_sky.y, 0.0)))) * (1.0 - in.relief.z);
     ss = vec2f(bark_probe(ss.x, mat.visibility, carried), bark_probe(ss.y, mat.shade, carried));
-    // The sun's map holds the smooth wood; the bark shades itself.
-    let map_shadow = sunlight_at(in.world - base_normal * in.relief.y, base_normal, in.clip.xy);
     let shadow = min(map_shadow, ss.y);
     let finish = bark_light(n, in.world, mat.colour, sample,
         mat.rough, u.reflectance.x, shadow, mat.cover,
@@ -167,13 +187,6 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let cosine = max(dot(n, u.sun_direction.xyz), 0.0);
     let occlusion = bark_recess_loss(recess, cosine);
     let sun = u.sun.rgb * cosine * shadow * (1.0 - u.bark_structure.y * occlusion);
-    let to_eye = normalize(u.eye.xyz - in.world);
-    var crown_occ = 0.0;
-    if (u.crown_shade.w > 0.5) {
-        crown_occ = wood_occlusion(in.radius_height_sky.z, u.bark_colour_detail.w);
-    } else {
-        crown_occ = u.bark_colour_detail.w * depth_in_crown(in.world);
-    }
     let direct = sun * mat.shade * finish.direct;
     let lit = max(dot(base_normal, u.sun_direction.xyz), 0.0) * map_shadow;
     let amb = wood_ambient_ibl(n, crown_occ, u.leaf_front.rgb, cosine * map_shadow, ibl_diffuse(n))
@@ -182,7 +195,8 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let ibl_w = bark_ibl_ggx_weights(dot(n, to_eye), finish.rough, finish.specular);
     let spec_vis = sample.cavity * (1.0 - crown_occ);
     let indirect = (finish.pigment * amb * ibl_w.x + reflected * (ibl_w.y * spec_vis) + finish.velvet * amb) * ss.x;
-    return vec4f(tone((direct + indirect + finish.pigment * bloom_light(in.world, n)) * mat.visibility + veil(in.world)), 1.0);
+    let radiance = (direct + indirect + finish.pigment * bloom_light(in.world, n)) * mat.visibility;
+    return vec4f(tone(mix(mean, radiance, resolved) + veil(in.world)), 1.0);
 }
 
 @fragment

@@ -32,6 +32,8 @@ it("lights Three.js's own standard shader, after what the material already does 
   expect(vertexShader).toContain("vShade = aShade;");
   expect(fragmentShader).toContain("#define RE_Direct RE_Direct_Tree");
   expect(fragmentShader).toContain("treeOpen * treeTaken");
+  // Three.js declares no `vNormal` for a flat-shaded material.
+  expect(fragmentShader).toMatch(/#ifndef FLAT_SHADED\ntreeShoot = [^#]*#endif/);
   expect(uniforms.treeRows.value.toArray()).toEqual([oak.material.skyOcclusionStrength, oak.material.interiorDarkening, oak.material.crownShade, oak.material.lightWrap]);
   expect(material.customProgramCacheKey()).toMatch(/:crown$/);
 });

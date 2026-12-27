@@ -43,35 +43,57 @@ let failed = 0;
 try {
   for (const size of SIZES) {
     const at = size.join('x');
-    const look = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}-${at}.png` }); };
+    const look = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ animations: 'disabled', path: `${process.env.SHOTS}/${name}-${at}.png` }); };
     try {
       const { page, errors } = await visit(size, NO_STAGE);
       await page.goto(site);
-      await page.getByText('This browser cannot grow new trees').waitFor();
+      const help = page.getByText('Open a picture or browse known trees');
+      // Phones discover a missing adapter on the first request to grow.
+      // A missing API is known even before a tree is requested.
+      if (size[0] > 960 || !await page.evaluate(() => !!navigator.gpu)) await help.waitFor();
+      await page.locator('[data-find=o01]').waitFor();
       await look(page, 'sheet');
       await quiet(page);
 
       // A tree is its picture and one sentence, and the way back keeps the sheet's place.
-      await page.locator('[data-find=o20]').scrollIntoViewIfNeeded();
+      await page.locator('[data-find=o48]').scrollIntoViewIfNeeded();
       const scrolled = () => page.locator('.finds').evaluate(sheet => Math.round(sheet.scrollTop));
       const before = await scrolled();
-      await page.locator('[data-find=o20]').click();
-      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.locator('[data-find=o48]').click();
+      await page.getByText('This is a still picture').waitFor();
       await page.locator('.find-picture').evaluate(picture => picture.decode());
       await look(page, 'tree');
       await quiet(page);
       await page.getByRole('button', { name: 'All trees' }).click();
+      await help.waitFor();
       assert.equal(await scrolled(), before);
+
+      if (size[0] <= 960) {
+        // If the first request is for a generated sheet, keep actual cards
+        // instead of leaving twelve empty positions waiting for a device.
+        await page.goto(site);
+        if (await page.evaluate(() => !!navigator.gpu)) {
+          for (let i = 0; i < 3; i++) await page.getByText('Twelve others').click();
+          await help.waitFor();
+          assert.equal(await page.locator('.tile.growing').count(), 0);
+          await page.locator('[data-find=o01]').waitFor();
+          await quiet(page);
+        }
+        await page.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: undefined }));
+        await page.goto(site);
+        await help.waitFor();
+        await quiet(page);
+      }
 
       // So is a tree opened by its link.
       await page.goto(site + '/find/o07');
-      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.getByText('This is a still picture').waitFor();
       await page.locator('.find-picture').waitFor();
       await quiet(page);
 
       // At another seed and age the picture would be of another tree.
       await page.goto(site + '/find/o07?seed=7&age=12');
-      await page.getByText('This browser cannot grow this tree').waitFor();
+      await page.getByText('This is a still picture').waitFor();
       await page.waitForTimeout(500);
       assert.equal(await page.locator('.find-picture').count(), 0);
 
@@ -81,19 +103,52 @@ try {
         localStorage.setItem('telperion.finds.v1', JSON.stringify([{ key, recipe, seed: 7, age: 12, picture: '/finds/o09.webp', at: 1 }]));
       });
       await page.goto(site);
+      if (size[0] <= 960) await page.getByRole('button', { name: 'Site menu' }).click();
       await page.getByRole('button', { name: 'Kept 1' }).click();
       await page.getByRole('button', { name: 'Open kept tree 1' }).click();
       await page.locator('.find-picture[src="/finds/o09.webp"]').waitFor();
       await quiet(page);
+      // An incomplete filtered sheet already has its own matching stills.
+      await page.goto(site + '/?new&mood=small');
+      await help.waitFor();
+      await page.locator('[data-find=o19]').waitFor();
+      const heights = await page.evaluate(async () => {
+        const { finds } = await (await fetch('/finds/finds.json')).json();
+        return [...document.querySelectorAll('button.tile')].map(card =>
+          finds.find(find => find.key === card.dataset.find)?.glance.height);
+      });
+      assert.ok(heights.length > 0 && heights.every(h => h < 8), 'Small trees must be under eight metres');
+      assert.equal(await page.locator('.tile.growing').count(), 0);
       assert.deepEqual(errors, []);
       await page.close();
 
+      // A turn while the adapter is pending must not discard the stills.
+      if (size[0] === 390) {
+        const delayed = await visit(size, `export const createStage = () => new Promise((_, reject) => {
+          window.refuse = () => reject(new Error(${JSON.stringify(RAW)}));
+        });`);
+        const phone = delayed.page;
+        await phone.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: {} }));
+        await phone.goto(site + '/?new&mood=small');
+        await phone.waitForFunction(() => !!window.refuse);
+        const cards = () => phone.locator('button.tile').evaluateAll(list => list.map(card => card.dataset.find));
+        await phone.locator('[data-find=o19]').waitFor();
+        const pictured = await cards();
+        await phone.getByText('Twelve others').click();
+        assert.deepEqual(await cards(), []);
+        await phone.evaluate(() => window.refuse());
+        await phone.getByText('Open a picture or browse known trees').waitFor();
+        assert.deepEqual(await cards(), pictured);
+        assert.deepEqual(delayed.errors, []);
+        await phone.close();
+      }
+
       const studio = await visit(size, MOCK_STAGE_ESM);
       await studio.page.goto(site + '/studio/');
-      await studio.page.locator('.phone-name, .summary').first().waitFor();
+      await studio.page.locator('.workspace-title').first().waitFor();
       await look(studio.page, 'studio');
       assert.equal(await studio.page.getByText('Unknown route').count(), 0);
-      assert.equal(await studio.page.getByRole('button', { name: 'Known trees' }).getAttribute('aria-pressed'), 'true');
+      assert.equal(await studio.page.locator('#destinations a[aria-current=page]').textContent(), 'Studio');
       assert.deepEqual(studio.errors, []);
       await studio.page.close();
       console.log('ok   ' + at);

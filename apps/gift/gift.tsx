@@ -17,6 +17,7 @@ import { GiftError, loadGift, saveDraft, startSession, tokenOf, type GiftState }
 import { FaceStep, type Face } from "./gift-face";
 import { Certificate, PlantStep } from "./gift-plant";
 import { PLACEMENT, Stage } from "./gift-stage";
+import { Header } from "../site/Header";
 import "./gift.css";
 
 type Step = "design" | "face" | "plant";
@@ -283,4 +284,4 @@ function Root() {
   return <GiftPage token={token} />;
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><Root /></StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><Header current="Gift"/><Root /></StrictMode>);

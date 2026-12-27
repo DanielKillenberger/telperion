@@ -49,6 +49,10 @@ interface Pending {
   reject: (error: Error) => void;
 }
 
+export function phonePreviewWorker(): WorkerLike {
+  return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module", name: "phone-preview" });
+}
+
 function defaultWorkerFactory(): WorkerLike {
   return new Worker(new URL("./growth-worker.ts", import.meta.url), { type: "module" });
 }
@@ -156,6 +160,13 @@ export class GrowthWorkerClient implements GrowthClient {
     return JSON.parse(res.metricsJson) as Record<string, unknown>;
   }
 
+  /** Grows the family as it is drawn and returns the few measures a sheet
+   *  chooses by. A `build` of the same family that follows does not grow it again. */
+  async glimpse(familyWire: string): Promise<Record<string, unknown>> {
+    const res = await this.send((requestId) => ({ type: "glimpse", requestId, familyWire }), "measured");
+    return JSON.parse(res.metricsJson) as Record<string, unknown>;
+  }
+
   async beginGrowth(familyWire: string): Promise<number> {
     const res = await this.send(
       (requestId) => ({ type: "beginGrowth", requestId, familyWire }),
@@ -223,6 +234,13 @@ export class GrowthWorkerClient implements GrowthClient {
     };
   }
 
+  /** Starts the worker and its module ahead, so the first tree does not wait
+   *  for them. Where none starts, the first tree asked for says so. */
+  warm(): void {
+    try { this.ensureWorker(); } catch { return; }
+    this.release();
+  }
+
   release(): void {
     if (this.worker === null || this.disposed) return;
     try {
@@ -235,8 +253,14 @@ export class GrowthWorkerClient implements GrowthClient {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stop();
+  }
+
+  /** Interrupt a synchronous build. A later request starts a fresh worker. */
+  stop(): void {
     this.failAll(new Error("Studio growth worker disposed."));
     if (this.worker !== null) {
+      this.worker.onerror = this.worker.onmessage = null;
       this.worker.terminate();
       this.worker = null;
     }

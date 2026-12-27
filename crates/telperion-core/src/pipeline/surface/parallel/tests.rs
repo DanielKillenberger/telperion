@@ -49,6 +49,7 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
         edges: Vec::new(),
         layout,
         runs: Vec::new(),
+        order: Vec::new(),
         segments,
         along: distance.iter().copied().fold(0.0, f64::max),
         workers: None,
@@ -129,9 +130,13 @@ fn collapsed_candidate_is_discarded_and_serial_keeps_its_error() {
         return;
     }
     let mut tree = tree(25);
-    for node in &mut tree.nodes {
-        node.radius = 1e-300;
-        node.start_radius = 1e-300;
+    // One run of thick wood, its rings a micrometre apart a hundred
+    // kilometres up but for the two ends.
+    for (i, node) in tree.nodes.iter_mut().enumerate() {
+        let end = [-4.0, 0.0, 4.0][usize::from(i > 0) + usize::from(i == 24)];
+        node.position = Vec3::new(0.0, 1e5 + end + i as f64 * 1e-6, 0.0);
+        node.parent = i.checked_sub(1).map(|p| p as u32);
+        (node.radius, node.start_radius) = (1.0, 1.0);
     }
     let p = SurfaceParams::default();
     assert!(candidate(&tree, &p, CHUNK_VERTICES).is_err());
@@ -197,4 +202,35 @@ fn admitted_public_build_retries_the_failed_step_in_turn() {
         assert_eq!(SPAWN_CALLS.with(|c| c.get()), calls, "{after}");
         assert_eq!(actual.unwrap(), expected, "{after}");
     }
+}
+/// A shoot that ends lying in the soil leaves its end cap out, which is no
+/// fault but moves its run's span: the workers hand such wood to the serial
+/// step, whose run table says so.
+#[test]
+fn wood_in_the_soil_is_left_to_the_serial_step() {
+    use crate::tree::Node;
+    if workers() < 2 {
+        return;
+    }
+    let mut tree = tree(25);
+    let mut last = 1;
+    for (x, y) in [(3.0, 1.0), (5.0, -1.0), (7.0, -1.0), (9.0, -1.0)] {
+        tree.nodes.push(Node {
+            position: Vec3::new(x, y, 0.0),
+            parent: Some(last),
+            radius: 0.2,
+            start_radius: 0.2,
+            ..Node::root()
+        });
+        last = tree.nodes.len() as u32 - 1;
+    }
+    let p = SurfaceParams::default();
+    let mesh = serial(&tree, 24.0, &p, CHUNK_VERTICES).unwrap();
+    assert_eq!(mesh.dropped, 0);
+    let whole = |r: &&WoodRun| r.span.index_count as usize % (6 * segments(&p)) == 0;
+    assert!(
+        !mesh.run_table.iter().all(|r| whole(&r)),
+        "a cap is left out"
+    );
+    assert!(candidate(&tree, &p, CHUNK_VERTICES).is_err());
 }

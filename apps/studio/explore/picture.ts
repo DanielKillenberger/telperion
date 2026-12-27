@@ -4,6 +4,22 @@
 import type { Stage } from "@telperion/render/rust-stage";
 import { smallPicture } from "../small-picture";
 
+/** Dusk. Cards and live trees look into the same clearing. */
+export const clearing = {
+  sunAzimuth: 91, sunElevation: 15, sunRed: 5.8, sunGreen: 4.48, sunBlue: 3.35,
+  skyZenithRed: 0.012, skyZenithGreen: 0.028, skyZenithBlue: 0.054,
+  skyHorizonRed: 0.025, skyHorizonGreen: 0.065, skyHorizonBlue: 0.083,
+  groundRed: 0.004, groundGreen: 0.011, groundBlue: 0.012,
+  groundDryRed: 0.018, groundDryGreen: 0.035, groundDryBlue: 0.026,
+  groundVariation: 0.64, hazeDistance: 80, volumetricFog: 0,
+};
+
+/** Leave air around wide crowns in both the photograph and its live frame. */
+export function margin(box: { left: number; right: number; top: number; bottom: number }, width: number) {
+  const pad = (width - box.left - box.right) * 0.043;
+  return { left: box.left + pad, right: box.right + pad, top: box.top + pad, bottom: box.bottom + pad };
+}
+
 /** Under what the library takes, in bytes and in pixels (`library/upload.ts`). */
 const CARD_BYTES = 60_000, CARD_PX = 480;
 
@@ -11,7 +27,7 @@ const CARD_BYTES = 60_000, CARD_PX = 480;
 export function square(stage: Stage, canvas: HTMLCanvasElement) {
   const { clientWidth: w, clientHeight: h } = canvas;
   const [x, y] = [Math.max(0, (w - h) / 2), Math.max(0, (h - w) / 2)];
-  return stage.setFree({ left: x, right: x, top: y, bottom: y }, false);
+  return stage.setFree(margin({ left: x, right: x, top: y, bottom: y }, w), false);
 }
 
 const blobOf = (from: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
@@ -20,16 +36,26 @@ const blobOf = (from: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) 
 /** The address of a picture of the canvas as it is, for the next tree to fade in under. */
 export const whole = async (stage: Stage) => URL.createObjectURL(await stage.capture(blobOf));
 
-/** The next frame's middle square, at most `size` pixels wide. The frame is
- *  read as a file: a browser without a screen hands a WebGPU canvas to
- *  `drawImage` empty. */
-export async function shoot(stage: Stage, size: number): Promise<HTMLCanvasElement> {
-  const whole = await createImageBitmap(await stage.capture(blobOf));
-  const side = Math.min(whole.width, whole.height), picture = document.createElement("canvas");
+/** The next frame, read. Once this resolves the stage can go on to another
+ *  tree while the picture is still being made. The frame is read as a file: a
+ *  browser without a screen hands a WebGPU canvas to `drawImage` empty. */
+export const snap = (stage: Stage) => stage.capture(canvas => ({ made: blobOf(canvas) }));
+export type Snap = Awaited<ReturnType<typeof snap>>;
+
+/** The next frame's middle square, at most `size` pixels wide. */
+export const shoot = async (stage: Stage, size: number) => cut(await snap(stage), size);
+
+export async function cut({ made }: Snap, size: number, crop?: { left: number; top: number; side: number; width: number }): Promise<HTMLCanvasElement> {
+  const whole = await createImageBitmap(await made);
+  const scale = crop ? whole.width / crop.width : 1;
+  const side = crop ? crop.side * scale : Math.min(whole.width, whole.height);
+  const x = crop ? crop.left * scale : (whole.width - side) / 2;
+  const y = crop ? crop.top * scale : (whole.height - side) / 2;
+  const picture = document.createElement("canvas");
   picture.width = picture.height = Math.min(size, side);
   const ctx = picture.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(whole, (whole.width - side) / 2, (whole.height - side) / 2, side, side, 0, 0, picture.width, picture.height);
+  ctx.drawImage(whole, x, y, side, side, 0, 0, picture.width, picture.height);
   whole.close();
   if (blank(picture)) throw Error("The tree could not be drawn. The graphics card may have no room.");
   return picture;
