@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Stage } from "@telperion/render/rust-stage";
 import { loadModule } from "@telperion/render/module";
+import { GrowthRefused } from "../growth-client";
 import { OPENING_KEYS } from "./finds";
 import { createSheets, hands, SHEET } from "./sheet";
 
@@ -90,11 +91,35 @@ describe("the sheet that never runs out", () => {
 
   it("passes a refused point by without a word", async () => {
     let n = 0;
-    const { sheets } = setup(async () => { if (n++ % 2) throw Error("root plate"); return metrics(); });
+    const { sheets } = setup(async () => { if (n++ % 2) throw new GrowthRefused("root plate"); return metrics(); });
     sheets.turn();
     await full(sheets);
     expect(sheets.state().stopped).toBe(false);
     sheets.dispose();
+  }, 30_000);
+});
+
+describe("a sheet that is turned away or cannot grow", () => {
+  it("lets go of the trees still growing for the sheet that goes", async () => {
+    const { sheets, made } = setup(() => new Promise(() => {}));
+    sheets.turn();
+    await vi.waitFor(() => expect(made.asked).toBe(2));
+    const before = made.workers;
+    sheets.turn();
+    expect(made.ended).toBe(before);
+    sheets.dispose();
+  });
+
+  it("stops where no worker starts, and where every point is refused", async () => {
+    for (const fault of [() => { throw Error("no worker"); }, async () => { throw Error("crashed"); }, async () => { throw new GrowthRefused("no module"); }]) {
+      const { sheets, made } = setup(fault as never);
+      sheets.turn();
+      await vi.waitFor(() => expect(sheets.state().stopped).toBe(true), { timeout: 20_000 });
+      const asked = made.asked;
+      await new Promise(done => setTimeout(done, 50));
+      expect(made.asked).toBe(asked);
+      sheets.dispose();
+    }
   }, 30_000);
 });
 

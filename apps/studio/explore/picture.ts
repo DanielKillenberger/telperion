@@ -13,21 +13,23 @@ export function square(stage: Stage, canvas: HTMLCanvasElement) {
   return stage.setFree({ left: x, right: x, top: y, bottom: y }, false);
 }
 
-/** The next frame's middle square, at most `size` pixels wide. */
+/** The next frame's middle square, at most `size` pixels wide. The frame is
+ *  read as a file: a browser without a screen hands a WebGPU canvas to
+ *  `drawImage` empty. */
 export async function shoot(stage: Stage, size: number): Promise<HTMLCanvasElement> {
-  const picture = await stage.capture(from => {
-    const side = Math.min(from.width, from.height), to = document.createElement("canvas");
-    to.width = to.height = Math.min(size, side);
-    const ctx = to.getContext("2d")!;
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(from, (from.width - side) / 2, (from.height - side) / 2, side, side, 0, 0, to.width, to.height);
-    return to;
-  });
-  if (blank(picture)) throw Error("The graphics card had no room to draw this tree.");
+  const whole = await createImageBitmap(await stage.capture(from => new Promise<Blob>((resolve, reject) =>
+    from.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made."))))));
+  const side = Math.min(whole.width, whole.height), picture = document.createElement("canvas");
+  picture.width = picture.height = Math.min(size, side);
+  const ctx = picture.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(whole, (whole.width - side) / 2, (whole.height - side) / 2, side, side, 0, 0, picture.width, picture.height);
+  whole.close();
+  if (blank(picture)) throw Error("The tree could not be drawn. The graphics card may have no room.");
   return picture;
 }
 
-/** Whether nothing was drawn: a card out of memory gives one flat colour, or nothing. */
+/** Whether nothing was drawn, as when the card is out of memory: one flat colour, or nothing. */
 function blank(canvas: HTMLCanvasElement): boolean {
   const small = document.createElement("canvas");
   small.width = small.height = 24;
@@ -57,6 +59,7 @@ export async function card(stage: Stage, canvas: HTMLCanvasElement): Promise<Blo
     const picture = await shoot(stage, CARD_PX);
     for (const quality of [0.85, 0.7, 0.55, 0.4]) {
       const blob = await encoded(picture, quality);
+      if (blob.type !== "image/webp") throw Error("This browser cannot write the picture a claim needs. Try another one.");
       if (blob.size <= CARD_BYTES) return blob;
     }
     return await encoded(picture, 0.2);

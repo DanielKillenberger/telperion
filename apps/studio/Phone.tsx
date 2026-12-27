@@ -110,7 +110,7 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
     const lift = () => {
       const main = root.current;
       if (!main) return;
-      const under = view.scale > 1.01 ? 0 : main.clientHeight - view.height - view.offsetTop;
+      const under = view.scale > 1.01 ? 0 : main.offsetTop + main.clientHeight - view.height - view.offsetTop;
       typing.current = under > KEYBOARD;
       main.style.setProperty("--keyboard", `${typing.current ? under : 0}px`);
       main.toggleAttribute("data-typing", typing.current);

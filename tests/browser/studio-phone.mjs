@@ -75,9 +75,9 @@ async function cover() {
   let on = 0, all = 0;
   for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) { all++; if (document.elementFromPoint(x, y) !== canvas) on++; }
   const main = document.querySelector('main').getBoundingClientRect();
-  const top = document.querySelector('.phone-top')?.getBoundingClientRect().bottom ?? 0;
+  const top = document.querySelector('.phone-top')?.getBoundingClientRect().bottom - main.top || 0;
   const low = [...document.querySelectorAll('.phone-foot, aside:not([hidden])')].map(el => el.getBoundingClientRect());
-  const foot = Math.min(main.height, ...low.filter(r => r.left < 0.3 * innerWidth).map(r => r.top));
+  const foot = Math.min(main.height, ...low.filter(r => r.left < 0.3 * innerWidth).map(r => r.top - main.top));
   const insets = read(document.querySelector('main'));
   return { covered: +(100 * on / all).toFixed(1), frame: +(100 * (foot - top) / main.height).toFixed(1),
     told: +(100 * (main.height - insets.top - insets.bottom) / main.height).toFixed(1) };

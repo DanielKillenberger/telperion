@@ -123,7 +123,8 @@ export async function publish(request: Request, env: Env) {
   if (!reserved.meta.changes) {
     const times = (rates?.results ?? []).flatMap(row => Array(Number(row.count)).fill(Number(row.window_start)));
     const retry = Math.max((times.at(-5) ?? -Infinity) + hour, (times.at(-20) ?? -Infinity) + day) - now;
-    const taken = mark && await db.prepare(`SELECT id FROM trees WHERE ${HAS_TAG}`).bind(mark).first();
+    const taken = !mark ? null : await db.prepare(`SELECT id,status FROM trees WHERE ${HAS_TAG}`).bind(mark).first();
+    if (taken?.status === "reserved") throw new Refusal("Somebody is claiming this tree at this moment", 503);
     if (taken) return Response.json({ error: "Somebody has claimed this tree", id: taken.id }, { status: 409 });
     if (retry > 0) return Response.json({ error: "Publish limit reached" },
       { status: 429, headers: { "Retry-After": String(Math.ceil(retry / 1000)) } });

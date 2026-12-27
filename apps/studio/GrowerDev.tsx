@@ -52,7 +52,7 @@ import { LightCycle, PairBar, PairTop, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, mixture, transfer, useExplorer, Weights } from "./Explorer";
 import { Screens } from "./explore/Screens";
-import { findOf, type Find } from "./explore/finds";
+import { findOf, sameKind, type Find } from "./explore/finds";
 import { useExplore } from "./explore/session";
 import { Bar } from "./explore/Sheet";
 import { Dock, Icon, type StageControls } from "./Dock";
@@ -287,6 +287,8 @@ export function GrowerDev() {
   const explore = useExplore({ route: initialLink.route, stage: stageRef, canvas: canvasRef, ready, small: mobile });
   const { place, find, asked } = explore;
   const studio = place === "known";
+  /* The tree the Studio held before a find took its place, to put back. */
+  const known = useRef<GrowerParams | null>(null);
 
   // What the last build cost and what went up. The surface is allowed
   // to cost more than the tube viewer did; it is not allowed to cost it
@@ -333,7 +335,7 @@ export function GrowerDev() {
     markNav,
     loadAttempt,
   );
-  const exploring = tab === "Blend";
+  const exploring = studio && tab === "Blend";
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
   // A blend whose species are here waits for the core alone: the tree last
@@ -402,8 +404,10 @@ export function GrowerDev() {
       if (!restoreLook(applied.params)) throw Error("Disconnect AI Fit to open this tree");
       if (applied.warning) setLinkError(applied.warning);
       pendingRemoteRequestRef.current = null;
-      if (result.params.library?.found) {
-        const { seed, family } = applied.params;
+      const { seed, family } = applied.params;
+      // An address that changed it by hand, or names one of the Studio's tools, opens it there.
+      const plain = !pendingReq || pendingReq.route.tab === "Trees";
+      if (result.params.library?.found && plain && sameKind(applied.params, result.params)) {
         return showFind({ key: result.params.library.id, params: result.params }, { seed, age: family.age }, true);
       }
       if (!result.gift) return setRemoteId(null);
@@ -899,7 +903,7 @@ export function GrowerDev() {
   }), [placed, tab, view, routeWind, colliders.enabled, mobile, open, remoteId, remote, gift, placedGift, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
 
   // A find has its own address, until it is claimed and has the library's.
-  const route = useMemo((): StudioRoute => studio || find && params.library ? ownRoute : {
+  const route = useMemo((): StudioRoute => studio || place === "find" && find && params.library ? ownRoute : {
     mode: "explore", key: place === "find" ? find?.key ?? asked?.key ?? null : null,
     seed: find && params.seed !== find.params.seed ? params.seed : null,
     age: find && params.family.age !== find.params.family.age ? params.family.age : null,
@@ -986,6 +990,7 @@ export function GrowerDev() {
         return;
       }
       explore.leave();
+      known.current = null;
 
       const nextWind = decoded.route.wind;
       pendingWindRef.current = nextWind;
@@ -1136,18 +1141,17 @@ export function GrowerDev() {
     setLookName(null);
     setLookSpecies(null);
     setLookExplicitSeed(null);
-    applyLook(next);
     setLinkError(null);
+    return applyLook(next);
   };
-  /* The tree the Studio held before the explorer took the canvas. */
-  const known = useRef(edited);
   /* A find on the canvas, from the sheet, an address, the library or this device. */
   const showFind = (next: Find, at?: { seed: number | null; age: number | null }, replace = false) => {
-    if (fit.session) return explore.setTrouble("Disconnect AI Fit to open this tree.");
     const seed = at?.seed ?? next.params.seed, age = at?.age ?? next.params.family.age;
-    if (studio) known.current = edited;
+    const before = known.current ?? edited;
+    if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
+      return explore.setTrouble("Disconnect AI Fit to open this tree.");
+    known.current = before;
     if (two.asked !== null) two.leave();
-    showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } });
     if (replace) navIntentRef.current = "replace";
     setTab("Trees");
     setViewState("whole");
@@ -1157,24 +1161,25 @@ export function GrowerDev() {
   const toKnown = () => {
     if (studio) return;
     markNav("push");
-    if (place === "find") {
-      showLibraryTree(known.current);
-      setSeedText(String(known.current.seed));
-    }
+    if (known.current && showLibraryTree(known.current)) setSeedText(String(known.current.seed));
+    known.current = null;
     explore.leave();
   };
   const toSheet = () => {
     if (place === "sheet") return;
     markNav("push");
     if (two.asked !== null) two.leave();
-    if (studio) known.current = edited;
     explore.toSheet();
   };
   const showEntry = (next: GrowerParams) => {
     if (next.library?.found) return showFind({ key: next.library.id, params: next });
+    known.current = null;
     explore.leave();
     showLibraryTree(next);
   };
+  // The sheet draws on the pair's stage: its scene is put back before the next tree.
+  const leavingPair = two.shown !== null && !two.holding;
+  useEffect(() => { if (place === "sheet" && leavingPair) two.restored(); }, [place, leavingPair, two.restored]);
   useEffect(() => {
     if (!asked) return;
     let live = true;
@@ -1189,7 +1194,11 @@ export function GrowerDev() {
   /* The library keeps the tree its parameters grow at its age under the open
      sky, so any other tree on the canvas is not offered as if it were that one. */
   const plain = exploring ? null : unchanged(params);
-  const hold: Hold | null = exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }
+  // A find gone on from by hand, and still as it was found: claiming is the way to name it.
+  const bare = studio && !exploring && find !== null && !params.library && sameKind(params, find.params);
+  const hold: Hold | null = bare ? { say: "This tree is as you found it. Claim it, and it stands in the library as a find. Change it, and you can add it as a tree you made.",
+    act: "Go and claim it", run: () => { setLibrary(null); showFind(find, { seed: params.seed, age: params.family.age }); } }
+    : exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }
     : mixed?.size === 1 ? { say: `This blend is all ${explorer.names[explorer.weights.findIndex(w => w > 0)]} so far. Close this and mix in another tree, and it becomes yours.` }
     : plain ? { say: plain, act: "Change its shape", run: sculpt }
     : isolated || env.grown === "" ? null
@@ -1305,9 +1314,9 @@ export function GrowerDev() {
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
     <Screens explore={explore} phone={mobile} params={params} standing={!!stats && params === working && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
-      setAge={setAge} reseed={reroll} show={(next, beside) => showFind(next, undefined, beside)} toSheet={toSheet}
+      setAge={setAge} reseed={reroll} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
-      shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
+      shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); known.current = null; explore.leave(); }}
       still={issue ? "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before." : null}/>
     {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
     {!mobile && studio && !paired && (environmentBar || rigs)}
@@ -1366,7 +1375,7 @@ export function GrowerDev() {
       <p className="tab-cue">{tabCues[tab]}</p>
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
         view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
-        draft, human: humanCheck, occupied: two.asked !== null,
+        draft, human: humanCheck, occupied: two.asked !== null || !studio,
         choose: tree => { chosen.add(tree); }, live: setLive,
         // The AI's tree is the one to add, so a blend makes room for it.
         openPublish: () => { if (exploring) selectTab("AI Fit"); setPublishAsk(n => n + 1); setLibrary("add"); },

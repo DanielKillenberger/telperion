@@ -33,24 +33,24 @@ export function FindView(p: FindViewProps) {
   const [stood, stand] = useState(false);
   useEffect(() => { if (p.standing) stand(true); else setNear(false); }, [p.standing]);
   const claim = typeof p.claimed === "object" ? p.claimed : null;
+  const free = p.claimed === "nobody";
   const size = p.doing ?? `${p.age} ${p.age === 1 ? "year" : "years"} old${p.height ? `, ${p.height < 10 ? p.height.toFixed(1) : Math.round(p.height)} m tall` : ""}`;
-  const name = claim?.name ?? "No name yet";
+  const name = claim?.name ?? (free ? "No name yet" : "A tree on its own");
   const by = claim && `Found by ${claim.author}, ${day(claim.at)}`;
-  const kin = p.kin && (p.kin.shape === p.kin.leaf ? `Of the known trees, its shape and its leaves are nearest to the ${p.kin.shape}.`
-    : `Of the known trees, its shape is nearest to the ${p.kin.shape}, and its leaves to the ${p.kin.leaf}.`);
+  const kin = p.kin && `Nearest known tree by shape: ${p.kin.shape}. By leaf: ${p.kin.leaf}.`;
   const close = () => { p.closer(!near); setNear(!near); };
   const main = claim ? <button className="accent claim" onClick={p.shape}><Icon name="grow"/>Go on from it</button>
-    : <button className="accent claim" disabled={!p.standing} onClick={p.claim}><Icon name="flag"/>Claim this tree</button>;
+    : <button className="accent claim" disabled={!p.standing || p.claimed === null} onClick={p.claim}><Icon name="flag"/>Claim this tree</button>;
   return <>
     {!stood && p.picture && <img className="find-picture" src={p.picture} alt=""/>}
-    <div className="find-top" data-covers={p.phone || undefined}>
+    <div className="find-top" data-covers>
       <button className="glass round-end" aria-label="All trees" onClick={p.back}><Icon name="back"/><span>All trees</span></button>
       <div className="find-name">
         <h2>{name}</h2>
         {by && <p>{by}. A find, not a species.</p>}
-        <p role="status">{size}</p>
+        <p role="status">{size}{free && !p.phone && !p.doing && ". Nobody has claimed it yet."}</p>
         {!p.phone && kin && <p>{kin}</p>}
-        {!p.phone && p.claimed === "nobody" && <p>Nobody has claimed it yet.</p>}
+        {p.claimed === "unknown" && <p>The library does not answer, so its name, if it has one, is not known.</p>}
         {p.trouble && <p className="moved" role="alert">{p.trouble}</p>}
         {p.moved && <p className="moved">The known trees have changed since this link was made, so this may be another tree.</p>}
       </div>
@@ -61,7 +61,7 @@ export function FindView(p: FindViewProps) {
       {p.step.before && <button className="glass step before" aria-label="The tree before" onClick={p.step.before}><Icon name="before"/></button>}
       {p.step.after && <button className="glass step after" aria-label="The next tree" onClick={p.step.after}><Icon name="after"/></button>}
     </>}
-    <section className="glass find-bar" aria-label="This tree" data-covers={p.phone || undefined}>
+    <section className="glass find-bar" aria-label="This tree" data-covers>
       {p.phone && kin && <p className="find-kin">{kin}</p>}
       <div className="find-age"><div className="line"><AgeNumber age={p.age} onChange={p.setAge}/></div><AgeSlider age={p.age} onChange={p.setAge}/></div>
       <div className="find-acts">

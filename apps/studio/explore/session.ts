@@ -12,7 +12,7 @@ import { mark } from "../../../library/claim";
 import { GrowthWorkerClient } from "../growth-client";
 import type { ExploreRoute, StudioRoute } from "../router";
 import { findOf, opening, type Find } from "./finds";
-import { keep, keptFinds, type Kept } from "./kept";
+import { keep, keeper, keptFinds, type Kept } from "./kept";
 import { glance, nearestShape } from "./looks";
 import { createSheets, hands, type Tile } from "./sheet";
 import { leafOf } from "./space";
@@ -34,7 +34,7 @@ export function useExplore({ route, stage, canvas, ready, small }: {
     hands: hands(navigator.hardwareConcurrency || 4, small),
   }));
   const sheet = useSyncExternalStore(sheets.subscribe, sheets.state);
-  const [kept, setKept] = useState<Kept[]>(() => keptFinds(localStorage));
+  const [kept, setKept] = useState<Kept[]>(() => keptFinds(keeper()));
 
   // The sheet grows only while somebody looks at it.
   useEffect(() => {
@@ -56,8 +56,8 @@ export function useExplore({ route, stage, canvas, ready, small }: {
     catch (error) { setTrouble((error as Error).message); return null; }
   }, []);
 
-  const keepIt = useCallback((key: string, params: GrowerParams, picture: string | null) => {
-    try { setKept(keep(localStorage, key, params, picture)); return true; }
+  const keepIt = useCallback((find: Find, params: GrowerParams, picture: string | null) => {
+    try { setKept(keep(keeper(), find, params, picture)); return true; }
     catch (error) { setTrouble((error as Error).message); return false; }
   }, []);
 
@@ -67,13 +67,13 @@ export type Explore = ReturnType<typeof useExplore>;
 
 /** Who claimed a tree, as its card in the library says. */
 export interface Claim { id: string; name: string; author: string; at: number }
-export type Claimed = Claim | "nobody" | null;
+export type Claimed = Claim | "nobody" | "unknown" | null;
 
 const dated = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 export const day = (at: number) => dated.format(at);
 
 /** Whether somebody has claimed this very tree: null until the library answers,
- *  and for as long as it does not. */
+ *  "unknown" where it does not. */
 export function useClaimed(params: GrowerParams, on: boolean): [Claimed, () => void] {
   const [claimed, tell] = useState<Claimed>(null);
   const [turn, again] = useState(0);
@@ -89,14 +89,15 @@ export function useClaimed(params: GrowerParams, on: boolean): [Claimed, () => v
         const tag = await mark(toFamily(params));
         const response = await fetch("/api/trees?" + new URLSearchParams({ tag, limit: "1" }), { signal: task.signal });
         const { cards } = await response.json() as { cards: { id: string; common_name: string; author: string; created_at: number }[] };
-        if (!response.ok || !Array.isArray(cards) || task.signal.aborted) return;
+        if (task.signal.aborted) return;
+        if (!response.ok || !Array.isArray(cards)) throw Error();
         const [card] = cards;
         tell(card ? { id: card.id, name: String(card.common_name), author: String(card.author), at: card.created_at } : "nobody");
-      } catch { /* A library that does not answer claims nothing about the tree. */ }
+      } catch { if (!task.signal.aborted) tell("unknown"); }
     }, 250);
     return () => { clearTimeout(timer); task.abort(); };
   }, [params.preset, seed, on, turn, card]);
-  return [card ? { id: card.id, name: card.name, author: card.author, at: card.found! } : claimed,useCallback(() => again(n => n + 1), [])];
+  return [card ? { id: card.id, name: card.name, author: card.author, at: card.found! } : claimed, useCallback(() => again(n => n + 1), [])];
 }
 
 export interface Kin { shape: string; leaf: string }

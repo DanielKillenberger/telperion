@@ -486,7 +486,8 @@ try {
   const prodPage = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const prodRequests = [];
   prodPage.on('request', (req) => prodRequests.push(req.url()));
-  await prodPage.goto(staticServer.url + '/tree/european-beech', { waitUntil: 'networkidle' });
+  await prodPage.goto(staticServer.url + '/?preset=european-beech', { waitUntil: 'networkidle' });
+  await prodPage.getByRole('button', { name: 'Known trees' }).waitFor();
   await prodPage.waitForTimeout(500);
   const prodInitialExport = prodRequests.filter((u) => /studio-export|export-worker/i.test(u));
   if (prodInitialExport.length > 0) {

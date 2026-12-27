@@ -12,7 +12,7 @@ import { wire } from "telperion/internal/wire";
 import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import type { Stage } from "@telperion/render/rust-stage";
-import { GrowthWorkerClient } from "../growth-client";
+import { GrowthRefused, GrowthWorkerClient } from "../growth-client";
 import { keyOf, OPENING_KEYS, openingPicture, type Find } from "./finds";
 import { glance, lead, worth, type Glance } from "./looks";
 import { encoded, shoot, square } from "./picture";
@@ -29,6 +29,8 @@ const BAR = 0.75, YIELD = 0.12;
 const PATIENCE = 25_000;
 /** So many failures in a row, and the sheet stops asking. */
 const GIVE_UP = 8;
+/** So many refusals in a row are no run of bad points: nothing grows here at all. */
+const REFUSALS = 60;
 const TILE_PX = 560;
 
 export interface Tile { key: string; picture: string; find?: Find }
@@ -57,7 +59,7 @@ const forget = (tile: Tile) => { if (tile.picture.startsWith("blob:")) URL.revok
 export function createSheets({ stage, canvas, hands, from, worker = () => new GrowthWorkerClient() }: Tools) {
   let shown: Leaf = { tiles: OPENING_KEYS.map(key => ({ key, picture: openingPicture(key) })), taken: [], size: OPENING_KEYS.length };
   let coming = blank();
-  let number = 0, next = from >>> 0, passed = 0, failed = 0;
+  let number = 0, next = from >>> 0, passed = 0, failed = 0, refused = 0;
   let job: AbortController | null = null;
   let drawing: Promise<unknown> = Promise.resolve();
   let state: SheetState;
@@ -93,9 +95,14 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
     next = next + 1 >>> 0;
     const family = toFamily(find.params), text = wire(family);
     // A point the generator refuses is passed by without a word: some refusals are only for now.
-    const grown = await hand.measure(text).catch((error: Error) => error.message);
+    const grown = await hand.measure(text).catch((error: Error) => {
+      if (error instanceof GrowthRefused && ++refused < REFUSALS) return error.message;
+      throw error;
+    });
     signal.throwIfAborted();
-    if (typeof grown === "string" || !stands(grown).stands) return;
+    if (typeof grown === "string") return;
+    refused = 0;
+    if (!stands(grown).stands) return;
     const leaf = wanting(), at = glance(family, grown);
     if (!leaf || worth(at, leaf.taken) < BAR - YIELD * passed++) return;
     passed = 0;
@@ -109,7 +116,7 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       leaf.tiles.push(tile);
       if (leaf === shown) tell();
     } catch (error) {
-      leaf.taken.splice(leaf.taken.indexOf(at), 1);
+      leaf.taken = leaf.taken.filter(other => other !== at);
       throw error;
     }
   }
@@ -138,10 +145,17 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
 
   function resume() {
     if (job || !wanting() || !stage()) return;
-    failed = 0;
+    failed = refused = 0;
     const task = job = new AbortController();
     void loadModule().then(() => task.signal.aborted ? null : Promise.all(Array.from({ length: hands }, () => work(task.signal))))
       .catch(() => {}).finally(() => { if (job === task) job = null; });
+  }
+
+  /** Its workers end at once, and what is drawn stays. */
+  function pause() {
+    job?.abort();
+    job = null;
+    for (const leaf of [shown, coming]) leaf.taken = leaf.tiles.flatMap(tile => tile.find?.glance ?? []);
   }
 
   return {
@@ -152,11 +166,7 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
     },
     /** Grows on while the sheet is looked at, until this one and the next are full. */
     resume,
-    /** The sheet is left: its workers end at once, and what is drawn stays. */
-    pause() {
-      job?.abort();
-      job = null;
-    },
+    pause,
     /** Shows the next sheet, with what stands on it so far. */
     turn() {
       // Asked again after a stop, the same sheet goes on.
@@ -164,6 +174,8 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
         resume();
         return tell();
       }
+      // Trees still growing for the sheet that goes are let go with it.
+      if (shown.tiles.length < shown.size) pause();
       shown.tiles.forEach(forget);
       shown = coming;
       coming = blank();
@@ -177,10 +189,7 @@ export function createSheets({ stage, canvas, hands, from, worker = () => new Gr
       tell();
       resume();
     },
-    dispose() {
-      job?.abort();
-      job = null;
-    },
+    dispose: pause,
   };
 }
 export type Sheets = ReturnType<typeof createSheets>;

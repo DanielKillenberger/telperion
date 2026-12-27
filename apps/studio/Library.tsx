@@ -7,7 +7,7 @@ import { AddTree, reads, type Typed } from "./AddTree";
 import { maker, origin } from "./add-tree";
 import { Icon } from "./Dock";
 import { EMPTY, fields, type DraftState } from "./fit/draft";
-import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card } from "./library-live";
+import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card, type Summary } from "./library-live";
 import { day } from "./explore/session";
 import type { Fields } from "./publish";
 import { libraryTree } from "./trees";
@@ -60,7 +60,7 @@ function Browser({ select, mine, make, report, first, explore }: {
   const [pending, loading] = useState(false);
   const [notice, tell] = useState("");
   // The Library's whole count, and a turn that reloads the first page.
-  const [total, count] = useState<number | null>(null);
+  const [counts, count] = useState<Summary | null>(null);
   const [turn, reload] = useState(0);
   const job = useRef<AbortController | null>(null);
   useEffect(() => () => job.current?.abort(), []);
@@ -74,7 +74,7 @@ function Browser({ select, mine, make, report, first, explore }: {
     // A throw leaves the revision unseen, so the watcher offers it again on its next tick.
     const stop = watch(async (now, before) => {
       const held = (at: typeof now) => view.current.tag === FIND ? at.finds ?? 0 : at.total;
-      count(held(now));
+      count(now);
       const { q, tag, tier, cards, offline, fetching, more } = view.current;
       if (fetching) throw Error("A page is being read");
       // An unreachable Library is asked again on its own timer, below.
@@ -138,6 +138,7 @@ function Browser({ select, mine, make, report, first, explore }: {
     finally { loading(false); }
   }
   const tags = new Set(found ? [] : [tag, ...cards.flatMap(c => c.tags)].filter(t => t && !isMark(t)));
+  const total = counts && (found ? counts.finds ?? 0 : counts.total);
   const waiting = !offline && total === 0 && !q && !picked && !tier;
   // The next page is asked for before the last cards come into view.
   const end = useRef<HTMLButtonElement>(null);
@@ -153,7 +154,7 @@ function Browser({ select, mine, make, report, first, explore }: {
       <input type="search" aria-label="Search trees" placeholder="Search trees…" value={q}
         onChange={e => { search(e.target.value); next(""); }}/>
       <div className="tiers">{["", "official", "community", "found"].map(t =>
-        <button key={t} aria-pressed={shelf === t} onClick={() => { filter(t); next(""); choose(""); }}>
+        <button key={t} aria-pressed={shelf === t} onClick={() => { if (t === shelf) return; filter(t); next(""); choose(""); show([]); }}>
           {t ? t[0].toUpperCase() + t.slice(1) : "All"}</button>)}</div>
       {total !== null && !offline && <span className="count" role="status" aria-label="Trees in the library">
         <b>{total}</b> {total === 1 ? "tree" : "trees"}</span>}

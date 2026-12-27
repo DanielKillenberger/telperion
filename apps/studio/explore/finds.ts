@@ -55,6 +55,12 @@ export function asFound({ family, seed }: GrowerParams): GrowerParams {
   return { family: found, seed, preset: structuredClone(found) };
 }
 
+/** Whether two trees differ in nothing but their seed and age. */
+export function sameKind(a: GrowerParams, b: GrowerParams): boolean {
+  const rows = ({ family }: GrowerParams) => JSON.stringify({ ...family, age: 0, skeleton: { ...family.skeleton, seed: 0 } });
+  return rows(a) === rows(b);
+}
+
 export const keyOf = (n: number) => n.toString(36) + "-" + ERA;
 
 /** The number in a find's key and the era it was made in, or nothing for another key. */

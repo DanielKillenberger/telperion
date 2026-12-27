@@ -5,8 +5,7 @@ import { LICENCES, LICENCE, maker, remember, trouble, type Trouble } from "../ad
 import { Field } from "../AddTree";
 import { HumanCheck, humanCheck } from "../HumanCheck";
 import { publish, Refused, type Fields } from "../publish";
-import { fromKept, type Kept } from "./kept";
-import type { Find } from "./finds";
+import type { Kept } from "./kept";
 import { day, type Claim } from "./session";
 
 /** A dialog that opens with the page and closes itself. */
@@ -72,7 +71,7 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
     };
     if (!name.trim()) return refuse({ at: "name", say: "Give the tree a name." });
     if (!author.trim()) return refuse({ at: "author", say: "Write the name to show as its finder." });
-    if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check first, then claim the tree." });
+    if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check, then claim the tree." });
     const fields: Fields = {
       common_name: name.trim(), author: author.trim(), licence: LICENCE, tags: [FIND],
       scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {},
@@ -129,14 +128,14 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
 }
 
 /** The finds kept on this device. */
-export function KeptDialog({ kept, close, open, drop }: { kept: readonly Kept[]; close(): void; open(find: Find): void; drop(one: Kept): void }) {
+export function KeptDialog({ kept, close, open, drop }: { kept: readonly Kept[]; close(): void; open(one: Kept): void; drop(one: Kept): void }) {
   const { ref, onClose, shut } = useModal(close);
   return <dialog className="library" ref={ref} aria-label="Trees you kept" onClose={onClose}>
     <div className="line"><h2>Trees you kept</h2><button onClick={shut}>Close</button></div>
     <p>They are on this device only. Nobody else sees them until you claim one.</p>
     {!kept.length && <p>Open a tree and choose Keep it, and it waits for you here.</p>}
-    <div className="kept">{kept.map((one, i) => <div key={one.recipe}>
-      <button className="kept-open" aria-label={`Open kept tree ${i + 1}`} onClick={() => { shut(); open(fromKept(one)); }}><img src={one.picture} alt=""/></button>
+    <div className="kept">{kept.map((one, i) => <div key={one.at}>
+      <button className="kept-open" aria-label={`Open kept tree ${i + 1}`} onClick={() => { shut(); open(one); }}><img src={one.picture} alt=""/></button>
       <p><span>{day(one.at)}</span><button aria-label={`Let kept tree ${i + 1} go`} onClick={() => drop(one)}>Let go</button></p>
     </div>)}</div>
   </dialog>;

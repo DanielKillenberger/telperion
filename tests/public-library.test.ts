@@ -250,7 +250,7 @@ it("keeps a claimed find off the species shelf and knows the same tree again", a
   const cards = async (query: string) => (await (await call("trees" + query)).json()).cards as { id: string; tags_json?: unknown }[];
   await post();
   const forged = "find-" + "0".repeat(24);
-  const find = { ...data, common_name: "Lantern", tags: ["windswept", FIND, forged] };
+  const find = { ...data, common_name: "Lantern", tags: ["windswept", FIND, forged, "find"] };
   const first = await post(find);
   expect(first.status).toBe(201);
   const { id } = await first.json() as { id: string };
@@ -258,7 +258,7 @@ it("keeps a claimed find off the species shelf and knows the same tree again", a
   // Its own mark is worked out here; the one that was sent finds nothing.
   expect((await cards("?tag=" + own)).map(card => card.id)).toEqual([id]);
   expect(await cards("?tag=" + forged)).toEqual([]);
-  expect((await cards("?tag=find")).map(card => card.id)).toEqual([id]);
+  expect((await cards("?tag=" + FIND)).map(card => card.id)).toEqual([id]);
   expect((await cards("")).map(card => card.id)).not.toContain(id);
   expect(await cards("?q=lantern")).toEqual([]);
   expect(await (await call("trees/summary")).json()).toMatchObject({ total: 1, finds: 1 });
@@ -275,10 +275,18 @@ it("keeps a claimed find off the species shelf and knows the same tree again", a
 });
 
 it("lets one of two claims made at the same moment stand", async () => {
-  const { post } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
+  const { post, sql } = local({ TELPERION_LOCAL_BATCH_PUBLISH: "1" });
   const find = { ...data, tags: [FIND] };
   const both = await Promise.all([post(find), post(find)]);
-  expect(both.map(response => response.status).sort()).toEqual([201, 409]);
+  const lost = both.find(response => response.status !== 201)!;
+  expect(both.filter(response => response.status === 201)).toHaveLength(1);
+  // The other is told either way, whether the winner's picture was stored already or not.
+  expect([409, 503]).toContain(lost.status);
+  // While a claim is not published nobody has claimed the tree, and nobody else can.
+  sql.exec("UPDATE trees SET status='reserved'");
+  const during = await post(find);
+  expect(during.status).toBe(503);
+  expect((await during.json()).error).toBe("Somebody is claiming this tree at this moment");
 });
 
 it("empties a local Library for either credential and nothing else", async () => {

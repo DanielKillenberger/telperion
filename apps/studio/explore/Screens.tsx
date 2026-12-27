@@ -28,7 +28,7 @@ export interface ScreensProps {
   setAge(age: number, mode?: "push" | "replace"): void;
   reseed(): void;
   /** Puts a find on the canvas; `beside` where it takes the last one's place. */
-  show(find: Find, beside?: boolean): void;
+  show(find: Find, beside?: boolean, at?: { seed: number; age: number }): void;
   /** The tree on the canvas is this one now, by its name in the library. */
   adopt(params: GrowerParams): void;
   shape(): void;
@@ -42,7 +42,8 @@ export function Screens(p: ScreensProps) {
   const { explore, params } = p;
   const { place, find, sheet } = explore;
   const open = place === "find" && find !== null;
-  const [claiming, claim] = useState(false);
+  // The tree its dialog was opened for, whatever the canvas shows since.
+  const [claiming, claim] = useState<GrowerParams | null>(null);
   const [claimed, again] = useClaimed(params, open);
   const kin = useKin(find, params, open && p.standing);
   const at = sheet.tiles.findIndex(tile => tile.key === find?.key);
@@ -55,7 +56,7 @@ export function Screens(p: ScreensProps) {
   };
   const keep = async () => {
     if (!find) return;
-    try { explore.keepIt(find.key, params, kept ? null : await dataUrl(await picture())); }
+    try { explore.keepIt(find, params, kept ? null : await dataUrl(await picture())); }
     catch (error) { explore.setTrouble((error as Error).message); }
   };
 
@@ -66,13 +67,13 @@ export function Screens(p: ScreensProps) {
     {open && <FindView key={find.key} phone={p.phone} picture={find.picture} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} setAge={p.setAge} claimed={claimed} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
       back={p.toSheet} step={{ before: beside(sheet.tiles[at - 1]), after: beside(sheet.tiles[at + 1]) }}
-      closer={near => { const stage = p.stage(); if (near) stage?.zoom(6); else stage?.frame(); }}
-      reseed={p.reseed} keep={() => void keep()} claim={() => claim(true)} shape={p.shape}/>}
-    {open && claiming && <ClaimDialog params={params} buildMs={p.buildMs} close={() => claim(false)} taken={again} browse={p.browse}
-      picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => p.adopt({
+      closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
+      reseed={p.reseed} keep={() => void keep()} claim={() => claim(params)} shape={p.shape}/>}
+    {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}
+      picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => params === claiming && p.adopt({
         ...params, preset: toFamily(params), library: { id, name, author, licence, provenance: { notes, sources, citations }, found: at },
       })}/>}
-    {explore.keptOpen && <KeptDialog kept={explore.kept} close={() => explore.showKept(false)} open={one => p.show(one)}
-      drop={one => explore.keepIt(one.key, fromKept(one).params, null)}/>}
+    {explore.keptOpen && <KeptDialog kept={explore.kept} close={() => explore.showKept(false)} open={one => p.show(fromKept(one), false, one)}
+      drop={one => { const find = fromKept(one); explore.keepIt(find, { ...find.params, seed: one.seed }, null); }}/>}
   </>;
 }

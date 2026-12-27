@@ -15,7 +15,7 @@ function tile({ id, common_name, author, thumb_key }: Card) {
 }
 
 async function newest() {
-  const response = await fetch("/api/trees?tag=find&limit=8");
+  const response = await fetch("/api/trees?tag=found-in-explorer&limit=8");
   if (!response.ok) return;
   const { cards } = await response.json() as { cards: Card[] };
   const found = cards.filter(card => card.thumb_key);

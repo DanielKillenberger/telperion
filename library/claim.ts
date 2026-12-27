@@ -1,7 +1,7 @@
 /* What a claim is, for the page and the server alike.
  *
  * A find is a tree somebody came upon in the explorer. Claimed, it stands in
- * the library with two tags: `find`, which keeps it on a shelf of its own, and
+ * the library with two tags: `FIND`, which keeps it on a shelf of its own, and
  * its mark, by which an already claimed tree is known.
  *
  * TWO RECIPES ARE THE SAME TREE when every row is the same and so is the seed,
@@ -13,7 +13,8 @@
 import { PARAMETERS, type Family } from "../src/browser/parameters.generated";
 import { CATALOGUE } from "../src/browser/presets.generated";
 
-export const FIND = "find";
+/** No tag a person would write themselves: trees published before finds existed keep their shelf. */
+export const FIND = "found-in-explorer";
 const MARK = /^find-[0-9a-f]{24}$/;
 /** Whether a stored tree carries the tag bound to it, in SQL. */
 export const HAS_TAG = "EXISTS (SELECT 1 FROM json_each(tags_json) WHERE value=?)";

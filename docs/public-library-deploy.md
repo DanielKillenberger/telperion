@@ -13,7 +13,7 @@ npx wrangler@4 d1 execute telperion-library --local --file /tmp/telperion-seed.s
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
-Open the localhost address printed by Wrangler. In Trees choose Browse Library, or change a tree and choose Add to library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+Open the localhost address printed by Wrangler. Open a tree and choose Claim this tree, or go to Known trees, change one and choose Add to library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
 Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way. That way ends in a human check, so build the site for it with Turnstile's test key: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run site:build`.
 
 Our own trees and published trees follow different rules:
@@ -129,7 +129,7 @@ While `wrangler.toml` holds the all-zero `database_id`, the workflow copies `dis
 
 ## Operate
 
-GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. Finds, the trees claimed in the explorer, stand on a shelf of their own: only `tag=find` or a find's own mark returns them. POST gives a tree tagged `find` its mark, and answers 409 with the `id` of the tree that has it already; `library/claim.ts` says what counts as the same tree. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP (up to 60 KiB and 512 × 512), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
+GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. Finds, the trees claimed in the explorer, stand on a shelf of their own: only `tag=found-in-explorer` or a find's own mark returns them. POST gives a tree with that tag its mark, and answers 409 with the `id` of the tree that has it already; `library/claim.ts` says what counts as the same tree. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP (up to 60 KiB and 512 × 512), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
 
 A 201 includes the share URL. A 429 supplies Retry-After in seconds (5/hour, 20/day per salted IP hash). A 503 means storage is full or publishing is unavailable. A reservation consumes a rate slot even if R2 fails. After an interrupted write, inspect long-lived reserved rows and remove the corresponding R2 key before deleting the row. Never refund a reservation while the write might still run.
 
@@ -140,5 +140,6 @@ After a generator change run the checker on a full JSON export (array of D1 rows
 ```sh
 npm run build
 node scripts/library-check.mjs https://telperion.killenberger.com/api/trees
+node scripts/library-check.mjs "https://telperion.killenberger.com/api/trees?tag=found-in-explorer"
 node scripts/library-check.mjs trees.json
 ```
