@@ -67,13 +67,9 @@ pub fn carry(socket: &Path, arguments: &[String]) -> std::io::Result<()> {
 }
 
 /// Answers every agent that joins at `socket`, each on its own thread, until
-/// none has been there for a while; `between` is done over and over beside it.
+/// none has been there for a while.
 /// A second host on one socket leaves.
-pub fn host(
-    socket: &Path,
-    between: impl Fn(),
-    answer: impl Fn(UnixStream) + Sync,
-) -> std::io::Result<()> {
+pub fn host(socket: &Path, answer: impl Fn(UnixStream) + Sync) -> std::io::Result<()> {
     if UnixStream::connect(socket).is_ok() {
         return Ok(());
     }
@@ -83,7 +79,6 @@ pub fn host(
     let (here, mut last) = (AtomicUsize::new(0), Instant::now());
     std::thread::scope(|scope| {
         while here.load(Ordering::Relaxed) > 0 || last.elapsed() < IDLE {
-            between();
             if here.load(Ordering::Relaxed) > 0 {
                 last = Instant::now();
             }

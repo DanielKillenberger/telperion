@@ -115,7 +115,7 @@ const THREADS: u64 = 8;
 /// `tune serve --species DIR [--threads N]`: joins the computer's one server
 /// for these species, which it starts where there is none, until the agent
 /// leaves. `--host` is that server; `--learn` only reads what each parameter
-/// does to every start and ends; `--refit SLUG|all` fits finished trees to
+/// does to every start, draws them all and ends; `--refit SLUG|all` fits finished trees to
 /// their measures again.
 pub fn serve(args: &Args) -> Done {
     args.only(&["--species", "--threads", "--learn", "--host", "--refit"])?;
@@ -143,7 +143,7 @@ pub fn serve(args: &Args) -> Done {
     if args.has("--learn") {
         let folder = species.join(starts::FOLDER);
         // The small trees first, so most starts are known soon.
-        let mut starts: Vec<(f64, &Start)> = (starts.iter())
+        let mut by_size: Vec<(f64, &Start)> = (starts.iter())
             .map(|s| {
                 (
                     sweep::grown(&s.family, true).map_or(0.0, |t| sweep::nodes(&t)),
@@ -151,9 +151,14 @@ pub fn serve(args: &Args) -> Done {
                 )
             })
             .collect();
-        starts.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for (_, start) in &starts {
+        by_size.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, start) in &by_size {
             start.learn(&rows, &folder, &room, true)?;
+        }
+        // Their picture would take the first agent half a minute and much memory.
+        let picture = starts::gallery(&folder, &starts);
+        if let Err(why) = views::kept(&Card::new(), &starts, &picture, &room) {
+            eprintln!("tune: the starts are not drawn yet: {why:?}");
         }
         return Ok(json!({"learnt": starts.len()}));
     }
@@ -173,8 +178,7 @@ pub fn serve(args: &Args) -> Done {
         }
         return Ok(json!(done));
     }
-    let between = || shop.card.rest();
-    host::host(&socket, between, |stream| {
+    host::host(&socket, |stream| {
         let maker = Maker {
             shop: &shop,
             makings: Mutex::default(),

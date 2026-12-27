@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 use std::time::{Duration, Instant};
 
-use telperion_core::{catalogue::Entry, Family};
+use telperion_core::Family;
 
 use super::aims::{read, Aim};
 use super::free::{absent, measured, whole_blades};
@@ -276,7 +276,7 @@ mod tests {
     use super::super::free::WIDTH;
     use super::super::sweep::{rows_of, sweep};
     use super::*;
-    use telperion_core::params;
+    use telperion_core::{catalogue::Entry, params};
 
     const MOVED: [&str; 3] = [
         "/traits/form/shootMaxM",

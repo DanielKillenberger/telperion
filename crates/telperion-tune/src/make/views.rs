@@ -200,8 +200,17 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
     Ok(sheet.compose().0)
 }
 
-/// The photographs in one row over the starts, which are drawn once and kept
-/// at `gallery_at`.
+/// The picture of every start, drawn once and kept at `at`.
+pub fn kept(card: &Card, starts: &[Start], at: &Path, room: &Room) -> Result<Image, Stop> {
+    if let Ok(image) = photograph(at) {
+        return Ok(image);
+    }
+    let image = gallery(card, starts, room)?;
+    save(&image, at)?;
+    Ok(image)
+}
+
+/// The photographs in one row over the starts.
 pub fn first(
     card: &Card,
     photographs: &[Tile],
@@ -209,14 +218,7 @@ pub fn first(
     gallery_at: &Path,
     room: &Room,
 ) -> Result<Image, Stop> {
-    let below = match photograph(gallery_at) {
-        Ok(image) => image,
-        Err(_) => {
-            let image = gallery(card, starts, room)?;
-            save(&image, gallery_at)?;
-            image
-        }
-    };
+    let below = kept(card, starts, gallery_at, room)?;
     let wide = (below.width / photographs.len().max(1) as u32).min(TILE.0) - 8;
     let small = |(name, image): &Tile| {
         let tall = wide * TILE.1 / TILE.0;

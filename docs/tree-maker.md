@@ -94,8 +94,8 @@ minutes after its last agent.
 - **Memory.** The script holds it to `TREE_MAKER_MEMORY` (6 GB), and it runs on
   `TREE_MAKER_THREADS` (8). Agents that grow at the same moment share threads
   and memory evenly, so a shrub does not wait for a forest tree.
-- **The graphics card** is opened to draw and given back after 20 idle seconds,
-  or after a minute of drawing where others wait, and one host holds it at a time.
+- **The graphics card** is opened for one picture and given back, so it keeps no
+  memory in between, and one host draws at a time.
   `TREE_MAKER_CARD_LOCK` names the lock file where other programs share one. To keep every host off it for a while:
   `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
 
@@ -103,7 +103,7 @@ minutes after its last agent.
 
 1. `--refit all` fits every finished tree to its own aims again, without an
    agent, and writes a new making beside the old one with its picture.
-2. `--learn` reads the starts anew. Until it has, the solver begins from the
+2. `--learn` reads the starts anew and draws the picture of them all. Until it has, the solver begins from the
    older reading and corrects itself as it goes.
 
 A tree whose refit still misses an aim, or whose picture no longer looks like
