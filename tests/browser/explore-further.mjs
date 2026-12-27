@@ -83,10 +83,12 @@ async function walk(kind) {
 
   // A mood narrows the sheet and has an address.
   await page.goto(url.href);
-  await button("Umbrellas").click();
-  await at("/?mood=umbrellas");
-  await grown(4);
-  await shot("umbrellas");
+  for (const [name, mood] of [["In blossom", "blossom"], ["Red and gold", "red-and-gold"], ["Small trees", "small"], ["Umbrellas", "umbrellas"]]) {
+    await button(name).click();
+    await at("/?mood=" + mood);
+    await grown(kind === "computer" ? 8 : 4);
+    await shot(mood);
+  }
   await button("Anywhere").click();
   await at("/");
   assert.equal(await tiles.first().getAttribute("data-find"), "o01");
