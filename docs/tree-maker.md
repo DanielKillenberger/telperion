@@ -43,16 +43,23 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
   age tried at which it bears leaves. The reply tells it as a gap, and the record
   keeps both ages.
 - **The start.** What a sheet does not say, the tree keeps from its start: how
-  full the crown is, how finely it branches, how its leaves hang. Bark, leaves
+  full the crown is, whether its masses lie round or in layers, how stout its
+  trunk is, how finely it branches, how its leaves hang. Bark, leaves
   and flowers each come whole from one start, never mixed, and may come from
   different ones. Where the sheet has a blade's length and width, the leaves take
-  their proportion from it. A bark keeps its number of ridges round the new trunk, since
+  their proportion from it, else from what the agent reads off the leaf
+  photograph; a slimmer needle then stands closer to the next. A bark keeps its number of ridges round the new trunk, since
   wood no thicker than a ridge shows none.
 - **Flowers and fruit.** Named with their time of year, size and colour, they
   hang on the second tree of a look, which is closed in on in that season.
-- **The solver.** It knows from a sweep what each parameter does to each start,
+- **Layers.** A crown of the right width, height and sky can still be a
+  cedar's shelves in place of an oak's round masses: `layers` tells them apart by
+  how far the leaves round a leaf reach up beside how far they reach out.
+- **Two seeds, two trees.** `seeds_apart` is held above 0.03 like any other aim.
+- **The solver.** It first grows one tree towards each other start, unless the
+  tree is heavy, and begins from the best. It knows from a sweep what each parameter does to each start,
   steps to where all aims should be met, grows two seeds, corrects itself and
-  repeats for about 12 seconds, 8 after a move, and twice that for a heavy tree;
+  repeats for about 16 seconds, 8 after a move, and three times that for a heavy tree;
   the first three rounds may take twice as long on a busy computer. It stays near
   the start and hardly moves what the agent moved. A size may leave what the known
   trees span by half that range, any other parameter by a tenth. It opens no structure the tree lacks: what

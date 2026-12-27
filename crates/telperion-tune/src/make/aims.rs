@@ -141,7 +141,7 @@ pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
 
 /// What the maker reads off a photograph: the name it is told by, the aim,
 /// how far one reading may be off, and what it means.
-pub const SEEN: [(&str, f64, &str); 14] = [
+pub const SEEN: [(&str, f64, &str); 15] = [
     ("width_at_10", 0.08, "crown width at a tenth of the height, as a share of the tree's height"),
     ("width_at_30", 0.08, "the same at three tenths"),
     ("width_at_50", 0.08, "the same at half the height"),
@@ -153,6 +153,7 @@ pub const SEEN: [(&str, f64, &str); 14] = [
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
     ("sky", 0.06, "share of the leafy crown's outline where sky or background shows through: 0.05 a solid crown, 0.2 airy, 0.4 thin"),
     ("layers", 0.05, "how the leafy masses lie: 0 in rounded masses, 0.1 in flat layers with gaps between, 0.2 in level shelves as an old cedar's, -0.1 in upright plumes"),
+    ("trunk_share", 0.012, "trunk thickness at a man's breast height as a share of the tree's height, where no trunk_m is given: 0.02 slender, 0.04 usual, 0.08 stout"),
     ("stems", 0.6, "stems from the ground, thin canes counted"),
     ("fork_at", 0.12, "height the trunk divides into equal stems at, as a share of the height; 1 where one leader runs to the top"),
     ("leaf_hang_deg", 15.0, "how far leaves point below level; negative where they stand up"),

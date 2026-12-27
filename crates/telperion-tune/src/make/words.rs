@@ -68,7 +68,9 @@ pub const SAME: [&[&str]; 18] = [
         "bark", "furrow", "ridge", "plate", "fissure", "strip", "crack", "groove", "relief",
         "rough", "smooth",
     ],
-    &["foot", "flare", "buttress", "root"],
+    &[
+        "foot", "flare", "buttress", "root", "lateral", "collar", "surface",
+    ],
     &[
         "steep",
         "upright",

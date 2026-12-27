@@ -12,6 +12,9 @@ use super::sweep::{End, Row, Sweep};
 use super::tint;
 use super::words::{holds, stem, words, EVERY, FLOWER, MEASURED, SAME};
 
+/// The group of root rows, and the words that ask for them.
+const ROOT: &str = "/traits/roots/";
+const ROOTS: [&str; 5] = ["root", "foot", "buttress", "flare", "collar"];
 /// The rows one cause is answered with.
 const SHOWN: usize = 5;
 /// How strongly the row moves the measures `asked` for, from 0 to 1.
@@ -170,7 +173,7 @@ fn told(row: &Row, sweep: &Sweep) -> Option<String> {
 
 /// A meaning's first sentences, as many as a reply has room for.
 fn brief(meaning: &str) -> String {
-    const ROOM: usize = 100;
+    const ROOM: usize = 180;
     let whole = meaning.split_whitespace().collect::<Vec<_>>().join(" ");
     if whole.len() <= ROOM {
         return whole;
@@ -245,6 +248,15 @@ pub fn answer(
             })
             .collect()
     };
+    // The roots are few, and which of them makes a foot thick no name tells.
+    if causes.iter().any(|c| holds(&words(c), &ROOTS)) && said.insert("roots".into()) {
+        out += "# all else on roots\n";
+        for row in rows.iter().filter(|r| r.entry.path().starts_with(ROOT)) {
+            if said.insert(row.entry.path().to_string()) {
+                out += &format!("{}\n", line(row, today, sweep));
+            }
+        }
+    }
     // Every row of a part is named once: a fault's own words may miss it.
     for (part, cue, word) in [
         (Part::Bark, &["bark"][..], "bark"),
@@ -309,10 +321,17 @@ mod tests {
                 "dead old fronds hang below the crown",
                 "/canopy/skirtFronds",
             ),
+            (
+                "thick surface roots stand out at the foot of the trunk",
+                "/traits/roots/plate",
+            ),
         ] {
             let told = asked(cause, &mut BTreeSet::new());
             assert!(told.contains(row), "{cause}: {told}");
         }
+        // Which way a row works is said, or fronds that hang are arched up.
+        let told = asked("the fronds should arch and droop", &mut BTreeSet::new());
+        assert!(told.contains("negative droops"), "{told}");
     }
 
     #[test]
