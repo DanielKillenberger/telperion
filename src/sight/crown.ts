@@ -92,7 +92,7 @@ function thinWood(structure: Structure): Pieces {
 
 /** The most cells the cone's half width may span for its middle line to stand
  * for it. */
-const WIDE = 3;
+const WIDE = 1.5;
 /** Five rays through a ball, two numbers each: they stand on a ring square to
  * the line, as wide as makes their spread the ball's own. */
 const RAYS = Float64Array.from({ length: 10 }, (_, i) => Math.sqrt(0.4) * (i % 2 ? Math.sin : Math.cos)(Math.PI * 0.4 * (i >> 1) + 0.2));
