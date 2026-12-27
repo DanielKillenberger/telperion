@@ -330,7 +330,7 @@ The test of cut trees found single twigs of the fuller spruce turning by up to 1
 
 A limb now keeps, in two spare bits, which side was level when it was born, and its twigs keep turning that way; the lean also fades on a limb near plumb, which has no level side. The test `no_twig_leaps_round_its_limb` follows trees for three years, whole and cut: before, all 8 seeds failed (mean 145 degrees); now 24 of 24 pass (mean 26, worst 34.5; the bar is 45).
 
-This moves twigs on every tree with flat sprays. The same rule serves twigs that stand in pairs. The review found a leap left there, on trees that pair their twigs only in part, as the Japanese maple does (19 %): the reference for the way round followed the limb's present slope. It now stands still for the limb's life. `a_twig_turns_with_its_limb_and_never_leaps` sweeps 20,000 twigs over slope and flank: 180 degrees at one small step before, 1.5 now. On whole maples it was rare, none on 24 trees over three years.
+This moves twigs on every tree with flat sprays. The same rule serves twigs that stand in pairs. The review found a leap left there, on trees that pair their twigs only in part, as the Japanese maple does (19 %): the reference for the way round followed the limb's present slope. It now stands still for the limb's life. `a_twig_turns_with_its_limb_and_never_leaps` sweeps 20,000 twigs over slope, flank and the spread that shrinks as an evergreen limb thickens: 180 degrees at one small step before, 1.6 now. On whole maples it was rare, none on 24 trees over three years.
 
 The geometry of the birch, oak, cherry and palm presets is byte for byte the same, that of the other eight moved. Seven of them, above before and below after, from the left: Japanese maple, beech, willow, Scots pine, the ordinary tree, Telperion, Laurelin. The outlines are the same; single twigs differ. (Bark marks sit elsewhere too: that is #419, on master.)
 
@@ -356,3 +356,6 @@ A stub should bend under the hand. On the fuller spruce 20 of 1,018 stubs over 2
 
 The most a spruce's geometry may weigh in `organic_twigs.rs` was set by measuring the shipped tree: 286,420 points where it had 221,214, 885,541 vertices and 796,648 triangles. The new caps lie as far above (3.2 %) as the old ones did.
 
+### A needle's mesh and the number of shoots
+
+One millionth of the way from the spruce to any other species, its leaf count falls by 4 %. One row does it: `/element/axialSegments` goes from 5 to 6 at once, being a whole number. A tree's shoots are its leaf area over one needle's area, and that area is read off the mesh, which five sections cut 4 % smaller. The old spruce had the step too, hidden by the leaf it did not draw. `apps/studio/tree-space-walk.test.ts` lists it beside the same kind of step in other species. Not mended here: a leaf's area should come from its outline, so that how finely it is drawn never changes how many a tree carries. That touches every tree.

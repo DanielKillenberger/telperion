@@ -13,7 +13,10 @@ const CLOSE = .01;
 type Step = { towards: string[]; height?: number; leaves?: number };
 const STEPS: Record<string, Step[]> = {
   // A needle tree's count becomes a palm's from the first step.
-  "norway-spruce": [{ leaves: 5.9, towards: ["date-palm"] }],
+  // A spruce's needle goes from five sections to six at once: its mesh is 4 %
+  // larger then, and as much fewer shoots carry the same leaf (27 Dec 2026).
+  "norway-spruce": [{ leaves: 5.9, towards: ["date-palm"] },
+    { leaves: .042, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "silver-birch", "weeping-willow", "yoshino-cherry", "telperion", "laurelin"] }],
   "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] },
     { height: .014, leaves: .02, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"] }],
   "silver-birch": [{ leaves: .06, towards: ["date-palm"] },

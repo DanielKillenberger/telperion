@@ -103,7 +103,7 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
         (Preset::ScotsPine, 0x0b66d9a80c2c720e),
-        (Preset::JapaneseMaple, 0xceae6639f411a01c),
+        (Preset::JapaneseMaple, 0x54512503f12e632a),
         (Preset::EuropeanBeech, 0xccdf16f3a1c52f3c),
         (Preset::SilverBirch, 0x8969333dfcf07e17),
         (Preset::WeepingWillow, 0x70dda7c9714b64cc),
