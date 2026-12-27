@@ -78,7 +78,7 @@ async function load(site, tree, kind) {
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
     await page.addInitScript(hook);
-    const at = kind === "switch" ? "/" : site.query ? `/?species=${tree}` : `/tree/${tree}`;
+    const at = kind === "switch" ? "/tree/european-beech" : site.query ? `/?species=${tree}` : `/tree/${tree}`;
     const wait = (asked) => page.waitForFunction(settled, asked, { timeout: 180_000, polling: 50 });
     await page.goto(`http://127.0.0.1:${site.port}${at}`, { waitUntil: "commit" });
     await wait({ since: 0, before: null });

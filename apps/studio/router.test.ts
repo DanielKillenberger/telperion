@@ -257,6 +257,32 @@ describe("Studio URL router encode/decode round-trips", () => {
   });
 });
 
+describe("The explorer's addresses", () => {
+  it("opens the sheet on the bare address, whatever a visit was tagged with, and a tree where one is asked for", () => {
+    for (const search of ["", "?utm_source=letter"])
+      expect(decodeRoute("/", search)).toMatchObject({ route: { mode: "explore", key: null }, warning: null });
+    expect(encodeRoute(decodeRoute("/", "").route)).toBe("/");
+    for (const search of ["?tree=norway-spruce", "?preset=scots-pine", "?age=40", "?seed=7", "?tab=scene"])
+      expect(decodeRoute("/", search).route.mode).toBe("tree");
+  });
+
+  it("round-trips a find, with its age and seed where they differ", () => {
+    for (const url of ["/find/o07", "/find/o24?age=30", "/find/1z141z3-ab12?seed=0&age=12"]) {
+      const found = parseEncoded(url);
+      expect(found.warning).toBeNull();
+      expect(encodeRoute(found.route)).toBe(url);
+    }
+  });
+
+  it("says so where no find can be meant", () => {
+    for (const url of ["/find", "/find/o99", "/find/%20", "/find/zzzzzzz-ab12", "/find/o07/more"]) {
+      const found = parseEncoded(url);
+      expect(found.route).toMatchObject({ mode: "explore", key: null });
+      expect(found.warning).toBe("There is no tree at this address");
+    }
+  });
+});
+
 describe("Backwards compatibility, community overrides, looks, and fallback handling", () => {
   it("opens older Ordinary links as the unlisted baseline tree and keeps them as they were", () => {
     expect(PRESETS.map(p => p.id)).not.toContain("ordinary");
@@ -285,16 +311,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(decodeRoute("/blend", "?a=ordinary").warning).toBe("Unknown tree preset: ordinary");
   });
 
-  it("opens default European beech on / and preserves legacy ?preset, ?species, ?tree, ?community, ?look", () => {
-    const root = decodeRoute("/", "");
-    expect(root.warning).toBeNull();
-    expect(root.route.mode).toBe("tree");
-    if (root.route.mode === "tree") {
-      expect(root.route.presetId).toBe(DEFAULT_PRESET_ID);
-      expect(root.route.seed).toBe(DEFAULT_STUDIO_SEED);
-      expect(root.route.tab).toBe("Trees");
-    }
-
+  it("preserves legacy ?preset, ?species, ?tree, ?community, ?look", () => {
     const fromPreset = decodeRoute("/", "?preset=scots-pine&age=90&seed=5");
     expect(fromPreset.warning).toBeNull();
     expect(encodeRoute(fromPreset.route)).toBe("/tree/scots-pine?age=90&seed=5");

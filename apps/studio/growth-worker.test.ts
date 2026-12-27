@@ -17,7 +17,7 @@ import {
   type Stage,
 } from "./grow-in";
 import { createMorphCoalescer, drawWithWorker, type WorkerRunner, type WorkerSubmitStage } from "./grow-worker-run";
-import { GrowthWorkerClient, type WorkerLike } from "./growth-client";
+import { GrowthRefused, GrowthWorkerClient, type WorkerLike } from "./growth-client";
 import {
   validateGrowthRequest,
   validateGrowthResponse,
@@ -128,6 +128,16 @@ describe("growth-protocol validation", () => {
 });
 
 describe("GrowthWorkerClient", () => {
+  it("tells a tree the generator refuses from a worker that failed", async () => {
+    const worker = new FakeWorker(), client = new GrowthWorkerClient(() => worker);
+    const refused = client.build("{}", false);
+    worker.emitRaw({ type: "error", requestId: 1, message: "no such tree" });
+    await expect(refused).rejects.toBeInstanceOf(GrowthRefused);
+    const failed = client.build("{}", false);
+    worker.emitRaw({ type: "error", requestId: 2, message: "module did not start", fault: true });
+    await expect(failed).rejects.not.toBeInstanceOf(GrowthRefused);
+  });
+
   it("rejects malformed replies matching a pending requestId, enforces per-op fields, and recovers after worker error", async () => {
     const workers: FakeWorker[] = [];
     const client = new GrowthWorkerClient(() => {
