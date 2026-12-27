@@ -105,7 +105,10 @@ export class WorkerSlot {
     worker.onerror = (ev: ErrorEvent) => {
       const err = new Error(ev.message || "Tree worker crashed");
       if (worker === this.next) this.asked?.reject(err);
-      else this.crashed(err);
+      else {
+        this.stay(); // its trees are lost, and no move of them ends
+        this.crashed(err);
+      }
     };
     return worker;
   }

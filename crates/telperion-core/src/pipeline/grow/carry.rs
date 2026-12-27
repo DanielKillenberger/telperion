@@ -12,6 +12,10 @@ use crate::{Error, Result};
 
 /// A value written as its own bits.
 trait Plain: Sized {
+    /// The bytes `put` writes, the same for every value of a type.
+    fn bytes(&self) -> usize {
+        size_of::<Self>()
+    }
     fn put(&self, out: &mut Vec<u8>);
     fn get(from: &mut &[u8]) -> Self;
     fn put_each(all: &[Self], out: &mut Vec<u8>) {
@@ -48,6 +52,9 @@ macro_rules! plain {
     )*};
     ($($name:ident { $($field:tt),* })*) => {$(
         impl Plain for $name {
+            fn bytes(&self) -> usize {
+                0 $(+ self.$field.bytes())*
+            }
             fn put(&self, out: &mut Vec<u8>) {
                 let Self { $($field: _),* } = self;
                 $(self.$field.put(out);)*
@@ -78,6 +85,9 @@ impl Plain for bool {
 }
 
 impl Plain for usize {
+    fn bytes(&self) -> usize {
+        size_of::<u64>() // also where a `usize` is four
+    }
     fn put(&self, out: &mut Vec<u8>) {
         (*self as u64).put(out);
     }
@@ -87,6 +97,9 @@ impl Plain for usize {
 }
 
 impl<T: Plain, const N: usize> Plain for [T; N] {
+    fn bytes(&self) -> usize {
+        self.iter().map(T::bytes).sum()
+    }
     fn put(&self, out: &mut Vec<u8>) {
         T::put_each(self, out);
     }
@@ -105,10 +118,18 @@ fn no_room(needed: usize) -> Error {
     }
 }
 
-fn put_all<T: Plain>(out: &mut Vec<u8>, all: &[T]) -> Result<()> {
-    let needed = size_of::<usize>() + size_of_val(all);
+/// Writes nothing before there is room for all of it.
+fn put_one<T: Plain>(out: &mut Vec<u8>, one: &T) -> Result<()> {
+    let needed = one.bytes();
     out.try_reserve(needed).map_err(|_| no_room(needed))?;
-    all.len().put(out);
+    one.put(out);
+    Ok(())
+}
+
+fn put_all<T: Plain>(out: &mut Vec<u8>, all: &[T]) -> Result<()> {
+    put_one(out, &all.len())?;
+    let needed = all.len() * all.first().map_or(0, T::bytes);
+    out.try_reserve(needed).map_err(|_| no_room(needed))?;
     T::put_each(all, out);
     Ok(())
 }
@@ -186,12 +207,15 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         return Err(Error::InvalidInput("carrying a tree among occluders"));
     }
     let mut out = Vec::new();
-    age.put(&mut out);
-    alive.put(&mut out);
-    stocks.put(&mut out);
-    [*c_res, *max_eps_flow, *max_eps_stock, *climate_z].put(&mut out);
+    put_one(&mut out, age)?;
+    put_one(&mut out, alive)?;
+    put_one(&mut out, stocks)?;
+    put_one(
+        &mut out,
+        &[*c_res, *max_eps_flow, *max_eps_stock, *climate_z],
+    )?;
     put_all(&mut out, shoot_wood)?;
-    small.count.put(&mut out);
+    put_one(&mut out, &small.count)?;
     put_all(&mut out, &small.segs)?;
     put_all(&mut out, &small.cohorts)?;
     put_all(&mut out, storage)?;
@@ -203,10 +227,10 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, strain)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
-    low.put(&mut out);
-    size.put(&mut out);
-    node_count.put(&mut out);
-    rays13.put(&mut out);
+    put_one(&mut out, low)?;
+    put_one(&mut out, size)?;
+    put_one(&mut out, node_count)?;
+    put_one(&mut out, rays13)?;
     put_all(&mut out, light)?;
     put_all(&mut out, density)?;
     put_all(&mut out, lit_external)?;

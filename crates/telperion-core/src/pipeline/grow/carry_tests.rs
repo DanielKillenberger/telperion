@@ -1,3 +1,4 @@
+use super::super::arena::compute_arena_stocks;
 use super::super::environment_tests::{above, height};
 use super::super::ModelConstants;
 use super::*;
@@ -99,4 +100,22 @@ fn a_tree_in_an_unfinished_year_is_not_handed_over() {
     tree.mark_pending_creep_for_test();
     let small = Small::take(&mut tree).unwrap();
     assert!(matches!(write(&tree, &small), Err(Error::InvalidInput(_))));
+}
+
+/// What is written fits the room asked for before, so no write asks for more.
+#[test]
+fn a_value_takes_the_bytes_it_says() {
+    fn takes<T: Plain>(value: T) -> usize {
+        let mut out = Vec::new();
+        value.put(&mut out);
+        assert_eq!(out.len(), value.bytes());
+        out.len()
+    }
+    assert_eq!(takes(7_usize), 8);
+    assert_eq!(takes(true), 1);
+    assert_eq!(takes([[1_usize; 3]; 2]), 48);
+    let mut tree = begin(&Preset::OregonWhiteOak.parameters());
+    tree.grow_to(4);
+    takes(tree.crown_summary());
+    takes(compute_arena_stocks(tree.arena(), tree.traits()));
 }

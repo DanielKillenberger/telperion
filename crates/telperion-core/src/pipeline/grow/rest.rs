@@ -9,6 +9,8 @@ use crate::{Error, Result};
 
 /// In place of a cohort's count: the cohort follows whole.
 const WHOLE: u16 = u16::MAX;
+/// The bytes of such a cohort.
+const WHOLE_BYTES: usize = 24;
 
 /// The segments and cohorts of a session, small.
 pub struct Small {
@@ -52,11 +54,16 @@ impl Small {
 
 fn room<T>(count: usize) -> Result<Vec<T>> {
     let mut out = Vec::new();
-    out.try_reserve_exact(count).map_err(|_| Error::Memory {
-        store: "resting tree",
-        needed: count as u64 * size_of::<T>() as u64,
-    })?;
+    out.try_reserve_exact(count)
+        .map_err(|_| no_room(count * size_of::<T>()))?;
     Ok(out)
+}
+
+fn no_room(needed: usize) -> Error {
+    Error::Memory {
+        store: "resting tree",
+        needed: needed as u64,
+    }
 }
 
 /// The fields of a segment that a rule gives, in the order they are given: each
@@ -215,6 +222,9 @@ fn write_cohorts(session: &GrowthSession) -> Result<Box<[u8]>> {
     let arena: &Arena = session.arena();
     let mut out: Vec<u8> = room(4 * arena.cohorts.len())?;
     for c in (0..arena.segs.len()).flat_map(|i| arena.seg_cohorts(i)) {
+        // Few follow whole, so the room for them is taken as they come.
+        out.try_reserve(WHOLE_BYTES)
+            .map_err(|_| no_room(WHOLE_BYTES))?;
         out.extend(c.birth_year.to_le_bytes());
         let held = [c.leaf_area, c.wood_vol].map(f64::to_bits);
         let count = u16::try_from(c.shoot_count).unwrap_or(WHOLE);

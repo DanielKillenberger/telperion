@@ -7,6 +7,7 @@ const workers: TestWorker[] = [];
 class TestWorker {
   messages: WorkerRequest[] = [];
   onmessage!: (event: { data: WorkerResponse }) => void;
+  onerror!: (event: ErrorEvent) => void;
   constructor() { workers.push(this); }
   postMessage(message: WorkerRequest) { if (message.type !== "module") this.messages.push(message); }
   ended = false;
@@ -139,6 +140,20 @@ it("replaces the worker with the most room, once all together have too much", as
   await Promise.resolve();
   olds[1].finish(1);
   expect(types(olds[1]).at(-1)).toBe("lend");
+});
+
+it("ends a move when the worker that lends its trees crashes", async () => {
+  const { pool, old, next } = await swollen();
+  next.finish(0);
+  await Promise.resolve();
+  const lost = expect(pool.stepTree(5, "", 2)).rejects.toThrow("out of memory");
+  old.finish(2);
+  old.onerror({ message: "out of memory" } as ErrorEvent);
+  await lost;
+  expect(next.ended).toBe(true);
+  // The slot sends again.
+  void pool.stepTree(7, "{oak}", 1);
+  expect(types(old).at(-1)).toBe("step");
 });
 
 it("ends a move at a reset, and the next valley grows in the old worker", async () => {
