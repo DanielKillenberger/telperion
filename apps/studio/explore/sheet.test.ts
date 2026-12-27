@@ -143,6 +143,33 @@ describe("the sheet that never runs out", () => {
     sheets.dispose();
   }, 40_000);
 
+  it("keeps a place for a slow tree while the others fill two sheets, and lets it take its time", async () => {
+    const { key, params } = anywhere(5).trees.next().value!, own = wire(toFamily(params));
+    let tries = 0, done!: () => void;
+    const { sheets, made } = setup(async asked => {
+      if (asked !== own) { await new Promise(next => setTimeout(next, 250)); return metrics(); }
+      if (++tries === 2) await new Promise<void>(end => { done = end; }); else await new Promise(end => setTimeout(end, 2_600));
+      return metrics();
+    });
+    sheets.turn();
+    await full(sheets);
+    await vi.waitFor(() => expect(tries).toBe(2), { timeout: 20_000 });
+    // Every other hand has filled what it may, and ended.
+    await vi.waitFor(() => expect(made.workers - made.ended).toBe(1), { timeout: 20_000 });
+    // Turned meanwhile, the sheet does not wait for it.
+    sheets.turn();
+    expect(sheets.state().tiles).toHaveLength(SHEET - 1);
+    await full(sheets);
+    await vi.waitFor(() => expect(made.workers - made.ended).toBe(1), { timeout: 20_000 });
+    done();
+    await vi.waitFor(() => expect(made.ended).toBe(made.workers), { timeout: 20_000 });
+    sheets.turn();
+    expect(sheets.state().tiles.map(tile => tile.key)).toContain(key);
+    expect(sheets.state().tiles).toHaveLength(SHEET);
+    expect(tries).toBe(2);
+    sheets.dispose();
+  }, 60_000);
+
   it("passes a refused point by without a word", async () => {
     let n = 0;
     const { sheets } = setup(async () => { if (n++ % 2) throw new GrowthRefused("root plate"); return metrics(); });
