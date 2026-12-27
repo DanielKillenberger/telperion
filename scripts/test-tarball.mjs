@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 /* The package in a stranger's project: the tarball npm would publish, from
  * the built dist, unpacked beside the repository's own three.js and its types.
  * A small TypeScript consumer of every entry compiles as `module: nodenext`
- * and as `moduleResolution: bundler`, the declarations checked with it. And
- * no link of the README npm shows is dead there. */
+ * and as `moduleResolution: bundler`, the declarations checked with it, and
+ * with it the example of every npm row of the README's import table, which
+ * the site's /use page repeats. No link of the README npm shows is dead
+ * there, and the Unreal plugin carries the package's version. */
 const root = fileURLToPath(new URL('../', import.meta.url)), at = path => join(root, path);
 const failures = [];
 
@@ -23,18 +25,58 @@ try {
     symlinkSync(at(`node_modules/${name}`), join(project, 'node_modules', name));
   }
   const { exports: entries, peerDependencies: peers, peerDependenciesMeta: meta } = JSON.parse(readFileSync(join(own, 'package.json'), 'utf8'));
-  compile(Object.keys(entries).filter(entry => entries[entry].types));
+  const readme = readFileSync(join(own, 'README.md'), 'utf8');
+  compile(Object.keys(entries).filter(entry => entries[entry].types), examples(readme));
   if (!peers['@types/three'] || peers['@types/three'] !== peers.three || !meta['@types/three']?.optional)
     failures.push(`@types/three must be an optional peer with three's own range, ${peers.three}; it is ${peers['@types/three'] ?? 'not named'}`);
-  links(readFileSync(join(own, 'README.md'), 'utf8'), own);
+  links(readme, own);
+  table(readme);
+  const { version } = JSON.parse(readFileSync(at('package.json'), 'utf8')), { VersionName } = JSON.parse(readFileSync(at('plugins/unreal/Telperion/Telperion.uplugin'), 'utf8'));
+  if (VersionName !== version) failures.push(`plugins/unreal/Telperion/Telperion.uplugin says ${VersionName}, package.json says ${version}: they carry one version`);
 } finally {
   rmSync(project, { recursive: true });
 }
 if (failures.length) throw Error(failures.join('\n'));
-console.log("The tarball: a TypeScript consumer of every entry compiles as nodenext and as bundler, and the README's links hold.");
+console.log("The tarball: a TypeScript consumer of every entry and the example of every npm row of the README's table compile as nodenext and as bundler, the README's links hold, the site repeats the table, and the Unreal plugin carries the package's version.");
 
-/** Compiles a consumer of `entries` both ways. */
-function compile(entries) {
+/** The example each npm row of the README's import table links to, as files to
+ * compile: the first TypeScript block under the heading the link names, or of
+ * the page where it names none. It has to import what its row says. */
+function examples(readme) {
+  const rows = readme.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => /^\|.*`telperion[`/]/.test(line));
+  if (!rows.length) failures.push('README.md: the import table has no npm row');
+  return rows.map((row, k) => {
+    const entries = [...row.matchAll(/`(telperion(?:\/[a-z/]+)?)`/g)].map(m => m[1]);
+    const [, page, heading] = row.match(/\]\(https:\/\/github\.com\/DanielKillenberger\/telperion\/blob\/master\/([^)#]+)#?([^)]*)\)/) ?? [];
+    const text = page && existsSync(at(page)) ? readFileSync(at(page), 'utf8') : '';
+    const section = heading ? text.split(/^## /m).slice(1).find(part => slug(part.split('\n')[0]) === heading) : text;
+    const code = section?.match(/```ts\n([\s\S]*?)```/)?.[1] ?? '';
+    for (const entry of entries) if (!code.includes(`from "${entry}"`)) failures.push(`README.md: the example of ${entries.join(' and ')}, ${page}#${heading}, does not import ${entry}`);
+    const file = `example-${k}.ts`;
+    writeFileSync(join(project, file), `${code}\nexport {};\n`);
+    return file;
+  });
+}
+
+/** The site's /use page carries the README's import table, row for row. */
+function table(readme) {
+  const plain = text => text.replace(/<[^>]+>|`/g, '').trim();
+  const rows = readme.split('\n## Where to import from\n')[1].split('\n## ')[0].split('\n').filter(line => line.startsWith('| ')).slice(1).map(line => {
+    const [task, from, example] = line.slice(1, -1).split('|'), [, text, link] = example.match(/\[([^\]]+)\]\(([^)]+)\)/) ?? [];
+    return [plain(task), plain(from), text, link].join(' | ');
+  });
+  const page = [...readFileSync(at('apps/use/use.html'), 'utf8').matchAll(/<th scope="row">(.*?)<\/th><td>(.*?)<\/td><td><a href="([^"]+)">(.*?)<\/a><\/td>/g)]
+    .map(([, task, from, link, text]) => [plain(task), plain(from), text, link].join(' | '));
+  if (page.join('\n') !== rows.join('\n')) failures.push(`apps/use/use.html does not carry the README's import table row for row; they differ in:\n${[...rows.filter(row => !page.includes(row)), ...page.filter(row => !rows.includes(row))].join('\n') || 'the order'}`);
+}
+
+/** The anchor GitHub gives a heading. */
+function slug(heading) {
+  return heading.trim().toLowerCase().replace(/[^\w\- ]/g, '').replaceAll(' ', '-');
+}
+
+/** Compiles a consumer of `entries`, and the example files, both ways. */
+function compile(entries, files) {
   writeFileSync(join(project, 'package.json'), JSON.stringify({ type: 'module' }));
   writeFileSync(join(project, 'main.ts'), `${entries.map((entry, k) => `import * as entry${k} from "telperion${entry.slice(1)}";`).join('\n')}
 import * as tsl from "three/tsl";
@@ -54,7 +96,7 @@ export const names = (rocks: (SightBlocker & { name: string })[], at: { x: numbe
 `);
   for (const [name, how] of [['module: nodenext', ['nodenext', 'nodenext']], ['moduleResolution: bundler', ['esnext', 'bundler']]]) {
     try {
-      execFileSync(process.execPath, [at('node_modules/typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'es2022', '--lib', 'es2023,dom,dom.iterable', '--module', how[0], '--moduleResolution', how[1], 'main.ts'], { cwd: project, encoding: 'utf8' });
+      execFileSync(process.execPath, [at('node_modules/typescript/bin/tsc'), '--noEmit', '--strict', '--target', 'es2022', '--lib', 'es2023,dom,dom.iterable', '--module', how[0], '--moduleResolution', how[1], 'main.ts', ...files], { cwd: project, encoding: 'utf8' });
     } catch (e) {
       const said = String(e.stdout).trim().split('\n');
       failures.push(`A consumer with ${name} does not compile, ${said.length} lines:\n${said.slice(0, 8).join('\n')}`);

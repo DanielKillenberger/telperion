@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="https://telperion.killenberger.com/use" />
+    <meta name="theme-color" content="#10241e" />
+    <meta name="description" content="Which Telperion import to use for what: one tree or a forest in three.js, line of sight, cubes, Unreal Engine or C. Each npm import has a whole example." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Telperion" />
+    <meta property="og:title" content="Telperion · Use the trees in your project" />
+    <meta property="og:description" content="Which Telperion import to use for what: one tree or a forest in three.js, line of sight, cubes, Unreal Engine or C. Each npm import has a whole example." />
+    <meta property="og:url" content="https://telperion.killenberger.com/use" />
+    <meta property="og:image" content="https://telperion.killenberger.com/og-telperion.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Telperion — an oak bough frames a sunlit creek lined with birches." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Telperion · Use the trees in your project" />
+    <meta name="twitter:description" content="Which Telperion import to use for what: one tree or a forest in three.js, line of sight, cubes, Unreal Engine or C. Each npm import has a whole example." />
+    <meta name="twitter:image" content="https://telperion.killenberger.com/og-telperion.jpg" />
+    <meta name="twitter:image:alt" content="Telperion — an oak bough frames a sunlit creek lined with birches." />
+    <title>Telperion · Use the trees in your project</title>
+    <style>
+      :root { color-scheme:dark; --accent:#d2f29a; --muted:#bfcbc5; --rim:1px solid #e8fff021 }
+      * { box-sizing:border-box }
+      body { margin:0; background:#10241e; color:#f6faf6; font:17px/1.55 system-ui,sans-serif }
+      main { max-width:1080px; margin:0 auto; padding:28px 24px 72px }
+      nav { display:flex; gap:20px; font-size:16px }
+      nav a { padding:10px 0 }
+      h1 { font-size:clamp(30px,5vw,44px); line-height:1.12; margin:36px 0 14px; letter-spacing:-.01em }
+      p { max-width:68ch; margin:0 0 18px }
+      a { color:var(--accent); text-underline-offset:3px }
+      :focus-visible { outline:2px solid #dffd9b; outline-offset:2px }
+      code { font:.92em/1.4 ui-monospace,SFMono-Regular,Menlo,monospace; color:#fff; overflow-wrap:anywhere }
+      pre { width:fit-content; max-width:100%; margin:0 0 30px; padding:12px 18px; border:var(--rim); border-radius:12px; background:#f2fffb0d; overflow:auto }
+      table { width:100%; border-collapse:collapse; margin:0 0 26px }
+      th,td { padding:14px 20px 14px 0; border-top:var(--rim); text-align:left; vertical-align:top; font-weight:400 }
+      thead th { border:0; padding-block:6px; color:var(--muted); font-size:15px }
+      td:last-child { white-space:nowrap; padding-right:0 }
+      @media (max-width:720px) {
+        main { padding:16px 18px 56px }
+        h1 { margin-top:22px }
+        thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+        table,tbody,tr,th,td { display:block }
+        tr { padding:16px 0 8px; border-top:var(--rim) }
+        th,td { border:0; padding:0 0 6px }
+        th { font-weight:600 }
+        td:last-child a { display:inline-block; padding:8px 0 }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <nav aria-label="Telperion"><a href="/">Tree Studio</a><a href="https://github.com/DanielKillenberger/telperion">GitHub</a><a href="https://www.npmjs.com/package/telperion">npm</a></nav>
+      <h1>Use the trees in your project</h1>
+      <p>A tree is a family, a seed and an age. The family is a set of named numbers that describes a kind of tree, the seed picks one individual of it, and the age is in whole years. One core grows the tree; everything below asks that core.</p>
+      <pre><code>npm install telperion</code></pre>
+      <!-- The README's table, row for row: scripts/test-tarball.mjs. -->
+      <table>
+        <thead><tr><th scope="col">I want to</th><th scope="col">Import</th><th scope="col">Example</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">grow a tree, pick a species, move a tree in the wind</th><td><code>telperion</code></td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#grow-a-tree">grow a tree</a></td></tr>
+          <tr><th scope="row">list the species without loading the engine</th><td><code>telperion/presets</code></td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#list-the-species">list the species</a></td></tr>
+          <tr><th scope="row">draw one tree in three.js</th><td><code>telperion/three</code></td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#one-tree-in-threejs">one tree</a></td></tr>
+          <tr><th scope="row">draw many trees in three.js</th><td><code>telperion/forest</code></td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#many-trees-in-threejs">many trees</a></td></tr>
+          <tr><th scope="row">instance the trees myself in three.js</th><td><code>telperion</code> with <code>steps</code>, then <code>buildThreeSteps</code> from <code>telperion/three</code></td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#instance-the-trees-yourself">own instancing</a></td></tr>
+          <tr><th scope="row">ask how much of a target the trees hide</th><td><code>telperion/sight</code></td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/sight.md">line of sight</a></td></tr>
+          <tr><th scope="row">ask what is wood, leaf or air in a place</th><td><code>telperion/field</code>, and <code>telperion/field/voxelize</code> for cubes</td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/imports.md#wood-leaf-or-air">wood, leaf or air</a></td></tr>
+          <tr><th scope="row">use Unreal Engine 5.9 on Linux (beta)</th><td>the plugin's <code>TelperionTreeActor</code>, built from this repository</td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md">Unreal plugin</a></td></tr>
+          <tr><th scope="row">use another engine, from C</th><td><code>telperion.h</code>, built from this repository</td><td><a href="https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md">C and Rust</a></td></tr>
+        </tbody>
+      </table>
+      <p>In what a build returns, <code>surface</code> is the wood and <code>organ</code> the flowers and fruit. Everything else in this repository may change on any day: the Rust crates, the WebGPU renderer in <code>packages/render</code> and the site.</p>
+      <p>New here? <a href="https://github.com/DanielKillenberger/telperion/blob/master/README.md#your-first-tree">Your first tree</a> takes you from an empty folder to an oak you can walk round.</p>
+    </main>
+  </body>
+</html>

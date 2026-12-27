@@ -24,7 +24,7 @@ A parameter that should act and changes nothing looks like an engine gap, becaus
 
 ## Proof for an engine gap
 
-Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `telperion-heavy 4 --share -- python3 -I scripts/tree-check/gap.py try gap.json` grow the tries, look at the pictures, then fill in the rest:
+Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.json`, let `python3 -I scripts/tree-check/gap.py try gap.json` grow the tries, look at the pictures, then fill in the rest:
 
 | Field | What it holds |
 |---|---|

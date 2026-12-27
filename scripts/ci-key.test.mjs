@@ -130,7 +130,7 @@ describe.each(['bindings', 'three-newest'])('the key of the browser job %s', sui
     expect(of(path)).not.toBe(of(''));
   });
 
-  it.each(['scripts/telperion_heavy.py', 'scripts/gate.py', 'docs/heavy-queue.md', 'README.md', '.flow/specs/open/README.md', 'crates/telperion-tune/src/main.rs'])(
+  it.each(['scripts/gpu-row.mjs', 'scripts/gate.py', 'docs/gpu-tests.md', 'README.md', '.flow/specs/open/README.md', 'crates/telperion-tune/src/main.rs'])(
     'stays with %s', path => expect(of(path)).toBe(of('')));
 });
 

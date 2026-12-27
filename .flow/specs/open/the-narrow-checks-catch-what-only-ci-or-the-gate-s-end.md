@@ -25,7 +25,7 @@ The entries come from the builders' reports. The builder checks each against tod
 
 - No assertion is loosened, no retry and no ignore is added.
 - The gate's declared time budgets stay as they are; when R2 or R3 moves them, the measurement goes to the host first.
-- Not here: swapping shader lines without a build, a still option for full detail at a distance, a timing page that takes a species file, the queue's memory hints.
+- Not here: swapping shader lines without a build, a still option for full detail at a distance, a timing page that takes a species file.
 
 ## Decision Context
 

@@ -13,6 +13,26 @@ const scripts = dirname(fileURLToPath(import.meta.url));
 const SHARED = ['Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.config/nextest.toml'];
 const FAKE = `#!/bin/sh
 root="$(git rev-parse --show-toplevel)"
+# Ends the gate above this call and no other process: only an ancestor that is
+# Python running scripts/gate.py in the repository this fake lies in. A computed parent is not
+# enough: once the gate is gone, a part it left behind belongs to the desktop's
+# own service manager, and a signal to that ends the whole session.
+stop_gate() {
+  own="$(cd "$(dirname "$0")/.." && pwd -P)" && [ -f "$own/scripts/gate.py" ] || exit 97
+  pid="$PPID"
+  while [ "\${pid:-0}" -gt 1 ]; do
+    args="$(ps -o args= -p "$pid")" program="\${args%% *}"
+    case "\${program##*/}:\${args#* } " in
+      [Pp]ython:"scripts/gate.py "*|[Pp]ython[0-9]*:"scripts/gate.py "*)
+        # A Mac has no /proc.
+        cwd="$(readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p')"
+        [ "$cwd" = "$own" ] && { kill -TERM "$pid"; sleep 5; exit 1; } ;;
+    esac
+    pid="$(ps -o ppid= -p "$pid" | tr -d ' ')"
+  done
+  echo 'no gate of this repository above this call: nothing is signalled' >&2
+  exit 97
+}
 if [ "$1" = nextest ] && [ "$2" = --version ]; then echo "cargo-nextest 0.9.145"; exit 0; fi
 if [ "$1" = nextest ] && [ "$2" = list ]; then
   resolved_target="$CARGO_BUILD_TARGET"
@@ -37,8 +57,15 @@ if [ "$1" = nextest ] && [ "$2" = store ]; then echo "  abc123  2026-11-01  1s  
 echo "$(basename "$0") $*" >> "$root/calls.log"
 if [ "$1" = nextest ] && [ "$2" = run ]; then
   mkdir -p "$root/target/nextest/gate"
+  junit=junit.xml seconds="$SECONDS_EACH" prev=''
+  for arg in "$@"; do
+    [ "$prev" = --tool-config-file ] && junit="$(sed -n 's/^path = "\\(.*\\)"$/\\1/p' "\${arg#*:}")"
+    case "$seconds $arg" in "by-slice slice:"*) seconds="\${arg#slice:}"; seconds="\${seconds%%/*}" ;; esac
+    prev="$arg"
+  done
+  [ "$seconds" = by-slice ] && seconds=1
   {
-    echo "<testsuites time=\\"$SECONDS_EACH\\">"
+    echo "<testsuites time=\\"$seconds\\">"
     prev=''
     for arg in "$@"; do
       if [ "$prev" = -p ]; then
@@ -55,20 +82,18 @@ if [ "$1" = nextest ] && [ "$2" = run ]; then
       prev="$arg"
     done
     echo '</testsuites>'
-  } > "$root/target/nextest/gate/junit.xml"
+  } > "$root/target/nextest/gate/$junit"
 fi
 case "$LOSE_CARD $*" in
   yes*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && exit 100 ;;
-  kill*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && kill -TERM "$(ps -o ppid= -p "$PPID")" && sleep 5 ;;
+  kill*a_graphics_card_answers*) grep -q slice: "$root/calls.log" && stop_gate ;;
 esac
 case "$*" in
   *"$STOP_ON"*) [ -n "$STOP_ON" ] && exit 3 ;;
 esac
-# The gate runs a part through a shell, which is then the parent.
-gate="$PPID"
-case "$*" in *slice:*) gate="$(ps -o ppid= -p "$PPID")" ;; esac
+# The steps a test adds go here.
 case "$*" in
-  *"$KILL_ON"*) [ -n "$KILL_ON" ] && kill -TERM $gate && sleep 5 ;;
+  *"$KILL_ON"*) [ -n "$KILL_ON" ] && stop_gate ;;
 esac
 case "$*" in
   *"$FAIL_ON"*) [ -n "$FAIL_ON" ] && exit 100 ;;
@@ -76,15 +101,12 @@ esac
 exit 0
 `;
 
-/* The desk's queue: it logs what each job asked for, and runs it. */
-const QUEUE = `#!/bin/sh
-asked=''
-while [ "$1" != -- ]; do asked="$asked $1"; shift; done
-shift
-echo "queued$asked" >> "$(git rev-parse --show-toplevel)/calls.log"
-[ -n "$WORK_EACH" ] || exec "$@"
-"$@"; code=$?
-echo "0m\${WORK_EACH}s 0m0.0s 0m0.0s 0m0.0s" > target/gate/times
+/* The shell a part runs in. With WORK_EACH it says that many processor seconds. */
+const SHELL = `#!/bin/sh
+[ -n "$WORK_EACH" ] || exec /bin/sh "$@"
+/bin/sh "$@"; code=$?
+times="$(echo "$2" | sed -n 's/.*times > \\([^;]*\\);.*/\\1/p')"
+echo "0m\${WORK_EACH}s 0m0.0s 0m0.0s 0m0.0s" > "$times"
 exit $code
 `;
 
@@ -151,7 +173,13 @@ function ran(log) {
 }
 
 /** The render parts a gate's calls ran, by number. */
-const parts = run => [...run.log.matchAll(/--partition slice:(\d+)\//g)].map(m => Number(m[1]));
+const parts = run => [...run.log.matchAll(/--partition slice:(\d+)\//g)].map(m => Number(m[1])).sort((a, b) => a - b);
+
+/** Changes the fake nextest until it is written anew. */
+const fakeNextest = (from, to) => {
+  expect(FAKE).toContain(from);
+  writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE.replace(from, to));
+};
 
 const DEVICE = ['render parts', 'pictures'];
 const REST = ['package', 'rust-tune', 'rust-wasm', 'rust-core', 'node'];
@@ -162,7 +190,6 @@ beforeEach(() => {
   // The receipts other checkouts read, never the desk's own.
   state = mkdtempSync(join(tmpdir(), 'telperion-gate-state-'));
   process.env.XDG_STATE_HOME = state;
-  process.env.XDG_RUNTIME_DIR = state;
   git('init', '-q');
   write('.gitignore', 'target/\ncalls.log\n__pycache__/\nfake/\n');
   write('.config/gate-budgets.toml', '');
@@ -179,8 +206,8 @@ beforeEach(() => {
   write('.config/nextest-user.toml', '');
   write('scripts/gate_test.py', '# the memory runner\n');
   mkdirSync(join(repo, 'fake'));
-  for (const tool of ['cargo-nextest', 'npm', 'cargo', 'telperion-heavy']) {
-    writeFileSync(join(repo, 'fake', tool), tool === 'telperion-heavy' ? QUEUE : FAKE);
+  for (const tool of ['cargo-nextest', 'npm', 'cargo', 'sh']) {
+    writeFileSync(join(repo, 'fake', tool), tool === 'sh' ? SHELL : FAKE);
     chmodSync(join(repo, 'fake', tool), 0o755);
   }
   git('add', '-A');
@@ -319,18 +346,41 @@ describe('the gate reruns only what a change can affect', () => {
     expect(lines[0]).toMatch(/-p telperion-tune -p telperion-materials -p telperion-wasm -p telperion-export -p telperion-studio-export -p telperion-ffi -p telperion-core/);
   });
 
-  it('runs the device tests in parts, each a card job of its own', () => {
+  it('runs the device tests in parts, two side by side and the timed one alone', () => {
+    // A slice waits until two run at once; every part says how many run beside it.
+    // In a replacement `$$$$` writes `$$`, the shell's own number.
+    const folder = join(repo, 'target', 'beside');
+    fakeNextest('echo "$(basename "$0") $*" >> "$root/calls.log"', `$&
+part='' ; case "$*" in *slice:*) part=slice ;; *"-E package(telperion-render) & (binary(timing)"*) part=timed ;; *pictures*) part=pictures ;; esac
+if [ -n "$part" ]; then
+  mkdir -p "${folder}"; touch "${folder}/run.$$$$" "${folder}/seen.$$$$"
+  if [ $part = slice ]; then
+    for i in 1 2 3 4 5 6 7 8 9 10; do [ "$(ls "${folder}"/seen.* | wc -l)" -ge 2 ] || sleep 0.5; done
+  fi
+  sleep 0.1
+  echo "$part $(ls "${folder}"/run.* | wc -l)" >> "${folder}/counts"
+  rm "${folder}/run.$$$$"
+fi`);
     const lines = half({}, '--device').log.trim().split('\n');
-    const queue = lines.filter(l => l.startsWith('queued'));
-    // The build and listing, whether a card answers, then 12 render parts, the timed one and the pictures.
-    expect(queue).toEqual(['queued 6 --threads 4', 'queued 2 --share --gpu 1 --threads 4',
-      ...Array(12).fill('queued 4 --share --gpu 3 --threads 4'), 'queued 4 --card --threads 4',
-      'queued 4 --share --gpu 3 --threads 4']);
     expect(lines.filter(l => l.includes('package(telperion-render) & (binary(timing) | test(/^forest::cost_tests::/))'))).toHaveLength(1);
     expect(lines.filter(l => l.includes('package(telperion-render) & not (binary(timing) | test(/^forest::cost_tests::/)) --partition'))).toHaveLength(12);
-    // Each part asks the card again inside its own turn.
+    // The card is asked before the parts and after each.
     expect(lines.filter(l => l.includes('a_graphics_card_answers'))).toHaveLength(15);
+    const counts = readFileSync(join(folder, 'counts'), 'utf8').trim().split('\n');
+    expect(counts).toHaveLength(14);
+    expect(Math.max(...counts.map(line => Number(line.split(' ')[1])))).toBe(2);
+    expect(counts.at(-1)).toBe('timed 1');
+    writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
     expect(gate().ran).toEqual(REST);
+  });
+
+  it('reads each part its own report', () => {
+    half();
+    // Each slice takes its number in seconds: 1 to 12, and 1 for each of the other two.
+    const run = half({ SECONDS_EACH: 'by-slice' }, '--device');
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain('gate: the device parts 80 s,');
+    for (const n of [1, 5, 12]) expect(run.stdout).toContain(`rust-render-${n}-of-12 passed and kept, ${n} s,`);
   });
 
   it('is not green on one half, names what did not run, and is green once both passed', () => {
@@ -379,7 +429,14 @@ describe('the gate reruns only what a change can affect', () => {
 
   it('goes on where a stopped run stopped, also one started with --full', () => {
     half();
+    // Part 3 ends the gate once 1 and 2 are kept, while a later one still runs.
+    fakeNextest('# The steps a test adds go here.', `case "$*" in
+  *slice:3/*) while [ "$(ls "${state}"/telperion-gate/receipts/rust-render-[12]-of-12.* 2>/dev/null | wc -l)" -lt 2 ]; do sleep 0.02; done ;;
+  *slice:[4-9]/*) sleep 5 ;;
+esac
+$&`);
     expect(half({ KILL_ON: 'slice:3/' }, '--device', '--full').status).not.toBe(0);
+    writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
     const next = half({}, '--device');
     expect(next.status, next.stderr).toBe(0);
     expect(parts(next)).toEqual([3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
@@ -393,21 +450,64 @@ describe('the gate reruns only what a change can affect', () => {
     const lost = half({ LOSE_CARD: 'yes' }, '--device');
     expect(lost.status).toBe(1);
     expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
-    expect(parts(lost)).toEqual([1]);
+    const begun = [1, 2];
+    expect(begun).toEqual(expect.arrayContaining(parts(lost)));
+    expect(lost.ran).toEqual(['render parts']);
     // Nor does it go on when that part failed as the card went.
     const both = half({ LOSE_CARD: 'yes', FAIL_ON: 'slice:1/' }, '--device');
     expect(both.stderr).toMatch(/failed: the graphics card, which stopped answering/);
-    expect(parts(both)).toEqual([1]);
+    expect(begun).toEqual(expect.arrayContaining(parts(both)));
     expect(half({ LOSE_CARD: 'kill' }, '--device').status).not.toBe(0);
     expect(half({}, '--device').ran).toEqual(DEVICE);
+  });
+
+  it('keeps no part that was still running when the card went, though it answers again', () => {
+    fakeNextest('# The steps a test adds go here.', `case "$*" in
+  *slice:2/*) while [ ! -f "$root/target/lost" ]; do sleep 0.05; done; sleep 1 ;;
+  *a_graphics_card_answers*) grep -q slice:1/ "$root/calls.log" && [ ! -f "$root/target/lost" ] && touch "$root/target/lost" && exit 100 ;;
+esac
+$&`);
+    const lost = half({}, '--device');
+    expect(lost.stderr).toMatch(/failed: the graphics card, which stopped answering/);
+    expect(parts(lost)).toEqual([1, 2]);
+    // A part that failed meanwhile is still named.
+    rmSync(join(repo, 'target', 'lost'));
+    expect(half({ FAIL_ON: 'slice:2/' }, '--device').stderr).toMatch(/failed: rust-render-2-of-12, the graphics card, which/);
+    writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
+    expect(parts(half({}, '--device'))).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('gives everything four threads, whatever the caller set', () => {
+    fakeNextest('# The steps a test adds go here.', 'echo "threads $RAYON_NUM_THREADS $CARGO_BUILD_JOBS $RUST_TEST_THREADS" >> "$root/target/threads"\n$&');
+    const wide = { RAYON_NUM_THREADS: '16', CARGO_BUILD_JOBS: '16', RUST_TEST_THREADS: '16' };
+    half(wide);
+    half(wide, '--device');
+    expect(new Set(readFileSync(join(repo, 'target', 'threads'), 'utf8').trim().split('\n'))).toEqual(new Set(['threads 4 4 4']));
+  });
+
+  it('has a fake that signals nothing when no gate of its repository is above it', () => {
+    // Two shells stand above the fake, so even an unchecked grandparent is one of
+    // them; the outer one names the gate's script without being the gate, and so
+    // does the Python above it.
+    write('target/other.py', 'import subprocess, sys\nsys.exit(subprocess.run(sys.argv[2:]).returncode)\n');
+    for (const env of [{ KILL_ON: 'slice:3/', LOSE_CARD: '' }, { KILL_ON: '', LOSE_CARD: 'kill' }]) {
+      write('calls.log', '--partition slice:1/\n');
+      const run = spawnSync('python3', ['target/other.py', 'scripts/gate.py', 'sh', '-c', `sh -c '"$0" "$@"; echo "fake $?"' "$@"; echo "shell $?"`, 'scripts/gate.py',
+        join(repo, 'fake', 'cargo-nextest'), 'nextest', 'slice:3/', 'a_graphics_card_answers'],
+      { cwd: repo, encoding: 'utf8', env: { ...process.env, STOP_ON: '', FAIL_ON: '', ...env } });
+      expect(run.stdout).toBe('fake 97\nshell 0\n');
+      expect(run.stderr).toContain('nothing is signalled');
+    }
   });
 
   it('is not green when the parts together did too much work, over however many runs', () => {
     half();
     const limit = Number(readFileSync(join(repo, 'scripts/gate.py'), 'utf8').match(/^DEVICE_TOTAL = (\d+)/m)[1]);
-    half({ WORK_EACH: `${limit / 2}`, KILL_ON: 'slice:3/' }, '--device');
+    // The thirteen parts that pass stay just inside; the one run again goes over.
+    const inside = half({ WORK_EACH: `${Math.floor((limit - 1) / 13)}`, FAIL_ON: 'slice:3/' }, '--device');
+    expect(inside.stderr).not.toContain('budget');
     const slow = half({ WORK_EACH: '10' }, '--device');
-    expect(parts(slow)[0]).toBe(3);
+    expect(parts(slow)).toEqual([3]);
     expect(slow.status).toBe(1);
     expect(slow.stderr).toMatch(/failed: the device parts' budget/);
     // No half turns green over it, and only measuring again clears it.
@@ -451,7 +551,7 @@ describe('the gate reruns only what a change can affect', () => {
       git('commit', '-qam', 'a setting');
       expect(half({}, '--device').ran).toEqual(DEVICE);
       expect(half({ LARGE: '' }, '--device').ran, 'a setting a test reads, also empty').toEqual(DEVICE);
-      expect(half({ RAYON_NUM_THREADS: '4' }, '--device').ran, 'the queue sets the threads').toEqual([]);
+      expect(half({ RAYON_NUM_THREADS: '4' }, '--device').ran, 'the threads change only the speed').toEqual([]);
     } finally {
       rmSync(repo, { recursive: true, force: true });
       repo = first;
@@ -459,12 +559,12 @@ describe('the gate reruns only what a change can affect', () => {
   });
 
   it('keeps no pass of a checkout whose files changed under it', () => {
-    write('fake/telperion-heavy', QUEUE.replace('shift; done', 'shift; done; echo x > src/late'));
+    fakeNextest('# The steps a test adds go here.', 'case "$*" in *slice:*) echo x > "$root/src/late" ;; esac\n$&');
     const run = half({}, '--device');
     expect(run.status).toBe(2);
     expect(run.stdout).toContain('rust-render-1-of-12 passed and is not kept, changed since the start: src/late');
     rmSync(join(repo, 'src', 'late'));
-    write('fake/telperion-heavy', QUEUE);
+    writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
     expect(half({}, '--device').ran).toEqual(DEVICE);
   });
 
@@ -499,31 +599,21 @@ describe('the gate reruns only what a change can affect', () => {
 
   it('stops at once when the same half already runs in this checkout, and names that run', async () => {
     const env = { ...process.env, PATH: `${join(repo, 'fake')}:${process.env.PATH}`, CARGO_NEXTEST: join(repo, 'fake', 'cargo-nextest') };
-    write('fake/telperion-heavy', '#!/bin/sh\ntouch target/waits\nexec sleep 60\n');
+    fakeNextest('if [ "$1" = nextest ] && [ "$2" = list ]; then', '$&\n  touch "$root/target/waits"; exec sleep 60');
     const first = spawn('python3', ['scripts/gate.py', '--base', 'HEAD', '--device'], { cwd: repo, env, stdio: 'ignore', detached: true });
     try {
       while (!existsSync(join(repo, 'target', 'waits'))) await new Promise(done => setTimeout(done, 50));
       const second = half({}, '--device');
       expect(second.status).toBe(1);
-      expect(second.stderr).toMatch(new RegExp(`^gate: this checkout's device half already runs: pid ${first.pid}, unit \\S+, started \\S+ \\S+\n$`));
+      expect(second.stderr).toMatch(new RegExp(`^gate: this checkout's device half already runs: pid ${first.pid}, started \\S+ \\S+\n$`));
       expect(second.log).toBe('');
+      writeFileSync(join(repo, 'fake', 'cargo-nextest'), FAKE);
       expect(half().ran, 'the other half runs').toEqual(REST);
     } finally {
       process.kill(-first.pid, 'SIGKILL');
     }
     await new Promise(done => setTimeout(done, 200));
-    write('fake/telperion-heavy', QUEUE);
     expect(half({}, '--device').ran, 'a killed run leaves no lock').toEqual(DEVICE);
-  });
-
-  it('draws nothing where there is no queue to ask for the card', () => {
-    rmSync(join(repo, 'fake', 'telperion-heavy'));
-    git('commit', '-qam', 'no queue');
-    const path = process.env.PATH.split(':').filter(dir => !existsSync(join(dir, 'telperion-heavy'))).join(':');
-    const run = half({ PATH: `${join(repo, 'fake')}:${path}` }, '--device');
-    expect(run.status).toBe(1);
-    expect(run.stderr).toMatch(/no telperion-heavy to queue/);
-    expect(run.ran).toEqual([]);
   });
 
   it('keeps the other half its receipts when one half runs --full', () => {

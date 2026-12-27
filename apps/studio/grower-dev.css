@@ -104,6 +104,10 @@
 .tab-cue { margin:0;padding:8px 16px;font-size:12.5px;line-height:1.35;color:var(--muted);border-bottom:var(--rim);background:#ffffff05;flex-shrink:0 }
 .scroll { padding:16px 18px 18px;overflow:auto;scrollbar-width:thin;scrollbar-color:#647467 transparent }
 .scroll[hidden] { display:none !important }
+/* The way out for somebody who is stuck, under every tab. */
+.gd .stuck { gap:5px;min-height:44px;border:0;background:none;color:var(--muted);font-weight:400 }
+.gd aside > .stuck { margin-top:auto;border-top:var(--rim);border-radius:0 0 20px 20px }
+.stuck b { color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px }
 .panel-section + .panel-section,.panel-diagnostics { margin-top:18px;padding-top:16px;border-top:var(--rim) }
 .panel-section-head { display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px }
 .panel-section-head h2,.panel-head h2 { margin:0 }
