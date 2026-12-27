@@ -15,12 +15,10 @@ const COARSEST: f64 = 0.4;
 /// Two trees they were not fitted on, a Japanese maple and a weeping willow of
 /// 40, keep their shape with them but take 216 and 268.
 const BOXES: [f64; 2] = [0.84, 2.7];
-/// How often the faces and then the widths are found, how often the faces are
-/// chosen anew each time for what the step shows the sky, and how much more is
-/// asked of them than what was short.
+/// How often the faces and then the widths are found, and how often the faces are
+/// chosen anew each time for what the step shows the sky.
 const TURNS: usize = 2;
-const TRIES: usize = 3;
-const EAGER: f64 = 1.5;
+const TRIES: usize = 4;
 /// How close what it covers and the wood seen in it come to the tree's: these
 /// samples tell no less.
 const CLOSE: [f64; 2] = [0.01, 0.04];
@@ -69,7 +67,7 @@ impl Tree<'_> {
         let mut up = 1.0f64;
         faced(&mut groups, up);
         self.solve(&groups, widths);
-        let mut tubes = self.empty.above(cover::QUICK);
+        let mut tubes = self.empty.above(cover::CLOSE);
         groups.wood.cover_tubes(&mut tubes);
         // The widths answer for the sides alone and change what the sky sees.
         for _ in 0..TURNS {
@@ -81,7 +79,7 @@ impl Tree<'_> {
                 if short.abs() < best.0 {
                     best = (short.abs(), up);
                 }
-                up = (up * (EAGER * short).exp_fixed()).clamp(0.2, 5.0);
+                up = (up * short.exp_fixed()).clamp(0.2, 5.0);
                 faced(&mut groups, up);
             }
             up = best.1;

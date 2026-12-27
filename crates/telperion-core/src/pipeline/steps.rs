@@ -230,7 +230,7 @@ impl<'a> Tree<'a> {
         let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
         // Off the axes, in case the tree stands in rows along them.
         let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, cover::CLOSE);
-        let mut covers = [empty.clone(), empty.above(cover::QUICK)];
+        let mut covers = [empty.clone(), empty.above(cover::CLOSE)];
         wood::cover_whole(curve, &mut covers[0]);
         if crowns.iter().any(Option::is_some) {
             wood::cover_whole(curve, &mut covers[1]);

@@ -737,3 +737,23 @@ fn smallest(g: &Grown) -> (f64, usize) {
     let triangles = step.foliage.indices.len() / 3 + step.wood.indices.len() / 3;
     (6.0 * highest(&g.curve) / step.error, triangles)
 }
+
+/// A dozen leaves show a whole birch 15 pixels tall, and each side of it needs
+/// its share of them. Turned with only two level sides in mind, and each but
+/// once, they left the side covered least at 0.928 on average.
+#[test]
+fn a_far_step_leaves_no_side_thin() {
+    let least = |seed: u32| {
+        let g = grown(&aged(Preset::SilverBirch, Some(8.0), seed));
+        let far = g.steps.iter().zip(strays(&g));
+        let mut far = far.filter(|(s, _)| (1.0..1.5).contains(&s.error));
+        far.next().unwrap().1.least
+    };
+    let least: Vec<f64> = (0..96).into_par_iter().map(least).collect();
+    let mean = least.iter().sum::<f64>() / least.len() as f64;
+    println!(
+        "least {mean:.3} on average, {:.3} at worst",
+        least.iter().fold(1.0f64, |a, &b| a.min(b))
+    );
+    assert!(mean > 0.94, "{mean}");
+}

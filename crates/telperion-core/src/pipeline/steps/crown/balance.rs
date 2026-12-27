@@ -8,20 +8,31 @@ use super::*;
 use crate::math::Transcendental;
 use std::f64::consts::{FRAC_PI_4, PI};
 
-/// Level sides, sides looked down on from some 39 degrees, and straight above.
+/// Four level sides, each an eighth of a turn from the next since one shows what
+/// the side across from it does; four looked down on from some 39 degrees, all
+/// round; and straight above.
 const SIDES: usize = 9;
 const ABOVE: usize = SIDES - 1;
 /// How many leaves of a group are asked, evenly spread over it: they say what
 /// thousands do.
 const ASKED: usize = 32;
+/// How often every piece chooses: first after those before it alone, then
+/// anew beside all others. Of a dozen the last cannot make up for the first.
+const ROUNDS: usize = 4;
 
 fn sides() -> [Vec3; SIDES] {
     std::array::from_fn(|k| {
-        let (sin, cos) = (PI / 8.0 + FRAC_PI_4 * k as f64).sin_cos_fixed();
+        let toward = |eighths: usize| (PI / 8.0 + FRAC_PI_4 * eighths as f64).sin_cos_fixed();
         match k {
             ABOVE => Vec3::Y,
-            _ if k % 2 == 0 => Vec3::new(cos, 0.0, sin),
-            _ => Vec3::new(cos, 0.8, sin).normalized(),
+            _ if k % 2 == 0 => {
+                let (sin, cos) = toward(k / 2);
+                Vec3::new(cos, 0.0, sin)
+            }
+            _ => {
+                let (sin, cos) = toward(k);
+                Vec3::new(cos, 0.8, sin).normalized()
+            }
         }
     })
 }
@@ -104,17 +115,38 @@ pub(in super::super) struct Choice {
 /// show `up` times what their leaves do to the sky, and as much to the sides.
 pub(in super::super) fn balance(pieces: &mut Pieces, choices: &[Choice], up: f64) {
     let mut owed = [0.0; SIDES];
-    for (lie, choice) in pieces.lies.iter_mut().zip(choices) {
-        let mut shown = choice.shown;
-        shown[ABOVE] *= up;
-        let mut best = (f64::MAX, lie.sum.largest, owed);
-        for (i, face) in &choice.faces {
-            let left = std::array::from_fn(|k| owed[k] + choice.area * (shown[k] - face[k]));
-            let off = left.iter().map(|v| v * v).sum::<f64>();
-            if off < best.0 {
-                best = (off, *i, left);
+    // What each piece's face leaves of its own.
+    let mut left = vec![[0.0; SIDES]; choices.len()];
+    for _ in 0..ROUNDS {
+        for ((lie, choice), left) in pieces.lies.iter_mut().zip(choices).zip(&mut left) {
+            let others: [f64; SIDES] = std::array::from_fn(|k| owed[k] - left[k]);
+            let mut shown = choice.shown;
+            shown[ABOVE] *= up;
+            let mut best = (f64::MAX, lie.sum.largest, others);
+            for (i, face) in &choice.faces {
+                let all = std::array::from_fn(|k| others[k] + choice.area * (shown[k] - face[k]));
+                let off = all.iter().map(|v| v * v).sum::<f64>();
+                if off < best.0 {
+                    best = (off, *i, all);
+                }
+            }
+            (_, lie.face, owed) = best;
+            *left = std::array::from_fn(|k| owed[k] - others[k]);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_two_sides_show_the_same() {
+        let sides = sides();
+        for (k, a) in sides.iter().enumerate() {
+            for b in &sides[..k] {
+                assert!(a.dot(*b).abs() < 0.95, "{a:?} and {b:?}");
             }
         }
-        (_, lie.face, owed) = best;
     }
 }
