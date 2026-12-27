@@ -248,7 +248,7 @@ describe("MCP client", () => {
     wire().onopen!();
     wire().onmessage!({
       data: JSON.stringify(call("publish_to_library", {
-        common_name: "Beech", author: "ada", licence: "CC0", confirm: true,
+        common_name: "Beech", author: "ada", confirm: true,
       }, "pub-1")),
     });
     await vi.waitFor(() => expect(job).toHaveBeenCalled());

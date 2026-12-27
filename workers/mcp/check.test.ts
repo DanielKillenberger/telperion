@@ -267,7 +267,7 @@ describe("file_engine_gap", () => {
     // The person goes on while the tree is posted.
     const send = host.send;
     host.send = async fields => { const done = await send(fields); await host.tools.apply({ ...host.tools.params(), seed: 5 }, {}); return done; };
-    expect(await use("publish_to_library", { common_name: "Mine", author: "ada", licence: "CC BY 4.0", confirm: true })).toMatchObject({ status: "published" });
+    expect(await use("publish_to_library", { common_name: "Mine", author: "ada", confirm: true })).toMatchObject({ status: "published" });
     await use("file_engine_gap", GAP);
     expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: null, from: "https://telperion.test/?tree=old" } } });
     await use("revert_to_step", { step: 2 });

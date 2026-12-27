@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import type { GrowerParams } from "@telperion/render/params";
-import { FIND } from "../../../library/claim";
-import { LICENCES, LICENCE, maker, remember, trouble, type Trouble } from "../add-tree";
-import { Field } from "../AddTree";
+import { claim, maker, remember, trouble, type Trouble } from "../add-tree";
+import { Field, Terms } from "../AddTree";
 import { HumanCheck, humanCheck } from "../HumanCheck";
 import { asStored, publish, Refused, type Fields } from "../publish";
 import type { Kept } from "./kept";
@@ -72,10 +71,7 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
     if (!name.trim()) return refuse({ at: "name", say: "Give the tree a name." });
     if (!author.trim()) return refuse({ at: "author", say: "Write the name to show as its finder." });
     if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check, then claim the tree." });
-    const fields: Fields = {
-      common_name: name, author, licence: LICENCE, tags: [FIND],
-      scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {},
-    };
+    const fields = claim(params, name, author);
     task.current = new AbortController();
     setWrong(null);
     tell(true);
@@ -83,9 +79,9 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
       const { id, url } = await publish(params, fields, token, task.current.signal, { picture: { blob, buildMs } });
       const stored = asStored(fields);
       remember(stored);
-      const claim = { id, name: stored.common_name, author: stored.author, at: Date.now() };
-      finish({ ...claim, url });
-      claimed(claim, stored);
+      const mine = { id, name: stored.common_name, author: stored.author, at: Date.now() };
+      finish({ ...mine, url });
+      claimed(mine, stored);
     } catch (error) {
       if (task.current.signal.aborted) return;
       if (error instanceof Refused) {
@@ -121,7 +117,8 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
         <input {...aria} value={author} onChange={event => { setAuthor(event.target.value); setWrong(null); }} maxLength={64} autoComplete="nickname"/>}</Field>
       {humanCheck && <HumanCheck round={round} verify={verify}/>}
       {(wrong?.at === "human" || wrong?.at === "send") && <p className="trouble" role="alert">{wrong.say}</p>}
-      <p className="hint">It goes into the public library at once, and you cannot take it back yourself. {LICENCES[LICENCE].replace("your tree", "it")} ({LICENCE})</p>
+      <Terms/>
+      <p className="hint">It goes into the public library at once, and you cannot take it back yourself.</p>
       <div className="line"><button type="button" disabled={doing} onClick={shut}>Not now</button>
         <button className="accent" disabled={doing || !blob}>{doing ? "Claiming…" : "Claim it"}</button></div>
     </form>

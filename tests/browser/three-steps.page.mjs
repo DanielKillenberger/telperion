@@ -160,10 +160,13 @@ export async function stage({ presetId, age, seed, bare = false, shadows = true,
  * light, and its cover from the sides, are read once for all of those: they
  * are as sharp for each. With `chance` only the far steps and the others down
  * to that many metres are read, and of them what a few triangles leave to chance: how much they
- * cover and how bright they are. */
-export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, largest = TILE, chance = 0, ...tree }) {
+ * cover and how bright they are. With `near` no far step is read, and with a
+ * number only the step whose groups are that wide; `suns` are 1 behind the
+ * camera and -1 before it. */
+export async function measure({ pixels = 6, sides = 8, lit = 2, suns = [1, -1], near, dense = 240, largest = TILE, chance = 0, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
+    if (near && (far || near !== true && Math.abs(error / near - 1) > 0.05)) continue;
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
     if (size > largest || !far && error < chance) break;
@@ -189,7 +192,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       look(0, sides, 1, metre, undefined, true);
       row.above = read(await draw(parts, size), size).area / size ** 2 / await covered();
     }
-    for (const [side, above] of tree.bare ? [] : [[1], [-1], ...far ? [[1, true]] : []]) {
+    for (const [side, above] of tree.bare ? [] : [...suns.map(sun => [sun]), ...far ? [[1, true]] : []]) {
       const light = async (drawn, sharper) => {
         let sum = 0;
         for (let k = 0; k < sides; k += sides / lit) {
@@ -202,7 +205,7 @@ export async function measure({ pixels = 6, sides = 8, lit = 2, dense = 240, lar
       own[of] ??= await light(whole, fine);
       row.light.push(await light(parts) / own[of]);
       // Said beside the figures alone, and each picture of a whole tree is seconds in software.
-      if (!far && !chance) row.full.push(await light(whole) / own[of]);
+      if (!far && !chance && !near) row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }

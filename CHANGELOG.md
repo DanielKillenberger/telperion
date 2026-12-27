@@ -4,7 +4,9 @@
 
 The npm package.
 
-**Trees of one species no longer carry the same bark marks.** You change no code and no saved family, and no tree grows differently.
+### No two trunks carry the same bark marks
+
+Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.
 
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
@@ -31,6 +33,19 @@ The npm package.
 - **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
 - **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
 
+### The Norway spruce is as full as a healthy one in the open
+
+You change no code and no saved family. A tree from `presetById("norway-spruce")` looks different; a family you saved keeps its own values.
+
+- **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
+- **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
+- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 728 MB with `finest: 0.07` where they held 515, 41 % more, and 364 MB with 0.2 where they held 300, 21 % more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13.
+- **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
+
+### Fixed
+
+- **No twig leaps round its limb as a tree grows.** On trees whose sprays lie more or less flat (spruce, Japanese maple, beech, willow, pine, Telperion, Laurelin and the ordinary tree), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
+
 ### Not in the npm package
 
 Tree Studio.
@@ -40,6 +55,7 @@ Tree Studio.
 - **Your AI can explore as well.** Four new tools, `find_new_tree`, `more_like_this`, `go_further_out` and `claim_tree`, take the same steps in your open Studio. The claim stays yours to finish.
 - **Safari can claim a tree and add one to the library.** It writes no WebP, so the library now takes a JPEG as well.
 - **A name in the library is plain text.** A tree's name or its maker's cannot hold a link or a character nobody can see. Studio says so before anything is sent.
+- **A tree you add is free for everyone.** Anyone may use it for anything, without naming you (CC0 1.0), and the form says so before you publish. Your name still stands on its card. There is no licence to choose any more, in Studio or for an AI client, and one that names another licence is told so. Trees already in the library keep theirs.
 - **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks which tree it is and what stops it: there is no setting for it, a setting does the wrong thing, or a setting stops too early. It opens a filled-in report on GitHub, which you read and send yourself. If you only miss a tree, it leads you to a shorter form.
 

@@ -1,7 +1,0 @@
-error[E0432]: unresolved import `telperion_core::branching::Specimen`
- --> tests/boundary/specimen.rs:2:22
-  |
-2 | use telperion_core::{branching::Specimen, presets::Preset};
-  |                      ^^^^^^^^^^^--------
-  |                                 |
-  |                                 no `Specimen` in `pipeline::contract::branching`

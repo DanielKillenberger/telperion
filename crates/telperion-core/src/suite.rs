@@ -2,8 +2,6 @@
 //! (`telperion_core::...`), through the stage contracts, which under `cfg(test)`
 //! carry the whole stage; they compile only into the crate's own test binary.
 //! Helpers the tests share are one module each.
-#[path = "suite/catalogue/pins.rs"]
-mod catalogue;
 #[path = "suite/establish.rs"]
 mod establish;
 #[path = "suite/field.rs"]

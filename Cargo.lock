@@ -1016,7 +1016,6 @@ dependencies = [
  "serde_json",
  "telperion-core",
  "telperion-materials",
- "trybuild",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
@@ -1054,7 +1053,6 @@ dependencies = [
  "serde_json",
  "telperion-core",
  "telperion-materials",
- "trybuild",
 ]
 
 [[package]]

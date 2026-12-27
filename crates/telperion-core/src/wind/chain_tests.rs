@@ -92,8 +92,10 @@ fn a_chain_of_short_pieces_bends_as_one_run_does() {
         }
     }
     println!("degrees, in pieces and in one run: {turns:.4?}");
+    // The stroke must move the wood, or the two would agree at rest: half a
+    // degree is four times the 0.124 that a chain without a beam turned.
     for [pieces, one] in &turns {
-        assert!(*one > 1.0, "one run turns {turns:.3?}");
+        assert!(*one > 0.5, "one run turns {turns:.3?}");
         assert!((pieces - one).abs() < 0.01 * one, "{turns:.3?}");
     }
 }

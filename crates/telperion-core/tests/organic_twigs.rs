@@ -961,14 +961,16 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // crowns, retaining the original inputs and ceilings above. Leaves
     // renewed by share keep more shaded shoots: the willow has 47,838 points
     // from 44,569 (48,791 from 45,430 over 25 seeds) and 164,050 vertices from
-    // 154,882, the spruce 221,214 points from 218,442. Caps 3.2% over that.
+    // 154,882. Caps 3.2% over that. The fuller spruce of 27 Dec 2026 has
+    // 286,420 points from 221,214, 885,541 vertices, 796,648 triangles and 89,571 coarse points:
+    // more limbs live, and more of its leaf is drawn. Its caps are as far over.
     let catalogue = [
         (Preset::JapaneseMaple, 70_000, 259_000, 305_000, 16_400),
         (Preset::OregonWhiteOak, 42_200, 148_000, 191_000, 4_750),
         (Preset::SilverBirch, 77_800, 240_000, 267_000, 11_450),
         (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 12_650),
         (Preset::WeepingWillow, 49_400, 169_400, 210_000, 9_150),
-        (Preset::NorwaySpruce, 228_400, 700_000, 708_000, 65_900),
+        (Preset::NorwaySpruce, 295_600, 913_900, 822_200, 92_400),
     ];
     let mut over = Vec::new();
     for (set, limits, source) in [

@@ -13,3 +13,7 @@
 - 2026-12-27 10:00, the Studio's phone walk was started against the built site and then against a plain dev server; it reads the page's source and needs `npx vite --config vite.site.config.ts`. Two false starts, about 2 minutes of a card slot of 18. A line at the top of the walk naming its server would have removed it.
 - 2026-12-27 10:04 to 10:11, the same walk took 7 minutes for five sizes, over a third of the slot, and stops at its first fault. Its sizes are independent; `PHONE_ONLY` let the changed ones go first.
 - 2026-12-27 11:19, checking the opening pictures after a merge: `npm run build` does not build the render module, which the picture test grows its trees with, so the test passed against the old growth. It was noticed from the file's time, about 5 minutes. `npm run finds:build` now builds both modules itself; a test that refuses a module older than the crates would remove the trap for a test run by hand.
+
+## 2026-12-27, 12:52: two orders read a quarter of an hour late
+
+The host's messages of 12:31 and 12:36 were read at 12:48 and 12:52, because the builder slept in a foreground wait on GitHub's checks without looking at its inbox. About 15 minutes. Reading the inbox between two looks at the checks removes it.

@@ -206,10 +206,8 @@ reply's `format` names the command to run next, `cargo fmt -p
 telperion-core`, because rustfmt lays the registry's new lines out its own
 way.
 
-The reply's `pins` lists what the change is expected to move: the family
-digest in `crates/telperion-core/tests/catalogue_identity.rs`, the species'
-`crates/telperion-core/tests/pins/<id>.json` where it has one, and every test that names the
-preset. Promote records no verdict. Accepting a tree is the owner's, and
+The reply's `pins` lists every test that names the preset, which the change
+can move. Promote records no verdict. Accepting a tree is the owner's, and
 shipping a preset in work is `CATALOGUE`'s edit, made by hand.
 
 ## Timings

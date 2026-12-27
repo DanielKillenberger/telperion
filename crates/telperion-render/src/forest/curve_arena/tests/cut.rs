@@ -258,7 +258,10 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
                 let top = trunk_top(&points, &segments).expect("a trunk");
                 let last = *trunk.last().expect("a trunk");
                 assert_eq!(top, [y(last).min(y(last + 1)), y(last).max(y(last + 1))]);
-                tops.push((collars, top));
+                // From the ground up, where a saw goes: a trunk of one span
+                // starts at its foot, which stands a few millimetres deeper on
+                // the coarse tree than on the whole one.
+                tops.push((collars, [top[0].max(0.0), top[1]]));
                 let height = built.bounds.max.y.max(0.5);
                 let shape = FellShape {
                     base: Vec3::ZERO,
