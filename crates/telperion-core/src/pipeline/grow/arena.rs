@@ -354,6 +354,25 @@ impl Arena {
         self.seg_cohorts(idx).iter().map(|c| c.shoot_count).sum()
     }
 
+    /// Drops up to `count` leafy shoots off segment `i`, the oldest first, and
+    /// returns how many went.
+    pub(super) fn drop_shoots(&mut self, i: usize, count: u64) -> u64 {
+        let start = self.segs[i].cohort_start as usize;
+        let cohorts = start..start + usize::from(self.segs[i].cohort_len);
+        let mut went = 0;
+        for c in &mut self.cohorts[cohorts] {
+            let drop = u64::from(c.shoot_count).min(count - went) as u32;
+            if drop > 0 {
+                let left = f64::from(c.shoot_count - drop) / f64::from(c.shoot_count);
+                c.shoot_count -= drop;
+                c.leaf_area *= left;
+                c.wood_vol *= left;
+                went += u64::from(drop);
+            }
+        }
+        went
+    }
+
     /// Rebuild flat `Vec<Cohort>` sidecar from per-segment temporary lists.
     pub fn replace_all_cohorts(&mut self, per_seg: Vec<Vec<Cohort>>) {
         debug_assert_eq!(per_seg.len(), self.segs.len());

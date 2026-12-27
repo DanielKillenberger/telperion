@@ -7656,6 +7656,18 @@
     "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while best . is_none ( ) & & few > 1 {",
+    "classification": "algorithm",
+    "reason": "Tries a quarter fewer leafy shoots each time until those left pay for themselves; one shoot is the fewest a plant can bear, not a cap."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while best . is_some ( ) & & few + 1 < many {",
+    "classification": "algorithm",
+    "reason": "Halves the gap between a crown that pays and one that does not until they are one shoot apart; it bounds nothing."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",

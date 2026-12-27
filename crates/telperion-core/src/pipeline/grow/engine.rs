@@ -7,10 +7,12 @@ use super::arena::{
 use super::convert::summer_limbs;
 use super::damage::{sever, CutOutcome, Ended};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
-use super::lean_year::shed_costliest;
+use super::lean_year::{drop_darkest, keeps_a_leaf, shed_costliest, Lit};
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
-use super::pass2::{collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover};
+use super::pass2::{
+    collect_light_deposits, run_pass2a_summer_clearing, run_pass2b_turnover, SummerAssimilate,
+};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
@@ -580,27 +582,75 @@ impl GrowthSession {
             &self.occluders,
             &self.site_sky,
         )?;
-        self.age = y;
-        self.climate_z = next_climate_z;
 
         let r_ls = traits.r_ls(h_tree, mc);
         let n_sap = traits.n_sap(y, mc);
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
 
-        let mut summer = run_pass2a_summer_clearing(
-            &mut self.arena,
-            &light,
-            h_tree,
-            r_ls,
-            n_sap,
-            self.wall_nearness,
-            self.clear_extra,
-            traits,
-            mc,
-        );
-        let short = summer.c_gross + self.c_res < summer.r_maint_due;
-        if short && !shed_costliest(&self.arena, &mut summer, self.c_res, traits) {
+        let summed = |arena: &mut Arena, light: &LightField| {
+            run_pass2a_summer_clearing(
+                arena,
+                light,
+                h_tree,
+                r_ls,
+                n_sap,
+                self.wall_nearness,
+                self.clear_extra,
+                traits,
+                mc,
+            )
+        };
+        let mut light = light;
+        let mut summer = summed(&mut self.arena, &light);
+        let reserve = self.c_res;
+        let pays = |arena: &Arena, summer: &mut SummerAssimilate| {
+            summer.c_gross + reserve >= summer.r_maint_due
+                || shed_costliest(arena, summer, reserve, traits)
+        };
+        let leafy = |arena: &Arena, summer: &SummerAssimilate| {
+            keeps_a_leaf(arena, summer, y, (r_ls, n_sap), traits)
+        };
+        let mut alive = pays(&self.arena, &mut summer);
+        // The leaves dropped before the year's own turn, as carbon.
+        let mut l_dropped = 0.0;
+        if !alive || !leafy(&self.arena, &summer) {
+            // All of its leaves would go at once, judged in each other's shade.
+            let mut relit = |mut arena: Arena| {
+                collect_light_deposits(&arena, traits, mc, &mut self.deposits);
+                let light = LightField::try_build_with_neighbors_and_sky(
+                    &self.deposits,
+                    traits.extinction_k,
+                    &mut self.light_scratch,
+                    &self.external,
+                    &self.occluders,
+                    &self.site_sky,
+                )?;
+                let summer = summed(&mut arena, &light);
+                Ok(Lit {
+                    arena,
+                    light,
+                    summer,
+                })
+            };
+            let mut left = drop_darkest(&self.arena, &summer, &mut relit, |lit| {
+                pays(&lit.arena, &mut lit.summer) && leafy(&lit.arena, &lit.summer)
+            })?;
+            if left.is_none() && !alive {
+                left = drop_darkest(&self.arena, &summer, &mut relit, |lit| {
+                    pays(&lit.arena, &mut lit.summer)
+                })?;
+            }
+            if let Some(lit) = left {
+                let kept = compute_arena_stocks(&lit.arena, traits);
+                l_dropped = self.stocks.total - kept.total;
+                (self.arena, light, summer, alive) = (lit.arena, lit.light, lit.summer, true);
+            }
+        }
+        // Every fallible step is behind: the year counts.
+        self.age = y;
+        self.climate_z = next_climate_z;
+        if !alive {
             let n = self.arena.segs.len();
             let mut l_litter = 0.0f64;
             let mut empty_cohorts = vec![Vec::new(); n];
@@ -779,8 +829,9 @@ impl GrowthSession {
         let new_stocks = compute_arena_stocks(&self.arena, traits);
         let flow_rhs = r_maint_paid + r_growth + d_b_built + c_res_next + c_exude;
         let eps_flow = (c_in - flow_rhs).abs() / c_in.max(mc.eps_div);
-        let eps_stock = (new_stocks.total - (self.stocks.total + d_b_built - p2b.l_litter)).abs()
-            / self.stocks.total.max(mc.eps_div);
+        let eps_stock =
+            (new_stocks.total - (self.stocks.total + d_b_built - p2b.l_litter - l_dropped)).abs()
+                / self.stocks.total.max(mc.eps_div);
         self.max_eps_flow = self.max_eps_flow.max(eps_flow);
         self.max_eps_stock = self.max_eps_stock.max(eps_stock);
         self.stocks = new_stocks;

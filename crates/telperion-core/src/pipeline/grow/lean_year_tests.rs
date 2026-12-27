@@ -1,6 +1,6 @@
 use super::arena::Arena;
 use super::engine::GrowthSession;
-use super::lean_year::shed_costliest;
+use super::lean_year::{drop_darkest, shed_costliest, Lit};
 use super::light::LightField;
 use super::pass2::{run_pass2a_summer, run_pass2b_turnover, upkeep, SummerAssimilate};
 use super::traits::{ModelConstants, Traits};
@@ -130,4 +130,87 @@ fn a_plant_in_the_dark_still_dies() {
     let due = summer.r_maint_due;
     assert!(!shed_costliest(&arena, &mut summer, 0., &traits));
     assert!(summer.lean_shed.is_empty() && summer.r_maint_due == due);
+}
+
+/// A spruce whose rosette holds `cap` m2 of leaf, in shoots of 3 m2 each.
+fn dense_rosette(cap: f64) -> Traits {
+    let mut traits = Preset::NorwaySpruce.parameters().traits.to_traits();
+    traits.rosette_leaf_cap = cap;
+    traits.fine_shoot_leaf_m2 = 3.0;
+    traits
+}
+
+fn leaf_m2(arena: &Arena) -> f64 {
+    let live = (0..arena.segs.len()).filter(|&i| arena.segs[i].alive());
+    live.map(|i| arena.seg_leaf_area(i)).sum()
+}
+
+/// The clump shades itself below what its leaves cost: it thins to those that
+/// pay, where it once lost all of them in one year.
+#[test]
+fn a_clump_in_its_own_shade_thins_and_lives() {
+    for (cap, seed) in [(20.0, 1), (20.0, 2), (60.0, 2), (150.0, 1), (150.0, 2)] {
+        let mc = ModelConstants::default();
+        let mut s = GrowthSession::begin(dense_rosette(cap), mc, seed);
+        for year in 1..=20 {
+            s.grow_to(year);
+            let grown = s.snapshot();
+            let leaf = leaf_m2(&grown.arena);
+            let at = format!("cap {cap} seed {seed} year {year}");
+            assert!(grown.alive && leaf >= 2.9, "{at}: {leaf} m2 of leaf");
+            assert!(
+                grown.max_eps_flow < 1e-11 && grown.max_eps_stock < 1e-11,
+                "{at}: {} {}",
+                grown.max_eps_flow,
+                grown.max_eps_stock
+            );
+        }
+    }
+}
+
+/// Every leaf left stands in more light than any that went, and one shoot
+/// more would not have held.
+#[test]
+fn the_darkest_leaves_go_first_and_no_more_than_must() {
+    let (arena, summer, light, _) = stool();
+    let shoots = |a: &Arena| (0..a.segs.len()).map(|i| a.seg_shoots(i)).sum::<u32>();
+    let all = shoots(&arena);
+    for most in [all - 1, all / 2, 1] {
+        let relit = |arena: Arena| {
+            let (light, summer) = (light.clone(), stool().1);
+            Ok(Lit {
+                arena,
+                light,
+                summer,
+            })
+        };
+        let left = drop_darkest(&arena, &summer, relit, |lit| shoots(&lit.arena) <= most)
+            .unwrap()
+            .unwrap();
+        assert_eq!(shoots(&left.arena), most);
+        let bearing = |i: &usize| arena.seg_shoots(*i) > 0;
+        let lit = |i: usize| summer.p_mid[i];
+        let kept = |i: &usize| left.arena.seg_shoots(*i) > 0;
+        let thinned = |i: &usize| left.arena.seg_shoots(*i) < arena.seg_shoots(*i);
+        let all_segs = || (0..arena.segs.len()).filter(bearing);
+        let dimmest = all_segs().filter(kept).map(lit).fold(f64::MAX, f64::min);
+        let brightest = all_segs().filter(thinned).map(lit).fold(0.0, f64::max);
+        assert!(brightest <= dimmest, "{brightest} went, {dimmest} stayed");
+        let share = f64::from(most) / f64::from(all);
+        let area = leaf_m2(&left.arena) / leaf_m2(&arena);
+        assert!((area - share).abs() < 1e-9, "{area} of the leaf, {share}");
+    }
+    let none = drop_darkest(
+        &arena,
+        &summer,
+        |arena| {
+            Ok(Lit {
+                arena,
+                light: light.clone(),
+                summer: stool().1,
+            })
+        },
+        |_| false,
+    );
+    assert!(none.unwrap().is_none());
 }
