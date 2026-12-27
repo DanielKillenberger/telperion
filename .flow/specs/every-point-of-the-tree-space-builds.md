@@ -55,13 +55,12 @@ The tree space ends only where the machine crashes or the thing is no tree (owne
 
 The slowest tree took 170 s on one thread beside other work, the largest 2.5 GB; none stopped or crashed. More than half of the whole space's points (1,609) are trees of under 100 nodes, so that count says less about large trees than the second does.
 
-**Still open: thickness on its way to nothing.** Twelve of the 3,000 build but leave out 1 to 33 triangles: root tips and tiny twigs under a thousandth of a millimetre thick. The rule above holds for length and for a boot's breadth, not for the thickness of wood. No tree was refused for it, but one with some dozens of such tips could be.
+**Thickness on its way to nothing.** Twelve of the 3,000 leave out 1 to 33 triangles. In five of them these are root tips 0.026 to 0.045 mm thick, 47 to 93 m out, where a 32-bit place no longer holds their outline; in seven they are tips and twigs under 0.002 mm. Such wood stays (host, 27 Dec 2026). What it leaves out no longer counts towards the refusal where the wood is under 0.1 mm thick (`SLIVER_M`), so no number of thin tips refuses a tree. The host named a thousandth of a millimetre; that would have left out the five trees with the far root tips.
 
 **Shipped trees (R6),** own seed and seeds 1 to 6: eight of twelve are the same byte for byte. The Japanese maple loses 1 to 6 nodes a tree, each on a piece under 0.1 mm; the ordinary tree (seed 1) and Telperion (seed 3) lose one such node on one seed of seven. The foot of the date palm's stem and the leaf bases along its trunk (511 nodes) move by up to 0.022 mm, less with height. No leaf moves on the maple or the palm.
 
-**A boot between peg and lattice.** The date palm was drawn at widths 0, 0.05, 0.1, 0.3, 0.6 and 0.805. The peg gets smaller up to about 0.1 and grows into the boot from there. It never jumps, but it is not steadily larger. A date palm of 5 years changes slightly; from 6 years on it is as before.
+**A boot between peg and lattice.** The date palm was drawn at widths 0, 0.05, 0.1, 0.3, 0.6 and 0.805. The peg gets smaller up to about 0.1 and grows into the boot from there. It never jumps, but it is not steadily larger. That is known and stays (host, 27 Dec 2026). A date palm of 5 years changes slightly; from 6 years on it is as before.
 
 ## Open Questions
 
-- Should wood thinner than a tenth of a millimetre go as well? It would change root tips on many trees, so it was left (builder).
-- Does the owner want the peg to grow steadily from width 0? That would change what a width under about 0.3 means.
+None.

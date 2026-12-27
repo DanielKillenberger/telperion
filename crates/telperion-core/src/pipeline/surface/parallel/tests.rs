@@ -129,9 +129,13 @@ fn collapsed_candidate_is_discarded_and_serial_keeps_its_error() {
         return;
     }
     let mut tree = tree(25);
-    for node in &mut tree.nodes {
-        node.radius = 1e-300;
-        node.start_radius = 1e-300;
+    // One run of thick wood, its rings a micrometre apart a hundred
+    // kilometres up but for the two ends.
+    for (i, node) in tree.nodes.iter_mut().enumerate() {
+        let end = [-4.0, 0.0, 4.0][usize::from(i > 0) + usize::from(i == 24)];
+        node.position = Vec3::new(0.0, 1e5 + end + i as f64 * 1e-6, 0.0);
+        node.parent = i.checked_sub(1).map(|p| p as u32);
+        (node.radius, node.start_radius) = (1.0, 1.0);
     }
     let p = SurfaceParams::default();
     assert!(candidate(&tree, &p, CHUNK_VERTICES).is_err());

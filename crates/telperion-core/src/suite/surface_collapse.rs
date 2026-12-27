@@ -2,7 +2,8 @@
 //! run rather than failing the tree. The run's span in the index buffer
 //! shrinks by exactly what it dropped, a vertex left with no triangle faces
 //! the way its ring does, and a tree that drops more than two rings' worth
-//! still fails, naming the count.
+//! still fails, naming the count. Wood on the soil and wood under a tenth of a
+//! millimetre thick may span no area, and does not count.
 use telperion_core::{
     math::Vec3,
     surface::{build, SurfaceChunk, SurfaceMesh, SurfaceParams, WoodRun},
@@ -91,7 +92,8 @@ fn a_ring_collapsed_to_one_point_drops_the_strips_that_meet_it() {
         let chunk = &mesh.chunks[0];
         assert_eq!(corner(chunk, SEGMENTS as u16 + k), Vec3::new(0.0, 4.0, 0.0));
     }
-    assert_eq!(mesh.dropped, 2 * SEGMENTS);
+    // It has no thickness, so they are no fault.
+    assert_eq!(mesh.dropped, 0);
     assert_eq!(mesh.triangles(), WHOLE - 2 * SEGMENTS);
     honest(&mesh);
 }
@@ -129,7 +131,7 @@ fn the_run_table_shrinks_only_the_run_that_dropped() {
     };
     let whole = build(&fork(0.25), 24.0, &params()).unwrap();
     let mesh = build(&fork(1e-300), 24.0, &params()).unwrap();
-    assert_eq!((whole.dropped, mesh.dropped), (0, 2 * SEGMENTS));
+    assert_eq!((whole.dropped, mesh.dropped), (0, 0));
     assert_eq!(whole.run_table.len(), 2);
     assert_eq!(mesh.run_table[0], whole.run_table[0]);
     assert_eq!(
@@ -174,6 +176,25 @@ fn a_tree_whose_shoots_lie_in_the_soil_builds() {
     let tips = mesh.run_table.iter().skip(1);
     let flat = tips.filter(|r| r.span.index_count as usize % (6 * SEGMENTS) != 0);
     assert_eq!(flat.count(), 8, "each tip's cap is left out");
+    honest(&mesh);
+}
+
+/// A shoot that thins to nothing ends in rings of no area: left out of the
+/// mesh, and no fault, however many of a tree's shoots end so.
+#[test]
+fn a_tree_whose_shoots_thin_to_nothing_builds() {
+    let mut tree = run(Vec3::ZERO, &[(0.0, 1.0), (4.0, 0.8), (8.0, 0.5)]);
+    for i in 0..8 {
+        let mut last = 1;
+        for (out, radius) in [(2.0, 0.25), (4.0, 0.1), (6.0, 1e-9)] {
+            let next = tree.nodes.len() as u32;
+            let at = Vec3::new(out, 4.0 + out, 2.0 * f64::from(i) - 8.0);
+            tree.nodes.push(node(at, Some(last), radius));
+            last = next;
+        }
+    }
+    let mesh = build(&tree, 24.0, &params()).expect("thin wood is no fault");
+    assert_eq!(mesh.dropped, 0);
     honest(&mesh);
 }
 

@@ -716,8 +716,8 @@ pub(super) fn table(ordered: Vec<(usize, f64)>, mut out: Rings) -> Result<Rings>
     Ok(out)
 }
 
-/// The frames of one run of the table, swept again for the rare vertex no
-/// triangle shades: the paths, distances and ranking once a build, then
+/// One run of the table, swept again for the rare triangle of no area and the
+/// rare vertex no triangle shades: the paths, distances and ranking once a build, then
 /// only that run.
 pub(super) struct Resweep<'t> {
     tree: &'t Tree,
@@ -774,13 +774,13 @@ impl<'t> Resweep<'t> {
         Ok(r)
     }
 
-    /// The frames of run `run` of the table.
-    pub(super) fn frames(&self, run: usize) -> Result<Vec<(Vec3, Vec3)>> {
+    /// The samples and frames of run `run` of the table.
+    pub(super) fn run(&self, run: usize) -> Result<(Vec<Sample>, Vec<(Vec3, Vec3)>)> {
         let ranked = self.ranked.get_or_init(|| self.rank());
         let ranked = ranked.as_ref().map_err(Clone::clone)?;
         let at = self.at(ranked);
         let mut scratch = Scratch::new(at.longest()?)?;
         scratch.sweep(at, ranked.ordered[run].0);
-        Ok(scratch.frame)
+        Ok((scratch.samples, scratch.frame))
     }
 }
