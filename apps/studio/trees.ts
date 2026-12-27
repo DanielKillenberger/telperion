@@ -35,17 +35,35 @@ export function recipe(params: GrowerParams, fallback?: string): string {
   return "?" + query;
 }
 
-/** A link's or a Saved Look's rows under today's names. `plateElongation` shaped
- * only bark that peels, so any other tree goes without it, as `params/saved.rs`
- * opens one. A value it never took goes on to the new row, which refuses it. Both
- * names at once are refused, there as here. */
-export function currentNames({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
+/** A link's or a Saved Look's rows under today's names, each as
+ * `params/saved.rs` opens it. */
+export const currentNames = (stated: Record<string, string>, family: Family) =>
+  neighbourly(plateStretched(stated, family));
+
+/** `plateElongation` shaped only bark that peels, so any other tree goes without
+ * it. A value it never took goes on to the new row, which refuses it. Both names
+ * at once are refused. */
+function plateStretched({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
   if (old === undefined) return stated;
   if ("/material/plateStretch" in stated) throw Error(retiredRow("/material/plateElongation"));
   const peels = Number(stated["/material/exfoliation"] ?? readRow(family, "/material/exfoliation")) > 0;
-  const taken = old.trim() !== "" && Number(old) >= 0 && Number(old) <= 16;
-  return taken && !peels ? stated : { "/material/plateStretch": old, ...stated };
+  return within(old, 16) && !peels ? stated : { "/material/plateStretch": old, ...stated };
 }
+
+/** A tree once stated how high its trunk was kept bare and how hard, and now how
+ * close its neighbours stood; what lifted its limbs is now its wood. A value
+ * those rows never took stays, and is refused. */
+function neighbourly(rows: Record<string, string>) {
+  const {
+    "/traits/form/crownClearFrac": bare, "/traits/form/crownClearStrength": strength = "0",
+    "/traits/form/limbLift": lift = "0", ...stated
+  } = rows;
+  if (!within(bare ?? "0", 0.8) || !within(strength, 12) || !within(lift, 0.25)) return rows;
+  if (bare === undefined || "/traits/form/neighbourCloseness" in stated) return stated;
+  return { "/traits/form/neighbourCloseness": String(Number(bare) ** 2 * (0.6 + 0.07 * Number(strength))), ...stated };
+}
+
+const within = (raw: string, high: number) => raw.trim() !== "" && Number(raw) >= 0 && Number(raw) <= high;
 
 export function fromRecipe(search: string): GrowerParams {
   const query = new URLSearchParams(search);

@@ -529,6 +529,17 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(() => look("&/material/plateElongation=17&/material/plateStretch=2")).toThrow("is now /material/plateStretch");
   });
 
+  it("opens a link and a Saved Look that kept a trunk bare as a tree among neighbours", () => {
+    const old = "?/traits/form/crownClearFrac=0.5&/traits/form/crownClearStrength=12&/traits/form/limbLift=0.1";
+    const { route, warning } = decodeRoute("/tree/silver-birch", old);
+    expect(warning).toBeNull();
+    expect(route.mode === "tree" && paramsFromTreeRoute(route).family.traits.form.neighbourCloseness).toBeCloseTo(0.36);
+    const look = (rows: string) => fromRecipe("?species=silver-birch" + rows).family.traits.form.neighbourCloseness;
+    expect(look("&" + old.slice(1))).toBeCloseTo(0.36);
+    expect(look("&/traits/form/limbLift=0.1")).toBe(presetById("silver-birch").traits.form.neighbourCloseness);
+    expect(() => look("&/traits/form/crownClearFrac=0.9")).toThrow("Unknown trait /traits/form/crownClearFrac");
+  });
+
   it("extracts trait overrides from live edited Studio state", () => {
     const base = { ...presetToParams(presetById("oregon-white-oak")), seed: 1 };
     const edited = { ...base, family: writeRow(base.family, "/surface/flareRadius", 4.5) };
