@@ -38,7 +38,7 @@ fn synthetic_ash_olive(seed: u32, age: f64, opposite: f64) -> Family {
     f.traits.form.wander_rad_per_m = 0.28;
     f.traits.form.twig_reach_m = 0.72;
     f.traits.form.twig_fork_prob = 0.85;
-    f.traits.form.neighbour_closeness = 0.2;
+    f.traits.form.neighbour_closeness = 0.06;
     f.traits.form.opposite_branching = opposite;
     f.element.length = 0.095;
     f.element.width = 0.045;

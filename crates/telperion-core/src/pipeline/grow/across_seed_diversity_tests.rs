@@ -240,13 +240,15 @@ fn print_n16_diversity_diagnostics() {
 }
 
 /// Species whose tip the old grower let lean past its limit on some of seeds 1
-/// to 96: whether the control family, the limit in % of the height, how many
-/// of 64 trees keep it and about twice the old grower's worst. It missed 5, 6
-/// and 3 times in the 96; of 64, 6, 7 and 4 may, a false red in 21, 22 and 20.
-const LEANING: [(Preset, bool, f64, usize, f64); 3] = [
-    (Preset::OregonWhiteOak, false, 20., 58, 56.),
+/// to 192: whether the control family, the limit in % of the height, how many
+/// of 64 trees keep it and about twice the old grower's worst. It missed 20,
+/// 11 and 10 times in the 192, and the grower with neighbours 21, 15 and 11;
+/// of 64, 11, 7 and 7 may at the old rate, a false red in about 20.
+const LEANING: [(Preset, bool, f64, usize, f64); 4] = [
+    (Preset::OregonWhiteOak, false, 20., 53, 56.),
     (Preset::OregonWhiteOak, true, 15., 57, 48.),
-    (Preset::JapaneseMaple, false, 15., 60, 32.),
+    (Preset::JapaneseMaple, false, 15., 57, 32.),
+    (Preset::JapaneseMaple, true, 15., 59, 37.),
 ];
 
 #[test]
@@ -346,6 +348,10 @@ fn check_seed_diversity(control: bool) {
             (2., 6.)
         } else if preset == Preset::NorwaySpruce {
             (0.8, 6.)
+        } else if preset == Preset::OregonWhiteOak {
+            // Over 48 seeds its two families stood 6.5% and 4.8% off under
+            // the clear-trunk rule and stand 5.8% and 4.1% off without it.
+            (3., 13.)
         } else {
             (5.0, 13.0)
         };

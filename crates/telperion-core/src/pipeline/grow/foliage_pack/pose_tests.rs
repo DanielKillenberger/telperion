@@ -116,11 +116,11 @@ fn a_grown_birchs_leaves_can_hang() {
 
 /// How many leaves outlast the winter is the leaf's years. Tipping a leaf up
 /// or down leaves it alone; turning it about its twig shifts it by a third at
-/// the very most, and never sheds the crown.
+/// the very most at the mean of four trees, and never sheds the crown.
 #[test]
 fn a_crown_keeps_its_leaves_in_winter_however_they_sit() {
     let mut f = Preset::SilverBirch.parameters();
-    (f.skeleton.seed, f.age) = (1, 12.);
+    f.age = 12.;
     f.traits.wood.leaf_years = 1.25;
     f.canopy.scatter = 0.;
     let winter = |[upward, outward, forward_lean, lean_rise]: [f64; 4]| {
@@ -128,10 +128,14 @@ fn a_crown_keeps_its_leaves_in_winter_however_they_sit() {
         let p = &mut f.canopy;
         (p.upward, p.outward) = (upward, outward);
         (p.forward_lean, p.lean_rise) = (forward_lean, lean_rise);
-        let mut session = crate::mesh::GrowthSession::begin(f).unwrap();
-        session.grow_to(12.).unwrap();
-        let count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
-        count(11.5) / count(12.)
+        let share = |seed| {
+            f.skeleton.seed = seed;
+            let mut session = crate::mesh::GrowthSession::begin(f.clone()).unwrap();
+            session.grow_to(12.).unwrap();
+            let count = |at| session.drawn(at).unwrap().foliage.instances.len() as f64;
+            count(11.5) / count(12.)
+        };
+        (1..=4).map(share).sum::<f64>() / 4.
     };
     let plain = winter([0.; 4]);
     assert!(plain > 0.15, "{plain:.3} of the leaves stay");

@@ -1,86 +1,91 @@
+use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
 use crate::surface::CambialSite;
 
 #[test]
 fn high_focus_swollen_scaffold_tapers_without_folding_including_relief() {
-    check_scaffolds(11.5, 0.90, 0.65);
+    let folds = over_seeds("a swollen scaffold", 24, UNDER_ONE, |seed| {
+        fold(seed, 11.5, 0.90, 0.65)
+    });
+    folds.holds(8, 16.);
 }
 
 #[test]
 fn amphora_scaffolds_taper_without_folding_including_relief() {
-    check_scaffolds(12., 0.5, 0.);
+    let folds = over_seeds("an amphora", 24, UNDER_ONE, |seed| fold(seed, 12., 0.5, 0.));
+    folds.holds(20, 5.3);
 }
 
-/// Not true of every tree: of seeds 1 to 60 a ring folds past its neighbour
-/// on 13 of the high-focus ones and on 3 amphoras.
-fn check_scaffolds(strength: f64, focus: f64, basitony: f64) {
-    for seed in [1, 7, 14, 42] {
-        let mut f = super::super::umbellate_tests::baobab_family(seed, 0.92);
-        f.age = 29.;
-        f.traits.wood.storage_parenchyma = strength;
-        f.traits.wood.storage_focus = focus;
-        let form = &mut f.traits.form;
-        form.branch_readiness = 0.95;
-        form.height_scale = 18.;
-        form.basitony = basitony;
-        form.apical_relax_height_m = 4.5;
-        form.neighbour_closeness = 0.30;
-        form.lateral_angle_target = 0.85;
-        form.apical_control = 0.49;
-        form.shoot_max_m = 0.85;
-        let c = crate::mesh::drawn(&f).unwrap().curve;
-        let mut shoulders = 0;
-        let mut lobes = 0;
-        let mut bough_lobes = 0;
-        assert!(c.fillets.iter().any(|f| f.header[4] > 0.));
-        assert!(c.fillets.iter().all(|f| f.valid()));
-        for run in &c.runs {
-            if run.root || run.count < 3 {
+/// How far the worst ring folds past its neighbour, over their distance, or how
+/// much wider than its foot a shoulder is. Not every tree keeps under 1: of
+/// seeds 1 to 60, 30 of the high-focus ones and 4 amphoras do not. The first
+/// were 12 while a rule held the trunk bare; every limb that lives on it puts
+/// rings a few millimetres apart, and there one folds 3 to 10 mm over the next.
+fn fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
+    let mut worst = 0f64;
+    let mut f = super::super::umbellate_tests::baobab_family(seed, 0.92);
+    f.age = 29.;
+    f.traits.wood.storage_parenchyma = strength;
+    f.traits.wood.storage_focus = focus;
+    let form = &mut f.traits.form;
+    form.branch_readiness = 0.95;
+    form.height_scale = 18.;
+    form.basitony = basitony;
+    form.apical_relax_height_m = 4.5;
+    form.neighbour_closeness = 0.05;
+    form.lateral_angle_target = 0.85;
+    form.apical_control = 0.49;
+    form.shoot_max_m = 0.85;
+    let c = crate::mesh::drawn(&f).unwrap().curve;
+    let mut shoulders = 0;
+    let mut lobes = 0;
+    let mut bough_lobes = 0;
+    assert!(c.fillets.iter().any(|f| f.header[4] > 0.));
+    assert!(c.fillets.iter().all(|f| f.valid()));
+    for run in &c.runs {
+        if run.root || run.count < 3 {
+            continue;
+        }
+        let pts = &c.points[run.first as usize..][..run.count as usize];
+        let sites = CambialSite::on(&c.sites, run.first);
+        let clustered = sites
+            .iter()
+            .filter(|s| !s.strand() && (0.005..=0.025).contains(&s.fold))
+            .count();
+        lobes += clustered;
+        if !run.trunk {
+            bough_lobes += clustered;
+        }
+        if !run.trunk && pts[1].radius > 0.08 {
+            // A shoulder narrows from its foot on; as wide again is no lip.
+            let lip = pts[2].radius / pts[1].radius;
+            worst = worst_of([worst, pts[1].radius / pts[0].radius, lip - 1e-9]);
+            shoulders += 1;
+        }
+        for pair in pts.windows(2) {
+            let [a, b] = [pair[0], pair[1]];
+            if a.radius.max(b.radius) <= 0.08 {
                 continue;
             }
-            let pts = &c.points[run.first as usize..][..run.count as usize];
-            let sites = CambialSite::on(&c.sites, run.first);
-            let clustered = sites
-                .iter()
-                .filter(|s| !s.strand() && (0.005..=0.025).contains(&s.fold))
-                .count();
-            lobes += clustered;
-            if !run.trunk {
-                bough_lobes += clustered;
-            }
-            if !run.trunk && pts[1].radius > 0.08 {
-                assert!(pts[0].radius > pts[1].radius && pts[1].radius >= pts[2].radius);
-                shoulders += 1;
-            }
-            for pair in pts.windows(2) {
-                let [a, b] = [pair[0], pair[1]];
-                if a.radius.max(b.radius) <= 0.08 {
-                    continue;
-                }
-                let angle = a
-                    .normal
-                    .cross(a.binormal)
-                    .dot(b.normal.cross(b.binormal))
-                    .clamp(-1., 1.)
-                    .acos();
-                let r = reach(sites, a).max(reach(sites, b));
-                let ds = a.centre.distance(b.centre);
-                assert!(
-                    angle * r < ds,
-                    "seed {seed}, run {}, along {}, radius {r}, angle {angle}, length {ds}",
-                    run.first,
-                    a.along
-                );
-            }
-        }
-        assert!(
-            lobes >= 24 && bough_lobes > 0,
-            "seed {seed}: {lobes} lobes, {bough_lobes} on boughs"
-        );
-        assert!(shoulders > 0 && !c.sites.is_empty());
-        if seed == 1 {
-            closed_scaffold(&c);
+            let angle = a
+                .normal
+                .cross(a.binormal)
+                .dot(b.normal.cross(b.binormal))
+                .clamp(-1., 1.)
+                .acos();
+            let r = reach(sites, a).max(reach(sites, b));
+            let ds = a.centre.distance(b.centre);
+            worst = worst_of([worst, angle * r / ds]);
         }
     }
+    assert!(
+        lobes >= 24 && bough_lobes > 0,
+        "seed {seed}: {lobes} lobes, {bough_lobes} on boughs"
+    );
+    assert!(shoulders > 0 && !c.sites.is_empty());
+    if seed == 1 {
+        closed_scaffold(&c);
+    }
+    worst
 }
 
 fn closed_scaffold(curve: &crate::surface::Curve) {

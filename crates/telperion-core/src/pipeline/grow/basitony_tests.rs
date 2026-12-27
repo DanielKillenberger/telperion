@@ -61,7 +61,7 @@ fn mediterranean_olive_family(seed: u32, basitony: f64) -> Family {
     f.traits.form.apical_control = 0.32;
     f.traits.form.sympodial_abort = 0.42;
     f.traits.form.sympodial_order_decay = 0.45;
-    f.traits.form.neighbour_closeness = 0.05;
+    f.traits.form.neighbour_closeness = 0.0;
     f.traits.form.wander_rad_per_m = 0.42;
     f.traits.form.wander_hi = 1.05;
     f.traits.wood.storage_parenchyma = 1.2;
@@ -463,7 +463,7 @@ fn sympodial_floor_relaxes_continuously_with_basitony() {
     use super::sinks::{build_sink_candidates, SinkKind};
     let mc = ModelConstants::default();
     let mut base = Preset::JapaneseMaple.parameters().traits.to_traits();
-    base.neighbour_closeness = 0.2;
+    base.neighbour_closeness = 0.02;
     base.sympodial_abort = 0.85;
     base.shoot_max_m = 0.40;
 
