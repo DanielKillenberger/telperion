@@ -10,9 +10,10 @@ The renderer's Wasm module holds its shaders as they are written, reasons includ
 
 ## Acceptance Criteria
 
-- **R1:** No whole line of comment from a WGSL file is in the renderer's module.
+- **R1:** No whole line of comment from a WGSL file is in the renderer's module, but for those that code reads.
 - **R2:** The text the device is handed for each of the renderer's shaders is the same, blank space aside.
 - **R3:** The module is at least 150 KB smaller.
+- **R4:** A single tree and the 8-tree grove are drawn the same to the byte before and after.
 
 ## Boundaries
 
