@@ -2,7 +2,7 @@
  * long as what grows is a tree. Odd and ugly trees are kept without a word;
  * the walk ends only where nothing can be grown or where it is no tree. */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { wire } from "telperion/internal/wire";
 import { toFamily } from "@telperion/render/family";
 import { randomSeed, type GrowerParams } from "@telperion/render/params";
@@ -47,8 +47,10 @@ export interface Trail { stops: readonly Stop[]; at: number }
 /** So many directions are tried before none is said to lead on. */
 const WAYS = 4;
 
-export function useFurther({ find, params, keep, show }: { find: Find | null; params: GrowerParams; keep: readonly Keep[]; show(find: Find): void }) {
-  const [trail, setTrail] = useState<Trail | null>(null);
+export function useFurther({ find, params, keep, show, trail: [trail, setTrail] }: {
+  find: Find | null; params: GrowerParams; keep: readonly Keep[]; show(find: Find): void;
+  trail: [Trail | null, Dispatch<SetStateAction<Trail | null>>];
+}) {
   const [busy, setBusy] = useState(false);
   const meter = useRef<GrowthWorkerClient | null>(null);
 
@@ -67,7 +69,7 @@ export function useFurther({ find, params, keep, show }: { find: Find | null; pa
   const kept = keep.join();
   useEffect(() => { setTrail(trail => trail && { ...trail, stops: trail.stops.map(({ find }) => fresh(find)) }); }, [kept]);
 
-  const grow = (hand: GrowthWorkerClient): Grow => params => hand.measure(wire(toFamily(params))).catch((error: Error) => {
+  const grow = (hand: GrowthWorkerClient): Grow => params => hand.glimpse(wire(toFamily(params))).catch((error: Error) => {
     if (error instanceof GrowthRefused) return error.message;
     throw error;
   });

@@ -50,6 +50,6 @@ export const Portrait = memo(function Portrait({ tree }: { tree: Sample }) {
     return () => { active = false; };
   }, [tree, key, image]);
   if (!image || image instanceof Promise) return <span className="portrait" aria-hidden="true">···</span>;
-  if ("error" in image) return <span className="portrait" title={image.error} aria-hidden="true">!</span>;
+  if ("error" in image) return <span className="portrait" aria-hidden="true">Preview unavailable</span>;
   return <img className="portrait" src={image.url} alt="" />;
 });

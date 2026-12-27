@@ -451,7 +451,7 @@ export async function growValley(
   for (const mark of performance.getEntriesByType("mark")) {
     if (mark.name.startsWith("valley-")) performance.clearMarks(mark.name);
   }
-  onProgress({ current: 0, total: count, label: "Planting the valley…" });
+  onProgress({ current: 0, total: count, label: "Growing the first trees…" });
   specIds.clear();
   pool.clear();
   const floor = pool.growFloor(count);
@@ -504,7 +504,7 @@ export async function growValley(
       lastHud = now;
       onProgress({
         current: metrics.growthStepsApplied, total, annual: true,
-        label: `Growing competing forest · Year ${metrics.maxTreeAge} / ${lastYear}`,
+        label: `Growing the forest · Year ${metrics.maxTreeAge} / ${lastYear}`,
       });
     }
   }

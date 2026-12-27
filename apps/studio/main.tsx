@@ -1,5 +1,6 @@
 import { callback } from "./fit/providers";
 import { StrictMode } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import { GrowerDev } from "./GrowerDev";
@@ -8,8 +9,8 @@ import { GrowerDev } from "./GrowerDev";
    every effect in development, which is exactly the condition that
    once left the stage unframed and the camera 12 cm off the ground.
    Running under it here is what keeps that fixed. */
-if (!callback()) createRoot(document.getElementById("root")!).render(
+if (!callback()) flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <GrowerDev />
   </StrictMode>,
-);
+));

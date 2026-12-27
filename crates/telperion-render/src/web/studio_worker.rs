@@ -2,7 +2,7 @@
 //! picker (`WebWoodPicker`): runs all CPU botanical growth, environment cuts,
 //! and pre-upload buffer packing off the main WebGPU render thread.
 use serde_json::json;
-use telperion_core::mesh::{self, GrowthSession, WoodPickSnapshot};
+use telperion_core::mesh::{self, GrowthSession, TreeMesh, WoodPickSnapshot};
 use wasm_bindgen::prelude::*;
 
 // The one measuring module, shared with `tune` and `species_measure`.
@@ -23,6 +23,8 @@ use crate::{
 pub struct WebStudioWorker {
     session: Option<GrowthSession>,
     last_pick: Option<Vec<u8>>,
+    /// The tree last glimpsed, by its family's text, until it is built.
+    glimpsed: Option<(String, TreeMesh)>,
 }
 
 impl Default for WebStudioWorker {
@@ -38,6 +40,7 @@ impl WebStudioWorker {
         Self {
             session: None,
             last_pick: None,
+            glimpsed: None,
         }
     }
 
@@ -45,6 +48,7 @@ impl WebStudioWorker {
     pub fn release(&mut self) {
         self.session = None;
         self.last_pick = None;
+        self.glimpsed = None;
     }
 
     /// Whole years grown in the retained session, or 0 when none is held.
@@ -58,19 +62,37 @@ impl WebStudioWorker {
     }
 
     /// Builds a complete tree at its requested age (releasing any held session)
-    /// and returns a packed `STP1` buffer ready for zero-copy transfer.
+    /// and returns a packed `STP1` buffer ready for zero-copy transfer. The tree
+    /// just glimpsed is packed as it stands and not grown again.
     pub fn build(
         &mut self,
         family: &str,
         include_wind_maps: bool,
     ) -> std::result::Result<Box<[u8]>, JsError> {
+        let glimpsed = self.glimpsed.take();
         self.release();
-        let family = parsed(family)?;
-        let built = mesh::drawn(&family).map_err(core_error)?;
+        let text = family;
+        let family = parsed(text)?;
+        let built = match glimpsed {
+            Some((of, built)) if of == text => built,
+            _ => mesh::drawn(&family).map_err(core_error)?,
+        };
         let [autumn, flush, ..] = family.leaf_phase(family.age);
         let tint = f64::from(autumn) - f64::from(flush);
         let bytes = encode_studio_packet(&built, tint, include_wind_maps).map_err(js_error)?;
         Ok(bytes.into_boxed_slice())
+    }
+
+    /// Grows `family` as it is drawn, keeps it for `build`, and returns the few
+    /// measures a sheet of trees chooses by, as JSON.
+    pub fn glimpse(&mut self, family: &str) -> std::result::Result<String, JsError> {
+        self.release();
+        let text = family;
+        let (tree, built) = mesh::drawn_with_tree(&parsed(text)?).map_err(core_error)?;
+        let seen =
+            species_metrics::glimpse::read(&tree, &built).map_err(|why| JsError::new(&why))?;
+        self.glimpsed = Some((text.to_owned(), built));
+        Ok(seen.to_string())
     }
 
     /// Builds `family` as a mesh and returns its measures as JSON, with the

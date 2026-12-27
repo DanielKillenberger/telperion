@@ -138,6 +138,12 @@ describe("GrowthWorkerClient", () => {
     await expect(failed).rejects.not.toBeInstanceOf(GrowthRefused);
   });
 
+  it("starts nothing and breaks nothing where a worker made ahead cannot start; the first tree asked for says so", async () => {
+    const client = new GrowthWorkerClient(() => { throw Error("no worker here"); });
+    client.warm();
+    await expect((async () => client.glimpse("{}"))()).rejects.toThrow("no worker here");
+  });
+
   it("rejects malformed replies matching a pending requestId, enforces per-op fields, and recovers after worker error", async () => {
     const workers: FakeWorker[] = [];
     const client = new GrowthWorkerClient(() => {

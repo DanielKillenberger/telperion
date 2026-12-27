@@ -6,11 +6,9 @@ use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use super::twigs::SegSpan;
 use crate::math::Transcendental;
+use crate::pipeline::SLIVER_M;
 use std::collections::BTreeSet;
 
-/// A segment keeps an end shorter than this, and loses a stub shorter than
-/// this, so the passes of one cut end. An f32 tip 100 m out resolves 8 µm.
-pub(super) const SLIVER_M: f64 = 1e-4;
 /// Path length toward the root over which a wound's release halves.
 const WOUND_REACH_M: f64 = 1.0;
 

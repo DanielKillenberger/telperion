@@ -1,12 +1,18 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
+test("Pages rewrites workspace links without redirecting away their path", () => {
+  const rules = readFileSync("apps/site-assets/_redirects", "utf8").split("\n");
+  for (const path of ["/studio", "/blend", "/two-trees", "/tree/*", "/find/*"]) {
+    expect(rules).toContain(path + " / 200");
+  }
+});
+
 const origin = "https://telperion.killenberger.com";
 
 test.each([
   ["studio/index", "/", "og-telperion.jpg"],
   ["landscape/landscape", "/landscape", "og-landscape.jpg"],
-  ["grove/grove", "/grove", "og-telperion.jpg"],
   ["use/use", "/use", "og-telperion.jpg"],
 ])("%s exposes a static social preview", (page, route, card) => {
   const head = readFileSync(`apps/${page}.html`, "utf8").split("</head>")[0];

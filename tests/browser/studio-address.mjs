@@ -66,8 +66,8 @@ async function studio(path) {
   });
   await page.goto(site + path);
   // Polled by the clock, since a held page gives no frames.
-  const stands = name => page.waitForFunction(name => document.querySelector('.summary strong')?.textContent.startsWith(name)
-    && / ms$/.test(document.querySelector('.summary .gd-note')?.textContent ?? ''), name, { polling: 50 });
+  const stands = name => page.waitForFunction(name => document.querySelector('.workspace-title h2, .find-name h2')?.textContent.startsWith(name)
+    && document.querySelector('.gd-canvas')?.dataset.built === 'true', name, { polling: 50 });
   let calls = 0;
   return {
     page, stands,
@@ -76,7 +76,8 @@ async function studio(path) {
     async rests() { await page.waitForTimeout(400); return page.evaluate(() => location.pathname + location.search); },
     async close() { assert.deepEqual(errors, []); await page.close(); },
     async pair() {
-      await page.getByRole('button', { name: 'AI Fit', exact: true }).click();
+      if (!await page.locator('#drawer').isVisible()) await page.locator('[data-opens=edit]').click();
+      await page.locator('.task').selectOption('AI Fit');
       await page.getByRole('button', { name: 'Start live session' }).click();
       await page.getByText('Session code').waitFor();
     },
@@ -102,6 +103,286 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Back across Explore cannot undo a wall deleted on another tree'() {
+    const at = await studio('/tree/european-beech/scene'), { page } = at;
+    await at.stands('European beech');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    await at.rests();
+    await page.locator('.task').selectOption('Scene');
+    await button('Obstacles & Pruning').click();
+    await button('Wall').click();
+    await button('Place beside the tree').click();
+    await page.locator('.env-chip').first().waitFor();
+    await page.locator('.env-inspector button').last().click();
+    await page.locator('.env-chip').first().waitFor({ state: 'hidden' });
+    assert.ok(await button('Undo scene edit').isEnabled());
+    await at.rests();
+    await page.goBack();
+    await page.goBack();
+    await page.goBack();
+    await at.stands('European beech');
+    assert.ok(await button('Undo scene edit').isDisabled());
+    await at.close();
+  },
+  async 'Tree actions only appear with the single tree controls'() {
+    const at = await studio('/find/o01'), { page } = at;
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Tree actions').click();
+    await button('Further out').click();
+    await button('Done').waitFor();
+    assert.equal(await button('Tree actions').count(), 0);
+    await button('Done').click();
+    await button('Tree actions').click();
+    await button('Two Trees').click();
+    await page.waitForURL('**/two-trees**');
+    assert.equal(await button('Tree actions').count(), 0);
+    await at.close();
+  },
+  async 'Keeping a library edit preserves the change and reports a full browser store'() {
+    const at = await studio('/?tree=alder'), { page } = at;
+    await at.stands('Alder of ada');
+    if (!await page.locator('#drawer').isVisible()) await page.locator('[data-opens=edit]').click();
+    await page.locator('.task').selectOption('Sculpt');
+    const angle = page.getByLabel('Branch angle slider');
+    await angle.press('ArrowLeft');
+    const value = await angle.inputValue();
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await page.evaluate(() => {
+      window.__allowPictures = true;
+      const save = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key, data) {
+        if (key === 'telperion.finds.v1') {
+          Storage.prototype.setItem = save;
+          throw new DOMException('full', 'QuotaExceededError');
+        }
+        save.call(this, key, data);
+      };
+    });
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Tree actions').click();
+    await button('Keep it').click();
+    await page.getByText(/no room left/).waitFor();
+    await button('Keep it').click();
+    await button('Kept').waitFor();
+    assert.equal(await page.getByText(/no room left/).count(), 0);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('telperion.finds.v1'))[0].from.id), 'alder');
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await button('Kept 1').click();
+    await button('Open kept tree 1').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    assert.equal(await angle.inputValue(), value);
+    await at.close();
+  },
+  async 'Back from Sculpt to the same scene keeps Undo'() {
+    for (const [path, name] of [
+      ['/tree/european-beech/scene', 'European beech'],
+      ['/tree/gift/g1?tab=scene', GIFT.recipientName],
+      ['/?tree=alder&tab=scene', LIBRARY[0].common_name],
+    ]) {
+      const at = await studio(path), { page } = at;
+      await at.stands(name);
+      const button = name => page.getByRole('button', { name, exact: true });
+      await button('Obstacles & Pruning').click();
+      await button('Wall').click();
+      await button('Place beside the tree').click();
+      await page.locator('.env-list li').first().waitFor();
+      await at.rests();
+      await page.locator('.task').selectOption('Sculpt');
+      await at.rests();
+      await page.goBack();
+      await button('Undo scene edit').click();
+      await page.locator('.env-list li').first().waitFor({ state: 'hidden' });
+      await at.close();
+    }
+  },
+  async 'Studio resumes the edited tree after Explore and a visit to another page'() {
+    const at = await studio('/'), { page } = at;
+    const link = name => page.getByRole('link', { name, exact: true });
+    const height = page.getByLabel('Height potential slider');
+    await link('Studio').click();
+    await at.stands('Japanese maple');
+    await height.waitFor();
+    await page.goBack();
+    await page.locator('.finds:not([data-hidden])').waitFor();
+    await page.locator('[data-find=o01]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    assert.equal(await link('Studio').getAttribute('aria-current'), 'page');
+    await page.locator('[data-opens=light]').click();
+    await page.getByRole('button', { name: 'Overcast' }).click();
+    await page.locator('[data-opens=edit]').click();
+    const before = await height.inputValue();
+    await height.press('ArrowRight');
+    const value = await height.inputValue();
+    assert.notEqual(before, value);
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    const address = await at.rests();
+    await link('Explore').click();
+    await page.getByRole('button', { name: 'Your tree' }).waitFor();
+    for (const via of ['Explore', 'About']) {
+      if (via === 'About') await link('About').click();
+      await link('Studio').click();
+      await height.waitFor();
+      await page.waitForSelector('.gd-canvas[data-built=true]');
+      assert.equal(await height.inputValue(), value);
+      assert.equal(await at.rests(), address);
+      await page.locator('[data-opens=light]').click();
+      assert.equal(await page.getByRole('button', { name: 'Overcast' }).getAttribute('aria-pressed'), 'true');
+      await page.locator('[data-opens=light]').click();
+    }
+    await page.addInitScript(() => { window.__holdStage = true; });
+    await page.goto(site + '/');
+    await link('Studio').click();
+    await page.waitForFunction(() => !!window.__startStage);
+    await page.evaluate(() => window.__startStage());
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await page.locator('[data-opens=light]').click();
+    assert.equal(await page.getByRole('button', { name: 'Overcast' }).getAttribute('aria-pressed'), 'true');
+    // A second cold start leaves Studio again before the renderer arrives.
+    await page.goto(site + '/');
+    await link('Studio').click();
+    await link('Explore').click();
+    await page.waitForFunction(() => !!window.__startStage);
+    await page.evaluate(() => window.__startStage());
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=light]').click();
+    assert.equal(await page.getByRole('button', { name: 'Dusk' }).getAttribute('aria-pressed'), 'true');
+    await at.close();
+  },
+  async 'Back restores a search in Claimed from its first page'() {
+    const at = await studio('/'), { page } = at;
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.route('**/api/trees?*', route => {
+      const query = new URL(route.request().url()).searchParams;
+      const name = (query.get('q') || 'all') + (query.get('cursor') || '1');
+      return route.fulfill({ json: { cards: [{ id: name, common_name: name, author: 'a' }], cursor: '2' } });
+    });
+    await button('Claimed').click();
+    await page.getByLabel('Search claimed trees').fill('oak');
+    await page.getByText('oak1').waitFor();
+    await button('New trees').click();
+    await button('Claimed').click();
+    await button('More claimed trees').click();
+    await page.getByText('all2').waitFor();
+    await page.goBack();
+    await page.goBack();
+    await page.getByText('oak1').waitFor();
+    assert.equal(await page.locator('.tile .species').count(), 1);
+    await at.close();
+  },
+  async 'Back restores obstacles without applying them to a new find'() {
+    const at = await studio('/tree/european-beech/scene'), { page } = at;
+    await at.stands('European beech');
+    await page.getByRole('button', { name: 'Obstacles & Pruning' }).click();
+    await page.locator('.env-scenes button').first().click();
+    await page.locator('.env-chip').first().waitFor();
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    await page.waitForSelector('#drawer');
+    assert.equal(await page.locator('.env-chip').count(), 0);
+    await at.rests();
+    await page.goBack();
+    await page.goBack();
+    await page.locator('.env-chip').first().waitFor();
+    assert.equal(await page.locator('.env-list li').count(), 2);
+    await at.close();
+  },
+  async 'reselecting Claimed keeps its cards and long captions clear the next row'() {
+    const at = await studio('/'), { page } = at;
+    await page.setViewportSize({ width: 375, height: 812 });
+    const cards = Array.from({ length: 4 }, (_, i) => ({
+      id: 'find-' + i, common_name: 'A'.repeat(80), author: 'B'.repeat(64),
+    }));
+    await page.route('**/api/trees?*', route => route.fulfill({ json: { cards } }));
+    const claimed = page.getByRole('button', { name: 'Claimed', exact: true });
+    await claimed.click();
+    await page.locator('.tile .species').nth(3).waitFor();
+    await claimed.click();
+    const boxes = await page.locator('.tile .species').evaluateAll(elements =>
+      elements.map(el => [el.getBoundingClientRect().bottom, el.closest('button').getBoundingClientRect().top]));
+    assert.equal(boxes.length, 4);
+    assert.ok(boxes[0][0] <= boxes[2][1]);
+    await at.close();
+  },
+  async 'Back restores the original find and the claim guard after opening another tree'() {
+    const at = await studio('/find/o25'), { page } = at;
+    const button = name => page.getByRole('button', { name, exact: true });
+    const check = async () => {
+      await button('Tree actions').click();
+      await button('Add to library').first().click();
+      await page.getByText('This tree is as you found it.').waitFor();
+    };
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await check();
+    await button('Go and claim it').click();
+    await button('Shape this tree').click();
+    await page.waitForSelector('#drawer');
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.locator('[data-find=o26]').click();
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.goBack();
+    await page.goBack();
+    await page.waitForSelector('#drawer');
+    await check();
+    await button('Go and claim it').click();
+    assert.equal(await at.rests(), '/find/o25');
+    await at.close();
+  },
+  async 'a cold shared find outside the opening sheet gets a card and Undo'() {
+    const at = await studio('/find/o44'), { page } = at;
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    await page.getByLabel('Branch angle slider').press('ArrowLeft');
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.getByRole('button', { name: 'Your tree' }).waitFor();
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.equal(await page.locator('[data-find=o44]').count(), 0);
+    await at.close();
+  },
+  async 'R12 opening Shape, reopening a hand edit and undoing keep the same sheet'() {
+    const at = await studio('/?known');
+    const { page } = at;
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const search = page.getByLabel('Search species');
+    await search.fill('Fagus');
+    await page.getByRole('button', { name: 'New trees' }).click();
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector('[type=search]')?.value === 'Fagus');
+    const beech = page.locator('button.tile').first();
+    await beech.filter({ hasText: 'European beech' }).waitFor();
+    const canvas = await page.locator('.gd-canvas').elementHandle();
+    let last;
+    for (const visit of [1, 2]) {
+      await beech.click();
+      await page.waitForSelector('.walk > button:first-child:enabled');
+      await page.locator('[data-opens=edit]').click();
+      const angle = page.getByLabel('Branch angle slider');
+      if (visit === 2) assert.equal(await angle.inputValue(), last);
+      const before = await angle.inputValue();
+      await angle.press('ArrowLeft');
+      last = await angle.inputValue();
+      assert.notEqual(last, before);
+      await page.waitForSelector('.gd-canvas[data-built=true]');
+      await page.getByRole('button', { name: 'Close Shape' }).click();
+      await page.getByRole('link', { name: 'Explore', exact: true }).click();
+      await page.getByRole('button', { name: 'Your tree' }).waitFor();
+      assert.equal(await search.inputValue(), 'Fagus');
+      assert.equal(await canvas.evaluate(node => node === document.querySelector('.gd-canvas')), true);
+    }
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    assert.match(await beech.innerText(), /European beech/);
+    assert.equal(await at.rests(), '/?known');
+    await at.close();
+  },
   async 'R1 the address names the chosen tree, and reloading shows it'() {
     for (const opened of ['/?tree=alder', '/tree/european-beech']) {
       const at = await studio(opened);
@@ -182,6 +463,7 @@ const cases = {
   },
   async 'R1, R3 the address follows an agent while a typed seed still has the focus'() {
     const at = await onAlder();
+    await at.page.locator('[data-opens=grow]').click();
     const seed = at.page.getByRole('textbox', { name: 'Seed', exact: true });
     const { step } = await did(at.call('get_studio_state', {}));
     await seed.fill('4711');
@@ -214,6 +496,7 @@ const cases = {
     const at = await studio('/tree/european-beech');
     await at.stands('European beech');
     const entries = await at.entries();
+    await at.page.locator('[data-opens=menu]').click();
     await at.page.getByRole('button', { name: 'Browse Library' }).click();
     await at.page.getByRole('dialog').getByRole('button', { name: /Birch of ada/ }).click();
     await at.stands('Birch of ada');

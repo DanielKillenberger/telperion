@@ -7,16 +7,17 @@ import type { GrowerParams } from "@telperion/render/params";
 import { keyNow, keyOf, nearStep, on, OPENING_KEYS } from "./address";
 import { loadModule } from "@telperion/render/module";
 import { fromRecipe } from "../trees";
+import { newTree } from "./causes";
 import { opening, openingPicture, ownTree, type Find } from "./finds";
 import type { Glance } from "./looks";
 import type { Mood } from "./moods";
-import { candidate, sequence } from "./space";
+import { sequence } from "./space";
 import { near, type Keep } from "./steps";
 
 export const SHEET = 12;
 
 /** A tree on a sheet. One without a picture says in `note` why it has none. */
-export interface Tile { key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
+export interface Tile { dimensions?: string; undo?(): void; species?: { name: string; note: string }; key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
 /** A tree still to be grown. One with a `place` is wanted there and nowhere else. */
 export interface Wanted { key: string; params: GrowerParams; place?: number; label?: string }
 
@@ -34,6 +35,8 @@ export interface Source {
   goesOn: boolean;
   /** Whether a grown tree belongs here at all. */
   fits(at: Glance): boolean;
+  /** Whether its trees are to be unlike any known one. */
+  strange?: boolean;
   /** What a tree must be worth to the sheet, and how far that falls with each
    *  one passed over since the last was taken: a sheet always fills. */
   bar: number;
@@ -44,7 +47,7 @@ const picture = (key: string): Tile => ({ key, picture: openingPicture(key) });
 
 function* numbers(from: number, rows: (family: Family) => boolean): Generator<Wanted, void> {
   for (let n = from >>> 0; ; n = n + 1 >>> 0) {
-    const params = candidate(n);
+    const params = newTree(n);
     if (rows(params.family)) yield { key: keyOf(n), params };
   }
 }
@@ -52,15 +55,15 @@ function* numbers(from: number, rows: (family: Family) => boolean): Generator<Wa
 /** The endless sheet, from this visit's own number. */
 export const anywhere = (from: number): Source => ({
   trees: numbers(from, () => true), first: OPENING_KEYS.map(picture), size: OPENING_KEYS.length,
-  goesOn: true, fits: () => true, bar: 0.75, yields: 0.12,
+  goesOn: true, fits: () => true, strange: true, bar: 0.6, yields: 0.15,
 });
 
 /** The trees of one mood, the opening sheet's among them first. */
 export const ofMood = (mood: Mood, from: number): Source => ({
-  trees: numbers(from, mood.rows), first: [], size: SHEET, goesOn: true, fits: mood.grown, bar: 0.45, yields: 0.15,
+  trees: numbers(from, mood.rows), first: [], size: SHEET, goesOn: true, fits: mood.grown, strange: true, bar: 0.45, yields: 0.15,
   async soon() {
     const [{ finds }] = await Promise.all([opening(), loadModule()]);
-    return finds.filter(find => mood.grown(find.glance) && mood.rows(fromRecipe(find.recipe).family)).slice(0, SHEET / 2)
+    return finds.filter(find => OPENING_KEYS.includes(find.key) && mood.grown(find.glance) && mood.rows(fromRecipe(find.recipe).family)).slice(0, SHEET / 2)
       .map(({ key, glance }) => ({ ...picture(key), glance }));
   },
 });
@@ -80,6 +83,8 @@ export function agesAround(own: number): number[] {
   const near = AGES.reduce((best, age) => Math.abs(Math.log(age / own)) < Math.abs(Math.log(best / own)) ? age : best);
   return AGES.map(age => age === near ? own : age);
 }
+export const sizeOf = (age: number, height?: number | null) =>
+  years(age) + " old" + (height ? ", " + height.toFixed(1) + " m tall" : "");
 export const years = (age: number) => `${age} ${age === 1 ? "year" : "years"}`;
 
 /** One tree at six ages, its own among them, and six others of its kind at its own age, each from a seed of its own. */

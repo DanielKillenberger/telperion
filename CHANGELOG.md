@@ -4,6 +4,19 @@
 
 The npm package.
 
+### Thin shoots no longer stand as dark dots
+
+You change no code, and no tree grows differently.
+
+- **A shoot thinner than a pixel is lit as a whole.** It took the light of its sunny or its shaded side by chance, which strewed dark dots over a crown seen from afar. It now takes the mean of both, under `WebGLRenderer` and `WebGPURenderer`. In Three.js the change is small.
+
+### A tree that stores water is ready sooner
+
+You change no code, and every tree is the same to the byte.
+
+- **A thick stem with many branches no longer waits for its limbs.** Where `storageParenchyma` is above 0, the limbs of a tree of 250,000 nodes took 14 s after 1.3 s of growing. They now take 0.3 s.
+- **`diagnostics.timings.curveMs` says how long the limbs took.** A tree drawn from its limbs reported no time for them.
+
 ### Trees grow by fewer hidden rules
 
 You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
@@ -38,6 +51,15 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 - **No more `Maximum call stack size exceeded` there.** A tree could fail with it when you asked for `surface` and `steps` together and two shoots left their joint along the same line, as a rosemary's do. The trees compared that already built keep the same steps.
 - **`createSight` takes a tree with any number of limbs.** Past about 120,000 of them it failed with the same message.
+
+**Trees that were refused for `surface triangles collapsed in float32` now build.** You change no code.
+
+- **A parameter a hair from its end no longer fails.** On a date palm this was `leafletFanSpread` just under 1, or `skirtLength` or `leafBaseWidth` just above 0; on a beech `oppositeBranching` just under 1.
+- **A tree whose shoots lie on the ground builds,** and so does a palm whose stem takes 40 years or more to rise. Of 3,000 trees with every parameter drawn at random, 4 were refused before and none is now.
+- **Root tips and twigs under 0.1 mm thick can no longer add up to that error.** Far from the trunk they can be too thin for the mesh to hold. Thicker wood that collapses still counts.
+- **`leafBaseWidth` changes a palm's boots by degree from 0 on.** Just above 0 the round peg used to jump to a thin plate. Saved palms with a narrow boot look slightly different: up to a width of about 0.3 on the date palm, and up to 1 where the peg is much broader than its place on the trunk.
+- **A leaf on a side shoot of no length is drawn.** Such a tree was refused with `foliage surface contact projection missed`; a second 3,000 random trees held one, and now all of them build. Every shoot is at least 0.1 mm long.
+- Shipped trees look the same. A Japanese maple loses at most 6 pieces of twig under 0.1 mm long, the ordinary tree and Telperion at most one. Of up to 145,000 points in a tree's wood at most 80 move, by up to 0.1 mm, or 0.3 mm on Laurelin and Telperion. A date palm's leaf bases move by up to 0.02 mm. The European beech's wood is the same.
 
 **Line of sight is right through small trees and shrubs too.** You change no code.
 
@@ -81,6 +103,8 @@ Tree Studio.
 
 - **Maple and oak leaves keep their points from ten metres.** A leaf of 10 to 25 pixels lost its lobes and looked like an oval, and an oak's leaves had small white holes. A frame takes at most 1 % longer on an RTX 3080, and with a maple it is faster.
 - **Studio opens on trees nobody has named.** Ask for twelve others and they grow on your own machine, without end and without showing a tree twice in a visit. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known trees**, and every link to one still opens it.
+- **The explorer shows trees unlike any species.** A crown there used to stand between two known ones. Each new tree now has a shape of its own, drawn from what makes a tree grow as it does, with its own leaves, bark and flowers. Links made before open the same trees as ever.
+- **Twelve others come sooner.** Each tree is grown once instead of twice, and one that takes long waits for a later sheet.
 - **Go on from any tree.** **More like this** shows small steps around the open tree, and its crown, leaves, bark or flowers can stay while the rest changes. **Further out** goes on in one direction past the known species, and says so when it can go no further. **Ages and siblings** shows one tree at six ages, and six more of its kind from other seeds. It works from a species too: choose **Explore from here**. The sheet can also be narrowed to trees in blossom, umbrellas, red and gold or small trees. Every one of these has a link.
 - **Your AI can explore as well.** Four new tools, `find_new_tree`, `more_like_this`, `go_further_out` and `claim_tree`, take the same steps in your open Studio. The claim stays yours to finish.
 - **Safari can claim a tree and add one to the library.** It writes no WebP, so the library now takes a JPEG as well.

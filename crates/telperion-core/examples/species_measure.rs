@@ -55,7 +55,7 @@ fn specimen(preset: &str, seed: u32, family: &Value) -> Result<Value, String> {
         return Err("build: the mesh request left an output out".into());
     };
     let s = o.stages;
-    let (growth_ms, surface_ms) = (s.skeleton_ms, s.rings_ms + s.wood_ms);
+    let (growth_ms, surface_ms) = (s.skeleton_ms, s.curve_ms + s.rings_ms + s.wood_ms);
     let foliage_ms = s.plan_ms + s.placement_ms + s.cull_ms;
     let (pre_cull_instances, kept) = (leaves.placed, leaves.instances);
     let start = Instant::now();

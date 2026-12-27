@@ -85,11 +85,12 @@ uniform vec4 treeRows, treeTissue, treeBlade, treeEdge, treePetalEye, treeVariat
 uniform vec3 treeLeaf, treeLeafBack, treePetalBack;
 ${LIGHT_GLSL}
 vec3 treePassed, treeSunlit, treeSunward = vec3(0), iblIrradiance = vec3(0);
+vec4 treeShoot = vec4(0, 0, 0, 1);
 float treeOpen = 1.0, treeSelf = 1.0, treeMirror = 0.04, treeKind, treeThick, treeSheen;
 void RE_Direct_Tree(IncidentLight light, vec3 position, vec3 normal, vec3 eye, vec3 coat, PhysicalMaterial material, inout ReflectedLight lit) {
 light.color *= tree_within(vWithin, eye, light.direction) * treeOpen * (dot(light.direction, treeSunward) > 0.999 ? treeSelf : 1.0);
 RE_Direct_Physical(light, position, normal, eye, coat, material, lit);
-lit.directDiffuse += RECIPROCAL_PI * light.color * tree_through(vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y);
+lit.directDiffuse += RECIPROCAL_PI * light.color * tree_through(vShade.y, material.diffuseContribution, treePassed, normal, eye, light.direction, treeRows.w, treeTissue.y, treeShoot);
 treeSunlit += saturate(dot(normal, light.direction)) * light.color;
 }
 #undef RE_Direct
@@ -111,8 +112,14 @@ treeSheen = treeTissue.w;
 #include <color_fragment>
 if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, treeFront, treeLeaf, treeLeafBack, treePetalThrough.rgb, treePetalBack, treePetalEye, vAlong.x, treePixel, ${SEEN}`;
 const PASSED = "treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);";
-/** A coarser level's flat blade is lit as the round needles it stands for. */
-const ROUND = /* glsl */ `if (treeFlat > 0.0) normal = tree_round(normal, -vViewPosition, normalize(vViewPosition), vAlong.xy);
+/** A coarser level's flat blade is lit as the round needles it stands for, and
+ * a shoot under a pixel as the whole of its round. */
+const ROUND = /* glsl */ `vec3 treeEye = isOrthographic ? vec3(0, 0, 1) : normalize(vViewPosition);
+#ifndef FLAT_SHADED
+treeShoot = tree_shoot(vShade.y, vNormal, treeEye);
+normal = tree_facing(normal, treeEye, treeShoot);
+#endif
+if (treeFlat > 0.0) normal = tree_round(normal, -vViewPosition, treeEye, vAlong.xy);
 `;
 const TISSUE = /* glsl */ `
 treeKind = vShade.y;

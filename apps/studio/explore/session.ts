@@ -3,35 +3,36 @@
  * open tree itself is the Studio's own, so everything the Studio does with a
  * tree it does with a find. */
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
-import { wire } from "telperion/internal/wire";
+import { useCallback, useEffect, useState, useSyncExternalStore, type RefObject } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { mark } from "../../../library/claim";
-import { GrowthWorkerClient } from "../growth-client";
 import { SHEET_ROUTE, type ExploreRoute, type StudioRoute } from "../router";
-import { findOf, opening, type Find } from "./finds";
+import type { Trail } from "./further";
+import { findOf, type Find } from "./finds";
 import { keep as keep_, keeper, keptFinds, type Kept } from "./kept";
-import { glance, nearestShape } from "./looks";
 import { moodOf, type Mood } from "./moods";
 import { hands } from "./sheet";
 import type { Tile } from "./sources";
-import { leafOf } from "./space";
 import type { Keep } from "./steps";
 import { createViews, type View } from "./views";
 
 /** The sheet, an open find, or the Studio with the known trees. */
 export type Place = "sheet" | "find" | "known";
 
-export function useExplore({ route, stage, canvas, ready, small }: {
+export function useExplore({ route, stage, canvas, ready, small, origin }: {
+  origin?: Find | null;
   route: StudioRoute; stage: RefObject<Stage | null>; canvas: RefObject<HTMLCanvasElement | null>; ready: boolean; small: boolean;
 }) {
   const start = route.mode === "explore" ? route : null;
+  const [search, setSearch] = useState("");
+  const [catalogue, setCatalogue] = useState(start?.catalogue);
   const [place, setPlace] = useState<Place>(!start ? "known" : start.key && !start.view ? "find" : "sheet");
-  const [find, setFind] = useState<Find | null>(null);
+  const [find, setFind] = useState<Find | null>(origin ?? null);
   /** A find an address asks for, until its recipe is here. */
   const [asked, ask] = useState<ExploreRoute | null>(start?.key ? start : null);
+  const trail = useState<Trail | null>(null);
   const [trouble, setTrouble] = useState("");
   const [keptOpen, showKept] = useState(false);
   const [views] = useState(() => createViews({
@@ -47,12 +48,18 @@ export function useExplore({ route, stage, canvas, ready, small }: {
 
   // The sheet grows only while somebody looks at it.
   useEffect(() => {
-    if (place !== "sheet" || !ready || asked) return;
-    const pace = () => document.hidden ? sheets.pause() : sheets.resume();
+    if ((catalogue === "known" || catalogue === "claimed") && view.kind === "all" || place !== "sheet" || !ready || asked) return;
+    let live = true;
+    const pace = () => {
+      if (document.hidden) return sheets.pause();
+      const motion = canvas.current?.parentElement?.getAnimations()[0];
+      if (motion) void motion.finished.then(() => { if (live && !document.hidden) sheets.resume(); }, () => {});
+      else sheets.resume();
+    };
     pace();
     document.addEventListener("visibilitychange", pace);
-    return () => { document.removeEventListener("visibilitychange", pace); sheets.pause(); };
-  }, [place, ready, sheets, asked]);
+    return () => { live = false; document.removeEventListener("visibilitychange", pace); sheets.pause(); };
+  }, [catalogue, place, ready, sheets, asked]);
 
   const look = useCallback((next: View) => { setTrouble(""); ask(null); setView(next); setPlace("sheet"); }, []);
   /** What a sheet keeps is what its trees are gone on from with. */
@@ -69,7 +76,7 @@ export function useExplore({ route, stage, canvas, ready, small }: {
 
   /** What an address asks for: at once where it is at hand, else as soon as its tree is read. */
   const request = useCallback((next: ExploreRoute) => {
-    if (next.key === null) return toAll(moodOf(next.mood));
+    if (next.key === null) { toAll(moodOf(next.mood)); setCatalogue(next.catalogue); return; }
     const at = next.view && views.known(next.view, next.key, next.keep);
     if (at) { holds(at); return look(at); }
     setTrouble("");
@@ -96,22 +103,22 @@ export function useExplore({ route, stage, canvas, ready, small }: {
   }, []);
 
   const keepIt = useCallback((find: Find, params: GrowerParams, picture: string | null) => {
-    try { setKept(keep_(keeper(), find, params, picture)); return true; }
+    try { setKept(keep_(keeper(), find, params, picture)); setTrouble(""); return true; }
     catch (error) { setTrouble((error as Error).message); return false; }
   }, []);
 
-  return { place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
+  return { trail, search, setSearch, catalogue, setCatalogue, place, view, find, asked, sheet, turn: sheets.turn, keep, setKeep, kept, keepIt, keptOpen, showKept, trouble, setTrouble,
     open, request, toSheet, toAll, like, beside, behind, leave, load };
 }
 export type Explore = ReturnType<typeof useExplore>;
 
 /** The address of what the explorer shows. */
-export function routeOf({ place, view, find, asked }: Pick<Explore, "place" | "view" | "find" | "asked">, params: GrowerParams): ExploreRoute {
+export function routeOf({ catalogue, place, view, find, asked }: Pick<Explore, "catalogue" | "place" | "view" | "find" | "asked">, params: GrowerParams): ExploreRoute {
   if (asked) return asked;
   if (place === "find") return { ...SHEET_ROUTE, key: find?.key ?? null,
     seed: find && params.seed !== find.params.seed ? params.seed : null,
     age: find && params.family.age !== find.params.family.age ? params.family.age : null };
-  if (view.kind === "all") return { ...SHEET_ROUTE, mood: view.mood?.id ?? null };
+  if (view.kind === "all") return { ...SHEET_ROUTE, catalogue, mood: view.mood?.id ?? null };
   return { ...SHEET_ROUTE, key: view.of.key, view: view.kind, keep: view.kind === "like" ? view.keep : [] };
 }
 
@@ -148,34 +155,4 @@ export function useClaimed(params: GrowerParams, on: boolean): [Claimed, () => v
     return () => { clearTimeout(timer); task.abort(); };
   }, [params.preset, seed, on, turn, card]);
   return [card ? { id: card.id, name: card.name, author: card.author, at: card.found! } : claimed, useCallback(() => again(n => n + 1), [])];
-}
-
-export interface Kin { shape: string; leaf: string }
-
-/** Which known trees the open one is nearest to, in shape and in leaf. The
- *  shape is read from the grown tree: measured once here for a find that came
- *  by its address, and known already for one from a sheet. */
-export function useKin(find: Find | null, params: GrowerParams, on: boolean): Kin | null {
-  const [kin, tell] = useState<Kin | null>(null);
-  const own = find && params.seed === find.params.seed ? find : null;
-  const measured = useRef(new WeakMap<Find, NonNullable<Find["glance"]>>());
-  useEffect(() => {
-    if (!on || !find) return;
-    let meter: GrowthWorkerClient | null = null, live = true;
-    const read = async () => {
-      const family = toFamily(params);
-      let at = own?.glance ?? (own && measured.current.get(own));
-      if (!at) {
-        meter = new GrowthWorkerClient();
-        at = glance(family, await meter.measure(wire(own ? own.params.family : family)));
-        meter.dispose();
-        if (own) measured.current.set(own, at);
-      }
-      const { known } = await opening();
-      if (live) tell({ shape: nearestShape(at, known).name, leaf: leafOf(family).name });
-    };
-    read().catch(() => { if (live) tell(null); });
-    return () => { live = false; meter?.dispose(); };
-  }, [on, find, own, params.seed]);
-  return on ? kin : null;
 }

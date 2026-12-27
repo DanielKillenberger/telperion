@@ -168,7 +168,7 @@ impl Solid {
         let (past, least) = if t0 > 0. {
             (1. - t0, spare)
         } else {
-            (t1, super::damage::SLIVER_M)
+            (t1, crate::pipeline::SLIVER_M)
         };
         (past * norm(u) >= least).then_some(t0)
     }

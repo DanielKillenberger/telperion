@@ -4,12 +4,15 @@
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet};
 use telperion_core::{
-    foliage::{transform_point, Element, FoliageUnit, Instances},
+    foliage::{Element, FoliageUnit, Instances},
     pipeline::{self, Detail, Request},
     tree::{BudFate, NodeKind, Tree},
     Family,
 };
+mod crown;
 mod form;
+pub mod glimpse;
+mod leaves;
 fn scalar(value: impl Into<Value>, status: &str) -> Value {
     json!({"status":status,"value":value.into()})
 }
@@ -131,57 +134,7 @@ fn measure_leaves(
             m["crown_width_height_ratio"] = scalar(x.max(z) / h, "measured");
         }
     }
-    // Every node's continuation system, read from the roles the scaffold
-    // recorded: a stem leaving the root, one that began as a side shoot at the
-    // ground, or a codominant sibling leaving a fork on one, opens its own; any
-    // other lateral opens none, and neither it nor anything it bears is read at
-    // breast height; every other node carries its parent's on. Parents always
-    // precede their children, so one forward pass names them.
-    let mut stem = vec![None; tree.nodes.len()];
-    for i in 1..tree.nodes.len() {
-        let n = &tree.nodes[i];
-        let parent = n.parent.unwrap() as usize;
-        stem[i] = if tree.is_basal_reiter(i) {
-            Some(i)
-        } else if n.shoot.bud_fate == BudFate::Lateral {
-            None
-        } else if parent == 0 || (n.codominant.is_some() && stem[parent].is_some()) {
-            Some(i)
-        } else {
-            stem[parent]
-        };
-    }
-    // The widest structural edge each system crosses breast height on, up or
-    // down, keyed by that system.
-    let mut dbh = BTreeMap::<usize, f64>::new();
-    let mut widest = 0_f64;
-    for (i, n) in tree
-        .nodes
-        .iter()
-        .enumerate()
-        .skip(1)
-        .filter(|(_, n)| n.kind == NodeKind::Structural)
-    {
-        let p = &tree.nodes[n.parent.unwrap() as usize];
-        let a = p.position.y - ground;
-        let b = n.position.y - ground;
-        if (a <= 1.3 && b > 1.3) || (b <= 1.3 && a > 1.3) {
-            let d = 2. * (n.start_radius + (n.radius - n.start_radius) * (1.3 - a) / (b - a));
-            widest = widest.max(d);
-            if let Some(system) = stem[i] {
-                let at = dbh.entry(system).or_default();
-                *at = at.max(d);
-            }
-        }
-    }
-    // A multi-stemmed tree has no single diameter at breast height, and the
-    // forester's convention is to record the largest stem and say how many
-    // stems there were. One stem is that same rule with the count at one.
-    let mut diameters: Vec<f64> = dbh.into_values().collect();
-    // Where limbs alone reach breast height, the thickest is what is measured.
-    if diameters.is_empty() && widest > 0. {
-        diameters.push(widest);
-    }
+    let diameters = stems_at_breast(tree);
     m["dbh_m"] = if diameters.is_empty() {
         missing("no structural edge crosses breast height")
     } else {
@@ -278,115 +231,15 @@ fn measure_leaves(
     ] {
         m[key] = scalar(n, "measured");
     }
-    let mut area = 0.;
-    let mut projected = 0.;
-    let mut projection_available = true;
-    let mut lengths = Vec::new();
-    let mut widths = Vec::new();
-    let mut hangs = Vec::new();
-    let extent = |component: fn(&telperion_core::math::Vec3) -> f64| {
-        let lo = element
-            .positions
-            .iter()
-            .map(component)
-            .reduce(f64::min)
-            .unwrap_or(0.);
-        let hi = element
-            .positions
-            .iter()
-            .map(component)
-            .reduce(f64::max)
-            .unwrap_or(0.);
-        hi - lo
-    };
-    for (mat, &leaf) in kept.matrices().zip(&kept.leaves).step_by(stride) {
-        // A leaf shrunk to nothing draws nothing, so it has no size to measure.
-        if kept.reference.scale(leaf) == 0. {
-            continue;
-        }
-        let scale = |c: usize| {
-            ((mat[c] as f64).powi(2) + (mat[c + 1] as f64).powi(2) + (mat[c + 2] as f64).powi(2))
-                .sqrt()
-        };
-        let column = |c| {
-            telperion_core::math::Vec3::new(mat[c] as f64, mat[c + 1] as f64, mat[c + 2] as f64)
-        };
-        let view = column(8).normalized();
-        let triangles = if let Some(anatomy) = &element.anatomy {
-            let axis = column(4).normalized();
-            if axis.length_squared() == 0.
-                || column(0).length_squared() == 0.
-                || column(8).length_squared() == 0.
-            {
-                return Err("degenerate: foliage transform".into());
-            }
-            let transformed: Vec<_> = element.positions[anatomy.vertices.clone()]
-                .iter()
-                .map(|v| transform_point(&mat, *v))
-                .collect();
-            // Those the leaf itself draws, not a far level's own.
-            let mut drawn = vec![false; transformed.len()];
-            for i in &element.indices[anatomy.indices.clone()] {
-                drawn[*i as usize - anatomy.vertices.start] = true;
-            }
-            // The blade's own axis, not the instance's: in a spray or a compound
-            // leaf the first blade leans away from the axis it stands on. Its
-            // end sections are its base and tip; a divided pinna's side blades
-            // follow them in the same vertices.
-            let end = |s: &std::ops::Range<usize>| transformed[s.start - anatomy.vertices.start];
-            let sections = &anatomy.sections;
-            let origin = end(&sections[0]);
-            let blade = (end(&sections[sections.len() - 1]) - origin).normalized();
-            if blade.length_squared() == 0. {
-                return Err("degenerate: foliage base and tip coincide".into());
-            }
-            let along = || {
-                let each = transformed.iter().zip(&drawn).filter(|(_, d)| **d);
-                each.map(|(v, _)| (*v - origin).dot(blade))
-            };
-            let lo = along().reduce(f64::min).unwrap();
-            let hi = along().reduce(f64::max).unwrap();
-            lengths.push(hi - lo);
-            hangs.push(form::hang(blade));
-            let mut width: f64 = 0.;
-            for row in &anatomy.sections {
-                let row = &transformed
-                    [row.start - anatomy.vertices.start..row.end - anatomy.vertices.start];
-                for (i, a) in row.iter().enumerate() {
-                    for b in &row[i + 1..] {
-                        width = width.max(a.distance(*b));
-                    }
-                }
-            }
-            widths.push(width);
-            projection_available &= column(0).normalized().dot(axis).abs() < 1e-6
-                && column(0).normalized().dot(view).abs() < 1e-6
-                && axis.dot(view).abs() < 1e-6;
-            &element.indices[anatomy.indices.clone()]
-        } else {
-            lengths.push(extent(|p| p.y) * scale(4));
-            widths.push(extent(|p| p.x) * scale(0));
-            hangs.push(form::hang(column(4).normalized()));
-            &element.indices[..]
-        };
-        for tri in triangles.as_chunks::<3>().0.iter() {
-            let a = transform_point(&mat, element.positions[tri[0] as usize]);
-            let b = transform_point(&mat, element.positions[tri[1] as usize]);
-            let c = transform_point(&mat, element.positions[tri[2] as usize]);
-            let normal = (b - a).cross(c - a);
-            projected += normal.dot(view).abs() / 4.;
-            let triangle = normal.length() / 2.;
-            if !triangle.is_finite() {
-                return Err("non_finite: triangle area".into());
-            }
-            if triangle <= 0. {
-                return Err("degenerate: foliage triangle".into());
-            }
-            area += triangle;
-        }
-    }
-    area *= stride as f64;
-    projected *= stride as f64;
+    let leaves::Sizes {
+        area,
+        projected,
+        projection_available,
+        lengths,
+        widths,
+        hangs,
+    } = leaves::sizes(element, kept, stride)?;
+    let (area, projected) = (area * stride as f64, projected * stride as f64);
     if !area.is_finite() {
         return Err("non_finite: total area".into());
     }
@@ -452,6 +305,63 @@ fn measure_leaves(
     }
     Ok(m)
 }
+/// The diameter of every stem at breast height, one a continuation system.
+pub(crate) fn stems_at_breast(tree: &Tree) -> Vec<f64> {
+    let ground = tree.nodes.first().map_or(0., |n| n.position.y);
+    // Every node's continuation system, read from the roles the scaffold
+    // recorded: a stem leaving the root, one that began as a side shoot at the
+    // ground, or a codominant sibling leaving a fork on one, opens its own; any
+    // other lateral opens none, and neither it nor anything it bears is read at
+    // breast height; every other node carries its parent's on. Parents always
+    // precede their children, so one forward pass names them.
+    let mut stem = vec![None; tree.nodes.len()];
+    for i in 1..tree.nodes.len() {
+        let n = &tree.nodes[i];
+        let parent = n.parent.unwrap() as usize;
+        stem[i] = if tree.is_basal_reiter(i) {
+            Some(i)
+        } else if n.shoot.bud_fate == BudFate::Lateral {
+            None
+        } else if parent == 0 || (n.codominant.is_some() && stem[parent].is_some()) {
+            Some(i)
+        } else {
+            stem[parent]
+        };
+    }
+    // The widest structural edge each system crosses breast height on, up or
+    // down, keyed by that system.
+    let mut dbh = BTreeMap::<usize, f64>::new();
+    let mut widest = 0_f64;
+    for (i, n) in tree
+        .nodes
+        .iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(_, n)| n.kind == NodeKind::Structural)
+    {
+        let p = &tree.nodes[n.parent.unwrap() as usize];
+        let a = p.position.y - ground;
+        let b = n.position.y - ground;
+        if (a <= 1.3 && b > 1.3) || (b <= 1.3 && a > 1.3) {
+            let d = 2. * (n.start_radius + (n.radius - n.start_radius) * (1.3 - a) / (b - a));
+            widest = widest.max(d);
+            if let Some(system) = stem[i] {
+                let at = dbh.entry(system).or_default();
+                *at = at.max(d);
+            }
+        }
+    }
+    // A multi-stemmed tree has no single diameter at breast height, and the
+    // forester's convention is to record the largest stem and say how many
+    // stems there were. One stem is that same rule with the count at one.
+    let mut diameters: Vec<f64> = dbh.into_values().collect();
+    // Where limbs alone reach breast height, the thickest is what is measured.
+    if diameters.is_empty() && widest > 0. {
+        diameters.push(widest);
+    }
+    diameters
+}
+
 pub fn compare(profile: &Value, metrics: &Value) -> Result<(bool, Value), String> {
     let targets = profile["metrics"]
         .as_object()
