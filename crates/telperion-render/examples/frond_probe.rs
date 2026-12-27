@@ -82,7 +82,7 @@ fn main() -> Result<(), String> {
     println!("frame\tt\tfronds\tleaflets\trachis_m\tcauline\tsize\tleaves\tleaf_len_m\twood_min_r_mm\toff_wood_med_m\toff_wood_gt0.5\tgap_med_lengths\tisolated");
     for (frame, t) in rows {
         let family = blend::families(&a, &b, t).map_err(|e| e.to_string())?;
-        let tree = mesh::build(&family).map_err(|e| e.to_string())?;
+        let tree = mesh::drawn(&family).map_err(|e| e.to_string())?;
         let c = &family.canopy;
         let wood = &tree.curve.points;
         let min_r = wood.iter().map(|p| p.radius).fold(f64::INFINITY, f64::min);

@@ -413,15 +413,6 @@ impl WebForestRenderer {
         Ok(())
     }
 
-    /// Removes sculpted terrain and restores the flat ground disc.
-    #[wasm_bindgen(js_name = clearTerrain)]
-    pub fn clear_terrain(&self) {
-        if let Ok(mut live) = self.borrow() {
-            let _ = live.forest.set_terrain(None);
-            live.forest.set_ground_height(None);
-        }
-    }
-
     /// Builds the valley floor's undergrowth for `tree_count` trees and lays it,
     /// scaling grass/fern density cleanly for smaller browser tree counts while
     /// keeping 100% of shoreline reeds and mossy boulders.
@@ -489,27 +480,6 @@ impl WebForestRenderer {
         if let Ok(mut live) = self.borrow() {
             live.forest.set_cinema_grade(enabled);
         }
-    }
-
-    /// The forest's live GPU bytes by owner, as JSON.
-    #[wasm_bindgen(js_name = memoryJson)]
-    pub fn memory_json(&self) -> String {
-        let mem = self
-            .borrow()
-            .map(|live| live.forest.gpu_bytes())
-            .unwrap_or_default();
-        json!({
-            "woodArena": mem.wood_arena,
-            "foliageArena": mem.foliage_arena,
-            "gpuTable": mem.gpu_table,
-            "materialAtlas": mem.material_atlas,
-            "heroPool": mem.hero_pool,
-            "terrain": mem.terrain,
-            "undergrowth": mem.undergrowth,
-            "post": mem.post,
-            "total": mem.total,
-        })
-        .to_string()
     }
 
     /// Returns `tree_count` deterministic valley placements as compact JSON.

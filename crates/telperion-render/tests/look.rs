@@ -32,7 +32,7 @@ impl Stage {
     fn new(gpu: Gpu, view: View, size: (u32, u32)) -> Self {
         let mut family = common::ordinary();
         family.skeleton.seed = SEED;
-        let tree = mesh::build(&family).expect("the core built the tree");
+        let tree = mesh::drawn(&family).expect("the core built the tree");
         let mut renderer = Renderer::new(gpu, STILL_FORMAT);
         renderer.submit(&tree).expect("the tree fits the device");
         renderer.set_material(family.material);

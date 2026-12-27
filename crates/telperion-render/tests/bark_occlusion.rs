@@ -70,7 +70,7 @@ fn the_darkened_side_of_a_furrow_follows_the_sun() {
     // scaffold oak's did (fn-198).
     let mut family = controls::family(Preset::OregonWhiteOak);
     (family.age, family.skeleton.seed) = (80.0, 1);
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_view(View::Bare);
@@ -141,7 +141,7 @@ fn the_row_at_zero_leaves_the_frame_exactly_as_it_was() {
     // scaffold oak's did (fn-198).
     let mut family = Preset::OregonWhiteOak.parameters();
     (family.age, family.skeleton.seed) = (80.0, 1);
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_view(View::Bare);

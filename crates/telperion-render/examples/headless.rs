@@ -187,7 +187,7 @@ fn transition(arguments: &Arguments, from: Family, to: Family) -> Result<(), Str
         let at = step.blend;
         let family = blend::families(&from, &to, at).map_err(|error| error.to_string())?;
         let tree =
-            mesh::build(&family).map_err(|error| format!("frame {frame} at {at}: {error}"))?;
+            mesh::drawn(&family).map_err(|error| format!("frame {frame} at {at}: {error}"))?;
         let level = level_of(arguments.level, tree.foliage.element.levels.len())?;
         renderer
             .submit_at(&tree, level)
@@ -232,7 +232,7 @@ fn pose_of(
     arguments: &Arguments,
     aspect: f64,
 ) -> Result<Camera, String> {
-    let tree = mesh::build(family).map_err(|error| error.to_string())?;
+    let tree = mesh::drawn(family).map_err(|error| error.to_string())?;
     let level = level_of(arguments.level, tree.foliage.element.levels.len())?;
     renderer
         .submit_at(&tree, level)

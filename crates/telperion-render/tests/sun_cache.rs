@@ -14,7 +14,7 @@ use telperion_render::{
 #[test]
 fn the_sun_is_drawn_again_only_when_what_it_sees_changed() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
     let hero = hero_pose(renderer.bounds().unwrap(), 1.0, GROUND_REACH);
@@ -165,7 +165,7 @@ fn the_sun_is_drawn_again_only_when_what_it_sees_changed() {
 #[test]
 fn a_remade_sun_view_keeps_the_maps_casters_counted() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
     let hero = hero_pose(renderer.bounds().unwrap(), 1.5, GROUND_REACH);

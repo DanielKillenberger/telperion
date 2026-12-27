@@ -244,7 +244,7 @@ fn the_crown_shade_darkens_the_underside_of_the_mass_more_than_its_top() {
 fn one_leaf(azimuth: f64) -> (Renderer, Camera) {
     let gpu = common::gpu().expect("checked by the caller");
     let family = common::ordinary();
-    let mut tree = mesh::build(&family).unwrap();
+    let mut tree = mesh::drawn(&family).unwrap();
     tree.foliage.element = executor::element(ElementParams {
         cup: 0.0,
         curl: 0.0,
@@ -333,7 +333,7 @@ fn no_canopy_row_touches_the_clay_room_or_the_wood() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let row = translucent();
     let family = common::ordinary();
-    let wood = mesh::build(&family).unwrap();
+    let wood = mesh::drawn(&family).unwrap();
     let pose = |tree: &TreeMesh| {
         telperion_render::hero_pose(tree.bounds, 1.0, telperion_render::GROUND_REACH)
     };

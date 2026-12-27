@@ -18,7 +18,7 @@ fn a_frame_makes_the_programs_it_needs_and_no_other() {
     };
     for (_, tree, ..) in presets::CATALOGUE {
         let family = presets::by_identity(tree).unwrap();
-        let mesh = telperion_core::mesh::build(&family).unwrap();
+        let mesh = telperion_core::mesh::drawn(&family).unwrap();
         for view in [View::Whole, View::Clay, View::Bare, View::Leaf] {
             let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
                 return;
@@ -71,7 +71,7 @@ fn a_pair_makes_the_programs_its_trees_need() {
     let trees = ["yoshino-cherry", "norway-spruce"].map(|tree| {
         let family = presets::by_identity(tree).unwrap();
         let mut renderer = crate::Renderer::new(gpu.clone(), STILL_FORMAT);
-        let mesh = telperion_core::mesh::build(&family).unwrap();
+        let mesh = telperion_core::mesh::drawn(&family).unwrap();
         let bounds = renderer.submit(&mesh).unwrap().bounds;
         renderer.set_family(&family);
         (renderer, bounds)
@@ -96,7 +96,7 @@ fn a_frame_needs_the_dew_that_falls_at_its_instant() {
     };
     let family = presets::by_identity("telperion").unwrap();
     let mut renderer = crate::Renderer::new(gpu, STILL_FORMAT);
-    let mesh = telperion_core::mesh::build(&family).unwrap();
+    let mesh = telperion_core::mesh::drawn(&family).unwrap();
     let bounds = renderer.submit(&mesh).unwrap().bounds;
     renderer.set_family(&family);
     let rows = &mut renderer.bloom.rows;
