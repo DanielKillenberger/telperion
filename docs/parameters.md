@@ -4012,7 +4012,7 @@ Fine-root carbon mass per unit leaf carbon mass.
 
 ### `/traits/wood/coarseRootRatio`
 
-Coarse-root carbon overhead per unit stem wood carbon.
+Coarse-root carbon overhead per unit stem wood carbon. It bounds the volume of the drawn roots; at zero the tree has no wood for any root and stands without them.
 
 - real, -, [0, 2], default 0.3
 - read by grow; removed growth path: as the direct build
@@ -4493,7 +4493,7 @@ Tendency for upper lateral buds and extending shoots to turn toward the sky.
 
 ### `/traits/roots/plate`
 
-Share of stem bending capacity carried by surface lateral roots; dormant at zero.
+Share of stem bending capacity the species strives to carry on surface lateral roots; dormant at zero. A tree whose `coarseRootRatio` cannot pay for it gets the share its wood affords, and its measures say how much is missing.
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build

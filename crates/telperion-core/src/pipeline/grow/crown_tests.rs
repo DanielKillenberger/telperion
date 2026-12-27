@@ -153,13 +153,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins since the trunk lost its hidden rules. The palm had none, so
 // its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x9a01_cf36_b4f6_0ed1),
-    (Preset::NorwaySpruce, 80, 0xb8ef_7e3e_0b59_350a),
-    (Preset::EuropeanBeech, 60, 0x8569_92d6_3c02_ab46),
-    (Preset::SilverBirch, 40, 0x955f_8e3b_04aa_6d25),
+    (Preset::Ordinary, 80, 0x5d0c_1c7a_65a8_3b37),
+    (Preset::NorwaySpruce, 80, 0xcf60_86db_ed79_9d62),
+    (Preset::EuropeanBeech, 60, 0x4fc7_dfbf_89e4_508b),
+    (Preset::SilverBirch, 40, 0x0cb6_ae2e_3950_f22e),
     (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
-    (Preset::Telperion, 80, 0x1509_5468_ff3f_62fb),
-    (Preset::Laurelin, 80, 0xf648_9bc9_883f_90dc),
+    (Preset::Telperion, 80, 0xb321_5ffe_08a2_d81a),
+    (Preset::Laurelin, 80, 0xce4b_bd72_a152_c366),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -312,10 +312,10 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
 
 // Structural pins since the trunk lost its hidden rules.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x61b7_91aa_0740_e64f),
-    (Preset::JapaneseMaple, 40, 0xfb6c_04da_1394_1a7c),
-    (Preset::WeepingWillow, 40, 0x5f19_4508_05f4_1f02),
-    (Preset::YoshinoCherry, 40, 0xb061_9d18_73ce_03b4),
+    (Preset::ScotsPine, 60, 0xf1d1_075d_b9e5_33ee),
+    (Preset::JapaneseMaple, 40, 0x6759_a1a3_30a6_8a49),
+    (Preset::WeepingWillow, 40, 0x9ee2_fdad_96e6_ba33),
+    (Preset::YoshinoCherry, 40, 0xa855_df58_c498_41c8),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

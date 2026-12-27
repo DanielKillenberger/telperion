@@ -299,6 +299,22 @@ pub fn leaf_stream(seed: u32, key: u32) -> u32 {
 }
 
 impl Tree {
+    /// Share of the stem's bending capacity its surface roots carry: the plate
+    /// the tree got, `Σ a b² / r_wood³` over its primary roots.
+    pub fn root_plate(&self) -> f64 {
+        let Some(root) = self.nodes.first() else {
+            return 0.0;
+        };
+        let wood = if self.root_wood_radius > 0.0 {
+            self.root_wood_radius
+        } else {
+            root.radius
+        };
+        let collars = self.roots.iter().filter_map(|r| r.collar);
+        let modulus: f64 = collars.map(|c| c.width_a * c.height_b * c.height_b).sum();
+        modulus / (wood * wood * wood)
+    }
+
     /// Distal node of each realized edge that carries a foliage spray.
     /// A surface sweep and its occupancy audit use the same joints.
     pub fn bearing_edges(&self) -> impl Iterator<Item = usize> + '_ {

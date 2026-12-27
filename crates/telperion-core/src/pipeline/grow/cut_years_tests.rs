@@ -289,9 +289,7 @@ fn no_twig_leaps_round_its_limb() {
 
 #[test]
 fn a_cut_twig_stays_the_same_stub_for_ten_years() {
-    // On 40 of spruces 1 to 48 a sprout turns some stub further than this.
-    let spruce = (Preset::NorwaySpruce, 30., 44);
-    for tree in [TREES[0], TREES[1], spruce] {
+    for tree in TREES {
         let (mut cut, mut control) = (grown(tree), grown(tree));
         cut.cut(&above(0.6 * height(&cut.session)));
         let (first, whole) = (seats(&cut), seats(&control));
