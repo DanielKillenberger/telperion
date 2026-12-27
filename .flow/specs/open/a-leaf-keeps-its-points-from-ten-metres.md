@@ -22,7 +22,7 @@ Shown by runs on 27 Dec 2026, from master (087aa58b9), Apple M3 Max:
 | Oregon white oak, after | 0.229 | 0.225 | 0.210 |
 
 - Whole trees at 10 m against a picture three times as sharp: error of the maple 7.62 before and 7.52 after, of the oak 8.70 and 8.34, of 255. The mean brightness is unchanged.
-- Asking at each sample alone cost 10 to 14 % of a frame. The leaves are drawn twice, once for depth and once for colour, and both passes worked the outline out. The colour pass now draws only where the leaf's own depth already stands and works out nothing, which pays for it.
+- Asking at each sample alone cost 10 to 14 % of a frame. The leaves are drawn twice, once for depth and once for colour, and both passes worked the outline out. The colour pass now draws only where the leaf's own depth already stands, which pays for it. How much it pays now that each leaf also keeps its own cut there is measured again before the merge (Decision Context).
 - Whole frame at 1920 by 1080, wall clock, the least of three rounds on a quiet machine, ms:
 
 | | 1.5 m | 3 m | 10 m | 25 m |
@@ -53,7 +53,7 @@ Shown by runs on 27 Dec 2026, from master (087aa58b9), Apple M3 Max:
 ## Decision Context
 
 - 27 Dec 2026, host: its own branch, so that it can land without the steps of lobed leaves; the four readings only on the leaf's edge; timed by wall clock.
-- 27 Dec 2026, builder: the colour pass draws only at samples of exactly the leaf's own depth. Both passes run the same vertex code on the same data, marked invariant; the two pictures differ by 0.05 of 255.
+- 27 Dec 2026, builder: the colour pass draws only where the leaf's own depth stands, and only at the samples the leaf took itself. Equal depth alone does not say whose a sample is: two leaves in one place are as near, and each has its own cut. The forest holds the same rule (`Depth::Seen`). The first version left the second question out; it gave a picture 0.05 of 255 apart, and the figures above are from it.
 - 27 Dec 2026, host: the forest's near trees are a spec of their own, after #417: `the-forest-s-near-leaves-keep-their-points-from-ten-metres`.
 
 ## Open Questions

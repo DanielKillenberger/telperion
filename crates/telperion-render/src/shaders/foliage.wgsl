@@ -37,8 +37,6 @@ fn leaf_sky_visibility(id: u32) -> f32 {
 }
 
 override single_sample: bool = false;
-/// Whether a sample is drawn only where the leaf's own depth already stands.
-override own_depth: bool = false;
 
 /// What a vertex hands the fragments of its triangle. A crown at a distance
 /// is tens of millions of triangles a pixel wide, and what each of their
@@ -425,9 +423,8 @@ fn cut_samples(in: Varying, alpha: f32) -> u32 {
 }
 
 /// What the pixel is given: a lone sample takes the whole of what is left
-/// after the cut, and a leaf whose depth stands already those that hold it.
+/// after the cut.
 fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
-    if (own_depth) { return LeafPixel(colour, 15u); }
     return LeafPixel(colour, select(cut_samples(in, colour.a), 1u, single_sample));
 }
 

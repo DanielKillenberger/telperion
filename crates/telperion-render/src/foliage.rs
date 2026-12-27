@@ -283,6 +283,9 @@ struct Draw {
     pipeline: Later<wgpu::RenderPipeline>,
     dew: Option<Later<wgpu::RenderPipeline>>,
     plain: Later<wgpu::RenderPipeline>,
+    /// Shades every leaf that is as near as what stands, not only its equal.
+    #[cfg(test)]
+    by_nearness: Later<wgpu::RenderPipeline>,
     clay_depth: Later<wgpu::RenderPipeline>,
     clay_pipeline: Later<wgpu::RenderPipeline>,
     clay_plain: Later<wgpu::RenderPipeline>,
@@ -325,7 +328,7 @@ impl Draw {
             &shader,
             surface,
             &buffers,
-            crate::pass::Depth::Own,
+            crate::pass::Depth::Seen,
             crate::pass::Stage::LIT,
             "foliage",
         );
@@ -338,6 +341,17 @@ impl Draw {
             crate::pass::Depth::Surface,
             crate::pass::Stage::LIT,
             "foliage surface",
+        );
+        #[cfg(test)]
+        let by_nearness = crate::pass::lit_pipeline(
+            gpu,
+            &groups,
+            &shader,
+            surface,
+            &buffers,
+            crate::pass::Depth::Prepassed,
+            crate::pass::Stage::LIT,
+            "foliage",
         );
         let clay_depth = crate::pass::prepass_pipeline(
             gpu,
@@ -357,7 +371,7 @@ impl Draw {
             &shader,
             output,
             &buffers,
-            crate::pass::Depth::Own,
+            crate::pass::Depth::Seen,
             crate::pass::Stage::LIT,
             "foliage clay",
         );
@@ -393,7 +407,7 @@ impl Draw {
             &shader,
             surface,
             &buffers,
-            crate::pass::Depth::Own,
+            crate::pass::Depth::Seen,
             fade_stage,
             "foliage fade",
         );
@@ -431,6 +445,8 @@ impl Draw {
                     )
                 }),
             plain,
+            #[cfg(test)]
+            by_nearness,
             clay_depth,
             clay_pipeline,
             clay_plain,
@@ -443,6 +459,8 @@ impl Draw {
 /// The foliage pipeline, the buffers one tree's crown lives in, and the pass
 /// that decides which level each of its leaves is drawn at.
 pub struct Foliage {
+    #[cfg(test)]
+    test_by_nearness: bool,
     fruit: Option<fruit::Fruit>,
     programs: std::sync::Arc<Programs>,
     variants: std::sync::Arc<Variants>,
@@ -478,6 +496,8 @@ impl Foliage {
 
     pub(crate) fn with_pipelines(gpu: &Gpu, pipelines: &FoliagePipelines, card: bool) -> Self {
         Self {
+            #[cfg(test)]
+            test_by_nearness: false,
             programs: pipelines.variants.normal.clone(),
             variants: pipelines.variants.clone(),
             developing: false,
@@ -858,7 +878,13 @@ impl Foliage {
         }
         let program = self.program();
         let laid = self.draw_levels(pass, &program.depth, |l| !self.prepass(l));
-        self.drawn_crown(laid + self.draw_levels(pass, &program.pipeline, |_| true))
+        let lit = &program.pipeline;
+        #[cfg(test)]
+        let lit = match self.test_by_nearness {
+            true => &program.by_nearness,
+            false => lit,
+        };
+        self.drawn_crown(laid + self.draw_levels(pass, lit, |_| true))
     }
 
     /// Direct-to-output Clay draw, bypassing `Rgba16Float`: the clay room has no
@@ -1041,6 +1067,8 @@ impl Foliage {
     }
 }
 
+#[cfg(test)]
+mod round_tests;
 #[cfg(test)]
 mod tests {
     use telperion_core::foliage::ElementParams;

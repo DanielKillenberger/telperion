@@ -108,8 +108,6 @@ pub enum Depth {
     /// A cut-out whose own depth a round before wrote: it shades the samples
     /// that hold exactly that, and writes nothing.
     Seen,
-    /// The same, and those samples need not be named again.
-    Own,
     Additive,
 }
 
@@ -260,14 +258,12 @@ impl Stage {
     };
 }
 
-/// A leaf covers a pixel's samples one by one, or all of its one. Those of its
-/// `own` depth it covers already.
-fn sampled(label: &str, samples: u32, own: bool) -> wgpu::PipelineCompilationOptions<'static> {
+/// A leaf covers a pixel's samples one by one, or all of its one.
+fn sampled(label: &str, samples: u32) -> wgpu::PipelineCompilationOptions<'static> {
     wgpu::PipelineCompilationOptions {
-        constants: match (label.contains("foliage"), samples) {
-            (true, 1) => &[("single_sample", 1.)],
-            (true, _) if own => &[("own_depth", 1.)],
-            _ => &[],
+        constants: match label.contains("foliage") && samples == 1 {
+            true => &[("single_sample", 1.)],
+            false => &[],
         },
         ..Default::default()
     }
@@ -309,7 +305,7 @@ pub fn lit_pipeline(
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: sampled(label, surface.samples, depth == Depth::Own),
+                    compilation_options: sampled(label, surface.samples),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: surface.format,
                         blend: (depth == Depth::Additive).then_some(wgpu::BlendState {
@@ -338,7 +334,7 @@ pub fn lit_pipeline(
                     depth_write_enabled: Some(matches!(depth, Depth::Surface | Depth::SurfaceLe)),
                     depth_compare: Some(match depth {
                         Depth::Surface => wgpu::CompareFunction::Less,
-                        Depth::Seen | Depth::Own => wgpu::CompareFunction::Equal,
+                        Depth::Seen => wgpu::CompareFunction::Equal,
                         Depth::SurfaceLe | Depth::Behind | Depth::Additive | Depth::Prepassed => {
                             wgpu::CompareFunction::LessEqual
                         }
@@ -392,7 +388,7 @@ pub fn prepass_pipeline(
                 fragment: Some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: sampled(label, surface.samples, false),
+                    compilation_options: sampled(label, surface.samples),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: surface.format,
                         blend: None,
@@ -457,7 +453,7 @@ pub fn depth_only_prepass_pipeline(
                 fragment: (stage.fragment != "depth_only").then_some(wgpu::FragmentState {
                     module: &shader,
                     entry_point: Some(stage.fragment),
-                    compilation_options: sampled(label, samples, false),
+                    compilation_options: sampled(label, samples),
                     targets: &[],
                 }),
                 primitive: wgpu::PrimitiveState {
