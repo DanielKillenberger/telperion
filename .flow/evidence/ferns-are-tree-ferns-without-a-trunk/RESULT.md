@@ -9,10 +9,13 @@ Every family file is read over the date palm: `headless --preset date-palm --fam
 | File | Plant | How |
 |---|---|---|
 | `male-fern.json`, `tree-fern.json` | male fern, Dicksonia | rows fitted to NYBG's and PlantNET's measures; frond number, lean, bend and colour by eye |
+| `male-fern-young.json`, `male-fern-strong.json` | the male fern at 0.6 and 1.2 of its size, with 8 or 9 and 16 or 17 living fronds | the same rows, lengths scaled; by eye |
 | `indigo-fern.json` | 30 cm, indigo, silver beneath | `/supernatural/material`, `backReflectance` |
 | `lantern-fern.json` | tree fern with glowing flowers on its trunk | `budStockPerM` 30, `oldWoodFlowering`, `/supernatural/light` |
 | `twisted-fern.json` | tree fern with a writhing trunk | `/skeleton/bias/supernatural` |
 | `laurelin-fern.json` | tree fern 8 % of the way to Laurelin | `blend::families(laurelin, tree-fern, 0.92)` |
+
+The pictures and costs here were taken at 12 living and 3 dead fronds; the file has since moved to 12.5 and 2.5, a draw per plant.
 
 ## Small leaflet steps
 
@@ -64,7 +67,7 @@ Why this Mac fails them is not looked for here.
 | A dead frond's stalk is as green as a living one's | wrong | `/material/shoot*` |
 | Brown scales on the stalk | missing | proposal in the spec |
 | Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |
-| Every crown has the same number of fronds | missing | `rosetteFronds` |
+| Frond number varies by one from plant to plant (12 or 13 living, 2 or 3 dead); a wider spread takes the sibling files | missing | `rosetteFronds`, `skirtFronds` |
 | No uncurling; the crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
 | No third division | missing | `pinnaContinuation` |
 | No creeping stem | not reached | |
