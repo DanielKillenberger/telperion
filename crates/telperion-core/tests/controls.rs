@@ -5,10 +5,10 @@
 //! compared, with the rows the renderer reads off the family besides.
 //!
 //! On demand, not the gate: a full build per row and preset is four to nine
-//! minutes a preset. Run it as
+//! minutes a preset, inside 10 GB. Run it as
 //!
 //! ```sh
-//! telperion-heavy 10 --threads 4 -- cargo test --profile ci -p telperion-core \
+//! RAYON_NUM_THREADS=4 cargo test --profile ci -p telperion-core \
 //!     --test controls -- --ignored --nocapture
 //! ```
 //!
@@ -178,8 +178,8 @@ fn probe(base: &Family, rows: &[Entry]) -> Vec<(Entry, Verdict)> {
     })
 }
 
-/// The builds run at once: `RAYON_NUM_THREADS`, which `telperion-heavy
-/// --threads` sets, so the probe keeps to the memory its cap allows.
+/// The builds run at once: `RAYON_NUM_THREADS`, since each takes memory of its
+/// own, else one a processor.
 fn threads() -> usize {
     let set = std::env::var("RAYON_NUM_THREADS")
         .ok()

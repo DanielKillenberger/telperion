@@ -16,7 +16,7 @@ No product behaviour, budget or accepted value changes.
 - **R2:** The gate runs the Studio export check with `tests.yml`'s commands when `apps/studio/`, `packages/render/` or what that check reads changes, under the same keys and receipts.
 - **R3:** Both run outside the test run's 1,560 s budget. Their cost, cold and warm, is measured and stated in `AGENTS.md` beside the package check and the core without geometry. A missing tool fails the gate by name.
 - **R4:** Each is proven able to fail the gate, by a fault made on purpose and then restored.
-- **R5:** `docs/gpu-tests.md` states the measured memory of a Studio browser run (near 2 GB) and to declare `telperion-heavy 3` for it. On 22 Dec runs declared at 8 GB waited more than 40 minutes in all.
+- **R5:** `docs/gpu-tests.md` states the measured memory of a Studio browser run (near 2 GB). (The job queue it was to be declared to is deleted, 26 Dec 2026.)
 - **R6:** When cargo fails while the gate builds or lists the tests, a compile error included, cargo's own message is shown and the gate ends without a Python traceback.
 - **R7:** With `node` missing the gate says so in one plain line, as it does for nextest and npm.
 - **R8:** A rerun that stops at the failed tests names as failed only what it ran; suites it did not run are listed as not run.
@@ -26,7 +26,6 @@ No product behaviour, budget or accepted value changes.
 
 - No new framework and no copy of CI's commands that can drift unnoticed: follow how the gate already shares the package check.
 - `tests/browser/public-library.mjs` belongs to `anyone-can-add-their-own-tree-to-the-library`.
-- A way to cancel one queued job belongs to `telperion-heavy` (`scripts/telperion_heavy.py`), not to this spec.
 
 ## Decision Context
 

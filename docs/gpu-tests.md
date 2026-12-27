@@ -1,15 +1,5 @@
 # GPU tests beside the harness
 
-On the owner's desk a card test, a still or a page looked at once runs under
-`telperion-heavy <GB> --share`, beside others ([heavy-queue.md](heavy-queue.md),
-"Which form"). To time frames without holding the card alone while growing or
-building, run under `--share` and spawn `telperion-heavy quiet --seconds N`
-(1 to 20 s) with an open stdin pipe around the timed loop: wait for its `quiet`
-line, measure, close stdin, and discard the result unless it exits `0` (`124`
-means the limit cut it short; `75` means the window was disturbed or
-unverifiable). `--card` alone still works for Unreal and callers not yet
-changed.
-
 The render crate's GPU tests share the card with whatever else is open on
 it, the harness included. A test run that takes the driver's address
 space can leave an open page's WebGPU device lost, and in Chrome a lost
@@ -19,7 +9,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
   toward its limits (a tree at 80 built on it, a budget or out-of-memory
   probe) is marked `#[ignore = "device limits: <what it measures>"]`. The
   default run (`cargo test --profile ci -p telperion-render`) leaves it
-  out; `-- --ignored <name>` runs it, alone, under the GPU lock and with
+  out; `-- --ignored <name>` runs it, with nothing else on the card and
   no harness open. `device_limit_probes_run_only_when_asked` holds every
   marked test to that.
 - **The default suite stays small.** Measured 2026-10-09 on the RTX 3080,
@@ -69,11 +59,9 @@ GPU process can take WebGPU away until a reboot (fn-235).
   once and draws four hero frames for rows that only need memory; its
   timing keys are null.
 - **A scorecard row runs under `node scripts/gpu-row.mjs <rows.jsonl> --
-  <probe command...>`**, inside `telperion-heavy` (fn-259 R4). It holds
-  `${XDG_RUNTIME_DIR}/telperion-heavy.lock` for the whole row, so no heavy
-  job is admitted meanwhile, and lets it go while it waits. It starts only
-  when no other `telperion-heavy-*` unit runs and no process naming
-  telperion is on the card. It samples `nvidia-smi --query-compute-apps`
+  <probe command...>`** (fn-259 R4), with nothing else on the card. It stops
+  at once, naming them, when processes with telperion in their command line
+  or programs cargo built are on the card, and writes no row. It samples `nvidia-smi --query-compute-apps`
   every 250 ms and appends the probe's JSON with the card's state at the
   start and the end. A process that appears during the row and is not the
   probe's makes the row `valid: false`, as a non-zero exit or no JSON
@@ -103,8 +91,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   and runs the bend's GLSL through transform feedback against `deformPoint`:
   `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
   its software renderer (SwiftShader), beside the binding suite in CI's
-  `bindings` job. With no WebGL 2 context the run is `inconclusive` and
-  fails. `three-light.mjs` measures the light in the crown, and
+  `bindings` job. CI splits the command into four parts that run side by side
+  (`--part=1/4`): each of the three trees that take long, and all the rest.
+  With no WebGL 2 context the run is `inconclusive` and fails.
+  `three-light.mjs` measures the light in the crown, and
   `three-versions.mjs` draws an oak and a cherry with both renderers.
 - **A tree's steps of detail need the same.**
   `tests/browser/three-steps.mjs`, run by the same command, draws young trees
@@ -116,8 +106,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
   each with its own bound. The steps of a hundred triangles or a few are held
   by the mean of three trees of fixed seeds, of ten on a graphics card. Grown
   trees need that card, and are held with each renderer, `webgl` and `webgpu`,
-  a few species a job, so that others get the card in between: `telperion-heavy
-  8 --share --gpu 3 --minutes 30 -- env STEPS_TREES="webgl silver-birch" npm
+  all six in a run or the species named: `STEPS_TREES="webgl silver-birch" npm
   run test:three -- three-steps`.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
@@ -126,8 +115,8 @@ GPU process can take WebGPU away until a reboot (fn-235).
   you name, and this checkout. It gives the card's time for colour and shadow
   apart, the triangles, the memory and a picture a view, says when a build
   differs from itself by more than 5 %, and gives no time where the card has
-  no timer: `npm run build`, then `telperion-heavy 6 --card -- npm run
-  bench:game`. `-- --counts` leaves the times out, and `--share` will do.
+  no timer: `npm run build`, then `npm run bench:game` with nothing else on the
+  card. `-- --counts` leaves the times out.
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, CI's `three-newest`
   job, fetches the one npm's `latest` tag names at that moment, runs the same
@@ -174,8 +163,7 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     strictly headless (`--headless=new` with Vulkan WebGPU flags, never opening
     a visible desktop window) at default density `256` (small-before-large; no
     1,024-tree capture burn). It needs more than 6 GB of memory (killed silently
-    under a 6 GB cap on 25 Dec 2026); give `telperion-heavy` 10 GB
-    (e.g. `telperion-heavy 10 --card --threads 2 -- npm run test:landscape`). It verifies zero page/console errors, non-blank
+    under a 6 GB cap on 25 Dec 2026), and nothing else on the card. It verifies zero page/console errors, non-blank
     WebGPU output, active streaming Hero promotions *during* camera motion,
     bounded main-thread `rAF` frame pacing (catching multi-hundred-MB GPU
     upload stalls), and calm post-stop pixel deltas (catching delayed pop-in

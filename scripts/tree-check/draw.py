@@ -7,30 +7,25 @@ Per tree of <run>/trees.json it writes in <run>/drawn/<item>/:
   close.jpg     specimen 1: middle of the crown, shoots, one foliage unit, foot of the trunk
   numbers.json  the metrics of every specimen and what the family's rows say
 Needs ImageMagick and target/ci/examples/{headless,species_measure}
-(`cargo build --profile ci --examples`). It queues each tree where telperion-heavy is
-installed; for many trees wait once, with `telperion-heavy 4 --share --minutes 30 -- python3 -I draw.py <run>`.
-Another machine, such as a MacBook, draws directly. card.mjs draws the library card.
+(`cargo build --profile ci --examples`). card.mjs draws
+the library card.
 """
 
 import json
 import os
 import shlex
-import shutil
 import subprocess as sp
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BIN = REPO + "/target/ci/examples/"
-# Inside a job of the queue, which sets TELPERION_CARD, nothing queues again.
-QUEUE = None if os.environ.get("TELPERION_CARD") else shutil.which("telperion-heavy")
 CROWN = {"fill": 2.6, "targetHeight": 0.7, "elevation": 4}
 
 
-def queued(script, *size):
-    """Runs a shell script in the desk's queue, where there is one."""
-    heavy = [QUEUE, *size, "--threads", "3", "--"] if QUEUE else []
+def shell(script):
+    """Runs a shell script at three threads."""
     env = dict(os.environ, RAYON_NUM_THREADS="3")
-    return sp.run([*heavy, "sh", "-c", script], capture_output=True, text=True, env=env, timeout=3600)
+    return sp.run(["sh", "-c", script], capture_output=True, text=True, env=env, timeout=3600)
 
 
 def measure(raw, seeds):
@@ -38,7 +33,7 @@ def measure(raw, seeds):
     lines = [f"{raw}/m{n}.jsonl" for n in range(3)]
     for path in filter(os.path.exists, lines):
         os.remove(path)
-    queued(
+    shell(
         "; ".join(
             shlex.join(
                 [
@@ -52,8 +47,7 @@ def measure(raw, seeds):
                 ]
             )
             for n, seed in enumerate(seeds)
-        ),
-        "4",
+        )
     )
     out = []
     for path in lines:
@@ -93,8 +87,8 @@ def still(raw, n, seed, name, camera, more=()):
 
 
 def drawn(commands):
-    """Runs the commands as one job on the shared card and returns what they print."""
-    ran = queued(" && ".join(commands), "3", "--share")
+    """Runs the commands one after the other and returns what they print."""
+    ran = shell(" && ".join(commands))
     if ran.returncode:
         raise RuntimeError(ran.stderr.strip()[-300:])
     return ran.stdout

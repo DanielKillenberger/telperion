@@ -67,7 +67,9 @@ session, row table and library validation as the page's own controls.
   stands, the nearest of them drawn at both ends. A parameter that should act and changes nothing is answered as a
   `defect`. One proposed parameter is one issue; another tree with the gap is
   a comment on it. The issue is public: the tool returns its text first and
-  files it when called again with the code that came with the text. In a clone of the repository
+  files it when called again with the code that came with the text. A new issue asks for the label
+  `cannot be grown yet`, as people's own reports have it; GitHub leaves it off where the
+  credential may not set labels. `docs/reports.md` says what happens to it. In a clone of the repository
   `scripts/tree-check/gap.py` writes a spec instead.
 
 - A camera is a shot (`frame`, `front`, `side`, `back`, `top`,

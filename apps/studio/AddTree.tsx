@@ -37,8 +37,8 @@ function usePicture(params: GrowerParams) {
   return { url, ready };
 }
 
-function Field({ label, at, hint, trouble, children }: {
-  label: string; at: Place; hint?: ReactNode; trouble: Trouble | null; children(aria: object): ReactNode;
+export function Field({ label, at, hint, trouble, children }: {
+  label: string; at: string; hint?: ReactNode; trouble: { at: string; say: string } | null; children(aria: object): ReactNode;
 }) {
   const wrong = trouble?.at === at ? trouble.say : "";
   const said = wrong ? `add-${at}-wrong` : hint ? `add-${at}-hint` : undefined;
