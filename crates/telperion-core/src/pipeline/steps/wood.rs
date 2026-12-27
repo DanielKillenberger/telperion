@@ -3,7 +3,7 @@
 //! the longest stays where it is and takes the width of all of them, so a
 //! bare crown keeps its haze of twigs.
 use super::{
-    boxes::{boxes, deep},
+    boxes::{boxes, deep, extent},
     cover::Cover,
     StepWood,
 };
@@ -11,7 +11,10 @@ use crate::{
     math::{Transcendental, Vec3},
     surface::{BarkAges, Curve, CurvePoint},
 };
-use std::f64::consts::{FRAC_PI_2, PI, TAU};
+use std::{
+    f64::consts::{FRAC_PI_2, PI, TAU},
+    ops::Range,
+};
 
 /// Fewer twigs than this are drawn round, since so few flat ones do not look
 /// the same from every side. The leader always is: nothing hides it.
@@ -204,7 +207,9 @@ fn strokes(points: &[CurvePoint], least: f64, cover: &mut Cover) {
 }
 
 /// The sticks for one box: one, or where that would be thicker than wood this
-/// step draws as it is, those of the smaller boxes in it.
+/// step draws as it is, those of the smaller boxes in it. Twigs that lie in
+/// one place, as the feet of two opposite shoots do, no box can part: each is
+/// its own stick.
 fn gathered(
     all: &[Stretch],
     group: &[u32],
@@ -213,26 +218,26 @@ fn gathered(
     thin: f64,
     out: &mut Vec<Stick>,
 ) {
-    let size = gather.size;
-    let wide = deep(group.iter().map(|&i| all[i as usize].sky));
-    let one = stick(all, group, top, size * wide, gather);
-    if !gather.parted || one.half <= thin * wide || group.len() == 1 {
-        return out.push(one);
-    }
-    let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
-    let middles: Vec<Vec3> = group.iter().map(middle).collect();
-    let (order, parts) = boxes(
-        &middles,
-        |i| all[group[i as usize] as usize].sky,
-        size / 2.0,
-    );
-    for part in parts {
-        let part: Vec<u32> = order[part].iter().map(|&i| group[i as usize]).collect();
-        let gather = Gather {
-            size: size / 2.0,
-            ..gather
-        };
-        gathered(all, &part, top, gather, thin, out);
+    let mut left = vec![(group.to_vec(), gather.size)];
+    while let Some((group, size)) = left.pop() {
+        let wide = deep(group.iter().map(|&i| all[i as usize].sky));
+        let one = |group: &[u32]| stick(all, group, top, size * wide, gather);
+        let whole = one(&group);
+        if !gather.parted || whole.half <= thin * wide || group.len() == 1 {
+            out.push(whole);
+            continue;
+        }
+        let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
+        let middles: Vec<Vec3> = group.iter().map(middle).collect();
+        let (low, high) = extent(middles.iter().copied());
+        if low.distance(high) > 0.0 {
+            let sky = |i: u32| all[group[i as usize] as usize].sky;
+            let (order, parts) = boxes(&middles, sky, size / 2.0);
+            let part = |at: Range<usize>| order[at].iter().map(|&i| group[i as usize]).collect();
+            left.extend(parts.into_iter().rev().map(|at| (part(at), size / 2.0)));
+        } else {
+            out.extend(group.iter().map(|&i| one(&[i])));
+        }
     }
 }
 
