@@ -40,14 +40,14 @@ fn abi_version_presets_and_463_float_blend_roundtrip() {
         );
         assert_ne!(oak, blended);
 
-        // Exact f32 endpoint rounding regression: 0.8_f64 as f32 widens to 0.800000011920929_f64
-        // (a top angle at its bound) and must round-trip cleanly, while a value past it is refused.
-        let clear_idx = telperion_core::catalogue::entries()
-            .position(|e| e.path().ends_with("/crownClearFrac"))
-            .expect("crownClearFrac catalogue entry");
+        // Exact f32 endpoint rounding regression: 0.05_f64 as f32 widens to 0.05000000074505806_f64
+        // (the bark's grain at its bound) and must round-trip cleanly, while a value past it is refused.
+        let grain_idx = telperion_core::catalogue::entries()
+            .position(|e| e.path().ends_with("/barkGrainScale"))
+            .expect("barkGrainScale catalogue entry");
         {
             let mut at_bound = oak.clone();
-            at_bound[clear_idx] = 0.8f32;
+            at_bound[grain_idx] = 0.05f32;
             let mut s_bound: *mut TelperionSession = ptr::null_mut();
             assert_eq!(
                 telperion_session_create(at_bound.as_ptr(), n, 7, 10, &mut s_bound),
@@ -56,7 +56,7 @@ fn abi_version_presets_and_463_float_blend_roundtrip() {
             telperion_session_free(s_bound);
 
             let mut over_bound = oak.clone();
-            over_bound[clear_idx] = 0.81f32;
+            over_bound[grain_idx] = 0.051f32;
             let mut s_over: *mut TelperionSession = ptr::null_mut();
             assert_eq!(
                 telperion_session_create(over_bound.as_ptr(), n, 7, 10, &mut s_over),

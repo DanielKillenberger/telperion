@@ -16,14 +16,14 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 - **R4:** The parameter's wood never darkens the drawn tree: it says how the tree grew, not where it stands.
 - **R5:** A tree saved with the old pair opens, its pair turned into the nearest closeness. The largest and the median change of bare trunk over the library are recorded here, with pictures of the three worst.
 - **R6:** Studio has one slider where the clear trunk was, "Grown among neighbours", from "in the open" to "in a dense wood". An untouched species keeps its own value.
-- **R7:** A tree in a wood is not shorter than in the open by more than the measured remainder recorded here, by a cause and not by a height entered per species. *(Rule before the host.)*
+- **R7:** A tree in a wood keeps its height by two causes and not by a height entered per species: the leader answers side light it lost, and the wind reaches a sheltered crown less (Decision Context, "Height"). The remainder against the open is recorded here.
 - **R8:** The owner sees all twelve species before any merge: today, new and in the open, two seeds each, same age and camera, one large picture at a time, with height, crown radius, trunk thickness and bare share, and a plain word where the new tree is worse.
 
 ## Boundaries
 
 - The spruce's wall and the crown ceiling stay (owner).
 - Limb posture is another piece of work.
-- **Known gap:** a broad crown on a high bare trunk, as an old pine in a park has it. Its cause is a youth in a wood and an old age in the open, which needs a second value. Not built.
+- **Known gap:** a broad crown on a high bare trunk, as an old pine in a park has it. Its cause is a youth in a wood and an old age in the open, which needs a second value. Not built. Should several species stay visibly narrower than their photographs, that one value is measured on pine, oak and cherry in throwaway code and shown before the owner's page (host).
 
 ## Decision Context
 
@@ -53,6 +53,29 @@ The cherry's .58 against .68 is enough (host): no special case.
 
 **How shade reached a tree before.** Landscape grows each tree every year under last year's crowns of up to eight nearest trees within 25 m. Alone it has an open sky, at an edge shade from one side, in the middle shade all round; the height rule acted on top in all three. Three.js models grow alone. In Unreal a tree grows alone unless the game passes boxes with `SetGrowthObstacles`.
 
-## Open Questions
+**Height.** A tree with less side light grew thinner and shorter; real ones in a wood put the leader first. Two answers were measured apart and together, 20 seeds paired at 80 years, both by the share of side light the wood takes at the stem and by no strength of their own:
 
-- **Does the leader answer the lost side light, and does the forking height term go?** *(owner: host)* Measured and asked on 27 Dec 2026.
+- *The leader answers the shade.* `apicalControl` rises toward its upper bound by that share. The open tree keeps its own value.
+- *The crown stands sheltered.* The wind's drag on it falls by that share.
+
+| Both against the leader alone, gap 0.15 / 0.25 / 0.35 | Height, m | Crown radius, m |
+|---|---|---|
+| European beech | +0.72 / +0.30 / +0.18 | +0.18 / +0.10 / +0.08 |
+| Scots pine | +0.60 / +0.41 / +0.24 | +0.19 / +0.18 / +0.13 |
+| Yoshino cherry | +0.07 / +0.06 / +0.04 | −0.03 / 0 / +0.03, within the error |
+
+Both are built. The spruce's wall starts above an `apicalControl` of 0.55, so it reads the species' own value and never the raised one; otherwise a wood would switch it on in other species. A taller target (`heightScale` +20 %) hardly moved the height and was dropped.
+
+**Where bare trunk and crown pull against each other**, medians of 20 seeds at 80 years under the final rule:
+
+| Gap | Pine: height, bare share, crown radius, trunk | Cherry | Beech |
+|---|---|---|---|
+| open | 12.1 m, .18, 5.1 m, .62 m | 8.1, .30, 4.9, .74 | 14.8, .11, 3.9, .57 |
+| 0.5 | 12.8, .32, 4.9, .53 | 8.6, .38, 4.2, .64 | 14.8, .12, 3.8, .48 |
+| 0.35 | 12.2, .40, 4.2, .45 | 8.5, .44, 3.7, .55 | 14.2, .15, 3.4, .42 |
+| 0.25 | 12.6, .45, 3.6, .37 | 8.7, .52, 3.2, .46 | 13.9, .24, 3.0, .34 |
+| 0.15 | 13.2, .53, 3.1, .29 | 8.9, .58, 2.9, .39 | 13.6, .32, 2.7, .26 |
+
+So a species' closeness is not set to repeat its old bare trunk. It is set where the whole figure, bare trunk, crown and trunk thickness, comes nearest to its reference photographs (host). Saved trees follow the fitted curve instead.
+
+**Forks.** The old rule also raised the height at which an axis may fork. That term went with it. Over 20 seeds the cherry forks in 17 instead of 16, at 3.0 m instead of 4.5 m in the median, which is right for a planted one; the beech in 9 instead of 14; willow, oak and the ordinary tree hardly change; pine and birch do not fork.

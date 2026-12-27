@@ -125,7 +125,7 @@ crate::catalogue::rows! {
         },
         /// How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
         pub neighbour_closeness: f64 = "neighbourCloseness" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 466, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
+            wire: 467, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
