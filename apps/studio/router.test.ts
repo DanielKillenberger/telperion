@@ -481,8 +481,8 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     };
     expect(stretch("&/material/exfoliation=0.5")).toBe(6);
     expect(stretch("")).toBe(presetById("scots-pine").material.plateStretch);
-    const { warning } = decodeRoute("/tree/scots-pine", "?/material/plateElongation=17");
-    expect(warning).not.toBeNull();
+    for (const rows of ["=17", "=2&/material/plateStretch=2"])
+      expect(decodeRoute("/tree/scots-pine", "?/material/plateElongation" + rows).warning).not.toBeNull();
   });
 
   it("opens a Saved Look from before the plates' row had its new name", () => {
@@ -490,6 +490,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(look("&/material/plateElongation=6&/material/exfoliation=0.5")).toBe(6);
     expect(look("&/material/plateElongation=6")).toBe(presetById("scots-pine").material.plateStretch);
     for (const wrong of ["17", "long", ""]) expect(() => look("&/material/plateElongation=" + wrong)).toThrow("Invalid value");
+    expect(() => look("&/material/plateElongation=17&/material/plateStretch=2")).toThrow("is now /material/plateStretch");
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

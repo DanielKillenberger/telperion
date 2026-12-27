@@ -67,7 +67,7 @@ export function provenance(input: unknown) {
   for (const url of sources) if (!URL.canParse(url) || !/^https?:\/\//i.test(url)) throw new Refusal("Invalid reference URL");
   const citations = Object.entries(record(p.citations, "citations"));
   for (const [path, citation] of citations) {
-    if (!rows.has(path)) throw new Refusal("Unknown citation row " + path);
+    if (!rows.has(path)) throw new Refusal(retiredRow(path) ?? "Unknown citation row " + path);
     text(citation, "citation", 512, true);
   }
   return { sources, notes: text(p.notes, "notes", 4096), citations: Object.fromEntries(citations) as Record<string, string> };

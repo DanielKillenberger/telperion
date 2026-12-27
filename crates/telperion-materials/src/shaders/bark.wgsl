@@ -99,6 +99,15 @@ fn bark_broad(uv: vec2f, x: vec2f, y: vec2f, layer: i32, tile: vec2f) -> vec2f {
     return (textureSampleLevel(bark_atlas_a, bark_repeat, uv, layer, lod).xy - 128.0 / 255.0) * (255.0 / 127.0);
 }
 
+// How steep the furrows of `skin` stand before they have relief. Wood thinner
+// than one ridge has not split yet: only its skin shows, and the furrows open
+// by degree over the thickness that opens their relief. Both are held to the
+// species' own ridge, never to one shrunk on young wood.
+fn bark_shallow(radius: f32, ridge: f32, skin: f32) -> f32 {
+    let split = mix(0.15, 1.0, smoothstep(1.0, 2.5, radius / max(ridge, 0.0001)));
+    return skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
+}
+
 fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: vec3f,
     ridge: f32, strength: f32, layer: i32, grain: vec2f, world: vec3f, papery: f32,
     furrowed: f32, metres: f32, whole_ridge: f32) -> BarkSample {
@@ -149,7 +158,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     // Only the macro profile drives parallax and horizon shadow.
     let mature = wood_maturity(radius);
     let skin = mix(0.45 * kept * (1.0-blur), 1.0, mature);
-    let relief = kept * mature * bark_relief(radius, ridge);
+    let relief = kept * mature * bark_relief(radius, whole_ridge);
     // Linear un-squashed signed height from BarkAtlasA.z (no double compression).
     let depth = packed.z - centre;
     let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
@@ -160,11 +169,6 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let axis = cross(n, t);
     let up = axis * sign(dot(axis, along));
     let z = sqrt(max(0.02, 1.0 - dot(xy, xy)));
-    // Wood thinner than one ridge has not split yet: only its skin shows, and
-    // the furrows open by degree over the thickness that opens their relief.
-    // `ridge` is shrunk on young wood, so the species' own is what it is held to.
-    let split = mix(0.15, 1.0, smoothstep(1.0, 2.5, radius / max(whole_ridge, 0.0001)));
-    let shallow = kept * skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radius));
     let ridged = smoothstep(0.0, 0.002, ridge);
     let tile = bark_tile_size(ridge, frame.elongation);
     let view_facing = abs(dot(n, normalize(u.eye.xyz - world)));
@@ -173,7 +177,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     // ridge crest hides the narrow crevice floor and prevents back-facing bent normals.
     let grazing_n = mix(0.18, 1.0, smoothstep(0.10, 0.58, view_facing));
     let grazing_h = mix(0.32, 1.0, smoothstep(0.10, 0.54, view_facing));
-    let slope = max(relief, shallow) * mix(0.32, strength, ridged);
+    let slope = max(relief, kept * bark_shallow(radius, whole_ridge, skin)) * mix(0.32, strength, ridged);
     var lean = xy * (slope * grazing_n);
     if (furrowed > 0.0) {
         // Furrows a mesh can carry stand at their true slope in the light;

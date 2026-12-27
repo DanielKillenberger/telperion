@@ -417,3 +417,33 @@ fn patches(stretch: f32, id: u32) -> vec3f {{
         assert!(rows.is_empty() || varied, "the probe read no patches");
     }
 }
+
+/// Furrows stand no steeper on thinner wood, from a shoot to a limb, whatever
+/// the ridge: the slope `bark_surface` gives them before the light's own terms.
+#[test]
+fn furrows_open_as_the_wood_thickens() {
+    for ridge in [0.004, 0.02, 0.04, 0.06] {
+        let probe = format!(
+            r#"
+@group(0) @binding(0) var<storage, read_write> result: array<vec4<f32>>;
+@group(0) @binding(1) var<uniform> settings: vec4<f32>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3<u32>) {{
+    let radius = 0.002 + settings.x + f32(id.x) * 0.000004;
+    let mature = wood_maturity(radius);
+    let relief = mature * bark_relief(radius, {ridge:?});
+    let shallow = bark_shallow(radius, {ridge:?}, mix(0.45, 1.0, mature));
+    result[id.x] = vec4f(max(relief, shallow), radius, relief, shallow);
+}}
+"#
+        );
+        let rows = measure(&probe, true, 0.0);
+        for pair in rows.windows(2) {
+            assert!(
+                pair[1][0] >= pair[0][0] - 1e-6,
+                "ridge {ridge}: steeper at {} m than at {} m",
+                pair[0][1],
+                pair[1][1]
+            );
+        }
+    }
+}

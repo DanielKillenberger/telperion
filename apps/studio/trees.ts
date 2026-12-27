@@ -5,6 +5,7 @@ import { difference } from "@telperion/render/look";
 import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { admit, readRow, writeRow } from "@telperion/render/rows";
 import { loadModule, openTree } from "@telperion/render/module";
+import { retiredRow } from "../../library/schema";
 
 // Ordinary is no listed species, but a tree opened from an older link that names it still keeps its name.
 const bases = [...PRESETS, presetById("ordinary")].map(tree => ({ tree, family: presetToParams(tree).preset }));
@@ -35,9 +36,11 @@ export function recipe(params: GrowerParams, fallback?: string): string {
 
 /** A link's or a Saved Look's rows under today's names. `plateElongation` shaped
  * only bark that peels, so any other tree goes without it, as `params/saved.rs`
- * opens one. A value it never took goes on to the new row, which refuses it. */
+ * opens one. A value it never took goes on to the new row, which refuses it. Both
+ * names at once are refused, there as here. */
 export function currentNames({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
   if (old === undefined) return stated;
+  if ("/material/plateStretch" in stated) throw Error(retiredRow("/material/plateElongation"));
   const peels = Number(stated["/material/exfoliation"] ?? readRow(family, "/material/exfoliation")) > 0;
   const taken = old.trim() !== "" && Number(old) >= 0 && Number(old) <= 16;
   return taken && !peels ? stated : { "/material/plateStretch": old, ...stated };
