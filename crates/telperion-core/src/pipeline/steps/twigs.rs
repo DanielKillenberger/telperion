@@ -222,6 +222,8 @@ mod tests {
                 aerial: false,
                 root: false,
                 cut: false,
+                dead: false,
+                fibre: false,
                 parent: 0,
                 section: None,
                 largest_radius: radius,

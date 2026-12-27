@@ -129,6 +129,8 @@ fn a_chain_is_as_thick_as_its_thickest_piece() {
         trunk: parent == u32::MAX,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         root: false,
         parent,
         section: None,

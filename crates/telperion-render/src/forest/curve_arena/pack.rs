@@ -34,8 +34,13 @@ const FLAG_FINE_TWIG: u32 = 4;
 pub(super) const FLAG_SURFACE_ROOT: u32 = 8;
 const FLAG_AERIAL: u32 = 128;
 pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
+const FLAG_DEAD: u32 = 0x4000_0000;
 const FLAG_RELIEF_RUN: u32 = 0x8000_0000;
-const MAX_LOCAL_LIMB: u32 = 0x00FF_FFFF;
+const FLAG_FIBRE: u32 = 0x2000_0000;
+/// The bits between a segment's limb and its flags, which no packer sets.
+pub(in crate::forest) const FLAGS_UNUSED: u32 = 0x1F00_0000;
+/// The largest limb below the flags; the shader reads its low 16 bits.
+const MAX_LOCAL_LIMB: u32 = 0x001F_FFFF;
 
 /// Location of one tree's curve segments inside a `ForestCurveArena` page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -333,8 +338,7 @@ pub(crate) fn pack_tree_curve(
     let keep_first = curve.runs.first().is_some_and(kept);
     let collar_rise = pack_collars(curve, &mut points, keep_first);
     for (run_idx, run) in kept_runs {
-        let start = run.first as usize;
-        let end = start.saturating_add(run.count as usize);
+        let (start, end) = drawn(run);
         let Some(slice) = curve.points.get(start..end) else {
             continue;
         };
@@ -377,6 +381,7 @@ pub(crate) fn pack_tree_curve(
                 flags |= FLAG_AERIAL;
             }
         }
+        flags |= tissue(run);
         if curve.carries_relief(run) {
             flags |= FLAG_RELIEF_RUN;
         }
@@ -399,6 +404,20 @@ pub(crate) fn pack_detail_tree_curve(
     run_to_limb: &[u32],
 ) -> (Vec<CurvePointGpu>, Vec<CurveSegmentGpu>) {
     pack_full_curve(curve, run_to_limb, &curve.shoot_links())
+}
+
+/// The flags of a run that is no living wood.
+fn tissue(run: &CurveRun) -> u32 {
+    let dead = if run.dead { FLAG_DEAD } else { 0 };
+    dead | if run.fibre { FLAG_FIBRE } else { 0 }
+}
+
+/// The points of `run` the forest draws. A strand of fibre lies on its bark:
+/// the span from its bearer's middle to there never shows.
+fn drawn(run: &CurveRun) -> (usize, usize) {
+    let first = run.first as usize;
+    let end = first.saturating_add(run.count as usize);
+    (first + usize::from(run.fibre && run.count > 2), end)
 }
 
 fn pack_full_curve(
@@ -430,8 +449,7 @@ fn pack_full_curve(
         if run.count < 2 {
             continue;
         }
-        let start = run.first as usize;
-        let end = start.saturating_add(run.count as usize);
+        let (start, end) = drawn(run);
         let Some(slice) = curve.points.get(start..end) else {
             continue;
         };
@@ -462,6 +480,7 @@ fn pack_full_curve(
         let shoot = !links.is_empty()
             && !run.root
             && run.section.is_none()
+            && !run.dead
             && (run.trunk || run.parent != u32::MAX || run.independent_stem());
         let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
         if !pins[run_idx].is_empty() {
@@ -506,6 +525,7 @@ fn pack_full_curve(
         if is_fine {
             flags |= FLAG_FINE_TWIG;
         }
+        flags |= tissue(run);
         if curve.carries_relief(run) {
             flags |= FLAG_RELIEF_RUN;
         }

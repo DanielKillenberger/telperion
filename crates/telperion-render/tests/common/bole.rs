@@ -31,6 +31,8 @@ pub fn vertical_trunk(radius: f64) -> TreeMesh {
         trunk: true,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         root: false,
         parent: u32::MAX,
         section: None,

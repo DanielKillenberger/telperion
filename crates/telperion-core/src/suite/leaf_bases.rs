@@ -344,7 +344,7 @@ fn a_stored_trees_bases_get_their_outlines_back() {
         let (f, tree) = boots(width, 77., 0.1);
         let mut stored = tree.clone();
         stored.sections.clear();
-        branching::clothe(&mut stored, &f.canopy, 1.).unwrap();
+        branching::clothe(&mut stored, &f.canopy, 1., &|_| 1.).unwrap();
         assert_eq!(stored.nodes.len(), tree.nodes.len(), "at width {width}");
         assert_eq!(stored.sections, tree.sections, "at width {width}");
     }

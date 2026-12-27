@@ -1,5 +1,6 @@
 //! Live skeleton parameters (seed, supernatural writhe bias, leaf-station twig
 //! anatomy) and stem leaf-base clothing.
+mod fibre;
 mod lattice;
 mod leaf_bases;
 

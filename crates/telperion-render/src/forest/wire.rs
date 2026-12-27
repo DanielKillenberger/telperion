@@ -492,7 +492,9 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
         w.u8(u8::from(run.trunk)
             | (u8::from(run.root) << 1)
             | (u8::from(run.aerial) << 2)
-            | (u8::from(run.cut) << 3));
+            | (u8::from(run.cut) << 3)
+            | (u8::from(run.dead) << 4)
+            | (u8::from(run.fibre) << 5));
         w.u32(run.parent);
         w.u32(run.section.unwrap_or(u32::MAX));
         w.f64(run.largest_radius);
@@ -666,6 +668,8 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
             root,
             aerial: root && run_flags & 4 != 0,
             cut: run_flags & 8 != 0,
+            dead: run_flags & 16 != 0,
+            fibre: run_flags & 32 != 0,
             parent,
             section: (sec != u32::MAX).then_some(sec),
             largest_radius,

@@ -22,7 +22,7 @@ use crate::{
         },
         curve_arena::{
             twigs::{self, TwigSpan},
-            CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS,
+            CurvePointGpu, CurveSegmentGpu, FLAGS_UNUSED, FLAG_TRUNK_COLLARS,
         },
         tree::{PackedBlossom, PackedTree, Part, MOST_BLOSSOMS},
     },
@@ -437,7 +437,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         || !blossoms.iter().all(|b| owned(&b.foliage))
         || segments
             .iter()
-            .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & 0x7f00_0000) != 0)
+            .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & FLAGS_UNUSED) != 0)
         || twigs.limbs(&points).any(|limb| limb as usize >= count)
         || wood_vertices
             .iter()
@@ -692,6 +692,28 @@ mod tests {
             // The same tree encodes to the same bytes, whoever packs it.
             let again = encode_packed_tree(&wire.tree, &element).expect("encode");
             assert_eq!(again, bytes);
+        }
+    }
+
+    /// A palm's old leaf bases are dead, and with fibre on its trunk some
+    /// runs are strands: the page takes both as they were packed.
+    #[test]
+    fn packed_dead_wood_and_fibre_round_trip() {
+        let mut f = telperion_core::presets::Preset::DatePalm.parameters();
+        // Dead wood is marked where the bark colours young shoots.
+        f.material.shoot_radius = 0.03;
+        for fibre in [0., 1.] {
+            f.canopy.stem_fibre = fibre;
+            f.canopy.stem_fibre_length = 0.2;
+            let built = mesh::drawn(&f).unwrap();
+            assert!(built.curve.runs.iter().any(|r| r.dead));
+            assert_eq!(built.curve.runs.iter().any(|r| r.fibre), fibre > 0.);
+            for full in [false, true] {
+                let blade = anatomy(&built.foliage.element).unwrap();
+                let tree = PackedTree::of(&built, blade, full).unwrap();
+                let bytes = encode_packed_tree(&tree, &built.foliage.element).unwrap();
+                assert_eq!(decode_packed_tree(&bytes).unwrap().tree, tree);
+            }
         }
     }
 

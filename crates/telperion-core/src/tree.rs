@@ -146,6 +146,15 @@ pub struct Tree {
     /// always were.
     #[cfg_attr(feature = "json", serde(skip))]
     pub sections: Vec<Section>,
+    /// The nodes of wood that is no living shoot however thin it is, a dead
+    /// frond's stalk or a loose root: ranges in node order. Its bark never
+    /// shows a young shoot's colour. Never stored, as `sections`.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub dead: Vec<std::ops::Range<u32>>,
+    /// The nodes of loose fibre, among the dead ones: strands no eye asks to
+    /// be round. Never stored, as `sections`.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub fibre: std::ops::Range<u32>,
     /// Each node's wood's frame as the engine laid it, its heading and the
     /// side its first bud faces (y up), where the engine grew the tree:
     /// what a run seeds its frame from at its socket (fn-212, host
@@ -566,6 +575,11 @@ impl Tree {
             return Err(Error::InvalidInput("root runs"));
         }
         Ok(())
+    }
+    /// Whether `node` is of dead wood (`dead`).
+    pub fn is_dead(&self, node: usize) -> bool {
+        let at = self.dead.partition_point(|r| r.end as usize <= node);
+        self.dead.get(at).is_some_and(|r| r.start as usize <= node)
     }
     /// The section the run ending at `node` is drawn as, if it is shaped.
     pub fn section(&self, node: usize) -> Option<&Section> {

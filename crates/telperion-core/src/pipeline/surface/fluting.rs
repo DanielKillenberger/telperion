@@ -55,6 +55,9 @@ pub(crate) struct SurfaceExtra {
     /// mature_radius, mature_span, upper_bark_height, upper_bark_span, ridge_scale]`,
     /// all zero for smooth or papery bark and where there is no wood.
     pub(crate) bark_relief: [f32; 7],
+    /// The radius below which this bark shows a young shoot's colour, none at
+    /// zero: only such a bark asks which wood is dead.
+    pub(crate) shoot_radius: f64,
     /// Seed metadata included in the bit identity of dormant meshes.
     pub(crate) seed: u32,
     /// Minimum CPU ring side floor (`GROWN_MIN_SIDES` for grown pipelines, `0` for direct `build`).

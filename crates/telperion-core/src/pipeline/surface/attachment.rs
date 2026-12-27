@@ -149,7 +149,10 @@ impl AttachmentSurface<'static> {
                 seed(tree, &paths, path),
                 straight,
             );
-            let sides = sides(rings::widest(&samples), segments);
+            let sides = {
+                let strand = tree.fibre.contains(&(paths.nodes[path.end - 1] as u32));
+                sides(rings::widest(&samples), strand, segments)
+            };
             let angular = rounds.of(sides);
             let base = rings.len() / 3;
             let shape = section::of(tree, &paths, path);

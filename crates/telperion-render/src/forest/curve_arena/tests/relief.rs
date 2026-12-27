@@ -152,6 +152,8 @@ fn forest_filleted_exit_accepts_parent_normal_at_weld() {
         section: None,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         root: false,
     };
     let mut pts = vec![
@@ -408,6 +410,8 @@ fn shoot_links_match_the_bearer_normal_and_end_in_a_closed_bud_on_device() {
         root: false,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         section: None,
     };
     let branch = CurveRun {

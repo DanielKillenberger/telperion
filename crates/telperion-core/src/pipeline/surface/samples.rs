@@ -66,7 +66,7 @@ impl<'a> Standing<'a> {
     pub(super) fn flare(self) -> impl Fn(f64) -> f64 {
         let radius = super::buttress::valley_flare_radius(self.tree, self.params);
         let falloff = self.params.flare_falloff * self.height;
-        move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
+        move |y: f64| super::buttress::flared(radius, falloff, y)
     }
 
     /// Samples `run`, whose first node is drawn `shift` from where it grew.

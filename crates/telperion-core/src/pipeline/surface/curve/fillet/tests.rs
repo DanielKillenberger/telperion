@@ -18,6 +18,8 @@ pub(super) fn fork(r: f64, degrees: f64) -> Curve {
         section: None,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         root: false,
     };
     let (sin, cos) = degrees.to_radians().sin_cos();

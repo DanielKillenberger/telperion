@@ -181,7 +181,12 @@ impl<'a> Wood<'a> {
                 let p = &points[k];
                 let sky = f64::from(p.sky_visibility);
                 ring(&mut out, p.centre, [p.normal, p.binormal], p.radius, sides);
-                shade(&mut out, ages.codes(p.radius, p.centre.y), sky, sides);
+                shade(
+                    &mut out,
+                    ages.codes(p.radius, p.centre.y, r.dead),
+                    sky,
+                    sides,
+                );
             }
             strip(&mut out, first, sides);
         }
@@ -390,7 +395,7 @@ fn ribbon(
             super::push(&mut out.positions, end + edge * half + face * out_by);
             super::push_normal(&mut out.normals, face, 1.0);
         }
-        shade(out, ages.codes(stick.radius, end.y), stick.sky, 2);
+        shade(out, ages.codes(stick.radius, end.y, false), stick.sky, 2);
     }
     let corners = [0, 2, 1, 1, 2, 3].map(|corner| (first + corner) as u32);
     out.indices.extend(corners);

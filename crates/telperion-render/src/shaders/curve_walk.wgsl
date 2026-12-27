@@ -18,6 +18,7 @@ struct Cluster {
     grounded: bool,
     relief: bool,
     cut: bool,
+    dead: bool,
     run_first: u32,
     run_count: u32,
     flags: u32,
@@ -74,7 +75,8 @@ fn cluster(i: u32) -> Cluster {
     let b = i * CLUSTER_WORDS;
     var c: Cluster;
     c.first = clusters[b];
-    c.count = clusters[b + 1u] & 0x1fffffffu;
+    c.count = clusters[b + 1u] & 0x0fffffffu;
+    c.dead = (clusters[b + 1u] & 0x10000000u) != 0u;
     c.cut = (clusters[b + 1u] & 0x20000000u) != 0u;
     c.relief = (clusters[b + 1u] & 0x40000000u) != 0u;
     c.grounded = (clusters[b + 1u] & 0x80000000u) != 0u;
@@ -407,6 +409,7 @@ const TRUNK: u32 = 64u;
 const ROOT: u32 = 128u;
 const GROUNDED: u32 = 512u;
 const RELIEF_ELIGIBLE: u32 = 1024u;
+const DEAD: u32 = 2048u;
 
 fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
     let p = ring.p;
@@ -556,7 +559,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.aerial = w.root && (c.flags & 64u) != 0u;
     w.run_flags = select(0u, TRUNK, w.trunk) | select(0u, ROOT, w.root)
                 | select(0u, 256u, w.aerial) | select(0u, GROUNDED, c.grounded)
-                | select(0u, RELIEF_ELIGIBLE, c.relief);
+                | select(0u, RELIEF_ELIGIBLE, c.relief)
+                | select(0u, DEAD, c.dead);
     w.run = c.run;
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);

@@ -3,11 +3,11 @@
 //! into them, and held to its neighbours on the rank as far as
 //! `leafletJoin` says. Every blade of a leaflet has the same rows, so each
 //! coarser step names a few of the finest one's vertices.
-use super::{collapsed, gap, station};
+use super::{collapsed, divided, gap, lobed, station};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::foliage::{
-        leaflet::{laid, spaced, strength},
+        leaflet::{laid, room, spaced, strength},
         outline, CanopyParams, Element, ElementParams,
     },
 };
@@ -17,6 +17,11 @@ use std::ops::Range;
 /// far along its own length its point stands.
 const TOOTH: f64 = 0.25;
 const POINT: f64 = 0.7;
+/// What a whole third division cuts from the half width between two lobes,
+/// how much of a lobe's length its notch takes, and where its point stands.
+const LOBE: f64 = 0.8;
+const NOTCH: f64 = 0.3;
+const LOBE_POINT: f64 = 0.8;
 /// Rows nearer than this draw one: a sliver no view resolves.
 const APART: f64 = 0.015;
 /// Where a blade with a broad foot has its full width.
@@ -113,6 +118,14 @@ impl Rows {
         for k in (0..teeth.ceil() as usize).filter(|_| toothed) {
             shares.extend([k as f64, k as f64 + POINT].map(|k| k / teeth));
         }
+        // The lobes of a third division, by the law of the blades on their
+        // leaflet, but coarser: they are its last.
+        let parted = lobed(p);
+        let lobes = 1. + 2. * own.length / own.width.max(1e-9);
+        for k in (0..lobes.ceil() as usize).filter(|_| parted > 0.) {
+            let row = |u: f64| (k as f64 + u) / lobes;
+            shares.extend([0., NOTCH, LOBE_POINT].map(row));
+        }
         kept.retain(|u| *u < 1. - 0.1 * cap);
         // Below this the blade runs straight from its foot, web or none.
         let own_first = shares.iter().copied().filter(|u| *u > 0.);
@@ -147,7 +160,16 @@ impl Rows {
             } else {
                 0.
             };
-            smooth * (1. - depth * cut * (1. - held(join, u)))
+            // A lobe rises steeply from its notch, is widest at its point
+            // and falls back to the next.
+            let phase = (u * lobes).fract();
+            let notch = match phase {
+                f if f < NOTCH => 1. - f / NOTCH * 0.85,
+                f if f < LOBE_POINT => 0.15 * (LOBE_POINT - f) / (LOBE_POINT - NOTCH),
+                f => (f - LOBE_POINT) / (1. - LOBE_POINT),
+            };
+            let free = 1. - held(join, u);
+            smooth * (1. - depth * cut * free) * (1. - LOBE * parted * notch * free)
         };
         let near = |to: f64| {
             let off = |k: &usize| (kept[*k] - to).abs();
@@ -255,8 +277,13 @@ fn rank(
         let face = Vec3::X.cross(run).normalized();
         let birth = (q - j as f64).min(1.);
         let born = birth * birth * (3. - 2. * birth);
-        let grown = p.pinna_continuation * born;
-        let vigour = grown * vigour(p, t);
+        let grown = divided(p) * born;
+        let vigour = vigour(p, t);
+        // A blade that divides in its turn lays its lobes into the room beside
+        // it, however short it is: its breadth follows its place, no longer
+        // its length.
+        let parted = lobed(p);
+        let breadth = vigour * (1. - parted) + room(t, p) * parted;
         let (sin, cos) = ((60. + p.leaflet_pitch / 4.) * (1. - 0.2 * t))
             .to_radians()
             .sin_cos_fixed();
@@ -268,8 +295,8 @@ fn rank(
                 false => Vec3::ZERO,
             },
             axes: [axis, face, axis.cross(face)],
-            length: 0.62 * leaf.width * vigour,
-            width: 0.84 * rows.apart * vigour,
+            length: 0.62 * leaf.width * (grown * vigour),
+            width: 0.84 * rows.apart * (grown * breadth),
             born,
             grown,
         }
@@ -460,6 +487,6 @@ pub(super) fn draw(
         }
     }
     if weight > 0. {
-        steps.gap = 0.5 * p.pinna_continuation * clear / weight;
+        steps.gap = 0.5 * divided(p) * clear / weight;
     }
 }

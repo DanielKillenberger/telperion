@@ -55,6 +55,11 @@ pub struct CurveRun {
     pub root: bool,
     /// A cut ended it: its end is a face, and no bud.
     pub cut: bool,
+    /// Wood that is no living shoot, on a bark that colours shoots: it shows
+    /// the bark of old wood however thin it is (`Tree::dead`).
+    pub dead: bool,
+    /// A strand of loose fibre (`Tree::fibre`).
+    pub fibre: bool,
     /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
     pub parent: u32,
     /// The cell this run is drawn as, an index into `Curve::sections`.
@@ -73,7 +78,7 @@ impl CurveRun {
     /// `most`: the fewest that keep its widest ring within the drawing's
     /// finest wood of its circle (fn-362).
     pub fn sides(&self, most: usize) -> usize {
-        sides(self.largest_radius, most)
+        sides(self.largest_radius, self.fibre, most)
     }
 }
 
@@ -353,6 +358,8 @@ pub(crate) fn traced_with_extra(
             root: is_root,
             cut: path_id < paths.runs.len()
                 && tree.nodes[paths.nodes[paths.runs[path_id].end - 1]].cut,
+            dead: extra.shoot_radius > 0.0 && at.is_dead(path_id),
+            fibre: at.is_fibre(path_id),
             parent,
             section,
             largest_radius,
@@ -682,6 +689,7 @@ impl Curve {
         SurfaceExtra {
             furrow_depth: self.furrow_depth,
             bark_relief: self.bark_relief,
+            shoot_radius: 0.0,
             seed: self.flute_seed,
             min_sides: 0,
             max_sides: None,

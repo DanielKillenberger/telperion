@@ -25,7 +25,12 @@
 //! At no width that is the round peg its radius sizes; as the width rises it
 //! turns into the cell the spiral gives it, so neighbours come to meet edge to
 //! edge and the trunk reads as the diamond lattice of flat-faced boots.
-use super::lattice;
+use std::ops::Range;
+
+use super::{
+    fibre::{self, Tuft},
+    lattice,
+};
 use crate::support::{organ, organs};
 use crate::{
     math::{Transcendental, Vec3},
@@ -178,11 +183,7 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         let run = depth[depth.len() - 1];
         // The bases begin where the oldest living frond leaves the axis and
         // reach the foot of the stem, so the two sequences meet without a gap.
-        let top = if tree.nodes[rosette.apex].stem {
-            p.rosette_depth
-        } else {
-            p.rosette_depth * foliage::branch_fit(&crown, run, establishment)
-        };
+        let top = reach(tree, &rosette, p, run);
         let clothed = run - top;
         if clothed <= 0. {
             continue;
@@ -246,37 +247,63 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
     out
 }
 
-/// Hang this table's retained bases on every stem, and each frond's axis
-/// (`foliage::rachises`), as wood, appended after the radius solve so
-/// neither enters the pipe model. `blade` is the leaf element's length, which
+/// How far down a stem of length `run` the crown's oldest frond leaves it.
+pub(super) fn reach(tree: &Tree, rosette: &foliage::Rosette, p: &CanopyParams, run: f64) -> f64 {
+    if tree.nodes[rosette.apex].stem {
+        return p.rosette_depth;
+    }
+    let crown = foliage::apex(p, foliage::stem_node(tree, rosette));
+    let establishment = tree.branch_crown(rosette.apex).map_or(1., |c| c.1);
+    p.rosette_depth * foliage::branch_fit(&crown, run, establishment)
+}
+
+/// Hang this table's retained bases and loose fibre on every stem, and each
+/// frond's axis (`foliage::rachises`), as wood, appended after the radius
+/// solve so none enters the pipe model. `blade` is the leaf element's length, which
 /// a young frond's stations are measured against. A table that clothes no
 /// trunk and draws no axis leaves the tree exactly as it found it, and so
 /// does a tree that already carries these bases and axes: expansion clothes
 /// whatever it is handed, and a tree handed back keeps the one set it has.
+/// `drawn` is how many times its girth a stem is drawn at by height, which
+/// its fibre lies on.
 /// The tree records where the tail begins (`Tree::clothing`), so no leaf is
 /// borne on it.
-pub fn clothe(tree: &mut Tree, p: &CanopyParams, blade: f64) -> Result<()> {
-    if !bearing(p) && !foliage::draws_rachis(p) {
+pub fn clothe(
+    tree: &mut Tree,
+    p: &CanopyParams,
+    blade: f64,
+    drawn: &dyn Fn(f64) -> f64,
+) -> Result<()> {
+    if !bearing(p) && !fibre::bearing(p) && !foliage::draws_rachis(p) {
         return Ok(());
     }
     foliage::validate_canopy(p)?;
     tree.validate_solved()?;
     let table = leaf_bases(tree, p);
+    let tufts = fibre::tufts(tree, p, drawn);
     let axes = foliage::rachises(tree, p, blade);
-    let tail = 2 * table.len() + axes.iter().map(|a| a.points.len()).sum::<usize>();
-    if clothed(tree, (&table, &axes), p, tail) {
-        let start = tree.nodes.len() - tail;
+    let loose = 2 * table.len() + fibre::NODES * tufts.len();
+    let tail = loose + axes.iter().map(|a| a.points.len()).sum::<usize>();
+    let again = clothed(tree, (&table, &tufts, &axes), p, tail);
+    // Which of its wood is dead a tree never stores.
+    let start = tree.nodes.len() - if again { tail } else { 0 };
+    tree.dead = dead(loose, &axes, start);
+    tree.fibre = match tufts.is_empty() {
+        true => 0..0,
+        false => (start + 2 * table.len()) as u32..(start + loose) as u32,
+    };
+    if again {
         tree.clothing = Some(start);
         // A stored tree keeps its nodes and not the outlines of its bases.
-        let (_, sections) = hung((&table, &axes), p, start);
+        let (_, sections) = hung((&table, &tufts, &axes), p, start);
         if !tree.sections.ends_with(&sections) {
             tree.sections.extend(sections);
         }
         return Ok(());
     }
-    let bases = room(tree.nodes.len(), 2 * table.len(), "leaf base nodes")?;
-    let room = room(bases, tail - 2 * table.len(), "rachis nodes")?;
-    let (nodes, sections) = hung((&table, &axes), p, tree.nodes.len());
+    let bases = room(tree.nodes.len(), loose, "leaf base nodes")?;
+    let room = room(bases, tail - loose, "rachis nodes")?;
+    let (nodes, sections) = hung((&table, &tufts, &axes), p, tree.nodes.len());
     if tail > 0 {
         tree.clothing = Some(tree.nodes.len());
     }
@@ -284,6 +311,20 @@ pub fn clothe(tree: &mut Tree, p: &CanopyParams, blade: f64) -> Result<()> {
     tree.nodes.extend(nodes);
     tree.sections.extend(sections);
     tree.validate_solved()
+}
+
+/// The nodes of the dead wood that is hung from node `at`: `loose` nodes of
+/// old leaf bases and fibre, then each dead frond's axis.
+fn dead(loose: usize, axes: &[foliage::Rachis], at: usize) -> Vec<Range<u32>> {
+    let mut end = at as u32;
+    let runs = std::iter::once((loose, true));
+    let runs = runs.chain(axes.iter().map(|a| (a.points.len(), a.dead)));
+    let runs = runs.map(|(nodes, dead)| {
+        let start = end;
+        end += nodes as u32;
+        (start..end, dead && nodes > 0)
+    });
+    runs.filter(|r| r.1).map(|r| r.0).collect()
 }
 
 /// The nodes a tree of `nodes` holds once `more` are hung on it, refused by
@@ -299,7 +340,7 @@ pub(crate) fn room(nodes: usize, more: usize, rail: &'static str) -> Result<usiz
 /// `tail` nodes of them, as a tree the expansion clothed once does.
 fn clothed(
     tree: &Tree,
-    table: (&[LeafBase], &[foliage::Rachis]),
+    table: (&[LeafBase], &[Tuft], &[foliage::Rachis]),
     p: &CanopyParams,
     tail: usize,
 ) -> bool {
@@ -314,14 +355,15 @@ fn clothed(
         && (tree.sections.is_empty() || tree.sections.ends_with(&sections))
 }
 
-/// The bases' nodes, then the axes', the first standing at node `start`,
-/// and the outlines the bases are drawn as.
+/// The bases' nodes, then the fibre's, then the axes', the first standing at
+/// node `start`, and the outlines the bases are drawn as.
 fn hung(
-    (table, axes): (&[LeafBase], &[foliage::Rachis]),
+    (table, tufts, axes): (&[LeafBase], &[Tuft], &[foliage::Rachis]),
     p: &CanopyParams,
     start: usize,
 ) -> (Vec<Node>, Vec<Section>) {
     let (mut nodes, sections) = bases(table, p, start);
+    fibre::hang(tufts, start, &mut nodes);
     foliage::hang_rachises(axes, start, &mut nodes);
     (nodes, sections)
 }
@@ -476,7 +518,7 @@ pub(crate) fn polyline(tree: &Tree, apex: usize) -> (Vec<usize>, Vec<f64>) {
 /// the lattice wraps is the polyline with its turns shorter than its own
 /// width smoothed away. The mean never reaches above `top`, where the crown's
 /// own fronds leave the axis.
-fn centreline(
+pub(super) fn centreline(
     tree: &Tree,
     stem: &[usize],
     depth: &[f64],

@@ -6,6 +6,8 @@ use std::cell::OnceCell;
 /// sides of each ring collapsed to a point. Past it the collapse is a fault
 /// upstream, and the build fails naming the count.
 pub(super) const DROPPED_RINGS: usize = 2;
+/// How far, in metres, a strand of loose fibre stands off a round one.
+const RAGGED: f64 = 0.0015;
 #[derive(Clone, Copy)]
 pub(super) struct Sample {
     pub(super) p: Vec3,
@@ -27,10 +29,18 @@ pub(crate) fn segments_with_extra(params: &SurfaceParams, extra: SurfaceExtra) -
 /// ring's `radius` (fn-362, host): the fewest, three at least, that keep the
 /// polygon's flat, `radius (1 − cos(π / n))`, within `FINEST` of the circle
 /// the drawing resolves, and never more than `most`.
-pub(crate) fn sides(radius: f64, most: usize) -> usize {
+///
+/// Loose `fibre` is a ragged flat strand: within `RAGGED` of a circle is as
+/// round as it is.
+pub(crate) fn sides(radius: f64, fibre: bool, most: usize) -> usize {
+    let finest = if fibre {
+        RAGGED
+    } else {
+        crate::pipeline::FINEST
+    };
     let flat = |n: usize| radius * (1.0 - (std::f64::consts::PI / n as f64).cos_fixed());
     let mut n = 3;
-    while n < most && flat(n) > crate::pipeline::FINEST {
+    while n < most && flat(n) > finest {
         n += 1;
     }
     n
@@ -71,7 +81,7 @@ pub(crate) fn extent_with_extra(
         collars: &collars,
     };
     let ordered = rings::rank(at, &mut rings::Scratch::new(at.longest()?)?)?;
-    let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));
+    let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o)));
     Ok(Layout::new(rings, true, CHUNK_VERTICES)?.extent())
 }
 

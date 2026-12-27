@@ -35,7 +35,33 @@ The scan holds no tree fern, so the [tree fern](tree-fern-before-after.jpg) was 
 | Living fronds | 12 to 25 | 60 | 26 |
 | Trunk | an even column with old stalks | a cone | an even column with stubs |
 
-**The tree fern is not finished.** Close by, its fronds are a fern's. As a whole plant it is much nearer than round 7's date palm and still carries a hint of one: its trunk is smooth where a real one is shaggy with root fibres and loose dead stalks, and nothing in the engine makes either. The host allowed three rounds on it; they are used. It is not one of the species, and neither the website nor the film shows it until its trunk is right: `a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare` is the parked spec for that.
+**The tree fern may be shown** (host, 28 Dec 2026: beside the Lane Cove River photograph the crown reads as the same plant, and the trunk is a matted coat). The table is its first pass; "The trunk" below is how it stands now. It is too dear for a forest of them yet: `a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do`. Its spec: `a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare`.
+
+## The trunk
+
+Four new rows and one longer one, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after ([sheet](tree-fern-trunk-before-after.jpg)).
+
+- `stemFibre`, `stemFibreLength`, `stemFibreWear`: loose fibre on a stem below its crown. Lasting it is a tree fern's root mantle; worn it is a palm's leaf sheath. A strand is one straight piece that lies on the trunk as drawn, flare and all.
+- `petioleShare`: the stalk's bare foot.
+- `pinnaContinuation` past one, up to two: the small leaflets divide in their turn. They grow more numerous and fill the room beside them.
+- Old leaf bases, fibre and dead stalks take the colour of dead bark, whatever their thickness.
+- Only `tree-fern.json` has all this; the lantern, twisted and Laurelin ferns keep their smooth trunk.
+- `leafletLoss` goes on after a frond's death. Seen on two seeds each, before and after: a male fern's dead fronds have gaps, its living ones and the whole sword fern look the same. The date palm looks the same too.
+
+**The crown** is fitted to sources: fronds [up to 4 m, middle leaflets 30 to 40 cm](https://vicflora.rbg.vic.gov.au/flora/taxon/9c9ecf70-9027-490a-b26e-add18d163bf7), [arching to 3 m](https://www.rhs.org.uk/plants/5794/i-dicksonia-antarctica-i/details), a canopy [up to 6 m across](https://anbg.gov.au/gnp/interns-2003/dicksonia-antarctica.html), and in a relative, *D. fibrosa*, [49 to 62 new fronds a year](https://bts.nzpcn.org.nz/site/assets/files/22096/well_1978_40__48-49.pdf). Ours has 36 of 3.2 m. No source gives the fronds' angle; it is by eye from the Lane Cove River photograph.
+
+| One tree fern | Smooth trunk | First fibre | Now |
+|---|---|---|---|
+| Meshed wood | 153,040 triangles, 3.7 MB | 370,330, 9.0 MB | 167,638, 4.1 MB |
+| Grown and draw-ready, one thread | 7.5 ms | 9.2 ms | 9.5 ms |
+| Leaflets | 2,812 | 3,256 | 2,300 |
+| Leaf triangles, finest and next step | 4.35 and 0.75 million | not noted | 5.78 and 0.99 million |
+| 30, usual thinning, a frame | 12 to 20 ms | 21 to 25 ms | 20 to 37 ms |
+| 30, wood on the card | 135 MB | 322 MB | 127 MB |
+
+One run each, at different loads, so the frame times do not compare strictly. In one session the small leaflets that fill their room cost 20 to 37 ms where the sparser ones before them cost 16 to 29.
+
+**The windmill palm** of the library, 17 years, seeds 4, 104 and 204, with a share of 1, 0.35 m and no wear: the trunk is covered and its outline ragged. At a wear of 0.4 bare wood shows between the strands.
 
 Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
 
@@ -92,7 +118,7 @@ The table is the male fern of round 2. The ferns as they are now, at a load of a
 | Grow and draw-ready, one thread | 9.6 ms | 4.3 ms | 7.5 ms |
 | 30 of them, usual thinning, a frame | 4 ms | 12 to 15 ms | 12 to 22 ms |
 
-**The tree fern is still the heaviest:** 1,548 triangles a leaflet at the finest step. The renderer then takes 753,616 from about 8 m, 416,176 from 18 m, 67,488 from 30 m and 22,496 from 60 m, computed at half a pixel of error as above. Round 7 had 15.4 million at the finest. The sword fern's growing time is larger than round 4's 2.7 ms: it has more leaflets and the machine was busier; the shares were not taken apart.
+**The tree fern was the heaviest** (this is the smooth-trunked one; see "The trunk"): 1,548 triangles a leaflet at the finest step. The renderer then takes 753,616 from about 8 m, 416,176 from 18 m, 67,488 from 30 m and 22,496 from 60 m, computed at half a pixel of error as above. Round 7 had 15.4 million at the finest. The sword fern's growing time is larger than round 4's 2.7 ms: it has more leaflets and the machine was busier; the shares were not taken apart.
 
 The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on the same path. The difference is unexplained, most likely the machine's load.
 
@@ -120,13 +146,13 @@ Rebased onto `fcd436e76` and joined with `e2431ef2a` on 27 Dec 2026, and with `6
 | Flowers sit on the stem only, never on a frond | missing | `wood_buds.rs` |
 | Grey flecks on leaflets from about half a metre: single cells of the leaf's coarser steps show the ground through. At its finest step the blade is whole. Seen before this change too | wrong | the leaf's level steps in the renderer |
 | Lost leaflets do not reach fronds joined into one blade | missing | `leafletLoss`, `leafletJoin` |
-| A dead frond's stalk is as green as a living one's | wrong | `/material/shoot*` |
 | Brown scales on the stalk, and the wool on a tree fern's young stalks | missing | proposal in the spec |
-| A shaggy trunk: root fibres that hang and thicken it, dead stalks that stay without their leaflets | missing | `skirtFronds` keeps whole fronds, `leafBases` short stubs |
-| Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |
+| Root fibre hangs on the trunk and does not thicken it; `flareRadius` does that evenly | missing | `stemFibre` |
+| A tree fern's coarse leaf steps stray up to 33 mm, so they come in far away only | costly | its own spec, with the two rows below |
+| Small leaflets are nearly round at a leaflet's foot | wrong | `foliage/pinna/pinnule.rs` |
+| All dead fronds hang at one angle | missing | `skirtPitch` |
 | Frond number varies by one from plant to plant (12 or 13 living, 2 or 3 dead); a wider spread takes the sibling files | missing | `rosetteFronds`, `skirtFronds` |
 | The young fronds in a crown are all in different stages; ferns often send up one flush together. The crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
-| No third division | missing | `pinnaContinuation` |
 | No creeping stem | not reached | |
 | Forest view turns distant ferns into a few large leaves | wrong | `TierPolicy` prefixes |
 
