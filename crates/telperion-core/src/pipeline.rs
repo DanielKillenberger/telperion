@@ -74,6 +74,9 @@ pub struct Request {
     /// How much of the grown tree is realized past its structure; full by
     /// default, which changes nothing.
     pub detail: Detail,
+    /// Runs of a curve asked for alone whose widest ring is under this radius
+    /// in metres come without clusters, unless every run is that thin.
+    pub clustered: f64,
     /// Optional upper bound on CPU wood radial tessellation (`radial_segments`)
     /// applied after curve tracing so the scaffold and colliders stay exact.
     pub wood_radial_cap: Option<u32>,
@@ -101,6 +104,7 @@ impl Default for Request {
             season: None,
             clock,
             detail: Detail::FULL,
+            clustered: 0.0,
             wood_radial_cap: None,
             bark_ages: false,
             full_bloom_phenology: false,

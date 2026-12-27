@@ -257,6 +257,9 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             }
         }
     }
+    // Room was taken for a run at every node; a sweep holds these throughout.
+    result.nodes.shrink_to_fit();
+    result.runs.shrink_to_fit();
     Ok(result)
 }
 

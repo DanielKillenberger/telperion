@@ -148,6 +148,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/material/stalkShare", 0.0),
     // An older tree's bark carries the moss every bark was drawn with.
     ("/material/barkMoss", 0.5),
+    ("/material/barkFibre", 0.0),
     ("/material/leafFormVariation", 0.0),
     ("/material/leafChromaVariation", 0.0),
     ("/material/leafBackPubescence", 0.0),

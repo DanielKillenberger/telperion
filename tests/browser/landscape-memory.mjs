@@ -1,8 +1,10 @@
 /* Where the browser's memory goes on the landscape page once its trees stand:
  * by process, by Wasm module and in the page's own JavaScript heap. A
- * measurement, run by hand: 1,024 trees take 13 GB while they grow.
+ * measurement, run by hand: 1,024 trees take 4 GB while they grow.
  * `GROW=1` opens the page as a visitor does, growing every year, and weighs it
- * two seconds after the last tree stands. On a Mac a process weighs what
+ * two seconds after the last tree stands. `EVERY=300` weighs it that many
+ * milliseconds apart for its highest moment, and `TOUR=60` lets the tour fly
+ * on for so many seconds and reports the highest then. On a Mac a process weighs what
  * `footprint` says; its card has no memory of its own, so the graphics process
  * holds that too and is listed but left out of the total.
  * `BROWSER_URL=<npm run dev> node tests/browser/landscape-memory.mjs`. */
@@ -11,7 +13,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
 
-const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', GROW } = process.env;
+const { BROWSER_URL, OUT, DENSITY = '1024', SIZE = '1920x1080', GROW, EVERY = '1000', TOUR = '0' } = process.env;
 const mac = process.platform === 'darwin', run = promisify(execFile);
 const [width, height] = SIZE.split('x').map(Number);
 const MIB = 1024 * 1024, mib = bytes => Math.round(bytes / MIB);
@@ -71,19 +73,25 @@ try {
   const page = await browser.newPage({ viewport: { width, height } });
   page.on('pageerror', e => errors.push(`page: ${e.message}`));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 500)); });
-  let peak = { total: 0 }, watching = true;
-  const watched = (async () => {
-    while (watching) {
+  let watching = true;
+  /** The highest moment for as long as it is `going`. */
+  const highest = async going => {
+    let peak = { total: 0 };
+    while (going()) {
       const held = await processes(), total = sum(held);
       if (total > peak.total) peak = { total, ...held };
-      await new Promise(done => setTimeout(done, 1000));
+      await new Promise(done => setTimeout(done, +EVERY));
     }
-  })();
+    return peak;
+  };
+  const watched = highest(() => watching);
   await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}${GROW ? '' : '&bench=1'}`);
   if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
   await page.waitForFunction(() => document.querySelector('.ls-error-body') || window.__landscapeBench?.frames.length > 10
     || performance.getEntriesByName('valley-mature').length, null, { timeout: 600_000 });
   watching = false; // what follows is not growth
+  const landed = Date.now() + 1000 * TOUR;
+  const touring = +TOUR ? highest(() => Date.now() < landed) : undefined;
   const stopped = await page.locator('.ls-error-body').textContent({ timeout: 100 }).catch(() => null);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
   if (GROW) out.lastTreeMs = await page.evaluate(() => Math.round(performance.getEntriesByName('valley-mature')[0].startTime));
@@ -98,8 +106,8 @@ try {
     const near = page.workers().filter(worker => /landscape-worker/.test(worker.url()));
     out.nearWorkerWasm = await Promise.all(near.map(worker => worker.evaluate(`(${wasm})()`).then(({ bytes }) => mib(bytes), () => 'ended')));
   }
-  await watched;
-  out.peakWhileGrowing = peak;
+  out.peakWhileGrowing = await watched;
+  out.peakOnTour = await touring;
   await page.keyboard.press('Space'); // the tour stops
   await page.waitForTimeout(10_000);
   const cdp = await page.context().newCDPSession(page);

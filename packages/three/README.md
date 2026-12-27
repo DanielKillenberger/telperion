@@ -215,9 +215,9 @@ The steps reach far enough for a map seen whole. The coarsest is for a tree some
 
 A Japanese maple of 40 years ends at 190 triangles, a weeping willow at 260, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.51 ms; in 0.6.0 they were 8.3 million and took 3.1 ms.
 
-At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
+At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers from the side to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
-`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A lobed or toothed leaf has a `uv` for its outline. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
+`steps: { finest: 0.8 }` stops at groups of 0.8 m, for a game that never comes close; the default is 0.2 m. Every vertex has a `color`, already varied as `instanceColor` is, and the `aShade` of the table above. A crown with flowers also has `aAlong`, one number a vertex: how far along the petal it stands, 0 on leaves. A leaf whose lobes or teeth its mesh does not follow has a `uv` for its outline; a birch's, for one, is drawn whole and has none. There is no `aBark`. The fourth number of `normal`, also there as `aWithin`, is the share of the sun that comes through the group a leaf stands for; the material darkens the leaf by it as you look toward the sun. `output.steps` holds the plain arrays. `dispose()` frees them all.
 
 ### Your own snow and wind
 
@@ -262,6 +262,7 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
 - A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 40 years is just over 10 % brighter with the sun behind you, seen from 400 m. An oak of 40 years is 8 to 11 % brighter with the sun behind you from 140 to 200 m. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer.
+- Under `WebGPURenderer` on a graphics card a Japanese maple's distant steps are still too thin, though less so than in 0.6.x: its steps for 140 to 570 m cover 86 to 95 % of the tree from the side and are 11 to 29 % darker against the sun. Under WebGL they cover 97 to 99 %. An oak is the same under both.
 - The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are new in 0.6.2. A hundred triangles show one tree brighter and its neighbour darker, so each figure is the mean of up to ten trees of different seeds, over those steps from its lowest to its highest, with the single trees in brackets. All are a share of what the tree itself shows; "from the side" is the worst of eight sides:
 
   | Tree | Brightness, sun behind you | Against the sun | From above | Covers from above | From the side |
@@ -275,13 +276,12 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
   | Oak, 40 | 108 to 112 % (98 to 119) | 101 to 105 % (88 to 126) | 104 to 106 % (94 to 113) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
   | Cherry, 40 | 99 to 101 % (92 to 110) | 98 to 99 % (94 to 105) | 105 to 114 % (98 to 122) | 100 to 101 % (97 to 105) | 95 to 97 % (91 to 99) |
   | Willow, 40 | 102 to 109 % (98 to 117) | 112 to 117 % (104 to 130) | 100 to 109 % (91 to 119) | 97 to 100 % (88 to 103) | 96 to 99 % (94 to 100) |
-  | Japanese maple, 40 | 99 % (91 to 112) | 79 to 90 % (68 to 95) | 87 to 90 % (83 to 95) | 76 to 84 % (70 to 85) | 82 to 88 % (79 to 90) |
+  | Japanese maple, 40 | 93 to 94 % (84 to 102) | 86 to 96 % (79 to 103) | 90 to 93 % (85 to 96) | 94 to 98 % (89 to 100) | 94 to 96 % (92 to 98) |
   | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
   | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
 
   - **A map seen from above.** The spruce of 60 years with the preset's own seed is 17 % darker than the tree from above in its coarsest step, more than its mean.
   - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
-  - A Japanese maple's steps also cover 10 to 14 % less than the tree from the side on average. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
   - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.
   - Without leaves a birch is 19 to 34 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. A bare oak is up to 26 % brighter with the sun and 16 % darker against it. These are of one tree each.
 - As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 1 to 8 % darker with the sun behind you and 2 to 9 % brighter against it.

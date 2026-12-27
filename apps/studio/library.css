@@ -20,11 +20,22 @@
 .gd .library .field :is(input,select,textarea) { width:100%;margin:5px 0 0;font-size:16px }
 .gd .library select { background-color:#0f1a19;min-height:44px;color:inherit }
 .library :is([aria-invalid=true]) { border-color:#ffb38a }
+.gd .library .terms { margin:16px 0 0;color:#f1f7f3;font-size:16px }
+.library .terms small { color:var(--muted);font-size:14px;white-space:nowrap }
 .gd .library .hint { margin:5px 0 0;color:var(--muted);font-size:14px }
 .gd .library .trouble { margin:6px 0 0;color:#ffc9a8;font-size:15px }
 .library .trouble button,.library .plain button { display:flex;margin-top:8px;padding:0 14px }
 .phone .library .plain button { min-height:44px }
 .library .plain { margin:0 0 16px;padding:10px 14px;border-radius:12px;background:#bcf08812;border:1px solid #c2ee9744;color:#dbe6e0;font-size:15px }
+.gd .library .reasons { display:grid;gap:8px;margin:0 0 16px;padding:0;border:0 }
+.library .reasons legend { padding:0 0 6px;font-weight:550 }
+.library .reasons label { display:flex;gap:12px;align-items:center;min-height:44px;padding:9px 14px;border:var(--rim);border-radius:12px;cursor:pointer }
+.library .reasons label:has(:checked) { border-color:#c2ee9799;background:#bcf08812 }
+.gd .library .reasons input { flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent) }
+.library .reasons b { display:block;font-weight:550 }
+.library .reasons span { color:var(--muted);font-size:15px }
+.library .reasons b { color:#edf6ed;font-size:16px }
+.gd .library .hint a { color:var(--accent);text-decoration:underline }
 .library form details { margin-bottom:12px;padding:0 14px;border:var(--rim);border-radius:12px }
 .library form summary { min-height:44px;padding:10px 0;cursor:pointer }
 .library form summary :is(span,small) { color:var(--muted);font-size:14px }
@@ -83,12 +94,13 @@
 .library.wide .shelf { grid-template-columns:repeat(auto-fill,minmax(min(172px,45%),1fr));gap:12px }
 .gd .library.wide .shelf button { max-width:none }
 .gd .library.wide .shelf > button { justify-content:start }
-.phone .library .find { display:grid;grid-template:"find yours" auto "tiers count" auto / 1fr auto;gap:8px }
+.phone .library .find { display:grid;grid-template:"find yours" auto "tiers tiers" auto "count count" auto / 1fr auto;gap:8px }
 .phone .library .find input { grid-area:find }
 .phone .library .yours { grid-area:yours }
 .phone .library .tiers { grid-area:tiers;gap:6px }
+.phone .library .tiers button { flex:1 1 auto }
 .phone .library .tiers button { padding-inline:9px }
-.phone .library .count { grid-area:count;justify-self:end }
+.phone .library .count { grid-area:count;justify-self:start;padding:0;border:0;background:none }
 @media (max-height:500px) and (min-width:600px) { .phone .library .find { display:flex } }
 .gd.phone .library.wide { width:calc(100vw - 16px) }
 .gd.phone .library { max-height:calc(100dvh - 16px) }

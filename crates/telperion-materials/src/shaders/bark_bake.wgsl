@@ -87,9 +87,9 @@ fn stress_knot_warp(uv: vec2f) -> vec3f {
 }
 
 // Physical bark atlas tile dimensions (metres), matching `material_math.wgsl::bark_tile_size`.
-fn bake_tile_size(ridge: f32) -> vec2f {
+fn bake_tile_size(ridge: f32, stretch: f32) -> vec2f {
     let tile_x = clamp(ridge * 12.0, 0.36, 1.44);
-    return vec2f(tile_x, tile_x * (4.0 / 3.0));
+    return vec2f(tile_x, tile_x * (4.0 / 3.0) * stretch);
 }
 
 // 2D-periodic anisotropic Voronoi ridge-skeleton network on [0, 1)^2.
@@ -290,9 +290,7 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let long_plate = p.x.y / (0.065 + p.x.y);
     let scales = p.x.y / (0.018 + p.x.y);
     let wide = smoothstep(0.010, 0.044, p.x.x);
-    let peel_skin = smoothstep(0.0, 0.08, p.z.w);
-    let pore_skin = smoothstep(0.0, 0.35, p.x.z);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(p.z.w, p.x.z);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, p.x.x);
 
     // Multi-scale periodic domain warp: restrained macro meander + crisp angular
@@ -307,8 +305,11 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
 
     // Periodic helical tension weave + angular meso fracture jitter + branch-knot deflection.
     let helix = 0.026 * sin(TAU * uv.y + 1.15 * coarse) + 0.012 * cos(2.0 * TAU * uv.y - 0.85 * oblique);
-    let drift_x = helix * (1.0 - 0.65 * loose) + 0.022 * coarse + 0.013 * med + 0.009 * oblique
-        + knot.x * (1.0 - 0.65 * loose);
+    // A map drawn shorter on the wood leans its furrows further over, so their
+    // sway shrinks with it and they keep the slant they have at full height.
+    let sway = min(p.w.x, 1.0);
+    let drift_x = sway * (helix * (1.0 - 0.65 * loose) + 0.022 * coarse + 0.013 * med + 0.009 * oblique
+        + knot.x * (1.0 - 0.65 * loose));
     let drift_y = 0.026 * band(uv, vec2f(6.0, 4.0), pixel)
         + 0.007 * med + knot.y * (1.0 - 0.65 * loose);
     let q = uv + vec2f(drift_x, drift_y);
@@ -459,7 +460,7 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let dry = scales * ridged * (1.0 - loose);
     let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent.y - 1.40 * lent.x);
+    var total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent.y - 1.40 * lent.x);
     let micro_relief = ridged * (1.0 - loose) * (
         0.50 * bridge_zone * bridge_fine
         + 0.65 * strata_detail
@@ -469,23 +470,34 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         - 0.40 * plate_craze
         + 0.28 * (rough_cork - 0.25)
     );
-    let fibre_signal = grain + threads + fray
+    var fibre_signal = grain + threads + fray
         + loose * (0.34 * lent.y - 0.78 * lent.z + 0.24 * skin * paper_curl + 0.14 * paper_fine - 0.34 * skin * paper_tear)
         + 0.48 * micro_relief;
 
     // Zero-mean smooth per-ridge & multi-scale tonal variation (strictly continuous
     // across transverse cell boundaries so zero horizontal shingle tone bands appear).
-    let plate_tone = ridged * (1.0 - loose) * (
+    var plate_tone = ridged * (1.0 - loose) * (
         0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
         + 0.09 * band(q, vec2f(9.0, 5.0), pixel)
         + 0.06 * med
     );
 
+    let share = p.w.y * ridged * (1.0 - loose);
+    var strips = vec4f(0.0);
+    if (p.w.y > 0.0) {
+        strips = torn_strips(uv, pixel, p.w.y, p.w.x);
+        total_h = mix(total_h, strips.x, share);
+        fibre_signal = mix(fibre_signal, 0.6 * strips.y, share);
+        plate_tone = mix(plate_tone, 0.22 * strips.z, share);
+    }
+
     // Dense mm-scale cork flecking (breaks smooth CG gradients).
     let fleck_hi = band(uv, vec2f(317.0, 293.0), pixel);
     let fleck_pin = band(uv + vec2f(0.13, 0.29), vec2f(461.0, 419.0), pixel);
-    let micro_fleck = (0.34 * chips + 0.34 * grit + 0.24 * fleck_hi + 0.18 * fleck_pin + 0.22 * fibre * grain_on)
+    var micro_fleck = (0.34 * chips + 0.34 * grit + 0.24 * fleck_hi + 0.18 * fleck_pin + 0.22 * fibre * grain_on)
         * smoothstep(0.0, 0.002, p.x.x + p.y.w * p.z.x);
+
+    micro_fleck = mix(micro_fleck, strips.w, share);
 
     return vec4f(total_h, fibre_signal, plate_tone, micro_fleck);
 }
@@ -525,9 +537,7 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let center = load_wrap(height_in, p, extent);
     let h0 = center.x;
     let ridged = smoothstep(0.0, 0.02, params.x.x);
-    let peel_skin = smoothstep(0.0, 0.08, params.z.w);
-    let pore_skin = smoothstep(0.0, 0.35, params.x.z);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(params.z.w, params.x.z);
     let eff_grain = params.z.x * params.y.w / (0.001 + params.y.w);
     let oak_furrow = max(smoothstep(0.0, 0.10, eff_grain), smoothstep(0.052, 0.14, params.x.y));
     let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);
@@ -640,7 +650,7 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let fb = load_wrap(height_in, p + vec2i( 0,  1), extent).y;
     let fg = 0.070 * vec2f(fr - fl, fb - ft);
 
-    let tile = bake_tile_size(params.x.x);
+    let tile = bake_tile_size(params.x.x, params.w.x);
     let relief_depth = max(0.0066, 0.45 * params.x.x);
     let normal = normalize(vec3f(-relief_depth * (vec2f(gx, gy) + fg) / (footprint * tile), 1.0));
 

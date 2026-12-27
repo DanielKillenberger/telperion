@@ -17,19 +17,21 @@ use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
     // Exact FNV-1a digests measured at seed=7, age=15, since the trunk lost
-    // its hidden rules. The palm had none, so its own is older.
-    (Preset::Ordinary, 8_431_350_470_486_471_278),
-    (Preset::OregonWhiteOak, 2_484_958_602_626_103_806),
-    (Preset::NorwaySpruce, 8_137_104_419_675_184_244),
-    (Preset::ScotsPine, 14_581_946_970_986_517_425),
-    (Preset::JapaneseMaple, 9_781_961_988_393_132_555),
-    (Preset::EuropeanBeech, 9_087_406_751_357_168_741),
-    (Preset::SilverBirch, 11_521_891_509_942_341_082),
-    (Preset::WeepingWillow, 18_060_938_083_105_250_977),
+    // its hidden rules and shed wood leaves the list in the year it falls,
+    // which changes nothing that lives. The palm had no such rule and sheds no
+    // wood, so its own is older.
+    (Preset::Ordinary, 18_052_133_376_627_946_753),
+    (Preset::OregonWhiteOak, 12_353_496_169_202_475_522),
+    (Preset::NorwaySpruce, 6_134_293_024_148_357_720),
+    (Preset::ScotsPine, 9_768_284_840_329_708_561),
+    (Preset::JapaneseMaple, 9_321_477_110_442_109_357),
+    (Preset::EuropeanBeech, 11_194_646_919_091_106_914),
+    (Preset::SilverBirch, 6_736_339_246_159_966_273),
+    (Preset::WeepingWillow, 6_119_673_401_128_897_365),
     (Preset::DatePalm, 1_401_338_602_914_607_500),
-    (Preset::YoshinoCherry, 3_225_819_253_299_302_826),
-    (Preset::Telperion, 5_743_291_671_088_192_441),
-    (Preset::Laurelin, 4_921_041_632_796_588_973),
+    (Preset::YoshinoCherry, 7_169_977_421_437_351_120),
+    (Preset::Telperion, 2_846_982_088_587_821_154),
+    (Preset::Laurelin, 10_015_604_954_855_381_611),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {

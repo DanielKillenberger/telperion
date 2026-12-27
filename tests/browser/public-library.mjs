@@ -69,7 +69,7 @@ async function walk(kind) {
     assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
     await page.locator("aside input[type=range]").nth(1).fill("0.9");
   };
-  await page.goto(url.href);
+  await page.goto(url.href + "tree/european-beech");
   await stands(page);
 
   // A built-in tree is ours; the form says so and leads to changing it.
@@ -93,7 +93,7 @@ async function walk(kind) {
     await page.waitForTimeout(400);
     if (width === 1024) await shot("changed-1024", false);
     assert.deepEqual(await page.evaluate(() => {
-      const parts = [...document.querySelectorAll("header h1, header .summary, header > nav > *, header .credit")].filter(el => el.checkVisibility());
+      const parts = [...document.querySelectorAll("header .summary, header > nav > *, header .credit")].filter(el => el.checkVisibility());
       const boxes = parts.map(el => [el.textContent, el.getBoundingClientRect()]);
       return boxes.flatMap(([a, r], i) => [
         ...(r.right > innerWidth || r.left < 0 ? [a + " runs off"] : []),
@@ -141,7 +141,7 @@ async function walk(kind) {
     assert.equal(await field("Scientific name").inputValue(), "");
     assert.match(await field("Notes").inputValue(), /^Blended from .+100%/);
     await click("Close");
-    await page.goto(url.href);
+    await page.goto(url.href + "tree/european-beech");
     await stands(page);
     await click("Add to library");
     await reshape();
@@ -152,7 +152,8 @@ async function walk(kind) {
   // What is missing is said beside its field.
   await click("Add to library");
   await dialog.getByRole("img", { name: "Your tree" }).waitFor({ timeout: 60_000 });
-  assert.equal(await field("Licence").inputValue(), "CC BY 4.0");
+  assert.equal(await field("Licence").count(), 0);
+  await page.getByText("Anyone may use your tree for anything, without naming you.").waitFor();
   await shot("form");
   await add.click();
   await says("Give your tree a name");
@@ -185,7 +186,7 @@ async function walk(kind) {
   for (const [answer, text, picture] of [
     [{ status: 429, json: { error: "Publish limit reached" }, headers: { "Retry-After": "2040" } }, "Try again in 34 minutes", "limit"],
     [{ status: 403, json: { error: "Turnstile verification failed" } }, "The human check did not go through", "human"],
-    [{ status: 413, json: { error: "WebP exceeds 60 KiB" } }, "too detailed to store", "too-large"],
+    [{ status: 413, json: { error: "Picture exceeds 60 KiB" } }, "too detailed to store", "too-large"],
     [{ status: 503, json: { error: "Library unavailable" } }, "The library is not answering", "down"],
   ]) {
     await checked();
@@ -238,14 +239,14 @@ async function walk(kind) {
   await friend.context.close();
 
   // The next tree starts with its maker, and no name.
-  await page.goto(url.href);
+  await page.goto(url.href + "tree/european-beech");
   await stands(page);
   if (phone) await click("Menu");
   await click("Add to library");
   await reshape();
   if (phone) await click("Close Edit");
   await click("Add to library");
-  assert.deepEqual([await field("Your name").inputValue(), await field("Licence").inputValue(), await field("Name of your tree").inputValue()], ["Mira", "CC BY 4.0", ""]);
+  assert.deepEqual([await field("Your name").inputValue(), await field("Name of your tree").inputValue()], ["Mira", ""]);
   await click("Close");
 
   // The library with nothing in it, and out of reach.
@@ -274,7 +275,7 @@ async function walk(kind) {
   await dialog.locator(".shelf button").filter({ hasText: name }).click();
   await dialog.waitFor({ state: "hidden" });
   if (phone) await click("Edit");
-  await page.getByText(name + " · Mira · CC BY 4.0").click();
+  await page.getByText(name + " · Mira · CC0 1.0").click();
   await page.getByText("Started from European beech.").waitFor();
   const api = url.origin + "/api/trees/" + new URL(link).searchParams.get("tree");
   const original = await (await page.request.get(api)).json();
@@ -289,7 +290,7 @@ async function walk(kind) {
 /** The AI prepares everything; the person does the human check in the Studio. */
 async function talk() {
   const { context, page, errors, dialog, shot, click } = await open("computer");
-  await page.goto(url.href);
+  await page.goto(url.href + "tree/european-beech");
   await stands(page);
   await page.locator(".tabs").getByRole("button", { name: "AI Fit", exact: true }).click();
   await click("Start live session");

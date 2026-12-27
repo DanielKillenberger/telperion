@@ -18,15 +18,15 @@ pub const REVISION: u64 = 1;
 
 /// What brings a saved tree up to date, in order, each with the newest
 /// `schema_revision` that still needs it. A later form of the parameters adds
-/// its steps at the end.
+/// its steps, a new name before `answer_younger`, which reads the tree as
+/// parameters.
 ///
 /// A row whose meaning widens gets a new name, and its step acts where the old
 /// name stands, whatever the revision: it reads that value as it was meant then
-/// and writes the new row. So `/material/plateElongation` will carry over where
-/// the stated bark peels and become 3.44 where it does not, and a tree that
-/// states the new name is taken as written.
+/// and writes the new row. A tree that states the new name is taken as written.
 const STEPS: &[(u64, fn(&mut Value))] = &[
     (1, drop_retired),
+    (REVISION, name_plate_stretch),
     // Before the dates below: they are judged by the whole tree.
     (REVISION, stand_in_a_wood),
     (1, answer_younger),
@@ -248,6 +248,25 @@ fn stand_in_a_wood(tree: &mut Value) {
     if tree.pointer("/traits/form/neighbourCloseness").is_none() {
         let closeness = older::closeness(bare, strength);
         answer(tree, "/traits/form/neighbourCloseness", closeness);
+    }
+}
+
+/// `plateElongation` shaped only bark that peels, so there it carries over. Any
+/// other bark drew plates of one shape, whatever the row said. A value the old
+/// row never took carries over too, so the new row refuses it. A tree that
+/// states both names is refused by the old one.
+fn name_plate_stretch(tree: &mut Value) {
+    let peels = number(tree, "/material/exfoliation").is_some_and(|share| share > 0.0);
+    let Some(material) = group(tree, "/material") else {
+        return;
+    };
+    if material.contains_key("plateStretch") {
+        return;
+    }
+    if let Some(stated) = material.remove("plateElongation") {
+        let taken = stated.as_f64().is_some_and(|v| (0.0..=16.0).contains(&v));
+        let stretch = if peels || !taken { stated } else { json!(3.44) };
+        material.insert("plateStretch".into(), stretch);
     }
 }
 

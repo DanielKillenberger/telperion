@@ -25,7 +25,7 @@ fn test_gpu() -> Option<Gpu> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-struct Inputs<const N: usize = 12> {
+struct Inputs<const N: usize = 16> {
     values: [f32; N],
     // CPU identity only. Never sent to WGSL.
     geometry: u64,
@@ -37,7 +37,7 @@ struct Slot<const N: usize> {
     users: usize,
 }
 
-struct Cache<const N: usize = 12> {
+struct Cache<const N: usize = 16> {
     slots: Vec<Slot<N>>,
     /// The layers whose texels are not their inputs' yet, with those inputs.
     stale: Vec<(u32, [f32; N])>,
@@ -445,7 +445,7 @@ mod tests {
     #[test]
     fn bake_receives_only_continuous_vectors_and_two_single_slice_outputs() {
         for (source, max_globals, bytes) in [
-            (crate::shaders::bark_bake(), 8usize, 48),
+            (crate::shaders::bark_bake(), 8usize, 64),
             (crate::shaders::leaf_bake(), 3usize, 80),
         ] {
             let module = naga::front::wgsl::parse_str(&source).unwrap();

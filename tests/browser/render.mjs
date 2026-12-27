@@ -152,7 +152,7 @@ async function open(browser, width = 1280, height = 800) {
  *  to say why it never will - in the renderer's own words, which is what
  *  both the skip and the no-GPU assertion are read from. */
 async function start(page) {
-  await page.goto(url + '/');
+  await page.goto(url + '/tree/european-beech');
   const stats = page.locator('.gd-note').filter({ hasText: /foliage instances/ });
   const alert = page.getByRole('alert');
   await Promise.race([stats.waitFor(), alert.waitFor()]);

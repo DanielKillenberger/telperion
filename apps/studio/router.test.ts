@@ -22,6 +22,7 @@ import {
   diffTraitOverrides,
   documentTitleForRoute,
   encodeRoute,
+  paramsFromTreeRoute,
   routeFromStudioState,
   shortSpeciesName,
   type BlendRoute,
@@ -29,6 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
+import { fromRecipe } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -257,6 +259,41 @@ describe("Studio URL router encode/decode round-trips", () => {
   });
 });
 
+describe("The explorer's addresses", () => {
+  it("opens the sheet on the bare address, whatever a visit was tagged with, and a tree where one is asked for", () => {
+    for (const search of ["", "?utm_source=letter"])
+      expect(decodeRoute("/", search)).toMatchObject({ route: { mode: "explore", key: null }, warning: null });
+    expect(encodeRoute(decodeRoute("/", "").route)).toBe("/");
+    for (const search of ["?tree=norway-spruce", "?preset=scots-pine", "?age=40", "?seed=7", "?tab=scene"])
+      expect(decodeRoute("/", search).route.mode).toBe("tree");
+  });
+
+  it("round-trips a find, with its age and seed where they differ", () => {
+    for (const url of ["/find/o07", "/find/o24?age=30", "/find/1z141z3-ab12?seed=0&age=12"]) {
+      const found = parseEncoded(url);
+      expect(found.warning).toBeNull();
+      expect(encodeRoute(found.route)).toBe(url);
+    }
+  });
+
+  it("round-trips a mood, a walk from a tree and the sheets around it", () => {
+    for (const url of ["/?mood=umbrellas", "/find/o07~ab3d~n02t~f41c-8", "/find/o07/like", "/find/o07~ab3d~s1f/like?keep=crown,bark",
+      "/find/t_european-beech/side-by-side", "/find/r_c3BlY2llcz1i"]) {
+      const found = parseEncoded(url);
+      expect(found.warning).toBeNull();
+      expect(decodeURIComponent(encodeRoute(found.route))).toBe(url);
+    }
+  });
+
+  it("says so where no find can be meant", () => {
+    for (const url of ["/find", "/find/o99", "/find/%20", "/find/zzzzzzz-ab12", "/find/o07/more"]) {
+      const found = parseEncoded(url);
+      expect(found.route).toMatchObject({ mode: "explore", key: null });
+      expect(found.warning).toBe("There is no tree at this address");
+    }
+  });
+});
+
 describe("Backwards compatibility, community overrides, looks, and fallback handling", () => {
   it("opens older Ordinary links as the unlisted baseline tree and keeps them as they were", () => {
     expect(PRESETS.map(p => p.id)).not.toContain("ordinary");
@@ -285,16 +322,7 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(decodeRoute("/blend", "?a=ordinary").warning).toBe("Unknown tree preset: ordinary");
   });
 
-  it("opens default European beech on / and preserves legacy ?preset, ?species, ?tree, ?community, ?look", () => {
-    const root = decodeRoute("/", "");
-    expect(root.warning).toBeNull();
-    expect(root.route.mode).toBe("tree");
-    if (root.route.mode === "tree") {
-      expect(root.route.presetId).toBe(DEFAULT_PRESET_ID);
-      expect(root.route.seed).toBe(DEFAULT_STUDIO_SEED);
-      expect(root.route.tab).toBe("Trees");
-    }
-
+  it("preserves legacy ?preset, ?species, ?tree, ?community, ?look", () => {
     const fromPreset = decodeRoute("/", "?preset=scots-pine&age=90&seed=5");
     expect(fromPreset.warning).toBeNull();
     expect(encodeRoute(fromPreset.route)).toBe("/tree/scots-pine?age=90&seed=5");
@@ -427,6 +455,16 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(restoredBase.params.family.surface.flareRadius).toBe(libraryBaseline.family.surface.flareRadius);
   });
 
+  it("opens the Studio at /studio, with nothing to say about it", () => {
+    for (const path of ["/studio", "/studio/"]) {
+      const { route, params, warning } = decodeRoute(path, "");
+      expect(warning).toBeNull();
+      expect(route.mode === "tree" && route.presetId).toBe(DEFAULT_PRESET_ID);
+      expect(params).toEqual(OPENING_PARAMS);
+    }
+    expect(decodeRoute("/studio/extra", "").warning).toContain("Unknown route");
+  });
+
   it("falls back to default tree with a dismissible warning on unknown presets, nested routes, and invalid traits", () => {
     const badPreset = decodeRoute("/tree/unicorn-pine", "");
     expect(badPreset.warning).toContain("Unknown tree preset: unicorn-pine");
@@ -469,6 +507,26 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     });
     // Two finite weights whose sum is not finite divide to nothing at all.
     expect(decodeRoute("/blend", "?w=1e308,1e308").route).toMatchObject({ mode: "blend", weights: [0.5, 0.5] });
+  });
+
+  it("opens a link from before the plates' row had its new name", () => {
+    const stretch = (rows: string) => {
+      const { route, warning } = decodeRoute("/tree/scots-pine", "?/material/plateElongation=6" + rows);
+      expect(warning).toBeNull();
+      return route.mode === "tree" && paramsFromTreeRoute(route).family.material.plateStretch;
+    };
+    expect(stretch("&/material/exfoliation=0.5")).toBe(6);
+    expect(stretch("")).toBe(presetById("scots-pine").material.plateStretch);
+    for (const rows of ["=17", "=2&/material/plateStretch=2"])
+      expect(decodeRoute("/tree/scots-pine", "?/material/plateElongation" + rows).warning).not.toBeNull();
+  });
+
+  it("opens a Saved Look from before the plates' row had its new name", () => {
+    const look = (rows: string) => fromRecipe("?species=scots-pine" + rows).family.material.plateStretch;
+    expect(look("&/material/plateElongation=6&/material/exfoliation=0.5")).toBe(6);
+    expect(look("&/material/plateElongation=6")).toBe(presetById("scots-pine").material.plateStretch);
+    for (const wrong of ["17", "long", ""]) expect(() => look("&/material/plateElongation=" + wrong)).toThrow("Invalid value");
+    expect(() => look("&/material/plateElongation=17&/material/plateStretch=2")).toThrow("is now /material/plateStretch");
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

@@ -83,6 +83,8 @@ void FTelperionCheckStage::Frame(TFunctionRef<void()> Instead)
     Instead();
     World->SendAllEndOfFrameUpdates();
     FlushRenderingCommands();
+    // The engine counts the frames left open, and stops at the 256th.
+    FCoreDelegates::OnEndFrame.Broadcast();
     ++GFrameCounter;
 }
 
@@ -215,10 +217,9 @@ namespace
     void CheckAutumn(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen, bool bEvergreen)
     {
         UTelperionTreeComponent* Tree = Stage.Plant(Specimen);
-        const TArray<float> Params = Tree->GetCurrentParameters();
         TelperionSession* Raw = nullptr;
         uint32 Age = 0u;
-        telperion_session_create(Params.GetData(), Params.Num(), Specimen.Seed, Specimen.Age, &Raw);
+        telperion_session_create(TCHAR_TO_UTF8(*Tree->GetFamilyJson()), Specimen.Seed, Specimen.Age, &Raw);
         const FTelperionSession Core(Raw);
         telperion_session_step_year(Core.Get(), Specimen.Age, &Age);
         const float* FallsAt = nullptr;
@@ -348,6 +349,14 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
         CheckShootLevels(Stage);
         CheckWoodLevels(Stage);
         CheckFlowerBounds(Stage, Cherry);
+    }
+    if (Wanted(TEXT("Families")))
+    {
+        CheckFamilies(Stage, { TEXT("silver-birch"), 7, 9 });
+    }
+    if (Wanted(TEXT("Wind")))
+    {
+        CheckWind(Stage, { TEXT("silver-birch"), 7, 9 });
     }
     if (Wanted(TEXT("Pose")))
     {

@@ -2,7 +2,7 @@
 use serde_json::json;
 use telperion_core::{blend, params, presets::Preset, Error};
 
-const FIELDS: [(&str, &str, f64, f64); 84] = [
+const FIELDS: [(&str, &str, f64, f64); 85] = [
     ("furrowStrength", "bark furrow strength", 0.0, 1.0),
     ("ridgeScale", "bark ridge scale", 0.0, 1.0),
     ("plateScale", "bark plate scale", 0.0, 1.0),
@@ -50,7 +50,7 @@ const FIELDS: [(&str, &str, f64, f64); 84] = [
     ("upperBarkHeight", "upper bark height", 0.0, 100.0),
     ("upperBarkSpan", "upper bark span", 0.0, 100.0),
     ("plateCellScale", "bark plate cell scale", 0.0, 1.0),
-    ("plateElongation", "bark plate elongation", 0.0, 16.0),
+    ("plateStretch", "bark plate stretch", 0.0, 16.0),
     ("plateDome", "bark plate dome", 0.0, 1.0),
     ("plateEdgeLift", "bark plate edge lift", 0.0, 1.0),
     ("plateFurrowWidth", "bark plate furrow width", 0.0, 1.0),
@@ -91,6 +91,7 @@ const FIELDS: [(&str, &str, f64, f64); 84] = [
     ("peelRed", "bark peel red", 0.0, 1.0),
     ("peelGreen", "bark peel green", 0.0, 1.0),
     ("peelBlue", "bark peel blue", 0.0, 1.0),
+    ("barkFibre", "bark fibre", 0.0, 1.0),
     ("exfoliation", "bark exfoliation", 0.0, 1.0),
     ("peelEarlyRed", "bark peel early red", 0.0, 1.0),
     ("peelEarlyGreen", "bark peel early green", 0.0, 1.0),
@@ -165,7 +166,6 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
         "upperBarkHeight",
         "upperBarkSpan",
         "plateCellScale",
-        "plateElongation",
         "plateDome",
         "plateEdgeLift",
         "plateFurrowWidth",
@@ -200,6 +200,7 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
         "peelRed",
         "peelGreen",
         "peelBlue",
+        "barkFibre",
         "exfoliation",
         "peelEarlyRed",
         "peelEarlyGreen",
@@ -215,6 +216,8 @@ fn older_material_documents_gain_only_inert_detail_defaults() {
     ] {
         assert_eq!(emitted["material"][key], json!(0.0), "{key}");
     }
+    // The plates every bark drew before the row shaped them.
+    assert_eq!(emitted["material"]["plateStretch"], 3.44);
     let mut stripped = emitted;
     for (key, _, _, _) in FIELDS {
         assert!(stripped["material"]

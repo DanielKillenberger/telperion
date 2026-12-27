@@ -1,6 +1,6 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
-use super::{a_far_tree_is_as_full, drawn, gliding, settle, under, Shown, Subject};
+use super::{a_far_tree_is_as_full, drawn, glide::gliding, settle, under, Shown, Subject};
 use super::{past_its_bar, Sun, TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
@@ -18,10 +18,10 @@ fn sargent() -> Family {
 }
 
 /// A known limit, counted so that it grows no worse. The bars are the other
-/// trees', and most Sargent cherries miss one, the most of them by less than
-/// half of it: past 50 m the groups stand for the twigs left out too, and hide
-/// 1.08 of what the tree hides on average. That ends with the spec
-/// `a-distant-tree-keeps-its-twigs-as-bark-not-as-leaf`.
+/// trees', and most Sargent cherries missed one, the most of them by less than
+/// half of it, while past 50 m the groups stood for the twigs left out too and
+/// hid 1.08 of what the tree hides on average. Those twigs have strips of
+/// their own since, so these limits are due to be measured anew.
 ///
 /// `most` is what four such trees' furthest readings average over by chance
 /// one time in twenty, a reading of 1 lying at its bar, as eight of them stood
@@ -292,7 +292,7 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 /// A streamed tree may hold a place among the near ones before it is one, or
 /// after: its flowers are not drawn there yet, so its groups stay whole.
 ///
-/// Its twigs are in already and its groups stand for them still, so it covers
+/// While its groups stood for its twigs too, which were in already, it covered
 /// 1.08 on average, its bar: of 24 trees 13 passed it before the trunk lost
 /// its hidden rules, by up to 1.107, and 11 since. Read as shares of the bar,
 /// those trees average 0.98, give or take 0.14, so eight of them average over

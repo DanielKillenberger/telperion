@@ -86,7 +86,7 @@ fn vertex(
             let blended_nrm = mix(normal, mt.nrm.xyz, lod_morph);
             let n_len = length(blended_nrm);
             mesh_nrm = select(normal, blended_nrm / n_len, n_len > 1e-6);
-            mesh_uv.y += mt.nrm.w * lod_morph;
+            mesh_uv += vec2f(4.0 * mt.pos.w, mt.nrm.w) * lod_morph;
         }
     }
 

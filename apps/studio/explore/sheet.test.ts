@@ -1,0 +1,185 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { Stage } from "@telperion/render/rust-stage";
+import { loadModule } from "@telperion/render/module";
+import { GrowthRefused } from "../growth-client";
+import { OPENING_KEYS } from "./address";
+import { createSheets, hands } from "./sheet";
+import { anywhere, SHEET, type Source } from "./sources";
+
+vi.mock("./picture", () => ({
+  square: () => {}, shoot: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
+}));
+let encoding: Promise<void> | null = null;
+beforeAll(loadModule);
+
+const stage = { submitStudio() {}, frame() {}, shown: async () => {} } as unknown as Stage;
+let size = 0;
+/** Every tree differs from the last, so the sheet takes what stands. */
+const metrics = () => {
+  const height = 4 + (size++ * 7) % 30, width = height * (0.3 + (size * 5 % 11) / 6);
+  return { height_m: { value: height }, crown_width_m: { value: width }, crown_base_m: { value: height / 5 }, leaf_area_m2: { value: width * width } };
+};
+function setup(answer: () => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5)) {
+  const made = { workers: 0, ended: 0, asked: 0 };
+  const sheets = createSheets(source, {
+    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: 2,
+    worker: () => {
+      made.workers++;
+      let over = false, end!: (error: Error) => void;
+      // A worker that is ended fails what was still asked of it, as the real one does.
+      const ended = new Promise<never>((_, reject) => { end = reject; });
+      ended.catch(() => {});
+      return {
+        measure: () => { made.asked++; return Promise.race([answer(), ended]) as never; },
+        build: async () => new ArrayBuffer(0),
+        dispose: () => { if (!over) made.ended++; over = true; end(Error("disposed")); },
+      };
+    },
+  });
+  return { sheets, made };
+}
+const full = (sheets: ReturnType<typeof setup>["sheets"], count = SHEET) =>
+  vi.waitFor(() => expect(sheets.state().tiles).toHaveLength(count), { timeout: 20_000 });
+
+describe("the sheet that never runs out", () => {
+  it("opens on the hand-picked finds and grows a next one behind them", async () => {
+    const { sheets, made } = setup();
+    expect(sheets.state().tiles.map(tile => tile.key)).toEqual(OPENING_KEYS);
+    sheets.resume();
+    await vi.waitFor(() => { expect(made.ended).toBeGreaterThan(0); expect(made.ended).toBe(made.workers); }, { timeout: 20_000 });
+    sheets.turn();
+    expect(sheets.state().tiles).toHaveLength(SHEET);
+    sheets.dispose();
+  }, 30_000);
+
+  it("shows no tree twice in a visit, and gives back the pictures it leaves", async () => {
+    const gone = vi.spyOn(URL, "revokeObjectURL");
+    const { sheets } = setup();
+    const seen: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      sheets.turn();
+      await full(sheets);
+      seen.push(...sheets.state().tiles.map(tile => tile.key));
+    }
+    expect(new Set(seen).size).toBe(6 * SHEET);
+    expect(gone).toHaveBeenCalledTimes(5 * SHEET);
+    sheets.dispose();
+    gone.mockRestore();
+  }, 60_000);
+
+  it("ends its workers the moment it is left, and goes on where it was", async () => {
+    let answer = () => new Promise<Record<string, unknown>>(() => {});
+    const { sheets, made } = setup(() => answer());
+    sheets.turn();
+    await vi.waitFor(() => expect(made.asked).toBe(2));
+    sheets.pause();
+    expect(made.ended).toBe(made.workers);
+    answer = async () => metrics();
+    sheets.resume();
+    await full(sheets);
+    sheets.dispose();
+  }, 30_000);
+
+  it("stops asking after one failure upon another, says so, and tries again when asked", async () => {
+    let answer = async (): Promise<Record<string, unknown>> => metrics();
+    const { sheets } = setup(() => answer());
+    const submit = vi.spyOn(stage, "submitStudio").mockImplementation(() => { throw Error("no room"); });
+    sheets.turn();
+    await vi.waitFor(() => expect(sheets.state().stopped).toBe(true), { timeout: 20_000 });
+    submit.mockRestore();
+    const { number } = sheets.state();
+    sheets.turn();
+    expect(sheets.state()).toMatchObject({ number, stopped: false });
+    await full(sheets);
+    sheets.dispose();
+  }, 30_000);
+
+  it("passes a refused point by without a word", async () => {
+    let n = 0;
+    const { sheets } = setup(async () => { if (n++ % 2) throw new GrowthRefused("root plate"); return metrics(); });
+    sheets.turn();
+    await full(sheets);
+    expect(sheets.state().stopped).toBe(false);
+    sheets.dispose();
+  }, 30_000);
+});
+
+describe("a sheet that is turned away or cannot grow", () => {
+  it("lets go of the trees still growing for the sheet that goes", async () => {
+    const { sheets, made } = setup(() => new Promise(() => {}));
+    sheets.turn();
+    await vi.waitFor(() => expect(made.asked).toBe(2));
+    const before = made.workers;
+    sheets.turn();
+    expect(made.ended).toBe(before);
+    sheets.dispose();
+  });
+
+  it("drops a picture that was still being written when it paused, and fills to twelve all the same", async () => {
+    const { sheets, made } = setup();
+    sheets.turn();
+    let write!: () => void;
+    encoding = new Promise(done => { write = done; });
+    await vi.waitFor(() => expect(made.asked).toBeGreaterThan(1));
+    await new Promise(done => setTimeout(done, 30));
+    sheets.pause();
+    encoding = null;
+    write();
+    sheets.resume();
+    await full(sheets);
+    await new Promise(done => setTimeout(done, 50));
+    expect(sheets.state().tiles).toHaveLength(SHEET);
+    sheets.dispose();
+  }, 30_000);
+
+  it("stops where no worker starts, and where every point is refused", async () => {
+    for (const fault of [() => { throw Error("no worker"); }, async () => { throw Error("crashed"); }, async () => { throw new GrowthRefused("no module"); }]) {
+      const { sheets, made } = setup(fault as never);
+      sheets.turn();
+      await vi.waitFor(() => expect(sheets.state().stopped).toBe(true), { timeout: 20_000 });
+      const asked = made.asked;
+      await new Promise(done => setTimeout(done, 50));
+      expect(made.asked).toBe(asked);
+      sheets.dispose();
+    }
+  }, 30_000);
+});
+
+describe("a sheet of trees that each have their place", () => {
+  const some = (count: number): Source => ({ ...anywhere(5), first: [], size: count, goesOn: false, bar: -Infinity,
+    trees: Array.from({ length: count }, (_, i) => ({ ...anywhere(i).trees.next().value!, place: count - 1 - i, label: `tree ${i}` })).values() });
+
+  it("stands each in its own, and says where one cannot grow or is no tree", async () => {
+    let n = 0;
+    const { sheets } = setup(async () => {
+      if (n++ === 1) throw new GrowthRefused("too much");
+      return n === 3 ? { height_m: { value: 1 }, crown_width_m: { value: 0.1 } } : metrics();
+    }, some(4));
+    sheets.resume();
+    await full(sheets, 4);
+    expect(sheets.state().tiles.map(tile => tile.place).sort()).toEqual([0, 1, 2, 3]);
+    expect(sheets.state().tiles.flatMap(tile => tile.note ?? []).sort()).toEqual(["It cannot be grown like this.", "What grows here is no tree yet."]);
+    expect(sheets.goesOn).toBe(false);
+    sheets.dispose();
+  }, 30_000);
+
+  it("grows the ones it let go of when it was left", async () => {
+    let answer = () => new Promise<Record<string, unknown>>(() => {});
+    const { sheets, made } = setup(() => answer(), some(4));
+    sheets.resume();
+    await vi.waitFor(() => expect(made.asked).toBe(2));
+    sheets.pause();
+    await new Promise(done => setTimeout(done, 20));
+    answer = async () => metrics();
+    sheets.resume();
+    await full(sheets, 4);
+    expect(new Set(sheets.state().tiles.map(tile => tile.label)).size).toBe(4);
+    sheets.dispose();
+  }, 30_000);
+});
+
+it("asks no more of a small device than it has", () => {
+  expect(hands(16, false)).toBe(4);
+  expect(hands(8, true)).toBe(2);
+  expect(hands(1, true)).toBe(1);
+});

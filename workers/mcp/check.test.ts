@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeStudio, measures, type Options } from "../../apps/studio/fit/testing";
+import { BOX, fits } from "./src/form";
 import { LABEL, type Issue } from "./src/github";
 import type { request } from "./src/judge";
 import { plain } from "./src/plain";
@@ -129,7 +130,11 @@ describe("file_engine_gap", () => {
     const { use } = await bench({ measure: async () => measures("one") }, { GITHUB_TOKEN: "t" });
     await use("try_parameters", TRY);
     const said = await use("file_engine_gap", { ...GAP, rows: [{ ...GAP.rows[0], awake: "It has leaves." }] });
-    expect(said).toMatchObject({ status: "defect", filed: false, notes: [expect.stringContaining(`${LIFT} changes nothing`)] });
+    expect(said).toMatchObject({ status: "defect", filed: false, reason: "A setting does the wrong thing", notes: [expect.stringContaining(`${LIFT} changes nothing`)] });
+    expect(said.next).toContain(said.reason);
+    const link = new URL(said.form).searchParams;
+    expect([link.get("template"), link.get("address")]).toEqual(["1-tree.yml", "https://telperion.killenberger.com/tree/european-beech?age=40"]);
+    expect(link.get("wrong")).toContain("changes nothing");
     expect(github.seen).toHaveLength(0);
   });
 
@@ -150,6 +155,7 @@ describe("file_engine_gap", () => {
     const { body } = github.issues[1];
     expect(github.issues[1]).toMatchObject({ labels: [LABEL] });
     expect(body).toContain("<!-- engine-gap /canopy/petioleTwist -->");
+    expect(body).toContain(`### ${BOX.reason}\n\nNo setting for it\n\n### ${BOX.wrong}\n\nA leaf stalk that twists.\n\n### ${BOX.address}\n`);
     expect(body).toContain("https://telperion.killenberger.com/tree/european-beech?age=40");
     expect(body).toContain("no address is known for this tree");
     expect(body).toContain("`https://example.org/poplar`");
@@ -163,6 +169,7 @@ describe("file_engine_gap", () => {
     expect(await use("file_engine_gap", other)).toMatchObject({ filed: false, open_gaps: [{ number: 2, parameter: "/canopy/petioleTwist" }] });
     const filed = async (input: object) => use("file_engine_gap", { ...input, confirm: (await use("file_engine_gap", input)).confirm });
     expect(await filed({ ...other, same_as: 2, values: false })).toMatchObject({ status: "filed", url: "https://github.test/issues/2#comment-1" });
+    expect(github.comments[2][0].body).toContain(`### ${BOX.reason}\n\nNo setting for it\n`);
     expect(github.comments[2][0].body).not.toContain("Open it");
     expect(github.comments[2][0].body).not.toContain("**Values:**");
     expect(await use("file_engine_gap", { ...other, same_as: 2 })).toMatchObject({ status: "already_there" });
@@ -171,11 +178,39 @@ describe("file_engine_gap", () => {
     expect(github.issues).toHaveLength(2);
   });
 
+  it("asks a parameter that stops too early to reach further", async () => {
+    const { use } = await bench();
+    await use("try_parameters", TRY);
+    const further = { ...GAP, proposal: { row: LIFT, meaning: "How far a leaf turns up.", unit: "share", low: -4, high: 2 } };
+    const said = await use("file_engine_gap", further);
+    expect(said).toMatchObject({ status: "engine_change", reason: "A setting stops too early", body: expect.stringContaining("A setting stops too early") });
+    expect(said.body).toContain(`\`${LIFT}\` goes from -4 to 1 (share). The tree needs -4 to 2.`);
+    // An issue from before the reasons were named gets them with the next tree.
+    hub([{ number: 7, title: "Engine gap: old", html_url: "https://github.test/issues/7", body: `<!-- engine-gap ${LIFT} -->` }]);
+    const known = await bench({}, { GITHUB_TOKEN: "t" });
+    await known.use("try_parameters", TRY);
+    expect(await known.use("file_engine_gap", further)).toMatchObject({ goes_to: "a comment on https://github.test/issues/7", body: expect.stringMatching(/A setting stops too early[^]*The tree needs -4 to 2/) });
+    expect(await use("file_engine_gap", { ...further, proposal: { ...further.proposal, row: LEAN, low: -9, high: 9 } }))
+      .toMatchObject({ status: "not_known", notes: [expect.stringContaining("has to be tried too")] });
+  });
+
   it("hands the finished text back where it cannot file", async () => {
     const { use } = await bench();
     await use("try_parameters", TRY);
     expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "engine_change", filed: false,
       why: "This server has no GitHub credential.", title: expect.any(String), body: expect.stringContaining("A leaf stalk that twists.") });
+    // What the link cannot hold is named, and stands in the text once: a reply has a limit too.
+    const long = await use("file_engine_gap", { ...GAP, missing: "樹".repeat(900) }), { form, next } = long;
+    expect(fits(form)).toBe(true);
+    expect(new URL(form).searchParams.has("wrong")).toBe(false);
+    expect(next).toContain(`could not hold "${BOX.wrong}": they copy it from \`body\``);
+    expect(JSON.stringify(long).split("樹".repeat(900))).toHaveLength(2);
+    expect(long.body).toContain(`### ${BOX.wrong}\n\n樹`);
+    expect(new URL(form).searchParams.get("tree")).toBeTruthy();
+    for (const words of ["No setting for it", BOX.reason, BOX.details]) expect(next).toContain(words);
+    const hidden = await use("file_engine_gap", { ...GAP, values: false });
+    expect(new URL(hidden.form).searchParams.has("address")).toBe(false);
+    expect(hidden).toMatchObject({ next: expect.stringContaining(`They fill in "${BOX.address}" themselves`) });
     const down = await bench({}, { GITHUB_TOKEN: "t" });
     vi.stubGlobal("fetch", async () => new Response("", { status: 502 }));
     await down.use("try_parameters", TRY);
@@ -232,7 +267,7 @@ describe("file_engine_gap", () => {
     // The person goes on while the tree is posted.
     const send = host.send;
     host.send = async fields => { const done = await send(fields); await host.tools.apply({ ...host.tools.params(), seed: 5 }, {}); return done; };
-    expect(await use("publish_to_library", { common_name: "Mine", author: "ada", licence: "CC BY 4.0", confirm: true })).toMatchObject({ status: "published" });
+    expect(await use("publish_to_library", { common_name: "Mine", author: "ada", confirm: true })).toMatchObject({ status: "published" });
     await use("file_engine_gap", GAP);
     expect(log.asked.at(-1)!.body).toMatchObject({ proof: { subject: { published: null, from: "https://telperion.test/?tree=old" } } });
     await use("revert_to_step", { step: 2 });

@@ -27,7 +27,8 @@ describe("MCP endpoint", () => {
     expect((await w.rpc("ping")).result).toEqual({});
     const { tools } = (await w.rpc("tools/list")).result;
     expect(tools.map((t: { name: string }) => t.name)).toEqual(["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline",
-      "select_preset", "set_tree_basics", "apply_patch", "revert_to_step", "add_research", "remove_research",
+      "select_preset", "set_tree_basics", "apply_patch", "revert_to_step",
+      "find_new_tree", "more_like_this", "go_further_out", "claim_tree", "add_research", "remove_research",
       "set_view", "set_scene", "capture_view", "set_tree_metadata", "get_publish_payload", "publish_to_library",
       "try_parameters", "check_tree", "file_engine_gap"]);
     const search = tools.find((t: { name: string }) => t.name === "search_parameters");
@@ -148,11 +149,11 @@ describe("Live round trip", () => {
       .toBe("invalid-research · Invalid reference URL");
     await use("set_tree_metadata", { common_name: "North-slope spruce", scientific_name: "Picea abies", author: "ada" });
     const preview = await read("get_publish_payload");
-    expect(preview).toMatchObject({ ready: false, missing_fields: ["licence"], payload: { common_name: "North-slope spruce",
+    expect(preview).toMatchObject({ ready: true, missing_fields: [], payload: { common_name: "North-slope spruce", licence: "CC0 1.0",
       age: 30, seed: 7, provenance: { sources: ["https://example.org/spruce-2"], citations: { [wood]: "Wood Handbook, table 5-3a" } } } });
-    expect(await read("publish_to_library", { licence: "CC BY 4.0", confirm: true }))
+    expect(await read("publish_to_library", { confirm: true }))
       .toEqual({ session_code: created.sessionCode, status: "published", id: "tree-1", url: "https://telperion.test/?tree=tree-1" });
-    expect(log.sent[0]).toMatchObject({ common_name: "North-slope spruce", licence: "CC BY 4.0", notes: "Spruce on a north slope" });
+    expect(log.sent[0]).toMatchObject({ common_name: "North-slope spruce", notes: "Spruce on a north slope" });
   });
 
   it("drops an oversized screenshot and says why", async () => {

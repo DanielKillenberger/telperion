@@ -717,12 +717,14 @@ crate::catalogue::rows! {
                 plates on", [0.02, 0.04]).span([0.0, 0.126]),
         },
         /// How much longer a plate runs than it is wide: nought is as long as it
-        /// is wide, one is twice as long.
-        pub plate_elongation: f64 = "plateElongation" "-" Bounds::closed(0.0, 16.0) => [Draw] {
+        /// is wide, one is twice as long. The furrows between the plates are
+        /// spaced by it along the wood, on bark that peels and bark that does not. On
+        /// bark without ridges it still spaces the fine texture.
+        pub plate_stretch: f64 = "plateStretch" "-" Bounds::closed(0.0, 16.0) => [Draw] {
             wire: 128,
-            check: input(Site::Material, 20, "bark plate elongation"),
-            applies: "`plateCellScale` or `ridgeScale` zero",
-            dial: bounded("material_plate_elongation", "how much longer a plate runs than it is \
+            check: input(Site::Material, 20, "bark plate stretch"),
+            applies: "",
+            dial: bounded("material_plate_stretch", "how much longer a plate runs than it is \
                 wide", [2.5, 5.0]),
         },
         /// How far a plate's face rises from its own edge towards its middle. At
@@ -1084,6 +1086,18 @@ crate::catalogue::rows! {
             dial: bounded("material_inner_bark_exposure", "how strongly deep fissure walls reveal inner periderm tissue",
                 [0.15, 0.3]),
         },
+        /// The share of the outer bark that is sheets of long phloem fibre. Such bark
+        /// tears along the grain as the stem swells and comes off in long flat strips
+        /// that lift at an edge, where bark without it breaks into plates. It tears less
+        /// the more the bark is a thin papery skin, with lenticels or peeling curls: that
+        /// has no fibrous layer under it.
+        pub bark_fibre: f64 = "barkFibre" "-" Bounds::closed(0.0, 1.0) => [Draw] {
+            wire: 466,
+            check: input(Site::Material, 139, "bark fibre"),
+            applies: "`ridgeScale` zero, or bark that is all lenticels (`lenticelStrength`) or papery peel (`peelCurl`)",
+            dial: bounded("material_bark_fibre", "the share of long fibres in the outer bark, which tears it into strips",
+                [0.2, 0.4]),
+        },
         /// Propensity for successive shedding to reveal tissue of different ages.
         pub exfoliation: f64 = "exfoliation" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 417,
@@ -1290,7 +1304,7 @@ impl Default for MaterialParams {
             leaf_back_pubescence: 0.0,
             sky_occlusion_strength: 0.0,
             plate_cell_scale: 0.0,
-            plate_elongation: 0.0,
+            plate_stretch: 3.44,
             plate_dome: 0.0,
             plate_edge_lift: 0.0,
             plate_furrow_width: 0.0,
@@ -1331,6 +1345,7 @@ impl Default for MaterialParams {
             inner_bark_green: 0.0,
             inner_bark_blue: 0.0,
             inner_bark_exposure: 0.0,
+            bark_fibre: 0.0,
             exfoliation: 0.0,
             peel_early_red: 0.0,
             peel_early_green: 0.0,

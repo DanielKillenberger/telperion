@@ -161,10 +161,13 @@ export interface ThreeTreeOptions {
 /** The tree `output` holds, coloured and lit by the `family` it was built
  * from. An output carrying neither wood nor leaves, a malformed buffer or a
  * material row that is not a number is refused by name. */
-export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownLight = true, error = 0, maps = 512, merged = false }: ThreeTreeOptions = {}): TelperionThreeTree {
+export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight = true, error = 0, maps = 512, merged = false }: ThreeTreeOptions = {}): TelperionThreeTree {
   if (!output.surface && !output.foliage) {
     throw Error("Tree output has neither a surface nor foliage: build it with { surface: true } or { foliage: true }");
   }
+  // A stored output of 0.6.2 has twelve numbers for its bark's maps, drawn when
+  // every bark that did not peel had plates of one shape, whatever its row said.
+  const family = output.maps.bark.length > 12 ? of : { ...of, material: { ...of.material, plateStretch: 3.44 } };
   const m = applied(family);
   const variation = rows(m);
   const parts: Mesh[] = [], materials: { dispose(): void }[] = [];

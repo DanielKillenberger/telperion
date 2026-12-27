@@ -13,10 +13,10 @@ pub(super) fn deep(sky: impl Iterator<Item = f64>) -> f64 {
 
 /// A box and those it was halved into, which lie after it up to `past`.
 struct Held {
-    places: Range<usize>,
+    places: Range<u32>,
     /// The size of group it is small enough for.
     fits: f64,
-    past: usize,
+    past: u32,
 }
 
 /// Places halved across the longest side of their box, and each half again.
@@ -33,6 +33,7 @@ impl Boxes {
         let mut held = Vec::new();
         if !at.is_empty() {
             halves(&mut things, 0, &sky, finest, &mut held);
+            held.shrink_to_fit();
         }
         Self {
             order: things.into_iter().map(|(_, i)| i).collect(),
@@ -40,14 +41,19 @@ impl Boxes {
         }
     }
 
+    /// Every place, box after box; the boxes themselves go.
+    pub(super) fn into_order(self) -> Vec<u32> {
+        self.order
+    }
+
     /// The widest boxes that fit groups of `size`, or the finest there are.
     pub(super) fn groups(&self, size: f64) -> Vec<Range<usize>> {
         let (mut groups, mut at) = (Vec::new(), 0);
         while let Some(held) = self.held.get(at) {
-            let whole = held.fits <= size || held.past == at + 1;
-            at = if whole { held.past } else { at + 1 };
+            let whole = held.fits <= size || held.past as usize == at + 1;
+            at = if whole { held.past as usize } else { at + 1 };
             if whole {
-                groups.push(held.places.clone());
+                groups.push(held.places.start as usize..held.places.end as usize);
             }
         }
         groups
@@ -71,16 +77,16 @@ fn halves(
     };
     let at = held.len();
     held.push(Held {
-        places: from..from + things.len(),
+        places: from as u32..(from + things.len()) as u32,
         fits,
-        past: at + 1,
+        past: at as u32 + 1,
     });
     if fits > finest {
         let first = halved(things, (low, sides), |t| t.0);
         let (one, other) = things.split_at_mut(first);
         halves(one, from, sky, finest, held);
         halves(other, from + first, sky, finest, held);
-        held[at].past = held.len();
+        held[at].past = held.len() as u32;
     }
 }
 
@@ -99,7 +105,7 @@ pub(super) fn boxes(
 
 /// Parts `things` across the longest side of their box, its corner and its
 /// sides, by where each is, and keeps their order in each half; returns how
-/// many lie in the first.
+/// many lie in the first: never all, unless they lie in one place.
 pub(super) fn halved<T: Copy>(
     things: &mut [T],
     (low, sides): (Vec3, Vec3),
@@ -112,7 +118,14 @@ pub(super) fn halved<T: Copy>(
     } else {
         Vec3::Z
     };
-    let middle = (low + sides * 0.5).dot(side);
+    // Between two neighbouring numbers it may round to the higher, and all
+    // would lie in the first half.
+    let (foot, middle) = (low.dot(side), (low + sides * 0.5).dot(side));
+    let middle = if middle < (low + sides).dot(side) {
+        middle
+    } else {
+        foot
+    };
     let mut later = Vec::with_capacity(things.len());
     let mut first = 0;
     for i in 0..things.len() {
@@ -191,5 +204,30 @@ mod tests {
         assert_eq!(dark, (order, groups));
         assert!(boxes(&[], |_| 1.0, 1.0).1.is_empty());
         assert!(boxes(&at, |_| 1.0, 9.0).1.len() == 1);
+    }
+
+    /// Halfway between two neighbouring numbers rounds to one of them, at
+    /// times the higher.
+    #[test]
+    fn the_nearest_two_points_there_are_part() {
+        let mut low = 0.03_f64;
+        for _ in 0..4 {
+            let at = [low, low.next_up()].map(|y| Vec3::new(0.0, y, 0.0));
+            assert_eq!(boxes(&at, |_| 1.0, 0.0).1.len(), 2);
+            low = low.next_up();
+        }
+    }
+
+    /// The deepest halving numbers allow, on the stack a browser gives.
+    #[test]
+    fn boxes_within_boxes_never_run_out_of_stack() {
+        let halving = || {
+            let axes = [Vec3::X, Vec3::Y, Vec3::Z];
+            let shrinking = (0..500).flat_map(|k| axes.map(|a| a * 0.5f64.powi(k)));
+            let at: Vec<Vec3> = shrinking.collect();
+            assert_eq!(boxes(&at, |_| 1.0, 0.0).1.len(), at.len());
+        };
+        let small = std::thread::Builder::new().stack_size(1 << 20);
+        small.spawn(halving).unwrap().join().unwrap();
     }
 }

@@ -268,7 +268,6 @@ fn differentiation_and_annual_state_survive_blends_and_pauses() {
         one.grow_to(24);
         let mut paused = GrowthSession::begin(tr, mc, 42);
         paused.grow_to(12);
-        paused.release_growth_scratch();
         paused.grow_to(24);
         assert_eq!(one.try_sag().unwrap().tips, paused.try_sag().unwrap().tips);
         let snap = paused.into_grown();

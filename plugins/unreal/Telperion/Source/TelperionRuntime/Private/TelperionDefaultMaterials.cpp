@@ -59,7 +59,7 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.9f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
 
 #if WITH_EDITOR
@@ -128,14 +128,22 @@ namespace
             && Version >= (RequiredVersion - 0.01f);
     }
 
+    /**
+     * The plugin's own asset, or the one EnsureEngineCompatiblePluginAssets built for this project. One that
+     * is not current is passed over, so a copy built in place of an outdated plugin asset is found again.
+     */
     template <typename T>
-    T* LoadPackagedDefaultAsset(const TCHAR* PluginPath, const TCHAR* GamePath)
+    T* LoadPackagedDefaultAsset(const TCHAR* PluginPath, const TCHAR* GamePath, bool (*IsCurrent)(T*) = nullptr)
     {
-        if (T* Obj = LoadObject<T>(nullptr, PluginPath, nullptr, LOAD_Quiet | LOAD_NoWarn))
+        for (const TCHAR* Path : { PluginPath, GamePath })
         {
-            return Obj;
+            T* Obj = LoadObject<T>(nullptr, Path, nullptr, LOAD_Quiet | LOAD_NoWarn);
+            if (Obj && (!IsCurrent || IsCurrent(Obj)))
+            {
+                return Obj;
+            }
         }
-        return LoadObject<T>(nullptr, GamePath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+        return nullptr;
     }
 
     bool IsCurrentPathBBarkMaterial(UMaterialInterface* Mat)
@@ -814,7 +822,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
     auto* PeelFresh = AddVecParam(Mat, TEXT("PeelFresh"), FLinearColor::Transparent);
     auto* PeelEarly = AddVecParam(Mat, TEXT("PeelEarly"), FLinearColor::Transparent);
     auto* PeelLate = AddVecParam(Mat, TEXT("PeelLate"), FLinearColor::Transparent);
-    auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor::Transparent);
+    auto* PeelZones = AddVecParam(Mat, TEXT("PeelZones"), FLinearColor(0.0f, 3.44f, 0.0f, 0.0f));
     auto* BarkInnerPeriderm = AddVecParam(Mat, TEXT("BarkInnerPeriderm"), FLinearColor::Transparent);
     auto* BarkMossStrength = AddScalarParam(Mat, TEXT("BarkMossStrength"), 0.5f);
     auto* BarkGraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentPathBBarkMaterialGraphVersion);
@@ -835,6 +843,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float barkAge = bark_age_eval(radiusM, aboveM, BarkMaturityParams.x, BarkMaturityParams.y, BarkMaturityParams.z, BarkMaturityParams.w);\n"
         "\n"
         "float ridgeM = BarkReliefParams.x;\n"
+        "float2 tileM = bark_tile_size(ridgeM, PeelZones.y);\n"
         "float furrow = (BarkMaturityParams.x > 0.0 || BarkMaturityParams.z > 0.0) ? lerp(BarkReliefParams.y, BarkReliefParams.z, barkAge) : BarkReliefParams.y;\n"
         "float depthStrength = BarkReliefParams.w;\n"
         "float grainScale = BarkMicroParams.x;\n"
@@ -854,7 +863,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "\n"
         "// Dual-chart seam-free projection with canonical branch-collar flow swirl.\n"
         "float ridgeFlow = bark_relief(radiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "float4 uv0 = bark_coords_collar(circle, alongM, radiusM, ridgeM, ridgeFlow);\n"
+        "float4 uv0 = bark_coords_collar(circle, alongM, radiusM, tileM, ridgeFlow);\n"
         "float4 dux = ddx(uv0);\n"
         "float4 duy = ddy(uv0);\n"
         "float3 worldM = CamRelPos * 0.01;\n"
@@ -951,7 +960,12 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float4 packed = lerp(sampA, sampB, blend);\n"
         "float skin = smoothstep(0.004, 0.013, radiusM);\n"
         "float relief = skin * bark_relief(radiusM, ridgeM);\n"
-        "float shallow = skin * (0.32 + 0.24 * smoothstep(0.01, 0.05, radiusM));\n"
+        "// Wood thinner than one ridge has not split yet (bark.wgsl, bark_surface).\n"
+        "float split = lerp(0.15, 1.0, smoothstep(1.0, 2.5, radiusM / max(ridgeM, 0.0001)));\n"
+        "// Where it lies on its bearer it shows the bearer's bark, open as that is.\n"
+        "float bearerM = UV3.y / max(saturate(UV5.x), 1e-4);\n"
+        "split = lerp(split, lerp(0.15, 1.0, smoothstep(1.0, 2.5, bearerM / max(ridgeM, 0.0001))), saturate(UV5.x));\n"
+        "float shallow = skin * split * (0.32 + 0.24 * smoothstep(0.01, 0.05, radiusM));\n"
         "float ridged = smoothstep(0.0, 0.002, ridgeM);\n"
         "float strength = bark_macro_slope_strength(ridgeM, furrow);\n"
         "float viewFacing = abs(facing);\n"
@@ -969,7 +983,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float pCircleLen = length(UV4);\n"
         "    float2 pCircle = (pCircleLen > 1e-4) ? (UV4 / pCircleLen) : float2(1.0, 0.0);\n"
         "    float pFlow = bark_relief(pRadiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "    float4 pUv = bark_coords_collar(pCircle, pAlong, pRadiusM, ridgeM, pFlow);\n"
+        "    float4 pUv = bark_coords_collar(pCircle, pAlong, pRadiusM, tileM, pFlow);\n"
         "    float pBlend = bark_blend(pCircle);\n"
         "    float pLod = clamp(log2(max(1.0, 2.5 * distM)), 0.0, 6.0);\n"
         "    float4 pSampA = (float4)0;\n"
@@ -994,7 +1008,6 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float3 tsNormal = normalize(float3(xy.y * tsScale, xy.x * tsScale, zN));\n"
         "\n"
         "// Canonical fwidth-clamped cork grain & close-up 3-octave bark_micro_fibre.\n"
-        "float2 tileM = bark_tile_size(ridgeM);\n"
         "float4 uvWidth = abs(dux) + abs(duy);\n"
         "float cell = max(1.15 * grainScale, 1e-5);\n"
         "float micro = grainStrength * skin * smoothstep(0.0, 0.001, grainScale) * bark_pass(pixelM / cell);\n"
@@ -1720,19 +1733,10 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageRtMaterial(UMaterial* Mat
 bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
 {
     UTexture2D* IdentityTex = LoadPackagedDefaultAsset<UTexture2D>(IdentityPoseAssetPath, GameIdentityPoseAssetPath);
-    UMaterialInterface* BarkMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
-    UMaterialInterface* FolMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
+    UMaterialInterface* BarkMat = LoadPackagedDefaultBarkMaterial();
+    UMaterialInterface* FolMat = LoadPackagedDefaultFoliageMaterial();
     UMaterialInterface* FolRtMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageRtAssetPath, GameDefaultFoliageRtAssetPath);
 
-    // Reject legacy pre-Path-B materials cached under /Game/TelperionDefaults/ so UE 5.4-5.8 upgrades cleanly.
-    if (BarkMat && !IsCurrentPathBBarkMaterial(BarkMat))
-    {
-        BarkMat = nullptr;
-    }
-    if (FolMat && !IsCurrentPathBFoliageMaterial(FolMat))
-    {
-        FolMat = nullptr;
-    }
     if (IdentityTex && BarkMat && FolMat && FolRtMat)
     {
         RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat);
@@ -2058,14 +2062,14 @@ UTexture2D* FTelperionDefaultMaterials::LoadPackagedIdentityPoseTexture()
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultBarkMaterial()
 {
-    UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
-    return IsCurrentPathBBarkMaterial(Mat) ? Mat : nullptr;
+    return LoadPackagedDefaultAsset<UMaterialInterface>(
+        DefaultBarkAssetPath, GameDefaultBarkAssetPath, IsCurrentPathBBarkMaterial);
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMaterial()
 {
-    UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
-    return IsCurrentPathBFoliageMaterial(Mat) ? Mat : nullptr;
+    return LoadPackagedDefaultAsset<UMaterialInterface>(
+        DefaultFoliageAssetPath, GameDefaultFoliageAssetPath, IsCurrentPathBFoliageMaterial);
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageRtMaterial()

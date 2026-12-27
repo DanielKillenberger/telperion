@@ -1,7 +1,8 @@
 //! Exhaustive bit-identical output proof across all 12 shipped presets:
 //! every field of `TreeMesh` (`curve`, `wood`, `foliage`, `organ`, `bounds`,
 //! and `motion`) hashed byte-for-byte via exhaustive struct destructuring
-//! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull.
+//! against the zero-fluting baseline, taken since a shoot follows the exact course of its pull,
+//! and for the five trees of cut leaves since a coarser leaf mesh keeps what its outline covers.
 mod pins;
 use telperion_core::{
     foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
@@ -65,6 +66,7 @@ fn hash_curve(c: &Curve) -> u64 {
         points,
         runs,
         clusters,
+        unclustered,
         sections,
         collars,
         sites,
@@ -79,6 +81,7 @@ fn hash_curve(c: &Curve) -> u64 {
     // Dormant curves (`cambial_fluting == 0.0 && spiral_grain == 0.0`) correspond
     // bit-for-bit to legacy `(lobes = 5, lobe_depth = furrow_depth, twist_rate = 0.0)`.
     let mut h = Hasher::new();
+    assert!(unclustered.is_none());
     assert!(sites.is_empty());
     assert!(fillets
         .iter()
@@ -469,9 +472,9 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "oregon-white-oak",
         0xde18d8c0135e00e1,
         0xa50b85699a3da43d,
-        0xd8178f5e685447f3,
+        0xda4b236e0769e046,
         0x0000000000000000,
-        0xe6429712bb574ebd,
+        0xf4ed46f82cb44d10,
     ),
     (
         "norway-spruce",
@@ -483,25 +486,25 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
     ),
     (
         "scots-pine",
-        0xfdf52cc32b7af3e2,
-        0x4c4ae7489f160bfc,
-        0x719350c1af05d4c8,
+        0xc2bb5f12d047d2ea,
+        0x51a7e44351ae5188,
+        0xa1bacad7ef1d7143,
         0x0000000000000000,
-        0x4ef96814715f2260,
+        0xc54a2a5a6e056100,
     ),
     (
         "japanese-maple",
         0x2036db51f99c2332,
         0xacb6ad28298e1d56,
-        0x93c366207a891b6c,
+        0xdb40cc15c1ba8cf0,
         0x0000000000000000,
-        0x4f99d4100c1363f5,
+        0xd492c70ec89db001,
     ),
     (
         "european-beech",
         0x92ccf0dcd140233e,
         0xdadc9edaab69c449,
-        0x49de36ca954e632f,
+        0xf3ef5773c5c006ad,
         0x0000000000000000,
         0x23b72fbcb17ad27b,
     ),
@@ -509,7 +512,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "silver-birch",
         0x6fef0ece13ab90e2,
         0xefa300388f11ca0e,
-        0x0ede807e41b8febf,
+        0xa00dbb25cb756ca3,
         0x0000000000000000,
         0xe1e879e54ddcbe91,
     ),
@@ -517,7 +520,7 @@ const BASELINES: &[(&str, u64, u64, u64, u64, u64)] = &[
         "weeping-willow",
         0xc27cd8afc89e1562,
         0x992fed145bc3dc8e,
-        0x062325c2c95beeb1,
+        0x3f40db135c0cead7,
         0x0000000000000000,
         0x41f1770bff79c1bd,
     ),

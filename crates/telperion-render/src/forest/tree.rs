@@ -6,6 +6,7 @@ mod blossom;
 pub(crate) use blossom::blossoms;
 mod mid;
 mod packed;
+mod shade;
 pub(crate) use blossom::{PackedBlossom, Part, MOST_BLOSSOMS};
 pub(crate) use packed::{Crowns, Dressing, PackedTree};
 
@@ -296,10 +297,13 @@ impl ForestTree {
         mat_gpu.leaf_pose = leaf_pose;
         mat_gpu.atlas_layers[..2].copy_from_slice(&atlas_layers);
         let material_id = arenas.table.intern_material(mat_gpu)?;
-        let curve_span =
-            arenas
-                .curve
-                .push_packed(arenas.gpu, tree_id, &packed.points, &packed.segments)?;
+        let curve_span = arenas.curve.push_packed(
+            arenas.gpu,
+            tree_id,
+            &packed.points,
+            &packed.segments,
+            packed.twigs,
+        )?;
         let wood = arenas.wood.push_packed(
             arenas.gpu,
             tree_id,

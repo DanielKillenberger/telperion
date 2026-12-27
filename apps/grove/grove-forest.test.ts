@@ -9,7 +9,7 @@ function pool() {
   const grown = new Map<number, (bytes: Uint8Array) => void>();
   const refined = new Map<number, PromiseWithResolvers<{ bytes: Uint8Array; age: number }>>();
   return {
-    grown, refined, clear: vi.fn(), assign: vi.fn(),
+    grown, refined, clear: vi.fn(), assign: vi.fn(), admits: vi.fn((_id: number) => true),
     growPacked: vi.fn((id: number, _family: string) => new Promise<Uint8Array>(resolve => grown.set(id, resolve))),
     refineHero: vi.fn((id: number) => {
       const detail = Promise.withResolvers<{ bytes: Uint8Array; age: number }>();
@@ -73,6 +73,18 @@ it("asks once for a near tree's detail and hands it over, and never again for on
   expect(failed).toHaveBeenCalledWith(new Error("no memory"));
   grove.refine(forest, failed);
   expect(work.refineHero).toHaveBeenCalledTimes(2);
+});
+
+it("asks for near trees' detail in their order, as the workers have room", () => {
+  const [work, forest] = [pool(), renderer([2, 0, 1])];
+  const grove = new GroveForest(work, trees);
+  work.admits.mockImplementation(id => id !== 0);
+  grove.refine(forest, vi.fn());
+  // The one behind it would fit, but does not overtake it.
+  expect(work.refineHero.mock.calls).toEqual([[2]]);
+  work.admits.mockImplementation(() => true);
+  grove.refine(forest, vi.fn());
+  expect(work.refineHero.mock.calls).toEqual([[2], [0], [1]]);
 });
 
 it("places nothing and says nothing once another grove took its place", async () => {

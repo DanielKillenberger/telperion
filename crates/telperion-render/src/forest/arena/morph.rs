@@ -59,7 +59,10 @@ pub(crate) fn handed_over(t: f32) -> [f32; 2] {
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Pod, Zeroable)]
 pub(crate) struct MorphTarget {
+    /// Where it goes. The fourth is one of a partner handed over whole, 1 or
+    /// -1, and else a quarter of how far along the leaf's outline it goes.
     pub pos: [f32; 4],
+    /// The fourth is how far across the outline it goes.
     pub nrm: [f32; 4],
 }
 
@@ -238,6 +241,7 @@ pub(crate) fn build_morph_bundle(
         });
 
         let mut map: Vec<usize> = (0..v_count).collect();
+        let mut shrinks = vec![false; v_count];
         if !kept_all.is_empty() {
             let components = connected_components(v_count, &fine.indices);
             for comp in components {
@@ -260,6 +264,7 @@ pub(crate) fn build_morph_bundle(
                     );
                     for &v in &comp {
                         map[v] = anchor;
+                        shrinks[v] = true;
                     }
                     continue;
                 }
@@ -313,18 +318,14 @@ pub(crate) fn build_morph_bundle(
         for v in 0..v_count {
             let dst = map[fine.stands_for(v)];
             let mut t = target_of(positions, normals, coarse.own(dst));
-            if let Some(pos) = partner[v] {
-                t.pos = pos;
+            // Its place on the outline goes with it, or the leaf would be cut
+            // out in the wrong place. One that shrinks to a point stays whole.
+            if dst != v && !shrinks[fine.stands_for(v)] && coords.len() >= 2 * (v.max(dst) + 1) {
+                t.pos[3] = 0.25 * (coords[2 * dst] - coords[2 * v]);
+                t.nrm[3] = coords[2 * dst + 1] - coords[2 * v + 1];
             }
-            // When a dropped interior vertex collapses laterally onto a kept
-            // vertex of the same transverse section (`u` unchanged), carry the
-            // template `v` delta in `nrm[3]` so UV/alpha interpolation matches
-            // the discrete coarse level identically at `lod_morph = 1.0`.
-            if dst != v
-                && coords.len() >= 2 * (v.max(dst) + 1)
-                && (coords[v * 2] - coords[dst * 2]).abs() <= 1e-3
-            {
-                t.nrm[3] = coords[dst * 2 + 1] - coords[v * 2 + 1];
+            if let Some(pos) = partner[v] {
+                (t.pos, t.nrm[3]) = (pos, 0.0);
             }
             targets.push(t);
         }
@@ -722,6 +723,67 @@ mod tests {
             mix3(mt_p, p, s)
         } else {
             mix3(p, mt_p, t)
+        }
+    }
+
+    /// A leaf is cut out by where its corners lie on its outline: at the end of
+    /// their way they lie where the coarser level's do.
+    #[test]
+    fn a_leaf_ends_its_change_with_the_outline_of_the_coarser_one() {
+        for preset in [
+            Preset::JapaneseMaple,
+            Preset::OregonWhiteOak,
+            Preset::EuropeanBeech,
+            Preset::SilverBirch,
+        ] {
+            let mut family = preset.parameters();
+            family.age = 10.0;
+            let element = mesh::drawn(&family).unwrap().foliage.element;
+            let level = |l: &telperion_core::foliage::Level| BucketLevel {
+                indices: l.indices.clone(),
+                deviation: l.deviation as f32,
+            };
+            let levels: Vec<_> = element.levels.iter().map(level).collect();
+            let bundle = build_morph_bundle_for_element(&element, &levels, &element.level_indices);
+            assert_eq!(bundle.disjoint_mask, 0, "{preset:?}");
+            let positions = crate::foliage::positions(&element);
+            let count = element.positions.len();
+            let own = |v: usize| {
+                (
+                    [0, 1, 2].map(|k| positions[3 * v + k]),
+                    [0, 1].map(|k| element.coords[2 * v + k] as f32),
+                )
+            };
+            let ended = |l: usize, v: usize| {
+                let (t, on) = (bundle.targets[l * count + v], own(v).1);
+                (
+                    [t.pos[0], t.pos[1], t.pos[2]],
+                    [on[0] + 4.0 * t.pos[3], on[1] + t.nrm[3]],
+                )
+            };
+            let drawn = |l: usize, at: &dyn Fn(usize) -> ([f32; 3], [f32; 2])| {
+                let range = &levels[l].indices;
+                let all =
+                    element.level_indices[range.start as usize..range.end as usize].chunks_exact(3);
+                let corner = |&v: &u32| {
+                    let (p, on) = at(v as usize);
+                    (qpos(p), on.map(|c| (c * 10_000.0).round() as i32))
+                };
+                let kept = all.filter(|t| {
+                    let [a, b, c] = [0, 1, 2].map(|k| at(t[k] as usize).0);
+                    canonical_pos_tri(a, b, c).is_some()
+                });
+                kept.map(|t| {
+                    let mut t: Vec<_> = t.iter().map(corner).collect();
+                    t.sort_unstable();
+                    t
+                })
+                .collect::<HashSet<_>>()
+            };
+            for l in 1..levels.len() {
+                let (last, coarse) = (drawn(l, &|v| ended(l, v)), drawn(l - 1, &own));
+                assert_eq!(last, coarse, "{preset:?}, level {l}");
+            }
         }
     }
 

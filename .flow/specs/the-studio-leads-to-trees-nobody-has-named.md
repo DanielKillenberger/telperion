@@ -54,9 +54,19 @@ What was measured on 26 Dec 2026 (points drawn by rules written down first, judg
 - 27 Dec 2026, owner: build the explorer as shown in the mockup, and claiming a tree is part of it, on the web page too.
 - 26 Dec 2026, replaced: an earlier version of this spec failed trees for being thin, narrow, sparse or oddly coloured. The owner found that harsh; only a broken tree counts as one.
 - Two pull requests: R1, R2, R4, R7, R8, R10, R11, R12, R13 and R15 first; then the rest. The first shows only controls that work.
+- 27 Dec 2026, builder: a phone starts with twelve like a desktop. At phone size a grown sheet took 22 to 29 s, one tree about every 2 s, after 24 that are there at once; a real phone is still to be timed. Numbers: `.flow/evidence/the-studio-leads-to-trees-nobody-has-named/RESULT.md`.
+- 27 Dec 2026, builder: two trees are the same tree when all their rows and their seed agree, whatever their age (`library/claim.ts`).
+- 27 Dec 2026, builder, second pull request:
+  - A step moves whole parts of a tree by a share of what lies between two known trees, from wherever the tree stands. So it leaves the known trees behind, and never draws a row by itself. A small step is 12 to 35 % of that, one step further out 30 %, walked back a quarter at a time where it ends in no tree. It ends only where nothing can be grown or no tree stands; how long a tree takes to grow is never an end. Sizes move by ratio, so none passes through zero.
+  - Only one palm is known. It goes on by the differences between other trees, in the rows that do not make it a palm; those never move. In 14 small steps and 5 directions of up to 4 steps all of them stood.
+  - What is kept: the foot of a tree stays with its crown.
+  - An address holds the way to a tree, not its rows: where it began and every step (`apps/studio/explore/address.ts`). A link made before the known trees changed says so.
+  - "Ages and siblings" replaces the button "Another seed": it shows six ages of the tree and six more of its kind at once, instead of one other seed.
+  - The moods are two rules each, over the rows and over the grown tree (`apps/studio/explore/moods.ts`). Of 149 grown points 11 are umbrellas, 12 in blossom, 19 red and gold, 25 under 8 m, so the rarest sheets fill slowest.
+  - An AI client's claim opens the library's form with the human check; it never claims by itself.
 - `anyone-can-say-which-tree-cannot-be-grown-yet` takes the visitor whose tree is not in the space at all.
 
 ## Open Questions
 
-- How long a grown sheet takes on a phone is unknown. Measured first; it decides whether a phone starts with fewer.
-- How names and finders' names are guarded against abuse: the builder looks at what the library does today and proposes the smallest thing that is missing.
+- How long a grown sheet takes on a real phone; it was timed at phone size on a computer only.
+- Whether a claimed tree gets a way to report its name is the owner's call. Links and unseen characters in names are refused since `a-name-in-the-library-is-plain-text-and-safari-can-give-one`.

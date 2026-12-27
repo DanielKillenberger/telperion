@@ -3,7 +3,8 @@
 //! shaders, written by naga as GLSL for `WebGLRenderer` and as WGSL for
 //! `WebGPURenderer`, into checked-in TypeScript files.
 use crate::wgsl::{
-    BARK, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK,
+    BARK, BARK_PAPERY, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, ORGAN, PLATES, RACHIS, SKIN, SMOOTH,
+    STALK,
 };
 use naga::{
     back::{glsl, wgsl},
@@ -103,7 +104,7 @@ fn marks(plain: &str, marked: &str) -> String {
 
 fn bark_source(marks: bool) -> String {
     let source = format!(
-        "{MATERIAL_MATH}\n{CROWN_LIGHT}\n{BARK_ENTRY}\n{LENTICEL}\n{BARK}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{BARK_STAGE}"
+        "{MATERIAL_MATH}\n{CROWN_LIGHT}\n{BARK_ENTRY}\n{LENTICEL}\n{BARK}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{BARK_PAPERY}\n{BARK_STAGE}"
     );
     // GLSL ES 3.00 cannot ask a texture for its levels; the maps are square
     // and their mips go down to one texel.

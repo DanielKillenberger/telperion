@@ -104,11 +104,13 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
-        (Preset::ScotsPine, 0xd5ca44c2c6acea0d),
+        // The pine's and the willow's own bark moves them once more: its furrows are cut
+        // into the wood (#437).
+        (Preset::ScotsPine, 0x2b43e78b6909c3b3),
         (Preset::JapaneseMaple, 0x86c19a6969a30446),
         (Preset::EuropeanBeech, 0xb27ffd9936148be6),
         (Preset::SilverBirch, 0x7eba78b348adca3d),
-        (Preset::WeepingWillow, 0x2cc2c01002e3cfe0),
+        (Preset::WeepingWillow, 0xa162a1547a0e734b),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0x8d8224997aaca815),
         // Spring foliage and blossom placement contribute to the mesh digest.

@@ -91,7 +91,11 @@ fn every_release_saved_a_tree_that_opens() {
     }
     let document: Value = serde_json::from_str(RELEASE).unwrap();
     let family = open(&document).unwrap_or_else(|why| panic!("0.6.2: {why}"));
-    for entry in catalogue::entries() {
+    // The rows the release did not have.
+    assert_eq!(family.material.plate_stretch, 3.44);
+    assert_eq!(family.material.bark_fibre, 0.0);
+    let since = ["/material/plateStretch", "/material/barkFibre"];
+    for entry in catalogue::entries().filter(|e| !since.contains(&e.path())) {
         let saved = document["family"].pointer(entry.path());
         let saved = saved.cloned().unwrap_or(Value::Null);
         if entry.path() == CLOSENESS {
@@ -187,6 +191,36 @@ fn every_younger_row_is_answered_and_a_stated_one_kept() {
         assert_eq!(opened(&older), older);
         assert!(refusal(&put(today(), path, Value::Null)).contains(path));
     }
+}
+
+#[test]
+fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
+    let older = without(today(), &["/material/plateStretch"]);
+    let older = put(older, "/material/plateElongation", json!(6.0));
+    for (exfoliation, stretch) in [(0.0, 3.44), (0.05, 6.0), (1.0, 6.0)] {
+        let tree = put(older.clone(), "/material/exfoliation", json!(exfoliation));
+        for revision in 0..=REVISION {
+            let document = json!({"family": tree, "schema_revision": revision});
+            assert_eq!(
+                opened(&document)["material"]["plateStretch"],
+                json!(stretch)
+            );
+        }
+    }
+    for (exfoliation, wrong) in [(0.0, json!("long")), (0.0, json!(17)), (1.0, json!("long"))] {
+        let tree = put(older.clone(), "/material/exfoliation", json!(exfoliation));
+        let tree = put(tree, "/material/plateElongation", wrong);
+        let why = refusal(&tree);
+        assert!(
+            why.contains("/material/plateStretch") || why.contains("bark plate stretch"),
+            "{why}"
+        );
+    }
+    let peels = put(older, "/material/exfoliation", json!(1.0));
+    let both = put(peels, "/material/plateStretch", json!(2.0));
+    assert!(refusal(&both).contains("/material/plateElongation is now"));
+    let new = put(today(), "/material/plateStretch", json!(2.0));
+    assert_eq!(opened(&new), new);
 }
 
 #[test]

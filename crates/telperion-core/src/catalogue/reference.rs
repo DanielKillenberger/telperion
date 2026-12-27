@@ -46,7 +46,7 @@ grey (fn-234).
 With `/material/exfoliation` active, peeling normally fades in from 6 to 22 mm
 of stem radius. For `/material/matureRadius` above zero and below 0.022 m,
 the fade ends at that radius or 3 mm, whichever is larger. It starts at
-6/22 of that endpoint, with a minimum of 1.5 mm. A high `plateElongation`
+6/22 of that endpoint, with a minimum of 1.5 mm. A high `plateStretch`
 gives woody shrub stems long strips along the grain.
 ";
 
