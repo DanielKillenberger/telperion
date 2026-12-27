@@ -42,7 +42,7 @@ try {
     };
     requestAnimationFrame(loop);
     await new Promise(done => setTimeout(done, 500));
-    gaps = [];
+    gaps = []; whole = 0;
     const since = performance.now();
     renderer.submitStudio(JSON.parse(text), new Uint8Array(buffer));
     at.submitMs = Math.round(performance.now() - since);
@@ -51,6 +51,7 @@ try {
     at.submitted = mib();
     const until = performance.now() + 30000;
     while (!whole && performance.now() < until) await new Promise(done => setTimeout(done, 100));
+    if (!whole) throw Error('the tree was not drawn within 30 s');
     await new Promise(done => setTimeout(done, 2000));
     at.longestFramesMs = gaps.sort((x, y) => y - x).slice(0, 3).map(Math.round);
     at.wholeFrames = whole;

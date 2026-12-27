@@ -55,15 +55,15 @@ The second change writes no packet and touches nothing that grows a tree, so no 
 
 ## The page (R4)
 
-`node page.mjs <rows.json> [picture.png]` runs a Studio worker and the renderer in Chromium on the card and draws the tree. One run each:
+`node page.mjs <rows.json> [picture.png]` runs a Studio worker and the renderer in Chromium on the card and draws the tree. Two runs each; memory was the same in both:
 
 | | Heavy tree before | after | Norway spruce before | after |
 |---|---|---|---|---|
 | Packet, MiB | 319 | 319 | 38 | 38 |
 | Page's Wasm memory, from 2 MiB | 885 | 478 | 114 | 68 |
-| Longest gap between frames, ms | 1,667 | 1,533 | 183 | 183 |
+| Longest gap between frames, ms | 1,667 and 1,633 | 1,533 and 1,750 | 183 and 333 | 183 and 217 |
 
-The pictures are the same to the byte. Both trees stop the page for the time they are taken in, as before; every other gap is 33 ms or less.
+The pictures are the same to the byte. Both trees stop the page for the time they are taken in, as before and for no measurably different time; every other gap is 33 ms or less.
 
 What was live at the heavy tree's peak, in MiB:
 
