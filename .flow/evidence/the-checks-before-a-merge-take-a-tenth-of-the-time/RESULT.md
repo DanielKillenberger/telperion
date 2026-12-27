@@ -38,8 +38,7 @@ Light of the step of 0.28 m against the sun, of the tree's own. The lowest it ma
 
 | Spruce of nine years | Light | |
 |---|---|---|
-| on b991dd371, the spruce drawn too dark | 82.6 % | red |
-| on 23382b3e6, before #418 | 89.8 % | passes |
-| on c58df4a99, #418's fuller spruce | 94.3 % | passes |
+| on b991dd371, the spruce drawn too dark | 84.4 % | red |
+| here, with #418's fuller spruce | 95.3 % | passes |
 
-A spruce of seven years does not show the fault. A picture of the whole tree is what costs, so only the step that shows the fault best is drawn, from two sides.
+A spruce of seven years does not show the fault. A picture of the whole tree is what costs, so only the step that shows the fault best is drawn, from two sides. `steps/tests.rs` in the core and the birch hold the shape from eight.
