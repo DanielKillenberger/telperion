@@ -888,34 +888,30 @@ fn continuous_walk_opposite_branching_and_leaves_has_no_sudden_pops() {
         max_shift < 0.01,
         "converted node jumped by {max_shift:.4} m at oppositeBranching=1e-5"
     );
-    // Newly introduced emerging twins must also have a vanishing converted edge from their
-    // parent node (never a ~20 cm chord to parent tip). Under a tenth of a millimetre they are
-    // not drawn, as at 1e-5; at 0.001 the longer ones are, a few to a tree.
+    // Newly introduced emerging twin identities at oppositeBranching=1e-5 must also have
+    // vanishing converted edge length from their parent node (never a ~20 cm chord to parent tip).
+    let ids0: std::collections::BTreeSet<crate::tree::NodeIdentity> = t0
+        .nodes
+        .iter()
+        .take(t0.crossover)
+        .map(|n| n.identity)
+        .collect();
     let mut new_twins_checked = 0usize;
-    for seed in 11..=14 {
-        let grown = |opposite: f64| {
-            let family = synthetic_ash_olive(seed, 10.0, opposite);
-            crate::pipeline::build(&family, crate::pipeline::Request::default()).unwrap()
-        };
-        let (without, emerging) = (grown(0.0), grown(0.001));
-        let (t0, t_eps) = (&without.skeleton.tree, &emerging.skeleton.tree);
-        let old = t0.nodes[..t0.crossover].iter().map(|n| n.identity);
-        let old: std::collections::BTreeSet<_> = old.collect();
-        for n in &t_eps.nodes[..t_eps.crossover] {
-            let Some(p) = n.parent.filter(|_| !old.contains(&n.identity)) else {
-                continue;
-            };
-            let edge = n.position.distance(t_eps.nodes[p as usize].position);
-            new_twins_checked += 1;
-            assert!(
-                edge < 0.005,
-                "emerging twin node has finite converted edge {edge:.4} m at oppositeBranching=0.001"
-            );
+    for n in t_tiny.nodes.iter().take(t_tiny.crossover) {
+        if !ids0.contains(&n.identity) {
+            if let Some(p) = n.parent {
+                let edge = n.position.distance(t_tiny.nodes[p as usize].position);
+                new_twins_checked += 1;
+                assert!(
+                    edge < 0.005,
+                    "emerging twin node has finite converted edge {edge:.4} m at oppositeBranching=1e-5"
+                );
+            }
         }
     }
     assert!(
         new_twins_checked >= 5,
-        "expected >= 5 newly emerging twin structural nodes at oppositeBranching=0.001, got {new_twins_checked}"
+        "expected >= 5 newly emerging twin structural nodes at oppositeBranching=1e-5, got {new_twins_checked}"
     );
 
     // 2. Walk oppositeBranching across 11 steps 0.0 -> 1.0 on a fixed seed.

@@ -1314,8 +1314,7 @@ pub(super) fn append_carried_twigs(
             };
             let (at, h) = span.sample(frac, h_base);
             let target = to_yup(at);
-            // A shoot too short to draw has no node of its own, only a tip.
-            let par_node = (first_nodes[i].min(par_node)..=par_node)
+            let par_node = (first_nodes[i]..=par_node)
                 .min_by(|&a, &b| {
                     let distance =
                         |n: u32| (tree.nodes[n as usize].position - target).length_squared();
@@ -1525,12 +1524,10 @@ pub(super) fn append_carried_twigs(
             }
         }
 
-        // Not on the seed's own point, which no wood leads to.
-        if direct > 0. && par_node > 0 {
+        if direct > 0. {
             // Conversion emits contiguous wood chords, including extra
-            // stations where a lateral joins the parent; a shoot too short to
-            // draw has none, and bears along the last piece of the run.
-            let first = first_nodes[i].min(par_node);
+            // stations where a lateral joins the parent.
+            let first = first_nodes[i];
             for node in first..=par_node {
                 leaf_spans.push(CarriedSpan {
                     pair_retention: 1.,

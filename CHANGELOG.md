@@ -18,10 +18,11 @@ The npm package.
 **Trees that were refused for `surface triangles collapsed in float32` now build.** You change no code.
 
 - **A parameter a hair from its end no longer fails.** On a date palm this was `leafletFanSpread` just under 1, or `skirtLength` or `leafBaseWidth` just above 0; on a beech `oppositeBranching` just under 1.
-- **A tree whose shoots lie on the ground builds,** and so does a palm whose stem takes 40 years or more to rise. So does a tree with a leaf on a side shoot of no length. Of 3,000 trees with every parameter drawn at random, 4 were refused before and none is now.
+- **A tree whose shoots lie on the ground builds,** and so does a palm whose stem takes 40 years or more to rise. Of 3,000 trees with every parameter drawn at random, 4 were refused before and none is now.
 - **Root tips and twigs under 0.1 mm thick can no longer add up to that error.** Far from the trunk they can be too thin for the mesh to hold. Thicker wood that collapses still counts.
 - **`leafBaseWidth` changes a palm's boots by degree from 0 on.** Just above 0 the round peg used to jump to a thin plate. Saved palms with a narrow boot look slightly different: up to a width of about 0.3 on the date palm, and up to 1 where the peg is much broader than its place on the trunk.
-- Shoots shorter than 0.1 mm are no longer drawn. At the three seeds measured a shipped tree loses at most 56 of them, up to 0.3 mm long on Laurelin and Telperion. A date palm's leaf bases move by up to 0.02 mm. The European beech is the same.
+- **A leaf on a side shoot of no length is drawn.** Such a tree was refused with `foliage surface contact projection missed`; a second 3,000 random trees held one, and now all of them build. Every shoot is at least 0.1 mm long.
+- Shipped trees look the same. A Japanese maple loses at most 6 pieces of twig under 0.1 mm long, the ordinary tree and Telperion at most one. Of up to 145,000 points in a tree's wood at most 80 move, by up to 0.1 mm, or 0.3 mm on Laurelin and Telperion. A date palm's leaf bases move by up to 0.02 mm. The European beech's wood is the same.
 
 **Line of sight is right through small trees and shrubs too.** You change no code.
 

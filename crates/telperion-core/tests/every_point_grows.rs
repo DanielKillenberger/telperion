@@ -159,9 +159,10 @@ fn a_stem_pressed_to_the_soil_as_it_establishes_grows() {
     .holds(12, 0.0);
 }
 
-/// These trees bear a side shoot of no length at all at these seeds.
+/// These trees bear a side shoot of no length at all at these seeds. It stands a
+/// tenth of a millimetre from its bearer.
 #[test]
-fn a_side_shoot_of_no_length_is_no_wood() {
+fn a_side_shoot_of_no_length_has_a_least_length() {
     let bare = [
         ("japanese-maple", 2),
         ("scots-pine", 1),

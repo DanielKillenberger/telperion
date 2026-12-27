@@ -692,8 +692,7 @@ pub(super) fn limb_wood(
             if pn == u32::MAX {
                 continue;
             }
-            // What a side shoot too short to draw bears starts the run.
-            (pn, best_child[pu] != i as u32 || seg_run_id[pu] == u32::MAX)
+            (pn, best_child[pu] != i as u32)
         };
         let mut elong = if is_new_flush {
             season.shoot_elong
@@ -837,6 +836,16 @@ pub(super) fn limb_wood(
             raw_p1
         };
         let h_y = to_yup(pose.headings[i]);
+        // Every shoot has wood, however little it grew: its node carries its
+        // leaves, its flowers and its years, and stands apart from its bearer.
+        let grown = p1.distance(p0);
+        let p1 = if grown >= SLIVER_M {
+            p1
+        } else if grown > 1e-9 {
+            p0 + (p1 - p0) * (SLIVER_M / grown)
+        } else {
+            p0 + h_y.normalized() * SLIVER_M
+        };
         let s_y = to_yup(pose.sides[i]);
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
         let has_extra_stations = station_count[i] > 0;
@@ -903,27 +912,18 @@ pub(super) fn limb_wood(
             }
             stations.truncate(w);
         }
-        // A shoot that ends a hair from its bearer has no wood to draw, be it
-        // a stem, a run's next piece or a side shoot: what it bears stands on
-        // the bearer until it has. The seed's own shoot is always there.
-        let bearer = nodes[par_node as usize].position;
-        let n_emit = if s.parent != u32::MAX && p1.distance(bearer) < SLIVER_M {
-            0
-        } else if has_extra_stations {
+        let n_emit = if has_extra_stations {
             stations.len()
         } else {
             steps
         };
-        let starts = is_lateral || par_node == 0;
-        let run_branch = if starts && n_emit == 0 {
-            u32::MAX
-        } else if starts {
+        let run_branch = if is_lateral || par_node == 0 {
             nodes.len() as u32
         } else {
             seg_run_id[s.parent as usize]
         };
         seg_run_id[i] = run_branch;
-        let run_base_r = if starts {
+        let run_base_r = if is_lateral || par_node == 0 {
             r
         } else {
             nodes[run_branch as usize].base_radius
@@ -1071,22 +1071,19 @@ pub(super) fn limb_wood(
             prev_f = f;
             par_node = idx;
         }
-        if n_emit > 0 {
-            seg_first_node[i] = first_emitted;
-        }
+        seg_first_node[i] = first_emitted;
         seg_tip_node[i] = par_node;
-        if n_emit > 0 && faced.get(i) == Some(&true) {
+        if faced.get(i) == Some(&true) {
             faces.push(par_node);
         }
         // An end bears a crown only while it grows, a stem's as a branch's.
         let grows = (s.terminal_alive() || pending(i)) && s.flags & FLAG_SEVERED == 0;
         let stem = nodes[par_node as usize].stem;
-        if stem && !grows && run_branch != u32::MAX {
+        if stem && !grows {
             ended.push(par_node);
         }
         if canopy.branch_rosette > 0.
             && has_rosette_or_bases
-            && n_emit > 0
             && !stem
             && grows
             && traits.shoot_max_m > 0.
@@ -1099,7 +1096,6 @@ pub(super) fn limb_wood(
                 if segs[first].key != continuation_key(segs[parent].key, segs[first].birth_year)
                     || segs[parent].terminal_alive()
                     || next_sibling[first_child[parent] as usize] != u32::MAX
-                    || seg_first_node[parent] == u32::MAX
                     || nodes[seg_tip_node[parent] as usize].stem
                 {
                     break;
