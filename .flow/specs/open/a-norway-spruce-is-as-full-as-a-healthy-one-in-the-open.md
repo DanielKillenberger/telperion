@@ -48,6 +48,8 @@ Somebody who plants our Norway spruce sees a dense, healthy tree: tiers of folia
 - **27 Dec 2026, the host, tests that measured the old spruce.** Height references at 80 years are measured anew, and the widest crown at 250 years may be 10.5 m, its eight measured widths in the comment. Tests that only borrowed the spruce as a fixture read their spacing from the spruce they grow or keep the control spruce. The trunk's foot is compared from the root collar up, with the reason in the test.
 - **27 Dec 2026, the host, a turning twig.** No share of twigs is let past the 30 degree bar. The cause is found and mended by degree in the grower, as its own commit with its own test, and the look is checked at 30 and 60 years.
 - **27 Dec 2026, the host, bounds of the distant steps (R4).** On the means of ten seeds: 115 % at 25 years, 113 and 111 at 7 cm, 111 at 40 years in groups of 1.60 m, and the tighter ones; 118 stays. The step at 60 years named on 26 Dec is back inside the bar and gets no exception. The rest belongs to `a-step-s-needles-are-as-bright-as-the-tree-s-from-both`, whose evidence folder holds the ten seeds' figures.
+- **27 Dec 2026, the host, one bound more (R4).** At 25 years the step of 3.20 m, a tree 21 pixels tall, reads 115.4 % with the sun behind once no twig leaps; 0.6.2's spruce read 111. Its bound goes to 116 % as a known limit of a changed tree, no other bound moves up after it, and the needles spec is built next to take these limits back.
+- **27 Dec 2026, the host, cut stubs.** A stub that the wind solver gives no hinge and that does not turn is counted, at most 4 in 24, and not failed. Every other stub turns. The host writes the follow-up spec "a chain of short pieces bends as one beam".
 
 ## Open Questions
 
