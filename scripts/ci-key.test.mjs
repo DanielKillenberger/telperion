@@ -63,6 +63,7 @@ describe('suite keys', () => {
     ['rust-core', ['.flow/evidence/fn19/references.json']],
     ['rust-render', ['apps/studio/scenarios.json']],
     ['rust-wasm', ['packages/three/light.generated.ts', 'packages/three/marks-wgsl.generated.ts']],
+    ['rust-wasm', ['docs/native-entry.md']],
     ['node', ['src/browser/parameters.generated.ts']],
   ])('move for %s when a file outside its crates that it reads changes', (suite, files) => {
     for (const file of files) expect(key(suite, changed(file)), file).not.toBe(key(suite, () => 'a'));

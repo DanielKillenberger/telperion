@@ -214,12 +214,13 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool BlendPresets(const FString& PresetIdA, const FString& PresetIdB, float Alpha);
 
-    /** Rebuilds the tree at InitialAgeYears and Seed from telperion_param_count() parameters in catalogue order.
-     *  An unset optional parameter is NaN. A wrong length or a value out of range returns false and keeps the current tree. */
+    /** Changes parameters by their path, such as "/canopy/scatter" = 40, and rebuilds the tree once at Seed and
+     *  InitialAgeYears. docs/parameters.md lists the paths. A switch is 0 or 1. "/skeleton/seed" and "/age" set the
+     *  two properties. A name or value it refuses returns false, logs why, and keeps the current tree. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
-    bool SetParameters(const TArray<float>& Params);
+    bool ChangeParameters(const TMap<FString, double>& Rows);
 
-    /** Rebuilds the tree from a Family JSON document, as telperion_params_from_json reads it.
+    /** Rebuilds the tree from a Family JSON document, as telperion_family_read reads it.
      *  bUseJsonSeedAndAge also takes Seed and InitialAgeYears from the document.
      *  A document it refuses returns false, logs why, and keeps the current tree. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
@@ -229,9 +230,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge = true);
 
-    /** Returns the parameters of the current growth session, in catalogue order (empty before the first tree). */
+    /** The tree on screen as Family JSON: every parameter, its seed and its age in years. LoadFamilyJson grows it
+     *  again, the Studio opens it. Cuts and neighbours are not in it. Empty before the first tree and on a felled piece. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
-    TArray<float> GetCurrentParameters() const;
+    FString GetFamilyJson() const;
 
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool SetSeason(float NewSeasonFraction);
@@ -273,9 +275,6 @@ public:
 
     /** Initializes an age-0 growth session for live competing multi-tree growth stepping. */
     bool InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears);
-
-    /** InitializeEmptySession from custom parameters, as SetParameters takes them. */
-    bool InitializeEmptySessionFromParams(const TArray<float>& Params, int32 InSeed, int32 InMaxAgeYears);
 
     /** InitializeEmptySession from a Family JSON document, at its own seed when InSeedOverride is negative. */
     bool InitializeEmptySessionFromJson(const FString& FamilyJson, int32 InSeedOverride, int32 InMaxAgeYears);
@@ -382,7 +381,10 @@ private:
     UStaticMeshComponent* MakeShadowPiece();
 
     // Growing and building a tree (TelperionTreeComponentGrowth.cpp).
-    bool RebuildSessionFromParams(const TArray<float>& Params, int32 TargetAge);
+    bool RebuildSession(const FString& Family, int32 TargetAge);
+    /** RebuildSession at another seed and age, which the component keeps only if the tree stands. */
+    bool RebuildAt(const FString& Family, int32 NewSeed, int32 NewAgeYears);
+    bool StartEmptySession(const FString& Family, int32 InSeed, int32 InMaxAgeYears);
     FTelperionYearRequest YearRequest(int32 Years, bool bFastGrowthStep) const;
     bool RebuildMeshAndSolver(int32 Years = 0, bool bFastGrowthStep = false);
     void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep);
@@ -553,7 +555,8 @@ private:
     FTelperionSession Session;
     FTelperionMesh Mesh;
     FTelperionWindSolver Solver;
-    TArray<float> CurrentParams;
+    /** The parameters the tree was grown from, and its seed. Its age is MeshAge. */
+    FString CurrentFamily;
 
     struct FSavedLimbDamage
     {

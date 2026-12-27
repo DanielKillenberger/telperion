@@ -34,7 +34,7 @@ const FLOWER_AREA = 'plugins/unreal/Telperion/Source/TelperionRuntime/Private/Te
 // What the core crate's tests read beyond the crate: the migration fixtures
 // and the species profiles and benchmark protocol under the evidence tree.
 const CORE_TESTS = [
-  'tests/migration',
+  'tests/migration/fixtures', 'tests/migration/foundation.rs',
   '.flow/evidence/fn9/profiles.json', '.flow/evidence/fn34/profiles.json',
   '.flow/evidence/fn19/protocol.json', '.flow/evidence/fn19/references.json',
   // parameter_reference.rs holds both renderings of the catalogue.
@@ -62,7 +62,8 @@ export const SUITES = {
   'rust-core': { profile: 'ci', inputs: [CORE, ...CORE_TESTS] },
   'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER, SCENES] },
   // The small crates beside the binding: materials, glTF exporter, Studio wrapper, and native FFI test with it.
-  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...COOKED, ...THREE, FLOWER_AREA] },
+  // ffi/tests/header.rs compiles the C program of docs/native-entry.md.
+  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, 'docs/native-entry.md', ...COOKED, ...THREE, FLOWER_AREA] },
   // The harness draws through the render crate, and its tests read the wasm
   // crate's manifest to hold that nothing under it depends on it.
   'rust-tune': {

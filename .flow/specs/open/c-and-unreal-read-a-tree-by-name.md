@@ -48,6 +48,9 @@ Checked against `crates/telperion-ffi/include/telperion.h`, its Rust and its cal
 
 ## Decision Context
 
+- **Unreal asks a document for its age only when it uses it.** `LoadFamilyJson(Json, false)` grows a blend whose age falls within a year at the component's own age.
+- **A tree that lies on its side** gets the part of the wind that is level in its own space, because the solver knows no wind along a tree's axis.
+
 - **Text, not a handle.** A handle would need a call for each thing one can do to it, and an owner. Text is what the Studio downloads and the Library serves. The library hands it out, and `telperion_text_free` takes it back.
 - **Rows are named by path**, `{"/canopy/scatter": 40}`, the form Studio patches and `docs/parameters.md` already use. A Blueprint map of names and numbers is the same thing, so a switch also takes 0 and 1. `null` clears an optional parameter.
 - **A blend's age may fall between two years.** The core blends age like any row. A session states its own age, so the blend is kept as the core returns it, and only a caller that asks a document for its age is refused.

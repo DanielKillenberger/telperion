@@ -46,6 +46,21 @@ namespace TelperionCoords
         OutT[2] = static_cast<float>(UE.X);
     }
 
+    /**
+     * Turns the world's wind direction, 0 degrees toward -Y and 90 toward +X, into the direction in the
+     * space of a tree that stands with Rotation. Returns the share of it that is level in that space, all
+     * of it on a tree that stands upright: the solver knows no wind along a tree's own axis.
+     */
+    inline float WindToTree(const FQuat& Rotation, float& InOutDegrees)
+    {
+        const float Radians = FMath::DegreesToRadians(InOutDegrees);
+        const float Toward[3] = { FMath::Cos(Radians), 0.0f, FMath::Sin(Radians) };
+        float Local[3];
+        VectorToTelperion(Rotation.UnrotateVector(VectorToUE(Toward)), Local);
+        InOutDegrees = FMath::RadiansToDegrees(FMath::Atan2(Local[2], Local[0]));
+        return FMath::Min(FMath::Sqrt(Local[0] * Local[0] + Local[2] * Local[2]), 1.0f);
+    }
+
     /** Linear acceleration in cm/s^2 (UE) -> m/s^2 (Telperion). */
     FORCEINLINE void AccelToTelperion(const FVector& UEAccelCmPerS2, float OutT[3])
     {

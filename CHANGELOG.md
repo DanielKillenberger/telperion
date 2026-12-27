@@ -5,6 +5,8 @@
 ### Not in the npm package
 
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
+- **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. Trees you placed by preset or by JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
+- **Unreal's wind blows one way for the whole level**, however a tree is turned: 0 degrees toward -Y, 90 toward +X. A tree turned in the level used to turn its wind with it. In C, `telperion_wind_step` takes degrees, not radians, and a crown's centre has Y up.
 
 ## 0.6.2
 

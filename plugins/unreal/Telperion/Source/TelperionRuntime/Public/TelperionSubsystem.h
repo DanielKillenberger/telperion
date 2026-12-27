@@ -23,8 +23,7 @@ struct TELPERIONRUNTIME_API FTelperionPresetMetadata
 };
 
 /**
- * Game-instance subsystem providing preset discovery, 463-float continuous
- * parameter blending, and shared global wind state across all Telperion trees.
+ * The presets, their families and blends of them, and the one wind that moves every tree.
  */
 UCLASS()
 class TELPERIONRUNTIME_API UTelperionSubsystem : public UGameInstanceSubsystem
@@ -38,20 +37,24 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     TArray<FTelperionPresetMetadata> GetPresets() const;
 
+    /** A preset's parameters as Family JSON, for LoadFamilyJson and BlendFamilies. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
-    bool GetPresetParams(const FString& PresetId, TArray<float>& OutParams) const;
+    bool GetPresetFamily(const FString& PresetId, FString& OutFamilyJson) const;
 
+    /** The family Alpha of the way from A to B, Alpha in [0, 1], at A's seed. Its age may fall within a year:
+     *  grow it with LoadFamilyJson and bUseJsonSeedAndAge off. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
-    bool BlendPresetParams(
-        const FString& PresetIdA,
-        const FString& PresetIdB,
+    bool BlendFamilies(
+        const FString& FamilyJsonA,
+        const FString& FamilyJsonB,
         float Alpha,
-        TArray<float>& OutParams
+        FString& OutFamilyJson
     ) const;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Wind", meta = (ClampMin = "0.0", ClampMax = "2.0"))
     float GlobalWindStrength = 0.25f;
 
+    /** Where the wind blows to, the same for every tree however it is turned: 0 is the world's -Y, 90 is +X. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Wind")
     float GlobalWindDirectionDegrees = 0.0f;
 
@@ -60,5 +63,4 @@ public:
 
 private:
     TArray<FTelperionPresetMetadata> CachedPresets;
-    int32 ParamCount = 0;
 };
