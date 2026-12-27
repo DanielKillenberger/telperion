@@ -9,11 +9,13 @@
 | A picture into light | 0.109 s | 0.027 s |
 | How much it hides, how bright, what colour | 0.060 s | 0.018 s |
 
-**What it should save.** By a count of the code, the far-tree tests turned 1,708 full-HD pictures' worth into light and now turn 1,414: 278 were drawn only to let the forest settle, and 16 went with views nobody looked at. With some 420 measurings, that is about 155 of the drawing half's 962 s. An estimate; the run is below.
+**What it should save.** By a count of the code, the far-tree tests turned 1,708 full-HD pictures' worth into light and now turn 1,414: 278 were drawn only to let the forest settle, and 16 went with views nobody looked at. With some 420 measurings, that is about 155 of the drawing half's 962 s. An estimate.
 
 **Frames gone.** `a_tree_whose_detail_begins_far_away_stays_as_it_is` drew the full tree at each distance and factor and never looked at it, and the empty view twice for each distance. It draws the empty view once for each. Every other test draws the frames it drew.
 
-**On the card: not run yet.**
+**On the card, the same numbers.** All 16 far-tree tests were run with the binary of 256db10a1 and with one of this change (merged with `the-renderer-ships-no-shader-comments`, whose pictures are the same to the byte), each in a process of its own. All pass with both, and every line of values they print is the same, to the two to four decimals they print. Three runs, two of the old binary and one of the new, first stopped with the card out of memory, since three tests ran at once beside other users; run alone they passed.
+
+**Time in that run:** 779 processor seconds before, 458 after, all 16 together. The card and the machine were shared, so this shows the direction and is no measure of the saving. The drawing half on a quiet machine gives that.
 
 ## Repeats left alone
 
