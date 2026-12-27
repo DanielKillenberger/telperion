@@ -47,7 +47,7 @@ The first version thinned the last step's roots as they stood. On the cherry the
 
 A drop is more than 0.1 %. It came where a station of the root's plan lay within the last 0.1 mm of root: that root holds twice the wood of a bare collar. It was visible, so it is repaired: the whole root, forks too, draws in to the bare collar by degree (`drawn_in`). Below the old border the roots now use at least 99.99 % of the wood. Nothing above it changes. `the_last_short_root_goes_without_a_jump` walks a willow with such a station (54 % of the wood used before) and one with a 2 m trunk that has overgrown its forks.
 
-The recount above was made before this repair and not repeated; its points are on the MacBook. The repair acts only between the old border and the bare collars. Ten trees with such a station and three without, meshed at 13 amounts of wood each, 110 of them inside that range, were all built.
+The recount above was made before this repair and not repeated; its points are on the MacBook. The repair acts only between the old border and the bare collars. Twelve trees with such a station or overgrown forks and three without, meshed at 13 amounts of wood each (195 meshes, 134 inside that range), were all built.
 
 ## Weak points
 

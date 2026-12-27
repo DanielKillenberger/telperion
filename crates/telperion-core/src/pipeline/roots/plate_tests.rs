@@ -157,6 +157,13 @@ fn the_last_short_root_goes_without_a_jump() {
             for tip in runs.iter().map(|r| r.samples.last().unwrap()) {
                 assert!(tip.position.y + 1.9 * tip.radius < 0.0, "a tip at {ratio}");
             }
+            for fork in runs.iter().filter(|r| r.parent.is_some()) {
+                let from = fork.samples[0].position;
+                let off = |s: &RootSample| (s.position.x - from.x).hypot(s.position.z - from.z);
+                let root = &runs[fork.parent.unwrap() as usize].samples;
+                let gap = root.iter().map(off).fold(f64::MAX, f64::min);
+                assert!(gap < 2e-6, "a fork {gap} off its root at {ratio}");
+            }
             let share = roots_volume(&runs, &flat_ground) / (ratio * wood);
             assert!(
                 share > 0.98 && share <= 1.0,
@@ -169,15 +176,19 @@ fn the_last_short_root_goes_without_a_jump() {
     }
 }
 
-/// A reach so small that a share of it is zero still leaves every root its collar.
+/// A reach so small that a share of it is zero, or lost in rounding, still leaves
+/// every root its collar, and the plate still goes by degree.
 #[test]
 fn a_reach_next_to_nothing_keeps_the_collars() {
     let (tree, mut roots) = oak();
-    roots.reach = 1e-317;
-    let count = roots.count.ceil() as usize;
-    for ratio in [1e-12, 1e-3, 0.02] {
-        let runs = layout_roots(&tree, &roots, ratio, &Collar::WOOD, 7).unwrap();
-        assert_eq!(runs.len(), count, "{ratio}");
+    for reach in [1e-317, 1e-14] {
+        roots.reach = reach;
+        let count = roots.count.ceil() as usize;
+        walk(1000, 2e-2, |t| {
+            let out = laid(&tree, &roots, 0.02 * (-4.0 * t).exp_fixed());
+            assert_eq!(out.len(), 2 + 2 * count, "{reach}");
+            out
+        });
     }
 }
 

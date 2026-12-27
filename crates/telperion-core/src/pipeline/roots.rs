@@ -884,7 +884,7 @@ pub(crate) fn layout_roots_on_ground(
     // plate would jump with it.
     let bare = RootTraits {
         forking: 0.0,
-        reach: 1.0,
+        reach: roots.reach.max(1e-300),
         ..*roots
     };
     let collars = build(&bare, 1e-8, 0.0)?;
@@ -962,26 +962,39 @@ fn thinned(
 
 /// `runs` on the way to the same roots bare, `collars`, which they are at a `size`
 /// of zero. The collar stays, what lies inside it draws in to the bare root's
-/// start, and what lies past it, forks too, to the bare root's buried end.
+/// start, and what lies past it to the bare root's buried end. A fork thins away
+/// on the station it leaves from.
 fn drawn_in(runs: &[RootRun], collars: &[RootRun], size: f64) -> Vec<RootRun> {
-    let mut runs = runs.to_vec();
-    for i in 0..runs.len() {
-        let run = &mut runs[i];
-        let bare = &collars[run.parent.map_or(i, |p| p as usize)];
-        let (start, end) = (bare.samples[0], bare.samples[bare.samples.len() - 1]);
-        let station = bare.samples[bare.samples.len() - 2].position;
-        let off = |s: &RootSample| s.position.distance(station);
-        let collar = (0..run.samples.len())
-            .min_by(|&a, &b| off(&run.samples[a]).total_cmp(&off(&run.samples[b])))
-            .filter(|_| run.parent.is_none());
+    let nearest = |samples: &[RootSample], to: Vec3| -> usize {
+        let off = |i: usize| samples[i].position.distance(to);
+        let all = 0..samples.len();
+        all.min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap_or(0)
+    };
+    let mut drawn = runs.to_vec();
+    for (i, run) in drawn.iter_mut().enumerate() {
+        let root = run.parent.map_or(i, |p| p as usize);
+        let (whole, bare) = (&runs[root].samples, &collars[root]);
+        let [start, .., station, end] = bare.samples[..] else {
+            continue;
+        };
+        let collar = nearest(whole, station.position);
+        let fork = run.parent.is_some();
+        let from = nearest(whole, run.samples[0].position);
         for (j, s) in run.samples.iter_mut().enumerate() {
-            let to = match collar {
-                Some(at) if j == at => continue,
-                Some(at) if j < at => start,
-                _ => end,
+            let at = match (fork, j) {
+                (true, 0) => from,
+                (true, _) => whole.len(),
+                (false, _) => j,
             };
-            s.position = to.position + (s.position - to.position) * size;
-            s.radius = lerp(to.radius, s.radius, size);
+            let to = if at < collar { start } else { end };
+            if at != collar {
+                s.position = to.position + (s.position - to.position) * size;
+            }
+            if fork {
+                s.radius *= size;
+            } else if at != collar {
+                s.radius = lerp(to.radius, s.radius, size);
+            }
         }
         if let (Some(collar), Some(bare)) = (&mut run.collar, bare.collar) {
             collar.reach = lerp(bare.reach, collar.reach, size);
@@ -992,8 +1005,8 @@ fn drawn_in(runs: &[RootRun], collars: &[RootRun], size: f64) -> Vec<RootRun> {
         run.samples.dedup_by(meet);
         measure_along(run);
     }
-    runs.retain(|run| run.samples.len() >= 2);
-    runs
+    drawn.retain(|run| run.samples.len() >= 2 && run.samples[0].radius >= MIN_ROOT_RADIUS_M);
+    drawn
 }
 
 /// Sets each sample's way along the run anew from the first one's.
