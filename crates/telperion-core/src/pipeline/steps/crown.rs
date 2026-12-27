@@ -93,7 +93,7 @@ impl<'a> Crown<'a> {
             element,
             instances,
             matrices,
-            cut: None,
+            cut: (bare == 0).then(|| Cut::of(element)).flatten(),
             drawn,
             meshes: orders.iter().map(mesh).collect(),
             facing: None,

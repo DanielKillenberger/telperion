@@ -104,7 +104,7 @@ pub(super) fn keep(e: &mut Element) {
         return;
     }
     let sky = Sky::over(&e.positions, &e.indices);
-    let cut: Option<Cut> = None;
+    let cut = Cut::of(e);
     let hides = |e: &Element, drawn: &[u32]| {
         let cut = (cut.as_ref(), &e.coords[..]);
         sky.hidden_by(&e.positions, drawn, cut)

@@ -462,3 +462,13 @@ fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
 fn a_far_oregon_white_oak_is_as_full_as_the_tree_it_is() {
     a_far_preset_is_as_full(Preset::OregonWhiteOak, 40.0, [0.955..=1.065, 0.95..=1.15]);
 }
+
+/// Leaves of deep lobes hide what is inside their outline. Between the two, from
+/// 85 to 120 m, where each group turns into those in it, the maple still covers
+/// down to 0.88 of itself: an open fault.
+#[test]
+fn a_far_japanese_maple_is_as_full_as_the_tree_it_is() {
+    let maple = Subject::grown(Preset::JapaneseMaple, 40.0);
+    let begun = [0.95..=1.05, 0.8..=1.2];
+    a_far_tree_is_as_full("Japanese maple", maple, &[25.0, 200.0], begun);
+}
