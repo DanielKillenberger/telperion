@@ -13,7 +13,7 @@ use telperion_core::{
 };
 
 use super::aims::{read, Aim};
-use crate::explore::each_on;
+use super::room::Room;
 use crate::measure::{self, Flat};
 use crate::pictures::seeded;
 use crate::rows::{self, Change, GUARDED};
@@ -144,22 +144,19 @@ pub fn mean(trees: &[Flat]) -> Flat {
     out
 }
 
-/// The threads a tree of this size leaves room for: a leafy old one holds over
-/// a gigabyte while it grows.
-fn room(tree: &Flat, threads: usize) -> usize {
-    const NODES: f64 = 3e6;
-    let nodes = tree.get("nodes").copied().flatten().unwrap_or(1.0);
-    threads.min((NODES / nodes.max(1.0)) as usize).max(1)
+/// How many nodes a measured tree has.
+pub fn nodes(tree: &Flat) -> f64 {
+    tree.get("nodes").copied().flatten().unwrap_or(1.0)
 }
 
-pub fn sweep(family: &Family, rows: &[Row], seed: u32, threads: usize) -> Result<Sweep, String> {
+pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sweep, String> {
     let family = seeded(family, seed);
     let base = measure::outline(&family)?;
     let shaping: Vec<&Row> = rows.iter().filter(|r| shapes(r)).collect();
     let tries: Vec<(&Row, f64)> = (shaping.iter())
         .flat_map(|row| [(*row, -STRIDE), (*row, STRIDE)])
         .collect();
-    let grown = each_on(room(&base, threads), &tries, |(row, by)| {
+    let grown = room.each(nodes(&base), &tries, |(row, by)| {
         let at = row.place(&family);
         let change = row.change(at + by);
         let to = (change.value.unwrap_or_default() - row.low) / (row.high - row.low);
@@ -286,7 +283,7 @@ pub fn solve(
     known: &Known,
     held: &BTreeSet<String>,
     seeds: &[u32],
-    threads: usize,
+    room: &Room,
     time: Duration,
 ) -> Result<Solved, String> {
     let begun = Instant::now();
@@ -319,14 +316,20 @@ pub fn solve(
             cost,
         }
     };
-    let first: Vec<Flat> = each_on(threads, seeds, |s| grown(&seeded(family, *s)))
+    // Until it is grown, the start's own size stands for the tree's.
+    let size = known
+        .iter()
+        .map(|(_, s)| nodes(&s.base))
+        .fold(1.0, f64::max);
+    let first: Vec<Flat> = room
+        .each(size, seeds, |s| grown(&seeded(family, *s)))
         .into_iter()
         .collect::<Option<_>>()
         .ok_or("the tree the solver starts from does not grow")?;
-    let threads = room(&first[0], threads);
+    let size = nodes(&first[0]);
     // What one tree took says how many a round may grow, for a few rounds.
     let each = begun.elapsed().as_secs_f64();
-    let fits = time.as_secs_f64() * threads as f64 / each.max(1e-3) / ROUNDS;
+    let fits = time.as_secs_f64() * room.fits(size) as f64 / each.max(1e-3) / ROUNDS;
     let tried = ((fits / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
     let mut best = judged(family.clone(), home.clone(), &first);
     let mut draw = Draw(1);
@@ -380,7 +383,7 @@ pub fn solve(
         let trees: Vec<(usize, u32)> = (0..points.len())
             .flat_map(|p| seeds.iter().map(move |s| (p, *s)))
             .collect();
-        let grew = each_on(threads, &trees, |(p, s)| grown(&seeded(&points[*p].0, *s)));
+        let grew = room.each(size, &trees, |(p, s)| grown(&seeded(&points[*p].0, *s)));
         count += trees.len();
         let tried: Vec<Point> = (points.into_iter().zip(grew.chunks(seeds.len())))
             .filter_map(|((family, places), trees)| {

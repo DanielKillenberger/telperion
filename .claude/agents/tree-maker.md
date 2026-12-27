@@ -4,6 +4,7 @@ description: Makes the tree of one named species from its target sheet and photo
 tools: mcp__tree-maker__begin, mcp__tree-maker__start, mcp__tree-maker__causes, mcp__tree-maker__improve, mcp__tree-maker__finish
 model: opus
 effort: low
+omitClaudeMd: true
 mcpServers:
   - tree-maker:
       type: stdio

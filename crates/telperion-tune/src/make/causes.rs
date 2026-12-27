@@ -3,17 +3,15 @@
 //! a change here, and each row found says what moving it did in the sweep.
 use std::collections::{BTreeMap, BTreeSet};
 
-use telperion_core::{
-    catalogue::{Dial, Stage},
-    Family,
-};
+use telperion_core::{catalogue::Dial, Family};
 
 use super::aims::{read, round};
 use super::moves::CHANNELS;
+use super::parts::{self, Part};
 use super::solve::{End, Row, Sweep};
 
 /// The rows one cause is answered with.
-const SHOWN: usize = 7;
+const SHOWN: usize = 5;
 /// Words that tell nothing about a tree.
 const EMPTY: &str =
     "a an and are as at be but by for from has have in is it its less more much not \
@@ -21,7 +19,10 @@ const EMPTY: &str =
     tree trees row value";
 /// General words of a plant's form that mean one thing to a maker, not names
 /// of rows.
-const SAME: [&[&str]; 14] = [
+const SAME: [&[&str]; 15] = [
+    &[
+        "round", "narrow", "broad", "width", "slender", "widest", "tip", "oval", "heart", "base",
+    ],
     &["leader", "apical", "trunk", "stem"],
     &["limb", "bough", "branch", "lateral", "side"],
     &["fork", "divide", "codominant", "sympodial"],
@@ -74,6 +75,46 @@ fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Words that ask for a measure rather than a row: what the sweep saw answers
+/// them better than any name.
+const MEASURED: [(&str, &[&str]); 6] = [
+    (
+        "crown_open_share",
+        &["open", "gap", "dense", "see", "solid", "airy"],
+    ),
+    (
+        "leaf_cover",
+        &[
+            "dense", "sparse", "leafy", "foliage", "thin", "full", "bare",
+        ],
+    ),
+    ("leaf_hang_deg", &["droop", "hang", "pendulous", "limp"]),
+    (
+        "limb_middle_deg",
+        &["steep", "level", "ascend", "horizontal", "upright"],
+    ),
+    ("limb_high_deg", &["steep", "ascend", "upright"]),
+    ("fork_at", &["fork", "divide", "leader", "excurrent"]),
+];
+
+/// How strongly the row moves the measures `asked` for, from 0 to 1.
+fn moves(row: &Row, sweep: &Sweep, asked: &[&str]) -> f64 {
+    let Some(ends) = sweep.effects.get(row.entry.path()) else {
+        return 0.0;
+    };
+    let off = |name: &str| -> f64 {
+        let Some(at) = read(&sweep.base, name) else {
+            return 0.0;
+        };
+        let least = TOLD.iter().find(|t| t.0 == name).map_or(0.0, |t| t.2);
+        let least = if least == 0.0 { SHARE * at } else { least };
+        let ends = ends.iter().flatten().filter_map(|(_, m)| read(m, name));
+        let most = ends.map(|v| (v - at).abs()).fold(0.0, f64::max);
+        (most / least.max(1e-9) / 4.0).min(1.0)
+    };
+    asked.iter().map(|name| off(name)).fold(0.0, f64::max)
+}
+
 /// How a row reads, for the search: its words, each with its weight.
 fn text(row: &Row) -> BTreeMap<String, f64> {
     let info = row.entry.info();
@@ -121,13 +162,29 @@ fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
             .iter()
             .any(|c| row.entry.path().ends_with(c))
     };
+    let said = words(cause);
+    let holds = |cues: &[&str]| cues.iter().any(|c| said.contains(&stem(c)));
+    let measures: Vec<&str> = (MEASURED.iter())
+        .filter(|(_, cues)| holds(cues))
+        .map(|(name, _)| *name)
+        .collect();
+    let flowers = holds(&["flower", "bloom", "petal", "blossom", "panicle", "catkin"]);
+    // Bark is answered with bark's rows, a leaf with those of leaves.
+    let (bark, leaf) = (holds(&["bark"]), holds(&["leaf", "leaves", "foliage"]));
+    let apt = |row: &Row| match parts::of(&row.entry) {
+        Some(Part::Bark) => bark || !leaf,
+        Some(Part::Leaves) => leaf || !bark,
+        None => !bark || leaf,
+    };
     let mut found: Vec<(f64, &Row)> = (rows.iter().zip(&texts))
-        .filter(|(row, _)| first(row))
+        .filter(|(row, _)| first(row) && apt(row) && flowers == row.entry.path().contains("loom"))
         .map(|(row, text)| {
             let held = |(word, w): &(String, f64)| w * text.get(word).copied().unwrap_or(0.0);
             // A long meaning holds more words by chance.
             let score = weights.iter().map(held).sum::<f64>() / (8.0 + text.len() as f64).sqrt();
-            (if asleep(row) { 0.5 * score } else { score }, row)
+            let score = if asleep(row) { 0.5 * score } else { score };
+            // The strongest mover weighs about as much as a good name.
+            (score + 1.5 * moves(row, sweep, &measures), row)
         })
         .filter(|(score, _)| *score > 0.0)
         .collect();
@@ -156,7 +213,7 @@ const TOLD: [(&str, &str, f64); 14] = [
 /// The least share a size moves by to be told.
 const SHARE: f64 = 0.06;
 /// The changes told of one step.
-const CHANGES: usize = 4;
+const CHANGES: usize = 3;
 
 /// What moving the row did, both ways; empty where no measure moved, none
 /// where nobody moved it.
@@ -193,7 +250,7 @@ fn told(row: &Row, sweep: &Sweep) -> Option<String> {
 
 /// A meaning's first sentences, as many as a reply has room for.
 fn brief(meaning: &str) -> String {
-    const ROOM: usize = 170;
+    const ROOM: usize = 100;
     let whole = meaning.split_whitespace().collect::<Vec<_>>().join(" ");
     if whole.len() <= ROOM {
         return whole;
@@ -217,29 +274,37 @@ fn line(row: &Row, today: &Family, sweep: &Sweep) -> String {
                 .map_or(0.0, round)
         });
         let meaning = brief(row.entry.info().meaning);
-        return format!("{colour} (a colour: +7 doubles it, -7 halves it; now {r} {g} {b}; its hue by {colour}Red, Green, Blue) | {meaning}");
+        return format!("{colour} (colour {r} {g} {b}) | {meaning}");
     }
     let at = 10.0 * row.place(today);
     let seen = match told(row, sweep) {
-        Some(none) if none.is_empty() => "moved no measure".into(),
-        Some(some) => some,
-        None if row.entry.info().reads == [Stage::Draw] => "seen in a picture only".into(),
-        None => "not swept, look".into(),
+        Some(none) if none.is_empty() => " | moved no measure".into(),
+        Some(some) => format!(" | {some}"),
+        None => String::new(),
     };
     let meaning = brief(row.entry.info().meaning);
-    format!("{} at {at:.1}/10 | {meaning} | {seen}", row.entry.path())
+    format!("{} {at:.1} | {meaning}{seen}", row.entry.path())
 }
 
-/// The answer to every cause asked, a row told once.
-pub fn answer(causes: &[String], rows: &[Row], today: &Family, sweep: &Sweep) -> String {
+/// The answer to every cause asked. A row in `said` was told before, so only
+/// where it stands now is told again.
+pub fn answer(
+    causes: &[String],
+    rows: &[Row],
+    today: &Family,
+    sweep: &Sweep,
+    said: &mut BTreeSet<String>,
+) -> String {
     let mut out = String::new();
-    let mut said = BTreeSet::new();
     for cause in causes {
         out += &format!("# {cause}\n");
         for row in find(cause, rows, sweep) {
-            match said.insert(row.entry.path()) {
+            match said.insert(row.entry.path().to_string()) {
                 true => out += &format!("{}\n", line(row, today, sweep)),
-                false => out += &format!("{} (above)\n", row.entry.path()),
+                false => {
+                    let at = 10.0 * row.place(today);
+                    out += &format!("{} {at:.1} (told)\n", row.entry.path());
+                }
             }
         }
     }

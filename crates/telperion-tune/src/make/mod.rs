@@ -4,15 +4,21 @@
 //! move by degree. `docs/tree-maker.md` is how it works.
 mod aims;
 mod causes;
+mod host;
 mod mcp;
 mod moves;
+mod parts;
 mod record;
+mod room;
 mod solve;
 mod starts;
+mod tint;
 mod views;
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -27,6 +33,8 @@ use crate::stage::Stage;
 use aims::{Aim, SEEN};
 use mcp::{Answer, Tools};
 use moves::Move;
+use parts::Part;
+use room::Room;
 use solve::{Row, Sweep};
 use starts::Start;
 
@@ -63,17 +71,25 @@ struct Making {
     aims: Vec<Aim>,
     from: Vec<(String, f64)>,
     steps: Vec<Step>,
+    /// The rows `causes` has told of.
+    told: BTreeSet<String>,
     begun: Instant,
     /// Seconds spent in each kind of work.
     spent: BTreeMap<&'static str, f64>,
 }
 
-struct Maker {
+/// What every agent of one server shares.
+struct Shop {
     species: PathBuf,
-    threads: usize,
-    stage: Stage,
+    room: Room,
+    stage: Mutex<Stage>,
     starts: Vec<Start>,
     rows: Vec<Row>,
+}
+
+/// One agent at work.
+struct Maker<'a> {
+    shop: &'a Shop,
     making: Option<Making>,
 }
 
@@ -102,7 +118,7 @@ fn known<'a>(starts: &'a [Start], from: &[(String, f64)]) -> Vec<(f64, &'a Sweep
     let total: f64 = from.iter().map(|(_, w)| w).sum();
     let of = |(id, w): &(String, f64)| {
         let start = starts.iter().find(|s| s.id == *id)?;
-        Some((w / total, start.sweep.as_ref()?))
+        Some((w / total, start.sweep.get()?))
     };
     from.iter().filter_map(of).collect()
 }
@@ -131,7 +147,7 @@ impl Making {
     }
 }
 
-impl Maker {
+impl Maker<'_> {
     fn making(&mut self, args: &Value) -> Result<&mut Making, Stop> {
         let slug = text(args, "species")?;
         let held = self.making.as_mut().filter(|m| m.slug == slug);
@@ -141,7 +157,7 @@ impl Maker {
     fn begin(&mut self, args: &Value) -> Result<Answer, Stop> {
         let begun = Instant::now();
         let slug = text(args, "species")?.to_string();
-        let folder = self.species.join(&slug);
+        let folder = self.shop.species.join(&slug);
         let target = read_json(&folder.join("target.json"))?;
         let photographs = views::photographs(&folder, &target);
         if photographs.is_empty() {
@@ -151,13 +167,13 @@ impl Maker {
             ));
         }
         let made = record::fresh(&folder)?;
-        let gallery = starts::gallery(&self.species.join(starts::FOLDER), &self.starts);
+        let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
         let image = views::first(
-            &mut self.stage,
+            &self.shop.stage,
             &photographs,
-            &self.starts,
+            &self.shop.starts,
             &gallery,
-            self.threads,
+            &self.shop.room,
         )?;
         let picture = views::save(&image, &made.join("begin.jpg"))?;
         let aims = aims::of_sheet(&target);
@@ -169,6 +185,7 @@ impl Maker {
             aims,
             from: Vec::new(),
             steps: Vec::new(),
+            told: BTreeSet::new(),
             begun,
             spent: BTreeMap::new(),
         };
@@ -176,7 +193,7 @@ impl Maker {
             &making.target,
             &making.aims,
             &making.photographs,
-            &self.starts,
+            &self.shop.starts,
         );
         let text = format!("{STEPS}\n{facts}");
         making.spent.insert("begin", begun.elapsed().as_secs_f64());
@@ -188,7 +205,7 @@ impl Maker {
     }
 
     fn start(&mut self, args: &Value) -> Result<Answer, Stop> {
-        let threads = self.threads;
+        let room = &self.shop.room;
         let slug = text(args, "species")?;
         let making = self.making.as_mut().filter(|m| m.slug == slug);
         let making = making.ok_or_else(|| refuse("not-begun", "call begin first"))?;
@@ -201,28 +218,37 @@ impl Maker {
         let from = weights(&args["from"]).or(sheet);
         let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
         let age = making.target["age_asked"].as_f64().unwrap_or(40.0);
-        let mut family = starts::between(&self.starts, &from, age)?;
-        let season = args["season"].as_f64().unwrap_or(starts::SUMMER);
-        family.bloom.display_phase = season.rem_euclid(1.0);
+        let mut family = starts::between(&self.shop.starts, &from, age)?;
+        for (name, part) in [("bark", Part::Bark), ("leaves", Part::Leaves)] {
+            if let Some(id) = args[name].as_str() {
+                let other = starts::named(&self.shop.starts, id)?;
+                family = parts::taken(&family, &other.family, part)?;
+            }
+        }
+        starts::flowering(&mut family, args["flowers"].as_f64());
+        if let Some(colour) = args["flower_colour"].as_str() {
+            starts::petals(&mut family, colour)?;
+        }
         let mut aims = aims::of_sheet(&making.target);
         aims::lay(&mut aims, &args["seen"])?;
-        let folder = self.species.join(starts::FOLDER);
+        let folder = self.shop.species.join(starts::FOLDER);
         let read = making.timed("learn", |_| -> Result<(), Stop> {
-            let named = |s: &&mut Start| from.iter().any(|(id, _)| *id == s.id);
-            for start in self.starts.iter_mut().filter(named) {
-                start.learn(&self.rows, &folder, threads, false)?;
+            let named = |s: &&Start| from.iter().any(|(id, _)| *id == s.id);
+            for start in self.shop.starts.iter().filter(named) {
+                start.learn(&self.shop.rows, &folder, room, false)?;
             }
             Ok(())
         });
         read?;
         making.aims = aims;
         making.from = from;
-        let said = json!({"from": args["from"], "season": season, "seen": args["seen"]});
+        let mut said = args.clone();
+        said.as_object_mut().map(|said| said.remove("species"));
         self.solve_and_look(family, BTreeSet::new(), said, FIRST)
     }
 
     fn improve(&mut self, args: &Value) -> Result<Answer, Stop> {
-        let rows = self.rows.clone();
+        let rows = &self.shop.rows;
         let making = self.making(args)?;
         if making.steps.len() >= LOOKS {
             let why = format!("{LOOKS} looks are used; call finish, with `look` to name the best");
@@ -230,7 +256,7 @@ impl Maker {
         }
         let from = making.step(args["back_to"].as_u64())?;
         let moves = Move::all(&args["moves"])?;
-        let (family, moved) = moves::made(&from.family, &rows, &moves)?;
+        let (family, moved) = moves::made(&from.family, rows, &moves)?;
         let mut held = from.held.clone();
         held.extend(moved);
         aims::lay(&mut making.aims, &args["seen"])?;
@@ -248,9 +274,9 @@ impl Maker {
         said: Value,
         time: Duration,
     ) -> Result<Answer, Stop> {
-        let threads = self.threads;
+        let room = &self.shop.room;
         let making = self.making.as_mut().expect("a species is being made");
-        let known = known(&self.starts, &making.from);
+        let known = known(&self.shop.starts, &making.from);
         let mut aims = making.aims.clone();
         // What the start holds is what it measures at this age, unsolved.
         let base = match making.steps.first() {
@@ -269,20 +295,26 @@ impl Maker {
             solve::solve(
                 &family,
                 &aims,
-                &self.rows,
+                &self.shop.rows,
                 &known,
                 &held,
                 &SEEDS[..2],
-                threads,
+                room,
                 time,
             )
         });
         let solved = solved.map_err(|why| refuse("build-refused", why))?;
-        let stage = &mut self.stage;
+        let stage = &self.shop.stage;
         let seeds = [SEEDS[0], SEEDS[1]];
-        let image = making.timed("draw", |m| {
-            let (family, metrics) = (&solved.family, &solved.metrics);
-            views::look(stage, &m.photographs, family, metrics, seeds, threads)
+        let first = making.steps.is_empty();
+        let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
+            let (mut family, metrics) = (solved.family, &solved.metrics);
+            let mut drawn = views::ours(stage, &family, metrics, seeds, room)?;
+            if first {
+                family = tint::matched(&family, &m.photographs, &drawn.bark, &drawn.spray)?;
+                drawn = views::ours(stage, &family, metrics, seeds, room)?;
+            }
+            Ok((family, views::look(&m.photographs, drawn)))
         })?;
         let n = making.steps.len() + 1;
         let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
@@ -293,7 +325,7 @@ impl Maker {
             aims::table(&making.aims, &solved.metrics)
         );
         making.steps.push(Step {
-            family: solved.family,
+            family,
             metrics: solved.metrics,
             held,
             kept: base,
@@ -306,10 +338,10 @@ impl Maker {
     }
 
     fn causes(&mut self, args: &Value) -> Result<Answer, Stop> {
+        let shop = self.shop;
         let making = self.making(args)?;
         let family = making.step(None)?.family.clone();
-        let from = making.from.clone();
-        let known = known(&self.starts, &from);
+        let known = known(&shop.starts, &making.from);
         // The start with the largest share answers for a blend.
         let most = known.iter().max_by(|a, b| a.0.total_cmp(&b.0));
         let (_, sweep) = most.expect("a species starts from a tree");
@@ -318,15 +350,15 @@ impl Maker {
             return Err(Stop::Usage("faults names none".into()));
         }
         Ok(Answer {
-            text: causes::answer(&faults, &self.rows, &family, sweep),
+            text: causes::answer(&faults, &shop.rows, &family, sweep, &mut making.told),
             picture: None,
         })
     }
 
     fn finish(&mut self, args: &Value) -> Result<Answer, Stop> {
-        let threads = self.threads;
+        let room = &self.shop.room;
         let making = self.making(args)?;
-        let text = record::finish(making, args, threads)?;
+        let text = record::finish(making, args, room)?;
         Ok(Answer {
             text,
             picture: None,
@@ -334,7 +366,7 @@ impl Maker {
     }
 }
 
-impl Tools for Maker {
+impl Tools for Maker<'_> {
     fn list(&self) -> Value {
         let species = json!({"type": "string", "description": "The species' slug"});
         let number = |about: &str| json!({"type": "number", "description": about});
@@ -360,7 +392,10 @@ impl Tools for Maker {
                 "start",
                 "Starts from one known tree or a blend, fits every measure and returns look 1.",
                 json!({"species": species, "seen": seen,
-                    "season": number("The time of year to show, as a share of it: 0.5 midsummer in full leaf, where left out; flowers open at /bloom/opens"),
+                    "flowers": number("Only for showy flowers: when they stand open, as a share of the year (May 0.38). The tree is then shown in flower"),
+                    "flower_colour": {"type": "string", "description": "#rrggbb, from the photograph"},
+                    "bark": {"type": "string", "description": "The start whose bark is nearest"},
+                    "leaves": {"type": "string", "description": "The start whose leaves are nearest in shape"},
                     "from": {"type": "object",
                     "additionalProperties": {"type": "number"},
                     "description": "Names of starts with their weights; the sheet's own where left out"}}),
@@ -407,36 +442,72 @@ impl Tools for Maker {
     }
 }
 
-/// The threads a server grows on unless told otherwise: four servers fill a
-/// machine of thirty-two.
+/// The threads a server grows on unless told otherwise.
 const THREADS: u64 = 8;
 
-/// `tune serve --species DIR [--threads N]`, until the client leaves; with
-/// `--learn` it only reads what each parameter does to every start and ends.
+/// `tune serve --species DIR [--threads N]`: joins the computer's one server
+/// for these species, which it starts where there is none, until the agent
+/// leaves. `--host` is that server; `--learn` only reads what each parameter
+/// does to every start and ends.
 pub fn serve(args: &Args) -> Done {
-    args.only(&["--species", "--threads", "--learn"])?;
+    args.only(&["--species", "--threads", "--learn", "--host"])?;
+    let io = |e: std::io::Error| refuse("io", e.to_string());
     let species = args.value("--species").map(Path::new);
     let species = species.ok_or_else(|| Stop::Usage("serve needs --species DIR".into()))?;
-    let threads = args.number("--threads")?.unwrap_or(THREADS).max(1) as usize;
-    let mut starts = starts::all(species);
+    let species = species.canonicalize().map_err(io)?;
+    let threads = args.number("--threads")?.unwrap_or(THREADS).max(1);
+    // Another build of `tune` is another host.
+    let build = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
+    let key = format!("{:?} {}", build.map_err(io)?, species.display());
+    let socket = host::socket(&starts::digest(&key));
+    if !args.has("--host") && !args.has("--learn") {
+        let species = species.display().to_string();
+        let all = ["serve", "--host", "--species", &species, "--threads"];
+        let mut all: Vec<String> = all.map(String::from).to_vec();
+        all.push(threads.to_string());
+        host::carry(&socket, &all).map_err(io)?;
+        return Ok(Value::Null);
+    }
+    let room = Room::new(threads as usize);
+    let starts = starts::all(&species);
     let families: Vec<Family> = starts.iter().map(|s| s.family.clone()).collect();
     let rows = solve::rows_of(&families);
     if args.has("--learn") {
         let folder = species.join(starts::FOLDER);
-        for start in &mut starts {
-            start.learn(&rows, &folder, threads, true)?;
+        // The small trees first, so most starts are known soon.
+        let mut starts: Vec<(f64, &Start)> = (starts.iter())
+            .map(|s| (solve::grown(&s.family).map_or(0.0, |t| solve::nodes(&t)), s))
+            .collect();
+        starts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, start) in &starts {
+            start.learn(&rows, &folder, &room, true)?;
         }
         return Ok(json!({"learnt": starts.len()}));
     }
-    let mut maker = Maker {
-        species: species.to_path_buf(),
-        threads,
-        stage: Stage::open()?,
+    let stage = Mutex::new(Stage::open()?);
+    let shop = Shop {
+        species,
+        room,
+        stage,
         starts,
         rows,
-        making: None,
     };
-    let served = mcp::serve(&mut maker, INSTRUCTIONS);
-    served.map_err(|e| refuse("io", e.to_string()))?;
+    std::thread::scope(|scope| {
+        // The first picture readies the renderer; nobody waits for it.
+        scope.spawn(|| views::warm(&shop.stage, &shop.starts));
+        host::host(&socket, |stream| {
+            let mut maker = Maker {
+                shop: &shop,
+                making: None,
+            };
+            let served = stream.try_clone().and_then(|from| {
+                mcp::serve(&mut maker, INSTRUCTIONS, BufReader::new(from), stream)
+            });
+            if let Err(why) = served {
+                eprintln!("tune: an agent left: {why}");
+            }
+        })
+    })
+    .map_err(io)?;
     Ok(Value::Null)
 }

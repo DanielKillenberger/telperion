@@ -7,10 +7,10 @@ use serde_json::{json, Value};
 use telperion_core::params;
 
 use super::aims::{self, read, round, Aim};
-use super::solve::grown;
+use super::room::Room;
+use super::solve::{grown, nodes};
 use super::starts::Start;
 use super::{texts, Making, SEEDS};
-use crate::explore::each_on;
 use crate::measure::{Flat, GENERATOR};
 use crate::pictures::{seeded, Tile};
 use crate::reply::{refuse, Stop};
@@ -155,12 +155,13 @@ fn severe(trees: &BTreeMap<u32, Option<Flat>>, aims: &[Aim]) -> Vec<String> {
 
 /// Grows every seed once more, writes the recipe and the record, and says
 /// what was found.
-pub(super) fn finish(m: &mut Making, args: &Value, threads: usize) -> Result<String, Stop> {
+pub(super) fn finish(m: &mut Making, args: &Value, room: &Room) -> Result<String, Stop> {
     let (gaps, left) = (texts(args, "gaps"), texts(args, "left"));
     let look = args["look"].as_u64().unwrap_or(m.steps.len() as u64);
     let family = m.step(Some(look))?.family.clone();
+    let size = nodes(&m.step(Some(look))?.metrics);
     let trees = m.timed("check", |_| {
-        each_on(threads, &SEEDS, |s| grown(&seeded(&family, *s)))
+        room.each(size, &SEEDS, |s| grown(&seeded(&family, *s)))
     });
     let trees: BTreeMap<u32, Option<Flat>> = SEEDS.into_iter().zip(trees).collect();
     let grew: Vec<Flat> = trees.values().flatten().cloned().collect();

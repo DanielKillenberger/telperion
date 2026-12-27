@@ -1,4 +1,4 @@
-//! The Model Context Protocol over stdin and stdout: one JSON-RPC message a
+//! The Model Context Protocol over a pair of streams: one JSON-RPC message a
 //! line. It carries the maker's tools and knows nothing of trees.
 use std::io::{BufRead, Write};
 
@@ -83,10 +83,14 @@ fn answered(tools: &mut impl Tools, instructions: &str, message: &Value) -> Opti
     Some(json!({"jsonrpc": "2.0", "id": id, "result": result}))
 }
 
-/// Answers messages until the client closes the pipe.
-pub fn serve(tools: &mut impl Tools, instructions: &str) -> std::io::Result<()> {
-    let mut out = std::io::stdout();
-    for line in std::io::stdin().lock().lines() {
+/// Answers the messages of `from` until the client closes it.
+pub fn serve(
+    tools: &mut impl Tools,
+    instructions: &str,
+    from: impl BufRead,
+    mut out: impl Write,
+) -> std::io::Result<()> {
+    for line in from.lines() {
         let Ok(message) = serde_json::from_str::<Value>(&line?) else {
             continue;
         };

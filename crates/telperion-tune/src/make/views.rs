@@ -2,6 +2,7 @@
 //! whole and close, at two seeds. The whole trees share one camera at a
 //! person's eye level; the close shots stand as near as their photographs.
 use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::Value;
 use telperion_core::{mesh::TreeMesh, surface::Bounds, Family};
@@ -9,11 +10,12 @@ use telperion_render::{Shot, View};
 use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
 use super::aims::read;
+use super::room::Room;
+use super::solve::{grown, nodes};
 use super::starts::Start;
-use crate::explore::each_on;
 use crate::measure::Flat;
 use crate::pictures::{seeded, Tile};
-use crate::reply::{refuse, Stop};
+use crate::reply::{refuse, Refusal, Stop};
 use crate::sheet::{self, Image, Sheet};
 use crate::stage::{self, Stage, TILE};
 
@@ -103,11 +105,11 @@ fn bark(metrics: &Flat) -> Shot {
     }
 }
 
-/// A spray at the crown's edge, about nine leaves high.
-fn spray(metrics: &Flat) -> Shot {
+/// A spray at the crown's edge, about `leaves` leaves high.
+fn spray(metrics: &Flat, leaves: f64) -> Shot {
     let width = read(metrics, "crown_width_m").unwrap_or(2.0);
     let leaf = read(metrics, "leaf_length_m").unwrap_or(0.08);
-    let near = 1.45 * (9.0 * leaf).clamp(0.35, 5.0);
+    let near = 1.45 * (leaves * leaf).clamp(0.15, 5.0);
     let clear = read(metrics, "clear_share").unwrap_or(0.0);
     Shot {
         elevation: 0.0,
@@ -118,33 +120,45 @@ fn spray(metrics: &Flat) -> Shot {
     }
 }
 
-fn trees(families: &[Family], threads: usize) -> Result<Vec<TreeMesh>, Stop> {
-    let grown = each_on(threads, families, stage::grown);
+fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMesh>, Stop> {
+    let grown = room.each(nodes, families, stage::grown);
     Ok(grown.into_iter().collect::<Result<_, _>>()?)
+}
+
+/// Our side of a look: the whole tree at two seeds, its bark and a spray.
+pub struct Ours {
+    whole: Vec<Tile>,
+    pub bark: Image,
+    pub spray: Image,
+}
+
+pub fn ours(
+    stage: &Mutex<Stage>,
+    family: &Family,
+    metrics: &Flat,
+    seeds: [u32; 2],
+    room: &Room,
+) -> Result<Ours, Stop> {
+    let families = seeds.map(|s| seeded(family, s));
+    let meshes = trees(&families, nodes(metrics), room)?;
+    let around = stage::union(meshes[0].bounds, meshes[1].bounds);
+    let camera = stage::shot(around, &level(around));
+    drawing(stage, |stage| {
+        let mut whole = Vec::new();
+        let mut both = |at: usize, shot: &Shot| -> Result<Image, Refusal> {
+            let bounds = stage.show(&meshes[at], &families[at], View::Whole)?;
+            whole.push(("ours".to_string(), stage.still(&camera)?.into()));
+            Ok(stage.close(bounds, shot)?.into())
+        };
+        let (bark, spray) = (both(0, &bark(metrics))?, both(1, &spray(metrics, 9.0))?);
+        Ok(Ours { whole, bark, spray })
+    })
 }
 
 /// The sheet of one look. Above: a whole photograph, the tree at two seeds,
 /// the other whole photograph. Below: a trunk's photograph, our bark, a spray
 /// of ours, the leaves' photograph.
-pub fn look(
-    stage: &mut Stage,
-    photographs: &[Tile],
-    family: &Family,
-    metrics: &Flat,
-    seeds: [u32; 2],
-    threads: usize,
-) -> Result<Image, Stop> {
-    let families = seeds.map(|s| seeded(family, s));
-    let meshes = trees(&families, threads)?;
-    let around = stage::union(meshes[0].bounds, meshes[1].bounds);
-    let camera = stage::shot(around, &level(around));
-    let shots = [bark(metrics), spray(metrics)];
-    let (mut whole, mut near) = (Vec::new(), Vec::new());
-    for ((family, mesh), shot) in families.iter().zip(&meshes).zip(&shots) {
-        let bounds = stage.show(mesh, family, View::Whole)?;
-        whole.push(("ours".to_string(), stage.still(&camera)?.into()));
-        near.push(("ours".to_string(), stage.close(bounds, shot)?.into()));
-    }
+pub fn look(photographs: &[Tile], ours: Ours) -> Image {
     let photo = |slots: &[&str]| -> Option<Tile> {
         let held = |s: &&str| photographs.iter().find(|(name, _)| name == s);
         slots.iter().find_map(held).cloned()
@@ -152,27 +166,69 @@ pub fn look(
     let beside = |left: Option<Tile>, ours: Vec<Tile>, right: Option<Tile>| -> Vec<Tile> {
         left.into_iter().chain(ours).chain(right).collect()
     };
-    let above = beside(photo(&["whole1"]), whole, photo(&["whole2", "stand"]));
-    let below = beside(photo(&["trunk"]), near, photo(&["leaves"]));
-    Ok(Sheet::default().row(above).row(below).compose().0)
+    let near = [ours.bark, ours.spray].map(|image| ("ours".to_string(), image));
+    let above = beside(photo(&["whole1"]), ours.whole, photo(&["whole2", "stand"]));
+    let below = beside(photo(&["trunk"]), near.to_vec(), photo(&["leaves"]));
+    Sheet::default().row(above).row(below).compose().0
 }
 
-/// How many starts stand in one row, and how large.
-const ACROSS: usize = 9;
-const SMALL: (u32, u32) = (216, 270);
-
-/// Every start at its own age, each framed by itself and numbered from 1.
-fn gallery(stage: &mut Stage, starts: &[Start], threads: usize) -> Result<Image, Stop> {
-    let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
-    let meshes = trees(&families, threads)?;
-    let mut tiles: Vec<Tile> = Vec::new();
-    for (n, (family, mesh)) in families.iter().zip(&meshes).enumerate() {
-        let bounds = stage.show(mesh, family, View::Whole)?;
-        let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
-        let small = still.numbered(n + 1).resized(SMALL.0, SMALL.1);
-        tiles.push((String::new(), small));
+/// Draws the smallest of the starts, whose picture nobody sees: the first one
+/// a renderer draws compiles its shaders.
+pub fn warm(stage: &Mutex<Stage>, starts: &[Start]) {
+    let size = |s: &&Start| s.sweep.get().map_or(f64::MAX, |s| nodes(&s.base)) as u64;
+    let Some(start) = starts.iter().min_by_key(size) else {
+        return;
+    };
+    if let Ok(mesh) = stage::grown(&start.family) {
+        let _ = drawing(stage, |stage| {
+            let bounds = stage.show(&mesh, &start.family, View::Whole)?;
+            stage.close(bounds, &level(bounds))
+        });
     }
-    let rows = tiles.chunks(ACROSS);
+}
+
+/// Draws once no other agent's picture is being drawn. A card others use too
+/// may refuse a frame, and its device draws no more: a new one then tries once.
+fn drawing<T>(
+    stage: &Mutex<Stage>,
+    work: impl Fn(&mut Stage) -> Result<T, Refusal>,
+) -> Result<T, Stop> {
+    let mut stage = stage.lock().unwrap_or_else(PoisonError::into_inner);
+    let first = work(&mut stage);
+    if let Err(why) = &first {
+        eprintln!("tune: drawing again: {}", why.message);
+        *stage = Stage::open()?;
+        return Ok(work(&mut stage)?);
+    }
+    Ok(first?)
+}
+
+/// How many starts stand in one row, and how large each of their pictures is.
+const ACROSS: usize = 5;
+const SMALL: (u32, u32) = (102, 128);
+
+/// Every start at its own age, each framed by itself and numbered from 1,
+/// with its bark and a spray beside it.
+fn gallery(stage: &Mutex<Stage>, starts: &[Start], room: &Room) -> Result<Image, Stop> {
+    let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
+    let mut tiles: Vec<Image> = Vec::new();
+    for (n, (family, start)) in families.iter().zip(starts).enumerate() {
+        let read = start.sweep.get().map(|s| s.base.clone());
+        let metrics = read.or_else(|| grown(family)).unwrap_or_default();
+        let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
+        tiles.extend(drawing(stage, |stage| {
+            let bounds = stage.show(&meshes[0], family, View::Whole)?;
+            let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
+            let mut three = vec![still.numbered(n + 1)];
+            for shot in [bark(&metrics), spray(&metrics, 5.0)] {
+                three.push(stage.close(bounds, &shot)?.into());
+            }
+            Ok(three)
+        })?);
+    }
+    let small = |image: Image| (String::new(), image.resized(SMALL.0, SMALL.1));
+    let tiles: Vec<Tile> = tiles.into_iter().map(small).collect();
+    let rows = tiles.chunks(3 * ACROSS);
     let sheet = rows.fold(Sheet::default(), |sheet, row| sheet.row(row.to_vec()));
     Ok(sheet.compose().0)
 }
@@ -180,16 +236,16 @@ fn gallery(stage: &mut Stage, starts: &[Start], threads: usize) -> Result<Image,
 /// The photographs in one row over the starts, which are drawn once and kept
 /// at `gallery_at`.
 pub fn first(
-    stage: &mut Stage,
+    stage: &Mutex<Stage>,
     photographs: &[Tile],
     starts: &[Start],
     gallery_at: &Path,
-    threads: usize,
+    room: &Room,
 ) -> Result<Image, Stop> {
     let below = match photograph(gallery_at) {
         Ok(image) => image,
         Err(_) => {
-            let image = gallery(stage, starts, threads)?;
+            let image = gallery(stage, starts, room)?;
             save(&image, gallery_at)?;
             image
         }

@@ -1,12 +1,14 @@
 //! The trees a species may start from: the shipped presets of real species and
 //! the accepted trees kept as saved documents beside the target sheets.
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use serde_json::{json, Value};
 use telperion_core::{blend, params, Family};
 
+use super::room::Room;
 use super::solve::{self, Row, Sweep};
-use super::SEEDS;
+use super::{tint, SEEDS};
 use crate::measure::GENERATOR;
 use crate::reply::{refuse, Refusal, Stop};
 use crate::session::{read_json, write_json};
@@ -15,7 +17,7 @@ pub struct Start {
     pub id: String,
     pub family: Family,
     /// What each row does to it, once read.
-    pub sweep: Option<Sweep>,
+    pub sweep: OnceLock<Sweep>,
 }
 
 impl Start {
@@ -27,21 +29,15 @@ impl Start {
         Self {
             id,
             family,
-            sweep: None,
+            sweep: OnceLock::new(),
         }
     }
 
     /// Reads what each row does to the start, from `folder` where it was read
     /// before; an older generator's reading still tells the solver where to
     /// begin, and it corrects itself as it goes. `anew` reads it for this one.
-    pub fn learn(
-        &mut self,
-        rows: &[Row],
-        folder: &Path,
-        threads: usize,
-        anew: bool,
-    ) -> Result<(), Stop> {
-        if self.sweep.is_some() {
+    pub fn learn(&self, rows: &[Row], folder: &Path, room: &Room, anew: bool) -> Result<(), Stop> {
+        if self.sweep.get().is_some() {
             return Ok(());
         }
         let point = json!([params::metadata(&self.family), solve::scale(rows)]);
@@ -50,15 +46,17 @@ impl Start {
         let older = || (!anew).then(|| newest(folder, &self.id)).flatten();
         let kept = read_json(&at).ok().or_else(older);
         let kept = kept.and_then(|v| Sweep::unwire(&v));
-        if kept.is_none() {
-            eprintln!("tune: reading what each parameter does to {}", self.id);
-            let swept = solve::sweep(&self.family, rows, SEEDS[0], threads);
-            let swept = swept.map_err(|why| refuse("build-refused", why))?;
-            write_json(&at, &swept.wire())?;
-            self.sweep = Some(swept);
-        } else {
-            self.sweep = kept;
-        }
+        let swept = match kept {
+            Some(kept) => kept,
+            None => {
+                eprintln!("tune: reading what each parameter does to {}", self.id);
+                let swept = solve::sweep(&self.family, rows, SEEDS[0], room);
+                let swept = swept.map_err(|why| refuse("build-refused", why))?;
+                write_json(&at, &swept.wire())?;
+                swept
+            }
+        };
+        self.sweep.get_or_init(|| swept);
         Ok(())
     }
 }
@@ -82,7 +80,7 @@ pub const SUMMER: f64 = 0.5;
 const SWEEP: &str = ".sweep.json";
 
 /// FNV-1a of a text.
-fn digest(text: &str) -> String {
+pub fn digest(text: &str) -> String {
     let mix = |h: u64, b: u8| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
     format!("{:016x}", text.bytes().fold(0xcbf2_9ce4_8422_2325, mix))
 }
@@ -128,18 +126,23 @@ pub fn all(species: &Path) -> Vec<Start> {
 pub fn gallery(folder: &Path, starts: &[Start]) -> PathBuf {
     let points: Vec<_> = starts.iter().map(|s| params::metadata(&s.family)).collect();
     let key = digest(&json!(points).to_string());
-    folder.join(format!("gallery-{GENERATOR}-{key}.jpg"))
+    folder.join(format!("known-{GENERATOR}-{key}.jpg"))
+}
+
+/// The start called `id`.
+pub fn named<'a>(starts: &'a [Start], id: &str) -> Result<&'a Start, Stop> {
+    let held = starts.iter().find(|s| s.id == id);
+    Ok(held.ok_or_else(|| {
+        let known: Vec<&str> = starts.iter().map(|s| s.id.as_str()).collect();
+        Refusal::new("unknown-start", format!("{id} is none of {known:?}"))
+    })?)
 }
 
 /// The point between the starts `named`, each with its weight, at `age`.
-pub fn between(starts: &[Start], named: &[(String, f64)], age: f64) -> Result<Family, Stop> {
+pub fn between(starts: &[Start], from: &[(String, f64)], age: f64) -> Result<Family, Stop> {
     let mut points = Vec::new();
-    for (id, weight) in named {
-        let start = starts.iter().find(|s| s.id == *id).ok_or_else(|| {
-            let known: Vec<&str> = starts.iter().map(|s| s.id.as_str()).collect();
-            Refusal::new("unknown-start", format!("{id} is none of {known:?}"))
-        })?;
-        points.push((&start.family, *weight));
+    for (id, weight) in from {
+        points.push((&named(starts, id)?.family, *weight));
     }
     let bad = |why: String| refuse("bad-start", why);
     let mut family = blend::centroid(&points).map_err(|e| bad(e.to_string()))?;
@@ -147,4 +150,37 @@ pub fn between(starts: &[Start], named: &[(String, f64)], age: f64) -> Result<Fa
     let judged = family.validate();
     judged.map_err(|e| bad(format!("at age {age}: {e}")))?;
     Ok(family)
+}
+
+/// Gives the petals the colour `#rrggbb`, as a photograph shows it.
+pub fn petals(family: &mut Family, colour: &str) -> Result<(), Stop> {
+    let digits = colour.strip_prefix('#').filter(|d| d.len() == 6);
+    let read = digits.and_then(|d| u32::from_str_radix(d, 16).ok());
+    let bits = read.ok_or_else(|| Stop::Usage("flower_colour is #rrggbb".into()))?;
+    let [_, r, g, b] = bits.to_be_bytes().map(tint::linear);
+    let m = &mut family.material;
+    (m.bloom_front_red, m.bloom_front_green, m.bloom_front_blue) = (r, g, b);
+    (m.bloom_back_red, m.bloom_back_green, m.bloom_back_blue) = (r, g, b);
+    Ok(())
+}
+
+/// Has the tree flower round `at`, a share of the year, and shows it then;
+/// with none, it bears no flowers and stands in summer leaf.
+pub fn flowering(family: &mut Family, at: Option<f64>) {
+    let bloom = &mut family.bloom;
+    match at {
+        Some(at) => {
+            bloom.display_phase = at.rem_euclid(1.0);
+            bloom.opens = (at - 0.5 * bloom.lasts).rem_euclid(1.0);
+            // A tree of a start that never flowers would bear none.
+            if bloom.flowering + bloom.old_wood_flowering + bloom.lateral_flowering == 0.0 {
+                bloom.flowering = 1.0;
+            }
+        }
+        None => {
+            bloom.display_phase = SUMMER;
+            (bloom.flowering, bloom.old_wood_flowering) = (0.0, 0.0);
+            bloom.lateral_flowering = 0.0;
+        }
+    }
 }

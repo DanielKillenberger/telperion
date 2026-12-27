@@ -3,13 +3,14 @@
 use crate::reply::Stop;
 
 /// Options that stand alone, with no value after them.
-const SWITCHES: [&str; 6] = [
+const SWITCHES: [&str; 7] = [
     "--metrics-only",
     "--dry-run",
     "--aim",
     "--gap",
     "--short",
     "--learn",
+    "--host",
 ];
 
 #[derive(Debug, Default)]

@@ -1,0 +1,141 @@
+//! Bark and leaf colour read off the photographs: the middle of the trunk's
+//! and of the leaves' photograph beside the same middle of our picture. A
+//! photograph's light is unknown, so its hue counts in full and its
+//! brightness by half.
+use telperion_core::Family;
+
+use super::moves::CHANNELS;
+use super::parts::{self, Part};
+use crate::pictures::Tile;
+use crate::reply::Stop;
+use crate::rows::{self, Change};
+use crate::sheet::Image;
+
+type Colour = [f64; 3];
+
+/// An sRGB byte as the light it stands for.
+pub fn linear(v: u8) -> f64 {
+    let v = f64::from(v) / 255.0;
+    match v <= 0.04045 {
+        true => v / 12.92,
+        false => ((v + 0.055) / 1.055).powf(2.4),
+    }
+}
+
+/// Bark is anything but sky and clear green; a leaf is clear green.
+fn counts(part: Part, [r, g, b]: [u8; 3]) -> bool {
+    let [r, g, b] = [r, g, b].map(f64::from);
+    let green = g > 1.12 * r.max(b) || (g > 1.02 * r && g > 1.45 * b);
+    match part {
+        Part::Leaves => green,
+        Part::Bark => !green && b < 1.15 * r,
+    }
+}
+
+/// The median colour of `part` in the middle of `image`; none where too
+/// little of the middle is that.
+fn seen(image: &Image, part: Part) -> Option<Colour> {
+    // A trunk stands upright in the middle, leaves lie about it.
+    let wide = if part == Part::Bark { 0.12 } else { 0.35 };
+    let within = |at: u32, of: u32, half: f64| {
+        let off = (f64::from(at) + 0.5) / f64::from(of) - 0.5;
+        off.abs() < half
+    };
+    let mut held: [Vec<u8>; 3] = Default::default();
+    let mut all = 0;
+    for (n, p) in image.rgba.chunks_exact(4).enumerate() {
+        let (x, y) = (n as u32 % image.width, n as u32 / image.width);
+        if !within(x, image.width, wide) || !within(y, image.height, 0.3) {
+            continue;
+        }
+        all += 1;
+        if counts(part, [p[0], p[1], p[2]]) {
+            (0..3).for_each(|c| held[c].push(p[c]));
+        }
+    }
+    if held[0].len() * 6 < all {
+        return None;
+    }
+    Some(held.map(|mut v| {
+        v.sort_unstable();
+        linear(v[v.len() / 2])
+    }))
+}
+
+/// How much each channel of our colour must grow to look like theirs.
+fn factor(theirs: Colour, ours: Colour) -> Colour {
+    let light = |[r, g, b]: Colour| 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let whole = light(theirs) / light(ours).max(1e-4);
+    let mut at = 0;
+    ours.map(|o| {
+        let own = theirs[at] / o.max(1e-4);
+        at += 1;
+        (own / whole * whole.sqrt()).clamp(0.4, 2.5)
+    })
+}
+
+/// `family` with the colours of its bark and its leaves drawn towards the
+/// photographs', where both can be read.
+pub fn matched(
+    family: &Family,
+    photographs: &[Tile],
+    bark: &Image,
+    spray: &Image,
+) -> Result<Family, Stop> {
+    let mut changes: Vec<Change> = Vec::new();
+    for (part, slot, ours) in [(Part::Bark, "trunk", bark), (Part::Leaves, "leaves", spray)] {
+        let photo = photographs.iter().find(|(name, _)| name == slot);
+        let theirs = photo.and_then(|(_, image)| seen(image, part));
+        let Some(factor) = theirs.zip(seen(ours, part)).map(|(t, o)| factor(t, o)) else {
+            continue;
+        };
+        for entry in rows::live().filter(|e| parts::of(e) == Some(part)) {
+            let channel = CHANNELS.iter().position(|c| entry.path().ends_with(c));
+            let bounds = entry.info().bounds;
+            // Where less than nothing is admitted the row is a tint on another.
+            let (Some(channel), true) = (channel, bounds.low >= 0.0) else {
+                continue;
+            };
+            let value = entry.get(family).number();
+            changes.extend(value.map(|v| Change {
+                path: entry.path().to_string(),
+                kind: entry.get(family).kind(),
+                value: Some((v * factor[channel]).min(bounds.high)),
+            }));
+        }
+    }
+    Ok(rows::lay(family, &changes)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use telperion_core::params;
+
+    fn plain(colour: [u8; 3]) -> Image {
+        let rgba = [colour[0], colour[1], colour[2], 255].repeat(100 * 100);
+        Image {
+            width: 100,
+            height: 100,
+            rgba,
+        }
+    }
+
+    #[test]
+    fn bark_takes_the_photographs_hue_and_leaves_without_a_photograph_stay() {
+        let beech = params::by_identity("european-beech").unwrap();
+        let photo = vec![("trunk".to_string(), plain([150, 90, 60]))];
+        let (bark, spray) = (plain([100, 100, 100]), plain([60, 120, 40]));
+        let made = matched(&beech, &photo, &bark, &spray).unwrap();
+        let (was, is) = (&beech.material, &made.material);
+        assert!(is.bark_red / is.bark_blue > 1.5 * was.bark_red / was.bark_blue);
+        assert_eq!(is.leaf_front_green, was.leaf_front_green);
+    }
+
+    #[test]
+    fn a_picture_without_the_part_is_no_reading() {
+        assert!(seen(&plain([90, 120, 220]), Part::Bark).is_none());
+        assert!(seen(&plain([120, 110, 100]), Part::Leaves).is_none());
+        assert!(seen(&plain([60, 120, 40]), Part::Leaves).is_some());
+    }
+}
