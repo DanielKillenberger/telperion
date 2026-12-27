@@ -1,5 +1,12 @@
 # Evidence archive manifest
 
+## 2026-12-27: the pictures and numbers of the first seven species passes
+
+The owner decided on 27 Dec 2026 that the old test pictures leave the tree and stay in the history (`the-structure-of-1-0`). `experiments/fn9-iterations` went whole: 367 files, 112,873,502 bytes, of which 276 pictures are 97,179,503. No test, script or page read it; `tests/migration/README.md` linked to it and now names the history. `fn19/onboarding-examples/seed-audit.json` still lists its files, because it records hashes.
+
+- Source revision: `83a02dea8f403f0673e0e33d9596e7b47c031163` (`master`).
+- Recover one file: `git show 83a02dea8:experiments/fn9-iterations/<path> > <path>`. All of it: `git archive 83a02dea8 experiments/fn9-iterations | tar -x`.
+
 ## 2026-12-06: pre-0.2.0 dead-code and spec cleanup
 
 Before releasing `0.2.0`, the owner approved deleting the superseded `telperion-space` crate and pruning historical pre-Rung-2 `.flow/` specs, tasks, and evidence captures (714 spec files, 294 task files, 168 evidence directories). Retained: `.flow/specs/fn-11-growth-over-time.*` (citation parser test input), Rung 1–2 specs (`fn-380..fn-388`), post-0.2.0 open specs (`fn-16`, `fn-17`, `fn-56`, `fn-232`), botanical reference photos (`.flow/references/`), `.flow/memory/`, and every evidence fixture loaded by tests or CI (`fn9`, `fn19`, `fn24`, `fn34`, `fn58`, `fn71`, `fn80`, `fn-68/pilot-config.json`).

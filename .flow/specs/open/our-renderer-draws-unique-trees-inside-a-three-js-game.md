@@ -19,7 +19,7 @@ When the four specs have landed, the host measures the prototype's page again. T
 
 ## Acceptance Criteria
 
-- **R1** A small public entry, proposed as `telperion/native`: create it for a renderer, plant a tree by place, species, age and seed, move, fell and remove it, set sun and wind, update once a picture, dispose. A bad input or a missing WebGPU fails with a named error that points to `telperion/forest`.
+- **R1** A small public entry, called `telperion/webgpu` (owner, 27 Dec 2026): create it for a renderer, plant a tree by place, species, age and seed, move, fell and remove it, set sun and wind, update once a picture, dispose. A bad input or a missing WebGPU fails with a named error that points to `telperion/forest`.
 - **R2** Trees and the game's things hide each other correctly, with smooth edges, and the game's see-through things in front of trees work or are named as a limit.
 - **R3** Shadows in both directions, and the same sun, sky light, fog and colour as the game's own things. Reversed and logarithmic depth work, or are refused by name; in the prototype they broke the shadows without a word.
 - **R4** Unique trees grow in the background, nearest first, and leave and return the same, with no picture over 33 ms caused by planting.

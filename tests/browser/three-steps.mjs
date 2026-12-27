@@ -8,8 +8,8 @@ import { pathToFileURL } from 'node:url';
  * wide. The bar is the host's of 23 Dec 2026. Young trees, so a software
  * renderer draws them needle by needle in a minute; the grown ones are
  * measured on a graphics card, by the same page, with each renderer, `webgl`
- * and `webgpu`, all six in a job or the species named:
- * `telperion-heavy 8 --share --gpu 3 --minutes 30 -- env STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
+ * and `webgpu`, all six in a run or the species named:
+ * `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
 const BAR = { top: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
