@@ -21,7 +21,7 @@ use crate::{
     scene::BandShares,
 };
 
-/// Per-tree descriptor read by batched forest shaders (`208` bytes, 16-byte aligned).
+/// Per-tree descriptor read by batched forest shaders (`240` bytes, 16-byte aligned).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestTreeGpu {
@@ -37,7 +37,8 @@ pub(crate) struct ForestTreeGpu {
     pub crown_min_valid: [f32; 4],
     /// Tree-local crown AABB max and deterministic phase: `(max.x, max.y, max.z, phase)`.
     pub crown_max_phase: [f32; 4],
-    /// 1-cantilever local trunk sway state: `(bend_x, bend_z, gust, inv_height)`.
+    /// 1-cantilever local trunk sway state: `(bend_x, bend_z, bark, inv_height)`,
+    /// `bark` where the tree's bark starts on its species' map (`chart.wgsl`, `bark_place`).
     pub wind_sway: [f32; 4],
     /// Cambial fluting cross-section shape: `(cambial_fluting, spiral_grain, furrow_depth, inv_curve_height)`.
     pub curve_shape: [f32; 4],

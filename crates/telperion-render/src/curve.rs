@@ -58,22 +58,15 @@ const PASSES: [(&str, &[u32]); 11] = [
 /// (fn-243). In a browser they compile in the background.
 pub(crate) fn passes(gpu: &Gpu, sites: bool, burls: bool) -> &[Program] {
     gpu.curve[usize::from(sites) + usize::from(burls)].get_or_init(|| {
-        let module = crate::shaders::module(gpu, "curve", crate::shaders::curve(sites, burls));
+        let module = {
+            let gpu = gpu.clone();
+            crate::later::Module::from(move || {
+                crate::shaders::module(&gpu, "curve", crate::shaders::curve(sites, burls))
+            })
+        };
         PASSES
             .iter()
-            .map(|(entry, _)| {
-                Program::make(
-                    gpu,
-                    &wgpu::ComputePipelineDescriptor {
-                        label: Some(entry),
-                        layout: None,
-                        module: &module,
-                        entry_point: Some(entry),
-                        compilation_options: Default::default(),
-                        cache: None,
-                    },
-                )
-            })
+            .map(|(entry, _)| Program::make(gpu, &module, entry))
             .collect()
     })
 }

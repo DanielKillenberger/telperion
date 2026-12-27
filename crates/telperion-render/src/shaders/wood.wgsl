@@ -43,7 +43,7 @@ fn vertex(
     @location(3) raw_radius: f32,
     @location(4) limb: u32,
 ) -> Varying {
-    let charts = bark_charts(raw_coord, raw_radius);
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius), u.moss.yz);
     let coord = charts.child.xy;
     let radius = charts.child.z;
     var out: Varying;

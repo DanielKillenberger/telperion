@@ -2,8 +2,7 @@ name: Tests
 
 # A push or pull request that touches only flow bookkeeping, documentation or
 # markdown starts no run. The paths listed after the exclusions are test inputs
-# that live under those trees: the species profiles and the benchmark protocol
-# and the parameter reference the core tests read, and the tree check's rubric.
+# that live under those trees; scripts/ci-key.test.mjs holds them to the keys.
 #
 # Every run also builds the package once, tests that tarball and uploads it.
 # A green run on master is what release.yml publishes from; this workflow
@@ -19,7 +18,13 @@ on:
       - '.flow/evidence/fn9/profiles.json'
       - '.flow/evidence/fn34/profiles.json'
       - '.flow/evidence/fn19/protocol.json'
+      - '.flow/evidence/fn19/references.json'
       - 'docs/parameters.md'
+      - 'docs/generation-limits-inventory.json'
+      - 'docs/sight.md'
+      - 'docs/demo/rehearsal-dossiers/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
       - 'scripts/tree-check/rubric.md'
   pull_request:
     paths:
@@ -30,7 +35,13 @@ on:
       - '.flow/evidence/fn9/profiles.json'
       - '.flow/evidence/fn34/profiles.json'
       - '.flow/evidence/fn19/protocol.json'
+      - '.flow/evidence/fn19/references.json'
       - 'docs/parameters.md'
+      - 'docs/generation-limits-inventory.json'
+      - 'docs/sight.md'
+      - 'docs/demo/rehearsal-dossiers/**'
+      - 'README.md'
+      - 'CHANGELOG.md'
       - 'scripts/tree-check/rubric.md'
 
 # A newer push cancels a pull request's run. Each master run is a group of its
@@ -305,6 +316,10 @@ jobs:
 
       - run: npm ci
 
+      # apps/gift/webp.test.ts decodes with it, and skips where it is missing.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
       - uses: ./.github/actions/suite
         with:
           suite: node
@@ -434,6 +449,11 @@ jobs:
       pull-requests: read
     steps:
       - uses: actions/checkout@v7
+
+      # A version with nothing to say in CHANGELOG.md is refused here, before
+      # release.yml has it on npm. The page is in the run's summary.
+      - name: The version's GitHub release page has its text
+        run: node scripts/release-page.mjs >> "$GITHUB_STEP_SUMMARY"
 
       # The build, from the toolchain to the size check; its env reaches the
       # size check, which reads the base artifact and the PR's Decisions.

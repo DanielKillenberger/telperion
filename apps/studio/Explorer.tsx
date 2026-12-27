@@ -93,10 +93,14 @@ function percentages(weights: number[]) {
   return parts.map((p, i) => letters[i] + " " + p / 10 + "%");
 }
 
+/** A blend in words: each of its trees and its share. */
+export const mixture = ({ names, weights }: Pick<Model, "names" | "weights">) =>
+  percentages(weights).map((label, i) => names[i] + label.slice(1)).join(" & ");
+
 /** Hands the blend to an editor, its rows cited to the species at its corners and their weights. */
-export function transfer({ names, weights, params }: Pick<Model, "names" | "weights"> & { params: GrowerParams },
+export function transfer({ params, ...mix }: Pick<Model, "names" | "weights"> & { params: GrowerParams },
   edit: (params: GrowerParams, source: string) => void) {
-  const source = "Blended from " + percentages(weights).map((label, i) => names[i] + label.slice(1)).join(" & ");
+  const source = "Blended from " + mixture(mix);
   edit({ ...params, blend: source }, source);
 }
 

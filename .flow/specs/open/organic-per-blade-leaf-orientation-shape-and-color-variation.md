@@ -44,7 +44,7 @@ Eliminate the mechanical, cloned appearance of foliage across both WebGPU (Studi
    - Capture paired before (`88112df68`) vs after native stills (whole-tree + tight macro crown close-ups) on at least **European Beech**, **English Oak**, **Japanese Maple**, **Silver Birch**, and **Yoshino Cherry** (verifying PR #307 spring blossoms stay clean with zero spiky leaves and zero detached/floating blades!).
    - Visually inspect every still to confirm blades inside sprays visibly diverge in orientation, shape, and color/value, close-up lighting reveals rich normal-driven leaf contrast, distant canopy mass stays cohesive, and no silhouette/shadow mismatch or clipping occurs.
 4. **Verification & CI:**
-   - Run targeted tests while iterating, then verify once through `telperion-heavy 8 --threads 4 -- python3 scripts/gate.py` (noting any inherited base-identical local renderer failures transparently if present, without loosening any assertions), plus Studio/web browser build & tests (`npm run typecheck`, `npm run build`, `node scripts/artifact-budgets.mjs`).
+   - Run targeted tests while iterating, then verify once through `python3 scripts/gate.py --device` and GitHub's Tests run (noting any inherited base-identical local renderer failures transparently if present, without loosening any assertions), plus Studio/web browser build & tests (`npm run typecheck`, `npm run build`, `node scripts/artifact-budgets.mjs`).
    - Open a Draft PR with clear Change / Proof / Look here / Decisions / Open sections (`docs/pr-format.md`) and complete Flow-Next One review to `SHIP`.
 
 ## Boundaries

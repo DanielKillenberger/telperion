@@ -12,7 +12,7 @@
  * poses (`./bend`), under `WebGLRenderer`. */
 import {
   BufferAttribute, BufferGeometry, DataTexture, DoubleSide, Group, InstancedBufferAttribute, InstancedMesh,
-  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, Vector3, Vector4,
+  LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshDepthMaterial, MeshDistanceMaterial, MeshStandardMaterial, RGBADepthPacking, Vector2, Vector3, Vector4,
   type Material, type MeshStandardMaterialParameters, type Object3D,
 } from "three";
 import {
@@ -185,7 +185,10 @@ export function buildThreeTree(output: TreeOutput, family: Family, { tsl, crownL
     bakings.push({ surface: made, inputs, repeats });
     return made;
   };
-  const bark: Bark | undefined = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  const skinned = output.surface && surface(output.maps.bark, true), veins = output.foliage && surface(output.maps.leaf, false);
+  // A stored output of 0.6.2 names no place: its bark starts where it did.
+  const { barkPlace = [0, 0] } = output.diagnostics as Partial<TreeOutput["diagnostics"]>;
+  const bark: Bark | undefined = skinned && { ...skinned, place: new Vector2(...barkPlace) };
   if (bark && output.maps.marks) bark.marks = { rows: new Matrix4().fromArray(output.maps.marks) };
   const blade = veins && { ...veins, margin: output.maps.margin };
   const material = (parameters: MeshStandardMaterialParameters, maps: Parameters<typeof lightTree>[3]) => {

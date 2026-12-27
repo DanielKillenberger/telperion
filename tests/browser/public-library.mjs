@@ -221,10 +221,10 @@ async function walk(kind) {
     await page.waitForTimeout(100);
   }
   await last.scrollIntoViewIfNeeded();
-  assert.match(await last.textContent(), /^Yours is next/);
+  assert.match(await last.textContent(), /^Add yours, explore with me/);
   assert(await dialog.getByRole("button", { name: "Close", exact: true }).isVisible());
   await shot("yours-is-next");
-  await last.click();
+  await last.getByRole("button", { name: "Make a tree", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
   assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
   await stands(page);
@@ -255,14 +255,14 @@ async function walk(kind) {
   await page.route("**/api/trees/summary", route => route.fulfill({ json: { total: 0, latestCreatedAt: null, revision: "0:" } }));
   await click("Browse Library");
   await dialog.getByText("The library is empty").waitFor();
-  await dialog.getByText("Yours is next").waitFor();
+  await dialog.getByText("Add yours, explore with me").waitFor();
   await shot("empty");
   await click("Close");
   await page.route("**/api/trees?*", route => route.abort());
   await page.route("**/api/trees/summary", route => route.abort());
   await click("Browse Library");
   await dialog.getByText("Library offline").waitFor();
-  await dialog.getByText("Yours is next").waitFor();
+  await dialog.getByText("Add yours, explore with me").waitFor();
   await shot("unreachable");
   await page.unrouteAll();
   await click("Close");

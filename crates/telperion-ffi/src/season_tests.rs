@@ -9,6 +9,10 @@ pub(crate) struct Grown(*mut TelperionSession, u32);
 
 impl Grown {
     pub(crate) fn new(species: &str, changes: &[(&str, f32)], age: u32) -> Self {
+        Self::seeded(species, changes, age, 7)
+    }
+
+    pub(crate) fn seeded(species: &str, changes: &[(&str, f32)], age: u32, seed: u32) -> Self {
         let mut row = vec![0.0; telperion_param_count() as usize];
         let id = CString::new(species).unwrap();
         let mut session = ptr::null_mut();
@@ -21,7 +25,7 @@ impl Grown {
                 let at = telperion_core::catalogue::entries().position(|e| e.path() == *path);
                 row[at.expect(path)] = *value;
             }
-            let made = telperion_session_create(row.as_ptr(), n, 7, age, &mut session);
+            let made = telperion_session_create(row.as_ptr(), n, seed, age, &mut session);
             assert_eq!(made, TelperionStatus::Ok);
             let stepped = telperion_session_step_year(session, age, &mut grown);
             assert_eq!(stepped, TelperionStatus::Ok);

@@ -76,6 +76,11 @@ pub(crate) struct PlanarReflection {
 }
 
 impl PlanarReflection {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(super) fn expect(&self, optional: super::batch::Optional) {
+        self.pipelines.expect(optional);
+    }
+
     pub(crate) fn new(
         gpu: &Gpu,
         scene: &Scene,

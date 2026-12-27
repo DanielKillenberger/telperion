@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fakeStudio, measures, type Options } from "../../apps/studio/fit/testing";
-import type { Issue } from "./src/github";
+import { LABEL, type Issue } from "./src/github";
 import type { request } from "./src/judge";
 import { plain } from "./src/plain";
 import type { Env } from "./src/types";
@@ -148,6 +148,7 @@ describe("file_engine_gap", () => {
 
     expect(await use("file_engine_gap", { ...GAP, confirm: shown.confirm })).toMatchObject({ status: "filed", url: "https://github.test/issues/2" });
     const { body } = github.issues[1];
+    expect(github.issues[1]).toMatchObject({ labels: [LABEL] });
     expect(body).toContain("<!-- engine-gap /canopy/petioleTwist -->");
     expect(body).toContain("https://telperion.killenberger.com/tree/european-beech?age=40");
     expect(body).toContain("no address is known for this tree");
