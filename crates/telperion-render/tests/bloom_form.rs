@@ -1,5 +1,5 @@
 //! fn-217 task 3: the floret's form on stills (`STILLS=<dir> cargo test
-//! --profile ci -p telperion-render --test bloom_form -- --ignored`). A
+//! --profile ci -p telperion-render --test all bloom_form -- --ignored`). A
 //! young beech flowers on its outer ages; each shot stands outside the crown
 //! at one inflorescence on the camera's side.
 use crate::common;

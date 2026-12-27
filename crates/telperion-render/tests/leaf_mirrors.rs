@@ -106,7 +106,7 @@ fn beside(a: &Still, b: &Still) -> Still {
 }
 
 /// The R2 stills of a test tree (`STILLS=<dir> cargo test --profile ci -p
-/// telperion-render --test leaf_mirrors -- --ignored`): the young beech, the
+/// telperion-render --test all leaf_mirrors -- --ignored`): the young beech, the
 /// natural tree left and the group on right, silver beneath and a gold
 /// rim, each whole and close.
 #[test]

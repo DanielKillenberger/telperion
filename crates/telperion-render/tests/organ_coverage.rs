@@ -92,7 +92,7 @@ fn resolved(still: &Still, k: u32) -> Vec<f64> {
 const FINEST: Level = Level::Forced(1_000);
 
 /// M0 (`STILLS=<dir> cargo test --profile ci -p telperion-render --test
-/// organ_coverage -- --ignored --nocapture`), in two parts that each hold
+/// all organ_coverage -- --ignored --nocapture`), in two parts that each hold
 /// everything but one thing (DESIGN.md 7.4, review of task 3):
 /// - sampling: the frame at the finest geometry against a reference four
 ///   times finer each way at the same geometry, resolved to the target's

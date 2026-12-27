@@ -65,34 +65,31 @@ Here, the core's tests sum to 875 s of their own clock against 1,402; no test pa
 
 ## Before a release
 
-`npm run release:check` is the one command. It draws everything afresh, runs the newest three.js, the bare tree's and six grown trees' steps, the tint against Dawn, and refuses opening pictures older than the engine.
+`npm run release:check` is the one command. It draws everything afresh, runs the newest three.js, the bare tree's and seven grown trees' steps, the tint against Dawn, and refuses opening pictures older than the engine.
 
-## Third piece, proposed: the drawing half
+## Third piece: the drawing half, and GitHub's four longest jobs
 
-Seconds of the tests' own clock, two tests side by side, without `boundary`, which is deleted: master's run of 27 Dec 2026 and #455's, on a busier machine. Nothing here is built yet.
+27 Dec 2026. Every key new, piece two's run took 7 min 0 s: three's spruce ended at 410 s, node 1/2 at 396, three's others at 354, render at 319. R5 asks for 4 minutes; what this piece makes of it is not measured on GitHub yet.
 
-| Where it goes | master | #455 |
+**far_cover, 904 seconds of its own clock to 212** (#455's run at 05c302dc8, against 4f78fe89c, shaders cached, two side by side; 168 processor seconds). A picture was seven frames of a whole screen, each read back, for one that is looked at.
+
+| Old fault, put back into 4f78fe89c | Reading | |
 |---|---|---|
-| `forest::far_cover`, 16 tests and 28: does a far tree cover what the tree covers | 325 | 971 |
-| everything else, about 650 tests | 627 | 1,357 |
+| no gathered twigs | maple 0.933 and 0.925 of the full tree at 100 and 120 m; a single pine 0.940 and 0.850 truly; Yoshino 0.926; Sargent 0.11 off | red |
+| lone twigs drawn twice | 0 of 8 bare birches keep the bar, worst 2.1 of it | red |
+| crowns that give way in size | 0.871 of the lesser end, half way in | red |
+| both crowns at once | the glide test by its page weights alone, not by its pictures; the standing birch and spruce by theirs, 0.90 and 0.95 | red |
+| a waiting cherry hides its flowers | 0.665 | red |
+| petals 8 % too large | season 2.72 against 1.44 | red |
+| a near tree that opens to 80 % only | green, and in the old tests too | **held by nothing** |
+| twigs 5 % larger; thin twigs not gathered into wider ones | green: they move the full tree too | not asked of the old tests |
 
-Of everything else, the most are `bark_moss`, 27 to 29, 40 forests for 40 pictures of a bole, and three tests of the CPU that GitHub runs too, 39 together: `no_cut_crosses_a_grown_trunks_last_span`, `a_conifer_shoot_keeps_its_cover_at_every_step_and_between_them` and `slope_root_retraction_keeps_every_root_within_3cm_of_valley_terrain`. The rest is many short ones, so it is the running side by side that shortens it.
+Largest difference of a reading, old against new, over five species: cover 0.011, light 0.04.
 
-**One rule for tests of chance.** #455's six reds were mostly one tree against a bar as narrow as the trees' own spread. A test asks one of two things: whether a tree equals itself drawn another way, where no chance comes in, or what the mean of many trees is. It never asks whether one tree of a kind lies within a kind's bar. A test of a shader draws a made bole, whose shape no growth law moves.
+**Found on the way.**
 
-| What | Tests | Why |
-|---|---|---|
-| **Go** | `far_cover`'s second way, "near" beside "far" | the pine of #455 reads the same to every digit both ways, at every distance, factor and sun; to be shown for each species in one run before it goes |
-| | cover under the second sun | read in black, which has no sun: 1.012, 1.028, 1.013 twice. The second sun asks for light and colour alone |
-| | the two Sargent cherries that count a known limit "so that it grows no worse" | `a_far_cherry_in_blossom_shows_its_twigs` holds the same tree to what it truly is, under both suns |
-| | the three tests of the CPU, from this half only | GitHub runs them on the same head |
-| **Joined** | the pine's eight trees with the other species: one survey, each kind's trees grown once and asked in one go | the mean of all is what a fault of the groups moves; a kind that strays alone shows beside it |
-| | `bark_moss`: eight boles in one picture for each value | 5 forests for 40 |
-| | the families drawn one by one in `conformance`, `shadow`, `forest_catalogue` | each grows every preset again |
-| **Fewer, better questions** | a tree whose detail glides in (birch, spruce, cherry; 5 to 17 steps) | begins as the far tree and ends as the near one, picture for picture, and is between the two half way. It needs one tree and no bar for its kind |
-| | a cherry that waits for its near place, eight trees | it equals the same tree without a place |
-| | `bark_displacement`, `volumetric_sky`'s leafless oak | a made bole for a grown oak of one seed |
+- The driver keeps its compiled shaders by the program's file name. A test program it has not seen compiles them anew, 21 to 32 s for a forest, 0.4 s after; one name for all (`__GL_SHADER_DISK_CACHE_APP_NAME`) shares them between programs and checkouts.
+- Growing a tree is not what a test waits for: a shipped one takes 0.07 to 1.1 s. A made bole for a grown oak, as proposed before, saves nothing and is not built.
+- 163 of the 440 processor seconds that compile the render crate's tests went into 73 test programs. They are one now, `tests/all.rs`, and the whole takes 242. All 728 tests are in it, and one more that no file is forgotten.
 
-**Then faster, with the same readings.** A picture is seven frames of 1920 by 1080, each read back, for one that is looked at, and a tree at 100 m fills a fiftieth of it. The first six need no reading back, and a window round the tree has the same pixels. Then four tests side by side for two, as far as the card's memory allows.
-
-**How it is judged.** The faults that `far_cover` was written for are put back one at a time, and #455's too. What the old tests catch and the new ones miss is not deleted.
+**GitHub.** What no test builds, features, browser targets and examples, is checked in one job, `builds`, not at the end of three. `node` is split by folder, 56 and 61 s here, not by a hash that gave one half 410 s of tests and the other 58. The package's cases run four at a time. The three's spruce is seen from one side, not two: spruce too dark reads 83.7 %, the tree of today 94.4, the bar 90. The browser's modules and the native program are built beside each other, and do not wait for the receipts.
