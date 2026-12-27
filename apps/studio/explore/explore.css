@@ -42,7 +42,14 @@
 .finds-head { display:flex;align-items:end;justify-content:space-between;gap:24px }
 .gd .finds-head h2 { font:normal 34px/1.15 Georgia,serif;margin:0 }
 .gd .finds-head p { margin:8px 0 0;font-size:16px;line-height:1.45;color:#cfdad4;max-width:64ch }
-.gd .others { min-height:48px;padding:0 22px;border-radius:24px;font-size:16px }
+.finds-ways { display:flex;gap:10px;flex:none }
+.gd .finds-ways button { min-height:48px;padding:0 22px;border-radius:24px;font-size:16px }
+.gd .finds-ways .back { padding-left:16px }
+.chips { display:flex;align-items:center;gap:8px }
+.finds .chips { margin-top:18px }
+.chips span { font-size:15px;color:#cfdad4;margin-right:2px;white-space:nowrap }
+.gd .chips button { flex:none;min-height:44px;padding:0 18px;border-radius:22px;font-size:15px;background:#1c2a25;border:1px solid #e8fff021;color:#f1f7f3 }
+.gd .chips button[aria-pressed=true] { background:#d2f29a;border-color:#d2f29a;color:#172710;font-weight:650 }
 .gd .finds-said { margin:12px 0;min-height:21px;font-size:15px }
 .gd .finds-trouble { margin:16px 0 0;padding:14px 18px;border-radius:12px;background:#2b231a;color:#ffe2bd;font-size:15px }
 .leaf { display:grid;grid-template-columns:repeat(6,1fr);grid-auto-flow:dense;gap:8px }
@@ -51,6 +58,12 @@
   display:block;aspect-ratio:1;width:100%;padding:0;border:0;border-radius:12px;overflow:hidden;background:#1a2622;
 }
 .gd button.tile:hover { transform:none;outline:2px solid #d2f29a;outline-offset:-2px }
+.leaf.even { grid-template-columns:repeat(4,1fr) }
+.leaf.even > .tile:nth-child(1n) { grid-column:auto;grid-row:auto }
+.gd .tile { position:relative }
+.tile .label { position:absolute;left:10px;bottom:10px;padding:4px 11px;border-radius:14px;background:#0f1916d9;color:#f6faf6;font-size:15px;font-weight:600 }
+.gd .tile.none { display:grid;place-items:center;padding:16px 16px 44px }
+.gd .tile.none p { margin:0;font-size:15px;text-align:center;color:#cfdad4 }
 .tile img { display:block;width:100%;height:100%;object-fit:cover;animation:tile-in .35s ease-out }
 .tile.large { grid-column:span 2;grid-row:span 2;aspect-ratio:auto }
 .leaf > .tile:nth-child(1) { grid-column:1/3;grid-row:1/3 }
@@ -63,6 +76,8 @@
 /* One find */
 .gd.finding .gd-canvas { width:100%;height:100%;margin:0;mask:none }
 .find-picture { position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(3px);pointer-events:none }
+.find-picture.veil { filter:none;transition:opacity .7s ease-in-out }
+.find-picture.veil[data-gone] { opacity:0 }
 .find-wait { position:absolute;inset:40% 0 auto;text-align:center;font-size:17px }
 .find-top {
   --covers:top;
@@ -86,15 +101,26 @@
   --covers:bottom;
   position:absolute;bottom:16px;left:50%;transform:translateX(-50%);z-index:1;
   width:min(1120px,100% - 32px);padding:12px 14px 12px 18px;
-  display:flex;align-items:center;gap:22px;
+  display:grid;grid-template-columns:auto auto;justify-content:space-between;align-items:center;gap:8px 22px;
 }
-.find-age { flex:1 1 260px;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px }
+.find-age { grid-column:1/-1;min-width:0;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px }
 .find-age .line { display:flex;align-items:center;gap:4px }
 .find-age .line button { min-width:44px;min-height:44px;padding:0 6px }
 .gd .find-age #years { width:clamp(56px,calc(var(--digits) * 1ch + 18px),96px);min-height:44px;padding:6px;text-align:center;font-weight:650;font-size:16px;color:var(--accent) }
-.find-acts { display:flex;gap:8px }
-.gd .find-acts button { min-height:48px;padding:0 15px;border-radius:14px;font-size:15px;gap:7px }
+.find-acts,.find-on { display:flex;gap:8px }
+.gd :is(.find-acts,.find-on,.trail) button { min-height:48px;padding:0 15px;border-radius:14px;font-size:15px;gap:7px }
 .gd .find-acts .claim { padding:0 22px;font-weight:700 }
+
+/* Further out */
+.gd .trail { grid-template-columns:1fr;gap:10px;width:min(680px,100% - 32px);padding:12px 18px 14px }
+.gd .trail h3 { font:normal 22px/1.2 Georgia,serif;margin:0 }
+.trail .line { display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;color:#dfe8e3 }
+.trail-head span { flex:1;font-size:15px }
+.gd .trail p { margin:0;font-size:15px;line-height:1.4;min-height:21px }
+.trail-way input { width:100%;height:44px;margin:0 }
+.trail-way .line { margin-top:-8px }
+.trail-acts { display:grid;grid-template-columns:1fr 1fr;gap:8px }
+.gd .explore-here { position:absolute;z-index:2;left:24px;top:18px;min-height:48px;padding:0 20px;border-radius:24px;font-size:15px;box-shadow:0 6px 22px #0007 }
 
 /* Claiming and keeping */
 .claim-dialog .picture { display:grid;place-items:center;aspect-ratio:1;width:min(360px,100%,46dvh);height:auto;margin-inline:auto;border-radius:14px;overflow:hidden;background:#1a2622;color:#cfdad4 }
@@ -110,7 +136,9 @@
 .gd .kept p button { min-height:44px;background:none;border:0;padding:0 6px;text-decoration:underline;text-underline-offset:3px }
 
 @media (max-width:1100px) {
-  .find-bar { flex-wrap:wrap;justify-content:center;gap:10px 18px }
+  .find-bar { grid-template-columns:1fr;justify-items:center }
+  .find-age { width:100% }
+  .leaf.even { grid-template-columns:repeat(3,1fr) }
 }
 @media (max-width:960px) {
   .over-bar { --bar:50px }
@@ -125,12 +153,16 @@
   .finds-head { display:block }
   .gd .finds-head h2 { font-size:27px }
   .gd .finds-said:empty { min-height:0 }
-  .gd .others {
+  .finds-ways { margin-top:12px }
+  .gd .finds-ways .others {
     position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:max(14px,env(safe-area-inset-bottom));
     min-height:52px;padding:0 28px;border-radius:26px;box-shadow:0 6px 22px #0009;
   }
   .gd .others:active:not(:disabled) { transform:translateX(-50%) scale(.97) }
-  .leaf { grid-template-columns:1fr 1fr }
+  .leaf,.leaf.even { grid-template-columns:1fr 1fr }
+  /* A row of choices runs off the edge, and a thumb pulls the rest in. */
+  .chips { overflow-x:auto;scrollbar-width:none;margin-inline:-12px;padding-inline:12px }
+  .finds .chips { margin-top:14px }
   .leaf > .tile:nth-child(1),.leaf > .tile:nth-child(8) { grid-column:1/3;grid-row:auto;aspect-ratio:1 }
 
   .find-top { inset:8px 8px auto;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px }
@@ -144,9 +176,13 @@
   }
   .gd .find-kin { margin:0 2px;font-size:14px;line-height:1.4;color:#dfe8e3 }
   .find-age { grid-template-columns:auto minmax(0,1fr);gap:10px }
-  .find-acts { display:grid;grid-template-columns:auto 1fr 1fr }
-  .find-acts:not(:has(> :nth-child(4))) { grid-template-columns:1fr 1fr }
-  .gd .find-acts button { padding:0 10px;font-size:14px }
-  .gd .find-acts .claim { grid-column:1/-1;min-height:52px;font-size:16px }
+  .find-on { display:grid;grid-template-columns:repeat(3,auto) }
+  .gd :is(.find-on,.find-acts) button { padding:0 8px;font-size:14px;gap:5px }
+  .find-acts { display:grid;grid-template-columns:auto auto 1fr }
+  .find-acts:not(:has(> :nth-child(3))) { grid-template-columns:auto 1fr }
+  .gd .find-acts .claim { padding:0 10px;min-height:52px;font-size:15px }
+  .gd .trail { width:auto;padding:10px 12px 12px }
+  .gd .trail-acts button { padding:0 8px;font-size:14px }
+  .gd .explore-here { left:50%;top:auto;bottom:148px;transform:translateX(-50%) }
 }
 @media (max-width:350px) { .top-bar .places button { padding:0 9px;font-size:14px } }

@@ -14,12 +14,17 @@ export function square(stage: Stage, canvas: HTMLCanvasElement) {
   return stage.setFree({ left: x, right: x, top: y, bottom: y }, false);
 }
 
+const blobOf = (from: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
+  from.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made."))));
+
+/** The address of a picture of the canvas as it is, for the next tree to fade in under. */
+export const whole = async (stage: Stage) => URL.createObjectURL(await stage.capture(blobOf));
+
 /** The next frame's middle square, at most `size` pixels wide. The frame is
  *  read as a file: a browser without a screen hands a WebGPU canvas to
  *  `drawImage` empty. */
 export async function shoot(stage: Stage, size: number): Promise<HTMLCanvasElement> {
-  const whole = await createImageBitmap(await stage.capture(from => new Promise<Blob>((resolve, reject) =>
-    from.toBlob(blob => blob ? resolve(blob) : reject(Error("The picture could not be made."))))));
+  const whole = await createImageBitmap(await stage.capture(blobOf));
   const side = Math.min(whole.width, whole.height), picture = document.createElement("canvas");
   picture.width = picture.height = Math.min(size, side);
   const ctx = picture.getContext("2d")!;

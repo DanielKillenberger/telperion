@@ -26,6 +26,7 @@ import type { FrameStats, SceneRow, Submitted, TimingReport, View } from "@telpe
 import { Fit } from "./Fit";
 import { useFit } from "./fit/session";
 import { useDraft } from "./fit/draft";
+import { FIND } from "../../library/claim";
 import { difference, showing, type Opened } from "@telperion/render/look";
 import { Trees, useLook } from "./LookControls";
 import { Dials, Studio } from "./dials";
@@ -52,8 +53,8 @@ import { LightCycle, PairBar, PairTop, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
 import { Explorer, mixture, transfer, useExplorer, Weights } from "./Explorer";
 import { Screens } from "./explore/Screens";
-import { findOf, sameKind, type Find } from "./explore/finds";
-import { useExplore } from "./explore/session";
+import { findOf, sameKind, standing, type Find } from "./explore/finds";
+import { routeOf, useExplore } from "./explore/session";
 import { Bar } from "./explore/Sheet";
 import { Dock, Icon, type StageControls } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
@@ -285,7 +286,7 @@ export function GrowerDev() {
 
   /* The explorer: its sheet, or one find, in place of the Studio's own tools. */
   const explore = useExplore({ route: initialLink.route, stage: stageRef, canvas: canvasRef, ready, small: mobile });
-  const { place, find, asked } = explore;
+  const { place, view: sheetView, find, asked } = explore;
   const studio = place === "known";
 
   // What the last build cost and what went up. The surface is allowed
@@ -905,11 +906,8 @@ export function GrowerDev() {
   }), [placed, tab, view, routeWind, colliders.enabled, mobile, open, remoteId, remote, gift, placedGift, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
 
   // A find has its own address, until it is claimed and has the library's.
-  const route = useMemo((): StudioRoute => studio || place === "find" && find && params.library ? ownRoute : {
-    mode: "explore", key: place === "find" ? find?.key ?? asked?.key ?? null : null,
-    seed: find && params.seed !== find.params.seed ? params.seed : null,
-    age: find && params.family.age !== find.params.family.age ? params.family.age : null,
-  }, [studio, place, find, asked, ownRoute, params]);
+  const route = useMemo((): StudioRoute => studio || place === "find" && find && params.library ? ownRoute
+    : routeOf({ place, view: sheetView, find, asked }, params), [studio, place, sheetView, find, asked, ownRoute, params]);
 
   // A renderer keeps its carving across growth frames. Bind it only to
   // the submitted gift and release it before the next subject can draw.
@@ -986,8 +984,7 @@ export function GrowerDev() {
 
       if (decoded.route.mode === "explore") {
         const { key, seed, age } = decoded.route;
-        if (key === null) explore.toSheet();
-        else if (find && key === find.key && !params.library) showFind(find, { seed, age });
+        if (find && key === find.key && !decoded.route.view && !params.library) showFind(find, { seed, age });
         else explore.request(decoded.route);
         return;
       }
@@ -1167,12 +1164,10 @@ export function GrowerDev() {
     setSeedText(String((back.gone ? back.params : edited).seed));
     explore.leave(back.find);
   };
-  const toSheet = () => {
-    if (place === "sheet") return;
-    markNav("push");
-    if (two.asked !== null) two.leave();
-    explore.toSheet();
-  };
+  /** To a sheet of the explorer: a step the browser's Back undoes. */
+  const going = () => { markNav("push"); if (two.asked !== null) two.leave(); };
+  const toSheet = () => { going(); explore.toSheet(); };
+  const toAll = () => { if (place !== "sheet" || sheetView.kind !== "all") { going(); explore.toAll(sheetView.kind === "all" ? sheetView.mood : null); } };
   const showEntry = (next: GrowerParams) => {
     if (next.library?.found) return showFind({ key: next.library.id, params: next });
     explore.leave();
@@ -1182,7 +1177,7 @@ export function GrowerDev() {
   const leavingPair = two.shown !== null && !two.holding;
   useEffect(() => { if (place === "sheet" && leavingPair) two.restored(); }, [place, leavingPair, two.restored]);
   useEffect(() => {
-    if (!asked) return;
+    if (!asked || asked.view) return;
     let live = true;
     findOf(asked.key!).then(next => { if (live) showFind(next, asked, true); }, (error: Error) => {
       if (!live) return;
@@ -1196,7 +1191,7 @@ export function GrowerDev() {
      sky, so any other tree on the canvas is not offered as if it were that one. */
   const plain = exploring ? null : unchanged(params);
   // A find gone on from by hand, and still as it was found: claiming is the way to name it.
-  const bare = studio && !exploring && find !== null && !params.library && sameKind(params, find.params);
+  const bare = studio && !exploring && find !== null && !params.library && sameKind(params, find.params) && !draft.draft.tags.includes(FIND);
   const hold: Hold | null = bare ? { say: "This tree is as you found it. Claim it, and it stands in the library as a find. Change it, and you can add it as a tree you made.",
     act: "Go and claim it", run: () => { setLibrary(null); showFind(find, { seed: params.seed, age: params.family.age }); } }
     : exploring && !explorer.params ? { say: "Your blend is not ready yet. Close this, wait until it stands, then add it." }
@@ -1215,7 +1210,7 @@ export function GrowerDev() {
       <button onClick={() => setLinkError(null)}>Dismiss</button>
     </div>}
   </>;
-  const bar = <Bar place={place} explore={toSheet} known={toKnown}>
+  const bar = <Bar place={place} explore={toAll} known={toKnown}>
     {place === "find" && !mobile && <>
       <ShareButton onBeforeCopy={flushShareUrl}/>
       <button className="export-open" title="Export this tree as a glTF 2.0 binary (.glb)" disabled={!!exportBusyReason}
@@ -1315,10 +1310,12 @@ export function GrowerDev() {
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
     <Screens explore={explore} phone={mobile} params={params} standing={!!stats && params === working && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
-      setAge={setAge} reseed={reroll} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet}
+      setAge={setAge} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} toKnown={toKnown} going={going}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
       shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
       still={issue ? "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before." : null}/>
+    {studio && !paired && !exploring && !giftId && <button className="accent explore-here" disabled={!stats || refused}
+      onClick={() => { going(); explore.like(standing(null, params), [], null); }}><Icon name="like"/>Explore from this tree</button>}
     {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
     {!mobile && studio && !paired && (environmentBar || rigs)}
     {top ?? (paired ? <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : studio && <header className="glass">
@@ -1351,7 +1348,7 @@ export function GrowerDev() {
     <LibraryDialog mode={library} open={setLibrary} close={closeLibrary} params={params} citations={fit.citations} draft={draft}
       ask={publishAsk} blend={exploring ? explorer.names : null} hold={hold}
       session={fitting} make={own ? () => setLibrary("add") : sculpt}
-      report={() => { setLibrary(null); setReporting(true); }} explore={toSheet}
+      report={() => { setLibrary(null); setReporting(true); }} explore={toAll}
       select={next => {
         showEntry(next);
         if (mobile) setOpen(false);

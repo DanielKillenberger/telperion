@@ -1,18 +1,21 @@
-/* The explorer's screens over the Studio's canvas: the sheet, the open find,
+/* The explorer's screens over the Studio's canvas: the sheets, the open find,
  * and the dialogs for claiming a tree and for the ones kept on this device. */
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
 import { ClaimDialog, KeptDialog } from "./Claim";
-import type { Find } from "./finds";
-import { FindView } from "./FindView";
+import { knownTree, sameKind, standing, type Find } from "./finds";
+import { FindView, type Named } from "./FindView";
+import { useFurther } from "./further";
 import { fromKept, isKept } from "./kept";
-import { card, dataUrl } from "./picture";
+import { card, dataUrl, whole } from "./picture";
 import { useClaimed, useKin, type Explore } from "./session";
 import { Sheet } from "./Sheet";
-import type { Tile } from "./sheet";
+import type { Tile } from "./sources";
+import { TrailBar } from "./Trail";
+import type { Around } from "./views";
 
 export interface ScreensProps {
   explore: Explore;
@@ -26,7 +29,6 @@ export interface ScreensProps {
   stage(): Stage | null;
   canvas(): HTMLCanvasElement | null;
   setAge(age: number, mode?: "push" | "replace"): void;
-  reseed(): void;
   /** Puts a find on the canvas; `beside` where it takes the last one's place. */
   show(find: Find, beside?: boolean, at?: { seed: number; age: number }): void;
   /** The tree on the canvas is this one now, by its name in the library. */
@@ -34,44 +36,88 @@ export interface ScreensProps {
   shape(): void;
   browse(): void;
   toSheet(): void;
+  toKnown(): void;
+  /** Said before a step the browser's Back undoes. */
+  going(): void;
   /** Why this browser can grow no tree. */
   still: ReactNode;
 }
 
+/** The name of a tree that is nobody's find: a known one, or one of the library that is no find. */
+function nameOf(params: GrowerParams): Named | null {
+  const { library } = params;
+  if (library?.found) return null;
+  if (library && sameKind(params, { ...params, family: params.preset })) return { name: library.name, by: library.author };
+  const known = knownTree(params);
+  return known ? { name: known.name } : null;
+}
+
 export function Screens(p: ScreensProps) {
   const { explore, params } = p;
-  const { place, find, sheet } = explore;
+  const { place, view, find, sheet, keep } = explore;
   const open = place === "find" && find !== null;
   // The tree its dialog was opened for, whatever the canvas shows since.
   const [claiming, claim] = useState<GrowerParams | null>(null);
   useEffect(() => { if (!open) claim(null); }, [open]);
   const live = useRef(params);
   live.current = params;
-  const [claimed, again] = useClaimed(params, open);
+  const named = useMemo(() => open ? nameOf(params) : null, [open, params.family, params.library]);
+  const [claimed, again] = useClaimed(params, open && !named);
   const kin = useKin(find, params, open && p.standing);
   const at = sheet.tiles.findIndex(tile => tile.key === find?.key);
-  const beside = (tile?: Tile) => at < 0 || !tile ? undefined
+  const beside = (tile?: Tile) => at < 0 || !tile || tile.note ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
   const kept = open && isKept(explore.kept, params);
   const picture = () => {
     const stage = p.stage(), canvas = p.canvas();
     return stage && canvas ? card(stage, canvas) : Promise.reject(Error("The picture could not be made."));
   };
-  const keep = async () => {
+  const keepTree = async () => {
     if (!find) return;
     try { explore.keepIt(find, params, kept ? null : await dataUrl(await picture())); }
     catch (error) { explore.setTrouble((error as Error).message); }
   };
 
+  /* While one goes further out, what stood before fades into what stands next. */
+  const [veil, setVeil] = useState<string>();
+  const further = useFurther({ find: open ? find : null, params, keep, async show(next) {
+    const stage = p.stage();
+    setVeil(stage && p.standing ? await whole(stage).catch(() => undefined) : undefined);
+    p.show(next);
+  } });
+  useEffect(() => { if (!further.trail) setVeil(undefined); }, [further.trail]);
+  useEffect(() => () => { if (veil) URL.revokeObjectURL(veil); }, [veil]);
+
+  /** Opens a sheet around the open tree, whose picture stands in its first place. */
+  const around = async (go: (of: Find) => void) => {
+    const now = standing(find, params);
+    const of = now.picture ? now : { ...now, picture: await picture().then(dataUrl).catch(() => undefined) };
+    if (live.current !== params) return;
+    p.going();
+    go(of);
+  };
+  /** From such a sheet back to its tree, and to the sheet that one came from. */
+  const back = () => {
+    const { of, back } = view as Around;
+    if (!back) return p.toKnown();
+    explore.behind(back);
+    p.show(of);
+  };
+  const from = view.kind === "like" ? "More like this" : view.kind === "beside" ? "Side by side" : view.mood?.name ?? "All trees";
+
   return <>
-    <Sheet sheet={sheet} hidden={place !== "sheet"} turn={explore.turn} still={p.still} trouble={place === "sheet" ? explore.trouble : ""}
-      open={tile => { void explore.load(tile).then(next => next && p.show(next)); }}/>
-    {place === "find" && !find && <p className="find-wait" role="status">Looking for that tree…</p>}
-    {open && <FindView key={find.key} phone={p.phone} picture={find.picture} standing={p.standing} doing={p.doing} height={p.height}
-      age={params.family.age} setAge={p.setAge} claimed={claimed} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
-      back={p.toSheet} step={{ before: beside(sheet.tiles[at - 1]), after: beside(sheet.tiles[at + 1]) }}
+    {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet"} turn={explore.turn} still={p.still} trouble={place === "sheet" ? explore.trouble : ""}
+      open={tile => { if (view.kind === "like" && tile.place === 0) back(); else void explore.load(tile).then(next => next && p.show(next)); }}
+      back={back} choose={mood => { p.going(); explore.toAll(mood); }}
+      keep={next => explore.like((view as Around).of, next, (view as Around).back)}/>}
+    {(explore.asked || place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
+    {open && <FindView key={find.key} phone={p.phone} picture={veil ? undefined : find.picture} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
+      age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
+      from={from} back={p.toSheet} step={{ before: beside(sheet.tiles[at - 1]), after: beside(sheet.tiles[at + 1]) }}
       closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
-      reseed={p.reseed} keep={() => void keep()} claim={() => claim(params)} shape={p.shape}/>}
+      like={() => void around(of => explore.like(of, keep, view))} beside={() => void around(of => explore.beside(of, view))} further={further.open}
+      trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}
+      keep={() => void keepTree()} claim={() => claim(params)} shape={p.shape}/>}
     {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}
       picture={picture} claimed={({ id, name, author, at }, { licence, notes, sources, citations }) => live.current === claiming && p.adopt({
         ...params, preset: toFamily(params), library: { id, name, author, licence, provenance: { notes, sources, citations }, found: at },

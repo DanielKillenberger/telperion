@@ -2,16 +2,18 @@
  * what is known of it. The opening sheet's finds are pictures and recipes made
  * ahead by `npm run finds:build`; every other one grows from its number. */
 
-import type { Family } from "telperion";
+import { PRESETS, type Family } from "telperion";
+import { presetToParams } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
 import type { GrowerParams } from "@telperion/render/params";
-import { fromRecipe } from "../trees";
+import { entryOf, fromRecipe, libraryTree, recipe } from "../trees";
+import { byHand, fromEntry, fromHand, isFindKey, keyNow, numberOf, walk, walkOf } from "./address";
 import type { Glance, Landmark } from "./looks";
 import type { Metrics } from "./stands";
 import { candidate, ERA } from "./space";
 
 export interface Find {
-  /** Its address: `o07` for the opening sheet, else its number and the era it was drawn in. */
+  /** Its address (`address.ts`), or its id in the library once it is claimed. */
   key: string;
   params: GrowerParams;
   glance?: Glance;
@@ -33,7 +35,6 @@ export async function shapeOf(grown: Metrics): Promise<string> {
   return [...new Uint8Array(hash).slice(0, 8)].map(byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export const OPENING_KEYS = Array.from({ length: 24 }, (_, i) => "o" + String(i + 1).padStart(2, "0"));
 export const openingPicture = (key: string) => `/finds/${key}.webp`;
 
 let read: Promise<Opening> | null = null;
@@ -61,25 +62,49 @@ export function sameKind(a: GrowerParams, b: GrowerParams): boolean {
   return rows(a) === rows(b);
 }
 
-export const keyOf = (n: number) => n.toString(36) + "-" + ERA;
-
-/** The number in a find's key and the era it was made in, or nothing for another key. */
-export function numberOf(key: string): { n: number; era: string } | null {
-  const [, digits, era] = /^([0-9a-z]{1,7})-([0-9a-z]{4})$/.exec(key) ?? [];
-  const n = parseInt(digits, 36);
-  return digits && n <= 0xffff_ffff ? { n, era } : null;
+/** The find behind a key: where its walk began, and every step since. */
+export async function findOf(key: string): Promise<Find> {
+  const way = walkOf(key);
+  if (!way) throw Error("There is no tree at this address.");
+  await loadModule();
+  const find = await originOf(way.origin);
+  if (!way.steps.length) return find;
+  return { key, params: walk(find.params, way), moved: find.moved || way.era !== ERA };
 }
 
-export const isFindKey = (key: string) => OPENING_KEYS.includes(key) || numberOf(key) !== null;
-
-/** The find behind a key. */
-export async function findOf(key: string): Promise<Find> {
+async function originOf(key: string): Promise<Find> {
   const number = numberOf(key);
-  if (number) {
-    await loadModule();
-    return { key, params: candidate(number.n), moved: number.era !== ERA };
+  if (number) return { key, params: candidate(number.n), moved: number.era !== ERA };
+  if (key.startsWith("t_")) {
+    const id = key.slice(2), known = PRESETS.find(tree => tree.id === id);
+    return { key, params: known ? presetToParams(known) : (await libraryTree("?tree=" + id, new AbortController().signal)).params };
+  }
+  if (key.startsWith("r_")) {
+    try { return { key, params: asFound(fromRecipe(byHand(key))) }; }
+    catch { throw Error("There is no tree at this address."); }
   }
   const entry = (await opening()).finds.find(find => find.key === key);
   if (!entry) throw Error("There is no tree at this address.");
   return { key, params: asFound(fromRecipe(entry.recipe)), glance: entry.glance, picture: openingPicture(key) };
+}
+
+/** The known tree this one is, at whatever seed and age. */
+export const knownTree = (params: GrowerParams) => PRESETS.find(tree => sameKind(params, presetToParams(tree)));
+
+/** The key of a tree in the Studio, known, from the library or made by hand. */
+function originKey(params: GrowerParams): string {
+  const known = knownTree(params);
+  if (known) return fromEntry(known.id);
+  const { library, preset } = params;
+  return library && sameKind(params, { ...params, family: preset }) ? fromEntry(library.id) : fromHand(recipe(params));
+}
+
+/** The open tree as a find of its own, at the seed and age it stands at, to go on from. */
+export function standing(find: Find | null, params: GrowerParams): Find {
+  if (find && isFindKey(find.key) && params.seed === find.params.seed && params.family.age === find.params.family.age) return find;
+  // A tree of the library keeps its card, which says whose it is.
+  const own = params.library ? params : asFound(params);
+  if (find && isFindKey(find.key)) return { key: keyNow(find.key, find.params, params), params: own, moved: find.moved };
+  const key = originKey(params), known = knownTree(params);
+  return { key: keyNow(key, known ? presetToParams(known) : params.library && !key.startsWith("r_") ? entryOf(params) : params, params), params: own };
 }

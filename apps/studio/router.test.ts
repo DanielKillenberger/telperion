@@ -274,6 +274,15 @@ describe("The explorer's addresses", () => {
     }
   });
 
+  it("round-trips a mood, a walk from a tree and the sheets around it", () => {
+    for (const url of ["/?mood=umbrellas", "/find/o07~ab3d~n02t~f41c-8", "/find/o07/like", "/find/o07~ab3d~s1f/like?keep=crown,bark",
+      "/find/t_european-beech/side-by-side", "/find/r_c3BlY2llcz1i"]) {
+      const found = parseEncoded(url);
+      expect(found.warning).toBeNull();
+      expect(decodeURIComponent(encodeRoute(found.route))).toBe(url);
+    }
+  });
+
   it("says so where no find can be meant", () => {
     for (const url of ["/find", "/find/o99", "/find/%20", "/find/zzzzzzz-ab12", "/find/o07/more"]) {
       const found = parseEncoded(url);

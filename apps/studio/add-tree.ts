@@ -72,6 +72,7 @@ const PLACES: [RegExp, Place, string][] = [
   [/^JSON exceeds/, "notes", "The notes and sources are too long to store together. Shorten them, then add the tree again."],
   [/60 KiB/, "send", "The picture of this tree is too detailed to store. Give the tree fewer leaves or a younger age, then add it again."],
   [/^Library storage limit/, "send", "The library is full for now. Keep your tree under Saved Looks on the Trees tab and try again another day."],
+  [/^Somebody has claimed/, "send", "Somebody has claimed this very tree already, so it has a name. Take a step from it and claim that one."],
   [/^Somebody is claiming/, "send", "Somebody is claiming this very tree at this moment. Try again in a minute to see whether it is still free."],
   [/^Generator changed/, "send", "Studio has been updated since you opened it. Save your tree under Saved Looks on the Trees tab, reload the page, open it there and add it again."],
   [/refused/, "send", "This tree could not be grown. Close this and change it back a little, then add it."],

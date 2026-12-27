@@ -2,8 +2,9 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Stage } from "@telperion/render/rust-stage";
 import { loadModule } from "@telperion/render/module";
 import { GrowthRefused } from "../growth-client";
-import { OPENING_KEYS } from "./finds";
-import { createSheets, hands, SHEET } from "./sheet";
+import { OPENING_KEYS } from "./address";
+import { createSheets, hands } from "./sheet";
+import { anywhere, SHEET, type Source } from "./sources";
 
 vi.mock("./picture", () => ({
   square: () => {}, shoot: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
@@ -18,17 +19,20 @@ const metrics = () => {
   const height = 4 + (size++ * 7) % 30, width = height * (0.3 + (size * 5 % 11) / 6);
   return { height_m: { value: height }, crown_width_m: { value: width }, crown_base_m: { value: height / 5 }, leaf_area_m2: { value: width * width } };
 };
-function setup(answer: () => Promise<Record<string, unknown>> = async () => metrics()) {
+function setup(answer: () => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5)) {
   const made = { workers: 0, ended: 0, asked: 0 };
-  const sheets = createSheets({
-    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: 2, from: 5,
+  const sheets = createSheets(source, {
+    stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: 2,
     worker: () => {
       made.workers++;
-      let over = false;
+      let over = false, end!: (error: Error) => void;
+      // A worker that is ended fails what was still asked of it, as the real one does.
+      const ended = new Promise<never>((_, reject) => { end = reject; });
+      ended.catch(() => {});
       return {
-        measure: () => { made.asked++; return answer() as never; },
+        measure: () => { made.asked++; return Promise.race([answer(), ended]) as never; },
         build: async () => new ArrayBuffer(0),
-        dispose: () => { if (!over) made.ended++; over = true; },
+        dispose: () => { if (!over) made.ended++; over = true; end(Error("disposed")); },
       };
     },
   });
@@ -138,6 +142,39 @@ describe("a sheet that is turned away or cannot grow", () => {
       expect(made.asked).toBe(asked);
       sheets.dispose();
     }
+  }, 30_000);
+});
+
+describe("a sheet of trees that each have their place", () => {
+  const some = (count: number): Source => ({ ...anywhere(5), first: [], size: count, goesOn: false, bar: -Infinity,
+    trees: Array.from({ length: count }, (_, i) => ({ ...anywhere(i).trees.next().value!, place: count - 1 - i, label: `tree ${i}` })).values() });
+
+  it("stands each in its own, and says where one cannot grow or is no tree", async () => {
+    let n = 0;
+    const { sheets } = setup(async () => {
+      if (n++ === 1) throw new GrowthRefused("too much");
+      return n === 3 ? { height_m: { value: 1 }, crown_width_m: { value: 0.1 } } : metrics();
+    }, some(4));
+    sheets.resume();
+    await full(sheets, 4);
+    expect(sheets.state().tiles.map(tile => tile.place).sort()).toEqual([0, 1, 2, 3]);
+    expect(sheets.state().tiles.flatMap(tile => tile.note ?? []).sort()).toEqual(["It cannot be grown like this.", "What grows here is no tree yet."]);
+    expect(sheets.goesOn).toBe(false);
+    sheets.dispose();
+  }, 30_000);
+
+  it("grows the ones it let go of when it was left", async () => {
+    let answer = () => new Promise<Record<string, unknown>>(() => {});
+    const { sheets, made } = setup(() => answer(), some(4));
+    sheets.resume();
+    await vi.waitFor(() => expect(made.asked).toBe(2));
+    sheets.pause();
+    await new Promise(done => setTimeout(done, 20));
+    answer = async () => metrics();
+    sheets.resume();
+    await full(sheets, 4);
+    expect(new Set(sheets.state().tiles.map(tile => tile.label)).size).toBe(4);
+    sheets.dispose();
   }, 30_000);
 });
 
