@@ -14,7 +14,7 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ```
 
 - `POST /mcp`: MCP Streamable HTTP, JSON responses, no `Mcp-Session-Id`.
-  Twenty tools (below). `list_presets` without a `session_code` answers in the
+  The tools are below. `list_presets` without a `session_code` answers in the
   Worker; every other tool call goes to the tab named by `session_code`.
 - `POST /api/mcp/sessions`: a code like `K7M4-Q2P9` (40 bits, Crockford base32)
   and a host token. Ten per address per minute (`CREATE_LIMIT`).
@@ -41,10 +41,18 @@ session, row table and library validation as the page's own controls.
 |---|---|
 | Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `search_parameters(query?, group?, changed_only?, active_only?, limit?)`, `get_parameters(filter?, offset?)`, `get_timeline` |
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
+| Explore | `find_new_tree(mood?)`, `more_like_this(keep?)`, `go_further_out(direction?, keep?)`, `claim_tree(name, finder, confirm?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
 | Check | `try_parameters(paths, draw?)`, `check_tree(kind, description?, sizes?, photographs?)`, `file_engine_gap(title, fault, severity, rows, missing, proposal, cause, organ, seeds, acceptance, values?, same_as?, confirm?)` |
 
+- **The explorer's tools** (`apps/studio/fit/explore-tools.ts`) follow the Explore page's own
+  rules: the same candidates and moods, the same small and large steps, the same
+  parts to keep and the same word on what is a tree. Each makes one timeline
+  step. `go_further_out` names its direction, which the client passes again to go
+  on; where the way ends it says `ended` and why. A search that outlasts a call
+  answers `running`. `claim_tree` takes only a tree as it was found and goes
+  the way of `publish_to_library`, so the human check stays the visitor's.
 - **The tree check** is the repository's (`scripts/tree-check/README.md`) for
   a tree in Studio: the same measuring function (`species_metrics`, compiled
   into the render module), the same `rubric.md`, and the same plain rules
@@ -64,8 +72,12 @@ session, row table and library validation as the page's own controls.
   `not_judged` with the reason. It knows the gaps filed as issues, not the
   specs in the repository.
 - `file_engine_gap` files only with tries the tab itself grew on the tree as it
-  stands, the nearest of them drawn at both ends. A parameter that should act and changes nothing is answered as a
-  `defect`. One proposed parameter is one issue; another tree with the gap is
+  stands, the nearest of them drawn at both ends. Its text names one reason, in the words and under the
+  headings of `.github/ISSUE_TEMPLATE/1-tree.yml` (`workers/mcp/src/form.ts`): `No setting for it` where a new
+  parameter is proposed, `A setting stops too early` where one that exists is to reach further. A parameter
+  that should act and changes nothing is answered as a `defect`, with the reason `A setting does the wrong
+  thing` and a link to the form, filled in, which the person sends. The same link comes with the text where the
+  server cannot file. What the link cannot hold is named, and copied from the text, or from `paste` for a defect. GitHub fills no choice from a link, so the reply says which reason to choose. One proposed parameter is one issue; another tree with the gap is
   a comment on it. The issue is public: the tool returns its text first and
   files it when called again with the code that came with the text. A new issue asks for the label
   `cannot be grown yet`, as people's own reports have it; GitHub leaves it off where the

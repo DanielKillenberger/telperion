@@ -8,7 +8,7 @@ fn fruit_frame_and_pedicel_limits() {
         .split_once("fn fruit_stalk(")
         .unwrap()
         .1
-        .split_once("// A stalk's vertex")
+        .split_once("fn stalk_vertex(")
         .unwrap()
         .0;
     let probe = r#"

@@ -154,13 +154,13 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
 // Structural pins since leaves are renewed by share and a limb in debt is shed.
 // The palm renews all it loses, so its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x4955_e9d0_f899_7d41),
-    (Preset::NorwaySpruce, 80, 0xa32b_036c_f49e_96d8),
-    (Preset::EuropeanBeech, 60, 0xf894_1c3a_625e_3617),
-    (Preset::SilverBirch, 40, 0x8c22_9043_fb08_520e),
-    (Preset::DatePalm, 80, 0xcd5a_dfa0_fcff_b533),
-    (Preset::Telperion, 80, 0xa5ee_2246_cc9f_3c2c),
-    (Preset::Laurelin, 80, 0x070f_bf05_3c74_7fdc),
+    (Preset::Ordinary, 80, 0x9a01_cf36_b4f6_0ed1),
+    (Preset::NorwaySpruce, 80, 0xb8ef_7e3e_0b59_350a),
+    (Preset::EuropeanBeech, 60, 0x8569_92d6_3c02_ab46),
+    (Preset::SilverBirch, 40, 0x955f_8e3b_04aa_6d25),
+    (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
+    (Preset::Telperion, 80, 0x1509_5468_ff3f_62fb),
+    (Preset::Laurelin, 80, 0xf648_9bc9_883f_90dc),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -314,10 +314,10 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
 
 // Structural pins since leaves are renewed by share and a limb in debt is shed.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0x101d_565d_93a3_93ec),
-    (Preset::JapaneseMaple, 40, 0x540d_f8ab_40da_ed6d),
-    (Preset::WeepingWillow, 40, 0x77b9_ae66_2736_ebe5),
-    (Preset::YoshinoCherry, 40, 0x8940_0fb8_35f3_bde4),
+    (Preset::ScotsPine, 60, 0x61b7_91aa_0740_e64f),
+    (Preset::JapaneseMaple, 40, 0xfb6c_04da_1394_1a7c),
+    (Preset::WeepingWillow, 40, 0x5f19_4508_05f4_1f02),
+    (Preset::YoshinoCherry, 40, 0xb061_9d18_73ce_03b4),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

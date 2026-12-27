@@ -13,13 +13,13 @@ npx wrangler@4 d1 execute telperion-library --local --file /tmp/telperion-seed.s
 npx wrangler@4 pages dev dist-site --binding LOCAL_DEV=true
 ```
 
-Open the localhost address printed by Wrangler. In Trees choose Browse Library, or change a tree and choose Add to library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
-Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way. That way ends in a human check, so build the site for it with Turnstile's test key: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run site:build`.
+Open the localhost address printed by Wrangler. Open a tree and choose Claim this tree, or go to Known trees, change one and choose Add to library. Only loopback hosts with explicit LOCAL_DEV=true and no Turnstile secret skip verification.
+Run `BROWSER_URL=http://localhost:8788 node tests/browser/public-library.mjs` with the local port and Playwright Chromium installed to walk the way through on a computer and a phone: changing a tree, the form, every refusal, the new tree in the library, its link opened elsewhere, and the empty and unreachable library. It needs WebGPU in headless Chromium and creates two local entries. `tests/browser/explore.mjs` does the same for claiming a find, and creates two more. `tests/browser/explore-further.mjs` goes on from a tree in every way the explorer has and creates nothing. `SHOTS=<dir>` keeps a picture of each step, and `MCP_URL=http://localhost:8787/mcp` with the relay running adds the AI client's way. That way ends in a human check, so build the site for it with Turnstile's test key: `VITE_TURNSTILE_SITE_KEY=1x00000000000000000000AA npm run site:build`.
 
 Our own trees and published trees follow different rules:
 
 - **Official trees** are the presets the deployed site ships. The API answers their names, summary, family, seed and age from `src/browser/presets.generated.ts` with the build's own core version and parameter revision, and a card's picture is drawn from the same presets, so a changed preset is in the library with the deploy that carries it. Nothing is run by hand. The stored row holds only the tree's place in the library: that it is listed, its tags and its date. Search still reads the stored name, and a new preset is listed once the seed below has added its row.
-- **Published trees** are never rewritten. They are stored and returned as their maker sent them.
+- **Published trees** are never rewritten. They are stored and returned as their maker sent them. Each is added under CC0 1.0, whoever sends it: `POST /api/trees` stores that licence when none is named, and answers 400 to another. A tree stored under another licence before 27 December 2026 keeps it.
 
 Every reader opens a stored family through the core (`crates/telperion-core/src/params/saved.rs`): the pages by the renderer's module, the Pages function and the scripts by the package's `engine.open`. A release that adds a parameter row gives it an answer in `saved/older.rs`: the value that draws an older tree as it was. The core's tests open families stored by earlier releases and name a row without one.
 
@@ -68,7 +68,7 @@ node scripts/mcp-seed-library.mjs --reset-local
 
 The script reads `.json` files (a submission, a Library row, or a bare family such as a tune iteration's `family.json`) and `.values` files, whose rows it applies over `--base` (`ordinary` unless given) because core's default family is not readable from JavaScript. It draws a missing portrait once and saves it as `<name>.webp` beside the file, so the filmed run only posts. `--synthetic 500` adds a seeded stress set of blends. `--reset-local` empties the community trees (`--include-official` the seeded ones too) through `DELETE /api/admin/trees`, which answers only on a loopback `LOCAL_DEV` host. Set `TELPERION_ADMIN_TOKEN` to send the token instead of relying on the flag. Skip the seed step above to start from `0 species`.
 
-An open Library reads `GET /api/trees/summary` (`{ total, latestCreatedAt, revision }`) every 1.5 s while visible and fetches only newer cards with `since=`; the Explorer's Space Map reads families with `families=1`.
+An open Library reads `GET /api/trees/summary` (`{ total, finds, latestCreatedAt, revision }`; `total` leaves the finds out) every 1.5 s while visible and fetches only newer cards with `since=`; the Explorer's Space Map reads families with `families=1`.
 
 ## Rehearse and film a live MCP session
 
@@ -129,7 +129,7 @@ While `wrangler.toml` holds the all-zero `database_id`, the workflow copies `dis
 
 ## Operate
 
-GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP (up to 60 KiB and 512 × 512), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
+GET /api/trees accepts q, tier, tag, limit (1–48) and the previous page's cursor. Finds, the trees claimed in the explorer, stand on a shelf of their own: only `tag=found-in-explorer` or a find's own mark returns them. POST gives a tree with that tag its mark, and answers 409 with the `id` of the tree that has it already; `library/claim.ts` says what counts as the same tree. GET /api/trees/:id returns decoded family_json and provenance_json. POST /api/trees takes UTF-8 JSON (X-Tree-Bytes gives its byte count, up to 32 KiB) immediately followed by one opaque VP8 WebP or one 8-bit JPEG (up to 60 KiB and 512 × 512; Safari writes no WebP), with X-Turnstile-Token. See apps/studio/Library.tsx for the fields. The service checks frame headers and dimensions. It refuses a common name, a scientific name or an author that holds a link or a character nobody can see (`library/names.ts`). A client-supplied image cannot prove what it depicts. Studio has no photo upload. Store references as URLs and notes.
 
 A 201 includes the share URL. A 429 supplies Retry-After in seconds (5/hour, 20/day per salted IP hash). A 503 means storage is full or publishing is unavailable. A reservation consumes a rate slot even if R2 fails. After an interrupted write, inspect long-lived reserved rows and remove the corresponding R2 key before deleting the row. Never refund a reservation while the write might still run.
 
@@ -140,5 +140,6 @@ After a generator change run the checker on a full JSON export (array of D1 rows
 ```sh
 npm run build
 node scripts/library-check.mjs https://telperion.killenberger.com/api/trees
+node scripts/library-check.mjs "https://telperion.killenberger.com/api/trees?tag=found-in-explorer"
 node scripts/library-check.mjs trees.json
 ```

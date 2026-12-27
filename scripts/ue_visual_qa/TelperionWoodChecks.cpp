@@ -1,6 +1,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
 #include "StaticMeshResources.h"
 #include "TelperionCheckStage.h"
 #include "TelperionCoords.h"
@@ -109,8 +110,46 @@ namespace
     }
 }
 
+/** Every level an old tree keeps for ray tracing costs card memory; one is enough. */
+static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
+{
+    IConsoleVariable* RayTracedShadows = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Shadows"));
+    const int32 Before = RayTracedShadows->GetInt();
+    RayTracedShadows->SetWithCurrentPriority(0);
+    const UTelperionTreeComponent& Tree = *Stage.Plant({ TEXT("oregon-white-oak"), 7, 40 });
+    const FStaticMeshRenderData* Wood = WoodOf(Tree);
+    if (Stage.Check(Wood && Wood->LODResources.Num() > 2 && Wood->RayTracingProxy, TEXT("an old oak's wood is there for ray tracing")))
+    {
+        const int32 Finest = Wood->LODResources[0].GetNumTriangles(), Coarsest = Wood->LODResources.Last().GetNumTriangles();
+        int32 Kept = 0;
+        bool bBends = true;
+        for (const FStaticMeshRayTracingProxyLOD& Level : Wood->RayTracingProxy->LODs)
+        {
+            // Without this the engine keeps the still shape even when wind in ray tracing is asked for.
+            bBends &= Level.bBuffersInlined;
+            for (const FStaticMeshSection& Section : *Level.Sections)
+            {
+                Kept += Section.NumTriangles;
+            }
+        }
+        Stage.Check(Finest > 300000 && Wood->RayTracingProxy->LODs.Num() == 1 && Kept <= FMath::Max(300000, Coarsest), FString::Printf(
+            TEXT("  in %d of %d levels, %d triangles where the finest has %d"),
+            Wood->RayTracingProxy->LODs.Num(), Wood->LODResources.Num(), Kept, Finest));
+        Stage.Check(bBends, TEXT("  and the engine may bend it with the wind"));
+    }
+    Stage.Clear();
+
+    RayTracedShadows->SetWithCurrentPriority(1);
+    const FStaticMeshRenderData* Shading = WoodOf(*Stage.Plant({ TEXT("oregon-white-oak"), 7, 40 }));
+    Stage.Check(Shading && Shading->RayTracingProxy && Shading->RayTracingProxy->LODs.Num() == Shading->LODResources.Num(),
+        TEXT("  in every level where rays cast the shadows"));
+    RayTracedShadows->SetWithCurrentPriority(Before);
+    Stage.Clear();
+}
+
 void CheckWoodLevels(FTelperionCheckStage& Stage)
 {
+    CheckWoodRayTracing(Stage);
     for (const TCHAR* Species : { TEXT("oregon-white-oak"), TEXT("norway-spruce") })
     {
         UTelperionTreeComponent& Tree = *Stage.Plant({ Species, 7, 20 });

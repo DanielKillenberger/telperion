@@ -19,7 +19,11 @@ export interface GrowerParams {
   library?: {
     id: string; name: string; author: string; licence: string;
     provenance: { notes: string; sources: string[]; citations: Record<string, string> };
+    /** When it was claimed, for a find somebody made in the explorer. */
+    found?: number;
   };
+  /** The library entry the explorer went on from, for a tree that is no longer that one. */
+  from?: GrowerParams["library"];
   /** What a blend taken into the editor was mixed from, in words. Never sent. */
   blend?: string;
   /** The family under the generator's own names: every catalogue row. */

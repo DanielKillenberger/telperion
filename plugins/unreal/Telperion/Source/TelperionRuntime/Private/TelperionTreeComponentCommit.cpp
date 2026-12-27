@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "RenderUtils.h"
@@ -50,6 +51,8 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     Out.bCoarseWood = bEnableMultiLodWood && !bFastGrowthStep;
     Out.bCpuPose = bUseCpuPoseFallback;
     Out.bShadowPieces = IsRayTracingEnabled() && bUseMergedFoliageRayTracingProxy && !bFastGrowthStep && !bUseCpuPoseFallback;
+    const IConsoleVariable* RayTracedShadows = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Shadows"));
+    Out.bRayTracedShadows = RayTracedShadows && RayTracedShadows->GetInt() != 0;
     Out.OwnLeafMesh = LeafStaticMeshOverride;
     Out.OwnFlowerMesh = FlowerStaticMeshOverride;
     if (LeafStaticMeshOverride)
@@ -133,7 +136,7 @@ bool UTelperionTreeComponent::ReadMeshMaterials(FTelperionTreeDraft& Draft)
     TelperionMaterialInfo MatInfo{};
     TelperionUnifiedMaterialParams Unified{};
     if (telperion_mesh_material(From, &MatInfo) != TELPERION_OK ||
-        telperion_mesh_material_params_v2(From, &Unified) != TELPERION_OK ||
+        telperion_mesh_material_params(From, &Unified) != TELPERION_OK ||
         telperion_mesh_leaf_phase(From, LeafPhase) != TELPERION_OK ||
         telperion_mesh_blade_variation(From, BladeVariation) != TELPERION_OK ||
         telperion_mesh_leaf_pose_params(From, LeafPoseParams) != TELPERION_OK ||

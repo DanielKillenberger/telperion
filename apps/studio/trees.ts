@@ -5,6 +5,7 @@ import { difference } from "@telperion/render/look";
 import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { admit, readRow, writeRow } from "@telperion/render/rows";
 import { loadModule, openTree } from "@telperion/render/module";
+import { FIND } from "../../library/claim";
 
 // Ordinary is no listed species, but a tree opened from an older link that names it still keeps its name.
 const bases = [...PRESETS, presetById("ordinary")].map(tree => ({ tree, family: presetToParams(tree).preset }));
@@ -95,7 +96,7 @@ export const entryOf = (tree: GrowerParams): GrowerParams =>
   ({ ...tree, family: structuredClone(tree.preset), seed: tree.preset.skeleton.seed });
 
 /** The address of the library entry a tree was opened from, or nothing. */
-export const entryUrl = ({ library }: GrowerParams) => library ? new URL("/?tree=" + library.id, location.origin).href : "";
+export const entryUrl = ({ library }: Pick<GrowerParams, "library">) => library ? new URL("/?tree=" + library.id, location.origin).href : "";
 
 export async function libraryTree(search: string, signal: AbortSignal, check = libraryJob) {
   const id = new URLSearchParams(search).get("tree");
@@ -123,6 +124,7 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
   }
   const library = {
     id, name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
+    ...(Array.isArray(entry.tags_json) && entry.tags_json.includes(FIND) && { found: Number(entry.created_at) }),
   };
   return { name: library.name, params: { family, seed, library, preset: structuredClone(family) } };
 }

@@ -4,7 +4,7 @@ import { removeResearch, type DraftState } from "./draft";
  *  them: what Add to library will send. */
 export function Specimen({ draft: { draft, set } }: { draft: DraftState }) {
   const names = [["Common name", draft.common_name], ["Scientific name", draft.scientific_name],
-    ["Author", draft.author], ["Licence", draft.licence], ["Tags", draft.tags.join(", ")], ["Summary", draft.summary]]
+    ["Author", draft.author], ["Tags", draft.tags.join(", ")], ["Summary", draft.summary]]
     .filter(([, value]) => value);
   const cited = Object.entries(draft.citations);
   const empty = !names.length && !draft.notes && !draft.sources.length && !cited.length;

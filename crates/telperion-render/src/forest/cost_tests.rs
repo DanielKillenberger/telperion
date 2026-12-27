@@ -37,22 +37,31 @@ struct Pose {
 
 /// The leaves are drawn twice on purpose: once for their depth alone, then once
 /// more to be shaded only where they are seen.
+///
+/// The fuller Norway spruce of 27 Dec 2026 raised every row. The two here, 15
+/// and 20 years old, grow 65,098 needle shoots where they grew 18,970, and
+/// twice the limbs. A shoot is drawn coarser than before, from the ground at
+/// the finest by 125 triangles for 246, and the other six trees cost the same.
+/// The card's time, alone on an RTX 3080, went from the ground from 2.78 to
+/// 4.11 ms at the finest and from 1.74 to 2.33 ms as a forest begins; from
+/// high it stayed at 0.7. A ceiling lies as far over its count as before, 4 to
+/// 7 %.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
         eye: [0.0, 30.0, 45.0],
         target: [0.0, 3.0, 0.0],
         ceilings: &[
-            ("wide shadow", 155, 87),
-            ("depth", 33, 22),
-            ("leaf depth", 44, 23),
-            ("lit", 77, 45),
+            ("wide shadow", 198, 107),
+            ("depth", 43, 28),
+            ("leaf depth", 53, 28),
+            ("lit", 95, 55),
         ],
         finest: &[
-            ("wide shadow", 155, 87),
-            ("depth", 33, 22),
-            ("leaf depth", 105, 55),
-            ("lit", 138, 77),
+            ("wide shadow", 198, 107),
+            ("depth", 43, 28),
+            ("leaf depth", 151, 78),
+            ("lit", 194, 106),
         ],
     },
     Pose {
@@ -60,16 +69,16 @@ const POSES: [Pose; 2] = [
         eye: [1.0, 1.7, 13.0],
         target: [-1.0, 4.0, -10.0],
         ceilings: &[
-            ("wide shadow", 585, 340),
-            ("depth", 267, 185),
-            ("leaf depth", 1_415, 1_145),
-            ("lit", 1_665, 1_310),
+            ("wide shadow", 870, 505),
+            ("depth", 432, 289),
+            ("leaf depth", 2_410, 1_945),
+            ("lit", 2_840, 2_235),
         ],
         finest: &[
-            ("wide shadow", 585, 340),
-            ("depth", 267, 185),
-            ("leaf depth", 1_990, 1_740),
-            ("lit", 6_800, 5_080),
+            ("wide shadow", 870, 505),
+            ("depth", 432, 289),
+            ("leaf depth", 4_015, 3_590),
+            ("lit", 10_050, 7_880),
         ],
     },
 ];

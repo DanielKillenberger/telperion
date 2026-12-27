@@ -139,9 +139,11 @@ The page stands still for a few seconds while the models grow. A game grows them
 
 ## Add yours, explore with me
 
-The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com), explore it with me, with your own AI if you like, and choose **Add to library** for a tree you found or a species you made.
+The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) and it shows you a sheet of trees nobody has named. Ask for twelve others as often as you like: they grow on your own machine, and you can ask for trees in blossom, umbrellas, red and gold ones or small ones only. Open one and go on from it. **More like this** takes small steps around it, and you may keep its crown, leaves, bark or flowers while the rest changes. **Further out** goes on in one direction, past the species we know, for as long as what grows is a tree. **Ages and siblings** shows it at six ages, and six more of its kind from other seeds, side by side. When you like one, choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. Your tree is then free for anyone to use, for anything and without naming you. **Keep it** holds one on your device without publishing it.
 
-Some trees cannot be grown yet. If yours is one of them, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new/choose). We try to grow it ourselves and answer you there. What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
+Prefer a tree you know? **Known trees** opens the species. Change one there, by hand or with your own AI, and choose **Add to library** for a species you made.
+
+Some trees cannot be grown yet. If something stops yours, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new?template=1-tree.yml). It asks for one reason: there is no setting for it, a setting does the wrong thing, or a setting stops too early. We test it and answer you there. If you only miss a tree and do not know what stops it, [tell us which one](https://github.com/DanielKillenberger/telperion/issues/new?template=3-idea.yml). What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
 
 ## What the trees can do
 
@@ -179,9 +181,9 @@ On a phone the tree fills the screen. One bar at the bottom holds the age and op
 
 Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studio. Press **L** to hold the last frame’s camera for detail selection, then move closer to inspect the wood and leaves. Press **L** again to resume. **LOD tier** colors Hero trees mint, Mid amber and Far violet, with alternating brightness across the wood’s rings and sides. **Foliage level** colors leaf mesh levels from blue to gold and the crown’s groups of leaves violet, pink and red, the widest last. **Wind activity** shows displacement from rest in blue through cyan and yellow to red (about 51 cm). **Off** restores normal shading. Wind and ongoing growth continue while selection is frozen.
 
-Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
+Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. It is then free for anyone to use for anything, without naming you (CC0 1.0). The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
 
-An AI client connected through Studio's MCP session calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
+An AI client connected through Studio's MCP session can explore as you do: `find_new_tree`, `more_like_this`, `go_further_out`, and `claim_tree` once you have named one. To fit a species it calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 
@@ -377,7 +379,8 @@ The root package builds the generator from `crates/telperion-core/`, `crates/tel
 
 | App | Source | Path on the dev server |
 | --- | --- | --- |
-| Tree Studio | `apps/studio/` | `/` |
+| Tree Studio | `apps/studio/` | `/`, and `/tree/<species>` for a known tree |
+| What Telperion is | `apps/about/` | `/about` |
 | Valley Landscape | `apps/landscape/` | `/landscape.html` |
 | Grove | `apps/grove/` | `/grove.html` |
 | Field probe | `apps/field-probe/` | `/field-probe.html` |
@@ -410,7 +413,7 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 
 - `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
-- `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
+- `npm run site:build` writes Tree Studio, Valley Landscape, Grove and the About page to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
 - [Deploy the public library](https://github.com/DanielKillenberger/telperion/blob/master/docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
 
 Flowering families can emit light through the numeric rows under `/supernatural/light`.

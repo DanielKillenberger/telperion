@@ -2,20 +2,27 @@ import { entryOf, sourceTree } from "./trees";
 import { changes } from "./fit/tools";
 import { encodeRoute, routeFromStudioState, type StudioRoute } from "./router";
 import type { GrowerParams } from "@telperion/render/params";
+import { BOX, fits, formLink, NO_SETTING, TOO_EARLY, WRONG, type Reason } from "../../workers/mcp/src/form";
+import { REPOSITORY } from "../../workers/mcp/src/github";
 
 /* A tree that cannot be grown yet, as a filled-in issue on GitHub. The person
    reads it there and sends it; nothing leaves the Studio by itself. The fields
    are those of `.github/ISSUE_TEMPLATE/1-tree.yml`. */
 
 export const SITE = "https://telperion.killenberger.com";
-const FORM = "https://github.com/DanielKillenberger/telperion/issues/new?template=1-tree.yml";
-
-/** The longest link, percent-encoded once more as GitHub's sign-in page carries it.
- *  Measured on 26 Dec 2026: 6,802 characters came through, 7,002 did not. */
-export const LINK_MAX = 6000;
 export const TREE_MAX = 100, WRONG_MAX = 1500;
 
-export interface Words { tree: string; wrong: string }
+/** Each reason in one line, and what we then have to know. */
+export const ASKS: Record<Reason, { means: string; ask: string; example: string }> = {
+  [NO_SETTING]: { means: "The tree has something that no setting makes.",
+    ask: "Which part is it, and what does it do on the real tree?", example: "e.g. The trunk. It is hollow, and you can stand inside it." },
+  [WRONG]: { means: "You change it, and the tree does something else, or nothing.",
+    ask: "Which setting is it? What should it do, and what does it do?", example: "e.g. Twig droop. The twigs should hang, but they stay as they are." },
+  [TOO_EARLY]: { means: "It does the right thing, but you cannot turn it far enough.",
+    ask: "Which setting is it, and what value does the tree need?", example: "e.g. Root flare stops at 8. The roots of this fig need about 15." },
+};
+
+export interface Words { tree: string; reason: Reason | ""; wrong: string }
 
 /** The tree on the canvas, for whoever opens the report. */
 export interface Seen {
@@ -58,16 +65,28 @@ function facts({ params, blend, scene, version }: Seen, list: boolean): string {
 
 /** The link to GitHub's filled-in form. `paste` is what did not fit into it, to be
  *  copied first, and `into` the box it belongs in. */
-export function report({ tree, wrong }: Words, seen: Seen): { url: string; paste?: string; into?: string } {
-  const at = address(seen), full = facts(seen, true);
-  const link = (fields: Record<string, string>) => `${FORM}&${new URLSearchParams({ title: `Cannot be grown yet: ${tree}`, tree, ...fields })}`
-    .replace(/\+/g, "%20").replace(/%2F/g, "/");
-  const all = `Address: ${at}\n${full}`;
+export function report({ tree, reason, wrong }: Words, seen: Seen): { url: string; paste?: string; into?: string } {
+  // GitHub takes no choice from a link, so the reason chosen here stands in the text too.
+  const says = (list: boolean) => `${BOX.reason} ${reason}\n${facts(seen, list)}`;
+  const at = address(seen), full = says(true), all = `Address: ${at}\n${full}`;
+  const link = (fields: Record<string, string>) => formLink(REPOSITORY, "1-tree", { title: `Cannot be grown yet: ${tree}`, tree, ...fields });
   const ways = [
     { url: link({ wrong, address: at, details: full }) },
-    { url: link({ wrong, address: at, details: facts(seen, false) }) },
-    { url: link({ wrong }), paste: all, into: "From Tree Studio" },
+    { url: link({ wrong, address: at, details: says(false) }) },
+    { url: link({ wrong }), paste: all, into: BOX.address },
   ];
-  return ways.find(({ url }) => encodeURIComponent(url).length <= LINK_MAX)
-    ?? { url: link({}), paste: `${wrong}\n\n${all}`, into: "What is wrong or missing?" };
+  // The form asks for an address, so its box says where the pasted one stands.
+  return ways.find(({ url }) => fits(url))
+    ?? { url: link({ address: `It stands under “${BOX.wrong}”` }), paste: `${wrong}\n\n${all}`, into: BOX.wrong };
+}
+
+/** The way for somebody who only misses a tree. */
+export const wish = (tree: string) => formLink(REPOSITORY, "3-idea", tree ? { want: `I would like to have this tree: ${tree}` } : {});
+
+/** The way for a tree that fails or comes out broken. */
+export function broken(seen: Seen): string {
+  const url = formLink(REPOSITORY, "2-broken", { address: address(seen) });
+  // The browser's own address may be that of a gift, so nobody is asked to copy it.
+  const known = facts(seen, false).split("\n").slice(0, -1).join(", ");
+  return fits(url) ? url : formLink(REPOSITORY, "2-broken", { address: `The address is too long for a link. ${known}` });
 }

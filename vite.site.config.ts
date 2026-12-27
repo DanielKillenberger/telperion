@@ -8,14 +8,14 @@ import { defineConfig, type Plugin } from "vite";
 import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
-const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html", "apps/use/use.html"];
+const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/grove/grove.html", "apps/gift/gift.html", "apps/use/use.html", "apps/about/about.html"];
 const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
 
 /** The release and the commit of this build, for a report of a tree. */
 const commit = spawnSync("git", ["rev-parse", "--short=9", "HEAD"], { encoding: "utf8" }).stdout?.trim();
 const build = JSON.parse(readFileSync("package.json", "utf8")).version + (commit ? `, commit ${commit}` : "");
 
-const SPA_ROUTE = /^\/(tree(\/|$)|blend(\/|$)|two-trees(\/|$))/;
+const SPA_ROUTE = /^\/(studio$|tree(\/|$)|find(\/|$)|blend(\/|$)|two-trees(\/|$))/;
 const ASSET_EXT = /\.[a-z0-9]{1,8}$/i;
 /** A gift's one-time page: hidden, linked from nowhere (`apps/gift`). */
 const GIFT_ROUTE = /^\/gift\/[A-Za-z0-9_-]+$/;
@@ -34,6 +34,9 @@ function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): 
   }
   if (clean === "/use" || clean === "/use.html") {
     return built ? "/use.html" : "/apps/use/use.html";
+  }
+  if (clean === "/about" || clean === "/about.html") {
+    return built ? "/about.html" : "/apps/about/about.html";
   }
   if (!probeOnly && GIFT_ROUTE.test(clean)) {
     return built ? "/gift.html" : "/apps/gift/gift.html";

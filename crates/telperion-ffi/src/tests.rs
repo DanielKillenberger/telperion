@@ -1,108 +1,7 @@
+use crate::test_support::{create, session};
 use crate::*;
-use std::ffi::{CStr, CString};
+use std::ffi::CStr;
 use std::ptr;
-
-#[test]
-fn abi_version_presets_and_463_float_blend_roundtrip() {
-    assert_eq!(telperion_abi_version(), TELPERION_ABI_VERSION);
-    let n = telperion_param_count();
-    assert_eq!(n as usize, telperion_core::catalogue::entries().count());
-    assert!(n >= 400);
-    let presets = telperion_preset_count();
-    assert!(presets >= 8);
-
-    let mut info = TelperionPresetInfo {
-        abi_id: 0,
-        id: ptr::null(),
-        name: ptr::null(),
-        scientific_note: ptr::null(),
-    };
-    unsafe {
-        assert_eq!(telperion_preset_info(0, &mut info), TelperionStatus::Ok);
-        assert!(!info.id.is_null() && !info.name.is_null());
-
-        let mut oak = vec![0.0f32; n as usize];
-        let mut spruce = vec![0.0f32; n as usize];
-        let mut blended = vec![0.0f32; n as usize];
-        let oak_id = CString::new("oregon-white-oak").unwrap();
-        let spruce_id = CString::new("norway-spruce").unwrap();
-        assert_eq!(
-            telperion_preset_params_by_id(oak_id.as_ptr(), oak.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        assert_eq!(
-            telperion_preset_params_by_id(spruce_id.as_ptr(), spruce.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        assert_eq!(
-            telperion_params_blend(oak.as_ptr(), spruce.as_ptr(), n, 0.5, blended.as_mut_ptr()),
-            TelperionStatus::Ok
-        );
-        assert_ne!(oak, blended);
-
-        // Exact f32 endpoint rounding regression: 0.8_f64 as f32 widens to 0.800000011920929_f64
-        // (e.g. Scots pine's crownClearFrac = 0.8) and must round-trip cleanly, while 0.81 is refused.
-        let clear_idx = telperion_core::catalogue::entries()
-            .position(|e| e.path().ends_with("/crownClearFrac"))
-            .expect("crownClearFrac catalogue entry");
-        {
-            let mut at_bound = oak.clone();
-            at_bound[clear_idx] = 0.8f32;
-            let mut s_bound: *mut TelperionSession = ptr::null_mut();
-            assert_eq!(
-                telperion_session_create(at_bound.as_ptr(), n, 7, 10, &mut s_bound),
-                TelperionStatus::Ok
-            );
-            telperion_session_free(s_bound);
-
-            let mut over_bound = oak.clone();
-            over_bound[clear_idx] = 0.81f32;
-            let mut s_over: *mut TelperionSession = ptr::null_mut();
-            assert_eq!(
-                telperion_session_create(over_bound.as_ptr(), n, 7, 10, &mut s_over),
-                TelperionStatus::ErrInvalidArg
-            );
-        }
-        assert_ne!(spruce, blended);
-
-        // In-place aliasing blend `blend(a, b, n, 0.5, a)` must be sound and match out-of-place.
-        let mut inplace = oak.clone();
-        assert_eq!(
-            telperion_params_blend(
-                inplace.as_ptr(),
-                spruce.as_ptr(),
-                n,
-                0.5,
-                inplace.as_mut_ptr()
-            ),
-            TelperionStatus::Ok
-        );
-        for (x, y) in inplace.iter().zip(blended.iter()) {
-            assert_eq!(x.is_nan(), y.is_nan());
-            if !x.is_nan() {
-                assert_eq!(x.to_bits(), y.to_bits());
-            }
-        }
-
-        // Every shipped preset in CATALOGUE must round-trip cleanly through the 463-float f32 buffer.
-        let mut buf = vec![0.0f32; n as usize];
-        for idx in 0..presets {
-            assert_eq!(
-                telperion_preset_params(idx, buf.as_mut_ptr(), n),
-                TelperionStatus::Ok,
-                "preset {idx} export"
-            );
-            let mut sess: *mut TelperionSession = ptr::null_mut();
-            assert_eq!(
-                telperion_session_create(buf.as_ptr(), n, 7, 5, &mut sess),
-                TelperionStatus::Ok,
-                "preset {idx} session create failed: {:?}",
-                CStr::from_ptr(telperion_last_error())
-            );
-            telperion_session_free(sess);
-        }
-    }
-}
 
 #[test]
 fn null_pointers_and_bad_args_return_clean_status_without_panicking() {
@@ -115,7 +14,7 @@ fn null_pointers_and_bad_args_return_clean_status_without_panicking() {
         assert!(!msg.is_empty());
 
         assert_eq!(
-            telperion_session_create(ptr::null(), 0, 1, 10, ptr::null_mut()),
+            telperion_session_create(ptr::null(), 1, 10, ptr::null_mut()),
             TelperionStatus::ErrNullPtr
         );
         assert_eq!(
@@ -146,20 +45,8 @@ fn null_pointers_and_bad_args_return_clean_status_without_panicking() {
 
 #[test]
 fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
-    let n = telperion_param_count();
-    let mut params = vec![0.0f32; n as usize];
-    let oak_id = CString::new("oregon-white-oak").unwrap();
     unsafe {
-        assert_eq!(
-            telperion_preset_params_by_id(oak_id.as_ptr(), params.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-
-        let mut session: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(params.as_ptr(), n, 42, 20, &mut session),
-            TelperionStatus::Ok
-        );
+        let session = session("oregon-white-oak", &[], 42, 20);
         let mut age = 0u32;
         assert_eq!(
             telperion_session_step_year(session, 12, &mut age),
@@ -179,6 +66,12 @@ fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
             TelperionStatus::Ok
         );
         assert!(crown.leaf_area > 0.0 && crown.radius > 0.0);
+        // Y is up: the crown's middle stands above the trunk's foot, not beside it.
+        let [x, up, z] = crown.center;
+        assert!(
+            up > crown.half_height && x.hypot(z) < crown.radius,
+            "{crown:?}"
+        );
 
         let mut mesh: *mut TelperionMesh = ptr::null_mut();
         assert_eq!(
@@ -401,21 +294,9 @@ fn session_mesh_colliders_and_always_physical_wind_lifecycle() {
 #[test]
 fn c_abi_preserves_cut_exclusion_planes_notch_dir_and_detached_isolation() {
     unsafe {
-        let count = telperion_param_count() as usize;
-        let mut oak = vec![0.0f32; count];
-        let oak_id = CString::new("oregon-white-oak").unwrap();
-        assert_eq!(
-            telperion_preset_params_by_id(oak_id.as_ptr(), oak.as_mut_ptr(), count as u32),
-            TelperionStatus::Ok
-        );
-
         // Exact S16 regression: seed-42, age-14 oak, cutting interior collar stub limb 11
         // through the C API must preserve > 90% of leaf area (never wipe the standing trunk).
-        let mut session: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(oak.as_ptr(), count as u32, 42, 22, &mut session),
-            TelperionStatus::Ok
-        );
+        let session = session("oregon-white-oak", &[], 42, 22);
         let mut age = 0u32;
         assert_eq!(
             telperion_session_step_year(session, 14, &mut age),
@@ -601,19 +482,8 @@ fn c_abi_preserves_cut_exclusion_planes_notch_dir_and_detached_isolation() {
 
 #[test]
 fn element_normals_align_with_winding_including_small_flower_organs() {
-    let n = telperion_param_count();
-    let mut params = vec![0.0f32; n as usize];
-    let cherry = CString::new("yoshino-cherry").unwrap();
     unsafe {
-        assert_eq!(
-            telperion_preset_params_by_id(cherry.as_ptr(), params.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        let mut session: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(params.as_ptr(), n, 42, 16, &mut session),
-            TelperionStatus::Ok
-        );
+        let session = session("yoshino-cherry", &[], 42, 16);
         let mut age = 0u32;
         assert_eq!(
             telperion_session_step_year(session, 14, &mut age),
@@ -678,28 +548,17 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
 }
 
 #[test]
-fn exfoliation_vectors_reach_the_mesh_without_extending_material_v2() {
+fn exfoliation_vectors_reach_the_mesh_beside_the_material_parameters() {
     let mut f = telperion_core::presets::Preset::SilverBirch.parameters();
     f.material.exfoliation = 0.75;
     f.material.peel_early_red = 0.125;
     f.material.peel_late_blue = 0.875;
-    let mut params = vec![0.; telperion_param_count() as usize];
-    crate::params::write_family_params(&f, &mut params).unwrap();
+    let family = telperion_core::params::metadata(&f).to_string();
     unsafe {
-        let mut session = ptr::null_mut();
+        let session = create(&family, 1, 10).unwrap();
         let mut mesh = ptr::null_mut();
         let mut age = 0;
         let mut output = [[0.; 4]; 4];
-        assert_eq!(
-            telperion_session_create(
-                params.as_ptr(),
-                telperion_param_count(),
-                1,
-                10,
-                &mut session
-            ),
-            TelperionStatus::Ok
-        );
         assert_eq!(
             telperion_session_step_year(session, 6, &mut age),
             TelperionStatus::Ok
@@ -730,24 +589,10 @@ fn exfoliation_vectors_reach_the_mesh_without_extending_material_v2() {
 }
 
 #[test]
-fn material_info_abi_v1_size_and_continuous_path_b_pbr_parameters() {
-    // ABI v1 compatibility guard: TelperionMaterialInfo must stay 52 bytes so existing callers never overrun.
-    assert_eq!(std::mem::size_of::<TelperionMaterialInfo>(), 52);
-
-    let n = telperion_param_count();
+fn material_info_and_continuous_path_b_pbr_parameters() {
     let fetch_pbr = |preset_id: &str| -> TelperionProceduralPbrInfo {
-        let mut params = vec![0.0f32; n as usize];
-        let cid = CString::new(preset_id).unwrap();
         unsafe {
-            assert_eq!(
-                telperion_preset_params_by_id(cid.as_ptr(), params.as_mut_ptr(), n),
-                TelperionStatus::Ok
-            );
-            let mut sess: *mut TelperionSession = ptr::null_mut();
-            assert_eq!(
-                telperion_session_create(params.as_ptr(), n, 42, 10, &mut sess),
-                TelperionStatus::Ok
-            );
+            let sess = session(preset_id, &[], 42, 10);
             let mut age = 0u32;
             assert_eq!(
                 telperion_session_step_year(sess, 6, &mut age),
@@ -794,42 +639,9 @@ fn material_info_abi_v1_size_and_continuous_path_b_pbr_parameters() {
 
 #[test]
 fn wood_vertex_colors_respond_continuously_to_shoot_and_mature_thresholds() {
-    use telperion_core::catalogue;
-    let entries: Vec<_> = catalogue::entries().collect();
-    let find_idx = |name: &str| -> usize {
-        let exact = format!("/material/{name}");
-        entries
-            .iter()
-            .position(|e| e.path() == exact)
-            .unwrap_or_else(|| panic!("missing catalogue param {exact}"))
-    };
-    let idx_shoot_radius = find_idx("shootRadius");
-    let idx_shoot_red = find_idx("shootRed");
-    let idx_shoot_green = find_idx("shootGreen");
-    let idx_shoot_blue = find_idx("shootBlue");
-    let idx_mature_radius = find_idx("matureRadius");
-    let idx_mature_span = find_idx("matureSpan");
-    let idx_mature_red = find_idx("matureRed");
-    let idx_mature_green = find_idx("matureGreen");
-    let idx_mature_blue = find_idx("matureBlue");
-    let idx_upper_height = find_idx("upperBarkHeight");
-    let idx_upper_span = find_idx("upperBarkSpan");
-
-    let n = telperion_param_count();
-    let mean_wood_red = |mutate: &dyn Fn(&mut [f32])| -> f32 {
-        let mut params = vec![0.0f32; n as usize];
-        let cid = CString::new("oregon-white-oak").unwrap();
+    let mean_wood_red = |rows: &[(&str, f64)]| -> f32 {
         unsafe {
-            assert_eq!(
-                telperion_preset_params_by_id(cid.as_ptr(), params.as_mut_ptr(), n),
-                TelperionStatus::Ok
-            );
-            mutate(&mut params);
-            let mut sess: *mut TelperionSession = ptr::null_mut();
-            assert_eq!(
-                telperion_session_create(params.as_ptr(), n, 42, 12, &mut sess),
-                TelperionStatus::Ok
-            );
+            let sess = session("oregon-white-oak", rows, 42, 12);
             let mut age = 0u32;
             assert_eq!(
                 telperion_session_step_year(sess, 10, &mut age),
@@ -856,66 +668,66 @@ fn wood_vertex_colors_respond_continuously_to_shoot_and_mature_thresholds() {
     };
 
     // Distinct bright red shoot color: increasing shootRadius from 1 mm to 30 mm must visibly raise mean red.
-    let shoot_small = mean_wood_red(&|p| {
-        p[idx_shoot_red] = 0.95;
-        p[idx_shoot_green] = 0.05;
-        p[idx_shoot_blue] = 0.05;
-        p[idx_shoot_radius] = 0.001;
-    });
-    let shoot_large = mean_wood_red(&|p| {
-        p[idx_shoot_red] = 0.95;
-        p[idx_shoot_green] = 0.05;
-        p[idx_shoot_blue] = 0.05;
-        p[idx_shoot_radius] = 0.030;
-    });
+    let shoot_small = mean_wood_red(&[
+        ("/material/shootRed", 0.95),
+        ("/material/shootGreen", 0.05),
+        ("/material/shootBlue", 0.05),
+        ("/material/shootRadius", 0.001),
+    ]);
+    let shoot_large = mean_wood_red(&[
+        ("/material/shootRed", 0.95),
+        ("/material/shootGreen", 0.05),
+        ("/material/shootBlue", 0.05),
+        ("/material/shootRadius", 0.030),
+    ]);
     assert!(
         shoot_large > shoot_small + 0.05,
         "shootRadius must continuously affect shoot bark color distribution (small={shoot_small}, large={shoot_large})"
     );
 
     // Distinct bright red mature color: lowering matureRadius from 2.0 m (above trunk) to 0.005 m must raise mean red.
-    let mature_high_thresh = mean_wood_red(&|p| {
-        p[idx_shoot_radius] = 0.0;
-        p[idx_mature_red] = 0.95;
-        p[idx_mature_green] = 0.05;
-        p[idx_mature_blue] = 0.05;
-        p[idx_mature_radius] = 2.0;
-        p[idx_mature_span] = 0.005;
-        p[idx_upper_height] = 0.0;
-    });
-    let mature_low_thresh = mean_wood_red(&|p| {
-        p[idx_shoot_radius] = 0.0;
-        p[idx_mature_red] = 0.95;
-        p[idx_mature_green] = 0.05;
-        p[idx_mature_blue] = 0.05;
-        p[idx_mature_radius] = 0.005;
-        p[idx_mature_span] = 0.005;
-        p[idx_upper_height] = 0.0;
-    });
+    let mature_high_thresh = mean_wood_red(&[
+        ("/material/shootRadius", 0.0),
+        ("/material/matureRed", 0.95),
+        ("/material/matureGreen", 0.05),
+        ("/material/matureBlue", 0.05),
+        ("/material/matureRadius", 2.0),
+        ("/material/matureSpan", 0.005),
+        ("/material/upperBarkHeight", 0.0),
+    ]);
+    let mature_low_thresh = mean_wood_red(&[
+        ("/material/shootRadius", 0.0),
+        ("/material/matureRed", 0.95),
+        ("/material/matureGreen", 0.05),
+        ("/material/matureBlue", 0.05),
+        ("/material/matureRadius", 0.005),
+        ("/material/matureSpan", 0.005),
+        ("/material/upperBarkHeight", 0.0),
+    ]);
     assert!(
         mature_low_thresh > mature_high_thresh + 0.05,
         "matureRadius must continuously affect mature bark color distribution (high_thresh={mature_high_thresh}, low_thresh={mature_low_thresh})"
     );
 
     // Distinct bright red mature color controlled by upperBarkHeight: raising ceiling from 0.2 m to 20.0 m must raise mean red.
-    let upper_low = mean_wood_red(&|p| {
-        p[idx_shoot_radius] = 0.0;
-        p[idx_mature_red] = 0.95;
-        p[idx_mature_green] = 0.05;
-        p[idx_mature_blue] = 0.05;
-        p[idx_mature_radius] = 0.0;
-        p[idx_upper_height] = 0.2;
-        p[idx_upper_span] = 0.2;
-    });
-    let upper_high = mean_wood_red(&|p| {
-        p[idx_shoot_radius] = 0.0;
-        p[idx_mature_red] = 0.95;
-        p[idx_mature_green] = 0.05;
-        p[idx_mature_blue] = 0.05;
-        p[idx_mature_radius] = 0.0;
-        p[idx_upper_height] = 20.0;
-        p[idx_upper_span] = 0.2;
-    });
+    let upper_low = mean_wood_red(&[
+        ("/material/shootRadius", 0.0),
+        ("/material/matureRed", 0.95),
+        ("/material/matureGreen", 0.05),
+        ("/material/matureBlue", 0.05),
+        ("/material/matureRadius", 0.0),
+        ("/material/upperBarkHeight", 0.2),
+        ("/material/upperBarkSpan", 0.2),
+    ]);
+    let upper_high = mean_wood_red(&[
+        ("/material/shootRadius", 0.0),
+        ("/material/matureRed", 0.95),
+        ("/material/matureGreen", 0.05),
+        ("/material/matureBlue", 0.05),
+        ("/material/matureRadius", 0.0),
+        ("/material/upperBarkHeight", 20.0),
+        ("/material/upperBarkSpan", 0.2),
+    ]);
     assert!(
         upper_high > upper_low + 0.30,
         "upperBarkHeight must continuously affect mature bark color distribution (low={upper_low}, high={upper_high})"
@@ -924,20 +736,9 @@ fn wood_vertex_colors_respond_continuously_to_shoot_and_mature_thresholds() {
 
 #[test]
 fn element_lods_and_zero_rebuild_season_state_roundtrip() {
-    let n = telperion_param_count();
     unsafe {
         // 1. Conifer multi-LOD spray exposure (finest-first, strictly increasing deviation, valid normals).
-        let mut spruce = vec![0.0f32; n as usize];
-        let spruce_id = CString::new("norway-spruce").unwrap();
-        assert_eq!(
-            telperion_preset_params_by_id(spruce_id.as_ptr(), spruce.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        let mut spruce_sess: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(spruce.as_ptr(), n, 42, 12, &mut spruce_sess),
-            TelperionStatus::Ok
-        );
+        let spruce_sess = session("norway-spruce", &[], 42, 12);
         let mut age = 0u32;
         assert_eq!(
             telperion_session_step_year(spruce_sess, 10, &mut age),
@@ -1002,17 +803,7 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
         telperion_session_free(spruce_sess);
 
         // 2. Yoshino cherry seasonal mesh + O(1) season_state query across Spring -> Summer -> Autumn.
-        let mut cherry = vec![0.0f32; n as usize];
-        let cherry_id = CString::new("yoshino-cherry").unwrap();
-        assert_eq!(
-            telperion_preset_params_by_id(cherry_id.as_ptr(), cherry.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        let mut cherry_sess: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(cherry.as_ptr(), n, 42, 16, &mut cherry_sess),
-            TelperionStatus::Ok
-        );
+        let cherry_sess = session("yoshino-cherry", &[], 42, 16);
         assert_eq!(
             telperion_session_step_year(cherry_sess, 14, &mut age),
             TelperionStatus::Ok
@@ -1097,16 +888,7 @@ fn element_lods_and_zero_rebuild_season_state_roundtrip() {
 
         // Verify full-phenology florets carry canonical opening draws in color[3] without
         // midpoint dropping or double-scaling even at maximum stagger = 1.0.
-        let stagger_idx = telperion_core::catalogue::entries()
-            .position(|e| e.path() == "/bloom/stagger")
-            .expect("/bloom/stagger parameter must exist");
-        let mut staggered = cherry.clone();
-        staggered[stagger_idx] = 1.0;
-        let mut stag_sess: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(staggered.as_ptr(), n, 42, 16, &mut stag_sess),
-            TelperionStatus::Ok
-        );
+        let stag_sess = session("yoshino-cherry", &[("/bloom/stagger", 1.0)], 42, 16);
         assert_eq!(
             telperion_session_step_year(stag_sess, 14, &mut age),
             TelperionStatus::Ok
@@ -1213,23 +995,12 @@ unsafe fn relief_shares(mesh: *const TelperionMesh, count: u32) -> Vec<f32> {
 
 #[test]
 fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coarse() {
-    let n = telperion_param_count();
     unsafe {
         // 1. Thick furrowed old oak gets rest-pose LOD0 macro silhouette relief + un-subdivided coarse LOD.
-        let mut oak_p = vec![0.0f32; n as usize];
-        let oak_id = CString::new("oregon-white-oak").unwrap();
-        assert_eq!(
-            telperion_preset_params_by_id(oak_id.as_ptr(), oak_p.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        let mut oak_sess: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(oak_p.as_ptr(), n, 7, 45, &mut oak_sess),
-            TelperionStatus::Ok
-        );
+        let oak_sess = session("oregon-white-oak", &[], 7, 45);
         let mut cur_age = 0u32;
         assert_eq!(
-            telperion_session_grow_to(oak_sess, 45.0, &mut cur_age),
+            telperion_session_step_year(oak_sess, 45, &mut cur_age),
             TelperionStatus::Ok
         );
         let mut oak_mesh: *mut TelperionMesh = ptr::null_mut();
@@ -1328,20 +1099,10 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
             ("silver-birch", 30u32),
             ("oregon-white-oak", 5u32),
         ] {
-            let mut p = vec![0.0f32; n as usize];
-            let cid = CString::new(preset_name).unwrap();
-            assert_eq!(
-                telperion_preset_params_by_id(cid.as_ptr(), p.as_mut_ptr(), n),
-                TelperionStatus::Ok
-            );
-            let mut sess: *mut TelperionSession = ptr::null_mut();
-            assert_eq!(
-                telperion_session_create(p.as_ptr(), n, 7, age, &mut sess),
-                TelperionStatus::Ok
-            );
+            let sess = session(preset_name, &[], 7, age);
             let mut grew = 0u32;
             assert_eq!(
-                telperion_session_grow_to(sess, f64::from(age), &mut grew),
+                telperion_session_step_year(sess, age, &mut grew),
                 TelperionStatus::Ok
             );
             let mut mesh: *mut TelperionMesh = ptr::null_mut();
@@ -1380,329 +1141,48 @@ fn lod0_bark_relief_subdivides_furrowed_trunks_only_and_preserves_smooth_and_coa
     }
 }
 
-/// A family no preset ships: Yoshino cherry's rows with these laid over them.
-const CUSTOM_CHERRY: [(&str, f64); 6] = [
-    ("/traits/form/apicalControl", 0.31),
-    ("/traits/form/lateralAngleTarget", 0.87),
-    ("/bloom/florets", 3.0),
-    ("/bloom/petalLength", 0.021),
-    ("/material/leafFrontRed", 0.13),
-    ("/supernatural/bloom/petals", 7.0),
-];
-/// Past 2^24, where a float would round it.
-const CUSTOM_SEED: u32 = 4_000_000_007;
-
-fn custom_cherry_json() -> serde_json::Value {
-    let cherry = telperion_core::presets::by_identity("yoshino-cherry").unwrap();
-    let mut family = telperion_core::params::metadata(&cherry);
-    for (path, value) in CUSTOM_CHERRY {
-        *family.pointer_mut(path).expect(path) = value.into();
-    }
-    family["age"] = 9.into();
-    family["skeleton"]["seed"] = CUSTOM_SEED.into();
-    family
-}
-
-/// The status, parameters, seed and age a document loads as, over outputs that
-/// start as sentinels.
-fn load_family_json(text: &str) -> (TelperionStatus, Vec<f32>, u32, u32) {
-    let n = telperion_param_count();
-    let mut params = vec![-77.0f32; n as usize];
-    let (mut seed, mut age) = (77, 77);
-    let json = CString::new(text).unwrap();
-    let status = unsafe {
-        telperion_params_from_json(json.as_ptr(), params.as_mut_ptr(), n, &mut seed, &mut age)
-    };
-    (status, params, seed, age)
-}
-
-fn last_error() -> String {
-    let message = unsafe { CStr::from_ptr(telperion_last_error()) };
-    message.to_str().unwrap().to_owned()
-}
-
-/// Every wood position and foliage instance of the tree `params` grow, as bits.
-fn grown_bits(params: &[f32], seed: u32, age: u32) -> (Vec<u32>, Vec<u32>) {
+/// Zero degrees blows toward +X and 90 toward +Z, in C as in npm.
+#[test]
+fn the_wind_blows_where_its_degrees_say() {
     unsafe {
-        let mut session: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(
-                params.as_ptr(),
-                params.len() as u32,
-                seed,
-                age,
-                &mut session
-            ),
-            TelperionStatus::Ok,
-            "{}",
-            last_error()
-        );
-        assert_eq!(
-            telperion_session_step_year(session, age, ptr::null_mut()),
-            TelperionStatus::Ok
-        );
-        let mut mesh: *mut TelperionMesh = ptr::null_mut();
-        assert_eq!(
-            telperion_session_build_mesh(session, f64::from(age), 0.0, 1.0, 0, &mut mesh),
-            TelperionStatus::Ok
-        );
-        let mut wood = std::mem::MaybeUninit::<TelperionWoodView>::uninit();
-        let mut foliage = std::mem::MaybeUninit::<TelperionFoliageView>::uninit();
-        assert_eq!(
-            telperion_mesh_wood(mesh, wood.as_mut_ptr()),
-            TelperionStatus::Ok
-        );
-        assert_eq!(
-            telperion_mesh_foliage(mesh, foliage.as_mut_ptr()),
-            TelperionStatus::Ok
-        );
-        let (wood, foliage) = (wood.assume_init(), foliage.assume_init());
-        let positions = std::slice::from_raw_parts(wood.positions, wood.vertex_count as usize * 3);
-        let instances = std::slice::from_raw_parts(foliage.instances, foliage.total_count as usize);
-        let grown = (
-            positions.iter().map(|v| v.to_bits()).collect(),
-            instances
-                .iter()
-                .flat_map(|i| i.transform.iter().chain(&i.color).map(|v| v.to_bits()))
-                .collect(),
-        );
+        let session = session("silver-birch", &[], 7, 9);
+        let mut mesh = ptr::null_mut();
+        telperion_session_step_year(session, 9, ptr::null_mut());
+        telperion_session_build_mesh(session, 9.0, 0.0, 1.0, 0, &mut mesh);
+        for (degrees, x, z) in [(0.0, 1.0, 0.0), (90.0, 0.0, 1.0), (180.0, -1.0, 0.0)] {
+            let mut solver = ptr::null_mut();
+            let made = telperion_wind_create(mesh, &mut solver);
+            assert_eq!(made, TelperionStatus::Ok);
+            let stepped = telperion_wind_step(solver, 4.0, 1.0, degrees, 0.0);
+            assert_eq!(stepped, TelperionStatus::Ok);
+            // How far the limbs' tips move, along the wind and across it.
+            let (mut along, mut across) = (0.0, 0.0);
+            for limb in 0..telperion_wind_limb_count(solver) {
+                let (mut poses, mut count) = (ptr::null(), 0);
+                telperion_wind_limb_poses(solver, &mut poses, &mut count);
+                let pose = &*poses.add(limb as usize);
+                let [px, py, pz, inverse] = pose.base_rest;
+                let [dx, dy, dz, _] = pose.dir;
+                let tip = [px + dx / inverse, py + dy / inverse, pz + dz / inverse];
+                let (mut to, mut turn) = ([0.0f32; 3], [0.0f32; 4]);
+                let read = telperion_wind_deform_point(
+                    pose,
+                    tip.as_ptr(),
+                    to.as_mut_ptr(),
+                    turn.as_mut_ptr(),
+                );
+                assert_eq!(read, TelperionStatus::Ok);
+                let (mx, mz) = (to[0] - tip[0], to[2] - tip[2]);
+                along += mx * x + mz * z;
+                across += mx * z - mz * x;
+            }
+            println!("{degrees} degrees: {along:.2} m along, {across:.2} m across");
+            assert!(along > 0.1 && across.abs() < 0.5 * along);
+            telperion_wind_free(solver);
+        }
         telperion_mesh_free(mesh);
         telperion_session_free(session);
-        grown
     }
-}
-
-#[test]
-fn family_json_grows_the_same_tree_as_its_parameters_in_every_exported_shape() {
-    let n = telperion_param_count();
-    let row = |path: &str| {
-        telperion_core::catalogue::entries()
-            .position(|e| e.path() == path)
-            .unwrap()
-    };
-    let mut direct = vec![0.0f32; n as usize];
-    let cherry = CString::new("yoshino-cherry").unwrap();
-    unsafe {
-        assert_eq!(
-            telperion_preset_params_by_id(cherry.as_ptr(), direct.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-    }
-    let preset = direct.clone();
-    for (path, value) in CUSTOM_CHERRY {
-        direct[row(path)] = value as f32;
-    }
-    direct[row("/age")] = 9.0;
-    direct[row("/skeleton/seed")] = CUSTOM_SEED as f32;
-    assert!(
-        direct[row("/supernatural/bloom/rachis")].is_nan(),
-        "an optional row left unset travels as NaN"
-    );
-
-    let family = custom_cherry_json();
-    let metrics = serde_json::json!({"height": 5.1, "foliageInstances": 900});
-    let documents = [
-        family.clone(),
-        // Studio's Download JSON, and `tune export` with its `ok`.
-        serde_json::json!({
-            "ok": true, "schema_revision": 1, "core_version": "0.1.0", "family": family,
-            "seed": CUSTOM_SEED, "age": 9, "metrics": metrics, "provenance": {"rows": {}},
-        }),
-        // The Library submission an MCP client reads from `get_publish_payload`.
-        serde_json::json!({
-            "family": family, "seed": CUSTOM_SEED, "age": 9, "core_version": "0.1.0",
-            "params_revision": "r", "common_name": "Sargent cherry", "scientific_name": "",
-            "tags": [], "author": "ada", "licence": "CC0", "summary": "", "metrics": metrics,
-            "provenance": {"sources": [], "notes": "", "citations": {}},
-        }),
-        // GET /api/trees/:id.
-        serde_json::json!({
-            "id": "a", "slug": "a", "tier": "community", "status": "published",
-            "common_name": "Sargent cherry", "scientific_name": "", "tags_json": [],
-            "author": "ada", "licence": "CC0", "summary": "", "family_json": family,
-            "seed": CUSTOM_SEED, "age": 9, "core_version": "0.1.0", "params_revision": "r",
-            "provenance_json": {}, "metrics_json": metrics, "thumb_key": null,
-            "thumb_bytes": 0, "created_at": 0, "updated_at": 0,
-        }),
-    ];
-    let bits = |params: &[f32]| params.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
-    for document in &documents {
-        let (status, params, seed, age) = load_family_json(&document.to_string());
-        assert_eq!(status, TelperionStatus::Ok, "{}", last_error());
-        assert_eq!((seed, age), (CUSTOM_SEED, 9));
-        assert_eq!(bits(&params), bits(&direct));
-    }
-
-    let (_, loaded, seed, age) = load_family_json(&documents[0].to_string());
-    let grown = grown_bits(&loaded, seed, age);
-    assert!(!grown.0.is_empty() && !grown.1.is_empty());
-    assert_eq!(grown, grown_bits(&direct, CUSTOM_SEED, 9));
-    assert_ne!(grown, grown_bits(&preset, CUSTOM_SEED, 9));
-}
-
-#[test]
-fn family_json_reads_partial_families_and_whole_year_ages() {
-    let (status, params, seed, age) =
-        load_family_json(r#"{"age": 0.2, "canopy": {"scatter": 12}}"#);
-    assert_eq!(status, TelperionStatus::Ok, "{}", last_error());
-    let ordinary = telperion_core::presets::by_identity("ordinary").unwrap();
-    assert_eq!((seed, age), (ordinary.skeleton.seed, 1));
-    for (entry, &value) in telperion_core::catalogue::entries().zip(&params) {
-        let expected = match entry.path() {
-            "/age" => Some(0.2),
-            "/canopy/scatter" => Some(12.0),
-            _ => entry.get(&ordinary).number(),
-        };
-        let expected = expected.map_or(f32::NAN, |v| v as f32);
-        assert_eq!(value.to_bits(), expected.to_bits(), "{}", entry.path());
-    }
-    for (stated, whole) in [("0", 0), ("12.6", 13), ("40", 40)] {
-        let (status, _, _, age) = load_family_json(&format!(r#"{{"age": {stated}}}"#));
-        assert_eq!((status, age), (TelperionStatus::Ok, whole));
-    }
-
-    // The seed and age are optional outputs.
-    let json = CString::new(r#"{"age": 12}"#).unwrap();
-    let mut params = vec![0.0f32; telperion_param_count() as usize];
-    let status = unsafe {
-        telperion_params_from_json(
-            json.as_ptr(),
-            params.as_mut_ptr(),
-            params.len() as u32,
-            ptr::null_mut(),
-            ptr::null_mut(),
-        )
-    };
-    assert_eq!(status, TelperionStatus::Ok);
-}
-
-#[test]
-fn family_json_refuses_what_it_cannot_read_by_name_and_writes_nothing() {
-    let mut mismatched = serde_json::json!({"family": custom_cherry_json(), "seed": 8});
-    let wrong_seed = mismatched.to_string();
-    mismatched["seed"] = CUSTOM_SEED.into();
-    mismatched["age"] = 10.into();
-    for (document, named) in [
-        ("", "malformed family JSON"),
-        (r#"{"age": 12"#, "malformed family JSON"),
-        (r#"{"age": 12} {}"#, "malformed family JSON"),
-        (r#""yoshino-cherry""#, "not a preset id"),
-        ("[]", "family object"),
-        ("{}", "states no parameters"),
-        (r#"{"family": {}}"#, "states no parameters"),
-        (r#"{"traits": {"form": {}}}"#, "states no parameters"),
-        (r#"{"age": 12, "space": {"ages": 7}}"#, "(/space)"),
-        (
-            r#"{"surface": {"cambialFluting": 1.00000001}}"#,
-            "cambialFluting = 1.00000001",
-        ),
-        (r#"{"family": null}"#, "family object"),
-        (
-            r#"{"traits": {"form": {"apicalControll": 0.3}}}"#,
-            "/traits/form/apicalControll",
-        ),
-        (r#"{"preset": "yoshino-cherry"}"#, "/preset"),
-        (r#"{"surface": {"lobes": 5}}"#, "/surface/lobes"),
-        (r#"{"canopy": {"scatter": "wide"}}"#, "/canopy/scatter"),
-        (r#"{"age": -1}"#, "age = -1"),
-        (r#"{"bloom": {"petalNotch": 40}}"#, "bloom petal notch"),
-        (
-            r#"{"traits": {"form": {"crownClearFrac": 0.81}}}"#,
-            "crownClearFrac = 0.81",
-        ),
-        (
-            r#"{"family": {"age": 12}, "canopy": {"scatter": 1}}"#,
-            "\"canopy\" beside \"family\"",
-        ),
-        (
-            r#"{"family": {"age": 12}, "family_json": {"age": 9}}"#,
-            "\"family_json\" beside",
-        ),
-        (&wrong_seed, "\"seed\" is 8"),
-        (&mismatched.to_string(), "\"age\" is 10"),
-    ] {
-        let (status, params, seed, age) = load_family_json(document);
-        let why = last_error();
-        assert_eq!(status, TelperionStatus::ErrInvalidArg, "{document}: {why}");
-        assert!(why.contains(named), "{document}: {why}");
-        assert!(params.iter().all(|&v| v == -77.0), "{document}");
-        assert_eq!((seed, age), (77, 77), "{document}");
-    }
-    // A path written as one key reads as the row or group it names.
-    for (document, path) in [
-        (r#"{"skeleton/seed": 1}"#, ""),
-        (r#"{"traits/form": {"apicalControl": 0.3}}"#, ""),
-        (r#"{"skeleton/seed": 1, "zz": 1}"#, " (/zz)"),
-    ] {
-        load_family_json(document);
-        let why = format!("invalid input: unknown family parameter{path}");
-        assert_eq!(last_error(), why);
-    }
-
-    let n = telperion_param_count();
-    let mut params = vec![-77.0f32; n as usize + 1];
-    let json = CString::new(r#"{"age": 12}"#).unwrap();
-    let latin1 = CString::new(vec![b'"', 0xe9, b'"']).unwrap();
-    let (mut seed, mut age) = (77, 77);
-    let mut call = |json: *const std::ffi::c_char, out: *mut f32, len: u32| unsafe {
-        let status = telperion_params_from_json(json, out, len, &mut seed, &mut age);
-        assert_eq!((seed, age), (77, 77));
-        (status, last_error())
-    };
-    let out = params.as_mut_ptr();
-    let null = (
-        TelperionStatus::ErrNullPtr,
-        "json_utf8 or out_params is null".to_owned(),
-    );
-    assert_eq!(call(ptr::null(), out, n), null);
-    assert_eq!(call(json.as_ptr(), ptr::null_mut(), n), null);
-    for len in [0, n - 1, n + 1] {
-        let (status, why) = call(json.as_ptr(), out, len);
-        assert_eq!(status, TelperionStatus::ErrInvalidArg);
-        assert!(why.contains(&format!("expected {n} parameter floats, got {len}")));
-    }
-    let (status, why) = call(latin1.as_ptr(), out, n);
-    assert_eq!(status, TelperionStatus::ErrInvalidArg);
-    assert!(why.contains("not valid UTF-8"), "{why}");
-    assert!(params.iter().all(|&v| v == -77.0));
-}
-
-#[test]
-fn params_validate_refuses_the_switches_and_counts_a_session_would_coerce() {
-    let n = telperion_param_count();
-    let check = |params: &[f32]| {
-        let status = unsafe { telperion_params_validate(params.as_ptr(), params.len() as u32) };
-        (status, last_error())
-    };
-    let mut preset = vec![0.0f32; n as usize];
-    for index in 0..telperion_preset_count() {
-        let status = unsafe { telperion_preset_params(index, preset.as_mut_ptr(), n) };
-        assert_eq!(status, TelperionStatus::Ok);
-        assert_eq!(check(&preset).0, TelperionStatus::Ok, "{}", last_error());
-    }
-    // The largest seed rounds up past u32 as a float, and is still a seed.
-    let (status, params, seed, _) = load_family_json(r#"{"skeleton": {"seed": 4294967295}}"#);
-    assert_eq!((status, seed), (TelperionStatus::Ok, u32::MAX));
-    assert_eq!(check(&params).0, TelperionStatus::Ok, "{}", last_error());
-
-    for (path, value, why) in [
-        ("/element/card", 2.0, "/element/card = 2 is not a switch"),
-        ("/element/card", -5.0, "/element/card = -5 is not a switch"),
-        ("/surface/radialSegments", 64.5, "= 64.5 is not a count"),
-        ("/surface/radialSegments", 65.0, "surface parameters"),
-    ] {
-        let mut wild = params.clone();
-        let index = telperion_core::catalogue::entries()
-            .position(|e| e.path() == path)
-            .unwrap();
-        wild[index] = value;
-        let (status, said) = check(&wild);
-        assert_eq!(status, TelperionStatus::ErrInvalidArg, "{path} = {value}");
-        assert!(said.contains(why), "{path} = {value}: {said}");
-    }
-    assert_eq!(check(&params[1..]).0, TelperionStatus::ErrInvalidArg);
-    let null = unsafe { telperion_params_validate(ptr::null(), n) };
-    assert_eq!(null, TelperionStatus::ErrNullPtr);
 }
 
 /// A flat blade a coarser level draws for a trough is lit as the trough is:
@@ -1748,21 +1228,10 @@ fn a_coarser_blade_turns_its_edges_out() {
 #[test]
 fn a_share_of_the_leaves_covers_what_all_of_them_do() {
     unsafe {
-        let n = telperion_param_count();
-        let mut p = vec![0.0f32; n as usize];
-        let name = CString::new("oregon-white-oak").unwrap();
-        assert_eq!(
-            telperion_preset_params_by_id(name.as_ptr(), p.as_mut_ptr(), n),
-            TelperionStatus::Ok
-        );
-        let mut session: *mut TelperionSession = ptr::null_mut();
-        assert_eq!(
-            telperion_session_create(p.as_ptr(), n, 7, 12, &mut session),
-            TelperionStatus::Ok
-        );
+        let session = session("oregon-white-oak", &[], 7, 12);
         let mut grew = 0u32;
         assert_eq!(
-            telperion_session_grow_to(session, 12.0, &mut grew),
+            telperion_session_step_year(session, 12, &mut grew),
             TelperionStatus::Ok
         );
         let leaves = |share: f32| {

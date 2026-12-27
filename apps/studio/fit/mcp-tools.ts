@@ -8,12 +8,15 @@ import type { Orbit } from "@telperion/render/orbit";
 import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/params";
 import type { Image, LiveTool } from "../../../workers/mcp/src/protocol";
 import { listPresets } from "../../../workers/mcp/src/catalogue";
+import { LICENCE } from "../../../library/schema";
 import { origin, remember, unchanged } from "../add-tree";
 import { payload, type Fields } from "../publish";
 import { sourceTree } from "../trees";
 import { aim, pose } from "./camera";
 import type { Bench } from "./check";
-import { addResearch, checkCitations, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
+import { claiming, explore, EXPLORES, type Explores } from "./explore-tools";
+import { floweringStatus } from "./flowering";
+import { addResearch, checkCitations, draftFor, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
 
@@ -62,7 +65,7 @@ export const STEPS: readonly LiveTool[] = ["select_preset", "set_tree_basics", "
 /** The tools that only read. */
 export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload", "try_parameters", "check_tree"];
 /** The tools that need the page drawing. */
-const DRAWS: readonly LiveTool[] = [...STEPS, "set_view", "capture_view", "check_tree"];
+const DRAWS: readonly LiveTool[] = [...STEPS, ...EXPLORES, "set_view", "capture_view", "check_tree"];
 
 const VIEWS: View[] = ["whole", "bare", "leaf"];
 const PAGE = 60;
@@ -71,47 +74,6 @@ const round = (v: number) => Math.round(v * 100) / 100;
 function citationsOf(host: Host) {
   const { steps, head } = host.live();
   return steps[head]?.rows ?? {};
-}
-
-function floweringStatus(params: GrowerParams, floret_instances: number) {
-  const superEnabled = Boolean(params.family.supernatural.enabled);
-  const activePaths: string[] = [];
-  let maxShare = 0;
-  let overridden = false;
-  if (superEnabled) {
-    for (const [key, value] of Object.entries(params.family.supernatural.flowering ?? {})) {
-      if (typeof value !== "number") continue;
-      overridden = true;
-      if (value > 0) {
-        activePaths.push(`/supernatural/flowering/${key}`);
-        if (value > maxShare) maxShare = value;
-      }
-    }
-  }
-  if (!overridden && params.family.bloom.flowering > 0) {
-    activePaths.push("/bloom/flowering");
-    maxShare = params.family.bloom.flowering;
-  }
-  for (const row of ["lateralFlowering", "oldWoodFlowering"] as const) {
-    const share = params.family.bloom[row];
-    if (share <= 0) continue;
-    activePaths.push(`/bloom/${row}`);
-    maxShare = Math.max(maxShare, share);
-  }
-  const enabled = maxShare > 0;
-  const hint = floret_instances > 0
-    ? undefined
-    : enabled
-      ? "Check the season, age and surviving buds. Axillary clusters need leafy shoots."
-      : overridden
-        ? "Raise a /supernatural/flowering age share or clear the overrides to use /bloom/flowering."
-        : "Raise /bloom/flowering above zero to flower naturally, /bloom/lateralFlowering to flower along young shoots, or /bloom/oldWoodFlowering on older wood.";
-  return {
-    enabled,
-    floret_instances,
-    ...(enabled && { max_share: maxShare, active_paths: activePaths }),
-    ...(hint && { hint }),
-  };
 }
 
 export function metrics(host: Host) {
@@ -249,8 +211,9 @@ function scene(host: Host, args: Record<string, unknown>) {
 }
 
 /** The entry this draft makes, as the Add to library form fills it. */
-const entry = (host: Host, draft: Draft) => fields(draft, citationsOf(host), origin(host.tools.params(), null));
+const entry = (host: Host, draft: Draft) => fields(draftFor(draft, host.tools.params()), citationsOf(host), origin(host.tools.params(), null));
 
+/** What names a tree in this call. A licence is only read to refuse another than the library's. */
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
 
 async function publish(host: Host, args: Record<string, unknown>) {
@@ -268,9 +231,9 @@ async function publish(host: Host, args: Record<string, unknown>) {
   if (same) throw Error("unchanged · " + same);
   const gaps = missing(params, draft, citationsOf(host));
   const filled = entry(host, draft);
-  const { common_name, scientific_name, author, licence, tags } = filled;
+  const { common_name, scientific_name, author, tags } = filled;
   const payload_summary = {
-    common_name, scientific_name, author, licence, tags,
+    common_name, scientific_name, author, licence: LICENCE, tags,
     age: params.family.age, seed: params.seed,
     sources: filled.sources.length, citations: Object.keys(filled.citations).length,
   };
@@ -352,7 +315,7 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       host.reframe();
       await tools.apply(params, {}, "AI · start from " + (params.library?.name ?? sourceTree(params)?.name ?? args.id));
       const draft = host.draft();
-      // Author and licence are the person's, remembered on the device, and go with any tree.
+      // The author is the person, remembered on the device, and goes with any tree.
       const has_metadata = Boolean(draft.common_name.trim() || draft.scientific_name.trim() || draft.tags.length || draft.summary.trim());
       const has_research = Boolean(draft.notes.trim() || draft.sources.length || Object.keys(draft.citations).length);
       return {
@@ -374,6 +337,16 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
       await tools.apply(next, {}, "AI · " + said);
       return { result: { ...step(), age: next.family.age, seed: next.seed }, image: true };
     }
+    case "find_new_tree": case "more_like_this": case "go_further_out": {
+      const found = await explore(tool satisfies Explores, bench(host).checks.grow, tools.params(), args);
+      if (!("params" in found)) return { result: found.say };
+      host.reframe();
+      await tools.apply(found.params, {}, "AI · " + found.note);
+      return { result: { ...step(), ...found.say, tree: state(host).tree }, image: true };
+    }
+    case "claim_tree":
+      host.setDraft(claiming(host.draft(), tools.params(), args));
+      return { result: await publish(host, { confirm: args.confirm }) };
     case "apply_patch": await patch(host, args); return { result: step(), image: true };
     case "revert_to_step":
       await execute({ tool: "revert_to_step", step: args.step as number }, tools, tools.head());

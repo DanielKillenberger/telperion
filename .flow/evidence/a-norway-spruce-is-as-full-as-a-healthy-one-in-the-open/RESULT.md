@@ -358,6 +358,55 @@ The test counts the stiff ones (at most 4 in 24) and asks more of the rest than 
 
 The most a spruce's geometry may weigh in `organic_twigs.rs` was set by measuring the shipped tree: 286,420 points where it had 221,214, 885,541 vertices and 796,648 triangles. The new caps lie as far above (3.2 %) as the old ones did.
 
+### The README's forest of 11 models
+
+4,450 spruces of 3 to 60 years, 2560×1440, an RTX 3080 with nothing else on it, 27 Dec, 10:31 to 10:35. Milliseconds until the card is done, 0.6.2 against this branch; the middle of 40 frames. The new forest at 0.07 was drawn twice, and both readings are given. The old one reads within 2 ms of what the README said for 0.6.2.
+
+| Quality | `finest` | From above | Looking across | From the ground |
+| --- | --- | --- | --- | --- |
+| ultra | 0.07 | 17.4 / 17.9, 17.7 | 20.8 / 20.7, 21.3 | 40.9 / 49.1, 49.3 |
+| high | 0.07 | 12.8 / 13.3, 13.6 | 15.4 / 16.8, 15.7 | 31.1 / 40.2, 40.9 |
+| medium | 0.07 | 10.3 / 10.5, 10.8 | 12.0 / 11.5, 12.6 | 20.5 / 25.4, 24.7 |
+| low | 0.07 | 9.0 / 10.1, 9.1 | 10.3 / 10.2, 10.3 | 15.9 / 17.4, 18.5 |
+| low | 0.2 | 7.6 / 8.8 | 8.6 / 9.2 | 19.1 / 22.5 |
+| ultra | 0.2 | 20.0 / 19.6 | 30.1 / 29.1 | 65.9 / 86.1 |
+| high, WebGPU | 0.07 | 12.4 / 12.9 | 15.3 / 14.9 | 36.6 / 49.6 |
+
+The page holds 515 / 728 MB at 0.07 and 300 / 364 at 0.2. It is ready after 12.8 / 16.3 to 16.9 s, and 9.5 / 12.7.
+
+Only the ground costs more. There the forest at high draws 110 million triangles where it drew 82, and 24 of the 28 million more are the leaves of trees too near for their finest step.
+
+### Our own forest, a small wood
+
+`a_small_wood_has_the_card_draw_no_more_than_its_ceilings` stands eight trees, two of them spruces of 15 and 20 years. Every pass went over its ceiling, the leaves' depth from the ground by nearly twice. The same build drew the wood with the old seven rows and with the new:
+
+| | Old rows | New rows |
+| --- | --- | --- |
+| Needle shoots the two spruces grow | 18,970 | 65,098 |
+| Limbs | 17,941 | 36,950 |
+| Shoots drawn, from the ground, finest | 14,880 | 49,711 |
+| Triangles a shoot, finest / as a forest begins | 246 / 43 | 125 / 31 |
+| Triangles of the spruces alone, lit, finest | 3.77 M | 6.41 M |
+| The card's time for the wood, ground, finest / begins | 2.78 / 1.74 ms | 4.11 / 2.33 ms |
+| The same from high | 0.72 / 0.69 ms | 0.74 / 0.69 ms |
+
+More shoots, and none drawn finer: at the finest the same share of them is drawn (78 and 76 %), as a forest begins fewer (78 and 70 %), and each by fewer triangles. At these ages the crown gains most. At 60 years it is a sixth.
+
+The leaves' depth grew more than the lit pass because a mesh under 300 triangles is drawn twice on purpose (`HEAVY` in `batch/draw.rs`), and shorter shoots turn to those sooner. No mesh slid under that limit: the middle one has 320 triangles, before 552. So nothing was mended, and the ceilings are the new counts with the room they had before.
+
+### A far pine
+
+`a_far_scots_pine_is_as_full_as_the_tree_it_is` read .98998 at 100 m for a bar of .99. The shipped pine had read .9902 before twigs kept their way round their limb. Pines of 40 years with both ways of turning twigs, in one build, cover against the full tree:
+
+| Distance, detail | Pines | Before | Now | Difference |
+| --- | --- | --- | --- | --- |
+| 25 m, finest / begins | 12 | .9943 / 1.0286 | .9948 / 1.0288 | +.0005 ± .0021 / +.0002 ± .0020 |
+| 50 m | 12 | 1.0264 / 1.0003 | 1.0266 / .9997 | +.0001 ± .0015 / -.0006 ± .0015 |
+| 100 m | 48 | 1.0075 / 1.0015 | 1.0079 / 1.0006 | +.0004 ± .0010 / -.0009 ± .0014 |
+| 200 m | 36 | 1.0034 / 1.0089 | .9994 / 1.0064 | -.0040 ± .0024 / -.0024 ± .0019 |
+
+The mean did not move. The test now asks eight pines: their mean keeps the bar of .99, and each by itself .95 to 1.05.
+
 ### A needle's mesh and the number of shoots
 
 One millionth of the way from the spruce to eight of the other species, its leaf count falls by 4 % (the Scots pine's needle has fewer sections and changes nothing; the palm's count is a larger step of its own). One row does it: `/element/axialSegments` goes from 5 to 6 at once, being a whole number. A tree's shoots are its leaf area over one needle's area, and that area is read off the mesh, which five sections cut 4 % smaller. The old spruce had the step too, hidden by the leaf it did not draw. `apps/studio/tree-space-walk.test.ts` lists it beside the same kind of step in other species. Not mended here: a leaf's area should come from its outline, so that how finely it is drawn never changes how many a tree carries. That touches every tree, and is the spec `a-leaf-s-area-comes-from-its-outline-not-from-its-mesh`.

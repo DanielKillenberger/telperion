@@ -33,21 +33,11 @@ fn blossoming(age: f64, share: f64) -> Family {
     f
 }
 
-/// A resolved, sRGB-encoded channel value as linear coverage.
-fn linear(v: u8) -> f64 {
-    let c = f64::from(v) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// The share of the frame the florets cover: the mean of the mask's
 /// resolved green, decoded to linear.
 fn coverage(still: &Still) -> f64 {
     let pixels = still.rgba.chunks(4);
-    pixels.clone().map(|p| linear(p[1])).sum::<f64>() / pixels.len() as f64
+    pixels.clone().map(|p| common::linear(p[1])).sum::<f64>() / pixels.len() as f64
 }
 
 fn mask(renderer: &mut Renderer, camera: &Camera, w: u32, h: u32) -> Still {
@@ -89,7 +79,7 @@ fn resolved(still: &Still, k: u32) -> Vec<f64> {
     for y in 0..still.height {
         for x in 0..still.width {
             let at = ((y * still.width + x) * 4 + 1) as usize;
-            out[((y / k) * w + x / k) as usize] += linear(still.rgba[at]);
+            out[((y / k) * w + x / k) as usize] += common::linear(still.rgba[at]);
         }
     }
     let n = f64::from(k * k);

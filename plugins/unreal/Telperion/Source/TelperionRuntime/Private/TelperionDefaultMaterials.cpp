@@ -128,14 +128,22 @@ namespace
             && Version >= (RequiredVersion - 0.01f);
     }
 
+    /**
+     * The plugin's own asset, or the one EnsureEngineCompatiblePluginAssets built for this project. One that
+     * is not current is passed over, so a copy built in place of an outdated plugin asset is found again.
+     */
     template <typename T>
-    T* LoadPackagedDefaultAsset(const TCHAR* PluginPath, const TCHAR* GamePath)
+    T* LoadPackagedDefaultAsset(const TCHAR* PluginPath, const TCHAR* GamePath, bool (*IsCurrent)(T*) = nullptr)
     {
-        if (T* Obj = LoadObject<T>(nullptr, PluginPath, nullptr, LOAD_Quiet | LOAD_NoWarn))
+        for (const TCHAR* Path : { PluginPath, GamePath })
         {
-            return Obj;
+            T* Obj = LoadObject<T>(nullptr, Path, nullptr, LOAD_Quiet | LOAD_NoWarn);
+            if (Obj && (!IsCurrent || IsCurrent(Obj)))
+            {
+                return Obj;
+            }
         }
-        return LoadObject<T>(nullptr, GamePath, nullptr, LOAD_Quiet | LOAD_NoWarn);
+        return nullptr;
     }
 
     bool IsCurrentPathBBarkMaterial(UMaterialInterface* Mat)
@@ -1720,19 +1728,10 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageRtMaterial(UMaterial* Mat
 bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
 {
     UTexture2D* IdentityTex = LoadPackagedDefaultAsset<UTexture2D>(IdentityPoseAssetPath, GameIdentityPoseAssetPath);
-    UMaterialInterface* BarkMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
-    UMaterialInterface* FolMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
+    UMaterialInterface* BarkMat = LoadPackagedDefaultBarkMaterial();
+    UMaterialInterface* FolMat = LoadPackagedDefaultFoliageMaterial();
     UMaterialInterface* FolRtMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageRtAssetPath, GameDefaultFoliageRtAssetPath);
 
-    // Reject legacy pre-Path-B materials cached under /Game/TelperionDefaults/ so UE 5.4-5.8 upgrades cleanly.
-    if (BarkMat && !IsCurrentPathBBarkMaterial(BarkMat))
-    {
-        BarkMat = nullptr;
-    }
-    if (FolMat && !IsCurrentPathBFoliageMaterial(FolMat))
-    {
-        FolMat = nullptr;
-    }
     if (IdentityTex && BarkMat && FolMat && FolRtMat)
     {
         RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat);
@@ -2058,14 +2057,14 @@ UTexture2D* FTelperionDefaultMaterials::LoadPackagedIdentityPoseTexture()
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultBarkMaterial()
 {
-    UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultBarkAssetPath, GameDefaultBarkAssetPath);
-    return IsCurrentPathBBarkMaterial(Mat) ? Mat : nullptr;
+    return LoadPackagedDefaultAsset<UMaterialInterface>(
+        DefaultBarkAssetPath, GameDefaultBarkAssetPath, IsCurrentPathBBarkMaterial);
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMaterial()
 {
-    UMaterialInterface* Mat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageAssetPath, GameDefaultFoliageAssetPath);
-    return IsCurrentPathBFoliageMaterial(Mat) ? Mat : nullptr;
+    return LoadPackagedDefaultAsset<UMaterialInterface>(
+        DefaultFoliageAssetPath, GameDefaultFoliageAssetPath, IsCurrentPathBFoliageMaterial);
 }
 
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageRtMaterial()

@@ -122,6 +122,8 @@ void FTelperionMeshDraft::AddRayTracing()
         Entry->VertexBuffers = &Src.VertexBuffers;
         Entry->IndexBuffer = &Src.IndexBuffer;
         Entry->bOwnsBuffers = false;
+        // The level's own buffers are always there, so wood that bends in the wind can bend here too.
+        Entry->bBuffersInlined = true;
         RenderData->RayTracingProxy->LODs.Add(Entry);
         return;
     }

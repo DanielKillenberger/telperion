@@ -18,6 +18,16 @@ A fault whose target is a number may also carry `target` and `measured`.
 
 **The photograph comes before the judge.** Both judges can ask for the same wrong thing: for the teak they ask for spreading limbs although the photographs show steep ones.
 
+**What stops the tree** has the same three names here as in the form for people (`.github/ISSUE_TEMPLATE/1-tree.yml`):
+
+| Reason | Here |
+|---|---|
+| No setting for it | an engine gap whose `proposal` is a new row |
+| A setting stops too early | an engine gap whose `proposal` is a row that exists, with the range it needs |
+| A setting does the wrong thing | a defect |
+
+`gap.py file` writes the reason into the spec. In the report of a defect, write it yourself.
+
 When in doubt whether it is a gap, it stays open. A parameter nobody has tried never proves that parameters cannot do it.
 
 A parameter that should act and changes nothing looks like an engine gap, because the extreme is tried and the tree does not move, but the missing cause is there and only unread.
@@ -37,7 +47,7 @@ Start a `tune` session of the species (`docs/tuning-harness.md`), write `gap.jso
 | `picture`, `view` | the iteration that comes nearest, and the picture in its folder that shows the fault, if not `sheet.png` |
 | `against` | only where two needs pull against each other: `fault`, the one that gets worse as the first is mended, and `picture`, the iteration that mends it instead. One gap, with both tries as its proof |
 | `missing` | what the plant lacks in its own terms: a growth cause, an organ or a material rule |
-| `proposal` | `row`, `meaning`, `unit`, `low`, `high`: continuous, asleep at 0, for every tree, never a species |
+| `proposal` | `row`, `meaning`, `unit`, `low`, `high`: continuous, asleep at 0, for every tree, never a species. For a row that stops too early: that row, which is then among `rows` too, and a range that holds its own and reaches further |
 | `cause`, `organ`, `seeds` | the three botanical questions of `AGENTS.md`: a cause and not a shape or a count; could an existing organ do it if a restriction were lifted; do different seeds still differ |
 | `acceptance` | the test that is red today |
 | `known` | the nearest specs by name: `same`, or why it is not the same gap |

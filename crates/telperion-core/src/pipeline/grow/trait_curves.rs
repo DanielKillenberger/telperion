@@ -2,7 +2,6 @@
 //! Every parameter acts by degree and is dormant at `0.0`; zero species branches.
 
 use super::arena::Segment;
-use super::rng::V3;
 use super::traits::{ModelConstants, Traits};
 
 #[inline]

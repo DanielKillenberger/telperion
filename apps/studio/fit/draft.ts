@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import type { GrowerParams } from "@telperion/render/params";
-import { details, provenance } from "../../../library/schema";
+import { details, free, provenance } from "../../../library/schema";
+import { FIND } from "../../../library/claim";
+import { isUnnamed } from "../explore/finds";
 import type { Fields } from "../publish";
 import { maker, type origin } from "../add-tree";
 import { guardedOverrides, type Citations } from "./tools";
@@ -13,7 +15,6 @@ export interface Draft {
   scientific_name: string;
   tags: string[];
   author: string;
-  licence: string;
   summary: string;
   notes: string;
   sources: string[];
@@ -22,10 +23,10 @@ export interface Draft {
 }
 
 export const EMPTY: Draft = {
-  common_name: "", scientific_name: "", tags: [], author: "", licence: "", summary: "",
+  common_name: "", scientific_name: "", tags: [], author: "", summary: "",
   notes: "", sources: [], citations: {},
 };
-const NAMES = ["common_name", "scientific_name", "tags", "author", "licence", "summary"] as const;
+const NAMES = ["common_name", "scientific_name", "tags", "author", "summary"] as const;
 
 /** Runs one of the library's own checks, naming the refusal for an agent. */
 function checked<T>(code: string, check: () => T): T {
@@ -77,13 +78,20 @@ export function removeResearch(draft: Draft, args: Removal): Draft {
   return { ...draft, citations, sources: draft.sources.filter(s => s !== url), notes: clear ? "" : draft.notes };
 }
 
-/** Sets the names given and keeps the rest; each is held to the library's limits. */
+/** Sets the names given and keeps the rest; each is held to the library's limits.
+ *  A licence is none of them: every tree has the same, and another is refused. */
 export function setMetadata(draft: Draft, args: Record<string, unknown>): Draft {
   for (const key of NAMES) kind(args[key], key === "tags" ? isList : isText, key);
+  checked("invalid-metadata", () => free(args.licence));
   const given = Object.fromEntries(NAMES.filter(key => args[key] !== undefined).map(key => [key, args[key]]));
-  if (!Object.keys(given).length) throw Error("empty-metadata · Send at least one field.");
+  if (!Object.keys(given).length && args.licence === undefined) throw Error("empty-metadata · Send at least one field.");
   return { ...draft, ...checked("invalid-metadata", () => details({ ...draft, ...given }, false)) };
 }
+
+/** The tags this very tree may carry: shaped by hand, or named already, it is no find any more. */
+export const tagsFor = (tags: string[], params: GrowerParams) =>
+  isUnnamed(params) ? tags : tags.filter(tag => tag.trim().toLowerCase() !== FIND);
+export const draftFor = (draft: Draft, params: GrowerParams): Draft => ({ ...draft, tags: tagsFor(draft.tags, params) });
 
 /** The draft as the library will receive it, the timeline's citations first.
  *  What it leaves empty, `from` fills with where the tree came from. */
@@ -99,7 +107,7 @@ export function fields(draft: Draft, rows: Citations, from?: ReturnType<typeof o
 export function missing(params: GrowerParams, draft: Draft, rows: Citations) {
   const cited = fields(draft, rows).citations;
   return [
-    ...(["common_name", "author", "licence"] as const).filter(key => !draft[key].trim()),
+    ...(["common_name", "author"] as const).filter(key => !draft[key].trim()),
     ...guardedOverrides(params).filter(path => !cited[path]).map(path => "citation " + path),
   ];
 }
