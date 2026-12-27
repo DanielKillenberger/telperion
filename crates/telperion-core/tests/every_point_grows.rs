@@ -142,9 +142,23 @@ fn a_beech_a_hair_from_forking_in_pairs_grows() {
     grows_with("european-beech", "/traits/form/oppositeBranching", &paired);
 }
 
-/// Every row but the materials', the leaf blade's and the field's own ages, a
-/// hair either side of every value a rule may change at (`limits`): the tree
-/// is as whole there as at the value itself. A row whose ends and middle all
+/// A stem that bears fronds is pressed to the soil while its crown
+/// establishes, its years' wood ever shorter toward the foot.
+#[test]
+fn a_stem_pressed_to_the_soil_as_it_establishes_grows() {
+    over_seeds("a stem of slow establishment", 12, 0.0, |seed| {
+        let mut maple = young("japanese-maple", 8.0);
+        maple.skeleton.seed = seed;
+        maple.canopy.rosette_fronds = 12.0;
+        maple.canopy.frond_establishment = 45.0 * f64::from(1 + seed % 2);
+        slivers(&maple).1
+    })
+    .holds(12, 0.0);
+}
+
+/// Every row but the materials', the leaf blade's and the field's own ages, at
+/// every value a rule may change at (`limits`) and a hair either side of it:
+/// the tree is whole there, as the host is. A row whose ends and middle all
 /// leave the host as it is sleeps there and is let be.
 fn a_hair_off_every_limit(mut host: Family) -> Vec<String> {
     let beside = limits::beside_fields();
@@ -165,11 +179,11 @@ fn a_hair_off_every_limit(mut host: Family) -> Vec<String> {
             let field = snake(row.path().rsplit('/').next().unwrap());
             let stated = beside.get(&field).map_or(&[][..], Vec::as_slice);
             for limit in limits::limits(stated, [bounds.low, bounds.high]) {
-                for hair in [-1e-6, 1e-6] {
+                for hair in [-1e-6, 0.0, 1e-6] {
                     let near = limit + hair * limit.abs().max(1.0);
                     let within = (bounds.low..=bounds.high).contains(&near);
                     let left = if within { with(near).1 } else { 0.0 };
-                    if left > 0.0 && left > with(limit).1 {
+                    if left > 0.0 {
                         torn.push(format!("{} at {near}: {left}", row.path()));
                     }
                 }
