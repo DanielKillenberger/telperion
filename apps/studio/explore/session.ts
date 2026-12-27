@@ -167,7 +167,7 @@ export function useKin(find: Find | null, params: GrowerParams, on: boolean): Ki
       let at = own?.glance ?? (own && measured.current.get(own));
       if (!at) {
         meter = new GrowthWorkerClient();
-        at = glance(family, await meter.measure(wire(own ? own.params.family : family)));
+        at = glance(family, await meter.glimpse(wire(own ? own.params.family : family)));
         meter.dispose();
         if (own) measured.current.set(own, at);
       }

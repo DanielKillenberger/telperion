@@ -18,12 +18,14 @@ fn corner(positions: &[f32], index: u32) -> Result<Vec3> {
 /// Adds each triangle of `run` with area, in draw order, its float64 cross
 /// product of its float32 corners into its three vertices, and hands it to
 /// `keep`. `positions` and `normals` are the run's own, from its base.
-/// Returns the triangles dropped.
+/// Returns the triangles dropped for what `fault` calls one, told their
+/// corners and whether all three lie on the soil.
 pub(super) fn accumulate(
     positions: &[f32],
     run: &Run,
     segments: u32,
     normals: &mut [f32],
+    mut fault: impl FnMut([u32; 3], bool) -> Result<bool>,
     mut keep: impl FnMut([u32; 3]),
 ) -> Result<usize> {
     let mut dropped = 0;
@@ -38,7 +40,8 @@ pub(super) fn accumulate(
             return Err(Error::InvalidInput("surface float32 position overflow"));
         }
         if normal.length_squared() == 0.0 {
-            dropped += 1;
+            let on_soil = [a, b, c].iter().all(|p| p.y == 0.0);
+            dropped += usize::from(fault(t, on_soil)?);
             return Ok(());
         }
         for &index in &t {

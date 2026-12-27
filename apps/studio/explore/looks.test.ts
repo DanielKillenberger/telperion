@@ -8,7 +8,7 @@ const beech = CATALOGUE.find(({ id }) => id === "european-beech")!.family;
 const cherry = CATALOGUE.find(({ id }) => id === "yoshino-cherry")!.family;
 const metrics = (height: number, width: number, base = height / 4) => ({
   height_m: { value: height }, crown_width_m: { value: width }, crown_base_m: { value: base },
-  leaf_area_m2: { value: width * width }, retained_instances: { value: 60_000 }, dbh_m: { value: height / 60 }, leaf_hang_deg: { value: 20 },
+  leaf_area_m2: { value: width * width }, retained_instances: { value: 60_000 }, dbh_m: { value: height / 60 }, leaf_hang_deg: { value: 20 }, crown_fills: { value: 0.35 },
   foliage_length_m: { median: 0.07 }, foliage_width_m: { median: 0.04 },
 });
 const round = glance(beech, metrics(12, 9)), slim = glance(beech, metrics(12, 4)), flat = glance(beech, metrics(8, 14, 3));
@@ -34,9 +34,24 @@ describe("which trees a sheet leads with", () => {
   });
 
   it("only chooses: a sparse tree is worth less, and still something", () => {
-    const sparse: Glance = { ...slim, dense: 0.01 };
-    expect(worth(sparse, [round])).toBeLessThan(worth(slim, [round]));
+    const sparse: Glance = { ...flat, fills: 0.02 };
+    expect(worth(sparse, [round])).toBeLessThan(worth(flat, [round]));
     expect(worth(sparse, [round])).toBeGreaterThan(0);
+  });
+
+  it("counts petals as it counts leaves: a tree in flower is not bare", () => {
+    const few = { ...metrics(12, 9), crown_fills: { value: 0.02 } };
+    expect(glance(cherry, few).fills).toBeGreaterThan(1.5 * glance(beech, few).fills!);
+  });
+
+  it("seldom takes a tree that reads as a known one, and never leads with a bare one", () => {
+    const like = { ...slim, strange: 0.4 }, unlike = { ...slim, strange: 2.4 }, bare = { ...pink, fills: 0.04, strange: 5 };
+    expect(worth(like, [round])).toBeLessThan(worth(unlike, [round]));
+    expect(worth(unlike, [round])).toBe(worth(slim, [round]));
+    expect(lead([like, bare, unlike], [])).toBe(2);
+    expect(lead([bare], [])).toBe(0);
+    // As the first of a sheet it is worth less than beside others.
+    expect(worth(bare, [])).toBeLessThan(worth(bare, [round]));
   });
 
   it("shows the rarest full crown large, and another in the second place", () => {

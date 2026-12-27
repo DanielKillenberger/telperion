@@ -1,5 +1,7 @@
 //! The sweep itself: one closed shell over every solved path.
 use super::*;
+use crate::pipeline::SLIVER_M;
+use std::cell::OnceCell;
 /// The most triangles a tree may drop: two rings' worth, the strips on both
 /// sides of each ring collapsed to a point. Past it the collapse is a fault
 /// upstream, and the build fails naming the count.
@@ -226,7 +228,7 @@ pub(super) fn shaded(
             positions,
             count,
             segments,
-            piece.run,
+            rings.order[piece.run] as usize,
             resweep,
             &mut normals,
             keep,
@@ -301,7 +303,7 @@ fn split(
         &positions,
         count,
         segments,
-        lead.run,
+        rings.order[lead.run] as usize,
         resweep,
         &mut normals,
         |t| {
@@ -333,12 +335,15 @@ fn split(
 /// `positions`: each triangle with area handed to `keep` in draw order, as
 /// run vertices, and the run's unit normals summed into `normals`, which
 /// starts at zero. A vertex no triangle shades faces the way its ring does.
-/// `run` is its place in the table. Returns the triangles dropped.
+/// `path` is the one it was swept from. Returns the triangles dropped for a
+/// fault: not those lying on the soil, where wood under it is set down
+/// (`clear`) and what stood on edge spans no area, nor those of wood too thin
+/// to span any.
 pub(super) fn shade(
     positions: &[f32],
     count: usize,
     segments: usize,
-    run: usize,
+    path: usize,
     resweep: &Resweep,
     normals: &mut [f32],
     keep: impl FnMut([u32; 3]),
@@ -353,15 +358,25 @@ pub(super) fn shade(
         index_count: 0,
     };
     let normals = &mut normals[..vertices * 3];
-    let dropped = normals::accumulate(positions, &at, segments as u32, normals, keep)?;
-    let mut frame = None;
-    normals::normalize(normals, |j| {
-        if frame.is_none() {
-            frame = Some(resweep.frames(run)?);
-        }
-        let frame = frame.as_deref().expect("swept on first use");
-        Ok(facing(frame, segments, j))
-    })?;
+    let swept = OnceCell::new();
+    let swept = || {
+        let swept = swept.get_or_init(|| resweep.run(path));
+        swept.as_ref().map_err(Clone::clone)
+    };
+    // The ring a vertex stands on, or the one its cap closes.
+    let ring = |v: u32| match v as usize / segments {
+        ring if ring < count => ring,
+        _ => (v as usize - count * segments) * (count - 1),
+    };
+    // Its middle corner stands on the ring that gives the triangle its edge,
+    // which alone says how broad it ought to be (`Run::visit_triangles`).
+    let fault = |t: [u32; 3], on_soil: bool| {
+        let swept = swept()?;
+        let thin = 2.0 * swept.samples[ring(t[1])].r < SLIVER_M;
+        Ok(!thin && !(on_soil && swept.cleared))
+    };
+    let dropped = normals::accumulate(positions, &at, segments as u32, normals, fault, keep)?;
+    normals::normalize(normals, |j| Ok(facing(&swept()?.frame, segments, j)))?;
     Ok(dropped)
 }
 

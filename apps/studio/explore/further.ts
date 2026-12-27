@@ -67,7 +67,7 @@ export function useFurther({ find, params, keep, show }: { find: Find | null; pa
   const kept = keep.join();
   useEffect(() => { setTrail(trail => trail && { ...trail, stops: trail.stops.map(({ find }) => fresh(find)) }); }, [kept]);
 
-  const grow = (hand: GrowthWorkerClient): Grow => params => hand.measure(wire(toFamily(params))).catch((error: Error) => {
+  const grow = (hand: GrowthWorkerClient): Grow => params => hand.glimpse(wire(toFamily(params))).catch((error: Error) => {
     if (error instanceof GrowthRefused) return error.message;
     throw error;
   });
