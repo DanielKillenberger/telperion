@@ -20,6 +20,8 @@ Read in the code: near trees of a landscape are already made ready off the page'
 
 The explorer's sheets of twelve new trees stood in 6.6 s in the middle of ten sheets (3.1 to 11.1 s) on a machine at load 25; the aim was 4 s. While a large tree arrives no other tree of the sheet is drawn, so part of that wait is this same stop; how large a part is not measured.
 
+The explorer's likeness reads structure and not outline. Of ten sheets judged by eye, four had two trees a passer-by could name, where one is allowed: umbrella thorns, a flowering cherry, a beech, an oak, a blue cedar, a cedar and a birch among them, most at a distance of 1.6 to 2.6 (`.flow/evidence/the-explorer-shows-trees-no-known-tree-resembles-and-soon/RESULT.md`).
+
 Not tried: how much of `submit_inner` can be made ready in the worker as it is.
 
 ## Acceptance Criteria
@@ -29,6 +31,7 @@ Not tried: how much of `submit_inner` can be made ready in the worker as it is.
 - **R3:** The first picture of a small tree comes no later than before.
 - **R4:** Memory while a large tree arrives does not rise above what it is today.
 - **R5:** Twelve new trees of the explorer stand within 4 s in the middle of ten sheets, on this machine when it is quiet.
+- **R6:** The explorer's likeness also weighs a tree's outline, so that at most 1 of 12 trees on a sheet reads as a known kind, judged by eye on 10 sheets. It is checked on the 49 pairs the likeness was checked on, and on the twelve trees counted in that spec's RESULT.md.
 
 ## Boundaries
 
@@ -37,7 +40,7 @@ Not tried: how much of `submit_inner` can be made ready in the worker as it is.
 
 ## Decision Context
 
-- 27 Dec 2026: found while the explorer's sheets were made faster. The same day the host moved that work's two missed aims here: no stop over 0.3 s, and twelve trees in 4 s.
+- 27 Dec 2026: found while the explorer's sheets were made faster. The same day the host moved that work's two missed aims here: no stop over 0.3 s, and twelve trees in 4 s; and the outline, for the sheets with two known-looking trees.
 
 ## Open Questions
 
