@@ -181,8 +181,9 @@ fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
     let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
     let cherries: Vec<f64> = (1..=96).map(cherry).collect();
     let cherry = |seed: u32| cherries[seed as usize - 1];
-    // The old grower put a twig over 23 micrometres off on one of 96 cherries,
-    // 23.7 off. Three may be, a false red in 55, and none further than that.
+    // One of 96 cherries has a twig over 23 micrometres off: 23.3 off, and 23.7
+    // before trees lost their hidden rules. Three may, a false red in 55, and
+    // none further than that.
     over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(17, 23.7);
     over_seeds("a cut cherry's worst twigs", 96, 23., cherry).holds(93, 23.7);
     let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));

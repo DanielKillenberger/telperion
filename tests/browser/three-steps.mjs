@@ -46,13 +46,19 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   // Against the sun 0.89, any three 0.83.
   'norway-spruce at 9, far': { above: [0.92, 1.05], against: [0.82, 1.1], overhead: [0.81, 1.1] },
   // From above it covers 0.97, any three 0.92, and is 1.14 as bright, any three 1.20.
-  // From one side the widest step 0.91, and the two lowest of the four that have it 0.88, as before the trees of 27 Dec 2026.
-  'yoshino-cherry at 8, far': { least: 0.87, above: [0.91, 1.05], overhead: [0.9, 1.21] },
-  // From one side two of the few with the widest step 0.855, as before the
-  // trees of 27 Dec 2026; with the sun 1.09, any three 1.15, before them 1.02 and 1.07.
-  'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.85, above: [0.68, 1.05], with: [0.9, 1.16], against: [0.86, 1.1] },
-  // It covers 0.96, any three 0.91, and from one side 0.87, any three 0.79 (27 Dec 2026).
-  'oregon-white-oak at 12, bare, far': { cover: [0.91, 1.05], least: 0.79, above: [0.55, 1.05] },
+  'yoshino-cherry at 8, far': { above: [0.91, 1.05], overhead: [0.9, 1.21] },
+  'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
+  'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.87, any three 0.79.
+  // Single far steps of the trees of 27 Dec 2026, as good as the trees before
+  // them but where it says so. From one side the cherry's widest is 0.91, and
+  // 0.88 on the lowest two of the four that have it; the birch's is 0.855 on two.
+  'yoshino-cherry at 8, groups of 1.13 m': { least: 0.87 },
+  'silver-birch at 8, groups of 1.60 m': { least: 0.85 },
+  // With the sun 1.09, any three 1.15; the trees before 1.02 and 1.07.
+  'silver-birch at 8, groups of 1.13 m': { with: [0.9, 1.16] },
+  // They cover 0.96 and 0.97, any three 0.91 and 0.936.
+  'oregon-white-oak at 12, bare, groups of 1.60 m': { cover: [0.91, 1.05] },
+  'oregon-white-oak at 12, bare, groups of 1.13 m': { cover: [0.93, 1.05] },
   'norway-spruce at 25, far': { with: [0.9, 1.16], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.154 at 3.20 m, a tree 21 pixels tall; the needles spec named above takes it back.
   'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.18.
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
