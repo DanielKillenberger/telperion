@@ -1,0 +1,318 @@
+# A Norway spruce as full as a healthy one in the open: result
+
+27 Dec 2026. Seven rows of the preset moved, and the owner accepted the look. "Proposed" below is what ships, "shipped" is the preset of 0.6.2. The first part, written on 26 Dec, says why our spruce was open and what closes it. "After the owner's yes" near the end holds what was measured and mended since: ten seeds of every distant step, twigs that leapt round their limbs, very old trees, and stubs left by a cut.
+
+The tables of shipped and proposed trees are measured on `8625418fa` (the final leaf law, not merged yet), where no mean moved more than 3 % from its first form `e7e7f8846`; the trials of several rows are on that first form; the single-row trials on `885b5089d`, where the shipped spruce reads the same to .03. Every tree, photographed or drawn, is scaled to one height (500 px) and read by one rule:
+
+- **sky**: the share of the crown's own outline through which background shows (outline closed over gaps of 2.5 % of the height);
+- **hidden**: the share of the trunk's height that foliage covers;
+- **width**: crown width over tree height.
+
+## Photographs (R1)
+
+| Class | Photograph | Sky | Hidden | Width |
+| --- | --- | --- | --- | --- |
+| 10-15 y | c175 | .31 | .92 | .55 |
+| | lh6 | unread | 1.00 | .88 |
+| 25-35 y | c252 | .13 | .89 | .71 |
+| | siu | .13 | .99 | .85 |
+| | osu right | .18 | .90 | .61 |
+| | osu left, limbed up | .18 | .57 | .69 |
+| | S2 | .12 | .94 | .57 |
+| 50-70 y | S1 | .21 | .51 | .67 |
+| | lh1 | .21 | .71 | .64 |
+| | lh2 | .24 | .50 | .66 |
+| | fm | .13 | .88 | .74 |
+| | c290 | .09 | .93 | .62 |
+| | c146 | .14 | .81 | .55 |
+| | c84 | .16 | .49 | .55 |
+
+Limits: only the Linda Hall trees are dated (lh1 and lh2 planted 1971, lh6 2009); the other ages are judged from size. The youngest class rests on two trees: c175's sky may be overstated by its thin top, and its file is titled silver fir although its cones hang as a spruce's do; lh6 has no sky behind it, and its page's picture carries another tree's number. The trunk was read by eye in the photographs and by colour in ours; checked on ours, the colour reading is close to the eye or a little kind to us.
+
+Sources, Wikimedia Commons: c175 `Sapin_blanc_FR_2012.jpg` (JLPC, CC BY-SA 3.0); c252 `Picea_abies1.JPG` (Qgroom, CC BY-SA 3.0); S2 `Picea_abies_Beskid_Żywiecki.JPG` (Crusier, CC BY-SA 3.0); S1 `Abete_rosso_1.jpg` (Fraxinus~itwiki, CC BY-SA 3.0); c290 `Kuusk_Keila-Paldiski_rdt_ääres.jpg` (Ivar Leidus, CC BY-SA 3.0 ee); c146 `Smrek_obyčajný_v_Dolnom_Kubíne` (Oto Zapletal, CC BY-SA 4.0); c84 `Picea_abies_in_Araches-la-Frasse_(1).jpg` (Tournasol7, CC BY 4.0). Kept out of the repository, licence not stated: Linda Hall arboretum trees 48-1-1, 48-1-2, 48-1-6 (lh1, lh2, lh6), SIU arboretum (siu), Oregon State landscape plants (osu), Franklin & Marshall arboretum (fm).
+
+Published figures:
+
+- needles last 6.4 to 7.2 years at age 18 (Polish common garden, abstract only), 5 or more (SLU), 3 to 4 (UConn); our row says 6;
+- 6 to 7 branches a whorl (Apostol & Budeanu 2019, Forests 10:395);
+- 40 to 60 ft tall by 25 to 30 ft wide in the open (Purdue, SIU, F&M), so a width near .5 to .6;
+- up to 75 ft, 23 m, in 50 years (Iowa State Extension); 30 to 60 cm a year (Iowa state nursery);
+- the crown is .91 to .94 of the height in the open (Vospernik et al. 2010, PMC2987550);
+- in a stand, 77 m² of leaf (17 to 141) at 43 years and a 25 cm trunk, 114 m² (46 to 210) at 78 years and 38 cm (Laubhann et al. 2010, PMC2954308).
+
+Not found: shoots a year between whorls, and a dated height curve for open trees.
+
+## Ours, ten seeds, two views (R2)
+
+Mean, and the range of the seeds. **Proposed** (second proposal, after the host's answer of 26 Dec): `apicalControl` .75 to .70, `shootMaxM` 1.02 to 1.3, `basalBudRelease` 0 to .8, `whorlStrength` .5 to .8, `twigReachM` .62 to .42, `twigRadialScale` .87 to .6, `branchReadiness` 10.5 to 13.
+
+| Age |  | Sky | Hidden | Width | Height m | Shoots placed |
+| --- | --- | --- | --- | --- | --- | --- |
+| 12 | photographs | .31 | .92-1.00 | .55-.88 |  |  |
+|  | shipped | .34 (.30-.39) | .75 (.63-.87) | .58 (.46-.76) | 4.3 | 2,405 |
+|  | proposed | .24 (.21-.28) | .86 (.71-.97) | .81 (.63-.97) | 4.6 | 9,985 |
+| 30 | photographs | .12-.18 | .57-.99 | .57-.85 |  |  |
+|  | shipped | .29 (.24-.36) | .64 (.43-.86) | .58 (.47-.74) | 13.9 | 30,537 |
+|  | proposed | .21 (.18-.24) | .87 (.78-.93) | .68 (.55-.84) | 12.5 | 77,660 |
+| 60 | photographs | .09-.24 | .49-.93 | .55-.74 |  |  |
+|  | shipped | .24 (.20-.30) | .67 (.58-.77) | .35 (.26-.48) | 30.3 | 139,421 |
+|  | proposed | .20 (.18-.22) | .86 (.79-.92) | .50 (.37-.77) | 24.4 | 242,083 |
+
+The trunk is .80 m thick at 60 years (shipped .75).
+
+## Cost of the proposed tree
+
+Ten seeds, mean and range, single runs beside other work. The steps are those of `steps: true`, down to groups of 20 cm.
+
+| Age | | All steps, triangles | Bytes MB | Peak memory MB | Build s |
+| --- | --- | --- | --- | --- | --- |
+| 12 | shipped | 10.4k (10-12) | .4 | 16 | .2 |
+| | proposed | 16.6k (14-19), 60 % more | .7 | 20 | .2 |
+| 30 | shipped | 97k (85-112) | 4.2 | 57 | .6 |
+| | proposed | 114k (86-137), 18 % more | 4.9 | 83 | 1.1 |
+| 60 | shipped | 364k (304-410) | 15.4 | 221 | 2.9 |
+| | proposed | 373k (289-444), 3 % more | 15.6 | 267 | 4.3 |
+
+At 12 years that is above the spec's quarter; the host accepted it, because that leaf is what clothes the smallest tree. The finest tree, every needle drawn, was 5.7, 71.5 and 326.8 million triangles shipped and 16.0, 124.6 and 391.0 proposed, on `e7e7f8846`.
+
+## In the distance (R4)
+
+The proposed rows on the final law, the preset's own seed; the shipped rows were read on `e7e7f8846`.
+
+**Our own forest**, cover against the tree with every leaf and twig drawn, near and far way, two suns (the test of `far_cover.rs` run at three ages; promise .95 to 1.05):
+
+| Age | 25 m | 50 m | 100 m | 200 m |
+| --- | --- | --- | --- | --- |
+| 12 | 1.00 | 1.02 | .99-1.00 | .99-1.01 |
+| 30 | .99 | 1.01 | .99 | 1.00 |
+| 60 | .99-1.00 | 1.01 | 1.01 | .99 |
+
+Light is inside the test's bar everywhere, at its edge (.80) at 12 years from 50 m against the sun.
+
+**Three.js steps**, WebGL on an RTX 3080 (`three-steps.mjs`), at 9, 12, 30 and 60 years: cover 99.0 to 100.3 %, from one side never under 96.8 %, outline within two pixels. With the sun behind the camera two steps are brighter than the 110 % allowed:
+
+| Step | Seen from | Proposed | Shipped |
+| --- | --- | --- | --- |
+| 30 years, groups of 7 cm | 18 m | 112.2 % | no such step |
+| 60 years, groups of 2.3 m | 566 m | 111.3 % | 104.8 % |
+
+The first lies in the exception `packages/three/README.md` names for a spruce's finest steps (10 to 13 %). The second is new. The shipped spruce passes the bar once as well: 111.0 % at 30 years in groups of 10 cm, where the proposed one reads 109.4 %.
+
+On WebGPU, the same ages: cover 98.9 to 100.2 %, from one side never under 96.7 %. The step at 60 years reads 108.3 % there and passes. Two are just past the bar: 110.1 % with the sun at 30 years in groups of 7 cm, and 89.6 % against the sun (90 % allowed) at 12 years in groups of 40 cm, from 100 m.
+
+At 25 and 40 years down to 7 cm, both renderers: cover 99.0 to 100.3 %, outline within two pixels. Past the bar with the sun: groups of 7 cm (110.6 to 112.8 %), and at 40 years groups of 1.60 m from 400 m, 113.4 % on WebGL and 111.1 % on WebGPU. The steps of 25 years that were too dark against the sun on WebGPU (87 to 89 % allowed until now) read 93.6 to 96.9 % and need no exception.
+
+**The bright far steps are not one tree's.** With the sun, WebGL, four seeds (the preset's own, 1, 2, 3), both sets of rows on the final law:
+
+| Step | Shipped | Proposed |
+| --- | --- | --- |
+| 40 years, 1.60 m, from 400 m | 105.3, 106.2, 102.6, 108.8 (mean 105.7) | 113.4, 109.2, 109.7, 111.0 (mean 110.8) |
+| 60 years, 2.26 m, from 566 m | 105.6, 113.7, 105.4, 108.7 (mean 108.4) | 111.3, 110.7, 112.8, 106.5 (mean 110.3) |
+
+So the shipped spruce passes the bar there too, on another seed. The fuller one is 2 to 5 points brighter. Both were measured again on ten seeds once the coarser steps for games had merged, below.
+
+**Triangles of the preset's own seed**, all steps together. It costs more than the mean of the ten above:
+
+| Age | Finest step | Shipped | Proposed | More |
+| --- | --- | --- | --- | --- |
+| 12 | 20 cm | 11.3k | 20.0k | 77 % |
+| 30 | 20 cm | 112k | 140k | 24 % |
+| 30 | 10 cm | 336k | 455k | 36 % |
+| 60 | 20 cm | 415k | 441k | 6 % |
+
+Asked for 7 cm at 30 years, the shipped tree stops at 10 cm; the proposed one makes the 7 cm step, 315k triangles more.
+
+The 36 % at 30 years is accepted (host, 26 Dec): the shipped tree is cheaper because a quarter of its leaf is not drawn, and the 7 cm step is built only when asked for.
+
+**Between those ages it costs more than a quarter too.** All steps to 20 cm, ten seeds:
+
+| Age | Leaf not drawn, shipped / proposed | Triangles, shipped | Proposed | More | Preset's own seed |
+| --- | --- | --- | --- | --- | --- |
+| 20 | 23 / 4 % | 38k | 51k | 34 % | 42k to 64k, 52 % |
+| 25 | 29 / 4 % | 63k | 80k | 27 % | 70k to 98k, 40 % |
+| 40 | 18 / 0 % | 180k | 192k | 7 % | 206k to 229k, 11 % |
+
+**On a web page**, one tree's `ThreeForest` with its outputs let go, the preset's own seed, headless Chromium after a collection. The reading lies 7 to 10 MB above the README's for the shipped rows (30, 100 and 200 where it says 23, 93 and 190), so 7 is taken off:
+
+| | 25 y | 40 y | 60 y |
+| --- | --- | --- | --- |
+| `finest` 0.07, shipped, as the README had it | 23 MB | 93 MB | 190 MB |
+| `finest` 0.07, proposed | 51 | 123 | 232 |
+| `finest` 0.2, shipped, as the README had it | 15 | 45 | 93 |
+| `finest` 0.2, proposed | 24 | 59 | 111 |
+| every needle drawn, million triangles, shipped / proposed | 54 / 108 | 190 / 257 | 384 / 447 |
+
+At 25 years it doubles: the new tree also makes the 7 cm step, 222k triangles, which the shipped one does not reach. The README recommends `finest: 0.07`. A shoot at its finest is 1,600 triangles, before 2,336. The README's forest of 11 models is under "After the owner's yes".
+
+## The causes
+
+**1. Leaf the tree grew is never drawn.** The grower gives a 30-year spruce 250 to 290 m² of leaf and shades the crown with all of it. The packer then seats that leaf as needle shoots of one length, and a shoot goes only where a twig is long enough (`allocate_conifer_spans`). What finds no twig is dropped and nothing says so. Ten seeds:
+
+| | Shoot length | 12 y | 30 y | 60 y |
+| --- | --- | --- | --- | --- |
+| Leaf not drawn, shipped | 15.8 cm | 5.3 % (0-15.8) | 26.9 % (11.0-39.0) | 4.6 % (0-15.3) |
+| Leaf not drawn, proposed | 10.8 cm | 1.2 % (0-5.9) | 2.7 % (0-9.4) | 0 % |
+| Leaf grown, shipped, m² | | 16 | 266 | 935 |
+| Leaf grown, proposed, m² | | 43 | 342 | 1,037 |
+
+`twigReachM` alone sets the shoot's length; `shootMaxM` does not enter. It has a best value, not a direction. With the other proposed rows, seeds 1, 2, 5 and 9 leave undrawn at 12 / 30 / 60 years: reach .25, 50 / 50 / 39 %; .42, 2 / 5 / 0 %; .52 and .62, nothing. At .33 (ten seeds) it is 24 / 25 / 7 %. Shorter shoots need more length of twig than the tree has; longer ones are fewer and leave more sky (.52: .28/.24/.23 against .25/.21/.20). It moves no height.
+
+**2. Side limbs are held back too hard.** `apicalControl` .75 keeps limbs short against the leader. At 60 years the tree is a column .35 as wide as tall; the photographs are .55 to .74.
+
+**3. Limbs are gathered too loosely in whorls** (`whorlStrength`), and **twigs near the trunk are kept too short** (`twigRadialScale`): sky between the tiers, and the trunk in view.
+
+Needle years, shade death, crown clearing and droop are not the cause. More side shoots a year (`branchReadiness`) fills the crown and costs height.
+
+## One change at a time
+
+Seeds 1, 2, 5 and 9, one view. Each cell: sky / hidden / width.
+
+| Change | 12 y | 30 y | 60 y |
+| --- | --- | --- | --- |
+| shipped | .36/.77/.55 | .30/.65/.61 | .24/.67/.37 |
+| needle years 3 | .40/.75/.49 | .34/.59/.52 | .32/.52/.40 |
+| needle years 9 | .36/.78/.55 | .29/.64/.61 | .23/.72/.36 |
+| shade death .06 | .35/.82/.60 | .28/.65/.56 | .20/.72/.31 |
+| shade death .24 | .37/.74/.49 | .31/.86/.50 | .29/.68/.43 |
+| light extinction .3 | .34/.80/.57 | .28/.73/.59 | .21/.77/.33 |
+| light extinction .7 | .36/.79/.55 | .30/.61/.55 | .27/.61/.39 |
+| `branchReadiness` 5 | .42/.69/.49 | .37/.43/.53 | .30/.59/.31 |
+| `branchReadiness` 20 | .31/.84/.58 | .27/.82/.59 | .24/.72/.44 |
+| `whorlStrength` 1 | .32/.81/.60 | .26/.81/.52 | .21/.80/.33 |
+| `apicalControl` .5 | .26/.81/.73 | .23/.89/.95 | .21/.69/.99 |
+| `apicalControl` .65 | .30/.82/.64 | .26/.74/.75 | .22/.68/.71 |
+| `apicalControl` .9 | .46/.71/.25 | .39/.70/.16 | .34/.74/.15 |
+| `paStepBranch` .07 | .27/.81/.70 | .24/.85/.86 | .23/.73/.63 |
+| `paStepBranch` .27 | .45/.65/.33 | .39/.70/.24 | .35/.72/.20 |
+| `budStockPerM` 120 | .34/.85/.55 | .28/.68/.61 | .23/.71/.38 |
+| `twigReachM` .31 | .37/.57/.42 | .36/.46/.56 | .32/.44/.36 |
+| `twigReachM` 1.24 | .38/.67/.80 | .30/.60/.70 | .30/.79/.41 |
+| `twigRadialScale` 0 | .36/.83/.54 | .29/.87/.60 | .24/.93/.37 |
+| needles 45 mm | .32/.81/.56 | .29/.70/.61 | .21/.73/.38 |
+| `fineShootLeafM2` .005 | .40/.67/.53 | .31/.78/.56 | .26/.79/.32 |
+| `fineShootLeafM2` .02 | .37/.73/.56 | .33/.50/.57 | .31/.41/.43 |
+| `boughUpturn` 0 | .35/.81/.52 | .27/.79/.48 | .21/.79/.28 |
+| droop 0 | .38/.56/.59 | .31/.50/.67 | .26/.65/.41 |
+| droop 2.5 | .38/.73/.62 | .30/.57/.66 | .24/.68/.39 |
+
+Nothing or next to nothing: `crownClearStrength` 0, `budDecayRate`, `acrotonyStart`, `insertionRad`, `internodeLength`, `forwardLean`. No single row reaches the photographs.
+
+Combinations, on `e7e7f8846` except the first, with the mean height of ten seeds at 60 years:
+
+| Combination | 12 y | 30 y | 60 y | Height |
+| --- | --- | --- | --- | --- |
+| `apicalControl` .65, `branchReadiness` 18, `whorlStrength` .8, `twigReachM` .45 | .22/.79/.58 | .20/.82/.70 | .18/.72/.62 | 16.4 m |
+| first proposal | .26/.76/.59 | .21/.82/.68 | .19/.79/.64 | 19.8 m |
+| first proposal, `twigForkProb` 1, `budStockPerM` 120 | .24/.78/.59 | .20/.88/.68 | .18/.81/.64 | 19.8 m |
+| that, with `apicalControl` .69 | .25/.75/.56 | .20/.90/.63 | .19/.82/.50 | 22.0 m |
+
+The third and fourth draw about a fifth more shoots at 30 years than the first proposal. The first proposal was `apicalControl` .66, `whorlStrength` .8, `twigReachM` .42, `twigRadialScale` .6; the host turned it down as too short.
+
+## Pictures
+
+Every tree at one height: photograph, then shipped and proposed for seeds 1 and 5.
+
+![12 years](side-12.jpg)
+![30 years](side-30.jpg)
+![60 years](side-60.jpg)
+
+All ten seeds, shipped above proposed, at 30 years and then at 60:
+
+![Ten seeds](seeds.jpg)
+
+A mixed stand of 12 to 60 years, shipped left and proposed right, from the side and from a high camera 60 and 150 m away:
+
+![A stand](stand.jpg)
+
+## Height against width at 60 years
+
+Ten seeds. Width by the harness's crown width over height, which reads about .01 wider than the pictures.
+
+| Rows | Height 30 y | Height 60 y | Width 60 y | Seeds |
+| --- | --- | --- | --- | --- |
+| shipped | 13.9 | 30.3 | .36 | .27-.50 |
+| first proposal, `apicalControl` .66 | 9.6 | 19.8 | about .58 | .37-.98 |
+| .68, shoot 1.25, release .5 | 11.2 | 22.1 | not averaged | .40-.93 |
+| .69, shoot 1.2, release .8 | 11.9 | 23.2 | not averaged | .37-.84 |
+| **proposed**, .70, shoot 1.3, release .8 | 12.5 | 24.4 | .51 | .38-.79 |
+| .70, shoot 1.4, release .8 | 12.8 | 25.0 | not averaged | .40-.81 |
+
+The two do not exclude each other: longer shoots (`shootMaxM`) give the length back to leader and limbs together, and the crown keeps its proportions. `apicalRelax` does not: .3 made the 60-year tree 10 m tall and 17 m wide. `heightScale` and `paAgingRate` move nothing.
+
+## The foot at 12 years
+
+**Cause: the first metre of trunk is one shoot, and it bears no limb.** The seedling's first year is a full `shootMaxM`, about 1 m. A whorl attaches at the shoot's upper end, so the first limb stands at 1.04 to 1.10 m and none is ever set lower. It is neither buds that die nor limbs that are shed: nothing in that metre was ever set, shed or dropped, and `crownClearFrac` 0 draws the identical tree. The trunk then grows only 5 to 20 cm a year through years 2 to 6, so the bare metre is still a quarter of the height at 12.
+
+`basalBudRelease`, dormant in this preset, shortens the first shoot by up to 80 % and sets early buds. The first limb falls to about .93 m at .5, .53 to .62 m at .8 and .38 m at 1. That needs no grower change. With all the proposed rows the trunk hidden rises from .75 to .86.
+
+What stays wrong is seen below (top shipped, middle release .5, bottom proposed). While the leader nearly stands still in years 2 to 6, the first limbs run on. They bend to the ground and lie there as a flat mat, a hand above the grass, with a short stump under it. Seeds 1, 3, 9 and 10 are then as wide as they are tall. A spruce of that age is a cone to the grass. Aiming the limbs higher (`lateralAngleTarget` -.35 and 0) or drooping them less does not cure it, and widens the 30-year crown to 1.1. The mat is gone at 60 years and mostly gone at 30. Its cause is in the grower: the leader's slow second to sixth year. Reported, not changed.
+
+![Foot at 12 years](foot-12.jpg)
+
+## Why the width spreads at 60 years
+
+A seed moves its own `apicalControl` by a random step (log-odds, .24 a standard deviation, `engine.rs`). Two rules turn over steeply just there: the leader's share between .51 and .71 (`sinks.rs`) and its dominance between .55 and .72 (`pass2.rs`). A seed that lands low on them lets its limbs run. The shipped .75 sits above both.
+
+| Rows | Narrowest to widest seed | Ratio |
+| --- | --- | --- |
+| shipped, .75 | .27-.50 | 1.85 |
+| first proposal, .66 | .37-.98 | 2.6 |
+| first proposal at .72 | .29-.55 | 1.9 |
+| **proposed**, .70 | .38-.79 | 2.1 |
+
+So yes, the first proposal made it worse, by moving into the ramps; .70 is close to shipped in proportion. Seed 1's two long skirts are gone.
+
+## What the proposal does not reach
+
+- **The mat at 12 years**, above. Sky .24 lies under the one photograph's .31, and that photograph may be overstated.
+- **30 years stays a little open**: .21 against .12 to .18.
+- **Width at 60 years**: the mean .50 lies under the photographs' .55 to .74, and five of ten seeds stay near .40.
+- Bare inner limbs still show beside the trunk in seed 1. A limb thicker than 3.6 cm in radius bears no side shoots (`twigs.rs`, `r_frac`).
+
+## Another conifer
+
+The Scots pine drops leaf by the same rule and more of it: 66 to 73 % at 12 years, 65 to 68 % at 30, 52 to 64 % at 60 (four seeds, `885b5089d`). Reported, not changed.
+
+## After the owner's yes (27 Dec)
+
+### Every distant step on ten seeds (R4)
+
+Seeds 1 to 9 and the preset's own, at 9, 12, 25, 30, 40 and 60 years, WebGL and WebGPU, with the coarser steps for games merged. Share of what the tree itself shows, the mean of the ten; "far" are the steps wider than an eighth of the tree. No new kind of defect.
+
+| Age | Cover, all steps | Finer steps, sun behind | Far, sun behind | Far, against the sun | Far, from above |
+| --- | --- | --- | --- | --- | --- |
+| 9 | 99.5-99.9 % | 104-107 % | 105-108 % | 89-92 % | 88-90 % |
+| 12 | 99.2-99.7 | 102-106 | 105-111 | 91 | 89-91 |
+| 25 | 99.3-100.1 | 101-108, at 10 cm 109.8, at 7 cm 112.7 | 112-115 | 92-95 | 88-91 |
+| 30 | 99.3-100.2 | 101-108, at 10 cm 109.5, at 7 cm 112.4 | 112-116 | 91-95 | 87-91 |
+| 40 | 99.4-100.2 | 101-108, at 1.60 m 110.3, at 7 cm 112.3 | 113-118 | 93-96 | 90 |
+| 60 | 99.4-100.2 | 100-107, at 2.26 m 109.0 | 118-124 | 92-94 | 89-90 |
+
+WebGPU reads 2 to 4 points darker in every light. At 60 years it was measured on three seeds only. The step of 2.26 m at 60 years is back inside the 110 % on the mean of ten, where the four seeds above read 110.3. These trees were drawn before the leap fix below. With it, the test's nine or ten trees at 25 years read 115.4 % in the step of 3.20 m, where this table's highest is 114.5; the other WebGL steps at 25 and 40 years stay inside their bounds. The bounds of `tests/browser/three-steps.mjs` follow this table; the host agreed each one that moved up. What is outside 10 % is too bright with the sun behind, which the open spec `a-step-s-needles-are-as-bright-as-the-tree-s-from-both` takes on.
+
+### Twigs that leapt round their limbs
+
+The test of cut trees found single twigs of the fuller spruce turning by up to 150 degrees in ten years. The cause was in the grower and older than these rows. A twig leans to the level side of its limb by the short way round, and that way was chosen anew every year; when the limb had turned a little, the short way flipped to the other side. Counted over 1.39 million twig-years, 2,181 of the 2,185 sharp turns were such flips: some 36 twigs of a 30-year spruce a year, 80 to 150 degrees each.
+
+A limb now keeps, in two spare bits, which side was level when it was born, and its twigs keep turning that way; the lean also fades on a limb near plumb, which has no level side. The test `no_twig_leaps_round_its_limb` follows trees for three years, whole and cut: before, all 8 seeds failed (mean 145 degrees); now 24 of 24 pass (mean 26, worst 34.5; the bar is 45).
+
+This moves twigs on every tree with flat sprays. The geometry of the birch, oak, cherry and palm presets is byte for byte the same, that of the other eight moved. The spruce at 30 years, seeds 1 and 42, before and after:
+
+![30 years, before and after the leap fix](leap-30.jpg)
+
+What stays: over ten years a few twigs still turn far, 70 to 130 degrees in the frame of a limb that itself turns, and over 24 seeds a rare one turns 40 to 61 degrees in one year where its limb passed over plumb.
+
+### Very old trees
+
+At 80 years seeds 1 and 2 stand 27.3 and 33.6 m high, where they stood 35.1 and 40.9 m; the test's references were measured anew. At 250 years eight seeds are some 48 m high and 7.2 to 10.0 m out from the trunk, a slender cone still, so that test's upper bound went from 8 to 10.5 m.
+
+![250 years, before and after](old-250.jpg)
+
+### Stubs a cut leaves
+
+A stub should bend under the hand. On the fuller spruce 20 of 1,018 stubs over 24 seeds, 24 to 135 mm long, do not: they fork close to the foot, so they are several short pieces, and the wind solver hinges only a single piece ten radii long. Every other stub turns. The test counts the stiff ones (at most 4 in 24) and asks more of the rest than before: 5 of 6 spruces must pass the bar outright, where it was 2 of 6, and 23 of 24 do. The host writes the follow-up, "a chain of short pieces bends as one beam".
+
+### Size
+
+The most a spruce's geometry may weigh in `organic_twigs.rs` was set by measuring the shipped tree: 286,420 points where it had 221,214, 885,541 vertices and 796,648 triangles. The new caps lie as far above (3.2 %) as the old ones did.
+
