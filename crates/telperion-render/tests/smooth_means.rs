@@ -1,6 +1,6 @@
 //! Lenticels and curls retain their mean under filtering. Lichen is tested
 //! against the baked layers in material_atlas::bark.
-mod common;
+use crate::common;
 
 /// Every probe samples the surface of a cylinder a few cells across, one ring
 /// per row at a radius of its own, so the rings cross the lattice at every

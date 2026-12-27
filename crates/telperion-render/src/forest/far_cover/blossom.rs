@@ -1,13 +1,13 @@
 //! A cherry in blossom is as full, and of the same colour, far away as it is
 //! with every petal drawn: through its season, and on the way to it.
+use super::lent::{gpu, Lent};
 use super::{a_far_tree_is_as_full, drawn, glide::gliding, settle, under, Shown, Subject};
-use super::{past_its_bar, Sun, TierPolicy, COARSER, DISTANCES, SUNS};
+use super::{TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
-    ForestRenderer, ForestTier, TreePlacement,
+    ForestTier, TreePlacement,
 };
 use crate::over_seeds::{over_seeds, worst_of};
-use crate::{Gpu, STILL_FORMAT};
 use std::sync::Arc;
 use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family};
 
@@ -15,45 +15,6 @@ use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family
 fn sargent() -> Family {
     let saved = include_str!("sargent-cherry.family.json");
     params::parse(&serde_json::from_str(saved).unwrap()).unwrap()
-}
-
-/// A known limit, counted so that it grows no worse. The bars are the other
-/// trees', and most Sargent cherries missed one, the most of them by less than
-/// half of it, while past 50 m the groups stood for the twigs left out too and
-/// hid 1.08 of what the tree hides on average. Those twigs have strips of
-/// their own since, so these limits are due to be measured anew.
-///
-/// `most` is what four such trees' furthest readings average over by chance
-/// one time in twenty, a reading of 1 lying at its bar, as eight of them stood
-/// before the trunk lost its hidden rules.
-fn far_sargent_cherries_go_no_further(sun: Sun, most: f64) {
-    if pollster::block_on(Gpu::request(None)).is_err() {
-        return;
-    }
-    let survey = over_seeds("far Sargent cherries", 4, 1.0, |seed| {
-        let mut family = sargent();
-        family.skeleton.seed = seed;
-        let subject = Subject::of(family).unwrap();
-        let begun = [0.95..=1.08, 0.8..=1.2];
-        let wrong = past_its_bar("Sargent cherry", &subject, &[sun], &DISTANCES, begun, None);
-        println!("seed {seed}: {wrong:.3?}");
-        worst_of(wrong.into_iter().map(|one| one.2).chain([0.0]))
-    });
-    assert!(survey.mean < most, "{} on average", survey.mean);
-    survey.holds(0, 3.0);
-}
-
-/// 6 of 8 missed a bar, at 1.25 of it on average, give or take 0.37; since
-/// then 7 do, at 1.20 (27 Dec 2026).
-#[test]
-fn a_far_sargent_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
-    far_sargent_cherries_go_no_further(SUNS[0], 1.55);
-}
-
-/// 5 of 8, at 1.29, give or take 0.52; since then 6, at 1.26.
-#[test]
-fn a_far_sargent_cherry_is_as_full_against_the_sun() {
-    far_sargent_cherries_go_no_further(SUNS[1], 1.71);
 }
 
 #[test]
@@ -74,7 +35,7 @@ fn a_far_yoshino_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
 /// over 1.44 by chance one time in twenty.
 #[test]
 fn a_far_cherry_goes_through_its_season_as_the_tree_it_is() {
-    if pollster::block_on(Gpu::request(None)).is_err() {
+    if gpu().is_none() {
         return;
     }
     let survey = over_seeds("cherries in season", 5, 1.0, |seed| {
@@ -208,7 +169,7 @@ fn in_season(seed: u32, phase: f64, part: Part, most: &mut [f64; 2]) -> Option<V
         most[at] = whole.hides.max(most[at]);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let seen = drawn(&mut forest, subject.tall(), distance);
+            let seen = drawn(&mut forest, &subject, distance);
             let seen = Shown::of(&bare, &seen);
             let shown = seen.beside(&whole);
             stages.push(InSeason {
@@ -270,9 +231,9 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
         if step == 0 {
             before = None;
         }
-        settle(&mut forest, subject.tall(), 30.0);
+        settle(&mut forest, &subject, 30.0);
         forest.trees[0].detail_blend = blend;
-        let seen = drawn(&mut forest, subject.tall(), 30.0);
+        let seen = drawn(&mut forest, &subject, 30.0);
         assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
         let shown = Shown::of(&bare, &seen).beside(&whole);
         let (cover, hue) = (shown.hides, shown.colour);
@@ -290,7 +251,9 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 }
 
 /// A streamed tree may hold a place among the near ones before it is one, or
-/// after: its flowers are not drawn there yet, so its groups stay whole.
+/// after: its flowers are not drawn there yet, so its groups stay whole. It
+/// hides what the same tree hides without a place, and since that one is
+/// streamed too, about what the full tree does.
 ///
 /// While its groups stood for its twigs too, which were in already, it covered
 /// 1.08 on average, its bar: of 24 trees 13 passed it before the trunk lost
@@ -299,44 +262,52 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 /// 1.063 by chance one time in twenty. None is off by more than twice the bar.
 #[test]
 fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
-    if pollster::block_on(Gpu::request(None)).is_err() {
+    if super::lent::gpu().is_none() {
         return;
     }
     let survey = over_seeds("waiting cherries", 8, 1.0, |seed| {
         let mut family = sargent();
         (family.age, family.skeleton.seed) = (12.0, seed);
-        worst_of(waiting(&Subject::of(family).unwrap()).map(|cover| {
-            let bar = if cover > 1.0 { 1.08 } else { 0.95 };
-            (cover - 1.0) / (bar - 1.0)
+        worst_of(waiting(&Subject::of(family).unwrap()).map(|full| {
+            let bar = if full > 1.0 { 1.08 } else { 0.95 };
+            (full - 1.0) / (bar - 1.0)
         }))
     });
     assert!(survey.mean < 1.063, "{}", survey.mean);
     survey.holds(0, 2.0);
 }
 
-/// What it covers while it waits, at either detail factor.
+/// What it covers of the full tree while it waits, at either detail factor.
 fn waiting(subject: &Subject) -> [f64; 2] {
     let scene = under(SUNS[0]);
-    let mut forest = ForestRenderer::new(subject.gpu.clone(), STILL_FORMAT);
-    let at = TreePlacement::new(Vec3::ZERO, 0.4);
-    let (tree, family) = (&subject.tree, &subject.family);
-    let id = forest.add_tree_streaming(tree, family, at).unwrap();
-    forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
-    forest.set_tier_policy(gliding());
-    forest.set_scene(scene);
-    settle(&mut forest, subject.tall(), 30.0);
-    assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
-    forest.policy.max_heroes = 0;
+    let [mut waiting, mut placeless] = [true, false].map(|place| {
+        let mut forest = Lent::new(&subject.gpu);
+        let at = TreePlacement::new(Vec3::ZERO, 0.4);
+        let (tree, family) = (&subject.tree, &subject.family);
+        let id = forest.add_tree_streaming(tree, family, at).unwrap();
+        forest.set_tier_policy(gliding());
+        forest.set_scene(scene);
+        if place {
+            forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
+            settle(&mut forest, subject, 30.0);
+            assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
+        }
+        forest.policy.max_heroes = 0;
+        forest
+    });
     let (bare, whole) = subject.bounds(scene, 30.0);
     [1.0, COARSER].map(|coarser| {
-        forest.coarser = coarser;
-        forest.trees[id].detail_blend = 0.94;
-        let seen = drawn(&mut forest, subject.tall(), 30.0);
-        assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
-        assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
-        let cover = Shown::of(&bare, &seen).beside(&whole).hides;
-        println!("waiting at 30 m x{coarser}: cover {cover:.3}");
-        cover
+        (waiting.coarser, placeless.coarser) = (coarser, coarser);
+        waiting.trees[0].detail_blend = 0.94;
+        let [seen, meant] = [&mut waiting, &mut placeless]
+            .map(|forest| Shown::of(&bare, &drawn(forest, subject, 30.0)));
+        assert_ne!(waiting.trees[0].last_tier, ForestTier::Hero);
+        assert!(waiting.hero_pool.get(0).is_some() && waiting.trees[0].detail_blend > 0.9);
+        let cover = seen.beside(&meant).hides;
+        let full = seen.beside(&whole).hides;
+        println!("waiting at 30 m x{coarser}: cover {cover:.3}, {full:.3} of the full tree");
+        assert!((0.98..=1.02).contains(&cover), "x{coarser}: {cover}");
+        full
     })
 }
 

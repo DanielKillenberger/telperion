@@ -28,6 +28,14 @@ Measured on 27 Dec 2026 on pull request 418: GitHub's Tests took over 35 minutes
 ## Decision Context
 
 - Until this lands, a merge still needs GitHub's green result on the exact head, a review and the drawing half where its inputs changed.
+- Reached so far: 77 % less time, not the 90 % asked for. The owner takes that for this release of the checks (27 Dec 2026: "that's good enough make sure that ships asap to accelerate everyone"), and "we can keep pushing it down after these improvements ship at lower prio". So the criteria that ask for a tenth, 4 minutes on GitHub or 2 on the card stay unmet, and a follow-up spec takes them on; #457 waits for no unfinished cut.
+
+## Follow-ups
+
+Both faults change the full tree that `far_cover` compares with as well, so its tests stay green (put back on 27 Dec 2026).
+
+- No test of `far_cover` notices a near tree whose detail opens only 80 % of the way; the old glide tests did not either.
+- No test of `far_cover` notices leaves drawn 5 % too large.
 
 ## Open Questions
 

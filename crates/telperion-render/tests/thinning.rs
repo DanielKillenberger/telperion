@@ -2,7 +2,7 @@
 //! a share that follows their size, and the ones kept are enlarged so the
 //! crown covers what it covered. Judged against the same crown drawn at four
 //! times the resolution, where none of it is thinned.
-mod common;
+use crate::common;
 
 use telperion_core::mesh;
 use telperion_render::{hero_pose, render, Renderer, Still, View, GROUND_REACH, STILL_FORMAT};

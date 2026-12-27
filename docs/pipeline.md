@@ -241,7 +241,7 @@ Four rules give a piece the light of its leaves, all found by measuring. It is t
 
 What a leaf covers, here and in the forest's groups and the coarser meshes of a leaf, is what lies inside its drawn outline (`foliage/margin.rs`), not the mesh that carries it: many small lobed leaves close more of each other's gaps than a few large ones, and steps solved on the plain mesh left a maple up to a quarter thinner. A step for three.js is the one exception (`cuts_steps`): where its coarse leaf mesh spills no more than 5 % past the outline, as a birch's does, the step is drawn with that mesh whole and has no mask, because three.js reads the outline once a pixel and would take the rim of a small leaf away twice. It is still solved by the outline, and what spills makes it 1 to 1.5 % too full just under the limit. The forest's groups are always cut. Only how wide the twigs are gathered still goes by the plain meshes.
 
-`steps/tests.rs` holds height, outline, cover and the share of wood from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds height, outline and cover in pictures, a bare tree's outline too, and the brightness of trees with leaves; the steps wider than an eighth of the tree it looks at from overhead as well.
+`steps/tests.rs` holds height, outline, cover and the share of wood from eight sides that were not solved on, for five species and four young trees; bare ones it holds in height and cover, and prints their outline, since a twig is thinner than its samples. `tests/browser/three-steps.mjs` holds height, outline, cover and brightness in pictures: of two small trees in the steps seen from near, and before a release of a bare tree and the grown ones in every step, the steps wider than an eighth of the tree from overhead as well.
 
 ## Why not a resolver
 
@@ -250,8 +250,6 @@ fn-152's review (`.flow/evidence/fn-152-one-parameter-table-the-generator-flows/
 ## Tests
 
 Tests of a stage's implementation are private test modules of the crate, `crates/telperion-core/src/suite/`, compiled only into its own test binary. They name the crate as its consumers do (`telperion_core::...`, through `extern crate self`), and under `cfg(test)`, which no other crate sees, each contract module carries its whole stage; no feature opens the stages to another crate. Tests that need only the public build stay in `crates/telperion-core/tests/`. Stage functions no production path calls any more are compiled for the suite alone.
-
-Two compile-fail tests hold the boundary, each beside a positive control that builds through the interface: `crates/telperion-render/tests/boundary.rs` (a surface sweep called from the renderer) and `crates/telperion-wasm/tests/boundary.rs` (the skeleton solve and the scaffold's grower, called from the binding).
 
 ## Compound leaves
 

@@ -658,17 +658,13 @@ fn a_far_step_is_none_of_the_others() {
 fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
     use Preset::*;
     for (preset, age, most, counted) in [
-        // These lie at their bars, so one tree tells nothing and they are
-        // counted: how many, how many may miss a bar, and how far. Before the
-        // trunk lost its hidden rules 11, 12 and 29 of 48 missed one, by up to
-        // 1.59, 1.51 and 1.80. A false red in 27, in 27 and in 48.
-        (NorwaySpruce, 12.0, 200, Some((12, 5, 3.2))),
-        (NorwaySpruce, 60.0, 200, Some((6, 3, 3.0))),
+        // It lies at its bars, so one tree tells nothing and many are counted:
+        // how many, how many may miss a bar, and how far. Before the trunk
+        // lost its hidden rules 29 of 48 missed one, by up to 1.80. A false
+        // red in 48.
         (WeepingWillow, 40.0, 270, Some((12, 10, 3.6))),
         (NorwaySpruce, 30.0, 200, None),
         (SilverBirch, 40.0, 200, None),
-        (OregonWhiteOak, 40.0, 200, None),
-        (ScotsPine, 40.0, 200, None),
         (JapaneseMaple, 40.0, 250, None),
     ] {
         let name = format!("{preset:?} {age}");

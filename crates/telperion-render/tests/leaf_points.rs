@@ -1,7 +1,7 @@
 //! A lobed leaf keeps its points where it is ten to twenty-five pixels wide: the
 //! cut round it is asked at each of a pixel's samples, not once for all of them.
 //! The yardstick is the same leaves drawn eight times as sharp.
-mod common;
+use crate::common;
 use telperion_core::pipeline::executor;
 use telperion_core::{
     foliage::{Instances, Reference},

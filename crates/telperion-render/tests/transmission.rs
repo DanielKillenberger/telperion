@@ -1,5 +1,5 @@
 //! Evaluate the production blade term on the GPU with known directions and visibility.
-mod common;
+use crate::common;
 
 #[test]
 fn shadow_blocks_transmission_and_a_lit_backface_obeys_the_row() {

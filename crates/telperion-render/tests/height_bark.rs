@@ -2,9 +2,8 @@
 //! yields smoothly to upper bark over `[upperBarkHeight, upperBarkHeight + upperBarkSpan]`,
 //! independently of branch radius, in both standalone hero and batched forest wood.
 //! When `upperBarkHeight == 0`, rendered wood is byte-identical to base.
-#[path = "common/bole.rs"]
-mod bole;
-mod common;
+use crate::bole;
+use crate::common;
 use bole::{vertical_trunk, TRUNK_HEIGHT};
 
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, Family};

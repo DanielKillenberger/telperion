@@ -3,7 +3,7 @@
 //! to feet, wherever a whole fit exists, and under no wood or foliage. The table names the presets, so it lives
 //! here and not in the renderer library, which never names a family.
 #[allow(dead_code)]
-mod common;
+use crate::common;
 use telperion_core::{
     math::Vec3,
     mesh::{self, TreeMesh},

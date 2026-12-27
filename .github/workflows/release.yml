@@ -134,7 +134,7 @@ jobs:
           rust-core ^core
           rust-render ^render$
           rust-wasm ^wasm$
-          node ^node$
+          node ^node
           package ^package$
           EOF
           exit "$refused"

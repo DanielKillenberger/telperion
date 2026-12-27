@@ -159,6 +159,7 @@ pub fn drawn_with_detail(family: &Family, detail: pipeline::Detail) -> Result<Tr
 /// Incremental annual growth session with within-year phenology unfolding
 /// (autumn colouring, deciduous leaf fall, winter dormancy, spring shoot
 /// elongation and leaf expansion) routed through the single pipeline (`fn-387`).
+#[cfg_attr(test, derive(Clone))]
 pub struct GrowthSession {
     family: Family,
     horizon: u32,

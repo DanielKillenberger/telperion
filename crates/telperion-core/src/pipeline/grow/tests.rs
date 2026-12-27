@@ -797,23 +797,55 @@ fn incremental_growth_session_and_within_year_unfolding() {
     }
 }
 
+/// A preset grows in without a blink and is drawn in every month of its last
+/// year: one test each, so that they grow side by side.
 #[cfg(feature = "geometry")]
-#[test]
-fn all_presets_survive_grow_in_and_full_year_playback() {
+mod grow_in_and_full_year_playback {
     use crate::mesh::GrowthSession;
     use crate::presets::Preset;
-    let all = [
-        ("ordinary", Preset::Ordinary.parameters()),
-        ("oregon-white-oak", Preset::OregonWhiteOak.parameters()),
-        ("norway-spruce", Preset::NorwaySpruce.parameters()),
-        ("european-beech", Preset::EuropeanBeech.parameters()),
-        ("silver-birch", Preset::SilverBirch.parameters()),
-        ("date-palm", Preset::DatePalm.parameters()),
-        ("telperion", Preset::Telperion.parameters()),
-        ("laurelin", Preset::Laurelin.parameters()),
-    ];
 
-    for (name, fam) in all {
+    #[test]
+    fn ordinary() {
+        plays(Preset::Ordinary);
+    }
+
+    #[test]
+    fn oregon_white_oak() {
+        plays(Preset::OregonWhiteOak);
+    }
+
+    #[test]
+    fn norway_spruce() {
+        plays(Preset::NorwaySpruce);
+    }
+
+    #[test]
+    fn european_beech() {
+        plays(Preset::EuropeanBeech);
+    }
+
+    #[test]
+    fn silver_birch() {
+        plays(Preset::SilverBirch);
+    }
+
+    #[test]
+    fn date_palm() {
+        plays(Preset::DatePalm);
+    }
+
+    #[test]
+    fn telperion() {
+        plays(Preset::Telperion);
+    }
+
+    #[test]
+    fn laurelin() {
+        plays(Preset::Laurelin);
+    }
+
+    fn plays(preset: Preset) {
+        let (name, fam) = (format!("{preset:?}"), preset.parameters());
         let horizon = fam.age as u32;
         let mut sess = GrowthSession::begin(fam.clone())
             .unwrap_or_else(|e| panic!("{name}: begin failed: {e}"));

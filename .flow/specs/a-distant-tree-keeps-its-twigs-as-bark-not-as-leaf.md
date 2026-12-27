@@ -59,6 +59,9 @@ A stick is 16 bytes: two ends in 16 bits an axis within the box of all twigs, it
 ## The hawthorn (R5)
 The old code passes the hawthorn's test, so four of the five trees are red on it and not five; the host accepted this on 27 Dec 2026. Old code: cover 0.95 to 1.06, green 0.88 to 1.07 of the true picture's, with 0.91 to 1.02 for the full tree from the same camera. Its fault, single leaves too large, is one of shape, which cover and colour do not see.
 
+## A bare oak under a roof (27 Dec 2026)
+`volumetric_sky` held one far oak's wood to be 0.015 darker under a roof; it read 0.026 on master and 0.0147 with the twigs. That is the twigs being there. In the studio, which draws all the wood, at eight times the size, the same oak changes 1,205 pixels by 0.021; a far one with its twigs, at that size, 1,298 by 0.018, and master's 613 by 0.026. A pixel a twig half fills darkens half as much. Of 17 oaks 2 are now under the bar by themselves. The bar stays and holds the mean of eight, 0.0205. The test does not see the twigs alone: were they to forget the roof, the limbs would keep the mean at 0.0162.
+
 ## Follow-up, not built here
 **A near tree keeps its twigs' darkness past 50 m** (proposal; the host asked for it on 27 Dec 2026). A near tree draws its own twigs, and past 50 m it leaves out those thinner than a pixel. A cherry in blossom is then 1.27 to 1.34 times as bright at 79 to 91 m as on the true picture of 400 pixels a metre. A spruce at 50 m is not: there the full tree is close to the truth. The gathered twigs of this change already stand in where a near tree's own twigs go, so first find out whether any near tree on the live pages is still drawn without either. A bare young birch, whose twigs near by are drawn several times as wide as they are, also loses about 60 % of its cover between 28 and 44 m, where that widening ends; the same spec can spread that over a longer way.
 

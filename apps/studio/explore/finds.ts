@@ -25,7 +25,7 @@ export interface Find {
 }
 
 /** What `finds:build` writes beside the pictures. `shape` is the digest of the
- *  grown tree, by which a test tells that a picture is still of it. */
+ *  grown tree: git shows it changed where the picture is of another tree now. */
 export interface Opening {
   known: Landmark[];
   finds: { key: string; recipe: string; glance: Glance; shape: string }[];

@@ -2,7 +2,7 @@
 //! the canopy normal and falling into its own shade under the crown shade,
 //! one leaf facing and facing away from the sun under the other three, and
 //! the clay and bare views, which no canopy row may touch.
-mod common;
+use crate::common;
 use telperion_core::pipeline::executor;
 use telperion_core::{
     foliage::{ElementParams, Instances},

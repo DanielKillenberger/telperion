@@ -266,10 +266,15 @@ const cases = {
 
 let failed = 0;
 try {
-  for (const [name, run] of Object.entries(cases)) {
-    try { await run(); console.log('ok   ' + name); }
-    catch (error) { failed++; console.log(`FAIL ${name}\n     ${String(error.message).split('\n').slice(0, 12).join('\n     ')}`); }
-  }
+  // Four pages at a time: most of a case is waiting for its page to rest.
+  const waiting = Object.entries(cases);
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let next; (next = waiting.shift());) {
+      const [name, run] = next;
+      try { await run(); console.log('ok   ' + name); }
+      catch (error) { failed++; console.log(`FAIL ${name}\n     ${String(error.message).split('\n').slice(0, 12).join('\n     ')}`); }
+    }
+  }));
 } finally {
   await browser.close();
   await server.close();

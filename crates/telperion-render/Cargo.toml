@@ -3,9 +3,15 @@ name = "telperion-render"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
+# One program for all of tests/, not one for each file (tests/all.rs).
+autotests = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
 
 [dependencies]
 telperion-core = { path = "../telperion-core", features = ["bytemuck"] }
@@ -37,8 +43,6 @@ web-sys = { version = "0.3", features = ["HtmlCanvasElement", "Performance", "Wi
 telperion-core = { path = "../telperion-core", features = ["json"] }
 telperion-materials = { path = "../telperion-materials", features = ["cpu"] }
 wgpu = "30"
-# The pipeline boundary's compile-fail test (tests/boundary.rs).
-trybuild = "1"
 # Every shipped shader parsed and validated without a GPU, under the
 # capabilities wgpu grants the device (src/shader_tests.rs).
 naga = { version = "30", features = ["wgsl-in"] }

@@ -7,12 +7,11 @@ const ONE: RangeInclusive<f64> = 0.95..=1.05;
 fn covers(subject: &Subject) -> Covers {
     let scene = under(SUNS[0]);
     let mut forest = subject.stood(0.0, TierPolicy::default(), scene);
-    let mut full = subject.whole(scene);
     let at = |distance| {
-        let (bare, whole) = full.bounds(subject.tall(), distance, (SCREEN, 1.0));
+        let (bare, whole) = subject.bounds(scene, distance);
         [1.0, COARSER].map(|coarser| {
             forest.coarser = coarser;
-            let seen = drawn(&mut forest, subject.tall(), distance);
+            let seen = drawn(&mut forest, subject, distance);
             let cover = Shown::of(&bare, &seen).beside(&whole).hides;
             if !ONE.contains(&cover) {
                 let close = subject.close_up(scene, distance);
@@ -26,10 +25,12 @@ fn covers(subject: &Subject) -> Covers {
     DISTANCES.map(at).to_vec()
 }
 
-/// The mean of eight, the preset's own seed among them: a pine by itself covers
+/// The mean of sixteen, the preset's own seed among them: a pine by itself covers
 /// 0.95 to 1.04 at 100 m as a forest begins, and the shipped one lay 0.0002
-/// over the bar. Over 48 pines the mean was 1.0015 before twigs kept their way
-/// round their limb, and 1.0006 after.
+/// over the bar. Twigs that lose their way round their limb move the mean of 48
+/// by 0.0009 only, which this test does not see. Without its gathered twigs each
+/// pine leaves its own bar (`ONE`). Since twigs are drawn gathered, 32 average
+/// 1.029 at 25 m and 1.031 at 200 m, where eight reach 1.037 by chance.
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
     let pine = |seed: Option<u32>| {
@@ -42,7 +43,7 @@ fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
         return;
     };
     let mut all = vec![covers(&own)];
-    all.extend((1..8).map(|seed| covers(&pine(Some(seed)).expect("the card answered before"))));
+    all.extend((1..16).map(|seed| covers(&pine(Some(seed)).expect("the card answered before"))));
     println!("{all:.3?}");
     let lead = |d: usize| {
         [0, 1].map(|c| all.iter().map(|of| of[d][c]).sum::<f64>() / all.len() as f64 - all[0][d][c])

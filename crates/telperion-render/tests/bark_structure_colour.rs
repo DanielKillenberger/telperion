@@ -2,10 +2,9 @@
 //! turned from the sun, and a plate that keeps its own value and cast. Each
 //! one alone changes the picture; all of them at zero leave it exactly as it
 //! was before the rows existed, and none of them moves a vertex.
-mod common;
+use crate::common;
+use crate::controls;
 use common::surface;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
 use telperion_core::{
     material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::SurfaceMesh,
 };

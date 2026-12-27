@@ -1,6 +1,6 @@
 //! The plate network's own contracts: the mean the far path returns is the
 //! mean the near path averages to, and one plate keeps one identity.
-mod common;
+use crate::common;
 use telperion_core::presets::Preset;
 
 /// The plate rows measured, as `(name, cell scale, elongation, furrow width)`.

@@ -6,7 +6,7 @@ use telperion_render::{
     curve_viewer, hero_pose, render, Camera, Renderer, GROUND_REACH, STILL_FORMAT,
 };
 
-mod common;
+use crate::common;
 use common::gpu;
 
 const SIZE: (u32, u32) = (480, 360);

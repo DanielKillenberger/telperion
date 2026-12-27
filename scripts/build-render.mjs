@@ -36,7 +36,8 @@ if (found !== wanted) {
   process.exit(1);
 }
 
-execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-render'],
+// A CI job builds the three modules in one cargo run first (tests.yml).
+if (!process.env.WASM_BUILT) execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-render'],
   { cwd: root, stdio: 'inherit', timeout: 900_000 });
 // No default module path in the glue: its `new URL('..._bg.wasm',
 // import.meta.url)` is a string literal a bundler inlines as base64 text, and

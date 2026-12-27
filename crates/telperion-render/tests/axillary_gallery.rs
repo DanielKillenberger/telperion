@@ -1,5 +1,5 @@
 //! Matched cameras over synthetic studies, always through mesh::drawn.
-mod common;
+use crate::common;
 use std::path::PathBuf;
 use telperion_core::{math::Vec3, mesh, params, presets::Preset};
 use telperion_render::{render, write_png, Camera, Level, Renderer, SceneRow, View, STILL_FORMAT};

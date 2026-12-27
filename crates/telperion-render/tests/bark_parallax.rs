@@ -1,5 +1,5 @@
 //! Analytic intersections exercise the actual production coordinate walk.
-mod common;
+use crate::common;
 
 #[test]
 fn parallax_descends_away_from_the_eye_and_refines_the_intersection() {

@@ -1,9 +1,8 @@
 //! A furrow floor is darkened by its own crest standing between it and the
 //! sun. What separates that from fn-29's cavity is which side it darkens: move
 //! the sun across the trunk and the shaded side must move with it.
-mod common;
-#[path = "../../telperion-core/tests/shoot_controls/mod.rs"]
-mod controls;
+use crate::common;
+use crate::controls;
 use telperion_core::{material::MaterialParams, math::Vec3, mesh, presets::Preset};
 use telperion_render::{render, Camera, Renderer, SceneRow, Still, View, STILL_FORMAT};
 

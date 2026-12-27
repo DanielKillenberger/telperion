@@ -94,6 +94,7 @@ pub struct GrownTree {
 
 /// Incremental annual closed-loop growth state shared by `grow_closed_loop` and
 /// interactive `grow in` / `play the year` sessions (`WebGrowth`).
+#[cfg_attr(test, derive(Clone))]
 pub struct GrowthSession {
     traits: Traits,
     mc: ModelConstants,

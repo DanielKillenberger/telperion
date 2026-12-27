@@ -1,7 +1,6 @@
 //! Resolved centimetre scales must survive the distance-series footprints.
-mod common;
-#[path = "common/resolution.rs"]
-mod resolution;
+use crate::common;
+use crate::resolution;
 use resolution::settled;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 use telperion_render::{Camera, Renderer, View, STILL_FORMAT};

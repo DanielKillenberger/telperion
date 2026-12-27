@@ -2,9 +2,8 @@
 //! reads on the single tree and on a forest tree at Mid and at Hero, and a
 //! tree with no carving draws exactly as before. `CARVING_STILLS=<dir>`
 //! writes the carved stills and their uncarved controls there.
-mod common;
-#[path = "common/face.rs"]
-mod face;
+use crate::common;
+use crate::face;
 
 use telperion_core::{math::Vec3, mesh, presets::Preset, Family};
 use telperion_render::{

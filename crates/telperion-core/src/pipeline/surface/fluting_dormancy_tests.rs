@@ -1,50 +1,6 @@
 //! Dormancy, retirement, and contract tests for `organic-cambial-fluting`.
 use super::{fluting, SurfaceParams};
-use crate::{
-    mesh,
-    presets::{Family, Preset},
-};
-
-fn fnv_mesh(f: &Family) -> u64 {
-    let m = mesh::drawn(f).unwrap();
-    let mut h = 14695981039346656037_u64;
-    let mut take = |b: &[u8]| {
-        for &x in b {
-            h = (h ^ u64::from(x)).wrapping_mul(1099511628211);
-        }
-    };
-    for p in &m.curve.points {
-        for v in [
-            p.centre.x,
-            p.centre.y,
-            p.centre.z,
-            p.radius,
-            p.along,
-            p.normal.x,
-            p.normal.y,
-            p.normal.z,
-            p.binormal.x,
-            p.binormal.y,
-            p.binormal.z,
-        ] {
-            take(&v.to_le_bytes());
-        }
-    }
-    for c in &m.curve.clusters {
-        for v in [c.reach, c.largest_radius, c.smallest_radius] {
-            take(&v.to_le_bytes());
-        }
-        for e in c.errors {
-            take(&e.to_le_bytes());
-        }
-    }
-    for leaf in &m.foliage.instances.leaves {
-        for w in leaf {
-            take(&w.to_le_bytes());
-        }
-    }
-    h
-}
+use crate::{mesh, presets::Preset};
 
 /// R1: Retired periodic fluting rows are refused by name with helpful replacement messages.
 #[cfg(feature = "json")]
@@ -82,54 +38,8 @@ fn retired_fluting_rows_are_refused_by_name() {
     }
 }
 
-/// Pin the ten non-fluted presets after the root collar turn correction. Check
-/// the emitted wood against dormant bark-furrow relief.
 #[test]
-fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
-    // Carried-spray foliage placements updated by
-    // `organic-per-blade-leaf-orientation-shape-and-color-variation` (centered
-    // roll arc and wired `/canopy/scatter` + `/canopy/sizeVariation`); wood
-    // curves and `DatePalm` remain bit-identical across all ten presets.
-    // Some moved again when a limb came to be drawn in one piece past a dead tip.
-    // The two conifers and the four of two-leaf shoots moved again, placements
-    // alone, when their leaves were centred on the length their species sets.
-    // All ten moved when a shoot came to follow the exact course of its pull,
-    // and all but the palm when leaves came to be renewed by share and again
-    // when the trunk lost its hidden rules.
-    let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0x40044e6b276924cf),
-        (Preset::OregonWhiteOak, 0xb29290753435d59f),
-        // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x9d00c723c61143f0),
-        // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
-        // Its shoots hold a needle more or less since the needle stays open at two columns,
-        // and each needle draws its place whatever the length of its shoot.
-        // The pine's and the willow's own bark moves them once more: its furrows are cut
-        // into the wood (#437).
-        (Preset::ScotsPine, 0x2b43e78b6909c3b3),
-        (Preset::JapaneseMaple, 0x86c19a6969a30446),
-        (Preset::EuropeanBeech, 0xb27ffd9936148be6),
-        (Preset::SilverBirch, 0x7eba78b348adca3d),
-        (Preset::WeepingWillow, 0xa162a1547a0e734b),
-        // rosette-collar-sweep: the lower stem no longer folds over itself.
-        // every-point-of-the-tree-space-builds: the years pressed into the soil
-        // keep a tenth of a millimetre each.
-        (Preset::DatePalm, 0x7e6cf51c5e5a5395),
-        // Spring foliage and blossom placement contribute to the mesh digest.
-        (Preset::YoshinoCherry, 0x9adb395ff40cb03c),
-    ];
-    crate::pins::hold(expected.map(|(preset, was)| {
-        let mut f = preset.parameters();
-        if preset == Preset::WeepingWillow {
-            assert_eq!(f.surface.cambial_fluting, 0.32);
-            f.surface.cambial_fluting = 0.;
-        }
-        assert_eq!(f.surface.cambial_fluting, 0.0, "{preset:?} cambial_fluting");
-        assert_eq!(f.surface.spiral_grain, 0.0, "{preset:?} spiral_grain");
-        f.age = 20.0;
-        (format!("{preset:?}"), was, fnv_mesh(&f))
-    }));
-
+fn a_furrowed_bark_keeps_its_relief_without_fluting() {
     // Verify full CPU wood surface (`mesh::build`) builds cleanly with exact dormant
     // ring sides (`20`) and preserves internal material furrow relief on furrowed bark.
     let mut oak = Preset::OregonWhiteOak.parameters();

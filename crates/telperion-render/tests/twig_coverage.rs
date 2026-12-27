@@ -1,6 +1,6 @@
 //! A 1.5 mm shoot spans only 0.24 pixels in radius here. Test its
 //! connectivity at multiple subpixel phases, including the tapered tip.
-mod common;
+use crate::common;
 use std::sync::Arc;
 use telperion_core::{
     math::Vec3,
