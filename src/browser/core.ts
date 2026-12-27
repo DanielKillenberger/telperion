@@ -9,7 +9,11 @@ export { presetById, ORDINARY, OREGON_WHITE_OAK, NORWAY_SPRUCE, SILVER_BIRCH, TE
 export type { Family, TreePreset } from "./presets";
 
 export interface Outputs {
-  surface?: boolean; foliage?: boolean; structure?: boolean;
+  /** The wood. `"limbs"`, beside `steps`, gives only what the gathered twigs
+   * of `steps.twigs` leave to draw: the triangles on wood at least `under`
+   * metres in radius, for half to two thirds of the memory. `bounds` stays the
+   * whole tree's. */
+  surface?: boolean | "limbs"; foliage?: boolean; structure?: boolean;
   /** `false` leaves out `foliage.mask`, which takes about 0.1 s the first
    * time a leaf is built, for a consumer that draws no leaf from it. */
   mask?: boolean;

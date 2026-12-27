@@ -68,7 +68,7 @@ fn the_mask_shows_the_flowers_and_nothing_else() {
     let mut shares = Vec::new();
     for share in [0.0, 0.6] {
         let f = blossoming(20.0, share);
-        let tree = mesh::build(&f).unwrap();
+        let tree = mesh::drawn(&f).unwrap();
         renderer.submit_at(&tree, Level::Chosen).unwrap();
         renderer.set_family(&f);
         let camera = hero_pose(tree.bounds, f64::from(w) / f64::from(h), GROUND_REACH);
@@ -119,7 +119,7 @@ fn measure_the_florets_coverage_at_the_hero_pose() {
     let (w, h, k) = (960, 720, 4);
     for age in [20.0, 40.0] {
         let f = blossoming(age, 1.0);
-        let tree = mesh::build(&f).unwrap();
+        let tree = mesh::drawn(&f).unwrap();
         let florets = tree.organ.as_ref().map_or(0, |o| o.instances.leaves.len());
         let camera = hero_pose(tree.bounds, f64::from(w) / f64::from(h), GROUND_REACH);
         renderer.submit_at(&tree, FINEST).unwrap();
@@ -133,7 +133,7 @@ fn measure_the_florets_coverage_at_the_hero_pose() {
         // The organ's levels, with the leaves out of the way.
         let mut bare = f.clone();
         (bare.element.length, bare.element.connector_length) = (0.003, 0.0005);
-        let specks = mesh::build(&bare).unwrap();
+        let specks = mesh::drawn(&bare).unwrap();
         let mut at = |level| {
             renderer.submit_at(&specks, level).unwrap();
             renderer.set_family(&bare);
@@ -173,7 +173,7 @@ fn measure_the_florets_coverage_at_the_hero_pose() {
     for age in [20.0, 40.0] {
         let mut f = blossoming(age, 1.0);
         (f.bloom.florets, f.bloom.petal_length, f.bloom.petal_width) = (12.0, 0.02, 0.018);
-        let tree = mesh::build(&f).unwrap();
+        let tree = mesh::drawn(&f).unwrap();
         let florets = tree.organ.as_ref().map_or(0, |o| o.instances.leaves.len());
         let camera = hero_pose(tree.bounds, f64::from(w) / f64::from(h), GROUND_REACH);
         renderer.submit_at(&tree, Level::Chosen).unwrap();

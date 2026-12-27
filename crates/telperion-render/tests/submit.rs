@@ -251,7 +251,7 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
     // so eight times the pixels outgrows the coarsest level on both.
     for (id, outgrows) in [("oregon-white-oak", true), ("norway-spruce", true)] {
         let family = params::by_identity(id).expect("a shipped family");
-        let tree = mesh::build(&family).expect("the core built the tree");
+        let tree = mesh::drawn(&family).expect("the core built the tree");
         let submitted = renderer.submit(&tree).expect("the tree fits the device");
 
         // The renderer no longer builds a CPU wood surface to count
@@ -336,7 +336,7 @@ fn a_submitted_tree_is_the_tree_the_core_counted() {
 fn each_view_draws_what_its_name_promises() {
     let Some(gpu) = gpu() else { return };
     let family = common::ordinary();
-    let tree = mesh::build(&family).expect("the core built the tree");
+    let tree = mesh::drawn(&family).expect("the core built the tree");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let submitted = renderer.submit(&tree).expect("the tree fits the device");
     assert!(

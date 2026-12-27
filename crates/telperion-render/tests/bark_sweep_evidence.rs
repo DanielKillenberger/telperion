@@ -47,7 +47,7 @@ fn replay_fn71_footprint_sweep() {
     let source_status = git(&root, &["status", "--porcelain"]);
     let mut family = preset.parameters();
     family.skeleton.seed = 1;
-    let mut tree = mesh::build(&family).unwrap();
+    let mut tree = mesh::drawn(&family).unwrap();
     let gpu = pollster::block_on(Gpu::request(None)).expect("hardware GPU required for evidence");
     let adapter = format!("{:?}", gpu.adapter);
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
@@ -105,7 +105,7 @@ fn replay_fn71_footprint_sweep() {
     let record = json!({
         "protocol":".flow/evidence/fn71/sweep.py", "purpose":"numeric footprint diagnostics only",
         "species":name, "preset":format!("{preset:?}"), "seed":1,
-        "generator":"direct mature mesh::build", "figure":false,
+        "generator":"direct mature mesh::drawn", "figure":false,
         "width":size.0, "height":size.1, "shot":shot.map(|s| serde_json::from_str::<serde_json::Value>(s).unwrap()),
         "camera_recipe":if shot.is_some() { "shot_pose" } else { "hero_pose(bounds, 1.5, GROUND_REACH)" },
         "factors":factors,

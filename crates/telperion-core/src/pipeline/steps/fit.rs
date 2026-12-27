@@ -1,6 +1,6 @@
 //! A leaf's own shape, and where one that stands for a group is placed.
 use super::{cover::Cover, facing::lit, solid::Solid, spread::Spread};
-use crate::math::Vec3;
+use crate::math::{sort_by, Vec3};
 
 /// A piece before it is placed.
 pub(super) struct Own {
@@ -23,7 +23,9 @@ impl Own {
     pub(super) fn square(points: Vec<Vec3>) -> Self {
         let spread = Spread::of(&points);
         let mut axes = [Vec3::X, Vec3::Y, Vec3::Z];
-        axes.sort_by(|a, b| spread.along(*b).total_cmp(&spread.along(*a)));
+        sort_by(&mut axes, |a, b| {
+            spread.along(*b).total_cmp(&spread.along(*a))
+        });
         axes[1] = axes[2].cross(axes[0]);
         let reach = axes.map(|a| spread.along(a));
         Self::along(points, spread, axes, reach)

@@ -8,10 +8,7 @@ use telperion_core::{math::Vec3, mesh, Detail};
 use wasm_bindgen::prelude::*;
 
 use super::{js_val, parsed, WebForestRenderer};
-use crate::forest::{
-    wire::{decode_tree_mesh, PacketBytes},
-    TreePlacement,
-};
+use crate::forest::{wire::PacketBytes, TreePlacement};
 
 #[wasm_bindgen]
 impl WebForestRenderer {
@@ -52,30 +49,6 @@ impl WebForestRenderer {
             "woodPoints": wood_points,
         })
         .to_string())
-    }
-
-    /// Puts the next year of tree `tree_id`, as `advanceTreeCoarse` drew it,
-    /// in its place, packing it on this thread.
-    #[wasm_bindgen(js_name = updateTreeMeshBytes)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn update_tree_mesh_bytes(
-        &self,
-        tree_id: usize,
-        mesh_bytes: &[u8],
-        family_json: &str,
-        x: f64,
-        y: f64,
-        z: f64,
-        yaw: f64,
-        full_wood: bool,
-    ) -> std::result::Result<(), JsValue> {
-        let family = parsed(family_json).map_err(JsValue::from)?;
-        let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
-        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
-        self.borrow()?
-            .forest
-            .update_streamed(tree_id, &built, &family, placement, blade, full_wood, None)
-            .map_err(js_val)
     }
 
     /// Places a tree packed by `WebTreeWorker::packTree`: its bytes are
@@ -139,14 +112,6 @@ impl WebForestRenderer {
         let live = self.borrow()?;
         let size = (live.config.width, live.config.height);
         Ok(live.forest.view_scales(&live.camera, size).into())
-    }
-
-    /// The settle hook for a pause in growth: repacks the arenas once when
-    /// the holes replaced years left hold over a quarter of what the trees
-    /// do, and says whether it did. Growth itself never repacks.
-    #[wasm_bindgen(js_name = compactIfFragmented)]
-    pub fn compact_if_fragmented(&self) -> std::result::Result<bool, JsValue> {
-        Ok(self.borrow()?.forest.compact_if_fragmented())
     }
 
     #[wasm_bindgen(js_name = needsHeroRefresh)]

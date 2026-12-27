@@ -56,7 +56,7 @@ fn changed(a: &Still, b: &Still) -> usize {
 fn the_mirrors_are_neutral_off_and_at_zero_and_each_acts_on_its_own_face() {
     let Some(gpu) = common::gpu() else { return };
     let family = beech();
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.set_view(View::Leaf);
     renderer.submit_at(&tree, Level::Forced(0)).unwrap();
@@ -118,7 +118,7 @@ fn stills_of_silver_beneath_and_a_gold_rim() {
     let dir = std::env::var("STILLS").expect("STILLS names the directory the stills go to");
     let mut natural = Preset::EuropeanBeech.parameters();
     (natural.age, natural.skeleton.seed) = (20.0, 1);
-    let tree = mesh::build(&natural).unwrap();
+    let tree = mesh::drawn(&natural).unwrap();
     let mut silver = natural.clone();
     silver.supernatural = mirrors(true, 0.7, 0.0);
     silver.supernatural.roughness = 0.35;

@@ -69,7 +69,7 @@ fn main(@builtin(global_invocation_id) id: vec3u) {{
 fn a_crown_of_small_leaves_draws_fewer_and_covers_the_same() {
     let Some(gpu) = common::gpu() else { return };
     let family = common::ordinary();
-    let tree = mesh::build(&family).expect("the tree grew");
+    let tree = mesh::drawn(&family).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
     let crown = tree.foliage_instances() as u32;
@@ -101,7 +101,7 @@ fn one_sample_a_pixel_covers_what_four_do() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = telperion_core::presets::Preset::OregonWhiteOak.parameters();
     family.age = 30.0;
-    let tree = mesh::build(&family).expect("the tree grew");
+    let tree = mesh::drawn(&family).expect("the tree grew");
     let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
     let [one, four] = [1, 4].map(|samples| {
         let mut renderer = Renderer::with_samples(gpu.clone(), STILL_FORMAT, samples);
@@ -152,7 +152,7 @@ fn floret_share(still: &Still) -> f64 {
 fn far_florets_drawn_as_cards_cover_what_the_florets_cover() {
     let Some(gpu) = common::gpu() else { return };
     let family = blossoming();
-    let tree = mesh::build(&family).expect("the tree grew");
+    let tree = mesh::drawn(&family).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
     renderer.set_family(&family);

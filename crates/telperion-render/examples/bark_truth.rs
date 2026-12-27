@@ -157,7 +157,7 @@ fn draw(dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(dir)?;
     let mut renderer = Renderer::new(pollster::block_on(Gpu::request(None))?, STILL_FORMAT);
     for f in fixtures() {
-        let tree = mesh::build(&f.family)?;
+        let tree = mesh::drawn(&f.family)?;
         renderer.submit(&tree)?;
         renderer.set_family(&f.family);
         renderer.set_figure(false);

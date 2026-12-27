@@ -8,7 +8,7 @@ fn a_fork_socket_occludes_sun_and_sky_without_relief() {
     let Some(gpu) = common::gpu() else { return };
     let mut family = Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = 7;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit_at(&tree, Level::Chosen).unwrap();
     renderer.set_view(View::Bare);
