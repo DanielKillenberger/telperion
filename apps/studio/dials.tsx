@@ -46,6 +46,7 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
 }) {
   const p = c.row;
   const id = "gd-" + p.path;
+  const heightHint = p.path === "/traits/form/heightScale" ? id + "-hint" : undefined;
   const value = readRow(params.family, p.path);
   const isChanged = changed(c, params.family, params.preset);
   const onReset = () => setParams(prev => ({ ...prev, family: reset(c, prev.family, prev.preset) }));
@@ -67,12 +68,13 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
       {isChanged && <Changed label={label} onReset={onReset} />}
       {p.kind === "switch" ?
         <input id={id} type="checkbox" checked={value === true} onChange={event => onChange(event.target.checked)} /> :
-        <NumberBox id={id} unit={p.unit} value={numeric} change={update} />}
+        <NumberBox id={id} aria-describedby={heightHint} unit={p.unit} value={numeric} change={update} />}
     </div>
-    {range && <input type="range" aria-label={label + " slider"}
+    {range && <input type="range" aria-label={label + " slider"} aria-describedby={heightHint}
       aria-valuetext={numeric === undefined ? undefined : displayNumber(numeric * factor) + " " + suffix}
       min={range.ends[0]} max={range.ends[1]} step={range.notch} value={numeric}
       onChange={event => update(event.target.value)} />}
+    {heightHint && <p id={heightHint}>For a taller tree, try increasing Age.</p>}
     <details className="help">
       <summary>About {label.toLowerCase()}</summary>
       {p.meaning}
@@ -119,19 +121,19 @@ type SculptRow =
   | [label: string, path: string, window?: [number, number]]
   | { kind: "color"; label: string; prefix: string };
 const sculpt: Record<string, SculptRow[]> = {
+  Branches: [
+    ["Average side buds per flush", "/traits/form/branchReadiness", [0, 6]],
+    ["Droop under weight", "/traits/form/twigDroopLo", [-2, 5]],
+    ["Angle between buds", "/traits/form/phyllotaxisRad"],
+  ],
   Crown: [
-    ["Height potential", "/traits/form/heightScale", [5, 80]],
     ["Branch angle", "/traits/form/insertionRad", [0.1, 1.6]],
+    ["Height potential", "/traits/form/heightScale", [5, 80]],
   ],
   Trunk: [
     ["New shoot radius", "/traits/form/primaryRadiusM", [0.001, 0.03]],
     ["Shoot bend", "/traits/form/wanderRadPerM", [0, 1]],
     ["Width at the roots", "/surface/flareRadius"],
-  ],
-  Branches: [
-    ["Average side buds per flush", "/traits/form/branchReadiness", [0, 6]],
-    ["Droop under weight", "/traits/form/twigDroopLo", [-2, 5]],
-    ["Angle between buds", "/traits/form/phyllotaxisRad"],
   ],
   Bark: [
     ["Roughness", "/material/barkRoughness"],

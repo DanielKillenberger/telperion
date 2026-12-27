@@ -201,6 +201,25 @@ const cases = {
       await at.close();
     }
   },
+  async 'Shape starts with branch controls and explains how to grow taller'() {
+    const at = await studio('/find/o01'), { page } = at;
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    await page.locator('[data-opens=edit]').click();
+    const sliders = page.locator('#drawer .dial input[type=range]:visible');
+    await sliders.first().waitFor();
+    assert.deepEqual(await sliders.evaluateAll(items => items.slice(0, 5).map(i => i.getAttribute('aria-label'))), [
+      'Average side buds per flush slider', 'Droop under weight slider', 'Angle between buds slider',
+      'Branch angle slider', 'Height potential slider',
+    ]);
+    const hint = page.getByText('For a taller tree, try increasing Age.', { exact: true });
+    await hint.waitFor();
+    const id = await hint.getAttribute('id');
+    assert.ok(id);
+    for (const label of ['Height potential', 'Height potential slider']) {
+      assert.equal(await page.getByLabel(label, { exact: true }).getAttribute('aria-describedby'), id);
+    }
+    await at.close();
+  },
   async 'Studio resumes the edited tree after Explore and a visit to another page'() {
     const at = await studio('/'), { page } = at;
     const link = name => page.getByRole('link', { name, exact: true });
