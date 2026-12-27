@@ -135,22 +135,36 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
 /// quarter of them are alone in their box and so the same in both, which hid a
 /// sixth too little half way (1.22 times as much after as at first). The walk
 /// begins where no twig is drawn wider than it is (`ribbon_weight`).
+///
+/// One birch strays by chance, so eight are asked and their mean is held. Of
+/// twelve, 4 left the bar before the trunk lost its hidden rules and 1 since,
+/// with the same mean over the walk, 1.018, give or take 0.03 (27 Dec 2026).
 #[test]
 fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
-    let birch = |twigs: bool| {
-        let mut subject = Subject::grown(Preset::SilverBirch, 15.0)?;
-        subject.tree.foliage.instances = Default::default();
-        let runs = subject.tree.curve.runs.iter_mut();
-        let thin = runs.filter(|r| !twigs && r.largest_radius < 0.014);
-        thin.for_each(|run| run.count = 1);
-        Some(subject)
-    };
-    let [Some(whole), Some(limbs)] = [true, false].map(birch) else {
-        return;
-    };
-    let steps = walk_away(&whole, Some(&limbs), metre(1.0) / 24.0, 15);
-    let covers: Vec<f64> = steps.iter().map(|s| s[1] / steps[0][1]).collect();
-    println!("bare birch, twigs alone: {covers:.2?}");
+    const BIRCHES: u32 = 8;
+    let mut covers = [0.0; 16];
+    for seed in 1..=BIRCHES {
+        let birch = |twigs: bool| {
+            let mut family = Preset::SilverBirch.parameters();
+            (family.age, family.skeleton.seed) = (15.0, seed);
+            let mut subject = Subject::of(family)?;
+            subject.tree.foliage.instances = Default::default();
+            let runs = subject.tree.curve.runs.iter_mut();
+            let thin = runs.filter(|r| !twigs && r.largest_radius < 0.014);
+            thin.for_each(|run| run.count = 1);
+            Some(subject)
+        };
+        let [Some(whole), Some(limbs)] = [true, false].map(birch) else {
+            return;
+        };
+        let steps = walk_away(&whole, Some(&limbs), metre(1.0) / 24.0, 15);
+        let own: Vec<f64> = steps.iter().map(|s| s[1] / steps[0][1]).collect();
+        println!("bare birch {seed}, twigs alone: {own:.2?}");
+        for (mean, own) in covers.iter_mut().zip(own) {
+            *mean += own / f64::from(BIRCHES);
+        }
+    }
+    println!("bare birches, twigs alone: {covers:.2?}");
     assert!(covers.iter().all(|c| (0.93..=1.1).contains(c)));
 }
 
