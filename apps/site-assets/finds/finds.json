@@ -17,13 +17,13 @@
    "id": "norway-spruce",
    "name": "Norway spruce",
    "shape": [
-    2.9816,
-    -0.74867,
-    -3.6374,
-    -3.467,
+    2.8479,
+    -0.50425,
+    -3.3843,
+    -3.4642,
     2.4271,
-    -1.7894,
-    0.36152
+    -1.3291,
+    0.34835
    ]
   },
   {
@@ -35,34 +35,34 @@
     -3.4209,
     -3.0179,
     3.3021,
-    -3.5992,
-    -2.128
+    -3.599,
+    -2.1365
    ]
   },
   {
    "id": "japanese-maple",
    "name": "Japanese maple",
    "shape": [
-    1.7002,
-    0.076494,
-    -2.9878,
+    1.7054,
+    0.088116,
+    -2.993,
     -2.7216,
     -0.18261,
-    1.3547,
-    -0.9847
+    1.3211,
+    -0.98766
    ]
   },
   {
    "id": "european-beech",
    "name": "European beech",
    "shape": [
-    2.4139,
-    -0.12718,
-    -3.2678,
+    2.4141,
+    -0.12738,
+    -3.268,
     -2.4008,
     0.33257,
     1.3457,
-    -0.89718
+    -0.89555
    ]
   },
   {
@@ -85,10 +85,10 @@
     2.2867,
     0.085893,
     -3.2732,
-    -2.1987,
+    -2.1982,
     1.9448,
-    0.48232,
-    0.99472
+    0.48293,
+    0.99662
    ]
   },
   {
@@ -127,7 +127,7 @@
     -1.0184,
     0.51934,
     1.4735,
-    -1.1635
+    -1.1654
    ]
   },
   {
@@ -139,8 +139,8 @@
     -2.8095,
     -1.3019,
     0.64343,
-    1.3027,
-    -0.71473
+    1.3026,
+    -0.71611
    ]
   }
  ],
@@ -233,10 +233,10 @@
      -1.8978,
      0.3983,
      2.3858,
-     -0.66421
+     -0.6642
     ]
    },
-   "shape": "deea0a68c9f7e674"
+   "shape": "aefa8dedb41b3c3b"
   },
   {
    "key": "o04",
@@ -295,10 +295,10 @@
      -2.656,
      1.1624,
      -1.5537,
-     -1.281
+     -1.2668
     ]
    },
-   "shape": "b0265d5c9f24a81e"
+   "shape": "8ff45cc860eddb2a"
   },
   {
    "key": "o06",
@@ -338,7 +338,7 @@
     "height": 8.704,
     "wide": 1.5231,
     "base": 0.40867,
-    "dense": 5.9695,
+    "dense": 5.9694,
     "blossom": 0,
     "crown": [
      31.646,
@@ -357,10 +357,10 @@
      -1.7543,
      0.55211,
      1.5446,
-     -0.081201
+     -0.083738
     ]
    },
-   "shape": "7f641c6c09de9b09"
+   "shape": "5617561aed69c1e6"
   },
   {
    "key": "o08",
@@ -369,7 +369,7 @@
     "height": 4.253,
     "wide": 1.8786,
     "base": 0.096554,
-    "dense": 0.083187,
+    "dense": 0.08319,
     "blossom": 0.6806,
     "crown": [
      80.215,
@@ -383,15 +383,15 @@
     ],
     "shape": [
      1.4476,
-     0.63054,
+     0.63052,
      -1.9686,
      -3.0211,
      0.88871,
      -2.7287,
-     0.8489
+     0.85109
     ]
    },
-   "shape": "8639ae7e1a372093"
+   "shape": "d8d11afcb564adc1"
   },
   {
    "key": "o09",
@@ -400,7 +400,7 @@
     "height": 21.798,
     "wide": 0.43046,
     "base": 0.016493,
-    "dense": 19.146,
+    "dense": 19.145,
     "blossom": 0,
     "crown": [
      14.21,
@@ -422,7 +422,7 @@
      -1.112
     ]
    },
-   "shape": "1e75032fb718cc5f"
+   "shape": "cfa34bc7ce0800ce"
   },
   {
    "key": "o10",
@@ -430,7 +430,7 @@
    "glance": {
     "height": 11.206,
     "wide": 0.87873,
-    "base": 0.27871,
+    "base": 0.28132,
     "dense": 2.0574,
     "blossom": 0,
     "crown": [
@@ -449,11 +449,11 @@
      -3.3635,
      -2.8641,
      0.31234,
-     0.47937,
-     -1.3282
+     0.47936,
+     -1.3305
     ]
    },
-   "shape": "ea240ff2e61559fa"
+   "shape": "bec0d866eced2171"
   },
   {
    "key": "o11",
@@ -481,18 +481,18 @@
      -2.506,
      -0.1941,
      2.7162,
-     -0.32661
+     -0.32749
     ]
    },
-   "shape": "fb2eb5782149ed59"
+   "shape": "7db77d1728c840c3"
   },
   {
    "key": "o12",
    "recipe": "?species=ordinary&seed=62366&age=40&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.002999999999999999&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.06&%2Fradii%2FtrunkRadius=0.01882193530095175&%2Fsurface%2FflareRadius=1.0789134515447707&%2Fsurface%2FflareFalloff=0.00825&%2Fcanopy%2FshootRadius=0.027492667678167094&%2Fcanopy%2Foutward=-0.15&%2Fcanopy%2Fupward=0.32071139609030164&%2Fcanopy%2FforwardLean=0.1612168436792419&%2Fcanopy%2FleanRise=0.3&%2Fcanopy%2Fscatter=35.55132625283032&%2Fcanopy%2FsizeVariation=0.3438783156320758&%2Felement%2FconnectorLength=0.01221397920494472&%2Felement%2Flength=0.030534948012361802&%2Felement%2Fwidth=0.08622597504649414&%2Felement%2FwidestAt=0.3613416540229113&%2Felement%2FbaseFullness=0.325073323218329&%2Felement%2FtipSharpness=1.4059750379312663&%2Felement%2FlobeDepth=0.5766864340215678&%2Felement%2Fpalmate=0.6268330804582258&%2Felement%2FserrationDepth=0.6875&%2Felement%2FserrationCount=27.5&%2Felement%2FaxialSegments=6&%2Fmaterial%2FbarkRed=0.20002932326992653&%2Fmaterial%2FbarkGreen=0.21005864653985307&%2Fmaterial%2FbarkBlue=0.21849559604554636&%2Fmaterial%2FbarkRoughness=0.9212610098861341&%2Fmaterial%2FshootRed=0.1345161114065656&%2Fmaterial%2FshootGreen=0.0948738990113866&%2Fmaterial%2FshootBlue=0.09421407079839302&%2Fmaterial%2FleafFrontRed=0.13475&%2Fmaterial%2FleafFrontGreen=0.12475070105768128&%2Fmaterial%2FleafFrontBlue=0.03811950075862532&%2Fmaterial%2FleafBackRed=0.17007332321832902&%2Fmaterial%2FleafBackGreen=0.15773603641401548&%2Fmaterial%2FleafBackBlue=0.05286583459770887&%2Fmaterial%2FleafDeadRed=0.24&%2Fmaterial%2FleafDeadGreen=0.095&%2Fmaterial%2FleafDeadBlue=0.025&%2Fmaterial%2FbloomFrontRed=0.98&%2Fmaterial%2FbloomFrontGreen=0.725&%2Fmaterial%2FbloomFrontBlue=0.82&%2Fmaterial%2FbloomBackRed=0.94&%2Fmaterial%2FbloomBackGreen=0.58&%2Fmaterial%2FbloomBackBlue=0.72&%2Fmaterial%2FbloomEyeRed=0.62&%2Fmaterial%2FbloomEyeGreen=0.2&%2Fmaterial%2FbloomEyeBlue=0.28&%2Fmaterial%2FbloomEyeShare=0.22&%2Fmaterial%2FstalkRed=0.3&%2Fmaterial%2FstalkGreen=0.095&%2Fmaterial%2FstalkBlue=0.075&%2Fmaterial%2FcupRed=0.3&%2Fmaterial%2FcupGreen=0.095&%2Fmaterial%2FcupBlue=0.075&%2Fmaterial%2FstalkShare=1&%2Fmaterial%2FleafFormVariation=0.8928299544824807&%2Fmaterial%2FleafChromaVariation=0.42941341425336776&%2Fmaterial%2FhueRangeLow=-0.013090171471293712&%2Fmaterial%2FhueRangeHigh=0.018731669195417744&%2Fmaterial%2FbrightnessRangeLow=-0.007170045517519347&%2Fmaterial%2FbrightnessRangeHigh=0.09492667678167097&%2Fmaterial%2FinteriorDarkening=0.04749999999999999&%2Fmaterial%2FplateScale=0.8814516657803031&%2Fmaterial%2FfurrowStrength=0&%2Fmaterial%2FroughnessDetail=0.19495596045546365&%2Fmaterial%2FveinScale=5.373166919541774&%2Fmaterial%2FveinContrast=0.6370233990808614&%2Fmaterial%2FtransmissionStrength=0.6125366616091645&%2Fmaterial%2FtransmissionRed=0.34804992413746777&%2Fmaterial%2FtransmissionGreen=0.11684742335687162&%2Fmaterial%2FtransmissionBlue=0.03053884521846338&%2Fmaterial%2Fthickness=0.1240467981617226&%2Fmaterial%2FfissureRed=0.11&%2Fmaterial%2FfissureGreen=0.11&%2Fmaterial%2FfissureBlue=0.1025&%2Fmaterial%2FcrestRed=0.09592373764233239&%2Fmaterial%2FcrestGreen=0.07296186882116619&%2Fmaterial%2FcrestBlue=0.052184747528466476&%2Fmaterial%2FcrestStrength=0.21554242585399433&%2Fmaterial%2FbarkMottleScale=0.15592373764233236&%2Fmaterial%2FbarkMottleStrength=0.10466272775619828&%2Fmaterial%2FcavityStrength=0.5224339406831955&%2Fmaterial%2FbladeMottleScale=9.260998482749354&%2Fmaterial%2FbladeMottleStrength=0.3&%2Fmaterial%2FmarginWidth=0.07507332321832903&%2Fmaterial%2FmarginRed=0.06760998482749356&%2Fmaterial%2FmarginGreen=0.05376099848274936&%2Fmaterial%2FmarginBlue=0.011253666160916453&%2Fmaterial%2FcuticleGloss=0.07218471016118513&%2Fmaterial%2FskyOcclusionStrength=0.75&%2Fmaterial%2FplateEdgeLift=0.08621697034159773&%2Fmaterial%2FplateEdgeShape=0.7184747528466477&%2Fmaterial%2FweatheringStrength=0.43108485170798866&%2Fmaterial%2FweatheringRed=0.010777121292699716&%2Fmaterial%2FweatheringGreen=0.02155424258539943&%2Fmaterial%2FweatheringBlue=0.02137462389718777&%2Fmaterial%2ForientationStrength=0.31882317157569995&%2Fmaterial%2ForientationRed=-0.01005864653985307&%2Fmaterial%2ForientationGreen=0.01868034357401284&%2Fmaterial%2ForientationBlue=-0.01113635866912304&%2Fmaterial%2FdirectionalOcclusion=0.3233136387809915&%2Fmaterial%2FcanopyNormal=1&%2Fmaterial%2FlightWrap=0.44268330804582257&%2Fmaterial%2FdiffuseTransmission=0.8061216843679242&%2Fmaterial%2FleafSheen=0.06744867374716969&%2Fmaterial%2FcrownShade=0.15075506827627902&%2Fmaterial%2FlichenScale=0.04&%2Fmaterial%2FlichenCoverage=0.1&%2Fmaterial%2FlichenRed=0.8&%2Fmaterial%2FlichenGreen=0.82&%2Fmaterial%2FlichenBlue=0.76&%2Fmaterial%2FlichenStrength=0.3&%2Fmaterial%2FlenticelDensity=6&%2Fmaterial%2FlenticelLength=0.08&%2Fmaterial%2FlenticelStrength=0.1&%2Fmaterial%2FlenticelTint=-0.3&%2Fmaterial%2FlobeShade=0.489853353563342&%2Fmaterial%2FbarkGrainScale=0.0014970676730073466&%2Fmaterial%2FbarkGrainStrength=0.2712610098861341&%2Fmaterial%2FbladeGrainScale=90&%2Fmaterial%2FbladeGrainStrength=0.3&%2Fbloom%2FlateralFlowering=0.15&%2Fbloom%2FdisplayPhase=0.26&%2Fbloom%2Fbudburst=0.235&%2Fbloom%2Fanthocyanin=0.9623379283926922&%2Fbloom%2Fflorets=5&%2Fbloom%2Fdroop=0.5&%2Fbloom%2Fpedicel=0.025&%2Fbloom%2FpedicelWidth=0.001&%2Fbloom%2FpedicelVariation=0.2&%2Fbloom%2Fspread=65&%2Fbloom%2FspreadVariation=1&%2Fbloom%2Fopen=80&%2Fbloom%2FpetalLength=0.0155&%2Fbloom%2FpetalWidth=0.0135&%2Fbloom%2FpetalWidest=0.62&%2Fbloom%2FpetalCup=0.24&%2Fbloom%2FpetalCurl=0.06&%2Fbloom%2FpetalNotch=0.1&%2Fbloom%2Fstamens=13&%2Fbloom%2FstamenWidth=0.00012&%2Fbloom%2Fscatter=0.07&%2Fbloom%2Fopens=0.23&%2Fbloom%2Flasts=0.06&%2Fbloom%2Fstagger=0.3&%2Ftraits%2Fwood%2FrhoDry=437.3935442714145&%2Ftraits%2Fwood%2FrhoGreen=1026.8838677666558&%2Ftraits%2Fwood%2FmoeGpa=4.95787102719068&%2Ftraits%2Fwood%2FworkingStressMpa=7.757871027190678&%2Ftraits%2Fwood%2FcarbonFraction=0.492&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.3724212897280932&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.5061890252614046&%2Ftraits%2Fwood%2FsapwoodRingsLo=7.068388194289472&%2Ftraits%2Fwood%2FsapwoodRingsHi=16.62322644666886&%2Ftraits%2Fwood%2FlmaC=0.0348&%2Ftraits%2Fwood%2FleafWetKgM2=0.16&%2Ftraits%2Fwood%2FleafDarkRespRate=1&%2Ftraits%2Fwood%2FfrootMaintRate=0.69&%2Ftraits%2Fwood%2FpMax=0.56&%2Ftraits%2Fwood%2FlightHalf=0.135&%2Ftraits%2Fwood%2FextinctionK=0.5&%2Ftraits%2Fform%2FheightScale=200&%2Ftraits%2Fform%2FshootMaxM=0.9435612939809648&%2Ftraits%2Fform%2FapicalControl=0.5206838819428947&%2Ftraits%2Fform%2FbranchReadiness=5.894567962353135&%2Ftraits%2Fform%2FpaStepBranch=0.2305483825237939&%2Ftraits%2Fform%2FpaAgingRate=0&%2Ftraits%2Fform%2FinsertionRad=1.0525&%2Ftraits%2Fform%2FinsertionPaSlope=1.2624322502904497&%2Ftraits%2Fform%2FlateralAngleTarget=-1.2375&%2Ftraits%2Fform%2FlateralPitchHi=-0.9840387343715131&%2Ftraits%2Fform%2Ftropism=4.5706838819428945&%2Ftraits%2Fform%2FtropismHi=4.9426709704857235&%2Ftraits%2Fform%2Fphototropism=0.06777419126189692&%2Ftraits%2Fform%2FwanderRadPerM=0.9783935159189365&%2Ftraits%2Fform%2FwanderHi=2.8449999999999998&%2Ftraits%2Fform%2FsympodialAbort=0.4251903022308827&%2Ftraits%2Fform%2FphyllotaxisRad=1.151498706083573&%2Ftraits%2Fform%2FacrotonyStart=0.7746580590285528&%2Ftraits%2Fform%2FwhorlStrength=0.5&%2Ftraits%2Fform%2FlateralPlanarity=0.6&%2Ftraits%2Fform%2FboughUpturn=1.375&%2Ftraits%2Fform%2FupturnHalfM=2&%2Ftraits%2Fform%2FtwigRadialScale=0.8508903234952412&%2Ftraits%2Fform%2FcrownClearFrac=0&%2Ftraits%2Fform%2FprimaryRadiusM=0.009613286481426288&%2Ftraits%2Fform%2FbudStockPerM=116.66128689284541&%2Ftraits%2Fform%2FbudDecayRate=0.06566774262143092&%2Ftraits%2Fform%2FfineShootLenM=0.06774633383908354&%2Ftraits%2Fform%2FfineShootLeafM2=0.014462617422395768&%2Ftraits%2Fform%2FtwigDroopLo=1.5889227439005589&%2Ftraits%2Fform%2FtwigDroopHi=0.537890536138826&%2Ftraits%2Fform%2FtwigReachM=0.5435612939809649&%2Ftraits%2Fform%2FapicalRelax=0.29619998582376106&%2Ftraits%2Fform%2FapicalRelaxHeightM=13.376773553331143&%2Ftraits%2Fform%2FsympodialOrderDecay=0.9077096339760418&%2Ftraits%2Fform%2FcrownClearStrength=12&%2Ftraits%2Fform%2FshootOrthotropy=0.1426709704857237&%2Ftraits%2Froots%2Fplate=0.3366409585673016&%2Ftraits%2Froots%2Fcount=6.290402738763719&%2Ftraits%2Froots%2Fbuttress=0.0625&%2Ftraits%2Froots%2Fexposure=0.5483838904494513&%2Ftraits%2Froots%2Freach=7.190402738763719&%2Ftraits%2Froots%2Fsinuosity=0.5580805477527437&%2Ftraits%2Froots%2Fforking=0.58",
    "glance": {
-    "height": 10.88,
-    "wide": 1.3048,
-    "base": 0.019631,
+    "height": 10.843,
+    "wide": 1.3092,
+    "base": 0.019698,
     "dense": 0.028583,
     "blossom": 0.94817,
     "crown": [
@@ -506,16 +506,16 @@
      -1.6286
     ],
     "shape": [
-     2.3869,
-     0.26606,
-     -2.6769,
+     2.3835,
+     0.26942,
+     -2.6735,
      -5.1715,
      -1.031,
      -3.797,
-     -1.0889
+     -1.0908
     ]
    },
-   "shape": "ae7c016e22fdcfc4"
+   "shape": "5c9b159d05be8511"
   },
   {
    "key": "o13",
@@ -543,16 +543,16 @@
      -3.1047,
      -0.79775,
      1.4275,
-     0.70594
+     0.70971
     ]
    },
-   "shape": "96060e8d85363a20"
+   "shape": "f5b8f05514417812"
   },
   {
    "key": "o14",
    "recipe": "?species=ordinary&seed=92726&age=85&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.005000000000000002&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.024171232628832147&%2Fradii%2FtrunkRadius=0.021750000000000002&%2Fsurface%2FflareRadius=1.4895045143816736&%2Fsurface%2FflareFalloff=0.01512162204492886&%2Fcanopy%2FshootRadius=0.001057563307141184&%2Fcanopy%2Foutward=-0.15&%2Fcanopy%2Fupward=-0.10302160944897482&%2Fcanopy%2FforwardLean=0.08777011811218523&%2Fcanopy%2Fscatter=84.33084976328058&%2Fcanopy%2Fsize=1.0254675858265379&%2Fcanopy%2FsizeVariation=0.1438850590560926&%2Fcanopy%2FleafletCount=2&%2Fcanopy%2FrachisLength=0.0018&%2Fcanopy%2FleafletPitch=12&%2Fcanopy%2FaxillaryFlush=0.8489195275512591&%2Fcanopy%2FcaulineStemShare=0.057202842194439996&%2Fcanopy%2FleafSplay=0.88&%2Felement%2FconnectorLength=0.006488293379951008&%2Felement%2Flength=0.19812666390141334&%2Felement%2Fwidth=0.1008&%2Felement%2FwidestAt=0.6375000000000001&%2Felement%2FbaseFullness=0.8369057401531925&%2Felement%2FtipSharpness=1.6244597637756295&%2Felement%2Fcup=0.36&%2Felement%2FserrationDepth=0.1952514913367896&%2Felement%2FserrationCount=24.978390551025182&%2Felement%2FaxialSegments=9&%2Fmaterial%2FbarkRed=0.9879635959784242&%2Fmaterial%2FbarkGreen=0.9755804930293651&%2Fmaterial%2FbarkBlue=0.9296227356567175&%2Fmaterial%2FbarkRoughness=0.95&%2Fmaterial%2FshootRed=0.04825000000000001&%2Fmaterial%2FshootGreen=0.09355207345846832&%2Fmaterial%2FshootBlue=0.0999577573726477&%2Fmaterial%2FshootRadius=0.0625&%2Fmaterial%2FmatureRed=0.09&%2Fmaterial%2FmatureGreen=0.085&%2Fmaterial%2FmatureBlue=0.08&%2Fmaterial%2FmatureFurrowStrength=0.9&%2Fmaterial%2FmatureRadius=0.237&%2Fmaterial%2FmatureSpan=0.024&%2Fmaterial%2FleafFrontRed=0.06860432188979496&%2Fmaterial%2FleafFrontGreen=0.1100575633071412&%2Fmaterial%2FleafFrontBlue=0.00375&%2Fmaterial%2FleafBackRed=0.1197554023622437&%2Fmaterial%2FleafBackGreen=0.16490648283469245&%2Fmaterial%2FleafBackBlue=0.019230253228564743&%2Fmaterial%2FleafDeadRed=0.18906482834692448&%2Fmaterial%2FleafDeadGreen=0.05625&%2Fmaterial%2FleafDeadBlue=0&%2Fmaterial%2FleafFormVariation=0.6939567811020505&%2Fmaterial%2FleafChromaVariation=0.5409351716530756&%2Fmaterial%2FhueRangeLow=-0.025&%2Fmaterial%2FhueRangeHigh=0.025&%2Fmaterial%2FinteriorDarkening=0.20381333701013488&%2Fmaterial%2FridgeScale=0.07929861769435445&%2Fmaterial%2FplateScale=0.20978878686323843&%2Fmaterial%2FroughnessDetail=0.052337941018818473&%2Fmaterial%2FveinScale=8.15108047244874&%2Fmaterial%2FveinContrast=0.8295678110205036&%2Fmaterial%2FtransmissionStrength=0.5705029826735791&%2Fmaterial%2FtransmissionRed=0.3388487338571763&%2Fmaterial%2FtransmissionGreen=0.634&%2Fmaterial%2FtransmissionBlue=0.09546758582653778&%2Fmaterial%2Fthickness=0&%2Fmaterial%2FfissureRed=-0.47574654423588614&%2Fmaterial%2FfissureGreen=-0.4662141324396498&%2Fmaterial%2FfissureBlue=-0.43144792654153163&%2Fmaterial%2FfissureStrength=1&%2Fmaterial%2FcrestRed=0.11787327211794307&%2Fmaterial%2FcrestGreen=0.125&%2Fmaterial%2FcrestBlue=0.125&%2Fmaterial%2FcrestStrength=0.5625&%2Fmaterial%2FbarkMottleScale=0.6266205898118152&%2Fmaterial%2FbarkMottleStrength=0.14383102949059073&%2Fmaterial%2FcavityStrength=0.5621413243964983&%2Fmaterial%2FbladeMottleScale=10&%2Fmaterial%2FbladeMottleStrength=0.3&%2Fmaterial%2FmarginWidth=0.08395678110205038&%2Fmaterial%2FmarginRed=0.036978390551025184&%2Fmaterial%2FmarginGreen=0.0625&%2Fmaterial%2FmarginBlue=0.0125&%2Fmaterial%2FcuticleGloss=0.375&%2Fmaterial%2FskyOcclusionStrength=0.2808448525470463&%2Fmaterial%2FplateCellScale=0.09051275013400428&%2Fmaterial%2FplateElongation=1.9064823592472608&%2Fmaterial%2FplateDome=0.375&%2Fmaterial%2FplateEdgeLift=0.35957757372647686&%2Fmaterial%2FplateIdentity=0.44894393431619223&%2Fmaterial%2FweatheringRed=0.008936636058971534&%2Fmaterial%2FweatheringGreen=0.0059577573726476984&%2Fmaterial%2FweatheringBlue=-0.0074375&%2Fmaterial%2ForientationRed=-0.05719447077741782&%2Fmaterial%2ForientationGreen=-0.0065&%2Fmaterial%2ForientationBlue=-0.16443410348507623&%2Fmaterial%2FdirectionalOcclusion=1&%2Fmaterial%2FdepthStrength=1&%2Fmaterial%2FcanopyNormal=0.3141002251939658&%2Fmaterial%2FlightWrap=0.0594243669285881&%2Fmaterial%2FdiffuseTransmission=0.30561102991845335&%2Fmaterial%2FleafSheen=0.021222988188781478&%2Fmaterial%2FcrownShade=0.21222988188781483&%2Fmaterial%2FlichenScale=0.015&%2Fmaterial%2FlichenCoverage=0.65&%2Fmaterial%2FlichenRed=0.5&%2Fmaterial%2FlichenGreen=0.5&%2Fmaterial%2FlichenBlue=0.48&%2Fmaterial%2FlichenStrength=0.375&%2Fmaterial%2FlenticelDensity=18&%2Fmaterial%2FlenticelLength=0.06&%2Fmaterial%2FlenticelStrength=0.82&%2Fmaterial%2FlenticelTint=-0.74&%2Fmaterial%2FpeelCurl=0.3&%2Fmaterial%2FpeelRed=0.33&%2Fmaterial%2FpeelGreen=0.315&%2Fmaterial%2FpeelBlue=0.29&%2Fmaterial%2FinnerBarkRed=0.19064823592472607&%2Fmaterial%2FinnerBarkGreen=0.1131973900803061&%2Fmaterial%2FinnerBarkBlue=0.06553533109912459&%2Fmaterial%2FinnerBarkExposure=0.5004516193024059&%2Fmaterial%2FlobeShade=0.06791356220410072&%2Fmaterial%2FbarkGrainScale=0.0028340860321706767&%2Fmaterial%2FbarkGrainStrength=0.19766205898118153&%2Fmaterial%2FbladeGrainScale=76.40275747961331&%2Fmaterial%2FbladeGrainStrength=0.2546758582653777&%2Fbloom%2Fanthocyanin=0.26762907282471304&%2Ftraits%2Fwood%2FrhoDry=200&%2Ftraits%2Fwood%2FrhoGreen=922.7971578055599&%2Ftraits%2Fwood%2FmoeGpa=7.280733208430659&%2Ftraits%2Fwood%2FworkingStressMpa=11.23115310379174&%2Ftraits%2Fwood%2FcarbonFraction=0.482720284219444&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.23130135675917074&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.3063433462952788&%2Ftraits%2Fwood%2FsapwoodRingsLo=15.695090497779205&%2Ftraits%2Fwood%2FsapwoodRingsHi=21.055232607501203&%2Ftraits%2Fwood%2FlmaC=0.014750000000000001&%2Ftraits%2Fwood%2FleafWetKgM2=0.1609533342525337&%2Ftraits%2Fwood%2FleafDarkRespRate=0.8867804586607352&%2Ftraits%2Fwood%2FfrootMaintRate=0.8106363051472281&%2Ftraits%2Fwood%2FleafYears=0.5&%2Ftraits%2Fwood%2FpMax=0.454268023346677&%2Ftraits%2Fwood%2FlightHalf=0.09745505767729204&%2Ftraits%2Fwood%2FextinctionK=0.5177337929132688&%2Ftraits%2Fform%2FheightScale=29.763719031933068&%2Ftraits%2Fform%2FshootMaxM=1.3435529694555037&%2Ftraits%2Fform%2FapicalControl=0.88041989536108&%2Ftraits%2Fform%2FbranchReadiness=5.57881136877776&%2Ftraits%2Fform%2FpaStepBranch=0.112153747172232&%2Ftraits%2Fform%2FpaAgingRate=0&%2Ftraits%2Fform%2FinsertionRad=0.8601679581444319&%2Ftraits%2Fform%2FinsertionPaSlope=0.18839147341668003&%2Ftraits%2Fform%2FlateralAngleTarget=0.29279715780556004&%2Ftraits%2Fform%2FlateralPitchHi=0.8501679581444319&%2Ftraits%2Fform%2Ftropism=1.6769379807665759&%2Ftraits%2Fform%2FtropismHi=0.324153747172232&%2Ftraits%2Fform%2Fphototropism=0.265678294683336&%2Ftraits%2Fform%2FwanderRadPerM=0.307034884050008&%2Ftraits%2Fform%2FwanderHi=0&%2Ftraits%2Fform%2FsympodialAbort=0.41119573670834&%2Ftraits%2Fform%2FphyllotaxisRad=0.6539437220576501&%2Ftraits%2Fform%2FacrotonyStart=0.54279715780556&%2Ftraits%2Fform%2FwhorlStrength=0.58&%2Ftraits%2Fform%2FlateralPlanarity=0.025594315611120022&%2Ftraits%2Fform%2FboughUpturn=1.040335916288864&%2Ftraits%2Fform%2FupturnHalfM=1.5&%2Ftraits%2Fform%2FtwigRadialScale=1.1500000000000001&%2Ftraits%2Fform%2FcrownClearFrac=0.8&%2Ftraits%2Fform%2FprimaryRadiusM=0.021499605124222415&%2Ftraits%2Fform%2FbudStockPerM=0&%2Ftraits%2Fform%2FbudDecayRate=0.0372881136877776&%2Ftraits%2Fform%2FfineShootLenM=0.05538133370101349&%2Ftraits%2Fform%2FfineShootLeafM2=0.03735669824276986&%2Ftraits%2Fform%2FtwigDroopLo=2.371162782799808&%2Ftraits%2Fform%2FtwigDroopHi=3.9897932692219196&%2Ftraits%2Fform%2FtwigReachM=1.2622803591610476&%2Ftraits%2Fform%2FtwigPlagiotropy=0.31&%2Ftraits%2Fform%2FtwigLightSeek=0.6&%2Ftraits%2Fform%2FtwigForkProb=0.06339793552228816&%2Ftraits%2Fform%2FlimbLift=0.25&%2Ftraits%2Fform%2FapicalRelax=0.965678294683336&%2Ftraits%2Fform%2FsympodialOrderDecay=0.36&%2Ftraits%2Fform%2FcrownClearStrength=8.567829468333601&%2Ftraits%2Fform%2FshootOrthotropy=0.12423772624444801&%2Ftraits%2Froots%2Fplate=0.9504954856183266&%2Ftraits%2Froots%2Fcount=6.5&%2Ftraits%2Froots%2Fbuttress=1.9674999999999998&%2Ftraits%2Froots%2Fexposure=0.09999999999999999&%2Ftraits%2Froots%2Freach=6.024324408985773&%2Ftraits%2Froots%2Fsinuosity=0.7214639632584519&%2Ftraits%2Froots%2Fforking=0.47389640415702916",
    "glance": {
-    "height": 25.959,
+    "height": 25.96,
     "wide": 0.68644,
     "base": 0.52094,
     "dense": 2.2494,
@@ -573,20 +573,20 @@
      -2.9271,
      -1.624,
      0.68292,
-     0.56859,
-     -0.78721
+     0.5686,
+     -0.78946
     ]
    },
-   "shape": "850ea8f1c2e1ba0f"
+   "shape": "6e8392f4d4776ad9"
   },
   {
    "key": "o15",
    "recipe": "?species=ordinary&seed=59895&age=76&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.005000000000000002&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.00742495615752675&%2Fradii%2FtrunkRadius=0.021750000000000002&%2Fsurface%2FflareRadius=1.1553809264877175&%2Fsurface%2FflareFalloff=0.00825&%2Fcanopy%2FshootRadius=0.010322804875726097&%2Fcanopy%2Foutward=0.4002871397529246&%2Fcanopy%2Fupward=-0.023802328263110233&%2Fcanopy%2FforwardLean=0.3168580931686164&%2Fcanopy%2Fscatter=50.61689577615973&%2Fcanopy%2Fsize=1.8299712860247075&%2Fcanopy%2FsizeVariation=0.29850083152253937&%2Fcanopy%2FleafletCount=2&%2Fcanopy%2FrachisLength=0.0018&%2Fcanopy%2FleafletPitch=12&%2Fcanopy%2FleafSplay=0.88&%2Felement%2FconnectorLength=0.007549502461976956&%2Felement%2Flength=0.10586896502485127&%2Felement%2Fwidth=0.06687020949688903&%2Felement%2FwidestAt=0.5533429046584308&%2Felement%2FbaseFullness=0.47296962297962875&%2Felement%2FtipSharpness=0.767145232921541&%2Felement%2Fcup=0.24017228385175476&%2Felement%2FlobeCount=5&%2Felement%2FlobeDepth=0.64&%2Felement%2FaxialSegments=12&%2Fmaterial%2FbarkRed=0.6416481281327961&%2Fmaterial%2FbarkGreen=1&%2Fmaterial%2FbarkBlue=1&%2Fmaterial%2FbarkRoughness=0.9385474838940309&%2Fmaterial%2FshootRed=0.095&%2Fmaterial%2FshootGreen=0.1297933031496981&%2Fmaterial%2FshootBlue=0.1105&%2Fmaterial%2FshootRadius=0.028050283822535167&%2Fmaterial%2FmatureRed=0.14470949677880618&%2Fmaterial%2FmatureGreen=0.122&%2Fmaterial%2FmatureBlue=0.09175&%2Fmaterial%2FmatureRadius=0.25768161238430537&%2Fmaterial%2FmatureSpan=0.005726258052984563&%2Fmaterial%2FleafFrontRed=0.036374490031252524&%2Fmaterial%2FleafFrontGreen=0.06171452329215411&%2Fmaterial%2FleafFrontBlue=0.01700287139752925&%2Fmaterial%2FleafBackRed=0.06741181819913274&%2Fmaterial%2FleafBackGreen=0.0990746563357604&%2Fmaterial%2FleafBackBlue=0.037682937919332395&%2Fmaterial%2FleafDeadRed=0.24&%2Fmaterial%2FleafDeadGreen=0.095&%2Fmaterial%2FleafDeadBlue=0.025&%2Fmaterial%2FbloomFrontRed=0.7799999999999999&%2Fmaterial%2FbloomFrontGreen=0.8187500000000001&%2Fmaterial%2FbloomFrontBlue=0.72&%2Fmaterial%2FbloomBackRed=0.665&%2Fmaterial%2FbloomBackGreen=0.755&%2Fmaterial%2FbloomBackBlue=0.62&%2Fmaterial%2FbloomEyeRed=0&%2Fmaterial%2FbloomEyeGreen=0.07500000000000001&%2Fmaterial%2FbloomEyeBlue=0&%2Fmaterial%2FstalkRed=0.22499999999999998&%2Fmaterial%2FstalkGreen=0.31375000000000003&%2Fmaterial%2FstalkBlue=0.09375&%2Fmaterial%2FcupRed=0.25&%2Fmaterial%2FcupGreen=0.06375&%2Fmaterial%2FcupBlue=0.043750000000000004&%2Fmaterial%2FleafFormVariation=0.8333429046584309&%2Fmaterial%2FleafChromaVariation=0.623285476707846&%2Fmaterial%2FhueRangeLow=-0.03167145232921541&%2Fmaterial%2FhueRangeHigh=0.03167145232921541&%2Fmaterial%2FbrightnessRangeLow=-0.15668580931686163&%2Fmaterial%2FbrightnessRangeHigh=0.15668580931686163&%2Fmaterial%2FinteriorDarkening=0.633285476707846&%2Fmaterial%2FridgeScale=0.007726258052984573&%2Fmaterial%2FplateScale=1&%2Fmaterial%2FfurrowStrength=0.6413409019342712&%2Fmaterial%2FveinScale=7.668580931686164&%2Fmaterial%2FveinContrast=0.4800861419258774&%2Fmaterial%2FtransmissionStrength=0.4430270509302138&%2Fmaterial%2FtransmissionRed=0.24&%2Fmaterial%2FtransmissionGreen=0.483228048757261&%2Fmaterial%2FtransmissionBlue=0.06665709534156919&%2Fmaterial%2Fthickness=0.6165709534156918&%2Fmaterial%2FfissureRed=-0.5439107086626417&%2Fmaterial%2FfissureGreen=-0.5339107086626417&%2Fmaterial%2FfissureBlue=-0.48955316034473423&%2Fmaterial%2FfissureStrength=0.18324025769550611&%2Fmaterial%2FcrestRed=0.125&%2Fmaterial%2FcrestGreen=0.125&%2Fmaterial%2FcrestBlue=0.125&%2Fmaterial%2FcrestStrength=0.4581006442387652&%2Fmaterial%2FbarkMottleScale=0.2287989030067067&%2Fmaterial%2FbladeMottleScale=6.3342904658430825&%2Fmaterial%2FbladeMottleStrength=0.19994257204941507&%2Fmaterial%2FmarginWidth=0.08334290465843082&%2Fmaterial%2FmarginRed=0.025&%2Fmaterial%2FmarginGreen=0.031657095341569186&%2Fmaterial%2FmarginBlue=0.005331419068313836&%2Fmaterial%2FcuticleGloss=0.2333716186337233&%2Fmaterial%2FskyOcclusionStrength=0.75&%2Fmaterial%2FplateDome=0.13743019327162953&%2Fmaterial%2FdirectionalOcclusion=0.6871509663581477&%2Fmaterial%2FcanopyNormal=0.32588181800867266&%2Fmaterial%2FlightWrap=0.09299833695492125&%2Fmaterial%2FdiffuseTransmission=0.312797339127874&%2Fmaterial%2FleafSheen=0.019971286024707532&%2Fmaterial%2FcrownShade=0.5027111972019966&%2Fmaterial%2FlichenScale=0.05&%2Fmaterial%2FlichenCoverage=0.8125&%2Fmaterial%2FlichenRed=1&%2Fmaterial%2FlichenGreen=1&%2Fmaterial%2FlichenBlue=0.95&%2Fmaterial%2FlichenStrength=0.07094967788061737&%2Fmaterial%2FlenticelDensity=26.614528990744432&%2Fmaterial%2FlenticelLength=0.1&%2Fmaterial%2FlenticelStrength=1&%2Fmaterial%2FlenticelTint=-1&%2Fmaterial%2FpeelCurl=0.3435754831790738&%2Fmaterial%2FpeelRed=0.37793303149698126&%2Fmaterial%2FpeelGreen=0.3607542573380275&%2Fmaterial%2FpeelBlue=0.3321229670731047&%2Fmaterial%2FlobeShade=0.6825676273255342&%2Fmaterial%2FbarkGrainScale=0.004290503221193826&%2Fmaterial%2FbarkGrainStrength=0.375&%2Fmaterial%2FbladeGrainScale=59.91385807412261&%2Fmaterial%2FbladeGrainStrength=0.11971286024707536&%2Fbloom%2FdisplayPhase=0.56&%2Fbloom%2Fbudburst=0.26625&%2Fbloom%2Fdroop=-0.125&%2Fbloom%2Fpedicel=0.00625&%2Fbloom%2FpedicelWidth=0.00025&%2Fbloom%2Fspread=58.75&%2Fbloom%2Fopen=67.5&%2Fbloom%2FpetalLength=0.011125&%2Fbloom%2FpetalWidth=0.007875&%2Fbloom%2FpetalWidest=0.595&%2Fbloom%2FpetalCup=0.19&%2Fbloom%2FpetalCurl=-0.015&%2Fbloom%2FstamenWidth=0.00047000000000000004&%2Fbloom%2Fscatter=0.10750000000000001&%2Fbloom%2Fopens=0.505&%2Fbloom%2Flasts=0.11000000000000001&%2Fbloom%2Fstagger=0.55&%2Ftraits%2Fwood%2FrhoDry=356.3898677249298&%2Ftraits%2Fwood%2FrhoGreen=1042.0126653438376&%2Ftraits%2Fwood%2FmoeGpa=7.50877202381092&%2Ftraits%2Fwood%2FworkingStressMpa=9.911537714949924&%2Ftraits%2Fwood%2FcarbonFraction=0.48320126653438367&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.3682170982141809&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.4466259639548674&%2Ftraits%2Fwood%2FsapwoodRingsLo=1&%2Ftraits%2Fwood%2FsapwoodRingsHi=1&%2Ftraits%2Fwood%2FlmaC=0.035198791023365775&%2Ftraits%2Fwood%2FleafWetKgM2=0.20423605877362344&%2Ftraits%2Fwood%2FleafDarkRespRate=0.9707495842387304&%2Ftraits%2Fwood%2FfrootMaintRate=0.8043835350530109&%2Ftraits%2Fwood%2FpMax=0.524443705660067&%2Ftraits%2Fwood%2FlightHalf=0.10043222006995009&%2Ftraits%2Fwood%2FextinctionK=0.4949856430123538&%2Ftraits%2Fform%2FheightScale=26.69382419031666&%2Ftraits%2Fform%2FshootMaxM=0.325&%2Ftraits%2Fform%2FapicalControl=0.05&%2Ftraits%2Fform%2FbranchReadiness=1.3811894179943822&%2Ftraits%2Fform%2FpaStepBranch=0.3372202645501404&%2Ftraits%2Fform%2FpaAgingRate=0&%2Ftraits%2Fform%2FinsertionRad=0.8612329298939781&%2Ftraits%2Fform%2FinsertionPaSlope=0.4468177314813728&%2Ftraits%2Fform%2FlateralAngleTarget=0.2507797354498599&%2Ftraits%2Fform%2FlateralPitchHi=0.69&%2Ftraits%2Fform%2Ftropism=0.013898677249297886&%2Ftraits%2Fform%2FtropismHi=0.2391569378309516&%2Ftraits%2Fform%2Fphototropism=0.3725&%2Ftraits%2Fform%2FwanderRadPerM=0.4224025330687675&%2Ftraits%2Fform%2FwanderHi=1.112919054232075&%2Ftraits%2Fform%2FsympodialAbort=0.62125&%2Ftraits%2Fform%2FphyllotaxisRad=0.9440607381571113&%2Ftraits%2Fform%2FacrotonyStart=0.6744151984126053&%2Ftraits%2Fform%2FwhorlStrength=0.58&%2Ftraits%2Fform%2FlateralPlanarity=0.14&%2Ftraits%2Fform%2FboughUpturn=0.72&%2Ftraits%2Fform%2FupturnHalfM=1.5&%2Ftraits%2Fform%2FtwigRadialScale=0.531949338624649&%2Ftraits%2Fform%2FcrownClearFrac=0.8&%2Ftraits%2Fform%2FprimaryRadiusM=0.007625354292985992&%2Ftraits%2Fform%2FbudStockPerM=67.01266534383777&%2Ftraits%2Fform%2FbudDecayRate=0.01639620039684867&%2Ftraits%2Fform%2FfineShootLenM=0.10005742795058493&%2Ftraits%2Fform%2FfineShootLeafM2=0.06418187565697776&%2Ftraits%2Fform%2FtwigDroopLo=-1.375&%2Ftraits%2Fform%2FtwigDroopHi=-1.25&%2Ftraits%2Fform%2FtwigReachM=0.8592835912693291&%2Ftraits%2Fform%2FtwigPlagiotropy=0.31&%2Ftraits%2Fform%2FtwigLightSeek=0.6&%2Ftraits%2Fform%2FtwigForkProb=0.91&%2Ftraits%2Fform%2FlimbLift=0.10980506613753514&%2Ftraits%2Fform%2FapicalRelax=1&%2Ftraits%2Fform%2FapicalRelaxHeightM=8.06164649469891&%2Ftraits%2Fform%2FsympodialOrderDecay=1&%2Ftraits%2Fform%2FcrownClearStrength=12&%2Ftraits%2Fform%2FcrownArrest=0.3472709259254915&%2Ftraits%2Fform%2FshootOrthotropy=0.09558480158739469&%2Ftraits%2Froots%2Fplate=0.4633647627749079&%2Ftraits%2Froots%2Fcount=5.5667564650711645&%2Ftraits%2Froots%2Fbuttress=0.9280646548512389&%2Ftraits%2Froots%2Fexposure=0.2173297413971534&%2Ftraits%2Froots%2Freach=6.466756465071166&%2Ftraits%2Froots%2Fsinuosity=0.5233512930142329&%2Ftraits%2Froots%2Fforking=0.6",
    "glance": {
-    "height": 3.9016,
+    "height": 3.9015,
     "wide": 1.1146,
     "base": 0.47337,
-    "dense": 0.36163,
+    "dense": 0.36166,
     "blossom": 0,
     "crown": [
      27.6,
@@ -600,15 +600,15 @@
     ],
     "shape": [
      1.3614,
-     0.10847,
-     -2.4451,
-     -2.2497,
+     0.10846,
+     -2.445,
+     -2.249,
      0.4666,
-     -1.2592,
-     -1.1441
+     -1.2591,
+     -1.1559
     ]
    },
-   "shape": "4cb5dd0a6740e4f4"
+   "shape": "b4cb056cfd31bcd4"
   },
   {
    "key": "o16",
@@ -648,7 +648,7 @@
     "height": 11.066,
     "wide": 1.4057,
     "base": 0.49507,
-    "dense": 0.05819,
+    "dense": 0.058192,
     "blossom": 0,
     "crown": [
      18.526,
@@ -662,7 +662,7 @@
     ],
     "shape": [
      2.4038,
-     0.34055,
+     0.34054,
      -2.3674,
      -3.7865,
      0.61107,
@@ -670,7 +670,7 @@
      -1.8878
     ]
    },
-   "shape": "449866af33f980e3"
+   "shape": "6efa017801ca4819"
   },
   {
    "key": "o18",
@@ -707,10 +707,10 @@
    "key": "o19",
    "recipe": "?species=ordinary&seed=83973&age=79&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.004048988835919106&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.004351757764176779&%2Fradii%2FtrunkRadius=0.020857381617810332&%2Fsurface%2FflareRadius=1.8946917294847672&%2Fsurface%2FflareFalloff=0.0365576441237306&%2Fcanopy%2FshootRadius=0.011398410758249721&%2Fcanopy%2Fupward=-0.6218728606599776&%2Fcanopy%2FforwardLean=0.916422249384504&%2Fcanopy%2FleanRise=0.36422249384503913&%2Fcanopy%2FsurfaceContact=0.5203178483500559&%2Fcanopy%2FsizeVariation=0.14796821516499442&%2Fcanopy%2FleafletCount=2&%2Fcanopy%2FrachisLength=0.0018&%2Fcanopy%2FleafletPitch=12&%2Fcanopy%2FleafSplay=0.88&%2Felement%2FconnectorLength=0.0011240305445025702&%2Felement%2Flength=0.09659958602268015&%2Felement%2Fwidth=0.00484833307295657&%2Felement%2FwidestAt=0.2923586797144927&%2Felement%2FbaseFullness=0.6279682151649945&%2Felement%2FtipSharpness=0.7235867971449272&%2Felement%2FlobeCount=8&%2Felement%2FlobeDepth=0.04&%2Felement%2FsectionRoundness=0.5203178483500559&%2Felement%2FaxialSegments=17&%2Felement%2FcrossSegments=3&%2Fmaterial%2FbarkRed=1&%2Fmaterial%2FbarkGreen=0.9643245764923811&%2Fmaterial%2FbarkBlue=0.8687603998823085&%2Fmaterial%2FbarkRoughness=0.9726792557592134&%2Fmaterial%2FshootRed=0.16674999999999998&%2Fmaterial%2FshootGreen=0.12407170230368532&%2Fmaterial%2FshootBlue=0.1105&%2Fmaterial%2FshootRadius=0.02319622327223601&%2Fmaterial%2FmatureRed=0.02763204666216347&%2Fmaterial%2FmatureGreen=0.031703748965848794&%2Fmaterial%2FmatureBlue=0.0607226326046687&%2Fmaterial%2FmatureFurrowStrength=0.7299055818059004&%2Fmaterial%2FmatureRadius=0.250607553455528&%2Fmaterial%2FmatureSpan=0.04554529297125262&%2Fmaterial%2FupperBarkHeight=2.9483032486977274&%2Fmaterial%2FupperBarkSpan=2.7215106911055944&%2Fmaterial%2FleafFrontRed=0.01665107580014491&%2Fmaterial%2FleafFrontGreen=0.06291168705079149&%2Fmaterial%2FleafFrontBlue=0.007471735942898548&%2Fmaterial%2FleafBackRed=0.05964312959139352&%2Fmaterial%2FleafBackGreen=0.06434278729698996&%2Fmaterial%2FleafBackBlue=0.018268557459397983&%2Fmaterial%2FleafDeadRed=0.27121907090100333&%2Fmaterial%2FleafDeadGreen=0.17564926649425866&%2Fmaterial%2FleafDeadBlue=0.10564926649425865&%2Fmaterial%2FleafFormVariation=0.49317139364849494&%2Fmaterial%2FleafChromaVariation=0.7331713936484949&%2Fmaterial%2FhueRangeLow=-0.03739841075824972&%2Fmaterial%2FhueRangeHigh=0.02939841075824972&%2Fmaterial%2FbrightnessRangeLow=-0.3495936430329989&%2Fmaterial%2FbrightnessRangeHigh=0.23959364303299888&%2Fmaterial%2FinteriorDarkening=0.9625000000000001&%2Fmaterial%2FridgeScale=0.08075&%2Fmaterial%2FplateScale=0.03145087477715296&%2Fmaterial%2FfurrowStrength=0.42167897814006117&%2Fmaterial%2FroughnessDetail=0.6875&%2Fmaterial%2FveinScale=9.040635696700111&%2Fmaterial%2FveinContrast=0.2337457213199553&%2Fmaterial%2FtransmissionStrength=0.1386220049239687&%2Fmaterial%2FtransmissionRed=0.19837457213199552&%2Fmaterial%2FtransmissionGreen=0.34715550123099215&%2Fmaterial%2FtransmissionBlue=0.06479682151649944&%2Fmaterial%2Fthickness=2.3268105132926427&%2Fmaterial%2FfissureRed=-0.009094140574947507&%2Fmaterial%2FfissureGreen=-0.009094140574947507&%2Fmaterial%2FfissureBlue=0.02090585942505252&%2Fmaterial%2FfissureStrength=0.9319622327223601&%2Fmaterial%2FcrestRed=0.1&%2Fmaterial%2FcrestGreen=0.1&%2Fmaterial%2FcrestBlue=0.1&%2Fmaterial%2FcrestStrength=0.4&%2Fmaterial%2FbarkMottleStrength=0.35813218547173953&%2Fmaterial%2FcavityStrength=0.5948303248697728&%2Fmaterial%2FbladeMottleScale=1.3007946208751395&%2Fmaterial%2FmarginRed=-0.010406356967001117&%2Fmaterial%2FmarginGreen=-0.0125&%2Fmaterial%2FmarginBlue=-0.0025&%2Fmaterial%2FcuticleGloss=0.1271555012309922&%2Fmaterial%2FskyOcclusionStrength=0.4&%2Fmaterial%2FplateCellScale=0.06587547903144932&%2Fmaterial%2FplateDome=0.33401888363881993&%2Fmaterial%2FplateEdgeLift=0.48750000000000004&%2Fmaterial%2FplateFurrowWidth=0.2721510691105595&%2Fmaterial%2FplateEdgeShape=1&%2Fmaterial%2FplateIdentity=0.7422454873046591&%2Fmaterial%2FweatheringStrength=0.703056928535612&%2Fmaterial%2FdirectionalOcclusion=0.6&%2Fmaterial%2FdepthStrength=0.34330186060196677&%2Fmaterial%2FlightWrap=0.18796821516499443&%2Fmaterial%2FdiffuseTransmission=0.5117933985724636&%2Fmaterial%2FcrownShade=0.6916254278680045&%2Fmaterial%2FlichenScale=0.015&%2Fmaterial%2FlichenCoverage=0.65&%2Fmaterial%2FlichenRed=0.5&%2Fmaterial%2FlichenGreen=0.5&%2Fmaterial%2FlichenBlue=0.48&%2Fmaterial%2FlichenStrength=0.375&%2Fmaterial%2FlenticelDensity=18&%2Fmaterial%2FlenticelLength=0.06&%2Fmaterial%2FlenticelStrength=0.82&%2Fmaterial%2FlenticelTint=-0.74&%2Fmaterial%2FpeelCurl=0.3&%2Fmaterial%2FpeelRed=0.33&%2Fmaterial%2FpeelGreen=0.315&%2Fmaterial%2FpeelBlue=0.29&%2Fmaterial%2FinnerBarkRed=0.2721510691105595&%2Fmaterial%2FinnerBarkGreen=0.12473590667567308&%2Fmaterial%2FinnerBarkBlue=0.06236795333783654&%2Fmaterial%2FinnerBarkExposure=0.8164532073316784&%2Fmaterial%2FlobeShade=0.93365721270301&%2Fmaterial%2FleafReflectance=0.029593643032998884&%2Ftraits%2Fwood%2FrhoDry=367.56786898165205&%2Ftraits%2Fwood%2FrhoGreen=971.4261838218968&%2Ftraits%2Fwood%2FmoeGpa=8.63571727022263&%2Ftraits%2Fwood%2FworkingStressMpa=11.94993732532479&%2Ftraits%2Fwood%2FcarbonFraction=0.4791434540445258&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.3078636490853314&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.2978511141502892&%2Ftraits%2Fwood%2FsapwoodRingsLo=41.71643456029296&%2Ftraits%2Fwood%2FsapwoodRingsHi=41.00125349350422&%2Ftraits%2Fwood%2FlmaC=0.07487154522892309&%2Ftraits%2Fwood%2FleafWetKgM2=0.3473762836040134&%2Ftraits%2Fwood%2FleafDarkRespRate=0.47429339857246366&%2Ftraits%2Fwood%2FfrootMaintRate=0.8571350974211643&%2Ftraits%2Fwood%2FleafYears=3.6015892417502795&%2Ftraits%2Fwood%2FpMax=0.43038075795179487&%2Ftraits%2Fwood%2FlightHalf=0.10344523227474917&%2Ftraits%2Fform%2FheightScale=14.165031955930756&%2Ftraits%2Fform%2FshootMaxM=0.40563788230069486&%2Ftraits%2Fform%2FapicalControl=0.4628523676437934&%2Ftraits%2Fform%2FbranchReadiness=5.410016713246723&%2Ftraits%2Fform%2FpaStepBranch=0.19513091910948355&%2Ftraits%2Fform%2FpaAgingRate=0.009486072426715494&%2Ftraits%2Fform%2FinsertionRad=0.5070891359926759&%2Ftraits%2Fform%2FinsertionPaSlope=0.23996657350655393&%2Ftraits%2Fform%2FlateralAngleTarget=0.6715181066788732&%2Ftraits%2Fform%2FlateralPitchHi=0.32989972051966177&%2Ftraits%2Fform%2Ftropism=0.47570473528758683&%2Ftraits%2Fform%2FtropismHi=0.40713091910948357&%2Ftraits%2Fform%2Fphototropism=0.29571309191094836&%2Ftraits%2Fform%2FwanderRadPerM=0.8172562684599063&%2Ftraits%2Fform%2FwanderHi=0&%2Ftraits%2Fform%2FsympodialAbort=0.4455571029313803&%2Ftraits%2Fform%2FphyllotaxisRad=0.584543769547614&%2Ftraits%2Fform%2FacrotonyStart=0.5742785514656901&%2Ftraits%2Fform%2FwhorlStrength=0.58&%2Ftraits%2Fform%2FlateralPlanarity=0.48723955521318324&%2Ftraits%2Fform%2FboughUpturn=0.4627855146569013&%2Ftraits%2Fform%2FupturnHalfM=1.5&%2Ftraits%2Fform%2FtwigRadialScale=0.7028356543970704&%2Ftraits%2Fform%2FcrownClearFrac=0.6579916433766384&%2Ftraits%2Fform%2FprimaryRadiusM=0.007000000000000003&%2Ftraits%2Fform%2FbudStockPerM=0&%2Ftraits%2Fform%2FbudDecayRate=0.038000835662336155&%2Ftraits%2Fform%2FfineShootLenM=0.07407332518464882&%2Ftraits%2Fform%2FfineShootLeafM2=0.02370541907689011&%2Ftraits%2Fform%2FtwigDroopLo=-0.009974930129915474&%2Ftraits%2Fform%2FtwigDroopHi=0.27147632356206586&%2Ftraits%2Fform%2FtwigReachM=0.45&%2Ftraits%2Fform%2FtwigPlagiotropy=0.31&%2Ftraits%2Fform%2FtwigLightSeek=0.6&%2Ftraits%2Fform%2FtwigForkProb=0.91&%2Ftraits%2Fform%2FlimbLift=0.15787743751387798&%2Ftraits%2Fform%2FapicalRelax=0.9356963786642254&%2Ftraits%2Fform%2FcrownClearStrength=10.285236764379341&%2Ftraits%2Fform%2FoppositeBranching=0.08145125369198125&%2Ftraits%2Fform%2Fbasitony=0.18005013974016906&%2Ftraits%2Fform%2FcrownArrest=0.13718105884965265&%2Ftraits%2Fform%2FbasalDecumbency=0.06430362133577466&%2Ftraits%2Fform%2FshootOrthotropy=0.17&%2Ftraits%2Froots%2Fplate=0.4825308270515233&%2Ftraits%2Froots%2Fcount=5&%2Ftraits%2Froots%2Fbuttress=0.0625&%2Ftraits%2Froots%2Fexposure=0.18594636585558533&%2Ftraits%2Froots%2Freach=5.626541352576164&%2Ftraits%2Froots%2Fsinuosity=1.2493834589695345&%2Ftraits%2Froots%2Fforking=0.336707769402031",
    "glance": {
-    "height": 7.3635,
-    "wide": 1.1432,
-    "base": 0.48692,
-    "dense": 0.071475,
+    "height": 7.3631,
+    "wide": 1.1433,
+    "base": 0.48087,
+    "dense": 0.071474,
     "blossom": 0,
     "crown": [
      26.469,
@@ -724,15 +724,15 @@
     ],
     "shape": [
      1.9965,
-     0.13387,
-     -2.8336,
-     -2.3267,
+     0.13392,
+     -2.8335,
+     -2.3272,
      3.5679,
      -2.8805,
-     -1.9095
+     -1.8976
     ]
    },
-   "shape": "881702238e1dfe05"
+   "shape": "216063fe8c3b840c"
   },
   {
    "key": "o20",
@@ -794,14 +794,14 @@
      1.1583
     ]
    },
-   "shape": "1fcc112898f19851"
+   "shape": "1666420d2ac3d2c8"
   },
   {
    "key": "o22",
    "recipe": "?species=ordinary&seed=21510&age=75&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.005000000000000002&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.014631711105737055&%2Fradii%2FtrunkRadius=0.021750000000000002&%2Fsurface%2FflareRadius=2.2163978127056594&%2Fsurface%2FflareFalloff=0.041728854020709624&%2Fcanopy%2FshootRadius=0.022092361163774322&%2Fcanopy%2Foutward=0&%2Fcanopy%2Fupward=0.5220019860830463&%2Fcanopy%2FforwardLean=0.07076884883018342&%2Fcanopy%2Fscatter=90&%2Fcanopy%2Fsize=1.521083339652919&%2Fcanopy%2FsizeVariation=0.06915376976603667&%2Fcanopy%2FleafletCount=1.8631863608670163&%2Fcanopy%2FrachisLength=0.0016159895706617125&%2Fcanopy%2FleafletPitch=15.373524537868601&%2Fcanopy%2FaxillaryFlush=1&%2Fcanopy%2FcaulineStemShare=0.012238677092208067&%2Fcanopy%2FleafSplay=0.7900393456568373&%2Felement%2FconnectorLength=0.022804214828593516&%2Felement%2Flength=0.08462362535313205&%2Felement%2Fwidth=0.08109569873132326&%2Felement%2FwidestAt=0.5026160721056698&%2Felement%2FbaseFullness=0.8844632953811563&%2Felement%2FtipSharpness=0.3492261859622008&%2Felement%2Fcup=0.105&%2Felement%2FlobeCount=3&%2Felement%2FlobeDepth=0.3741587349736525&%2Felement%2FserrationDepth=0.23&%2Felement%2FserrationCount=15.323015812829343&%2Felement%2FaxialSegments=9&%2Fmaterial%2FbarkRed=0.375040607933135&%2Fmaterial%2FbarkGreen=0.371468783964036&%2Fmaterial%2FbarkBlue=0.3407787483799607&%2Fmaterial%2FbarkRoughness=0.7000565328374418&%2Fmaterial%2FshootRed=0.06444651556982431&%2Fmaterial%2FshootGreen=0.03375175490210988&%2Fmaterial%2FshootBlue=0.029831835530374357&%2Fmaterial%2FshootRadius=0.025484676736154246&%2Fmaterial%2FmatureRed=0.054617557131190084&%2Fmaterial%2FmatureGreen=0.04958409236993784&%2Fmaterial%2FmatureBlue=0.04712199168188764&%2Fmaterial%2FmatureFurrowStrength=0.751483814301483&%2Fmaterial%2FmatureRadius=0.22408653253381633&%2Fmaterial%2FmatureSpan=0.07963823128389985&%2Fmaterial%2FleafFrontRed=0&%2Fmaterial%2FleafFrontGreen=0.024491765338860425&%2Fmaterial%2FleafFrontBlue=0.015076884883018338&%2Fmaterial%2FleafBackRed=0&%2Fmaterial%2FleafBackGreen=0.03529156673055578&%2Fmaterial%2FleafBackBlue=0.01956914674264035&%2Fmaterial%2FleafDeadRed=0.24&%2Fmaterial%2FleafDeadGreen=0.095&%2Fmaterial%2FleafDeadBlue=0.025&%2Fmaterial%2FbloomFrontRed=0.98&%2Fmaterial%2FbloomFrontGreen=0.725&%2Fmaterial%2FbloomFrontBlue=0.82&%2Fmaterial%2FbloomBackRed=0.94&%2Fmaterial%2FbloomBackGreen=0.58&%2Fmaterial%2FbloomBackBlue=0.72&%2Fmaterial%2FbloomEyeRed=0.62&%2Fmaterial%2FbloomEyeGreen=0.2&%2Fmaterial%2FbloomEyeBlue=0.28&%2Fmaterial%2FbloomEyeShare=0.22&%2Fmaterial%2FstalkRed=0.3&%2Fmaterial%2FstalkGreen=0.095&%2Fmaterial%2FstalkBlue=0.075&%2Fmaterial%2FcupRed=0.3&%2Fmaterial%2FcupGreen=0.095&%2Fmaterial%2FcupBlue=0.075&%2Fmaterial%2FstalkShare=1&%2Fmaterial%2FleafFormVariation=0.7493859139773764&%2Fmaterial%2FleafChromaVariation=0.6276934535094498&%2Fmaterial%2FhueRangeLow=-0.022923115116981658&%2Fmaterial%2FhueRangeHigh=0.022923115116981658&%2Fmaterial%2FbrightnessRangeLow=-0.11753869070188996&%2Fmaterial%2FbrightnessRangeHigh=0.11753869070188996&%2Fmaterial%2FinteriorDarkening=0.6169246046792665&%2Fmaterial%2FridgeScale=0.04245545193771014&%2Fmaterial%2FplateScale=0.7188134530574939&%2Fmaterial%2FfurrowStrength=0.3429104231006171&%2Fmaterial%2FroughnessDetail=0.04401317978432131&%2Fmaterial%2FveinScale=5.830753953207337&%2Fmaterial%2FveinContrast=0.3766150790641467&%2Fmaterial%2FtransmissionStrength=0.7163105186566429&%2Fmaterial%2FtransmissionRed=0.23169246046792663&%2Fmaterial%2FtransmissionGreen=0.5760009930415232&%2Fmaterial%2FtransmissionBlue=0.08&%2Fmaterial%2Fthickness=0.6876934535094498&%2Fmaterial%2FfissureRed=-0.1550162645226181&%2Fmaterial%2FfissureGreen=-0.15130453064067578&%2Fmaterial%2FfissureBlue=-0.14230407074477885&%2Fmaterial%2FfissureStrength=0.5928397570538146&%2Fmaterial%2FcrestRed=0.013716416924024687&%2Fmaterial%2FcrestGreen=0.029712645265424775&%2Fmaterial%2FcrestBlue=0.04028258760937946&%2Fmaterial%2FcrestStrength=0.17286835980498935&%2Fmaterial%2FbarkMottleScale=0.02387893156353349&%2Fmaterial%2FbarkMottleStrength=0.04672864328330685&%2Fmaterial%2FcavityStrength=0.22003771658599905&%2Fmaterial%2FbladeMottleScale=5&%2Fmaterial%2FbladeMottleStrength=0.2550773814037799&%2Fmaterial%2FmarginWidth=0.05753869070188996&%2Fmaterial%2FmarginRed=0.02292311511698166&%2Fmaterial%2FmarginGreen=0.042923115116981665&%2Fmaterial%2FmarginBlue=0.008&%2Fmaterial%2FcuticleGloss=0.21323015812829346&%2Fmaterial%2FskyOcclusionStrength=0.01714552115503087&%2Fmaterial%2FplateCellScale=0.037853951682581516&%2Fmaterial%2FplateDome=0.18856318428556718&%2Fmaterial%2FplateEdgeLift=0.10287312693018512&%2Fmaterial%2FplateIdentity=0.10287312693018512&%2Fmaterial%2FweatheringRed=-0.005625&%2Fmaterial%2FweatheringGreen=-0.00875&%2Fmaterial%2FweatheringBlue=-0.0074375&%2Fmaterial%2ForientationRed=0.009997173358127906&%2Fmaterial%2ForientationGreen=-0.0065&%2Fmaterial%2ForientationBlue=0.011068299075070181&%2Fmaterial%2FdirectionalOcclusion=0.31285882555459776&%2Fmaterial%2FdepthStrength=0.13716416924024685&%2Fmaterial%2FcanopyNormal=1&%2Fmaterial%2FlightWrap=0.4727708349132297&%2Fmaterial%2FdiffuseTransmission=0.8523115116981661&%2Fmaterial%2FleafSheen=0.04753869070188996&%2Fmaterial%2FcrownShade=0.8999999999999999&%2Fmaterial%2FlichenCoverage=0.18860073270533942&%2Fmaterial%2FlenticelDensity=27.5&%2Fmaterial%2FlenticelLength=0.08812765832862718&%2Fmaterial%2FlenticelStrength=0.9738667442330671&%2Fmaterial%2FlenticelTint=0.40610478664571187&%2Fmaterial%2FpeelCurl=0.18856318428556718&%2Fmaterial%2FpeelRed=0.21313217320448272&%2Fmaterial%2FpeelGreen=0.1580026500673339&%2Fmaterial%2FpeelBlue=0.1315777942074472&%2Fmaterial%2FlobeShade=1&%2Fmaterial%2FbarkReflectance=0.0471408381129485&%2Fmaterial%2FbarkGrainScale=0.00214281676225897&%2Fmaterial%2FbarkGrainStrength=0.16714092219606191&%2Fmaterial%2FbladeGrainScale=112.5&%2Fmaterial%2FbladeGrainStrength=0.375&%2Fbloom%2FlateralFlowering=0.15&%2Fbloom%2FdisplayPhase=0.26&%2Fbloom%2Fbudburst=0.235&%2Fbloom%2Fanthocyanin=0.8414683916021806&%2Fbloom%2Fflorets=5&%2Fbloom%2Fdroop=0.5&%2Fbloom%2Fpedicel=0.025&%2Fbloom%2FpedicelWidth=0.001&%2Fbloom%2FpedicelVariation=0.2&%2Fbloom%2Fspread=65&%2Fbloom%2FspreadVariation=1&%2Fbloom%2Fopen=80&%2Fbloom%2FpetalLength=0.0155&%2Fbloom%2FpetalWidth=0.0135&%2Fbloom%2FpetalWidest=0.62&%2Fbloom%2FpetalCup=0.24&%2Fbloom%2FpetalCurl=0.06&%2Fbloom%2FpetalNotch=0.1&%2Fbloom%2Fstamens=13&%2Fbloom%2FstamenWidth=0.00012&%2Fbloom%2Fscatter=0.07&%2Fbloom%2Fopens=0.23&%2Fbloom%2Flasts=0.06&%2Fbloom%2Fstagger=0.3&%2Ftraits%2Fwood%2FrhoDry=294.2057914885015&%2Ftraits%2Fwood%2FrhoGreen=935.1114008149524&%2Ftraits%2Fwood%2FmoeGpa=7.853327840959822&%2Ftraits%2Fwood%2FworkingStressMpa=11.434338113446715&%2Ftraits%2Fwood%2FcarbonFraction=0.4814888599185047&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.2427536027579057&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.30917562218743905&%2Ftraits%2Fwood%2FsapwoodRingsLo=6.874565004259872&%2Ftraits%2Fwood%2FsapwoodRingsHi=7.486498858870275&%2Ftraits%2Fwood%2FlmaC=0.020441413567469972&%2Ftraits%2Fwood%2FleafWetKgM2=0.12515352150565587&%2Ftraits%2Fwood%2FleafDarkRespRate=1.0096168168868123&%2Ftraits%2Fwood%2FfrootMaintRate=0.8266448210594383&%2Ftraits%2Fwood%2FpMax=0.4714848961098152&%2Ftraits%2Fwood%2FlightHalf=0.0854998758698096&%2Ftraits%2Fwood%2FextinctionK=0.5170768848830183&%2Ftraits%2Fform%2FheightScale=33.333664801873184&%2Ftraits%2Fform%2FshootMaxM=1.0324097823902578&%2Ftraits%2Fform%2FapicalControl=0.5364209183593573&%2Ftraits%2Fform%2FbranchReadiness=4.665007004267225&%2Ftraits%2Fform%2FpaStepBranch=0.17760716417391031&%2Ftraits%2Fform%2FpaAgingRate=0.0005629791462415711&%2Ftraits%2Fform%2FinsertionRad=0.7301791752062206&%2Ftraits%2Fform%2FinsertionPaSlope=0.341851641816089&%2Ftraits%2Fform%2FlateralAngleTarget=0.47973217931775736&%2Ftraits%2Fform%2FlateralPitchHi=0.5431175329368096&%2Ftraits%2Fform%2Ftropism=0.6533113318168616&%2Ftraits%2Fform%2FtropismHi=0.29076392201757223&%2Ftraits%2Fform%2Fphototropism=0.328440762468051&%2Ftraits%2Fform%2FwanderRadPerM=0.37161389862617766&%2Ftraits%2Fform%2FwanderHi=0.31690787504403783&%2Ftraits%2Fform%2FsympodialAbort=0.44359668770797106&%2Ftraits%2Fform%2FphyllotaxisRad=0.9503485199965588&%2Ftraits%2Fform%2FacrotonyStart=0.5754939609519061&%2Ftraits%2Fform%2FwhorlStrength=0.5207077505465518&%2Ftraits%2Fform%2FlateralPlanarity=0.06853659171636518&%2Ftraits%2Fform%2FboughUpturn=0.7149324199810502&%2Ftraits%2Fform%2FupturnHalfM=1.4488859918504757&%2Ftraits%2Fform%2FtwigRadialScale=0.9254538057833707&%2Ftraits%2Fform%2FcrownClearFrac=0.7522691593403885&%2Ftraits%2Fform%2FprimaryRadiusM=0.008760322164570155&%2Ftraits%2Fform%2FbudStockPerM=0&%2Ftraits%2Fform%2FbudDecayRate=0.031202274711413895&%2Ftraits%2Fform%2FfineShootLenM=0.02&%2Ftraits%2Fform%2FfineShootLeafM2=0.010550816900439065&%2Ftraits%2Fform%2FtwigDroopLo=0.26489830631968153&%2Ftraits%2Fform%2FtwigDroopHi=0.23971843358418188&%2Ftraits%2Fform%2FtwigReachM=0.8241336274458061&%2Ftraits%2Fform%2FtwigPlagiotropy=0.32124508179289535&%2Ftraits%2Fform%2FtwigLightSeek=0.5948885991850476&%2Ftraits%2Fform%2FtwigForkProb=0.7196670575684063&%2Ftraits%2Fform%2FlimbLift=0.24020905832623354&%2Ftraits%2Fform%2FapicalRelax=0.9632839687233758&%2Ftraits%2Fform%2FsympodialOrderDecay=0.7234679369549369&%2Ftraits%2Fform%2FcrownClearStrength=11.020905832623354&%2Ftraits%2Fform%2FcrownArrest=0.03190901154344454&%2Ftraits%2Fform%2FshootOrthotropy=0.11671035788112372&%2Ftraits%2Froots%2Fplate=0.8181792677085329&%2Ftraits%2Froots%2Fcount=5.863585354170657&%2Ftraits%2Froots%2Fbuttress=1.1045378031255986&%2Ftraits%2Froots%2Fexposure=0.18363585354170658&%2Ftraits%2Froots%2Freach=4.290924393748803&%2Ftraits%2Froots%2Fsinuosity=0.5545602472905093&%2Ftraits%2Froots%2Fforking=0.25",
    "glance": {
     "height": 14.034,
-    "wide": 0.76213,
+    "wide": 0.76212,
     "base": 0.60198,
     "dense": 0.028424,
     "blossom": 0.86667,
@@ -817,21 +817,21 @@
     ],
     "shape": [
      2.6415,
-     -0.27163,
+     -0.27165,
      -2.4969,
      -4.0575,
      0.049732,
      -3.8026,
-     -1.3897
+     -1.3893
     ]
    },
-   "shape": "9cdd897f6fb84fd9"
+   "shape": "22b393f2c7e5a082"
   },
   {
    "key": "o23",
    "recipe": "?species=ordinary&seed=57237&age=38&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.00825&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.06386547918565465&%2Fradii%2FtrunkRadius=0.014&%2Fsurface%2FflareRadius=1.6990421051542826&%2Fsurface%2FflareFalloff=0.022&%2Fcanopy%2Fclump=8&%2Fcanopy%2FclumpSpan=0.5&%2Fcanopy%2Foutward=0.6801348206285602&%2Fcanopy%2Fupward=-0.005959553811431914&%2Fcanopy%2FforwardLean=-0.22&%2Fcanopy%2FleanRise=-0.25&%2Fcanopy%2Fscatter=90&%2Fcanopy%2Fsize=2.0643774977599687&%2Fcanopy%2FsizeVariation=0.3006846427504747&%2Felement%2FconnectorLength=0.03975&%2Felement%2Flength=0.521274050102443&%2Felement%2Fwidth=0.1008&%2Felement%2FwidestAt=0.6375000000000001&%2Felement%2FbaseFullness=0.876846427504747&%2Felement%2FtipSharpness=1.706846427504747&%2Felement%2Fcup=0.36&%2Felement%2FlobeCount=6&%2Felement%2FlobeDepth=0.8109542840075952&%2Felement%2FserrationCount=8&%2Felement%2FaxialSegments=16&%2Fmaterial%2FbarkRed=0&%2Fmaterial%2FbarkGreen=0&%2Fmaterial%2FbarkBlue=0&%2Fmaterial%2FbarkRoughness=0.5595971058820864&%2Fmaterial%2FshootRed=0.07845640517650787&%2Fmaterial%2FshootGreen=0.021249999999999998&%2Fmaterial%2FshootBlue=0.0115&%2Fmaterial%2FmatureRed=0.11385929929442154&%2Fmaterial%2FmatureGreen=0.06116115764716546&%2Fmaterial%2FmatureBlue=0.02125&%2Fmaterial%2FmatureFurrowStrength=0.8208057882358273&%2Fmaterial%2FmatureSpan=0.07100661082340146&%2Fmaterial%2FleafFrontRed=0.07326711606876185&%2Fmaterial%2FleafFrontGreen=0.09952749110609573&%2Fmaterial%2FleafFrontBlue=0.023534232137523738&%2Fmaterial%2FleafBackRed=0.13793827675638054&%2Fmaterial%2FleafBackGreen=0.17633558034380936&%2Fmaterial%2FleafBackBlue=0.05820539282514241&%2Fmaterial%2FleafDeadRed=0.1639730358742879&%2Fmaterial%2FleafDeadGreen=0.05625&%2Fmaterial%2FleafDeadBlue=0&%2Fmaterial%2FbloomFrontRed=0.7799999999999999&%2Fmaterial%2FbloomFrontGreen=0.8187500000000001&%2Fmaterial%2FbloomFrontBlue=0.72&%2Fmaterial%2FbloomBackRed=0.665&%2Fmaterial%2FbloomBackGreen=0.755&%2Fmaterial%2FbloomBackBlue=0.62&%2Fmaterial%2FbloomEyeRed=0&%2Fmaterial%2FbloomEyeGreen=0.07500000000000001&%2Fmaterial%2FbloomEyeBlue=0&%2Fmaterial%2FstalkRed=0.22499999999999998&%2Fmaterial%2FstalkGreen=0.31375000000000003&%2Fmaterial%2FstalkBlue=0.09375&%2Fmaterial%2FcupRed=0.25&%2Fmaterial%2FcupGreen=0.06375&%2Fmaterial%2FcupBlue=0.043750000000000004&%2Fmaterial%2FleafFormVariation=0.8373962496266614&%2Fmaterial%2FleafChromaVariation=0.6167116068761866&%2Fmaterial%2FhueRangeLow=-0.03767116068761867&%2Fmaterial%2FhueRangeHigh=0.03767116068761867&%2Fmaterial%2FbrightnessRangeLow=-0.18335580343809338&%2Fmaterial%2FbrightnessRangeHigh=0.18335580343809338&%2Fmaterial%2FinteriorDarkening=0.3866441965619067&%2Fmaterial%2FfurrowStrength=0&%2Fmaterial%2FroughnessDetail=0.17248347294149635&%2Fmaterial%2FveinScale=7.732883931238133&%2Fmaterial%2FveinContrast=1&%2Fmaterial%2FtransmissionStrength=0.74&%2Fmaterial%2FtransmissionRed=0.42273857100189877&%2Fmaterial%2FtransmissionGreen=0.634&%2Fmaterial%2FtransmissionBlue=0.09534232137523736&%2Fmaterial%2Fthickness=0&%2Fmaterial%2FfissureRed=0.11&%2Fmaterial%2FfissureGreen=0.11&%2Fmaterial%2FfissureBlue=0.1025&%2Fmaterial%2FfissureStrength=0.13556816470294997&%2Fmaterial%2FcrestRed=-0.01040289411791364&%2Fmaterial%2FcrestGreen=-0.025&%2Fmaterial%2FcrestBlue=-0.025&%2Fmaterial%2FcrestStrength=0.22919421176417265&%2Fmaterial%2FbarkMottleScale=0.6020144705895683&%2Fmaterial%2FbarkMottleStrength=0.24664463058866185&%2Fmaterial%2FcavityStrength=0.7624173647074819&%2Fmaterial%2FbladeMottleScale=3.465767862476265&%2Fmaterial%2FbladeMottleStrength=0.3&%2Fmaterial%2FmarginWidth=0.1&%2Fmaterial%2FmarginRed=0.03900674103142801&%2Fmaterial%2FmarginGreen=0.055342321375237355&%2Fmaterial%2FmarginBlue=0.01106846427504747&%2Fmaterial%2FcuticleGloss=0.375&%2Fmaterial%2FskyOcclusionStrength=0.2416115764716545&%2Fmaterial%2FplateCellScale=0.014966321411610091&%2Fmaterial%2FplateElongation=0.24161157647165457&%2Fmaterial%2FplateEdgeLift=0.2&%2Fmaterial%2FplateEdgeShape=1&%2Fmaterial%2FplateIdentity=0.3906043411768705&%2Fmaterial%2FweatheringStrength=0.7248347294149636&%2Fmaterial%2FweatheringRed=0.01812086823537409&%2Fmaterial%2FweatheringGreen=0.03624173647074818&%2Fmaterial%2FweatheringBlue=0.035939722000158617&%2Fmaterial%2ForientationStrength=0.5360756852964835&%2Fmaterial%2ForientationRed=-0.01691281035301582&%2Fmaterial%2ForientationGreen=0.03140950494131509&%2Fmaterial%2ForientationBlue=-0.018724897176553228&%2Fmaterial%2FdirectionalOcclusion=0.4187913176462591&%2Fmaterial%2FdepthStrength=0.46795325588265285&%2Fmaterial%2FcanopyNormal=0.1900674103142801&%2Fmaterial%2FdiffuseTransmission=0.38013482062856024&%2Fmaterial%2FleafSheen=0.03801348206285602&%2Fmaterial%2FcrownShade=0.4054771420037976&%2Fmaterial%2FlenticelDensity=0.2549581175510909&%2Fmaterial%2FlenticelTint=1&%2Fmaterial%2FlobeShade=0.29143669581522946&%2Fmaterial%2FbarkReflectance=0.05&%2Fmaterial%2FleafReflectance=0.045&%2Fmaterial%2FbarkGrainScale=0.0017583884235283453&%2Fmaterial%2FbarkGrainStrength=0.18624173647074818&%2Fmaterial%2FbladeGrainScale=112.5&%2Fmaterial%2FbladeGrainStrength=0.2787655351276108&%2Fbloom%2FdisplayPhase=0.56&%2Fbloom%2Fbudburst=0.26625&%2Fbloom%2Fdroop=-0.125&%2Fbloom%2Fpedicel=0.00625&%2Fbloom%2FpedicelWidth=0.00025&%2Fbloom%2Fspread=58.75&%2Fbloom%2Fopen=67.5&%2Fbloom%2FpetalLength=0.011125&%2Fbloom%2FpetalWidth=0.007875&%2Fbloom%2FpetalWidest=0.595&%2Fbloom%2FpetalCup=0.19&%2Fbloom%2FpetalCurl=-0.015&%2Fbloom%2FstamenWidth=0.00047000000000000004&%2Fbloom%2Fscatter=0.10750000000000001&%2Fbloom%2Fopens=0.505&%2Fbloom%2Flasts=0.11000000000000001&%2Fbloom%2Fstagger=0.55&%2Ftraits%2Fwood%2FrhoDry=579.6246718698874&%2Ftraits%2Fwood%2FrhoGreen=930&%2Ftraits%2Fwood%2FmoeGpa=9.9&%2Ftraits%2Fwood%2FworkingStressMpa=14&%2Ftraits%2Fwood%2FcarbonFraction=0.472&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.217&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.217&%2Ftraits%2Fwood%2FsapwoodRingsLo=40&%2Ftraits%2Fwood%2FsapwoodRingsHi=40&%2Ftraits%2Fwood%2FlmaC=0.014750000000000001&%2Ftraits%2Fwood%2FleafWetKgM2=0.0875&%2Ftraits%2Fwood%2FleafDarkRespRate=1.1625&%2Ftraits%2Fwood%2FfrootMaintRate=0.95&%2Ftraits%2Fwood%2FleafYears=0.5&%2Ftraits%2Fwood%2FpMax=0.5378044552318078&%2Ftraits%2Fwood%2FlightHalf=0.08499999999999999&%2Ftraits%2Fform%2FheightScale=32.09698086059073&%2Ftraits%2Fform%2FshootMaxM=0.8808224047343389&%2Ftraits%2Fform%2FapicalControl=0.5763629920590976&%2Ftraits%2Fform%2FbranchReadiness=5.336348817359243&%2Ftraits%2Fform%2FpaStepBranch=0.1384296349198359&%2Ftraits%2Fform%2FpaAgingRate=0.0145&%2Ftraits%2Fform%2FinsertionRad=0.3775&%2Ftraits%2Fform%2FinsertionPaSlope=0.28&%2Ftraits%2Fform%2FlateralAngleTarget=1.324629563502051&%2Ftraits%2Fform%2FlateralPitchHi=-0.4071109524049227&%2Ftraits%2Fform%2Ftropism=0.08098546821122107&%2Ftraits%2Fform%2FtropismHi=0.2084296349198359&%2Ftraits%2Fform%2Fphototropism=0.29256292064131273&%2Ftraits%2Fform%2FwanderRadPerM=1.2466217619742759&%2Ftraits%2Fform%2FwanderHi=0.6587628492235279&%2Ftraits%2Fform%2FsympodialAbort=0.13334810318139478&%2Ftraits%2Fform%2FphyllotaxisRad=2.0303118108763933&%2Ftraits%2Fform%2FacrotonyStart=0.44892591270041016&%2Ftraits%2Fform%2FlateralPlanarity=0.30661467462434844&%2Ftraits%2Fform%2FboughUpturn=-0.1619851111222973&%2Ftraits%2Fform%2FcrownClearFrac=0.4863629920590976&%2Ftraits%2Fform%2FprimaryRadiusM=0.003175099501182086&%2Ftraits%2Fform%2FbudStockPerM=29.669620636278957&%2Ftraits%2Fform%2FbudDecayRate=0.04&%2Ftraits%2Fform%2FfineShootLenM=0.12054771420037977&%2Ftraits%2Fform%2FfineShootLeafM2=0.21042917219378462&%2Ftraits%2Fform%2FtwigDroopLo=2.3136228332410473&%2Ftraits%2Fform%2FtwigDroopHi=2.4508011426845564&%2Ftraits%2Fform%2FtwigReachM=0.3861928412322878&%2Ftraits%2Fform%2FtwigForkProb=1&%2Ftraits%2Fform%2FlimbLift=0.23735554762024613&%2Ftraits%2Fform%2FapicalRelax=0.69&%2Ftraits%2Fform%2FapicalRelaxHeightM=3.297554047846766&%2Ftraits%2Fform%2FoppositeBranching=0.10991846826155886&%2Ftraits%2Fform%2Fbasitony=0.2429776666834459&%2Ftraits%2Fform%2FcrownArrest=0.18512584128262546&%2Ftraits%2Fform%2FbasalDecumbency=0.08677773810123068&%2Ftraits%2Fform%2FshootOrthotropy=0.06&%2Ftraits%2Froots%2Fplate=1&%2Ftraits%2Froots%2Fcount=7.200601502204037&%2Ftraits%2Froots%2Fbuttress=1.9674999999999998&%2Ftraits%2Froots%2Fexposure=0.13796390986775775&%2Ftraits%2Froots%2Freach=5.71855639471031&%2Ftraits%2Froots%2Fsinuosity=0.3386812038318602&%2Ftraits%2Froots%2Fforking=0.5719759399118385",
    "glance": {
-    "height": 7.6035,
+    "height": 7.6038,
     "wide": 1.2667,
     "base": 0.27852,
     "dense": 6.23,
@@ -848,24 +848,24 @@
     ],
     "shape": [
      2.0286,
-     0.23644,
+     0.23641,
      -2.7267,
      -0.6581,
      1.6503,
      1.5873,
-     -0.46606
+     -0.46465
     ]
    },
-   "shape": "bf6890ca123b3bef"
+   "shape": "40b88943bb5eb213"
   },
   {
    "key": "o24",
    "recipe": "?species=ordinary&seed=96603&age=51&%2Fskeleton%2Ftwigs%2Ftwig%2Fdiameter=0.006400198067223369&%2Fskeleton%2Ftwigs%2Ftwig%2FinternodeLength=0.0742&%2Fradii%2FtrunkRadius=0.02105802384312963&%2Fsurface%2FflareRadius=1.0375&%2Fsurface%2FflareFalloff=0.00825&%2Fcanopy%2FshootRadius=0.015115095884354758&%2Fcanopy%2Foutward=0.248081735260754&%2Fcanopy%2Fupward=-0.49057964998109393&%2Fcanopy%2FforwardLean=0.29403252651173667&%2Fcanopy%2FleanRise=-0.25&%2Fcanopy%2Fscatter=27.92326941043016&%2Fcanopy%2FsizeVariation=0.3413469558767923&%2Fcanopy%2FcaulineStemShare=0.05&%2Felement%2FconnectorLength=0.03975&%2Felement%2Flength=0.13250920006518785&%2Felement%2Fwidth=0.1008&%2Felement%2FwidestAt=0.5450041705593202&%2Felement%2FbaseFullness=0.4405796499810939&%2Felement%2FtipSharpness=2.0124999999999997&%2Felement%2Fcup=0.3288490411564524&%2Felement%2FserrationDepth=0.55&%2Felement%2FserrationCount=27.5&%2Felement%2FaxialSegments=12&%2Fmaterial%2FbarkRed=0.6308997325770205&%2Fmaterial%2FbarkGreen=0.23254759231369718&%2Fmaterial%2FbarkBlue=0.1603049358008952&%2Fmaterial%2FbarkRoughness=0.9673443017797668&%2Fmaterial%2FshootRed=0.06014316479236054&%2Fmaterial%2FshootGreen=0.06448962011865114&%2Fmaterial%2FshootBlue=0.05&%2Fmaterial%2FshootRadius=0.06010164526696506&%2Fmaterial%2FmatureRed=0.08526772336854685&%2Fmaterial%2FmatureGreen=0.05224696360584914&%2Fmaterial%2FmatureBlue=0.04891911449573266&%2Fmaterial%2FmatureFurrowStrength=0.8316392455505823&%2Fmaterial%2FmatureRadius=0.013468860355953412&%2Fmaterial%2FmatureSpan=0.0213256955635929&%2Fmaterial%2FupperBarkHeight=2.9182530771232393&%2Fmaterial%2FupperBarkSpan=2.6937720711906823&%2Fmaterial%2FleafFrontRed=0.13475&%2Fmaterial%2FleafFrontGreen=0.2579624688170791&%2Fmaterial%2FleafFrontBlue=0.04578857382275093&%2Fmaterial%2FleafBackRed=0.19275&%2Fmaterial%2FleafBackGreen=0.3065&%2Fmaterial%2FleafBackBlue=0.07501959970332447&%2Fmaterial%2FleafDeadRed=0.1903836529478492&%2Fmaterial%2FleafDeadGreen=0.05625&%2Fmaterial%2FleafDeadBlue=0&%2Fmaterial%2FleafFormVariation=0.7551918264739248&%2Fmaterial%2FleafChromaVariation=0.5886530441232076&%2Fmaterial%2FhueRangeLow=-0.029134695587679237&%2Fmaterial%2FhueRangeHigh=0.029134695587679237&%2Fmaterial%2FbrightnessRangeLow=-0.13653878235071693&%2Fmaterial%2FbrightnessRangeHigh=0.13653878235071693&%2Fmaterial%2FinteriorDarkening=0.04749999999999999&%2Fmaterial%2FridgeScale=0.07689620118651136&%2Fmaterial%2FplateScale=0.09316177100853468&%2Fmaterial%2FroughnessDetail=0.5577379615684859&%2Fmaterial%2FveinScale=6.826939117535847&%2Fmaterial%2FveinContrast=1&%2Fmaterial%2FtransmissionStrength=0.7157714764550185&%2Fmaterial%2FtransmissionRed=0.27577147645501854&%2Fmaterial%2FtransmissionGreen=0.4971184323318109&%2Fmaterial%2FtransmissionBlue=0.07653878235071693&%2Fmaterial%2Fthickness=0&%2Fmaterial%2FfissureRed=-0.02693987425843039&%2Fmaterial%2FfissureGreen=-0.01832784911011647&%2Fmaterial%2FfissureBlue=-0.014572659169442038&%2Fmaterial%2FfissureStrength=1&%2Fmaterial%2FcrestRed=0.008879748516860783&%2Fmaterial%2FcrestGreen=0.03393987425843039&%2Fmaterial%2FcrestBlue=0.04277594970337216&%2Fmaterial%2FcrestStrength=0.11327849110116472&%2Fmaterial%2FbarkMottleScale=0.41277026476633943&%2Fmaterial%2FbarkMottleStrength=0.35468860355953413&%2Fmaterial%2FcavityStrength=0.8424481005932557&%2Fmaterial%2FbladeMottleScale=3.8461217649283066&%2Fmaterial%2FbladeMottleStrength=0.3&%2Fmaterial%2FmarginWidth=0.09134695587679234&%2Fmaterial%2FmarginRed=0.038269391175358464&%2Fmaterial%2FmarginGreen=0.0624040867630377&%2Fmaterial%2FmarginBlue=0.0125&%2Fmaterial%2FcuticleGloss=0.375&%2Fmaterial%2FplateCellScale=0.09875&%2Fmaterial%2FplateElongation=3.5958480474604553&%2Fmaterial%2FplateDome=0.29224050296627846&%2Fmaterial%2FplateEdgeLift=0.45101645266965057&%2Fmaterial%2FplateFurrowWidth=0.2693772071190682&%2Fmaterial%2FplateEdgeShape=1&%2Fmaterial%2FplateIdentity=1&%2Fmaterial%2FweatheringStrength=0.44744810059325574&%2Fmaterial%2FweatheringRed=0.005663924555058236&%2Fmaterial%2FweatheringGreen=0.0013278491101164774&%2Fmaterial%2FweatheringBlue=-0.0074375&%2Fmaterial%2ForientationRed=-0.04628632958472102&%2Fmaterial%2ForientationGreen=-0.0065&%2Fmaterial%2ForientationBlue=-0.13610272204022683&%2Fmaterial%2FdirectionalOcclusion=0.494917736651747&%2Fmaterial%2FdepthStrength=0.9929849685646077&%2Fmaterial%2FcanopyNormal=0.34787739710886895&%2Fmaterial%2FlightWrap=0.1484570470899629&%2Fmaterial%2FdiffuseTransmission=0.6846121764928306&%2Fmaterial%2FleafSheen=0.085&%2Fmaterial%2FlichenStrength=0.375&%2Fmaterial%2FinnerBarkRed=0.3&%2Fmaterial%2FinnerBarkGreen=0.1375&%2Fmaterial%2FinnerBarkBlue=0.06875&%2Fmaterial%2FinnerBarkExposure=0.8999999999999999&%2Fmaterial%2FleafReflectance=0.045&%2Fmaterial%2FbarkGrainScale=0.0004796709466069883&%2Fmaterial%2FbarkGrainStrength=0.017967094660698818&%2Fmaterial%2FbladeGrainScale=90&%2Fmaterial%2FbladeGrainStrength=0.3&%2Ftraits%2Fwood%2FrhoDry=427.03083450953704&%2Ftraits%2Fwood%2FrhoGreen=1032.9011921564816&%2Ftraits%2Fwood%2FmoeGpa=8.572098807843519&%2Ftraits%2Fwood%2FworkingStressMpa=11.645988078435185&%2Ftraits%2Fwood%2FleafPerSapwoodLo=0.34480735905838894&%2Ftraits%2Fwood%2FleafPerSapwoodHi=0.37980735905838897&%2Ftraits%2Fwood%2FsapwoodRingsLo=39.29011921564816&%2Ftraits%2Fwood%2FsapwoodRingsHi=41.79011921564816&%2Ftraits%2Fwood%2FlmaC=0.014750000000000001&%2Ftraits%2Fwood%2FleafWetKgM2=0.0875&%2Ftraits%2Fwood%2FleafDarkRespRate=1.1625&%2Ftraits%2Fwood%2FleafYears=0.5&%2Ftraits%2Fwood%2FpMax=0.5684761259547424&%2Ftraits%2Fwood%2FlightHalf=0.12776428272156135&%2Ftraits%2Fwood%2FextinctionK=0.5041346955876793&%2Ftraits%2Fform%2FheightScale=26.628526270367754&%2Ftraits%2Fform%2FshootMaxM=0.9273027278454625&%2Ftraits%2Fform%2FapicalControl=0.19491380078629592&%2Ftraits%2Fform%2FbranchReadiness=3.406821984322684&%2Ftraits%2Fform%2FpaStepBranch=0.23877154980342602&%2Ftraits%2Fform%2FpaAgingRate=0.014035858556812044&%2Ftraits%2Fform%2FinsertionRad=0.8687715498034261&%2Ftraits%2Fform%2FinsertionPaSlope=0.19116047686259263&%2Ftraits%2Fform%2FlateralAngleTarget=0.8547778541183332&%2Ftraits%2Fform%2FlateralPitchHi=0.32464190745037047&%2Ftraits%2Fform%2Ftropism=1.3071667811774998&%2Ftraits%2Fform%2FtropismHi=0.06412964235305553&%2Ftraits%2Fform%2Fphototropism=0.03238892705916661&%2Ftraits%2Fform%2FwanderRadPerM=0.16529011921564815&%2Ftraits%2Fform%2FwanderHi=0.4056664376450003&%2Ftraits%2Fform%2FsympodialAbort=0.3116727419599076&%2Ftraits%2Fform%2FphyllotaxisRad=2.4740248990190743&%2Ftraits%2Fform%2FacrotonyStart=0.46174071529388894&%2Ftraits%2Fform%2FlateralPlanarity=0.4810245301946299&%2Ftraits%2Fform%2FboughUpturn=0.28&%2Ftraits%2Fform%2FtwigRadialScale=0.814197615687037&%2Ftraits%2Fform%2FcrownClearFrac=0.34510196000097204&%2Ftraits%2Fform%2FprimaryRadiusM=0.016594756529694412&%2Ftraits%2Fform%2FbudStockPerM=77.41660941125008&%2Ftraits%2Fform%2FbudDecayRate=0.026709880784351846&%2Ftraits%2Fform%2FfineShootLenM=0.0954620517611471&%2Ftraits%2Fform%2FfineShootLeafM2=0.05186842974361514&%2Ftraits%2Fform%2FtwigDroopLo=0.9018717317769426&%2Ftraits%2Fform%2FtwigDroopHi=3.227810062757868&%2Ftraits%2Fform%2FtwigReachM=1.8693517882347224&%2Ftraits%2Fform%2FtwigForkProb=0.08&%2Ftraits%2Fform%2FlimbLift=0.11006797333398138&%2Ftraits%2Fform%2FapicalRelax=0.950512265097315&%2Ftraits%2Fform%2FapicalRelaxHeightM=5.4488227921176&%2Ftraits%2Fform%2FcrownClearStrength=12&%2Ftraits%2Fform%2FcrownArrest=0.1058023843129631&%2Ftraits%2Froots%2Fplate=0.7456768721414448&%2Ftraits%2Froots%2Fcount=6.913537442828895&%2Ftraits%2Froots%2Fbuttress=0.6370306164243342&%2Ftraits%2Froots%2Fexposure=0.309135374428289&%2Ftraits%2Froots%2Freach=6.725938767151332&%2Ftraits%2Froots%2Fsinuosity=0.63507414157962&%2Ftraits%2Froots%2Fforking=0.5004891187111786",
    "glance": {
     "height": 16.94,
-    "wide": 1.5857,
-    "base": 0.088861,
-    "dense": 4.1337,
+    "wide": 1.5858,
+    "base": 0.088279,
+    "dense": 4.1331,
     "blossom": 0,
     "crown": [
      53.648,
@@ -879,15 +879,15 @@
     ],
     "shape": [
      2.8297,
-     0.46102,
+     0.46109,
      -2.7302,
      -2.0337,
      0.28066,
-     1.1771,
-     0.572
+     1.1769,
+     0.57442
     ]
    },
-   "shape": "bb0d5dd2210b4145"
+   "shape": "15ce7fb8ee843d97"
   }
  ]
 }
