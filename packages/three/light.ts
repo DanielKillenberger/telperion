@@ -114,9 +114,12 @@ if (vShade.y > 0.25) diffuseColor.rgb = treeDye * tree_pigment(vShade.y, treeFro
 const PASSED = "treePassed = tree_tissue(vShade.y, treeLeafThrough, treePetalThrough, treeThick);";
 /** A coarser level's flat blade is lit as the round needles it stands for, and
  * a shoot under a pixel as the whole of its round. */
-const ROUND = /* glsl */ `treeShoot = tree_shoot(vShade.y, vNormal, normalize(vViewPosition));
-normal = tree_facing(normal, normalize(vViewPosition), treeShoot);
-if (treeFlat > 0.0) normal = tree_round(normal, -vViewPosition, normalize(vViewPosition), vAlong.xy);
+const ROUND = /* glsl */ `vec3 treeEye = isOrthographic ? vec3(0, 0, 1) : normalize(vViewPosition);
+#ifndef FLAT_SHADED
+treeShoot = tree_shoot(vShade.y, vNormal, treeEye);
+normal = tree_facing(normal, treeEye, treeShoot);
+#endif
+if (treeFlat > 0.0) normal = tree_round(normal, -vViewPosition, treeEye, vAlong.xy);
 `;
 const TISSUE = /* glsl */ `
 treeKind = vShade.y;

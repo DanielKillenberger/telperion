@@ -90,11 +90,13 @@ export function lightNodes(
     return own;
   };
   // Read inside the triangle, as `inside` of `./light` says.
-  const inside = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid").normalize();
-  const seen: Node = t.Fn(({ material: { flatShading } }: Builder) => flatShading ? t.normalViewGeometry : inside)().mul(t.faceDirection);
+  const inside = t.varying(t.transformNormalToView(t.normalLocal)).setInterpolation("perspective", "centroid");
+  const given = (of: Node): Node => t.Fn(({ material: { flatShading } }: Builder) => flatShading ? t.normalViewGeometry : of)().mul(t.faceDirection);
+  // `given(inside)` keeps its length: how fast it turns tells a shoot's width.
+  const seen = given(inside.normalize());
   const shoots = new Map<boolean, Node>();
   const shoot = (wgpu: boolean): Node => {
-    const own = shoots.get(wgpu) ?? asked(wgpu).tree_shoot(kind, seen, t.positionViewDirection);
+    const own = shoots.get(wgpu) ?? asked(wgpu).tree_shoot(kind, given(inside), t.positionViewDirection);
     shoots.set(wgpu, own);
     return own;
   };

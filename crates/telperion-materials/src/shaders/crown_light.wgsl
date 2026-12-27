@@ -123,6 +123,13 @@ fn round_resolved(pixels: f32) -> f32 {
     return smoothstep(0.55, 1.5, pixels);
 }
 
+// The course of a round, of any length, from how a place on it and the way
+// round it, a `circle` of any size, change over the screen: the way that
+// place moves while the circle stands still.
+fn round_course(dx: vec3f, dy: vec3f, circle: vec2f, cx: vec2f, cy: vec2f) -> vec3f {
+    return dx * (circle.x * cy.y - circle.y * cy.x) - dy * (circle.x * cx.y - circle.y * cx.x);
+}
+
 // The way a round shoot faces the eye, and the mean over the breadth the eye
 // sees of it of how squarely a sun meets it. `along` is the shoot's course, of
 // any length.

@@ -165,12 +165,11 @@ fn a_shoot_under_a_pixel_shows_no_black_pixels() {
         sun_elevation: 10.0,
         ..common::unlit()
     };
-    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
-    renderer.set_scene(scene);
-    renderer.set_figure(false);
-    renderer.submit(&mesh).unwrap();
-    renderer.set_family(&family);
-    let studio = render(&mut renderer, &camera(2.0), SIZE, SIZE).unwrap();
+    let mut studio = Renderer::new(gpu.clone(), STILL_FORMAT);
+    studio.set_scene(scene);
+    studio.set_figure(false);
+    studio.submit(&mesh).unwrap();
+    studio.set_family(&family);
     let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
     forest.set_scene(scene);
     forest.set_tier_policy(TierPolicy {
@@ -180,18 +179,27 @@ fn a_shoot_under_a_pixel_shows_no_black_pixels() {
     forest
         .add_tree(&mesh, &family, TreePlacement::new(Vec3::ZERO, 0.0))
         .unwrap();
-    for _ in 0..16 {
-        forest.render(&camera(2.0), 64, 64).unwrap();
-    }
-    let forest = forest.render(&camera(2.0), SIZE, SIZE).unwrap();
-    for (name, still) in [("Studio", studio), ("forest", forest)] {
-        let [darkest, brightest] = light_along(&still);
-        eprintln!("{name}: {darkest:.2} to {brightest:.2} of the middle row");
-        // By chance of side they read 0.43 to 1.54, and 0.81 to 1.24 as a whole.
-        assert!(
-            darkest > 0.65 && brightest < 1.35,
-            "{name}: {darkest:.2} to {brightest:.2}"
-        );
+    // Across the view, then leaning 45 degrees into it.
+    for lean in [0.0_f64, 45.0] {
+        let mut view = camera(2.0);
+        let (up, back) = lean.to_radians().sin_cos();
+        view.position = view.target + Vec3::new(0.0, up, back) * 2.0;
+        for _ in 0..16 {
+            forest.render(&view, 64, 64).unwrap();
+        }
+        let stills = [
+            ("Studio", render(&mut studio, &view, SIZE, SIZE).unwrap()),
+            ("forest", forest.render(&view, SIZE, SIZE).unwrap()),
+        ];
+        for (name, still) in stills {
+            let [darkest, brightest] = light_along(&still);
+            eprintln!("{name}, {lean}: {darkest:.2} to {brightest:.2} of the middle row");
+            // By chance of side they read 0.43 to 1.54, and 0.71 to 1.29 as a whole.
+            assert!(
+                darkest > 0.65 && brightest < 1.35,
+                "{name}, {lean}: {darkest:.2} to {brightest:.2}"
+            );
+        }
     }
 }
 

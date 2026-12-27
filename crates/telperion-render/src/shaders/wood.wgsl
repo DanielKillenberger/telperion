@@ -121,7 +121,8 @@ fn shade_wood(in: Varying) -> vec4<f32> {
     let ny = dpdy(base_normal);
     // A shoot under a pixel is lit as the whole of its round, not at one point.
     let to_eye = normalize(u.eye.xyz - in.world);
-    let whole = round_mean(dx * dpdx(in.surface.x) + dy * dpdy(in.surface.x), to_eye, u.sun_direction.xyz);
+    let course = round_course(dx, dy, in.surface.yz, dpdx(in.surface.yz), dpdy(in.surface.yz));
+    let whole = round_mean(course, to_eye, u.sun_direction.xyz);
     let resolved = round_resolved(radius * in.clip.w * u.eye.w);
     let lenticels = u.lenticel.z * smoothstep(0.0, 0.001, u.lenticel.y)
         * smoothstep(0.0, 1.0, u.lenticel.x);
