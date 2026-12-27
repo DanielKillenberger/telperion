@@ -43,4 +43,8 @@ Result: `.flow/evidence/line-of-sight-is-right-through-a-low-crown/RESULT.md`.
 
 ## Friction
 
-`FRICTION.md` in the evidence folder: the 24,000 bytes of `dist/sight.js` are used up, and `bench:sight` cannot show the 3 to 5 % a build gains by being timed first.
+Three entries, 27 Dec 2026:
+
+- **`dist/sight.js` has 128 bytes left under its 24,000, after about 40 minutes of rewriting it shorter.** Left as it is: nothing planned needs the room. The next feature of `telperion/sight` asks the owner for a new ceiling before it is built, since crossing one is an owner decision (`docs/principles.md`).
+- **The build timed first in a run comes out 3 to 5 % faster.** No change: `RESULT.md` times each build alone in a process of its own, the builds in turn, which does not have the fault. `bench:sight` times each build once, so it cannot settle a difference under 5 %.
+- **The package job also fails a file that grew past the growth share unless the pull request's Decisions name it, and no local command says so.** The entry said 10 %; the share is 5 % (`scripts/artifact-budgets.json`). `docs/pr-format.md` now says it where the Decisions are written.
