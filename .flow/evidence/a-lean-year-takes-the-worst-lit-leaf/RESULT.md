@@ -41,7 +41,9 @@ A third way to lose every leaf was no lean year. The main stem was taken from th
 highest tip downwards. When the tip of a bare stem drooped below its own last
 bend it was no longer main, its rosette lost its room (`rosetteLeafCap`) and fell,
 though it earned well: 3-row point 22 went from 37 shoots to 1 in one year at six
-times their cost. The main stem now runs on along the same axis to its own end.
+times their cost. The main stem now runs on from the highest tip to its axis' own end: along each
+bud's own next piece, and where a cut ended the axis along the sprout that repeats
+it.
 
 Its own commit, counted again on the final code: 0, 6 and 15 points change.
 
@@ -69,7 +71,7 @@ the last bit.
 
 ## Checks
 
-- Core library: 973 pass. The 6 that fail are those that fail on the base.
+- Core library: 974 pass. The 6 that fail are those that fail on the base.
 - Core integration: 18 of 22 suites pass; the 4 red ones are red on the base.
 - Not run: browser, node, the drawing half of the gate, a timing.
 
@@ -87,3 +89,5 @@ Left as it is:
 - Each try lights the whole plant again. Shipped trees never get there.
 - No test makes only the second light build fail, so the restored leaf peaks are
   covered by reading alone.
+- After a cut, an heir that stands far out on a side limb of the cut stem is joined
+  only when it is the highest or on the highest one's own axis.

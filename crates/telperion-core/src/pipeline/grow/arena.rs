@@ -1,6 +1,7 @@
 //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
 //! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
 
+use super::propose::continuation_key;
 use super::rng::{flank_at, from_f32, short_way, to_f32, V3};
 use super::traits::Traits;
 use crate::math::Transcendental;
@@ -545,18 +546,42 @@ pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
     try_mark_main_stem(segs).expect("native main stem allocation")
 }
 
-/// The living piece that carries the axis of `segs[i]` on: a child of the same
-/// order, and the thickest where a cut left several.
-fn axis_goes_on(segs: &[Segment], i: usize) -> Option<usize> {
-    let carries = |c: &usize| {
-        let s = &segs[*c];
-        s.parent as usize == i && s.order == segs[i].order && s.alive()
+/// Whether `s` carries its `parent`'s axis on: as its own bud's next piece, or
+/// as a sprout that repeats an axis a cut ended.
+fn carries_on(parent: &Segment, s: &Segment) -> bool {
+    s.key == continuation_key(parent.key, s.birth_year)
+        || (parent.flags & FLAG_SEVERED != 0 && s.order == parent.order)
+}
+
+/// The living pieces that carry the axis of `segs[from]` on to its end, each
+/// the thickest where a cut left several.
+fn axis_beyond(segs: &[Segment], from: usize) -> crate::Result<Vec<usize>> {
+    let refused = |_| crate::Error::Memory {
+        store: "skeleton",
+        needed: segs.len() as u64,
     };
-    let thicker = |a: usize, b: usize| match segs[b].section > segs[a].section {
-        true => b,
-        false => a,
-    };
-    (i + 1..segs.len()).filter(carries).reduce(thicker)
+    // Where each piece from `from` on is carried to; itself where it ends.
+    let mut next: Vec<usize> = Vec::new();
+    next.try_reserve_exact(segs.len() - from).map_err(refused)?;
+    next.extend(from..segs.len());
+    for (i, s) in segs.iter().enumerate().skip(from + 1) {
+        let p = s.parent as usize;
+        if s.parent == u32::MAX || p < from || !s.alive() || !carries_on(&segs[p], s) {
+            continue;
+        }
+        let known = next[p - from];
+        if known == p || s.section > segs[known].section {
+            next[p - from] = i;
+        }
+    }
+    let mut beyond = Vec::new();
+    let mut at = from;
+    while next[at - from] != at {
+        at = next[at - from];
+        beyond.try_reserve(1).map_err(refused)?;
+        beyond.push(at);
+    }
+    Ok(beyond)
 }
 
 /// Fallible geometric main-stem identification returning `Error::Memory` on OOM.
@@ -583,10 +608,10 @@ pub fn try_mark_main_stem(segs: &[Segment]) -> crate::Result<Vec<bool>> {
             best_tip = Some(i);
         }
     }
-    let mut on = best_tip;
-    while let Some(idx) = on {
-        is_main[idx] = true;
-        on = axis_goes_on(segs, idx);
+    if let Some(tip) = best_tip {
+        for i in axis_beyond(segs, tip)? {
+            is_main[i] = true;
+        }
     }
     let mut cur = best_tip;
     while let Some(idx) = cur {

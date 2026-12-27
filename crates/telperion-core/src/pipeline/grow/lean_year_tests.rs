@@ -1,4 +1,4 @@
-use super::arena::Arena;
+use super::arena::{mark_main_stem, Arena, Segment, FLAG_SEVERED};
 use super::engine::GrowthSession;
 use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::LightField;
@@ -308,4 +308,30 @@ fn a_rosette_on_a_drooping_stem_keeps_its_leaves() {
     let (stood, hung) = (left(upright), left(drooping));
     assert!(stood.0 > 1 && hung.0 == stood.0, "room {stood:?} {hung:?}");
     assert!(hung.1 > 0, "{hung:?} shoots of {stood:?}");
+}
+
+/// The main stem runs on past the highest tip by lineage, not by order: through
+/// an apex a cut promoted and a sprout on a cut end, not into a side shoot.
+#[test]
+fn the_main_stem_follows_its_own_axis_after_a_cut() {
+    let traits = Preset::DatePalm.parameters().traits.to_traits();
+    let mut s = GrowthSession::begin(traits, ModelConstants::default(), 1);
+    s.grow_to(12);
+    let mut segs = s.arena().segs.clone();
+    let last = segs.len() - 1;
+    let before = segs[last].parent as usize;
+    segs[last].tip[2] = segs[before].tip[2] - 0.5;
+    let reaches = |segs: &[Segment]| mark_main_stem(segs)[last];
+    assert!(reaches(&segs), "its own next piece");
+
+    segs[before].order = 1;
+    segs[last].order = 0;
+    assert!(reaches(&segs), "promoted by a cut");
+
+    segs[last].order = 1;
+    segs[last].key ^= 1;
+    assert!(!reaches(&segs), "a side shoot of the same order");
+
+    segs[before].flags |= FLAG_SEVERED;
+    assert!(reaches(&segs), "a sprout that repeats the axis");
 }
