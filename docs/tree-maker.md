@@ -65,7 +65,7 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
   steps to where all aims should be met, grows two seeds, corrects itself and
   repeats for about 16 seconds, 8 after a move, and three times that for a heavy tree;
   after 190 seconds of its own time, waits for the card not counted, no further look is begun;
-  the first three rounds may take twice as long on a busy computer. It stays near
+  the first three rounds may take twice as long on a busy computer, but for a heavy tree. It stays near
   the start and hardly moves what the agent moved, nor how twigs carry the leaves. A size may leave what the known
   trees span by half that range, any other parameter by a tenth. It opens no structure the tree lacks: what
   a leaf is made of, and any row whose first step from zero changes the trunk or

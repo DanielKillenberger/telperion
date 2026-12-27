@@ -204,8 +204,10 @@ pub fn solve(
             best = point;
         }
     }
-    // On a busy computer the first rounds may take twice the time.
-    let over = |rounds: usize| begun.elapsed() > time * if rounds <= FEWEST { 2 } else { 1 };
+    // On a busy computer the first rounds may take twice the time; a heavy tree
+    // has more of it from the start.
+    let longer = |rounds: usize| !heavy && rounds <= FEWEST;
+    let over = |rounds: usize| begun.elapsed() > time * if longer(rounds) { 2 } else { 1 };
     while !over(rounds + 1) && idle < IDLE && missed(aims, &best.stands) > 0.02 {
         rounds += 1;
         let misses: Vec<f64> = (aims.iter().zip(&best.stands))
