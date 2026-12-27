@@ -480,6 +480,23 @@ impl Traits {
             m * std::f64::consts::PI * self.primary_radius_m * self.primary_radius_m
         }
     }
+    /// The radius of a fine shoot before it thickens, in metres.
+    #[inline]
+    pub(super) fn first_radius_m(&self) -> f64 {
+        0.4 * self.primary_radius_m
+    }
+    /// The square of the radius a shoot's first body adds to its wood in
+    /// bending, m2. A stem's section holds the rest of it
+    /// (`primary_section_floor`); a side shoot's holds none.
+    #[inline]
+    pub(super) fn first_body_m2(&self, order: u8) -> f64 {
+        let share = if order == 0 {
+            self.secondary_growth
+        } else {
+            1.0
+        };
+        share * self.first_radius_m().powi(2)
+    }
     #[inline]
     pub fn bearer_n_cap(&self, seg_key: u64, length: f64, diam_m: f64, mc: &ModelConstants) -> u32 {
         self.bearer_n_cap_with_rosette(seg_key, length, diam_m, false, mc)

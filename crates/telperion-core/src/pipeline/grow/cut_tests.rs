@@ -9,10 +9,11 @@ use super::{CutOutcome, GrowthSession, Occluder, Solid};
 use crate::{mesh, presets::Preset, Error};
 use std::collections::HashMap;
 
-/// What R7 says a whole survivor keeps, but for its cohorts.
+/// What R7 says a whole survivor keeps, but for its cohorts. Its place it does
+/// not: it springs back from the load it lost.
 fn kept_bits(arena: &Arena, i: usize) -> String {
     let s = &arena.segs[i];
-    let own = (s.key, s.base, s.tip, s.heading, s.side, s.length);
+    let own = (s.key, s.length);
     let wood = (s.section, s.sapwood, s.pa, s.birth_year, s.dormant_buds);
     format!("{own:?}{wood:?}")
 }
@@ -74,7 +75,7 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
             if s.length < was.length {
                 ends += 1;
                 assert!(s.flags & FLAG_SEVERED != 0 && !s.terminal_alive());
-                assert_eq!((s.base, s.section), (was.base, was.section));
+                assert_eq!(s.section, was.section);
                 continue;
             }
             let old = index[&s.key];

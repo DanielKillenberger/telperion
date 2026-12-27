@@ -80,6 +80,8 @@ fn measure_family(preset: Preset, seed: u64, fam: crate::Family) -> SeedSample {
     let mut min_y = f64::INFINITY;
     let mut max_y = f64::NEG_INFINITY;
     let mut max_z = 0.0_f64;
+    // The trunk is the first axis for as long as it is half as thick as at its
+    // foot. Its thin end is the crown's, and arches with it.
     let mut stem_lean = 0.0_f64;
     let mut lx = 0.0_f64;
     let mut ly = 0.0_f64;
@@ -101,7 +103,7 @@ fn measure_family(preset: Preset, seed: u64, fam: crate::Family) -> SeedSample {
         max_x = max_x.max(tip[0]);
         min_y = min_y.min(tip[1]);
         max_y = max_y.max(tip[1]);
-        if s.order == 0 {
+        if s.order == 0 && s.section > 0.25 * root_sec {
             stem_lean = stem_lean.max(tip[0].hypot(tip[1]));
         } else if s.parent != u32::MAX && g.arena.segs[s.parent as usize].order == 0 {
             let r_ratio = (s.section / root_sec).sqrt();
@@ -239,16 +241,15 @@ fn print_n16_diversity_diagnostics() {
     eprintln!("NorwaySpruce@80 N=16: H={m80:.2}±{sd80:.2}m (CV={cv80:.1}%)");
 }
 
-/// Species whose tip the old grower let lean past its limit on some of seeds 1
-/// to 192: whether the control family, the limit in % of the height, how many
-/// of 64 trees keep it and about twice the old grower's worst. It missed 20,
-/// 11 and 10 times in the 192, and the grower with neighbours 21, 15 and 11;
-/// of 64, 11, 7 and 7 may at the old rate, a false red in about 20.
-const LEANING: [(Preset, bool, f64, usize, f64); 4] = [
-    (Preset::OregonWhiteOak, false, 20., 53, 56.),
-    (Preset::OregonWhiteOak, true, 15., 57, 48.),
-    (Preset::JapaneseMaple, false, 15., 57, 32.),
-    (Preset::JapaneseMaple, true, 15., 59, 37.),
+/// Species whose trunk leans past its limit on some seeds: whether the control
+/// family, the limit in % of the height, how many of 64 trees keep it and about
+/// twice the worst. Before limbs and trunks bent by their load 1, 0 and 4 of
+/// these 64 leant past it, by up to 22, 13 and 20 %; since, 0, 0 and 2, by up
+/// to 15, 8 and 20 %. Of 64, 4, 1 and 8 may: a false red in 50 at the older rate.
+const LEANING: [(Preset, bool, f64, usize, f64); 3] = [
+    (Preset::OregonWhiteOak, false, 20., 60, 44.),
+    (Preset::OregonWhiteOak, true, 15., 63, 26.),
+    (Preset::JapaneseMaple, false, 15., 56, 40.),
 ];
 
 #[test]
@@ -300,10 +301,7 @@ fn check_seed_diversity(control: bool) {
                 s.max_eps_stock
             );
             let leader_bound = match preset {
-                // The worst of sixteen; the means are 11, 14 and 5 to 12.
-                Preset::OregonWhiteOak if !control => 22.,
-                Preset::EuropeanBeech if !control => 30.,
-                Preset::JapaneseMaple if !control => 18.,
+                Preset::EuropeanBeech if !control => 25.,
                 _ => 15.,
             };
             assert!(

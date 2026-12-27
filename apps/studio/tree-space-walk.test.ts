@@ -15,7 +15,8 @@ import { blend, space } from "./tree-space";
  * does not, so a tree that misses is judged by the middle one of nine trees,
  * its own and seeds 1 to 8 (27 Dec 2026: by one tree each, the trees
  * before and after a change to the growth missed about equally often, and
- * the middle ones agreed). */
+ * the middle ones agreed; when trees lost their hidden rules, 34 % of 1,200
+ * walks of seeds 1 to 12 stepped over 1 % in leaves, 33 % before). */
 const CLOSE = .01;
 type Step = { towards: string[]; height?: number; leaves?: number };
 const STEPS: Record<string, Step[]> = {

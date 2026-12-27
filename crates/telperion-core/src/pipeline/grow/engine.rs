@@ -13,7 +13,8 @@ use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapsh
 use super::pass2::{collect_light_deposits, run_pass2a_summer_walled, run_pass2b_turnover};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
-    bend_year, sag_tree, try_sag_tree, try_sag_tree_at_load, Borne, SagScratch, SaggedPose,
+    bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
+    SaggedPose,
 };
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
@@ -369,6 +370,12 @@ impl GrowthSession {
         loop {
             let pose = self.try_sag()?;
             let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
+            let mut held = weigh(
+                &self.arena,
+                &self.traits,
+                &self.borne,
+                &mut self.sag_scratch,
+            )?;
             let mut pass = sever(
                 &mut self.arena,
                 &limbs.spans,
@@ -401,7 +408,16 @@ impl GrowthSession {
                 }
                 return Ok(total);
             };
+            let mut old = self.arena.segs.iter();
+            held.retain(|_| old.next().unwrap().alive());
             compact_dead(&mut self.arena, &mut self.borne);
+            spring_back(
+                &mut self.arena,
+                &self.traits,
+                &mut self.borne,
+                held,
+                &mut self.sag_scratch,
+            )?;
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
             total.removed_segments += pass.removed_segments;

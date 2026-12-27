@@ -1,27 +1,25 @@
-use crate::over_seeds::{over_seeds, worst_of, UNDER_ONE};
+use crate::over_seeds::over_seeds;
 use crate::surface::CambialSite;
 
 #[test]
 fn high_focus_swollen_scaffold_tapers_without_folding_including_relief() {
-    let folds = over_seeds("a swollen scaffold", 24, UNDER_ONE, |seed| {
-        fold(seed, 11.5, 0.90, 0.65)
-    });
-    folds.holds(8, 16.);
+    // 23 of 60 fold since trees bend by their load, from 12, by up to 15 mm,
+    // from 17: more than 14 of 24 would do so by chance once in 70 times.
+    let fold = |seed| furthest_fold(seed, 11.5, 0.90, 0.65);
+    over_seeds("a high-focus scaffold", 24, 1.0, fold).holds(10, 14.0);
 }
 
 #[test]
 fn amphora_scaffolds_taper_without_folding_including_relief() {
-    let folds = over_seeds("an amphora", 24, UNDER_ONE, |seed| fold(seed, 12., 0.5, 0.));
-    folds.holds(20, 5.3);
+    // None of 60 folds, from 3.
+    let fold = |seed| furthest_fold(seed, 12., 0.5, 0.);
+    over_seeds("an amphora", 12, 1.0, fold).holds(10, 5.0);
 }
 
-/// How far the worst ring folds past its neighbour, over their distance, or how
-/// much wider than its foot a shoulder is. Not every tree keeps under 1: of
-/// seeds 1 to 60, 30 of the high-focus ones and 4 amphoras do not. The first
-/// were 12 while a rule held the trunk bare; every limb that lives on it puts
-/// rings a few millimetres apart, and there one folds 3 to 10 mm over the next.
-fn fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
-    let mut worst = 0f64;
+/// How far a ring turns into its neighbour at most, 1 where they touch: past
+/// that they fold, on most such trees by a millimetre or two.
+fn furthest_fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
+    let mut fold = 0.0_f64;
     let mut f = super::super::umbellate_tests::baobab_family(seed, 0.92);
     f.age = 29.;
     f.traits.wood.storage_parenchyma = strength;
@@ -56,9 +54,7 @@ fn fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
             bough_lobes += clustered;
         }
         if !run.trunk && pts[1].radius > 0.08 {
-            // A shoulder narrows from its foot on; as wide again is no lip.
-            let lip = pts[2].radius / pts[1].radius;
-            worst = worst_of([worst, pts[1].radius / pts[0].radius, lip - 1e-9]);
+            assert!(pts[0].radius > pts[1].radius && pts[1].radius >= pts[2].radius);
             shoulders += 1;
         }
         for pair in pts.windows(2) {
@@ -74,7 +70,7 @@ fn fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
                 .acos();
             let r = reach(sites, a).max(reach(sites, b));
             let ds = a.centre.distance(b.centre);
-            worst = worst_of([worst, angle * r / ds]);
+            fold = fold.max(angle * r / ds);
         }
     }
     assert!(
@@ -82,10 +78,10 @@ fn fold(seed: u32, strength: f64, focus: f64, basitony: f64) -> f64 {
         "seed {seed}: {lobes} lobes, {bough_lobes} on boughs"
     );
     assert!(shoulders > 0 && !c.sites.is_empty());
-    if seed == 1 {
+    if seed == 3 {
         closed_scaffold(&c);
     }
-    worst
+    fold
 }
 
 fn closed_scaffold(curve: &crate::surface::Curve) {

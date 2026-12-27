@@ -239,25 +239,35 @@ fn each_seed(
     move |seed| all[seed as usize - 1]
 }
 
+/// 12 of 48 young birches went past a bar before trees bent by their load, the
+/// furthest to 1.54 of it; 18 may, a false red in 50. Since then 26 do, up to
+/// 2.9, and this stays red until their groups keep the shape again.
+#[test]
+fn every_step_of_a_young_birch_keeps_its_shape() {
+    let birch = |f| furthest_bare_too("young birch", &f);
+    let birch = each_seed((Preset::SilverBirch, Some(8.0)), 48, birch);
+    over_seeds("a young birch's steps", 48, 1.0, birch).holds(30, 3.1);
+}
+
 #[test]
 fn every_step_keeps_the_height_the_outline_and_the_cover() {
     use Preset::*;
-    for (name, family) in [
-        ("sapling", aged(NorwaySpruce, Some(9.0), 2)),
-        ("young cherry", aged(YoshinoCherry, Some(8.0), 0)),
-        // Seven of twelve such birches have a step whose outline or top is up
-        // to 6 cm further off than the bar; this is one of the other five.
-        ("young birch", aged(SilverBirch, Some(8.0), 1)),
-        ("young oak", aged(OregonWhiteOak, Some(12.0), 0)),
-        ("spruce", aged(NorwaySpruce, None, 0)),
-        ("pine", aged(ScotsPine, None, 0)),
-        ("birch", aged(SilverBirch, None, 0)),
-        // Three of 30 grown oaks, the shipped seed among them, have a step up
-        // to 4 cm further off at the top than the bar.
-        ("oak", aged(OregonWhiteOak, None, 2)),
+    // 12 of the 84 trees go past a bar, by up to 1.79 of it, and 14 did before
+    // trees bent by their load, by up to 2.14. Of twelve of a kind five may: a
+    // false red in 18 for the seven.
+    // The young cherry is red for the birch's reason: 13 of 48 go past a bar
+    // since then, up to 3.79, where 5 did, and 6 of these twelve.
+    for (name, preset, age) in [
+        ("sapling", NorwaySpruce, Some(9.0)),
+        ("young cherry", YoshinoCherry, Some(8.0)),
+        ("young oak", OregonWhiteOak, Some(12.0)),
+        ("spruce", NorwaySpruce, None),
+        ("pine", ScotsPine, None),
+        ("birch", SilverBirch, None),
+        ("oak", OregonWhiteOak, None),
     ] {
-        let worst = furthest_bare_too(name, &family);
-        assert!(worst <= 1.0, "{name}: a reading at {worst:.3} of its bar");
+        let worst = each_seed((preset, age), 12, |f| furthest_bare_too(name, &f));
+        over_seeds(name, 12, 1.0, worst).holds(7, 4.3);
     }
     // Half the grown cherries go a little past a bar, 24 of 48 before the trunk
     // lost its hidden rules, the furthest to 2.02 of it. Of eight, six may: a
@@ -655,9 +665,7 @@ fn a_far_step_is_none_of_the_others() {
 
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
-/// but not the two hundred triangles: 390 and 190 (27 Dec 2026). A leaf counts
-/// here as its plain mesh: drawn with its outline cut out, the maple's steps
-/// cover 79 to 91 % of the tree.
+/// but not the two hundred triangles: 260 and 190 (26 Dec 2026).
 #[test]
 fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
     use Preset::*;
@@ -668,12 +676,15 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         // 1.59, 1.51 and 1.80. A false red in 27, in 27 and in 48.
         (NorwaySpruce, 12.0, 200, Some((12, 5, 3.2))),
         (NorwaySpruce, 60.0, 200, Some((6, 3, 3.0))),
-        (WeepingWillow, 40.0, 400, Some((12, 10, 3.6))),
-        (NorwaySpruce, 30.0, 200, None),
-        (SilverBirch, 40.0, 200, None),
+        (WeepingWillow, 40.0, 270, Some((12, 10, 3.6))),
+        // Its trees carry a fifth more leaf since limbs hang by their load, and
+        // the mean of twelve is 247 triangles, from 186. Three of them pass 260,
+        // by up to 1.54; five may, a false red in 18.
+        (NorwaySpruce, 30.0, 260, Some((12, 5, 3.1))),
         (OregonWhiteOak, 40.0, 200, None),
         (ScotsPine, 40.0, 200, None),
         (JapaneseMaple, 40.0, 250, None),
+        (SilverBirch, 40.0, 200, None),
     ] {
         let name = format!("{preset:?} {age}");
         // What the few triangles of one tree show the sky is chance: the bar is

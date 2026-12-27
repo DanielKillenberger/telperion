@@ -71,7 +71,8 @@ fn aerial_bearers_and_volume_follow_the_grown_tree() {
     family.traits.roots.aerial_persistence = 1.;
     family.traits.roots.root_gravitropism = 1.;
     let mut sites = Vec::new();
-    for (seed, plate) in [(1, 0.), (7, 0.), (7, 1.)] {
+    // Of seeds 1 to 16, 2 have no aerial root with a fillet, seed 1 among them.
+    for (seed, plate) in [(2, 0.), (7, 0.), (7, 1.)] {
         family.skeleton.seed = seed;
         family.traits.roots.plate = plate;
         let built = build(&family, Request::drawn()).unwrap();

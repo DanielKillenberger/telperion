@@ -32,9 +32,9 @@ pub fn flank_flags(flank: f64) -> u8 {
     (quarter.rem_euclid(4) as u8) << FLAG_FLANK_SHIFT
 }
 
-/// The two bits over a limb's years of debt, which stay below 64: how often
+/// The five bits over a limb's years of debt, which stay below 8: how often
 /// its level flank has gone the whole way round since its birth.
-const FLANK_TURNS_SHIFT: u8 = 6;
+const FLANK_TURNS_SHIFT: u8 = 3;
 const DEBT_MASK: u8 = (1 << FLANK_TURNS_SHIFT) - 1;
 /// A limb whose heading runs less level than this has no flank to keep count
 /// of: the lean of its twigs is faint, and starts afresh.
@@ -199,7 +199,7 @@ impl Segment {
             let on = was + short_way(now - was);
             ((on - now) / std::f64::consts::TAU)
                 .round()
-                .clamp(-2.0, 1.0)
+                .clamp(-16.0, 15.0)
         };
         self.debt_years = self.debt() | ((turns as i8) << FLANK_TURNS_SHIFT) as u8;
     }
