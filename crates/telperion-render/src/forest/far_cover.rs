@@ -120,7 +120,8 @@ fn drawn_on(
 ) -> Seen {
     let part = f64::from(screen[1]) / (larger * f64::from(SCREEN[1]));
     let camera = Camera {
-        position: Vec3::new(0.0, 1.7, distance),
+        // Below a shrub's middle, which else hides ground and no sky.
+        position: Vec3::new(0.0, f64::min(1.7, 0.4 * tall), distance),
         target: Vec3::new(0.0, 0.5 * tall, 0.0),
         field_of_view: 2.0
             * (part * (0.5 * FIELD_OF_VIEW).to_radians().tan())

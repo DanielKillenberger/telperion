@@ -109,7 +109,7 @@ pub(crate) fn pack_far_wood(
 }
 
 /// `collar.wgsl`'s: a share of 127 in the low bits of a normal's component.
-fn pack_low(x: f32, share: u32) -> u32 {
+pub(crate) fn pack_low(x: f32, share: u32) -> u32 {
     let safe = if x < 0.0 {
         x.min(-0.000_976_562_5)
     } else {

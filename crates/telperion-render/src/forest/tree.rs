@@ -6,6 +6,7 @@ mod blossom;
 pub(crate) use blossom::blossoms;
 mod mid;
 mod packed;
+mod shade;
 pub(crate) use blossom::{PackedBlossom, Part, MOST_BLOSSOMS};
 pub(crate) use packed::{Crowns, Dressing, PackedTree};
 

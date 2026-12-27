@@ -17,7 +17,10 @@ use telperion_core::{
     Family,
 };
 
-use super::blossom::{blossoms, Blossom, PackedBlossom};
+use super::{
+    blossom::{blossoms, Blossom, PackedBlossom},
+    shade::shade,
+};
 use crate::{
     device::{RenderError, Result},
     forest::{
@@ -111,7 +114,9 @@ impl PackedTree {
         let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion, thin)?;
         let (mut points, segments) = pack_tree_curve(curve, full_wood, &owners);
         let twigs = append(curve, &crowns.twigs, &owners, &mut points);
-        let (wood_vertices, wood_indices) = pack_far_wood(curve, thin, &owners)?;
+        let (mut wood_vertices, mut wood_indices) = pack_far_wood(curve, thin, &owners)?;
+        let widest = crowns.twigs.last().map_or(&[][..], |level| &level.sticks);
+        shade(widest, &owners, &mut wood_vertices, &mut wood_indices);
         let limbs = |of: &Instances| {
             crate::wind::WindSolver::leaf_limb_map(curve, mesh.bounds, of, of.len(), &owners)
         };

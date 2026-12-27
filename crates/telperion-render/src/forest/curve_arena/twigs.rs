@@ -278,7 +278,10 @@ mod tests {
         let jobs: Vec<_> = tree.twig_jobs(far, 8.0 * far, 50).collect();
         assert!(jobs.len() > 1);
         let ends = jobs.iter().map(|j| j.out_offset + j.seg_count);
-        assert!(jobs[1..].iter().map(|j| j.out_offset).eq(ends.take(jobs.len() - 1)));
+        assert!(jobs[1..]
+            .iter()
+            .map(|j| j.out_offset)
+            .eq(ends.take(jobs.len() - 1)));
         assert!(jobs.iter().all(|j| j.first_point == (105 | TWIG_JOB)));
     }
 

@@ -7,12 +7,13 @@ use telperion_core::params;
 /// A tree this many times its height away is a far one, and still so tall on
 /// screen that its colour is plain to see.
 const HEIGHTS: [f64; 2] = [4.0, 12.0];
-/// The side in pixels of a picture the tree fills, so large that its twigs are
-/// drawn no wider than they are.
-const CLOSE: f64 = 2400.0;
+/// The true picture's side in pixels, and how many of them a metre fills at
+/// least: with fewer a twig is drawn wider than it is (`ribbon_width`).
+const TRUE: [f64; 2] = [2400.0, 400.0];
 
-/// The tree of `recipe` seen from afar covers what it covers on the larger
-/// picture, give or take `cover`, in the colour it has there.
+/// The tree of `recipe` seen from afar covers what it truly covers, give or
+/// take `cover`, in the colour it truly has. Of a large tree a window round its
+/// middle is compared.
 fn is_the_tree_it_is(name: &str, recipe: &str, cover: RangeInclusive<f64>) {
     let family = params::parse(&serde_json::from_str(recipe).unwrap()).unwrap();
     let Some(subject) = Subject::of(family) else {
@@ -31,12 +32,14 @@ fn is_the_tree_it_is(name: &str, recipe: &str, cover: RangeInclusive<f64>) {
         let distance = heights * subject.tall();
         let metre =
             f64::from(SCREEN[1]) / (2.0 * distance * (0.5 * FIELD_OF_VIEW).to_radians().tan());
-        let larger = 0.85 * CLOSE / (across * metre);
-        let [bare, whole] = subject.bounds_on(scene, distance, ([CLOSE as u32; 2], larger));
-        let [empty, _] = subject.bounds(scene, distance);
+        let window = (metre * (1.2 * across).min(TRUE[0] / TRUE[1])).round();
+        let larger = TRUE[0] / window;
+        let [close, afar] = [(TRUE[0], larger), (window, 1.0)].map(|(n, by)| ([n as u32; 2], by));
+        let [bare, whole] = subject.bounds_on(scene, distance, close);
+        let [empty, _] = subject.bounds_on(scene, distance, afar);
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let seen = drawn(&mut forest, subject.tall(), distance);
+            let seen = drawn_on(&mut forest, subject.tall(), distance, afar);
             let full = hides(&empty, &seen) / (hides(&bare, &whole) / larger.powi(2));
             let [own, meant] = [mean(&empty, &seen), mean(&bare, &whole)];
             let hue = [0, 1, 2].map(|c| own[c] / meant[c]);
