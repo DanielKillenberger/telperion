@@ -140,6 +140,61 @@ fn standalone_shoot_is_connected() {
     }
 }
 
+/// The light each row of pixels takes from one shoot under a low sun at its
+/// side, against nothing: the darkest and the brightest row over the middle one.
+fn light_along(still: &Still) -> [f64; 2] {
+    let rows = still.rgba.chunks(4 * still.width as usize);
+    let mut rows: Vec<f64> = rows
+        .map(|row| row.chunks(4).map(|p| common::linear(p[1])).sum())
+        .skip(SIZE as usize / 2 + 5 - PPM as usize)
+        .take(PPM as usize - 15)
+        .collect();
+    rows.sort_by(f64::total_cmp);
+    let middle = rows[rows.len() / 2];
+    [rows[0] / middle, rows[rows.len() - 1] / middle]
+}
+
+/// A shoot under a pixel is lit as the whole of its round, not by the side a
+/// sample chances on, which strewed black pixels over a crown of needles.
+#[test]
+fn a_shoot_under_a_pixel_shows_no_black_pixels() {
+    let Some(gpu) = common::gpu() else { return };
+    let (family, mesh) = shoot(0.00075);
+    let scene = SceneRow {
+        sun_azimuth: 90.0,
+        sun_elevation: 10.0,
+        ..common::unlit()
+    };
+    let mut renderer = Renderer::new(gpu.clone(), STILL_FORMAT);
+    renderer.set_scene(scene);
+    renderer.set_figure(false);
+    renderer.submit(&mesh).unwrap();
+    renderer.set_family(&family);
+    let studio = render(&mut renderer, &camera(2.0), SIZE, SIZE).unwrap();
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(scene);
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Hero),
+        ..Default::default()
+    });
+    forest
+        .add_tree(&mesh, &family, TreePlacement::new(Vec3::ZERO, 0.0))
+        .unwrap();
+    for _ in 0..16 {
+        forest.render(&camera(2.0), 64, 64).unwrap();
+    }
+    let forest = forest.render(&camera(2.0), SIZE, SIZE).unwrap();
+    for (name, still) in [("Studio", studio), ("forest", forest)] {
+        let [darkest, brightest] = light_along(&still);
+        eprintln!("{name}: {darkest:.2} to {brightest:.2} of the middle row");
+        // By chance of side they read 0.43 to 1.54, and 0.81 to 1.24 as a whole.
+        assert!(
+            darkest > 0.65 && brightest < 1.35,
+            "{name}: {darkest:.2} to {brightest:.2}"
+        );
+    }
+}
+
 #[test]
 fn eight_streamed_shoots_are_connected() {
     let Some(gpu) = common::gpu() else { return };
