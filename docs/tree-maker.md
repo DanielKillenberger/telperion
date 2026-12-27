@@ -55,6 +55,10 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **Layers.** A crown of the right width, height and sky can still be a
   cedar's shelves in place of an oak's round masses: `layers` tells them apart by
   how far the leaves round a leaf reach up beside how far they reach out.
+- **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
+  limb angles: half of what leaves its trunk hangs too.
+- **Compound leaves.** `leaflets` sets count, axis and fan together at `start`,
+  since a count without an axis draws one blade.
 - **Two seeds, two trees.** `seeds_apart` is held above 0.03 like any other aim.
 - **The solver.** It first grows one tree towards each other start, unless the
   tree is heavy, and begins from the best. It knows from a sweep what each parameter does to each start,

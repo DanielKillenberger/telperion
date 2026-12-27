@@ -158,7 +158,7 @@ pub const SEEN: [(&str, f64, &str); 16] = [
     ("stems", 0.6, "stems from the ground, thin canes counted"),
     ("fork_at", 0.12, "height the trunk divides into equal stems at, as a share of the height; 1 where one leader runs to the top"),
     ("leaf_hang_deg", 15.0, "how far leaves point below level; negative where they stand up"),
-    ("twig_hang_deg", 12.0, "how far the thin twigs point below level, on average: 0 every way, 30 drooping, 60 a weeping tree's streamers, -30 rising, -60 a poplar's"),
+    ("twig_hang_deg", 12.0, "for a tree that weeps or stands up like a broom: how far its thin twigs point below level, on average: 25 a weeping willow, 10 a silver birch, -20 a cherry, -45 a poplar"),
 ];
 
 /// Lays what was `seen` over `aims`: a reading replaces the range of the same
@@ -190,8 +190,23 @@ pub fn lay(aims: &mut Vec<Aim>, seen: &Value) -> Result<(), Stop> {
             estimate: false,
         });
     }
+    let weeps = |a: &Aim| a.name == "twig_hang_deg" && a.high > WEEPS;
+    if aims.iter().any(weeps) {
+        for aim in aims.iter_mut() {
+            if weeps(aim) {
+                aim.weight = 2.0;
+            } else if aim.name.starts_with("limb_") {
+                aim.weight = aim.weight.min(0.15);
+            }
+        }
+    }
     Ok(())
 }
+
+/// Twigs seen to hang farther than this make the tree a weeping one. That is
+/// then the plant, and its limbs say little: half of what leaves its trunk hangs
+/// too, and a photograph shows the few that do not.
+const WEEPS: f64 = 25.0;
 
 /// `v` to three digits.
 pub fn round(v: f64) -> f64 {
@@ -270,6 +285,23 @@ mod tests {
         let names: Vec<&str> = held.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, ["clear_share", "sky"]);
         assert!(lay(&mut held, &json!({"beauty": 1})).is_err());
+    }
+
+    #[test]
+    fn a_tree_that_weeps_is_held_to_that_before_its_limbs() {
+        let read = |hang: f64| {
+            let mut held = Vec::new();
+            lay(
+                &mut held,
+                &json!({"twig_hang_deg": hang, "limb_low_deg": 45}),
+            )
+            .ok()
+            .unwrap();
+            let weight = |name: &str| held.iter().find(|a| a.name == name).unwrap().weight;
+            (weight("twig_hang_deg"), weight("limb_low_deg"))
+        };
+        assert!(read(25.0).0 > 1.0 && read(25.0).1 < 0.5);
+        assert_eq!(read(-40.0), (1.0, 1.0));
     }
 
     #[test]
