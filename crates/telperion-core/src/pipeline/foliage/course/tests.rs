@@ -35,7 +35,7 @@ fn course_converges_to_closed_form_at_zero() {
             for (sag, wander) in [(1e-9, 0.), (0., 1e-9)] {
                 let p = stalk(arch, sag, wander);
                 let from = foot(high, lean);
-                let course = Course::of(from, &p, GIRTH, (7, 1.)).unwrap();
+                let course = Course::of(from, &p, GIRTH, (7, 1., 1.)).unwrap();
                 for t in stations() {
                     let (at, run) = rachis(from.0, from.1, from.2, &p, GIRTH, t);
                     let [on, along, lift] = course.at(t);
@@ -55,7 +55,7 @@ fn course_converges_to_closed_form_at_zero() {
 #[test]
 fn the_heaviest_blade_hangs_straight_down() {
     for lean in [5., 70., 150.] {
-        let course = Course::of(foot(2., lean), &stalk(0., 50., 0.), GIRTH, (1, 1.)).unwrap();
+        let course = Course::of(foot(2., lean), &stalk(0., 50., 0.), GIRTH, (1, 1., 1.)).unwrap();
         for t in stations().filter(|t| *t > 0.8) {
             let [_, run, _] = course.at(t);
             assert!(run.y < -0.999, "{lean}°, {t}: {run:?}");
@@ -73,7 +73,7 @@ fn a_frond_unrolls_from_its_foot() {
         frond_unrolling: 0.2,
         ..open
     };
-    let of = |p: &CanopyParams, age| Course::of(foot(2., 20.), p, GIRTH, (7, age)).unwrap();
+    let of = |p: &CanopyParams, age| Course::of(foot(2., 20.), p, GIRTH, (7, age, 1.)).unwrap();
     let turns = |c: &Course| -> f64 {
         let runs: Vec<Vec3> = (0..=400).map(|i| c.at(i as f64 / 400.)[1]).collect();
         let turn = |w: &[Vec3]| w[0].dot(w[1]).clamp(-1., 1.).acos();
@@ -103,6 +103,58 @@ fn an_open_frond_of_no_other_cause_takes_no_course() {
         frond_unrolling: 0.2,
         ..stalk(0.156, 0., 0.)
     };
-    let of = |age| Course::of(foot(2., 20.), &p, GIRTH, (7, age));
+    let of = |age| Course::of(foot(2., 20.), &p, GIRTH, (7, age, 1.));
     assert!(of(0.1).is_some() && of(0.2).is_none() && of(1.).is_none());
+}
+
+/// A rolled stalk on the ground is as short as one in the air: the ground
+/// turns its pieces and lengthens none.
+#[test]
+fn a_rolled_frond_at_ground_keeps_its_short_length() {
+    let p = CanopyParams {
+        rachis_length: 1.,
+        frond_unrolling: 0.2,
+        ..stalk(0., 0., 0.)
+    };
+    for (high, lean, age) in [
+        (0., 0., 0.),
+        (0., 0., 0.12),
+        (0.1, 130., 0.05),
+        (0.3, 180., 0.1),
+    ] {
+        let along = |high: f64| {
+            let course = Course::of(foot(high, lean), &p, 0.01, (7, age, 1.)).unwrap();
+            let points: Vec<Vec3> = (0..=320).map(|i| course.at(i as f64 / 320.)[0]).collect();
+            points.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>()
+        };
+        let (ground, air) = (along(high), along(5.));
+        assert!(
+            ground < 1.05 * air,
+            "{high} m, {lean}°, {age}: {ground} of {air}"
+        );
+    }
+}
+
+/// A split blade's short stalk is rolled whole, however little of the
+/// rachis it covers.
+#[test]
+fn a_split_young_frond_keeps_the_whole_coil() {
+    let p = CanopyParams {
+        frond_unrolling: 0.2,
+        ..stalk(0., 0., 0.)
+    };
+    let turned = |end: f64| -> f64 {
+        let course = Course::of(foot(2., 0.), &p, GIRTH, (7, 0., end)).unwrap();
+        let runs: Vec<Vec3> = (0..=400)
+            .map(|i| course.at(end * i as f64 / 400.)[1])
+            .collect();
+        let turn = |w: &[Vec3]| w[0].dot(w[1]).clamp(-1., 1.).acos();
+        runs.windows(2).map(turn).sum()
+    };
+    assert!(
+        (turned(0.1) - turned(1.)).abs() < 1e-6,
+        "{} {}",
+        turned(0.1),
+        turned(1.)
+    );
 }

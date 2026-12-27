@@ -8166,6 +8166,12 @@
     "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk of no length, or one that neither winds, sags nor is still rolled, is the closed-form arch; nothing is left out."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for i in 0 . . STEPS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the arch as it lies on the ground is turned over the pieces the stalk is solved in."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/course/furl.rs",
     "site": "for i in ( 0 . . STEPS ) . rev ( ) {",
     "classification": "algorithm",
@@ -8218,5 +8224,11 @@
     "site": "if climb < = 0 . {",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: a frond clear of the soil, or on a stem that was not drawn down, starts where it is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a split frond of no leaflet has no last station; its stalk is read as of one."
   }
 ]

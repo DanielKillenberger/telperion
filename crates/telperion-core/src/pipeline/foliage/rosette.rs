@@ -36,7 +36,7 @@ use super::organs::{apex, frond_key, frond_leaflets, placement, vigour};
 use super::{
     course::Course,
     crown::{Crown, Split},
-    leaflet::Stalk,
+    leaflet::{station, Stalk},
     CanopyParams,
 };
 #[cfg(feature = "geometry")]
@@ -225,6 +225,9 @@ pub(super) struct Frond {
     pub(super) dead: bool,
     /// How far it is through its life, none at the newest.
     pub(super) age: f64,
+    /// The share of its life since it emerged: one place on the newest once
+    /// it is whole, less while it unfolds (`frondUnrolling`).
+    pub(super) emerged: f64,
 }
 
 /// Every frond of one rosette, newest first (`slots`), each at its place
@@ -334,6 +337,7 @@ fn fronds<'t>(
             split,
             dead: turned >= 0.5,
             age: k.min(oldest) / oldest.max(1.),
+            emerged: (k + unfolded) / fronds,
         }
     })
 }
@@ -406,16 +410,20 @@ pub(super) fn placed<'t>(
                 let table = placement(&frond.canopy, key);
                 let girth = super::rachis::girth(&table, &at);
                 let from = (frond.at, frond.heading, frame(frond.heading).0);
+                let count = frond_leaflets(&at, frond.canopy.leaflet_count, key);
+                // A split blade's stalk ends where its last strip begins.
+                let last = |_| station(count.max(1) - 1, count, &table, frond.split).0;
+                let end = frond.split.map_or(1., last);
                 let course = match stiff {
                     true => None,
-                    false => Course::of(from, &table, girth, (key, frond.age)),
+                    false => Course::of(from, &table, girth, (key, frond.emerged, end)),
                 };
                 Placed {
                     rosette,
                     stem,
                     apex: at,
                     frond,
-                    count: frond_leaflets(&at, frond.canopy.leaflet_count, key),
+                    count,
                     table,
                     stalk: Stalk { girth, course },
                 }
@@ -566,7 +574,7 @@ fn joined(
     rng: &mut Rng,
     (wedge, out): (&super::rest::Wedge, &mut Instances),
 ) -> Result<()> {
-    use super::leaflet::{leaflets, station};
+    use super::leaflet::leaflets;
     let girth = stalk.girth;
     let rows = leaflets(point, heading, (p, Some(stalk)), count, split);
     let end = rows.last().expect("a frond has a segment");

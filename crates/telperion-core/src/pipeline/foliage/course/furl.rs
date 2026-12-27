@@ -17,7 +17,7 @@ const OPENING: f64 = 0.35;
 pub(super) struct Furl(f64);
 
 impl Furl {
-    /// A frond `age` of the way through its life; none once it is open.
+    /// A frond that emerged `age` of its life ago; none once it is open.
     pub(super) fn of(p: &CanopyParams, age: f64) -> Option<Self> {
         (age < p.frond_unrolling).then(|| Self(age / p.frond_unrolling))
     }

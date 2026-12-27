@@ -737,7 +737,8 @@ crate::catalogue::rows! {
             wire: 484,
             check: input(Site::Rosette, 37, "frond sag"),
             applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
-                `rachisLength` zero)",
+                `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero and `pinnaContinuation` zero)",
             dial: bounded("frond_sag", "how far a frond's own weight bends its stalk: it \
                 arches over and its tip hangs", [0.5, 2.0]),
         },
@@ -753,7 +754,8 @@ crate::catalogue::rows! {
             wire: 485,
             check: input(Site::Rosette, 38, "frond wander"),
             applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
-                `rachisLength` zero)",
+                `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero and `pinnaContinuation` zero)",
             dial: bounded("frond_wander", "how unevenly a frond's stalk grows, so that it winds \
                 and its blade turns", [0.3, 1.0]),
         },
@@ -770,7 +772,8 @@ crate::catalogue::rows! {
             wire: 488,
             check: input(Site::Rosette, 41, "frond unrolling"),
             applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
-                `rachisLength` zero)",
+                `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero and `pinnaContinuation` zero)",
             dial: bounded("frond_unrolling", "how much of its life a young frond is still \
                 curled up in the crown's middle", [0.05, 0.15]),
         },
@@ -786,7 +789,8 @@ crate::catalogue::rows! {
             wire: 486,
             check: input(Site::Rosette, 39, "leaflet loss"),
             applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
-                `rachisLength` zero)",
+                `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero and `pinnaContinuation` zero)",
             dial: bounded("leaflet_loss", "the share of its lowest leaflets an old frond has \
                 lost, half of them withered and half fallen", [0.05, 0.2]),
         },

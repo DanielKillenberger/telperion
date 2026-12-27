@@ -26,7 +26,16 @@ Tried and dropped: more scatter of the leaflets (a mess where the scan's rows ar
 
 What still tells ours from the scan: the feet stand less evenly apart (0.76), more fronds start steep (0.63), and stalks stand highest a little nearer their foot (0.66). No row breaks a frond off or folds one leaflet harder than its neighbour.
 
-The scan holds no tree fern, so round 7's [tree fern](tree-fern-before-after.jpg) was judged by eye against photographs of [Dicksonia antarctica](https://commons.wikimedia.org/wiki/Category:Dicksonia_antarctica) and [Cyathea](https://commons.wikimedia.org/wiki/Category:Cyathea): 60 fronds of 2.8 m as a flat umbrella, 150 leaflets each, a skirt of dead ones under it, a fibrous trunk that widens to its foot. `frondUnrolling` curls its young fronds.
+The scan holds no tree fern, so the [tree fern](tree-fern-before-after.jpg) was measured by eye, on a grid, against six photographs from Wikimedia Commons, among them [Lane Cove River](https://commons.wikimedia.org/wiki/File:(1)Fern_tree_Lane_Cove_River.jpg), [Toulouse](https://commons.wikimedia.org/wiki/File:Balantium_antarcticum_in_Jardin_des_Plantes_de_Toulouse_01.jpg) and [Mount Field](https://commons.wikimedia.org/wiki/File:Flora_Mount_Field_3.jpg). None is in this repository.
+
+| | Photographs | Round 7 | Now |
+|---|---|---|---|
+| Frond width over length | 0.45 to 0.55 | 0.34 | 0.56 |
+| Space between leaflets over their length | about 0.19 | 0.08 | 0.10 |
+| Living fronds | 12 to 25 | 60 | 26 |
+| Trunk | an even column with old stalks | a cone | an even column with stubs |
+
+**The tree fern is not finished.** Close by, its fronds are a fern's. As a whole plant it is much nearer than round 7's date palm and still carries a hint of one: its trunk is smooth where a real one is shaggy with root fibres and loose dead stalks, and nothing in the engine makes either. The host allowed three rounds on it; they are used.
 
 Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
 
@@ -41,7 +50,7 @@ Every family file is read over the date palm: `headless --preset date-palm --fam
 | `twisted-fern.json` | tree fern with a writhing trunk | `/skeleton/bias/supernatural` |
 | `laurelin-fern.json` | tree fern 8 % of the way to Laurelin | `blend::families(laurelin, tree-fern, 0.92)`, then the tree fern's own leaf outline, which the blend had closed into whole leaflets |
 
-The ground ferns' stems are buried. The four tree ferns keep a trunk, thicker towards the foot.
+The ground ferns' stems are buried. The four tree ferns keep a trunk, about 30 cm thick above its foot.
 
 ## Small leaflet steps
 
@@ -76,14 +85,14 @@ The table is the male fern of round 2. The ferns as they are now, at a load of a
 
 | | Sword fern | Male fern | Tree fern |
 |---|---|---|---|
-| Leaflets | 4,224 | 1,092 | 12,900 |
-| Leaf triangles, finest step | 270,336 | 958,776 | 15,351,000 |
-| Next step, and its error | 135,168, 0.2 mm | 238,056, 1.0 mm | 3,070,200, 2.7 mm |
-| Meshed wood | 1.8 MB | 0.7 MB | 14.3 MB |
-| Grow and draw-ready, one thread | 9.6 ms | 4.3 ms | 25 ms |
-| 30 of them, usual thinning, a frame | 4 ms | 12 to 15 ms | 14 to 33 ms |
+| Leaflets | 4,224 | 1,092 | 2,812 |
+| Leaf triangles, finest step | 270,336 | 958,776 | 4,352,976 |
+| Next step, and its error | 135,168, 0.2 mm | 238,056, 1.0 mm | 753,616, 2.8 mm |
+| Meshed wood | 1.8 MB | 0.7 MB | 3.7 MB |
+| Grow and draw-ready, one thread | 9.6 ms | 4.3 ms | 7.5 ms |
+| 30 of them, usual thinning, a frame | 4 ms | 12 to 15 ms | 12 to 22 ms |
 
-**The tree fern is heavy:** each of its 12,900 leaflets has 1,190 triangles at the finest step. The sword fern's growing time is larger than round 4's 2.7 ms: it has more leaflets and the machine was busier; the shares were not taken apart.
+**The tree fern is still the heaviest:** 1,548 triangles a leaflet at the finest step. The renderer then takes 753,616 from about 8 m, 416,176 from 18 m, 67,488 from 30 m and 22,496 from 60 m, computed at half a pixel of error as above. Round 7 had 15.4 million at the finest. The sword fern's growing time is larger than round 4's 2.7 ms: it has more leaflets and the machine was busier; the shares were not taken apart.
 
 The first pass measured 63 to 82 s for adding 300 ferns; this run took 4.7 s on the same path. The difference is unexplained, most likely the machine's load.
 
@@ -108,7 +117,8 @@ Why this Mac fails them is not looked for here.
 | Grey flecks on leaflets from about half a metre: single cells of the leaf's coarser steps show the ground through. At its finest step the blade is whole. Seen before this change too | wrong | the leaf's level steps in the renderer |
 | Lost leaflets do not reach fronds joined into one blade | missing | `leafletLoss`, `leafletJoin` |
 | A dead frond's stalk is as green as a living one's | wrong | `/material/shoot*` |
-| Brown scales on the stalk, and a tree fern's woolly crown | missing | proposal in the spec |
+| Brown scales on the stalk, and the wool on a tree fern's young stalks | missing | proposal in the spec |
+| A shaggy trunk: root fibres that hang and thicken it, dead stalks that stay without their leaflets | missing | `skirtFronds` keeps whole fronds, `leafBases` short stubs |
 | Bare stalk; `leafletFanSpread` stands in and turns the leaflets | missing | |
 | Frond number varies by one from plant to plant (12 or 13 living, 2 or 3 dead); a wider spread takes the sibling files | missing | `rosetteFronds`, `skirtFronds` |
 | The young fronds in a crown are all in different stages; ferns often send up one flush together. The crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |

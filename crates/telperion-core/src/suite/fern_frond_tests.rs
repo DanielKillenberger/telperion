@@ -196,3 +196,24 @@ fn a_tired_stalk_lays_its_small_leaflets_close() {
     );
     assert!(close(&even, 54) > 3.0 * close(&even, 4));
 }
+
+/// The unrolling acts by degree from nothing. The newest whole frond emerged
+/// a place ago, so a crown that unrolls faster than it makes a frond shows
+/// none rolled, and one a little slower only begins to.
+#[test]
+fn unrolling_approaches_zero_continuously_on_a_full_crown() {
+    let _turn = crate::one_tree::turn();
+    let with = |unrolling: f64| {
+        let mut f = fern(1, 0.0);
+        f.canopy.frond_unrolling = unrolling;
+        axes(&f)
+    };
+    let open = with(0.0);
+    assert_eq!(open, with(1e-9));
+    assert_eq!(open, with(1.0 / 12.0));
+    let began = with(1.0 / 12.0 + 1e-6);
+    for (a, b) in open.iter().zip(&began) {
+        assert!((a.0 - b.0).abs() < 1e-3, "{} to {}", a.0, b.0);
+    }
+    assert!(with(0.4)[0].0 < 0.7 * open[0].0);
+}

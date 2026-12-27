@@ -100,6 +100,9 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
             needles(e) && e.section_roundness >= 1. && p.rosette_fronds <= 0.
         }
         "no leaflet grouping (`leafletCount` one or `rachisLength` zero)" => !grouped,
+        "leaflets joined into one blade (`leafletJoin` above zero and `pinnaContinuation` zero)" => {
+            p.leaflet_join > 0. && p.pinna_continuation <= 0.
+        }
         "`leafletCount` one" => p.leaflet_count <= 1.,
         "`leafletCount` below two" => p.leaflet_count < 2.,
         "no rosette and no leaf bases (`rosetteFronds` and `leafBases` zero)" => {
