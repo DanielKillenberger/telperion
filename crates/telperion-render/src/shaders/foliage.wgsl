@@ -389,10 +389,45 @@ fn vertex(
 
 fn leaf_of(in: Varying) -> u32 { return in.unit.x * 31u + in.unit.y; }
 
+/// Where a pixel's four samples lie, from its middle.
+const SAMPLES_AT = array<vec2f, 4>(
+    vec2f(-0.125, -0.375), vec2f(0.375, -0.125), vec2f(-0.375, 0.125), vec2f(0.125, 0.375));
+
+/// Which of a pixel's four samples the leaf is drawn at. On its edge each asks
+/// for its own place on it: one share for the whole pixel says how much of it
+/// the leaf covers and not where, and a leaf 10 to 25 pixels wide would lose its
+/// points. A leaf of three pixels or fewer has none to lose.
+fn cut_samples(in: Varying, alpha: f32) -> u32 {
+    let unit = unit_of(in.unit.x, in.unit.y);
+    let coord = leaf_sdf_warp_coord(in.coord, unit.seed_edge, unit.ragged);
+    let across = array<vec2f, 2>(dpdx(coord), dpdy(coord));
+    let width = 0.5 * (abs(across[0]) + abs(across[1]));
+    // A pixel's share of the leaf's length and breadth, a third at three pixels.
+    let pixel = fwidth(in.coord) * vec2f(1.0, 0.5);
+    if (alpha < 0.02 || alpha > 0.98 || max(pixel.x, pixel.y) > 0.333) {
+        return leaf_samples(alpha, leaf_of(in));
+    }
+    let own = leaf_of(in) * 2654435769u;
+    let rest = f32((own >> 14u) & 0xFFFFu) / 65536.0;
+    let half = vec2f(0.5, 0.25);
+    var held = 0u;
+    for (var k = 0u; k < 4u; k++) {
+        let to = SAMPLES_AT[k];
+        let at = coord + to.x * across[0] + to.y * across[1];
+        let raw = textureSampleGrad(leaf_atlas_b, leaf_clamp, vec2f(at.x, 0.5 + 0.5 * at.y),
+            i32(u.atlas_layers.y), across[0] * half, across[1] * half).z;
+        let field = leaf_edge_cut(at, raw, unit.seed_edge, unit.ragged, u.phenology.x);
+        let share = leaf_alpha_eval(field, 0.0, at, width, false);
+        let bar = 0.25 * (f32((k + (own >> 30u)) & 3u) + rest);
+        held |= select(0u, 1u << k, share > bar);
+    }
+    return held;
+}
+
 /// What the pixel is given: a lone sample takes the whole of what is left
 /// after the cut.
 fn leaf_pixel(in: Varying, colour: vec4f) -> LeafPixel {
-    return LeafPixel(colour, select(leaf_samples(colour.a, leaf_of(in)), 1u, single_sample));
+    return LeafPixel(colour, select(cut_samples(in, colour.a), 1u, single_sample));
 }
 
 @fragment
@@ -690,9 +725,17 @@ fn fragment(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
     return leaf_pixel(in, shade_foliage(in, front));
 }
 
+/// A leaf whose cut depth stands already: the depth says which samples it
+/// holds, and asking for the cut again would cost a frame 5 % more. Where two
+/// leaves are exactly as near, the later one colours the samples of both.
 @fragment
-fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> LeafPixel {
-    let out = leaf_pixel(in, shade_foliage(in, front));
+fn fragment_seen(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    return shade_foliage(in, front);
+}
+
+@fragment
+fn fragment_fade(in: Varying, @builtin(front_facing) front: bool) -> @location(0) vec4f {
+    let out = shade_foliage(in, front);
     if (u.plate_profile.w > 0.0 && bayer4x4(in.clip.xy) >= u.plate_profile.w) {
         discard;
     }
