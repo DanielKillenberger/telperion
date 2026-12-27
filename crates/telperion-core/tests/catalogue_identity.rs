@@ -115,7 +115,8 @@ fn every_preset_is_the_family_it_was() {
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
-        12_728_839_051_332_481_233,
+        // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
+        17_952_784_806_475_831_569,
         digest(&text),
     )]);
 }
@@ -223,7 +224,8 @@ fn every_walk_is_the_walk_it_was() {
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
-        11_959_938_378_787_297_288,
+        // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
+        12_976_685_725_574_945_833,
         digest(&text),
     )]);
 }
@@ -295,7 +297,8 @@ fn every_override_reads_and_writes_as_it_did() {
         // a-grown-tree-s-leaves-sit-the-way-its-species-says retires /canopy/divergence and sets
         // the spruce's lean.
         // the-norway-spruce-preset-is-the-one-the-owner-accepted moves twenty-one spruce rows.
-        3_029_105_847_856_247_739,
+        // a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open moves seven spruce rows.
+        11_139_072_798_084_764_483,
         digest(&text),
     )]);
 }

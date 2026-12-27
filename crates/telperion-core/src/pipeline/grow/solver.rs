@@ -1,12 +1,14 @@
 //! Pass 4b bracketed two-sided `s >= 0` solver (`solver_max_probes = 8`, probe-2 reuse,
 //! safeguarded secant + bisection with `SectionScratch` reuse) and Pass 4c atomic commit.
 
-use super::arena::{merge_year_cohort, Arena, Cohort, FlatCohorts, Segment, FLAG_TERMINAL_ALIVE};
+use super::arena::{
+    flank_flags, merge_year_cohort, Arena, Cohort, FlatCohorts, Segment, FLAG_TERMINAL_ALIVE,
+};
 use super::mechanics::{
     solve_sections_into_scratch, AnnualSnapshot, SectionScratch, SectionSolve, SectionSummary,
 };
 use super::propose::{build_proposal_with_reiter, plan_proposals_with_reiter, CandPlan, Proposal};
-use super::rng::to_f32;
+use super::rng::{flank_at, to_f32};
 use super::sinks::SinkCandidate;
 use super::traits::{ModelConstants, Traits};
 
@@ -396,7 +398,7 @@ pub fn apply_commit(
             birth_year: year,
             debt_years: 0,
             order: m.order,
-            flags: m.flags,
+            flags: m.flags | flank_flags(flank_at(m.heading, m.side)),
             wound: 0,
         });
         if track_reiter {

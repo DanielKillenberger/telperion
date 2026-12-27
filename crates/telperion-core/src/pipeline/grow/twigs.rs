@@ -9,14 +9,17 @@ use super::convert::BEHIND_FACE;
 use super::damage::SLIVER_M;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
-use super::rng::{add, any_perp, cross, dot, key_mix, norm, scale, sub, unit_f64, unit_or, V3};
+use super::rng::{
+    add, any_perp, cross, dot, flank_at, key_mix, norm, scale, sub, unit_f64, unit_or, V3,
+};
 use super::sag::SaggedPose;
+use super::trait_curves::smoothstep;
 use super::traits::{ModelConstants, Traits};
 use super::trim::{Shears, Stops};
 use super::twig_steer::{
     arch, bend_most, crook_length, crookedness, ease_node, ease_turn, internode_bound,
     leaf_persistence, level_off, level_radius, longest_internode, next_internode, node_least,
-    node_spacing, spray_internode, steer_step, turn_between, whips, ShootMotion,
+    node_spacing, spray_internode, steer_step, turn_between, whips, ShootMotion, TwigPlace,
 };
 use crate::math::{Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
@@ -1325,37 +1328,23 @@ pub(super) fn append_carried_twigs(
             let bn = unit_or(cross(h, sd), any_perp(h));
             let sd_orth = unit_or(cross(bn, h), sd);
             let phi_sp = phi0 + (tw as f64) * traits.phyllotaxis_rad;
-            let phi_base = if p_eff > 0.0 {
-                let flank = unit_or(cross([0.0, 0.0, 1.0], h), sd_orth);
-                let phi_f = dot(flank, bn).atan2_fixed(dot(flank, sd_orth));
-                let target = phi_f + std::f64::consts::PI * f64::from((tw as u32) & 1);
-                let mut d_ang = (target - phi_sp).rem_euclid(std::f64::consts::TAU);
-                if d_ang > std::f64::consts::PI {
-                    d_ang -= std::f64::consts::TAU;
-                }
-                phi_sp + p_eff * d_ang
-            } else {
-                phi_sp
-            };
             // A little spread in azimuth, so a flat bough is no comb.
-            let phi_jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
+            let jitter = (unit_f64(key_mix(k, 17, 19, 23)) - 0.5)
                 * (0.28 + 0.34 * (1.0 - p_eff))
                 * (1.0 - 0.50 * evergreen);
-            let phi_alt = phi_base + phi_jitter;
-            let phi = if opp > 0.0 {
-                let pair_idx = tw / 2;
-                let pair_mem = tw & 1;
-                let phi_opp = phi0
-                    + (pair_idx as f64) * std::f64::consts::FRAC_PI_2
-                    + (pair_mem as f64) * std::f64::consts::PI;
-                let mut d_phi = (phi_opp - phi_alt).rem_euclid(std::f64::consts::TAU);
-                if d_phi > std::f64::consts::PI {
-                    d_phi -= std::f64::consts::TAU;
-                }
-                phi_alt + opp * d_phi
-            } else {
-                phi_alt
+            let place = TwigPlace {
+                spiral: phi_sp,
+                jitter,
+                flank: std::f64::consts::PI * f64::from((tw as u32) & 1),
+                planarity: p_eff,
+                pair: phi0
+                    + ((tw / 2) as f64) * std::f64::consts::FRAC_PI_2
+                    + ((tw & 1) as f64) * std::f64::consts::PI,
+                paired: opp,
             };
+            // A plumb limb has no level flank, and one near plumb a faint one.
+            let level = smoothstep(0.0, 0.35, h[0].hypot_fixed(h[1]));
+            let phi = place.turn(level, flank_at(h, sd_orth), s.flank_at_birth());
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
             let d = super::shoot::lateral_frame(h, sd_orth, phi, tilt, traits.shoot_orthotropy).0;
 

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { PRESETS, presetById } from "telperion";
 import { PARAMETERS } from "telperion/internal/parameters";
 import { presetToParams } from "@telperion/render/family";
@@ -10,6 +11,9 @@ import { address, LINK_MAX, report, SITE, TREE_MAX, WRONG_MAX, type Seen } from 
 import { applyBaselineRouteOverrides, decodeRoute, type TreeRoute } from "./router";
 import { blend, spaceOf } from "./tree-space";
 import { changes } from "./fit/tools";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 const beech = presetToParams(presetById("european-beech"));
 const seen = (params: GrowerParams, more: Partial<Seen> = {}): Seen => ({ params, blend: null, scene: null, version: "0.6.1, commit abc", ...more });

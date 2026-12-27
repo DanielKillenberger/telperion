@@ -20,6 +20,8 @@ use crate::{
     GROUND_REACH,
 };
 
+/// A point between species, by the core's blend.
+mod blend;
 /// A trunk carving from the page.
 mod carving;
 /// Studio's obstacles, cuts, their preview and the pointer's ray.

@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
 import { Explorer } from "./Explorer";
@@ -19,6 +20,9 @@ import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, OPENING_PARAMS } from "@telperion/render/params";
 import { shownRows, writeRow } from "@telperion/render/rows";
 import { fromRecipe, recipe, resetTree, savedTrees, updateTree } from "./trees";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 describe("age on the dock and in links", () => {
   it("gives younger years more travel and every year its own position", () => {
@@ -89,6 +93,20 @@ describe("drawer", () => {
     expect(html).toContain("Space Map");
     expect(html).toContain("Edit in Studio →");
     expect(html).not.toContain("Take into Dials");
+  });
+  it("keeps a blended value that leaves its corners' range on its track", () => {
+    // The birch's height of 0 is the tree's own, so halfway to the oak lies above both.
+    const ids = ["silver-birch", "oregon-white-oak"], plane = space(ids);
+    const params = blend(plane, [0.5, 0.5], 1), path = "/traits/form/apicalRelaxHeightM";
+    expect(params.family.traits.form.apicalRelaxHeightM)
+      .toBeGreaterThan(Math.max(...plane.traits.find(t => t.row.path === path)!.values.map(Number)));
+    const html = render(createElement(Explorer, { take: () => {}, model: {
+      ids: [...ids, ids[0]], select: () => {}, weights: [0.5, 0.5], move: () => {}, restore: () => {}, params, traits: plane.traits,
+      species: BUILTINS, names: ["Silver birch", "Oregon white oak"], status: "ready" as const, mapping: false, chart: () => {}, dots: [], spot: { x: 0, y: 0 }, place: () => {},
+    } }));
+    const lefts = [...html.matchAll(/left:([-\d.e]+)%/g)].map(m => Number(m[1]));
+    expect(lefts.length).toBeGreaterThan(plane.traits.length);
+    expect(lefts.filter(left => left < 0 || Math.round(left) > 100)).toEqual([]);
   });
   it("draws the Space Map with every species and offers Library trees at the corners", () => {
     const elm = { id: "3f2b9c1e-7a4d-4e8b-9c0f-5d6a7b8c9d0e", name: "Wych elm", family: BUILTINS[1].family, library: true };

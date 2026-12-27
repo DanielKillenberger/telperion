@@ -4,7 +4,9 @@
 
 The npm package.
 
-**Trees grow by fewer hidden rules.** You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
+### Trees grow by fewer hidden rules
+
+You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
 
 - **A trunk bends only by its own wander.** The generator also laid a smooth wave along every trunk but the palm's. It is gone, and `wanderRadPerM` with `wanderHi` alone set how much a trunk wanders.
 - **Nothing starts in a set year.** From its second, fourth or fifth year on, a trunk spaced, tilted and sized its branches differently, and its tip now and then broke aside. It now branches by the same rules in every year.
@@ -13,14 +15,32 @@ The npm package.
 - **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
 - **No parameter came, went or moved.** Every shipped tree keeps its values.
 
-**Trees of one species no longer carry the same bark marks.** You change no code and no saved family.
+### No two trunks carry the same bark marks
+
+Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.
 
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
 
+### The Norway spruce is as full as a healthy one in the open
+
+You change no code and no saved family. A tree from `presetById("norway-spruce")` looks different; a family you saved keeps its own values.
+
+- **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
+- **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
+- **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB.
+- **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
+
+### Fixed
+
+- **No twig leaps round its limb as a tree grows.** On trees whose sprays lie more or less flat (spruce, Japanese maple, beech, willow, pine, Telperion, Laurelin and the ordinary tree), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
+
 ### Not in the npm package
 
+Tree Studio.
+
+- **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
 
 ## 0.6.2

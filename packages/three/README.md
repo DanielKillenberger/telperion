@@ -70,7 +70,7 @@ You can also give any mesh a material of your own. A tree looks a little greyer 
 
 ## Many trees
 
-`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 190 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
+`buildThreeTree` draws every needle at every distance: a 40-year-old spruce is 260 million triangles. A game with many trees draws the far ones coarser. `telperion/forest` does that for you. It is made for a camera above the trees; between the trunks a frame takes about two and a half times as long ([the times](#quality)):
 
 ```ts
 import { ThreeForest } from "telperion/forest";
@@ -128,9 +128,9 @@ A quality is two limits in pixels, in the middle of the picture: `group`, the mo
 
   In the example page's forest, 330 m wide, seen from 60 m up, no edge shows then with one map of 4096², and a frame takes 2 ms more.
 - **Models.** `steps: { finest: 0.07 }` suits every quality. `finest` is the width in metres asked of the smallest group of leaves. A tree too close for its finest step draws its own leaves, which is the most work of all. With a field of view of 45° in a picture 1,440 pixels high, that is closer than 20, 14, 10 and 8 m from `"ultra"` to `"low"`; at 0.2 it is 58, 39, 29 and 22 m. So 0.2 saves memory for a forest at `"low"`, or for a camera that stays above the trees. Switched to `"ultra"`, such a forest looks no worse, but it is slower than one built at 0.07: 30 instead of 23 ms looking across, and 65 instead of 40 ms from the ground. A young tree may have no step as fine as you asked, and then draws its own leaves from farther away.
-- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 23, 93 and 190 MB of the page's memory at 0.07, and 15, 45 and 93 MB at 0.2. 31 models took 1.46 GB, against 549 MB for 11, and twice as long to load.
+- **How many models.** Few models repeat visibly. Many take memory and loading time, and little a frame. Old trees weigh most: a spruce of 25, 40 and 60 years takes 51, 123 and 232 MB of the page's memory at 0.07, and 24, 59 and 111 MB at 0.2. So `finest: 0.07` doubles what a spruce of 25 years takes, 51 MB against 24. 31 models took 1.46 GB, against 549 MB for 11, and twice as long to load.
 - **What the page lets go of.** Under `WebGLRenderer` the page drops its copy of a mesh once the card has it: after all three views the 11 models held 208 MB. `WebGPURenderer` does not say when that is, so there the page keeps its copy, about 580 MB.
-- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years then takes 400 instead of 190 MB.
+- **Letting go of the outputs.** The forest keeps what it draws. Once the forest, and the [sights](#line-of-sight) if you ask for any, are made, drop your own references to the outputs, or the rest of them stays in memory too: a spruce of 60 years then takes 470 instead of 230 MB.
 - **Loading, and new models later.** The models of a forest are fixed when it is made, and making it holds the page: half a second to a second for a spruce of 60 years. So make one `ThreeForest` a model, one after another, and let the page draw between them. That costs nothing to draw: 11 forests of one model took as long a frame as one forest of 11. A new age or species later is one more forest.
 
   ```ts
@@ -199,15 +199,15 @@ function update(trees: { matrix: Matrix4; distance: number }[], camera: Perspect
 }
 ```
 
-A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it, by the largest part where height and width are scaled apart. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 2,336. `output.foliage.levels` holds those levels.
+A step gathers leaves, flowers and thin twigs into groups of `error` metres. Each group is drawn as one larger leaf and one twig, in the group's place and turned as it is. Every group is made from this tree's own shoots, and none is a picture. Deep in the crown, where the leaves around it hide it, a group may be up to twice as wide; on a bare tree none is. Draw a step where `error` spans at most 6 pixels, as above; multiply `error` by the tree's scale if you scale it, by the largest part where height and width are scaled apart. A smaller number looks finer and costs more. A tree too close even for the finest step, from about 30 pixels a metre on, is drawn as `buildThreeTree`'s group. `buildThreeTree(output, family, { error: 0.02 })` draws each leaf, shoot and flower at the coarsest of its own levels that strays at most 0.02 m from the finest, so a spruce's shoot is 6 triangles there and not 1,600. `output.foliage.levels` holds those levels.
 
 The steps reach far enough for a map seen whole. The coarsest is for a tree some 15 to 20 pixels tall and is still made from the tree's own shoots:
 
 | Tree | Coarsest step, `error` | Triangles, leaves + wood |
 | --- | --- | --- |
-| Norway spruce, 12 years | 1.6 m | 78 + 12 |
-| Norway spruce, 30 years | 4.5 m | 118 + 18 |
-| Norway spruce, 60 years | 9.1 m | 64 + 18 |
+| Norway spruce, 12 years | 1.6 m | 170 + 30 |
+| Norway spruce, 30 years | 4.5 m | 120 + 30 |
+| Norway spruce, 60 years | 9.1 m | 72 + 18 |
 | Silver birch, 40 years | 4.5 m | 136 + 42 |
 | Oregon white oak, 40 years | 3.2 m | 130 + 30 |
 | Scots pine, 40 years | 3.2 m | 68 + 18 |
@@ -260,15 +260,15 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 9 years is 10 % darker against the sun from about 70 m. An oak of 40 years is 8 to 11 % brighter with the sun behind you from 140 to 200 m. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer. Under `WebGPURenderer` a spruce of 25 years is 10 to 12 % darker against the sun, seen from 100 to 280 m.
+- A step is within 10 % of the brightness of the tree it stands for, with these exceptions. A pine of 40 years is 10 to 14 % darker with the sun behind you, seen from 50 to 70 m. A spruce of 40 years is just over 10 % brighter with the sun behind you, seen from 400 m. An oak of 40 years is 8 to 11 % brighter with the sun behind you from 140 to 200 m. A spruce's finest steps, of 0.1 m and less, are 10 to 13 % brighter with the sun, seen from 25 m and nearer.
 - The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are new in 0.6.2. A hundred triangles show one tree brighter and its neighbour darker, so each figure is the mean of up to ten trees of different seeds, over those steps from its lowest to its highest, with the single trees in brackets. All are a share of what the tree itself shows; "from the side" is the worst of eight sides:
 
   | Tree | Brightness, sun behind you | Against the sun | From above | Covers from above | From the side |
   | --- | --- | --- | --- | --- | --- |
-  | Spruce, 9 years | 100 to 103 % (97 to 112) | 89 to 91 % (76 to 97) | 89 to 93 % (84 to 97) | 97 to 99 % (91 to 107) | 94 to 97 % (90 to 98) |
-  | Spruce, 12 | 101 to 109 % (96 to 115) | 81 to 85 % (78 to 90) | 88 to 90 % (82 to 94) | 97 to 100 % (92 to 103) | 94 to 96 % (88 to 99) |
-  | Spruce, 30 | 112 % (103 to 125) | 88 to 89 % (82 to 96) | 91 to 97 % (87 to 108) | 99 to 100 % (97 to 103) | 91 to 97 % (88 to 99) |
-  | Spruce, 60 | 116 to 119 % (110 to 126) | 84 to 90 % (79 to 98) | 88 to 91 % (80 to 96) | 95 to 99 % (84 to 101) | 91 to 97 % (87 to 99) |
+  | Spruce, 9 years | 105 to 108 % (98 to 114) | 89 to 92 % (84 to 97) | 88 to 90 % (86 to 95) | 98 to 102 % (87 to 107) | 95 to 99 % (92 to 99) |
+  | Spruce, 12 | 105 to 111 % (101 to 117) | 91 % (84 to 98) | 89 to 91 % (78 to 96) | 99 to 101 % (97 to 102) | 95 to 99 % (92 to 100) |
+  | Spruce, 30 | 112 to 116 % (105 to 123) | 91 to 95 % (87 to 97) | 87 to 91 % (83 to 94) | 100 % (97 to 102) | 96 to 98 % (92 to 99) |
+  | Spruce, 60 | 118 to 124 % (115 to 130) | 92 to 94 % (86 to 99) | 89 to 90 % (85 to 94) | 99 to 100 % (93 to 102) | 97 to 98 % (93 to 99) |
   | Pine, 40 | 98 to 111 % (94 to 123) | 88 to 89 % (84 to 93) | 91 to 94 % (84 to 102) | 99 to 101 % (92 to 109) | 93 to 97 % (89 to 99) |
   | Birch, 40 | 101 to 106 % (94 to 119) | 101 to 108 % (96 to 124) | 103 to 105 % (93 to 117) | 94 to 99 % (80 to 108) | 92 to 94 % (86 to 97) |
   | Oak, 40 | 108 to 112 % (98 to 119) | 101 to 105 % (88 to 126) | 104 to 106 % (94 to 113) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
@@ -278,12 +278,12 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
   | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
   | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
 
-  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 20 % darker than the tree from above in its coarsest step, more than its mean.
+  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 17 % darker than the tree from above in its coarsest step, more than its mean.
   - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
   - A Japanese maple's steps also cover 10 to 14 % less than the tree from the side on average. Its leaves have deep lobes, and a step's few large leaves lose more to them. Its finer steps cover 91 to 95 %.
   - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.
   - Without leaves a birch is 19 to 34 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. A bare oak is up to 26 % brighter with the sun and 16 % darker against it. These are of one tree each.
-- As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 2 to 13 % brighter with the sun behind you and 5 to 24 % against it, most at 12 years, some 120 m away.
+- As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 1 to 8 % darker with the sun behind you and 2 to 9 % brighter against it.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.

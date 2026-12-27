@@ -97,18 +97,18 @@ fn all_ten_non_fluted_presets_match_their_dormant_baselines() {
     // and all but the palm when leaves came to be renewed by share and again
     // when the trunk lost its hidden rules.
     let expected: [(Preset, u64); 10] = [
-        (Preset::Ordinary, 0xfafac65e18bae6d5),
-        (Preset::OregonWhiteOak, 0xb29290753435d59f),
+        (Preset::Ordinary, 0x0cd9fff0835217cc),
+        (Preset::OregonWhiteOak, 0x645b9adb80feb2b2),
         // The mesh digest includes the fitted shootlet seats.
-        (Preset::NorwaySpruce, 0x008a8b366f5b6597),
+        (Preset::NorwaySpruce, 0x08ac2fe750edcd97),
         // Photorealistic deep-furrow bark calibration: scots-pine matureFurrowStrength = 0.85.
         // Its shoots hold a needle more or less since the needle stays open at two columns,
         // and each needle draws its place whatever the length of its shoot.
-        (Preset::ScotsPine, 0x15409515752cf7d9),
-        (Preset::JapaneseMaple, 0x0b79f9b95687dec4),
-        (Preset::EuropeanBeech, 0x4f430552e56c7a08),
-        (Preset::SilverBirch, 0x7eba78b348adca3d),
-        (Preset::WeepingWillow, 0x60f4bda2b79c3425),
+        (Preset::ScotsPine, 0x0b66d9a80c2c720e),
+        (Preset::JapaneseMaple, 0x54512503f12e632a),
+        (Preset::EuropeanBeech, 0xccdf16f3a1c52f3c),
+        (Preset::SilverBirch, 0x8969333dfcf07e17),
+        (Preset::WeepingWillow, 0x70dda7c9714b64cc),
         // rosette-collar-sweep: the lower stem no longer folds over itself.
         (Preset::DatePalm, 0x8d8224997aaca815),
         // Spring foliage and blossom placement contribute to the mesh digest.

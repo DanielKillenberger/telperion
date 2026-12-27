@@ -17,18 +17,18 @@ use std::f64::consts::PI;
 const ALL_PRESETS: [(Preset, u64); 12] = [
     // Exact FNV-1a digests measured at seed=7, age=15, since the trunk lost
     // its hidden rules. The palm had none, so its own is older.
-    (Preset::Ordinary, 8_213_718_886_126_988_910),
-    (Preset::OregonWhiteOak, 1_378_230_699_317_211_326),
-    (Preset::NorwaySpruce, 5_981_733_960_997_613_605),
-    (Preset::ScotsPine, 3_899_445_191_734_041_713),
-    (Preset::JapaneseMaple, 6_279_564_380_517_903_883),
-    (Preset::EuropeanBeech, 9_655_210_073_111_959_141),
-    (Preset::SilverBirch, 15_318_668_318_077_044_506),
-    (Preset::WeepingWillow, 3_487_521_068_690_008_225),
-    (Preset::DatePalm, 10_665_278_715_633_444_620),
-    (Preset::YoshinoCherry, 18_326_723_293_060_409_898),
-    (Preset::Telperion, 5_124_183_014_844_059_577),
-    (Preset::Laurelin, 15_741_752_065_932_013_997),
+    (Preset::Ordinary, 8_015_669_564_080_440_183),
+    (Preset::OregonWhiteOak, 6_367_467_848_007_270_087),
+    (Preset::NorwaySpruce, 9_789_319_152_251_330_242),
+    (Preset::ScotsPine, 8_261_312_778_417_012_426),
+    (Preset::JapaneseMaple, 7_212_483_906_444_956_315),
+    (Preset::EuropeanBeech, 8_182_453_748_332_853_504),
+    (Preset::SilverBirch, 6_960_813_973_038_026_114),
+    (Preset::WeepingWillow, 11_485_977_219_504_871_221),
+    (Preset::DatePalm, 1_401_338_602_914_607_500),
+    (Preset::YoshinoCherry, 15_466_852_050_265_786_662),
+    (Preset::Telperion, 9_117_544_030_730_915_019),
+    (Preset::Laurelin, 1_272_122_933_485_296_811),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
