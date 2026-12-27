@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | R1 | Met. The gate names the crate and the target that did not compile and shows the first error. `scripts/test_gate.py` covers a failed build before the first part, inside a part and after one, and a card that does not answer or stops answering. All three build cases were red before the change. |
-| R2 | Met. `python3 scripts/count_instructions.py TREE... [--against OLD]`. Five runs at load 9 to 10 agree to the last printed digit, at worst 0.01 %. |
+| R2 | Met. `python3 scripts/count_instructions.py TREE... [--against OLD]`. Five runs at load 11 to 12 agree to the last printed digit, at worst 0.01 %. |
 | R3 | Met. The refusal names `perf_event_open`, the kernel's reason and `perf_event_paranoid`, and ends with 1. |
 
 ## A real failed build
@@ -23,27 +23,27 @@ What failed: `the build of telperion-core (example "occupancy_audit")`.
 
 ## The count repeats
 
-Ryzen 9 5950X, 27 Dec 2026, load 9.6 to 8.9 from other work, release build. Millions of instructions:
+Ryzen 9 5950X, 27 Dec 2026, load 12.3 to 11.4 from other work, release build. Millions of instructions:
 
 | Tree | Run 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| norway-spruce | 8001.9 | 8001.9 | 8001.9 | 8001.9 | 8001.9 |
-| silver-birch:7 | 2652.3 | 2652.3 | 2652.3 | 2652.3 | 2652.3 |
-| date-palm | 971.2 | 971.2 | 971.2 | 971.2 | 971.2 |
-| european-beech | 3060.4 | 3060.4 | 3060.4 | 3060.4 | 3060.4 |
-| scots-pine with `slow-tree.json` | 17628.7 | 17628.7 | 17628.7 | 17628.7 | 17628.7 |
+| norway-spruce | 8973.2 | 8973.2 | 8973.2 | 8973.2 | 8973.2 |
+| silver-birch:7 | 2652.2 | 2652.2 | 2652.2 | 2652.2 | 2652.2 |
+| date-palm | 950.8 | 950.8 | 950.8 | 950.8 | 950.8 |
+| european-beech | 3412.6 | 3412.6 | 3412.6 | 3412.6 | 3412.6 |
+| scots-pine with `slow-tree.json` | 17569.2 | 17569.2 | 17569.2 | 17569.2 | 17569.2 |
 
 ## Two binaries
 
-`3447c9319` against its parent `04750e343`, both built in one folder:
+`3447c9319` against its parent `04750e343`, each tree at its own seed; the `ci` column was counted at seed 1:
 
 | Tree | Release | `ci` |
 |---|---|---|
-| norway-spruce | -0.017 % | +0.856 % |
-| silver-birch | -0.112 % | +0.651 % |
-| date-palm | -0.126 % | +0.784 % |
-| european-beech | -0.192 % | +0.859 % |
-| scots-pine with `slow-tree.json` | -91.473 % | not counted |
+| norway-spruce | -0.007 % | +0.856 % |
+| silver-birch | -0.109 % | +0.651 % |
+| date-palm | -0.133 % | +0.784 % |
+| european-beech | -0.184 % | +0.859 % |
+| scots-pine with `slow-tree.json` | -87.868 % | not counted |
 
 The two profiles disagree in sign, so the command counts the one that ships.
 

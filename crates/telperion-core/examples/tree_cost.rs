@@ -1,21 +1,26 @@
 //! Builds one tree once and prints nothing: what `scripts/count_instructions.py`
-//! counts. `tree_cost <preset> <seed> [rows.json]`; the rows are a partial wire
-//! laid over the preset.
+//! counts. `tree_cost <preset>[:<seed>][+<rows.json>]`; the rows are a partial
+//! wire laid over the preset, and keep a seed of their own where none is asked.
 use telperion_core::{params, pipeline, presets::Preset};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args: Vec<_> = std::env::args().collect();
-    let [_, preset, seed, rows @ ..] = &args[..] else {
-        return Err("a preset and a seed are required".into());
-    };
+    let tree = std::env::args().nth(1).ok_or("a tree is required")?;
+    let (named, rows) = tree
+        .split_once('+')
+        .map_or((&*tree, None), |(n, r)| (n, Some(r)));
+    let (preset, seed) = named
+        .split_once(':')
+        .map_or((named, None), |(p, s)| (p, Some(s)));
     let mut family = Preset::from_id(preset)
         .ok_or("unknown preset")?
         .parameters();
-    if let Some(path) = rows.first() {
+    if let Some(path) = rows {
         let rows = serde_json::from_str(&std::fs::read_to_string(path)?)?;
         family = params::overlay(&family, &rows).map_err(|e| format!("{e:?}"))?;
     }
-    family.skeleton.seed = seed.parse()?;
+    if let Some(seed) = seed {
+        family.skeleton.seed = seed.parse()?;
+    }
     let request = pipeline::Request {
         schedule: pipeline::Schedule::Serial,
         ..pipeline::Request::mesh()

@@ -278,6 +278,7 @@ def draw(parts: list[str], keys: dict[str, str], kept: dict[str, list[str]]) -> 
             os.remove(report)
         run = nextest("run", *DRAWN[part][1], "--no-fail-fast", "--tool-config-file", f"gate:{reports_to(part)}")
         both = (f"{shlex.join(run)}; code=$?; LC_ALL=C; times > {shlex.quote(times)}; "
+                f"[ $code = {BUILD_FAILED} ] && exit $code; "
                 f"{shlex.join(ask)}; card=$?; [ $card = {TEST_FAILED} ] && exit {CARD_GONE}; "
                 f"[ $card = 0 ] || exit $card; exit $code")
         ended = subprocess.run(["sh", "-c", both], cwd=ROOT, env=env, text=True, errors="replace",

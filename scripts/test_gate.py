@@ -44,7 +44,7 @@ class WhatTheGateSaysFailed(unittest.TestCase):
                 return gate.draw([PART], {}, {}), printed.getvalue()
 
     def test_a_failed_build_is_named_and_shown(self):
-        for runs in ([(101, BUILD)], [(0, ""), (101, BUILD), (101, BUILD)], [(0, ""), (0, ""), (101, BUILD)]):
+        for runs in ([(101, BUILD)], [(0, ""), (101, BUILD), (100, SILENT)], [(0, ""), (0, ""), (101, BUILD)]):
             with self.subTest(runs=len(runs)):
                 failed, printed = self.drawn(*runs)
                 self.assertEqual(failed, ['the build of telperion-core (example "occupancy_audit")'])

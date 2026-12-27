@@ -6,11 +6,12 @@ is using, where clock times do not:
   python3 scripts/count_instructions.py TREE... [--binary NEW] [--against OLD]
 
 A TREE is a preset, `norway-spruce`; with a seed, `norway-spruce:7`; with a file
-of rows laid over it, `norway-spruce+rows.json`. The example grows and meshes it
-once, one stage after the other, and its line gives the millions of instructions
-that process ran. `--against` takes the example built from another commit, copied
-aside first, and adds its count and the difference in percent. A commit older
-than the example builds with the file copied in.
+of rows laid over it, `norway-spruce+rows.json`. Without a seed it keeps its own,
+the file's where that has one. The example grows and meshes it once, one stage
+after the other, and its line gives the millions of instructions that process
+ran. `--against` takes the example built from another commit, copied aside first,
+and adds its count and the difference in percent. A commit older than the example
+builds with the file copied in.
 
 Count the `release` build, which is what ships: `ci` cuts the code into parts, and
 where it cuts moved the count by 1 % between two commits that ship as fast.
@@ -50,12 +51,9 @@ def counter() -> int:
 
 
 def instructions(binary: Path, tree: str) -> int:
-    named, _, rows = tree.partition("+")
-    preset, _, seed = named.partition(":")
     own = counter()
     try:
-        built = subprocess.run([binary, preset, seed or "1", *filter(None, [rows])],
-                               env={**os.environ, "RAYON_NUM_THREADS": "1"})
+        built = subprocess.run([binary, tree], env={**os.environ, "RAYON_NUM_THREADS": "1"})
         count, enabled, running = struct.unpack("QQQ", os.read(own, 24))
     finally:
         os.close(own)
