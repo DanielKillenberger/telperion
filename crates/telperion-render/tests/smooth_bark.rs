@@ -102,7 +102,7 @@ fn each_smooth_layer_changes_the_close_up_and_moves_no_wood() {
     let young = |material| {
         let mut family = family(Preset::SilverBirch, 1);
         (family.age, family.material) = (YOUNG, material);
-        hash(surface(&mesh::drawn(&family).unwrap()))
+        hash(surface(&mesh::build(&family).unwrap()))
     };
     let shipped_wood = young(shipped);
     for (name, row) in [
