@@ -205,6 +205,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         match k.as_str() {
             "surface" | "foliage" | "mask" | "structure" | "motion" if v.is_boolean() => {}
             "field" | "steps" => {}
+            "surface" if v == "limbs" => {}
             "motion" => {
                 return Err(Error::InvalidInput(
                     "output selection: motion takes true or false",
@@ -219,10 +220,18 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let wants = |key: &str| flags.get(key).and_then(Value::as_bool).unwrap_or(false);
     // Motion reads the wood's curve and the run each leaf hangs on.
     let moves = wants("motion");
+    // The wood beside the gathered twigs, which the steps bring.
+    let limbs = flags.get("surface").is_some_and(|v| v == "limbs");
+    if limbs && steps.is_none() {
+        return Err(Error::InvalidInput(
+            "output selection: limbs are what the twigs of `steps` leave; ask for steps too",
+        ));
+    }
+    let wood = limbs || wants("surface");
     let built = pipeline::build(
         &f,
         pipeline::Request {
-            wood: wants("surface"),
+            wood,
             leaves: wants("foliage"),
             field,
             structure: wants("structure"),
@@ -242,6 +251,9 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     // The limbs as both entries name them (fn-317 R4c).
     if let Some(grid) = &mut o.field {
         grid.name_limbs();
+    }
+    if let (true, Some(wood), Some(twigs)) = (limbs, &mut o.wood, &o.twigs) {
+        wood.keep_limbs(twigs.under)?;
     }
     let mut out = Output {
         surface: o.wood,
@@ -349,7 +361,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     }
     let t = o.stages;
     // The rings are the wood's where it is drawn, else the seated leaves'.
-    let (wood_rings, leaf_rings) = if wants("surface") {
+    let (wood_rings, leaf_rings) = if wood {
         (t.rings_ms, 0.0)
     } else {
         (0.0, t.rings_ms)
@@ -416,7 +428,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // Which stages ran: placement and the cull run together, the contact
         // surface only under placement with surface contact, the plan for a
         // field request.
-        "stages":{"surface":wants("surface"),"foliage":places,"placement":places,"cull":places,
+        "stages":{"surface":wood,"foliage":places,"placement":places,"cull":places,
             "contacts":places && f.canopy.surface_contact > 0.0,"plan":leaf_plan.is_some(),"field":field.is_some()}
     });
     Ok((out, meta))

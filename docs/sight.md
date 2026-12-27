@@ -10,7 +10,7 @@ import { createSight, PlacedSight, SightForest } from "telperion/sight";
 
 const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
-const output = engine.build(family, { surface: true, foliage: true, steps: true, structure: true }); // `structure` is for the sight
+const output = engine.build(family, { surface: "limbs", foliage: true, steps: true, structure: true }); // `structure` is for the sight
 engine.dispose();
 
 // The forest you draw: scene.add(forest), and forest.update(...) every frame.

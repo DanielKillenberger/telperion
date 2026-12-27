@@ -111,7 +111,7 @@ Put this in place of the line `plant("oregon-white-oak", 7, 0, 0);`:
 const models = [12, 25, 40].map(age => {
   const family = presetById("norway-spruce");
   family.age = age; // in years
-  return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) };
+  return { family, output: engine.build(family, { surface: "limbs", foliage: true, steps: { finest: 0.07 } }) };
 });
 const forest = new ThreeForest(models);
 scene.add(forest);
@@ -296,7 +296,7 @@ import { createSight, PlacedSight, SightForest } from "telperion/sight";
 
 const engine = await TreeEngine.create();
 const family = presetById("silver-birch");
-const output = engine.build(family, { surface: true, foliage: true, steps: true, structure: true }); // `structure` is for the sight
+const output = engine.build(family, { surface: "limbs", foliage: true, steps: true, structure: true }); // `structure` is for the sight
 engine.dispose();
 
 // The forest you draw: scene.add(forest), and forest.update(...) every frame.
