@@ -228,8 +228,9 @@ pub(super) fn rings(
 pub(super) fn faces(rings: &Rings, resweep: &Resweep, count: usize) -> Result<Faces> {
     let parts = on_workers(&rings.layout, count, |pieces| {
         let mut spans = reserved(pieces.len())?;
-        let (chunks, dropped) = shaded(rings, resweep, pieces, &mut spans)?;
-        if dropped != 0 {
+        let (chunks, _) = shaded(rings, resweep, pieces, &mut spans)?;
+        let mut whole = spans.iter().zip(pieces);
+        if whole.any(|(span, piece)| span[1] as usize != piece.indices(true)) {
             return Err(failed());
         }
         Ok(chunks)

@@ -15,7 +15,7 @@ use super::{ExternalCanopy, Occluder};
 use crate::math::{smoothstep, sort_by, Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
-use crate::pipeline::GrowInput;
+use crate::pipeline::{GrowInput, SLIVER_M};
 use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree, Year};
 use crate::{Error, Result};
 use std::sync::Arc;
@@ -146,17 +146,28 @@ fn apply_rosette_establishment(
     let widen = |r: f64| (r * girth).max(r.min(2e-4));
     let foot = tree.nodes[0].position;
     let mut offsets = try_vec(tree.nodes.len(), Vec3::ZERO, "skeleton")?;
-    for (i, node) in tree.nodes.iter_mut().enumerate().skip(1) {
+    for i in 1..tree.nodes.len() {
+        let mut node = tree.nodes[i].clone();
+        let below = node.parent.map_or(0, |p| p as usize);
         if node.stem {
             node.radius = widen(node.radius);
             node.start_radius = widen(node.start_radius);
-            let p = established_position(node.position, foot, rise, years);
+            let mut p = established_position(node.position, foot, rise, years);
+            // The soil presses a year's wood to a sliver, never to nothing,
+            // and wood that rose stands no lower than what bears it.
+            let bearer = tree.nodes[below].position;
+            let rose = node.position.y - (bearer.y - offsets[below].y);
+            p.y = p.y.max(bearer.y + rose.min(SLIVER_M));
+            if p.distance(bearer) < SLIVER_M {
+                p.y = bearer.y + SLIVER_M;
+            }
             offsets[i] = p - node.position;
             node.position = p;
         } else {
-            offsets[i] = node.parent.map_or(Vec3::ZERO, |p| offsets[p as usize]);
+            offsets[i] = offsets[below];
             node.position += offsets[i];
         }
+        tree.nodes[i] = node;
     }
     if tree.nodes[1].stem {
         let g0 = widen(tree.nodes[0].radius);
@@ -825,6 +836,16 @@ pub(super) fn limb_wood(
             raw_p1
         };
         let h_y = to_yup(pose.headings[i]);
+        // Every shoot has wood, however little it grew: its node carries its
+        // leaves, its flowers and its years, and stands apart from its bearer.
+        let grown = p1.distance(p0);
+        let p1 = if grown >= SLIVER_M {
+            p1
+        } else if grown > 1e-9 {
+            p0 + (p1 - p0) * (SLIVER_M / grown)
+        } else {
+            p0 + h_y.normalized() * SLIVER_M
+        };
         let s_y = to_yup(pose.sides[i]);
         let steps = seg_steps(s.length, has_rosette_or_bases && is_main[i]);
         let has_extra_stations = station_count[i] > 0;

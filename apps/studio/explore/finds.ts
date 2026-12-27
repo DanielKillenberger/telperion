@@ -8,6 +8,8 @@ import { loadModule } from "@telperion/render/module";
 import type { GrowerParams } from "@telperion/render/params";
 import { entryOf, fromRecipe, libraryTree, recipe } from "../trees";
 import { byHand, fromEntry, fromHand, isFindKey, keyNow, numberOf, walk, walkOf } from "./address";
+import { newTree } from "./causes";
+import type { Known } from "./likeness";
 import type { Glance, Landmark } from "./looks";
 import type { Metrics } from "./stands";
 import { candidate, ERA } from "./space";
@@ -37,17 +39,21 @@ export async function shapeOf(grown: Metrics): Promise<string> {
 
 export const openingPicture = (key: string) => `/finds/${key}.webp`;
 
-let read: Promise<Opening> | null = null;
-/** The opening sheet's recipes and the known trees' shapes, read once. */
-export function opening(): Promise<Opening> {
-  return read ??= fetch("/finds/finds.json").then(response => {
+/** A file of `finds:build`, read once, and again after it could not be. */
+function once<T>(name: string): () => Promise<T> {
+  let read: Promise<T> | null = null;
+  return () => read ??= fetch("/finds/" + name).then(response => {
     if (!response.ok) throw Error();
-    return response.json() as Promise<Opening>;
+    return response.json() as Promise<T>;
   }).catch(() => {
     read = null;
     throw Error("The connection was lost. Check it, then try again.");
   });
 }
+/** The opening sheet's recipes and the known trees' shapes. */
+export const opening = once<Opening>("finds.json");
+/** What tells a grown tree from every known one. */
+export const knownTrees = once<Known>("likeness.json");
 
 /** A tree as it was found, which is also what a changed control is told from. */
 export function asFound({ family, seed, library, from }: GrowerParams): GrowerParams {
@@ -74,7 +80,7 @@ export async function findOf(key: string): Promise<Find> {
 
 async function originOf(key: string): Promise<Find> {
   const number = numberOf(key);
-  if (number) return { key, params: candidate(number.n), moved: number.era !== ERA };
+  if (number) return { key, params: (number.between ? candidate : newTree)(number.n), moved: number.era !== ERA };
   if (key.startsWith("t_")) {
     const id = key.slice(2), known = PRESETS.find(tree => tree.id === id);
     return { key, params: known ? presetToParams(known) : (await libraryTree("?tree=" + id, new AbortController().signal)).params };

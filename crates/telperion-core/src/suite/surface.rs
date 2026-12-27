@@ -134,16 +134,15 @@ fn root_only_and_float32_limits() {
     // float32 step is a kilometre: every ring flattens onto the plane its
     // axis stands in, and wood that thin is cut with three sides (fn-362).
     // The two caps, which round onto the axis, drop their six triangles, and
-    // four of the strips' eighteen slivers round onto a line and drop too.
-    // Since fn-49 that is a tree, not an error: ten triangles is inside two
-    // rings' worth.
+    // six of the strips' eighteen slivers round onto a line and drop too.
+    // That is a tree, not an error: wood too thin to span an area is no fault.
     for n in &mut tree.nodes {
         n.position.x = 1e10;
         n.radius = 1e-10;
         n.start_radius = 1e-10;
     }
     let flat = build(&tree, 24.0, &p).unwrap();
-    assert_eq!(flat.dropped, 2 * 3 + 6);
+    assert_eq!((flat.dropped, flat.triangles()), (0, 18 - 6));
     assert!(flat.flattened().normals.iter().all(|v| v.is_finite()));
     for params in [
         SurfaceParams {

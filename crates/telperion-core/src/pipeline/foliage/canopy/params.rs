@@ -474,7 +474,7 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 10, "leaf base pitch"),
             growth: Growth::Ignored,
             applies: "no leaf base",
-            note: "Clamped clear of the axis where `leafBaseWidth` is above zero.",
+            note: "Held clear of the axis, by up to 15 degrees, as `leafBaseWidth` packs the bases.",
             blend: Blend::Degrees,
             dial: bounded("leaf_base_pitch", "degrees from the stem's axis a base points: 0 flat \
                 against the trunk, 90 square out", [5.0, 15.0]),
@@ -496,8 +496,9 @@ crate::catalogue::rows! {
         /// the crown's spiral gives it on the bark: at 1 every base meets its
         /// neighbours edge to edge whatever the count and the trunk's girth, below
         /// it the bark shows between them and above it they crowd into each
-        /// other. At zero the base is the round peg the radius row sizes and the
-        /// lattice rows say nothing; any rise packs the bases into the lattice.
+        /// other. At zero the base is the round peg the radius row sizes; as the
+        /// width rises it turns into its cell by degree, and is all cell once
+        /// that is half as broad as the peg, at 1 at the latest.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaf_base_width: f64 = "leafBaseWidth" "share of the lattice cell"
             Bounds::closed(0.0, 2.0) => [Grow] {
@@ -505,11 +506,10 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 12, "leaf base width"),
             growth: Growth::Ignored,
             applies: "no leaf base",
-            note: "Above zero bases pack into a lattice of flat-faced boots.",
             dial: bounded("leaf_base_width", "how broad a retained base is across the trunk as a \
                 share of the cell the crown's spiral gives it: 1 meets its neighbours edge to \
-                edge; at zero the base is a round peg and any rise packs the bases into the \
-                lattice", [0.05, 0.2]),
+                edge; at zero the base is a round peg, which turns into its cell as this \
+                rises", [0.05, 0.2]),
         },
         /// How flat-sided a lattice base is drawn: 0 the ellipse through its
         /// cell's corners, 1 the cell itself, a diamond with flat faces that meets

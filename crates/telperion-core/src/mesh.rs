@@ -137,6 +137,13 @@ pub fn drawn(family: &Family) -> Result<TreeMesh> {
     drawn_with_detail(family, pipeline::Detail::FULL)
 }
 
+/// `drawn`, with the skeleton it was drawn from, for a caller that measures
+/// the very tree it shows.
+pub fn drawn_with_tree(family: &Family) -> Result<(crate::tree::Tree, TreeMesh)> {
+    let built = pipeline::build(family, pipeline::Request::drawn())?;
+    Ok((built.skeleton.tree, assembled(built.outputs)?))
+}
+
 /// A fully grown tree at a generation-time level of detail. Wood below
 /// `detail.min_wood_radius` is reduced while retaining the shoots and
 /// connections supporting the `detail.foliage_prefix` share of its leaves.

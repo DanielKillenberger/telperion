@@ -172,10 +172,9 @@ fn weathering_wears_the_lowest_bases_back() {
     assert_eq!(table.len(), bases.len());
     let reach = |k: usize| {
         let (attach, tip) = bases[k];
-        tree.nodes[tip]
-            .position
-            .distance(tree.nodes[attach].position)
-            - table[k].girth
+        // Out of the bark along its heading, which leaves the stem at a slant.
+        let out = tree.nodes[tip].position - tree.nodes[attach].position;
+        (out.dot(table[k].radial) - table[k].girth) / table[k].heading.dot(table[k].radial)
     };
     let wear = |k: usize| tree.nodes[bases[k].1].radius / tree.nodes[bases[k].1].start_radius;
     for k in 1..table.len() {
@@ -248,6 +247,106 @@ fn a_base_never_thickens_the_trunk_it_hangs_on() {
     assert_eq!(with.crossover, without.crossover);
     for (i, node) in without.nodes.iter().enumerate() {
         assert_eq!(node, &with.nodes[i], "the bases moved stem node {i}");
+    }
+}
+
+/// A clothed palm whose bases are pegs at no width and cells at full width.
+fn boots(width: f64, pitch: f64, length: f64) -> (Family, Tree) {
+    let mut f = family("date-palm", 1);
+    f.canopy.leaf_base_width = width;
+    f.canopy.leaf_base_pitch = pitch;
+    f.canopy.leaf_base_length = length;
+    // No weathering, and no frond axis hung beside the bases.
+    (f.canopy.leaf_base_weathering, f.canopy.rachis_width) = (0., 0.);
+    let tree = grow_clothed(&f);
+    (f, tree)
+}
+
+/// A peg points where its row says, along the axis too; only a cell is held
+/// clear of it, and by degree as it packs. Each of them builds whole.
+#[test]
+fn a_peg_keeps_every_pitch() {
+    let angle = |width: f64, pitch: f64| {
+        let (f, tree) = boots(width, pitch, 0.1);
+        let wood = telperion_core::pipeline::build(&f, telperion_core::pipeline::Request::mesh());
+        assert_eq!(wood.unwrap().outputs.wood.unwrap().dropped, 0);
+        let base = branching::leaf_bases(&tree, &f.canopy)[0];
+        if width == 0. {
+            // Round about its heading, whichever way that points.
+            let peg = base.girth * f.canopy.leaf_base_radius * base.establishment;
+            let (shape, turn) = (tree.sections[0], std::f64::consts::TAU / 16.);
+            for ring in &shape.rings[1..] {
+                for (sin, cos) in (0..16).map(|k| (f64::from(k) * turn).sin_cos()) {
+                    let out = shape.vertex(ring, cos, sin) - shape.centre(ring);
+                    let square = out - base.heading * out.dot(base.heading);
+                    assert!(
+                        (square.length() / peg - 1.).abs() < 0.04,
+                        "a peg at {pitch}"
+                    );
+                }
+            }
+        }
+        base.heading
+            .dot(base.axis)
+            .clamp(-1., 1.)
+            .acos()
+            .to_degrees()
+    };
+    for pitch in [0., 5., 15., 175., 180.] {
+        assert!((angle(0., pitch) - pitch).abs() < 1e-5, "a peg at {pitch}");
+        assert!((angle(1e-6, pitch) - pitch).abs() < 1e-2, "beside a peg");
+    }
+    assert!((angle(1., 5.) - 15.).abs() < 1e-5, "a cell is held clear");
+}
+
+/// A peg is as broad where it ends as where it leaves the bark, however long
+/// it is, and what it ends in is what the far wood takes for its girth.
+#[test]
+fn a_peg_is_as_broad_at_its_end_as_on_the_bark() {
+    let (f, tree) = boots(0., 90., 1.);
+    let base = branching::leaf_bases(&tree, &f.canopy)[0];
+    let peg = base.girth * f.canopy.leaf_base_radius * base.establishment;
+    let shape = tree.sections[0];
+    for ring in &shape.rings[1..] {
+        let across = (0..64).map(|k| {
+            let (sin, cos) = (f64::from(k) * std::f64::consts::TAU / 64.).sin_cos();
+            (shape.vertex(ring, cos, sin) - shape.centre(ring)).dot(shape.across)
+        });
+        let half = across.fold(0., f64::max);
+        assert!((half / peg - 1.).abs() < 0.04, "{half} of {peg}");
+        assert!((shape.extent(ring) / (peg * 2_f64.sqrt()) - 1.).abs() < 0.04);
+    }
+}
+
+/// At full width a base is its cell whatever its radius: a peg far broader
+/// than the cell leaves nothing of itself.
+#[test]
+fn a_broad_peg_is_all_cell_at_full_width() {
+    let mut f = family("date-palm", 1);
+    f.canopy.leaf_base_width = 1.;
+    // One straight column of bases, each a low and wide cell.
+    (f.canopy.leaf_base_radius, f.canopy.rosette_divergence) = (1., 0.);
+    let tree = grow_clothed(&f);
+    let base = branching::leaf_bases(&tree, &f.canopy)[0];
+    let width = base.establishment;
+    assert_eq!(
+        tree.sections[0].corners,
+        base.cell.map(|c| c.map(|v| v * width))
+    );
+    assert_eq!(tree.sections[0].flatness, f.canopy.leaf_base_flatness);
+}
+
+/// A stored tree keeps the nodes of its bases and not their outlines, which
+/// come back with the bases and not beside a second set.
+#[test]
+fn a_stored_trees_bases_get_their_outlines_back() {
+    for width in [0., 0.805] {
+        let (f, tree) = boots(width, 77., 0.1);
+        let mut stored = tree.clone();
+        stored.sections.clear();
+        branching::clothe(&mut stored, &f.canopy, 1.).unwrap();
+        assert_eq!(stored.nodes.len(), tree.nodes.len(), "at width {width}");
+        assert_eq!(stored.sections, tree.sections, "at width {width}");
     }
 }
 

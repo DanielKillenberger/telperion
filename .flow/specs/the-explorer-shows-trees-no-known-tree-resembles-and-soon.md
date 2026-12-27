@@ -40,3 +40,7 @@ Owner, 27 Dec 2026, after the explorer went live: "exploration page is a bit slo
 ## Open Questions
 
 - Which rows must be drawn together so that most points stand. R2 answers it.
+
+## Outcome
+
+27 Dec 2026, measured in `.flow/evidence/the-explorer-shows-trees-no-known-tree-resembles-and-soon/RESULT.md`. R1, R2, R5, R6 and R7 are met. R3 is met but for the count by eye: 4 of 10 sheets have two trees that read as a known kind; the host kept the choice. R4 is met for the first tree and for memory, not for twelve trees in 4 s nor for a page that never stands still over 0.3 s. What is missed goes on in `a-very-large-tree-does-not-stop-the-studio`.

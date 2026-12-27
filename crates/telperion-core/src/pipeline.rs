@@ -489,6 +489,11 @@ mod footprint;
 pub(crate) mod grow;
 /// Thinnest resolved wood radius in metres (shared by surface and leaflet bounds).
 pub(crate) const FINEST: f64 = 2e-4;
+/// The least length and breadth a piece of wood is built at, in metres. A
+/// length on its way to nothing goes with its last tenth of a millimetre, so
+/// no two rings stand nearer than a 32-bit number tells apart: one 100 m out
+/// resolves 8 µm. A cut leaves no shorter end or stub either.
+pub(crate) const SLIVER_M: f64 = 1e-4;
 
 mod radius;
 pub(crate) mod roots;
