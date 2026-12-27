@@ -80,6 +80,69 @@ only the Wasm build asks for. The same line widened another limb's cluster where
 sawn limb was too thin for one of its own. Both are fixed, with a test
 (`a_cut_tree_needs_no_tables`).
 
+## The geometry trial (27 Dec 2026, on 01fb3de39)
+
+The nine accepted cuts with the same cameras, light and seeds. The trial draws the
+marks as a mesh with a point about every 2 mm; its normals and its share of the sky
+lie in the points. Saw strokes and an axe's nicks stay in the shader as one function
+of their own. Our renderer's own compute step made the trial's mesh from today's
+tool function; the core made none of it. All 18 pictures were looked at in full size.
+
+- Axe and break look as good or better: a finer ridge, no flat triangles, more thin
+  splinters. Some long splinters have another length.
+- Sawn faces keep strokes and rings. The torn tufts are softer, one patch on the oak
+  nearly goes, and the step on the pine throws a narrower shadow.
+- The bark's edge is cleaner on the sawn faces.
+
+Whole frames at 1920 x 1080 with readback, median of 60, milliseconds. In both the
+mesh is made once and kept:
+
+| Tree | Cut | Accepted | Geometry |
+|---|---|---|---|
+| birch | sawn | 21.7 | 16.8 |
+| birch | axed | 14.7 | 11.9 |
+| birch | broken | 9.9 | 7.5 |
+| oak | sawn | 21.8 | 20.7 |
+| oak | axed | 15.7 | 14.1 |
+| oak | broken | 16.7 | 11.0 |
+| pine | sawn | 15.5 | 11.9 |
+| pine | axed | 12.4 | 8.7 |
+| pine | broken | 8.2 | 6.4 |
+
+Making one face from the pith to the bark in Wasm, one thread, median of seven, in
+milliseconds, with a rough Rust copy of the tool function that was not compared with
+the shader:
+
+| Radius | Spacing | Saw | Axe | Break | Points |
+|---|---|---|---|---|---|
+| 0.1 m | 2 mm | 1.3 | 5.5 | 10.9 | 16,328 |
+| 0.2 m | 2 mm | 5.3 | 21.3 | 43.1 | 65,312 |
+| 0.2 m | 3 mm | 2.5 | 9.6 | 20.3 | 28,842 |
+| 0.35 m | 2 mm | 13.9 | 55.5 | 114.9 | 174,080 |
+| 0.35 m | 3 mm | 7.5 | 28.8 | 61.8 | 89,426 |
+
+## The clipping step in three.js
+
+The vertex buffers stay and are shared by both parts. Only the triangle lists are
+split; triangles across the plane go into a small mesh of their own; leaves are
+copied to their side. On the page's own thread, median of three, milliseconds, WebGL
+/ WebGPU. The split is by the plane alone, without the face:
+
+| Tree, cut | split wood | split leaves | first frame | usual frame |
+|---|---|---|---|---|
+| birch, felled | 7.0 / 7.5 | 13.6 / 14.7 | 14.9 / 25.1 | 9.7 / 9.8 |
+| birch, top off | 7.4 / 7.8 | 13.8 / 10.4 | 15.4 / 18.4 | 9.5 / 9.7 |
+| birch, one side off | 24.1 / 25.2 | 12.6 / 9.8 | 16.3 / 26.2 | 9.5 / 9.7 |
+| oak, felled | 3.3 / 3.8 | 1.5 / 1.1 | 6.1 / 6.1 | 3.1 / 3.1 |
+| oak, top off | 8.0 / 8.5 | 1.4 / 1.2 | 6.8 / 8.6 | 3.0 / 2.5 |
+| oak, one side off | 10.9 / 11.5 | 1.4 / 1.0 | 7.2 / 9.5 | 3.5 / 2.5 |
+| pine, felled | 10.8 / 10.6 | 3.0 / 2.0 | 31.8 / 35.8 | 26.0 / 31.5 |
+| pine, top off | 13.3 / 13.0 | 1.4 / 1.5 | 31.1 / 37.5 | 25.8 / 31.2 |
+| pine, one side off | 25.4 / 25.2 | 2.3 / 1.5 | 34.0 / 41.7 | 25.9 / 31.3 |
+| spruce, felled | 61.1 / 61.6 | 7.5 / 8.1 | 69.9 / 80.5 | 42.9 / 53.3 |
+| spruce, top off | 30.7 / 31.2 | 7.4 / 8.5 | 58.6 / 74.7 | 42.5 / 53.2 |
+| spruce, one side off | 98.4 / 97.4 | 7.3 / 7.9 | 67.1 / 92.8 | 42.8 / 53.2 |
+
 ## For the spec's Decision Context
 
 The spec's text is on master, which this branch does not hold yet. These lines go
