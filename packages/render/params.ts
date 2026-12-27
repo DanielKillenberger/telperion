@@ -19,6 +19,8 @@ export interface GrowerParams {
   library?: {
     id: string; name: string; author: string; licence: string;
     provenance: { notes: string; sources: string[]; citations: Record<string, string> };
+    /** When it was claimed, for a find somebody made in the explorer. */
+    found?: number;
   };
   /** What a blend taken into the editor was mixed from, in words. Never sent. */
   blend?: string;

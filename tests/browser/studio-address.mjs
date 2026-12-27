@@ -103,9 +103,9 @@ async function onAlder() {
 
 const cases = {
   async 'R1 the address names the chosen tree, and reloading shows it'() {
-    for (const opened of ['/?tree=alder', '/']) {
+    for (const opened of ['/?tree=alder', '/tree/european-beech']) {
       const at = await studio(opened);
-      await at.stands(opened === '/' ? 'European beech' : 'Alder of ada');
+      await at.stands(opened.startsWith('/tree') ? 'European beech' : 'Alder of ada');
       await at.pair();
       await did(at.call('select_preset', { id: 'birch' }));
       assert.equal(await at.rests(), B, opened);
@@ -211,7 +211,7 @@ const cases = {
     await at.close();
   },
   async 'a person opens a library tree under the same address'() {
-    const at = await studio('/');
+    const at = await studio('/tree/european-beech');
     await at.stands('European beech');
     const entries = await at.entries();
     await at.page.getByRole('button', { name: 'Browse Library' }).click();

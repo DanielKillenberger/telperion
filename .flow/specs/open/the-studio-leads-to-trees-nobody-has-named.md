@@ -54,6 +54,8 @@ What was measured on 26 Dec 2026 (points drawn by rules written down first, judg
 - 27 Dec 2026, owner: build the explorer as shown in the mockup, and claiming a tree is part of it, on the web page too.
 - 26 Dec 2026, replaced: an earlier version of this spec failed trees for being thin, narrow, sparse or oddly coloured. The owner found that harsh; only a broken tree counts as one.
 - Two pull requests: R1, R2, R4, R7, R8, R10, R11, R12, R13 and R15 first; then the rest. The first shows only controls that work.
+- 27 Dec 2026, builder: a phone starts with twelve like a desktop. At phone size a grown sheet took 22 to 29 s, one tree about every 2 s, after 24 that are there at once; a real phone is still to be timed. Numbers: `.flow/evidence/the-studio-leads-to-trees-nobody-has-named/RESULT.md`.
+- 27 Dec 2026, builder: two trees are the same tree when all their rows and their seed agree, whatever their age (`library/claim.ts`).
 - `anyone-can-say-which-tree-cannot-be-grown-yet` takes the visitor whose tree is not in the space at all.
 
 ## Open Questions

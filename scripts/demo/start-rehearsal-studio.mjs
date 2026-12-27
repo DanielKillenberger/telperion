@@ -147,7 +147,7 @@ async function studio(browser, { origin, width, height, mcpUrl }) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1 });
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  await page.goto(origin + "/", { waitUntil: "domcontentloaded" });
+  await page.goto(origin + "/tree/european-beech", { waitUntil: "domcontentloaded" });
   const adapter = await page.evaluate(async () => {
     const found = await navigator.gpu?.requestAdapter({ powerPreference: "high-performance" });
     if (!found) return null;
