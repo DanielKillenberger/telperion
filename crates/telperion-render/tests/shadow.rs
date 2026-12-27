@@ -20,7 +20,7 @@ fn covered(depths: &[f32]) -> f64 {
 #[test]
 fn the_sun_sees_the_wood_and_the_whole_crown_and_the_leaf_view_is_not_in_its_way() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
 
@@ -60,7 +60,7 @@ fn every_preset_has_default_casters_fixed_under_orbit_and_row_changes() {
         Preset::EuropeanBeech,
         Preset::DatePalm,
     ] {
-        let tree = mesh::build(&preset.parameters()).unwrap();
+        let tree = mesh::drawn(&preset.parameters()).unwrap();
         renderer.set_scene(SceneRow::default());
         renderer.submit(&tree).unwrap();
         let camera = hero_pose(renderer.bounds().unwrap(), 1.0, GROUND_REACH);
@@ -106,7 +106,7 @@ fn every_preset_has_default_casters_fixed_under_orbit_and_row_changes() {
 fn full_casters_cover_at_least_the_default_on_separated_surfaces() {
     use telperion_core::foliage::ElementParams;
     let Some(gpu) = common::gpu() else { return };
-    let mut tree = mesh::build(&common::ordinary()).unwrap();
+    let mut tree = mesh::drawn(&common::ordinary()).unwrap();
     tree.foliage.element = executor::element(ElementParams {
         card: true,
         width: 1.0,
@@ -202,7 +202,7 @@ fn full_casters_cover_at_least_the_default_on_separated_surfaces() {
 #[test]
 fn the_person_is_a_caster_only_while_the_room_draws_it() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).unwrap();
+    let tree = mesh::drawn(&common::ordinary()).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     let camera = hero_pose(renderer.bounds().unwrap(), 1.0, GROUND_REACH);
@@ -231,7 +231,7 @@ fn the_person_is_a_caster_only_while_the_room_draws_it() {
 #[test]
 fn the_persons_shadow_darkens_the_floor_and_leaves_the_trees_alone() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).unwrap();
+    let tree = mesh::drawn(&common::ordinary()).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     let foot = figure_placement(tree.bounds, SceneRow::default().sun_azimuth)

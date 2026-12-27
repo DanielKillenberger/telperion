@@ -172,6 +172,8 @@ from two sides), `leaf_hang_deg` (how far the middle leaf points below
 level), `equal_stems` (stems at least half as thick as the thickest at half
 the height, their mean lean from upright as `.lean_deg`, and those at the
 foot as `.foot`),
+`root_plate` (the plate the roots got, and as `.short_by` how much less that
+is than the species strives for, where `coarseRootRatio` cannot pay for it),
 the foliage length and width as `.min`, `.median` and `.max`, and the rest
 `tune init` prints. `crown_profile.0` to `.9` are the crown's width in ten
 equal height bands from the ground up, each as a share of the tree's height.

@@ -1280,9 +1280,9 @@ mod tests {
             f.age = 8.0;
             let foliage = mesh::drawn(&f).expect("drawn preset").foliage;
             let elem = &foliage.element;
-            let mut packed_elem = elem.clone();
-            packed_elem.anatomy = None;
-            for (tag, cur_elem) in [("with-anatomy", elem), ("packed-no-anatomy", &packed_elem)] {
+            let mut bare = elem.clone();
+            bare.anatomy = None;
+            for (tag, cur_elem) in [("with-anatomy", elem), ("without-anatomy", &bare)] {
                 let bucket = ElementBucket::from_element(cur_elem).expect("element bucket");
 
                 if expect_quad {

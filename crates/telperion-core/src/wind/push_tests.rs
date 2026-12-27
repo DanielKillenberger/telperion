@@ -19,19 +19,19 @@ const BRUSH: f64 = 0.17;
 /// Branches read in each class of girth.
 const EACH: usize = 24;
 
-struct Tree {
-    built: TreeMesh,
-    radius: f32,
+pub(super) struct Tree {
+    pub(super) built: TreeMesh,
+    pub(super) radius: f32,
 }
 
 /// A branch as a person sees one: the runs its wood is swept in, each from
 /// the end of the one before it, and the run that bears the first.
-struct Branch {
-    first: usize,
-    last: usize,
-    bearer: usize,
-    base: Vec3,
-    tip: Vec3,
+pub(super) struct Branch {
+    pub(super) first: usize,
+    pub(super) last: usize,
+    pub(super) bearer: usize,
+    pub(super) base: Vec3,
+    pub(super) tip: Vec3,
 }
 
 impl Tree {
@@ -40,7 +40,7 @@ impl Tree {
     }
 
     /// `preset` in the year everything above `share` of its height was cut.
-    fn cut(preset: Preset, share: f64, seed: u32) -> Self {
+    pub(super) fn cut(preset: Preset, share: f64, seed: u32) -> Self {
         let mut family = match preset {
             Preset::NorwaySpruce => crate::controls::rising_spruce(),
             _ => preset.parameters(),
@@ -68,7 +68,7 @@ impl Tree {
         s
     }
 
-    fn ends(&self, run: usize) -> (Vec3, Vec3, f64) {
+    pub(super) fn ends(&self, run: usize) -> (Vec3, Vec3, f64) {
         let points = self.built.curve.run_points(&self.built.curve.runs[run]);
         let end = points.last().unwrap();
         (points[0].centre, end.centre, end.radius)
@@ -123,9 +123,9 @@ impl Tree {
         spread(all)
     }
 
-    /// Up to `EACH` branches of `low` to `high` millimetres in radius that a
-    /// cut ended, ten radii or more long as a beam is.
-    fn stubs(&self, low: f64, high: f64) -> Vec<Branch> {
+    /// Every branch of `low` to `high` millimetres in radius that a cut ended,
+    /// ten radii or more long as a beam is.
+    pub(super) fn stubs(&self, low: f64, high: f64) -> Vec<Branch> {
         let mut all = self.whole();
         all.retain(|b| {
             let thick = self.thick(b);
@@ -133,7 +133,7 @@ impl Tree {
                 && (low..high).contains(&thick)
                 && 1e3 * (b.tip - b.base).length() > 10.0 * thick
         });
-        spread(all)
+        all
     }
 
     /// The most any run's first point stands outside the wood that bears it,
@@ -250,7 +250,7 @@ fn joints(tree: &Tree, s: &WindSolver) -> (f64, usize) {
 
 /// The tree after a stroke across `branch`, still pressed, with every joint
 /// shut, and how far `branch` has turned.
-fn stroke(tree: &Tree, branch: &Branch) -> (WindSolver, f64) {
+pub(super) fn stroke(tree: &Tree, branch: &Branch) -> (WindSolver, f64) {
     let mut s = tree.solver();
     s.set_contacts(&tree.brush(branch));
     (1..=STROKE).for_each(|k| s.advance(k as f32 / 60.0, 0.0, 0.0, 0.0));
@@ -348,7 +348,7 @@ fn a_stroke_bends_the_branches_of_the_birch() {
 ///
 /// A few stubs ride stiffly on their bearer. The solver gives a hinge to a
 /// single run ten radii long, and a stub that forks close to its foot is
-/// several shorter ones: 20 of 1,018 stubs over 24 spruces, 24 to 135 mm long.
+/// several shorter ones: 14 of 1,018 stubs over 24 spruces.
 /// They are counted, and every other stub turns.
 #[test]
 fn what_a_cut_leaves_bends_and_stays_on() {
@@ -372,7 +372,7 @@ fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
     // The median turn, for boughs and for twigs, was measured at 5 to 11
     // degrees.
     let stiff = [(5.0, 120.0), (0.0, 5.0)].map(|(low, high)| {
-        let stubs = tree.stubs(low, high);
+        let stubs = spread(tree.stubs(low, high));
         let hinged = |s: &WindSolver, b: &Branch| s.limb_of(b.last) != s.limb_of(b.bearer);
         let struck = stubs.iter().map(|b| (b, stroke(&tree, b)));
         let (turns, rides): (Vec<_>, Vec<_>) = struck

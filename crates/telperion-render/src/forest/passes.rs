@@ -197,12 +197,17 @@ impl ForestRenderer {
                 .reflection
                 .as_ref()
                 .is_some_and(|m| m.active() && m.foliage.dirty());
-        if self.curve_arena.dirty() || self.foliage_selector.dirty() || mirror_dirty {
+        let records = self.foliage_selector.records();
+        if self.curve_arena.dirty() || self.foliage_selector.dirty() || records || mirror_dirty {
             let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
                 label: Some("forest dynamic retry"),
                 timestamp_writes: None,
             });
             self.foliage_selector.dispatch(&mut pass);
+            if let Some(tables) = self.batch_state.table_group() {
+                self.foliage_selector
+                    .record(&mut pass, self.scene.bind_group(), tables);
+            }
             self.curve_arena.dispatch(&mut pass);
             if mirror_dirty {
                 if let Some(mirror) = self.reflection.as_ref().filter(|m| m.active()) {
@@ -661,7 +666,10 @@ impl ForestRenderer {
                 } else {
                     prewarm_enter
                 };
-                if pressed || c.norm_px >= threshold {
+                // Without a glide the detail would come in at once, so it
+                // waits for the line every other tree is drawn near from.
+                let glides = self.policy.hero_ramp > 0.0;
+                if pressed || (glides && c.norm_px >= threshold) {
                     tier = ForestTier::Hero;
                     prefix = None;
                 }

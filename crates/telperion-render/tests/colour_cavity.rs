@@ -14,7 +14,7 @@ use telperion_render::{
 
 fn tree() -> TreeMesh {
     let family = common::ordinary();
-    mesh::build(&family).unwrap()
+    mesh::drawn(&family).unwrap()
 }
 
 fn hash(mesh: &SurfaceMesh) -> u64 {

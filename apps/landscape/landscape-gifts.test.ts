@@ -5,7 +5,7 @@ import type { LandscapeTreeSpec } from "./landscape-tour";
 
 const carving = { yMin: 0.9, yMax: 1.6, yaw: 0.5, halfAngle: 0.8, relief: 0.8, burn: 0.3 };
 const gift: ValleyGift = {
-  id: "0f8fad5b-d9cb-469f-a165-70867728950e", slotIndex: 3, familyJson: presetById("silver-birch"), age: 40,
+  id: "0f8fad5b-d9cb-469f-a165-70867728950e", slotIndex: 3, familyJson: presetById("silver-birch"), seed: 7, age: 40,
   carving, faceUrl: "/api/gifts/assets/x-face-y.webp", recipientName: "", dedication: "",
 };
 

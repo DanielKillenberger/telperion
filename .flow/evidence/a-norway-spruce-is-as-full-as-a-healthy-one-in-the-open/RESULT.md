@@ -350,7 +350,9 @@ At 80 years seeds 1 and 2 stand 27.3 and 33.6 m high, where they stood 35.1 and 
 
 ### Stubs a cut leaves
 
-A stub should bend under the hand. On the fuller spruce 20 of 1,018 stubs over 24 seeds, 24 to 135 mm long, do not: they fork close to the foot, so they are several short pieces, and the wind solver hinges only a single piece ten radii long. Every other stub turns. The test counts the stiff ones (at most 4 in 24) and asks more of the rest than before: 5 of 6 spruces must pass the bar outright, where it was 2 of 6, and 23 of 24 do. The host writes the follow-up, "a chain of short pieces bends as one beam".
+A stub should bend under the hand. On the fuller spruce 14 of 1,018 stubs over 24 seeds do not, on 9 of the 24 trees. They fork close to the foot, so they are several short pieces, and the wind solver gives them no hinge. Every other stub turns. Since #430 a chain of short pieces bends as one beam, which freed 6 of the 20 that were stiff before it. A stub that forks is not a chain, so the rest stay.
+
+The test counts the stiff ones (at most 4 in 24) and asks more of the rest than before: 5 of 6 spruces must pass the bar outright, where it was 2 of 6. 23 of 24 do, and the last misses it by 7 %. Without the count no bound would hold: on two trees a stub turns 0.00 degrees.
 
 ### Size
 

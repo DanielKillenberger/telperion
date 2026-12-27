@@ -68,7 +68,7 @@ fn staged(
     size: (u32, u32),
 ) -> (TreeMesh, Camera) {
     let family = family(preset);
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     renderer.submit(&tree).unwrap();
     renderer.set_material(family.material);
     renderer.set_figure(false);
