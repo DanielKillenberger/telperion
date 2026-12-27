@@ -1245,7 +1245,8 @@ export function GrowerDev() {
         if (exploring) setTab("Trees");
         showLibraryTree(next);
       }}/>
-    <ReportDialog open={reporting} close={closeReport} seen={{
+    {/* A blend still waiting for the core has no tree to report: the dialog opens with it. */}
+    <ReportDialog open={reporting && !waitingForCore} close={closeReport} seen={{
       params: displayedAge === params.family.age ? params : { ...params, family: { ...params.family, age: displayedAge } },
       blend: exploring && explorer.params ? { ids: explorer.ids, weights: explorer.weights, says: mixture(explorer) } : null,
       scene: isolated ? null : sceneChip, version: __TELPERION_BUILD__,
