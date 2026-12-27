@@ -9,6 +9,7 @@ use crate::{
     presets::Preset,
     Solid,
 };
+use rayon::prelude::*;
 
 /// A stroke lasts a third of a second at 60 frames a second.
 const STROKE: usize = 20;
@@ -269,7 +270,8 @@ fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
         [struck, bent(&s, branch)]
     };
     let of = |&(low, high): &(f64, f64)| {
-        let all: Vec<[f64; 2]> = tree.branches(low, high).iter().map(one).collect();
+        // Side by side: each branch has a solver of its own.
+        let all: Vec<[f64; 2]> = tree.branches(low, high).par_iter().map(one).collect();
         [0, 1].map(|k| median(all.iter().map(|m| m[k]).collect()))
     };
     girths.iter().map(of).collect()
