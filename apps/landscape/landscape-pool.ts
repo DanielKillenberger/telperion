@@ -38,6 +38,8 @@ interface Kept {
   readonly years: [age: number, neighborhood?: Neighborhood][];
   /** It stands: its session is gone. */
   standing: boolean;
+  /** Bytes of its latest pack. */
+  packed: number;
 }
 
 /** A place for a worker: it runs while there is work or a session to hold. */
@@ -48,6 +50,8 @@ interface Slot {
   readonly holds: Set<number>;
   /** Its worker grew a share of the forest: its memory is that large. */
   spent: boolean;
+  /** The most memory a tree grown again in its worker needed. */
+  mark: number;
   idle?: ReturnType<typeof setTimeout>;
 }
 
@@ -58,6 +62,12 @@ const MAX_WORKERS = 12;
  * One that held a share of the forest ends as soon as it holds none: Wasm
  * memory never shrinks, so only its end gives the memory back. */
 const IDLE_MS = 1000;
+/** Memory a worker takes to grow a tree again for its full mesh, for each
+ * byte of the tree's far pack: 27 to 57 over four species and five ages. */
+const NEED_PER_BYTE = 57;
+/** Memory the workers that grow standing trees again share: what the
+ * browser's 1.5 GB for 1,024 trees leaves beside the page itself. */
+const NEAR_ROOM = 750 * 1024 * 1024;
 
 /**
  * Pool of module Web Workers that hold every growing tree's `GrowthSession`:
@@ -82,7 +92,7 @@ export class LandscapeWorkerPool {
         ? navigator.hardwareConcurrency
         : 4;
     const count = workerCount ?? Math.min(MAX_WORKERS, Math.max(2, cores - 1));
-    this.slots = Array.from({ length: count }, () => ({ queue: [], holds: new Set<number>(), spent: false }));
+    this.slots = Array.from({ length: count }, () => ({ queue: [], holds: new Set<number>(), spent: false, mark: 0 }));
     for (const slot of this.slots) this.start(slot);
   }
 
@@ -123,6 +133,7 @@ export class LandscapeWorkerPool {
       slot.worker?.terminate();
       slot.worker = undefined;
       slot.spent = false;
+      slot.mark = 0;
     };
     if (slot.spent) end();
     else slot.idle = setTimeout(end, IDLE_MS);
@@ -155,10 +166,18 @@ export class LandscapeWorkerPool {
   /** Grows tree `specId` whole, without neighbours, and lets it stand. */
   growPacked(specId: number, familyJson: string): Promise<Uint8Array> {
     const horizon = 0xffff_ffff; // the worker stops at the family's own age
-    this.trees.set(specId, { family: familyJson, years: [[horizon]], standing: false });
+    this.trees.set(specId, { family: familyJson, years: [[horizon]], standing: false, packed: 0 });
     const mesh = this.request<"mesh">({ type: "grow", specId, familyJson });
     this.rest(specId);
-    return mesh.then(({ buffer }) => new Uint8Array(buffer));
+    return mesh.then(({ buffer }) => {
+      this.weigh(specId, buffer);
+      return new Uint8Array(buffer);
+    });
+  }
+
+  private weigh(specId: number, { byteLength }: ArrayBuffer): void {
+    const tree = this.trees.get(specId);
+    if (tree) tree.packed = byteLength;
   }
 
   /** Tree `specId` stands at the age it was asked for: the worker lets its
@@ -189,7 +208,7 @@ export class LandscapeWorkerPool {
     neighborhood?: Neighborhood,
   ): Promise<GrownYear> {
     const known = this.trees.get(specId);
-    const tree = known ?? { family: familyJson, years: [], standing: false };
+    const tree = known ?? { family: familyJson, years: [], standing: false, packed: 0 };
     this.trees.set(specId, tree);
     const again = this.again(specId);
     tree.standing = false;
@@ -208,7 +227,25 @@ export class LandscapeWorkerPool {
     const { age, packed, hero } = await this.request<"packed">({
       type: "pack", specId, pack, again: this.again(specId),
     });
+    this.weigh(specId, packed);
     return { age, packed: new Uint8Array(packed), hero: hero && new Uint8Array(hero) };
+  }
+
+  /** Whether tree `specId` can be refined now. One that must be grown again
+   * waits until it fits beside those being grown again, unless there are
+   * none. A worker that grows the forest is there anyway. */
+  admits(specId: number): boolean {
+    if (!this.trees.get(specId)?.standing) return true;
+    const slot = this.freest();
+    if (slot.spent) return true;
+    const near = this.slots.filter(({ worker, spent }) => worker && !spent);
+    if (near.every(({ queue }) => !queue.length)) return true;
+    const beside = near.reduce((sum, other) => sum + (other === slot ? 0 : other.mark), 0);
+    return !slot.queue.length && beside + Math.max(slot.mark, this.need(specId)) <= NEAR_ROOM;
+  }
+
+  private need(specId: number): number {
+    return NEED_PER_BYTE * (this.trees.get(specId)?.packed ?? 0);
   }
 
   /** The full mesh of the year tree `specId` shows. */
@@ -241,8 +278,10 @@ export class LandscapeWorkerPool {
     const jobId = this.nextJobId++;
     return new Promise<Reply>((resolve, reject) => {
       const id = job.type === "floor" ? 0 : job.specId;
-      const slot = job.type !== "step" && "again" in job && job.again ? this.freest() : this.slotOf(id);
+      const again = job.type !== "step" && "again" in job && job.again;
+      const slot = again ? this.freest() : this.slotOf(id);
       const { queue, holds } = slot;
+      if (again) slot.mark = Math.max(slot.mark, this.need(id));
       if (job.type === "release") holds.delete(id);
       else if (job.type === "step") {
         holds.add(id);
@@ -268,10 +307,11 @@ export class LandscapeWorkerPool {
     return this.slots[this.owner.get(specId) ?? specId % this.size];
   }
 
-  /** The slot with the least work, one whose worker runs before another. */
+  /** The slot with the least work, one whose worker runs before another, and
+   * of those the one that already took the most memory. */
   private freest(): Slot {
     const work = ({ worker, queue }: Slot) => queue.length + (worker ? 0 : 0.5);
-    return this.slots.reduce((best, slot) => (work(slot) < work(best) ? slot : best));
+    return this.slots.reduce((best, slot) => (work(slot) - work(best) || best.mark - slot.mark) < 0 ? slot : best);
   }
 
   clear(): void {

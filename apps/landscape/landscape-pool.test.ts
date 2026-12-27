@@ -10,6 +10,8 @@ class TestWorker {
   constructor() { workers.push(this); }
   postMessage(message: WorkerRequest) { this.messages.push(message); }
   ended = false;
+  /** Bytes of each mesh it answers with. */
+  static mesh = 1;
   terminate() { this.ended = true; }
   finish(index: number) {
     const job = this.messages[index];
@@ -20,7 +22,7 @@ class TestWorker {
         ? { type: "grown", jobId, crown, age: job.targetAge }
         : job.type === "pack" ? { type: "packed", jobId, age: 1, packed: new ArrayBuffer(2) }
         : job.type === "release" ? { type: "released", jobId }
-        : { type: "mesh", jobId, buffer: new ArrayBuffer(1), age: 8 },
+        : { type: "mesh", jobId, buffer: new ArrayBuffer(TestWorker.mesh), age: 8 },
     });
   }
 }
@@ -29,6 +31,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   workers.length = 0;
+  TestWorker.mesh = 1;
 });
 
 it("sends mature refinements before queued growth on the owning worker, in order", async () => {
@@ -205,6 +208,38 @@ it("shares the Heroes of standing trees among the freest workers", async () => {
   expect(workers[1].messages).toMatchObject([{ type: "refine", specId: 0 }]);
   workers[1].finish(0);
   expect(workers[1].messages[1]).toMatchObject({ type: "refine", specId: 2 });
+});
+
+it("grows as many standing trees again at once as their size leaves room for, and always one", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("Worker", TestWorker);
+  const pool = new LandscapeWorkerPool(4);
+  const stand = async (id: number, mebibytes: number) => {
+    TestWorker.mesh = mebibytes * 1024 * 1024;
+    const mesh = pool.growPacked(id, "{}");
+    const worker = workers.findLast(({ messages }) => messages.some(m => m.type === "grow" && m.specId === id))!;
+    worker.finish(worker.messages.length - 1);
+    await mesh;
+    worker.finish(worker.messages.length - 1);
+    vi.advanceTimersByTime(1000);
+  };
+  for (const id of [0, 1, 2]) await stand(id, 5);
+  await stand(3, 20);
+  await stand(4, 1);
+  // Larger than all the room, it still goes when it goes alone.
+  expect(pool.admits(3)).toBe(true);
+  void pool.refineHero(0);
+  expect(pool.admits(3)).toBe(false);
+  expect(pool.admits(1)).toBe(true);
+  void pool.refineHero(1);
+  expect(pool.admits(2)).toBe(false);
+  expect(pool.admits(4)).toBe(true);
+  // A worker that is done keeps its memory, so the next tree goes there.
+  workers.at(-1)!.finish(0);
+  expect(pool.admits(2)).toBe(true);
+  // A tree that still grows is refined where it lives.
+  void pool.stepTree(9, "{}", 1);
+  expect(pool.admits(9)).toBe(true);
 });
 
 it("drops late and ahead-of-display Hero results before upload", () => {
