@@ -184,7 +184,7 @@
 # kept the first limbs off the ground. Begun small, a sapling at 0.4 grew one
 # into a second stem; a leader that holds it back is set by eye.
 /traits/form/apicalControl = 0.3
-/traits/form/branchReadiness = 1.4
+/traits/form/branchReadiness = 1.7
 /traits/form/paStepBranch = 0.25
 /traits/form/paAgingRate = 0.004
 /traits/form/insertionRad = 0.94
