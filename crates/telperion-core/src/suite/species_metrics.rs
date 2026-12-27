@@ -340,6 +340,22 @@ fn a_tall_palms_short_fronds_are_its_limbs() {
     let m = measure(&palm, &[0., 40., 0.], &e, 0, &Instances::default()).unwrap();
     assert_eq!(m["limb_angle_deg"]["limbs"], 1, "{}", m["limb_angle_deg"]);
 }
+#[test]
+fn a_limb_stands_as_a_photograph_shows_it() {
+    let (_, e, _) = fixture();
+    let read = |out: f64, up: f64| {
+        let mut tree = forked(1.0, 4.0, false);
+        let foot = tree.nodes[1].position;
+        tree.nodes[3].position = foot;
+        (tree.nodes[3].position.x, tree.nodes[3].position.y) = (foot.x + out, foot.y + up);
+        let m = measure(&tree, &[0., 4., 0.], &e, 0, &Instances::default()).unwrap();
+        m["limb_angle_deg"]["low"].as_f64().unwrap()
+    };
+    let slanting = 55f64.to_radians();
+    assert!((read(2.0 * slanting.sin(), 2.0 * slanting.cos()) - 42.3).abs() < 0.1);
+    assert!((read(2.0, 0.0) - 90.0).abs() < 1e-6);
+    assert!(read(0.0, 2.0).abs() < 1e-6);
+}
 /// A shrub's stems begin as side shoots at the ground; the thickest of them at
 /// breast height is the one reported, and a limb on one of them is not.
 #[test]

@@ -142,7 +142,26 @@ const LONGEST: f64 = 0.5;
 /// that hangs or turns up does not decide it.
 const READ: f64 = 0.6;
 
-/// How far the limbs stand from upright, in degrees, in the lower, middle and
+/// The sides a limb is looked at from.
+const SIDES: usize = 8;
+
+/// How far a limb that runs `out` and `up` stands from upright in a picture of
+/// the tree, in degrees: the mean over the sides it is seen from, weighed by
+/// the length it is drawn at. A limb that comes towards the eye is drawn steeper
+/// than it stands, so one at 55 degrees reads 42, and one that is level stays so.
+fn pictured([out, up]: [f64; 2]) -> f64 {
+    let sides = (0..SIDES).map(|side| {
+        let turn = (side as f64 + 0.5) / SIDES as f64 * std::f64::consts::PI;
+        let across = out * turn.cos().abs();
+        (across.atan2(up).to_degrees(), across.hypot(up))
+    });
+    let (sum, weight) = sides.fold((0., 0.), |(s, w), (angle, drawn)| {
+        (s + angle * drawn, w + drawn)
+    });
+    sum / f64::max(weight, f64::MIN_POSITIVE)
+}
+
+/// How far the limbs stand from upright in a picture, in degrees, in the lower, middle and
 /// upper third of the heights they leave the stem at: 0 is upright, 90 level,
 /// more hangs. Longer limbs weigh more. An axis is a limb when it leaves the
 /// trunk, or is an equal stem of a fork.
@@ -164,8 +183,7 @@ pub fn limb_angle(tree: &Tree, axis: &[usize], order: &[usize], height: f64) -> 
         let length = along[along.len() - 1];
         let end = (along.iter().skip(1).position(|l| *l >= READ * length)).unwrap_or(0);
         let run = tree.nodes[nodes[end]].position - foot;
-        let angle = run.x.hypot(run.z).atan2(run.y).to_degrees();
-        read.push((foot.y, angle, length));
+        read.push((foot.y, pictured([run.x.hypot(run.z), run.y]), length));
     }
     let longest = read.iter().map(|l| l.2).fold(0., f64::max);
     read.retain(|l| l.2 >= (LIMB * height).min(LONGEST * longest));

@@ -135,7 +135,7 @@ pub const SEEN: [(&str, f64, &str); 13] = [
     ("width_at_70", 0.08, "the same at seven tenths"),
     ("width_at_90", 0.08, "the same at nine tenths"),
     ("clear_share", 0.05, "height the leaves begin at, as a share of the tree's height"),
-    ("limb_low_deg", 12.0, "how far the lowest limbs stand from upright over most of their length: 0 upright, 90 level, more hangs"),
+    ("limb_low_deg", 12.0, "how far the lowest limbs stand from upright in the picture, over most of their length: 0 upright, 90 level, more hangs"),
     ("limb_middle_deg", 12.0, "the same for limbs at mid crown"),
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
     ("sky", 0.06, "share of the leafy crown's outline where sky or background shows through: 0.05 a solid crown, 0.2 airy, 0.4 thin"),
