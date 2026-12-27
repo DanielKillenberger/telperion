@@ -28,8 +28,9 @@ fn covers(subject: &Subject) -> Covers {
 
 /// The mean of sixteen, the preset's own seed among them: a pine by itself covers
 /// 0.95 to 1.04 at 100 m as a forest begins, and the shipped one lay 0.0002
-/// over the bar. Over 48 pines the mean was 1.0015 before twigs kept their way
-/// round their limb, and 1.0006 after. Since twigs are drawn gathered, 32 average
+/// over the bar. Twigs that lose their way round their limb move the mean of 48
+/// by 0.0009 only, which this test does not see. Without its gathered twigs each
+/// pine leaves its own bar (`ONE`). Since twigs are drawn gathered, 32 average
 /// 1.029 at 25 m and 1.031 at 200 m, where eight reach 1.037 by chance.
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
