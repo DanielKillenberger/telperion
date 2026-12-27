@@ -94,10 +94,14 @@ pub fn opening(target: &Value, aims: &[Aim], photographs: &[Tile], starts: &[Sta
     let named: Vec<String> = (starts.iter().enumerate())
         .map(|(n, s)| format!("{} {}", n + 1, s.id))
         .collect();
+    let flowers: Vec<String> = (starts.iter())
+        .filter_map(|s| Some(format!("{} {}", s.id, s.flowers()?)))
+        .collect();
     let start = word("start");
     out + &format!(
-        "Starts: {}. The sheet suggests {start}.\n",
-        named.join(", ")
+        "Starts: {}. The sheet suggests {start}.\nTheir flower clusters, florets on an axis: {}.\n",
+        named.join(", "),
+        flowers.join(", ")
     )
 }
 

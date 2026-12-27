@@ -58,6 +58,7 @@ fn counts(part: Part, [r, g, b]: [u8; 3]) -> bool {
     let waxen = g > 1.15 * r && b < 1.15 * g;
     match part {
         Part::Leaves => green || waxen,
+        Part::Flowers => !green,
         Part::Bark => !green && b < 1.15 * r,
     }
 }

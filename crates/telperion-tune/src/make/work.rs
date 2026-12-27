@@ -121,6 +121,7 @@ impl Maker<'_> {
             from: Vec::new(),
             flowers: None,
             wanted: Wanted::default(),
+            girth: None,
             heavy: false,
             steps: Vec::new(),
             told: BTreeSet::new(),
@@ -165,12 +166,19 @@ impl Maker<'_> {
         let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
         let age = making.target["age_asked"].as_f64().unwrap_or(40.0);
         let mut family = starts::between(&self.shop.starts, &from, age)?;
-        for (name, part) in [("bark", Part::Bark), ("leaves", Part::Leaves)] {
-            if let Some(id) = args[name].as_str() {
-                let other = starts::named(&self.shop.starts, id)?;
-                family = parts::taken(&family, &other.family, part)?;
-            }
+        // Halfway between two barks or two flower heads stands neither.
+        let part = |name: &str| {
+            let id = args[name].as_str().unwrap_or(starts::first(&from));
+            starts::named(&self.shop.starts, id)
+        };
+        for (name, of) in [
+            ("bark", Part::Bark),
+            ("leaves", Part::Leaves),
+            ("flowers_like", Part::Flowers),
+        ] {
+            family = parts::taken(&family, &part(name)?.family, of)?;
         }
+        let girth = part("bark")?.trunk();
         let flowers = args["flowers"].as_f64();
         starts::flowering(&mut family, flowers);
         if flowers.is_some() {
@@ -180,6 +188,7 @@ impl Maker<'_> {
         aims::lay(&mut aims, &args["seen"])?;
         making.aims = aims;
         making.from = from;
+        making.girth = girth;
         self.learnt(making)?;
         making.flowers = flowers;
         let mut said = args.clone();
@@ -259,6 +268,10 @@ impl Maker<'_> {
         let card = &self.shop.card;
         let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
+            let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
+            if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
+                family = parts::girthed(&family, is / was)?;
+            }
             let two = |family: &Family| {
                 let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
                 [at(SEEDS[0], None), at(SEEDS[1], m.flowers)]
@@ -273,6 +286,9 @@ impl Maker<'_> {
                 let Some(made) = made else { break };
                 family = made;
                 near = views::near(card, &meshes[0], &two(&family)[0], metrics)?;
+            }
+            if m.flowers.is_some() {
+                near.spray = views::near(card, &meshes[1], &two(&family)[1], metrics)?.spray;
             }
             let whole = views::whole(card, &meshes, &two(&family))?;
             Ok((family, views::look(&m.photographs, whole, near)))

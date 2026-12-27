@@ -10,91 +10,10 @@ use super::moves::CHANNELS;
 use super::parts::{self, Part};
 use super::sweep::{End, Row, Sweep};
 use super::tint;
+use super::words::{holds, stem, words, EVERY, FLOWER, MEASURED, SAME};
 
 /// The rows one cause is answered with.
 const SHOWN: usize = 5;
-/// Words that tell nothing about a tree.
-const EMPTY: &str =
-    "a an and are as at be but by for from has have in is it its less more much not \
-    of on or so than that the there they this to too very we with where while should real ours \
-    tree trees row value";
-/// General words of a plant's form that mean one thing to a maker, not names
-/// of rows.
-const SAME: [&[&str]; 15] = [
-    &[
-        "round", "narrow", "broad", "width", "slender", "widest", "tip", "oval", "heart", "base",
-    ],
-    &["leader", "apical", "trunk", "stem"],
-    &["limb", "bough", "branch", "lateral", "side"],
-    &["fork", "divide", "codominant", "sympodial"],
-    &["hang", "droop", "pendulous", "weep", "sag"],
-    &[
-        "crooked", "wander", "winding", "straight", "wriggle", "bend",
-    ],
-    &["even", "regular", "uniform", "variation", "irregular"],
-    &["dense", "density", "sparse", "thin", "full", "open"],
-    &["bark", "furrow", "ridge", "plate", "fissure"],
-    &["foot", "flare", "buttress", "root"],
-    &[
-        "steep",
-        "upright",
-        "erect",
-        "angle",
-        "level",
-        "pitch",
-        "insertion",
-    ],
-    &["shrub", "stool", "basal", "basitony", "multistem"],
-    &["bare", "clear", "shed", "shade"],
-    &["tier", "whorl", "layer", "storey"],
-    &["dark", "pale", "bright", "colour", "color", "reflectance"],
-];
-
-fn stem(word: &str) -> String {
-    let word = word.to_lowercase();
-    for end in ["ing", "ness", "ies", "es", "ed", "ly", "s"] {
-        if let Some(root) = word.strip_suffix(end).filter(|r| r.len() > 3) {
-            return root.to_string();
-        }
-    }
-    word
-}
-
-/// The telling words of a text, `camelCase` taken apart.
-fn words(text: &str) -> Vec<String> {
-    let mut apart = String::new();
-    for c in text.chars() {
-        if c.is_uppercase() {
-            apart.push(' ');
-        }
-        apart.push(if c.is_alphanumeric() { c } else { ' ' });
-    }
-    let empty = |w: &str| EMPTY.split_whitespace().any(|e| e == w.to_lowercase());
-    (apart.split_whitespace())
-        .filter(|w| w.len() > 2 && !empty(w))
-        .map(stem)
-        .collect()
-}
-
-/// Words that ask for a measure rather than a row: what the sweep saw answers
-/// them better than any name.
-const MEASURED: [(&str, &[&str]); 6] = [
-    ("sky", &["open", "gap", "dense", "see", "solid", "airy"]),
-    (
-        "leaf_cover",
-        &[
-            "dense", "sparse", "leafy", "foliage", "thin", "full", "bare",
-        ],
-    ),
-    ("leaf_hang_deg", &["droop", "hang", "pendulous", "limp"]),
-    (
-        "limb_middle_deg",
-        &["steep", "level", "ascend", "horizontal", "upright"],
-    ),
-    ("limb_high_deg", &["steep", "ascend", "upright"]),
-    ("fork_at", &["fork", "divide", "leader", "excurrent"]),
-];
-
 /// How strongly the row moves the measures `asked` for, from 0 to 1.
 fn moves(row: &Row, sweep: &Sweep, asked: &[&str]) -> f64 {
     let Some(ends) = sweep.effects.get(row.entry.path()) else {
@@ -143,7 +62,8 @@ fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
         ((1.0 + texts.len() as f64) / (1.0 + n as f64)).ln()
     };
     let mut asked = BTreeMap::<String, f64>::new();
-    for word in words(cause) {
+    let every: Vec<String> = FLOWER[..EVERY].iter().map(|w| stem(w)).collect();
+    for word in words(cause).into_iter().filter(|w| !every.contains(w)) {
         let same = SAME.iter().filter(|s| s.iter().any(|w| stem(w) == word));
         for near in same.flat_map(|s| s.iter()) {
             asked.entry(stem(near)).or_insert(0.35);
@@ -161,21 +81,23 @@ fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
             .any(|c| row.entry.path().ends_with(c))
     };
     let said = words(cause);
-    let holds = |cues: &[&str]| cues.iter().any(|c| said.contains(&stem(c)));
+    let holds = |cues: &[&str]| holds(&said, cues);
     let measures: Vec<&str> = (MEASURED.iter())
         .filter(|(_, cues)| holds(cues))
         .map(|(name, _)| *name)
         .collect();
-    let flowers = holds(&["flower", "bloom", "petal", "blossom", "panicle", "catkin"]);
+    let flowers = holds(&FLOWER);
     // Bark is answered with bark's rows, a leaf with those of leaves.
     let (bark, leaf) = (holds(&["bark"]), holds(&["leaf", "leaves", "foliage"]));
     let apt = |row: &Row| match parts::of(&row.entry) {
         Some(Part::Bark) => bark || !leaf,
         Some(Part::Leaves) => leaf || !bark,
+        Some(Part::Flowers) => true,
         None => !bark || leaf,
     };
+    let flower = |row: &Row| parts::of(&row.entry) == Some(Part::Flowers);
     let mut found: Vec<(f64, &Row)> = (rows.iter().zip(&texts))
-        .filter(|(row, _)| first(row) && apt(row) && flowers == row.entry.path().contains("loom"))
+        .filter(|(row, _)| first(row) && apt(row) && flowers == flower(row))
         .map(|(row, text)| {
             let held = |(word, w): &(String, f64)| w * text.get(word).copied().unwrap_or(0.0);
             // A long meaning holds more words by chance.
@@ -325,10 +247,11 @@ pub fn answer(
     };
     // Every row of a part is named once: a fault's own words may miss it.
     for (part, cue, word) in [
-        (Part::Bark, "bark", "bark"),
-        (Part::Leaves, "lea", "leaves"),
+        (Part::Bark, &["bark"][..], "bark"),
+        (Part::Leaves, &["leaf", "leaves"], "leaves"),
+        (Part::Flowers, &FLOWER, "flowers"),
     ] {
-        if causes.iter().any(|c| c.to_lowercase().contains(cue)) && said.insert(word.into()) {
+        if causes.iter().any(|c| holds(&words(c), cue)) && said.insert(word.into()) {
             out += &format!("# all else on {word}\n{}\n", names(part, said).join(", "));
         }
     }
@@ -359,6 +282,16 @@ mod tests {
         assert!(found.to_lowercase().contains("bark"), "{told}");
         assert!(!told.contains("/element/"), "{told}");
         assert!(told.contains("# all else on bark"), "{told}");
+    }
+
+    #[test]
+    fn a_panicle_is_answered_with_the_axis_it_stands_on() {
+        let told = asked(
+            "flower heads are round, not long panicles",
+            &mut BTreeSet::new(),
+        );
+        assert!(told.contains("/bloom/rachis"), "{told}");
+        assert!(!told.contains("/traits/"), "{told}");
     }
 
     #[test]

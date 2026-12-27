@@ -6,10 +6,12 @@ use std::sync::OnceLock;
 use serde_json::{json, Value};
 use telperion_core::{blend, params, Family};
 
+use super::aims::read;
 use super::room::Room;
 use super::sweep::{self, Row, Sweep};
 use super::{tint, SEEDS};
 use crate::measure::GENERATOR;
+use crate::pictures::seeded;
 use crate::reply::{refuse, Refusal, Stop};
 use crate::session::{read_json, write_json};
 
@@ -31,6 +33,25 @@ impl Start {
             family,
             sweep: OnceLock::new(),
         }
+    }
+
+    /// How thick its trunk is.
+    pub fn trunk(&self) -> Option<f64> {
+        match self.sweep.get() {
+            Some(sweep) => read(&sweep.base, "trunk_m"),
+            None => read(
+                &sweep::grown(&seeded(&self.family, SEEDS[0]), true)?,
+                "trunk_m",
+            ),
+        }
+    }
+
+    /// Its flower clusters in few words; nothing where it bears none.
+    pub fn flowers(&self) -> Option<String> {
+        let b = &self.family.bloom;
+        let bears = b.flowering + b.old_wood_flowering + b.lateral_flowering > 0.0;
+        let long = 100.0 * b.rachis;
+        bears.then(|| format!("{:.0} on {long:.0} cm", b.florets))
     }
 
     /// Reads what each row does to the start, from `folder` where it was read
@@ -144,6 +165,12 @@ pub fn named<'a>(starts: &'a [Start], id: &str) -> Result<&'a Start, Stop> {
         let known: Vec<&str> = starts.iter().map(|s| s.id.as_str()).collect();
         Refusal::new("unknown-start", format!("{id} is none of {known:?}"))
     })?)
+}
+
+/// The start of the largest share in `from`.
+pub fn first(from: &[(String, f64)]) -> &str {
+    let most = from.iter().max_by(|a, b| a.1.total_cmp(&b.1));
+    most.map_or("", |(id, _)| id)
 }
 
 /// The point between the starts `named`, each with its weight, at `age`.

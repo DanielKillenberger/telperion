@@ -81,8 +81,8 @@ pub fn made(family: &Family, rows: &[Row], moves: &[Move]) -> Result<(Family, Ve
                     // A tint is what stands between its colour and the one below.
                     How::To(colour) if bounds.low < 0.0 => {
                         let below = parts::of(&row.entry).map_or(BARK, |part| match part {
-                            Part::Bark => BARK,
                             Part::Leaves => LEAF,
+                            Part::Bark | Part::Flowers => BARK,
                         });
                         let below = self::row(rows, &format!("{below}{}", CHANNELS[n]));
                         let below = below.and_then(|r| r.entry.get(family).number());

@@ -38,8 +38,10 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
   of the grown plant. A reading of a photograph counts half. A number that is
   null is left free.
 - **The start.** What a sheet does not say, the tree keeps from its start: how
-  full the crown is, how finely it branches, how its leaves hang. Bark and
-  leaves may come from other starts.
+  full the crown is, how finely it branches, how its leaves hang. Bark, leaves
+  and flowers each come whole from one start, never mixed, and may come from
+  different ones. A bark keeps its number of ridges round the new trunk, since
+  wood no thicker than a ridge shows none.
 - **The solver.** It knows from a sweep what each parameter does to each start,
   steps to where all aims should be met, grows two seeds, corrects itself and
   repeats for at most 12 seconds, 8 after a move. It stays near the start and

@@ -18,6 +18,7 @@ mod sweep;
 mod tint;
 mod tools;
 mod views;
+mod words;
 mod work;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,6 +77,9 @@ struct Making {
     flowers: Option<f64>,
     /// How its bark and leaves shall look.
     wanted: Wanted,
+    /// How thick the trunk was that its bark comes from, until the bark is
+    /// fitted to its own.
+    girth: Option<f64>,
     /// Whether its trees are read without their finest twigs.
     heavy: bool,
     steps: Vec<Step>,

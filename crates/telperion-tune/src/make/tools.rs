@@ -37,6 +37,7 @@ impl Tools for Maker<'_> {
                 json!({"species": species, "seen": seen,
                     "flowers": number("Only for showy flowers: when they stand open, as a share of the year (May 0.38). The second tree of a sheet is then shown in flower"),
                     "flower_colour": {"type": "string", "description": "#rrggbb, from the photograph; with flowers"},
+                    "flowers_like": {"type": "string", "description": "The start whose flower cluster is nearest; with flowers"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
                     "leaves": {"type": "string", "description": "The start whose leaves are nearest in shape"},
                     "from": {"type": "object",
