@@ -1512,6 +1512,12 @@
     "reason": "Exact dormancy fast-path delegating to `extension` when basal reiteration is inactive or on order-0 trunks; sets no cap (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
+    "site": "while s . order > 0 & & s . parent ! = u32 : : MAX & & segs [ s . parent as usize ] . order > 0 {",
+    "classification": "algorithm",
+    "reason": "Walks from a segment to the one its limb left the trunk with, to read the limb's age; it ends at the trunk and caps nothing."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
     "site": ". max ( 0 . )",
     "classification": "numeric",
@@ -2926,6 +2932,12 @@
     "site": "if st < = 0 . 0 | | ! collar . alive ( ) {",
     "classification": "numeric",
     "reason": "A collar that holds no parenchyma, or has died, is read as plain wood, which is the value the tissue shares take there; it caps nothing (cambial-storage-parenchyma)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
+    "site": "if self . limb_settle_years < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Exact dormancy fast-path: a species whose limbs do not settle keeps its own traits, so their age is not looked up; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",

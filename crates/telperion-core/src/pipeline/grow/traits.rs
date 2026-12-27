@@ -106,6 +106,8 @@ impl GrowthTraits {
             basal_bud_release: f.basal_bud_release,
             basal_decumbency: f.basal_decumbency,
             shoot_orthotropy: f.shoot_orthotropy,
+            limb_settle_years: f.limb_settle_years,
+            limb_youth: 0.,
             crown_arrest: f.crown_arrest,
             roots: self.roots,
         }
@@ -165,6 +167,8 @@ pub struct ModelConstants {
     /// Years on end a side limb may fail to pay its way before it is shed.
     pub debt_shed_years: u8,
     pub seed_init_shoots: u32,
+    /// Carbon in reserve beside the seedling's first leaves, kg: none, since
+    /// a seed spends its own on them.
     pub seed_init_nsc: f64,
     pub fine_slot_salt: u64,
     pub wind_drag_pa: f64,
@@ -206,7 +210,7 @@ impl Default for ModelConstants {
             solver_bracket_grow: 2.0,
             debt_shed_years: 2,
             seed_init_shoots: 3,
-            seed_init_nsc: 0.05,
+            seed_init_nsc: 0.0,
             fine_slot_salt: 0,
             wind_drag_pa: 30.0,
         }
@@ -292,6 +296,10 @@ pub struct Traits {
     pub basal_bud_release: f64,
     pub basal_decumbency: f64,
     pub shoot_orthotropy: f64,
+    pub limb_settle_years: f64,
+    /// How far the limb these traits steer is from the species' own pitch and
+    /// droop, `0` for a settled one (`on_limb`).
+    pub limb_youth: f64,
     pub crown_arrest: f64,
     pub roots: RootTraits,
 }
@@ -307,6 +315,21 @@ impl Traits {
 
     pub(super) fn establishment(&self, weight: f64) -> f64 {
         1. - 0.8 * self.basal_bud_release * weight
+    }
+
+    /// The seedling's first shoot: as long as the leaves its seed gave it
+    /// dress, by the measure every later shoot is born with
+    /// (`birth_n_init`), and never longer than its first year's shoot.
+    pub(super) fn first_shoot_m(&self, mc: &ModelConstants) -> f64 {
+        let year = self.shoot_max_m * self.establishment(1.);
+        let shoots_per_m =
+            self.cauline_frac * mc.init_fill_frac * mc.spray_pack / self.fine_shoot_len_m;
+        let seedling = f64::from(mc.seed_init_shoots);
+        if seedling < shoots_per_m * year {
+            seedling / shoots_per_m
+        } else {
+            year
+        }
     }
 
     #[inline]

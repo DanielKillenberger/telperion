@@ -254,6 +254,16 @@ impl Arena {
         &self.cohorts[start..end]
     }
 
+    /// The year the limb segment `i` stands on left the trunk; a trunk
+    /// segment's own birth year.
+    pub fn limb_birth(segs: &[Segment], i: usize) -> u16 {
+        let mut s = &segs[i];
+        while s.order > 0 && s.parent != u32::MAX && segs[s.parent as usize].order > 0 {
+            s = &segs[s.parent as usize];
+        }
+        s.birth_year
+    }
+
     #[inline]
     pub fn seg_leaf_area(&self, idx: usize) -> f64 {
         self.seg_cohorts(idx).iter().map(|c| c.leaf_area).sum()

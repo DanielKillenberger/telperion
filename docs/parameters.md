@@ -4489,6 +4489,15 @@ Tendency for upper lateral buds and extending shoots to turn toward the sky.
 - checked: Traits site, rank 49, as invalid value `shootOrthotropy`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
+### `/traits/form/limbSettleYears`
+
+Years in which a limb turns two thirds of the way from the angle it left the trunk at to the species' own pitch and droop. Raise it where young limbs rise and old ones hang. Dormant at zero.
+
+- real, yr, [0, 60], default 0
+- read by grow, expand; removed growth path: as the direct build
+- checked: Traits site, rank 50, as invalid value `limbSettleYears`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
 ## `/traits/roots`
 
 ### `/traits/roots/plate`

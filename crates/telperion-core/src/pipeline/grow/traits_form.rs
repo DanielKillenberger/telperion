@@ -272,6 +272,12 @@ crate::catalogue::rows! {
             wire: 441, check: value(Site::Traits, 49, "shootOrthotropy"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
+        /// Years in which a limb turns two thirds of the way from the angle it left the trunk at to the species' own pitch and droop. Raise it where young limbs rise and old ones hang. Dormant at zero.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub limb_settle_years: f64 = "limbSettleYears" "yr" Bounds::closed(0.0, 60.0) => [Grow, Expand] {
+            wire: 466, check: value(Site::Traits, 50, "limbSettleYears"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -328,6 +334,7 @@ impl Default for FormTraits {
             basal_bud_release: 0.0,
             basal_decumbency: 0.0,
             shoot_orthotropy: 0.,
+            limb_settle_years: 0.,
             crown_arrest: 0.0,
         }
     }
