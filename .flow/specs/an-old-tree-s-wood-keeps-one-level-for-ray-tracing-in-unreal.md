@@ -26,3 +26,4 @@ In Unreal, an old tree's wood takes card memory for ray tracing once, not once f
 
 - The limit of 300,000 is a choice, not a measured optimum. [inferred]
 - With ray-traced shadows switched on (`r.RayTracing.Shadows=1`), an old trunk seen from close by is shadowed by its coarser level.
+- Measured (27 Dec 2026, `--tree-checks --only=Levels` with the null renderer): an Oregon white oak of 40 years kept all 5 levels, 2,047,831 triangles; now 1 level, 234,927. The card memory this saves and the look of a trunk under ray-traced shadows are not measured.
