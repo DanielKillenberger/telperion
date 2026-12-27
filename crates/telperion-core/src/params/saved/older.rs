@@ -169,7 +169,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     // Every older tree takes the wood of a broadleaf branch.
     ("/traits/wood/limbMoeShare", 0.86),
     ("/traits/wood/creepRatio", 0.95),
-    ("/traits/wood/reactionStrain", 700.0),
+    ("/traits/wood/reactionStrain", 1840.0),
     ("/traits/wood/storageParenchyma", 0.0),
     ("/traits/wood/storageFocus", 0.5),
     ("/canopy/oppositeLeaves", 0.0),

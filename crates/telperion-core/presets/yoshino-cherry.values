@@ -243,5 +243,3 @@
 /bloom/anthocyanin = 0.92
 /bloom/displayPhase = 0.26
 /bloom/budburst = 0.235
-# Wild cherry branches (modelled by Van Rooij and others 2023, Peer Community Journal 3:e78).
-/traits/wood/reactionStrain = 700.0

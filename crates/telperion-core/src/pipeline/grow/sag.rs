@@ -105,17 +105,25 @@ pub fn try_sag_tree_at_load(
 }
 
 /// What each segment last bore: the level part of its bending moment, in
-/// newton metres, and the radius of the wood that bore it.
-pub type Borne = [f32; 3];
+/// newton metres, the radius of the wood that bore it, and the pitch the
+/// segment was laid at, in radians.
+pub type Borne = [f32; 4];
+
+/// How far wood must stand off its own pitch, in radians, before its new ring
+/// pulls with all its strength. Leaning sugi stems pulled harder up to 30
+/// degrees and no harder past it (Yamashita et al. 2007, Annals of Botany
+/// 99:487, abstract).
+const FULL_LEAN: f64 = std::f64::consts::FRAC_PI_6;
 
 /// Bends the living wood by one year. The load the year added bends the wood
 /// that is there to bear it, and the bend stays, since the next ring is laid
 /// round a limb already bent. The ring laid this year pulls as it matures, by
-/// `reactionStrain`, and turns the limb towards the pitch its kind grows at.
+/// `reactionStrain`, and turns the limb back towards the pitch it was laid at.
 /// A limb whose rings still widen holds itself up; one that starves sinks
 /// under what it carries. Both follow the curvature of a branch that widens
-/// under load, `d(curvature)/dR = 4 (dM/dR) / (pi E R^4) - 4 strain / R^2`
-/// (Van Rooij et al. 2023, Peer Community Journal 3:e78, eqs 14 and 17).
+/// under load, `d(curvature)/dR = 4 (dM/dR) / (pi E R^4) - 2 strain / R^2`
+/// (Van Rooij et al. 2023, Peer Community Journal 3:e78, eqs 10 and 17: the
+/// ring's strain swings by half the difference between its two sides).
 /// Lengths and sections stay as they are, so no carbon moves.
 pub fn bend_year(
     arena: &mut Arena,
@@ -133,7 +141,7 @@ pub fn bend_year(
             store: "wood strain",
             needed: (n * std::mem::size_of::<Borne>()) as u64,
         })?;
-    borne.resize(n, [0.; 3]);
+    borne.resize(n, [0.; 4]);
     sag_into(scratch, arena, traits, 1.0, Some(borne))?;
     let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
@@ -327,24 +335,31 @@ fn sag_into(
         // The way the segment's far end points.
         let grown = mat_vec(&r_parent, h_v);
         let mut turn = [0.0; 3];
+        let mut pitch_laid = 0.0;
         if radius_now > 0.0 && s.length > 0.0 {
             let stiff =
                 |r: f64| traits.wood_pa(s.order, reit) * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
             if let Some(borne) = &mut year {
-                let [mx, my, was] = borne[i].map(f64::from);
+                let [mx, my, was, laid] = borne[i].map(f64::from);
+                let laid = if was > 0.0 {
+                    laid
+                } else {
+                    grown[2].clamp(-1.0, 1.0).asin_fixed()
+                };
+                pitch_laid = laid;
                 let grew = was > 0.0 && radius_now > was;
                 let from = if was > 0.0 { was } else { radius_now };
                 let bend = (1.0 + traits.creep_ratio) * s.length
                     / (stiff(from) * stiff(radius_now)).sqrt();
                 turn = yielded(sub(moment, [mx, my, 0.0]), grown, lever, bend);
                 if grew {
-                    let ring = 4.0 * traits.reaction_strain * 1e-6 * s.length;
+                    let ring = 2.0 * traits.reaction_strain * 1e-6 * s.length;
                     let lift = ring * (1.0 / was - 1.0 / radius_now);
-                    let off = traits.held_pitch(s, add(base_pos, scale(d_turned, 0.5)), reit)
+                    let off = traits.held_pitch(s, laid, base_pos[2], reit)
                         - grown[2].clamp(-1.0, 1.0).asin_fixed();
                     let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
-                    turn = add(turn, scale(up, lift * off.sin_fixed()));
+                    turn = add(turn, scale(up, lift * (off / FULL_LEAN).clamp(-1.0, 1.0)));
                 }
             } else if w_local[i] + w_dist[i] > 0.0 {
                 // What was gathered is the leaves that are gone.
@@ -369,6 +384,7 @@ fn sag_into(
                 (-GRAVITY * arm[1]) as f32,
                 (GRAVITY * arm[0]) as f32,
                 radius_now as f32,
+                pitch_laid as f32,
             ];
         }
 

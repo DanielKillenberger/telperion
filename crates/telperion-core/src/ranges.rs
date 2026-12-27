@@ -32,9 +32,13 @@ pub const fn default_limb_moe_share() -> f64 {
 pub const fn default_creep_ratio() -> f64 {
     0.95
 }
-/// Wild cherry branches', as modelled by Van Rooij et al. 2023, Peer Community Journal 3:e78.
+/// Tension wood less the wood opposite, 2,427 - 587: the mean of 36 leaning
+/// trunks of 30 hardwoods (Thibaut and Gril 2021, Peer Community Journal 1:e46,
+/// table 2). Conifers come to the same: compression wood strains as far the
+/// other way and is half as stiff as wood opposite (their figure 14), so the
+/// pair push like some 1,750.
 pub const fn default_reaction_strain() -> f64 {
-    700.0
+    1840.0
 }
 /// Two parts: a fork's primary and one sibling.
 pub const fn default_fork_ways() -> f64 {

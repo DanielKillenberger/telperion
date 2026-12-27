@@ -79,13 +79,12 @@ fn on_the_ground(g: &GrowthSession) -> f64 {
     low / all
 }
 
-/// The young spruce's first limbs lay on the ground as a mat. A skirt down to
-/// the ground is right in the open, so a tenth of the leaf may lie there.
+/// The young spruce's first limbs lay on the ground as a mat.
 #[test]
 fn a_young_spruce_does_not_lie_on_the_ground() {
-    let low = over_seeds("leaf on the ground / 0.1", 24, UNDER_ONE, |seed| {
-        on_the_ground(&grown(spruce(), u64::from(seed), 12)) / 0.1
+    let low = over_seeds("leaf on the ground / 0.05", 24, UNDER_ONE, |seed| {
+        on_the_ground(&grown(spruce(), u64::from(seed), 12)) / 0.05
     });
     println!("mean {}", low.mean);
-    low.holds(24, 0.8);
+    low.holds(24, 0.5);
 }

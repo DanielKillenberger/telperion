@@ -165,7 +165,7 @@ crate::catalogue::rows! {
             wire: 467, check: value(Site::Traits, 29, "creepRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Strain between the upper and the lower side of a new ring as reaction wood matures, which lifts a limb that still widens; dormant at zero.
+        /// Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_reaction_strain"))]
         pub reaction_strain: f64 = "reactionStrain" "microstrain" Bounds::closed(0.0, 5000.0) => [Grow] {
             wire: 468, check: value(Site::Traits, 30, "reactionStrain"), growth: Growth::Same,

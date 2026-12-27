@@ -57,28 +57,21 @@ impl Traits {
     }
 
     /// The pitch the wood of segment `s` turns back to as it widens: upright
-    /// for a stem and for a limb that has become one, its kind's own pitch for
-    /// a limb. `at` is where it stands.
-    pub(super) fn held_pitch(&self, s: &Segment, at: V3, reit: f64) -> f64 {
-        let own = self.bough_pitch_at(s.pa, (at[0] * at[0] + at[1] * at[1]).sqrt());
-        let (release, ceiling) = if self.crown_arrest > 0.0 {
-            (self.crown_release_at(at[2]), self.crown_ceiling_at(at[2]))
+    /// for a stem and for a limb that has become one, and for a limb the pitch
+    /// it was `laid` at. `up` is how high it stands.
+    pub(super) fn held_pitch(&self, s: &Segment, laid: f64, up: f64, reit: f64) -> f64 {
+        let release = if self.crown_arrest > 0.0 {
+            self.crown_release_at(up)
         } else {
-            (0.0, 0.0)
-        };
-        let limb = if own > 0.0 {
-            own * (1.0 - ceiling)
-        } else {
-            own
+            0.0
         };
         let stem = if s.order == 0 {
             1.0
         } else {
             // Close to the collar a clump keeps the splay it grew with.
-            let fade = smoothstep(0.5 * self.shoot_max_m, 2.5 * self.shoot_max_m, s.path_len);
-            reit * fade
+            reit * smoothstep(0.5 * self.shoot_max_m, 2.5 * self.shoot_max_m, s.path_len)
         } * (1.0 - release);
-        limb + stem * (std::f64::consts::FRAC_PI_2 - limb)
+        laid + stem * (std::f64::consts::FRAC_PI_2 - laid)
     }
 
     /// Green stiffness along the grain, in pascals. A limb's wood is softer

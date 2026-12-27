@@ -270,8 +270,9 @@ fn differentiation_and_annual_state_survive_blends_and_pauses() {
 }
 
 /// A level limb one metre long, `r` metres thick and bearing nothing but
-/// itself, and the pitch it stands at once `radii` have been laid in turn.
-fn pitch_after(tr: &super::super::traits::Traits, radii: &[f64]) -> f64 {
+/// itself, and the pitch it stands at once `radii` have been laid in turn. A
+/// hand may push it to the pitch `pushed` after its first year.
+fn pushed_after(tr: &super::super::traits::Traits, radii: &[f64], pushed: Option<f64>) -> f64 {
     use super::super::sag::{bend_year, SagScratch};
     let mut a = session(Preset::NorwaySpruce, 42).arena().clone();
     let s = &mut a.segs[0];
@@ -282,12 +283,21 @@ fn pitch_after(tr: &super::super::traits::Traits, radii: &[f64]) -> f64 {
     s.heading = [1., 0., 0.];
     s.side = [0., 1., 0.];
     let (mut borne, mut scratch) = (Vec::new(), SagScratch::default());
-    for r in radii {
+    for (year, r) in radii.iter().enumerate() {
+        if let (1, Some(dip)) = (year, pushed) {
+            let (s, dip) = (&mut a.segs[0], dip as f32);
+            s.heading = [dip.cos(), 0., dip.sin()];
+            s.tip = [dip.cos(), 0., 5. + dip.sin()];
+        }
         a.segs[0].section = std::f64::consts::PI * r * r;
         bend_year(&mut a, tr, &mut borne, &mut scratch).unwrap();
     }
     let s = &a.segs[0];
     f64::from(s.tip[2] - s.base[2]).atan2(f64::from(s.tip[0]))
+}
+
+fn pitch_after(tr: &super::super::traits::Traits, radii: &[f64]) -> f64 {
+    pushed_after(tr, radii, None)
 }
 
 #[test]
@@ -311,18 +321,16 @@ fn a_limb_keeps_the_bend_its_thinner_wood_took() {
 }
 
 #[test]
-fn a_widening_limb_turns_back_to_its_own_pitch_and_a_starved_one_does_not() {
+fn a_widening_limb_turns_back_to_the_pitch_it_was_laid_at_and_a_starved_one_does_not() {
     let mut tr = *session(Preset::NorwaySpruce, 42).traits();
     (tr.rho_green, tr.leaf_wet_kg_m2) = (0., 0.);
-    (
-        tr.lateral_angle_target,
-        tr.lateral_pitch_hi,
-        tr.bough_upturn,
-    ) = (0.5, 0.5, 0.);
-    tr.reaction_strain = 700.;
-    let rises = pitch_after(&tr, &[0.002, 0.004]);
-    assert!(rises > 0.05 && rises < 0.5, "{rises}");
-    assert!(pitch_after(&tr, &[0.002, 0.002]).abs() < 1e-6);
+    // Laid level, then pushed half a radian down or up.
+    for pushed in [-0.5, 0.5] {
+        let back = pushed_after(&tr, &[0.002, 0.004], Some(pushed));
+        assert!(back.abs() < 0.9 * 0.5 && back * pushed > 0., "{back}");
+        assert!((pushed_after(&tr, &[0.002, 0.002], Some(pushed)) - pushed).abs() < 1e-6);
+    }
+    assert!(pushed_after(&tr, &[0.002, 0.004], None).abs() < 1e-6);
 }
 
 #[test]

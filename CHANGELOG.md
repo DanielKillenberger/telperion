@@ -10,7 +10,7 @@ You change no code, but **every tree grows differently**, a saved one too: the s
 
 - **A limb bends under its own load, year by year.** The weight each year adds, leaves included, bends the wood that is there to bear it, and the bend stays. A limb whose rings still widen lifts itself; one that starves sinks. So a Norway spruce's limbs rise at the top, lie level in the middle and hang below with their tips turned up, and no parameter says how an old limb hangs.
 - **A tree starts as a real seedling.** Every tree began as a bare stem half a metre long with food for years. Now it starts 6 to 10 cm tall, and its own leaves pay for the rest. First limbs therefore start nearer the ground, on grown trees too.
-- **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28, 0.7 and 400.
+- **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
 - **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
 - **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
 

@@ -147,6 +147,3 @@
 # Ray and Bret-Harte 2019, Frontiers in Plant Science 10:59). No measure over
 # years was found: the doubling is by eye.
 /traits/wood/creepRatio = 0.7
-# Maritime pine branches (modelled by Van Rooij and others 2023, Peer Community Journal 3:e78). It
-# stands in for this pine.
-/traits/wood/reactionStrain = 400.0
