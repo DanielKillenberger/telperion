@@ -139,9 +139,11 @@ The page stands still for a few seconds while the models grow. A game grows them
 
 ## Add yours, explore with me
 
-The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com), explore it with me, with your own AI if you like, and choose **Add to library** for a tree you found or a species you made.
+The species we know are only landmarks in one continuous space of trees, and most of it nobody has looked at yet. Everyone is invited. [Open Tree Studio](https://telperion.killenberger.com) and it shows you a sheet of trees nobody has named. Ask for twelve others as often as you like: they grow on your own machine. Open one, look at it at any age, and choose **Claim this tree** to name it. It stands in the library as a find, not a species, with your name beside it and a link that opens this very tree. **Keep it** holds one on your device without publishing it.
 
-Some trees cannot be grown yet. If yours is one of them, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new/choose). We try to grow it ourselves and answer you there. What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
+Prefer a tree you know? **Known trees** opens the species. Change one there, by hand or with your own AI, and choose **Add to library** for a species you made.
+
+Some trees cannot be grown yet. If something stops yours, choose **Can’t get the tree you want? Tell us** in Tree Studio, or [write a report](https://github.com/DanielKillenberger/telperion/issues/new?template=1-tree.yml). It asks for one reason: there is no setting for it, a setting does the wrong thing, or a setting stops too early. We test it and answer you there. If you only miss a tree and do not know what stops it, [tell us which one](https://github.com/DanielKillenberger/telperion/issues/new?template=3-idea.yml). What is really missing goes on our list of things to build. A report may wait, and we promise no date. [More about it](https://github.com/DanielKillenberger/telperion/blob/master/CONTRIBUTING.md).
 
 ## What the trees can do
 
@@ -377,7 +379,8 @@ The root package builds the generator from `crates/telperion-core/`, `crates/tel
 
 | App | Source | Path on the dev server |
 | --- | --- | --- |
-| Tree Studio | `apps/studio/` | `/` |
+| Tree Studio | `apps/studio/` | `/`, and `/tree/<species>` for a known tree |
+| What Telperion is | `apps/about/` | `/about` |
 | Valley Landscape | `apps/landscape/` | `/landscape.html` |
 | Grove | `apps/grove/` | `/grove.html` |
 | Field probe | `apps/field-probe/` | `/field-probe.html` |
@@ -410,7 +413,7 @@ The repository pins Rust in `rust-toolchain.toml`. The renderer build checks the
 
 - `npm run dev` builds both Wasm modules, checks the preset metadata and starts Vite for all four apps. `npm test` does the same preparation before running the tests. `npm run typecheck` builds the renderer bindings before checking TypeScript.
 - `npm run build` writes the npm package files to `dist/`. The generator loads `telperion.wasm` beside `telperion.js` or `field.js`. Consumers need neither Rust nor the reference renderer. `npm run test:dist` checks the built package.
-- `npm run site:build` writes Tree Studio, Valley Landscape and Grove to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
+- `npm run site:build` writes Tree Studio, Valley Landscape, Grove and the About page to `dist-site/` for static hosting on Cloudflare Pages. The field probe is development-only.
 - [Deploy the public library](https://github.com/DanielKillenberger/telperion/blob/master/docs/public-library-deploy.md) for instant publishing with Pages Functions, D1 and R2.
 
 Flowering families can emit light through the numeric rows under `/supernatural/light`.

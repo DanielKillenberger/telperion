@@ -83,6 +83,8 @@ export type GrowthWorkerResponse =
       readonly type: "error";
       readonly requestId: number;
       readonly message: string;
+      /** The worker itself failed: its module did not start, or fell over. */
+      readonly fault?: true;
     };
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -202,7 +204,7 @@ export function validateGrowthResponse(raw: unknown): GrowthWorkerResponse | nul
       return { type: "cut", requestId, outcome: raw.outcome };
     case "error":
       if (typeof raw.message !== "string") return null;
-      return { type: "error", requestId, message: raw.message };
+      return { type: "error", requestId, message: raw.message, ...(raw.fault === true && { fault: true }) };
     default:
       return null;
   }
