@@ -300,6 +300,28 @@ impl ForestRenderer {
         }
     }
 
+    /// States what the next frame draws through and no earlier one did: a
+    /// page asks for it here and draws once it is there, where a program
+    /// first stated by the draw would be made on the browser's own thread.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn expect(&self) {
+        let optional = super::batch::Optional {
+            shedding: self.gpu_table.exfoliating(),
+            felt: self.gpu_table.pubescent(),
+            flowers: self.foliage_arena.buckets().iter().any(|b| b.blossom),
+        };
+        self.batch.expect(optional);
+        for developing in self.flowers_coming() {
+            self.foliage_pipelines.expect(&self.gpu, developing);
+        }
+        if let Some(mirror) = &self.reflection {
+            mirror.expect(optional);
+        }
+        if self.scene.row().volumetric_fog > 0.0 {
+            self.hdr.expect_fog();
+        }
+    }
+
     pub fn gpu(&self) -> &Gpu {
         &self.gpu
     }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+The npm package.
+
+**Trees of one species no longer carry the same bark marks.** You change no code and no saved family, and no tree grows differently.
+
+- **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
+- **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
+- **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
+
 ### Not in the npm package
 
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.

@@ -1,6 +1,7 @@
 //! Lightweight per-tree 1-cantilever trunk spring-damper ODE for Mid/Far tiers.
 
 use telperion_core::{motion::MotionRig, surface::Bounds};
+use telperion_materials::inputs::bark_place;
 
 use super::ForestTreeGpu;
 use crate::forest::TreePlacement;
@@ -25,7 +26,7 @@ pub(crate) struct FarWindState {
     pos_z: f32,
     sin_yaw: f32,
     cos_yaw: f32,
-    gust: f32,
+    bark: f32,
     last_time: f32,
     active: bool,
 }
@@ -37,12 +38,17 @@ impl FarWindState {
         self.bend_z = old.bend_z;
         self.vel_x = old.vel_x;
         self.vel_z = old.vel_z;
-        self.gust = old.gust;
         self.last_time = old.last_time;
         self.active = old.active;
     }
 
-    pub(crate) fn new(placement: TreePlacement, motion: MotionRig, local_bounds: Bounds) -> Self {
+    pub(crate) fn new(
+        placement: TreePlacement,
+        motion: MotionRig,
+        local_bounds: Bounds,
+        bark_seed: u32,
+    ) -> Self {
+        let [turn, rise] = bark_place(bark_seed);
         let height = motion
             .height
             .max((local_bounds.max.y - local_bounds.min.y) as f32)
@@ -65,14 +71,15 @@ impl FarWindState {
             pos_z: placement.position.z as f32,
             sin_yaw: sin_y as f32,
             cos_yaw: cos_y as f32,
-            gust: 0.0,
+            // Two whole numbers under 4096 (`chart.wgsl`, `bark_place`).
+            bark: 4096.0 * (4096.0 * turn) + 512.0 * rise,
             last_time: 0.0,
             active: false,
         }
     }
 
     pub(crate) fn wind_sway(&self) -> [f32; 4] {
-        [self.bend_x, self.bend_z, self.gust, self.inv_height]
+        [self.bend_x, self.bend_z, self.bark, self.inv_height]
     }
 
     pub(crate) fn reset(&mut self) -> bool {
@@ -85,7 +92,6 @@ impl FarWindState {
         self.bend_z = 0.0;
         self.vel_x = 0.0;
         self.vel_z = 0.0;
-        self.gust = 0.0;
         true
     }
 
@@ -198,7 +204,6 @@ impl FarWindState {
             self.bend_x *= s;
             self.bend_z *= s;
         }
-        self.gust = (v_along + 0.4 * v_perp.abs()).clamp(0.0, 2.8);
     }
 }
 
@@ -254,8 +259,8 @@ mod tests {
 
         let p_a = TreePlacement::new(Vec3::ZERO, 0.0);
         let p_b = TreePlacement::new(Vec3::ZERO, 1.37);
-        let mut s_a = FarWindState::new(p_a, motion, bounds);
-        let mut s_b = FarWindState::new(p_b, motion, bounds);
+        let mut s_a = FarWindState::new(p_a, motion, bounds, 1);
+        let mut s_b = FarWindState::new(p_b, motion, bounds, 1);
         let dir = 0.55f32;
         let (dz, dx) = dir.sin_cos();
         s_a.step_with_dir(1.5, 0.7, dx, dz, 0.5);
@@ -276,6 +281,7 @@ mod tests {
                     TreePlacement::new(Vec3::new(x, 0.0, z), i as f64 * 0.37),
                     motion,
                     bounds,
+                    i,
                 )
             })
             .collect();
@@ -287,5 +293,11 @@ mod tests {
         assert!(trees
             .iter()
             .all(|t| t.wind_sway[0] == 0.0 && t.wind_sway[1] == 0.0));
+        for (seed, tree) in trees.iter().enumerate() {
+            let word = tree.wind_sway[2];
+            let turn = (word / 4096.0).floor();
+            let read = [turn / 4096.0, (word - 4096.0 * turn) / 512.0];
+            assert_eq!(read, bark_place(seed as u32), "wind moved the bark");
+        }
     }
 }

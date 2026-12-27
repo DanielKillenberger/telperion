@@ -399,6 +399,7 @@ impl TelperionMesh {
         let along_max = (wood.along as f32).max(1e-3);
         let bark_bake_inputs = BarkBakeInputs::from_material(mat);
 
+        let place = telperion_materials::inputs::bark_place(bark_seed);
         let lod0_relief = crate::relief::build_lod0_relief_wood(
             &built.curve,
             &flat,
@@ -410,6 +411,7 @@ impl TelperionMesh {
             &bark_bake_inputs,
             along_max,
             growth.as_ref(),
+            place,
         );
         let plain = || {
             crate::relief::finalize_wood_buffers(
@@ -427,6 +429,7 @@ impl TelperionMesh {
                 along_max,
                 mat,
                 growth.as_ref(),
+                place,
                 &|_, _, _| 0.0,
             )
         };
@@ -437,6 +440,7 @@ impl TelperionMesh {
             along_max,
             mat,
             growth.as_ref(),
+            place,
             &limb_of,
         )?;
         let bark_rgb = [

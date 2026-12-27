@@ -47,6 +47,20 @@ impl HeroSource {
         }
     }
 
+    /// Whether the detail bears flowers or fruit, and then whether they carry
+    /// their own state. A streamed tree's says so itself, once handed in.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn flowers(&self) -> Option<bool> {
+        match self {
+            Self::Mesh(mesh) => {
+                let organ = mesh.organ.as_ref()?;
+                Some(crate::select::CrownHead::of(&organ.instances).developing)
+            }
+            Self::Recipe(family) => family.applied().bloom.flowers(),
+            Self::Streaming { .. } => None,
+        }
+    }
+
     pub(crate) fn is_streaming(&self) -> bool {
         matches!(self, Self::Streaming { .. })
     }

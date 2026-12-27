@@ -333,7 +333,7 @@ impl ForestTree {
             (count as f32 / s.total_count.max(1) as f32).clamp(1e-4, 1.0)
         });
         let phase = (tree_id as f32 * 0.618_034).fract();
-        let far_wind = FarWindState::new(placement, packed.motion, local_bounds);
+        let far_wind = FarWindState::new(placement, packed.motion, local_bounds, bark_seed);
         let mut gpu_row = ForestTreeGpu::new(
             placement,
             material_id,

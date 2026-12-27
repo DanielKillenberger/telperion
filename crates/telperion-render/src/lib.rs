@@ -40,6 +40,7 @@ mod material_atlas;
 mod pair;
 mod pass;
 mod programs;
+mod reach;
 #[cfg(any(test, target_arch = "wasm32"))]
 mod redraw;
 mod scene;
@@ -921,7 +922,12 @@ impl Renderer {
         needs.extend(self.atlas.programs());
         self.scene.needs(self.view, figure, place, &mut needs);
         if place == Place::First || (place == Place::Solo && self.view != View::Clay) {
-            needs.extend(self.hdr.programs());
+            // A close look at one leaf has no air before it.
+            let fog = match self.view {
+                View::Leaf => 0.0,
+                _ => self.scene.row().volumetric_fog,
+            };
+            needs.extend(self.hdr.programs(fog));
         }
         if self.view != View::Leaf
             && self

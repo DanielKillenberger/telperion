@@ -154,7 +154,8 @@ pub struct Gpu {
     pub(crate) curve: Arc<[std::sync::OnceLock<Vec<crate::programs::Program>>; 3]>,
     /// Whether programs are made where they are stated rather than when a
     /// frame first needs them (`later.rs`): the forest's, whose trees come
-    /// into view between two frames.
+    /// into view between two frames. A browser is asked for them there, and
+    /// `programs::ready` waits for them.
     pub(crate) up_front: bool,
     /// The programs made so far, each by its name and its place (`later.rs`).
     #[cfg(test)]
@@ -162,6 +163,9 @@ pub struct Gpu {
     /// The programs the browser is compiling, until `programs::ready`.
     #[cfg(target_arch = "wasm32")]
     pub(crate) programs: std::rc::Rc<crate::programs::Pending>,
+    /// What the browser is still to be asked for.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) asks: std::rc::Rc<crate::programs::Asks>,
     /// Declared last, so every hold above is let go before the turn is taken.
     #[cfg(not(target_arch = "wasm32"))]
     _closing: Arc<Closing>,
@@ -318,6 +322,8 @@ impl Gpu {
             made: Arc::default(),
             #[cfg(target_arch = "wasm32")]
             programs: Default::default(),
+            #[cfg(target_arch = "wasm32")]
+            asks: Default::default(),
         })
     }
 

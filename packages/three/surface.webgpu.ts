@@ -85,8 +85,8 @@ export function closeNodes(
     close.self.assign(1);
     if (barkMaps && drawable(bark) && geometry.hasAttribute("aBark")) {
       if (!asked.has(wgpu)) asked.set(wgpu, barkFunction(t, wgpu, bark));
-      const at = t.attribute("aBark", "vec4"), range = at.w.mul(1024), turn = at.y.mul(2 * Math.PI);
-      const chart = t.varying(t.vec4(at.x.mul(range), turn.cos(), turn.sin(), at.z.mul(at.z).mul(range)));
+      const at = t.attribute("aBark", "vec4"), range = at.w.mul(1024), start = t.uniform(bark.place), turn = at.y.add(start.x).mul(2 * Math.PI);
+      const chart = t.varying(t.vec4(at.x.mul(range).add(start.y), turn.cos(), turn.sin(), at.z.mul(at.z).mul(range)));
       const tree = stand(t, builder), view = t.cameraViewMatrix;
       const sun = builder.lightsNode?.getLights().find(l => (l as DirectionalLight).isDirectionalLight);
       const level = (v: Node) => t.vec4(v, 0).mul(view).xyz;

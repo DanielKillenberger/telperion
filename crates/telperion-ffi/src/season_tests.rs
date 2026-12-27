@@ -9,7 +9,11 @@ pub(crate) struct Grown(*mut TelperionSession, u32);
 
 impl Grown {
     pub(crate) fn new(species: &str, changes: &[(&str, f64)], age: u32) -> Self {
-        let session = test_support::session(species, changes, 7, age);
+        Self::seeded(species, changes, age, 7)
+    }
+
+    pub(crate) fn seeded(species: &str, changes: &[(&str, f64)], age: u32, seed: u32) -> Self {
+        let session = test_support::session(species, changes, seed, age);
         let mut grown = 0;
         unsafe {
             let stepped = telperion_session_step_year(session, age, &mut grown);

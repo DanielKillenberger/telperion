@@ -28,13 +28,18 @@ const FELL: &str = include_str!("shaders/forest_fell.wgsl");
 const SMOOTH_ON: &str = "const SMOOTH_BARK: bool = true;";
 const SMOOTH_OFF: &str = "const SMOOTH_BARK: bool = false;";
 
-/// A module of this composed source.
+/// A module of this composed source, cut to what its stages reach.
 pub(crate) fn module(gpu: &Gpu, label: &str, source: String) -> wgpu::ShaderModule {
     gpu.device
         .create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(source.into()),
+            source: wgpu::ShaderSource::Wgsl(handed(source).into()),
         })
+}
+
+/// What the device is handed for a composed source.
+pub(crate) fn handed(source: String) -> String {
+    crate::reach::reached(&source)
 }
 
 // The default shaders never contain a diagnostic branch or interpolator.
