@@ -7668,6 +7668,12 @@
     "reason": "Halves the gap between a crown that pays and one that does not until they are one shoot apart; it bounds nothing."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of a cohort in its leaf life's last part of a year, as the turnover takes it; a share lies between none and all."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",

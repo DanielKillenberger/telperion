@@ -16,7 +16,9 @@ is claimed for the order beyond the light each shoot already has.
 
 Now such a plant drops whole leafy shoots, darkest first, and is lit and
 summed again until its year closes and some leaf outlasts it.
-Nothing changes for a plant that would not have lost all its leaves.
+Whether every leaf would go is not guessed: a copy of the plant takes the year's
+turn, unless one bearer already settles it. A plant that keeps or is to renew a
+leaf at the turn is left as it was.
 
 ## Counts
 
@@ -28,10 +30,10 @@ lower than 0.75 of the same point started from the old half-metre seedling.
 |---|---|---|---|---|
 | 200 blends | 3 -> 2 | 2 -> 1 | 0 -> 0 | 0 -> 0 |
 | 195, 3 rows | 14 -> 11 | 12 -> 9 | 2 -> 0 | 3 -> 1 |
-| 180, 10 rows | 28 -> 24 | 27 -> 22 | 9 -> 2 | 11 -> 4 |
+| 180, 10 rows | 28 -> 24 | 27 -> 24 | 9 -> 2 | 11 -> 4 |
 
 Leafless means all four seeds. Single plants that were bare in some year up to
-40, of 800 a group with the points left out above: 3 -> 0, 35 -> 8, 132 -> 61.
+40, of 800 a group with the points left out above: 3 -> 0, 35 -> 7, 132 -> 64.
 
 Points still leafless at 40:
 
@@ -59,6 +61,6 @@ the last bit.
 
 ## Checks
 
-- Core library: 971 pass. The 6 that fail are those that fail on the base.
+- Core library: 972 pass. The 6 that fail are those that fail on the base.
 - Core integration: 18 of 22 suites pass; the 4 red ones are red on the base.
 - Not run: browser, node, the drawing half of the gate, a timing.

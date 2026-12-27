@@ -7,7 +7,7 @@ use super::arena::{
 use super::convert::summer_limbs;
 use super::damage::{sever, CutOutcome, Ended};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
-use super::lean_year::{drop_darkest, keeps_a_leaf, shed_costliest, Lit};
+use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::{sky_directions_tilted, LightField, LightScratch};
 use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapshot};
 use super::pass2::{
@@ -602,19 +602,25 @@ impl GrowthSession {
             )
         };
         let mut light = light;
+        let peaks: Vec<f64> = self.arena.segs.iter().map(|s| s.peak_distal_leaf).collect();
         let mut summer = summed(&mut self.arena, &light);
         let reserve = self.c_res;
         let pays = |arena: &Arena, summer: &mut SummerAssimilate| {
             summer.c_gross + reserve >= summer.r_maint_due
                 || shed_costliest(arena, summer, reserve, traits)
         };
-        let leafy = |arena: &Arena, summer: &SummerAssimilate| {
-            keeps_a_leaf(arena, summer, y, (r_ls, n_sap), traits)
+        let turn = Turn {
+            year: y,
+            h_tree,
+            r_ls,
+            n_sap,
+            traits,
+            mc,
         };
         let mut alive = pays(&self.arena, &mut summer);
         // The leaves dropped before the year's own turn, as carbon.
         let mut l_dropped = 0.0;
-        if !alive || !leafy(&self.arena, &summer) {
+        if !alive || !turn.leaves_a_leaf(&self.arena, &light, &summer) {
             // All of its leaves would go at once, judged in each other's shade.
             let mut relit = |mut arena: Arena| {
                 collect_light_deposits(&arena, traits, mc, &mut self.deposits);
@@ -633,14 +639,22 @@ impl GrowthSession {
                     summer,
                 })
             };
-            let mut left = drop_darkest(&self.arena, &summer, &mut relit, |lit| {
-                pays(&lit.arena, &mut lit.summer) && leafy(&lit.arena, &lit.summer)
-            })?;
-            if left.is_none() && !alive {
-                left = drop_darkest(&self.arena, &summer, &mut relit, |lit| {
+            let search = drop_darkest(&self.arena, &summer, &mut relit, |lit| {
+                pays(&lit.arena, &mut lit.summer)
+                    && turn.leaves_a_leaf(&lit.arena, &lit.light, &lit.summer)
+            })
+            .and_then(|left| match left {
+                None if !alive => drop_darkest(&self.arena, &summer, &mut relit, |lit| {
                     pays(&lit.arena, &mut lit.summer)
-                })?;
-            }
+                }),
+                left => Ok(left),
+            });
+            // The summer raised these; a year that fails leaves no trace.
+            let left = search.inspect_err(|_| {
+                for (s, peak) in self.arena.segs.iter_mut().zip(&peaks) {
+                    s.peak_distal_leaf = *peak;
+                }
+            })?;
             if let Some(lit) = left {
                 let kept = compute_arena_stocks(&lit.arena, traits);
                 l_dropped = self.stocks.total - kept.total;

@@ -1,6 +1,6 @@
 use super::arena::Arena;
 use super::engine::GrowthSession;
-use super::lean_year::{drop_darkest, shed_costliest, Lit};
+use super::lean_year::{drop_darkest, shed_costliest, Lit, Turn};
 use super::light::LightField;
 use super::pass2::{run_pass2a_summer, run_pass2b_turnover, upkeep, SummerAssimilate};
 use super::traits::{ModelConstants, Traits};
@@ -213,4 +213,65 @@ fn the_darkest_leaves_go_first_and_no_more_than_must() {
         |_| false,
     );
     assert!(none.unwrap().is_none());
+}
+
+/// The turn is foreseen as it falls: by the draws each bearer will make, and
+/// without the leaves of limbs the lean year has marked.
+#[test]
+fn a_bare_turn_is_foreseen_exactly() {
+    let (arena, _, light, mut traits) = stool();
+    traits.leaf_years = 1.5;
+    let mc = ModelConstants::default();
+    let h_tree = arena.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
+    let (r_ls, n_sap) = (traits.r_ls(h_tree, &mc), traits.n_sap(7, &mc));
+    let all: u64 = (0..arena.segs.len())
+        .map(|i| u64::from(arena.seg_shoots(i)))
+        .sum();
+    let (mut bare, mut leafy) = (0, 0);
+    for case in 0..240u32 {
+        // From one shoot to a few, in light from none to twice the open sky.
+        let mut few = arena.clone();
+        let mut drop = all - u64::from(1 + case % 6);
+        for i in 0..few.segs.len() {
+            drop -= few.drop_shoots(i, drop);
+        }
+        let mut summer = stool().1;
+        let dull = f64::from(case % 40) / 20.0;
+        summer.p_mid.iter_mut().for_each(|p| *p *= dull);
+        if case % 3 == 0 {
+            summer.lean_shed = (0..few.segs.len())
+                .map(|i| case % 2 == 0 && few.seg_shoots(i) > 0 && i > 0)
+                .collect();
+        }
+        let turn = Turn {
+            year: 6 + case % 3,
+            h_tree,
+            r_ls,
+            n_sap,
+            traits: &traits,
+            mc: &mc,
+        };
+        let foreseen = turn.leaves_a_leaf(&few, &light, &summer);
+        let mut turned = few.clone();
+        let after = run_pass2b_turnover(
+            &mut turned,
+            &summer,
+            &light,
+            h_tree,
+            r_ls,
+            n_sap,
+            turn.year,
+            &traits,
+            &mc,
+        );
+        let left =
+            after.total_rep_shoots + after.surv_shoots.iter().map(|&s| u64::from(s)).sum::<u64>();
+        assert_eq!(foreseen, left > 0, "case {case}: {left} left");
+        if case % 6 == 0 && few.seg_shoots(0) == 0 {
+            assert!(!foreseen, "case {case}: only marked limbs bear leaves");
+        }
+        bare += u32::from(left == 0);
+        leafy += u32::from(left > 0);
+    }
+    assert!(bare > 20 && leafy > 20, "{bare} bare, {leafy} leafy");
 }

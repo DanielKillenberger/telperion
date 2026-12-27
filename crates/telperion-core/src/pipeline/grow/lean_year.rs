@@ -4,8 +4,8 @@
 
 use super::arena::Arena;
 use super::light::LightField;
-use super::pass2::{upkeep, SummerAssimilate};
-use super::traits::Traits;
+use super::pass2::{run_pass2b_turnover, shoot_room, upkeep, SummerAssimilate};
+use super::traits::{ModelConstants, Traits};
 use crate::math::sort_by;
 use std::cmp::{Ordering, Reverse};
 use std::collections::BinaryHeap;
@@ -177,36 +177,81 @@ pub(super) fn drop_darkest(
     Ok(best)
 }
 
-/// Whether some leaf outlasts the turn of `year`: one with a year of its life
-/// left, or one that pays to be renewed where it stands.
-pub(super) fn keeps_a_leaf(
-    arena: &Arena,
-    summer: &SummerAssimilate,
-    year: u32,
-    (r_ls, n_sap): (f64, f64),
-    traits: &Traits,
-) -> bool {
-    let stays = |birth: u16| {
-        let age = f64::from(year.saturating_sub(u32::from(birth)));
-        traits.leaf_years - age >= 1.0
-    };
-    (0..arena.segs.len())
-        .filter(|&i| arena.segs[i].alive())
-        .any(|i| {
-            let leafy = arena.seg_cohorts(i).iter().filter(|c| c.shoot_count > 0);
-            let old = |c: &super::arena::Cohort| !stays(c.birth_year);
-            let falls: u32 = leafy
-                .clone()
-                .filter(|c| old(c))
-                .map(|c| c.shoot_count)
-                .sum();
-            let renewed = traits.renewed_share(
+/// The year whose turn a plant's leaves must outlast.
+#[derive(Clone, Copy)]
+pub(super) struct Turn<'a> {
+    pub year: u32,
+    pub h_tree: f64,
+    pub r_ls: f64,
+    pub n_sap: f64,
+    pub traits: &'a Traits,
+    pub mc: &'a ModelConstants,
+}
+
+impl Turn<'_> {
+    /// Whether some leaf stays or is to be renewed at this turn. A copy of the
+    /// plant takes the turn itself, unless one bearer settles it.
+    pub fn leaves_a_leaf(
+        &self,
+        arena: &Arena,
+        light: &LightField,
+        summer: &SummerAssimilate,
+    ) -> bool {
+        if self.surely_leaves_a_leaf(arena, summer) {
+            return true;
+        }
+        let turned = run_pass2b_turnover(
+            &mut arena.clone(),
+            summer,
+            light,
+            self.h_tree,
+            self.r_ls,
+            self.n_sap,
+            self.year,
+            self.traits,
+            self.mc,
+        );
+        turned.total_rep_shoots > 0 || turned.surv_shoots.iter().any(|&s| s > 0)
+    }
+
+    /// Whether some bearer keeps or renews a whole shoot however its draws
+    /// fall, on wood that cannot be shed this year.
+    fn surely_leaves_a_leaf(&self, arena: &Arena, summer: &SummerAssimilate) -> bool {
+        let lean = !summer.lean_shed.is_empty();
+        let mut stands = vec![false; arena.segs.len()];
+        (0..arena.segs.len()).any(|i| {
+            let s = &arena.segs[i];
+            let shed = summer.lean_shed.get(i) == Some(&true);
+            let solvent = s.debt() + 1 < self.mc.debt_shed_years;
+            stands[i] = s.alive()
+                && !shed
+                && (solvent || (summer.is_main[i] && !lean))
+                && (s.parent == u32::MAX || stands[s.parent as usize]);
+            stands[i] && self.bears_a_leaf_on(arena, summer, i)
+        })
+    }
+
+    fn bears_a_leaf_on(&self, arena: &Arena, summer: &SummerAssimilate, i: usize) -> bool {
+        let shoots = arena.seg_shoots(i);
+        if shoots == 0 {
+            return false;
+        }
+        let stays = arena.seg_cohorts(i).iter().any(|c| {
+            let age = f64::from(self.year.saturating_sub(u32::from(c.birth_year)));
+            let share = (self.traits.leaf_years - age).clamp(0.0, 1.0);
+            share * f64::from(c.shoot_count) >= 1.0
+        });
+        let renewed = || {
+            let share = self.traits.renewed_share(
                 summer.p_mid[i],
                 summer.c_be_mid[i],
                 summer.path_sap_mid[i],
-                r_ls,
-                n_sap,
+                self.r_ls,
+                self.n_sap,
             );
-            leafy.clone().any(|c| !old(c)) || renewed * f64::from(falls) >= 1.0
-        })
+            share * f64::from(shoots) >= 1.0
+                && shoot_room(arena, i, summer, self.traits, self.mc) > 0
+        };
+        stays || renewed()
+    }
 }

@@ -537,6 +537,21 @@ pub struct Pass2bState {
     pub live_count: usize,
 }
 
+/// How many leafy shoots segment `i` has room for.
+pub(super) fn shoot_room(
+    arena: &Arena,
+    i: usize,
+    summer: &SummerAssimilate,
+    traits: &Traits,
+    mc: &ModelConstants,
+) -> u32 {
+    let s = &arena.segs[i];
+    let diam_m = 2.0 * (s.section / std::f64::consts::PI).sqrt();
+    let is_stem_apex = s.terminal_alive() && summer.is_main[i];
+    let whole = traits.bearer_n_cap_with_rosette(s.key, s.length, diam_m, is_stem_apex, mc);
+    arena.trimmed_shoots(i, whole)
+}
+
 /// The main stem of what a lean year leaves.
 fn main_stem_left(arena: &Arena, shed: &[bool]) -> Vec<bool> {
     let mut left = arena.segs.clone();
@@ -581,16 +596,8 @@ pub fn run_pass2b_turnover(
         if !arena.segs[i].alive() {
             continue;
         }
-        let diam_m = 2.0 * (snapshot.t_prev[i] / std::f64::consts::PI).sqrt();
         let is_stem_apex = arena.segs[i].terminal_alive() && summer.is_main[i];
-        n_cap_by_seg[i] = traits.bearer_n_cap_with_rosette(
-            arena.segs[i].key,
-            arena.segs[i].length,
-            diam_m,
-            is_stem_apex,
-            mc,
-        );
-        n_cap_by_seg[i] = arena.trimmed_shoots(i, n_cap_by_seg[i]);
+        n_cap_by_seg[i] = shoot_room(arena, i, summer, traits, mc);
         let protection = if i == 0 {
             traits.basitony * traits.basal_stool_spread
         } else {
