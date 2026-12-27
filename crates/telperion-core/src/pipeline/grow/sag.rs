@@ -115,6 +115,13 @@ pub type Borne = [f32; 4];
 /// 99:487, abstract).
 const FULL_LEAN: f64 = std::f64::consts::FRAC_PI_6;
 
+/// A pass over what each segment last bore, and whether the wood gives to
+/// what changed since.
+struct Year<'a> {
+    borne: &'a mut Vec<Borne>,
+    bends: bool,
+}
+
 /// Bends the living wood by one year. The load the year added bends the wood
 /// that is there to bear it, and the bend stays, since the next ring is laid
 /// round a limb already bent. The ring laid this year pulls as it matures, by
@@ -142,7 +149,8 @@ pub fn bend_year(
             needed: (n * std::mem::size_of::<Borne>()) as u64,
         })?;
     borne.resize(n, [0.; 4]);
-    sag_into(scratch, arena, traits, 1.0, Some(borne))?;
+    let year = Year { borne, bends: true };
+    sag_into(scratch, arena, traits, 1.0, Some(year))?;
     let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
         if !s.alive() {
@@ -151,6 +159,44 @@ pub fn bend_year(
         s.base = pose.bases[i].map(|x| x as f32);
         s.tip = pose.tips[i].map(|x| x as f32);
         s.face(pose.headings[i], pose.sides[i]);
+    }
+    Ok(())
+}
+
+/// What each segment bears as it stands, after `borne`. Nothing moves.
+pub(super) fn weigh(
+    arena: &Arena,
+    traits: &Traits,
+    borne: &[Borne],
+    scratch: &mut SagScratch,
+) -> crate::Result<Vec<Borne>> {
+    let mut now = Vec::new();
+    let n = arena.segs.len();
+    let needed = (n * std::mem::size_of::<Borne>()) as u64;
+    refill(&mut now, n, [0.; 4], needed)?;
+    now[..borne.len()].copy_from_slice(borne);
+    let year = Year {
+        borne: &mut now,
+        bends: false,
+    };
+    sag_into(scratch, arena, traits, 1.0, Some(year))?;
+    Ok(now)
+}
+
+/// Springs the wood back from what a cut took off it. `held` is what each
+/// segment left bore just before the cut (`weigh`).
+pub(super) fn spring_back(
+    arena: &mut Arena,
+    traits: &Traits,
+    borne: &mut Vec<Borne>,
+    held: Vec<Borne>,
+    scratch: &mut SagScratch,
+) -> crate::Result<()> {
+    let mut bears = held.clone();
+    bend_year(arena, traits, &mut bears, scratch)?;
+    for ((b, now), was) in borne.iter_mut().zip(bears).zip(held) {
+        b[0] += now[0] - was[0];
+        b[1] += now[1] - was[1];
     }
     Ok(())
 }
@@ -172,45 +218,85 @@ fn swing(from: f64, turn: f64) -> f64 {
 
 /// The turn the moment `added` gives a segment of heading `h`, as a rotation
 /// vector: a bend across it and a twist along it. `lever` is the arm the load
-/// hangs on, and `bend` turns newton metres into radians at once. A load that
-/// comes to stay bends the wood `creep` times as much again; one that goes
-/// gives back only what bent at once.
+/// hangs on, in kilogram metres, and `bend` turns newton metres into radians
+/// at once. A load that comes to stay bends the wood `creep` times as much
+/// again; one that goes gives back only what bent at once.
 fn yielded(added: V3, h: V3, lever: V3, bend: f64, creep: f64) -> V3 {
     // Wood is some fourteen times softer in shear than along the grain, and
     // a round section twice as stiff against twist as against bending.
     const TWIST: f64 = 7.0;
-    const DOWN: V3 = [0.0, 0.0, -1.0];
-    // Towards the plumb line from `v`, and how far it is.
-    let plumb = |v: V3| {
-        let run = fast_hypot(v[0], v[1]);
-        (
-            scale(cross(v, DOWN), 1.0 / run.max(1e-12)),
-            run,
-            run.atan2_fixed(-v[2]),
-        )
-    };
-    let slow = |turn: f64| turn * if turn > 0.0 { 1.0 + creep } else { 1.0 };
-    let mut out = [0.0; 3];
     let along = dot(added, h);
     let across = sub(added, scale(h, along));
-    let (axis, run, fall) = plumb(h);
-    if run > 1e-6 {
-        let sink = dot(across, axis);
-        out = add(
-            scale(axis, swing(fall, slow(sink * bend / run))),
-            scale(sub(across, scale(axis, sink)), bend),
-        );
-    }
     let arm = sub(lever, scale(h, dot(lever, h)));
-    let (axis, run, off) = plumb(arm);
-    if run > 1e-9 {
-        let side = dot(axis, h).signum();
-        out = add(
-            out,
-            scale(h, side * swing(off, slow(side * along * TWIST * bend))),
-        );
+    let run = fast_hypot(arm[0], arm[1]);
+    let twist = if run > 1e-9 {
+        let side = (arm[1] * h[0] - arm[0] * h[1]).signum();
+        let turn = side * along * TWIST * bend;
+        let slow = if turn > 0.0 { 1.0 + creep } else { 1.0 };
+        side * swing(run.atan2_fixed(-arm[2]), turn * slow)
+    } else {
+        0.0
+    };
+    add(
+        bent(
+            across,
+            if norm(lever) > 0.0 { lever } else { h },
+            bend,
+            creep,
+        ),
+        scale(h, twist),
+    )
+}
+
+/// The turn a moment `across` a segment gives it, about that moment's own
+/// axis. The arm its load hangs on swings towards the plumb line or away from
+/// it: a crown to one side bends an upright stem as it bends a level one.
+fn bent(across: V3, lever: V3, bend: f64, creep: f64) -> V3 {
+    let size = norm(across);
+    if size == 0.0 {
+        return [0.0; 3];
     }
-    out
+    let axis = scale(across, 1.0 / size);
+    let flat = |v: V3| sub(v, scale(axis, dot(v, axis)));
+    let (arm, down) = (flat(lever), flat([0.0, 0.0, -1.0]));
+    // The way round to the plumb line, below zero where the moment lifts.
+    let fall = dot(cross(arm, down), axis).atan2_fixed(dot(arm, down));
+    let slow = if fall > 0.0 { 1.0 + creep } else { 1.0 };
+    // What the load would turn it by if its arm stood level: never more than
+    // all it carries would, unless it lifts more than is left.
+    let (turn, all) = (size * bend * slow, GRAVITY * norm(arm) * bend * slow);
+    let level = fall.abs().sin_cos_fixed().0;
+    let turn = if turn >= all {
+        turn
+    } else if turn < all * level {
+        turn / level
+    } else {
+        all
+    };
+    let turned = if fall > 0.0 {
+        swing(fall, turn)
+    } else {
+        -swing(-fall, -turn)
+    };
+    scale(axis, turned)
+}
+
+/// How far a new ring that pulls with `lift` turns wood that stands `off` its
+/// own pitch, both in radians: evenly while it stands off by `FULL_LEAN` or
+/// more, then ever less the nearer it comes, so it never passes it.
+fn righted(off: f64, lift: f64) -> f64 {
+    let far = off.abs() - FULL_LEAN;
+    let turned = if far >= lift {
+        lift
+    } else {
+        let (even, near) = if far > 0.0 {
+            (far, FULL_LEAN)
+        } else {
+            (0.0, off.abs())
+        };
+        even + near * (1.0 - (-(lift - even) / FULL_LEAN).exp_fixed())
+    };
+    turned.copysign(off)
 }
 
 /// The sag pass written into `scratch.pose`, every buffer refilled before it is read.
@@ -219,7 +305,7 @@ fn sag_into(
     arena: &Arena,
     traits: &Traits,
     leaf_load: f64,
-    mut year: Option<&mut Vec<Borne>>,
+    mut year: Option<Year>,
 ) -> crate::Result<()> {
     let segs = &arena.segs;
     let n = segs.len();
@@ -349,7 +435,7 @@ fn sag_into(
             let pa = fibre * traits.wood_pa(s.order, reit);
             let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
-            if let Some(borne) = &mut year {
+            if let Some(Year { borne, bends }) = &mut year {
                 let [mx, my, was, laid] = borne[i].map(f64::from);
                 let laid = if was > 0.0 {
                     laid
@@ -373,7 +459,10 @@ fn sag_into(
                     let off = traits.held_pitch(s, laid, base_pos[2], reit)
                         - grown[2].clamp(-1.0, 1.0).asin_fixed();
                     let up = unit_or(cross(grown, [0.0, 0.0, 1.0]), [0.0; 3]);
-                    turn = add(turn, scale(up, lift * (off / FULL_LEAN).clamp(-1.0, 1.0)));
+                    turn = add(turn, scale(up, righted(off, lift)));
+                }
+                if !*bends {
+                    turn = [0.0; 3];
                 }
             } else if w_local[i] + w_dist[i] > 0.0 {
                 // What was gathered is the leaves that are gone.
@@ -389,7 +478,7 @@ fn sag_into(
             MAT3_ID
         };
 
-        if let Some(borne) = &mut year {
+        if let Some(Year { borne, .. }) = &mut year {
             // A limb that sank bears its load on a shorter arm from now on.
             // Its chord takes half the turn its tip does.
             let arm = add(lever, mat_vec(&d_rot, lever));
@@ -548,3 +637,7 @@ pub fn measure_sag_delta(arena: &Arena, pose: &SaggedPose, traits: &Traits) -> S
         max_post_sag_stress_mpa: max_stress,
     }
 }
+
+#[cfg(test)]
+#[path = "sag_tests.rs"]
+mod tests;

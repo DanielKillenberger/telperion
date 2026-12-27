@@ -134,12 +134,12 @@ fn broadleaf_and_synthetic_crowns() {
     // birch is then 2 % taller, an oak 13 %, a beech 3 % lower, Laurelin 10 % and
     // Telperion 9 % taller.
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 30.730, 29.286),
-        (Preset::OregonWhiteOak, 15.702, 12.787),
-        (Preset::EuropeanBeech, 14.342, 10.018),
-        (Preset::Ordinary, 18.366, 14.854),
-        (Preset::Telperion, 11.848, 4.527),
-        (Preset::Laurelin, 11.154, 4.900),
+        (Preset::SilverBirch, 30.938, 29.884),
+        (Preset::OregonWhiteOak, 15.447, 12.286),
+        (Preset::EuropeanBeech, 14.308, 9.988),
+        (Preset::Ordinary, 18.318, 14.775),
+        (Preset::Telperion, 11.814, 4.529),
+        (Preset::Laurelin, 11.186, 4.881),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);

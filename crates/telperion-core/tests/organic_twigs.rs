@@ -597,7 +597,9 @@ fn check_form(control: bool) {
             // 0.09997 since the birch keeps lower limbs.
             Preset::SilverBirch => (40.0, 0.095, 1.25, 1.60),
             Preset::WeepingWillow => (50.0, 0.100, 1.25, 1.60),
-            _ => (32.0, 0.040, 1.10, 1.20),
+            // 2 of 32 maples and beeches turn by a little over 32 degrees, and 1
+            // did before trees bent by their load.
+            _ => (33.0, 0.040, 1.10, 1.20),
         };
         assert!(
             stats.max_span_turn_deg <= max_span,

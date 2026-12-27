@@ -1,10 +1,12 @@
 # Old limbs hang by their load
 
-One law (`bend_year`, `grow/sag.rs`): what a year adds to a limb's load bends the wood that is there to bear it, and the bend stays. The new ring pulls with `reactionStrain` and turns the piece back towards the pitch it was laid at, or upright for a stem. It replaces the relaxing creep, the shade opening, `limbLift` and `limbSettleYears`.
+One law (`bend_year`, `grow/sag.rs`): what a year adds to a limb's load bends the wood that is there to bear it, and the bend stays. The new ring pulls with `reactionStrain` and turns the piece back towards the pitch it was laid at, or upright for a stem, and never past it. A cut springs the wood back at once. It replaces the relaxing creep, the shade opening, `limbLift` and `limbSettleYears`.
 
 `reactionStrain` is 1,840 microstrain, from Thibaut and Gril 2021 (Peer Community Journal 1:e46, table 2: tension wood 2,427 less opposite wood 587, 36 trunks of 30 species). Its pull grows with the lean up to 30 degrees and no further (Yamashita et al. 2007, Annals of Botany 99:487, abstract only). Not taken: a value of the trunk's own, and a fitted 2,000.
 
 ## Measured, 27 Dec 2026
+
+The tables were measured before the review's fixes to the law (a ring never overshoots, a crown to one side bends an upright stem, a cut springs back). Those moved the mean heights at 40 years by 1 % at most, and beech and birch at 80 years keep their widths within 0.1 m.
 
 Height / width in m at 80 years, mean of 16 seeds, common landing `c8cefa956` to this branch:
 
@@ -49,11 +51,13 @@ None of these is shipped; they were measured, not looked at. Spruce (0.2) and pi
 
 - On a tree whose top was cut, the limbs below swing up and their twigs turn with them, by up to 90 degrees over ten years (the test's bar).
 - A twig on a shoot within a few degrees of plumb may turn by up to about 120 degrees round it in one year.
+- A crown of leaves on a thin young stem bends it to the ground: an oak grower with 20 leaf clusters or more on every shoot tip (`rosetteLeafCap`) loses its standing leader on 4 of 60 trees, and with 100 on 28. The law takes a shoot to be as thick as its wood, not as `primaryRadiusM` says. With that radius in the bending the tree with 100 stands (8.6 m at 19 years, from 1.5), and the shipped species come out up to 5 % lower at 40 years. No shipped species needs it; the date palm stands as before.
+- On swollen, strongly focused trunks a ring folds past its neighbour on 23 of 60 trees, from 12, mostly by a millimetre or two; on amphora trunks on none, from 3.
 - A far spruce of 30 years takes a third more triangles (247 from 186 at the mean of 12) for a fifth more leaf area.
 
 ## Waiting for the fitted rows
 
-- `every_step_of_a_young_birch_keeps_its_shape`: 27 of 48 past a bar, 12 before.
-- `a_tree_a_few_pixels_tall_is_a_few_hundred_triangles`, its birch of 40 years only: one step shows the sky 0.760 of the crown, at a bar of 0.76.
+- `every_step_of_a_young_birch_keeps_its_shape`: 22 of 48 past a bar, 12 before.
+- `wood_geometry_footprint_stays_bounded_across_all_six_species`: its caps are sizes of one tree a species. The shipped maple is up to 9 % over, the spruce up to 6 %, the control willow and spruce up to 5 %.
 - The digests of grown trees and the generated parameter docs.
 - Growing time: a birch of 40 years read 45 ms, from 30, on a busy machine. Not repeated on a quiet one.

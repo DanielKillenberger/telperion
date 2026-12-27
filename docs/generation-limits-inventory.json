@@ -1627,15 +1627,15 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
-    "site": ". clamp ( - 2 . 0 , 1 . 0 )",
+    "site": ". clamp ( - 16 . 0 , 15 . 0 )",
     "classification": "numeric",
-    "reason": "The turns a limb's flank has made, kept to the two bits that store them; no geometry is bounded."
+    "reason": "The turns a limb's flank has made, kept to the five bits that store them; no geometry is bounded."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
     "site": ". min ( DEBT_MASK )",
     "classification": "numeric",
-    "reason": "A limb's years in debt, kept to the six bits that store them; the grower reads no more than a few."
+    "reason": "A limb's years in debt, kept to the three bits that store them; it is shed after two."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
@@ -2677,21 +2677,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". max ( 1e - 12 )",
-    "classification": "numeric",
-    "reason": "Keeps the level run of a plumb lever above zero before it divides; it caps nothing."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
     "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "A unit heading's rise kept inside the arcsine's domain against rounding; it caps nothing."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
-    "classification": "algorithm",
-    "reason": "The pull of a new ring grows with the lean up to 30 degrees and no further, as measured on leaning stems (Yamashita et al. 2007); it caps no size."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
