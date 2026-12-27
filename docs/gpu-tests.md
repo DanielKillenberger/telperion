@@ -172,8 +172,7 @@ before handoff or PR (`.flow/criteria.md` `G1`, `AGENTS.md`):
     under ignored `raw/` to save a growth still when a Hero appears, one
     moving view and the two stopped views.
   - **A first visit to each page:** `npm run test:first-visit`
-    (`scripts/test-first-visit.mjs` -> `tests/browser/first-visit.mjs`, e.g.
-    `telperion-heavy 8 --share --threads 8 -- npm run test:first-visit`). It
+    (`scripts/test-first-visit.mjs` -> `tests/browser/first-visit.mjs`). It
     opens home, Landscape and Grove with a fresh profile and an empty driver
     cache while a second tab times the GPU process, and fails where that tab
     waited over 2 s, a program was made synchronously, or one task handed over
