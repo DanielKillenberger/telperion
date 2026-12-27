@@ -81,6 +81,7 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
     }
     match name {
         "trunk_m" => at("dbh_m"),
+        "trunk_share" => Some(at("dbh_m")? / at("height_m")?),
         "leaf_length_m" => at("foliage_length_m.median"),
         "stems" => at("equal_stems.canes").or(at("equal_stems.foot")),
         "fork_at" => at("equal_stems.from"),
@@ -96,24 +97,33 @@ pub fn read(metrics: &Flat, name: &str) -> Option<f64> {
 }
 
 /// What a tree keeps of the one it starts from where nothing says otherwise:
-/// each with the width it may drift by and how much it counts. A crown thinned
-/// to reach a size is no crown of its kind.
+/// each with how far it may drift, and by what share of itself, and how much it
+/// counts. A crown thinned to reach a size is no crown of its kind, and a trunk
+/// no measure holds is made as thick as serves the others.
 const START: &str = "the start";
-const KEPT: [(&str, f64, f64); 6] = [
-    ("sky", 0.06, 1.0),
-    ("leaf_cover", 0.0, 0.3),
-    ("branches", 0.8, 0.15),
-    ("leaf_hang_deg", 15.0, 0.15),
-    ("fork_at", 0.2, 0.15),
-    ("stems", 0.0, 0.15),
+const KEPT: [(&str, f64, f64, f64); 7] = [
+    ("sky", 0.06, 0.0, 1.0),
+    ("trunk_share", 0.0, 0.25, 0.5),
+    ("leaf_cover", 0.0, 0.5, 0.3),
+    ("branches", 0.8, 0.0, 0.15),
+    ("leaf_hang_deg", 15.0, 0.0, 0.15),
+    ("fork_at", 0.2, 0.0, 0.15),
+    ("stems", 0.0, 0.5, 0.15),
 ];
 
 pub fn kept(metrics: &Flat, aims: &[Aim]) -> Vec<Aim> {
-    let told = |name: &str| aims.iter().any(|a| a.name == name);
+    let told = |name: &str| {
+        let same = if name == "trunk_share" {
+            "trunk_m"
+        } else {
+            name
+        };
+        aims.iter().any(|a| a.name == same)
+    };
     (KEPT.iter().filter(|(name, ..)| !told(name)))
-        .filter_map(|(name, width, weight)| {
+        .filter_map(|(name, by, share, weight)| {
             let at = read(metrics, name)?;
-            let width = if *width > 0.0 { *width } else { 0.5 * at };
+            let width = by + share * at;
             (width > 0.0).then(|| Aim {
                 name: name.to_string(),
                 low: at - width,
@@ -253,5 +263,17 @@ mod tests {
         let names: Vec<&str> = held.iter().map(|a| a.name.as_str()).collect();
         assert_eq!(names, ["clear_share", "sky"]);
         assert!(lay(&mut held, &json!({"beauty": 1})).is_err());
+    }
+
+    #[test]
+    fn a_trunk_no_figure_tells_of_keeps_the_starts_build() {
+        let all = [("dbh_m", 0.5), ("height_m", 20.0)];
+        let start = Flat::from(all.map(|(name, v)| (name.to_string(), Some(v))));
+        let held = kept(&start, &[]);
+        assert_eq!((held[0].name.as_str(), held.len()), ("trunk_share", 1));
+        assert!((held[0].low - 0.01875).abs() < 1e-9 && (held[0].high - 0.03125).abs() < 1e-9);
+        let told = of_sheet(&json!({"numbers": {
+            "trunk_diameter_m": {"low": 0.4, "high": 0.6, "unit": "m", "at_age": true}}}));
+        assert!(kept(&start, &told).is_empty());
     }
 }
