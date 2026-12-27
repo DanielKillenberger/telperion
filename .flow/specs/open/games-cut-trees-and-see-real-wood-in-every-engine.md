@@ -46,6 +46,18 @@ Read from the code on 27 Dec 2026, on the branch `a-cut-face-shows-the-rings` at
 - 27 Dec 2026, host: a spec of its own, so that the accepted cuts land now in our renderer and do not wait for two more engines. It takes over the engine half of R6 of `a-cut-face-shows-the-rings-of-the-years-the-tree-grew`.
 - 27 Dec 2026, host: the tool is an argument of the cut and not a setting of the tree, since one tree can be broken by a storm and then sawn.
 - 27 Dec 2026, host: three.js first, then Unreal. The three.js material is generated from the same shader source already, and it runs in the browser where everyone can try it.
+- 27 Dec 2026, builder, R1: in three.js every tool leaves one flat lid with bark on it, in WebGL and WebGPU; Unreal's stump has the same and its piece stays open. A felling cut takes 6 to 10 ms in Wasm, a top cut 120 to 220 and up to 180 more on the page's own thread. Unreal's calls take 200 to 1,750 ms on its game thread.
+- 27 Dec 2026, host: tool marks come as geometry from the core, once a trial shows the nine accepted cuts as good as today's. There is one tool function and never two: our renderer then draws that geometry too. If the trial fails, the shader stays and is generated for every language. Fine saw strokes may stay in it.
+- 27 Dec 2026, host: a cut shows in two steps, the clipped mesh with its face at once and the exact mesh later, the spring-back eased in. The clipping is timed before anything rests on it.
+- 27 Dec 2026, host: `prepareCut` is optional. A cut without it works, only later. The held tree is released after the cut or by a call, and the docs say what it costs in memory.
+- 27 Dec 2026, host: no frame around a cut takes over 33 ms; where the tree's usual frame is above 25 ms, none is more than 8 ms over it. The face is there within 100 ms once prepared.
+- 27 Dec 2026, host: the new three.js file may take 40,000 bytes and the main entry grows by less than 1 KB.
+- 27 Dec 2026, host: `tool` is said the same way in C, three.js and Unreal, a named one or the eleven numbers, and is a chainsaw everywhere but in `ApplyAxeStrike`.
+- 27 Dec 2026, host: Unreal's second build of the whole tree for the falling piece belongs to the Unreal step.
+- 27 Dec 2026, host: the geometry replaces the relief everywhere, from one tool function in Rust, once tufts and rim match the accepted pictures; faces get coarser steps for distance. The accepted cut branch was to land first; later that day both became one pull request, below.
+- 27 Dec 2026, host: in three.js the split runs in the worker, by the limbs that really fell, and the swap is spread over frames. If the spruce with one side off cannot meet the bar, its figure is told and the rest goes on.
+- 27 Dec 2026, host: the look is frozen as the geometry shows it: tufts, rim, grooves and splinters are accepted. The cut branch and the geometry land as one pull request, so that black faces on thin limbs never reach master. three.js follows as its own pull request on top.
+- 27 Dec 2026, host: fine tool lines under about 0.5 mm high, a saw's strokes and a blade's lines alike, may stay as shader lines in the one shared function that every engine gets. Anything higher is geometry. They are in the pictures frozen above. This widens the earlier exception, which named only the saw's strokes.
 
 ## Open Questions
 
