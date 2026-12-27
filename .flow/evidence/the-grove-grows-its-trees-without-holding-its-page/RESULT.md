@@ -24,9 +24,13 @@ Canvas pixels against master, wind still, all eight trees standing. Master again
 |---|---|
 | Establishing | 0 |
 | Hero Close-up | 0 |
+| Hero Close-up, opened fresh | 0 |
+| Wide All 8, opened fresh | 0 |
 | Wide All 8, after the establishing view | 118, at most 25 of 255 |
 
-The 118 are twigs of the front birch. It is near in the opening view, and master keeps drawing its twigs from there when the camera leaves. A tree sent by a worker goes back to the wood any other tree at that distance has.
+"Opened fresh" means that the camera was in that view before the first tree stood. Master is blocked while it grows and loses a click, so a copy of it was started in the view; that is its only difference.
+
+The 118 are twigs of the front birch. It is near in the opening view, and master keeps drawing its twigs from there when the camera leaves; without the opening view they are gone on master too. A tree sent by a worker goes back to the wood any other tree at that distance has.
 
 Before the worker format carried the leaf's sections, the close-up differed in 30,564 pixels. The sections cost 92 to 204 bytes for each tree (oak 156, birch 140, beech 108, spruce 100).
 

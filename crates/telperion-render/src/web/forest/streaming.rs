@@ -172,7 +172,7 @@ impl WebForestRenderer {
     }
 
     /// The streamed trees whose full mesh the page should refine off-thread,
-    /// closest first, for the current camera and canvas size.
+    /// the most pressing first, for the current camera and canvas size.
     #[wasm_bindgen(js_name = wantedHeroes)]
     pub fn wanted_heroes(&self) -> std::result::Result<Box<[u32]>, JsValue> {
         let live = self.borrow()?;
@@ -182,7 +182,7 @@ impl WebForestRenderer {
     }
 
     /// The streamed trees whose full mesh the page should refine off-thread,
-    /// closest first, for an arbitrary look-ahead camera pose `(px,py,pz) -> (tx,ty,tz)`.
+    /// the most pressing first, for an arbitrary look-ahead camera pose `(px,py,pz) -> (tx,ty,tz)`.
     #[wasm_bindgen(js_name = wantedHeroesAt)]
     pub fn wanted_heroes_at(
         &self,

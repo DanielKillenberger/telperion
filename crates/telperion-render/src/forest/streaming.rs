@@ -85,7 +85,8 @@ impl ForestRenderer {
     }
 
     /// The streamed trees whose full mesh should be refined now, closest
-    /// first: visible trees past the `prewarm` share of `hero_px` (every
+    /// first, but where nothing glides those past `hero_px` before the rest:
+    /// visible trees past the `prewarm` share of `hero_px` (every
     /// visible one under a forced Hero tier) that are neither resident nor
     /// already submitted, at most `max_heroes + PREWARM_LEAD` of them.
     pub fn wanted_heroes(&self, camera: &Camera, viewport: (u32, u32)) -> Vec<usize> {

@@ -37,8 +37,9 @@ export class GroveForest {
     // One that fails is told of at its turn.
     grown.forEach((tree) => tree.catch(() => {}));
     const forest = await renderer;
-    for (const [id, tree] of this.trees.entries()) {
-      const packed = await grown[id];
+    for (const tree of this.trees) {
+      // Taken off the list, so its bytes are let go once it stands.
+      const packed = await grown.shift()!;
       if (!this.live) return;
       placed(tree, forest.leafCount(forest.addPackedTree(packed, tree.family, ...tree.placement)));
     }
