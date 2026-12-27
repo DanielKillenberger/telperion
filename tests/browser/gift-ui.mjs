@@ -63,6 +63,8 @@ try {
   await page.getByText("Preparing 3D forest…").waitFor();
   const spinner = () => page.locator(".gift-busy").evaluate(el => el.getAnimations({ subtree: true }).length);
   assert.ok(await spinner());
+  assert.ok(await page.locator(".gift-busy").evaluate(el =>
+    parseFloat(getComputedStyle(el, "::before").borderTopWidth) > 0), "the spinning ring has a visible edge");
   await page.emulateMedia({ reducedMotion: "reduce" });
   assert.equal(await spinner(), 0);
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -114,6 +116,11 @@ try {
       const pill = await page.locator(".gift-busy").boundingBox();
       const card = await page.locator(".gift-certificate").boundingBox();
       assert.ok(pill.y + pill.height < card.y, "loading pill must clear a tall certificate");
+      await page.setViewportSize({ width: 1280, height: 900 });
+      const wide = await page.locator(".gift-certificate").boundingBox();
+      const message = await page.locator(".gift-busy").boundingBox();
+      assert.ok(message.x + message.width < wide.x, "loading message sits beside the certificate");
+      assert.ok(wide.y + wide.height <= 900, "the certificate fits below the desktop header");
     } else assert.ok(await page.getByRole("button", { name: /Next:/ }).isDisabled());
     await page.evaluate(() => window.refuse());
     await page.locator(".gpu-help").waitFor();
