@@ -34,9 +34,14 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 ## What the server does by itself
 
 - **Aims.** Each number of the sheet becomes a range: the middle of measured
-  trees where there are any, wider toward the small side where a source speaks
-  of the grown plant. A reading of a photograph counts half. A number that is
-  null is left free.
+  trees where there are any. A size known only of the grown plant is used as it
+  is and told as an estimate. Trunk and crown widths of a forest are left out,
+  since the maker's tree stands alone, and so are angles of fronds and inner
+  canes, which no measure reads. A reading of a photograph counts half. A number
+  that is null is left free.
+- **The age.** A start that stands bare at the age asked is grown at the oldest
+  age tried at which it bears leaves. The reply tells it as a gap, and the record
+  keeps both ages.
 - **The start.** What a sheet does not say, the tree keeps from its start: how
   full the crown is, how finely it branches, how its leaves hang. Bark, leaves
   and flowers each come whole from one start, never mixed, and may come from
@@ -46,8 +51,10 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
   hang on the second tree of a look, which is closed in on in that season.
 - **The solver.** It knows from a sweep what each parameter does to each start,
   steps to where all aims should be met, grows two seeds, corrects itself and
-  repeats for at most 12 seconds, 8 after a move. It stays near the start and
-  hardly moves what the agent moved. It opens no structure the tree lacks: what
+  repeats for about 12 seconds, 8 after a move, and twice that for a heavy tree;
+  the first three rounds may take twice as long on a busy computer. It stays near
+  the start and hardly moves what the agent moved. A size may leave what the known
+  trees span by half that range, any other parameter by a tenth. It opens no structure the tree lacks: what
   a leaf is made of, and any row whose first step from zero changes the trunk or
   the number of leaves by more than half, as a palm's rosette does to an oak, is
   the agent's to open.
