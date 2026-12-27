@@ -5,7 +5,7 @@
 //! -- --ignored --nocapture`, with `NEAR=1` for those around the shipped trees.
 //!
 //! It runs by hand: 3,000 take about 6 minutes on four threads. Near the
-//! shipped trees, 299 and 930 take over 15 minutes each.
+//! shipped trees, 299 and 930 as drawn at 5047b72f2 took over 15 minutes each.
 //!
 //! A row added, or a shipped value that widens a range, draws other trees; so a
 //! tree that once failed is kept as rows of its own (`every_point_grows`).
