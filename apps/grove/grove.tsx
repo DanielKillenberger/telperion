@@ -228,6 +228,7 @@ function GroveViewer() {
       rendererRef.current?.clear();
       setTotalLeaves(0);
       const total = layout.trees.length;
+      if (!creating) setProgress({ current: 0, total, label: `Growing ${total} trees…` });
       const forest = new GroveForest(pool, layout.trees.map(groveTree));
       forestRef.current = forest;
       let current = 0;

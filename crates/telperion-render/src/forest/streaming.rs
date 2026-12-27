@@ -102,7 +102,8 @@ impl ForestRenderer {
             camera.field_of_view,
         );
         let line = self.policy.hero_px * self.policy.prewarm;
-        let mut candidates: Vec<(usize, f64)> = self
+        let glides = self.policy.hero_ramp > 0.0;
+        let mut candidates: Vec<(usize, bool, f64)> = self
             .trees
             .iter()
             .enumerate()
@@ -119,14 +120,17 @@ impl ForestRenderer {
                 let pressed = self.under_fall(id);
                 let near = forced.is_some() || pressed || c.norm_px >= line;
                 let rank = if pressed { 0.0 } else { c.dist_sq };
-                (c.tier != ForestTier::Culled && near).then_some((id, rank))
+                // Without a glide only a tree past the near line draws its
+                // detail, so it comes before a closer one that is short of it.
+                let early = !glides && !pressed && c.tier != ForestTier::Hero;
+                (c.tier != ForestTier::Culled && near).then_some((id, early, rank))
             })
             .collect();
-        candidates.sort_by(|a, b| a.1.total_cmp(&b.1));
+        candidates.sort_by(|a, b| a.1.cmp(&b.1).then(a.2.total_cmp(&b.2)));
         candidates.truncate(self.policy.max_heroes + PREWARM_LEAD);
         candidates
             .into_iter()
-            .map(|(id, _)| id)
+            .map(|(id, ..)| id)
             .filter(|&id| {
                 self.trees[id].hero_source.is_streaming()
                     && self.hero_pool.get(id).is_none()
@@ -854,6 +858,36 @@ mod tests {
             assert_eq!((recipe.0, packed.0), (tier, tier), "at {near}");
             assert!(recipe.1 == packed.1, "another picture at {near}");
         }
+    }
+
+    #[test]
+    fn a_tall_tree_past_the_near_line_is_wanted_before_closer_short_ones() {
+        let Some(mut forest) = forest() else { return };
+        forest.policy.forced = None;
+        let mut family = Family::default();
+        family.age = 14.;
+        let tall = mesh::drawn(&family).unwrap();
+        family.age = 7.;
+        let short = mesh::drawn(&family).unwrap();
+        let at = |x: f64, z: f64| TreePlacement::new(Vec3::new(x, 0., z), 0.);
+        let far = forest.add_tree_streaming(&tall, &family, at(0., 0.));
+        let far = far.unwrap();
+        for i in 0..6 {
+            let near = at(f64::from(i) - 2.5, 4.);
+            forest.add_tree_streaming(&short, &family, near).unwrap();
+        }
+        image(&mut forest);
+        let norms: Vec<f64> = forest.trees.iter().map(|t| t.norm_px).collect();
+        let next = norms[1..].iter().copied().fold(0., f64::max);
+        assert!(norms[far] > next, "{norms:?}");
+        forest.policy.hero_px = (norms[far] + next) / 2.;
+        forest.policy.prewarm = 0.1;
+        let wanted = |forest: &ForestRenderer| forest.wanted_heroes(&CAMERA, (512, 288));
+        assert_eq!(wanted(&forest)[0], far);
+        assert_eq!(wanted(&forest).len(), 6);
+        // Where detail glides in from well short of the line, the closest lead.
+        forest.policy.hero_ramp = 0.25;
+        assert!(!wanted(&forest).contains(&far));
     }
 
     #[test]

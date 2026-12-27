@@ -1,0 +1,35 @@
+# Result: the Grove grows its trees without holding its page
+
+Measured 27 Dec 2026 on the live page: headless Chromium, 1280 × 720, fresh profile, empty driver cache, RTX 3080. "Master" is `087aa58b9`.
+
+## Time and the page's own thread
+
+Four visits each by turns, load 3 to 17.
+
+| | Master | Here |
+|---|---|---|
+| First tree drawn | 12.7, 7.6, 7.3, 7.4 s | 7.2, 5.4, 5.6, 4.5 s |
+| All eight stand | 16.4, 10.5, 9.9, 10.3 s | 7.2, 5.4, 5.6, 4.5 s |
+| Longest task of the page's thread | 2,969, 1,776, 1,475, 1,766 ms | 75 ms, then none over 50 ms |
+
+First and all are the same moment here: the trees are grown before the renderer is ready to take them.
+
+`npm run test:first-visit` with `PAGES=grove`: green here (Grove 142 ms, Landscape 171 ms), red on master (Grove 1,696 ms over a limit of 438 ms, Landscape 169 ms).
+
+## The picture
+
+Canvas pixels against master, wind still, all eight trees standing. Master against itself: 0 in all three views.
+
+| View | Differ, of 921,600 |
+|---|---|
+| Establishing | 0 |
+| Hero Close-up | 0 |
+| Wide All 8, after the establishing view | 118, at most 25 of 255 |
+
+The 118 are twigs of the front birch. It is near in the opening view, and master keeps drawing its twigs from there when the camera leaves. A tree sent by a worker goes back to the wood any other tree at that distance has.
+
+Before the worker format carried the leaf's sections, the close-up differed in 30,564 pixels. The sections cost 92 to 204 bytes for each tree (oak 156, birch 140, beech 108, spruce 100).
+
+## The home page after the freeze fix (#422)
+
+Asked with this task: does that fix make the home page's first tree later? No. Built sites from before (`76bb163f6`) and after (`4b8bde1b2`), four visits each by turns: before 4.4, 5.1, 4.4, 6.2 s; after 4.4, 4.5, 3.6, 4.1 s.

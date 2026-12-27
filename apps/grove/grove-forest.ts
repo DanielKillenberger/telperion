@@ -14,12 +14,12 @@ type Pool = Pick<LandscapeWorkerPool, "clear" | "assign" | "growPacked" | "refin
 
 /**
  * The grove's trees, grown and packed on the Landscape's workers and placed
- * as each arrives, so the page only copies bytes. A tree close enough to be
- * drawn leaf by leaf has that detail made by the worker that grew it.
+ * in their order, so the page only copies bytes: what sets one tree's leaves
+ * apart from the next one's follows from its place in that order. A tree close
+ * enough to be drawn leaf by leaf has that detail made by the worker that grew
+ * it.
  */
 export class GroveForest {
-  /** The tree each index of the forest is, in the order they arrived. */
-  private readonly planted: number[] = [];
   private readonly refining = new Set<number>();
   private live = true;
 
@@ -30,27 +30,32 @@ export class GroveForest {
   }
 
   /** Grows every tree at once, and places each in `renderer`, which may
-   * still be starting. `placed` is told of each and the leaves it bears;
-   * resolves once all stand. */
+   * still be starting, once those before it stand. `placed` is told of each
+   * and the leaves it bears; resolves once all stand. */
   async plant(renderer: Promise<Renderer>, placed: (tree: GroveTree, leaves: number) => void): Promise<void> {
-    await Promise.all(this.trees.map(async ({ family, placement }, id) => {
-      const [forest, packed] = await Promise.all([renderer, this.pool.growPacked(id, family)]);
+    const grown = this.trees.map(({ family }, id) => this.pool.growPacked(id, family));
+    // One that fails is told of at its turn.
+    grown.forEach((tree) => tree.catch(() => {}));
+    const forest = await renderer;
+    for (const [id, tree] of this.trees.entries()) {
+      const packed = await grown[id];
       if (!this.live) return;
-      const index = forest.addPackedTree(packed, family, ...placement);
-      this.planted[index] = id;
-      placed(this.trees[id], forest.leafCount(index));
-    }));
+      placed(tree, forest.leafCount(forest.addPackedTree(packed, tree.family, ...tree.placement)));
+    }
   }
 
-  /** Asks for the detail of the trees the camera came near. Call each frame. */
+  /** Asks for the detail of the trees the camera came near, but for one that
+   * failed only once. Call each frame. */
   refine(renderer: Renderer, failed: (reason: unknown) => void): void {
     for (const index of renderer.wantedHeroes()) {
       if (this.refining.has(index)) continue;
       this.refining.add(index);
-      this.pool.refineHero(this.planted[index])
-        .then(({ bytes }) => { if (this.live) renderer.submitHeroMeshBytes(index, bytes); })
-        .catch((reason: unknown) => { if (this.live) failed(reason); })
-        .finally(() => this.refining.delete(index));
+      this.pool.refineHero(index)
+        .then(({ bytes }) => {
+          if (this.live) renderer.submitHeroMeshBytes(index, bytes);
+          this.refining.delete(index);
+        })
+        .catch((reason: unknown) => { if (this.live) failed(reason); });
     }
   }
 
