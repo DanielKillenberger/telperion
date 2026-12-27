@@ -14,7 +14,7 @@
 use super::strips::torn_strips;
 use super::threads::*;
 use super::{clamp01, dequantize_unorm8, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
-use crate::inputs::BarkBakeInputs;
+use crate::inputs::{bark_papery, BarkBakeInputs};
 
 const TAU: f32 = 6.28318530718;
 
@@ -379,9 +379,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     let long_plate = px_y / (0.065 + px_y);
     let scales = px_y / (0.018 + px_y);
     let wide = smoothstep(0.010, 0.044, px_x);
-    let peel_skin = smoothstep(0.0, 0.08, pz_w);
-    let pore_skin = smoothstep(0.0, 0.35, px_z);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(pz_w, px_z);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, px_x);
 
     let coarse = band(ux, uy, 5.0, 3.0, px, py);
@@ -663,9 +661,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
         });
 
     let ridged = smoothstep(0.0, 0.02, v[0]);
-    let peel_skin = smoothstep(0.0, 0.08, v[11]);
-    let pore_skin = smoothstep(0.0, 0.35, v[2]);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(v[11], v[2]);
     let eff_grain = v[8] * v[7] / (0.001 + v[7]);
     let oak_furrow = smoothstep(0.0, 0.10, eff_grain).max(smoothstep(0.052, 0.14, v[1]));
     let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);

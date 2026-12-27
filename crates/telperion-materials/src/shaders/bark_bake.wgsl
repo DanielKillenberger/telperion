@@ -290,9 +290,7 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let long_plate = p.x.y / (0.065 + p.x.y);
     let scales = p.x.y / (0.018 + p.x.y);
     let wide = smoothstep(0.010, 0.044, p.x.x);
-    let peel_skin = smoothstep(0.0, 0.08, p.z.w);
-    let pore_skin = smoothstep(0.0, 0.35, p.x.z);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(p.z.w, p.x.z);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, p.x.x);
 
     // Multi-scale periodic domain warp: restrained macro meander + crisp angular
@@ -539,9 +537,7 @@ fn bake_curvature(@builtin(global_invocation_id) id: vec3u) {
     let center = load_wrap(height_in, p, extent);
     let h0 = center.x;
     let ridged = smoothstep(0.0, 0.02, params.x.x);
-    let peel_skin = smoothstep(0.0, 0.08, params.z.w);
-    let pore_skin = smoothstep(0.0, 0.35, params.x.z);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(params.z.w, params.x.z);
     let eff_grain = params.z.x * params.y.w / (0.001 + params.y.w);
     let oak_furrow = max(smoothstep(0.0, 0.10, eff_grain), smoothstep(0.052, 0.14, params.x.y));
     let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);

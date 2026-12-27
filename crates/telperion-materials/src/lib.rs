@@ -15,8 +15,12 @@ pub mod wgsl {
     pub const BARK_BAKE: &str = concat!(
         include_str!("shaders/bark_bake.wgsl"),
         "\n",
-        include_str!("shaders/bark_strips.wgsl")
+        include_str!("shaders/bark_strips.wgsl"),
+        "\n",
+        include_str!("shaders/bark_papery.wgsl")
     );
+    /// How far a bark is a papery skin, for a shader that reads the plain rows.
+    pub const BARK_PAPERY: &str = include_str!("shaders/bark_papery.wgsl");
     /// 1024² SDF palmate/serrated leaf + venation + bullation + thickness synthesizer.
     pub const LEAF_BAKE: &str = include_str!("shaders/leaf_bake.wgsl");
     /// Pure close-up PBR shader math (POM, micro-fibre, knot swirl, displacement,

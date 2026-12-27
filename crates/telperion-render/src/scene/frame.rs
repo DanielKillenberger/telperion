@@ -554,7 +554,12 @@ fn build_uniforms(
             m.inner_bark_blue,
             m.inner_bark_exposure,
         ),
-        moss: [m.bark_moss as f32, turn, rise, m.bark_fibre as f32],
+        moss: [
+            m.bark_moss as f32,
+            turn,
+            rise,
+            telperion_materials::BarkBakeInputs::from_material(m).long_fibres(),
+        ],
     }
 }
 

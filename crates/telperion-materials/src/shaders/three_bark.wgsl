@@ -42,6 +42,9 @@ fn tree_bark(place: vec3f, chart: vec4f, normal: vec3f, eye: vec3f, sun: vec3f,
         vec4f(eye, 1.0), vec4f(sun, 0.0), vec4u(0u), none, none, none, none, none, none, none
         , array<vec4f, 4>(peel[0], peel[1], peel[2], peel[3]) // PEEL
         );
+    // The long fibres that tear, as `inputs.rs` gives them to the Studio.
+    u.moss.w *= 1.0 - bark_papery(u.peel.w * min(u.bark_detail.x / 0.002, 1.0),
+        u.lenticel.z * min(u.lenticel.x * u.lenticel.y, 1.0));
     let radius = chart.w;
     let circle = normalize(chart.yz);
     let arc = circle * radius;

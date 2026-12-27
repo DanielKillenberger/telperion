@@ -652,7 +652,9 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
         let mut torn = oak;
         torn.bark_fibre = 1.0;
         torn.ridge_scale = 0.06;
-        for material in [oak, torn] {
+        let mut half_papery = torn;
+        half_papery.peel_curl = 0.04;
+        for material in [oak, torn, half_papery] {
             cpu_matches_gpu(&gpu, &material);
         }
     }

@@ -13,6 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use telperion_core::{
     foliage::Reference, material::MaterialParams, supernatural::Reflection, surface::Bounds,
 };
+use telperion_materials::BarkBakeInputs;
 
 use crate::{
     buffer::{Owned, Region},
@@ -136,7 +137,15 @@ impl ForestTreeGpu {
     }
 
     pub(crate) fn set_bark_relief(&mut self, m: &MaterialParams) {
-        let papery_gate = papery_gate(m);
+        let smoothstep = |e0: f64, e1: f64, x: f64| -> f64 {
+            let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
+            t * t * (3.0 - 2.0 * t)
+        };
+        let eff_lenticel = m.lenticel_strength
+            * smoothstep(0.0, 0.001, m.lenticel_length)
+            * smoothstep(0.0, 1.0, m.lenticel_density);
+        let papery = (eff_lenticel + m.peel_curl).clamp(0.0, 1.0);
+        let papery_gate = 1.0 - smoothstep(0.08, 0.35, papery);
         let yf = (m.furrow_strength * papery_gate) as f32;
         let mf = (m.mature_furrow_strength * papery_gate) as f32;
         if m.ridge_scale > 0.004 && (yf > 0.14 || mf > 0.14) {
@@ -152,19 +161,6 @@ impl ForestTreeGpu {
             self.bark_relief_b = [0.0, 0.0, papery_gate as f32, 0.0];
         }
     }
-}
-
-/// One on ridged bark, zero on a papery skin: `skin.wgsl`'s own.
-fn papery_gate(m: &MaterialParams) -> f64 {
-    let smoothstep = |e0: f64, e1: f64, x: f64| -> f64 {
-        let t = ((x - e0) / (e1 - e0).max(1e-6)).clamp(0.0, 1.0);
-        t * t * (3.0 - 2.0 * t)
-    };
-    let eff_lenticel = m.lenticel_strength
-        * smoothstep(0.0, 0.001, m.lenticel_length)
-        * smoothstep(0.0, 1.0, m.lenticel_density);
-    let papery = (eff_lenticel + m.peel_curl).clamp(0.0, 1.0);
-    1.0 - smoothstep(0.08, 0.35, papery)
 }
 
 /// Deduplicated material row read by batched forest shaders (`480` bytes, 16-byte aligned).
@@ -232,7 +228,12 @@ impl ForestMaterialGpu {
                 m.inner_bark_blue,
                 m.inner_bark_exposure,
             ),
-            bark_tissue: [(m.bark_fibre * papery_gate(m)) as f32, 0.0, 0.0, 0.0],
+            bark_tissue: [
+                BarkBakeInputs::from_material(m).long_fibres(),
+                0.0,
+                0.0,
+                0.0,
+            ],
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -653,8 +654,13 @@ mod tests {
             depth_strength: 0.25,
             upper_bark_height: 3.5,
             upper_bark_span: 2.0,
+            bark_fibre: 0.9,
+            peel_curl: 0.04,
             ..MaterialParams::default()
         };
+        // Half a papery skin: half of the fibres tear, as in the map.
+        let fibres = BarkBakeInputs::from_material(&params).long_fibres();
+        assert!((fibres - 0.45).abs() < 1e-3, "{fibres}");
         let row = ForestMaterialGpu::from_params(
             &params,
             1,
@@ -664,6 +670,7 @@ mod tests {
             1.0,
         );
         assert_eq!(row.bark_extra[3], 0.25);
+        assert_eq!(row.bark_tissue[0], fibres);
         assert_eq!(row.bark_profile, [0.04, 0.09, 0.7, 0.2]);
         assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);

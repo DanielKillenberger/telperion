@@ -7,6 +7,13 @@ use telperion_core::{foliage::Element, material::MaterialParams};
 /// Default canonical resolution (1024×1024) matching WebGPU `material_atlas`.
 pub const CANONICAL_EDGE: u32 = 1024;
 
+/// `bark_papery.wgsl`: how far a bark is a thin papery skin.
+#[inline]
+pub(crate) fn bark_papery(peel: f32, pores: f32) -> f32 {
+    use crate::outline::smoothstep;
+    1.0 - (1.0 - smoothstep(0.0, 0.08, peel)) * (1.0 - smoothstep(0.0, 0.35, pores))
+}
+
 /// 14 continuous `f32` inputs, padded to whole vectors, driving the 4-pass fracture bark synthesizer
 /// (`bark_bake.wgsl` and `cpu::bake_bark_maps`).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +46,12 @@ impl BarkBakeInputs {
             ]
             .map(|x| x as f32),
         }
+    }
+
+    /// The long fibres that tear: none under a papery skin. The Studio's
+    /// frame and the forest's row carry this, and `three_bark.wgsl` works it out.
+    pub fn long_fibres(&self) -> f32 {
+        self.values[13] * (1.0 - bark_papery(self.values[11], self.values[2]))
     }
 
     /// Deterministic 64-bit FNV-1a hash over canonical IEEE-754 float bits (normalizing `-0.0` to `+0.0`).
