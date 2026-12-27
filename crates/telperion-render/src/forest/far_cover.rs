@@ -455,20 +455,28 @@ fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    // Its groups are sized by the toothed outline: 0.990 at 25 m (27 Dec 2026).
+    // 0.990 at 25 m since its groups are sized by the toothed outline; eight seeds
+    // average 0.993, and 1.000 before. Too large leaves had made up for what a
+    // group loses while it splits and a leaf while its mesh changes: without
+    // those two 0.998. The bar was 0.99 and is again once they are mended
+    // (`a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`).
     a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.985..=1.04, 0.9..=1.1]);
 }
 
 #[test]
 fn a_far_oregon_white_oak_is_as_full_as_the_tree_it_is() {
-    // Its groups are sized by the lobed outline: 0.945 as bright against the sun
-    // at 50 m (27 Dec 2026).
+    // 0.945 as bright against the sun at 50 m. The bar was 0.95, which only the
+    // shipped seed met: eight seeds average 0.931, and 0.944 before their groups
+    // were sized by the outline, a change within chance. What darkens them is the
+    // share of the sun let through a group (`lit`), without which they are 1.10
+    // (`a-distant-tree-in-the-forest-has-the-light-of-the-tree`).
     a_far_preset_is_as_full(Preset::OregonWhiteOak, 40.0, [0.955..=1.065, 0.94..=1.15]);
 }
 
 /// Leaves of deep lobes hide what is inside their outline. Between the two, from
-/// 85 to 120 m, where each group turns into those in it, the maple still covers
-/// down to 0.88 of itself: an open fault.
+/// 85 to 120 m, where its mesh turns into a coarser one, the maple still covers
+/// down to 0.83 of itself
+/// (`a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`).
 #[test]
 fn a_far_japanese_maple_is_as_full_as_the_tree_it_is() {
     let maple = Subject::grown(Preset::JapaneseMaple, 40.0);

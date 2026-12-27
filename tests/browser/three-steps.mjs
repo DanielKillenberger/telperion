@@ -51,7 +51,10 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.
   'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },
   'yoshino-cherry at 40, far': { overhead: [0.9, 1.21] }, // 1.14, any three 1.20.
-  // From above it covers 0.94, against the sun it is 0.86 as bright, any three 0.80 (27 Dec 2026).
+  // From above it covers 0.94, against the sun it is 0.86 as bright, any three 0.80 (27 Dec 2026); 0.75 before
+  // its steps went by the leaf's outline. The cause is the share of the sun let through a group, worked out as if
+  // its leaves were strewn evenly: 0.50 here where 0.7 to 0.8 would be right. Without it the step is 1.12 to 1.18
+  // (`a-step-s-needles-are-as-bright-as-the-tree-s-from-both`).
   'japanese-maple at 40, far': { above: [0.93, 1.05], against: [0.79, 1.1], overhead: [0.86, 1.1] },
   'japanese-maple at 40, groups of 0.80 m': { against: [0.86, 1.1] }, // Not a far one in a seed of ten: 0.87.
 };

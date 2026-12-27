@@ -5,3 +5,4 @@
 - 27 Dec 2026: GPU timers give negative durations on this Mac, so frame times are wall clock and need a quiet machine, which four workers rarely leave. Cost about 30 minutes of repeats.
 - 27 Dec 2026: `organ_coverage` and `transmission` fail on this Mac on master as well. Each cost a run on the base to find out.
 - 27 Dec 2026: the renderer has no eight-side measure of cover; `far_cover.rs` looks from one. A probe had to be written, and it takes two minutes a tree.
+- 27 Dec 2026: nothing tells which mesh, group size and stage of change the forest draws a leaf at. Finding the cause of the maple's thin stretch took a dozen trial builds of the render crate, four of them for wrong guesses. A readout of those three counts for a view would have named it in one run.
