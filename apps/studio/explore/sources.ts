@@ -5,7 +5,9 @@
 import type { Family } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
 import { keyNow, keyOf, nearStep, on, OPENING_KEYS } from "./address";
-import { asFound, opening, openingPicture, type Find } from "./finds";
+import { loadModule } from "@telperion/render/module";
+import { fromRecipe } from "../trees";
+import { opening, openingPicture, ownTree, type Find } from "./finds";
 import type { Glance } from "./looks";
 import type { Mood } from "./moods";
 import { candidate, sequence } from "./space";
@@ -17,6 +19,9 @@ export const SHEET = 12;
 export interface Tile { key: string; picture: string; find?: Find; glance?: Glance; place?: number; label?: string; note?: string }
 /** A tree still to be grown. One with a `place` is wanted there and nowhere else. */
 export interface Wanted { key: string; params: GrowerParams; place?: number; label?: string }
+
+/** A sheet's trees in the order they stand on it: those with a place by it, the rest as they came. */
+export const inOrder = (tiles: readonly Tile[]) => [...tiles].sort((a, b) => a.place === undefined && b.place === undefined ? 0 : (a.place ?? Infinity) - (b.place ?? Infinity));
 
 export interface Source {
   trees: Iterator<Wanted, void>;
@@ -53,8 +58,11 @@ export const anywhere = (from: number): Source => ({
 /** The trees of one mood, the opening sheet's among them first. */
 export const ofMood = (mood: Mood, from: number): Source => ({
   trees: numbers(from, mood.rows), first: [], size: SHEET, goesOn: true, fits: mood.grown, bar: 0.45, yields: 0.15,
-  soon: async () => (await opening()).finds.filter(find => mood.grown(find.glance)).slice(0, SHEET / 2)
-    .map(({ key, glance }) => ({ ...picture(key), glance })),
+  async soon() {
+    const [{ finds }] = await Promise.all([opening(), loadModule()]);
+    return finds.filter(find => mood.grown(find.glance) && mood.rows(fromRecipe(find.recipe).family)).slice(0, SHEET / 2)
+      .map(({ key, glance }) => ({ ...picture(key), glance }));
+  },
 });
 
 /** Small steps around a tree, the same ones each time it is asked, and the tree itself in the first place. */
@@ -74,13 +82,13 @@ export function agesAround(own: number): number[] {
 }
 export const years = (age: number) => `${age} ${age === 1 ? "year" : "years"}`;
 
-/** One tree at six ages, and six of its kind at its own age, each grown from another seed. */
+/** One tree at six ages, its own among them, and six others of its kind at its own age, each from a seed of its own. */
 export function sideBySide(find: Find): Source {
   const { params } = find, own = params.family.age, next = sequence(params.seed);
   const at = (place: number, now: GrowerParams, label: string): Wanted =>
-    ({ key: keyNow(find.key, params, now), params: params.library && !params.library.found ? now : asFound(now), place, label });
-  const ages = agesAround(own).map((age, i) => at(i, { ...params, family: { ...params.family, age } }, years(age)));
-  const seeds = Array.from({ length: SHEET / 2 }, (_, i) => i ? Math.floor(next() * 0x1_0000_0000) : params.seed)
-    .map((seed, i) => at(SHEET / 2 + i, { ...params, seed }, i ? "Another seed" : "This one"));
+    ({ key: keyNow(find.key, params, now), params: ownTree(now), place, label });
+  const ages = agesAround(own).map((age, i) => at(i, { ...params, family: { ...params.family, age } }, age === own ? `${years(age)}, this one` : years(age)));
+  const seeds = Array.from({ length: SHEET / 2 }, (_, i) =>
+    at(SHEET / 2 + i, { ...params, seed: Math.floor(next() * 0x1_0000_0000) }, "Another seed"));
   return { trees: [...ages, ...seeds].values(), first: [], size: SHEET, goesOn: false, fits: () => true, bar: -Infinity, yields: 0 };
 }

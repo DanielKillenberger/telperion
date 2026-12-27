@@ -29,7 +29,7 @@ export const canStep = (keep: readonly Keep[]) => free(keep).length > 0;
 /** How far a small step goes, and a quarter of a step further out, as a share
  *  of what lies between two known trees. */
 const SMALL = [0.12, 0.35] as const, QUARTER = 0.075;
-/** One step further out, in quarters: where it ends in no tree, half and a quarter of it are tried. */
+/** One step further out, in quarters: where it ends in no tree, it is walked back a quarter at a time. */
 export const STEP = 4;
 
 /** The known trees whose differences move this one: its own kin. The one palm
@@ -48,7 +48,7 @@ function pair(next: () => number, trees: readonly Known[]) {
 
 const row = (path: string) => PARAMETERS.findIndex(p => p.path === path);
 const AGE = row("/age"), SEED = row("/skeleton/seed");
-const [SECTIONS, LOBES, STALK, BLADE] = ["axialSegments", "lobeCount", "connectorLength", "length"].map(key => row("/element/" + key));
+const [SECTIONS, LOBES] = ["axialSegments", "lobeCount"].map(key => row("/element/" + key));
 const RANGES = ["brightness", "hue"].map(name => [row(`/material/${name}RangeLow`), row(`/material/${name}RangeHigh`)]);
 
 /** The tree moved every way at once, each row inside what the catalogue
@@ -63,11 +63,10 @@ function moved({ family, seed }: GrowerParams, ways: readonly Way[]): GrowerPara
     const size = p.high === Infinity && Math.min(x, a, b) > 0;
     at[i] = admit(p, size ? x * (b / a) ** far : x + far * (b - a)) ?? x;
   });
-  // What one leaf's rows ask of each other: enough sections for its lobes, a
-  // stalk shorter than its blade, and ranges that do not end before they begin.
+  // What the generator asks of one leaf's rows together: enough sections for
+  // its lobes, and ranges that do not end before they begin.
   if (ways.some(([part]) => part === "leaf")) {
     at[SECTIONS] = Math.max(at[SECTIONS], Math.min(PARAMETERS[SECTIONS].high, 2 * at[LOBES] + 1));
-    at[STALK] = Math.min(at[STALK], 0.4 * at[BLADE]);
     for (const [low, high] of RANGES) at[low] = Math.min(at[low], at[high]);
   }
   const next = written(family, at, rows);

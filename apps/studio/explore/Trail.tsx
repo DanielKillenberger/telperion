@@ -6,7 +6,6 @@ import type { Keep } from "./steps";
 const ENDS: Readonly<Record<End, string>> = {
   "no tree": "One step more, and nobody would call it a tree.",
   refused: "One step more, and it can no longer be grown.",
-  "too large": "One step more is too large to grow on this device.",
   "nothing changes": "One step more, and it looks no different.",
 };
 
@@ -16,8 +15,9 @@ export function TrailBar({ further, keep, change, size, standing }: {
 }) {
   const { trail, busy } = further;
   if (!trail) return null;
-  const { stops, at } = trail, { end } = stops[at], last = stops.length - 1;
+  const { stops, at } = trail, { end, failed } = stops[at], last = stops.length - 1;
   const say = busy ? "Growing the next tree…" : end ? `This is as far as it goes this way. ${ENDS[end]} Try another direction.`
+    : failed ? "The next tree did not grow this time. Try again, or another direction."
     : at ? "Go on, or turn off in another direction." : "Each step leaves this tree further behind.";
   return <section className="glass find-bar trail" aria-label="Further out" data-covers>
     <div className="line trail-head">
@@ -33,7 +33,7 @@ export function TrailBar({ further, keep, change, size, standing }: {
     <p role="status">{say}</p>
     <Keeping keep={keep} change={change} off={busy}/>
     <div className="trail-acts">
-      <button className={end ? "accent" : ""} disabled={busy || !standing} onClick={further.turn}><Icon name="turn"/>Another direction</button>
+      <button className={end ? "accent" : ""} disabled={!standing} onClick={further.turn}><Icon name="turn"/>Another direction</button>
       <button className={end ? "" : "accent"} disabled={busy || !standing || !!end} onClick={further.step}>One step further<Icon name="after"/></button>
     </div>
   </section>;

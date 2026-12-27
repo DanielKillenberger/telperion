@@ -102,6 +102,7 @@ async function walk(kind) {
   assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept");
   for (let step = 1; step <= 3; step++) {
     if (!await button("One step further").isEnabled()) { await button("Another direction").click(); } else await button("One step further").click();
+    await page.waitForTimeout(100);
     await page.waitForFunction(() => /^Growing/.test(document.querySelector(".trail > p")?.textContent ?? "") === false, null, { timeout: 60_000 });
     await stands();
   }
@@ -138,9 +139,18 @@ async function walk(kind) {
   await page.waitForTimeout(2500);
   if (kind !== "computer") await shot("known");
   await page.locator(".explore-here").click();
-  await grown(3);
-  assert.equal(await path(), "/find/t_european-beech/like");
+  await stands();
+  const known = await path();
+  assert.match(known, /^\/find\/t_european-beech(~\w{4}~s\w+)?$/);
+  await page.locator(".find-name").filter({ hasText: "European beech" }).waitFor();
   await shot("from-known");
+  await button("More like this").click();
+  await grown(3);
+  await button("You are here").click();
+  await stands();
+  assert.equal(await path(), known);
+  await button("Shape it further").click();
+  await page.locator(kind === "computer" ? ".summary" : ".phone-name").first().waitFor();
   await context.close();
   console.log(`${kind}: moods, small steps, further out, ages and siblings`);
 }

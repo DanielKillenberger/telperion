@@ -99,11 +99,16 @@ function originKey(params: GrowerParams): string {
   return library && sameKind(params, { ...params, family: preset }) ? fromEntry(library.id) : fromHand(recipe(params));
 }
 
+/** A tree as it goes on by itself: a known one or one of the library stays what it is, any other is as it was found. */
+export const ownTree = (params: GrowerParams) => params.library && !params.library.found || knownTree(params) ? params : asFound(params);
+/** Whether nobody shaped it by hand since it was found, and nobody has named it. */
+export const isUnnamed = (params: GrowerParams) => !params.library && sameKind(params, { ...params, family: params.preset }) && !knownTree(params);
+
 /** The open tree as a find of its own, at the seed and age it stands at, to go on from. */
 export function standing(find: Find | null, params: GrowerParams): Find {
   if (find && isFindKey(find.key) && params.seed === find.params.seed && params.family.age === find.params.family.age) return find;
   // A tree of the library keeps its card, which says whose it is.
-  const own = params.library ? params : asFound(params);
+  const own = params.library ? params : ownTree(params);
   if (find && isFindKey(find.key)) return { key: keyNow(find.key, find.params, params), params: own, moved: find.moved };
   const key = originKey(params), known = knownTree(params);
   return { key: keyNow(key, known ? presetToParams(known) : params.library && !key.startsWith("r_") ? entryOf(params) : params, params), params: own };

@@ -15,7 +15,7 @@ import { aim, pose } from "./camera";
 import type { Bench } from "./check";
 import { claiming, explore, EXPLORES, type Explores } from "./explore-tools";
 import { floweringStatus } from "./flowering";
-import { addResearch, checkCitations, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
+import { addResearch, checkCitations, draftFor, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
 
@@ -210,7 +210,7 @@ function scene(host: Host, args: Record<string, unknown>) {
 }
 
 /** The entry this draft makes, as the Add to library form fills it. */
-const entry = (host: Host, draft: Draft) => fields(draft, citationsOf(host), origin(host.tools.params(), null));
+const entry = (host: Host, draft: Draft) => fields(draftFor(draft, host.tools.params()), citationsOf(host), origin(host.tools.params(), null));
 
 const NAMES = ["common_name", "scientific_name", "tags", "author", "licence"];
 

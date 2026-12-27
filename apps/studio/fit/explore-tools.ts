@@ -3,6 +3,9 @@
  * page's own (`explore/`): the same trees, the same parts to keep, the same
  * word on what is a tree. Every step ends as one of the Fit timeline. */
 
+import { wire } from "telperion/internal/wire";
+import { mask } from "../explore/address";
+import { isUnnamed } from "../explore/finds";
 import { glance } from "../explore/looks";
 import { moodOf, MOODS } from "../explore/moods";
 import { candidate } from "../explore/space";
@@ -13,10 +16,8 @@ import { toFamily } from "@telperion/render/family";
 import { randomSeed, SEED_MAX, type GrowerParams } from "@telperion/render/params";
 import type { LiveTool } from "../../../workers/mcp/src/protocol";
 import { FIND } from "../../../library/claim";
-import { sourceTree } from "../trees";
 import { LICENCE } from "../add-tree";
 import { setMetadata, type Draft } from "./draft";
-import { changes } from "./tools";
 
 /** The tools that put another tree on the canvas, each as a step of the timeline. */
 export const EXPLORES: readonly LiveTool[] = ["find_new_tree", "more_like_this", "go_further_out"];
@@ -42,15 +43,20 @@ function keeping(keep: unknown): Keep[] {
   return keep;
 }
 
-/** The first tree of `trees` that grows, is one and fits, looked for no longer than a call may take. */
-async function first(trees: Iterable<GrowerParams>, grow: Grow, fits: (params: GrowerParams, grown: Metrics) => boolean, patience: number) {
-  const until = Date.now() + patience;
-  for (const params of trees) {
+/** Where each Studio's last search stopped, for the call that asks for the same again. */
+const halted = new WeakMap<Grow, { asked: string; at: number }>();
+
+/** The first tree of an endless row that grows, is one and fits, looked for no longer than a call may take. */
+async function first(asked: string, tree: (n: number) => GrowerParams | null, grow: Grow, fits: (params: GrowerParams, grown: Metrics) => boolean, patience: number) {
+  const until = Date.now() + patience, left = halted.get(grow);
+  halted.delete(grow);
+  for (let n = left?.asked === asked ? left.at : randomSeed(); ; n = n + 1 >>> 0) {
+    const params = tree(n);
+    if (!params) continue;
     const grown = await inTime(grow(params), until - Date.now());
-    if (grown === LATE) return null;
-    if (grown && stands(grown).stands && fits(params, grown as Metrics)) return params;
+    if (grown === LATE) { halted.set(grow, { asked, at: n }); return null; }
+    if (stands(grown).stands && fits(params, grown as Metrics)) return params;
   }
-  return null;
 }
 const AGAIN = { status: "running", next: "None found yet. Call this tool again with the same input to go on looking." };
 
@@ -58,35 +64,37 @@ const AGAIN = { status: "running", next: "None found yet. Call this tool again w
 export async function findTree(grow: Grow, { mood: id }: Record<string, unknown>, patience = PATIENCE): Promise<Found> {
   const mood = typeof id === "string" ? moodOf(id) : null;
   if (id !== undefined && !mood) throw Error("bad-argument · mood is " + MOODS.map(m => m.id).join(", "));
-  function* trees() {
-    for (let n = randomSeed(); ; n = n + 1 >>> 0) {
-      const params = candidate(n);
-      if (!mood || mood.rows(params.family)) yield params;
-    }
-  }
-  const params = await first(trees(), grow, (now, grown) => !mood || mood.grown(glance(toFamily(now), grown)), patience);
+  const tree = (n: number) => {
+    const params = candidate(n);
+    return !mood || mood.rows(params.family) ? params : null;
+  };
+  const params = await first("find " + mood?.id, tree, grow, (now, grown) => !mood || mood.grown(glance(toFamily(now), grown)), patience);
   return params ? { params, note: mood ? `a new tree: ${mood.name.toLowerCase()}` : "a new tree", say: {} } : { say: AGAIN };
 }
 
 /** One small step from the open tree, another one at every call. */
 export async function moreLikeThis(grow: Grow, from: GrowerParams, args: Record<string, unknown>, patience = PATIENCE): Promise<Found> {
   const keep = keeping(args.keep);
-  function* trees() { for (let n = randomSeed(); ; n = n + 1 >>> 0) yield near(from, keep, n); }
-  const params = await first(trees(), grow, () => true, patience);
+  const params = await first(`like ${mask(keep)} ${wire(toFamily(from))}`, n => near(from, keep, n), grow, () => true, patience);
   return params ? { params, note: "more like this" + kept(keep), say: { kept: keep } } : { say: AGAIN };
 }
 const kept = (keep: readonly Keep[]) => keep.length ? `, keeping ${keep.join(" and ")}` : "";
+
+/** The way each tree further out came, so that going on counts from where the way began, as on the page. */
+const ways = new WeakMap<GrowerParams, { base: GrowerParams; way: number; keep: string; quarters: number }>();
 
 /** One step on from the open tree in a direction, walked back where it ends in no tree. */
 export async function goFurther(grow: Grow, from: GrowerParams, args: Record<string, unknown>, patience = PATIENCE): Promise<Found> {
   const keep = keeping(args.keep), { direction = newWay() } = args;
   if (!Number.isInteger(direction) || (direction as number) < 0 || (direction as number) > SEED_MAX) throw Error("bad-argument · direction is the number a step further out gave");
   const way = direction as number;
-  const step = await inTime(outward(from, keep, way, 0, grow), patience);
+  const came = ways.get(from), { base, quarters } = came?.way === way && came.keep === mask(keep) ? came : { base: from, quarters: 0 };
+  const step = await inTime(outward(base, keep, way, quarters, grow), patience);
   if (step === LATE) return { say: { status: "running", direction, kept: keep, next: "Still growing. Call go_further_out again with this direction and the same keep." } };
   const { next, end } = step;
   const ends = end && { ended: end, next: "This direction ends here. Leave direction out to go on in another one." };
   if (!next) return { say: { status: "ended", direction, kept: keep, ...ends } };
+  ways.set(next.params, { base, way, keep: mask(keep), quarters: next.quarters });
   return { params: next.params, note: "further out" + kept(keep), say: { direction, kept: keep,
     ...(ends ?? { next: "Pass this direction to go on the same way, or leave it out for another." }) } };
 }
@@ -98,7 +106,7 @@ export function explore(tool: Explores, grow: Grow, from: GrowerParams, args: Re
 
 /** The draft of a claim: a name and a finder, on the shelf of trees people found. */
 export function claiming(draft: Draft, params: GrowerParams, { name, finder }: Record<string, unknown>): Draft {
-  if (params.library || sourceTree(params) || Object.keys(changes({ ...params, family: params.preset }, params)).some(path => path !== "/age" && path !== "/skeleton/seed"))
+  if (!isUnnamed(params))
     throw Error("not-a-find · Only a tree as it was found can be claimed: start with find_new_tree or take a step from this one. A tree shaped by hand is published with publish_to_library");
   const { published: _, ...rest } = draft;
   return setMetadata({ ...rest, scientific_name: "", summary: "", notes: "Found in the explorer.", sources: [], citations: {}, licence: LICENCE },

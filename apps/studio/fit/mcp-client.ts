@@ -117,6 +117,7 @@ const HINTS: Record<string, string> = {
   "capture-blank": "The captured frame was empty; keep Tree Studio visible in the foreground and retry capture_view only.",
   "unchanged": "Change its parameters with apply_patch, then publish again.",
   "not-a-find": "Ask the user which of the two they want.",
+  "not-grown": "The Studio could not grow the next tree this time; call the tool again.",
   "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",
 };
 

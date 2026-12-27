@@ -55,21 +55,23 @@ export function useExplore({ route, stage, canvas, ready, small }: {
   }, [place, ready, sheets, asked]);
 
   const look = useCallback((next: View) => { setTrouble(""); ask(null); setView(next); setPlace("sheet"); }, []);
+  /** What a sheet keeps is what its trees are gone on from with. */
+  const holds = (next: View) => { if (next.kind !== "beside") setKeep(next.kind === "like" ? next.keep : []); };
   /** The sheet the open tree leads back to. */
-  const behind = useCallback((next: View) => setView(next), []);
+  const behind = useCallback((next: View) => { holds(next); setView(next); }, []);
   const open = useCallback((next: Find) => { setTrouble(""); ask(null); setFind(next); setPlace("find"); }, []);
   /** Back to the sheet the open tree came from. */
-  const toSheet = useCallback(() => { setTrouble(""); ask(null); setPlace("sheet"); }, []);
+  const toSheet = useCallback(() => { setTrouble(""); ask(null); holds(view); setPlace("sheet"); }, [view]);
   /** The endless sheet, or one mood of it. What was kept of a tree is let go with it. */
   const toAll = useCallback((mood: Mood | null) => { setKeep([]); look(views.all(mood)); }, [views, look]);
-  const like = useCallback((of: Find, next: readonly Keep[], back: View | null) => { setKeep(next); look(views.like(of, next, back)); }, [views, look]);
-  const beside = useCallback((of: Find, back: View | null) => look(views.beside(of, back)), [views, look]);
+  const like = useCallback((of: Find, next: readonly Keep[], back: View) => { setKeep(next); look(views.like(of, next, back)); }, [views, look]);
+  const beside = useCallback((of: Find, back: View) => look(views.beside(of, back)), [views, look]);
 
   /** What an address asks for: at once where it is at hand, else as soon as its tree is read. */
   const request = useCallback((next: ExploreRoute) => {
     if (next.key === null) return toAll(moodOf(next.mood));
     const at = next.view && views.known(next.view, next.key, next.keep);
-    if (at) { if (at.kind === "like") setKeep(at.keep); return look(at); }
+    if (at) { holds(at); return look(at); }
     setTrouble("");
     if (!next.view) setFind(null);
     ask(next);

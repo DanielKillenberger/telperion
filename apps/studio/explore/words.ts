@@ -6,7 +6,7 @@ import type { View } from "./views";
 const listed = (keep: readonly Keep[]) => keep.length < 2 ? keep.join() : `${keep.slice(0, -1).join(", ")} and ${keep.at(-1)}`;
 
 export function words(view: View): [title: string, says: string] {
-  if (view.kind === "beside") return ["Side by side", "One tree at six ages, then six of its kind at the same age, each grown from another seed."];
+  if (view.kind === "beside") return ["Side by side", "One tree at six ages, then six more of its kind at the same age, each grown from another seed."];
   if (view.kind === "like") {
     const { keep } = view, stay = keep.length > 1 || keep[0]?.endsWith("s") ? "stay" : "stays";
     return ["More like this", keep.length ? `The ${listed(keep)} ${stay}. The rest changes a little.`

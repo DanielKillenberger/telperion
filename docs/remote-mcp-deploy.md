@@ -14,7 +14,7 @@ Studio tab ──POST /api/mcp/sessions, then GET …/ws──┘
 ```
 
 - `POST /mcp`: MCP Streamable HTTP, JSON responses, no `Mcp-Session-Id`.
-  Twenty tools (below). `list_presets` without a `session_code` answers in the
+  The tools are below. `list_presets` without a `session_code` answers in the
   Worker; every other tool call goes to the tab named by `session_code`.
 - `POST /api/mcp/sessions`: a code like `K7M4-Q2P9` (40 bits, Crockford base32)
   and a host token. Ten per address per minute (`CREATE_LIMIT`).

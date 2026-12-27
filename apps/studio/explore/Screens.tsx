@@ -13,7 +13,7 @@ import { fromKept, isKept } from "./kept";
 import { card, dataUrl, whole } from "./picture";
 import { useClaimed, useKin, type Explore } from "./session";
 import { Sheet } from "./Sheet";
-import type { Tile } from "./sources";
+import { inOrder, type Tile } from "./sources";
 import { TrailBar } from "./Trail";
 import type { Around } from "./views";
 
@@ -36,7 +36,6 @@ export interface ScreensProps {
   shape(): void;
   browse(): void;
   toSheet(): void;
-  toKnown(): void;
   /** Said before a step the browser's Back undoes. */
   going(): void;
   /** Why this browser can grow no tree. */
@@ -64,8 +63,8 @@ export function Screens(p: ScreensProps) {
   const named = useMemo(() => open ? nameOf(params) : null, [open, params.family, params.library]);
   const [claimed, again] = useClaimed(params, open && !named);
   const kin = useKin(find, params, open && p.standing);
-  const at = sheet.tiles.findIndex(tile => tile.key === find?.key);
-  const beside = (tile?: Tile) => at < 0 || !tile || tile.note ? undefined
+  const row = inOrder(sheet.tiles).filter(tile => !tile.note), at = row.findIndex(tile => tile.key === find?.key);
+  const beside = (tile?: Tile) => at < 0 || !tile ? undefined
     : () => { void explore.load(tile).then(next => next && p.show(next, true)); };
   const kept = open && isKept(explore.kept, params);
   const picture = () => {
@@ -80,18 +79,24 @@ export function Screens(p: ScreensProps) {
 
   /* While one goes further out, what stood before fades into what stands next. */
   const [veil, setVeil] = useState<string>();
+  const turn = useRef(0);
   const further = useFurther({ find: open ? find : null, params, keep, async show(next) {
-    const stage = p.stage();
-    setVeil(stage && p.standing ? await whole(stage).catch(() => undefined) : undefined);
+    const stage = p.stage(), own = ++turn.current;
+    const picture = stage && p.standing ? await whole(stage).catch(() => undefined) : undefined;
+    // One went elsewhere while the picture was taken.
+    if (turn.current !== own) { if (picture) URL.revokeObjectURL(picture); return; }
+    setVeil(picture);
     p.show(next);
   } });
-  useEffect(() => { if (!further.trail) setVeil(undefined); }, [further.trail]);
+  const going = further.trail !== null;
+  useEffect(() => { if (!going) { turn.current++; setVeil(undefined); } }, [going]);
   useEffect(() => () => { if (veil) URL.revokeObjectURL(veil); }, [veil]);
 
-  /** Opens a sheet around the open tree, whose picture stands in its first place. */
+  /** Opens a sheet around the open tree, whose picture stands in its first place. A
+   *  sheet takes its own pictures with it when it goes, so this one is a copy. */
   const around = async (go: (of: Find) => void) => {
     const now = standing(find, params);
-    const of = now.picture ? now : { ...now, picture: await picture().then(dataUrl).catch(() => undefined) };
+    const of = now.picture && !now.picture.startsWith("blob:") ? now : { ...now, picture: await picture().then(dataUrl).catch(() => undefined) };
     if (live.current !== params) return;
     p.going();
     go(of);
@@ -99,7 +104,6 @@ export function Screens(p: ScreensProps) {
   /** From such a sheet back to its tree, and to the sheet that one came from. */
   const back = () => {
     const { of, back } = view as Around;
-    if (!back) return p.toKnown();
     explore.behind(back);
     p.show(of);
   };
@@ -113,7 +117,7 @@ export function Screens(p: ScreensProps) {
     {(explore.asked || place === "find" && !find) && <p className="find-wait" role="status">Looking for that tree…</p>}
     {open && <FindView key={find.key} phone={p.phone} picture={veil ? undefined : find.picture} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} setAge={p.setAge} claimed={claimed} named={named} kin={kin} moved={!!find.moved} kept={kept} trouble={explore.trouble}
-      from={from} back={p.toSheet} step={{ before: beside(sheet.tiles[at - 1]), after: beside(sheet.tiles[at + 1]) }}
+      from={from} back={p.toSheet} step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
       closer={near => { const stage = p.stage(); if (near) stage?.zoom(-6); else stage?.frame(); }}
       like={() => void around(of => explore.like(of, keep, view))} beside={() => void around(of => explore.beside(of, view))} further={further.open}
       trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}

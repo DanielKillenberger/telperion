@@ -6,7 +6,7 @@ import type { GrowerParams } from "@telperion/render/params";
 import { AddTree, reads, type Typed } from "./AddTree";
 import { maker, origin } from "./add-tree";
 import { Icon } from "./Dock";
-import { EMPTY, fields, type DraftState } from "./fit/draft";
+import { draftFor, EMPTY, fields, type DraftState } from "./fit/draft";
 import { append, merge, newer, newest, OVERLAP_MS, retry, watch, type Card, type Summary } from "./library-live";
 import { day } from "./explore/session";
 import type { Fields } from "./publish";
@@ -280,7 +280,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
   }, [given.published, mode, open]);
 
   // The draft is the fitted tree's; a blend has its own name and no research yet.
-  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend)) : fields(given, citations, origin(params, null));
+  const known = blend ? fields({ ...EMPTY, ...maker() }, {}, origin(params, blend)) : fields(draftFor(given, params), citations, origin(params, null));
   const title = mode === "add" ? "Add your tree to the library" : "Community Library";
   return <dialog className={mode && mode !== "add" ? "library wide" : "library"} ref={dialog} aria-label={title}
     onCancel={event => { if (locked) event.preventDefault(); }} onClose={close}>

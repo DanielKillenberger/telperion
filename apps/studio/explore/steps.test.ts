@@ -1,4 +1,5 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { PRESETS } from "telperion";
 import { PARAMETERS } from "telperion/internal/parameters";
 import { wire } from "telperion/internal/wire";
@@ -7,10 +8,10 @@ import { loadModule } from "@telperion/render/module";
 import type { GrowerParams } from "@telperion/render/params";
 import { readRow } from "@telperion/render/rows";
 import { farStep, fromEntry, fromHand, isFindKey, kept, keyNow, keyOf, mask, nearStep, on, walkOf } from "./address";
-import { findOf, sameKind, standing, type Find } from "./finds";
+import { findOf, sameKind, standing, type Find, type Opening } from "./finds";
 import { outward, type Grow } from "./further";
 import { MOODS, moodOf } from "./moods";
-import { agesAround, sideBySide } from "./sources";
+import { agesAround, inOrder, ofMood, sideBySide } from "./sources";
 import { candidate, KIN, partOf, type Part } from "./space";
 import { canStep, far, KEEPS, near, STEP } from "./steps";
 import { recipe } from "../trees";
@@ -51,10 +52,13 @@ describe("going on from a tree", () => {
       const now = readRow(beyond.family, p.path);
       if (typeof now === "number") { expect(now).toBeGreaterThanOrEqual(p.low); expect(now).toBeLessThanOrEqual(p.high); }
     }
-    const { material, element } = beyond.family;
+    const { material } = beyond.family;
     expect(material.hueRangeLow).toBeLessThanOrEqual(material.hueRangeHigh);
     expect(material.brightnessRangeLow).toBeLessThanOrEqual(material.brightnessRangeHigh);
-    expect(element.connectorLength).toBeLessThan(element.length);
+  });
+
+  it("changes no known tree by going nowhere", () => {
+    for (const tree of PRESETS) { const start = presetToParams(tree); expect(text(far(start, [], 1, 0))).toBe(text(start)); }
   });
 
   it("never turns a palm into another tree, nor another tree into a palm", () => {
@@ -121,12 +125,33 @@ describe("further out", () => {
   it("walks a step that ends in no tree back to the last one that stands, and says why it ended", async () => {
     const until = (last: number, over: Awaited<ReturnType<Grow>>) => outward(from, [], 9, 4, ground(q => q <= last ? tree : over));
     expect(await until(6, stub)).toMatchObject({ next: { quarters: 6 }, end: "no tree" });
+    expect(await until(7, stub)).toMatchObject({ next: { quarters: 7 }, end: "no tree" });
     expect(await until(5, "a row is out of its bounds")).toMatchObject({ next: { quarters: 5 }, end: "refused" });
-    expect(await until(4, null)).toEqual({ next: null, end: "too large" });
+    expect(await until(4, stub)).toEqual({ next: null, end: "no tree" });
+  });
+
+  it("takes a worker that breaks down for no end of the way", async () => {
+    await expect(outward(from, [], 9, 0, async () => { throw Error("crashed"); })).rejects.toThrow("crashed");
   });
 });
 
 describe("moods and ages", () => {
+  it("puts only trees with red or golden leaves on that sheet, the ones made ahead among them", async () => {
+    const { finds } = JSON.parse(readFileSync("apps/site-assets/finds/finds.json", "utf8")) as Opening;
+    vi.stubGlobal("fetch", async () => Response.json({ known: [], finds }));
+    for (const mood of MOODS) {
+      const early = await ofMood(mood, 1).soon!();
+      expect(early.length).toBeLessThanOrEqual(6);
+      for (const { key } of early) expect(mood.rows((await findOf(key)).params.family), `${mood.id} ${key}`).toBe(true);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("stands trees with a place in their order, whenever they came", () => {
+    const tile = (key: string, place?: number) => ({ key, picture: "", place });
+    expect(inOrder([tile("c"), tile("b", 1), tile("d"), tile("a", 0)]).map(one => one.key)).toEqual(["a", "b", "c", "d"]);
+  });
+
   it("names each mood once, and knows no other", () => {
     expect(new Set(MOODS.map(mood => mood.id)).size).toBe(MOODS.length);
     expect(MOODS.map(mood => mood.name)).toEqual(["In blossom", "Umbrellas", "Red and gold", "Small trees"]);
@@ -140,8 +165,9 @@ describe("moods and ages", () => {
       const { trees, size } = sideBySide({ key: keyOf(11), params }), all = [...{ [Symbol.iterator]: () => trees }];
       expect(all.map(one => one.place)).toEqual(Array.from({ length: size }, (_, i) => i));
       expect(new Set(all.slice(0, 6).map(one => one.params.family.age)).size).toBe(6);
-      expect(new Set(all.slice(6).map(one => one.params.seed)).size).toBe(6);
-      expect(all[6].params.seed).toBe(params.seed);
+      expect(new Set(all.map(one => one.params.seed)).size).toBe(7);
+      expect(all.filter(one => one.key === keyOf(11))).toHaveLength(1);
+      expect(new Set(all.map(one => one.key)).size).toBe(12);
       for (const one of all) expect(sameKind(one.params, params)).toBe(true);
     }
   });

@@ -1310,12 +1310,12 @@ export function GrowerDev() {
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/>
     <Screens explore={explore} phone={mobile} params={params} standing={!!stats && params === working && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
-      setAge={setAge} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} toKnown={toKnown} going={going}
+      setAge={setAge} show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
       shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
       still={issue ? "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before." : null}/>
     {studio && !paired && !exploring && !giftId && <button className="accent explore-here" disabled={!stats || refused}
-      onClick={() => { going(); explore.like(standing(null, params), [], null); }}><Icon name="like"/>Explore from this tree</button>}
+      onClick={() => showFind(standing(null, params))}><Icon name="like"/>Explore from this tree</button>}
     {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
     {!mobile && studio && !paired && (environmentBar || rigs)}
     {top ?? (paired ? <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : studio && <header className="glass">

@@ -1,6 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import type { GrowerParams } from "@telperion/render/params";
 import { details, provenance } from "../../../library/schema";
+import { FIND } from "../../../library/claim";
+import { isUnnamed } from "../explore/finds";
 import type { Fields } from "../publish";
 import { maker, type origin } from "../add-tree";
 import { guardedOverrides, type Citations } from "./tools";
@@ -84,6 +86,10 @@ export function setMetadata(draft: Draft, args: Record<string, unknown>): Draft 
   if (!Object.keys(given).length) throw Error("empty-metadata · Send at least one field.");
   return { ...draft, ...checked("invalid-metadata", () => details({ ...draft, ...given }, false)) };
 }
+
+/** The draft for this very tree: shaped by hand, or named already, it is no find any more. */
+export const draftFor = (draft: Draft, params: GrowerParams): Draft =>
+  draft.tags.includes(FIND) && !isUnnamed(params) ? { ...draft, tags: draft.tags.filter(tag => tag !== FIND) } : draft;
 
 /** The draft as the library will receive it, the timeline's citations first.
  *  What it leaves empty, `from` fills with where the tree came from. */
