@@ -15,6 +15,6 @@
 
 **In the repository.** `only_remarks_go` (`shipped.rs`) holds the rule. `no_shader_ships_its_comments` fails when a shader comes in with them again, as #417's new file did after a merge without a conflict. `every_shader_file_is_checked` compares each file without its remarks. `a_module_carries_what_its_stages_call_and_no_more` asked for a text shorter than its source, which no longer follows when the source has no comments; it now asks that no comment is left. The checked-in GLSL, WGSL and HLSL written from these sources did not change.
 
-**Pictures: not compared yet.** They need the card, which was taken.
+**Same pictures.** A silver birch of seed 7 (`headless`, 1024×1024) and the four stills of the 8-tree grove (`forest_grove`, 1280×720: near trees and far ones, in wind, and all with full detail) were drawn on the RTX 3080 by the binary of 256db10a1 and by this one. All five PNG files are equal, byte for byte. A second run of the old grove gave the same bytes again. The five were looked at: whole trees, shadows and ground.
 
 **Not run:** a page in a browser. The device is handed the same shaders.
