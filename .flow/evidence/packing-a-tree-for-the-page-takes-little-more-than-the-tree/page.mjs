@@ -1,7 +1,8 @@
 // The page's Wasm memory while it takes a tree from its worker, on a real card:
 //   BROWSER_URL=<npm run dev> node page.mjs <rows.json> [picture.png]
 // A Studio worker glimpses and builds the tree, the renderer takes the packet,
-// and MiB of the page's own Wasm memory are printed at each step.
+// and MiB of the page's own Wasm memory are printed at each step, with the
+// longest gaps between frames from the packet's arrival until it is drawn.
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const { chromium } = createRequire(`${process.cwd()}/`)('playwright');
@@ -31,11 +32,29 @@ try {
     const { buffer } = await ask('build', 2);
     at.packet = +(buffer.byteLength / 2 ** 20).toFixed(1);
     at.received = mib();
+    // The page's own loop: a gap between two of its frames is a hitch.
+    let last = performance.now(), gaps = [], whole = 0;
+    const loop = now => {
+      gaps.push(now - last); last = now;
+      renderer.frame();
+      if (renderer.drewFrame() && !renderer.preparing()) whole++;
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    await new Promise(done => setTimeout(done, 500));
+    gaps = [];
     const since = performance.now();
     renderer.submitStudio(JSON.parse(text), new Uint8Array(buffer));
     at.submitMs = Math.round(performance.now() - since);
+    renderer.setTime(0);
+    renderer.hero();
     at.submitted = mib();
-    await new Promise(done => setTimeout(done, 3000));
+    const until = performance.now() + 30000;
+    while (!whole && performance.now() < until) await new Promise(done => setTimeout(done, 100));
+    await new Promise(done => setTimeout(done, 2000));
+    at.longestFramesMs = gaps.sort((x, y) => y - x).slice(0, 3).map(Math.round);
+    at.wholeFrames = whole;
+    at.triangles = renderer.stats().triangles;
     at.drawn = mib();
     return at;
   }, readFileSync(tree, 'utf8'));
