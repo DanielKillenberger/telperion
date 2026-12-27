@@ -13,10 +13,10 @@ pub(super) fn deep(sky: impl Iterator<Item = f64>) -> f64 {
 
 /// A box and those it was halved into, which lie after it up to `past`.
 struct Held {
-    places: Range<usize>,
+    places: Range<u32>,
     /// The size of group it is small enough for.
     fits: f64,
-    past: usize,
+    past: u32,
 }
 
 /// Places halved across the longest side of their box, and each half again.
@@ -33,6 +33,7 @@ impl Boxes {
         let mut held = Vec::new();
         if !at.is_empty() {
             halves(&mut things, 0, &sky, finest, &mut held);
+            held.shrink_to_fit();
         }
         Self {
             order: things.into_iter().map(|(_, i)| i).collect(),
@@ -44,10 +45,10 @@ impl Boxes {
     pub(super) fn groups(&self, size: f64) -> Vec<Range<usize>> {
         let (mut groups, mut at) = (Vec::new(), 0);
         while let Some(held) = self.held.get(at) {
-            let whole = held.fits <= size || held.past == at + 1;
-            at = if whole { held.past } else { at + 1 };
+            let whole = held.fits <= size || held.past as usize == at + 1;
+            at = if whole { held.past as usize } else { at + 1 };
             if whole {
-                groups.push(held.places.clone());
+                groups.push(held.places.start as usize..held.places.end as usize);
             }
         }
         groups
@@ -71,16 +72,16 @@ fn halves(
     };
     let at = held.len();
     held.push(Held {
-        places: from..from + things.len(),
+        places: from as u32..(from + things.len()) as u32,
         fits,
-        past: at + 1,
+        past: at as u32 + 1,
     });
     if fits > finest {
         let first = halved(things, (low, sides), |t| t.0);
         let (one, other) = things.split_at_mut(first);
         halves(one, from, sky, finest, held);
         halves(other, from + first, sky, finest, held);
-        held[at].past = held.len();
+        held[at].past = held.len() as u32;
     }
 }
 

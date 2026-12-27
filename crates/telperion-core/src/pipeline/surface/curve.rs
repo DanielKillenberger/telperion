@@ -270,8 +270,11 @@ pub(crate) fn traced_with_extra(
             rank == 1 || largest >= min_radius || pinned
         });
     }
-    let root_points: usize = tree.roots.iter().map(|r| r.samples.len()).sum();
-    out.points = reserved(paths.nodes.len() + paths.runs.len() + root_points)?;
+    let rings = || ordered.iter().map(|&(id, _)| at.rings(id));
+    out.points = reserved(rings().sum())?;
+    // Each cluster starts on the ring the last one ended on.
+    let spans = |rings: usize| rings.saturating_sub(2) / (CLUSTER - 1) + 1;
+    out.clusters = reserved(rings().map(spans).sum())?;
     out.runs = reserved(ordered.len())?;
     let mut order = reserved(ordered.len())?;
     let mut path_to_run = filled(at.run_count(), u32::MAX)?;
