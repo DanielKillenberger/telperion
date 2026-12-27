@@ -8,10 +8,7 @@ use telperion_core::{math::Vec3, mesh, Detail};
 use wasm_bindgen::prelude::*;
 
 use super::{js_val, parsed, WebForestRenderer};
-use crate::forest::{
-    wire::{decode_tree_mesh, PacketBytes},
-    TreePlacement,
-};
+use crate::forest::{wire::PacketBytes, TreePlacement};
 
 #[wasm_bindgen]
 impl WebForestRenderer {
@@ -54,30 +51,6 @@ impl WebForestRenderer {
         .to_string())
     }
 
-    /// Puts the next year of tree `tree_id`, as `advanceTreeCoarse` drew it,
-    /// in its place, packing it on this thread.
-    #[wasm_bindgen(js_name = updateTreeMeshBytes)]
-    #[allow(clippy::too_many_arguments)]
-    pub fn update_tree_mesh_bytes(
-        &self,
-        tree_id: usize,
-        mesh_bytes: &[u8],
-        family_json: &str,
-        x: f64,
-        y: f64,
-        z: f64,
-        yaw: f64,
-        full_wood: bool,
-    ) -> std::result::Result<(), JsValue> {
-        let family = parsed(family_json).map_err(JsValue::from)?;
-        let (built, blade) = decode_tree_mesh(mesh_bytes).map_err(js_val)?;
-        let placement = TreePlacement::new(Vec3::new(x, y, z), yaw);
-        self.borrow()?
-            .forest
-            .update_streamed(tree_id, &built, &family, placement, blade, full_wood, None)
-            .map_err(js_val)
-    }
-
     /// Places a tree packed by `WebTreeWorker::packTree`: its bytes are
     /// copied into the arenas and nothing is meshed, simplified or clustered
     /// on this thread. Returns the tree's index.
@@ -99,6 +72,12 @@ impl WebForestRenderer {
             .add_packed_tree(packed, &family, placement)
             .map_err(js_val)?;
         Ok(index as u32)
+    }
+
+    /// The leaves tree `tree_id`'s whole crown bears.
+    #[wasm_bindgen(js_name = leafCount)]
+    pub fn leaf_count(&self, tree_id: u32) -> std::result::Result<u32, JsValue> {
+        Ok(self.borrow()?.forest.leaf_count(tree_id as usize))
     }
 
     /// Puts the next packed year of tree `tree_id` in its place, where it
@@ -141,14 +120,6 @@ impl WebForestRenderer {
         Ok(live.forest.view_scales(&live.camera, size).into())
     }
 
-    /// The settle hook for a pause in growth: repacks the arenas once when
-    /// the holes replaced years left hold over a quarter of what the trees
-    /// do, and says whether it did. Growth itself never repacks.
-    #[wasm_bindgen(js_name = compactIfFragmented)]
-    pub fn compact_if_fragmented(&self) -> std::result::Result<bool, JsValue> {
-        Ok(self.borrow()?.forest.compact_if_fragmented())
-    }
-
     #[wasm_bindgen(js_name = needsHeroRefresh)]
     pub fn needs_hero_refresh(&self, tree_id: usize) -> Result<bool, JsValue> {
         Ok(self.borrow()?.forest.needs_hero_refresh(tree_id))
@@ -166,7 +137,7 @@ impl WebForestRenderer {
     }
 
     /// The streamed trees whose full mesh the page should refine off-thread,
-    /// closest first, for the current camera and canvas size.
+    /// the most pressing first, for the current camera and canvas size.
     #[wasm_bindgen(js_name = wantedHeroes)]
     pub fn wanted_heroes(&self) -> std::result::Result<Box<[u32]>, JsValue> {
         let live = self.borrow()?;
@@ -176,7 +147,7 @@ impl WebForestRenderer {
     }
 
     /// The streamed trees whose full mesh the page should refine off-thread,
-    /// closest first, for an arbitrary look-ahead camera pose `(px,py,pz) -> (tx,ty,tz)`.
+    /// the most pressing first, for an arbitrary look-ahead camera pose `(px,py,pz) -> (tx,ty,tz)`.
     #[wasm_bindgen(js_name = wantedHeroesAt)]
     pub fn wanted_heroes_at(
         &self,

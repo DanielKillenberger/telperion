@@ -12,7 +12,7 @@ fn close_silhouette_displaces_mature_trunk_and_leaves_clay_and_twigs_untouched()
     let Some(gpu) = common::gpu() else { return };
     let mut family = Preset::OregonWhiteOak.parameters();
     family.skeleton.seed = 7;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_figure(false);

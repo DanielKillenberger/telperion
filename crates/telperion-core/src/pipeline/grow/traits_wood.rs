@@ -133,7 +133,7 @@ crate::catalogue::rows! {
             wire: 318, check: value(Site::Traits, 24, "fineRootRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Coarse-root carbon overhead per unit stem wood carbon.
+        /// Coarse-root carbon overhead per unit stem wood carbon. It bounds the volume of the drawn roots; at zero the tree has no wood for any root and stands without them.
         pub coarse_root_ratio: f64 = "coarseRootRatio" "-" Bounds::closed(0.0, 2.0) => [Grow] {
             wire: 319, check: value(Site::Traits, 25, "coarseRootRatio"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

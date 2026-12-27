@@ -11,8 +11,14 @@ use crate::{
 };
 
 pub(super) const PACKED_LEAF_BYTES: u64 = 24;
+/// One level's draw as the shaders read it (`DrawSlot`).
+pub(crate) const DRAW_SLOT_BYTES: u64 = 32;
 pub(crate) const DRAW_ARG_STRIDE: u64 = 20;
-const DRAW_ARGS_BYTES: u64 = (MAX_LEVELS as u64) * DRAW_ARG_STRIDE;
+/// What the forest works out once a picture for a drawn leaf (`LeafRecord`).
+pub(super) const RECORD_BYTES: u64 = 68;
+/// Behind the draws of the levels, the dispatch that makes their records.
+const RECORD_ARGS: u64 = (MAX_LEVELS as u64) * DRAW_ARG_STRIDE;
+const DRAW_ARGS_BYTES: u64 = RECORD_ARGS + 12;
 const LEVEL_COUNTS_BYTES: u64 = (MAX_LEVELS as u64) * 4;
 
 /// Uniform config read by `forest_foliage_select.wgsl` (`400` bytes, 16-byte aligned).
@@ -29,7 +35,7 @@ pub(super) struct FoliageSelectConfig {
     pub counts_a: [u32; 4], // candidate_count, job_count, levels, row_groups
     pub counts_b: [u32; 4], // max_output, max_trees, slot_words, flags
     pub morph_split: [f32; 4], // geomorph_lo, geomorph_hi, split_lo, split_hi
-    pub counts_c: [u32; 4], // vertex_count, disjoint_mask, total_levels, 0
+    pub counts_c: [u32; 4], // vertex_count, disjoint_mask, total_levels, records
 }
 
 /// Job `level_flags` bit: the finest level its pass draws of the tree.
@@ -66,6 +72,8 @@ pub(crate) struct FoliageSelectSlot {
     draw_args: Owned,
     compute_groups: Option<SlotComputeGroups>,
     draw_group: Option<(u64, u64, wgpu::BindGroup)>,
+    /// What its records are made through, where its pass makes any.
+    record_group: Option<wgpu::BindGroup>,
     pub(super) candidate_count: u32,
     pub(super) levels: u32,
     pub(super) max_draw_level: u32,
@@ -126,6 +134,7 @@ impl FoliageSelectSlot {
             draw_args,
             compute_groups: None,
             draw_group: None,
+            record_group: None,
             candidate_count: 0,
             levels: 1,
             max_draw_level: 0,
@@ -194,6 +203,7 @@ impl FoliageSelectSlot {
         scratch_gen: u64,
         global_cursor: &wgpu::Buffer,
         out_packed: &wgpu::Buffer,
+        records: (&wgpu::Buffer, u32),
         out_gen: u64,
         jobs: &[FoliageSelectJob],
         candidate_count: u32,
@@ -250,7 +260,7 @@ impl FoliageSelectSlot {
             bucket.vertex_count,
             bucket.disjoint_mask,
             total_levels as u32,
-            0,
+            records.1,
         ];
         gpu.queue
             .write_buffer(&self.config, 0, bytemuck::bytes_of(&cfg));
@@ -292,7 +302,14 @@ impl FoliageSelectSlot {
                 morph_buf,
                 clusters_buf,
                 sheets_buf,
+                records.0,
             );
+            self.record_group = (records.1 > 0).then(|| {
+                pipelines.record_group(
+                    gpu,
+                    [page_buf, out_packed, &self.starts, clusters_buf, records.0],
+                )
+            });
             self.draw_group = Some((page_gen, out_gen, group));
         }
         self.candidate_count = candidate_count;
@@ -301,6 +318,14 @@ impl FoliageSelectSlot {
         self.row_groups = row_groups;
         self.groups_total = groups_total;
         Ok(())
+    }
+
+    /// Works out the records of its drawn leaves, the count by the card itself.
+    pub(super) fn record(&self, pass: &mut wgpu::ComputePass<'_>) {
+        if let Some(group) = self.record_group.as_ref().filter(|_| self.active()) {
+            pass.set_bind_group(3, group, &[]);
+            pass.dispatch_workgroups_indirect(&self.draw_args, RECORD_ARGS);
+        }
     }
 
     pub(super) fn dispatch(

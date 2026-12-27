@@ -15,7 +15,7 @@ fn build_species(preset_id: &str, age: u32, seed: u32) -> (telperion_core::Famil
     let mut family = Preset::from_id(preset_id).unwrap().parameters();
     family.skeleton.seed = seed;
     family.age = f64::from(age);
-    let mesh = mesh::build(&family).unwrap();
+    let mesh = mesh::drawn(&family).unwrap();
     (family, mesh)
 }
 

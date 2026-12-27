@@ -1,6 +1,5 @@
 import { readFile } from "node:fs/promises";
 import { initializeTreeCore } from "../dist/telperion.js";
-import { hydrate } from "../library/hydrate.ts";
 
 const source = process.argv[2];
 if (!source) throw Error("Provide an exported JSON file or a library API URL");
@@ -28,7 +27,7 @@ const engine = await initializeTreeCore();
 for await (const entry of entries()) {
   const { id, family_json } = entry;
   try {
-    const family = hydrate(typeof family_json === "string" ? JSON.parse(family_json) : family_json);
+    const family = engine.open(typeof family_json === "string" ? JSON.parse(family_json) : family_json);
     engine.build(family, { structure: true });
     if (entry.seed !== family.skeleton.seed || entry.age !== family.age) throw Error("Mismatched seed or age");
     console.log(JSON.stringify({ id, status: "valid" }));

@@ -40,7 +40,7 @@ fn replay_recorded_bark_views() {
         .unwrap()
         .parameters();
     family.skeleton.seed = 7;
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let gpu = pollster::block_on(Gpu::request(None)).expect("hardware GPU required for evidence");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit_at(&tree, Level::Chosen).unwrap();

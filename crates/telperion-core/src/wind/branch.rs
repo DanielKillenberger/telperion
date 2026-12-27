@@ -1,15 +1,21 @@
 //! A tree's branches as the solver bends them: each swept run of the wood is
-//! one, from its socket to its tip, named so that a branch follows the one
-//! that bears it and stands beside its siblings.
+//! one, from its socket to its tip, and so is a limb swept in several pieces
+//! too short to bend one by one. They are named so that a branch follows the
+//! one that bears it and stands beside its siblings.
 use super::{damage::LimbSample, math::V3};
 use crate::surface::{Curve, CurvePoint, CurveRun, TrunkCollar};
+use std::iter::successors;
 
 /// No branch or limb.
 pub(super) const NONE: u32 = u32::MAX;
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Branch {
+    /// The run its base is on, where its pieces start in `Branches::runs` and
+    /// how many there are.
     pub(super) run: u32,
+    first: u32,
+    pieces: u32,
     /// The branch that bears it, or `NONE` on the ground.
     pub(super) parent: u32,
     /// `0` a trunk, `1` a bough on it, and so on outward.
@@ -45,21 +51,28 @@ impl Branch {
         self.pivot.add(self.dir.scale(self.len))
     }
 
-    fn of(curve: &Curve, id: usize, parent: u32, order: u32, grounded: bool) -> Self {
-        let run = &curve.runs[id];
-        let points = curve.run_points(run);
-        let mut pivot = points.first().map_or(V3::ZERO, narrow);
+    /// The branch swept in `pieces`, base to tip.
+    fn of(curve: &Curve, pieces: &[u32], parent: u32, order: u32, grounded: bool) -> Self {
+        let run = &curve.runs[pieces[0] as usize];
+        let end = &curve.runs[pieces[pieces.len() - 1] as usize];
+        let mut pivot = curve.run_points(run).first().map_or(V3::ZERO, narrow);
         // Surface roots hold the trunk's hinge at the ground.
         if grounded && run.trunk && pivot.1 < 0.0 {
             pivot.1 = 0.0;
         }
-        let chord = points.last().map_or(pivot, narrow).sub(pivot);
+        let tip = curve.run_points(end).last().map_or(pivot, narrow);
+        let chord = tip.sub(pivot);
         let long = chord.len();
         let len = long.max(0.08);
-        let radius = (run.largest_radius as f32).max(0.001);
+        let girths = pieces
+            .iter()
+            .map(|&p| curve.runs[p as usize].largest_radius);
+        let radius = (girths.fold(0.0, f64::max) as f32).max(0.001);
         let trunk = run.trunk || (!run.root && parent == NONE);
         Self {
-            run: id as u32,
+            run: pieces[0],
+            first: 0,
+            pieces: pieces.len() as u32,
             parent,
             order: if trunk { 0 } else { order },
             trunk,
@@ -88,6 +101,8 @@ pub(super) struct Branches {
     pub(super) list: Vec<Branch>,
     /// The branch of each run.
     pub(super) of_run: Vec<u32>,
+    /// Every branch's pieces, base to tip, one branch after another.
+    runs: Vec<u32>,
 }
 
 /// Each run's children, one list after another.
@@ -115,6 +130,22 @@ impl Kids {
 
     fn of(&self, run: usize) -> &[u32] {
         &self.list[self.start[run] as usize..self.start[run + 1] as usize]
+    }
+
+    /// The run that carries on the limb `run` is a piece of: the thickest that
+    /// starts where it ends.
+    fn next(&self, curve: &Curve, run: u32) -> Option<u32> {
+        let kids = self.of(run as usize);
+        kids.first()?;
+        let end = curve.run_points(&curve.runs[run as usize]).last()?;
+        let on = |&kid: &u32| {
+            let kid = &curve.runs[kid as usize];
+            let foot = curve.run_points(kid).first();
+            !kid.root && foot.is_some_and(|p| (p.centre - end.centre).length() <= end.radius)
+        };
+        let girth = |run: u32| curve.runs[run as usize].largest_radius;
+        let on = kids.iter().copied().filter(on);
+        on.max_by(|&a, &b| girth(a).total_cmp(&girth(b)))
     }
 }
 
@@ -155,37 +186,39 @@ impl Branches {
         let runs = &curve.runs;
         let kids = Kids::read(runs);
         let grounded = runs.iter().any(|r| r.root && !r.aerial);
-        let mut list: Vec<Branch> = Vec::with_capacity(runs.len());
-        let mut of_run = vec![NONE; runs.len()];
+        let mut all = Self {
+            list: Vec::with_capacity(runs.len()),
+            of_run: vec![NONE; runs.len()],
+            runs: Vec::with_capacity(runs.len()),
+        };
         let ground = (0..runs.len()).filter(|&i| parent(runs, i).is_none());
         for run in ground {
-            of_run[run] = list.len() as u32;
-            list.push(Branch::of(curve, run, NONE, 0, grounded));
+            all.push(curve, &kids, run as u32, NONE, grounded);
         }
         let (mut at, mut adrift) = (0, 0);
         loop {
-            if at == list.len() {
+            if at == all.list.len() {
                 // A run whose parents only name each other stands alone.
-                let Some(run) = (adrift..runs.len()).find(|&i| of_run[i] == NONE) else {
+                let Some(run) = (adrift..runs.len()).find(|&i| all.of_run[i] == NONE) else {
                     break;
                 };
                 adrift = run + 1;
-                of_run[run] = at as u32;
-                list.push(Branch::of(curve, run, NONE, 0, grounded));
+                all.push(curve, &kids, run as u32, NONE, grounded);
             }
-            let (id, order) = (list[at].run as usize, list[at].order + 1);
-            list[at].kids = list.len() as u32;
-            for &kid in kids.of(id) {
-                if of_run[kid as usize] != NONE {
-                    continue;
+            all.list[at].kids = all.list.len() as u32;
+            for piece in all.pieces(at) {
+                for &kid in kids.of(all.runs[piece] as usize) {
+                    if all.of_run[kid as usize] != NONE {
+                        continue;
+                    }
+                    all.list[at].bears |= !runs[kid as usize].root;
+                    all.list[at].borne += 1;
+                    all.push(curve, &kids, kid, at as u32, grounded);
                 }
-                of_run[kid as usize] = list.len() as u32;
-                list[at].bears |= !runs[kid as usize].root;
-                list[at].borne += 1;
-                list.push(Branch::of(curve, kid as usize, at as u32, order, grounded));
             }
             at += 1;
         }
+        let list = &mut all.list;
         // Reach, from the tips in: the lever arm of a branch and all it bears.
         for i in (0..list.len()).rev() {
             list[i].bends &= list[i].bears || list[i].radius > TWIG;
@@ -196,20 +229,60 @@ impl Branches {
                 bearer.reach = bearer.reach.max(far);
             }
         }
-        Self { list, of_run }
+        all
     }
 
-    /// The run of branch `id` and its points, base to tip.
-    fn wood<'a>(&self, curve: &'a Curve, id: usize) -> (&'a CurveRun, &'a [CurvePoint]) {
-        let run = &curve.runs[self.list[id].run as usize];
-        (run, curve.run_points(run))
+    /// Adds the branch that starts with `run` on branch `parent`. A borne run
+    /// too short for a beam takes in the short ones that carry it on, when
+    /// together they are long enough for one: a limb is judged by its whole
+    /// length, however many pieces it is swept in.
+    fn push(&mut self, curve: &Curve, kids: &Kids, run: u32, parent: u32, grounded: bool) {
+        let (id, first) = (self.list.len() as u32, self.runs.len());
+        let order = match parent {
+            NONE => 0,
+            p => self.list[p as usize].order + 1,
+        };
+        let of = |pieces: &[u32]| Branch::of(curve, pieces, parent, order, grounded);
+        self.runs.push(run);
+        let mut branch = of(&[run]);
+        if !branch.bends && !branch.trunk && !branch.root {
+            let next = |&run: &u32| {
+                let free = |&n: &u32| self.of_run[n as usize] == NONE && !of(&[n]).bends;
+                kids.next(curve, run).filter(free)
+            };
+            if let Some(second) = next(&run) {
+                self.runs.extend(successors(Some(second), next));
+                let whole = of(&self.runs[first..]);
+                if whole.bends {
+                    branch = whole;
+                } else {
+                    self.runs.truncate(first + 1);
+                }
+            }
+        }
+        branch.first = first as u32;
+        let pieces = &self.runs[first..];
+        pieces.iter().for_each(|&r| self.of_run[r as usize] = id);
+        self.list.push(branch);
+    }
+
+    /// Where the pieces of branch `id` are in `runs`.
+    fn pieces(&self, id: usize) -> std::ops::Range<usize> {
+        let b = &self.list[id];
+        b.first as usize..(b.first + b.pieces) as usize
+    }
+
+    /// The points of branch `id`, base to tip.
+    fn wood<'a>(&'a self, curve: &'a Curve, id: usize) -> impl Iterator<Item = &'a CurvePoint> {
+        let runs = self.runs[self.pieces(id)].iter();
+        runs.flat_map(|&run| curve.run_points(&curve.runs[run as usize]))
     }
 
     /// The radius round its chord that branch `id`'s own wood stays within.
     pub(super) fn core(&self, curve: &Curve, id: usize) -> f32 {
         let b = &self.list[id];
-        let (run, points) = self.wood(curve, id);
-        points.iter().fold(0.0f32, |core, pt| {
+        let run = &curve.runs[b.run as usize];
+        self.wood(curve, id).fold(0.0f32, |core, pt| {
             let rel = narrow(pt).sub(b.pivot);
             let along = rel.dot(b.dir).clamp(0.0, b.len);
             let off = rel.sub(b.dir.scale(along)).len();
@@ -220,9 +293,8 @@ impl Branches {
     /// `slack` of the wood of branch `id`.
     pub(super) fn slack(&self, curve: &Curve, id: usize) -> f32 {
         let b = &self.list[id];
-        let wood = self.wood(curve, id).1.iter();
         slack(
-            wood.map(|pt| (narrow(pt), girth(pt))),
+            self.wood(curve, id).map(|pt| (narrow(pt), girth(pt))),
             b.pivot,
             b.dir,
             b.len,
@@ -234,7 +306,7 @@ impl Branches {
         let mut arc = 0.0f32;
         let mut before: Option<V3> = None;
         let mut profile: Vec<LimbSample> = Vec::new();
-        for pt in self.wood(curve, id).1 {
+        for pt in self.wood(curve, id) {
             let pos = narrow(pt);
             arc += before.map_or(0.0, |b| pos.sub(b).len());
             before = Some(pos);

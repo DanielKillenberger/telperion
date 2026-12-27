@@ -12,7 +12,7 @@ use super::sag::SaggedPose;
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
-use crate::math::{smoothstep, Transcendental, Vec3};
+use crate::math::{smoothstep, sort_by, Transcendental, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{establishment, waited, CanopyParams};
 use crate::pipeline::GrowInput;
@@ -510,7 +510,9 @@ pub(super) fn limb_wood(
                     segs[i].section * segs[i].bearer_share(traits),
                 ));
             }
-            attachments.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)));
+            sort_by(&mut attachments, |a, b| {
+                a.0.cmp(&b.0).then_with(|| a.1.total_cmp(&b.1))
+            });
         }
     }
 
@@ -857,7 +859,7 @@ pub(super) fn limb_wood(
                 let behind = 1.0 - BEHIND_FACE * r / p1.distance(p0);
                 stations.extend((behind > 0.0).then_some(behind));
             }
-            stations.sort_by(f64::total_cmp);
+            sort_by(&mut stations, f64::total_cmp);
             // A tip that died in an earlier year is shed down to the last
             // living bud, which carries the limb on. A cut keeps its stub.
             if !is_new_flush && !s.terminal_alive() && s.flags & FLAG_SEVERED == 0 {
@@ -1110,7 +1112,8 @@ pub(super) fn limb_wood(
         });
     }
 
-    faces.sort_unstable_by_key(|&face| nodes[face as usize].branch);
+    let branch = |face: u32| &nodes[face as usize].branch;
+    sort_by(&mut faces, |a, b| branch(*a).cmp(branch(*b)));
     let crossover = nodes.len();
     let tree = Tree {
         nodes,

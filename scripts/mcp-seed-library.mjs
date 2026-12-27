@@ -91,18 +91,19 @@ export function parseValues(text, base) {
 
 const titled = file => basename(file, extname(file)).replace(/[-_]+/g, " ").replace(/^./, c => c.toUpperCase());
 
-/** One file as the Library's submission, its names filled from the file's name and the options. */
-export function entry(file, text, options) {
+/** One file as the Library's submission, its names filled from the file's name and the options.
+ *  `open` is the package's: it brings an older tree up to date, or throws why it cannot. */
+export function entry(file, text, options, open) {
   const base = CATALOGUE.find(tree => tree.id === options.base).family;
   const read = file.endsWith(".values") ? { family: parseValues(text, base) } : JSON.parse(text);
   const bare = read.family === undefined && read.family_json === undefined;
-  const family = bare ? read : read.family ?? read.family_json;
+  const family = open(read);
   const named = bare ? {} : read;
   return {
     common_name: named.common_name ?? titled(file), scientific_name: named.scientific_name ?? "",
     tags: named.tags ?? (named.tags_json ? JSON.parse(named.tags_json) : []),
     author: named.author ?? options.author, licence: named.licence ?? options.licence, summary: named.summary ?? "",
-    family, seed: family?.skeleton?.seed, age: family?.age,
+    family, seed: family.skeleton.seed, age: family.age,
     core_version: CORE_VERSION, params_revision: PARAMETERS_REVISION, metrics: { buildMs: 0 },
     provenance: named.provenance ?? named.provenance_json ?? { sources: [], notes: "", citations: {} },
   };
@@ -154,15 +155,19 @@ export function synthetic(count) {
   });
 }
 
+async function core() {
+  const { initializeTreeCore } = await import("../dist/telperion.js").catch(() => {
+    throw Error("Run `npm run build` first: the package opens the trees and draws the portraits.");
+  });
+  return initializeTreeCore();
+}
+
 /** Draws portraits the way Studio's publish does: the package grows the tree,
  *  Studio's rasteriser paints it, and a headless Chromium encodes the WebP. */
 export async function painter() {
-  const { initializeTreeCore } = await import("../dist/telperion.js").catch(() => {
-    throw Error("Run `npm run build` first: the package draws the portraits.");
-  });
   const { portrait } = await import("../apps/studio/portrait-raster.ts");
   const { chromium } = await import("playwright");
-  const engine = await initializeTreeCore();
+  const engine = await core();
   const browser = await chromium.launch({ headless: true }).catch(error => {
     throw Error("Cannot start Chromium to encode portraits (try `npx playwright install chromium`): " + error.message.split("\n")[0]);
   });
@@ -256,11 +261,18 @@ async function main() {
   const token = process.env.TELPERION_ADMIN_TOKEN || undefined;
   if (!options.reset && !options.paths.length && !options.synthetic) return console.log(USAGE);
   if (options.reset) console.log(`Removed ${await reset({ ...options, token })} trees from ${options.url}`);
-  const species = [];
-  for (const file of await files(options.paths)) {
+  const species = [], paths = await files(options.paths);
+  const engine = paths.length ? await core() : undefined;
+  for (const file of paths) {
     const beside = file.replace(/\.(json|values)$/, ".webp");
-    species.push({ tree: entry(file, await readFile(file, "utf8"), options),
-      image: await readFile(beside).catch(() => undefined), save: image => writeFile(beside, image) });
+    let tree;
+    try { tree = entry(file, await readFile(file, "utf8"), options, saved => engine.open(saved)); }
+    catch (error) {
+      console.log(JSON.stringify({ file, refused: error.message }));
+      process.exitCode = 1;
+      continue;
+    }
+    species.push({ tree, image: await readFile(beside).catch(() => undefined), save: image => writeFile(beside, image) });
   }
   for (const tree of synthetic(options.synthetic)) species.push({ tree });
   if (!species.length) return;

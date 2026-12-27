@@ -15,7 +15,7 @@ import { openSession } from "./gift-session";
 import { applyDesign, DEFAULT_SPECIES, speciesId, type Design } from "./gift-rows";
 import { webpSize } from "./gift-webp";
 import { admin, loopback, type Env } from "./publish";
-import { hydrate } from "./hydrate";
+import { opener } from "./opener";
 import { Refusal, validateFamily } from "./schema";
 
 export const MAX_TURNS = 100;
@@ -73,17 +73,24 @@ async function find(env: Env, token: string): Promise<Row> {
 
 const assetUrl = (key: unknown) => key ? "/api/gifts/assets/" + String(key).slice("gifts/".length) : null;
 const parsed = (json: unknown) => json == null ? null : JSON.parse(String(json));
+/** A gift's family by the core, whole in today's parameters, or refused with its reason. */
+async function opened(family: unknown, seed: number, age: number, status: number) {
+  const engine = await opener();
+  try { return engine.open({ family, seed, age }); }
+  catch (error) { throw new Refusal("This tree cannot be opened: " + (error as Error).message, status); }
+}
 // A draft can be older than the rows this release added.
-const familyOf = (row: Record<string, unknown>) => row.family_json == null ? null : hydrate(parsed(row.family_json));
+const familyOf = async (row: Record<string, unknown>) => row.family_json == null ? null :
+  opened(parsed(row.family_json), Number(row.seed), Number(row.age), 500);
 
 /** A gift as its holder sees it: never its hash, never another gift. */
-function view(row: Row) {
+async function view(row: Row) {
   const inLandscape = Boolean(row.in_landscape);
   const listed = row.status === "planted" && inLandscape;
   return {
     id: row.id, status: row.status, slotIndex: Number(row.slot_index),
     turnsLeft: MAX_TURNS - Number(row.design_turns), revision: Number(row.revision), species: row.favorite_tree || null,
-    family: familyOf(row), seed: Number(row.seed), age: row.age == null ? null : Number(row.age),
+    family: await familyOf(row), seed: Number(row.seed), age: row.age == null ? null : Number(row.age),
     carving: parsed(row.carving_json), clue: row.clue, recipientName: row.recipient_name, dedication: row.dedication,
     previewUrl: assetUrl(row.preview_key), faceUrl: assetUrl(row.face_key),
     inLandscape, landscapeUrl: listed ? "/landscape" : null, finderUrl: listed ? "/landscape?gift=" + row.id : null,
@@ -91,7 +98,7 @@ function view(row: Row) {
 }
 
 export async function giftState(env: Env, token: string) {
-  return Response.json(view(await find(env, token)), { headers: NO_STORE });
+  return Response.json(await view(await find(env, token)), { headers: NO_STORE });
 }
 
 /** The body, refused past `max` bytes before it is all read. */
@@ -180,8 +187,9 @@ export async function draft(request: Request, env: Env, token: string) {
   } else {
     if (Number(row.design_turns) >= MAX_TURNS) throw new Refusal("No design turns left. Plant your tree.", 429);
     const { family, species } = applyDesign(checkedDesign(data.design), {
-      family: familyOf(row), seed: Number(row.seed), species: speciesId(row.favorite_tree) ?? DEFAULT_SPECIES,
+      family: await familyOf(row), seed: Number(row.seed), species: speciesId(row.favorite_tree) ?? DEFAULT_SPECIES,
     });
+    await opened(family, family.skeleton.seed, family.age, 400);
     const clue = words(data.clue, "clue", 200) || String(row.clue);
     saved = await env.DB.prepare(`UPDATE gifts SET status='draft',family_json=?,seed=?,age=?,favorite_tree=?,
       clue=?,carving_json=?,revision=revision+1,design_turns=design_turns+1,updated_at=?
@@ -190,7 +198,7 @@ export async function draft(request: Request, env: Env, token: string) {
         Date.now(), row.id, row.revision, MAX_TURNS).first();
   }
   if (!saved) throw stale();
-  return Response.json(view(saved), { headers: NO_STORE });
+  return Response.json(await view(saved), { headers: NO_STORE });
 }
 
 /** The carving window on the trunk, in metres and radians, as the renderer admits it. */
@@ -241,7 +249,7 @@ export async function plant(request: Request, env: Env, token: string) {
   // design must not be planted under this face and snapshot.
   const revision = data.revision;
   if (!Number.isSafeInteger(revision) || (revision as number) < 1) throw new Refusal("Invalid revision");
-  validateFamily(familyOf(gift));
+  validateFamily(await familyOf(gift));
   const suffix = base64url(crypto.getRandomValues(new Uint8Array(9)));
   const faceKey = `gifts/${gift.id}-face-${suffix}.webp`;
   const previewKey = preview.length ? `gifts/${gift.id}-tree-${suffix}.webp` : null;
@@ -268,7 +276,7 @@ export async function plant(request: Request, env: Env, token: string) {
     throw current.status === "planted" ? new Refusal("This tree is already planted", 409)
       : new Refusal("Your tree changed in another window. Reload to see it before planting.", 409);
   }
-  return Response.json(view(planted), { status: 201, headers: NO_STORE });
+  return Response.json(await view(planted), { status: 201, headers: NO_STORE });
 }
 
 /** Fields shared by the unlisted Studio view and the valley. */

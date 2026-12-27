@@ -36,15 +36,6 @@ impl WebForestRenderer {
             .map_err(js_val)
     }
 
-    /// Lets tree `index`'s carving go.
-    #[wasm_bindgen(js_name = clearTreeTrunkCarving)]
-    pub fn clear_tree_trunk_carving(&self, index: u32) -> std::result::Result<(), JsValue> {
-        self.borrow()?
-            .forest
-            .clear_tree_trunk_carving(index as usize);
-        Ok(())
-    }
-
     /// The valley's sixteen reserved gift clearings as JSON:
     /// `[{"x","y","z","facing"}]`, `facing` the world angle `atan2(z, x)`
     /// from the clearing toward the flight beside it.

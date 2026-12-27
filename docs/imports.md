@@ -99,7 +99,7 @@ const engine = await TreeEngine.create();
 const models = [12, 25].map(age => {
   const family = presetById("silver-birch");
   family.age = age;
-  return { family, output: engine.build(family, { surface: true, foliage: true, steps: { finest: 0.07 } }) };
+  return { family, output: engine.build(family, { surface: "limbs", foliage: true, steps: { finest: 0.07 } }) };
 });
 engine.dispose();
 

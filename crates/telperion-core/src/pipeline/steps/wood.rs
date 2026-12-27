@@ -69,6 +69,9 @@ pub(super) struct Wood<'a> {
 
 /// The points of run `run` from its foot to where it is thinner than `thin`.
 fn thick(curve: &Curve, run: usize, thin: f64) -> usize {
+    if curve.runs[run].largest_radius < thin {
+        return 0;
+    }
     let points = curve.run_points(&curve.runs[run]);
     let last = points.iter().rposition(|p| p.radius >= thin);
     last.map_or(0, |last| last + 1)

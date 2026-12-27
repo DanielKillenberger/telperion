@@ -22,6 +22,8 @@ pub(crate) mod fluting;
 #[cfg(feature = "geometry")]
 mod frames;
 #[cfg(feature = "geometry")]
+mod limbs;
+#[cfg(feature = "geometry")]
 mod normals;
 #[cfg(all(feature = "geometry", target_os = "linux", target_arch = "x86_64"))]
 mod parallel;

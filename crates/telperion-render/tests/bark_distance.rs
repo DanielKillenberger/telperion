@@ -17,7 +17,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     for (preset, height) in [(Preset::OregonWhiteOak, 2.0)] {
         let mut family = preset.parameters();
         family.skeleton.seed = 7;
-        let tree = mesh::build(&family).unwrap();
+        let tree = mesh::drawn(&family).unwrap();
         renderer.submit(&tree).unwrap();
         renderer.set_material(family.material);
         for distance in [2, 4] {

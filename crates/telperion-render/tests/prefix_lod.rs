@@ -14,7 +14,7 @@ fn explicit_prefix_slices_dispatch_and_preserves_total_counts() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     for preset in [Preset::OregonWhiteOak, Preset::EuropeanBeech] {
         let family = preset.parameters();
-        let tree = mesh::build(&family).expect("the tree grew");
+        let tree = mesh::drawn(&family).expect("the tree grew");
         renderer.submit(&tree).expect("the tree fits the device");
         renderer.set_family(&family);
         let total = tree.foliage_instances() as u32;
@@ -55,7 +55,7 @@ fn automatic_distance_prefix_shrinks_active_instances_when_far() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let family = Preset::OregonWhiteOak.parameters();
-    let tree = mesh::build(&family).expect("the tree grew");
+    let tree = mesh::drawn(&family).expect("the tree grew");
     renderer.submit(&tree).expect("the tree fits the device");
     renderer.set_family(&family);
     renderer.set_foliage_prefix(None);
@@ -95,7 +95,7 @@ fn crown_coverage_is_preserved_across_prefixes() {
         Preset::NorwaySpruce,
     ] {
         let family = controls::family(preset);
-        let tree = mesh::build(&family).expect("the tree grew");
+        let tree = mesh::drawn(&family).expect("the tree grew");
         let camera = hero_pose(tree.bounds, 1.0, GROUND_REACH);
         common::mask_leaves(&mut renderer, &tree, &family);
 
@@ -126,7 +126,7 @@ fn wind_and_shadow_render_cleanly_with_prefix_lod() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let family = Preset::OregonWhiteOak.parameters();
-    let tree = mesh::build(&family).expect("the tree grew");
+    let tree = mesh::drawn(&family).expect("the tree grew");
     renderer.submit(&tree).expect("the tree fits the device");
     renderer.set_family(&family);
     renderer.set_foliage_prefix(Some(0.25));
@@ -159,7 +159,7 @@ fn wind_and_shadow_render_cleanly_with_prefix_lod() {
 fn small_explicit_prefix_keeps_shadow_casters_when_active_below_stride() {
     let Some(gpu) = common::gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    let mut tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let mut tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     tree.curve = Default::default();
     renderer.set_figure(false);
     renderer.submit(&tree).expect("the tree fits the device");

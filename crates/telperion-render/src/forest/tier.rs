@@ -26,7 +26,8 @@ pub struct TierPolicy {
     /// foliage placements, and hierarchical wind poses inside the shared forest
     /// arenas). Ready streamed meshes (`add_tree_streaming`) may promote earlier
     /// at `hero_px * PREWARM_UPLOAD` (`0.55 * hero_px`) so their detail glides
-    /// start smoothly before reaching `hero_px`.
+    /// start smoothly before reaching `hero_px`; with no glide (`hero_ramp`)
+    /// they wait for `hero_px` too.
     pub hero_px: f64,
     /// Minimum 1080p-normalized projected vertical height (px) for Mid wood and Mid foliage prefix.
     pub mid_px: f64,
