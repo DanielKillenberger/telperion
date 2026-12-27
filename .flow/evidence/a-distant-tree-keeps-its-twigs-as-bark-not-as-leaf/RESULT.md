@@ -26,7 +26,7 @@ Cover, and the brightest channel of the colour, over the true picture's:
 
 A walk away from the hawthorn, 13 to 50 m in 35 steps of 4 %: from one step to the next the cover changes by 1.1 % at most and green by 2.6 %. A birch of 40 years at 30 m whose own twigs come in keeps 0.950 to 0.988 of the full tree's cover, the mean of three seeds; before, 0.964 to 1.019. Over eight seeds the least mean is 0.955, with single trees from 0.943 to 0.969 there. The eight were run just before the widening came to begin at 2 pixels.
 
-Not confirmed on the final shader: the far spruce, pine, birch, beech and oak, and the gliding spruce, whose last run ended for want of card memory. Before that change the pine covered 0.986, the birch 0.955 to 0.983, and the spruce against the sun had 0.795 to 0.797 of the full tree's light, all at the coarser detail; their bars there are set to 0.98, 0.95 and 0.79.
+Older far trees, run one by one on the final shader merged with master 256db10a1, all green: spruce, pine, birch, beech, oak, the gliding spruce and the gliding birch. Three bars at the coarser detail follow what was measured: the pine's cover begins at 0.98 (measured 0.986), the birch's at 0.95 (0.955), and the spruce's light at 0.79. The spruce against the sun at 50 m is a small loss: 0.795 to 0.797 of the full tree's light there, 0.84 before.
 
 ## Cost (R7)
 
