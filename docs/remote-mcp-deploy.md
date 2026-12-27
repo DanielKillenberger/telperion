@@ -69,7 +69,7 @@ session, row table and library validation as the page's own controls.
   parameter is proposed, `A setting stops too early` where one that exists is to reach further. A parameter
   that should act and changes nothing is answered as a `defect`, with the reason `A setting does the wrong
   thing` and a link to the form, filled in, which the person sends. The same link comes with the text where the
-  server cannot file. GitHub fills no choice from a link, so the reply says which reason to choose. One proposed parameter is one issue; another tree with the gap is
+  server cannot file, with `paste` for what the link cannot hold, by box. GitHub fills no choice from a link, so the reply says which reason to choose. One proposed parameter is one issue; another tree with the gap is
   a comment on it. The issue is public: the tool returns its text first and
   files it when called again with the code that came with the text. A new issue asks for the label
   `cannot be grown yet`, as people's own reports have it; GitHub leaves it off where the

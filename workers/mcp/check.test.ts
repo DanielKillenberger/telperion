@@ -169,6 +169,7 @@ describe("file_engine_gap", () => {
     expect(await use("file_engine_gap", other)).toMatchObject({ filed: false, open_gaps: [{ number: 2, parameter: "/canopy/petioleTwist" }] });
     const filed = async (input: object) => use("file_engine_gap", { ...input, confirm: (await use("file_engine_gap", input)).confirm });
     expect(await filed({ ...other, same_as: 2, values: false })).toMatchObject({ status: "filed", url: "https://github.test/issues/2#comment-1" });
+    expect(github.comments[2][0].body).toContain(`### ${BOX.reason}\n\nNo setting for it\n`);
     expect(github.comments[2][0].body).not.toContain("Open it");
     expect(github.comments[2][0].body).not.toContain("**Values:**");
     expect(await use("file_engine_gap", { ...other, same_as: 2 })).toMatchObject({ status: "already_there" });
@@ -184,6 +185,11 @@ describe("file_engine_gap", () => {
     const said = await use("file_engine_gap", further);
     expect(said).toMatchObject({ status: "engine_change", reason: "A setting stops too early", body: expect.stringContaining("A setting stops too early") });
     expect(said.body).toContain(`\`${LIFT}\` goes from -4 to 1 (share). The tree needs -4 to 2.`);
+    // An issue from before the reasons were named gets them with the next tree.
+    hub([{ number: 7, title: "Engine gap: old", html_url: "https://github.test/issues/7", body: `<!-- engine-gap ${LIFT} -->` }]);
+    const known = await bench({}, { GITHUB_TOKEN: "t" });
+    await known.use("try_parameters", TRY);
+    expect(await known.use("file_engine_gap", further)).toMatchObject({ goes_to: "a comment on https://github.test/issues/7", body: expect.stringMatching(/A setting stops too early[^]*The tree needs -4 to 2/) });
     expect(await use("file_engine_gap", { ...further, proposal: { ...further.proposal, row: LEAN, low: -9, high: 9 } }))
       .toMatchObject({ status: "not_known", notes: [expect.stringContaining("has to be tried too")] });
   });
@@ -193,11 +199,16 @@ describe("file_engine_gap", () => {
     await use("try_parameters", TRY);
     expect(await use("file_engine_gap", GAP)).toMatchObject({ status: "engine_change", filed: false,
       why: "This server has no GitHub credential.", title: expect.any(String), body: expect.stringContaining("A leaf stalk that twists.") });
-    const { form, next } = await use("file_engine_gap", { ...GAP, missing: "x".repeat(9000) });
+    // What the link cannot hold comes with the name of its box, since the form asks for it.
+    const { form, next, paste } = await use("file_engine_gap", { ...GAP, missing: "樹".repeat(900) });
     expect(fits(form)).toBe(true);
+    expect(paste).toEqual({ [BOX.wrong]: "樹".repeat(900) });
+    expect(next).toContain("`paste`");
     expect(new URL(form).searchParams.get("tree")).toBeTruthy();
     for (const words of ["No setting for it", BOX.reason, BOX.details]) expect(next).toContain(words);
-    expect(new URL((await use("file_engine_gap", { ...GAP, values: false })).form).searchParams.has("address")).toBe(false);
+    const hidden = await use("file_engine_gap", { ...GAP, values: false });
+    expect(new URL(hidden.form).searchParams.has("address")).toBe(false);
+    expect(hidden).toMatchObject({ paste: {}, next: expect.stringContaining(`They fill in "${BOX.address}" themselves`) });
     const down = await bench({}, { GITHUB_TOKEN: "t" });
     vi.stubGlobal("fetch", async () => new Response("", { status: 502 }));
     await down.use("try_parameters", TRY);

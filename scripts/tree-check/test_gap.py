@@ -170,15 +170,24 @@ class Gap(unittest.TestCase):
     def test_a_row_that_stops_too_early_is_asked_to_reach_further(self):
         self.gap["proposal"] |= {"row": "/canopy/lift", "low": -1, "high": 2}
         # The finished spec that built the row says nothing on how far it should reach.
-        write(self.root + "/.flow/specs/zebra.md", "# Zebra\n\n## Acceptance\n\n`/canopy/lift` acts.\n")
+        write(self.root + "/.flow/specs/leaf-turns.md", "# A leaf turns over\n\n## Acceptance\n\n`/canopy/lift` acts.\n")
         self.assertEqual(self.said(), ("engine change", [], None))
         sp.run(["git", "init", "-q", "-b", "work", self.root], check=True)
         with unittest.mock.patch.object(gap, "picture", lambda source, target: write(target, "")):
             path = gap.file(self.gap, self.root)
         with open(f"{self.root}/{path}") as f:
             text = f.read()
-        self.assertIn("**What stops it?** A setting stops too early.", text)
+        self.assertIn("**What stops it?** A setting stops too early (`/canopy/lift`, needed -1 to 2).", text)
         self.assertIn("`/canopy/lift` (rad, -1 to 2) reaches this far", text)
+        # Another tree joins a spec from before the reasons were named.
+        self.gap["known"] = {"wind-bends-twigs": "same", path.split("/")[-1][:-3]: "another gap"}
+        with unittest.mock.patch.object(gap, "picture", lambda source, target: write(target, "")):
+            path = gap.file(self.gap, self.root)
+        with open(f"{self.root}/{path}") as f:
+            self.assertIn("A setting stops too early (`/canopy/lift`, needed -1 to 2). L:major", f.read())
+        without = self.gap.pop("rows")
+        self.assertEqual(self.said()[0], "not known")
+        self.gap["rows"] = without
         for n, (value, shape) in enumerate(((1, "a"), (2, "b"), (3, "c")), 1):
             self.iteration(n, value, shape, "/canopy/whorl")
         self.gap["rows"][0] |= {"row": "/canopy/whorl", "tries": [1, 2, 3]}

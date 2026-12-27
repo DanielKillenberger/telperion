@@ -131,13 +131,15 @@ function exactly({ missing, proposal: { row: path, unit, low, high } }: Gap): st
   return plain(missing) + (today ? ` \`${path}\` goes from ${today[0]} to ${today[1]} (${plain(unit)}). The tree needs ${low} to ${high}.` : "");
 }
 
-/** The body has the headings a report sent through the form has. */
+/** The reason and what exactly, under the headings a report sent through the form has. */
+const stops = (gap: Gap) => [`### ${BOX.reason}`, "", reasonOf(gap), "", `### ${BOX.wrong}`, "", exactly(gap), ""];
+
 export function issue(gap: Gap, proof: Proof) {
-  const { row: path, meaning, unit, low, high } = gap.proposal, reason = reasonOf(gap);
+  const { row: path, meaning, unit, low, high } = gap.proposal;
   return { title: title("Engine gap: " + gap.title, 120), body: [
     gapMark(path), treeMark(proof.subject), "",
-    `### ${BOX.reason}`, "", reason, "", `### ${BOX.wrong}`, "", exactly(gap), "", `### ${BOX.address}`, "", evidence(gap, proof), "",
-    reason === TOO_EARLY ? `**Parameter to widen:** \`${path}\`. ${plain(meaning)}`
+    ...stops(gap), `### ${BOX.address}`, "", evidence(gap, proof), "",
+    reasonOf(gap) === TOO_EARLY ? `**Parameter to widen:** \`${path}\`. ${plain(meaning)}`
       : `**Proposed parameter:** \`${path}\` (${plain(unit)}, ${low} to ${high}; at 0 every tree is as today). ${plain(meaning)}`, "",
     `- **Cause, not shape:** ${plain(gap.cause)}`,
     `- **An organ that exists:** ${plain(gap.organ)}`,
@@ -147,7 +149,7 @@ export function issue(gap: Gap, proof: Proof) {
   ].join("\n") };
 }
 
-const comment = (gap: Gap, proof: Proof) => ({ title: "", body: [treeMark(proof.subject), "", "Another tree with this gap.", "", evidence(gap, proof)].join("\n") });
+const comment = (gap: Gap, proof: Proof) => ({ title: "", body: [treeMark(proof.subject), "", "Another tree with this gap.", "", ...stops(gap), `### ${BOX.address}`, "", evidence(gap, proof)].join("\n") });
 
 /** Finds the gap's issue and shows what would be filed, or files it when `confirm` names exactly that. */
 async function place(env: Env, gap: Gap, proof: Proof, draft: ReturnType<typeof issue>, who: string) {
@@ -174,35 +176,39 @@ async function place(env: Env, gap: Gap, proof: Proof, draft: ReturnType<typeof 
   return { status: "filed", filed: true, url: html_url };
 }
 
-/** The form with what is known filled in; a box that would make the link too long stays empty. */
-function form(env: Env, subject: Subject, values: boolean, wrong: string): string {
-  const at = values ? opened(subject) : "", tree = title(subject.name, 100);
-  const boxes = { title: `Cannot be grown yet: ${tree}`, tree, ...(at && { address: at }), wrong };
-  let url = formLink(repository(env), "1-tree", {}), filled = {};
-  for (const [box, text] of Object.entries(boxes)) {
-    const next = { ...filled, [box]: text }, link = formLink(repository(env), "1-tree", next);
-    if (fits(link)) [url, filled] = [link, next];
+/** The way through the form: its link with what is known filled in, what the link could not hold
+ *  by the name of its box, and what is left to the user. */
+function byForm(env: Env, { values }: Gap, subject: Subject, reason: Reason, wrong: string) {
+  const at = values === false ? "" : opened(subject), tree = title(subject.name, 100), paste: Record<string, string> = {};
+  const link = (fields: object) => formLink(repository(env), "1-tree", { title: `Cannot be grown yet: ${tree}`, tree, ...fields });
+  let filled = {};
+  for (const [box, text] of [["address", at], ["wrong", wrong]] as const) {
+    if (fits(link({ ...filled, [box]: text }))) filled = { ...filled, ...(text && { [box]: text }) };
+    else paste[BOX[box]] = text;
   }
-  return url;
+  return { form: link(filled), paste, next: [
+    "Give the user the link in `form`. It opens our form on GitHub, filled in as far as a link can.",
+    `There they choose "${reason}" under "${BOX.reason}", because GitHub fills no choice from a link.`,
+    ...(Object.keys(paste).length ? ["They paste each text in `paste` into the box it is named after."] : []),
+    ...(at ? [] : [`They fill in "${BOX.address}" themselves, because the form asks for it.`]),
+  ].join(" ") };
 }
-const BY_HAND = "Give the user the link in `form`. It opens our form on GitHub, filled in as far as a link can.";
-const choose = (reason: Reason) => `There they choose "${reason}" under "${BOX.reason}", because GitHub fills no choice from a link`;
 
 /** Checks the proof, shows the text, and files it once confirmed: a new issue, or a comment on the one that has the gap. */
 export async function fileGap(env: Env, gap: Gap, proof: Proof, who: string): Promise<object> {
   const said = answer(gap, proof);
   if (said.status === "defect") {
-    return { status: "defect", filed: false, notes: said.notes, reason: WRONG, form: form(env, proof.subject, gap.values !== false, plain(said.notes[0])),
-      next: `A parameter that should act does nothing. That is a defect, not a gap: tell the user, who can report it. ${BY_HAND} ${choose(WRONG)}.` };
+    const way = byForm(env, gap, proof.subject, WRONG, plain(said.notes[0]));
+    return { status: "defect", filed: false, notes: said.notes, reason: WRONG, ...way,
+      next: `A parameter that should act does nothing. That is a defect, not a gap: tell the user, who can report it. ${way.next}` };
   }
   if (said.status !== "engine_change") {
     return { status: said.status, filed: false, notes: said.notes,
       next: "Supply what is missing, growing and drawing the tries with try_parameters on the tree as it is now, and call again." };
   }
-  const draft = issue(gap, proof), reason = reasonOf(gap);
-  const byHand = (why: string) => ({ status: "engine_change", filed: false, why, reason, ...draft,
-    form: form(env, proof.subject, gap.values !== false, exactly(gap)),
-    next: `${BY_HAND} ${choose(reason)}, and paste \`body\` into the box "${BOX.details}".` });
+  const draft = issue(gap, proof), reason = reasonOf(gap), way = byForm(env, gap, proof.subject, reason, exactly(gap));
+  const byHand = (why: string) => ({ status: "engine_change", filed: false, why, reason, ...draft, ...way,
+    next: `${way.next} They paste \`body\` into the box "${BOX.details}".` });
   if (!env.GITHUB_TOKEN) return byHand("This server has no GitHub credential.");
   const work = async () => await place(env, gap, proof, draft, who) ?? byHand("Today's number of issues is used up.");
   try {

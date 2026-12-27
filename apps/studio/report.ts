@@ -86,5 +86,5 @@ export const wish = (tree: string) => formLink(REPOSITORY, "3-idea", tree ? { wa
 /** The way for a tree that fails or comes out broken. */
 export function broken(seen: Seen): string {
   const url = formLink(REPOSITORY, "2-broken", { address: address(seen) });
-  return fits(url) ? url : formLink(REPOSITORY, "2-broken", {});
+  return fits(url) ? url : formLink(REPOSITORY, "2-broken", { address: "Too long for a link. Please copy it from the top of the browser window with Tree Studio." });
 }

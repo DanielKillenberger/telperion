@@ -84,9 +84,8 @@ describe("a report of a tree that cannot be grown", () => {
 
   it("shows the other ways from the form and from Studio", () => {
     const form = formOf("1-tree.yml");
-    for (const link of [wish(""), broken(seen(everything))]) {
-      expect(form).toContain(`(${link})`);
-    }
+    for (const link of [wish(""), broken(seen(beech)).split("&")[0]]) expect(form).toContain(`(${link})`);
+    expect(fields(broken(seen(everything))).address).toContain("copy it from the top");
     expect(fields(wish("A fig")).want).toContain("A fig");
     same(fields(broken(seen(edited))).address, edited);
   });

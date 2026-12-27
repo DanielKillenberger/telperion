@@ -43,6 +43,7 @@ The landing pages (`apps/about`, `apps/use`, `apps/landscape`) do not mention re
 - **`3-idea.yml` for a tree somebody only misses,** not the contact link in `config.yml`: that link leads to adding a tree one has, the opposite case.
 - **R6 is an addition.** Before it, an agent whose parameter ended too early had to invent a new one, so its report would have named the wrong reason.
 - A finished spec that names an existing parameter built it and is not asked about when that parameter is to be widened; open and parked specs still are.
+- A proposed range is not checked for whole numbers where a parameter counts: a person reads it, and nothing computes with it (review round 1, declined).
 - "The closest tree you reached" is a box of several lines, because an address too long for the link is pasted there together with the facts.
 
 ## Open Questions
