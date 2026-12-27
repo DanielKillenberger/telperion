@@ -94,6 +94,9 @@ try {
     out.weighedMsAfterLastTree = await page.evaluate(() => Math.round(performance.now() - performance.getEntriesByName('valley-mature')[0].startTime));
     const held = await processes();
     out.twoSecondsAfter = { total: sum(held), ...held };
+    // What each worker that makes near trees then holds; one may end meanwhile.
+    const near = page.workers().filter(worker => /landscape-worker/.test(worker.url()));
+    out.nearWorkerWasm = await Promise.all(near.map(worker => worker.evaluate(`(${wasm})()`).then(({ bytes }) => mib(bytes), () => 'ended')));
   }
   await watched;
   out.peakWhileGrowing = peak;
