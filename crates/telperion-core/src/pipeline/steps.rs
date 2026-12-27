@@ -26,12 +26,14 @@ mod parts;
 mod solid;
 mod solve;
 mod spread;
+mod twigs;
 mod wood;
 
 use cover::Cover;
 use crown::{Crown, Pieces};
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use solve::{solved, Widths};
+pub use twigs::{twig_levels, TwigLevel, TwigStick};
 use wood::{Gather, Wood};
 
 /// The finest groups wanted, in metres; zero for all the steps there are.

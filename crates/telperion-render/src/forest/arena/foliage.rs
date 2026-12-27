@@ -17,7 +17,6 @@ use telperion_core::{
     foliage::{Element, Reference},
     mesh,
     steps::{crown_levels, CrownLevels, CrownRequest},
-    surface::Curve,
 };
 
 use super::{
@@ -251,14 +250,9 @@ pub(crate) struct Groups {
 }
 
 impl Groups {
-    /// They hide what the leaves of `foliage` do and what the wood of `curve`
-    /// under `thin` metres would, or nearly so for a `passing` year.
-    pub(crate) fn of(
-        foliage: &mesh::Foliage,
-        (curve, thin): (&Curve, f64),
-        passing: bool,
-    ) -> Result<Self> {
-        joined(curve)?;
+    /// They hide what the leaves of `foliage` do, or nearly so for a `passing`
+    /// year.
+    pub(crate) fn of(foliage: &mesh::Foliage, passing: bool) -> Result<Self> {
         let instances = &foliage.instances;
         let held = instances.len();
         if held == 0 {
@@ -274,13 +268,10 @@ impl Groups {
             &foliage.element,
             &indices[coarsest],
             instances,
-            curve,
             CrownRequest {
                 most: kept(held).min(cluster::MOST_PARENTS),
                 // A far page draws the first in the place of leaves.
                 levels: CLUSTER_LEVELS + usize::from(!few),
-                thin,
-                stroke: cluster::TWIG,
                 passing,
             },
         );
@@ -288,27 +279,6 @@ impl Groups {
         crown.levels.retain(|l| l.pieces.len() < held);
         Ok(Self { crown, total, few })
     }
-
-    /// Those of a crown without its wood.
-    #[cfg(test)]
-    fn alone(foliage: &mesh::Foliage) -> Result<Self> {
-        Self::of(foliage, (&Curve::default(), 0.0), false)
-    }
-}
-
-/// Refuses a curve with a run outside its points or its runs, which a mesh
-/// from the wire may have: this is where a tree is packed from first.
-fn joined(curve: &Curve) -> Result<()> {
-    let (points, runs) = (curve.points.len(), curve.runs.len());
-    let sound = curve.runs.iter().all(|run| {
-        let end = run.first.checked_add(run.count);
-        run.count > 0
-            && end.is_some_and(|end| end as usize <= points)
-            && (run.parent == u32::MAX || (run.parent as usize) < runs)
-    });
-    sound
-        .then_some(())
-        .ok_or_else(|| RenderError::InvalidInput("invalid motion run".into()))
 }
 
 impl PackedFoliage {
@@ -570,7 +540,7 @@ impl FoliageArena {
         self.push_packed(
             gpu,
             bucket,
-            &PackedFoliage::of(foliage, &Groups::alone(foliage)?, false, &[]),
+            &PackedFoliage::of(foliage, &Groups::of(foliage, false)?, false, &[]),
         )
     }
 
@@ -1231,7 +1201,7 @@ mod tests {
         let element = executor::element(ElementParams::default()).expect("element");
         let pack = |count, whole| {
             let crown = make_foliage(element.clone(), count);
-            PackedFoliage::of(&crown, &Groups::alone(&crown).unwrap(), whole, &[])
+            PackedFoliage::of(&crown, &Groups::of(&crown, false).unwrap(), whole, &[])
         };
         let small = pack(1_000, false);
         assert_eq!((small.leaves.len(), small.total_count), (1_000, 1_000));
@@ -1249,7 +1219,7 @@ mod tests {
         // A crown grown thinner is still counted in full.
         let mut thin = make_foliage(element.clone(), 2_800);
         thin.instances.source_prefix = 0.28;
-        let thin = PackedFoliage::of(&thin, &Groups::alone(&thin).unwrap(), false, &[]);
+        let thin = PackedFoliage::of(&thin, &Groups::of(&thin, false).unwrap(), false, &[]);
         assert_eq!((thin.leaves.len(), thin.total_count), (2_800, 10_000));
     }
 

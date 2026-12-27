@@ -26,7 +26,7 @@ mod place;
 mod slot;
 pub(crate) use place::Placing;
 pub use slot::HeroMesh;
-pub(crate) use slot::{far_wood, HeroSlot, HeroSource, NearDetail};
+pub(crate) use slot::{HeroSlot, HeroSource, NearDetail};
 
 /// Default maximum number of concurrently resident full-detail tree slots.
 pub(crate) const DEFAULT_HERO_CAPACITY: usize = 16;

@@ -11,18 +11,22 @@ use telperion_core::{
     material::MaterialParams,
     mesh::TreeMesh,
     motion::{MotionLimb, MotionRig},
+    steps::TwigLevel,
     supernatural::Reflection,
-    surface::Bounds,
+    surface::{Bounds, Curve},
     Family,
 };
 
-use super::blossom::{blossoms, Bearer, Blossom, PackedBlossom};
+use super::blossom::{blossoms, Blossom, PackedBlossom};
 use crate::{
-    device::Result,
+    device::{RenderError, Result},
     forest::{
         arena::{pack_far_wood, Groups, PackedFoliage, WoodVertex},
-        curve_arena::{pack_tree_curve, CurvePointGpu, CurveSegmentGpu},
-        hero_pool::far_wood,
+        curve_arena::{
+            pack_tree_curve, thinnest_far,
+            twigs::{append, far_twigs, TwigSpan},
+            CurvePointGpu, CurveSegmentGpu,
+        },
     },
     material_atlas::Anatomy,
 };
@@ -45,6 +49,8 @@ pub(crate) struct PackedTree {
     /// The simplified curve; its segments index `points` from zero.
     pub(crate) points: Vec<CurvePointGpu>,
     pub(crate) segments: Vec<CurveSegmentGpu>,
+    /// Its gathered twigs, the last of `points`.
+    pub(crate) twigs: TwigSpan,
     pub(crate) wood_vertices: Vec<WoodVertex>,
     pub(crate) wood_indices: Vec<u32>,
     pub(crate) foliage: PackedFoliage,
@@ -52,32 +58,44 @@ pub(crate) struct PackedTree {
     pub(crate) blossoms: Vec<PackedBlossom>,
 }
 
-/// A tree's leaves in groups, and the crowns beside them.
+/// A tree's leaves in groups, its twigs gathered, and the crowns beside them.
 pub(crate) struct Crowns {
     pub(crate) leaves: Groups,
+    pub(crate) twigs: Vec<TwigLevel>,
     blossoms: Vec<Blossom>,
-    bearer: Bearer,
     passing: bool,
 }
 
 impl Crowns {
-    pub(crate) fn of(mesh: &TreeMesh, full_wood: bool, passing: bool) -> Result<Self> {
-        let wood = far_wood(&mesh.curve, full_wood);
-        let blossoms = blossoms(mesh);
-        let bearer = Bearer::of(&mesh.foliage, &blossoms, wood);
-        let thin = bearer.thin(Bearer::Leaves, wood.1);
+    pub(crate) fn of(mesh: &TreeMesh, passing: bool) -> Result<Self> {
+        joined(&mesh.curve)?;
         Ok(Self {
-            leaves: Groups::of(&mesh.foliage, (wood.0, thin), passing)?,
-            blossoms,
-            bearer,
+            leaves: Groups::of(&mesh.foliage, passing)?,
+            twigs: far_twigs(&mesh.curve, passing),
+            blossoms: blossoms(mesh),
             passing,
         })
     }
 }
 
+/// Refuses a curve with a run outside its points or its runs, which a mesh
+/// from the wire may have: this is where a tree is packed from first.
+fn joined(curve: &Curve) -> Result<()> {
+    let (points, runs) = (curve.points.len(), curve.runs.len());
+    let sound = curve.runs.iter().all(|run| {
+        let end = run.first.checked_add(run.count);
+        run.count > 0
+            && end.is_some_and(|end| end as usize <= points)
+            && (run.parent == u32::MAX || (run.parent as usize) < runs)
+    });
+    sound
+        .then_some(())
+        .ok_or_else(|| RenderError::InvalidInput("invalid motion run".into()))
+}
+
 impl PackedTree {
     pub(crate) fn of(mesh: &TreeMesh, blade: Anatomy, full_wood: bool) -> Result<Self> {
-        Self::grouped(mesh, blade, full_wood, &Crowns::of(mesh, full_wood, false)?)
+        Self::grouped(mesh, blade, full_wood, &Crowns::of(mesh, false)?)
     }
 
     /// The same, where the groups of its `crowns` are known.
@@ -87,20 +105,20 @@ impl PackedTree {
         full_wood: bool,
         crowns: &Crowns,
     ) -> Result<Self> {
-        let (curve, thin) = far_wood(&mesh.curve, full_wood);
+        let curve = &mesh.curve;
+        let thin = thinnest_far(curve, full_wood);
         let element = &mesh.foliage.element;
         let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion, thin)?;
-        let (points, segments) = pack_tree_curve(curve, full_wood, &owners);
+        let (mut points, segments) = pack_tree_curve(curve, full_wood, &owners);
+        let twigs = append(curve, &crowns.twigs, &owners, &mut points);
         let (wood_vertices, wood_indices) = pack_far_wood(curve, thin, &owners)?;
         let limbs = |of: &Instances| {
             crate::wind::WindSolver::leaf_limb_map(curve, mesh.bounds, of, of.len(), &owners)
         };
         let own = limbs(&mesh.foliage.instances);
         let foliage = PackedFoliage::of(&mesh.foliage, &crowns.leaves, false, &own);
-        let blossoms = crowns.blossoms.iter().enumerate().map(|(i, blossom)| {
-            let thin = crowns.bearer.thin(Bearer::Blossom(i), thin);
-            blossom.packed(curve, thin, crowns.passing, limbs)
-        });
+        let packed = |blossom: &Blossom| blossom.packed(crowns.passing, limbs);
+        let blossoms = crowns.blossoms.iter().map(packed);
         let blossoms = blossoms.collect::<Result<_>>()?;
         let inverse_height = if curve.height > 1e-4 {
             1.0 / curve.height
@@ -134,6 +152,7 @@ impl PackedTree {
             volumetric_sky,
             points,
             segments,
+            twigs,
             wood_vertices,
             wood_indices,
             foliage,

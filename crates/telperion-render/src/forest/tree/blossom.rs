@@ -5,9 +5,7 @@
 //! size. The stalks they hang on are drawn near by only.
 use telperion_core::{
     foliage::{withered, Element, Instances, Level},
-    math::Vec3,
     mesh::{Foliage, TreeMesh},
-    surface::Curve,
 };
 
 use crate::{
@@ -107,15 +105,12 @@ impl Blossom {
         })
     }
 
-    /// Its groups, which stand for the wood of `curve` under `thin` metres too.
     pub(super) fn packed(
         &self,
-        curve: &Curve,
-        thin: f64,
         passing: bool,
         limbs: impl Fn(&Instances) -> Vec<u32>,
     ) -> Result<PackedBlossom> {
-        let groups = Groups::of(&self.foliage, (curve, thin), passing)?;
+        let groups = Groups::of(&self.foliage, passing)?;
         let limbs = limbs(&self.foliage.instances);
         Ok(PackedBlossom {
             part: self.part,
@@ -196,68 +191,10 @@ fn element_of(whole: &Element, part: Part) -> Option<Element> {
     (!element.indices.is_empty()).then_some(element)
 }
 
-/// Which crown of a tree stands for the twigs it is drawn without: its leaves
-/// or one of its blossoms, whichever is larger. More than one would draw them
-/// more than once, and the last few petals would grow to be twigs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Bearer {
-    Leaves,
-    Blossom(usize),
-}
-
-impl Bearer {
-    pub(crate) fn of(leaves: &Foliage, blossoms: &[Blossom], (curve, thin): (&Curve, f64)) -> Self {
-        let own = blossoms.iter().map(|b| area(&b.foliage)).enumerate();
-        let Some((at, most)) = own.max_by(|a, b| a.1.total_cmp(&b.1)) else {
-            return Self::Leaves;
-        };
-        match most > area(leaves) && most > twigs(curve, thin) {
-            true => Self::Blossom(at),
-            false => Self::Leaves,
-        }
-    }
-
-    /// The width under which wood is `crown`'s to stand for.
-    pub(crate) fn thin(self, crown: Self, thin: f64) -> f64 {
-        if self == crown {
-            thin
-        } else {
-            0.0
-        }
-    }
-}
-
-/// One side of every sheet of `foliage`, in square metres.
-fn area(foliage: &Foliage) -> f64 {
-    let Foliage { element, instances } = foliage;
-    let corner = |i: u32| element.positions[i as usize];
-    let sheet = |[a, b, c]: [Vec3; 3]| 0.5 * (b - a).cross(c - a).length();
-    let triangles = element.indices.as_chunks::<3>().0.iter();
-    let one: f64 = triangles.map(|t| sheet(t.map(corner))).sum();
-    let scales = instances
-        .leaves
-        .iter()
-        .map(|&l| instances.reference.scale(l));
-    one * scales.map(|s| s * s).sum::<f64>()
-}
-
-/// What the wood of `curve` thinner than `thin` covers, seen from its side.
-fn twigs(curve: &Curve, thin: f64) -> f64 {
-    let run = |run: &telperion_core::surface::CurveRun| {
-        let first = run.first as usize;
-        let points = curve.points.get(first..first + run.count as usize);
-        let points = points.unwrap_or_default();
-        let spans = points.windows(2).filter(|w| w[1].radius < thin);
-        let side = spans
-            .map(|w| (w[1].centre - w[0].centre).length() * (w[0].radius.min(thin) + w[1].radius));
-        side.sum::<f64>()
-    };
-    curve.runs.iter().map(run).sum()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use telperion_core::math::Vec3;
 
     #[test]
     fn a_level_without_a_list_of_its_own_is_parted_too() {

@@ -65,7 +65,7 @@ fn paged(
     segs: &[CurveSegmentGpu],
 ) -> (CurvePage, CurveSpan) {
     let mut arena = ForestCurveArena::with_limits(&gpu.device.limits());
-    let span = arena.push_packed(Some(gpu), tree_id, pts, segs);
+    let span = arena.push_packed(Some(gpu), tree_id, pts, segs, Default::default());
     (arena.pages.remove(0), span.unwrap().unwrap())
 }
 

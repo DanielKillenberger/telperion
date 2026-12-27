@@ -20,14 +20,17 @@ use crate::{
             element_hash, ClusterNodeGpu, ClusterSpan, CrownLeaf, FoliageArena, PackedFoliage,
             NO_PARENT_CLUSTER,
         },
-        curve_arena::{CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS},
+        curve_arena::{
+            twigs::{self, TwigSpan},
+            CurvePointGpu, CurveSegmentGpu, FLAG_TRUNK_COLLARS,
+        },
         tree::{PackedBlossom, PackedTree, Part, MOST_BLOSSOMS},
     },
     material_atlas::Anatomy,
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 12;
+const VERSION: u32 = 13;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -212,6 +215,7 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     }
     write_array(&mut w, &tree.points)?;
     write_array(&mut w, &tree.segments)?;
+    write_twigs(&mut w, &tree.twigs);
     write_array(&mut w, &tree.wood_vertices)?;
     write_array(&mut w, &tree.wood_indices)?;
     if !tree.blossoms.is_empty() {
@@ -219,6 +223,25 @@ pub(crate) fn encode_packed_tree(tree: &PackedTree, element: &Element) -> Result
     }
     write_crown(&mut w, foliage)?;
     Ok(w.out)
+}
+
+pub(super) fn write_twigs(w: &mut Writer, twigs: &TwigSpan) {
+    w.u32(twigs.first);
+    for count in twigs.counts {
+        w.u32(count);
+    }
+    w.f32(twigs.size);
+    w.f32(twigs.reach);
+}
+
+/// Reads what `write_twigs` wrote, for `twigs::valid` to check.
+pub(super) fn read_twigs(r: &mut Reader<'_>) -> Result<TwigSpan> {
+    Ok(TwigSpan {
+        first: r.u32()?,
+        counts: [r.u32()?, r.u32()?, r.u32()?, r.u32()?],
+        size: r.f32()?,
+        reach: r.f32()?,
+    })
 }
 
 fn write_blossoms(w: &mut Writer, blossoms: &[PackedBlossom]) -> Result<()> {
@@ -281,7 +304,6 @@ pub(super) fn write_crown_head(w: &mut Writer, foliage: &PackedFoliage) {
     }
     w.f32(foliage.clusters.size);
     w.f32(foliage.clusters.reach);
-    w.f32(foliage.clusters.twigs);
 }
 
 /// Reads and checks what `write_crown` wrote.
@@ -314,7 +336,6 @@ pub(super) fn read_crown_head(r: &mut Reader<'_>) -> Result<PackedFoliage> {
             counts: [r.u32()?, r.u32()?, r.u32()?],
             size: r.f32()?,
             reach: r.f32()?,
-            twigs: r.f32()?,
         },
         ..PackedFoliage::default()
     };
@@ -403,6 +424,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
     }
     let points: Vec<CurvePointGpu> = read_array(&mut r)?;
     let segments: Vec<CurveSegmentGpu> = read_array(&mut r)?;
+    let twigs = read_twigs(&mut r)?;
     let wood_vertices: Vec<crate::forest::arena::WoodVertex> = read_array(&mut r)?;
     let wood_indices: Vec<u32> = read_array(&mut r)?;
     let blossoms = match flags & HAS_BLOSSOMS != 0 {
@@ -424,13 +446,16 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
         || segments
             .iter()
             .any(|s| ((s.flags >> 8) & 0xffff) as usize >= count || (s.flags & 0x7f00_0000) != 0)
+        || twigs.limbs(&points).any(|limb| limb as usize >= count)
         || wood_vertices
             .iter()
             .any(|v| (v[10] & 0xffff) as usize >= count)
     {
         return Err(invalid("invalid packed tree limb ownership"));
     }
-    validate_curve(&points, &segments)?;
+    twigs::valid(&twigs, &points)?;
+    let own = points.len() - twigs.rows();
+    validate_curve(&points[..own], &segments)?;
     validate_wood(wood_vertices.len(), &wood_indices)?;
     Ok(PackedWire {
         tree: PackedTree {
@@ -445,6 +470,7 @@ pub(crate) fn decode_packed_tree(bytes: &[u8]) -> Result<PackedWire<'_>> {
             volumetric_sky: flags & HAS_VOLUMETRIC_SKY != 0,
             points,
             segments,
+            twigs,
             wood_vertices,
             wood_indices,
             foliage,
@@ -527,7 +553,7 @@ fn validate_foliage(
     if leaves.len() > total_count as usize {
         return Err(invalid("packed tree resident leaves exceed total count"));
     }
-    if ![clusters.size, clusters.reach, clusters.twigs]
+    if ![clusters.size, clusters.reach]
         .iter()
         .all(|v| v.is_finite() && *v >= 0.0)
     {

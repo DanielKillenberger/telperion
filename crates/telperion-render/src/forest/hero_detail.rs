@@ -10,7 +10,11 @@ use crate::{
     device::Result,
     forest::{
         arena::PackedFoliage,
-        curve_arena::{pack_detail_tree_curve, CurveSegmentGpu},
+        curve_arena::{
+            pack_detail_tree_curve,
+            twigs::{append, TwigSpan},
+            CurveSegmentGpu,
+        },
         hero_pool::HeroMesh,
         tree::Crowns,
     },
@@ -21,6 +25,8 @@ use crate::{
 pub(super) struct HeroDetail {
     pub points: Vec<[u32; POINT_WORDS]>,
     pub segments: Vec<CurveSegmentGpu>,
+    /// Its gathered twigs, the last of `points`.
+    pub twigs: TwigSpan,
     pub crown: Arc<PackedFoliage>,
     pub wind: WindSolver,
     pub organ: Option<OrganDetail>,
@@ -58,22 +64,25 @@ impl HeroDetail {
             mesh.organ.as_ref().map(|o| &o.instances),
         );
         let (limbs, organ_limbs) = wind.take_lazy_maps();
-        let crown = match &hero.crown {
-            Some(crown) => Arc::clone(crown),
+        let (crown, twigs) = match &hero.crown {
+            Some((crown, twigs)) => (Arc::clone(crown), Arc::clone(twigs)),
             None => {
-                let groups = Crowns::of(mesh, false, false)?.leaves;
+                let Crowns { leaves, twigs, .. } = Crowns::of(mesh, false)?;
                 let limbs = limbs.unwrap_or_default();
-                Arc::new(PackedFoliage::of(&mesh.foliage, &groups, true, &limbs))
+                let crown = PackedFoliage::of(&mesh.foliage, &leaves, true, &limbs);
+                (Arc::new(crown), twigs.into())
             }
         };
         let (mut points, mut segments) = pack_detail_tree_curve(&mesh.curve, wind.run_to_limb());
         if points.is_empty() || segments.is_empty() {
             (points, segments) = Default::default();
         }
+        let twigs = append(&mesh.curve, &twigs, wind.run_to_limb(), &mut points);
         let bearing = mesh.organ.as_ref().filter(|o| !o.instances.is_empty());
         Ok(Self {
             points,
             segments,
+            twigs,
             crown,
             organ: bearing.map(|organ| OrganDetail::of(organ, organ_limbs)),
             wind,

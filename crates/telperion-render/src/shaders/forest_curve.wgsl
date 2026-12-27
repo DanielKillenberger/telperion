@@ -469,8 +469,12 @@ fn count_segments(
     }
     let job_id = find_job(tid);
     let job = jobs[job_id];
-    let seg = job_segment(job, tid - job.out_offset);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    if (is_twig_job(job)) {
+        work[tid].counts_job = vec2u(count_twig(job, tid - job.out_offset, tree), job_id);
+        return;
+    }
+    let seg = job_segment(job, tid - job.out_offset);
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
     let p1 = fs.p1;
@@ -756,6 +760,38 @@ fn write_vertex(
         | (u32(round(127.0*ring_maturity)) << 24u));
 }
 
+struct Facing {
+    side: vec3f,  // across the view and the wood
+    crest: vec3f, // at the eye
+}
+
+// How a strip along `tg` through `p` faces the eye.
+fn ribbon_facing(p: Point, tg: vec3f, local_eye: vec3f) -> Facing {
+    var view = p.centre - local_eye;
+    let vlen = length(view);
+    if (vlen > 1e-6) {
+        view = view / vlen;
+    } else {
+        view = vec3<f32>(0.0, 0.0, 1.0);
+    }
+    var out = Facing(p.binormal, p.normal);
+    let across = cross(tg, view);
+    if (dot(across, across) > 1e-10) {
+        out.side = normalize(across);
+    }
+    let raw_facing = -view - tg * dot(-view, tg);
+    if (dot(raw_facing, raw_facing) > 1e-10) {
+        out.crest = normalize(raw_facing);
+    }
+    return out;
+}
+
+// The triangles of a strip between the ends at `v` and at `v + 3`.
+fn emit_strip(v: u32, i: u32) {
+    var order = array<u32, 12>(0u, 1u, 3u, 3u, 1u, 4u, 1u, 2u, 4u, 4u, 2u, 5u);
+    for (var k = 0u; k < 12u; k++) { out_indices[i + k] = v + order[k]; }
+}
+
 fn emit_ribbon_end(
     p: Point,
     radius: f32,
@@ -770,28 +806,27 @@ fn emit_ribbon_end(
     tree_id: u32,
     local_limb: u32,
 ) {
-    var view = p.centre - local_eye;
-    let vlen = length(view);
-    if (vlen > 1e-6) {
-        view = view / vlen;
-    } else {
-        view = vec3<f32>(0.0, 0.0, 1.0);
-    }
-    let across = cross(tg, view);
-    var side = p.binormal;
-    if (dot(across, across) > 1e-10) {
-        side = normalize(across);
-    }
+    let faced = ribbon_facing(p, tg, local_eye);
     // Restore true width up close, retaining the original distant taper.
     // Extra sample coverage only moves positions, never the bark input.
     let weight = ribbon_weight(radius, pixels, fine);
     let material_r = radius * max(taper, weight);
-    let drawn_r = ribbon_width(radius, pixels, side, local_forward, taper, weight);
-    let raw_facing = -view - tg * dot(-view, tg);
-    var facing = p.normal;
-    if (dot(raw_facing, raw_facing) > 1e-10) {
-        facing = normalize(raw_facing);
-    }
+    let drawn_r = ribbon_width(radius, pixels, faced.side, local_forward, taper, weight);
+    emit_strip_end(p, faced, material_r, drawn_r, v_at, clear, tree_id, local_limb);
+}
+
+fn emit_strip_end(
+    p: Point,
+    faced: Facing,
+    material_r: f32,
+    drawn_r: f32,
+    v_at: u32,
+    clear: bool,
+    tree_id: u32,
+    local_limb: u32,
+) {
+    let side = faced.side;
+    let facing = faced.crest;
     // 3-vertex cylindrical strip matching the front hemisphere of an 8-sided
     // tube: left silhouette (-side), front crest (+facing * 0.85 * r), right (+side).
     let n_left = normalize(facing * 0.25 - side);
@@ -1089,8 +1124,12 @@ fn emit_segment(tid: u32) {
     let i_dst = i_base + i_off;
 
     let job = jobs[count_rec.y & 0x003FFFFFu];
-    let seg = job_segment(job, tid - job.out_offset);
     let tree = trees[min(job.tree_id, cfg.max_trees - 1u)];
+    if (is_twig_job(job)) {
+        emit_twig(job, tid - job.out_offset, tree, v_dst, i_dst);
+        return;
+    }
+    let seg = job_segment(job, tid - job.out_offset);
     let fs = fell_segment(seg, tree.fell);
     let p0 = fs.p0;
     let p1 = fs.p1;
@@ -1148,18 +1187,7 @@ fn emit_segment(tid: u32) {
         emit_ribbon_end(p,p.radius*detail_scale,taper,is_fine,ribbon_pixels(ends[emit_lane]),
             tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
         if (emit_lane!=0u) {return;}
-        out_indices[i_dst + 0u] = v_dst + 0u;
-        out_indices[i_dst + 1u] = v_dst + 1u;
-        out_indices[i_dst + 2u] = v_dst + 3u;
-        out_indices[i_dst + 3u] = v_dst + 3u;
-        out_indices[i_dst + 4u] = v_dst + 1u;
-        out_indices[i_dst + 5u] = v_dst + 4u;
-        out_indices[i_dst + 6u] = v_dst + 1u;
-        out_indices[i_dst + 7u] = v_dst + 2u;
-        out_indices[i_dst + 8u] = v_dst + 4u;
-        out_indices[i_dst + 9u] = v_dst + 4u;
-        out_indices[i_dst + 10u] = v_dst + 2u;
-        out_indices[i_dst + 11u] = v_dst + 5u;
+        emit_strip(v_dst, i_dst);
         return;
     }
 

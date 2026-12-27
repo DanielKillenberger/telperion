@@ -5,11 +5,12 @@
 use super::{
     boxes::{boxes, deep},
     cover::Cover,
+    twigs::TwigStick,
     StepWood,
 };
 use crate::{
     math::{Transcendental, Vec3},
-    surface::{BarkAges, Curve, CurvePoint},
+    surface::{BarkAges, Curve, CurvePoint, CurveRun},
 };
 use std::f64::consts::{FRAC_PI_2, PI, TAU};
 
@@ -33,7 +34,7 @@ pub(super) struct Gather {
 }
 
 /// The stretch of a run between two of its points.
-struct Stretch {
+pub(super) struct Stretch {
     ends: [Vec3; 2],
     radii: [f64; 2],
     run: usize,
@@ -46,42 +47,24 @@ impl Stretch {
     }
 }
 
-/// One twig that stands for all in its box.
+/// One twig that stands for all in its box, not yet given its width.
 struct Stick {
-    ends: [Vec3; 2],
-    /// Half the width that covers what the twigs of the box covered.
-    half: f64,
-    /// The mean radius those twigs had, which their bark's age is read by.
-    radius: f64,
-    sky: f64,
+    twig: TwigStick,
     /// Whether it ends in the tree's highest twig.
     leader: bool,
 }
 
-/// The wood of one step, before its twigs are given their width.
-pub(super) struct Wood<'a> {
-    curve: &'a Curve,
-    /// Half the width below which wood is a twig.
-    thin: f64,
-    stray: f64,
-    sticks: Vec<Stick>,
-}
+/// The sticks of a tree's twigs.
+pub(super) struct Sticks(Vec<Stick>);
 
-/// The points of run `run` from its foot to where it is thinner than `thin`.
-fn thick(curve: &Curve, run: usize, thin: f64) -> usize {
-    let points = curve.run_points(&curve.runs[run]);
-    let last = points.iter().rposition(|p| p.radius >= thin);
-    last.map_or(0, |last| last + 1)
-}
-
-impl<'a> Wood<'a> {
-    /// Tubes down to `thin` in radius that stray at most `stray`, and one
-    /// stick for the twigs of each box of `gather`.
-    pub(super) fn new(curve: &'a Curve, thin: f64, stray: f64, gather: Gather) -> Self {
+impl Sticks {
+    /// The stretches of `curve` that are twigs: of each run those from the
+    /// point `from` says on.
+    pub(super) fn stretches(curve: &Curve, from: impl Fn(&CurveRun) -> usize) -> Vec<Stretch> {
         let mut twigs = Vec::new();
         for (run, r) in curve.runs.iter().enumerate() {
-            let from = thick(curve, run, thin).max(1) - 1;
-            for pair in curve.run_points(r)[from..].windows(2) {
+            let points = curve.run_points(r).get(from(r)..).unwrap_or_default();
+            for pair in points.windows(2) {
                 let ends = [pair[0].centre, pair[1].centre];
                 if ends[0].y.max(ends[1].y) > 0.0 {
                     twigs.push(Stretch {
@@ -93,6 +76,12 @@ impl<'a> Wood<'a> {
                 }
             }
         }
+        twigs
+    }
+
+    /// One for the `twigs` of each box, none wider than `thin` in half width
+    /// where the boxes are `parted`.
+    pub(super) fn gathered(twigs: &[Stretch], gather: Gather, thin: f64) -> Self {
         let height = |&i: &usize| twigs[i].ends[1].y;
         let top = (0..twigs.len()).max_by(|a, b| height(a).total_cmp(&height(b)));
         let top = top.map_or(0, |i| i as u32);
@@ -101,8 +90,49 @@ impl<'a> Wood<'a> {
         let (order, groups) = boxes(&middles, |i| twigs[i as usize].sky, gather.size);
         let mut sticks = Vec::with_capacity(groups.len());
         for g in groups {
-            gathered(&twigs, &order[g], top, gather, thin, &mut sticks);
+            gathered(twigs, &order[g], top, gather, thin, &mut sticks);
         }
+        Self(sticks)
+    }
+
+    /// Each `wide` times its width.
+    pub(super) fn wide(&self, wide: f64) -> impl Iterator<Item = TwigStick> + '_ {
+        self.0.iter().map(move |s| TwigStick {
+            half: s.twig.half * wide,
+            ..s.twig
+        })
+    }
+
+    /// Covers them, `wide` times their width.
+    pub(super) fn cover(&self, wide: f64, cover: &mut Cover) {
+        for s in self.wide(wide) {
+            cover.stroke(s.ends[0], s.ends[1], [s.half; 2]);
+        }
+    }
+}
+
+/// The wood of one step, before its twigs are given their width.
+pub(super) struct Wood<'a> {
+    curve: &'a Curve,
+    /// Half the width below which wood is a twig.
+    thin: f64,
+    stray: f64,
+    sticks: Sticks,
+}
+
+/// The points of run `run` from its foot to where it is thinner than `thin`.
+fn thick(curve: &Curve, run: &CurveRun, thin: f64) -> usize {
+    let points = curve.run_points(run);
+    let last = points.iter().rposition(|p| p.radius >= thin);
+    last.map_or(0, |last| last + 1)
+}
+
+impl<'a> Wood<'a> {
+    /// Tubes down to `thin` in radius that stray at most `stray`, and one
+    /// stick for the twigs of each box of `gather`.
+    pub(super) fn new(curve: &'a Curve, thin: f64, stray: f64, gather: Gather) -> Self {
+        let twigs = Sticks::stretches(curve, |r| thick(curve, r, thin).max(1) - 1);
+        let sticks = Sticks::gathered(&twigs, gather, thin);
         Self {
             sticks,
             curve,
@@ -113,33 +143,29 @@ impl<'a> Wood<'a> {
 
     /// How many of the tree's runs are drawn as they are.
     pub(super) fn kept(&self) -> usize {
-        let runs = 0..self.curve.runs.len();
-        runs.filter(|&r| thick(self.curve, r, self.thin) > 1)
-            .count()
+        let runs = self.curve.runs.iter();
+        runs.filter(|r| thick(self.curve, r, self.thin) > 1).count()
     }
 
     pub(super) fn cover_tubes(&self, cover: &mut Cover) {
-        for run in 0..self.curve.runs.len() {
-            let points = self.curve.run_points(&self.curve.runs[run]);
-            strokes(&points[..thick(self.curve, run, self.thin)], 0.0, cover);
+        for run in &self.curve.runs {
+            let points = self.curve.run_points(run);
+            strokes(&points[..thick(self.curve, run, self.thin)], cover);
         }
     }
 
     /// Covers the sticks, `wide` times their width.
     pub(super) fn cover_sticks(&self, wide: f64, cover: &mut Cover) {
-        for s in &self.sticks {
-            cover.stroke(s.ends[0], s.ends[1], [s.half * wide; 2]);
-        }
+        self.sticks.cover(wide, cover);
     }
 
     /// Its sticks `wide` times their width, and its tubes from the last point
     /// of each run that is at least `limb` in radius, or from its foot.
     pub(super) fn mesh(&self, wide: f64, ages: BarkAges, limb: f64) -> StepWood {
         let mut out = StepWood::default();
-        for (run, r) in self.curve.runs.iter().enumerate() {
-            let from = thick(self.curve, run, limb).saturating_sub(1);
-            let points =
-                &self.curve.run_points(r)[from..thick(self.curve, run, self.thin).max(from)];
+        for r in &self.curve.runs {
+            let from = thick(self.curve, r, limb).saturating_sub(1);
+            let points = &self.curve.run_points(r)[from..thick(self.curve, r, self.thin).max(from)];
             if points.len() < 2 {
                 continue;
             }
@@ -153,8 +179,10 @@ impl<'a> Wood<'a> {
             }
             strip(&mut out, first, sides);
         }
-        for (k, s) in self.sticks.iter().enumerate() {
-            if self.sticks.len() < FEW || s.leader {
+        for (k, s) in self.sticks.0.iter().enumerate() {
+            let few = self.sticks.0.len() < FEW;
+            let (s, leader) = (&s.twig, s.leader);
+            if few || leader {
                 // Three flat sides, as far from the middle as makes them as
                 // wide as a round twig on average over a turn.
                 let half = s.half * wide * PI / 3.0;
@@ -179,23 +207,21 @@ impl<'a> Wood<'a> {
 
 /// Covers all the wood of a tree, at its own width.
 pub(super) fn cover_whole(curve: &Curve, cover: &mut Cover) {
-    cover_runs(curve, |_| true, 0.0, cover);
+    cover_runs(curve, |_| true, cover);
 }
 
-/// Covers the runs whose largest radius is `of` those asked for, no part of
-/// them thinner than the radius `least`.
-pub(super) fn cover_runs(curve: &Curve, of: impl Fn(f64) -> bool, least: f64, cover: &mut Cover) {
+/// Covers the runs whose largest radius is `of` those asked for.
+pub(super) fn cover_runs(curve: &Curve, of: impl Fn(f64) -> bool, cover: &mut Cover) {
     for run in curve.runs.iter().filter(|r| of(r.largest_radius)) {
-        strokes(curve.run_points(run), least, cover);
+        strokes(curve.run_points(run), cover);
     }
 }
 
-fn strokes(points: &[CurvePoint], least: f64, cover: &mut Cover) {
+fn strokes(points: &[CurvePoint], cover: &mut Cover) {
     for pair in points.windows(2) {
         let [a, b] = [pair[0], pair[1]];
         if a.centre.y.max(b.centre.y) > 0.0 {
-            let radii = [a.radius, b.radius].map(|r| r.max(least));
-            cover.stroke(a.centre, b.centre, radii);
+            cover.stroke(a.centre, b.centre, [a.radius, b.radius]);
         }
     }
 }
@@ -213,7 +239,7 @@ fn gathered(
     let size = gather.size;
     let wide = deep(group.iter().map(|&i| all[i as usize].sky));
     let one = stick(all, group, top, size * wide, gather);
-    if !gather.parted || one.half <= thin * wide || group.len() == 1 {
+    if !gather.parted || one.twig.half <= thin * wide || group.len() == 1 {
         return out.push(one);
     }
     let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
@@ -241,10 +267,10 @@ fn gathered(
 fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) -> Stick {
     let at = |i: u32| &all[i as usize];
     let wood = |s: &Stretch| s.length() * (s.radii[0] + s.radii[1]) / 2.0;
-    let (mut ends, mut most) = ([at(group[0]).ends[0]; 2], 0.0);
+    let (mut ends, mut most, mut of) = ([at(group[0]).ends[0]; 2], 0.0, group[0]);
     for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
         if run.contains(&top) {
-            ends = [at(run[0]).ends[0], at(top).ends[1]];
+            (ends, of) = ([at(run[0]).ends[0], at(top).ends[1]], top);
             break;
         }
         let chord = [at(run[0]).ends[0], at(run[run.len() - 1]).ends[1]];
@@ -254,7 +280,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) ->
             run.iter().map(|&i| wood(at(i))).sum()
         };
         if much > most {
-            (ends, most) = (chord, much);
+            (ends, most, of) = (chord, much, run[0]);
         }
     }
     // It reaches as far out as any twig there, so no box loses its tips.
@@ -271,11 +297,14 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) ->
         ends[1] += out * past;
     }
     Stick {
-        ends,
-        // A box whose twigs are all short stubs does not swell into a ball.
-        half: area / ends[0].distance(ends[1]).max(size / 2.0),
-        radius: area / length,
-        sky: sky / length,
+        twig: TwigStick {
+            ends,
+            // A box whose twigs are all short stubs does not swell into a ball.
+            half: area / ends[0].distance(ends[1]).max(size / 2.0),
+            radius: area / length,
+            sky: sky / length,
+            run: at(of).run as u32,
+        },
         leader: group.contains(&top),
     }
 }
@@ -336,7 +365,13 @@ fn ring(out: &mut StepWood, centre: Vec3, across: [Vec3; 2], radius: f64, sides:
 /// middle the way it faces. A strip as wide as a round twig is on average over
 /// a turn stands for one: each is turned another way, so that many together
 /// look the same from any side, and face together every way round ones do.
-fn ribbon(out: &mut StepWood, stick: &Stick, [half, out_by]: [f64; 2], turn: f64, ages: BarkAges) {
+fn ribbon(
+    out: &mut StepWood,
+    stick: &TwigStick,
+    [half, out_by]: [f64; 2],
+    turn: f64,
+    ages: BarkAges,
+) {
     let first = out.sky_visibility.len();
     let along = (stick.ends[1] - stick.ends[0]).normalized();
     let (sin, cos) = turn.sin_cos_fixed();
