@@ -113,14 +113,14 @@ it("replaces two workers at a time, and the others work on", async () => {
   for (const old of olds) old.finish(0);
   expect(workers).toHaveLength(5);
   expect(olds.map(types)).toEqual([["step", "step"], ["step", "step"], ["step", "step"]]);
-  // One is done: the third's turn comes with its next job.
+  // One is done: the third's turn comes at once, with no other reply.
   workers[3].finish(0);
   await Promise.resolve();
   olds[0].finish(1);
   workers[3].finish(1);
   await vi.waitFor(() => expect(olds[0].ended).toBe(true));
-  olds[2].finish(1);
   expect(workers).toHaveLength(6);
+  expect(types(workers[5])).toEqual(["start"]);
 });
 
 it("replaces the worker with the most room, once all together have too much", async () => {

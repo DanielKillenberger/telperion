@@ -43,7 +43,7 @@ export class WorkerSlot {
   private timer?: ReturnType<typeof setTimeout>;
 
   /** `compiled` spares each worker its own module; none where it failed, and
-   * the worker then says why. `replied` follows every reply. */
+   * the worker then says why. `replied` follows every reply and move. */
   constructor(
     private readonly compiled: Promise<WebAssembly.Module | undefined>,
     private readonly replied: () => void,
@@ -207,6 +207,7 @@ export class WorkerSlot {
     }
     this.moving = false;
     this.goOn();
+    this.replied();
   }
 
   /** The trees stay with the worker they are with, for tree `specId`. */
