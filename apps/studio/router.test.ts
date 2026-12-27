@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup as render } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { PRESETS, presetById } from "telperion";
 import { presetToParams } from "@telperion/render/family";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -28,6 +29,9 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 function parseEncoded(url: string) {
   const parsed = new URL(url, "https://telperion.test");
@@ -463,6 +467,8 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
       ids: [...DEFAULT_BLEND_IDS],
       weights: [0.5, 0.5],
     });
+    // Two finite weights whose sum is not finite divide to nothing at all.
+    expect(decodeRoute("/blend", "?w=1e308,1e308").route).toMatchObject({ mode: "blend", weights: [0.5, 0.5] });
   });
 
   it("extracts trait overrides from live edited Studio state", () => {

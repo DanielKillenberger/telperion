@@ -1,11 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { loadModule } from "@telperion/render/module";
 import { OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { transfer } from "../Explorer";
 import { blend, space } from "../tree-space";
 import { useFit, type FitSession } from "./session";
 import { changes, uncited } from "./tools";
+
+// The core blends, in the renderer's module.
+beforeAll(loadModule);
 
 const stage = { working:null, stats:null, error:null, busy:false, canvas:null };
 
