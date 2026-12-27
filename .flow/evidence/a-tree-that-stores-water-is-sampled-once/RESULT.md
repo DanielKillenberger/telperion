@@ -4,7 +4,7 @@
 
 | Criterion | Result |
 |---|---|
-| R1 | Met. On a tree of 40 runs, 13 of which bear others, placing and sampling every run took 142 samplings; it now takes 53, one a run and one more a bearer. `fork_tests/feet.rs`, seen red before the change. |
+| R1 | Met. On a tree of 40 runs, 13 of which bear others, placing and sampling every run took 142 samplings; it takes 53 now, one a run and one more a bearer. `fork_tests/feet.rs`, seen red before the change. |
 | R2 | Met. 12 known trees and 26 that store water, the slow one among them, are the same to the byte. |
 | R3 | Met. The slow tree's curves take 0.26 s, its growing 1.2 s. No other tree got slower; memory is level. |
 | R4 | Met. `Stages::curve_ms`, and `curveMs` in the package's `diagnostics.timings`. |

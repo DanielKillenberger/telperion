@@ -1,6 +1,8 @@
 //! Where the branches of a tree that stores water stand.
+use super::super::paths::Run;
 use super::super::samples::SAMPLED;
 use super::*;
+use std::collections::BTreeSet;
 
 /// A trunk with limbs, on each limb branches and on each of those twigs, all
 /// stout enough to be smoothed, on a stem that stores water.
@@ -36,30 +38,35 @@ fn storing() -> Tree {
             }
         }
     }
+    // One twig ends in a boot, which stands on its last node.
+    let (tip, boot) = (nodes.len() - 1, nodes.len());
+    nodes.push(Node {
+        position: nodes[tip].position + Vec3::X * 0.05,
+        parent: Some(tip as u32),
+        ..nodes[tip].clone()
+    });
     Tree {
         crossover: nodes.len(),
         nodes,
         root_wood_radius: 0.05,
+        clothing: Some(boot),
         ..Tree::default()
     }
 }
 
-/// Every run is sampled for itself, and a run that bears others once more to
-/// place them all, however many there are and however deep they stand.
+/// Every run is sampled for itself, and a run that bears others along its
+/// length once more to place them all, however many there are and however deep
+/// they stand. The end of a run is not smoothed, and asks for no sample.
 #[test]
 fn no_run_is_sampled_again_for_each_branch_on_it() {
     let tree = storing();
     let before = SAMPLED.get();
     let runs = sweep(&tree, &plain());
     let sampled = SAMPLED.get() - before;
-    let bearers = paths(&tree)
-        .unwrap()
-        .runs
-        .iter()
-        .filter(|run| !run.trunk)
-        .map(|run| run.parent)
-        .collect::<std::collections::BTreeSet<_>>();
-    assert_eq!((runs.len(), bearers.len()), (40, 13));
+    let paths = paths(&tree).unwrap();
+    let inner = |run: &&Run| !run.trunk && run.socket + 1 < paths.runs[run.parent].end;
+    let bearers: BTreeSet<_> = paths.runs.iter().filter(inner).map(|r| r.parent).collect();
+    assert_eq!((runs.len(), bearers.len()), (41, 13));
     assert_eq!(sampled, runs.len() + bearers.len());
 }
 

@@ -31,7 +31,11 @@ impl Standing<'_> {
         let mut samples = Vec::new();
         for group in runs.chunk_by(|a, b| a.parent == b.parent) {
             let parent = group[0].parent;
-            let smooth = !group[0].trunk && self.smooths(&runs[parent]);
+            // Smoothing leaves a bearer's two ends where they are.
+            let along = |run: &Run| {
+                !run.trunk && run.socket > runs[parent].start && run.socket + 1 < runs[parent].end
+            };
+            let smooth = group.iter().any(along) && self.smooths(&runs[parent]);
             if smooth {
                 self.sample(&runs[parent], shifts[parent], &mut samples);
             }
@@ -41,7 +45,7 @@ impl Standing<'_> {
                 }
                 let bearer = self.nodes(&runs[parent]);
                 let k = run.socket - runs[parent].start;
-                if smooth && k > 0 && k + 1 < bearer.len() {
+                if smooth && along(run) {
                     let ring = k + samples.len() - bearer.len();
                     samples[ring].p - self.tree.nodes[bearer[k]].position
                 } else {
