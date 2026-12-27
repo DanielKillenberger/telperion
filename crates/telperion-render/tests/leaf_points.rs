@@ -16,22 +16,21 @@ use telperion_render::{render, Camera, Level, Renderer, View, STILL_FORMAT};
 const FINEST: Level = Level::Forced(1_000);
 const SIZE: u32 = 256;
 const SHARPER: u32 = 8;
-/// Leaves to a side of the wall, and how high it hangs over the ground.
-const SIDE: u32 = 8;
+/// How high the wall hangs over the ground.
 const HIGH: f64 = 40.0;
 const FIELD: f64 = 10.0;
 
 /// A wall of single leaves facing the eye, none before another, on open sky.
-fn wall(preset: Preset, apart: f64) -> TreeMesh {
-    let half = apart * f64::from(SIDE) / 2.0;
+fn wall(preset: Preset, side: u32, apart: f64) -> TreeMesh {
+    let half = apart * f64::from(side) / 2.0;
     let (min, max) = (
         Vec3::new(-half, HIGH - half, -0.5),
         Vec3::new(half, HIGH + half, 0.5),
     );
     let mut instances = Instances::new(Reference::spanning(min, max));
-    for k in 0..SIDE * SIDE {
+    for k in 0..side * side {
         let at = |cell: u32| (f64::from(cell) + 0.3) * apart - half;
-        let (x, y) = (at(k % SIDE) + 0.2 * apart, HIGH + at(k / SIDE));
+        let (x, y) = (at(k % side) + 0.2 * apart, HIGH + at(k / side));
         instances.push(
             &[
                 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, x, y, 0.0, 1.0,
@@ -55,12 +54,15 @@ fn wall(preset: Preset, apart: f64) -> TreeMesh {
 /// How far a picture of leaves `wide` pixels across stands from the sharper one
 /// over the same pixels, against how far that one's own pixels stand apart.
 fn error(renderer: &mut Renderer, preset: Preset, wide: f64) -> f64 {
-    let leaf = wall(preset, 1.0).foliage.element;
+    let leaf = wall(preset, 1, 1.0).foliage.element;
     let span = leaf.positions.iter().map(|p| p.x);
     let across = span.clone().fold(f64::MIN, f64::max) - span.fold(f64::MAX, f64::min);
+    // An oak's leaf is a third longer than it is wide: room for that and air.
+    let side = (f64::from(SIZE) / (1.8 * wide)).min(8.0).floor();
     let tree = wall(
         preset,
-        across * f64::from(SIZE) / f64::from(SIDE) / wide * 0.9,
+        side as u32,
+        across * f64::from(SIZE) / side / wide * 0.9,
     );
     let view = across * f64::from(SIZE) / wide;
     let away = view / 2.0 / (FIELD / 2.0).to_radians().tan();
