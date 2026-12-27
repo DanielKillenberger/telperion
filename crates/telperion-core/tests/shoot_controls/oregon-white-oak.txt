@@ -127,7 +127,7 @@
 /traits/form/sympodialAbort = 0.36
 /traits/form/acrotonyStart = 0.54
 /traits/form/lateralPlanarity = 0.0
-/traits/form/neighbourCloseness = 0.63
+/traits/form/neighbourCloseness = 0.254
 /traits/form/budStockPerM = 60.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.045

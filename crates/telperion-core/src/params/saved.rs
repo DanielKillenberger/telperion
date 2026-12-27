@@ -225,7 +225,7 @@ fn drop_retired(tree: &mut Value) {
 
 /// A tree once stated how high its trunk was bare and how hard that was
 /// kept, and now how closely it grew among neighbours: it takes the wood that
-/// comes nearest to its trunk. A value out of the old rows' range stays, and
+/// draws it most alike. A value out of the old rows' range stays, and
 /// `open` refuses it by name.
 fn stand_in_a_wood(tree: &mut Value) {
     const BARE: &str = "/traits/form/crownClearFrac";

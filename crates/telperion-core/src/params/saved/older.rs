@@ -185,8 +185,10 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/element/scaleAppress", 0.0),
 ];
 
-/// The closeness whose wood clears a trunk about as far as the rule that held
-/// it bare up to the share `bare` of its height, by `strength`.
+/// The closeness that draws a tree most like the one that was held bare up to
+/// the share `bare` of its height by `strength`. Fitted over our species to
+/// the bare trunk, the crown's width and the trunk's thickness together: the
+/// bare trunk alone asks for a wood so close that the crown loses a third.
 pub(super) fn closeness(bare: f64, strength: f64) -> f64 {
-    (bare * (0.5 + strength / 12.0)).min(1.0)
+    bare * bare * (0.6 + 0.07 * strength)
 }

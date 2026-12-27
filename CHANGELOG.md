@@ -21,7 +21,7 @@ A trunk is bare where neighbours once took the light from the side and its low l
 
 **Do you set `crownClearFrac` or `crownClearStrength` yourself?** Both are gone, and stating one is refused by name. Set `/traits/form/neighbourCloseness` instead: 0 is a tree grown in the open, 1 one from a dense wood.
 
-- **Saved trees open.** A saved tree's two old values become the wood that comes nearest to them, so its trunk is about as bare as before, but it is not the same tree.
+- **Saved trees open.** A saved tree's two old values become the wood that draws it most alike in trunk and crown. Its trunk is usually less bare than before.
 - **More than the trunk follows.** Among neighbours a crown is narrower and the trunk thinner, as in a real wood, because one cause now drives all three.
 - **In Studio** the slider is called *Grown among neighbours* and runs from *in the open* to *in a dense wood*.
 - **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
