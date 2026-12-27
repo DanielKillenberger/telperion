@@ -1,0 +1,281 @@
+diff --git a/crates/telperion-core/examples/year_table.rs b/crates/telperion-core/examples/year_table.rs
+new file mode 100644
+index 000000000..610892514
+--- /dev/null
++++ b/crates/telperion-core/examples/year_table.rs
+@@ -0,0 +1,48 @@
++//! Trial instrument: a preset's yearly account, `year_table <preset> <seed> <age> [/path=value]..`.
++use telperion_core::{mesh::GrowthSession, params, presets::Preset};
++
++fn main() -> Result<(), Box<dyn std::error::Error>> {
++    let args: Vec<_> = std::env::args().skip(1).collect();
++    let mut f = Preset::from_id(&args[0]).ok_or("unknown preset")?.parameters();
++    for a in &args[3..] {
++        let (path, value) = a.split_once('=').ok_or("path=value")?;
++        let mut rows: serde_json::Value = value.parse()?;
++        for key in path.trim_start_matches('/').rsplit('/') {
++            rows = serde_json::json!({ key: rows });
++        }
++        f = params::overlay(&f, &rows).map_err(|e| format!("{e:?}"))?;
++    }
++    f.skeleton.seed = args[1].parse()?;
++    let age: u32 = args[2].parse()?;
++    f.age = f.age.max(age.into());
++    if std::env::var_os("SPREAD").is_some() {
++        f.age = age.into();
++        let built = telperion_core::pipeline::build(&f, Default::default())?;
++        let nodes = &built.skeleton.tree.nodes;
++        let top = nodes.iter().map(|n| n.position.y).fold(0.0, f64::max);
++        let reach = (0..12).map(|k| {
++            let (s, c) = (f64::from(k) * std::f64::consts::PI / 12.0).sin_cos();
++            let at = nodes.iter().map(|n| n.position.x * c + n.position.z * s);
++            let (lo, hi) = at.fold((0.0f64, 0.0f64), |(l, h), v| (l.min(v), h.max(v)));
++            hi - lo
++        });
++        let far = nodes.iter().max_by(|a, b| {
++            a.position.x.hypot(a.position.z).total_cmp(&b.position.x.hypot(b.position.z))
++        });
++        let mut fork = far.ok_or("no tree")?;
++        let out = fork.position;
++        while let Some(p) = fork.parent {
++            fork = &nodes[p as usize];
++            if fork.position.x.hypot(fork.position.z) < 0.03 * top {
++                break;
++            }
++        }
++        println!("{},{},{top:.3},{:.3},{:.2},{:.2}", args[0], args[1],
++            reach.sum::<f64>() / 12.0, out.y, fork.position.y);
++        return Ok(());
++    }
++    println!("year,height,first_limb,leaf,tip_light,gross,reserve,upkeep,renewal,avail,s,lead_cap,lead_m,lead_e,lead_share,side_share,fill_share,epi_share,n_side,side_max,side_mean,limb_e,limb_m,leaf_part");
++    let mut g = GrowthSession::begin(f)?;
++    g.grow_to(age.into())?;
++    Ok(())
++}
+diff --git a/crates/telperion-core/src/pipeline/grow/convert.rs b/crates/telperion-core/src/pipeline/grow/convert.rs
+index 1a019037f..7162b4a10 100644
+--- a/crates/telperion-core/src/pipeline/grow/convert.rs
++++ b/crates/telperion-core/src/pipeline/grow/convert.rs
+@@ -1165,6 +1165,8 @@ fn convert_parts(
+ ) -> Result<(Tree, Vec<Option<SegSpan>>)> {
+     let segs = &arena.segs;
+     let mc = ModelConstants::default();
++    let top = segs.iter().filter(|s| s.alive()).map(|s| f64::from(s.tip[2]));
++    let traits = &traits.hung(top.fold(0.0, f64::max));
+     let LimbWood {
+         mut tree,
+         spans: seg_spans,
+diff --git a/crates/telperion-core/src/pipeline/grow/engine.rs b/crates/telperion-core/src/pipeline/grow/engine.rs
+index 93472e0d3..8f77b23df 100644
+--- a/crates/telperion-core/src/pipeline/grow/engine.rs
++++ b/crates/telperion-core/src/pipeline/grow/engine.rs
+@@ -241,7 +241,7 @@ impl GrowthSession {
+         let init_heading: V3 = [st * cp, st * sp, ct];
+         let init_side = parallel_transport([1.0, 0.0, 0.0], [0.0, 0.0, 1.0], init_heading);
+         // Shorter internodes keep the same initial complement of collar buds.
+-        let initial = traits.shoot_max_m * traits.establishment(1.);
++        let initial = traits.first_shoot_m(&mc);
+         let init_tip = [
+             (init_heading[0] * initial) as f32,
+             (init_heading[1] * initial) as f32,
+@@ -311,7 +311,7 @@ impl GrowthSession {
+         arena.segs[0].sapwood = init_sol.s_final[0];
+ 
+         let stocks = compute_arena_stocks(&arena, &traits);
+-        let c_res = mc.seed_init_nsc;
++        let c_res = 0.0;
+         let last_light = LightField::build(&[], traits.extinction_k);
+ 
+         Self {
+@@ -716,6 +716,19 @@ impl GrowthSession {
+                     mc,
+                     &mut self.solver_scratch,
+                 );
++                super::year_table::row(&super::year_table::Year {
++                    y,
++                    h_tree,
++                    arena: &self.arena,
++                    light: &light,
++                    summer: &summer,
++                    reserve: c_in - summer.c_gross,
++                    renewal: c_base_full,
++                    avail: c_avail,
++                    cands: &cands,
++                    outcome: &outcome,
++                    traits,
++                });
+                 let d_b = outcome.sections.d_b_wood * (1.0 + traits.coarse_root_ratio)
+                     + (c_fol_rep + outcome.proposal.c_fol_fine_new) / (1.0 + traits.growth_resp);
+                 let r_g = d_b * traits.growth_resp;
+diff --git a/crates/telperion-core/src/pipeline/grow/mod.rs b/crates/telperion-core/src/pipeline/grow/mod.rs
+index 4d73a6f4b..d0fea9cdd 100644
+--- a/crates/telperion-core/src/pipeline/grow/mod.rs
++++ b/crates/telperion-core/src/pipeline/grow/mod.rs
+@@ -38,6 +38,7 @@ mod traits_form;
+ mod traits_roots;
+ mod traits_wood;
+ pub(crate) mod trim;
++mod year_table;
+ mod twig_steer;
+ pub(crate) mod twigs;
+ mod wood_buds;
+diff --git a/crates/telperion-core/src/pipeline/grow/sinks.rs b/crates/telperion-core/src/pipeline/grow/sinks.rs
+index 8dc736006..67451296b 100644
+--- a/crates/telperion-core/src/pipeline/grow/sinks.rs
++++ b/crates/telperion-core/src/pipeline/grow/sinks.rs
+@@ -379,8 +379,8 @@ pub fn build_sink_candidates(
+                 let diam_wood = 2.0 * (wood_sec / std::f64::consts::PI).sqrt();
+                 let bark_gate = (-diam_wood / (1.5 * mc.d_bark_m)).exp_fixed();
+                 // The initial flush retains its bud complement as internodes shorten.
+-                let flush_units = if i == 0 && traits.basal_bud_release > 0. {
+-                    s.length / (traits.shoot_max_m * traits.establishment(1.))
++                let flush_units = if i == 0 {
++                    s.length / traits.first_shoot_m(mc)
+                 } else {
+                     s.length / traits.shoot_max_m
+                 };
+diff --git a/crates/telperion-core/src/pipeline/grow/trait_curves.rs b/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+index 830f1be0d..a922c4a61 100644
+--- a/crates/telperion-core/src/pipeline/grow/trait_curves.rs
++++ b/crates/telperion-core/src/pipeline/grow/trait_curves.rs
+@@ -355,6 +355,24 @@ impl Traits {
+         let lam = self.apical_control;
+         Traits {
+             apical_control: lam - relax * (lam - mc.lam_clamp_lo),
++            ..self.hung(h_tree)
++        }
++    }
++
++    /// Trial. The limbs' hang a tree of height `h_tree` has: a young tree's
++    /// limbs hold the way they left the trunk, and take on the species' own
++    /// aim and droop as the tree nears its release height. `RISE` is the
++    /// share of that a species shows, 0 where none.
++    pub fn hung(&self, h_tree: f64) -> Traits {
++        let share: f64 = std::env::var("RISE").map_or(0.0, |v| v.parse().unwrap());
++        let young = share * (1.0 - smoothstep(0.0, self.release_height_m(), h_tree));
++        let left = std::f64::consts::FRAC_PI_2 - self.insertion_rad;
++        Traits {
++            lateral_angle_target: self.lateral_angle_target
++                + young * (left - self.lateral_angle_target),
++            lateral_pitch_hi: self.lateral_pitch_hi + young * (left - self.lateral_pitch_hi),
++            twig_droop_lo: self.twig_droop_lo * (1.0 - young),
++            twig_droop_hi: self.twig_droop_hi * (1.0 - young),
+             ..*self
+         }
+     }
+diff --git a/crates/telperion-core/src/pipeline/grow/traits.rs b/crates/telperion-core/src/pipeline/grow/traits.rs
+index ce7c4bb7d..b642cabd9 100644
+--- a/crates/telperion-core/src/pipeline/grow/traits.rs
++++ b/crates/telperion-core/src/pipeline/grow/traits.rs
+@@ -309,6 +309,21 @@ impl Traits {
+         1. - 0.8 * self.basal_bud_release * weight
+     }
+ 
++    /// The seedling's first shoot: as long as the leaves its seed gave it
++    /// dress, by the measure every later shoot is born with
++    /// (`birth_n_init`), and never longer than a year's shoot.
++    pub(super) fn first_shoot_m(&self, mc: &ModelConstants) -> f64 {
++        let per_m = self.cauline_frac.clamp(0.0, 1.0) * mc.init_fill_frac * mc.spray_pack
++            / self.fine_shoot_len_m;
++        let year = self.shoot_max_m * self.establishment(1.);
++        let seedling = f64::from(mc.seed_init_shoots);
++        if seedling < per_m * year {
++            seedling / per_m
++        } else {
++            year
++        }
++    }
++
+     #[inline]
+     pub fn rho_c(&self) -> f64 {
+         self.rho_dry * self.carbon_fraction
+diff --git a/crates/telperion-core/src/pipeline/grow/year_table.rs b/crates/telperion-core/src/pipeline/grow/year_table.rs
+new file mode 100644
+index 000000000..5a661d974
+--- /dev/null
++++ b/crates/telperion-core/src/pipeline/grow/year_table.rs
+@@ -0,0 +1,84 @@
++//! Trial instrument: one line a year of what the tree earned and who got it.
++use super::arena::Arena;
++use super::light::LightField;
++use super::pass2::SummerAssimilate;
++use super::sinks::{SinkCandidate, SinkKind};
++use super::solver::GrowthSolveOutcome;
++use super::traits::Traits;
++
++pub struct Year<'a> {
++    pub y: u32,
++    pub h_tree: f64,
++    pub arena: &'a Arena,
++    pub light: &'a LightField,
++    pub summer: &'a SummerAssimilate,
++    pub reserve: f64,
++    pub renewal: f64,
++    pub avail: f64,
++    pub cands: &'a [SinkCandidate],
++    pub outcome: &'a GrowthSolveOutcome,
++    pub traits: &'a Traits,
++}
++
++pub fn row(t: &Year) {
++    if std::env::var_os("YEAR_TABLE").is_none() {
++        return;
++    }
++    let s = t.outcome.s_best;
++    let part = |c: &SinkCandidate| (s * c.ref_share).min(1.0);
++    let (mut lead, mut side, mut fill, mut epi) = (0.0, 0.0, 0.0, 0.0);
++    let (mut l_lead, mut cap_lead, mut light, mut e_lead) = (0.0, 0.0, 0.0, 0.0);
++    let (mut n_side, mut l_side, mut l_max, mut l_sum) = (0, 0.0f64, 0.0f64, 0.0);
++    let mut e_side = 0.0;
++    for c in t.cands {
++        let cost = part(c) * c.c_est;
++        let seg = &t.arena.segs[c.seg_idx];
++        let len = part(c) * c.l_cap;
++        match c.kind {
++            SinkKind::Apex if t.summer.is_main[c.seg_idx] => {
++                lead += cost;
++                if len > l_lead || cap_lead == 0.0 {
++                    l_lead = len;
++                    cap_lead = c.l_cap;
++                    light = t.light.sample(seg.tip_v3());
++                    let v = seg.extension(t.traits, &super::ModelConstants::default());
++                    e_lead = (c.weight / (c.c_est * v)).powf(1.0 / 0.75);
++                }
++            }
++            SinkKind::Apex => {
++                side += cost;
++                n_side += 1;
++                l_max = l_max.max(len);
++                l_sum += len;
++                if seg.order == 1 && len >= l_side {
++                    l_side = len;
++                    let v = seg.extension(t.traits, &super::ModelConstants::default());
++                    e_side = (c.weight / (c.c_est * v)).powf(1.0 / 0.75);
++                }
++            }
++            SinkKind::Bearer => fill += cost,
++            SinkKind::Epicormic => epi += cost,
++        }
++    }
++    let all = (lead + side + fill + epi).max(1e-12);
++    let leaf: f64 = (0..t.arena.segs.len())
++        .filter(|&i| t.arena.segs[i].alive())
++        .map(|i| t.arena.seg_leaf_area(i))
++        .sum();
++    let first = t
++        .arena
++        .segs
++        .iter()
++        .filter(|s| s.alive() && s.order == 1)
++        .map(|s| f64::from(s.base[2]))
++        .fold(f64::NAN, f64::min);
++    let new_leaf = t.outcome.proposal.c_fol_fine_new;
++    println!(
++        "{},{:.3},{:.2},{:.4},{:.2},{:.5},{:.5},{:.5},{:.5},{:.5},{:.4},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3}",
++        t.y, t.h_tree, first, leaf, light,
++        t.summer.c_gross, t.reserve, t.summer.r_maint_due, t.renewal, t.avail,
++        s, cap_lead, l_lead, e_lead, lead / all, side / all, fill / all, epi / all,
++        n_side, l_max, l_sum / f64::from(n_side.max(1)), e_side, l_side,
++        (new_leaf / t.outcome.cost_growth.max(1e-12)).min(1.0),
++    );
++}
