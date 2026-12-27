@@ -143,6 +143,25 @@ The renderer draws from the curve and never reads `TreeMesh.wood`; `mesh::drawn`
 - Formatting numbers for refusal messages is part of 42 KB in the module; taking it out would make the messages worse.
 - **Not work, a fault found while deleting 1:** the bark's range crosses to the page in sixteen bits over 1,024 m (`src/browser/core.ts`, `chunks`) and starts over past that, so wood with a longer path gets a wrong bark scale and loses limbs in a three.js forest. No shipped tree comes near it.
 
+## The far-cover tests: work done twice
+
+27 Dec 2026, asked for after the drawing half took 962 of its 1,020 processor seconds on a quiet machine. A proposal; nothing is changed. Timed on the processor alone, without the card, on a machine others used (`ci` profile, 10 runs each). The pictures were counted in the code of `forest/far_cover.rs` and `far_cover/blossom.rs`. The savings multiply the two and were not measured in a whole run.
+
+**Growing is not it.** The season test grows three cherries four times each, but a cherry takes 0.05 s: 0.6 s of the test's 55. The birch takes 0.24 s.
+
+**Turning pictures into light is.** All the module's tests turn 1,708 full-HD pictures' worth of bytes into linear light, and raise each of a picture's 6.2 million bytes to a power, though a byte has only 256 values.
+
+| | Work repeated | Now | Without | Saves |
+|---|---|---|---|---|
+| 1 | `linear` works out the same 256 values anew for every byte; a table of them gives the same picture to the bit | 0.127 s a picture | 0.049 s | about 130 s of the 962: 17 s of the season test, 8 s of the far birch |
+| 2 | `hidden` measures the full tree again for each picture held against it, about 420 times for some 100 full trees; same result to the bit | 0.116 s a call | 0.080 s | about 12 s |
+| 3 | `colour` does the same | 0.05 to 0.07 s | not timed | perhaps 5 s more |
+| 4 | `drawn` called only to let the forest settle turns its two pictures into light and drops them, about 270 times | 0.049 s after 1 | 0 | about 13 s |
+
+With 1, 2 and 4 the drawing half would take about 800 s, and the budget would have some 200 s of room instead of 58.
+
+**Seen, not counted, since it needs the card:** each picture comes after six others that are copied back from the card and dropped; a tree without flowers is drawn a third time for its petals; and the empty view is drawn again for each stage of the season. Each changes which pictures are drawn, so each needs its own proof. 1 to 4 change arithmetic only: the same frames, the same bars, the same numbers.
+
 ## What was not done
 
 - No quiet card was asked for: no candidate's gain rests on card time. The one card run was short and shared.
