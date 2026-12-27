@@ -163,6 +163,16 @@ pub(crate) struct FoliagePipelines {
 }
 
 impl FoliagePipelines {
+    /// States what flowers or fruit are drawn through before a frame draws
+    /// some: `developing`, those that carry their own state.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn expect(&self, gpu: &Gpu, developing: bool) {
+        let programs = self.variants.of(gpu, self.inspecting);
+        if developing {
+            programs.developing(gpu);
+        }
+    }
+
     pub(crate) fn new(
         gpu: &Gpu,
         layout: &wgpu::BindGroupLayout,
@@ -219,6 +229,25 @@ impl FoliagePipelines {
 struct Variants {
     normal: std::sync::Arc<Programs>,
     inspection: std::sync::OnceLock<std::sync::Arc<Programs>>,
+}
+
+impl Variants {
+    fn of(&self, gpu: &Gpu, inspecting: bool) -> &std::sync::Arc<Programs> {
+        let p = &self.normal;
+        if !inspecting {
+            return p;
+        }
+        self.inspection.get_or_init(|| {
+            std::sync::Arc::new(Programs {
+                inspecting: true,
+                standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, None, true),
+                developing: Default::default(),
+                layouts: p.layouts.clone(),
+                surface: p.surface,
+                output: p.output,
+            })
+        })
+    }
 }
 
 struct Programs {
@@ -469,21 +498,7 @@ impl Foliage {
         if self.programs.inspecting == enabled {
             return;
         }
-        let p = &self.variants.normal;
-        let next = if enabled {
-            self.variants.inspection.get_or_init(|| {
-                std::sync::Arc::new(Programs {
-                    inspecting: true,
-                    standard: Draw::compile(gpu, &p.layouts, p.surface, p.output, None, true),
-                    developing: Default::default(),
-                    layouts: p.layouts.clone(),
-                    surface: p.surface,
-                    output: p.output,
-                })
-            })
-        } else {
-            p
-        };
+        let next = self.variants.of(gpu, enabled);
         if self.developing {
             next.developing(gpu);
         }

@@ -1,7 +1,7 @@
 //! Browser WebGPU wrapper around `ForestRenderer`: one canvas, one device,
 //! and an arbitrary grove of unique placed trees rendered in shared passes.
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     rc::Rc,
     sync::{
         atomic::{AtomicU32, Ordering},
@@ -56,6 +56,8 @@ struct LiveForest {
     forest: ForestRenderer,
     camera: Camera,
     stats: crate::ForestStats,
+    /// Programs stated since the last frame, while the browser compiles them.
+    compiling: Option<Rc<Cell<Option<Result<()>>>>>,
     /// Number of submitted GPU frames currently in flight.
     in_flight: Arc<AtomicU32>,
 }
@@ -85,6 +87,7 @@ impl LiveForest {
             forest,
             camera,
             stats: crate::ForestStats::default(),
+            compiling: None,
             in_flight: Arc::new(AtomicU32::new(0)),
         })
     }
@@ -111,6 +114,30 @@ impl LiveForest {
             }
             acquired => frame_of(acquired),
         }
+    }
+
+    /// Whether everything the next frame draws through is compiled. What
+    /// ground, trees or a scene brought since the last one is asked for in
+    /// the background, and the last picture stays up meanwhile.
+    fn programs_ready(&mut self) -> Result<bool> {
+        self.forest.expect();
+        let gpu = self.forest.gpu();
+        if self.compiling.is_none() && !gpu.programs.borrow().is_empty() {
+            let (gpu, compiled) = (gpu.clone(), Rc::new(Cell::new(None)));
+            self.compiling = Some(compiled.clone());
+            wasm_bindgen_futures::spawn_local(async move {
+                compiled.set(Some(crate::programs::ready(&gpu).await));
+            });
+        }
+        let Some(compiling) = &self.compiling else {
+            return Ok(true);
+        };
+        let Some(compiled) = compiling.take() else {
+            return Ok(false);
+        };
+        self.compiling = None;
+        compiled?;
+        Ok(self.forest.gpu().programs.borrow().is_empty())
     }
 
     fn draw(&mut self) -> Result<crate::ForestStats> {
@@ -367,11 +394,15 @@ impl WebForestRenderer {
 
     /// Draws one frame onto the canvas and returns per-frame forest statistics JSON.
     /// When the previous GPU submission is still in flight, skips queuing a duplicate
-    /// frame and returns the last completed statistics with `"skipped": true`.
+    /// frame and returns the last completed statistics with `"skipped": true`; so
+    /// it does while the browser compiles what the frame first draws through.
     pub fn draw(&self) -> std::result::Result<String, JsValue> {
         let mut live = self.borrow()?;
         if let Some(lost) = live.forest.gpu().lost() {
             return Err(js_val(lost));
+        }
+        if !live.programs_ready().map_err(js_val)? {
+            return Ok(stats_json(live.stats, live.forest.shadow_cached(), true));
         }
         let prev = live
             .in_flight
