@@ -40,3 +40,20 @@ The server's memory peaked at 2.7 GB for all its processes, its card use at 1,55
 **A mending after the third trial.** Its olive and Joshua tree fail, for a mix of two starts stood worse than either alone. A mix is now tried beside its parts (5f605dbf2). The trial's trees are judged as they were made.
 
 **The three of R3, drawn by lot (`shuf`) of the six the owner accepted on 24 Dec 2026, before any was made:** para-rubber-tree, chinese-windmill-palm, umbrella-thorn-acacia. The accepted trees of all three are taken out of the starts while they are made, and the maker is not told. Each is made once.
+
+**The judge of the ten, 27 Dec 2026, 23:01: not met.** One fresh session (Opus 5.6), the rubric of `scripts/tree-check`, the trees as the third trial made them. Named without being told: poplar, fan palm, hemlock and, with a doubt, silk floss tree.
+
+| Species | Fatal and major faults | Would a parameter mend them |
+|---|---|---|
+| lombardy-poplar | none | |
+| silk-floss-tree | no thorns | no, the engine has none |
+| western-hemlock | bark plates in level bands; second tree a blunt column; crown thin | bands no, the others yes |
+| california-fan-palm | dead skirt a short collar; crown hollow at the top | skirt no (pushed further it breaks the crown); the crown yes |
+| european-rowan | flowers strewn singly; feathered leaves read as single ones | yes |
+| london-plane | whips; forks low into many thin limbs; bark without patches; small for its age; fruit smooth | whips yes, mended since; the bark no; the others not known |
+| bigleaf-hydrangea | loose; heads inside the bush; leaves small, blunt and not opposite | in part |
+| english-yew | spokes with sky between; thin; twigs stiff | yes |
+| mediterranean-olive | umbrella of an acacia; leaves in rosettes | yes, mended since |
+| joshua-tree | a broom of thin twigs | in part, mended since |
+
+"Yes" is the builder's judgement from the rows' meaning, not a sweep, but for the olive, plane, Joshua tree and palm, which were made again.
