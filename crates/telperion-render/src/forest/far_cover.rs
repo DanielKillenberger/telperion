@@ -51,14 +51,14 @@ fn astray(bar: &RangeInclusive<f64>, to: [f64; 2]) -> bool {
 }
 
 /// The forest of `subject` alone, seen from `distance` metres.
-fn drawn(forest: &mut ForestRenderer, subject: &Subject, distance: f64) -> Seen {
+fn drawn(forest: &mut Lent, subject: &Subject, distance: f64) -> Seen {
     let window = (subject.window(distance), 1.0);
     drawn_on(forest, subject.tall(), distance, window)
 }
 
 /// The same under each of `scenes`.
 fn drawn_under(
-    forest: &mut ForestRenderer,
+    forest: &mut Lent,
     subject: &Subject,
     distance: f64,
     scenes: &[SceneRow],
@@ -68,42 +68,22 @@ fn drawn_under(
 }
 
 /// On part of a screen so many times as large.
-fn drawn_on(
-    forest: &mut ForestRenderer,
-    tall: f64,
-    distance: f64,
-    screen: ([u32; 2], f64),
-) -> Seen {
+fn drawn_on(forest: &mut Lent, tall: f64, distance: f64, screen: ([u32; 2], f64)) -> Seen {
     let scene = *forest.scene.row();
     let mut seen = lit_by(forest, tall, distance, screen, &[scene]);
     seen.remove(0)
 }
 
 /// Draws until nothing moves any more and looks at none of it.
-fn settle(forest: &mut ForestRenderer, subject: &Subject, distance: f64) {
+fn settle(forest: &mut Lent, subject: &Subject, distance: f64) {
     let window = subject.window(distance);
     let camera = eye(subject.tall(), distance, (window, 1.0));
-    let policy = judged_on(forest, (window, 1.0));
+    forest.judge_on((window, 1.0));
     settled(forest, &camera, window);
-    forest.policy = policy;
-}
-
-/// Judges trees by their share of the whole screen on a part of it, so many
-/// times as large. Returns the policy to put back.
-fn judged_on(forest: &mut ForestRenderer, (screen, larger): ([u32; 2], f64)) -> TierPolicy {
-    let own = forest.policy;
-    let share = larger * f64::from(SCREEN[1]) / f64::from(screen[1]);
-    forest.policy = TierPolicy {
-        hero_px: own.hero_px * share,
-        mid_px: own.mid_px * share,
-        horizon_px: own.horizon_px * share,
-        ..own
-    };
-    own
 }
 
 /// What a tree is drawn with follows the view within six frames.
-fn settled(forest: &mut ForestRenderer, camera: &Camera, screen: [u32; 2]) {
+fn settled(forest: &mut Lent, camera: &Camera, screen: [u32; 2]) {
     let size = screen.into();
     let frame = forest.frame("settling", size);
     for _ in 0..6 {
@@ -129,14 +109,14 @@ fn eye(tall: f64, distance: f64, (screen, larger): ([u32; 2], f64)) -> Camera {
 
 /// What black hides no sun moves, so it is drawn once for all `scenes`.
 fn lit_by(
-    forest: &mut ForestRenderer,
+    forest: &mut Lent,
     tall: f64,
     distance: f64,
     (screen, larger): ([u32; 2], f64),
     scenes: &[SceneRow],
 ) -> Vec<Seen> {
     let camera = eye(tall, distance, (screen, larger));
-    let policy = judged_on(forest, (screen, larger));
+    forest.judge_on((screen, larger));
     let mut before = None;
     let mut picture = |scene, mode, nearer| {
         forest.set_scene(scene);
@@ -159,7 +139,6 @@ fn lit_by(
     let petals = (finest > 1.0).then(|| Rc::new(picture(scenes[0], black, 1.0)));
     let black = Rc::new(picture(scenes[0], black, finest));
     PETALS_NEARER.set(1.0);
-    forest.policy = policy;
     let seen = |lit| Seen {
         size: screen,
         lit,
