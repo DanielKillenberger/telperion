@@ -113,6 +113,9 @@ namespace
 /** Every level an old tree keeps for ray tracing costs card memory; one is enough. */
 static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
 {
+    IConsoleVariable* RayTracedShadows = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Shadows"));
+    const int32 Before = RayTracedShadows->GetInt();
+    RayTracedShadows->SetWithCurrentPriority(0);
     const UTelperionTreeComponent& Tree = *Stage.Plant({ TEXT("oregon-white-oak"), 7, 40 });
     const FStaticMeshRenderData* Wood = WoodOf(Tree);
     if (Stage.Check(Wood && Wood->LODResources.Num() > 2 && Wood->RayTracingProxy, TEXT("an old oak's wood is there for ray tracing")))
@@ -136,8 +139,6 @@ static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
     }
     Stage.Clear();
 
-    IConsoleVariable* RayTracedShadows = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Shadows"));
-    const int32 Before = RayTracedShadows->GetInt();
     RayTracedShadows->SetWithCurrentPriority(1);
     const FStaticMeshRenderData* Shading = WoodOf(*Stage.Plant({ TEXT("oregon-white-oak"), 7, 40 }));
     Stage.Check(Shading && Shading->RayTracingProxy && Shading->RayTracingProxy->LODs.Num() == Shading->LODResources.Num(),

@@ -41,7 +41,7 @@ struct FTelperionDraftSettings
     bool bStaticWood = true;
     bool bCoarseWood = true;
     bool bShadowPieces = false;
-    /** Rays cast the shadows, so the wood they meet has to be the wood that is drawn. */
+    /** Rays cast the shadows, so the wood they meet has to be the wood that is drawn. A year grown before a switch still fits. */
     bool bRayTracedShadows = false;
     bool bCpuPose = false;
     /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
@@ -62,8 +62,7 @@ struct FTelperionDraftSettings
     bool Fits(const FTelperionDraftSettings& Other) const
     {
         return bStaticWood == Other.bStaticWood && bCoarseWood == Other.bCoarseWood &&
-            bShadowPieces == Other.bShadowPieces &&
-            bRayTracedShadows == Other.bRayTracedShadows && bCpuPose == Other.bCpuPose &&
+            bShadowPieces == Other.bShadowPieces && bCpuPose == Other.bCpuPose &&
             LodPixelError == Other.LodPixelError &&
             OwnLeafMesh == Other.OwnLeafMesh && OwnFlowerMesh == Other.OwnFlowerMesh &&
             LeafKey == Other.LeafKey && FlowerKey == Other.FlowerKey && RachisKey == Other.RachisKey;
