@@ -18,6 +18,10 @@ export interface Fields {
   citations: Record<string, string>;
 }
 
+/** The same with the names as the library keeps them, without spaces around. */
+export const asStored = (fields: Fields): Fields =>
+  ({ ...fields, common_name: fields.common_name.trim(), scientific_name: fields.scientific_name.trim(), author: fields.author.trim() });
+
 /** The library's answer when it does not take a tree. `status` is 0 when no
  *  answer came; `retry` is the seconds it asks to wait. By then the human
  *  check's token is spent. */

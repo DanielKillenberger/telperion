@@ -56,8 +56,9 @@ function checkJpeg(bytes: Uint8Array) {
       }
       frames++;
     } else if (marker === 0xfe || (marker & 0xf0) === 0xe0) {
-      // Metadata may hold a thumbnail: a JFIF header longer than its own fields, or a JPEG of its own.
-      if (marker === 0xe0 && length !== 16 || segment.some((byte, i) => byte === 0xff && segment[i + 1] === 0xd8 && segment[i + 2] === 0xff)) throw invalid;
+      // Metadata may hold a thumbnail: a header that is more than JFIF's own fields, or a JPEG of its own.
+      const plain = String.fromCharCode(...segment.subarray(0, 5)) === "JFIF\0" && segment.length === 14 && !segment[12] && !segment[13];
+      if (marker === 0xe0 && !plain || segment.some((byte, i) => byte === 0xff && segment[i + 1] === 0xd8 && segment[i + 2] === 0xff)) throw invalid;
     } else if (![0xc4, 0xda, 0xdb, 0xdd].includes(marker)) throw invalid;
     at = next;
     if (marker !== 0xda) continue;
@@ -65,7 +66,8 @@ function checkJpeg(bytes: Uint8Array) {
     scans++;
     // A scan runs to the next marker that is neither a stuffed byte nor a restart.
     while (at + 1 < bytes.length && (bytes[at] !== 0xff || !bytes[at + 1] || bytes[at + 1] >> 3 === 26)) at++;
-    if (at === next) throw invalid;
+    // No restart comes before the first data of a scan.
+    if (at === next || bytes[next] === 0xff && bytes[next + 1]) throw invalid;
   }
 }
 

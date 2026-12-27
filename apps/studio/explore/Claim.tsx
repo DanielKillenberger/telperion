@@ -4,7 +4,7 @@ import { FIND } from "../../../library/claim";
 import { LICENCES, LICENCE, maker, remember, trouble, type Trouble } from "../add-tree";
 import { Field } from "../AddTree";
 import { HumanCheck, humanCheck } from "../HumanCheck";
-import { publish, Refused, type Fields } from "../publish";
+import { asStored, publish, Refused, type Fields } from "../publish";
 import type { Kept } from "./kept";
 import { day, type Claim } from "./session";
 
@@ -81,10 +81,11 @@ export function ClaimDialog({ params, buildMs, picture, close, claimed, taken, b
     tell(true);
     try {
       const { id, url } = await publish(params, fields, token, task.current.signal, { picture: { blob, buildMs } });
-      remember(fields);
-      const claim = { id, name: fields.common_name, author: fields.author, at: Date.now() };
+      const stored = asStored(fields);
+      remember(stored);
+      const claim = { id, name: stored.common_name, author: stored.author, at: Date.now() };
       finish({ ...claim, url });
-      claimed(claim, fields);
+      claimed(claim, stored);
     } catch (error) {
       if (task.current.signal.aborted) return;
       if (error instanceof Refused) {

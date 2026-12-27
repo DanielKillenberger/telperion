@@ -11,7 +11,7 @@ const HIDDEN = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_P
 /** The scripts whose words are spelt with a joiner between two letters. */
 const JOINED = `[${["Arab", "Syrc", "Nkoo", "Deva", "Beng", "Guru", "Gujr", "Orya", "Taml", "Telu", "Knda", "Mlym", "Sinh", "Khmr", "Mymr"].map(script => `\\p{scx=${script}}`).join("")}]`;
 /** The joiners those scripts and emoji are written with. */
-const SPELLING = new RegExp(String.raw`(?<=\p{Extended_Pictographic})[\uFE0E\uFE0F]|(?<=[\d#*])\uFE0F(?=\u20E3)|(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})|(?<=${JOINED})[\u200C\u200D](?=${JOINED})`, "gu");
+const SPELLING = new RegExp(String.raw`(?<=\p{Extended_Pictographic})[\uFE0E\uFE0F]|(?<=[\d#*])\uFE0F(?=\u20E3)|(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F])\u200D(?=\p{Extended_Pictographic})|(?<=(?=[\p{L}\p{M}])${JOINED})[\u200C\u200D](?=[\p{L}\p{M}])(?=${JOINED})`, "gu");
 
 /** Why this name cannot stand in the library, or null. */
 export function unfit(name: string): "a link" | "a hidden character" | null {

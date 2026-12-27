@@ -3,7 +3,7 @@ import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { LICENCES, remember, trouble, type Place, type Trouble } from "./add-tree";
 import { HumanCheck, humanCheck } from "./HumanCheck";
-import { publish, Refused, type Fields, type Picture } from "./publish";
+import { asStored, publish, Refused, type Fields, type Picture } from "./publish";
 import { libraryJob } from "./trees";
 
 /** What the form's fields read, each as the person sees it. */
@@ -111,8 +111,8 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     lock(true);
     try {
       const published = await publish(params, fields, token, task.signal, { picture: await picture.ready.current });
-      remember(fields);
-      added(published, fields);
+      remember(asStored(fields));
+      added(published, asStored(fields));
     } catch (error) {
       if (task.signal.aborted) return;
       // Only an answered or lost post spends the check; anything earlier keeps it.

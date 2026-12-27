@@ -50,6 +50,8 @@ it("holds a JPEG to the checks a WebP passes", async () => {
     "two frames": Buffer.concat([baseline.subarray(0, frame + 19), baseline.subarray(frame)]),
     "no pixels": Buffer.from("ffd8ffc00008080001000101ffda0002ffd9", "hex"),
     "an empty scan": Buffer.concat([baseline.subarray(0, scan + 2 + baseline.readUInt16BE(scan + 2)), Buffer.from("ffd9", "hex")]),
+    "a scan of one restart": Buffer.concat([baseline.subarray(0, scan + 2 + baseline.readUInt16BE(scan + 2)), Buffer.from("ffd0ffd9", "hex")]),
+    "a thumbnail as long as a header": Buffer.concat([baseline.subarray(0, 2), app(0xe0, "JFXX\0\x13\x02\x01", Buffer.alloc(6)), baseline.subarray(2)]),
     "a picture in its header": Buffer.concat([baseline.subarray(0, 2), app(0xe0, "JFXX\0\x10", baseline), baseline.subarray(2)]),
     "a picture in its notes": Buffer.concat([baseline.subarray(0, 2), app(0xe1, "Exif\0\0", baseline), baseline.subarray(2)]),
     "a PNG": Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
@@ -69,7 +71,7 @@ it("asks for WebP, then JPEG, and gives the sharpest that fits", async () => {
 });
 
 const LINKS = ["https://example.org", "see http://a.b", "www.trees.example", "Buy at trees.com", "TREES.SHOP now", "a.example/b", "me@trees.org", "mailto:me", "trees．com", "trees。com"];
-const HIDDEN = ["Red\u200Blantern", "Red\u0007", "\u202Eevil", "Oak\u00AD", "\u3164", "\u2800", "Line\nbreak", "a\u200Db", "1\uFE0F", "Jose\u0301\u200DSmith", "Oak\uFEFF", "\tOak"];
+const HIDDEN = ["Red\u200Blantern", "Red\u0007", "\u202Eevil", "Oak\u00AD", "\u3164", "\u2800", "Line\nbreak", "a\u200Db", "1\uFE0F", "Jose\u0301\u200DSmith", "Oak\uFEFF", "\tOak", "١\u200D٢"];
 const PLAIN = ["Red lantern", "St. John's oak", "J.R.R. Tolkien", "Dr.Smith", "No. 7", "@alba", "a.mueller", "Mañana", "赤い灯", "شجرة", "می\u200Cخواهم", "क्\u200Dष", "Oak 🌳", "❤️", "👩‍🌾", "👩🏽‍🌾", "1️⃣ tree", "3.5 m", "Oak: the return", "Wait...what?"];
 
 it("knows a link and a hidden character, and leaves every plain name alone", () => {
