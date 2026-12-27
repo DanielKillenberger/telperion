@@ -25,7 +25,7 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
     let mut forest = subject.stood(0.0, gliding(), scene);
     let mut far = subject.stood(0.0, alone, scene);
     let apart = |a: &Seen, b: &Seen| -> f64 {
-        let pairs = a.black.iter().zip(&b.black);
+        let pairs = a.black.iter().zip(b.black.iter());
         pairs.map(|(a, b)| (a[1] - b[1]).abs()).sum()
     };
     let mut wrong = Vec::new();

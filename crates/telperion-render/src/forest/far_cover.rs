@@ -5,6 +5,7 @@
 use std::{
     cell::{LazyCell, RefCell},
     ops::RangeInclusive,
+    rc::Rc,
 };
 
 use super::curve_arena::twigs::{TwigSpan, OWN_ALONE};
@@ -14,7 +15,7 @@ use super::{
     ForestRenderer, TierPolicy, TreePlacement,
 };
 use crate::select::NEARER as PETALS_NEARER;
-use crate::{Camera, DiagnosticMode, Gpu, SceneRow, Still, FIELD_OF_VIEW, STILL_FORMAT};
+use crate::{Camera, DiagnosticMode, Gpu, SceneRow, FIELD_OF_VIEW, STILL_FORMAT};
 use telperion_core::{
     math::Vec3,
     mesh::{self, TreeMesh},
@@ -55,6 +56,17 @@ fn drawn(forest: &mut ForestRenderer, subject: &Subject, distance: f64) -> Seen 
     drawn_on(forest, subject.tall(), distance, window)
 }
 
+/// The same under each of `scenes`.
+fn drawn_under(
+    forest: &mut ForestRenderer,
+    subject: &Subject,
+    distance: f64,
+    scenes: &[SceneRow],
+) -> Vec<Seen> {
+    let window = (subject.window(distance), 1.0);
+    lit_by(forest, subject.tall(), distance, window, scenes)
+}
+
 /// On part of a screen so many times as large.
 fn drawn_on(
     forest: &mut ForestRenderer,
@@ -62,13 +74,9 @@ fn drawn_on(
     distance: f64,
     screen: ([u32; 2], f64),
 ) -> Seen {
-    let stills = stills(forest, tall, distance, screen);
-    Seen {
-        size: screen.0,
-        lit: linear(&stills.lit),
-        black: linear(&stills.black),
-        petals: stills.petals.as_ref().map(linear),
-    }
+    let scene = *forest.scene.row();
+    let mut seen = lit_by(forest, tall, distance, screen, &[scene]);
+    seen.remove(0)
 }
 
 /// Draws until nothing moves any more and looks at none of it.
@@ -103,15 +111,18 @@ fn eye(tall: f64, distance: f64, (screen, larger): ([u32; 2], f64)) -> Camera {
     }
 }
 
-fn stills(
+/// What black hides no sun moves, so it is drawn once for all `scenes`.
+fn lit_by(
     forest: &mut ForestRenderer,
     tall: f64,
     distance: f64,
     (screen, larger): ([u32; 2], f64),
-) -> Seen<Still> {
+    scenes: &[SceneRow],
+) -> Vec<Seen> {
     let camera = eye(tall, distance, (screen, larger));
     let mut before = None;
-    let mut picture = |mode, nearer| {
+    let mut picture = |scene, mode, nearer| {
+        forest.set_scene(scene);
         forest.set_diagnostic_mode(mode);
         PETALS_NEARER.set(nearer);
         // In black the same is drawn as in the light.
@@ -120,18 +131,24 @@ fn stills(
         }
         let still = forest.render(&camera, screen[0], screen[1]).unwrap();
         assert!(forest.frame_error().is_none(), "{:?}", forest.frame_error());
-        still
+        linear(&still)
     };
     let (black, finest) = (DiagnosticMode::WindActivity, NEARER.get());
     // In their finest mesh, petals smaller than a pixel have no true colour.
-    let seen = Seen {
-        size: screen,
-        lit: picture(DiagnosticMode::Off, 1.0),
-        petals: (finest > 1.0).then(|| picture(black, 1.0)),
-        black: picture(black, finest),
-    };
+    let lit: Vec<_> = scenes
+        .iter()
+        .map(|&scene| picture(scene, DiagnosticMode::Off, 1.0))
+        .collect();
+    let petals = (finest > 1.0).then(|| Rc::new(picture(scenes[0], black, 1.0)));
+    let black = Rc::new(picture(scenes[0], black, finest));
     PETALS_NEARER.set(1.0);
-    seen
+    let seen = |lit| Seen {
+        size: screen,
+        lit,
+        black: black.clone(),
+        petals: petals.clone(),
+    };
+    lit.into_iter().map(seen).collect()
 }
 
 /// How many pixels long a metre is so far off.
@@ -155,18 +172,26 @@ struct Whole {
 }
 
 impl Whole {
-    fn views(&mut self, tall: f64, distance: f64, screen: ([u32; 2], f64)) -> [Seen; 2] {
-        let bare = drawn_on(&mut self.bare, tall, distance, screen);
+    /// The view without the tree and with it, under each of `scenes`.
+    fn views(
+        &mut self,
+        tall: f64,
+        distance: f64,
+        screen: ([u32; 2], f64),
+        scenes: &[SceneRow],
+    ) -> Vec<[Seen; 2]> {
+        let bare = lit_by(&mut self.bare, tall, distance, screen, scenes);
         NEARER.set(1e4);
         // Its near wood is packed as it is first drawn.
         OWN_ALONE.set(true);
-        let whole = drawn_on(&mut self.tree, tall, distance, screen);
+        let whole = lit_by(&mut self.tree, tall, distance, screen, scenes);
         OWN_ALONE.set(false);
         NEARER.set(1.0);
         let mut near = self.tree.hero_pool.slots_mut();
         let wood = near.next().and_then(|slot| slot.detail_curve);
         assert!(wood.unwrap().twigs == TwigSpan::default(), "gathered twigs");
-        [bare, whole]
+        let pairs = bare.into_iter().zip(whole);
+        pairs.map(|(bare, whole)| [bare, whole]).collect()
     }
 }
 
@@ -213,22 +238,23 @@ impl Subject {
 
     /// The view without the tree, and what hides it with every leaf and twig.
     fn bounds(&self, scene: SceneRow, distance: f64) -> (Seen, Shown) {
-        self.bounds_on(scene, distance, (self.window(distance), 1.0))
+        self.bounds_under(&[scene], distance).remove(0)
     }
 
-    fn bounds_on(&self, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> (Seen, Shown) {
-        let [bare, whole] = self.views(scene, distance, screen);
-        let full = Shown::of(&bare, &whole);
-        (bare, full)
+    fn bounds_under(&self, scenes: &[SceneRow], distance: f64) -> Vec<(Seen, Shown)> {
+        let views = self.views(scenes, distance, (self.window(distance), 1.0));
+        let bounds = |[bare, whole]: [Seen; 2]| {
+            let full = Shown::of(&bare, &whole);
+            (bare, full)
+        };
+        views.into_iter().map(bounds).collect()
     }
 
     /// The view without the tree and with every leaf and twig of it.
-    fn views(&self, scene: SceneRow, distance: f64, screen: ([u32; 2], f64)) -> [Seen; 2] {
+    fn views(&self, scenes: &[SceneRow], distance: f64, screen: ([u32; 2], f64)) -> Vec<[Seen; 2]> {
         let mut full = self.full.borrow_mut();
-        let full = full.get_or_insert_with(|| self.whole(scene));
-        full.bare.set_scene(scene);
-        full.tree.set_scene(scene);
-        full.views(self.tall(), distance, screen)
+        let full = full.get_or_insert_with(|| self.whole(scenes[0]));
+        full.views(self.tall(), distance, screen, scenes)
     }
 
     /// The view without the tree, which stands far behind the eye.
@@ -252,8 +278,10 @@ impl Subject {
     /// How much sky it hides, as `spread` has it, on a picture so large that
     /// every petal and twig fills pixels of its own.
     fn truth(&self, scene: SceneRow) -> f64 {
-        let (_, full) = self.bounds_on(scene, DISTANCES[0], ([3840, 3240], 4.0));
-        full.spread(DISTANCES[0]) / 16.0
+        let [bare, whole] = self
+            .views(&[scene], DISTANCES[0], ([3840, 3240], 4.0))
+            .remove(0);
+        Shown::of(&bare, &whole).spread(DISTANCES[0]) / 16.0
     }
 
     /// A window round its middle as seen from there, drawn so much larger that
@@ -265,7 +293,7 @@ impl Subject {
         let side = 2 * (0.5 * metre * (1.2 * across).min(TRUE[0])).round() as u32;
         let larger = (TRUE[1] / metre).ceil() as u32;
         let screen = ([side * larger; 2], f64::from(larger));
-        let views = self.views(scene, distance, screen);
+        let views = self.views(&[scene], distance, screen).remove(0);
         let [bare, whole] = views.map(|seen| seen.smaller(larger as usize, side as usize));
         CloseUp {
             side,
@@ -329,7 +357,7 @@ fn a_far_tree_of_many_is_as_full(
     let Some(subject) = subject else {
         return;
     };
-    let wrong = past_its_bar(name, &subject, &SUNS, distances, begun, lead.as_ref());
+    let wrong = past_its_bar(name, &subject, distances, begun, lead.as_ref());
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
@@ -342,7 +370,6 @@ fn a_far_tree_of_many_is_as_full(
 fn past_its_bar(
     name: &str,
     subject: &Subject,
-    suns: &[Sun],
     distances: &[f64],
     begun: Bar,
     lead: Option<&Covers>,
@@ -368,29 +395,30 @@ fn past_its_bar(
     let most = if blossoms { 1.08 } else { 1.05 };
     let finest = [0.95..=most, 0.8..=1.2];
     let truth = blossoms.then(|| subject.truth(under(SUNS[0])));
-    for &sun in suns {
-        let scene = under(sun);
-        let mut ways = [("near", policy), ("far", alone)]
-            .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
-        for (d, &distance) in distances.iter().enumerate() {
-            let (bare, whole) = subject.bounds(scene, distance);
-            // Near by a full tree's twigs are drawn wider than they are, and
-            // from 50 m on it drops them, which leaves it up to a half brighter
-            // than it truly is. So a tree unlike it may be like its close-up, or
-            // lie between the two.
-            let close = LazyCell::new(|| subject.close_up(scene, distance));
-            for (way, forest) in &mut ways {
-                let factors = [(1.0, &finest), (COARSER, &begun)];
-                for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
-                    forest.coarser = coarser;
-                    let seen = drawn(forest, &subject, distance);
-                    let shown = Shown::of(&bare, &seen);
+    let scenes = SUNS.map(under);
+    let mut ways = [("near", policy), ("far", alone)]
+        .map(|(way, policy)| (way, subject.stood(0.0, policy, scenes[0])));
+    for (d, &distance) in distances.iter().enumerate() {
+        let bounds = subject.bounds_under(&scenes, distance);
+        // Near by a full tree's twigs are drawn wider than they are, and
+        // from 50 m on it drops them, which leaves it up to a half brighter
+        // than it truly is. So a tree unlike it may be like its close-up, or
+        // lie between the two.
+        let close = scenes.map(|scene| LazyCell::new(move || subject.close_up(scene, distance)));
+        for (way, forest) in &mut ways {
+            let factors = [(1.0, &finest), (COARSER, &begun)];
+            for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
+                forest.coarser = coarser;
+                let seen = drawn_under(forest, subject, distance, &scenes);
+                for (s, seen) in seen.into_iter().enumerate() {
+                    let ((bare, whole), close) = (&bounds[s], &close[s]);
+                    let shown = Shown::of(bare, &seen);
                     let Shown {
                         hides: cover,
                         light,
                         colour: hue,
-                    } = shown.beside(&whole);
-                    let at = format!("{name} {distance} m {} {way} x{coarser}", sun.0);
+                    } = shown.beside(whole);
+                    let at = format!("{name} {distance} m {} {way} x{coarser}", SUNS[s].0);
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
                     let own = 0.9..=1.2;
                     let far = distance > 25.0;
@@ -404,7 +432,7 @@ fn past_its_bar(
                             hides: true_cover,
                             light: true_light,
                             colour: true_hue,
-                        } = close.beside(&bare, &seen);
+                        } = close.beside(bare, &seen);
                         println!(
                             "{at}: truly {true_cover:.3}, light {true_light:.2}, colour {true_hue:.2?}"
                         );

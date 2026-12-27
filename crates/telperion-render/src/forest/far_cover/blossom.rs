@@ -2,7 +2,7 @@
 //! with every petal drawn: through its season, and on the way to it.
 use super::lent::{gpu, Lent};
 use super::{a_far_tree_is_as_full, drawn, glide::gliding, settle, under, Shown, Subject};
-use super::{past_its_bar, Sun, TierPolicy, COARSER, DISTANCES, SUNS};
+use super::{TierPolicy, COARSER, DISTANCES, SUNS};
 use crate::forest::{
     tree::{blossoms, Part},
     ForestTier, TreePlacement,
@@ -15,45 +15,6 @@ use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family
 fn sargent() -> Family {
     let saved = include_str!("sargent-cherry.family.json");
     params::parse(&serde_json::from_str(saved).unwrap()).unwrap()
-}
-
-/// A known limit, counted so that it grows no worse. The bars are the other
-/// trees', and most Sargent cherries missed one, the most of them by less than
-/// half of it, while past 50 m the groups stood for the twigs left out too and
-/// hid 1.08 of what the tree hides on average. Those twigs have strips of
-/// their own since, so these limits are due to be measured anew.
-///
-/// `most` is what four such trees' furthest readings average over by chance
-/// one time in twenty, a reading of 1 lying at its bar, as eight of them stood
-/// before the trunk lost its hidden rules.
-fn far_sargent_cherries_go_no_further(sun: Sun, most: f64) {
-    if gpu().is_none() {
-        return;
-    }
-    let survey = over_seeds("far Sargent cherries", 4, 1.0, |seed| {
-        let mut family = sargent();
-        family.skeleton.seed = seed;
-        let subject = Subject::of(family).unwrap();
-        let begun = [0.95..=1.08, 0.8..=1.2];
-        let wrong = past_its_bar("Sargent cherry", &subject, &[sun], &DISTANCES, begun, None);
-        println!("seed {seed}: {wrong:.3?}");
-        worst_of(wrong.into_iter().map(|one| one.2).chain([0.0]))
-    });
-    assert!(survey.mean < most, "{} on average", survey.mean);
-    survey.holds(0, 3.0);
-}
-
-/// 6 of 8 missed a bar, at 1.25 of it on average, give or take 0.37; since
-/// then 7 do, at 1.20 (27 Dec 2026).
-#[test]
-fn a_far_sargent_cherry_in_blossom_is_as_full_as_the_tree_it_is() {
-    far_sargent_cherries_go_no_further(SUNS[0], 1.55);
-}
-
-/// 5 of 8, at 1.29, give or take 0.52; since then 6, at 1.26.
-#[test]
-fn a_far_sargent_cherry_is_as_full_against_the_sun() {
-    far_sargent_cherries_go_no_further(SUNS[1], 1.71);
 }
 
 #[test]

@@ -1,6 +1,7 @@
 //! What hides the sky in a picture: how much of it, how bright and of what
 //! colour.
 use crate::Still;
+use std::rc::Rc;
 
 type Picture = Vec<[f64; 3]>;
 
@@ -18,13 +19,13 @@ pub(super) fn linear(still: &Still) -> Picture {
 
 /// What a forest looks like, and the same in black: where nothing sways,
 /// `WindActivity` paints every leaf and twig all but black.
-pub(super) struct Seen<P = Picture> {
+pub(super) struct Seen {
     /// Its width and height in pixels.
     pub(super) size: [u32; 2],
-    pub(super) lit: P,
-    pub(super) black: P,
+    pub(super) lit: Picture,
+    pub(super) black: Rc<Picture>,
     /// The black one of the very petals `lit` shows, if `black` shows finer.
-    pub(super) petals: Option<P>,
+    pub(super) petals: Option<Rc<Picture>>,
 }
 
 impl Seen {
@@ -32,8 +33,8 @@ impl Seen {
         Self {
             size,
             lit: of(&self.lit),
-            black: of(&self.black),
-            petals: self.petals.as_ref().map(of),
+            black: Rc::new(of(&self.black)),
+            petals: self.petals.as_ref().map(|petals| Rc::new(of(petals))),
         }
     }
 
