@@ -1,5 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, useSyncExternalStore, type PointerEvent } from "react";
 import type { Family } from "telperion";
+import { loadModule } from "@telperion/render/module";
 import type { GrowerParams } from "@telperion/render/params";
 import { readRow, type Value } from "@telperion/render/rows";
 import { library, type Species } from "./library-space";
@@ -21,7 +22,12 @@ export function useExplorer(
   seed: number,
   initial?: { ids: [string, string, string]; weights: number[] },
   onCommit?: (mode: "push" | "replace") => void,
+  loadAttempt = 0,
 ) {
+  // The core blends, so a blend waits for the module the stage loads too. A
+  // refused load is the stage's to say, and its next attempt is this one's.
+  const [core, setCore] = useState(false);
+  useEffect(() => { loadModule().then(() => setCore(true), () => {}); }, [loadAttempt]);
   const species = useSyncExternalStore(library.subscribe, library.snapshot, library.snapshot);
   const [ids, setIds] = useState<string[]>(() => initial?.ids ? [...initial.ids] : [...fallback]);
   const [weights, setWeights] = useState<number[]>(() => initial?.weights ? [...initial.weights] : [.5, .5]);
@@ -55,7 +61,7 @@ export function useExplorer(
   const [a, b, c] = asked.map(id => byId.get(id)?.family);
   // Keyed on the families themselves: a species landing elsewhere regrows nothing.
   const plane = useMemo(() => absent ? null : spaceOf([a!, b!, ...(c ? [c] : [])]), [absent, a, b, c]);
-  const params = useMemo(() => plane && blend(plane, weights, seed), [plane, weights, seed]);
+  const params = useMemo(() => core && plane ? blend(plane, weights, seed) : null, [core, plane, weights, seed]);
   const dots = useMemo(() => species.map(s => ({ ...locate(s.family), id: s.id, name: s.name, library: s.library })), [species]);
   const spot = useMemo(() => pin ?? (params ? locate(params.family) : { x: .5, y: .5 }), [pin, params]);
   const chart = useCallback((on: boolean) => {
@@ -153,7 +159,8 @@ function delta(value: Value, a: Value) {
 }
 
 function Track({ values, value }: { values: Value[]; value: Value }) {
-  const numbers = values.filter(v => typeof v === "number");
+  // A blend may leave its corners' range: a height of 0 stands for the tree's own.
+  const numbers = [...values, value].filter(v => typeof v === "number");
   const min = Math.min(...numbers), max = Math.max(...numbers);
   const start = values.includes(undefined) ? 25 : 0;
   const at = (v: Value) => {

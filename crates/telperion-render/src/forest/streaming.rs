@@ -370,6 +370,81 @@ mod tests {
             .developing());
     }
 
+    /// A page asks for a frame's programs and draws it once they are there.
+    /// One the draw is the first to state would be made in the middle of it,
+    /// on the thread every window of the browser draws through.
+    #[test]
+    fn a_frame_states_no_program_a_page_was_not_told_to_expect() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        family.material.exfoliation = 1.;
+        family.material.leaf_back_pubescence = 1.;
+        let mesh = mesh::drawn(&family).unwrap();
+        let valley = crate::forest::landscape::landscape_terrain(&[]);
+        let mut floor = crate::forest::UndergrowthData::default();
+        floor.reeds.push(crate::forest::UndergrowthInstance {
+            pos_scale: [0., 0., 0., 1.],
+            rot_tint: [0., 1., 0.5, 0.],
+        });
+        let made = |forest: &ForestRenderer| forest.gpu.made.lock().unwrap().clone();
+        forest.expect();
+        forest.render(&CAMERA, 256, 144).unwrap();
+        for step in ["trees", "ground", "floor", "fog", "near trees"] {
+            match step {
+                "trees" => drop(forest.add_tree_streaming(&mesh, &family, place(3)).unwrap()),
+                "ground" => forest.set_terrain(Some(&valley)).unwrap(),
+                "floor" => forest.set_undergrowth(Some(&floor)).unwrap(),
+                "fog" => forest.set_scene(crate::SceneRow {
+                    volumetric_fog: 0.2,
+                    ..Default::default()
+                }),
+                _ => {
+                    forest.policy.forced = Some(ForestTier::Hero);
+                    forest.submit_hero_mesh(0, Arc::new(mesh.clone())).unwrap();
+                }
+            }
+            forest.expect();
+            let expected = made(&forest);
+            forest.render(&CAMERA, 256, 144).unwrap();
+            let unasked: Vec<_> = made(&forest)
+                .difference(&expected)
+                .map(|program| program.0)
+                .collect();
+            assert!(
+                unasked.is_empty(),
+                "{step}: {unasked:?} first stated by a draw"
+            );
+        }
+    }
+
+    /// A recipe's near tree is grown by the draw itself, so what its flowers
+    /// need is foreseen from its parameters alone: here forked stalks, the
+    /// one trait that gives these their own state.
+    #[test]
+    fn a_recipe_s_forked_flowers_are_expected_before_the_draw_that_grows_them() {
+        let Some(mut forest) = forest() else { return };
+        let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
+        family.age = 12.;
+        let bloom = &mut family.bloom;
+        (bloom.old_wood_flowering, bloom.lateral_flowering) = (0., 0.);
+        (bloom.axillary_share, bloom.pedicel_variation) = (0., 0.);
+        (bloom.fruit_set, bloom.flowering) = (0., 1.);
+        (bloom.stalk_branching, bloom.pedicel, bloom.spread) = (1., 0.03, 0.6);
+        let mesh = mesh::drawn(&family).unwrap();
+        let organ = &mesh.organ.as_ref().unwrap().instances;
+        assert!(crate::select::CrownHead::of(organ).developing);
+        forest.policy.forced = Some(ForestTier::Hero);
+        forest
+            .add_tree_with_recipe(&mesh, family, place(3))
+            .unwrap();
+        forest.expect();
+        let expected = forest.gpu.made.lock().unwrap().clone();
+        forest.render(&CAMERA, 256, 144).unwrap();
+        assert!(!forest.hero_pool.is_empty());
+        assert_eq!(*forest.gpu.made.lock().unwrap(), expected);
+    }
+
     #[test]
     fn failed_hero_replacement_rolls_back_exfoliation_in_both_directions() {
         let Some(mut forest) = forest() else { return };

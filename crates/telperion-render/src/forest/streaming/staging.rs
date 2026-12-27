@@ -134,6 +134,16 @@ impl ForestRenderer {
         self.on_their_way().any(|p| p.tree_id == tree_id)
     }
 
+    /// As `HeroSource::flowers`, of each near tree still to go resident.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(in crate::forest) fn flowers_coming(&self) -> impl Iterator<Item = bool> + '_ {
+        let streamed = self
+            .on_their_way()
+            .filter_map(|p| Some(p.detail.organ.as_ref()?.head.developing));
+        let grown = self.trees.iter().filter_map(|t| t.hero_source.flowers());
+        streamed.chain(grown)
+    }
+
     fn on_their_way(&self) -> impl Iterator<Item = &NearDetail> {
         self.hero_pool.staged.iter().chain(&self.pending_heroes)
     }

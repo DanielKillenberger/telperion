@@ -10,6 +10,9 @@ pub(crate) use pack::{
 };
 use pack::{storage_entry, uniform_entry};
 
+#[cfg(any(test, target_arch = "wasm32"))]
+use std::sync::LazyLock;
+
 use crate::{
     buffer::Owned,
     device::Gpu,
@@ -24,7 +27,7 @@ const WOOD_ATTRS: [wgpu::VertexAttribute; 6] = wgpu::vertex_attr_array![
 /// Shared batched compute, vegetation, and shadow pipelines compiled once per `ForestRenderer`.
 pub(crate) struct ForestBatch {
     grid: crate::wind::grid::Bindings,
-    pub(super) pack_foliage: wgpu::ComputePipeline,
+    pub(super) pack_foliage: crate::later::Later<wgpu::ComputePipeline>,
     pub(super) pack_foliage_layout: wgpu::BindGroupLayout,
     table_layout: wgpu::BindGroupLayout,
     foliage_draw_layout: wgpu::BindGroupLayout,
@@ -112,22 +115,14 @@ impl ForestBatch {
             ],
         );
         let compute = |label, bgl: &wgpu::BindGroupLayout, entry| {
-            let pl = gpu
+            let layout = gpu
                 .device
                 .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                     label: Some(label),
                     bind_group_layouts: &[Some(bgl)],
                     immediate_size: 0,
                 });
-            gpu.device
-                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
-                    label: Some(label),
-                    layout: Some(&pl),
-                    module: &pack_mod,
-                    entry_point: Some(entry),
-                    compilation_options: Default::default(),
-                    cache: None,
-                })
+            crate::later::Later::entry(gpu, label, Some(layout), &pack_mod, entry)
         };
         let pack_foliage = compute("forest pack foliage", &pack_foliage_layout, "pack_foliage");
 
@@ -286,6 +281,16 @@ impl ForestBatch {
         }
     }
 
+    /// States the optional programs a frame of these trees draws through, so
+    /// none is first stated, and made, in the middle of one.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(super) fn expect(&self, optional: Optional) {
+        if optional.shedding {
+            LazyLock::force(&self.plain.wood_peeling);
+        }
+        self.plain.blades.expect(optional);
+    }
+
     /// The layout of the forest's shadow light, which the ground's caster
     /// is drawn under too.
     pub(super) fn shadow_light_layout(&self) -> &wgpu::BindGroupLayout {
@@ -424,6 +429,15 @@ impl ForestBatch {
     }
 }
 
+/// What of the placed trees is drawn by programs few forests need.
+#[cfg(any(test, target_arch = "wasm32"))]
+#[derive(Clone, Copy)]
+pub(super) struct Optional {
+    pub shedding: bool,
+    pub felt: bool,
+    pub flowers: bool,
+}
+
 // Main, fading and reflected leaves share one optional shader module, and
 // flowers and fruit another.
 struct Blades<const N: usize> {
@@ -483,6 +497,17 @@ impl<const N: usize> Blades<N> {
             plain,
             felt,
             flower,
+        }
+    }
+
+    /// States the optional ones a frame of these leaves draws through.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn expect(&self, optional: Optional) {
+        if optional.felt {
+            LazyLock::force(&self.felt);
+        }
+        if optional.flowers {
+            LazyLock::force(&self.flower);
         }
     }
 

@@ -1,12 +1,18 @@
-//! The GPU programs a pass dispatches (fn-243). Natively a compute
-//! pipeline is made where it is asked for. A browser compiles it in the
-//! background instead: Chrome makes a synchronous pipeline on its GPU
-//! process's main thread, where its watchdog ended the process 19 s into
-//! the first cold build (fn-243 R1). There every program is asked of the
-//! browser at once, through the forked wgpu's
-//! `create_compute_pipeline_async` (docs/wgpu-fork.md), and `ready`
-//! settles them all before anything dispatches one.
-use crate::Gpu;
+//! The GPU programs a pass dispatches (fn-243), and how a browser is asked
+//! for any program. Natively a pipeline is made where it is asked for. A
+//! browser compiles it in the background instead: Chrome makes a synchronous
+//! pipeline on its GPU process's main thread, which every tab and window
+//! draws through, and where its watchdog ended the process 19 s into the
+//! first cold build (fn-243 R1).
+//!
+//! The background is not all of it. A shader is read on that same thread,
+//! and nothing asynchronous exists for it, so a page that hands over its
+//! shaders together holds every window until the last is read. So a page
+//! asks for one program at a time and hands over the next once the device
+//! answered (`ask`); what it has asked for compiles side by side, through
+//! the forked wgpu's `create_*_pipeline_async` (docs/wgpu-fork.md), and
+//! `ready` settles it before anything draws through it.
+use crate::{later::Module, Gpu};
 #[cfg(any(test, target_arch = "wasm32"))]
 use crate::{RenderError, Result};
 #[cfg(any(test, target_arch = "wasm32"))]
@@ -22,12 +28,8 @@ pub(crate) struct Program {
 }
 
 impl Program {
-    /// The pipeline `desc` states, asked of the device now.
-    pub fn make(gpu: &Gpu, desc: &wgpu::ComputePipelineDescriptor<'_>) -> Self {
-        Self::asked(gpu, desc)
-    }
-
-    fn asked(gpu: &Gpu, desc: &wgpu::ComputePipelineDescriptor<'_>) -> Self {
+    /// `entry` of `module`, under the layout its shader states.
+    pub fn make(gpu: &Gpu, module: &Module, entry: &'static str) -> Self {
         // Natively a refusal is caught by scopes of its own, not by wgpu's
         // uncaptured-error handler, which panics; the frame that
         // dispatches the refused pipeline fails by its own scopes.
@@ -35,7 +37,7 @@ impl Program {
         {
             let validation = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
             let memory = gpu.device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
-            let made = gpu.device.create_compute_pipeline(desc);
+            let made = gpu.device.create_compute_pipeline(&stated(module, entry));
             drop(pollster::block_on(memory.pop()));
             drop(pollster::block_on(validation.pop()));
             Self { made }
@@ -43,17 +45,14 @@ impl Program {
         #[cfg(target_arch = "wasm32")]
         {
             let made = std::rc::Rc::<std::cell::OnceCell<_>>::default();
-            let slot = made.clone();
-            let name = desc.label.unwrap_or("unnamed").to_string();
-            let asked = gpu.device.create_compute_pipeline_async(desc);
-            gpu.programs.borrow_mut().push((
-                name,
-                Box::pin(async move {
-                    let pipeline = asked.await.map_err(rejection)?;
-                    let _ = slot.set(pipeline);
+            let (slot, module, device) = (made.clone(), module.clone(), gpu.device.clone());
+            request(gpu, entry, move || {
+                let asked = device.create_compute_pipeline_async(&stated(&module, entry));
+                async move {
+                    let _ = slot.set(asked.await.map_err(rejection)?);
                     Ok(())
-                }),
-            ));
+                }
+            });
             Self { made }
         }
     }
@@ -68,6 +67,17 @@ impl Program {
     }
 }
 
+fn stated<'a>(module: &'a Module, entry: &'static str) -> wgpu::ComputePipelineDescriptor<'a> {
+    wgpu::ComputePipelineDescriptor {
+        label: Some(entry),
+        layout: None,
+        module,
+        entry_point: Some(entry),
+        compilation_options: Default::default(),
+        cache: None,
+    }
+}
+
 /// The programs the browser is compiling, by name, each resolving once
 /// its pipeline is filled in.
 #[cfg(target_arch = "wasm32")]
@@ -77,6 +87,60 @@ pub(crate) type Pending = std::cell::RefCell<
         std::pin::Pin<Box<dyn Future<Output = std::result::Result<(), String>>>>,
     )>,
 >;
+
+/// What a device is still to be asked for, first come first served.
+#[cfg(target_arch = "wasm32")]
+#[derive(Default)]
+pub(crate) struct Asks {
+    waiting: std::cell::RefCell<std::collections::VecDeque<Box<dyn FnOnce()>>>,
+    asking: std::cell::Cell<bool>,
+}
+
+/// Runs `next`, which hands the device one program and at most the shader it
+/// is of, once the device has answered for everything asked before it.
+/// Between two of them the browser's other work on that thread has its turn.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn ask(gpu: &Gpu, next: impl FnOnce() + 'static) {
+    gpu.asks.waiting.borrow_mut().push_back(Box::new(next));
+    if gpu.asks.asking.replace(true) {
+        return;
+    }
+    let gpu = gpu.clone();
+    wasm_bindgen_futures::spawn_local(async move {
+        loop {
+            let next = gpu.asks.waiting.borrow_mut().pop_front();
+            let Some(next) = next else { break };
+            // The scope is the question the device answers. An error it
+            // catches is a shader's, which its program is refused for by
+            // name.
+            let scope = gpu.device.push_error_scope(wgpu::ErrorFilter::Validation);
+            next();
+            drop(scope.pop().await);
+        }
+        gpu.asks.asking.set(false);
+    });
+}
+
+/// `ask` for the program `name`, which `ready` then waits for.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn request<F>(gpu: &Gpu, name: &str, asked: impl FnOnce() -> F + 'static)
+where
+    F: Future<Output = std::result::Result<(), String>> + 'static,
+{
+    let (answer, answered) = futures_channel::oneshot::channel();
+    ask(gpu, move || {
+        let compiled = asked();
+        wasm_bindgen_futures::spawn_local(async move { drop(answer.send(compiled.await)) });
+    });
+    gpu.programs.borrow_mut().push((
+        name.to_string(),
+        Box::pin(async move {
+            answered
+                .await
+                .unwrap_or_else(|_| Err("internal: it was never asked for".into()))
+        }),
+    ));
+}
 
 /// A refused compile as `ProgramRefused` states it: the browser's reason
 /// and its message, `validation: …` or `internal: …`.
@@ -90,27 +154,11 @@ pub(crate) fn rejection(error: wgpu::Error) -> String {
 }
 
 /// Every program the browser was asked for so far, settled: each compile
-/// awaited, all of them already running side by side.
+/// awaited, all of them asked for by then or soon after.
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn ready(gpu: &Gpu) -> Result<()> {
     let pending = std::mem::take(&mut *gpu.programs.borrow_mut());
     settle(pending, || gpu.lost()).await
-}
-
-/// What a preparation reports when more than one thing went wrong: a lost
-/// device first, then the program the browser refused, by name, then
-/// whatever the error scopes caught (a refused program's shader also
-/// raises a scoped validation error, which names nothing).
-#[cfg(any(test, target_arch = "wasm32"))]
-pub(crate) fn first_cause(
-    lost: Option<RenderError>,
-    ready: Result<()>,
-    scoped: Result<()>,
-) -> Result<()> {
-    match lost {
-        Some(lost) => Err(lost),
-        None => ready.and(scoped),
-    }
 }
 
 /// Each compile awaited in turn. A device lost meanwhile is the error

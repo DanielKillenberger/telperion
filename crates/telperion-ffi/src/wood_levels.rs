@@ -27,12 +27,14 @@ pub(crate) struct WoodLevel {
 /// The levels of `curve`, each only where it can be cut to its error and draws at
 /// most three fifths of the one before it, the first against `finest_indices`:
 /// an engine holds every level in memory, so one that saves little costs more.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn cut_wood_levels(
     curve: &Curve,
     finest_indices: usize,
     along_max: f32,
     mat: &MaterialParams,
     growth: Option<&GrowthMetadata>,
+    place: [f32; 2],
     limb_of: &impl Fn(u32) -> u32,
 ) -> Result<Vec<WoodLevel>, (TelperionStatus, String)> {
     let mut levels = Vec::new();
@@ -65,6 +67,7 @@ pub(crate) fn cut_wood_levels(
             along_max,
             mat,
             growth,
+            place,
             &|_, _, _| 0.0,
         );
         levels.push(WoodLevel {

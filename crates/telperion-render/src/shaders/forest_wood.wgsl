@@ -133,11 +133,11 @@ fn vertex(
     @location(4) limb: u32,
     @location(5) local_limb: u32,
 ) -> Varying {
-    let charts = bark_charts(raw_coord, raw_radius);
-    let coord = charts.child.xy;
-    let radius = charts.child.z;
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius), bark_place(tree.wind_sway.z));
+    let coord = charts.child.xy;
+    let radius = charts.child.z;
     var local_pos = position;
     var local_nrm = normal;
     let limb_id = local_limb & 0xFFFFu;
@@ -208,10 +208,10 @@ fn depth_vertex(
     @location(4) limb: u32,
     @location(5) local_limb: u32,
 ) -> DepthVarying {
-    let charts = bark_charts(raw_coord, raw_radius);
-    let radius = charts.child.z;
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius), bark_place(tree.wind_sway.z));
+    let radius = charts.child.z;
     var local_pos = position;
     var local_nrm = normal;
     let limb_id = local_limb & 0xFFFFu;
