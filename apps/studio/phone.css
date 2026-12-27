@@ -6,7 +6,9 @@
   --side:0px;
   --edge:9px;
   --keyboard:0px;
-  --above:max(var(--edge),env(safe-area-inset-top));
+  /* What the bar over the Studio leaves of the screen; it stands clear of the notch itself. */
+  --page:calc(100dvh - var(--bar) - var(--above-bar));
+  --above:var(--edge);
   --under:max(var(--edge),env(safe-area-inset-bottom));
   --before:max(var(--edge),env(safe-area-inset-left));
   --after:max(var(--edge),env(safe-area-inset-right));
@@ -154,7 +156,7 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone .colliders-wrap { flex-direction:column;align-items:stretch;gap:8px }
 .gd.phone .colliders-pill { border-radius:12px;justify-content:center;min-height:48px;box-shadow:none }
 .phone .colliders-readout { position:static;width:auto;max-width:none;border:0;box-shadow:none;background:none;padding:0 4px }
-.phone .poke-hint { position:fixed;inset:calc(var(--above) + 60px) auto auto 50%;transform:translateX(-50%);z-index:1 }
+.phone .poke-hint { position:absolute;inset:calc(var(--above) + 60px) auto auto 50%;transform:translateX(-50%);z-index:1 }
 .phone .gd-canvas-tools { position:static }
 
 /* Menu */
@@ -180,7 +182,7 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   --covers:bottom;
   inset:auto var(--after) max(var(--under),calc(var(--keyboard) + 6px)) var(--before);
   width:auto;max-width:620px;margin-inline:auto;
-  height:min(58dvh,100dvh - var(--keyboard) - var(--above) - 70px);
+  height:min(58dvh,var(--page) - var(--keyboard) - var(--above) - 70px);
   outline:none;z-index:1;
   animation:sheet-in .22s ease-out;
 }
@@ -249,7 +251,7 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 /* The keyboard is up: what is typed into stands on it, and nothing else. */
 .phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar { display:none }
 .phone[data-typing] .phone-foot:has(.phone-bar input:focus) .sheet { display:none }
-.phone[data-typing] .sheet { max-height:calc(100dvh - var(--keyboard) - var(--above) - 64px) }
+.phone[data-typing] .sheet { max-height:calc(var(--page) - var(--keyboard) - var(--above) - 64px) }
 
 .phone .errors { left:50%;z-index:2 }
 .phone .errors button { min-height:44px }
@@ -278,15 +280,15 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   .phone .sheet,.gd.phone aside:not([hidden]) {
     --covers:right;
     position:fixed;
-    inset:calc(var(--above) + 56px) var(--after) calc(max(var(--under),var(--keyboard)) + 60px) auto;
+    inset:calc(var(--bar) + var(--above-bar) + var(--above) + 56px) var(--after) calc(max(var(--under),var(--keyboard)) + 60px) auto;
     width:clamp(352px,46vw,376px);max-width:none;margin:0;
     animation-name:sheet-aside;
   }
-  .phone:not([data-typing]) .sheet { max-height:calc(100dvh - var(--above) - var(--under) - 116px) }
+  .phone:not([data-typing]) .sheet { max-height:calc(var(--page) - var(--above) - var(--under) - 116px) }
   .phone .sheet { height:fit-content;margin-top:auto }
   .phone[data-typing] .sheet { bottom:calc(var(--keyboard) + 4px) }
   .phone[data-typing] .sheet-head { display:none }
-  .phone.pair .sheet { bottom:calc(var(--under) + 78px);max-height:calc(100dvh - var(--above) - var(--under) - 134px) }
+  .phone.pair .sheet { bottom:calc(var(--under) + 78px);max-height:calc(var(--page) - var(--above) - var(--under) - 134px) }
   .gd.phone aside:not([hidden]) { height:auto;bottom:max(var(--under),var(--keyboard)) }
   @keyframes sheet-aside { from { opacity:0;transform:translateX(24px) } }
 }

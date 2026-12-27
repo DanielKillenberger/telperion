@@ -1159,8 +1159,8 @@ export function GrowerDev() {
   const toKnown = () => {
     if (studio) return;
     const back = known.current;
-    // It was in the Studio already, so nothing is asked of it again.
-    if (!showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
+    // Untouched where no find took its place; and it was here already, so nothing is asked of it again.
+    if (edited !== back.params && !showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
     markNav("push");
     setSeedText(String(back.params.seed));
     explore.leave(back.find);
