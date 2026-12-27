@@ -14,7 +14,7 @@ use super::{
     StepFoliage,
 };
 use crate::{
-    foliage::{enlarged, transform_point, Element, Instances},
+    foliage::{enlarged, transform_point, Element, Instances, Level},
     math::Vec3,
     pipeline::foliage::margin::{Cut, Cutout},
 };
@@ -29,6 +29,29 @@ pub(super) use lie::Sum;
 
 /// The share whose multiples lie evenly between nought and one.
 const GOLDEN: f64 = 0.618_033_988_749_894_9;
+
+/// The mesh a step draws of an element, its coarsest: a level that strays past
+/// the element itself has no shape left.
+fn coarsest(element: &Element) -> Option<&Level> {
+    let (low, high) = extent(element.corners().into_iter());
+    let reach = (high - low).length() / 2.0;
+    element.levels.iter().find(|l| l.deviation < reach)
+}
+
+/// The least a step's leaf spills past its outline, as a share of it, for the
+/// outline to be cut from it. A game reads the outline once a pixel and a
+/// mesh's edge several times, so a cut leaf a few pixels wide loses a little
+/// of its rim, and an uncut one keeps what spills: here both err alike.
+const SPILL: f64 = 0.05;
+
+/// Whether the leaves of an element's steps are to be cut to its outline.
+pub fn cuts_steps(element: &Element) -> bool {
+    let cut = Cut::of(element).zip(coarsest(element));
+    cut.is_some_and(|(cut, level)| {
+        let drawn = level.indices.start as usize..level.indices.end as usize;
+        cut.spill(element, &element.level_indices[drawn]) > SPILL
+    })
+}
 
 /// Every leaf of a tree, or every flower.
 pub(super) struct Crown<'a> {
@@ -69,9 +92,7 @@ impl<'a> Crown<'a> {
     /// `bare` marks, in a placement's third word, those that do not draw it.
     pub(super) fn new(element: &'a Element, instances: &'a Instances, bare: u32) -> Option<Self> {
         let (low, high) = extent(element.corners().into_iter());
-        let reach = (high - low).length() / 2.0;
-        // A level that strays past the element itself has no shape left.
-        let coarsest = element.levels.iter().find(|l| l.deviation < reach)?;
+        let coarsest = coarsest(element)?;
         let leaves = (0..).zip(&instances.leaves);
         let drawn: Vec<u32> = leaves
             .filter(|(_, leaf)| leaf[2] & bare == 0)

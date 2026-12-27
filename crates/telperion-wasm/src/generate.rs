@@ -286,6 +286,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .element
         .as_ref()
         .filter(|_| wants("foliage") || steps.is_some());
+    let cut = drawn.is_some_and(|b| !out.steps.is_empty() && steps::cuts_steps(b));
+    let masked = masked && (cut || wants("foliage"));
     if let Some(a) = drawn.and_then(|b| b.anatomy.as_ref()).filter(|_| masked) {
         let roundness = drawn.map_or(0.0, |b| b.section_roundness);
         out.mask = mask(&a.outline, roundness as f32);
@@ -394,6 +396,8 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         // The turn and the metres the seed moves the bark by.
         "barkPlace":bark_place(f.skeleton.seed),
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
+        // Whether the mask cuts the steps' leaves too.
+        "stepsCut":cut,
         // Each step's size, whether it is for a tree a few pixels tall, and
         // the first of its vertices that is a flower's;
         // its buffers are read field by field through `step_ptr`.

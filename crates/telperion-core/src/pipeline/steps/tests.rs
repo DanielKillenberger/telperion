@@ -263,6 +263,26 @@ fn the_steps_of_cut_leaves_cover_what_those_leaves_do() {
     }
 }
 
+/// A leaf cut by degrees keeps its outline in the steps from where its mesh
+/// spills past it by more than a pixel's one reading of it takes away.
+#[test]
+fn only_a_leaf_that_spills_past_its_outline_is_cut_in_the_steps() {
+    let cuts = |preset: Preset, depth: Option<f64>| {
+        let mut element = preset.parameters().element;
+        element.lobe_depth = depth.unwrap_or(element.lobe_depth);
+        cuts_steps(&crate::pipeline::executor::element(element).unwrap())
+    };
+    use Preset::*;
+    for whole in [SilverBirch, EuropeanBeech, WeepingWillow, NorwaySpruce] {
+        assert!(!cuts(whole, None), "{whole:?}");
+    }
+    for cut in [JapaneseMaple, OregonWhiteOak] {
+        assert!(cuts(cut, None), "{cut:?}");
+    }
+    let turns = [0.0, 0.25, 0.35, 0.5, 0.8].map(|depth| cuts(OregonWhiteOak, Some(depth)));
+    assert!(turns.is_sorted() && !turns[2] && turns[4], "{turns:?}");
+}
+
 /// The highest twig of a crown whose side twigs are the longer ones.
 #[test]
 fn a_longer_side_twig_does_not_take_the_leaders_place() {

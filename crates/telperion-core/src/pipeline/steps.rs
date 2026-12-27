@@ -29,6 +29,7 @@ mod spread;
 mod wood;
 
 use cover::Cover;
+pub use crown::cuts_steps;
 use crown::{Crown, Pieces};
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use solve::{solved, Widths};

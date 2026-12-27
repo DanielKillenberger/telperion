@@ -157,6 +157,28 @@ impl Cut {
         Some(Self(std::array::from_fn(row)))
     }
 
+    /// How much of a mesh lies past the outline, as a share of what is within.
+    pub(in crate::pipeline) fn spill(&self, e: &Element, drawn: &[u32]) -> f64 {
+        /// Places asked along each side of a triangle.
+        const PLACES: u32 = 12;
+        let at = |i: u32| (f64::from(i) + 1.0 / 3.0) / f64::from(PLACES);
+        let places = (0..PLACES).flat_map(|i| (0..PLACES - i).map(move |j| (at(i), at(j))));
+        let on = e.coords.as_chunks::<2>().0;
+        let (mut within, mut past) = (0.0, 0.0);
+        for t in drawn.as_chunks::<3>().0 {
+            let [a, b, c] = t.map(|i| e.positions[i as usize]);
+            let on = t.map(|i| on[i as usize]);
+            let area = (b - a).cross(c - a).length();
+            for (u, v) in places.clone() {
+                match self.holds(between(&on, [1.0 - u - v, u, v])) {
+                    true => within += area,
+                    false => past += area,
+                }
+            }
+        }
+        past / within
+    }
+
     /// Whether the leaf is drawn at a place `along` and `across` it. A petiole
     /// has the base's coordinates, and is never cut.
     pub(in crate::pipeline) fn holds(&self, [along, across]: [f64; 2]) -> bool {
