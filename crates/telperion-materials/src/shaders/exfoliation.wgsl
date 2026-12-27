@@ -41,13 +41,20 @@ fn peel_key(id: vec3f) -> vec2f {
     return vec2f(f32(h & 4095u), f32(h >> 20u)) / 4096.0;
 }
 
+// `peel_key(cell).x` of a square's four corners at once, eased between them.
 fn peel_noise(p: vec2f) -> f32 {
-    let c = vec3f(floor(p), 0.0);
+    let c = vec2i(floor(p));
     let f = fract(p);
     let w = f * f * (3.0 - 2.0 * f);
-    let lower = mix(peel_key(c).x, peel_key(c + vec3f(1,0,0)).x, w.x);
-    let upper = mix(peel_key(c + vec3f(0,1,0)).x, peel_key(c + vec3f(1,1,0)).x, w.x);
-    return mix(lower, upper, w.y) - 0.5;
+    let x = bitcast<vec4u>(c.x + vec4i(0, 1, 0, 1));
+    let y = bitcast<vec4u>(c.y + vec4i(0, 0, 1, 1));
+    var h = x * 0x9e3779b9u + y * 0x85ebca6bu + 0x68bc21ebu;
+    h = (h ^ (h >> vec4u(16u))) * 0x7feb352du;
+    h = (h ^ (h >> vec4u(15u))) * 0x846ca68bu;
+    h ^= h >> vec4u(16u);
+    let corner = vec4f(h & vec4u(4095u)) / 4096.0;
+    let along = mix(corner.xz, corner.yw, w.x);
+    return mix(along.x, along.y, w.y) - 0.5;
 }
 
 // Two projections of the rest cylinder keep strands continuous at the wrap.
@@ -164,8 +171,19 @@ fn peel_amount(radius: f32, mature: f32, strength: f32, zones: vec4f) -> f32 {
 // Hand control back to ordinary shoot maturation as the tree window returns.
 fn peel_maturity(radius: f32, mature: f32, rows: array<vec4f, 4>) -> f32 {
     if (mature <= 0.0 || mature >= 0.022) { return 0.0; }
-    let coverage = peel_amount(radius, mature, rows[1].w, rows[3]) * rows[0].w;
-    return coverage * (1.0 - smoothstep(0.012, 0.022, mature));
+    return peel_amount(radius, mature, rows[1].w, rows[3]) * (1.0 - smoothstep(0.012, 0.022, mature));
+}
+
+// Bark is shed in patches where it has been stretched and has aged, whatever
+// its skin: `inner.w`, the curl, says how far a patch's edge lifts and how
+// papery the skin is. Paper tears across the wood in wide sheets, one plate at a
+// time. Other bark comes off in flakes as long as its plates, and several plates
+// often go together: the share `flake` of the sites left with their neighbours,
+// so a large patch holds small ones that went at another time.
+fn peel_flake(site: vec3f, flake: f32) -> f32 {
+    var key = peel_key(site);
+    if (fract(key.x * 64.0) < flake) { key = peel_key(floor(site / 3.0) + 97.0); }
+    return peel_age(key);
 }
 
 // Physical rest coordinates in metres. zones = cell size, elongation, edge lift,
@@ -173,7 +191,7 @@ fn peel_maturity(radius: f32, mature: f32, rows: array<vec4f, 4>) -> f32 {
 fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, old: vec3f,
     inner: vec4f, early: vec4f, late: vec4f, zones: vec4f) -> PeelResponse {
     let amount = peel_amount(radius, mature, early.w, zones);
-    if (inner.w <= 0.0 || amount <= 0.0) {
+    if (amount <= 0.0) {
         return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0);
     }
     let ratio = radius / zones.w;
@@ -182,15 +200,15 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let branch = mix(0.5, 1.0, smoothstep(0.006, 0.036, radius));
     let size = zones.x * (0.3 + 0.7 * smoothstep(2.5, 20.0, ratio));
     let axial = smoothstep(4.0, 16.0, zones.y);
-    let transverse = 1.0 - smoothstep(0.0, 1.1, zones.y);
+    let paper = smoothstep(0.0, 0.08, inner.w);
+    let transverse = paper * (1.0 - smoothstep(0.0, 1.1, zones.y));
     let reference = size * vec2f((1.0 + 3.0 * inner.w) * (1.0 - 0.53 * axial), 1.0 + zones.y);
     let span = vec2f(reference.x * branch, reference.y);
     let pixel = max(foot.x, foot.y) / min(span.x, span.y);
     let keep = bark_pass(pixel);
     let mean = (inner.rgb + 2.0 * (early.rgb + late.rgb) + old) / 6.0;
-    let coverage = amount * inner.w;
     if (keep <= 0.0) {
-        return PeelResponse(mix(old, mean, inner.w), 0.5 * coverage, vec2f(0.0), 0.0, amount);
+        return PeelResponse(mean, 0.5 * amount, vec2f(0.0), 0.0, amount);
     }
 
     // The seed only translates the field. Tangents still belong to the
@@ -222,22 +240,26 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let spacing = transverse * (0.83 * cluster + 0.44 * weather);
     let q = p + vec3f(tangent * across_warp, end_warp + spacing);
     let cell = bark_network(q, vec3f(1.0), true);
-    let id = floor(q + cell.next);
+    let flake = 0.6 * (1.0 - paper);
     let oxidation = 0.33 * drift + 0.20 * weather + 0.095 * bundles + 0.06 * fibres;
     // Neighbouring sites share the climate for shedding but each face
     // releases separately. Quiet zones retain whole mature plates.
-    let sites = vec2f(cell.seed, peel_age(peel_key(id)));
     let climate = district + 0.42 * cluster + 0.16 * weather;
-    let released = smoothstep(vec2f(-0.14), vec2f(0.04), climate + 0.22 * (0.5 - sites));
-    let ages = mix(vec2f(1.0), saturate(sites + oxidation), released);
+    // This side of the edge, then the other.
+    var ages = vec2f(0.0);
+    var faces: array<vec3f, 2>;
+    for (var k = 0; k < 2; k++) {
+        let site = peel_flake(floor(q + cell.next + f32(1 - k) * cell.inward), flake);
+        let released = smoothstep(-0.14, 0.04, climate + 0.22 * (0.5 - site));
+        ages[k] = mix(1.0, saturate(site + oxidation), released);
+        faces[k] = peel_pigment(ages[k], inner.rgb, early.rgb, late.rgb, old);
+    }
 
     let across = length(cell.inward) / max(length(cell.inward / span.xxy), 1e-5);
     let distance_m = cell.edge * across;
     let px = max(foot.x, foot.y);
     let width = max(0.014 * unit, px * 1.08);
     let side = 0.5 + 0.5 * smoothstep(0.0, width, distance_m);
-    let here = peel_pigment(ages.x, inner.rgb, early.rgb, late.rgb, old);
-    let there = peel_pigment(ages.y, inner.rgb, early.rgb, late.rgb, old);
     let age = mix(0.5, mix(ages.y, ages.x, side), keep);
 
     // A folded edge has a bright crest and a reverse slope. Its shadow
@@ -260,10 +282,10 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     // remain visible through every age, including newly uncovered tissue.
     let crack = smoothstep(0.20, 0.55, -fibres - 0.28 * bundles);
     let grain = 1.0 + 0.40 * fibres + 0.12 * bundles + 0.15 * weather + 0.18 * chips - 0.47 * crack;
-    let face = mix(there, here, side) * grain;
+    let face = mix(faces[1], faces[0], side) * grain;
     let dry = mix(face, vec3f(0.86, 0.75, 0.58) * grain, 0.28 * crest);
     let colour = mix(mean, dry, keep);
-    let fresh = coverage * (1.0 - age) * (1.0 - 0.85 * crest);
-    return PeelResponse(mix(old, saturate(colour), inner.w), fresh,
-        inward * roll * coverage * crest, 0.86 * coverage * shade, amount);
+    let fresh = amount * (1.0 - age) * (1.0 - 0.85 * crest);
+    return PeelResponse(saturate(colour), fresh,
+        inward * roll * amount * crest, 0.86 * amount * shade, amount);
 }

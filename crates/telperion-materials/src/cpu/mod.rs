@@ -98,3 +98,5 @@ pub(crate) fn pack_rgba8(v: [f32; 4]) -> [u8; 4] {
     ]
 }
 pub mod variation;
+#[cfg(test)]
+mod levels;

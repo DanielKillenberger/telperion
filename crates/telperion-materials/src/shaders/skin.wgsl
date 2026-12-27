@@ -221,7 +221,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             let outer = peel_outer(peel.fresh); // PEEL
             sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL
             sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount); // PEEL
             sample.height *= outer; // PEEL
             sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
             hit.shade = mix(1.0, hit.shade, outer); // PEEL

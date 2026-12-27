@@ -195,7 +195,6 @@ pub fn bark_marks(m: &MaterialParams) -> bool {
 pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
     if [
         m.exfoliation,
-        m.peel_curl,
         m.plate_cell_scale,
         m.ridge_scale,
     ]
