@@ -96,14 +96,16 @@ export function read(raw, size) {
 }
 
 /** `presetId` at `age` in full and in its steps, in a scene with a sun. */
-export async function stage({ presetId, age, seed, shadows = true, api = "webgl", maps, finest }) {
+export async function stage({ presetId, age, seed, bare = false, shadows = true, api = "webgl", maps, finest }) {
   engine ??= await TreeEngine.create();
   const renderer = await rendererOf(api), options = { maps, ...(api !== "webgl" && { tsl }) };
   const family = structuredClone(presetById(presetId));
   if (age) family.age = age;
   if (seed) family.skeleton.seed += seed;
+  if (bare) family.bloom.displayPhase = 0; // Midwinter: the steps always carry the leaves of their season, so no game gets a summer tree's without them.
   const output = engine.build(family, { surface: true, foliage: true, steps: finest === undefined ? true : { finest } });
   engine.release();
+  if (bare && output.steps.levels.some(s => s.foliage.indices.length)) throw Error(`${presetId} has leaves in winter`);
   const whole = buildThreeTree(output, family, options), made = buildThreeSteps(output, family, options);
   // The tree as it stands once its bark and its leaves have their maps.
   await whole.ready;
@@ -153,19 +155,18 @@ export async function stage({ presetId, age, seed, shadows = true, api = "webgl"
 
 /** How far each step strays from the whole tree when a group is `pixels`
  * wide. Its light is read from `lit` of the `sides`, with the sun behind the
- * camera and before it. A step whose groups are wider
+ * camera and before it; a bare tree's is not. A step whose groups are wider
  * than an eighth of the tree is looked at from overhead too. The tree's own
  * light, and its cover from the sides, are read once for all of those: they
  * are as sharp for each. With `chance` only the far steps and the others down
  * to that many metres are read, and of them what a few triangles leave to chance: how much they
- * cover and how bright they are. A `small` tree is looked at from `lit` sides alone,
- * with the sun at each of its `suns`, 1 behind the camera and -1 before it,
- * and its cover and its light are read from the same pictures, in the steps
- * that are not far. With `step` it is one step alone, of groups that wide. */
-export async function measure({ pixels = 6, small = false, step, suns = [1, -1], sides = 8, lit = 2, dense = 240, largest = TILE, chance = 0, ...tree }) {
+ * cover and how bright they are. With `near` no far step is read, and with a
+ * number only the step whose groups are that wide; `suns` are 1 behind the
+ * camera and -1 before it. */
+export async function measure({ pixels = 6, sides = 8, lit = 2, suns = [1, -1], near, dense = 240, largest = TILE, chance = 0, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
-    if (small && far || step && Math.abs(error / step - 1) > 0.05) continue;
+    if (near && (far || near !== true && Math.abs(error / near - 1) > 0.05)) continue;
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
     if (size > largest || !far && error < chance) break;
@@ -174,7 +175,7 @@ export async function measure({ pixels = 6, small = false, step, suns = [1, -1],
     // The same share of the picture in every step, whose edges are as far from
     // the tree. Not so from above, where the nearer camera sees the top larger.
     const covered = async () => read(await draw(whole, size, half), size).area / size ** 2, seen = k => far ? `side ${k}` : `${error} side ${k}`;
-    for (let k = 0; k < sides && !small; k++) {
+    for (let k = 0; k < sides; k++) {
       look(k, sides, 1, metre);
       const b = read(await draw(parts, size), size);
       const share = b.area / size ** 2 / (own[seen(k)] ??= await covered());
@@ -191,27 +192,23 @@ export async function measure({ pixels = 6, small = false, step, suns = [1, -1],
       look(0, sides, 1, metre, undefined, true);
       row.above = read(await draw(parts, size), size).area / size ** 2 / await covered();
     }
-    for (const [side, above] of [...suns.map(sun => [sun]), ...far ? [[1, true]] : []]) {
+    for (const [side, above] of tree.bare ? [] : [...suns.map(sun => [sun]), ...far ? [[1, true]] : []]) {
       const light = async (drawn, sharper) => {
-        let sum = 0, area = 0;
+        let sum = 0;
         for (let k = 0; k < sides; k += sides / lit) {
           look(k, sides, side, metre, undefined, above);
-          const seen = read(await draw(drawn, size, sharper), size);
-          sum += seen.light;
-          area += seen.area / size ** 2;
+          sum += read(await draw(drawn, size, sharper), size).light;
         }
-        return { sum, area };
+        return sum;
       };
       const of = far ? `${side} ${above}` : `${error} ${side}`;
       own[of] ??= await light(whole, fine);
-      const step = await light(parts);
-      row.light.push(step.sum / own[of].sum);
-      if (small) row.cover = step.area / own[of].area;
+      row.light.push(await light(parts) / own[of]);
       // Said beside the figures alone, and each picture of a whole tree is seconds in software.
-      if (!far && !chance && !small) row.full.push((await light(whole)).sum / own[of].sum);
+      if (!far && !chance) row.full.push(await light(whole) / own[of]);
     }
     report.push(row);
   }
   dispose();
-  return { presetId: tree.presetId, age: family.age, stepsMs: timings.stepsMs, coreMs: timings.coreMs, adapter, report };
+  return { presetId: tree.presetId, age: family.age, bare: tree.bare, stepsMs: timings.stepsMs, coreMs: timings.coreMs, adapter, report };
 }

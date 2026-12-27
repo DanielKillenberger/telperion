@@ -43,6 +43,14 @@ describe("the steps of a tree", () => {
     made.dispose();
   });
 
+  it("carries no leaves in midwinter", () => {
+    const { family } = grown("oregon-white-oak", 6);
+    const leaves = () => engine.build(family, { surface: true, foliage: true, steps: true }).steps!.levels.map(step => step.foliage.indices.length);
+    expect(Math.min(...leaves())).toBeGreaterThan(0);
+    family.bloom.displayPhase = 0;
+    expect(Math.max(...leaves())).toBe(0);
+  });
+
   it("cuts a lobed leaf to its outline and leaves a needle whole", () => {
     const birch = grown("silver-birch", 6), spruce = grown("norway-spruce", 6);
     const [cut, whole] = [birch, spruce].map(({ output, family }) => buildThreeSteps(output, family));

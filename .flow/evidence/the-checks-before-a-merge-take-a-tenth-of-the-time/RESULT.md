@@ -25,23 +25,21 @@ Who set each check, and the last time each caught a fault alone, is open until t
 | Deleted | Reason | What holds the fault now |
 |---|---|---|
 | `three-newest` in CI | never red alone but for npm | the same command before a release |
-| Six young and bare trees of `three-steps`, and the far steps, in software | one fault class in many pictures | a spruce of nine years and a birch of five in CI; the six grown trees on the card before a release |
+| A cherry, a second spruce, the bare oak and the far steps of `three-steps`, for a pull request | one fault class in many pictures | a spruce of nine years and a birch of eight in CI, at the bounds they had; `steps.test.ts` that no step has leaves in midwinter; the bare oak, and the six grown trees on the card, before a release |
 | Digests of grown trees, families, walks, wires, refusals and leaf shapes, and the unread `tests/pins/*.json` | red for every intended change, renewed by a command, and no digest tells a wrong tree from another one | `same_seed.rs` builds every preset twice in one run; the dormant rows' own tests compare two trees; `every_family_reads_back_as_it_was_written`; `presets.generated.ts` holds the values |
 | The fingerprint of the explorer's opening pictures | red for every growth change | the trees still stand and have a picture; `finds:build` before a release |
 | `boundary` in two crates | tests that the compiler refuses what is private | the compiler |
 
-**Given up on purpose.** Nobody is told by a red test when a change moves a tree, a walk between two presets, or the wording or order of a refusal without meaning to, while every test of what a tree must be stays green. A bare tree's outline, and the steps for a tree a few pixels tall, are no longer drawn for a pull request.
+**Given up on purpose.** Nobody is told by a red test when a change moves a tree, a walk between two presets, or the wording or order of a refusal without meaning to, while every test of what a tree must be stays green. A bare tree's outline, and the steps for a tree a few pixels tall, are drawn before a release and no longer for a pull request.
 
 ## The small spruce catches the old fault
 
-Light of the step of 0.28 m against the sun, of the tree's own; the limit is 85 %.
+Light of the step of 0.28 m against the sun, of the tree's own. The lowest it may be is 89 %, the bound this step had.
 
 | Spruce of nine years | Light | |
 |---|---|---|
-| this change, on 23382b3e6 | 90 % | passes |
-| on b991dd371, the spruce drawn too dark | 83 % | red |
-| on c58df4a99, #418's fuller spruce | 94 % | passes, 100 s on four busy cores |
+| on b991dd371, the spruce drawn too dark | 82.6 % | red |
+| on 23382b3e6, before #418 | 89.8 % | passes |
+| on c58df4a99, #418's fuller spruce | 94.3 % | passes, 100 s on four busy cores |
 
-At eight years the fault is 84 %, too near the limit, and at seven it does not show. All three near steps of the fuller spruce took 326 s, so only the step that shows the fault most is drawn.
-
-15 % of a crown's light is about 3 steps of CIE lightness; a person tells 2.3 apart in two patches side by side.
+A spruce of seven years does not show the fault. All three near steps of the fuller spruce took 326 s, so only the step that shows it best is drawn.

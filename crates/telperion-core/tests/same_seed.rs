@@ -20,14 +20,7 @@ fn every_preset_builds_the_same_tree_twice() {
         let foliages = |m: TreeMesh| [Some(m.foliage), m.organ].into_iter().flatten();
         for (a, b) in foliages(a).zip(foliages(b)) {
             assert!(a.instances == b.instances, "{id}: other leaves or flowers");
-            assert!(
-                a.element.positions == b.element.positions,
-                "{id}: another blade"
-            );
-            assert!(
-                a.element.indices == b.element.indices,
-                "{id}: another blade"
-            );
+            assert!(a.element == b.element, "{id}: another blade");
         }
     }
 }

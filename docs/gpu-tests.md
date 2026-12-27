@@ -97,17 +97,18 @@ GPU process can take WebGPU away until a reboot (fn-235).
   `three-versions.mjs` draws an oak and a cherry with both renderers.
 - **A tree's steps of detail need the same.**
   `tests/browser/three-steps.mjs`, run by the same command, draws a spruce of
-  nine years and a birch of five leaf by leaf and at each near step of
-  `buildThreeSteps`, and holds each step's cover and brightness to 15 % of the
-  tree's, about what a person sees. The light is held to the tree drawn many
-  times as sharp: a needle narrower than a pixel is lit wrongly by any card.
-  Before a release the same file draws the six grown trees on a graphics card,
-  with each renderer, `webgl` and `webgpu`, all six in a run or the species
-  named: `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`.
-  There the height, the outline, the view from overhead and the steps for a
-  tree a few pixels tall, by the mean of ten trees of fixed seeds, are held
-  too. The steps that may miss a bar are listed in the file by name, each with
-  its own bound.
+  nine years in its step of 0.28 m against the sun, and a birch of eight in
+  every near step of `buildThreeSteps`, beside the tree leaf by leaf. It holds
+  the pictures' height, outline, cover and brightness together. The light is
+  held to the tree drawn many times as sharp: a needle narrower than a pixel is
+  lit wrongly by any card. The steps that may miss a bar are listed there by
+  name, each with its own bound.
+  Before a release the same file draws a bare oak, `STEPS_TREES=winter`, and on
+  a graphics card the six grown trees, with each renderer, `webgl` and
+  `webgpu`, all six in a run or the species named:
+  `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. Those
+  runs hold the steps for a tree a few pixels tall too, from overhead as well,
+  by the mean of trees of fixed seeds: ten on the card, three in software.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
   models as the README of `telperion/three` instances them, at 1920×1080, from
