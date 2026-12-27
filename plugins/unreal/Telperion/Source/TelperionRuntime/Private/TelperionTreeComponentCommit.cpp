@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
 #include "RenderUtils.h"
@@ -50,6 +51,8 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     Out.bCoarseWood = bEnableMultiLodWood && !bFastGrowthStep;
     Out.bCpuPose = bUseCpuPoseFallback;
     Out.bShadowPieces = IsRayTracingEnabled() && bUseMergedFoliageRayTracingProxy && !bFastGrowthStep && !bUseCpuPoseFallback;
+    const IConsoleVariable* RayTracedShadows = IConsoleManager::Get().FindConsoleVariable(TEXT("r.RayTracing.Shadows"));
+    Out.bRayTracedShadows = RayTracedShadows && RayTracedShadows->GetInt() != 0;
     Out.OwnLeafMesh = LeafStaticMeshOverride;
     Out.OwnFlowerMesh = FlowerStaticMeshOverride;
     if (LeafStaticMeshOverride)

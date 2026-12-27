@@ -27,18 +27,10 @@ const COVER: f64 = 0.05;
 /// The sun low behind the eye, high, and low before it: azimuth, elevation.
 const SUNS: [(f64, f64); 3] = [(20.0, 10.0), (20.0, 70.0), (180.0, 20.0)];
 
-fn linear(v: u8) -> f64 {
-    let c = f64::from(v) / 255.0;
-    match c <= 0.04045 {
-        true => c / 12.92,
-        false => ((c + 0.055) / 1.055).powf(2.4),
-    }
-}
-
 /// The share of each pixel the plant covers, of its flat grey mask on black.
 fn cover(mask: &Still) -> Vec<f64> {
     let pixels = mask.rgba.as_chunks::<4>().0;
-    let light = pixels.iter().map(|p| linear(p[1]));
+    let light = pixels.iter().map(|p| common::linear(p[1]));
     let grey = light.clone().fold(0.0, f64::max);
     light.map(|l| l / grey).collect()
 }
@@ -50,7 +42,7 @@ fn colour(with: &Still, without: &Still, cover: &[f64]) -> [f64; 3] {
     let mut sum = [0.0; 3];
     for ((p, behind), c) in with.iter().zip(without).zip(cover) {
         for k in 0..3 {
-            sum[k] += linear(p[k]) - (1.0 - c) * linear(behind[k]);
+            sum[k] += common::linear(p[k]) - (1.0 - c) * common::linear(behind[k]);
         }
     }
     sum.map(|s| s / cover.iter().sum::<f64>())
