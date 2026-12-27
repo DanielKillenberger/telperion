@@ -62,21 +62,26 @@ export function space(ids: string[]) {
 
 const KEYS = PARAMETERS.map(row => row.path.slice(1).split("/"));
 
-/** The tree at `weights` between the species of a space, by the core's own
- *  blend. Needs the renderer's module (`loadModule`). */
-export function blend({ base, rows }: ReturnType<typeof spaceOf>, weights: number[], seed: number): GrowerParams {
-  const mixed = blendRows(rows, Float64Array.from(weights));
+/** `base` with every row written in that reads another value than its `own`: one
+ *  number a row in the catalogue's order, a switch 0 or 1, an unset row not a number. */
+export function written(base: Family, values: Float64Array, own: Float64Array): Family {
   // Clone once per point, then write the rows that moved into that copy.
   const family = structuredClone(base);
-  for (const [i, value] of mixed.entries()) {
-    if (Object.is(value, rows[i])) continue;
+  for (const [i, value] of values.entries()) {
+    if (Object.is(value, own[i])) continue;
     const keys = KEYS[i], last = keys.length - 1;
     let parent = family as unknown as Record<string, unknown>;
     for (let k = 0; k < last; k++) parent = parent[keys[k]] as Record<string, unknown>;
     if (Number.isNaN(value)) delete parent[keys[last]];
     else parent[keys[last]] = PARAMETERS[i].kind === "switch" ? value !== 0 : value;
   }
-  return { family, seed, preset: base };
+  return family;
+}
+
+/** The tree at `weights` between the species of a space, by the core's own
+ *  blend. Needs the renderer's module (`loadModule`). */
+export function blend({ base, rows }: ReturnType<typeof spaceOf>, weights: number[], seed: number): GrowerParams {
+  return { family: written(base, Float64Array.from(blendRows(rows, Float64Array.from(weights))), rows), seed, preset: base };
 }
 
 // The map's plane. Each axis is a fixed, weighted reading of named catalogue

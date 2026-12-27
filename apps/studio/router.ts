@@ -4,6 +4,7 @@ import type { View } from "@telperion/render";
 import { presetToParams } from "@telperion/render/family";
 import { normalizeAge, normalizeSeed, OPENING_PARAMS, type GrowerParams } from "@telperion/render/params";
 import { admit, readRow, writeRow } from "@telperion/render/rows";
+import { isFindKey } from "./explore/finds";
 import { FEATURED } from "./two-trees";
 import { sourceTree } from "./trees";
 
@@ -91,7 +92,15 @@ export interface TwoTreesRoute {
   pair: [string, string];
 }
 
-export type StudioRoute = TreeRoute | BlendRoute | TwoTreesRoute;
+/** The explorer: its sheet, or one find by its key, at another age or seed where the address says so. */
+export interface ExploreRoute {
+  mode: "explore";
+  key: string | null;
+  seed: number | null;
+  age: number | null;
+}
+
+export type StudioRoute = TreeRoute | BlendRoute | TwoTreesRoute | ExploreRoute;
 
 export interface DecodedRoute {
   route: StudioRoute;
@@ -319,6 +328,25 @@ function defaultFallback(warning: string): DecodedRoute {
   };
 }
 
+/** What the root address must carry to mean a tree; bare, or with anything else, it is the sheet. */
+const TREE_KEYS = ["tree", "community", "look", "preset", "species", "tab", "seed", "age", "view", "wind", "colliders", "panel"];
+
+/** `/` for the sheet and `/find/<key>` for one find, or nothing for another address. */
+function decodeExplore(segments: string[], query: URLSearchParams): DecodedRoute | null {
+  const [head, key, ...rest] = segments;
+  const sheet = segments.length === 0 && ![...query.keys()].some(name => name.startsWith("/") || TREE_KEYS.includes(name));
+  if (!sheet && head !== "find") return null;
+  const known = head === "find" && rest.length === 0 && isFindKey(key ?? "") ? key : null;
+  const seed = known && normalizeSeed(query.get("seed") ?? ""), age = known && normalizeAge(query.get("age") ?? "");
+  return {
+    route: { mode: "explore", key: known, seed: seed || seed === 0 ? seed : null, age: age || null },
+    params: OPENING_PARAMS,
+    warning: sheet || known ? null : "There is no tree at this address",
+    hasExplicitSeed: seed !== null && seed !== "",
+    hasExplicitAge: !!age,
+  };
+}
+
 export function decodeRoute(pathname: string, search: string): DecodedRoute {
   const segments = cleanPathSegments(pathname);
   const query = new URLSearchParams(search);
@@ -343,6 +371,9 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
       hasExplicitAge: false,
     };
   }
+
+  const explored = decodeExplore(segments, query);
+  if (explored) return explored;
 
   const giftPath = segments[0] === "tree" && segments[1] === "gift";
   const giftId = giftPath && segments.length === 3 ? sanitizeId(segments[2]) : null;
@@ -496,6 +527,13 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
 export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string {
   const query = new URLSearchParams();
 
+  if (route.mode === "explore") {
+    if (route.key === null) return "/";
+    if (route.seed !== null) query.set("seed", String(route.seed));
+    if (route.age !== null) query.set("age", String(route.age));
+    return `/find/${route.key}${query.size ? "?" + query : ""}`;
+  }
+
   if (route.mode === "two-trees") {
     if (route.pair[0] !== DEFAULT_PAIR_IDS[0]) query.set("left", route.pair[0]);
     if (route.pair[1] !== DEFAULT_PAIR_IDS[1]) query.set("right", route.pair[1]);
@@ -624,6 +662,7 @@ export function buildBreadcrumbs(input: {
   blendNames?: readonly string[];
 }): BreadcrumbSegment[] {
   const { route, treeName } = input;
+  if (route.mode === "explore") return [];
   if (route.mode === "two-trees") {
     return [
       { id: "studio", label: "Studio", action: { kind: "studio" } },
@@ -662,6 +701,7 @@ export function buildBreadcrumbs(input: {
 }
 
 export function documentTitleForRoute(route: StudioRoute, treeName: string): string {
+  if (route.mode === "explore") return route.key ? "A find · Telperion" : "Telperion · Trees waiting to be found";
   if (route.mode === "two-trees") return "Two Trees · Telperion";
   if (route.mode === "blend") return "Tree-Space Blend · Telperion";
   if (route.tab === "Trees") return `${treeName} · Telperion Tree Studio`;

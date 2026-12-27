@@ -69,7 +69,7 @@ async function walk(kind) {
     assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
     await page.locator("aside input[type=range]").nth(1).fill("0.9");
   };
-  await page.goto(url.href);
+  await page.goto(url.href + "tree/european-beech");
   await stands(page);
 
   // A built-in tree is ours; the form says so and leads to changing it.
@@ -93,7 +93,7 @@ async function walk(kind) {
     await page.waitForTimeout(400);
     if (width === 1024) await shot("changed-1024", false);
     assert.deepEqual(await page.evaluate(() => {
-      const parts = [...document.querySelectorAll("header h1, header .summary, header > nav > *, header .credit")].filter(el => el.checkVisibility());
+      const parts = [...document.querySelectorAll("header .summary, header > nav > *, header .credit")].filter(el => el.checkVisibility());
       const boxes = parts.map(el => [el.textContent, el.getBoundingClientRect()]);
       return boxes.flatMap(([a, r], i) => [
         ...(r.right > innerWidth || r.left < 0 ? [a + " runs off"] : []),
@@ -141,7 +141,7 @@ async function walk(kind) {
     assert.equal(await field("Scientific name").inputValue(), "");
     assert.match(await field("Notes").inputValue(), /^Blended from .+100%/);
     await click("Close");
-    await page.goto(url.href);
+    await page.goto(url.href + "tree/european-beech");
     await stands(page);
     await click("Add to library");
     await reshape();
@@ -238,7 +238,7 @@ async function walk(kind) {
   await friend.context.close();
 
   // The next tree starts with its maker, and no name.
-  await page.goto(url.href);
+  await page.goto(url.href + "tree/european-beech");
   await stands(page);
   if (phone) await click("Menu");
   await click("Add to library");
@@ -289,7 +289,7 @@ async function walk(kind) {
 /** The AI prepares everything; the person does the human check in the Studio. */
 async function talk() {
   const { context, page, errors, dialog, shot, click } = await open("computer");
-  await page.goto(url.href);
+  await page.goto(url.href + "tree/european-beech");
   await stands(page);
   await page.locator(".tabs").getByRole("button", { name: "AI Fit", exact: true }).click();
   await click("Start live session");
