@@ -34,7 +34,7 @@ You change no code and no saved family. The same seed grows a slightly different
 
 You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
 
-- **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment`, `leafletDecline` and `rachisDecline` shorten the leaflets towards both ends, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+- **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
 
 ### A model for a forest needs less memory while it is made
 
@@ -128,7 +128,7 @@ Tree Studio.
 C and the Unreal plugin.
 
 - **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
-- **A few more C calls changed.** `telperion_session_grow_to` is `telperion_session_step_year`, `telperion_mesh_material_params_v2` is `telperion_mesh_material_params`, and `telperion_wind_reset` is gone: create the solver again. `telperion_params_validate` is gone too, because every call that takes a family checks it. [The whole list](docs/migration-0.7.0.md#c).
+- **The C calls that took floats are gone or take text.** `telperion_params_from_json`, `_default`, `_blend` and `_validate`, `telperion_param_count` and both `telperion_preset_params` calls made room for `telperion_family_open`, `_change` and `_blend` and `telperion_preset_family`, and `telperion_session_create` takes a family. `telperion_session_grow_to` made room for `telperion_session_step_year`, which counts years and not to an age. `telperion_mesh_material_params_v2` lost its `_v2`, and `telperion_wind_reset` is gone. [What to call instead](docs/migration-0.7.0.md#c).
 - **C takes the wind's direction in degrees**, not radians, and a crown's centre has Y up. Unreal's wind is unchanged: 0 degrees blows every tree toward the world's -Y and 90 toward +X, however it is turned.
 - **A game with the Unreal plugin can be packaged again.** Cooking stopped because the plugin preferred a default leaf material older than its own code.
 
