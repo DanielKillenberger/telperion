@@ -160,7 +160,7 @@ fn segment_remains_136_bytes_and_all_presets_are_dormant() {
     // Verify neither transient candidate nor proposal-commit records widened on the dormant path.
     #[cfg(target_pointer_width = "64")]
     {
-        assert_eq!(std::mem::size_of::<SinkCandidate>(), 120);
+        assert_eq!(std::mem::size_of::<SinkCandidate>(), 112);
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     assert!(Proposal::default().meta_reiter.is_empty());
@@ -485,20 +485,7 @@ fn sympodial_floor_relaxes_continuously_with_basitony() {
             .map(|i| arena.seg_shoots(i))
             .collect::<Vec<_>>();
         let cands = build_sink_candidates(
-            &arena,
-            &summer,
-            &n_cap,
-            &shoots,
-            light,
-            tip_z,
-            r_ls,
-            1.0,
-            1,
-            1.0,
-            [0.0, 0.0],
-            1.0,
-            &t,
-            &mc,
+            &arena, &summer, &n_cap, &shoots, light, tip_z, r_ls, 1.0, 1, 1.0, 1.0, &t, &mc,
         );
         let relay = cands
             .iter()

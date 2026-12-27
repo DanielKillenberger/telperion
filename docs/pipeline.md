@@ -35,6 +35,8 @@ A year (`GrowthSession::step_year`, `grow/engine.rs`) runs the same passes for e
 4. **Growth.** One scale of growth is searched for that the carbon pays for, the new wood's thickness included: sapwood for the leaf above, and wood for the load (`grow/solver.rs`, `grow/mechanics.rs`). Where the income does not cover the standing tree, the deficit path takes its place (`grow/deficit.rs`).
 5. **Sag and creep.** The wood bends under its load, and a share of it stays (`grow/sag.rs`).
 
+**The wall.** One rule in the grower is no cause. Past a set distance from the trunk, nearer high in the crown, a side branch all but stops, whatever its light, water and wood would let it do (`Wall`, `grow/pass2.rs`). It stands where `apicalControl` is over 0.55 and is whole from 0.72. Three shipped trees feel it: the Norway spruce nearly in full, the silver birch in part and the `ordinary` tree faintly, the last two more or less by seed. The date palm's row is high enough, but it bears no side branch. It stays only as long as the spruce needs it: without it, and with its rows as they are, a spruce of 250 years is 43 to 48 m wide, and 13 to 17 m with it (four seeds, 27 Dec 2026). The widest of 5,436 spruces in the Austrian forest inventory is 16.4 m ([Buchacher and Ledermann 2020](https://www.mdpi.com/1999-4907/11/1/114)); trees grown in the open are wider, so whoever refits the spruce looks for a figure of those first.
+
 A year is a state (fn-355): no pass reads the age asked for, so the tree at year y on the way to a later age is the tree asked for at y. `crates/telperion-core/tests/native_entry.rs` holds that for the oak at 20.
 
 Fine shoots are carried as counts and laid out as twigs when the tree is drawn (`grow/twigs.rs`). Every random draw is a hash of the seed and the part's own key (`grow/rng.rs`), and powers and logarithms come from the pinned `libm`, so a native build and a Wasm build grow the same tree (`tests/parity.test.ts`). It all runs on the CPU: `Renderer::submit` uploads the built tree, and no tree is grown on the device.
@@ -82,10 +84,9 @@ final realization. Righting, light, the shoot's own weight and its wander add
 up to one steady pull, per metre of new wood. The heading follows the exact
 course of a shoot under that pull all along its length (`shoot::course`): it
 nears the pull's direction and never swings past it, however long the year's
-shoot, and a short or weakly pulled shoot turns by pull times length. A
-terminal bud that hesitates sets out aside, and its shoot rights itself from
-there. The gravity response falls to half at 40% of the primary diameter
-and approaches zero on thick wood. Positive values bend a shoot down.
+shoot, and a short or weakly pulled shoot turns by pull times length. The
+gravity response falls to half at 40% of the primary diameter and approaches
+zero on thick wood. Positive values bend a shoot down.
 
 Conversion inserts a parent station at the bud, independent of the launch
 angle. Stations within 0.4 mm share one joint. A fine fork starts from

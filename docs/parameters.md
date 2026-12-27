@@ -4059,7 +4059,7 @@ Maximum annual structural shoot elongation length.
 
 ### `/traits/form/apicalControl`
 
-Apical control suppressing lateral vigor relative to leaders.
+Apical control suppressing lateral vigor relative to leaders. Over 0.55 a wall also holds side branches short; it is a rule, not a cause, and goes once the Norway spruce holds its width without it.
 
 - real, -, [0.05, 0.99], default 0.56
 - read by grow; removed growth path: as the direct build

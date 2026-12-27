@@ -15,21 +15,20 @@ use crate::presets::{Family, Preset};
 use std::f64::consts::PI;
 
 const ALL_PRESETS: [(Preset, u64); 12] = [
-    // Exact FNV-1a digests measured at seed=7, age=15, since leaves are
-    // renewed by share and a limb in debt is shed, and shed wood leaves the
-    // list in the year it falls; what lives is bit for bit as before.
-    (Preset::Ordinary, 1_998_970_696_495_715_278),
-    (Preset::OregonWhiteOak, 8_800_938_842_445_788_743),
-    (Preset::NorwaySpruce, 9_577_844_713_150_548_621),
-    (Preset::ScotsPine, 5_728_112_563_911_386_591),
-    (Preset::JapaneseMaple, 4_408_379_217_593_690_839),
-    (Preset::EuropeanBeech, 12_445_301_537_400_990_548),
-    (Preset::SilverBirch, 4_166_715_396_737_145_390),
-    (Preset::WeepingWillow, 8_538_926_346_735_224_316),
-    (Preset::DatePalm, 10_665_278_715_633_444_620),
-    (Preset::YoshinoCherry, 5_388_656_174_570_434_007),
-    (Preset::Telperion, 2_803_846_954_043_617_684),
-    (Preset::Laurelin, 14_063_948_626_808_498_720),
+    // Exact FNV-1a digests measured at seed=7, age=15, since the trunk lost
+    // its hidden rules. The palm had none, so its own is older.
+    (Preset::Ordinary, 8_431_350_470_486_471_278),
+    (Preset::OregonWhiteOak, 2_484_958_602_626_103_806),
+    (Preset::NorwaySpruce, 8_137_104_419_675_184_244),
+    (Preset::ScotsPine, 14_581_946_970_986_517_425),
+    (Preset::JapaneseMaple, 9_781_961_988_393_132_555),
+    (Preset::EuropeanBeech, 9_087_406_751_357_168_741),
+    (Preset::SilverBirch, 11_521_891_509_942_341_082),
+    (Preset::WeepingWillow, 18_060_938_083_105_250_977),
+    (Preset::DatePalm, 1_401_338_602_914_607_500),
+    (Preset::YoshinoCherry, 3_225_819_253_299_302_826),
+    (Preset::Telperion, 5_743_291_671_088_192_441),
+    (Preset::Laurelin, 4_921_041_632_796_588_973),
 ];
 
 pub(super) fn baobab_family(seed: u32, crown_arrest: f64) -> Family {
@@ -278,7 +277,7 @@ fn structs_unchanged_and_shipped_crown_arrest_pinned() {
     assert_eq!(std::mem::size_of::<Segment>(), 136);
     #[cfg(target_pointer_width = "64")]
     {
-        assert_eq!(std::mem::size_of::<SinkCandidate>(), 120);
+        assert_eq!(std::mem::size_of::<SinkCandidate>(), 112);
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     let mc = ModelConstants::default();
@@ -793,7 +792,6 @@ fn opposite_branching_preserves_180_pairing_under_ceiling_flattening() {
         grad_light: [0.0, 0.0, 1.0],
         pa_new: 0.2,
         share: 1.0,
-        term_check: 1.0,
     }];
     let mut plan = Vec::new();
     let mut prop = Proposal::default();
@@ -950,7 +948,6 @@ fn summit_fork_azimuth_is_continuous_across_phyllotaxis_wrap() {
         grad_light: [0.0, 0.0, 1.0],
         pa_new: 0.1,
         share: 1.0,
-        term_check: 1.0,
     }];
     let mut prev_sis: Option<[f64; 3]> = None;
     for k in 0..=40 {

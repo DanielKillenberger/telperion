@@ -150,17 +150,16 @@ fn no_relaxation_grows_the_tree_it_grew_before() {
     }));
 }
 
-// Structural pins since leaves are renewed by share and a limb in debt is shed.
-// The palm renews all it loses, so its own is older. Shed wood leaves the list
-// in the year it falls; what lives is bit for bit as before.
+// Structural pins since the trunk lost its hidden rules. The palm had none, so
+// its own is older.
 const PINS: [(Preset, u32, u64); 7] = [
-    (Preset::Ordinary, 80, 0x8806_89a2_0596_9f1c),
-    (Preset::NorwaySpruce, 80, 0x59f5_d80d_ed18_e47c),
-    (Preset::EuropeanBeech, 60, 0xd67e_d876_99b2_9e1b),
-    (Preset::SilverBirch, 40, 0xe553_2d8d_9824_f39b),
-    (Preset::DatePalm, 80, 0x7d1c_ed9d_21fb_a88b),
-    (Preset::Telperion, 80, 0xefbe_7249_139f_2700),
-    (Preset::Laurelin, 80, 0xd56e_d59f_4283_1e45),
+    (Preset::Ordinary, 80, 0x5d0c_1c7a_65a8_3b37),
+    (Preset::NorwaySpruce, 80, 0xcf60_86db_ed79_9d62),
+    (Preset::EuropeanBeech, 60, 0x4fc7_dfbf_89e4_508b),
+    (Preset::SilverBirch, 40, 0x0cb6_ae2e_3950_f22e),
+    (Preset::DatePalm, 80, 0xe22d_8b16_2888_6c8b),
+    (Preset::Telperion, 80, 0xb321_5ffe_08a2_d81a),
+    (Preset::Laurelin, 80, 0xce4b_bd72_a152_c366),
 ];
 
 /// The upper third of a mature crown widens against its height with every
@@ -311,12 +310,12 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
     }));
 }
 
-// Structural pins since leaves are renewed by share and a limb in debt is shed.
+// Structural pins since the trunk lost its hidden rules.
 const NEWER_PINS: [(Preset, u32, u64); 4] = [
-    (Preset::ScotsPine, 60, 0xb9e9_fff1_a2f5_46c0),
-    (Preset::JapaneseMaple, 40, 0xe8b6_647d_e774_43f9),
-    (Preset::WeepingWillow, 40, 0xd7a8_77f0_4aa1_8177),
-    (Preset::YoshinoCherry, 40, 0x4700_a905_8cbf_e787),
+    (Preset::ScotsPine, 60, 0xf1d1_075d_b9e5_33ee),
+    (Preset::JapaneseMaple, 40, 0x6759_a1a3_30a6_8a49),
+    (Preset::WeepingWillow, 40, 0x9ee2_fdad_96e6_ba33),
+    (Preset::YoshinoCherry, 40, 0xa855_df58_c498_41c8),
 ];
 
 /// R1–R3 follow their continuous curves at fine resolution and act monotonically

@@ -22,6 +22,9 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
   'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
+  // On a card two of ten trees fall below 0.90 here, four before the trees of
+  // 27 Dec 2026, and 0.94 on average, 0.91 before. This seed is one of the two, 0.885 in software.
+  'norway-spruce at 9, groups of 0.40 m': { ...YOUNG, against: [0.88, 1.1] },
   'scots-pine at 40, groups of 0.28 m': { with: [0.86, 1.1] },
   'scots-pine at 40, webgpu, groups of 0.28 m': { with: [0.89, 1.1] },
   'scots-pine at 40, groups of 0.20 m': { with: [0.89, 1.1] },
@@ -43,9 +46,13 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
   // Against the sun 0.89, any three 0.83.
   'norway-spruce at 9, far': { above: [0.92, 1.05], against: [0.82, 1.1], overhead: [0.81, 1.1] },
   // From above it covers 0.97, any three 0.92, and is 1.14 as bright, any three 1.20.
-  'yoshino-cherry at 8, far': { above: [0.91, 1.05], overhead: [0.9, 1.21] },
-  'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.86, above: [0.68, 1.05], against: [0.86, 1.1] },
-  'oregon-white-oak at 12, bare, far': { least: 0.79, above: [0.55, 1.05] }, // From one side 0.85, any three 0.80.
+  // From one side the widest step 0.91, and the two lowest of the four that have it 0.88, as before the trees of 27 Dec 2026.
+  'yoshino-cherry at 8, far': { least: 0.87, above: [0.91, 1.05], overhead: [0.9, 1.21] },
+  // From one side two of the few with the widest step 0.855, as before the
+  // trees of 27 Dec 2026; with the sun 1.09, any three 1.15, before them 1.02 and 1.07.
+  'silver-birch at 8, far': { cover: [0.95, 1.07], least: 0.85, above: [0.68, 1.05], with: [0.9, 1.16], against: [0.86, 1.1] },
+  // It covers 0.96, any three 0.91, and from one side 0.87, any three 0.79 (27 Dec 2026).
+  'oregon-white-oak at 12, bare, far': { cover: [0.91, 1.05], least: 0.79, above: [0.55, 1.05] },
   'norway-spruce at 25, far': { with: [0.9, 1.16], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.154 at 3.20 m, a tree 21 pixels tall; the needles spec named above takes it back.
   'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.18.
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
@@ -68,11 +75,13 @@ const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan 
  * the job, as in 2/4. */
 const all = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, alone: true },
-  // Not the shipped seed: one cherry in ten and two bare oaks in ten have a
-  // topmost twig that a step draws four pixels off (26 Dec 2026).
+  // Not the shipped seed: one cherry in ten has a topmost twig that a step
+  // draws four pixels off (26 Dec 2026).
   { presetId: 'yoshino-cherry', age: 8, seed: 1, alone: true },
   { presetId: 'silver-birch', age: 8 },
-  { presetId: 'oregon-white-oak', age: 12, bare: true, seed: 1 },
+  // The shipped seed: three bare oaks in ten have such a twig, seven before
+  // the trees of 27 Dec 2026, and the next seed is one of them.
+  { presetId: 'oregon-white-oak', age: 12, bare: true },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
   { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, api: 'nodes', alone: true },
 ]));

@@ -1,6 +1,6 @@
 use super::{filled, reserved};
 use crate::{
-    tree::{NodeKind, Tree},
+    tree::{BudFate, NodeKind, Tree},
     Error, Result,
 };
 pub(super) struct Run {
@@ -103,6 +103,16 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let mut next = filled(n, usize::MAX)?;
     let mut leaders = filled(n, usize::MAX)?;
     let mut widest = filled(n, usize::MAX)?;
+    // The widest side shoot at each joint that bears more, for a limb whose
+    // own tip is dead.
+    let mut bears = filled(n, false)?;
+    for node in &nodes[1..] {
+        bears[node.parent.unwrap() as usize] = true;
+    }
+    for i in tree.bearing_edges() {
+        bears[i] = true;
+    }
+    let mut onward = filled(n, usize::MAX)?;
     for i in 1..n {
         let at = stands[nodes[i].parent.unwrap() as usize];
         if nodes[i].position.distance(nodes[at].position) > 1e-9 {
@@ -151,6 +161,13 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             if nodes[i].codominant.is_none() && wider(leaders[at]) {
                 leaders[at] = i;
             }
+            if bears[i]
+                && nodes[i].kind != NodeKind::Twig
+                && nodes[i].shoot.bud_fate == BudFate::Lateral
+                && wider(onward[at])
+            {
+                onward[at] = i;
+            }
         } else {
             stands[i] = at;
         }
@@ -160,6 +177,18 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     for at in 0..n {
         if leaders[at] == usize::MAX {
             leaders[at] = widest[at];
+        }
+        // Nor does a limb stop at a dead tip while a side shoot at least half
+        // as stout goes on from the same joint. A stem never becomes a limb.
+        let (leader, on) = (leaders[at], onward[at]);
+        if leader != usize::MAX
+            && on != usize::MAX
+            && !bears[leader]
+            && nodes[leader].kind != NodeKind::Twig
+            && nodes[leader].stem == nodes[on].stem
+            && nodes[on].start_radius >= 0.5 * nodes[leader].radius
+        {
+            leaders[at] = on;
         }
     }
     let mut seeds = reserved(n)?;
@@ -391,4 +420,34 @@ fn a_limb_is_one_run_to_the_end_of_its_wood() {
         }
     }
     assert!(cut.is_empty(), "limbs cut mid-way: {cut:?}");
+}
+
+/// A limb whose own tip is dead runs on into a side shoot at least half as
+/// stout that bears more, and leaves a thinner one a run of its own.
+#[cfg(test)]
+#[test]
+fn a_run_goes_past_a_dead_tip_into_wood_half_as_stout() {
+    use crate::{math::Vec3, tree::Node};
+    for (side, on) in [(0.026, &[0, 1, 3, 4][..]), (0.024, &[0, 1, 2])] {
+        let mut tree = Tree::default();
+        for (parent, x, y, radius) in [
+            (None, 0., 0., 0.1),
+            (Some(0), 0., 1., 0.1),
+            (Some(1), 0., 1.2, 0.05),
+            (Some(1), 0.3, 1.3, side),
+            (Some(3), 0.6, 1.6, side),
+        ] {
+            tree.nodes.push(Node {
+                parent,
+                position: Vec3::new(x, y, 0.),
+                radius,
+                start_radius: radius,
+                ..Node::root()
+            });
+        }
+        tree.nodes[3].shoot.bud_fate = BudFate::Lateral;
+        let paths = paths_with(&tree, false).unwrap();
+        let run = &paths.runs[0];
+        assert_eq!(&paths.nodes[run.start..run.end], on);
+    }
 }

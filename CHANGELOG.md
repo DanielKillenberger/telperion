@@ -4,6 +4,17 @@
 
 The npm package.
 
+### Trees grow by fewer hidden rules
+
+You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
+
+- **A trunk bends only by its own wander.** The generator also laid a smooth wave along every trunk but the palm's. It is gone, and `wanderRadPerM` with `wanderHi` alone set how much a trunk wanders.
+- **Nothing starts in a set year.** From its second, fourth or fifth year on, a trunk spaced, tilted and sized its branches differently, and its tip now and then broke aside. It now branches by the same rules in every year.
+- **The bright side counts once.** Every tree stands with one side a little brighter, and its branches grow longer there because their leaves earn more. A second rule stretched the same branches again; it is gone. A spruce's crown, which leaned 5 % of its width to that side, now leans about 1 %, to any side.
+- **One hidden rule stays for now, and is named.** Where `apicalControl` is over 0.55, side branches stop at a set distance from the trunk. The Norway spruce needs it: without it an old one is some 45 m wide. [The pipeline page](docs/pipeline.md#stage-2-the-closed-loop-grower-fn-384) says which trees feel it.
+- **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
+- **No parameter came, went or moved.** Every shipped tree keeps its values.
+
 ### No two trunks carry the same bark marks
 
 Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.

@@ -74,12 +74,29 @@ fn regions(tree: &TreeMesh) -> Vec<(&'static str, Solid)> {
     ]
 }
 
-/// The deepest drawn wood past its own radius, and the deepest foot of a
-/// leaf, a flower or a fruit, inside `region`. A flower is placed at its base,
-/// up to `stalk` from the foot of its stalk on the wood.
+/// Whether `p` of the run `own` lies wholly inside the wood of another run.
+fn buried(curve: &Curve, own: usize, p: &CurvePoint) -> bool {
+    let others = curve.runs.iter().enumerate().filter(|(i, _)| *i != own);
+    others
+        .flat_map(|(_, r)| points(curve, r).windows(2))
+        .any(|w| {
+            let way = w[1].centre - w[0].centre;
+            let along = (p.centre - w[0].centre).dot(way) / way.dot(way).max(1e-12);
+            let along = along.clamp(0., 1.);
+            let radius = w[0].radius + along * (w[1].radius - w[0].radius);
+            p.centre.distance(w[0].centre.lerp(w[1].centre, along)) + p.radius < radius
+        })
+}
+
+/// The deepest drawn wood that shows past its own radius, and the deepest foot
+/// of a leaf, a flower or a fruit, inside `region`. A flower is placed at its
+/// base, up to `stalk` from the foot of its stalk on the wood.
 fn overshoot(tree: &TreeMesh, region: &Solid, stalk: f64) -> (f64, f64) {
-    let wood = tree.curve.points.iter();
-    let wood = wood.map(|p| depth(region, p.centre) - p.radius);
+    let runs = tree.curve.runs.iter().enumerate();
+    let wood = runs.flat_map(|(i, run)| points(&tree.curve, run).iter().map(move |p| (i, p)));
+    let wood = wood.map(|(i, p)| (i, p, depth(region, p.centre) - p.radius));
+    let wood = wood.filter(|(i, p, deep)| *deep <= STEP || !buried(&tree.curve, *i, p));
+    let wood = wood.map(|(.., deep)| deep);
     let feet = |f: &Foliage, reach: f64| {
         let place = |&leaf| f.instances.reference.position(leaf);
         let places = f.instances.leaves.iter().map(place);
@@ -136,13 +153,13 @@ fn a_cut_leaves_nothing_drawn_inside_it() {
     }
     let mut side = Vec::new();
     // On an uncut limb that all but touches the cut, a side twig may be footed
-    // past it, hidden in that limb's own wood: 1 of 144 cuts, by 7 mm.
+    // past it, hidden in that limb's own wood.
     let spruce = |seed| {
         let (all, at_face) = deepest((Preset::NorwaySpruce, 30., seed));
         side.push(at_face);
         all
     };
-    over_seeds("a cut spruce", 16, STEP, spruce).holds(13, 0.015);
+    over_seeds("a cut spruce", 16, STEP, spruce).holds(16, STEP);
     assert!(
         worst_of(side) <= STEP,
         "a side twig is footed past the face"

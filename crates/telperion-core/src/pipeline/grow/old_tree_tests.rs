@@ -137,9 +137,11 @@ fn broadleaf_and_synthetic_crowns() {
         (Preset::OregonWhiteOak, 13.347, 11.928),
         (Preset::EuropeanBeech, 14.461, 10.099),
         (Preset::Ordinary, 17.54, 14.37),
-        // Re-measured at the same seed and age for the redesigned habits.
-        (Preset::Telperion, 10.314, 4.803),
-        (Preset::Laurelin, 11.056, 9.582),
+        // Measured on 27 Dec 2026. Over seeds 1 to 24 the highest primary
+        // stands at 8.56 m at the mean on Telperion, from 7.63, and at 8.70 m
+        // on Laurelin, from 8.67.
+        (Preset::Telperion, 10.307, 3.592),
+        (Preset::Laurelin, 10.783, 7.668),
     ] {
         let mut g = session(preset, 42);
         g.grow_to(80);
