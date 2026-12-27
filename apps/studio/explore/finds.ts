@@ -100,8 +100,13 @@ function originKey(params: GrowerParams): string {
 }
 
 /** A tree as it goes on by itself: a known one or one of the library stays what it is, any other is as it was found. */
-export const ownTree = (params: GrowerParams) =>
-  params.library && !params.library.found && sameKind(params, { ...params, family: params.preset }) || knownTree(params) ? params : asFound(params);
+export function ownTree(params: GrowerParams): GrowerParams {
+  const { library, family, seed } = params;
+  if (library && !library.found && sameKind(params, { ...params, family: params.preset })) return params;
+  const known = knownTree(params);
+  // One shaped until it is a known tree is that one, and no longer the library's.
+  return !known ? asFound(params) : library ? { family, seed, preset: presetToParams(known).preset } : params;
+}
 /** Whether nobody shaped it by hand since it was found, and nobody has named it. */
 export const isUnnamed = (params: GrowerParams) => !params.library && sameKind(params, { ...params, family: params.preset }) && !knownTree(params);
 

@@ -61,7 +61,7 @@ What was measured on 26 Dec 2026 (points drawn by rules written down first, judg
   - Only one palm is known. It goes on by the differences between other trees, in the rows that do not make it a palm; those never move. In 14 small steps and 5 directions of up to 4 steps all of them stood.
   - What is kept: the foot of a tree stays with its crown.
   - An address holds the way to a tree, not its rows: where it began and every step (`apps/studio/explore/address.ts`). A link made before the known trees changed says so.
-  - "Ages and siblings" replaces the button "Another seed": it shows six seeds at once instead of one.
+  - "Ages and siblings" replaces the button "Another seed": it shows six ages of the tree and six more of its kind at once, instead of one other seed.
   - The moods are two rules each, over the rows and over the grown tree (`apps/studio/explore/moods.ts`). Of 149 grown points 11 are umbrellas, 12 in blossom, 19 red and gold, 25 under 8 m, so the rarest sheets fill slowest.
   - An AI client's claim opens the library's form with the human check; it never claims by itself.
 - `anyone-can-say-which-tree-cannot-be-grown-yet` takes the visitor whose tree is not in the space at all.

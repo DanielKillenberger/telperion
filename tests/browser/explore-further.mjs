@@ -135,7 +135,7 @@ async function walk(kind) {
   const tall = /[\d.]+ m tall/.exec(height)[0];
   await page.locator(".find-name").filter({ hasText: tall }).waitFor();
 
-  // Six ages and six seeds, each in its place, and one of them opened.
+  // Six ages and six more of its kind, each in its place, and one of them opened.
   await button("Ages and siblings").click();
   await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
   await shot("beside");

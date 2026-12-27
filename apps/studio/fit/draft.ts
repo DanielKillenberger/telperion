@@ -89,7 +89,7 @@ export function setMetadata(draft: Draft, args: Record<string, unknown>): Draft 
 
 /** The tags this very tree may carry: shaped by hand, or named already, it is no find any more. */
 export const tagsFor = (tags: string[], params: GrowerParams) =>
-  tags.includes(FIND) && !isUnnamed(params) ? tags.filter(tag => tag !== FIND) : tags;
+  isUnnamed(params) ? tags : tags.filter(tag => tag.trim().toLowerCase() !== FIND);
 export const draftFor = (draft: Draft, params: GrowerParams): Draft => ({ ...draft, tags: tagsFor(draft.tags, params) });
 
 /** The draft as the library will receive it, the timeline's citations first.

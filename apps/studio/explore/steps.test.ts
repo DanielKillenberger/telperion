@@ -117,7 +117,13 @@ describe("a walk's address", () => {
     expect(on.key).toMatch(/^r_/);
     expect(on.params.library).toBeUndefined();
     expect(text(on.params)).toBe(text(shaped));
-    expect(tagsFor(["found-in-explorer", "crooked"], shaped)).toEqual(["crooked"]);
+    expect(tagsFor(["Found-In-Explorer", "found-in-explorer", "Crooked"], shaped)).toEqual(["Crooked"]);
+    // Shaped until it is a known tree again, it is that tree.
+    const beech = presetToParams(PRESETS.find(tree => tree.id === "european-beech")!);
+    const back = standing(null, { ...beech, preset: near(beech, [], 2).family, library: { ...mine.library!, found: undefined } });
+    expect(back.key).toBe("t_european-beech");
+    expect(back.params.library).toBeUndefined();
+    expect(back.params.preset).toEqual(beech.preset);
     expect(tagsFor(["found-in-explorer", "crooked"], from)).toEqual(["found-in-explorer", "crooked"]);
   });
 });
