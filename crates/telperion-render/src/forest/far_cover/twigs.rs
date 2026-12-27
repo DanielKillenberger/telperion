@@ -2,6 +2,7 @@
 //! into fewer, each kind in its own colour: were its leaves to stand for its
 //! twigs, a crown of bark would turn into one of leaf.
 use super::*;
+use crate::over_seeds::{over_seeds, worst_of};
 use telperion_core::params;
 
 /// A tree this many times its height away is a far one, and still so tall on
@@ -139,33 +140,39 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
 /// One birch strays by chance, so eight are asked and their mean is held. Of
 /// twelve, 4 left the bar before the trunk lost its hidden rules and 1 since,
 /// with the same mean over the walk, 1.018, give or take 0.03 (27 Dec 2026).
+/// Trees hand over at other steps, which the mean evens out, so each is held by
+/// its own furthest step too: five of eight may leave the bar, a false red in
+/// 51, the worst by twice what that grower's did, 1.13. With lone twigs drawn
+/// twice in one place all eight leave it and the mean does not.
 #[test]
 fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
+    if pollster::block_on(Gpu::request(None)).is_err() {
+        return;
+    }
     const BIRCHES: u32 = 8;
     let mut covers = [0.0; 16];
-    for seed in 1..=BIRCHES {
-        let birch = |twigs: bool| {
+    let survey = over_seeds("bare birches", BIRCHES, 1.0, |seed| {
+        let [whole, limbs] = [true, false].map(|twigs| {
             let mut family = Preset::SilverBirch.parameters();
             (family.age, family.skeleton.seed) = (15.0, seed);
-            let mut subject = Subject::of(family)?;
+            let mut subject = Subject::of(family).unwrap();
             subject.tree.foliage.instances = Default::default();
             let runs = subject.tree.curve.runs.iter_mut();
             let thin = runs.filter(|r| !twigs && r.largest_radius < 0.014);
             thin.for_each(|run| run.count = 1);
-            Some(subject)
-        };
-        let [Some(whole), Some(limbs)] = [true, false].map(birch) else {
-            return;
-        };
+            subject
+        });
         let steps = walk_away(&whole, Some(&limbs), metre(1.0) / 24.0, 15);
         let own: Vec<f64> = steps.iter().map(|s| s[1] / steps[0][1]).collect();
         println!("bare birch {seed}, twigs alone: {own:.2?}");
-        for (mean, own) in covers.iter_mut().zip(own) {
+        for (mean, own) in covers.iter_mut().zip(&own) {
             *mean += own / f64::from(BIRCHES);
         }
-    }
+        worst_of(own.iter().map(|c| ((c - 1.0) / 0.1).max((1.0 - c) / 0.07)))
+    });
     println!("bare birches, twigs alone: {covers:.2?}");
     assert!(covers.iter().all(|c| (0.93..=1.1).contains(c)));
+    survey.holds(3, 2.6);
 }
 
 /// The distance, cover and green of `subject` before the bare ground, or

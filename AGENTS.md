@@ -52,7 +52,7 @@ Before a release, run once what is too slow or too rare a fault for every change
 
 - `python3 scripts/gate.py --full --base v<last release>`, then the same with `--device`: tests that slowly grew in time or memory. GitHub holds no such budget, and against `master` the growth is already merged.
 - `npm run test:three -- --newest`: the Three.js tree on the newest three.js.
-- `STEPS_TREES=winter npm run test:three -- three-steps`: the steps of a bare tree. Then with `webgl` and with `webgpu`: those of the six grown trees, on the card.
+- `STEPS_TREES=winter npm run test:three -- three-steps`: the steps of a bare tree. Then with `webgl` and with `webgpu`: those of the seven grown trees, on the card.
 - `npm run finds:build`: the explorer's opening pictures. A picture that comes out changed is committed with the release.
 
 `--device` runs the render crate in 12 parts and the tuning harness's pictures in one, two parts side by side, since the card's 256 MiB mapping window ran full with many jobs on it (26 Dec 2026), then alone the part that times frames. It needs a card that answers before the first part and after each, because the tests would skip without one. The parts ran 8 to 201 s each, 849 and 1,151 s together in two whole runs, one after the other (24 Dec 2026). The command without `--device` takes about 12 minutes and 5.5 GB at its peak (23 Dec 2026): the package check, the other Rust tests four at once, the ones measured at 1.5 GiB or more taking one turn between them, the core without geometry and the node suite. Both set rayon and cargo to 4 threads; a different size or thread count needs a new measurement before it is declared here.
