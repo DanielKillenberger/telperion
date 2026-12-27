@@ -64,10 +64,9 @@ fn a_spruce_walks_past_three_years_to_a_broadleaf() {
 /// Where the tree's nodes stand, and the pieces of its wood that are what is
 /// left of a length on its way to nothing: those under a fiftieth of a
 /// millimetre long, and the triangles that span no area. A refused tree is as
-/// bad as can be. Where a run starts beside its bearer's own node is left out:
-/// that piece lies in the bearer's wood. So are the triangles of a tree over
-/// 512 m, where the mesh's 32-bit places stand 0.06 mm apart and the finest
-/// of any wood falls between them.
+/// bad as can be. A leaf base may start on the stem's own joint, which the mesh
+/// knows. The triangles of a tree over 512 m are left out, where the mesh's
+/// 32-bit places stand 0.06 mm apart and the finest of any wood falls between.
 fn slivers(family: &Family) -> (f64, f64) {
     let wood = Request {
         wood: true,
@@ -80,12 +79,12 @@ fn slivers(family: &Family) -> (f64, f64) {
             return (0.0, f64::INFINITY);
         }
     };
-    let nodes = &built.skeleton.tree.nodes;
-    let short = nodes.iter().filter(|node| {
-        let Some(from) = node.parent.map(|p| &nodes[p as usize]) else {
-            return false;
-        };
-        from.branch == node.branch && node.position.distance(from.position) < 2e-5
+    let tree = &built.skeleton.tree;
+    let nodes = &tree.nodes;
+    let short = nodes.iter().enumerate().skip(1).filter(|(i, node)| {
+        let from = node.parent.unwrap() as usize;
+        let on_the_joint = tree.in_clothing(*i) && !tree.in_clothing(from);
+        !on_the_joint && node.position.distance(nodes[from].position) < 2e-5
     });
     let wood = built.outputs.wood.expect("wood was asked for");
     let at = nodes.iter().map(|n| n.position.length() + n.radius);
@@ -158,6 +157,40 @@ fn a_stem_pressed_to_the_soil_as_it_establishes_grows() {
         slivers(&maple).1
     })
     .holds(12, 0.0);
+}
+
+/// These trees bear a side shoot of no length at all at these seeds.
+#[test]
+fn a_side_shoot_of_no_length_is_no_wood() {
+    let bare = [
+        ("japanese-maple", 2),
+        ("scots-pine", 1),
+        ("scots-pine", 2),
+        ("laurelin", 1),
+        ("laurelin", 2),
+        ("telperion", 2),
+    ];
+    over_seeds("side shoots of no length", 6, 0.0, |i| {
+        let (id, seed) = bare[i as usize % bare.len()];
+        slivers(&at(id, seed)).1
+    })
+    .holds(6, 0.0);
+}
+
+/// A tree drawn at random (`random_points`, number 1604) and shrunk to the rows
+/// that matter. The leaves on a side shoot of no length had no wood to sit on,
+/// so it was refused.
+#[test]
+fn a_random_tree_with_a_side_shoot_of_no_length_grows() {
+    let mut tree = Family::default();
+    tree.skeleton.seed = 1605;
+    for line in include_str!("refused_points/side_shoot_of_no_length.values").lines() {
+        let (path, value) = line.split_once(" = ").unwrap();
+        let row = entry(path).expect("a row");
+        row.set(&mut tree).put(value.parse().unwrap());
+    }
+    assert_eq!(collapsed(&tree), 0.0);
+    assert_eq!(slivers(&tree).1, 0.0);
 }
 
 /// Every row but the materials', the leaf blade's and the field's own ages, at

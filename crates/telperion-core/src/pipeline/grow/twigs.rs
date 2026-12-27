@@ -1525,7 +1525,8 @@ pub(super) fn append_carried_twigs(
             }
         }
 
-        if direct > 0. {
+        // Not on the seed's own point, which no wood leads to.
+        if direct > 0. && par_node > 0 {
             // Conversion emits contiguous wood chords, including extra
             // stations where a lateral joins the parent; a shoot too short to
             // draw has none, and bears along the last piece of the run.

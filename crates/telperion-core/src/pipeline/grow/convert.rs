@@ -692,7 +692,8 @@ pub(super) fn limb_wood(
             if pn == u32::MAX {
                 continue;
             }
-            (pn, best_child[pu] != i as u32)
+            // What a side shoot too short to draw bears starts the run.
+            (pn, best_child[pu] != i as u32 || seg_run_id[pu] == u32::MAX)
         };
         let mut elong = if is_new_flush {
             season.shoot_elong
@@ -902,24 +903,27 @@ pub(super) fn limb_wood(
             }
             stations.truncate(w);
         }
-        // A shoot born a hair long adds no piece to the run it leads on: what
-        // it bears stands at that run's end until there is wood to draw. One
-        // that starts a run of its own does so inside its bearer's wood.
-        let leads_on = !is_lateral && par_node != 0;
-        let n_emit = if leads_on && p1.distance(p0) < SLIVER_M {
+        // A shoot that ends a hair from its bearer has no wood to draw, be it
+        // a stem, a run's next piece or a side shoot: what it bears stands on
+        // the bearer until it has. The seed's own shoot is always there.
+        let bearer = nodes[par_node as usize].position;
+        let n_emit = if s.parent != u32::MAX && p1.distance(bearer) < SLIVER_M {
             0
         } else if has_extra_stations {
             stations.len()
         } else {
             steps
         };
-        let run_branch = if is_lateral || par_node == 0 {
+        let starts = is_lateral || par_node == 0;
+        let run_branch = if starts && n_emit == 0 {
+            u32::MAX
+        } else if starts {
             nodes.len() as u32
         } else {
             seg_run_id[s.parent as usize]
         };
         seg_run_id[i] = run_branch;
-        let run_base_r = if is_lateral || par_node == 0 {
+        let run_base_r = if starts {
             r
         } else {
             nodes[run_branch as usize].base_radius
@@ -1077,7 +1081,7 @@ pub(super) fn limb_wood(
         // An end bears a crown only while it grows, a stem's as a branch's.
         let grows = (s.terminal_alive() || pending(i)) && s.flags & FLAG_SEVERED == 0;
         let stem = nodes[par_node as usize].stem;
-        if stem && !grows {
+        if stem && !grows && run_branch != u32::MAX {
             ended.push(par_node);
         }
         if canopy.branch_rosette > 0.
