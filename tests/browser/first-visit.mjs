@@ -37,6 +37,8 @@ const PAGES = {
     }
     return document.querySelectorAll('.tile img').length === 12 && !document.querySelector('.growing');
   }, { limit: 180_000 }],
+  find: ['/find/o07', () => [...document.querySelectorAll('.find-acts button')]
+    .some(button => button.textContent === 'Claim this tree' && !button.disabled)],
   tree: ['/tree/european-beech', () => !/Starting renderer|Growing…|Preparing the picture/.test(document.body.innerText)
     && /foliage instances/.test(document.body.innerText)],
   landscape: ['/landscape', () => {
