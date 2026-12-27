@@ -113,7 +113,8 @@
   .find-bar { flex-wrap:wrap;justify-content:center;gap:10px 18px }
 }
 @media (max-width:960px) {
-  .over-bar { --bar:54px }
+  .over-bar { --bar:50px }
+  .places { padding:2px }
   .top-bar { gap:6px;padding-inline:8px;grid-template-columns:44px auto 1fr }
   .top-bar h1 span { display:none }
   .top-bar h1 a { width:44px }

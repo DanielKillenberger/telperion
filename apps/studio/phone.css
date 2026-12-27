@@ -223,10 +223,10 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone .space-map .axis.title { display:none }
 
 /* Two Trees */
-.phone-cycle { display:flex;align-items:center;gap:12px;padding:6px 6px 0 }
-.phone .phone-cycle > button { width:48px;height:48px;padding:0;border-radius:50% }
+.phone-cycle { display:flex;align-items:center;gap:12px;padding:4px 6px 0 }
+.phone .phone-cycle > button { width:44px;height:44px;padding:0;border-radius:50% }
 .phone-cycle > div { flex:1;min-width:0;font-size:14px;color:#dbe6e0 }
-.gd.phone .phone-cycle input[type=range] { margin-block:-6px 0 }
+.gd.phone .phone-cycle input[type=range] { margin-block:-10px 0 }
 .gd.phone .phone-cycle input[type=range]::-webkit-slider-runnable-track { background:linear-gradient(90deg,#cfd9ee,#e8c66a 50%,#cfd9ee) }
 .gd.phone .phone-cycle input[type=range]::-webkit-slider-thumb { background:#e9d58a }
 .phone .phone-bar > p { margin:8px;text-align:center }

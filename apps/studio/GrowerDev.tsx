@@ -334,9 +334,10 @@ export function GrowerDev() {
     loadAttempt,
   );
   const exploring = studio && tab === "Blend";
-  /* The Studio's tree, and the find it is, as last seen there: put back on the way to it. */
-  const known = useRef({ params: edited, find });
-  if (studio) known.current = { params: edited, find };
+  /* The Studio's tree, and the find it is, as last seen there: put back on the
+     way to it where another find has taken its place. */
+  const known = useRef({ params: edited, find, gone: false });
+  if (studio) known.current = { params: edited, find, gone: false };
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
   // A blend whose species are here waits for the core alone: the tree last
@@ -1149,6 +1150,7 @@ export function GrowerDev() {
     const seed = at?.seed ?? next.params.seed, age = at?.age ?? next.params.family.age;
     if (!showLibraryTree({ ...next.params, seed, family: { ...next.params.family, age } }))
       return explore.setTrouble("Disconnect AI Fit to open this tree.");
+    known.current.gone = true;
     if (two.asked !== null) two.leave();
     if (replace) navIntentRef.current = "replace";
     setTab("Trees");
@@ -1159,10 +1161,10 @@ export function GrowerDev() {
   const toKnown = () => {
     if (studio) return;
     const back = known.current;
-    // Untouched where no find took its place; and it was here already, so nothing is asked of it again.
-    if (edited !== back.params && !showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
+    // It was here already, so nothing is asked of it again.
+    if (back.gone && !showLibraryTree(back.params, restoreLook)) return explore.setTrouble("Disconnect AI Fit to go back to the tree you had.");
     markNav("push");
-    setSeedText(String(back.params.seed));
+    setSeedText(String((back.gone ? back.params : edited).seed));
     explore.leave(back.find);
   };
   const toSheet = () => {

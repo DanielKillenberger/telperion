@@ -83,12 +83,13 @@
 .library.wide .shelf { grid-template-columns:repeat(auto-fill,minmax(min(172px,45%),1fr));gap:12px }
 .gd .library.wide .shelf button { max-width:none }
 .gd .library.wide .shelf > button { justify-content:start }
-.phone .library .find { display:grid;grid-template:"find yours" auto "tiers count" auto / 1fr auto;gap:8px }
+.phone .library .find { display:grid;grid-template:"find yours" auto "tiers tiers" auto "count count" auto / 1fr auto;gap:8px }
 .phone .library .find input { grid-area:find }
 .phone .library .yours { grid-area:yours }
 .phone .library .tiers { grid-area:tiers;gap:6px }
+.phone .library .tiers button { flex:1 1 auto }
 .phone .library .tiers button { padding-inline:9px }
-.phone .library .count { grid-area:count;justify-self:end }
+.phone .library .count { grid-area:count;justify-self:start;padding:0;border:0;background:none }
 @media (max-height:500px) and (min-width:600px) { .phone .library .find { display:flex } }
 .gd.phone .library.wide { width:calc(100vw - 16px) }
 .gd.phone .library { max-height:calc(100dvh - 16px) }
