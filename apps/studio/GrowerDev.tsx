@@ -15,7 +15,7 @@
  * anywhere in the loop.
  * ------------------------------------------------------------------ */
 
-import { deviceLost, plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { deviceLost, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
 import { InspectLod, useInspection } from "@telperion/render/inspect";
 import { useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
@@ -60,7 +60,8 @@ import { Opening } from "./explore/Opening";
 import { initialVisit, useLastWork, rememberPicture } from "./resume";
 import { routeOf, useExplore } from "./explore/session";
 import { clearing } from "./explore/picture";
-import { usePageActive } from "../site/page-active";
+import { Recovery, useHeavyVisit } from "../site/Recovery";
+import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
 import { Header, ReadingLinks } from "../site/Header";
 import { Icon, type StageControls } from "./Dock";
 import { Environment, EnvironmentBar, SceneSwitch } from "./EnvironmentPanel";
@@ -239,15 +240,42 @@ export function GrowerDev() {
     };
   }, [pageActive]);
 
+  const [onPhone] = useState(phoneScreen);
+  const singleWorker = useRef<GrowthWorkerClient | null>(null);
+  /* The explorer: its sheet, or one find, in place of the Studio's own tools. */
+  const explore = useExplore({ route: initialLink.route, origin: initialLink.origin, stage: stageRef, canvas: canvasRef, ready, small: mobile, phone: onPhone });
+  const { place, view: sheetView, find, asked } = explore;
+  const studio = place === "known";
+
+  // The opening sheet, known species and finished sheets are photographs.
+  // Keep the live canvas through the return flight, then let it go.
+  const browsing = sheetView.kind === "all" && (explore.catalogue === "known" || explore.catalogue === "claimed"
+    || explore.catalogue !== "new" && explore.search.trim() !== "");
+  const needsStage = !onPhone || place !== "sheet" || !browsing && explore.sheet.tiles.length < explore.sheet.size;
+  const [returning, setReturning] = useState(false);
+  useEffect(() => {
+    if (!onPhone || needsStage) return setReturning(onPhone);
+    const flight = canvasRef.current?.parentElement?.getAnimations() ?? [];
+    if (!flight.length) return setReturning(false);
+    let current = true;
+    void Promise.allSettled(flight.map(a => a.finished)).then(() => { if (current) setReturning(false); });
+    return () => { current = false; };
+  }, [needsStage, onPhone]);
+  const lost = !!buildError && deviceLost(buildError);
+  const stageActive = pageActive && !lost && (needsStage || returning);
+  useHeavyVisit("trees", stageActive);
+
   /* One device per canvas, for the canvas's whole life. React's
      development double-mount builds a stage and disposes it before the
      live one, so the cleanup disposes whatever this mount created -
      including a stage that arrives after the mount is already gone. */
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (canvas === null || !pageActive) return;
+    if (canvas === null || !stageActive) return;
     let cancelled = false;
+    let stopWatching: (() => void) | undefined;
     const growthWorker = typeof Worker !== "undefined" ? new GrowthWorkerClient() : null;
+    singleWorker.current = growthWorker;
     const held: Held = { growth: null, family: null, scene: null };
     heldRef.current = held;
     lostRef.current = false;
@@ -265,6 +293,7 @@ export function GrowerDev() {
         if (cancelled) { stage.dispose(); throw new Error("the canvas is gone"); }
         setWindField(true);
         stageRef.current = stage;
+        stopWatching = watchDevice(canvas, () => setBuildError("the GPU device was lost"));
         setReady(true);
         setBuildError(null);
         return stage;
@@ -289,17 +318,14 @@ export function GrowerDev() {
       buildsRef.current = null;
       if (heldRef.current !== null) release(heldRef.current);
       growthWorker?.dispose();
+      singleWorker.current = null;
       stageRef.current?.dispose();
+      stopWatching?.();
       stageRef.current = null;
       setReady(false);
       setGrowable(false);
     };
-  }, [loadAttempt, pageActive]);
-
-  /* The explorer: its sheet, or one find, in place of the Studio's own tools. */
-  const explore = useExplore({ route: initialLink.route, origin: initialLink.origin, stage: stageRef, canvas: canvasRef, ready, small: mobile });
-  const { place, view: sheetView, find, asked } = explore;
-  const studio = place === "known";
+  }, [loadAttempt, stageActive]);
 
   // What the last build cost and what went up. The surface is allowed
   // to cost more than the tube viewer did; it is not allowed to cost it
@@ -317,7 +343,7 @@ export function GrowerDev() {
     stageRef,
     ready,
     setBuildError,
-    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null, pageActive,
+    initialLink.route.mode === "two-trees" ? initialLink.route.pair : null, pageActive && !lost,
   );
   const timeRef = useRef<((seconds: number) => void) | null>(null);
   const cancelRef = useRef<(() => void) | undefined>(undefined);
@@ -697,7 +723,14 @@ export function GrowerDev() {
     if (ready && place !== "sheet") stageRef.current?.setFigure(true);
   }, [ready, place]);
 
-  /* The sheet has the canvas: the tree that stood there is gone from it. */
+  // An unfinished sheet reuses the stage, but not the single-tree heap.
+  // Stop even a synchronous build before the sheet resumes its workers.
+  useLayoutEffect(() => {
+    if (!onPhone || place !== "sheet") return;
+    cancelRef.current?.();
+    singleWorker.current?.stop();
+  }, [onPhone, place]);
+
   useEffect(() => {
     if (place !== "sheet") return;
     pendingLight.current = undefined;
@@ -1173,7 +1206,7 @@ export function GrowerDev() {
   const pushing = pushState({ blending: exploring, view, pair: two.asked !== null, measuring, growing: !!growing,
     built: ready && !refused && !!stats });
   const poke = useLimbPoke(stageRef, pushing.unavailable, mobile && open, pushing.resting);
-  const phone = usePhone(stageRef, { on: mobile, covers: two.shown === null, ready: ready && place !== "sheet", panel: open && studio && two.shown === null, setPanel: setOpen,
+  const phone = usePhone(stageRef, { on: mobile, covers: two.shown === null, ready: stageActive && ready && place !== "sheet", panel: open && studio && two.shown === null, setPanel: setOpen,
     subject: two.shown ? "pair" : exploring ? "blend" : "tree", layout: `${two.shown} ${exploring} ${loadAttempt} ${place} ${find?.key}` });
   const keys = useRef(phone);
   keys.current = phone;
@@ -1299,6 +1332,11 @@ export function GrowerDev() {
     studio={enterStudio} explore={place === "sheet" ? toAll : toSheet} actions={actions}>
     {place === "sheet" && explore.kept.length > 0 && <button onClick={() => explore.showKept(true)}>Kept {explore.kept.length}</button>}
   </Header>;
+  if (lost) return <Recovery place="trees" lost start={() => {
+    setDrawn(null);
+    setStats(null);
+    setBuildError(null);
+  }}/>;
   if (issue && place === "known") return <div className="over-bar">{bar}<WebGpuCard issue={issue}>{linkAlerts}</WebGpuCard></div>;
 
   const stage = stageRef.current;
@@ -1458,7 +1496,7 @@ export function GrowerDev() {
         openPublish: () => { if (exploring) selectTab("AI Fit"); setPublishAsk(n => n + 1); setLibrary("add"); },
       }}/></div>
       <div className="scroll" key={tab} hidden={tab === "AI Fit"}>
-        {tab === "Trees" && <Trees state={look} params={params} apply={next => {
+        {tab === "Trees" && (!onPhone || open && !paired && studio) && <Trees state={look} params={params} apply={next => {
           markNav("push");
           clearRemote();
           if (!look.opened || showing(look.opened, next) === null) {
@@ -1538,7 +1576,7 @@ export function GrowerDev() {
       {sceneError && <div role="alert" className="glass">{sceneError}
         <button onClick={() => setSceneError(null)}>Dismiss</button>
       </div>}
-      {buildError && !issue && <div role="alert" className="glass">{deviceLost(buildError) ? plainError(buildError) : "This tree could not grow. Try another age or restore the previous tree."}
+      {buildError && !issue && <div role="alert" className="glass">This tree could not grow. Try another age or restore the previous tree.
         {refused && <button className="accent" onClick={() => {
           if (exploring) setTab("Sculpt");
           applyLook({ ...restore });

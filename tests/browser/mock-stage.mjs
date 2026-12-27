@@ -4,6 +4,7 @@
 export const MOCK_STAGE_ESM = `
 export async function createStage(canvas, options) {
   if (window.__holdStage) await new Promise(release => { window.__startStage = release; });
+  window.__failStage = options?.onError;
   window.__mockPokeStarted = options?.poke?.started ?? null;
   const ctx = canvas.getContext('2d');
   const drawBackdrop = (label) => {

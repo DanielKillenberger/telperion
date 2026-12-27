@@ -64,7 +64,7 @@ function nameOf(params: GrowerParams): Named | null {
 export function Screens(p: ScreensProps) {
   const { explore, params } = p;
   const { place, view, find, keep } = explore;
-  const gallery = useGallery(explore);
+  const gallery = useGallery(explore, p.still);
   const sheet = useEdits(p, gallery.cards);
   const open = place === "find" && find !== null;
   // A cold click can beat both the recipe file and the engine. Start from

@@ -29,3 +29,20 @@ export function usePageActive() {
   ), []);
   return active;
 }
+
+// An idle Studio draws no frames, so it may never see a draw error.
+// Browsers without a readable configuration still report errors on draw.
+interface ConfiguredCanvas {
+  getConfiguration?(): { device: { lost: Promise<unknown>; destroy(): void } } | null;
+}
+
+export function watchDevice(canvas: HTMLCanvasElement, lost: () => void) {
+  const context = canvas.getContext("webgpu") as ConfiguredCanvas | null;
+  const device = context?.getConfiguration?.()?.device;
+  let watching = true;
+  void device?.lost.then(() => { if (watching) lost(); });
+  return () => {
+    watching = false;
+    if (phoneScreen()) device?.destroy();
+  };
+}

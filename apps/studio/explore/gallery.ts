@@ -32,7 +32,7 @@ export function mix(known: Tile[], fresh: readonly Tile[], size: number) {
   return tiles.concat(known.slice(k));
 }
 
-export function useGallery({ view, sheet, catalogue, search, setSearch }: Explore) {
+export function useGallery({ view, sheet, catalogue, search, setSearch }: Explore, still: boolean) {
   const [data, setData] = useState<Awaited<ReturnType<typeof opening>>>();
   const known = data?.known;
   const [offline, setOffline] = useState(false);
@@ -48,15 +48,17 @@ export function useGallery({ view, sheet, catalogue, search, setSearch }: Explor
     if (view.kind !== "all") return sheet;
     const matching = mood ? new Set(known?.filter(tree => tree.moods?.includes(mood)).map(tree => tree.id)) : undefined;
     const trees = species(PRESETS, query, matching);
-    const fresh = sheet.tiles.map(tile => {
+    const pictures = still && sheet.tiles.length < sheet.size ? sheet.photographs : sheet.tiles;
+    const size = still ? pictures.length : sheet.size;
+    const fresh = pictures.map(tile => {
       const entry = data?.finds.find(find => find.key === tile.key);
       const height = (tile.glance ?? entry?.glance)?.height;
       const age = tile.find?.params.family.age ?? (entry && new URLSearchParams(entry.recipe).get("age"));
       return height && age ? { ...tile, dimensions: age + " years · " + Math.round(height) + " m" } : tile;
     });
-    const tiles = catalogue === "new" ? fresh : only ? trees : mix(trees, fresh, sheet.size);
-    return { ...sheet, size: catalogue === "new" ? sheet.size : tiles.length, tiles };
-  }, [sheet, view, catalogue, query, mood, data, only]);
+    const tiles = catalogue === "new" ? fresh : only ? trees : mix(trees, fresh, size);
+    return { ...sheet, size: catalogue === "new" ? size : tiles.length, tiles };
+  }, [sheet, view, catalogue, query, mood, data, only, still]);
   const empty = only && !cards.size ? mood && !known
     ? offline ? "Connect to load the species filters." : "Checking the species…"
     : "No matching species. Try another name or mood." : "";
