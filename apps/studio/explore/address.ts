@@ -2,8 +2,9 @@
  * every step since. It holds a tree in a few characters, and whoever opens it
  * goes the same way to the same tree.
  *
- *   o07                       one of the opening sheet
- *   1k9x2-ab3d                a number of the endless sheet, and its era
+ *   o07                       one of the trees drawn ahead
+ *   c_1k9x2-ab3d              a number of the endless sheet, and its era
+ *   1k9x2-ab3d                one of the sheet as it was before, between known trees
  *   t_beech                   a known tree, or one of the library by its id
  *   r_c3BlY2llcz…             a tree made by hand, by its recipe
  *   o07~ab3d~n02t~s1f~f41c-8  a small step, another seed, then two steps out
@@ -15,17 +16,21 @@ import { normalizeAge, SEED_MAX, type GrowerParams } from "@telperion/render/par
 import { ERA } from "./space";
 import { far, KEEPS, near, type Keep } from "./steps";
 
-export const OPENING_KEYS = Array.from({ length: 24 }, (_, i) => "o" + String(i + 1).padStart(2, "0"));
-export const keyOf = (n: number) => n.toString(36) + "-" + ERA;
+/** The trees drawn ahead (`npm run finds:build`). */
+export const DRAWN_KEYS = Array.from({ length: 48 }, (_, i) => "o" + String(i + 1).padStart(2, "0"));
+/** The ones a visit opens on. The 24 before them did so once, and their addresses still lead to them. */
+export const OPENING_KEYS = DRAWN_KEYS.slice(24);
+export const keyOf = (n: number) => "c_" + n.toString(36) + "-" + ERA;
 
-/** The number in an endless sheet's key and the era it was made in, or nothing for another key. */
-export function numberOf(key: string): { n: number; era: string } | null {
-  const [, digits, era] = /^([0-9a-z]{1,7})-([0-9a-z]{4})$/.exec(key) ?? [];
+/** The number in an endless sheet's key, the era it was made in, and whether it
+ *  stands for a tree between known ones, as every number once did; nothing for another key. */
+export function numberOf(key: string): { n: number; era: string; between: boolean } | null {
+  const [, causes, digits, era] = /^(c_)?([0-9a-z]{1,7})-([0-9a-z]{4})$/.exec(key) ?? [];
   const n = parseInt(digits, 36);
-  return digits && n <= 0xffff_ffff ? { n, era } : null;
+  return digits && n <= 0xffff_ffff ? { n, era, between: !causes } : null;
 }
 
-const isOrigin = (key: string) => OPENING_KEYS.includes(key) || numberOf(key) !== null || /^[tr]_[\w-]+$/.test(key);
+const isOrigin = (key: string) => DRAWN_KEYS.includes(key) || numberOf(key) !== null || /^[tr]_[\w-]+$/.test(key);
 const base64 = (text: string) => btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 /** Where a tree of the library, a known one or one made by hand starts a walk. */
 export const fromEntry = (id: string) => "t_" + id;

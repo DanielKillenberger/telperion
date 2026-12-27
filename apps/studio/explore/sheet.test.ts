@@ -1,13 +1,15 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { Stage } from "@telperion/render/rust-stage";
+import { toFamily } from "@telperion/render/family";
 import { loadModule } from "@telperion/render/module";
+import { wire } from "telperion/internal/wire";
 import { GrowthRefused } from "../growth-client";
 import { OPENING_KEYS } from "./address";
 import { createSheets, hands } from "./sheet";
 import { anywhere, SHEET, type Source } from "./sources";
 
 vi.mock("./picture", () => ({
-  square: () => {}, shoot: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
+  square: () => {}, snap: async () => ({}), cut: async () => ({}), encoded: async () => { await encoding; return new Blob(["x"]); },
 }));
 let encoding: Promise<void> | null = null;
 beforeAll(loadModule);
@@ -19,7 +21,7 @@ const metrics = () => {
   const height = 4 + (size++ * 7) % 30, width = height * (0.3 + (size * 5 % 11) / 6);
   return { height_m: { value: height }, crown_width_m: { value: width }, crown_base_m: { value: height / 5 }, leaf_area_m2: { value: width * width } };
 };
-function setup(answer: () => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5)) {
+function setup(answer: (text: string) => Promise<Record<string, unknown>> = async () => metrics(), source: Source = anywhere(5)) {
   const made = { workers: 0, ended: 0, asked: 0 };
   const sheets = createSheets(source, {
     stage: () => stage, canvas: () => ({}) as HTMLCanvasElement, hands: 2,
@@ -30,8 +32,9 @@ function setup(answer: () => Promise<Record<string, unknown>> = async () => metr
       const ended = new Promise<never>((_, reject) => { end = reject; });
       ended.catch(() => {});
       return {
-        measure: () => { made.asked++; return Promise.race([answer(), ended]) as never; },
+        glimpse: text => { made.asked++; return Promise.race([answer(text), ended]) as never; },
         build: async () => new ArrayBuffer(0),
+        warm: () => {},
         dispose: () => { if (!over) made.ended++; over = true; end(Error("disposed")); },
       };
     },
@@ -93,6 +96,52 @@ describe("the sheet that never runs out", () => {
     await full(sheets);
     sheets.dispose();
   }, 30_000);
+
+  it("lets a slow tree go on the sheet looked at, and stands it on a later one", async () => {
+    let n = 0;
+    const slow = () => new Promise<Record<string, unknown>>(resolve => setTimeout(() => resolve(metrics()), 2_600));
+    const { sheets, made } = setup(async () => {
+      if (n++ === 0) return slow();
+      await new Promise(done => setTimeout(done, 250));
+      return metrics();
+    });
+    sheets.turn();
+    const { key } = anywhere(5).trees.next().value!;
+    await full(sheets);
+    expect(sheets.state().tiles.map(tile => tile.key)).not.toContain(key);
+    await vi.waitFor(() => { expect(made.ended).toBe(made.workers); }, { timeout: 20_000 });
+    sheets.turn();
+    expect(sheets.state().tiles).toHaveLength(SHEET);
+    expect(sheets.state().tiles.map(tile => tile.key)).toContain(key);
+    expect(sheets.state().stopped).toBe(false);
+    sheets.dispose();
+  }, 30_000);
+
+  it("stands a slow tree it let go even where it is bare, and where the sheet was left while it grew again", async () => {
+    const { key, params } = anywhere(5).trees.next().value!, own = wire(toFamily(params));
+    const bare = () => ({ ...metrics(), crown_fills: { value: 0.01 } });
+    let tries = 0;
+    const { sheets } = setup(async asked => {
+      if (asked === own) {
+        tries++;
+        await new Promise(done => setTimeout(done, 2_600));
+        return bare();
+      }
+      await new Promise(done => setTimeout(done, 400));
+      return metrics();
+    });
+    sheets.turn();
+    await vi.waitFor(() => expect(tries).toBe(2), { timeout: 20_000 });
+    sheets.pause();
+    sheets.resume();
+    await vi.waitFor(() => expect(tries).toBe(3), { timeout: 20_000 });
+    // Turned at once: it grows on for the sheet now looked at, and is not let go again.
+    await full(sheets);
+    sheets.turn();
+    await vi.waitFor(() => expect(sheets.state().tiles.map(tile => tile.key)).toContain(key), { timeout: 20_000 });
+    expect(tries).toBe(3);
+    sheets.dispose();
+  }, 40_000);
 
   it("passes a refused point by without a word", async () => {
     let n = 0;
@@ -179,7 +228,9 @@ describe("a sheet of trees that each have their place", () => {
 });
 
 it("asks no more of a small device than it has", () => {
-  expect(hands(16, false)).toBe(4);
+  expect(hands(16, false)).toBe(6);
+  expect(hands(8, false)).toBe(4);
+  expect(hands(4, false)).toBe(2);
   expect(hands(8, true)).toBe(2);
   expect(hands(1, true)).toBe(1);
 });

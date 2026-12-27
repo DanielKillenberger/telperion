@@ -481,3 +481,46 @@ fn a_root_plate_short_of_wood_says_by_how_much() {
     assert_eq!(poor["strives_for"], strives);
     assert_eq!(poor["short_by"].as_f64().unwrap(), strives - got);
 }
+
+/// A sheet chooses by a glimpse and the page that opens the tree reads its
+/// measures, so the two must say the same of one tree.
+#[test]
+fn a_glimpse_says_what_the_measures_say() {
+    // In flower too, which makes no tree taller.
+    for id in ["silver-birch", "yoshino-cherry"] {
+        glimpse_agrees(&telperion_core::presets::by_identity(id).unwrap());
+    }
+}
+
+fn glimpse_agrees(family: &telperion_core::Family) {
+    let whole = specimen(family).unwrap().metrics;
+    let (tree, mesh) = telperion_core::mesh::drawn_with_tree(family).unwrap();
+    let seen = species_metrics::glimpse::read(&tree, &mesh).unwrap();
+    for (key, part, off) in [
+        ("height_m", "value", 1e-3),
+        ("crown_width_m", "value", 1e-6),
+        ("crown_base_m", "value", 1e-6),
+        ("dbh_m", "value", 1e-9),
+        ("retained_instances", "value", 0.),
+        ("leaf_area_m2", "value", 0.03),
+        ("foliage_length_m", "median", 0.03),
+        ("foliage_width_m", "median", 0.03),
+        ("leaf_hang_deg", "value", 0.05),
+    ] {
+        let (a, b) = (
+            whole[key][part].as_f64().unwrap(),
+            seen[key][part].as_f64().unwrap(),
+        );
+        assert!((a - b).abs() <= off * a.abs() + 1e-9, "{key}: {a} and {b}");
+    }
+    let fills = seen["crown_fills"]["value"].as_f64().unwrap();
+    assert!(
+        (0.001..0.7).contains(&fills),
+        "it fills {fills} of its picture"
+    );
+    let counts: Vec<usize> = ["size", "fork", "limb", "angle", "crown"]
+        .iter()
+        .map(|aspect| seen["structure"][aspect].as_array().unwrap().len())
+        .collect();
+    assert_eq!(counts, [3, 7, 10, 6, 13]);
+}

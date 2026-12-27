@@ -20,11 +20,17 @@ const blobOf = (from: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) 
 /** The address of a picture of the canvas as it is, for the next tree to fade in under. */
 export const whole = async (stage: Stage) => URL.createObjectURL(await stage.capture(blobOf));
 
-/** The next frame's middle square, at most `size` pixels wide. The frame is
- *  read as a file: a browser without a screen hands a WebGPU canvas to
- *  `drawImage` empty. */
-export async function shoot(stage: Stage, size: number): Promise<HTMLCanvasElement> {
-  const whole = await createImageBitmap(await stage.capture(blobOf));
+/** The next frame, read. Once this resolves the stage can go on to another
+ *  tree while the picture is still being made. The frame is read as a file: a
+ *  browser without a screen hands a WebGPU canvas to `drawImage` empty. */
+export const snap = (stage: Stage) => stage.capture(canvas => ({ made: blobOf(canvas) }));
+export type Snap = Awaited<ReturnType<typeof snap>>;
+
+/** The next frame's middle square, at most `size` pixels wide. */
+export const shoot = async (stage: Stage, size: number) => cut(await snap(stage), size);
+
+export async function cut({ made }: Snap, size: number): Promise<HTMLCanvasElement> {
+  const whole = await createImageBitmap(await made);
   const side = Math.min(whole.width, whole.height), picture = document.createElement("canvas");
   picture.width = picture.height = Math.min(size, side);
   const ctx = picture.getContext("2d")!;

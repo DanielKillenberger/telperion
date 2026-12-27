@@ -21,6 +21,11 @@ export type GrowthWorkerRequest =
       readonly familyWire: string;
     }
   | {
+      readonly type: "glimpse";
+      readonly requestId: number;
+      readonly familyWire: string;
+    }
+  | {
       readonly type: "beginGrowth";
       readonly requestId: number;
       readonly familyWire: string;
@@ -130,8 +135,9 @@ export function validateGrowthRequest(raw: unknown): GrowthWorkerRequest | null 
         includeWindMaps: raw.includeWindMaps,
       };
     case "measure":
+    case "glimpse":
       if (typeof raw.familyWire !== "string") return null;
-      return { type: "measure", requestId, familyWire: raw.familyWire };
+      return { type: raw.type, requestId, familyWire: raw.familyWire };
     case "beginGrowth":
       if (typeof raw.familyWire !== "string") return null;
       return { type: "beginGrowth", requestId, familyWire: raw.familyWire };
