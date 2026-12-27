@@ -291,7 +291,7 @@ function LandscapeViewer() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !pageActive) return;
+    if (!canvas || !pageActive || error) return;
     let disposed = false;
 
     const resizeCanvas = () => {
@@ -647,7 +647,7 @@ function LandscapeViewer() {
       teardown();
       setPresented(false);
     };
-  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive]);
+  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
 
   useEffect(() => {
     const canvas = canvasRef.current;

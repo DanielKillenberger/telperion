@@ -106,12 +106,14 @@ const cases = {
   async 'Phone relinquishes the stage while cached and restores the same tree'() {
     const { page, stands, close } = await studio('/?tree=alder', true);
     await stands('Alder of ada');
+    await page.evaluate(() => { window.__cachedOrbit = { yaw: 1, elevation: 0.6, distance: 4, target: [0, 2, 0] }; });
     const transition = type => page.evaluate(type =>
       dispatchEvent(new PageTransitionEvent(type, { persisted: true })), type);
     await transition('pagehide');
     assert.equal(await page.locator('.gd-canvas[data-built=true]').count(), 0);
     await transition('pageshow');
     await stands('Alder of ada');
+    await page.waitForFunction(() => window.__restoredOrbit?.distance === 4);
     await close();
   },
   async 'Back across Explore cannot undo a wall deleted on another tree'() {

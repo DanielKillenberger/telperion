@@ -60,7 +60,6 @@ import { Opening } from "./explore/Opening";
 import { initialVisit, useLastWork, rememberPicture } from "./resume";
 import { routeOf, useExplore } from "./explore/session";
 import { clearing } from "./explore/picture";
-import { pausePortraits } from "./Portrait";
 import { usePageActive } from "../site/page-active";
 import { Header, ReadingLinks } from "../site/Header";
 import { Icon, type StageControls } from "./Dock";
@@ -520,9 +519,12 @@ export function GrowerDev() {
   const metaRef = useRef({ subject: "", exploring: false, draftName: "", lookName: "", custom: false });
   const [continuing, setContinuing] = useState(false);
   const advanced = useRef<GrowerParams | null>(null);
-  useEffect(() => {
+  const cachedOrbit = useRef<{ subject: string; orbit: ReturnType<Stage["orbit"]> } | null>(null);
+  useLayoutEffect(() => {
     if (!pageActive) {
-      pausePortraits();
+      if (place !== "sheet" && !two.holding && drawn === params) {
+        cachedOrbit.current = { subject: framedSubject.current ?? "", orbit: stageRef.current?.orbit() ?? null };
+      }
       pendingLight.current ??= scene ?? undefined;
       advanced.current = null;
       setDrawn(null);
@@ -575,6 +577,9 @@ export function GrowerDev() {
       if (kind === "build" && framedSubject.current !== null && framedSubject.current !== subject) stageRef.current?.frameNext();
       framedSubject.current = subject;
       stageRef.current?.frameIfWaiting();
+      const cached = cachedOrbit.current;
+      cachedOrbit.current = null;
+      if (cached?.orbit && cached.subject === subject) stageRef.current?.look(cached.orbit);
       onSettled?.();
     }, (error) => {
       /* A scene edit the grower refused is taken back by the editor, which

@@ -3,6 +3,7 @@
  * the walk ends only where nothing can be grown or where it is no tree. */
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { suspendJob } from "../../site/page-active";
 import { wire } from "telperion/internal/wire";
 import { toFamily } from "@telperion/render/family";
 import { randomSeed, type GrowerParams } from "@telperion/render/params";
@@ -81,7 +82,14 @@ export function useFurther({ find, params, keep, show, trail: [trail, setTrail] 
     let way = from.way;
     for (let tried = 0; ; tried++) {
       const hand = meter.current = new GrowthWorkerClient();
+      let parked = false;
+      const unwatch = suspendJob(() => { parked = true; hand.dispose(); }, () => {
+        unwatch();
+        if (meter.current === hand) void go({ ...from, way }, before, other - tried);
+      });
       const tree = await outward(from.base.params, keep, way, from.quarters, grow(hand)).catch(() => null);
+      if (parked) return;
+      unwatch();
       hand.dispose();
       if (meter.current !== hand) return;
       if (!tree) { setTrail({ stops: [...before, { ...from, failed: true }], at: before.length }); break; }

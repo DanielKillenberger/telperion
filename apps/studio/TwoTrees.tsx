@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject, type RefObject } from "react";
 import { PRESETS } from "telperion";
 import type { SceneRow } from "@telperion/render";
 import type { Stage } from "@telperion/render/rust-stage";
@@ -65,6 +65,13 @@ export function useTwoTrees(
   /* The scene the editor was under, to put back. */
   const scene = useRef<SceneRow | null>(null);
 
+  const cached = useRef<{ orbit: ReturnType<Stage["orbit"]>; clock: ReturnType<Stage["playback"]> } | null>(null);
+  useLayoutEffect(() => {
+    if (!pageActive && pair?.shown && !pair.leaving && stage.current) {
+      cached.current = { orbit: stage.current.orbit(), clock: stage.current.playback() };
+    }
+  }, [pageActive]);
+
   // A new stage starts with one tree and its own scene; keep an initial
   // deep-linked pair queued until the stage becomes ready.
   useEffect(() => {
@@ -92,8 +99,11 @@ export function useTwoTrees(
           if (shown === null) {
             scene.current = under;
             live.setScene({ ...under, ...TWILIGHT });
-            live.setTime(openingSeconds(presetOf(asked[0])));
-            live.setPlayback({ playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 1 });
+            const previous = cached.current;
+            cached.current = null;
+            if (previous?.orbit) live.look(previous.orbit);
+            live.setTime(previous?.clock?.seconds ?? openingSeconds(presetOf(asked[0])));
+            live.setPlayback(previous?.clock ?? { playing: !matchMedia("(prefers-reduced-motion: reduce)").matches, speed: 1 });
           }
           if (cycleOf(presetOf(asked[0]), presetOf(asked[1])) === null) live.setPlayback({ playing: false });
           setPair({ shown: asked, asked, leaving: false });
