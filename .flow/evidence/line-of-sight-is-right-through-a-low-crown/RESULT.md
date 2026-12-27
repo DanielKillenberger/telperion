@@ -30,7 +30,7 @@ So the cells were not too coarse. The crown was read along the middle line only,
 
 Now, for a ball of 0.3 to 1 m: Norway spruce × 0.5 99.0 to 99.5 % / 0.037 to 0.049, hawthorn 99.8 to 100 % / 0.055 to 0.062, rosemary 100 % / 0.036 to 0.061.
 
-**Not reached:** the halved birch stays under 93 %. 64 lines through the same grid give it 93 %, so that is about where a grid of this size ends; `docs/sight.md` says so. A target of 0 m is one line and is answered as before: 84 to 99 %.
+**Not reached:** the halved birch stays under 93 %. 64 lines through the same grid give it 93 %, so that is about where a grid of this size ends; `docs/sight.md` says so. A target of 0 m is one line and is answered as before to 0.4 points: 84 to 99 %.
 
 How far the answer itself moved between the builds, on average, for balls of 0.3 to 1 m: halved birch 0.093 to 0.180, halved oak 0.085 to 0.163, halved spruce 0.052 to 0.093, hawthorn 0.059 to 0.078; on single lines up to 0.82. A 0.4 m ball at full size: birch and beech 0.002, spruce 0.000, date palm 0.003, oak 0.042.
 
@@ -62,7 +62,7 @@ The same seeds at full size are equal or better, but for 0.1 points on the oak a
 | Spruce, 0.6 m | 99.3 / 0.036 → 99.5 / 0.035 | 99.3 / 0.042 → 99.5 / 0.033 | 99.5 / 0.033 → 99.5 / 0.031 | 98.8 / 0.041 → 99.8 / 0.035 | 98.5 / 0.052 → 99.2 / 0.041 | 98.8 / 0.047 → 99.2 / 0.041 | 95.5 / 0.058 → 95.3 / 0.052 |
 | Spruce, 1 m | 99.2 / 0.048 → 99.2 / 0.033 | 99.2 / 0.056 → 99.5 / 0.040 | 99.2 / 0.046 → 99.3 / 0.035 | 99.0 / 0.053 → 99.2 / 0.037 | 98.0 / 0.065 → 99.8 / 0.041 | 98.5 / 0.066 → 99.3 / 0.043 | 93.3 / 0.076 → 97.2 / 0.055 |
 
-The table that `docs/sight.md` held was measured on 26 Dec before #392 changed how every tree grows, so its cells are other trees. The 0 m rows show it: this change leaves them alone, yet they differ from the old page by up to 2 points.
+The table that `docs/sight.md` held was measured on 26 Dec before #392 changed how every tree grows, so its cells are other trees. The 0 m rows show it: this change moves them by at most 0.4 points, by the joined limbs, yet they differ from the old page by up to 2 points.
 
 ## R4: cost
 
@@ -80,7 +80,7 @@ Each build alone in a process of its own, 13 processes a build in turn, after th
 - 3,788 trees: spruces −7 % at 0 m and −4 % at 0.6 m, birches +5 % and +4 %.
 - `npm run bench:sight` three times: in the forest −4 to +5 % at 0 m and −4 to +8 % at 0.6 m, on one tree −13 to 0 %.
 - Memory of a model: 0 % (spruce) to +13 % (rosemary), at most 33 KB; the date palm falls from 1,651 to 542 KB. The coarser grid is an eighth of the cells and has no table of its own, so a very small crown grows no more than that: 260 bytes on 3,245 for a pole of 3 × 129 × 3 cells.
-- `dist/sight.js`: 23,877 bytes, 13 % over master's 21,108.
+- `dist/sight.js`: 23,872 bytes, 13 % over master's 21,108.
 
 One query with a 0.4 m ball, median, and what a model holds:
 
@@ -90,6 +90,17 @@ One query with a 0.4 m ball, median, and what a model holds:
 | 302 KB | 303 KB | 301 KB | 315 KB | 304 KB | 307 KB | 305 KB | 542 KB |
 
 Agreement and error of those eight: 96.7 % / 0.043, 95.7 / 0.036, 99.5 / 0.027, 96.2 / 0.041, 95.3 / 0.031, 98.2 / 0.029, 98.3 / 0.026, 98.2 / 0.013.
+
+The guide's other times, `node --expose-gc scripts/sight-truth.mjs --load`, 4,000 spruces, two runs at a load of 6 to 12:
+
+| | 27 m² a tree | 64 m² a tree |
+|---|---|---|
+| One question, lines of 30, 100 and 200 m | 2.17, 2.55, 2.06 and 2.52, 2.43, 2.82 us | 1.91, 1.55, 2.19 and 1.86, 2.13, 2.39 us |
+| 32 lines of 100 m, median / 99th percentile | 0.17 / 0.37 and 0.16 / 0.26 ms | 0.13 / 0.23 ms |
+| 32 lines of 200 m | 0.14 / 0.26 and 0.18 / 0.36 ms | 0.16 / 0.30 ms |
+| 709 cells of 4 m about a viewer | 1.04 / 1.79 and 1.07 / 1.72 ms | 0.80 / 1.20 ms |
+
+One question by trees met: 0.85 us with one, 1.30 with 2 to 3, 1.72 with 4 to 7, 1.74 with 8 to 15, 1.78 with 16 or more. A forest of 4,000 is made in 2.6 and 3.9 ms, one of 10,000 (`--stand`) in 7 ms; a placed tree takes 445 bytes. An unevenly scaled tree costs 0 to 7 % more with a ball of 0.6 m than an even one, in the three `bench:sight` runs.
 
 ## R5: true rays
 

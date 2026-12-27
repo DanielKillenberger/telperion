@@ -55,7 +55,7 @@ export class Sight implements Seen {
   /** An upright cylinder about all that hides: its axis' x and z, its foot,
    * its top and its radius. */
   readonly bounds: Float64Array;
-  private readonly coarse: Uint8Array;
+  private readonly coarse: Uint8ClampedArray;
   constructor(private readonly crown: Crown, private readonly limbs: Limbs) {
     this.bounds = around(crown, limbs);
     this.coarse = coarser(crown);

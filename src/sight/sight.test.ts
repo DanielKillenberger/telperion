@@ -251,9 +251,12 @@ describe("placed trees", () => {
   });
   it("hide nothing beside their grid from a wide ball", () => {
     // Six cells a side, all dark. Of the five rays two pass the grid, one of them by less than a cell.
-    const dark: Crown = { cell: 1, origin: new Float64Array(3), side: Int32Array.of(6, 6, 6), bytes: new Uint8Array(216).fill(255), density: Float64Array.from({ length: 256 }, (_, i) => 9 * (i / 255) ** 2) };
-    const bare = new Sight(dark, { nodes: new Float64Array(0), next: new Int32Array(0) });
-    expect(bare.visible(at(0.5, 3, -1000), at(0.5, 3, 7), 3.2)).toBeCloseTo(0.4, 6);
+    // The darker two let nothing through that a number between 0 and 1 can say.
+    for (const most of [9, 34.39, 40]) {
+      const dark: Crown = { cell: 1, origin: new Float64Array(3), side: Int32Array.of(6, 6, 6), bytes: new Uint8Array(216).fill(255), density: Float64Array.from({ length: 256 }, (_, i) => most * (i / 255) ** 2) };
+      const bare = new Sight(dark, { nodes: new Float64Array(0), next: new Int32Array(0) });
+      expect(bare.visible(at(0.5, 3, -1000), at(0.5, 3, 7), 3.2)).toBeCloseTo(0.4, 6);
+    }
   });
   // The mean of five birches, the preset's own seed first: one tree on a few
   // lines misses these bars by chance. Measured on 27 Dec 2026: 0.056 at half

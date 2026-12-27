@@ -8,7 +8,8 @@ import type { Pieces } from "./drawn";
 type Structure = NonNullable<TreeOutput["structure"]>;
 /** `side` cells of `cell` metres from `origin`; cell (i, j, k) is at `i +
  * side[0] * (j + side[1] * k)`. A cell's byte is an entry of `density`, the
- * silhouette it holds over its volume, which is what it hides a metre. */
+ * silhouette it holds over its volume, which is what it hides a metre: entry i
+ * of 256 is (i / 255)² of the greatest. */
 export interface Crown { cell: number; origin: Float64Array; side: Int32Array; bytes: Uint8Array; density: Float64Array }
 
 export function crown(structure: Structure, leaves: readonly Pieces[], cells: number): Crown {
@@ -44,13 +45,14 @@ export function crown(structure: Structure, leaves: readonly Pieces[], cells: nu
 /** The crown's bytes in cells twice as large. Eight cells as one let through
  * what they do on average: leaves that crowd in one leave the others open, so
  * that is more than their mean density would. */
-export function coarser({ cell, side, bytes, density }: Crown): Uint8Array {
+export function coarser({ cell, side, bytes, density }: Crown): Uint8ClampedArray {
   const [wide, tall] = side, half = side.map(n => (n + 1) >> 1), shut = new Float64Array(half[0] * half[1] * half[2]);
   bytes.forEach((byte, i) => {
     const x = i % wide, y = Math.floor(i / wide) % tall, z = Math.floor(i / wide / tall);
     shut[(x >> 1) + half[0] * ((y >> 1) + half[1] * (z >> 1))] -= Math.expm1(-cell * density[byte]) / 8;
   });
-  return Uint8Array.from(shut, s => Math.round(255 * Math.sqrt(-Math.log1p(-s) / cell / density[255])));
+  // Clamped, as eight dark cells let nothing through, which no density says.
+  return Uint8ClampedArray.from(shut, s => 255 * Math.sqrt(-Math.log1p(-s) / cell / density[255]));
 }
 
 /** Adds `amount` about a point, all in cells: to the one cell of a piece that
@@ -103,7 +105,7 @@ const LEFT = Float64Array.from({ length: 1025 }, (_, i) => i < 1024 ? Math.exp(-
  * is read along `RAYS`, for a gap or a clump on the middle line says little
  * about the rest: each reads every third layer of the coarse cells from a
  * start of its own, so that all read a little less than one line does. */
-export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8Array, line: Line, stretched: boolean): void {
+export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8ClampedArray, line: Line, stretched: boolean): void {
   let dx = line[3], dy = line[4], dz = line[5];
   const long = Math.sqrt(dx * dx + dy * dy + dz * dz), x = (line[0] - origin[0]) / cell, y = (line[1] - origin[1]) / cell, z = (line[2] - origin[2]) / cell;
   dx /= cell; dy /= cell; dz /= cell;
