@@ -13,3 +13,7 @@ At loads of 16 to 40 the drawing half used 1,885 of its 1,020 processor seconds 
 ## 2026-12-27: a finished card turn was read 42 minutes late
 
 The timed turn ended at 11:52. The command that should have reported it, `journalctl -f | grep -m1`, stays up until the journal writes another line for that unit, and none came; its two-hour limit ended it at 12:34. Cost: 42 minutes. What would have removed it: `telperion-heavy` with a start time, so that its own `wait` could be used.
+
+## 27 Dec 2026, 12:47: a message from the parent stopped the scheduled builds
+
+Preparing the second card turn. The builds were a background call of the session, waiting for 13:00; an instruction arriving at 12:43 ended that call with exit 144. Seen at once this time, since the call is its own watcher (`at.py`, the repair of the 42 lost minutes), so it cost about 3 minutes. Now the job runs under `telperion-heavy --detach`, which no message ends, and only the waiting is a background call. What would have removed it: a line in the build instructions that long jobs are always started detached.
