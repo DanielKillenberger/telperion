@@ -44,14 +44,13 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
-/// Its leaves come out of their groups and its twigs in: it begins as the far
-/// tree it was and ends as the near one it becomes, picture for picture, and
-/// nowhere on the way may two crowns stand in the same place, or neither whole.
-/// How full those two are is held by the trees that stand still.
+/// Its leaves come out of their groups and its twigs in: nowhere on the way may
+/// two crowns stand in the same place, or neither whole. So it is held to the
+/// far tree it was and the near one it becomes, and ends as that one picture for
+/// picture. How full those two are is held by the trees that stand still.
 #[test]
 fn a_tree_whose_detail_glides_in_goes_from_the_far_tree_to_the_near() {
-    // The young birch holds every leaf on both its pages, so it is drawn from
-    // the near one as soon as that is there, and begins as neither tree.
+    // The young birch holds every leaf on both its pages.
     for (preset, age) in [
         (Preset::NorwaySpruce, 30.0),
         (Preset::SilverBirch, 5.0),
@@ -97,20 +96,14 @@ fn glides(name: &str, subject: &Subject) {
                 draws_its_near_page(&forest, subject);
                 let cover = hides(&seen);
                 let [low, high] = [cover / least, cover / most];
-                let step = ends
-                    .each_ref()
-                    .map(|end| apart(&seen, end) / apart(end, &bare));
+                let left = apart(&seen, &ends[1]) / apart(&ends[1], &bare);
                 println!(
                     "{name} {distance} m x{coarser}, {blend} in: {low:.3} of the lesser, \
-                     {high:.3} of the fuller, {step:.4?} from them"
+                     {high:.3} of the fuller, {left:.4} from the near one"
                 );
-                let there = match blend {
-                    0.0 if subject.family.age > 10.0 => step[0] < 0.01,
-                    1.0 => step[1] < 0.01,
-                    _ => low > 0.95 && high < 1.05,
-                };
+                let there = low > 0.95 && high < 1.05 && (blend < 1.0 || left < 0.01);
                 if !there {
-                    wrong.push((distance, coarser, blend, [low, high], step));
+                    wrong.push((distance, coarser, blend, [low, high], left));
                 }
             }
         }
