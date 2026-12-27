@@ -41,6 +41,11 @@ impl Boxes {
         }
     }
 
+    /// Every place, box after box; the boxes themselves go.
+    pub(super) fn into_order(self) -> Vec<u32> {
+        self.order
+    }
+
     /// The widest boxes that fit groups of `size`, or the finest there are.
     pub(super) fn groups(&self, size: f64) -> Vec<Range<usize>> {
         let (mut groups, mut at) = (Vec::new(), 0);

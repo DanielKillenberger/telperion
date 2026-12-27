@@ -135,7 +135,8 @@ pub fn crown_levels(
         return CrownLevels::alone(instances.len());
     };
     let stamp = Stamp::new(element, drawn);
-    let (low, high) = extent(crown.middles());
+    let at: Vec<Vec3> = crown.middles().collect();
+    let (low, high) = extent(at.iter().copied());
     let (middle, sides) = (low.lerp(high, 0.5), high - low);
     let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
     // A leaf alone still fills some of the view.
@@ -152,15 +153,25 @@ pub fn crown_levels(
     let whole = cover.area();
     cover_runs(curve, |r| r < request.thin, request.stroke, &mut cover);
     let bold = cover.area();
-    let boxes = crown.boxes(0.0);
-    let (mut size, mut groups) = finest(&boxes, sides.length(), request.most.max(1));
-    let (mut wide, mut sums) = (1.0, Vec::new());
+    let boxes = crown.boxes(at, 0.0);
+    let (size, mut groups) = finest(&boxes, sides.length(), request.most.max(1));
+    let (mut sizes, mut wider) = (Vec::<Vec<_>>::new(), size);
+    while sizes.len() < request.levels {
+        let (one, finer) = (groups.len() == 1, sizes.last());
+        let finer = finer.map_or(&[][..], |f| f);
+        sizes.push(crown.laid_groups(&boxes.order, groups, finer, &stamp));
+        if one {
+            break;
+        }
+        wider *= 2.0;
+        groups = boxes.groups(wider);
+    }
+    let order = boxes.into_order();
+    crown.reached(&order, &mut sizes, &stamp);
+    let (mut size, mut wide) = (size, 1.0);
     let (mut levels, mut near) = (Vec::new(), 1.0);
-    while levels.len() < request.levels {
-        sums = crown.sums(&boxes.order, &groups, &sums, &stamp);
-        let of = |leaves: &Range<usize>| &boxes.order[leaves.clone()];
-        let fit = |(leaves, sum): &(_, _)| crown.stood(of(leaves), sum, &stamp);
-        let fits: Vec<_> = sums.iter().map(fit).collect();
+    for groups in sizes {
+        let fits: Vec<_> = groups.iter().map(|g| crown.stood(&g.1, &stamp)).collect();
         wide = solved(whole, &under, wide, &|wide, cover| {
             fits.iter()
                 .for_each(|fit| fit.widened(wide).cover(&stamp.solid, stamp.held, cover));
@@ -172,20 +183,17 @@ pub fn crown_levels(
                     .for_each(|fit| larger(fit).cover(&stamp.solid, stamp.held, cover));
             });
         }
-        let piece =
-            |(group, fit): (&(_, _), &Fit)| crown.stamped(of(&group.0), group, &fit.widened(wide));
+        let piece = |(group, fit): (&(Range<usize>, _), &Fit)| {
+            crown.stamped(&order[group.0.clone()], group, &fit.widened(wide))
+        };
         levels.push(CrownLevel {
             size,
-            pieces: sums.iter().zip(&fits).map(piece).collect(),
+            pieces: groups.iter().zip(&fits).map(piece).collect(),
         });
-        if groups.len() == 1 {
-            break;
-        }
         size *= 2.0;
-        groups = boxes.groups(size);
     }
     CrownLevels {
-        order: boxes.order,
+        order,
         levels,
         near,
     }
