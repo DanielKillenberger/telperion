@@ -39,14 +39,15 @@ export function NumberBox({ value, change, unit, ...props }: {
     }} />{suffix}</span>;
 }
 
-function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
+function Dial({ c, params, setParams, label = c.row.label, window, explanation }: Editor & {
   c: Control;
   label?: string;
   window?: [number, number];
+  explanation?: string;
 }) {
   const p = c.row;
   const id = "gd-" + p.path;
-  const heightHint = p.path === "/traits/form/heightScale" ? id + "-hint" : undefined;
+  const heightHint = p.path === "/traits/form/heightScale" ? "height-potential-hint" : undefined;
   const value = readRow(params.family, p.path);
   const isChanged = changed(c, params.family, params.preset);
   const onReset = () => setParams(prev => ({ ...prev, family: reset(c, prev.family, prev.preset) }));
@@ -77,7 +78,7 @@ function Dial({ c, params, setParams, label = c.row.label, window }: Editor & {
     {heightHint && <p id={heightHint}>For a taller tree, try increasing Age.</p>}
     <details className="help">
       <summary>About {label.toLowerCase()}</summary>
-      {p.meaning}
+      {explanation ?? p.meaning}
       {p.applies && <p>Inactive when {p.applies}</p>}
       <p>Recipe · {p.path}{p.unit !== "-" && " (" + p.unit + ")"}</p>
     </details>
@@ -118,13 +119,16 @@ export function Dials(editor: Editor) {
 }
 
 type SculptRow =
-  | [label: string, path: string, window?: [number, number]]
+  | [label: string, path: string, window?: [number, number], explanation?: string]
   | { kind: "color"; label: string; prefix: string };
 const sculpt: Record<string, SculptRow[]> = {
   Branches: [
-    ["Average side buds per flush", "/traits/form/branchReadiness", [0, 6]],
-    ["Droop under weight", "/traits/form/twigDroopLo", [-2, 5]],
-    ["Angle between buds", "/traits/form/phyllotaxisRad"],
+    ["Side buds", "/traits/form/branchReadiness", [0, 6],
+      "Average side buds per flush. Each time a sunlit shoot grows, these buds can start new branches."],
+    ["Branch droop", "/traits/form/twigDroopLo", [-2, 5],
+      "Droop under weight. Higher values let young branches bend further down under their own weight."],
+    ["Angle between buds", "/traits/form/phyllotaxisRad", undefined,
+      "The turn around the stem from one bud to the next is called the divergence angle in phyllotaxis."],
   ],
   Crown: [
     ["Branch angle", "/traits/form/insertionRad", [0.1, 1.6]],
@@ -191,11 +195,11 @@ export function Studio(editor: Editor) {
             const triple = useOverride ? override : triples.find(t => t.id === entry.prefix)!;
             return <TraitColorPicker key={triple.id} {...editor} triple={triple} label={entry.label} />;
           }
-          const [label, path, window] = entry;
+          const [label, path, window, explanation] = entry;
           const override = "/supernatural" + path;
           const active = family.supernatural.enabled && readRow(family, override) !== undefined ? override : path;
           const c = rows.find(row => row.id === active)!;
-          return <Dial key={active} {...editor} c={c} label={label} window={window} />;
+          return <Dial key={active} {...editor} c={c} label={label} window={window} explanation={explanation} />;
         })}
       </details>)}
   </>;

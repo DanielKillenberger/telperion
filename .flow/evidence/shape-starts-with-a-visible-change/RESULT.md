@@ -107,3 +107,10 @@ The phone sizes were emulated. axe reported no findings in the open panel
 at those sizes. The order check in `tests/browser/studio-address.mjs`
 failed against the previous panel and passed after reordering. The two
 focused return and library checks passed too, as did `tsc --noEmit`.
+
+After the wording change, repeated the visit and checked all 333 frames.
+The first label is now Side buds, with Average side buds per flush in
+its explanation. Branch droop and Angle between buds follow. The focused
+browser case checked this order, the first explanation and both hint
+references. All 36 Studio unit cases passed with the hint outside the
+control ID prefix.

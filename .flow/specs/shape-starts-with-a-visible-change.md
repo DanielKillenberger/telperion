@@ -21,10 +21,12 @@ the tree respond.
   same rows, units, limits and behaviour for all trees.
 - **R3** Give a short hint at Height potential about what else affects height.
 - **R4** Record one continuous visit that clearly widens a tree or makes it taller.
+- **R5** Give the first controls plain names and keep the botanical terms
+  in their explanations. Keep the data names intact.
 
 ## Boundaries
 
-Order only. No generator changes, hidden multipliers, species branches or
+Order and wording only. No generator changes, hidden multipliers, species branches or
 controls that change several rows together.
 
 ## Decision Context

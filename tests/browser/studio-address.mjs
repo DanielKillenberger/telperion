@@ -208,9 +208,11 @@ const cases = {
     const sliders = page.locator('#drawer .dial input[type=range]:visible');
     await sliders.first().waitFor();
     assert.deepEqual(await sliders.evaluateAll(items => items.slice(0, 5).map(i => i.getAttribute('aria-label'))), [
-      'Average side buds per flush slider', 'Droop under weight slider', 'Angle between buds slider',
+      'Side buds slider', 'Branch droop slider', 'Angle between buds slider',
       'Branch angle slider', 'Height potential slider',
     ]);
+    await page.getByText('About side buds', { exact: true }).click();
+    await page.getByText(/Average side buds per flush/).waitFor();
     const hint = page.getByText('For a taller tree, try increasing Age.', { exact: true });
     await hint.waitFor();
     const id = await hint.getAttribute('id');
