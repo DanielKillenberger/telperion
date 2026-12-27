@@ -1,0 +1,79 @@
+name: The Wasm modules the tests load
+description: >-
+  Builds the modules named in one cargo run, so the core compiles once for all
+  of them, and without the fat link, as the ci profile builds the test binaries;
+  the package job links and measures what ships. They are kept under the hash of
+  their crates, so a change that touches none builds none. The npm scripts then
+  only place them (WASM_BUILT).
+
+inputs:
+  packages:
+    description: The crates of the modules, space separated.
+    required: true
+  native:
+    description: Whether parity.test.ts's native program is built beside them.
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - id: key
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        NATIVE: ${{ inputs.native }}
+      run: echo "key=$(node scripts/ci-key.mjs modules)-${PACKAGES// /+}-$NATIVE" >> "$GITHUB_OUTPUT"
+
+    - id: kept
+      uses: actions/cache/restore@v6
+      with:
+        path: |
+          target/wasm32-unknown-unknown/release/telperion_*.wasm
+          target/release/examples/node_buffer
+        key: ${{ steps.key.outputs.key }}
+
+    - if: steps.kept.outputs.cache-hit != 'true'
+      name: Install the pinned Rust toolchain
+      shell: bash
+      run: rustup toolchain install
+
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true
+
+    # The two builds share no directory, so neither waits for the other's lock.
+    - if: steps.kept.outputs.cache-hit != 'true'
+      name: Build them
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        NATIVE: ${{ inputs.native }}
+        CARGO_PROFILE_RELEASE_LTO: 'off'
+        CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
+      run: |
+        if [ "$NATIVE" = true ]; then
+          CARGO_TARGET_DIR="$RUNNER_TEMP/native" cargo build --release -p telperion-core --example node_buffer &
+        fi
+        packages=()
+        for package in $PACKAGES; do packages+=(-p "$package"); done
+        cargo build --release --target wasm32-unknown-unknown "${packages[@]}"
+        if [ "$NATIVE" = true ]; then
+          wait $!
+          mkdir -p target/release/examples
+          cp "$RUNNER_TEMP/native/release/examples/node_buffer" target/release/examples/
+        fi
+
+    - if: steps.kept.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: |
+          target/wasm32-unknown-unknown/release/telperion_*.wasm
+          target/release/examples/node_buffer
+        key: ${{ steps.key.outputs.key }}
+
+    - uses: ./.github/actions/wasm-bindgen
+
+    - shell: bash
+      run: echo WASM_BUILT=1 >> "$GITHUB_ENV"

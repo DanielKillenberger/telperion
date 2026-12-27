@@ -42,7 +42,7 @@ describe('suite keys', () => {
   it('move when only the core crate changes, for every suite that builds it', () => {
     const core = 'crates/telperion-core';
     const dependent = Object.keys(SUITES).filter(s => SUITES[s].inputs.some(p => p === core || (crates[p] && builds(crates[p]).has(crates[core]))));
-    expect(dependent.sort()).toEqual(['bindings', 'node', 'rust-core', 'rust-render', 'rust-tune', 'rust-wasm']);
+    expect(dependent.sort()).toEqual(['bindings', 'modules', 'node', 'package', 'rust-core', 'rust-render', 'rust-tune', 'rust-wasm', 'three']);
     for (const suite of dependent) {
       const before = key(suite, () => 'a');
       const after = key(suite, path => (path === core ? 'b' : 'a'));
@@ -80,10 +80,15 @@ describe('suite keys', () => {
   });
 });
 
+// What moves one of the two keys and leaves the other's receipt standing.
+const OWN = {
+  three: ['tests/browser/three-steps.mjs', 'tests/browser/three-steps.page.mjs', 'scripts/test-three.mjs'],
+  bindings: ['crates/telperion-render/src/lib.rs', 'crates/telperion-studio-export/src/lib.rs', 'apps/studio/main.tsx', 'library/schema.ts', 'tests/browser/bindings.mjs', 'vite.site.config.ts'],
+};
+
 /* A key that misses one of the browser job's inputs lets a broken picture
  * through, and one too wide makes everybody wait. */
-describe('the key of the browser job bindings', () => {
-  const suite = 'bindings';
+describe.each(['three', 'bindings'])('the key of the browser job %s', suite => {
   const read = path => readFileSync(join(root, path), 'utf8');
   const tracked = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 }).trim().split('\n');
   const files = new Set(tracked), folders = new Set(tracked.flatMap(path => [...path.matchAll(/\//g)].map(slash => path.slice(0, slash.index))));
@@ -119,29 +124,30 @@ describe('the key of the browser job bindings', () => {
     };
     run(job);
     // test-three.mjs puts these four names into the path it imports.
-    meet(['motion', 'light', 'versions', 'steps'].map(name => `tests/browser/three-${name}.mjs`), 'scripts/test-three.mjs');
+    if (suite === 'three') meet(['motion', 'light', 'versions', 'steps'].map(name => `tests/browser/three-${name}.mjs`), 'scripts/test-three.mjs');
     for (const path of open) if (/\.(ts|tsx|mjs|html)$/.test(path)) meet([...read(path).replace(/^import type [^;]*;/gm, '').matchAll(/["']([@\w./-]+)["']/g)].map(([, word]) => word), path);
     return found;
   }
 
   it('covers every file its commands reach', () => {
     const found = reached();
-    for (const path of ['src/browser/core.ts', 'packages/three/surface.webgpu.ts', 'tests/browser/three-steps.page.mjs', 'crates/telperion-wasm', 'scripts/artifact-budgets.json'])
+    const own = { three: ['packages/three/surface.webgpu.ts', 'tests/browser/three-steps.page.mjs'], bindings: ['apps/studio/export-worker.ts', 'tests/browser/studio-address.mjs'] };
+    for (const path of ['src/browser/core.ts', 'crates/telperion-wasm', 'scripts/artifact-budgets.json', ...own[suite]])
       expect([...found.keys()]).toContain(path);
     expect([...found].filter(([path]) => !covered(path)).map(([path, from]) => `${from} reads ${path}`)).toEqual([]);
   });
 
   it.each([
     'crates/telperion-core/src/lib.rs', 'crates/telperion-core/presets/silver-birch.values', 'crates/telperion-materials/src/lib.rs',
-    'crates/telperion-wasm/src/lib.rs', 'src/browser/core.ts', 'packages/three/three.ts', 'tests/browser/three-steps.mjs', 'tests/browser/three-steps.page.mjs',
+    'crates/telperion-wasm/src/lib.rs', 'src/browser/core.ts', 'packages/three/three.ts',
     'package.json', 'package-lock.json', 'Cargo.lock', 'rust-toolchain.toml', 'crates/telperion-tune/Cargo.toml', 'apps/gift/package.json', 'scripts/build-wasm.mjs', 'scripts/artifact-budgets.json',
-    '.github/workflows/tests.yml', '.github/actions/wasm-bindgen/action.yml', '.github/actions/browser/action.yml',
-    'crates/telperion-render/src/lib.rs', 'crates/telperion-studio-export/src/lib.rs', 'apps/studio/main.tsx', 'library/schema.ts', 'tests/browser/bindings.mjs', 'vite.site.config.ts',
+    '.github/workflows/tests.yml', '.github/actions/wasm-bindgen/action.yml', '.github/actions/browser/action.yml', '.github/actions/modules/action.yml',
+    ...OWN[suite],
   ])('moves with %s', path => {
     expect(files).toContain(path);
     expect(of(path)).not.toBe(of(''));
   });
 
-  it.each(['scripts/gpu-row.mjs', 'scripts/gate.py', 'docs/gpu-tests.md', 'README.md', '.flow/specs/open/README.md', 'crates/telperion-tune/src/main.rs'])(
+  it.each(['scripts/gpu-row.mjs', 'scripts/gate.py', 'docs/gpu-tests.md', 'README.md', '.flow/specs/open/README.md', 'crates/telperion-tune/src/main.rs', ...OWN[suite === 'three' ? 'bindings' : 'three']])(
     'stays with %s', path => expect(of(path)).toBe(of('')));
 });

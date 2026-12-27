@@ -15,9 +15,11 @@ const root = new URL('../', import.meta.url);
 
 const SHARED = [
   'Cargo.toml', 'Cargo.lock', 'rust-toolchain.toml', '.config/nextest.toml',
-  '.github/workflows/tests.yml', '.github/actions/suite/action.yml',
-  '.github/actions/nextest/action.yml', '.github/actions/wasm-bindgen/action.yml',
+  '.github/workflows/tests.yml',
+  '.github/actions/nextest/action.yml', '.github/actions/wasm-bindgen/action.yml', '.github/actions/modules/action.yml',
   'scripts/ci-key.mjs',
+  // The runner that holds a Rust test to its memory.
+  'scripts/gate_test.py',
 ];
 const CORE = 'crates/telperion-core';
 const MATERIALS = 'crates/telperion-materials';
@@ -49,15 +51,14 @@ const THREE = ['light', 'stalk', 'bark-glsl', 'bark-wgsl', 'marks-glsl', 'marks-
   .map(name => `packages/three/${name}.generated.ts`);
 // environment/tests/scenarios.rs grows the Studio's four scenes.
 const SCENES = 'apps/studio/scenarios.json';
-// `npm run test:three`: the core's binding built and held to its ceiling, and
-// the trees drawn from the source.
-const DRAWN = [
+// Both browser jobs: the core's binding built and held to its ceiling, and the
+// packages' source.
+const BROWSER = [
   CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json', '.github/actions/browser/action.yml',
-  'scripts/test-three.mjs', 'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
+  'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
   // Cargo and npm read the manifest of every member of their workspaces.
   ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
   ...['field-probe', 'gift', 'grove', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
-  ...['motion', 'light', 'versions', 'steps'].flatMap(name => [`tests/browser/three-${name}.mjs`, `tests/browser/three-${name}.page.mjs`]),
 ];
 
 export const SUITES = {
@@ -86,15 +87,33 @@ export const SUITES = {
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],
   },
+  // The Wasm modules the node and browser jobs load (.github/actions/modules).
+  modules: { profile: 'release', inputs: [CORE, MATERIALS, WASM, RENDER, EXPORT, STUDIO_EXPORT] },
   // CI's browser jobs, which keep only these paths of the checkout, so a file
   // missing here fails the job that reads it (.github/actions/browser).
+  three: {
+    profile: 'release',
+    inputs: [
+      ...BROWSER, 'scripts/test-three.mjs',
+      ...['motion', 'light', 'versions', 'steps'].flatMap(name => [`tests/browser/three-${name}.mjs`, `tests/browser/three-${name}.page.mjs`]),
+    ],
+  },
   bindings: {
     profile: 'release',
     inputs: [
-      ...DRAWN, RENDER, EXPORT, STUDIO_EXPORT, 'apps', 'library', 'workers/mcp/src',
+      ...BROWSER, RENDER, EXPORT, STUDIO_EXPORT, 'apps', 'library', 'workers/mcp/src',
       'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'scripts/studio-bridge.mjs',
       'scripts/build-render.mjs', 'scripts/build-studio-export.mjs', 'scripts/test-bindings.mjs', 'scripts/test-studio-export.mjs',
       'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs', 'tests/browser/without-webgpu.mjs',
+    ],
+  },
+  // The package as it ships, which every push to master builds, receipt or not.
+  package: {
+    profile: 'release',
+    inputs: [
+      CORE, MATERIALS, WASM, 'src', 'packages', 'scripts', 'package.json', 'package-lock.json',
+      'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.workspace.ts',
+      'README.md', 'CHANGELOG.md', 'LICENSE', '.github/actions/package/action.yml',
     ],
   },
 };

@@ -23,7 +23,7 @@ pub struct GrowthSolveOutcome {
 }
 
 /// What the solver's probes reuse, within a year and from one year to the next.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct SolverScratch {
     pub(crate) sections: SectionScratch,
     plan: Vec<CandPlan>,

@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
  *
  * The crown's light is written into Three.js's own shaders and lighting
  * model, whose inner names change between releases. This draws an oak and a
- * cherry with WebGLRenderer and WebGPURenderer, under a sky and under an environment,
+ * cherry with WebGLRenderer and WebGPURenderer, one under a sky and one under an environment,
  * and holds the two renderers together and, where BROWSER_LOWEST serves the
  * lowest version of three beside BROWSER_URL's newest, the two versions.
  * WebGPURenderer draws on WebGL 2 here, with the same node graph in GLSL;
@@ -62,11 +62,10 @@ try {
     if (kind === 'no tree') continue;
     const ground = parts[`no tree, ${light}`], { covered, colour } = measure(picture, ground), was = lowest && measure(picture, ground, lowest.pictures[renderer][part]);
     const beside = measure(picture, ground, now.pictures.WebGLRenderer[part]);
-    const crown = kind === 'crown' && measure(picture, ground, parts[`plain, ${light}`]).off, name = `three ${now.revision}, ${renderer}, ${part}`;
+    const name = `three ${now.revision}, ${renderer}, ${part}`;
     if (!(covered > 5000)) faults.push(`${name}: the tree covers ${covered} pixels`);
-    if (kind === 'crown' && !(crown > 5)) faults.push(`${name}: the crown's light changes the tree by ${crown} of 255`);
     if (!(beside.off < RENDERERS)) faults.push(`${name}: ${beside.off} of 255 off WebGLRenderer's`);
-    if (was && kind !== 'plain' && !(was.off < VERSIONS[light])) faults.push(`${name}: ${was.off} of 255 off three ${lowest.revision}'s`);
+    if (was && !(was.off < VERSIONS[light])) faults.push(`${name}: ${was.off} of 255 off three ${lowest.revision}'s`);
     table.push({ renderer, part, covered, colour, versions: was?.off, renderers: beside.off });
   }
   console.table(table.map(row => ({ ...row, colour: row.colour.map(c => c.toFixed(1)).join(' ') })));

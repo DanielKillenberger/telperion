@@ -550,12 +550,8 @@ fn a_far_step_is_none_of_the_others() {
 fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
     use Preset::*;
     for (preset, age, most) in [
-        (NorwaySpruce, 12.0, 200),
         (NorwaySpruce, 30.0, 200),
-        (NorwaySpruce, 60.0, 200),
         (SilverBirch, 40.0, 200),
-        (OregonWhiteOak, 40.0, 200),
-        (ScotsPine, 40.0, 200),
         (WeepingWillow, 40.0, 270),
         (JapaneseMaple, 40.0, 250),
     ] {

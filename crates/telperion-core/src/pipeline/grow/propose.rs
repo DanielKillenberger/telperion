@@ -45,7 +45,7 @@ pub struct CommittedNewSeg {
     pub is_epicormic: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct Proposal {
     pub extras: Vec<TrialSeg>,
     pub meta_segs: Vec<CommittedNewSeg>,

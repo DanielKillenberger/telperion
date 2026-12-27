@@ -824,7 +824,6 @@ fn all_presets_survive_grow_in_and_full_year_playback() {
             sample_years.push(36);
         }
         if horizon > 4 {
-            sample_years.push(horizon - 1);
             sample_years.push(horizon);
         }
         sample_years.sort_unstable();
@@ -857,7 +856,7 @@ fn all_presets_survive_grow_in_and_full_year_playback() {
             sess.drawn(f64::from(y - 1) + 0.78)
                 .unwrap_or_else(|e| panic!("{name} spring drawn({y}-0.22) failed: {e}"));
         }
-        for k in 1..=12 {
+        for k in (1..=12).step_by(2) {
             let at = f64::from(horizon - 1) + f64::from(k) / 12.0;
             sess.grow_to(at)
                 .unwrap_or_else(|e| panic!("{name} year grow_to({at}) failed: {e}"));

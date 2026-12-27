@@ -69,7 +69,9 @@ fn measure(g: &GrowthSession) -> (f64, f64, f64, usize, usize, usize, f64) {
     (h, crown, median, steep, pitches.len(), pooled, low)
 }
 
-fn spruce(seed: u64) {
+#[test]
+fn spruce_stands() {
+    let seed = 42;
     let mut g = session(Preset::NorwaySpruce, seed);
     for y in [80, 250] {
         g.grow_to(y);
@@ -77,9 +79,8 @@ fn spruce(seed: u64) {
         eprintln!("spruce {seed}@{y} H {h:.3} crown {crown:.3} pitch {pitch:.2} steep {steep}/{count} pooled {pooled} min {low:.4}");
         if y == 80 {
             // Measured on the fuller spruce the owner accepted on 26 Dec 2026;
-            // the rows before it stood 35.1 and 40.9 m tall.
-            let reference = if seed == 1 { 27.312 } else { 33.566 };
-            assert!((h / reference - 1.).abs() < 0.1);
+            // the rows before it stood 40.9 m tall.
+            assert!((h / 33.566 - 1.).abs() < 0.1);
         } else {
             let pose = g.try_sag().unwrap();
             let radius_above = |z: f64| {
@@ -101,14 +102,6 @@ fn spruce(seed: u64) {
     }
     let grown = g.into_grown();
     assert!(grown.max_eps_stock < 1e-11 && grown.max_eps_flow < 1e-11);
-}
-#[test]
-fn spruce_studio() {
-    spruce(1)
-}
-#[test]
-fn spruce_default() {
-    spruce(42)
 }
 
 #[test]

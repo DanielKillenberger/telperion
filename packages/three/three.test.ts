@@ -47,6 +47,12 @@ function watchDisposal(tree: TelperionThreeTree): Map<object, number> {
   return fired;
 }
 
+/** The same numbers in the same order. `toEqual` takes half a minute over a tree's. */
+function same(a: ArrayLike<number>, b: ArrayLike<number>): void {
+  expect(a.length).toBe(b.length);
+  for (let i = 0; i < a.length; i++) if (!Object.is(a[i], b[i])) expect(a[i], `number ${i}`).toBe(b[i]);
+}
+
 const contains = (box: Box3, b: Bounds) =>
   [0, 1, 2].every(k => box.min.getComponent(k) <= b.min[k] + 1e-4 && box.max.getComponent(k) >= b.max[k] - 1e-4);
 
@@ -66,12 +72,12 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(vertices).toBe(chunk.positions.length / 3);
       expect(vertices).toBeLessThanOrEqual(65536);
       expect(geometry.index!.array).toBeInstanceOf(chunk.indices.includes(0xffff) ? Uint32Array : Uint16Array);
-      expect([...geometry.index!.array]).toEqual([...chunk.indices]);
+      same(geometry.index!.array, chunk.indices);
       expect(geometry.index!.count % 3).toBe(0);
       expect(geometry.index!.array.every(i => i < vertices)).toBe(true);
       expect((geometry.getAttribute("position").array as Float32Array).every(Number.isFinite)).toBe(true);
       const normals = geometry.getAttribute("normal").array as Float32Array;
-      expect(normals).toEqual(decodeNormals(chunk.normals));
+      same(normals, decodeNormals(chunk.normals));
       let worst = 0;
       for (let v = 0; v < vertices; v++) worst = Math.max(worst, Math.abs(Math.hypot(normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]) - 1));
       expect(worst).toBeLessThan(1e-4);
@@ -81,7 +87,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       const shade = geometry.getAttribute("aShade"), last = vertices - 1;
       expect([shade.count, shade.array[1], shade.array[4 * last + 1]]).toEqual([vertices, KIND.wood, KIND.wood]);
       expect(shade.array[4 * last]).toBe(255 - chunk.skyVisibility[last]);
-      expect(geometry.getAttribute("color").array).toEqual(woodColours(chunk.barkAges,
+      same(geometry.getAttribute("color").array, woodColours(chunk.barkAges,
         [m.barkRed, m.barkGreen, m.barkBlue], [m.matureRed, m.matureGreen, m.matureBlue], [m.shootRed, m.shootGreen, m.shootBlue]));
       expect(bark.roughness).toBe(m.barkRoughness);
       expect(geometry.getAttribute("aBark").array).toBe(chunk.barkChart);
@@ -92,7 +98,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
     expect(foliage!.count).toBeGreaterThan(0);
     checkPlacements(foliage!, 1 - m.cuticleGloss, KIND.leaf, output.foliage!.skyVisibility);
     checkOutline(foliage!, output.foliage!, CUT.has(id));
-    expect(foliage!.geometry.getAttribute("aAlong").array).toEqual(bladed(output.foliage!.coords, output.foliage!.indices, output.foliage!.blades));
+    same(foliage!.geometry.getAttribute("aAlong").array, bladed(output.foliage!.coords, output.foliage!.indices, output.foliage!.blades));
 
     expect(Boolean(output.organ)).toBe(FLOWERING.has(id));
     expect(Boolean(flowers)).toBe(Boolean(output.organ));
@@ -100,7 +106,7 @@ describe.each(PRESETS.map(preset => [preset.id, preset] as const))("%s", (id: st
       expect(flowers.count).toBe(output.organ!.leaves.length / LEAF_WORDS);
       expect(flowers.count).toBeGreaterThan(0);
       checkPlacements(flowers, 1 - m.cuticleGloss, KIND.flower, output.organ!.skyVisibility);
-      expect(flowers.geometry.getAttribute("aAlong").array).toEqual(output.organ!.coords);
+      same(flowers.geometry.getAttribute("aAlong").array, output.organ!.coords);
     }
 
     const box = new Box3().setFromObject(tree);

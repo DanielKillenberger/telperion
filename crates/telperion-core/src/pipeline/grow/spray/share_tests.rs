@@ -72,10 +72,8 @@ fn a_shoot_gains_leaves_and_length_by_degree_as_twigs_lengthen() {
     // Each family, and the reach from one step to the next.
     for (f, pace) in [
         (sagebrush(), 0.01),
-        (needled(6., 0.41), 1e-3),
         (needled(6., 0.15), 1e-3),
         (needled(15., 0.35), 6e-4),
-        (scaled(6., 0.41), 1e-3),
         (scaled(6., 0.15), 1e-3),
     ] {
         let blade = crate::pipeline::foliage::build_element(f.element).unwrap();

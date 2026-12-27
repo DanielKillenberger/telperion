@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import { presetById } from 'telperion/presets';
 import { wire } from 'telperion/internal/wire';
 
@@ -29,6 +29,13 @@ const ENGINE = [
   'laurelin',
   'telperion',
 ];
+
+// Beside the other files' tests, and only where this one is asked for.
+// A CI job has built it already (.github/actions/modules).
+beforeAll(() => {
+  if (process.env.WASM_BUILT) return;
+  execFileSync('cargo', ['build', '--release', '-p', 'telperion-core', '--example', 'node_buffer'], { stdio: 'inherit' });
+}, 600_000);
 
 async function wasmBuild(id: string): Promise<[number, Buffer]> {
   const { instance } = await WebAssembly.instantiate(

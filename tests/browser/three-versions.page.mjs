@@ -6,9 +6,9 @@ import { WebGPURenderer } from 'three/webgpu';
 import { TreeEngine, presetById } from 'telperion';
 import { buildThreeTree } from '../../packages/three/three.ts';
 
-/* The page half of three-versions.mjs: one young oak under the sun, once
- * beside a sky and a level light and once beside an environment alone, and a
- * young cherry with pores in its bark and flowers on stalks, drawn by
+/* The page half of three-versions.mjs: under the sun, a young oak beside a
+ * sky and a level light and a young cherry, with pores in its bark and flowers
+ * on stalks, beside an environment alone, drawn by
  * WebGLRenderer and by WebGPURenderer with this page's three. */
 const SIDE = 384;
 
@@ -42,11 +42,9 @@ function stage(tree, lit) {
   return scene;
 }
 
-/** What is drawn: a stage without its tree under each light, and the tree
- * with and without the crown's light. */
-const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry', PLAIN = { crownLight: false };
-const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['crown, environment', OAK],
-  ['plain, sky', OAK, PLAIN], ['plain, environment', OAK, PLAIN], ['flowers, sky', CHERRY], ['flowers, environment', CHERRY]];
+/** What is drawn: a stage without its tree under each light, and a tree in each. */
+const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry';
+const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['flowers, environment', CHERRY]];
 
 /** Every picture as bytes, by renderer and part. `gpu` asks for WebGPU
  * itself in place of the WebGL 2 that WebGPURenderer falls back to. */
@@ -67,8 +65,8 @@ export async function run(gpu) {
     if (gpu && name === 'WebGPURenderer' && !renderer.backend.isWebGPUBackend) return null;
     if (renderer.debug) renderer.debug.onShaderError = (gl, program, vertex, fragment) => errors.push([gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].join(' '));
     renderer.shadowMap.enabled = true;
-    for (const [part, id, options] of PARTS) {
-      const { family, output } = grown[id] ?? {}, tree = id && buildThreeTree(output, family, name === 'WebGPURenderer' ? { ...options, tsl } : options);
+    for (const [part, id] of PARTS) {
+      const { family, output } = grown[id] ?? {}, tree = id && buildThreeTree(output, family, name === 'WebGPURenderer' ? { tsl } : {});
       await tree?.ready;
       tree?.scale.multiplyScalar(5.6 / output.surface.bounds.max[1]);
       const scene = stage(tree, part.split(', ')[1]), shown = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE });

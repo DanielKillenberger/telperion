@@ -62,7 +62,8 @@ env:
 # A job over 15 minutes is stopped and fails, and GitHub names the limit: a check
 # that grew that slow is made faster or deleted, never waited for.
 jobs:
-  # Formatting is checked on every run; no receipt skips it.
+  # Formatting and the Python utilities are checked on every run; no receipt
+  # skips them.
   fmt:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -72,6 +73,24 @@ jobs:
         run: rustup toolchain install
       - name: Check the Rust is formatted
         run: cargo fmt --all --check
+      # nextest runs no doc-test, so an example that rustdoc would run is refused:
+      # every fence in a doc comment names a language, and none is Rust.
+      - name: No doc-test that nothing runs
+        run: |
+          git ls-files 'crates/*.rs' | xargs awk '
+            FNR == 1 { inside = 0 }
+            /^[ \t]*(\/\/[\/!]|\/\*[*!]|\*).*```/ {
+              inside = !inside
+              if (inside && $0 !~ /```(text|sh|json|toml|wgsl|c|ts|js)[ \t]*$/) {
+                print FILENAME ":" FNR ": a doc-test nothing runs; mark its fence text"
+                bad = 1
+              }
+            }
+            END { exit bad }'
+      - name: Test the Python utilities
+        run: |
+          python3 -m unittest -v scripts/test_fetch_swissalti3d.py
+          python3 -m unittest discover -s scripts/tree-check
 
   # Each suite's key is a hash of its inputs (scripts/ci-key.mjs); a green run
   # saved a receipt under the key, and a receipt found here skips the suite.
@@ -89,21 +108,28 @@ jobs:
       rust-wasm: ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
       rust-tune: ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
       node: ${{ steps.node.outputs.cache-hit == 'true' }}
+      three: ${{ steps.three.outputs.cache-hit == 'true' }}
       bindings: ${{ steps.bindings.outputs.cache-hit == 'true' }}
-      rust-all: ${{ steps.rust-core.outputs.cache-hit == 'true' && steps.rust-render.outputs.cache-hit == 'true' && steps.rust-wasm.outputs.cache-hit == 'true' && steps.rust-tune.outputs.cache-hit == 'true' }}
+      package: ${{ steps.package.outputs.cache-hit == 'true' }}
       rust-core-key: ${{ steps.keys.outputs.rust-core }}
       rust-render-key: ${{ steps.keys.outputs.rust-render }}
       rust-wasm-key: ${{ steps.keys.outputs.rust-wasm }}
       rust-tune-key: ${{ steps.keys.outputs.rust-tune }}
       node-key: ${{ steps.keys.outputs.node }}
+      three-key: ${{ steps.keys.outputs.three }}
       bindings-key: ${{ steps.keys.outputs.bindings }}
+      package-key: ${{ steps.keys.outputs.package }}
     steps:
+      # The keys read git's trees, and no file but the script.
       - uses: actions/checkout@v7
+        with:
+          filter: blob:none
+          sparse-checkout: scripts
 
       - id: keys
         name: Compute the receipt keys
         run: |
-          for suite in rust-core rust-render rust-wasm rust-tune node bindings; do
+          for suite in rust-core rust-render rust-wasm rust-tune node three bindings package; do
             echo "$suite=$(node scripts/ci-key.mjs "$suite")" >> "$GITHUB_OUTPUT"
           done
 
@@ -137,11 +163,23 @@ jobs:
           path: ${{ runner.temp }}/receipts/node
           key: ${{ steps.keys.outputs.node }}
           lookup-only: true
+      - id: three
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/receipts/three
+          key: ${{ steps.keys.outputs.three }}
+          lookup-only: true
       - id: bindings
         uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/receipts/bindings
           key: ${{ steps.keys.outputs.bindings }}
+          lookup-only: true
+      - id: package
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/receipts/package
+          key: ${{ steps.keys.outputs.package }}
           lookup-only: true
 
       - name: Report the receipts
@@ -152,7 +190,9 @@ jobs:
             rust-wasm ${{ steps.keys.outputs.rust-wasm }} ${{ steps.rust-wasm.outputs.cache-hit == 'true' }}
             rust-tune ${{ steps.keys.outputs.rust-tune }} ${{ steps.rust-tune.outputs.cache-hit == 'true' }}
             node ${{ steps.keys.outputs.node }} ${{ steps.node.outputs.cache-hit == 'true' }}
+            three ${{ steps.keys.outputs.three }} ${{ steps.three.outputs.cache-hit == 'true' }}
             bindings ${{ steps.keys.outputs.bindings }} ${{ steps.bindings.outputs.cache-hit == 'true' }}
+            package ${{ steps.keys.outputs.package }} ${{ steps.package.outputs.cache-hit == 'true' }}
         run: |
           while read -r suite key hit; do
             case $hit in
@@ -165,8 +205,7 @@ jobs:
   # runners (.github/actions/nextest): the core crate as four count partitions
   # of its tests, chosen from the runner's per-test times, the render crate
   # whole with the tuning harness that draws through it, and the Wasm crate
-  # with the glTF exporter. A crate receipt is saved in
-  # rust-receipts when every job of that crate is green.
+  # with the glTF exporter and the native library.
   core:
     name: core ${{ matrix.partition }}/4
     needs: receipts
@@ -183,27 +222,10 @@ jobs:
         with:
           packages: telperion-core
           partition: count:${{ matrix.partition }}/4
-
-  # The skeleton and its structure build with the wood surface, the leaf
-  # placement and the field compiled out (the core crate without its
-  # geometry feature), and the crate's unit tests run in that configuration.
-  core-plan:
-    name: core without geometry
-    needs: receipts
-    if: needs.receipts.outputs.rust-core != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-      - name: Build and unit-test the core without geometry
-        run: |
-          cargo build --profile ci -p telperion-core --no-default-features
-          cargo test --profile ci -p telperion-core --no-default-features --lib
+      # The skeleton and its structure build with the wood surface, the leaf
+      # placement and the field compiled out. The unit tests run with them in.
+      - if: matrix.partition == 1
+        run: cargo check --profile ci -p telperion-core --no-default-features
 
   render:
     needs: receipts
@@ -217,6 +239,9 @@ jobs:
           packages: >-
             ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
             ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-tune' || '' }}
+      # node and bindings build the browser modules together, which lends each the
+      # features the others ask for. The site builds each alone.
+      - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-render
 
   wasm:
     name: wasm
@@ -229,98 +254,37 @@ jobs:
       - uses: ./.github/actions/nextest
         with:
           packages: telperion-materials telperion-wasm telperion-export telperion-studio-export telperion-ffi
-
-  ffi:
-    name: native FFI & C++ harness
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install the pinned Rust toolchain
-        run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          cache-on-failure: true
-      - name: Build and test telperion-materials + telperion-ffi + C++17 smoke harness
+      - run: cargo check --profile ci --target wasm32-unknown-unknown -p telperion-studio-export
+      - name: Build and run the C++ program on the native library
         run: |
-          cargo test --profile ci -p telperion-materials --all-features
           cargo build --profile ci -p telperion-ffi
-          cargo test --profile ci -p telperion-ffi
           g++ -std=c++17 -Wall -Wextra -Werror -Icrates/telperion-ffi/include \
             crates/telperion-ffi/tests/ffi_smoke.cpp \
             -Ltarget/ci -ltelperion_ffi -Wl,-rpath,'$ORIGIN' \
             -o target/ci/ffi_smoke
           ./target/ci/ffi_smoke
-      - name: Verify swissALTI3D utility
-        run: |
-          python3 -m py_compile scripts/fetch-swissalti3d.py
-          python3 -m unittest -v scripts/test_fetch_swissalti3d.py
-      - name: Test the tree check
-        run: python3 -m unittest discover -s scripts/tree-check
-
-  # Reached whatever the crate jobs did; a crate's receipt is written only
-  # when its jobs succeeded and it had none, so a red crate saves nothing.
-  rust-receipts:
-    needs: [receipts, core, core-plan, render, wasm]
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Write the receipts of the crates whose jobs were green
-        env:
-          RECEIPTS: |-
-            rust-core ${{ needs.receipts.outputs.rust-core-key }} ${{ needs.receipts.outputs.rust-core }} ${{ needs.core.result == 'success' && needs.core-plan.result == 'success' && 'success' || 'failure' }}
-            rust-render ${{ needs.receipts.outputs.rust-render-key }} ${{ needs.receipts.outputs.rust-render }} ${{ needs.render.result }}
-            rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.wasm.result }}
-            rust-tune ${{ needs.receipts.outputs.rust-tune-key }} ${{ needs.receipts.outputs.rust-tune }} ${{ needs.render.result }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/receipts"
-          while read -r suite key hit result; do
-            if [ "$hit" != true ] && [ "$result" = success ]; then
-              echo "$key" > "$RUNNER_TEMP/receipts/$suite"
-              echo "$suite: green, receipt $key written."
-            else
-              echo "$suite: receipt $hit, jobs $result, nothing written."
-            fi
-          done <<< "$RECEIPTS"
-
-      - if: needs.receipts.outputs.rust-core != 'true' && needs.core.result == 'success' && needs.core-plan.result == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/receipts/rust-core
-          key: ${{ needs.receipts.outputs.rust-core-key }}
-      - if: needs.receipts.outputs.rust-render != 'true' && needs.render.result == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/receipts/rust-render
-          key: ${{ needs.receipts.outputs.rust-render-key }}
-      - if: needs.receipts.outputs.rust-wasm != 'true' && needs.wasm.result == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/receipts/rust-wasm
-          key: ${{ needs.receipts.outputs.rust-wasm-key }}
-      - if: needs.receipts.outputs.rust-tune != 'true' && needs.render.result == 'success'
-        uses: actions/cache/save@v6
-        with:
-          path: ${{ runner.temp }}/receipts/rust-tune
-          key: ${{ needs.receipts.outputs.rust-tune-key }}
 
   node:
+    name: node ${{ matrix.part }}/2
     needs: receipts
     if: needs.receipts.outputs.node != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - uses: actions/checkout@v7
 
+      # ci-key.test.mjs asks cargo for the workspace.
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/modules
         with:
-          cache-on-failure: true
-
-      - uses: ./.github/actions/wasm-bindgen
+          packages: telperion-wasm telperion-render telperion-studio-export
+          native: true
 
       - uses: actions/setup-node@v7
         with:
@@ -333,21 +297,43 @@ jobs:
       - name: Install ffmpeg
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
 
-      - uses: ./.github/actions/suite
-        with:
-          suite: node
-          key: ${{ needs.receipts.outputs.node-key }}
-          hit: ${{ needs.receipts.outputs.node }}
-          run: |
-            npm test
-            npm run typecheck
+      - run: npm test -- --shard=${{ matrix.part }}/2
+
+      - if: matrix.part == 1
+        run: npm run typecheck
 
   # The Three.js tree in a headless Chromium with no WebGPU, on WebGL 2 and its
-  # software renderer; beside it the binding, and the built site's GLB export,
-  # colliders and address. The installed three is the lowest the package's peer
+  # software renderer. The installed three is the lowest the package's peer
   # range allows; the newest, and grown trees, are drawn before a release
-  # (AGENTS.md). tests/browser/field.mjs needs WebGPU and runs in no job
-  # (docs/gpu-tests.md).
+  # (`npm run release:check`). The steps of the spruce take as long as all else.
+  three:
+    name: three ${{ matrix.what }}
+    needs: receipts
+    if: needs.receipts.outputs.three != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - what: all but the spruce
+            tree: silver-birch
+          - what: spruce
+            tree: norway-spruce
+            only: three-steps
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/browser
+        with:
+          suite: three
+          packages: telperion-wasm
+      - run: npm run test:three -- ${{ matrix.only }}
+        env:
+          STEPS_TREES: ${{ matrix.tree }}
+
+  # The binding, and the site with its address, its page without WebGPU, and the
+  # GLB export and colliders of the built one. tests/browser/field.mjs needs
+  # WebGPU and runs in no job (docs/gpu-tests.md).
   bindings:
     name: bindings ${{ matrix.what }}
     needs: receipts
@@ -357,42 +343,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [three, site]
+        what: [address, export]
     steps:
       - uses: actions/checkout@v7
-
       - uses: ./.github/actions/browser
         with:
           suite: bindings
-
-      - if: matrix.what == 'three'
-        run: npm run test:three
-
-      - if: matrix.what == 'site'
+          packages: telperion-wasm telperion-render telperion-studio-export
+      - run: npm run wasm:build && npm run render:build && npm run studio-export:build
+      - if: matrix.what == 'address'
         run: |
           npm run test:bindings
-          npm run site:build
-          npm run studio:export:verify
-
-  # The browser suite's receipt is written once both of its parts are green.
-  browser-receipts:
-    needs: [receipts, bindings]
-    if: ${{ !cancelled() && needs.bindings.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/suite
-        with:
-          suite: bindings
-          key: ${{ needs.receipts.outputs.bindings-key }}
-          hit: ${{ needs.receipts.outputs.bindings }}
-          run: echo "bindings is green in both of its parts."
+          npm run test:studio-address
+          npm run test:without-webgpu
+      # `npm run site:build` without the builds above. deploy-site.yml runs it whole.
+      - if: matrix.what == 'export'
+        run: |
+          npx vite build --config vite.site.config.ts
+          node scripts/test-studio-export.mjs
 
   # The package, built once per commit. Its tarball is what the tests below
   # load and what release.yml publishes: test:dist runs on the dist unpacked
-  # from the tarball, and the tarball is uploaded beside its sha256.
+  # from the tarball, and the tarball is uploaded beside its sha256. A push to
+  # master always builds one, since release.yml publishes that commit's own.
   package:
+    needs: receipts
+    if: github.event_name == 'push' || needs.receipts.outputs.package != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # The size check reads the base's package artifact and the PR's Decisions.
@@ -439,3 +415,73 @@ jobs:
             ${{ steps.pack.outputs.tarball }}.sha256
           if-no-files-found: error
 
+  # Reached whatever the jobs did: a suite's receipt is written only when it had
+  # none and every part of it was green, so a red one saves nothing.
+  keep-receipts:
+    needs: [receipts, core, render, wasm, node, three, bindings, package]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Write the receipts of the suites that were green
+        env:
+          RECEIPTS: |-
+            rust-core ${{ needs.receipts.outputs.rust-core-key }} ${{ needs.receipts.outputs.rust-core }} ${{ needs.core.result }}
+            rust-render ${{ needs.receipts.outputs.rust-render-key }} ${{ needs.receipts.outputs.rust-render }} ${{ needs.render.result }}
+            rust-wasm ${{ needs.receipts.outputs.rust-wasm-key }} ${{ needs.receipts.outputs.rust-wasm }} ${{ needs.wasm.result }}
+            rust-tune ${{ needs.receipts.outputs.rust-tune-key }} ${{ needs.receipts.outputs.rust-tune }} ${{ needs.render.result }}
+            node ${{ needs.receipts.outputs.node-key }} ${{ needs.receipts.outputs.node }} ${{ needs.node.result }}
+            three ${{ needs.receipts.outputs.three-key }} ${{ needs.receipts.outputs.three }} ${{ needs.three.result }}
+            bindings ${{ needs.receipts.outputs.bindings-key }} ${{ needs.receipts.outputs.bindings }} ${{ needs.bindings.result }}
+            package ${{ needs.receipts.outputs.package-key }} ${{ needs.receipts.outputs.package }} ${{ needs.package.result }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/receipts"
+          while read -r suite key hit result; do
+            if [ "$hit" != true ] && [ "$result" = success ]; then
+              echo "$key" > "$RUNNER_TEMP/receipts/$suite"
+              echo "$suite: green, receipt $key written."
+            else
+              echo "$suite: receipt $hit, jobs $result, nothing written."
+            fi
+          done <<< "$RECEIPTS"
+
+      - if: needs.receipts.outputs.rust-core != 'true' && needs.core.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/rust-core
+          key: ${{ needs.receipts.outputs.rust-core-key }}
+      - if: needs.receipts.outputs.rust-render != 'true' && needs.render.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/rust-render
+          key: ${{ needs.receipts.outputs.rust-render-key }}
+      - if: needs.receipts.outputs.rust-wasm != 'true' && needs.wasm.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/rust-wasm
+          key: ${{ needs.receipts.outputs.rust-wasm-key }}
+      - if: needs.receipts.outputs.rust-tune != 'true' && needs.render.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/rust-tune
+          key: ${{ needs.receipts.outputs.rust-tune-key }}
+      - if: needs.receipts.outputs.node != 'true' && needs.node.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/node
+          key: ${{ needs.receipts.outputs.node-key }}
+      - if: needs.receipts.outputs.three != 'true' && needs.three.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/three
+          key: ${{ needs.receipts.outputs.three-key }}
+      - if: needs.receipts.outputs.bindings != 'true' && needs.bindings.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/bindings
+          key: ${{ needs.receipts.outputs.bindings-key }}
+      - if: needs.receipts.outputs.package != 'true' && needs.package.result == 'success'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ runner.temp }}/receipts/package
+          key: ${{ needs.receipts.outputs.package-key }}

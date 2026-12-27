@@ -278,7 +278,8 @@ fn strokes(tree: &Tree, girths: &[(f64, f64)]) -> Vec<[f64; 2]> {
 }
 
 /// A stroke bends branches of every girth a person can aim at, at once, and
-/// the thicker the wood the less it gives.
+/// the thicker the wood the less it gives. A spruce and a beech are held by
+/// their thickest bare branches (`a_stroke_bends_a_bare_branch`).
 fn a_stroke_bends_the_branches_it_crosses(preset: Preset) {
     let tree = Tree::new(preset);
     let turns = strokes(&tree, &[(40.0, 120.0), (15.0, 40.0), (5.0, 15.0)]);
@@ -318,11 +319,6 @@ fn a_stroke_bends_a_bare_branch() {
 }
 
 #[test]
-fn a_stroke_bends_the_branches_of_the_spruce() {
-    a_stroke_bends_the_branches_it_crosses(Preset::NorwaySpruce);
-}
-
-#[test]
 fn a_stroke_bends_the_branches_of_the_pine() {
     a_stroke_bends_the_branches_it_crosses(Preset::ScotsPine);
 }
@@ -330,11 +326,6 @@ fn a_stroke_bends_the_branches_of_the_pine() {
 #[test]
 fn a_stroke_bends_the_branches_of_the_oak() {
     a_stroke_bends_the_branches_it_crosses(Preset::OregonWhiteOak);
-}
-
-#[test]
-fn a_stroke_bends_the_branches_of_the_beech() {
-    a_stroke_bends_the_branches_it_crosses(Preset::EuropeanBeech);
 }
 
 #[test]
