@@ -26,12 +26,26 @@ const besideLandscape = task => 2 * task + 100;
 const PICTURE = 20_000;
 
 /** Each page's address, whether it is as far as it is watched, and what sets
- * it apart. The Grove is watched until its last tree stands. It grows them as
- * the Landscape does, so its own thread is held to what the Landscape's
- * reached in this run (`likeLandscape`), not to seconds. The valley is a small
- * Landscape watched until its last tree is grown, near trees and all. */
+ * it apart. Home is the explorer's sheet, turned once and watched until twelve
+ * trees are grown on this machine and drawn. The Grove is watched until its
+ * last tree stands. It grows them as the Landscape does, so its own thread is
+ * held to what the Landscape's reached in this run (`likeLandscape`), not to
+ * seconds. The valley is a small Landscape watched until its last tree is
+ * grown, near trees and all. */
 const PAGES = {
-  home: ['/', () => !/Starting renderer|Growing…|Preparing the picture/.test(document.body.innerText)
+  home: ['/', () => {
+    if (!window.__turned) {
+      const others = [...document.querySelectorAll('button')].find(button => button.textContent === 'Twelve others' && !button.disabled);
+      if (!window.__gpu.programs || !others) return false;
+      others.click();
+      window.__turned = true;
+      return false;
+    }
+    return document.querySelectorAll('.tile img').length === 12 && !document.querySelector('.growing');
+  }, { limit: 180_000 }],
+  find: ['/find/o07', () => !!document.querySelector('.find-acts .claim:enabled')
+    && /m tall/.test(document.body.innerText)],
+  tree: ['/tree/european-beech', () => !/Starting renderer|Growing…|Preparing the picture/.test(document.body.innerText)
     && /foliage instances/.test(document.body.innerText)],
   landscape: ['/landscape', () => {
     const m = window.__landscapeMetrics;

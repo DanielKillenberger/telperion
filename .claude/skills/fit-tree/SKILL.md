@@ -41,8 +41,9 @@ The bridge prints a pairing code locally. Keep it out of messages and logs.
    closer. A fault no parameter mends is a gap of the engine; so are two needs
    where mending one makes the other worse at every value. Keep the closest
    version, follow `scripts/tree-check/sorting.md`, and let `gap.py file` write
-   the spec on your branch. A row that should act and changes nothing is a
-   defect to report, not a gap. Outside a clone of this repository, use the
+   the spec on your branch. Name one reason: `No setting for it` (propose a new
+   row), `A setting stops too early` (propose that row with the range it needs)
+   or `A setting does the wrong thing`. The last is a defect to report, not a gap. Outside a clone of this repository, use the
    MCP tool `file_engine_gap` instead.
 
 See docs/tuning-harness.md for the JSON shapes and errors.
