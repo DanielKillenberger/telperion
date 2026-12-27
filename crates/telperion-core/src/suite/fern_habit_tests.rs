@@ -199,3 +199,82 @@ fn an_old_frond_has_lost_leaflets() {
     let share = fallen as f64 / sum(&each) as f64;
     assert!((0.35..0.65).contains(&share), "{share} have fallen");
 }
+
+/// With no burial a frond that leaves its stem below the ground still does,
+/// straight at the stem, and a little burial moves it a little.
+#[test]
+fn zero_burial_preserves_subterranean_frond_insertions() {
+    let _turn = crate::one_tree::turn();
+    let feet = |burial: f64| -> Vec<Vec3> {
+        let mut f = habit(1, 0.0, 0.0);
+        (f.canopy.stem_burial, f.canopy.rosette_depth) = (burial, 0.6);
+        stalks(&f).iter().map(|s| s[0]).collect()
+    };
+    let (still, least) = (feet(0.0), feet(1e-9));
+    let low = still.iter().filter(|p| p.y < 0.005).count();
+    assert!(low > 3, "{still:?}");
+    // Each on the stem's own line, none pushed off it.
+    let off = |p: &Vec3| Vec3::new(p.x - still[0].x, 0.0, p.z - still[0].z);
+    let line = off(&still[still.len() - 1]).normalized();
+    for foot in &still {
+        let aside = off(foot).cross(line).length();
+        assert!(aside < 1e-9, "{aside}: {still:?}");
+    }
+    for (a, b) in still.iter().zip(&least) {
+        assert!(a.distance(*b) < 1e-6, "{a:?} {b:?}");
+    }
+}
+
+/// The row is metres of the finished tree, whatever scale it is drawn at.
+#[test]
+fn stem_burial_metres_are_independent_of_supernatural_scale() {
+    let _turn = crate::one_tree::turn();
+    let top = |scale: f64, burial: f64| {
+        let mut f = habit(1, 0.0, 0.0);
+        (f.supernatural.scale, f.canopy.stem_burial) = (scale, burial);
+        let grown = pipeline::build(&f, Request::default()).unwrap();
+        let nodes = grown.skeleton.tree.nodes;
+        let stem = nodes.iter().filter(|n| n.stem);
+        stem.map(|n| n.position.y).fold(f64::MIN, f64::max)
+    };
+    for scale in [0.5, 1.0, 2.0] {
+        let sunk = top(scale, 0.0) - top(scale, 0.3);
+        assert!((sunk - 0.3).abs() < 1e-9, "scale {scale}: {sunk}");
+    }
+}
+
+/// A frond of one blade, or with no stalk, has no leaflets to lose.
+#[test]
+fn leaflet_loss_is_dormant_without_grouping() {
+    let _turn = crate::one_tree::turn();
+    for (count, length) in [(1.0, 0.8), (60.0, 0.0)] {
+        let [none, all] = [0.0, 1.0].map(|loss| {
+            let mut f = habit(1, 0.0, 0.0);
+            let c = &mut f.canopy;
+            (c.leaflet_count, c.rachis_length, c.leaflet_loss) = (count, length, loss);
+            leaves(&f)
+        });
+        assert!(!none.is_empty());
+        assert!(none == all, "{count} leaflets on {length} m");
+    }
+}
+
+/// A tree that stands no rosette is not drawn into the soil, nor is its bark
+/// measured against how deep one would be.
+#[test]
+fn stem_burial_is_dormant_without_rosettes() {
+    let _turn = crate::one_tree::turn();
+    let [none, deep] = [0.0, 2.0].map(|burial| {
+        let mut f = habit(1, 0.0, 0.0);
+        (f.canopy.rosette_fronds, f.canopy.stem_burial) = (0.0, burial);
+        (f.surface.spiral_grain, f.surface.flare_radius) = (1.0, 1.5);
+        let request = Request {
+            wood: true,
+            ..Request::default()
+        };
+        let grown = pipeline::build(&f, request).unwrap();
+        format!("{:?}", grown.outputs.wood.unwrap())
+    });
+    assert!(none.len() > 1000);
+    assert!(none == deep, "the row moved a tree without a rosette");
+}

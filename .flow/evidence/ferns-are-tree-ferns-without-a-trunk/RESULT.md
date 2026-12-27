@@ -16,6 +16,7 @@ The target is [Fern 02, Poly Haven, CC0](https://polyhaven.com/a/fern_02). It is
 | 3 | `leafletLoss`; folded, curled, veined leaflets; calmer colour from leaflet to leaflet | 0.36 on eight unseen plants | yes |
 | 4 | leaflets widest at the foot, more fronds | 0.40 on eight unseen plants | yes, by eye |
 | 5 | more fronds, strong and weak further apart, deeper greens | 0.43 on eight unseen plants | yes, by eye |
+| | the same rows, the stalk's bend solved to rest and uncapped after review | 0.45 on the same eight | yes, it is the correct solve |
 
 Since round 3 the number has not fallen: ours lie about as far from the scan as its plants lie from each other, so it can no longer choose between tries.
 

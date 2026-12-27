@@ -161,7 +161,7 @@ pub(super) fn radius(girth: f64, t: f64) -> f64 {
 /// The least share at which a centreline standing `base` high, rising by
 /// `rise` a share and bending by `bend` a share squared, comes down to its
 /// radius (`radius`); none where it never does.
-fn contact(base: f64, rise: f64, bend: f64, girth: f64) -> Option<f64> {
+pub(super) fn contact(base: f64, rise: f64, bend: f64, girth: f64) -> Option<f64> {
     if base <= radius(girth, 0.) {
         return Some(0.);
     }

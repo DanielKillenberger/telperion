@@ -8107,27 +8107,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": ". max ( TIGHTEST )",
-    "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk bends no tighter than its own thickness lets it; a bound on a curvature, not on how much is grown."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
     "site": ". max ( crate : : pipeline : : FINEST )",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: the stalk is never thinner than the finest wood, which its stiffness is read against."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": ". min ( 1 . )",
-    "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: the load is let on by degree up to the whole of it, over the solve's first turns."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": ". min ( 1 . )",
-    "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: the share of a bend that is within the stalk's tightest."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
@@ -8173,13 +8155,19 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": "for turn in 1 . . = TURNS {",
+    "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: repeats the solve; it grows nothing."
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a piece gives by the share of it below the joined sheet, whole or none beyond; a share of one piece."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
-    "site": "if ( p . frond_wander < = 0 . & & p . frond_sag < = 0 . ) | | length < = 0 . {",
+    "site": "for _ in 0 . . = TURNS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: repeats the solve until the bend has settled; it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "if ( p . frond_wander < = 0 . & & p . frond_sag < = 0 . ) | | p . rachis_length < = 0 . {",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk that neither winds nor bends, or has no length, takes the closed form; nothing is left out."
   },
@@ -8209,8 +8197,14 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
-    "site": "if at . y > = 0 . {",
+    "site": ". max ( 0 . )",
     "classification": "algorithm",
-    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond above the soil starts where it is; one below comes out through it."
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond that leaves clear of the soil climbs nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": "if climb < = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond clear of the soil, or on a stem that was not drawn down, starts where it is."
   }
 ]

@@ -323,7 +323,7 @@ fn fronds<'t>(
                 branch.map(|_| rosette.apex),
             ),
         };
-        let at = emerged(at, radial, pitch, super::rachis::girth(&canopy, &p));
+        let at = emerged(at, radial, pitch, (&p, super::rachis::girth(&canopy, &p)));
         Frond {
             serial,
             branch_seat,
@@ -338,21 +338,39 @@ fn fronds<'t>(
     })
 }
 
-/// Where a frond that leaves its stem at `at` comes out of the soil: it
-/// starts upright and has turned to its `pitch` when it is out, an even arc
-/// whose chord leans half as far. A frond above the soil starts where it is.
-fn emerged(at: Vec3, radial: Vec3, pitch: f64, girth: f64) -> Vec3 {
-    if at.y >= 0. {
+/// How deep in the soil these rows draw a rosette's stem, in metres of the
+/// finished tree: none where they stand no rosette.
+pub(crate) fn burial(p: &CanopyParams) -> f64 {
+    match p.rosette_fronds > 0. {
+        true => p.stem_burial,
+        false => 0.,
+    }
+}
+
+/// Where a frond that leaves its stem at `at` comes out of the soil its
+/// stem was drawn into: it starts upright and has turned to its `pitch` when
+/// it is out, an even arc whose chord leans half as far. It climbs no
+/// further than its stem was drawn down, so one that would leave below the
+/// ground of an unburied stem still does.
+fn emerged(at: Vec3, radial: Vec3, pitch: f64, (p, girth): (&CanopyParams, f64)) -> Vec3 {
+    // Clear of the soil by more than its own bark, so it does not lie on it.
+    let clear = 1.01 * girth.max(crate::pipeline::FINEST);
+    let climb = (clear - at.y).max(0.).min(burial(p));
+    if climb <= 0. {
         return at;
     }
     let (sin, cos) = (0.5 * pitch.min(0.5 * PI)).sin_cos_fixed();
-    let out = Vec3::new(radial.x, 0., radial.z) * (-at.y * sin / cos);
-    // Clear of the soil by more than its own bark, so it does not lie on it.
-    Vec3::new(
-        at.x + out.x,
-        1.01 * girth.max(crate::pipeline::FINEST),
-        at.z + out.z,
-    )
+    at + Vec3::new(radial.x, 0., radial.z) * (climb * sin / cos) + Vec3::Y * climb
+}
+
+/// The share of its stalk a frond's joined sheet starts at: the costa as the
+/// shared sheet draws it, `sheet` segments of a mature frond at this one's
+/// length, back from the last segment (`joined`).
+fn petiole(p: &CanopyParams, (count, sheet): (usize, usize), split: Option<Split>) -> f64 {
+    use super::leaflet::station;
+    let (last, length) = station(count - 1, count, p, split);
+    let run = 1. - station(0, sheet, p, None).0;
+    (last - run * length).max(0.)
 }
 
 /// One frond as placement draws it: the rosette it stands in and its
@@ -383,6 +401,7 @@ pub(super) fn placed<'t>(
         false => Vec::new(),
     };
     let p = *p;
+    let sheet = (super::joined::sheeted(&p) > 0.).then(|| super::joined::whole(&p).0);
     all.into_iter().flat_map(move |rosette| {
         let (stem, node) = (stem_key(tree, &rosette), stem_node(tree, &rosette));
         let at = apex(&p, node);
@@ -396,16 +415,18 @@ pub(super) fn placed<'t>(
                 let table = placement(&frond.canopy, key);
                 let girth = super::rachis::girth(&table, &at);
                 let from = (frond.at, frond.heading, frame(frond.heading).0);
+                let count = frond_leaflets(&at, frond.canopy.leaflet_count, key);
+                let sheet = sheet.map(|sheet| petiole(&table, (count, sheet), frond.split));
                 Placed {
                     rosette,
                     stem,
                     apex: at,
                     frond,
-                    count: frond_leaflets(&at, frond.canopy.leaflet_count, key),
+                    count,
                     table,
                     stalk: Stalk {
                         girth,
-                        course: Course::of(from, &table, girth, key),
+                        course: Course::of(from, &table, girth, sheet, key),
                     },
                 }
             })
@@ -453,9 +474,11 @@ pub(super) fn clothe(
                 (&mut rng, None),
                 (wedge, out),
             )?;
-            // The leaflets it has lost, those at its foot first.
+            // The leaflets it has lost, those at its foot first. A lone blade
+            // is no leaflet.
+            let grouped = count > 1 && apex.rachis_length > 0.;
             let key = frond_key(stem_node(tree, &rosette), frond.serial);
-            for leaf in 0..count {
+            for leaf in (0..count).filter(|_| grouped) {
                 let past = p.leaflet_loss * frond.age * (1. - leaf as f64 / count as f64);
                 let own = support::placement_key(key, leaf as u32);
                 let draw = 0.5 + 0.5 * support::evenly(own, support::organ::WEAR);
@@ -557,12 +580,11 @@ fn joined(
     let girth = stalk.girth;
     let rows = leaflets(point, heading, (p, Some(stalk)), count, split);
     let end = rows.last().expect("a frond has a segment");
-    let (last, length) = station(count - 1, count, &p, split);
-    // The costa as the shared sheet draws it, `sheet` segments of a mature
-    // frond at this one's length, and the share of the rachis it starts at.
+    let (_, length) = station(count - 1, count, &p, split);
+    // The costa's share of the rachis, and the share it starts at.
     let run = 1. - station(0, sheet, &p, None).0;
     let costa = p.rachis_length * run * length;
-    let first = (last - run * length).max(0.);
+    let first = petiole(&p, (count, sheet), split);
     // What carries a point `off` the hinge a third of the costa's bark: the
     // roll, the bend and the size together stay within it.
     let bark = super::leaflet::radius(girth, first) / 3.;
