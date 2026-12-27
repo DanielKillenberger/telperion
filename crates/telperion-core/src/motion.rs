@@ -14,6 +14,7 @@
 //! Zero species branches: every parameter is a smooth function of wood
 //! mechanics and realized tree geometry.
 
+use crate::math::sort_by;
 use crate::surface::Bounds;
 
 /// A branch's sway in rad/s on wood of one gigapascal: `branch_freq` is this
@@ -207,7 +208,7 @@ impl MotionHierarchy {
                 pending.push(p);
             }
         }
-        steps.sort_by(|a, b| a.error_m.total_cmp(&b.error_m));
+        sort_by(&mut steps, |a, b| a.error_m.total_cmp(&b.error_m));
         steps
     }
 

@@ -15,10 +15,11 @@ import { buildThreeSteps, buildThreeTree, type TelperionThreeTree, type ThreeTre
 import { cellsOf, letGo, type Cell } from "./cells";
 import { limbsOf } from "./limbs";
 
-/** One grown tree the forest repeats, built with `{ surface: true,
- * foliage: true, steps: { finest: 0.07 } }`. A tree closer than its finest
- * step draws its own leaves and limbs, so a coarser `finest` is for a camera
- * that stays away. */
+/** One grown tree the forest repeats, built with `{ surface: "limbs",
+ * foliage: true, steps: { finest: 0.07 } }`. A whole surface, `true`, draws
+ * the same and takes more memory. A tree closer than its finest step draws its
+ * own leaves and limbs, so a coarser `finest` is for a camera that stays
+ * away. */
 export interface ForestModel { output: TreeOutput; family: Family }
 
 /** The two limits each quality stands for. */
@@ -162,7 +163,7 @@ export class ThreeForest extends Group {
     super();
     this.quality = options.quality ?? "high";
     models.forEach(({ output }, k) => {
-      if (!output.surface || !output.foliage || !output.steps?.twigs) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: true, foliage: true, steps: true }`);
+      if (!output.surface || !output.foliage || !output.steps?.twigs) throw Error(`Model ${k} of the forest lacks a part: build it with { surface: "limbs", foliage: true, steps: true }`);
     });
     this.models = models.map(({ output, family }) => {
       const { levels, mask, twigs: near } = output.steps!, surface = { bounds: null, chunks: limbsOf(output.surface!.chunks, near!.under) };

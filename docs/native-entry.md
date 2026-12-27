@@ -63,7 +63,7 @@ cc tree.c -Icrates/telperion-ffi/include -Ltarget/release -ltelperion_ffi -Wl,-r
 | --- | --- |
 | start from a species | `telperion_session_create_preset("silver-birch", seed, max_age, &session)` |
 | start from your own family | `telperion_session_create(family, seed, max_age, &session)` |
-| read a downloaded file, its seed and its age | `telperion_family_read(document, &family, &seed, &age)` |
+| open a saved tree or a downloaded file, older ones too | `telperion_family_open(document, &family, &seed, &age)` |
 | get a species as a family | `telperion_preset_family("silver-birch", &family)` |
 | change several parameters at once | `telperion_family_change(family, "{\"/canopy/scatter\": 40}", &changed)` |
 | stand between two species | `telperion_family_blend(birch, oak, 0.5, &blend)` |

@@ -102,7 +102,7 @@ g++ -std=c++17 -O2 -Icrates/telperion-ffi/include \
 
 ### Plant a custom species from JSON
 
-`UTelperionTreeComponent` grows any Family JSON: Studio's **Download JSON**, the `family.json` that `tune` writes, an MCP session's publish payload, or a Species Library entry (`GET /api/trees/<id>`). A document may state only some parameters; the rest keep the `ordinary` preset's values.
+`UTelperionTreeComponent` grows any Family JSON: Studio's **Download JSON**, the `family.json` that `tune` writes, an MCP session's publish payload, or a Species Library entry (`GET /api/trees/<id>`). A tree saved by an older Telperion opens too, from 0.6.0 on and from the Library also earlier. The document holds the whole tree. To change only some parameters, start from a preset and call `ChangeParameters`.
 
 To plant a file without code, set **Telperion > Species > Family Json Path** on the component, for example `Content/Species/my-cherry.family.json`. The path is absolute or relative to the project directory. `BeginPlay` then grows that file at its own seed and age instead of `PresetId`. A file it cannot read or parse logs an error and grows no tree. A packaged game includes the file only if its folder is listed under **Project Settings > Packaging > Additional Non-Asset Directories to Package**.
 

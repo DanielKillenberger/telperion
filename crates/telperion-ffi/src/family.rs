@@ -11,7 +11,7 @@ use std::ffi::{c_char, CStr, CString};
 use telperion_core::{
     blend,
     catalogue::{self, Kind},
-    params,
+    params::{self, saved},
     presets::by_identity,
     Family,
 };
@@ -57,7 +57,7 @@ fn judge(family: &Family, base: &Family) -> FfiResult<()> {
     Err((status, row.unwrap_or_default() + &why))
 }
 
-/// The family a document states, judged as the grower judges it.
+/// The family a caller passes in, judged as the grower judges it.
 ///
 /// # Safety
 /// `text` must be null or a NUL-terminated string.
@@ -135,32 +135,43 @@ pub unsafe extern "C" fn telperion_preset_family(
     })
 }
 
+/// Why a saved tree is refused. Where the grower's rules name a group of rows,
+/// the row is named first, as for any family.
+fn refusal(document: &str, why: String) -> String {
+    let stated = serde_json::from_str(document).ok();
+    let family = stated.and_then(|stated: Value| params::parse(saved::rows(&stated).0).ok());
+    match family.map(|family| judge(&family, &Family::default())) {
+        Some(Err((_, named))) if named.ends_with(&why) => named,
+        _ => why,
+    }
+}
+
 /// # Safety
 /// `document` must be null or a NUL-terminated string; every output must be null or writable.
 #[no_mangle]
-pub unsafe extern "C" fn telperion_family_read(
+pub unsafe extern "C" fn telperion_family_open(
     document: *const c_char,
     out_family: *mut *mut c_char,
     out_seed: *mut u32,
     out_age: *mut u32,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        let family = unsafe { family(document, "document") }?;
-        if !out_age.is_null() {
-            let years = 1.0..=f64::from(u32::MAX);
-            if family.age.fract() != 0.0 || !years.contains(&family.age) {
-                return refused(format!(
-                    "age = {}: a tree grows whole years, one at least",
-                    family.age
-                ));
+        let document = unsafe { read(document, "document") }?;
+        let family =
+            saved::read(document.as_bytes()).or_else(|why| refused(refusal(document, why)))?;
+        if family.age > f64::from(u32::MAX) {
+            return refused(format!("age = {}: past what C can count", family.age));
+        }
+        unsafe {
+            if !out_age.is_null() {
+                *out_age = family.age as u32;
             }
-            unsafe { *out_age = family.age as u32 };
-        }
-        if !out_seed.is_null() {
-            unsafe { *out_seed = family.skeleton.seed };
-        }
-        if !out_family.is_null() {
-            unsafe { hand_out(&family, out_family) };
+            if !out_seed.is_null() {
+                *out_seed = family.skeleton.seed;
+            }
+            if !out_family.is_null() {
+                hand_out(&family, out_family);
+            }
         }
         Ok(())
     })

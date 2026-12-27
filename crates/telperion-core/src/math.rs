@@ -1,4 +1,5 @@
 pub(crate) use crate::support::Transcendental;
+use std::cmp::Ordering;
 use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
@@ -114,9 +115,52 @@ impl SubAssign for Vec3 {
         *self = *self - b;
     }
 }
-/// The names of `keyed`, smallest key first and then smallest name. Every
-/// ranking of numbered things comes here: each kind of sort is six kilobytes
-/// more in the browser's module.
+
+/// Sorts `items` by `by`; equals keep their order. The standard library's sort
+/// is six kilobytes more in the browser's module for each type and order it
+/// sorts by, so sorts come here. This takes two words more an item, which
+/// `sort_unstable_by` does not, so the longest lists keep that: what `ranked`
+/// ranks, a crown's leaves, its limbs' light and flowers, and the field's cells.
+pub(crate) fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    merge_sort(&mut order, &|a, b| by(&items[a], &items[b]).is_gt());
+    // Each round of places that pass their items on, once.
+    for start in 0..order.len() {
+        let mut to = start;
+        loop {
+            let from = std::mem::replace(&mut order[to], to);
+            if from == start {
+                break;
+            }
+            items.swap(to, from);
+            to = from;
+        }
+    }
+}
+
+/// Sorts places by `after`, whether the first belongs behind the second: ever
+/// longer sorted stretches, merged two by two.
+fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
+    let mut merged = Vec::with_capacity(order.len());
+    let mut sorted = 1;
+    while sorted < order.len() {
+        for pair in order.chunks(2 * sorted) {
+            let (mut a, mut b) = pair.split_at(sorted.min(pair.len()));
+            while let (Some(&first), Some(&second)) = (a.first(), b.first()) {
+                let side = if after(first, second) { &mut b } else { &mut a };
+                merged.push(side[0]);
+                *side = &side[1..];
+            }
+            merged.extend(a.iter().chain(b));
+        }
+        std::mem::swap(order, &mut merged);
+        merged.clear();
+        sorted *= 2;
+    }
+}
+
+/// The names of `keyed`, smallest key first and then smallest name, by the
+/// standard library's sort: for lists that may be long.
 pub(crate) fn ranked(keyed: impl IntoIterator<Item = (f64, usize)>) -> Vec<usize> {
     fn sorted(mut keyed: Vec<(u64, usize)>) -> Vec<usize> {
         keyed.sort_unstable();
@@ -136,4 +180,25 @@ pub fn smoothstep(low: f64, high: f64, x: f64) -> f64 {
     }
     let t = ((x - low) / (high - low)).clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sort_agrees_with_the_standard_one_and_keeps_equals_in_order() {
+        for n in (0..70).chain([1000, 1025]) {
+            for kinds in [1, 3, 11, 5000] {
+                let made = |i: u64| ((i * 7919 + 13) * 104_729 % 1_000_003 % kinds, i);
+                let mut ours: Vec<_> = (0..n).map(made).collect();
+                let mut theirs = ours.clone();
+                sort_by(&mut ours, |a, b| a.0.cmp(&b.0));
+                theirs.sort_by_key(|a| a.0);
+                assert_eq!(ours, theirs, "{n} of {kinds} kinds");
+                sort_by(&mut ours, |a, b| b.1.cmp(&a.1));
+                assert!(ours.is_sorted_by(|a, b| a.1 > b.1), "{n} turned round");
+            }
+        }
+    }
 }

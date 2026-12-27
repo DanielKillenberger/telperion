@@ -407,16 +407,13 @@ const char* telperion_last_error(void);
 /*
  * A family is every parameter of a tree, and here it is text: the JSON object that the
  * Studio, npm and the Library use. docs/parameters.md lists the parameters by path. A
- * family that is passed in is one of:
- *   - a bare family object: { "age": 40, "skeleton": { "seed": 7, ... }, ... }
- *   - a Studio, tune or MCP export, or a Library submission, with the family
- *     object under "family"
- *   - a Library entry (GET /api/trees/:id), with the family object under "family_json"
+ * family that is passed in is that object: { "age": 40, "skeleton": { "seed": 7, ... }, ... }.
+ * A parameter it leaves out has the "ordinary" preset's value, so a tree somebody saved
+ * goes through telperion_family_open first, which knows what older trees left out.
  *
- * A parameter it leaves out has the "ordinary" preset's value. An unknown parameter or
- * field, a value out of range, an empty family, or a "seed" or "age" beside the family
- * that differs from its own is refused with TELPERION_ERR_INVALID_ARG, and
- * telperion_last_error() names it. A refusal writes none of the outputs.
+ * An unknown parameter, a value out of range or an empty family is refused with
+ * TELPERION_ERR_INVALID_ARG, and telperion_last_error() names it. A refusal writes none
+ * of the outputs.
  *
  * A family that is handed out is whole and bare. Free it with telperion_text_free.
  */
@@ -424,11 +421,17 @@ uint32_t telperion_preset_count(void);
 TelperionStatus telperion_preset_info(uint32_t index, TelperionPresetInfo* out_info);
 TelperionStatus telperion_preset_family(const char* preset_id, char** out_family);
 /*
- * The whole family that `document` states, its seed and its age. Each output may be NULL.
- * A tree grows whole years, so a document whose age is 0 or not whole is refused where
- * out_age asks for it.
+ * Opens a saved tree, as npm's `open` does: its family with today's parameters, its seed and
+ * its age. Each output may be NULL. `document` is one of:
+ *   - a bare family object
+ *   - a Studio, tune or MCP export, or a Library submission, with the family
+ *     object under "family"
+ *   - a Library entry (GET /api/trees/:id), with the family object under "family_json"
+ * A tree saved with 0.6.0 or later opens, and so do the Library's older ones. Refused by name:
+ * a document that is not a whole tree, a newer one, an age that is not in whole years, and a
+ * "seed" or "age" beside the family that differs from its own.
  */
-TelperionStatus telperion_family_read(
+TelperionStatus telperion_family_open(
     const char* document,
     char** out_family,
     uint32_t* out_seed,

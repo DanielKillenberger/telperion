@@ -14,11 +14,11 @@ fn parsed(family: &str) -> Family {
 
 /// A document's family, seed and age, or why it was refused, over outputs
 /// that start as sentinels.
-fn read(document: &str) -> Result<(String, u32, u32), (TelperionStatus, String)> {
+fn opened(document: &str) -> Result<(String, u32, u32), (TelperionStatus, String)> {
     let document = CString::new(document).unwrap();
     let (mut seed, mut age) = (77, 77);
     let family =
-        text(|out| unsafe { telperion_family_read(document.as_ptr(), out, &mut seed, &mut age) });
+        text(|out| unsafe { telperion_family_open(document.as_ptr(), out, &mut seed, &mut age) });
     match family {
         Ok(family) => Ok((family, seed, age)),
         Err(why) => {
@@ -63,7 +63,7 @@ fn every_preset_is_handed_out_number_for_number() {
         };
         let shipped = presets::by_identity(id).unwrap();
         let family = preset(id);
-        let (again, seed, age) = read(&family).unwrap();
+        let (again, seed, age) = opened(&family).unwrap();
         assert_eq!(
             params::metadata(&parsed(&family)),
             params::metadata(&shipped),
@@ -108,69 +108,106 @@ fn a_family_reads_the_same_in_every_exported_shape() {
             "thumb_bytes": 0, "created_at": 0, "updated_at": 0,
         }),
     ] {
-        let (read, seed, age) = read(&document.to_string()).unwrap();
+        let (tree, seed, age) = opened(&document.to_string()).unwrap();
         assert_eq!((seed, age), (SEED, 9));
-        assert_eq!(serde_json::from_str::<Value>(&read).unwrap(), family);
+        assert_eq!(serde_json::from_str::<Value>(&tree).unwrap(), family);
+    }
+}
+
+/// The Library's families of 19 Dec 2026 and a document 0.6.2 wrote.
+#[test]
+fn a_tree_an_older_release_saved_opens_as_the_core_opens_it() {
+    let library = include_str!("../../../tests/fixtures/library-50684d316464c391.json");
+    let library: Value = serde_json::from_str(library).unwrap();
+    let release = include_str!("../../../tests/fixtures/saved-0.6.2.json");
+    let mut documents: Vec<Value> = library.as_object().unwrap().values().cloned().collect();
+    documents.push(serde_json::from_str(release).unwrap());
+    assert!(documents.len() > 2);
+    for document in documents {
+        let core = params::saved::open(&document).unwrap();
+        let (tree, seed, age) = opened(&document.to_string()).unwrap();
+        assert!(tree == params::metadata(&core).to_string());
+        assert_eq!((seed, f64::from(age)), (core.skeleton.seed, core.age));
+        // What it hands out is whole: it opens again, and the grower takes it.
+        let (_, seed_again, age_again) = opened(&tree).unwrap();
+        assert_eq!((seed_again, age_again), (seed, age));
+        let session = create(&tree, seed, age).unwrap();
+        unsafe { telperion_session_free(session) };
     }
 }
 
 #[test]
-fn a_row_left_out_is_ordinarys_and_an_age_is_whole_where_it_is_asked_for() {
-    let (family, seed, age) = read(r#"{"canopy": {"scatter": 12}}"#).unwrap();
-    let mut ordinary = presets::by_identity("ordinary").unwrap();
-    assert_eq!(
-        (seed, f64::from(age)),
-        (ordinary.skeleton.seed, ordinary.age)
-    );
-    ordinary.canopy.scatter = 12.0;
-    assert_eq!(
-        params::metadata(&parsed(&family)),
-        params::metadata(&ordinary)
-    );
-
-    for age in ["0", "0.2", "12.6"] {
-        let document = format!(r#"{{"age": {age}}}"#);
-        let (status, why) = read(&document).unwrap_err();
-        assert_eq!(status, ErrInvalidArg);
-        assert!(
-            why.contains(&format!("age = {age}: a tree grows whole years")),
-            "{why}"
-        );
-        // A caller that states its own age takes such a family.
-        let document = CString::new(document).unwrap();
-        let null = ptr::null_mut();
-        let read = |out| unsafe { telperion_family_read(document.as_ptr(), out, null, null) };
-        assert!(text(read).is_ok(), "{}", last_error());
-    }
-}
-
-#[test]
-fn a_document_is_refused_by_the_name_of_what_is_wrong() {
-    let mut mismatched = json!({"family": custom_cherry(), "seed": 8});
-    let wrong_seed = mismatched.to_string();
-    mismatched["seed"] = SEED.into();
-    mismatched["age"] = 10.into();
+fn a_saved_tree_is_refused_by_the_name_of_what_is_wrong() {
+    let cherry = custom_cherry();
+    let with = |path: &str, value: Value| {
+        let mut family = cherry.clone();
+        *family.pointer_mut(path).unwrap() = value;
+        family.to_string()
+    };
+    let beside = |key: &str, value: Value| json!({"family": cherry, key: value}).to_string();
     for (document, named) in [
+        ("".into(), "a saved tree is JSON"),
+        (r#"{"canopy": {"scatter": 12}}"#.into(), "states no /"),
+        (r#"{"family": null}"#.into(), "object of its parameters"),
+        (with("/age", json!(12.6)), "age = 12.6"),
+        (with("/age", json!(0)), "age = 0"),
+        (
+            with("/surface/radialSegments", json!(65)),
+            "/surface/radialSegments = 65: ",
+        ),
+        (beside("schema_revision", json!(99)), "newer Telperion"),
+        (beside("seed", json!(8)), "\"seed\" is 8"),
+        (beside("age", json!(10)), "\"age\" is 10"),
+        (
+            beside("canopy", json!({"scatter": 1})),
+            "\"canopy\" beside \"family\"",
+        ),
+    ] {
+        let (status, why) = opened(&document).unwrap_err();
+        assert_eq!(status, ErrInvalidArg, "{named}: {why}");
+        assert!(why.contains(named), "{named}: {why}");
+    }
+}
+
+/// A family with nothing changed: what the library reads in what is passed in.
+fn passed(family: &str) -> Result<String, (TelperionStatus, String)> {
+    change(family, "{}")
+}
+
+#[test]
+fn a_row_left_out_is_ordinarys() {
+    let family = passed(r#"{"canopy": {"scatter": 12}}"#).unwrap();
+    let mut ordinary = presets::by_identity("ordinary").unwrap();
+    ordinary.canopy.scatter = 12.0;
+    assert_eq!(family, params::metadata(&ordinary).to_string());
+}
+
+#[test]
+fn a_family_is_refused_by_the_name_of_what_is_wrong() {
+    let wrapped = json!({"family": custom_cherry()}).to_string();
+    for (family, named) in [
         ("", "malformed family JSON"),
         (r#"{"age": 12"#, "malformed family JSON"),
         (r#"{"age": 12} {}"#, "malformed family JSON"),
         (r#""yoshino-cherry""#, "not a preset id"),
         ("[]", "family object"),
         ("{}", "states no parameters"),
-        (r#"{"family": {}}"#, "states no parameters"),
         (r#"{"traits": {"form": {}}}"#, "states no parameters"),
         (r#"{"age": 12, "space": {"ages": 7}}"#, "(/space)"),
         (
             r#"{"surface": {"cambialFluting": 1.00000001}}"#,
             "cambialFluting = 1.00000001",
         ),
-        (r#"{"family": null}"#, "family object"),
+        (&wrapped, "(/family)"),
         (
             r#"{"traits": {"form": {"apicalControll": 0.3}}}"#,
             "/traits/form/apicalControll",
         ),
         (r#"{"preset": "yoshino-cherry"}"#, "/preset"),
         (r#"{"surface": {"lobes": 5}}"#, "/surface/lobes"),
+        // A path written as one key reads as the row or group it names.
+        (r#"{"skeleton/seed": 1}"#, "unknown family parameter"),
+        (r#"{"skeleton/seed": 1, "zz": 1}"#, "(/zz)"),
         (
             r#"{"surface": {"radialSegments": 65}}"#,
             "/surface/radialSegments = 65: ",
@@ -182,22 +219,12 @@ fn a_document_is_refused_by_the_name_of_what_is_wrong() {
             r#"{"traits": {"form": {"crownClearFrac": 0.81}}}"#,
             "crownClearFrac = 0.81",
         ),
-        (
-            r#"{"family": {"age": 12}, "canopy": {"scatter": 1}}"#,
-            "\"canopy\" beside \"family\"",
-        ),
-        (
-            r#"{"family": {"age": 12}, "family_json": {"age": 9}}"#,
-            "\"family_json\" beside",
-        ),
-        (&wrong_seed, "\"seed\" is 8"),
-        (&mismatched.to_string(), "\"age\" is 10"),
     ] {
-        let (status, why) = read(document).unwrap_err();
-        assert_eq!(status, ErrInvalidArg, "{document}: {why}");
-        assert!(why.contains(named), "{document}: {why}");
+        let (status, why) = passed(family).unwrap_err();
+        assert_eq!(status, ErrInvalidArg, "{family}: {why}");
+        assert!(why.contains(named), "{family}: {why}");
         // A session reads its family through the same door.
-        assert_eq!(create(document, 1, 5).unwrap_err(), (status, why));
+        assert_eq!(create(family, 1, 5).unwrap_err(), (status, why));
     }
 }
 
@@ -392,12 +419,12 @@ fn a_missing_pointer_is_named() {
         }
         let null = ptr::null_mut();
         assert_eq!(
-            telperion_family_read(none, &mut out, null, null),
+            telperion_family_open(none, &mut out, null, null),
             ErrNullPtr
         );
         assert_eq!(last_error(), "document is null");
         assert_eq!(
-            telperion_family_read(latin1, &mut out, null, null),
+            telperion_family_open(latin1, &mut out, null, null),
             ErrInvalidArg
         );
         assert_eq!(last_error(), "document is not valid UTF-8");

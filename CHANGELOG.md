@@ -9,6 +9,18 @@ The npm package.
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
+- **A tree with too little wood for its root plate now grows.** It used to fail with `root plate section modulus exceeds coarseRootRatio biomass budget`. It now gets the root plate its `coarseRootRatio` pays for. A tree that already grew keeps the same roots.
+
+**Line of sight is right through small trees and shrubs too.** You change no code.
+
+- **A ball seen through a low crown is judged over its whole width.** `telperion/sight` looked along one line through the leaves, however wide the target. For a birch at half size and a ball of 1 m it was wrong on one line in five; now on one in thirteen. Tall trees get closer to the truth as well. [The figures by tree](docs/sight.md#small-trees-and-shrubs) are in the guide.
+- **Answers change where the ball is wide beside the crown.** Through a small tree the share in view moves by 0.05 to 0.18 on average, on single lines by more than half. A ball of 0.4 m behind a grown birch, beech or spruce is answered as before, to 0.002 on average. If your game compares the share with a threshold you tuned closely, look at it again.
+- **A query costs about the same or less.** With a ball of 0.4 m or more it takes a third less time or better through a spruce; the dearest case measured, that ball behind an oak at half size, takes 8 to 9 % more. A model's sight object grows by up to 13 %, about 33 KB, and a date palm's shrinks from 1.7 to 0.5 MB.
+
+### A saved tree opens as it was
+
+- **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
+- **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
 
 ### Not in the npm package
 
@@ -16,7 +28,7 @@ Tree Studio.
 
 - **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks two questions and opens a filled-in report on GitHub, which you read and send yourself.
-- **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. Trees you placed by preset or by JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
+- **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
 - **Unreal's wind blows one way for the whole level**, however a tree is turned: 0 degrees toward -Y, 90 toward +X. A tree turned in the level used to turn its wind with it. In C, `telperion_wind_step` takes degrees, not radians, and a crown's centre has Y up.
 
 ## 0.6.2

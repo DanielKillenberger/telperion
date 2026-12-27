@@ -11,7 +11,7 @@ use telperion_render::{
 fn a_shot_poses_the_frame_and_the_figure_leaves_when_asked() {
     let Some(gpu) = common::gpu() else { return };
     let family = common::ordinary();
-    let tree = mesh::build(&family).unwrap();
+    let tree = mesh::drawn(&family).unwrap();
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).unwrap();
     renderer.set_material(family.material);

@@ -41,14 +41,14 @@ Checked against `crates/telperion-ffi/include/telperion.h`, its Rust and its cal
 
 ## Boundaries
 
-- Trees saved by older versions: opening them belongs to child 2, which has the table (`params::saved` in the core). This step keeps today's reading of a JSON document and touches none of its lists, so that C can open old trees with one function once that table is on master.
+- The table for older trees is child 2's (`params::saved` in the core, #429). C and the plugin open saved trees through it, and nothing of it changes here.
 - No handle for a family, no parameter-by-parameter setters.
 - No change to growth, meshes or materials. Trees grown from C and Unreal do change in single twigs, because their parameters are no longer rounded.
 - npm and the browser are not touched.
 
 ## Decision Context
 
-- **Unreal asks a document for its age only when it uses it.** `LoadFamilyJson(Json, false)` grows a document whose age falls within a year at the component's own age.
+- **One reader for saved trees.** `telperion_family_open` is the core's `params::saved`, npm's `open` (#429). A family passed to the other functions is the bare object, and a row it leaves out is Ordinary's; an export handed to them is refused by name, so an older tree never grows with the wrong values in silence. The plugin opens every document it is given, so a document with only some rows is refused there, and `ChangeParameters` does that work.
 - **A blend has the first family's seed at both ends too.** The core hands back the second family unchanged at the far end and leaves the seed to its caller, so the interface sets it.
 - **A tree that lies on its side** gets the part of the wind that is level in its own space, because the solver knows no wind along a tree's axis.
 
@@ -56,6 +56,6 @@ Checked against `crates/telperion-ffi/include/telperion.h`, its Rust and its cal
 - **Rows are named by path**, `{"/canopy/scatter": 40}`, the form Studio patches and `docs/parameters.md` already use. A Blueprint map of names and numbers is the same thing, so a switch also takes 0 and 1. `null` clears an optional parameter.
 - **A blend's age is a whole year.** The core rounds it to the nearest between the two ends, and the interface at them. A document from elsewhere may still state part of a year, and only a caller that asks for its age is refused.
 - **`telperion_session_grow_to` goes.** `telperion_session_step_year` does the same.
-- **The exact JSON reader stays out.** Without `serde_json`'s `float_roundtrip`, a number of 17 digits can read back one step off in its last bit: 2,837 of 20,000 random ones did, none of the 4,721 numbers in the shipped presets (27 Dec 2026). npm's core reads with the same reader, so C and npm agree. Turning it on is one line in the core's `Cargo.toml`, and with it 200 of 200 numbers read back exactly in a test. It is left out here because it changes npm's core and every suite that reads the core, the drawing ones too.
+- **The exact JSON reader stays out.** Without `serde_json`'s `float_roundtrip`, a number of 17 digits can read back one step off in its last bit: 2,837 of 20,000 random ones did, none of the 4,721 numbers in the shipped presets (27 Dec 2026). An older Library tree has such a number once it is opened: its flowers open at 0.44999999999999996, which reads back as 0.45. npm's core reads with the same reader, so C and npm agree. Turning it on is one line in the core's `Cargo.toml`, and with it 200 of 200 numbers read back exactly in a test. It is left out here because it changes npm's core and every suite that reads the core, the drawing ones too.
 - **The plugin takes whichever default material is current.** The shipped leaf material is older than its code, so the plugin builds a current one in the project; it used to go on preferring the shipped one, and cooking a game then failed.
 - **Wind 0 degrees** is what it is in npm, along the tree space's +X. In an Unreal level that is -Y, and 90 degrees is +X. An unturned tree bends as before.

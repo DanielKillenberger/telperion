@@ -1,4 +1,4 @@
-//! The presets by name, and the family a JSON document states.
+//! The presets by name, and the family a JSON object states.
 
 use crate::{ffi_guard, ffi_value, map_core_error, FfiResult, TelperionStatus};
 use serde_json::Value;
@@ -37,39 +37,6 @@ fn preset_strings() -> &'static [StaticPresetStrings] {
     })
 }
 
-/// Where an exported document keeps its family: `family` in a Studio, `tune` or
-/// MCP export and a Library submission, `family_json` in a Library entry.
-const FAMILY_FIELDS: [&str; 2] = ["family", "family_json"];
-
-/// What those documents state beside the family, apart from the `seed` and `age`
-/// that repeat its own: `Payload` in `apps/studio/fit/tools.ts`, `submission` in
-/// `library/schema.ts` and the `trees` row in `migrations/0001_init.sql`.
-const DESCRIPTIVE_FIELDS: [&str; 23] = [
-    "author",
-    "common_name",
-    "core_version",
-    "created_at",
-    "id",
-    "licence",
-    "metrics",
-    "metrics_json",
-    "ok",
-    "params_revision",
-    "provenance",
-    "provenance_json",
-    "schema_revision",
-    "scientific_name",
-    "slug",
-    "status",
-    "summary",
-    "tags",
-    "tags_json",
-    "thumb_bytes",
-    "thumb_key",
-    "tier",
-    "updated_at",
-];
-
 pub(crate) fn refused<T>(why: String) -> FfiResult<T> {
     Err((TelperionStatus::ErrInvalidArg, why))
 }
@@ -96,45 +63,26 @@ fn states_parameter(rows: &Value) -> bool {
         .map_or(true, |rows| rows.values().any(states_parameter))
 }
 
-/// The family a JSON document states, bare or in one of the envelopes above.
+/// The family a JSON object states; `telperion_family_open` reads a document
+/// that was saved.
 pub(crate) fn family_from_json(text: &str) -> FfiResult<Family> {
-    let document: Value = match serde_json::from_str(text) {
-        Ok(document) => document,
+    let rows: Value = match serde_json::from_str(text) {
+        Ok(rows) => rows,
         Err(err) => return refused(format!("malformed family JSON: {err}")),
     };
-    let field = FAMILY_FIELDS
-        .into_iter()
-        .find(|field| document.get(field).is_some());
-    let rows = field.map_or(&document, |field| &document[field]);
     // Core reads the retired engine species' rows and drops them.
     if rows.get("space").is_some() {
         return refused("unknown family parameter (/space)".into());
     }
-    let family = params::parse(rows).map_err(|err| {
+    let family = params::parse(&rows).map_err(|err| {
         let (status, why) = map_core_error(err);
-        match unknown_path(rows, "") {
+        match unknown_path(&rows, "") {
             Some(path) => (status, format!("{why} ({path})")),
             None => (status, why),
         }
     })?;
-    if !states_parameter(rows) {
+    if !states_parameter(&rows) {
         return refused("family JSON states no parameters".into());
-    }
-    let Some(field) = field else {
-        return Ok(family);
-    };
-    for (key, stated) in document.as_object().into_iter().flatten() {
-        let own = match key.as_str() {
-            "seed" => f64::from(family.skeleton.seed),
-            "age" => family.age,
-            key if key == field || DESCRIPTIVE_FIELDS.contains(&key) => continue,
-            _ => return refused(format!("unknown field \"{key}\" beside \"{field}\"")),
-        };
-        if stated.as_f64() != Some(own) {
-            return refused(format!(
-                "\"{key}\" is {stated} beside a \"{field}\" that states {own}"
-            ));
-        }
     }
     Ok(family)
 }

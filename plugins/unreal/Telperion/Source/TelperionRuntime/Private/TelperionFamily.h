@@ -13,8 +13,8 @@ namespace TelperionFamily
     bool LibraryFits();
 
     bool OfPreset(const FString& PresetId, FString& Out);
-    /** The whole family that Document states, and its age only where one is asked for. */
-    bool Read(const FString& Document, FString& Out, int32* OutSeed = nullptr, int32* OutAgeYears = nullptr);
+    /** Opens a saved tree, an older one too: its family with today's parameters, its seed and its age. */
+    bool Open(const FString& Document, FString& Out, int32& OutSeed, int32& OutAgeYears);
     /** Family with the given rows changed, all at once. */
     bool Change(const FString& Family, const TMap<FString, double>& Rows, FString& Out);
     bool Blend(const FString& FamilyA, const FString& FamilyB, double Alpha, FString& Out);

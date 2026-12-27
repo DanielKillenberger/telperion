@@ -61,6 +61,8 @@ pub(crate) fn grow(
             1.,
             &flat_ground,
         )?;
+        // A plate short of wood already spends the whole budget on less than
+        // `minimal`, so what it got is the floor.
         let floor = roots_volume(&minimal, &flat_ground).min(surface);
         let available = (budget - floor).max(0.);
         let reserve = demand.min(available * (demand / (demand + surface - floor)).clamp(0., 1.));

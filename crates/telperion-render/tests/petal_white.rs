@@ -87,7 +87,7 @@ fn drawn(renderer: &mut Renderer, f: &Family, azimuth: f64) -> [f64; 3] {
         sun_elevation: 40.0,
         ..SceneRow::default()
     });
-    let mut tree = mesh::build(f).unwrap();
+    let mut tree = mesh::drawn(f).unwrap();
     let (w, h) = (480, 360);
     let camera = hero_pose(tree.bounds, f64::from(w) / f64::from(h), GROUND_REACH);
     let mut draw = |tree: &mesh::TreeMesh, view: View, mask: bool| {
@@ -108,7 +108,7 @@ fn drawn(renderer: &mut Renderer, f: &Family, azimuth: f64) -> [f64; 3] {
 
 /// The hero camera's azimuth, as the sun's is measured (`shadow/fit.rs`).
 fn camera_azimuth(f: &Family) -> f64 {
-    let bounds = mesh::build(f).unwrap().bounds;
+    let bounds = mesh::drawn(f).unwrap().bounds;
     let c = hero_pose(bounds, 4.0 / 3.0, GROUND_REACH);
     let d = c.position - (bounds.min + bounds.max) * 0.5;
     d.x.atan2(d.z).to_degrees().rem_euclid(360.0)

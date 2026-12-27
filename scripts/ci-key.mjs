@@ -41,6 +41,8 @@ const CORE_TESTS = [
   'docs/parameters.md', 'src/browser/parameters.generated.ts',
   // generation_limit_guard.rs holds both crates' sources to the inventory.
   'docs/generation-limits-inventory.json', 'crates/telperion-wasm/src',
+  // params/saved/tests.rs opens trees earlier releases saved.
+  'tests/fixtures/library-50684d316464c391.json', 'tests/fixtures/saved-0.6.2.json',
 ];
 // telperion-materials compares the Three.js shaders with their WGSL.
 const THREE = ['light', 'stalk', 'bark-glsl', 'bark-wgsl', 'marks-glsl', 'marks-wgsl']

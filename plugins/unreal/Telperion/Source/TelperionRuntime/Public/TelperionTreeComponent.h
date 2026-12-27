@@ -220,7 +220,8 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool ChangeParameters(const TMap<FString, double>& Rows);
 
-    /** Rebuilds the tree from a Family JSON document, as telperion_family_read reads it.
+    /** Opens a saved tree, an older one too, and rebuilds the tree from it. FamilyJson states the whole tree;
+     *  to change some of its parameters, use ChangeParameters.
      *  bUseJsonSeedAndAge also takes Seed and InitialAgeYears from the document.
      *  A document it refuses returns false, logs why, and keeps the current tree. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")

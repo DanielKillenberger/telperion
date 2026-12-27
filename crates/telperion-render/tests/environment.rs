@@ -206,7 +206,7 @@ fn settle(renderer: &mut Renderer, camera: &Camera) {
 #[test]
 fn the_haze_changes_only_floor_pixels() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut subject = Renderer::with_samples(gpu.clone(), STILL_FORMAT, 1);
     subject.submit(&tree).expect("the tree fits the device");
     let mut room = Renderer::with_samples(gpu, STILL_FORMAT, 1);
@@ -262,7 +262,7 @@ fn the_haze_changes_only_floor_pixels() {
 #[test]
 fn the_same_frame_is_the_same_bytes() {
     let Some(gpu) = common::gpu() else { return };
-    let tree = mesh::build(&common::ordinary()).expect("the tree grew");
+    let tree = mesh::drawn(&common::ordinary()).expect("the tree grew");
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("the tree fits the device");
     let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);

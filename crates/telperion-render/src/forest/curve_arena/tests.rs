@@ -2114,7 +2114,7 @@ fn spreading_canes_retain_their_soil_stations_in_both_uploads() {
     family.traits.form.basal_stool_spread = 1.;
     for slope in [0., 0.12] {
         let ground = |x: f64, z: f64| (x - z) * slope;
-        let built = build_on_ground(&family, Request::mesh(), &ground).unwrap();
+        let built = build_on_ground(&family, Request::drawn(), &ground).unwrap();
         let curve = built.outputs.curve.unwrap();
         let hero = curve.packed();
         let (forest, _) = pack_detail_tree_curve(&curve, &[]);

@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #define CHECK(cond, msg)                                                        \
@@ -480,22 +481,21 @@ int main() {
 
     // 1b. A custom family no preset ships, from its JSON export to a grown, flowering tree.
     {
-        const char* custom_json = R"({
-            "schema_revision": 1, "core_version": "0.1.0", "seed": 4000000007, "age": 12,
-            "family": {
-                "age": 12,
-                "skeleton": { "seed": 4000000007 },
-                "traits": { "form": { "apicalControl": 0.31, "lateralAngleTarget": 0.87 } },
-                "bloom": { "flowering": 0.8, "florets": 3, "petalLength": 0.021 },
-                "material": { "leafFrontRed": 0.13 }
-            },
-            "metrics": { "height": 5.1 }, "provenance": { "rows": {} }
-        })";
+        char* cherry = nullptr;
         char* family = nullptr;
+        CHECK(telperion_preset_family("yoshino-cherry", &cherry) == TELPERION_OK, "a preset's family");
+        CHECK(telperion_family_change(cherry, R"({
+                  "/age": 12, "/skeleton/seed": 4000000007, "/traits/form/apicalControl": 0.31,
+                  "/bloom/flowering": 0.8, "/bloom/florets": 3, "/bloom/petalLength": 0.021
+              })", &family) == TELPERION_OK, "a family no preset ships");
+        telperion_text_free(cherry);
+        const std::string saved = std::string(R"({"schema_revision": 1, "core_version": "0.1.0", "seed": 4000000007,
+            "age": 12, "metrics": {"height": 5.1}, "provenance": {"rows": {}}, "family": )") + family + "}";
+        telperion_text_free(family);
+        family = nullptr;
         uint32_t json_seed = 0u;
         uint32_t json_age = 0u;
-        CHECK(telperion_family_read(custom_json, &family, &json_seed, &json_age) == TELPERION_OK,
-              "read custom family JSON");
+        CHECK(telperion_family_open(saved.c_str(), &family, &json_seed, &json_age) == TELPERION_OK, "open a saved tree");
         CHECK(json_seed == 4000000007u && json_age == 12u, "exact JSON seed and age");
         CHECK(std::strstr(family, "\"petalLength\":0.021") != nullptr, "a stated number is kept as stated");
 

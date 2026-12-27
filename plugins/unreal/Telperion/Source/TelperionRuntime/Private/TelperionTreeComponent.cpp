@@ -351,7 +351,7 @@ bool UTelperionTreeComponent::ChangeParameters(const TMap<FString, double>& Rows
     int32 NewSeed = 0;
     int32 NewAgeYears = 0;
     return TelperionFamily::At(CurrentFamily, Seed, InitialAgeYears, Family) && TelperionFamily::Change(Family, Rows, Family) &&
-        TelperionFamily::Read(Family, Family, &NewSeed, &NewAgeYears) && RebuildAt(Family, NewSeed, NewAgeYears);
+        TelperionFamily::Open(Family, Family, NewSeed, NewAgeYears) && RebuildAt(Family, NewSeed, NewAgeYears);
 }
 
 FString UTelperionTreeComponent::GetFamilyJson() const
@@ -367,10 +367,10 @@ FString UTelperionTreeComponent::GetFamilyJson() const
 bool UTelperionTreeComponent::LoadFamilyJson(const FString& FamilyJson, bool bUseJsonSeedAndAge)
 {
     FString Family;
-    int32 NewSeed = Seed;
-    int32 NewAgeYears = InitialAgeYears;
-    return TelperionFamily::Read(FamilyJson, Family, bUseJsonSeedAndAge ? &NewSeed : nullptr, bUseJsonSeedAndAge ? &NewAgeYears : nullptr) &&
-        RebuildAt(Family, NewSeed, NewAgeYears);
+    int32 JsonSeed = 0;
+    int32 JsonAgeYears = 0;
+    return TelperionFamily::Open(FamilyJson, Family, JsonSeed, JsonAgeYears) &&
+        RebuildAt(Family, bUseJsonSeedAndAge ? JsonSeed : Seed, bUseJsonSeedAndAge ? JsonAgeYears : InitialAgeYears);
 }
 
 bool UTelperionTreeComponent::LoadFamilyJsonFile(const FString& FilePath, bool bUseJsonSeedAndAge)
@@ -400,7 +400,8 @@ bool UTelperionTreeComponent::InitializeEmptySessionFromJson(const FString& Fami
 {
     FString Family;
     int32 JsonSeed = 0;
-    return TelperionFamily::Read(FamilyJson, Family, &JsonSeed) &&
+    int32 JsonAgeYears = 0;
+    return TelperionFamily::Open(FamilyJson, Family, JsonSeed, JsonAgeYears) &&
         StartEmptySession(Family, InSeedOverride < 0 ? JsonSeed : InSeedOverride, InMaxAgeYears);
 }
 

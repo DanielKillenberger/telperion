@@ -64,23 +64,17 @@ bool TelperionFamily::OfPreset(const FString& PresetId, FString& Out)
         [&](char** Text) { return telperion_preset_family(TCHAR_TO_UTF8(*PresetId), Text); });
 }
 
-bool TelperionFamily::Read(const FString& Document, FString& Out, int32* OutSeed, int32* OutAgeYears)
+bool TelperionFamily::Open(const FString& Document, FString& Out, int32& OutSeed, int32& OutAgeYears)
 {
     uint32 Seed = 0u;
     uint32 Age = 0u;
-    if (!Take(TEXT("Family JSON"), Out, [&](char** Text)
-        { return telperion_family_read(TCHAR_TO_UTF8(*Document), Text, &Seed, OutAgeYears ? &Age : nullptr); }))
+    if (!Take(TEXT("Family JSON"), Out,
+        [&](char** Text) { return telperion_family_open(TCHAR_TO_UTF8(*Document), Text, &Seed, &Age); }))
     {
         return false;
     }
-    if (OutSeed)
-    {
-        *OutSeed = static_cast<int32>(Seed);
-    }
-    if (OutAgeYears)
-    {
-        *OutAgeYears = static_cast<int32>(Age);
-    }
+    OutSeed = static_cast<int32>(Seed);
+    OutAgeYears = static_cast<int32>(Age);
     return true;
 }
 

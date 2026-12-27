@@ -19,7 +19,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use telperion_core::Error;
 
 pub use family::{
-    telperion_family_blend, telperion_family_change, telperion_family_read,
+    telperion_family_blend, telperion_family_change, telperion_family_open,
     telperion_preset_family, telperion_text_free,
 };
 pub use materials::{

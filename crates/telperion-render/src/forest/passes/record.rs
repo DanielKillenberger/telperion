@@ -60,6 +60,7 @@ impl ForestRenderer {
             .as_ref()
             .is_some_and(|m| m.active() && m.foliage.dirty());
         let has_packs = self.foliage_selector.dirty()
+            || self.foliage_selector.records()
             || (map && self.shadow_state.dirty)
             || (near_map && self.near_shadow_state.dirty)
             || has_mirror;
@@ -78,6 +79,10 @@ impl ForestRenderer {
                 }
             }
             self.foliage_selector.dispatch(&mut pass);
+            if let Some(tables) = self.batch_state.table_group() {
+                self.foliage_selector
+                    .record(&mut pass, self.scene.bind_group(), tables);
+            }
             if map {
                 self.shadow_state
                     .dispatch_packs(&self.gpu, &mut pass, &self.batch);
@@ -186,8 +191,13 @@ impl ForestRenderer {
         // Lightweight depth prepass (ground/terrain + wood) followed by half-res
         // GTAO + screen-space sun contact shadows before lit shading.
         {
-            let mut depth_p =
-                pass_depth_only(encoder, "forest depth prepass", target.depth, take_open());
+            let mut depth_p = pass_depth_only(
+                encoder,
+                "forest depth prepass",
+                target.depth,
+                wgpu::LoadOp::Clear(1.0),
+                take_open(),
+            );
             #[cfg(test)]
             self.count(&mut depth_p, "depth");
             let scene_white = self.scene.bind_group_white();
@@ -226,6 +236,7 @@ impl ForestRenderer {
             self.counted(&mut depth_p);
         }
         self.scene.record_ssao(encoder);
+        self.record_leaf_depth(encoder, target, stats);
 
         let timestamps = timestamps.filter(|w| {
             w.beginning_of_pass_write_index.is_some() || w.end_of_pass_write_index.is_some()
@@ -269,7 +280,7 @@ impl ForestRenderer {
             }
         }
 
-        // Steady batched Mid/Far wood & foliage (zero-discard, full Early-Z),
+        // Steady batched Mid/Far wood & foliage, whose depth is all written,
         // followed by a tiny separate fade pass ONLY for the 1-2 fading trees.
         let mut curve_tris = 0u32;
         let mut foliage_inst = 0u32;
@@ -281,9 +292,9 @@ impl ForestRenderer {
                 (&self.foliage_selector.steady, false),
                 (&self.foliage_selector.fade, true),
             ] {
-                // Wood has already written its exact depth. Let the
-                // leaf cutouts fill nearer samples before spending bark
-                // lighting on the remaining visible wood.
+                // Wood has already written its exact depth. Let the fading
+                // leaves fill nearer samples before spending bark lighting on
+                // the remaining visible wood.
                 let mut fallback_tris = 0u32;
                 for (&(bucket_id, _), slot) in &fol_pass.slots {
                     if !slot.active() {
@@ -292,9 +303,7 @@ impl ForestRenderer {
                     if let Some(bucket) = self.foliage_arena.bucket(bucket_id) {
                         let drawn = self.batch.draw_foliage_indirect(
                             &mut pass,
-                            scene_group,
-                            table_group,
-                            shadow_group,
+                            [scene_group, table_group, shadow_group],
                             bucket,
                             slot,
                             self.gpu_table.pubescent(),
@@ -354,6 +363,36 @@ impl ForestRenderer {
         #[cfg(test)]
         self.counted(&mut pass);
         (curve_tris, foliage_inst, foliage_tris, mirror_tris)
+    }
+
+    /// Writes which samples the leaves cover before any of them is shaded, so
+    /// that each is shaded once however many leaves lie behind it. Those drawn
+    /// in one round are not among them. This comes after the occlusion,
+    /// which is the ground's and the wood's.
+    fn record_leaf_depth(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        target: Target<'_>,
+        stats: &mut ForestStats,
+    ) {
+        let Some(tables) = self.batch_state.table_group() else {
+            return;
+        };
+        let load = wgpu::LoadOp::Load;
+        let mut pass = pass_depth_only(encoder, "forest leaf depth", target.depth, load, None);
+        #[cfg(test)]
+        self.count(&mut pass, "leaf depth");
+        let groups = [self.scene.bind_group(), tables, self.csm.group()];
+        for (&(bucket, _), slot) in &self.foliage_selector.steady.slots {
+            if let Some(bucket) = self.foliage_arena.bucket(bucket) {
+                let drawn = self
+                    .batch
+                    .draw_foliage_depth(&mut pass, groups, bucket, slot);
+                stats.draw_calls += drawn.draw_calls;
+            }
+        }
+        #[cfg(test)]
+        self.counted(&mut pass);
     }
 }
 
