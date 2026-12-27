@@ -473,7 +473,7 @@ fn a_root_plate_short_of_wood_says_by_how_much() {
     let strives = oak.traits.roots.plate;
     let whole = specimen(&oak).unwrap().metrics["root_plate"].clone();
     assert!((whole["value"].as_f64().unwrap() - strives).abs() < 1e-9);
-    assert!(whole["short_by"].is_null());
+    assert_eq!(whole["short_by"], 0.);
     oak.traits.wood.coarse_root_ratio = 0.002;
     let poor = specimen(&oak).unwrap().metrics["root_plate"].clone();
     let got = poor["value"].as_f64().unwrap();

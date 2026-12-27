@@ -522,15 +522,14 @@ pub fn specimen(family: &Family) -> Result<Specimen, String> {
     })
 }
 
-/// The share of the stem's bending its roots carry, and where that is less
-/// than the species strives for, by how much.
+/// The share of the stem's bending its roots carry, and by how much that is less
+/// than the species strives for; zero where the wood pays for all of it.
 fn root_plate(tree: &Tree, strives_for: f64) -> Value {
     let got = tree.root_plate();
+    let short = got < strives_for * (1. - 1e-9);
     let mut plate = scalar(got, "measured");
     plate["strives_for"] = json!(strives_for);
-    if got < strives_for * (1. - 1e-9) {
-        plate["short_by"] = json!(strives_for - got);
-    }
+    plate["short_by"] = json!(if short { strives_for - got } else { 0. });
     plate
 }
 

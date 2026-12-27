@@ -120,43 +120,65 @@ fn the_plate_passes_stations_and_forks_of_the_plan_without_a_jump() {
 }
 
 /// A station of the plan just past the collar makes the shortest root twice the
-/// volume of a bare collar. Where the wood no longer pays for it, the root goes
-/// by degree and leaves no wood unused.
+/// volume of a bare collar, and forks a thick trunk has overgrown make it longer.
+/// Where the wood no longer pays for either, the root goes by degree and leaves no
+/// wood unused, its tips stay in the soil, and the tree still meshes at the end.
 #[test]
 fn the_last_short_root_goes_without_a_jump() {
     let mut willow = Preset::WeepingWillow.parameters();
     willow.age = 20.0;
-    willow.traits.roots.count = 12.0;
-    let mut tree = build(&willow, Request::default()).unwrap().skeleton.tree;
-    // The station 0.13 m out lies 0.05 mm past the collar.
-    tree.nodes[0].radius = (0.13 - 5e-5) / 0.9;
-    tree.nodes[0].start_radius = tree.nodes[0].radius;
-    let wood = shoot_volume(&tree);
-    walk(2000, 2e-2, |t| {
-        let ratio = 0.3 * (-1.5 * t).exp_fixed();
-        let out = laid(&tree, &willow.traits.roots, ratio);
-        let share = out[1] / (ratio * wood);
-        assert!(
-            share > 0.98 && share <= 1.0,
-            "{share} of the wood at {ratio}"
-        );
-        out
-    });
-
-    // Drawn in as far as it goes, just before the collars are bare, it still meshes.
-    let lay = |ratio| layout_roots(&tree, &willow.traits.roots, ratio, &Collar::WOOD, 7).unwrap();
-    let (mut bare, mut short) = (0.0, 0.3);
-    for _ in 0..40 {
-        let mid = 0.5 * (bare + short);
-        if lay(mid)[0].collar.unwrap().reach < 1e-6 {
-            bare = mid;
-        } else {
-            short = mid;
+    let grown = build(&willow, Request::default()).unwrap().skeleton.tree;
+    // The station 0.13 m out lies 0.05 mm past the collar of the first trunk.
+    for (radius, forking, count) in [((0.13 - 5e-5) / 0.9, 0.36, 12.0), (2.0, 3.0, 5.0)] {
+        let mut tree = grown.clone();
+        (tree.nodes[0].radius, tree.nodes[0].start_radius) = (radius, radius);
+        let roots = RootTraits {
+            forking,
+            count,
+            ..willow.traits.roots
+        };
+        let wood = shoot_volume(&tree);
+        let lay = |ratio| layout_roots(&tree, &roots, ratio, &Collar::WOOD, 7).unwrap();
+        let asked = collar_sections(radius, &roots, 7)[0].height_b;
+        // The least wood that still pays for the collars asked for.
+        let (mut poor, mut least) = (0.0, 1e4);
+        for _ in 0..60 {
+            let mid = 0.5 * (poor + least);
+            if lay(mid)[0].collar.unwrap().height_b < asked {
+                poor = mid;
+            } else {
+                least = mid;
+            }
         }
+        // From just above the old border, where the tree was refused, past the bare collars.
+        walk(400, 2e-2, |t| {
+            let ratio = 7.3 * least * (-3.0 * t).exp_fixed();
+            let runs = lay(ratio);
+            for tip in runs.iter().map(|r| r.samples.last().unwrap()) {
+                assert!(tip.position.y + 1.9 * tip.radius < 0.0, "a tip at {ratio}");
+            }
+            let share = roots_volume(&runs, &flat_ground) / (ratio * wood);
+            assert!(
+                share > 0.98 && share <= 1.0,
+                "{share} of the wood at {ratio}"
+            );
+            laid(&tree, &roots, ratio)
+        });
+        tree.roots = lay(least);
+        crate::pipeline::from_tree(&willow, &mut tree, Request::mesh(), 0.0).unwrap();
     }
-    let mut drawn = tree.clone();
-    drawn.roots = lay(short);
-    crate::pipeline::from_tree(&willow, &mut drawn, Request::mesh(), 0.0).unwrap();
+}
+
+/// A reach so small that a share of it is zero still leaves every root its collar.
+#[test]
+fn a_reach_next_to_nothing_keeps_the_collars() {
+    let (tree, mut roots) = oak();
+    roots.reach = 1e-317;
+    let count = roots.count.ceil() as usize;
+    for ratio in [1e-12, 1e-3, 0.02] {
+        let runs = layout_roots(&tree, &roots, ratio, &Collar::WOOD, 7).unwrap();
+        assert_eq!(runs.len(), count, "{ratio}");
+    }
 }
 
 #[test]
