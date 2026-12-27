@@ -25,7 +25,7 @@ export function Bar({ place, explore, known, children }: {
 
 /** What stays while the rest of a tree changes. Something always changes. */
 export function Keeping({ keep, change, off }: { keep: readonly Keep[]; change(keep: Keep[]): void; off?: boolean }) {
-  return <div className="chips" role="group" aria-label="Keep a part">
+  return <div className="chips keeps" role="group" aria-label="Keep a part">
     <span aria-hidden="true">Keep the</span>
     {KEEPS.map(name => {
       const on = keep.includes(name), next = KEEPS.filter(other => other === name ? !on : keep.includes(other));

@@ -29,9 +29,16 @@ const audit = touch => {
   for (const el of document.querySelectorAll("button,input,a[href]")) {
     const box = el.getBoundingClientRect(), name = el.getAttribute("aria-label") ?? el.textContent.trim();
     if (!box.width || el.closest("[inert]") || getComputedStyle(el).visibility === "hidden") continue;
-    if (box.left < -1 || box.right > wide + 1) wrong.push(`${name} runs off the screen`);
+    // The moods are a row a thumb pulls in; a card's own buttons lie on the card.
+    const row = el.closest(".chips:not(.keeps)"), card = el.closest(".find-bar")?.getBoundingClientRect() ?? { left: 0, right: wide };
+    if (!(row && row.scrollWidth > row.clientWidth) && (box.left < card.left - 1 || box.right > card.right + 1)) wrong.push(`${name} runs off its card`);
     if (touch && el.type !== "range" && box.height < 43.5) wrong.push(`${name} is ${Math.round(box.height)} px high`);
     if (el.matches("button") && el.scrollWidth > el.clientWidth + 1) wrong.push(`${name} is cut off`);
+  }
+  const way = document.querySelector(".explore-here")?.getBoundingClientRect();
+  for (const el of way ? document.querySelectorAll("header,.lighting-rigs,.dock,.phone-bar") : []) {
+    const box = el.getBoundingClientRect();
+    if (box.width && box.left < way.right && way.left < box.right && box.top < way.bottom && way.top < box.bottom) wrong.push(`the way into the explorer covers ${el.className}`);
   }
   return wrong;
 };
@@ -150,7 +157,11 @@ async function walk(kind) {
   await page.goto(url.origin + "/tree/european-beech");
   await page.locator(".explore-here").waitFor({ timeout: 60_000 });
   await page.waitForTimeout(2500);
-  if (kind !== "computer") await shot("known");
+  await shot("known");
+  if (kind === "computer") {
+    await page.keyboard.press("h");
+    await shot("known-alone");
+  }
   await page.locator(".explore-here").click();
   await stands();
   const known = await path();

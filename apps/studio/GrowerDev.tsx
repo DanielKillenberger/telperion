@@ -1315,8 +1315,8 @@ export function GrowerDev() {
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
       shape={() => { markNav("push"); setTab("Sculpt"); setOpen(true); explore.leave(); }}
       still={issue ? "This browser cannot grow new trees: that needs WebGPU. These are pictures of trees grown before." : null}/>
-    {studio && !paired && !exploring && !giftId && <button className="accent explore-here" disabled={!stats || refused}
-      onClick={() => showFind(standing(null, params))}><Icon name="like"/>Explore from this tree</button>}
+    {studio && !paired && !exploring && !giftId && !(mobile && (phone.sheet || open)) && <button className="accent explore-here" disabled={!stats || refused}
+      onClick={() => showFind(standing(null, params))}><Icon name="like"/>Explore from here</button>}
     {studio && !paired && <LimbPoke tool={poke} apart={mobile} extra={!mobile && <CollidersControl tool={colliders} />}/>}
     {!mobile && studio && !paired && (environmentBar || rigs)}
     {top ?? (paired ? <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/> : studio && <header className="glass">
