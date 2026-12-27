@@ -4,6 +4,10 @@
 
 The npm package.
 
+**Bark can tear into strips.** You change no code, and every bark looks as before until you set the new parameter.
+
+- **`barkFibre` (0-1) is the share of long fibres in the outer bark.** Redwoods, cypresses and junipers have it. Their bark comes off in long flat strips instead of breaking into plates.
+
 **Trees of one species no longer carry the same bark marks.** You change no code and no saved family, and no tree grows differently.
 
 - **Every trunk has its own cracks and knots.** Every willow carried the same cracks at the same height, and so did every other species, because its trees share one bark map. The seed now decides where on that map a tree's bark starts, round the trunk and along it. The same seed still gives the same trunk, and a species still has one map.
