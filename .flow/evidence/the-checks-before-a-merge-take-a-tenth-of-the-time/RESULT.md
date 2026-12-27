@@ -40,5 +40,8 @@ Light of the step of 0.28 m against the sun, of the tree's own; the limit is 85 
 |---|---|---|
 | this change, on 23382b3e6 | 90 % | passes |
 | on b991dd371, the spruce drawn too dark | 83 % | red |
+| on c58df4a99, #418's fuller spruce | 94 % | passes, 100 s on four busy cores |
+
+At eight years the fault is 84 %, too near the limit, and at seven it does not show. All three near steps of the fuller spruce took 326 s, so only the step that shows the fault most is drawn.
 
 15 % of a crown's light is about 3 steps of CIE lightness; a person tells 2.3 apart in two patches side by side.

@@ -57,9 +57,9 @@ for (const name of grown ? only : []) if (!GROWN.some(tree => tree.presetId === 
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 // A needle is a few millimetres wide: only a sharper picture reads its light right.
 const trees = grown ? GROWN : JSON.parse(process.env.STEPS_TREES ?? JSON.stringify([
-  // 90 and 92 % as bright as the tree. On b991dd371, the spruce that was drawn
-  // too dark on 25 Dec 2026, 83 and 86 %: a younger one does not show it.
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, suns: [-1], small: true },
+  // 90 % as bright as the tree. On b991dd371, the spruce that was drawn too dark
+  // on 25 Dec 2026, 83 %: a younger one does not show it, and this step does most.
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, suns: [-1], small: true, step: 0.28 },
   { presetId: 'silver-birch', age: 5, api: 'nodes', small: true },
 ]));
 const args = (process.env.STEPS_ARGS ?? (grown ? ON_CARD : undefined))?.split(' ') ?? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];

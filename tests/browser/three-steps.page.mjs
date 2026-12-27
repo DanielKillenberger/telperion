@@ -161,11 +161,11 @@ export async function stage({ presetId, age, seed, shadows = true, api = "webgl"
  * cover and how bright they are. A `small` tree is looked at from `lit` sides alone,
  * with the sun at each of its `suns`, 1 behind the camera and -1 before it,
  * and its cover and its light are read from the same pictures, in the steps
- * that are not far. */
-export async function measure({ pixels = 6, small = false, suns = [1, -1], sides = 8, lit = 2, dense = 240, largest = TILE, chance = 0, ...tree }) {
+ * that are not far. With `step` it is one step alone, of groups that wide. */
+export async function measure({ pixels = 6, small = false, step, suns = [1, -1], sides = 8, lit = 2, dense = 240, largest = TILE, chance = 0, ...tree }) {
   const { family, steps, whole, look, draw, dispose, timings, adapter } = await stage(tree), report = [], own = {};
   for (const { error, far, parts } of steps) {
-    if (small && far) continue;
+    if (small && far || step && Math.abs(error / step - 1) > 0.05) continue;
     // An area needs a less sharp picture than the light.
     const metre = pixels / error, fine = Math.max(1, Math.round(dense / metre)), half = Math.max(1, Math.round(120 / metre)), size = look(0, sides, 1, metre);
     if (size > largest || !far && error < chance) break;
