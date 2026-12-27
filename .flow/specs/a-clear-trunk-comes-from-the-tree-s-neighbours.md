@@ -108,6 +108,6 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 | Silver birch | 0.35 | bare for .15 to .22 in the photographs |
 | Scots pine | 0.5 | the dossier asks for a clear bole of half to two thirds; more would make it a pole |
 
-**Saved trees.** An old pair becomes the closeness `bare² × (0.6 + 0.07 × strength)`, fitted to bare trunk, crown width and trunk thickness together, bare trunk counting twice. Fitted to bare trunk alone, crowns shrank to about two thirds of their width.
+**Saved trees.** An old pair becomes the closeness `bare² × (0.45 + 0.05 × strength)`, fitted to bare trunk, crown width and trunk thickness alike. It gives the cherry, pine, Laurelin and Telperion of today what was chosen for them by eye. Fitted to bare trunk alone, crowns shrank to about two thirds of their width; with bare trunk counting twice, a saved cherry's crown still fell from 3.6 to 2.2 m.
 
 **Forks.** The old rule also raised the height at which an axis may fork. That term went with it. Over 20 seeds the cherry forks in 17 instead of 16, at 3.0 m instead of 4.5 m in the median, which is right for a planted one; the beech in 9 instead of 14; willow, oak and the ordinary tree hardly change; pine and birch do not fork.
