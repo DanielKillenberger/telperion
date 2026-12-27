@@ -121,6 +121,62 @@ the shader:
 | 0.35 m | 2 mm | 13.9 | 55.5 | 114.9 | 174,080 |
 | 0.35 m | 3 mm | 7.5 | 28.8 | 61.8 | 89,426 |
 
+## The geometry as built (27 Dec 2026, 3485cb713)
+
+The core makes the face (`Curve::cut_shape`, `CutShape::mesh`) and our renderer draws
+that mesh. The tool function is in Rust alone. The shader keeps saw strokes and blade
+nicks. Points stand 1 mm apart where a saw tore the wood, 2 to 4 mm on an axe's ridge
+and in a break, and up to twelve times that where the wood is smooth. Each coarser
+step is three times the last. All nine pairs were looked at in full size: tufts, dark
+undersides, bark ring and lumps are those of the accepted pictures.
+
+Whole frames at 1920 x 1080 with readback, median of 60, milliseconds, both measured
+in one run at load 4. "First" is the first frame, in which the face is made:
+
+| Tree | Cut | Accepted | Geometry | First |
+|---|---|---|---|---|
+| birch | sawn | 21.7 | 10.4 | 163 |
+| birch | axed | 14.4 | 7.8 | 110 |
+| birch | broken | 9.7 | 7.2 | 363 |
+| oak | sawn | 21.6 | 12.2 | 252 |
+| oak | axed | 15.5 | 8.3 | 116 |
+| oak | broken | 16.4 | 9.3 | 330 |
+| pine | sawn | 15.5 | 8.4 | 105 |
+| pine | axed | 12.5 | 7.3 | 99 |
+| pine | broken | 8.5 | 6.5 | 352 |
+
+Many faces at once, trees sawn down one side: pine with 45 faces 8.9 ms from 2.5 m
+and 7.9 from 5 m (first frame 92 and 90); spruce with 90 faces 18.6 from 2.5 m (first
+182).
+
+Making one stem's face natively on one thread, points and milliseconds:
+
+| Tree, radius | Cut | finest | next | third |
+|---|---|---|---|---|
+| birch, 0.21 m | sawn | 20,427 / 52 | 3,366 / 7 | 404 / 0.6 |
+| birch | broken | 41,404 / 195 | 4,408 / 17 | 373 / 1 |
+| oak, 0.29 m | sawn | 38,593 / 102 | 6,321 / 17 | 679 / 1 |
+| oak | broken | 32,429 / 169 | 4,287 / 13 | 383 / 1 |
+
+So a break's finest mesh misses 100 ms; its second one can stand until that is done.
+
+Found and mended on the way:
+
+- A cut limb under about 1.5 cm drew a black face, in the accepted version too: its
+  points had no direction round the limb. The dark flecks in the accepted bark ring
+  came from the same invalid number and are now said outright (`a_sawn_twig_is_wood`).
+- The mesher never ended on limbs cut at a slant, nor on some twigs
+  (`slanting_cuts_and_twigs_have_a_mesh_too`).
+- Tall splinters changed or vanished between distance steps. They now keep their
+  points from 3 to 50 m, looked at in five steps.
+- An uncut tree was counted as needing 96 bytes for cut faces, which failed two tests
+  of `tests/submit.rs`.
+
+Three shader tests fail on this Mac by rounding, on 3779ebebd just the same:
+`cambial_maturity_survives_axis_normals_and_material_filtering`,
+`exfoliation_reaches_medium_branches_independently_of_ridge_width` and
+`thin_stem_peeling_respects_maturity_and_the_shoot_floor`.
+
 ## The clipping step in three.js
 
 The vertex buffers stay and are shared by both parts. Only the triangle lists are
@@ -171,3 +227,9 @@ into its Decision Context when the two are joined.
   one or the eleven numbers, and is a chainsaw everywhere but in `ApplyAxeStrike`.
 - 27 Dec 2026, host: Unreal's second build of the whole tree for the falling piece
   belongs to the Unreal step.
+- 27 Dec 2026, host: the geometry replaces the relief everywhere, from one tool
+  function in Rust, once tufts and rim match the accepted pictures; faces get coarser
+  steps for distance. The accepted cut branch lands first and the geometry after it.
+- 27 Dec 2026, host: in three.js the split runs in the worker, by the limbs that
+  really fell, and the swap is spread over frames. If the spruce with one side off
+  cannot meet the bar, its figure is told and the rest goes on.
