@@ -29,6 +29,11 @@ Measured on 27 Dec 2026 on pull request 418: GitHub's Tests took over 35 minutes
 
 - Until this lands, a merge still needs GitHub's green result on the exact head, a review and the drawing half where its inputs changed.
 
+## Follow-ups
+
+- No test notices a near tree whose detail opens only 80 % of the way (put back on 27 Dec 2026, green in the old and the new tests of `far_cover`).
+- No test of `far_cover` notices twigs drawn 5 % too large (put back on 27 Dec 2026).
+
 ## Open Questions
 
 None.
