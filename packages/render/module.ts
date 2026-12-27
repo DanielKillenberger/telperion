@@ -7,13 +7,33 @@ import type { Family } from "telperion";
 import { finite } from "telperion/internal/wire";
 import { wasmSource } from "telperion/internal/wasm-source";
 
+let compiling: Promise<WebAssembly.Module> | undefined;
 let loading: Promise<void> | undefined;
 
-/** Starts the module once, from `telperion-render.wasm` beside this file;
- * a later call joins that instance. A refused start is forgotten, so the
- * next call tries again. */
-export function loadModule(): Promise<void> {
-  loading ??= init({ module_or_path: wasmSource(new URL("./telperion-render.wasm", import.meta.url)) })
+async function compile(): Promise<WebAssembly.Module> {
+  const source = await wasmSource(new URL("./telperion-render.wasm", import.meta.url));
+  if (!(source instanceof Response)) return WebAssembly.compile(source as BufferSource);
+  if (!source.ok) throw new Error(`failed to fetch Wasm: ${source.status} ${source.statusText} fetching '${source.url}'`);
+  // A server that names another type can still be read whole.
+  const streams = source.headers.get("Content-Type") === "application/wasm";
+  return streams ? WebAssembly.compileStreaming(source) : WebAssembly.compile(await source.arrayBuffer());
+}
+
+/** The module from `telperion-render.wasm` beside this file, fetched and
+ * compiled once per page. A worker sent it runs without either
+ * (`startModule`). A refused one is forgotten, so the next call tries again. */
+export function compileModule(): Promise<WebAssembly.Module> {
+  compiling ??= compile().catch(error => { compiling = undefined; throw error; });
+  return compiling;
+}
+
+/** Starts the module once; a later call joins that instance. A refused start
+ * is forgotten too. */
+export const loadModule = (): Promise<void> => startModule();
+
+/** `loadModule` with the module another thread compiled, if it could. */
+export function startModule(compiled?: WebAssembly.Module): Promise<void> {
+  loading ??= init({ module_or_path: compiled ?? compileModule() })
     .then(() => undefined, error => { loading = undefined; throw error; });
   return loading;
 }

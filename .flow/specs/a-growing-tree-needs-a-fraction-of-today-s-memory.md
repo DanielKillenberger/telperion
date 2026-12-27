@@ -35,10 +35,32 @@ A player's browser survives planting 1,024 unique trees. Once they stand it hold
 - Letting the session go before the last drawing, and handing emptied buffers back in the page, were built, measured without a gain and dropped.
 - Standing trees are grown again for their near mesh as their size leaves room, the nearest first and always one, not twelve at once (host, 27 Dec 2026). The pool holds back what a growing forest asks for past the page by the same rule. A standing tree that grows on or leaves while its mesh waits is refined at once, past the room (builder, 27 Dec 2026): no page does either today, and whoever first does it to many trees at once has to bring it under the room. "No fewer workers" holds for the forest's growth.
 - A worker with trees still to grow whole takes a near tree at once, as before: the grove would else show no full mesh until a worker had grown its whole share.
+- Between its years a growing tree in the landscape is held written small, each field left out only where its rule gives it back bit for bit (host, 27 Dec 2026). The growth code does not know of it. It costs 1.8 % of the workers' time.
+- Growing trees stay in their worker and move only when it ends (host, 27 Dec 2026). With every tree in the page between its jobs, about 520 MiB of used buffers waited to be collected. A worker keeps all its trees until the next one has them all.
+- A worker is replaced when all that can be replaced have more than 800 MiB of room together, the one with the most first. With each judged alone, past 40 MiB, some 700 were started. One that has to keep its trees does not count: with its room over the limit the others would be replaced again and again for the little a job or two leaves.
+- The page compiles the module once for all workers.
+- About 5 s more planting is accepted, measured beside other work (host, 27 Dec 2026).
+- Finished near meshes that wait for the card stay as they are (host, 27 Dec 2026).
+- Keeping standing trees small after they were grown again was built, saved no planting time, cost about 70 MiB and was taken out (host, 27 Dec 2026).
 - The large trees are not gathered in few workers: at most 5 % less for a tenth more time (RESULT.md, "What is left").
 
 Result: `.flow/evidence/a-growing-tree-needs-a-fraction-of-today-s-memory/RESULT.md`
 
+### A tree's whole state as bytes
+
+What another worker needs to carry a tree on (`pipeline/grow/carry.rs`):
+
+- **From the family, not written:** the traits with the seed's variation, the model's constants, the site's sky, how near its wall stands, the clearing scale. `begin` gives the same again, so the family goes with the bytes.
+- **Not written, nothing of the tree:** the buffers a year works in, let go at its end.
+- **Written:** age, whether it lives, the carbon stocks and reserve, the largest balance errors, the climate's state; segments and cohorts in their small form with the wood of a shoot by year; stored water, scars, trunk identity, root frames, trims and twig ends; the creep strain; the neighbours' crowns set and last grown under; the last year's light with its own copy of the crowns.
+- **Refused by name:** a tree among occluders, which the landscape has none of, and one whose last year ran out of memory before its creep. Such a tree stays where it is.
+
+**How a test proves nothing is missing** (`carry_tests.rs`):
+
+- The writer names every field of the session, its arena and its light. A new field does not compile until somebody decides about it.
+- All 12 shipped species under a moving neighbour, handed over in every year to 26, equal the tree that stayed in every field, before and after each hand-over.
+- The same for two cut trees, and for a tree with stored water, scars and root frames, which no shipped species has. That test fails if one of the three is empty.
+
 ## Open Questions
 
-- **Whether a worker is replaced after its largest pack** *(owner: host)*: what is left of the highest moment is mostly workers' high marks (RESULT.md, "What is left"). Not needed for any criterion here.
+None.
