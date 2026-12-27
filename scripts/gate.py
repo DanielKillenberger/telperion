@@ -202,14 +202,18 @@ def drawing_env() -> dict[str, str]:
     env["CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER"] = os.path.join(ROOT, "scripts", "gate_test.py")
     # A driver cache at its 1 GB default keeps no new shader, so after a shader
     # change each fresh context recompiles: 166 s against 7 s for one test (fn-320).
-    # Its own directory, since an application at the default limit wipes a shared
+    # A directory of the gates' own, since an application at the default limit wipes a shared
     # cache grown past it. A cache the caller configured is left as it is.
     if not {"__GL_SHADER_DISK_CACHE_PATH", "__GL_SHADER_DISK_CACHE_SIZE"} & env.keys():
         # The driver makes no directory it is named, and then caches nothing.
-        shaders = os.path.join(OWN, "shader-cache")
+        shaders = os.path.join(os.path.dirname(RECEIPTS), "shaders")
         os.makedirs(shaders, exist_ok=True)
         env["__GL_SHADER_DISK_CACHE_PATH"] = shaders
         env["__GL_SHADER_DISK_CACHE_SIZE"] = str(4 << 30)
+    # The driver keeps shaders by the program's name, and each of our seventy test
+    # programs made the same ones anew: 22 s for a first forest, 0.4 s when found
+    # under one name (27 Dec 2026).
+    env.setdefault("__GL_SHADER_DISK_CACHE_APP_NAME", "telperion")
     return env
 
 
