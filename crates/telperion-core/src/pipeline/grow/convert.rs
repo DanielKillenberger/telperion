@@ -156,9 +156,9 @@ fn apply_rosette_establishment(
             // The soil presses a year's wood to a sliver, never to nothing,
             // and wood that rose stands no lower than what bears it.
             let bearer = tree.nodes[below].position;
-            let grown = node.position - (bearer - offsets[below]);
-            let pressed = p.distance(bearer) < SLIVER_M && grown.length() >= SLIVER_M;
-            if pressed || (grown.y >= SLIVER_M && p.y < bearer.y + SLIVER_M) {
+            let rose = node.position.y - (bearer.y - offsets[below].y);
+            p.y = p.y.max(bearer.y + rose.min(SLIVER_M));
+            if p.distance(bearer) < SLIVER_M {
                 p.y = bearer.y + SLIVER_M;
             }
             offsets[i] = p - node.position;

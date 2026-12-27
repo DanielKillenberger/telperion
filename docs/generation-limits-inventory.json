@@ -1579,6 +1579,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( bearer . y + rose . min ( SLIVER_M ) )",
+    "classification": "numeric",
+    "reason": "Stem wood the soil presses down stands no lower on its bearer than it rose, up to the least length of a piece of wood; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". min ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Stem wood the soil presses down stands no lower on its bearer than it rose, up to the least length of a piece of wood; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "Senescence starts at zero and ends at complete abscission."

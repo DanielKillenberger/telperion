@@ -22,7 +22,7 @@ The tree space ends only where the machine crashes or the thing is no tree (owne
 
 ## Decision Context
 
-**One rule for a length on its way to nothing.** Wood is laid no shorter and no thinner than a tenth of a millimetre (`SLIVER_M`, now in `pipeline.rs`). It applied to cuts and buds; it now holds in every place that made slivers:
+**One rule for a length on its way to nothing.** A piece of wood is laid no shorter than a tenth of a millimetre (`SLIVER_M`, now in `pipeline.rs`), and a leaf base no narrower. How thin a root or twig may taper is another matter, below. It applied to cuts and buds; it now holds in every place that made slivers:
 
 | Row | Where the short wood came from | Now |
 |---|---|---|

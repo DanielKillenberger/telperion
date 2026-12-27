@@ -160,7 +160,7 @@ fn a_stem_pressed_to_the_soil_as_it_establishes_grows() {
 }
 
 /// These trees bear a side shoot of no length at all at these seeds. It stands a
-/// tenth of a millimetre from its bearer.
+/// tenth of a millimetre from its bearer, times the tree's own scale.
 #[test]
 fn a_side_shoot_of_no_length_has_a_least_length() {
     let bare = [
@@ -176,6 +176,17 @@ fn a_side_shoot_of_no_length_has_a_least_length() {
         slivers(&at(id, seed)).1
     })
     .holds(6, 0.0);
+    // And it is there: leaving it out would leave no fault either.
+    for (id, seed) in &bare[..3] {
+        let tree = at(id, *seed);
+        let built = pipeline::build(&tree, Request::default()).unwrap();
+        let nodes = &built.skeleton.tree.nodes;
+        let laid = nodes.iter().skip(1).any(|node| {
+            let from = nodes[node.parent.unwrap() as usize].position;
+            (node.position.distance(from) - 1e-4).abs() < 1e-9
+        });
+        assert!(laid, "{id} at seed {seed}: no shoot of least length");
+    }
 }
 
 /// A tree drawn at random (`random_points`, number 1604) and shrunk to the rows
