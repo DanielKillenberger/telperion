@@ -493,7 +493,12 @@ impl GrowthSession {
             neighbor.validate()?;
         }
         if self.pending_creep {
-            bend_year(&mut self.arena, &self.traits, &mut self.borne, &mut self.sag_scratch)?;
+            bend_year(
+                &mut self.arena,
+                &self.traits,
+                &mut self.borne,
+                &mut self.sag_scratch,
+            )?;
             self.pending_creep = false;
         }
         for _ in self.age..target_age {
@@ -757,7 +762,12 @@ impl GrowthSession {
         // reaction-wood straightening) into live segment geometry — lengths and
         // sections stay invariant so carbon stocks conserve to machine precision.
         self.pending_creep = true;
-        bend_year(&mut self.arena, traits, &mut self.borne, &mut self.sag_scratch)?;
+        bend_year(
+            &mut self.arena,
+            traits,
+            &mut self.borne,
+            &mut self.sag_scratch,
+        )?;
         self.pending_creep = false;
         Ok(())
     }

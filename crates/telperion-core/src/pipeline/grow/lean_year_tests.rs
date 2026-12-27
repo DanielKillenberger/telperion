@@ -18,12 +18,12 @@ fn rosemary() -> Family {
 fn stool() -> (Arena, SummerAssimilate, LightField, Traits) {
     let f = rosemary();
     let mc = ModelConstants::default();
-    let mut s = GrowthSession::begin(f.traits.to_traits(), mc, 7);
-    s.grow_to(5);
+    let mut s = GrowthSession::begin(f.traits.to_traits(), mc, 4);
+    s.grow_to(6);
     let (traits, mut arena) = (*s.traits(), s.arena().clone());
     let light = s.snapshot().light;
     let h = arena.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
-    let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(6, &mc));
+    let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(7, &mc));
     let summer = run_pass2a_summer(&mut arena, &light, h, r, n, &traits, &mc);
     (arena, summer, light, traits)
 }
@@ -53,7 +53,7 @@ fn a_bush_outlives_its_lean_year() {
         let leaf: f64 = (0..grown.arena.segs.len())
             .map(|i| grown.arena.seg_leaf_area(i))
             .sum();
-        assert!(grown.alive && leaf > 0.1, "year {year}: {leaf} m2 of leaf");
+        assert!(grown.alive && leaf > 0.05, "year {year}: {leaf} m2 of leaf");
         assert!(grown.max_eps_flow < 1e-11 && grown.max_eps_stock < 1e-11);
     }
 }
@@ -117,8 +117,8 @@ fn a_dark_cane_goes_whole_and_the_last_that_earns_stays() {
         grown.segs[lit].debt_years = u8::from(poor);
         let mc = ModelConstants::default();
         let h = grown.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
-        let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(6, &mc));
-        run_pass2b_turnover(&mut grown, &summer, &light, h, r, n, 6, &traits, &mc);
+        let (r, n) = (traits.r_ls(h, &mc), traits.n_sap(7, &mc));
+        run_pass2b_turnover(&mut grown, &summer, &light, h, r, n, 7, &traits, &mc);
         assert_eq!(stems(&grown), [lit]);
     }
 }

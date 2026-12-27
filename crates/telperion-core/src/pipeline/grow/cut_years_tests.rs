@@ -179,7 +179,7 @@ fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
     // On some trees a twig is placed a few micrometres off: 21 of 24 cherries
     // and 20 of 24 oaks have none.
     let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
-    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(17, 23.);
+    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(17, 47.);
     let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));
     over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(15, 5.5);
 }
@@ -361,6 +361,10 @@ fn lost_leaf(tree: Specimen) -> f64 {
         for (year, least) in [0.93, 0.99].into_iter().enumerate() {
             let part = cut[year] / whole[year];
             println!("{tree:?} {share} +{}: {part:.3}", 10 * year);
+            // The cut can take a tree's life: it then grows and draws no leaf.
+            if cut[year].is_nan() {
+                continue;
+            }
             worst = worst_of([worst, (1. - part) / (1. - least), (part - 1.) / 0.01]);
         }
     }

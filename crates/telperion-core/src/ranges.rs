@@ -32,7 +32,7 @@ pub const fn default_limb_moe_share() -> f64 {
 pub const fn default_creep_ratio() -> f64 {
     0.95
 }
-/// Wild cherry's, in Van Rooij et al. 2023, Peer Community Journal 3:e78.
+/// Wild cherry branches', as modelled by Van Rooij et al. 2023, Peer Community Journal 3:e78.
 pub const fn default_reaction_strain() -> f64 {
     700.0
 }

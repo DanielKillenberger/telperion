@@ -1,11 +1,13 @@
 //! What a saved tree of an earlier release states and today's parameters do
 //! not, and what it leaves out that they need.
 
-/// Rows that are gone and drew nothing in the trees that carry them, by the
-/// group they stood in.
+/// Rows that are gone, by the group they stood in: they drew nothing in the
+/// trees that carry them, or a law of growth now does what they stated.
 pub(super) const DROPPED: &[(&str, &[&str])] = &[
     ("", &["shellDepth"]),
     ("/canopy", &["divergence"]),
+    // Wood that widens lifts its limb now, by `/traits/wood/reactionStrain`.
+    ("/traits/form", &["limbLift"]),
     (
         "/skeleton",
         &["attractors", "samplingAttemptsPerAttractor", "step"],
@@ -153,7 +155,6 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/material/leafBackPubescence", 0.0),
     ("/surface/cambialFluting", 0.0),
     ("/surface/spiralGrain", 0.0),
-    ("/traits/form/limbLift", 0.0),
     ("/traits/form/apicalRelax", 0.0),
     ("/traits/form/apicalRelaxHeightM", 0.0),
     ("/traits/form/sympodialOrderDecay", 0.0),
@@ -165,6 +166,10 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/basalDecumbency", 0.0),
     ("/traits/form/crownArrest", 0.0),
     ("/traits/form/shootOrthotropy", 0.0),
+    // Every older tree takes the wood of a broadleaf branch.
+    ("/traits/wood/limbMoeShare", 0.86),
+    ("/traits/wood/creepRatio", 0.95),
+    ("/traits/wood/reactionStrain", 700.0),
     ("/traits/wood/storageParenchyma", 0.0),
     ("/traits/wood/storageFocus", 0.5),
     ("/canopy/oppositeLeaves", 0.0),

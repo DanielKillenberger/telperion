@@ -146,7 +146,6 @@
 /traits/roots/forking = 0.32
 /traits/form/boughUpturn = 0.4
 /traits/form/twigRadialScale = 0.7
-/traits/form/limbLift = 0.06
 /traits/form/apicalRelax = 1.0
 /traits/form/apicalRelaxHeightM = 14.5
 /traits/form/sympodialOrderDecay = 0.95

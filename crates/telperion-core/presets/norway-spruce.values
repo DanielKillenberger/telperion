@@ -142,7 +142,12 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 76.0
 /traits/form/shootMaxM = 1.3
+# The leader holds its limbs back more while the tree is young, and has eased
+# to the grown tree's 0.70 at 16 m. By eye against photographs: without it the
+# first limbs outgrow the leader from the fourth year.
 /traits/form/apicalControl = 0.76
+/traits/form/apicalRelax = 0.0845
+/traits/form/apicalRelaxHeightM = 16.0
 /traits/form/basalBudRelease = 0.8
 /traits/form/branchReadiness = 13.0
 /traits/form/paStepBranch = 0.135
@@ -185,8 +190,14 @@
 
 /material/leafFormVariation = 0.69
 /material/leafChromaVariation = 0.54
-/traits/form/apicalRelax = 0.0845
-/traits/form/apicalRelaxHeightM = 16.0
+# Scots pine limbs measured 60 mm thick bent 2.12 GPa wet and 3.32 dry against
+# their stem's 11.71 (Gurau and others 2008, Wood and Fiber Science 40(4)). No
+# measure of a spruce limb was found, so the pine stands in.
 /traits/wood/limbMoeShare = 0.28
+# Twice what softwood shoots gave within the hours they were held bent (0.34,
+# Ray and Bret-Harte 2019, Frontiers in Plant Science 10:59). No measure over
+# years was found: the doubling is by eye.
 /traits/wood/creepRatio = 0.7
+# Maritime pine branches (modelled by Van Rooij and others 2023, Peer Community Journal 3:e78). It
+# stands in for the spruce.
 /traits/wood/reactionStrain = 400.0

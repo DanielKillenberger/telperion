@@ -207,7 +207,6 @@
 /traits/form/twigDroopLo = 0.95
 /traits/form/twigDroopHi = 3.6
 /traits/form/boughUpturn = -0.42
-/traits/form/limbLift = 0.22
 
 # One 28-second cycle. Light concentrates at each flower throat.
 /supernatural/light/red = 1

@@ -52,7 +52,6 @@
 /traits/form/twigDroopLo = 0.15
 /traits/form/twigDroopHi = 0.48
 /traits/form/twigReachM = 1.26
-/traits/form/limbLift = 0.24
 /traits/form/apicalRelax = 1.0
 /traits/form/sympodialOrderDecay = 0.53
 /traits/form/apicalRelaxHeightM = 6.5
@@ -244,3 +243,5 @@
 /bloom/anthocyanin = 0.92
 /bloom/displayPhase = 0.26
 /bloom/budburst = 0.235
+# Wild cherry branches (modelled by Van Rooij and others 2023, Peer Community Journal 3:e78).
+/traits/wood/reactionStrain = 700.0

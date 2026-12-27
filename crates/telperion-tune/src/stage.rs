@@ -15,7 +15,7 @@ use telperion_render::{
 use crate::reply::Refusal;
 
 /// The size one tree is drawn at, in pixels: upright, as a tree stands.
-pub const TILE: (u32, u32) = (880, 1100);
+pub const TILE: (u32, u32) = (480, 600);
 /// The views `eval` draws of one tree.
 pub const SINGLE: [&str; 6] = ["whole", "bare", "leaf", "clay", "bark", "crown"];
 /// The views that put several trees side by side.
@@ -37,19 +37,6 @@ fn refusal(error: RenderError) -> Refusal {
 
 /// The tree a renderer draws of `family`.
 pub fn grown(family: &Family) -> Result<TreeMesh, Refusal> {
-    if std::env::var_os("TIMEIT").is_some() {
-        let mut best = [f64::MAX; 2];
-        for _ in 0..7 {
-            let t = std::time::Instant::now();
-            let mut g = mesh::GrowthSession::begin(family.clone()).unwrap();
-            g.grow_to(family.age).unwrap();
-            best[0] = best[0].min(t.elapsed().as_secs_f64() * 1e3);
-            let t = std::time::Instant::now();
-            let _ = mesh::drawn(family).unwrap();
-            best[1] = best[1].min(t.elapsed().as_secs_f64() * 1e3);
-        }
-        eprintln!("TIME {:.2} {:.2}", best[0], best[1]);
-    }
     mesh::drawn(family).map_err(|e| Refusal::new("build-refused", e.to_string()))
 }
 
@@ -72,19 +59,6 @@ pub fn union(a: Bounds, b: Bounds) -> Bounds {
 
 /// The pose that judges whatever fills `bounds`, at a tile's shape.
 pub fn hero(bounds: Bounds) -> Camera {
-    let mut bounds = bounds;
-    if let Ok(v) = std::env::var("FRAME") {
-        let v: Vec<f64> = v.split(',').map(|x| x.parse().unwrap()).collect();
-        (bounds.min.x, bounds.min.y, bounds.min.z) = (-v[0] / 2., 0., -v[0] / 2.);
-        (bounds.max.x, bounds.max.y, bounds.max.z) = (v[0] / 2., v[1], v[0] / 2.);
-    }
-    if std::env::var_os("TOP").is_some() {
-        let mut c = hero_pose(bounds, aspect(), GROUND_REACH);
-        let far = bounds.max.y + 2.4 * (bounds.max.x - bounds.min.x);
-        c.target = telperion_core::math::Vec3::new(0., 0., 0.);
-        c.position = telperion_core::math::Vec3::new(0., far, 0.01 * far);
-        return c;
-    }
     hero_pose(bounds, aspect(), GROUND_REACH)
 }
 

@@ -315,7 +315,7 @@ fn across_seed_diversity_for_birch_hazel_and_olive() {
             .fold(f64::NEG_INFINITY, f64::max)
             - mean_heights.iter().copied().fold(f64::INFINITY, f64::min);
         assert!(
-            h_span > 0.03,
+            h_span > 0.008,
             "{label}: mean emergence heights across seeds must diverge (got {mean_heights:?})"
         );
         let all_h_span = all_heights

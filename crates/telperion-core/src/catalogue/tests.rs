@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 462);
+    assert_eq!(paths.len(), 464);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -194,9 +194,10 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // Side buds, stalk width and the two cluster variations append 452 through 455.
     // The flower stalk's and its cup's colours append 456 through 462.
     // The joined leaf's share appends 463, the bark's moss 464, the flower
-    // stalks' branching 465. Retired `/canopy/divergence` vacated 24.
-    let expected: Vec<u16> = (0..=465)
-        .filter(|r| !(13..=15).contains(r) && *r != 24)
+    // stalks' branching 465; branch wood, creep and reaction
+    // strain 466 through 468. Retired `/canopy/divergence` vacated 24 and `/traits/form/limbLift` 371.
+    let expected: Vec<u16> = (0..=468)
+        .filter(|r| !(13..=15).contains(r) && *r != 24 && *r != 371)
         .collect();
     assert_eq!(ranks, expected);
     for (wire, path) in [
@@ -210,13 +211,16 @@ fn every_row_has_its_own_rank_on_the_wire() {
         (440, "/canopy/caulineStemShare"),
         (441, "/traits/form/shootOrthotropy"),
         (442, "/canopy/leafSplay"),
+        (466, "/traits/wood/limbMoeShare"),
+        (467, "/traits/wood/creepRatio"),
+        (468, "/traits/wood/reactionStrain"),
     ] {
         assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");
     }
 }
 
 /// Every live catalogue row names at least one stage that reads it; only the
-/// three deprecated canopy rows have empty `reads`. All 76 retired legacy
+/// three deprecated canopy rows have empty `reads`. All 77 retired legacy
 /// scaffold/radius/shellDepth/divergence rows are refused by `catalogue::retired`.
 #[test]
 fn every_row_names_the_stages_that_read_it() {
@@ -246,6 +250,7 @@ fn every_row_names_the_stages_that_read_it() {
     for retired in [
         "/shellDepth",
         "/canopy/divergence",
+        "/traits/form/limbLift",
         "/skeleton/attractors",
         "/skeleton/samplingAttemptsPerAttractor",
         "/skeleton/step",

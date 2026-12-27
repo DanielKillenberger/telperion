@@ -93,7 +93,11 @@ fn every_release_saved_a_tree_that_opens() {
     let family = open(&document).unwrap_or_else(|why| panic!("0.6.2: {why}"));
     for entry in catalogue::entries() {
         let saved = document["family"].pointer(entry.path());
-        let saved = saved.cloned().unwrap_or(Value::Null);
+        // A row younger than the release takes its answer from `YOUNGER`.
+        let younger = || YOUNGER.iter().find(|(path, _)| *path == entry.path());
+        let saved = saved.cloned();
+        let saved = saved.or_else(|| younger().map(|&(_, value)| json!(value)));
+        let saved = saved.unwrap_or(Value::Null);
         assert_eq!(number_or(&entry.get(&family).encode()), number_or(&saved));
     }
 }
@@ -127,7 +131,7 @@ fn rows_that_drew_nothing_are_dropped() {
             dropped += 1;
         }
     }
-    assert_eq!(dropped, 76);
+    assert_eq!(dropped, 77);
     assert_eq!(opened(&tree), today());
 }
 

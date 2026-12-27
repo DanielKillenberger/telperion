@@ -113,7 +113,7 @@ pub type Borne = [f32; 3];
 /// round a limb already bent. The ring laid this year pulls as it matures, by
 /// `reactionStrain`, and turns the limb towards the pitch its kind grows at.
 /// A limb whose rings still widen holds itself up; one that starves sinks
-/// under what it carries. Both follow the curvature of a stem that widens
+/// under what it carries. Both follow the curvature of a branch that widens
 /// under load, `d(curvature)/dR = 4 (dM/dR) / (pi E R^4) - 4 strain / R^2`
 /// (Van Rooij et al. 2023, Peer Community Journal 3:e78, eqs 14 and 17).
 /// Lengths and sections stay as they are, so no carbon moves.
@@ -155,7 +155,11 @@ pub fn bend_year(
 fn swing(from: f64, turn: f64) -> f64 {
     let (s, c) = (0.5 * from).sin_cos_fixed();
     let left = (-turn.abs()).exp_fixed();
-    let (s, c) = if turn > 0.0 { (s * left, c) } else { (s, c * left) };
+    let (s, c) = if turn > 0.0 {
+        (s * left, c)
+    } else {
+        (s, c * left)
+    };
     from - 2.0 * s.atan2_fixed(c)
 }
 
@@ -170,7 +174,11 @@ fn yielded(added: V3, h: V3, lever: V3, bend: f64) -> V3 {
     // Towards the plumb line from `v`, and how far it is.
     let plumb = |v: V3| {
         let run = fast_hypot(v[0], v[1]);
-        (scale(cross(v, DOWN), 1.0 / run.max(1e-12)), run, run.atan2_fixed(-v[2]))
+        (
+            scale(cross(v, DOWN), 1.0 / run.max(1e-12)),
+            run,
+            run.atan2_fixed(-v[2]),
+        )
     };
     let mut out = [0.0; 3];
     let along = dot(added, h);
@@ -187,7 +195,10 @@ fn yielded(added: V3, h: V3, lever: V3, bend: f64) -> V3 {
     let (axis, run, off) = plumb(arm);
     if run > 1e-9 {
         let side = dot(axis, h).signum();
-        out = add(out, scale(h, side * swing(off, side * along * TWIST * bend)));
+        out = add(
+            out,
+            scale(h, side * swing(off, side * along * TWIST * bend)),
+        );
     }
     out
 }
@@ -317,7 +328,8 @@ fn sag_into(
         let grown = mat_vec(&r_parent, h_v);
         let mut turn = [0.0; 3];
         if radius_now > 0.0 && s.length > 0.0 {
-            let stiff = |r: f64| traits.wood_pa(s.order, reit) * std::f64::consts::PI * r.powi(4) / 4.0;
+            let stiff =
+                |r: f64| traits.wood_pa(s.order, reit) * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
             if let Some(borne) = &mut year {
                 let [mx, my, was] = borne[i].map(f64::from);

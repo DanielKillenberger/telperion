@@ -66,7 +66,11 @@ impl Traits {
         } else {
             (0.0, 0.0)
         };
-        let limb = if own > 0.0 { own * (1.0 - ceiling) } else { own };
+        let limb = if own > 0.0 {
+            own * (1.0 - ceiling)
+        } else {
+            own
+        };
         let stem = if s.order == 0 {
             1.0
         } else {

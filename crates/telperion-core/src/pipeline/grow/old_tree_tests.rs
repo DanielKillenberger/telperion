@@ -301,7 +301,10 @@ fn a_limb_keeps_the_bend_its_thinner_wood_took() {
     let old = pitch_after(&tr, &[0.003, 0.0045]);
     assert!(old < young, "{old} {young}");
     let stiff = pitch_after(&tr, &[0.0045]);
-    assert!(stiff > 0.5 * old, "wood thick from the start holds: {stiff} {old}");
+    assert!(
+        stiff > 0.5 * old,
+        "wood thick from the start holds: {stiff} {old}"
+    );
     // An unchanged load moves nothing more.
     let still = pitch_after(&tr, &[0.003; 6]);
     assert!((still - young).abs() < 0.02, "{still} {young}");
@@ -311,7 +314,11 @@ fn a_limb_keeps_the_bend_its_thinner_wood_took() {
 fn a_widening_limb_turns_back_to_its_own_pitch_and_a_starved_one_does_not() {
     let mut tr = *session(Preset::NorwaySpruce, 42).traits();
     (tr.rho_green, tr.leaf_wet_kg_m2) = (0., 0.);
-    (tr.lateral_angle_target, tr.lateral_pitch_hi, tr.bough_upturn) = (0.5, 0.5, 0.);
+    (
+        tr.lateral_angle_target,
+        tr.lateral_pitch_hi,
+        tr.bough_upturn,
+    ) = (0.5, 0.5, 0.);
     tr.reaction_strain = 700.;
     let rises = pitch_after(&tr, &[0.002, 0.004]);
     assert!(rises > 0.05 && rises < 0.5, "{rises}");

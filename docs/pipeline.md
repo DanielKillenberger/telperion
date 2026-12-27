@@ -33,7 +33,7 @@ A year (`GrowthSession::step_year`, `grow/engine.rs`) runs the same passes for e
 2. **Carbon in, shoots lost.** The light and the year's weather give the income. Upkeep is paid, buds age, and shoots in debt are shed (`grow/pass2.rs`). A lean year drops the shoots that cost most for what they earn (`grow/lean_year.rs`).
 3. **Sinks.** Apices, laterals and sleeping buds are weighed for what is left (`grow/sinks.rs`).
 4. **Growth.** One scale of growth is searched for that the carbon pays for, the new wood's thickness included: sapwood for the leaf above, and wood for the load (`grow/solver.rs`, `grow/mechanics.rs`). Where the income does not cover the standing tree, the deficit path takes its place (`grow/deficit.rs`).
-5. **Sag and creep.** The wood bends under its load, and a share of it stays (`grow/sag.rs`).
+5. **Bending.** The load the year added bends the wood and stays; the new ring lifts it (`grow/sag.rs`).
 
 A year is a state (fn-355): no pass reads the age asked for, so the tree at year y on the way to a later age is the tree asked for at y. `crates/telperion-core/tests/native_entry.rs` holds that for the oak at 20.
 
@@ -152,11 +152,21 @@ The surface builder uses each scaffold’s basal area as a proxy for the flow it
 
 These rows share the site directory. Negative concentration identifies a strand. Its eight floats carry start angle, angular travel, bow, fork distance, fade span, area weight, negative concentration and length. The CPU sweep, CPU tessellator and both GPU paths sum a narrow angular crest C and its wider bed B for each outlet. With strength F = `/surface/cambialFluting`, the added radius fraction is `0.36 F smoothstep(0.06, 0.24, r) × 1.36 (C − 0.46 B)/(0.32 + B)` and is zero on surface roots. Even overlapping ridges stay below 36%. The analytical derivatives include axial routing, fork fade and taper. Material furrows retain the complementary weight `1 − F` and their 28–115 mm activation interval. Forest reduces subpixel relief with the existing screen-space fade.
 
+### A tree's first years
+
+A tree begins as its seed can pay for it: three leafy shoots, on a stem just long enough to carry them by the measure every later shoot is born with, and nothing in reserve. A spruce's first stem is 6 cm, an oak's 10. All growth after that is paid for by its own leaves.
+
+### How limbs come to hang
+
+A limb leaves the trunk at the pitch its kind grows at, and no parameter says how it hangs when it is old. Each year `bend_year` (`grow/sag.rs`) asks what the limb carries more than last year, leaves included, and bends the wood that is there to bear it. The bend stays, because the next ring is laid round a limb already bent. The new ring pulls as it matures and turns the limb back towards its own pitch. A limb whose rings still widen therefore holds itself up; one that starves sinks. The trunk follows the same law and turns upright.
+
+Three wood parameters set it: `limbMoeShare` (how stiff limb wood is beside the stem's), `creepRatio` (how much further it gives over the years) and `reactionStrain` (how hard a new ring pulls). The formula is that of a branch widening under load, by [Van Rooij and others 2023](https://doi.org/10.24072/pcjournal.308). Their figures for maritime pine and wild cherry stand in for every conifer and broadleaf. How much green limb wood gives over many years was not found measured, so that one is by eye.
+
 ### Shrub root crowns
 
 `basitony` releases basal shoots. `basalStoolSpread` preserves their bud bank and shifts support from the parent stem to the soil. The first half of the range lowers the insertion to grade. The second spreads the rooted buds radially using each bud’s keyed orientation and the species’ annual shoot scale. In both solver trials and committed years, only the remaining bearer share contributes to the parent’s pipe area and bending moments. Each grounded cane starts a motion hierarchy at its own collar.
 
-The seedling and new basal canes share two form parameters. `basalBudRelease` shortens the initial internodes while preserving the root crown’s bud supply. On the first extension, the carbon estimate and the growth proposal use the same increase in bud readiness. The earliest possible insertion shifts toward the base. `basalDecumbency` tilts the opening shoot in its keyed azimuth. Later flushes respond to ordinary gravitropism and light. Both shares default to zero. The hydraulic height scale now extends down to 0.25 m, with seed variation bounded separately below and above 2 m. Below 2 m the ground clearance for lateral branches and fine shoots scales with the hydraulic height scale. A fully decumbent stem retains its wood radius as clearance when bending under load.
+The seedling and new basal canes share two form parameters. `basalBudRelease` shortens the first year’s shoot while preserving the root crown’s bud supply. A seedling’s first stem is usually shorter than that already. On the first extension, the carbon estimate and the growth proposal use the same increase in bud readiness. The earliest possible insertion shifts toward the base. `basalDecumbency` tilts the opening shoot in its keyed azimuth. Later flushes respond to ordinary gravitropism and light. Both shares default to zero. The hydraulic height scale now extends down to 0.25 m, with seed variation bounded separately below and above 2 m. Below 2 m the ground clearance for lateral branches and fine shoots scales with the hydraulic height scale. A fully decumbent stem retains its wood radius as clearance when bending under load.
 
 `pipeline::build_on_ground` takes a local elevation callback in metres. Supply zero at the central collar. It moves each spreading cane and its descendants together before clothing and surfacing. Aerial roots on spreading shrubs reach the local soil. The central root plate stays level even when the tree also grows aerial roots. Ordinary builds use level ground.
 

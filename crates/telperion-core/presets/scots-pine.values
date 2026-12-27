@@ -65,7 +65,6 @@
 /traits/form/twigForkProb = 0.91
 /traits/form/sympodialOrderDecay = 0.36
 /traits/form/crownClearStrength = 12.0
-/traits/form/limbLift = 0.085
 /traits/form/insertionPaSlope = 0.36
 /traits/form/shootOrthotropy = 0.17
 /surface/flareRadius = 1.65
@@ -141,6 +140,13 @@
 
 /material/leafFormVariation = 0.61
 /material/leafChromaVariation = 0.48
+# Scots pine limbs measured 60 mm thick bent 2.12 GPa wet and 3.32 dry against
+# their stem's 11.71 (Gurau and others 2008, Wood and Fiber Science 40(4)).
 /traits/wood/limbMoeShare = 0.28
+# Twice what softwood shoots gave within the hours they were held bent (0.34,
+# Ray and Bret-Harte 2019, Frontiers in Plant Science 10:59). No measure over
+# years was found: the doubling is by eye.
 /traits/wood/creepRatio = 0.7
+# Maritime pine branches (modelled by Van Rooij and others 2023, Peer Community Journal 3:e78). It
+# stands in for this pine.
 /traits/wood/reactionStrain = 400.0
