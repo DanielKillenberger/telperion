@@ -9,3 +9,7 @@
 "Neither" counts as no worse.
 
 **The selection of the ten, fixed before the trial:** italian-cypress, coast-douglas-fir, african-baobab, weeping-higan-cherry, quaking-aspen, italian-stone-pine, monkey-puzzle-tree, mountain-mugo-pine, southern-live-oak, mediterranean-olive. None was grown, fitted or looked at while the tool was built, but for one sheet's trunk figures (Douglas fir). Every one made counts; none is made twice.
+
+**First trial, 27 Dec 2026, 21:12, at a5117aacd: stopped after four, not passed.** Cypress, Douglas fir, baobab and cherry took 124 to 206 s and 28,900 to 35,200 tokens, four at once. The Douglas fir holds up. The cherry does not weep though its start did, because no measure told hanging twigs and the solver undid them. The baobab has single leaves in place of hands, because a leaflet count without an axis does nothing. The cypress is thin. The four are used up for judging; the other six were not begun.
+
+**Second trial, fixed before it runs:** the six, and four that were never made or looked at, though the solver's numbers were swept over them as over all: lombardy-poplar (narrow column), western-hemlock (great conifer), silk-floss-tree (swollen trunk, hand leaves), black-walnut (feathered leaves, for the weeping tree, of which no unseen one is left).
