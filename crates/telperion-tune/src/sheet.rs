@@ -142,13 +142,6 @@ impl Image {
         self
     }
 
-    /// The mean difference a channel between two images of one size.
-    pub fn apart(&self, other: &Self) -> f64 {
-        let pairs = self.rgba.iter().zip(&other.rgba);
-        let sum: u64 = pairs.map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
-        sum as f64 / self.rgba.len() as f64
-    }
-
     pub fn write(&self, path: &Path) -> Result<(), String> {
         let still = Still {
             width: self.width,

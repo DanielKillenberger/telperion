@@ -30,3 +30,13 @@ A large tree can be opened in a browser without its memory jumping while it is h
 ## Open Questions
 
 None.
+
+## Outcome
+
+27 Dec 2026: all six criteria are met, shown in `.flow/evidence/packing-a-tree-for-the-page-takes-little-more-than-the-tree/RESULT.md`. The worker stays at 811 MiB where it went to 2,084, and the page at 478 where it went to 885. Whether memory crashed the iPhone is still not proven.
+
+## Friction
+
+- `tests/browser/studio-growth.mjs` times out: it waits for a note with the word "foliage", which the Studio no longer shows. Reported to the host; the page belongs to the website's own work.
+- After a rebuild, a running dev server served the renderer's module twice under two addresses, and the memory of the unused one was read (2 MiB). Two runs. The server is started again after each rebuild; nothing to build.
+- The first measuring page drew nothing, and only looking at its picture showed it. Settled here: `page.mjs` waits for whole frames and counts them.

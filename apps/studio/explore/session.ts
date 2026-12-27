@@ -21,7 +21,8 @@ import { createViews, type View } from "./views";
 /** The sheet, an open find, or the Studio with the known trees. */
 export type Place = "sheet" | "find" | "known";
 
-export function useExplore({ route, stage, canvas, ready, small, origin }: {
+export function useExplore({ route, stage, canvas, ready, small, origin, phone }: {
+  phone?: boolean;
   origin?: Find | null;
   route: StudioRoute; stage: RefObject<Stage | null>; canvas: RefObject<HTMLCanvasElement | null>; ready: boolean; small: boolean;
 }) {
@@ -36,7 +37,8 @@ export function useExplore({ route, stage, canvas, ready, small, origin }: {
   const [trouble, setTrouble] = useState("");
   const [keptOpen, showKept] = useState(false);
   const [views] = useState(() => createViews({
-    stage: () => stage.current, canvas: () => canvas.current, hands: hands(navigator.hardwareConcurrency || 4, small),
+    stage: () => stage.current, canvas: () => canvas.current,
+    hands: phone ? 1 : hands(navigator.hardwareConcurrency || 4, small), prefetch: !phone,
   }));
   /** The sheet looked at, or the one behind the open tree. */
   const [view, setView] = useState<View>(() => views.all(moodOf(start?.mood ?? null)));

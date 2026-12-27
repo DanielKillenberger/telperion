@@ -4,7 +4,7 @@
 
 import type { Family } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
-import { keyNow, keyOf, nearStep, on, OPENING_KEYS } from "./address";
+import { DRAWN_KEYS, keyNow, keyOf, nearStep, on, OPENING_KEYS } from "./address";
 import { loadModule } from "@telperion/render/module";
 import { fromRecipe } from "../trees";
 import { newTree } from "./causes";
@@ -28,6 +28,8 @@ export interface Source {
   trees: Iterator<Wanted, void>;
   /** What stands on the sheet at once, and how many there will be. */
   first: Tile[];
+  /** Remaining photographed trees, in sheets of twelve. */
+  prepared?: Tile[];
   size: number;
   /** More of them, once they are read. */
   soon?(): Promise<Tile[]>;
@@ -53,7 +55,8 @@ function* numbers(from: number, rows: (family: Family) => boolean): Generator<Wa
 }
 
 /** The endless sheet, from this visit's own number. */
-export const anywhere = (from: number): Source => ({
+export const anywhere = (from: number, phone = false): Source => ({
+  prepared: phone ? DRAWN_KEYS.filter(key => !OPENING_KEYS.includes(key)).map(picture) : undefined,
   trees: numbers(from, () => true), first: OPENING_KEYS.map(picture), size: OPENING_KEYS.length,
   goesOn: true, fits: () => true, strange: true, bar: 0.6, yields: 0.15,
 });

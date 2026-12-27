@@ -363,6 +363,29 @@ fn every_shipped_preset_builds_every_artifact_through_the_pipeline() {
             };
             assert!(built, "preset {id}: {kind}: nothing built");
         }
+        let leaves = |leaves_drawn| {
+            let request = Request {
+                leaves: true,
+                leaves_drawn,
+                ..Request::default()
+            };
+            outputs(&tree, &inputs, request).unwrap()
+        };
+        let (drawn, measured) = (leaves(true), leaves(false));
+        let blade = |o: &Outputs| {
+            let e = o.element.as_ref().unwrap();
+            e.indices
+                .iter()
+                .map(|i| e.positions[*i as usize])
+                .collect::<Vec<_>>()
+        };
+        assert!(measured.organ.is_none());
+        assert!(
+            blade(&drawn) == blade(&measured),
+            "preset {id}: another leaf"
+        );
+        let [a, b] = [&drawn, &measured].map(|o| &o.leaves.as_ref().unwrap().instances.leaves);
+        assert!(a == b, "preset {id}: leaves elsewhere");
     }
 }
 

@@ -128,6 +128,22 @@ describe("growth-protocol validation", () => {
 });
 
 describe("GrowthWorkerClient", () => {
+  it("stops a pending build without waiting and starts fresh for the next tree", async () => {
+    const workers: FakeWorker[] = [];
+    const client = new GrowthWorkerClient(() => {
+      const worker = new FakeWorker();
+      workers.push(worker);
+      return worker;
+    });
+    const pending = client.build("{}", false);
+    client.stop();
+    expect(workers[0].terminated).toBe(true);
+    await expect(pending).rejects.toThrow("disposed");
+    client.warm();
+    expect(workers).toHaveLength(2);
+    client.dispose();
+  });
+
   it("tells a tree the generator refuses from a worker that failed", async () => {
     const worker = new FakeWorker(), client = new GrowthWorkerClient(() => worker);
     const refused = client.build("{}", false);

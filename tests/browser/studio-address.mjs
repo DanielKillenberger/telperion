@@ -103,6 +103,83 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Phone opens the prepared sheet without a stage and recovers from device loss'() {
+    const { page, close } = await studio('/', true);
+    const card = page.locator('[data-find=o01]');
+    await card.waitFor();
+    assert.equal(await page.evaluate(() => !!window.__failStage), false);
+    await card.click();
+    const drawn = () => page.waitForSelector('.gd-canvas[data-built=true]');
+    await drawn();
+    await page.evaluate(() => window.__failStage('the GPU device was lost: test'));
+    await page.getByRole('button', { name: 'Start again' }).click();
+    await drawn();
+    await page.reload();
+    await drawn();
+    await close();
+  },
+  async 'Phone warns before growing a shared random tree and keeps its address'() {
+    const { page, close } = await studio('/find/c_3-c7ph', true);
+    await page.getByText('Growing this tree may need a lot of memory.').waitFor();
+    assert.equal(await page.locator('canvas').count(), 0);
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    assert.equal(new URL(page.url()).pathname, '/find/c_3-c7ph');
+    await page.goto(site + '/find/9-c7ph');
+    await page.getByText('Growing this tree may need a lot of memory.').waitFor();
+    assert.equal(await page.locator('canvas').count(), 0);
+    await close();
+  },
+  async 'Phone keeps the warning on an encoded shared link after interruption'() {
+    const { page, close } = await studio('/', true);
+    await page.evaluate(() => sessionStorage.setItem('telperion.active.trees', '1'));
+    await page.goto(site + '/find/%63_3-c7ph');
+    await page.getByText('This page closed unexpectedly last time.').waitFor();
+    await page.getByText('Growing this tree may need a lot of memory.').waitFor();
+    assert.equal(await page.locator('canvas').count(), 0);
+    await close();
+  },
+  async 'Phone uses prepared portraits in Choose a tree'() {
+    const { page, close } = await studio('/find/o01', true);
+    await page.waitForSelector('.walk > button:first-child:enabled');
+    const workers = [];
+    page.on('worker', w => workers.push(w.url()));
+    await page.locator('[data-opens=edit]').click();
+    await page.locator('.task').selectOption('Trees');
+    const photos = page.locator('#drawer .cards img.portrait');
+    await photos.first().waitFor();
+    assert.ok(await photos.evaluateAll(images => images.every(image => image.getAttribute('src').startsWith('/finds/t_'))));
+    await page.getByRole('link', { name: 'Explore', exact: true }).click();
+    await page.locator('.finds:not([inert])').waitFor();
+    assert.equal(workers.some(url => url.includes('portrait-worker')), false);
+    await close();
+  },
+  async 'Phone keeps both trees through device loss'() {
+    const path = '/two-trees?left=oregon-white-oak&right=japanese-maple';
+    const { page, close, rests } = await studio(path, true);
+    const names = page.locator('.phone-name strong');
+    await names.waitFor();
+    const before = await names.textContent();
+    await page.evaluate(() => window.__failStage('the GPU device was lost: test'));
+    await page.getByRole('button', { name: 'Start again' }).click();
+    await names.waitFor();
+    assert.equal(await names.textContent(), before);
+    assert.equal(await rests(), path);
+    await close();
+  },
+  async 'Phone waits for Start after an interrupted visit'() {
+    const { page, close } = await studio('/', true);
+    await page.locator('[data-find=o01]').waitFor();
+    for (const [place, path] of [['valley', '/landscape'], ['trees', '/find/o01']]) {
+      await page.evaluate(place => sessionStorage.setItem('telperion.active.' + place, '1'), place);
+      await page.goto(site + path);
+      await page.getByText('This page closed unexpectedly last time.').waitFor();
+      assert.equal(await page.locator('canvas').count(), 0);
+    }
+    await page.getByRole('button', { name: 'Start', exact: true }).click();
+    await page.waitForSelector('.gd-canvas[data-built=true]');
+    await close();
+  },
   async 'Phone relinquishes the stage while cached and restores the same tree'() {
     const { page, stands, close } = await studio('/?tree=alder', true);
     await stands('Alder of ada');

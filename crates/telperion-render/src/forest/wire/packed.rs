@@ -57,7 +57,7 @@ impl<'a> WireElement<&'a [u8]> {
         let count = r.count(1)?;
         Ok(Self {
             key,
-            bytes: r.take(count)?,
+            bytes: r.lent(count)?,
         })
     }
 
@@ -143,9 +143,7 @@ pub(in crate::forest) fn write_array<T: Pod>(w: &mut Writer, items: &[T]) -> Res
 
 pub(in crate::forest) fn read_array<T: Pod>(r: &mut Reader<'_>) -> Result<Vec<T>> {
     let count = r.count(size_of::<T>())?;
-    let mut items = vec![T::zeroed(); count];
-    bytemuck::cast_slice_mut::<T, u8>(&mut items).copy_from_slice(r.take(count * size_of::<T>())?);
-    Ok(items)
+    r.items(count)
 }
 
 /// Encodes `tree` and the `element` its foliage instances draw.
