@@ -1,7 +1,7 @@
 //! The wood surfaced on the device against the CPU reference at the same
 //! view and error (fn-208, host decision 5): the same clusters drawn, the
 //! same counts, and every vertex where the reference puts it.
-use telperion_core::{math::Vec3, pipeline::executor, presets::Preset, surface::Curve};
+use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Curve};
 use telperion_render::{
     curve_viewer, hero_pose, render, Camera, Renderer, GROUND_REACH, STILL_FORMAT,
 };
@@ -23,12 +23,7 @@ fn tree(id: &str) -> (telperion_core::mesh::TreeMesh, Curve) {
         },
         id => Preset::from_id(id).unwrap().parameters(),
     };
-    let mesh = executor::grow(&family)
-        .unwrap()
-        .expansion()
-        .unwrap()
-        .mesh()
-        .unwrap();
+    let mesh = mesh::drawn(&family).unwrap();
     let curve = mesh.curve.clone();
     (mesh, curve)
 }
@@ -306,12 +301,7 @@ fn wood_resting_on_the_ground_surfaces_off_it_on_the_device() {
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     let mut family = Preset::SilverBirch.parameters();
     family.skeleton.seed = 1;
-    let mesh = executor::grow(&family)
-        .unwrap()
-        .expansion()
-        .unwrap()
-        .mesh()
-        .unwrap();
+    let mesh = mesh::drawn(&family).unwrap();
     renderer.submit(&mesh).unwrap();
     let aspect = f64::from(SIZE.0) / f64::from(SIZE.1);
     let hero = hero_pose(mesh.bounds, aspect, GROUND_REACH);
@@ -447,12 +437,7 @@ fn trunk_buttress_rings_match_cpu_reference_on_device() {
         let mut family = Preset::from_id(id).unwrap().parameters();
         family.age = family.age.min(40.0);
         family.skeleton.seed = 1;
-        let mesh = executor::grow(&family)
-            .unwrap()
-            .expansion()
-            .unwrap()
-            .mesh()
-            .unwrap();
+        let mesh = mesh::drawn(&family).unwrap();
         let curve = mesh.curve.clone();
         assert!(!curve.collars.is_empty(), "{id} must carry trunk collars");
         renderer.submit(&mesh).unwrap();
@@ -487,12 +472,7 @@ fn organic_cambial_fluting_and_spiral_grain_match_cpu_reference() {
     family.skeleton.seed = 42;
     family.surface.cambial_fluting = 0.75;
     family.surface.spiral_grain = -0.45;
-    let mesh = executor::grow(&family)
-        .unwrap()
-        .expansion()
-        .unwrap()
-        .mesh()
-        .unwrap();
+    let mesh = mesh::drawn(&family).unwrap();
     let curve = mesh.curve.clone();
     assert!(curve.sites.iter().any(|site| site.strand()));
     assert!((curve.cambial_fluting - 0.75).abs() < 1e-12);

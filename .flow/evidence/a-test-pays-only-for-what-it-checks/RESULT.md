@@ -13,7 +13,9 @@ What `mesh::drawn` saves over `mesh::build`, and how far the tree's box moves:
 | Yoshino cherry, 30 | 1,895 → 1,454 | −23 % | 0.2 mm |
 | Date palm, 30 | 924 → 586 | −37 % | 12 cm |
 
-**Still `mesh::build`, because they read the wood:** `bark_depth`, `bark_detail` (two of its calls), `bark_resolution`, `bark_structure_colour`, `colour_cavity`, `person_frame`, `smooth_bark`, `burls` in the crown-release gallery, one refusal in `conformance`, and `generation_digest`.
+**Calls that keep the wood because it is read:** `bark_depth`, `bark_structure_colour`, `person_frame`, `generation_digest` and `burls` in the crown-release gallery whole; in `bark_detail`, `bark_resolution`, `colour_cavity` and `smooth_bark` only the builds whose wood is hashed or walked.
+
+**Calls that keep `mesh::build` for another reason:** the refusal in `conformance`, which checks that function's error and builds nothing; the headless film path and `leaf_share` (see the spec).
 
 **The yearly carbon check, tried and dropped.** Nine builds without it had the same digests and took 0.0 to 0.3 % fewer instructions (spruce forest model 10,092 → 10,083 million; date palm 4,257 → 4,243).
 
