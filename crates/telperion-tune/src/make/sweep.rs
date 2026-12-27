@@ -193,7 +193,7 @@ pub fn leafy(mut family: Family, heavy: bool) -> (Family, Flat, bool) {
         } else {
             brink = true;
         }
-        family.age *= YOUNGER;
+        family.age = (family.age * YOUNGER).round(); // the engine grows whole years
         if family.age < LEAST {
             family.age = asked;
             return (family, tree, heavy);
@@ -283,3 +283,18 @@ impl Sweep {
 
 /// What the trees a species starts between know, each with its share.
 pub type Known<'a> = [(f64, &'a Sweep)];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use telperion_core::params;
+
+    #[test]
+    fn a_start_that_stands_bare_is_grown_at_a_younger_whole_year() {
+        let mut family = params::by_identity("red-frangipani").unwrap();
+        family.age = 150.0;
+        let (family, tree, _) = leafy(family, false);
+        assert!(family.age < 150.0 && family.age.fract() == 0.0);
+        assert!(read(&tree, "leaf_cover").unwrap() > 0.0);
+    }
+}
