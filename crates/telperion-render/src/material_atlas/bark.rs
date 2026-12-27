@@ -472,7 +472,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
         };
         assert!(normals(&a[..8192]) > 1024 * 10);
         assert_eq!(normals(&a[8192 * 9..]), 0);
-        for i in 0..values.len() {
+        // The last three only fill the vector.
+        for i in 0..13 {
             let mut next = values;
             next[i] += 0.01;
             let b = bake(next);

@@ -527,9 +527,8 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         );
     }
 
-    // Scots Pine: non-fibrous small-plate regime suppresses deep oak fissures (shallower
-    // height range than oak) while keeping smooth upper bole (furrow=0.16) nearly flat
-    // and retaining subtle flaky plate silhouette relief on the mature lower butt (furrow=1.0).
+    // Scots Pine: thick plates with cracks as deep as an oak's on the low trunk
+    // (furrow=1.0), and an upper bole (furrow=0.16) that stays nearly flat.
     let oak_rows = heights(
         Preset::OregonWhiteOak.parameters().material,
         512,
@@ -567,8 +566,8 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         let max_upper = pine_rows.iter().map(|r| r[1]).fold(0.0f32, f32::max);
         let max_butt = pine_rows.iter().map(|r| r[2]).fold(0.0f32, f32::max);
         assert!(
-            pine_span < oak_span * 0.72,
-            "ScotsPine must have shallower flaky plates without oak fissures: pine={pine_span:.4}, oak={oak_span:.4}"
+            pine_span > oak_span * 0.8,
+            "an old pine's low trunk is plated as deep as an oak's: pine={pine_span:.4}, oak={oak_span:.4}"
         );
         assert!(
             max_upper < 0.0005,
@@ -576,7 +575,7 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         );
         assert!(
             max_butt > 0.0008,
-            "ScotsPine lower butt must retain organic flaky silhouette relief: {max_butt:.5}"
+            "ScotsPine lower butt must stand out in the trunk's outline: {max_butt:.5}"
         );
     }
 

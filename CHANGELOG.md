@@ -10,6 +10,13 @@ The npm package.
 - **`diagnostics.barkPlace` says where a tree's bark starts.** `aBark` is as before. A material of your own that reads it adds this turn and these metres to have its marks differ too. In Unreal the wood's `UV0` already holds them, so its metres no longer begin at 0 at the foot.
 - **No more faint steps in the bark's tone.** Some trunks showed a level break in brightness and, close up, a fine brick pattern. Both are gone.
 
+**Willow and pine bark look like the real thing, and young stems are smooth.**
+
+- **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
+- **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
+- **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
+- **`plateElongation` now shapes every bark.** It said how much longer a plate is than wide, and only peeling bark listened. All other bark drew plates 4.44 times as long as wide whatever the row said. 3.44 draws that, and is the new default.
+
 ## 0.6.2
 
 26 Dec 2026 · Against 0.6.1. The npm package.

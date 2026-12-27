@@ -59,7 +59,7 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.8f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.9f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
 
 #if WITH_EDITOR

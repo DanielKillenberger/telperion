@@ -506,7 +506,7 @@ Plates are the field's second primitive, and structure rather than tint.
 `plateCellScale` (0-1 metres) is one plate's width across the run before girth
 scales it; zero leaves the field the parallel ridges it was. `plateElongation`
 (0-16) is how much longer a plate runs than it is wide, so an oak wears long
-blocks and a spruce round scales off one row. A furrow is where two
+blocks and a pine short plates off one row, whether the bark peels or not. A furrow is where two
 sites stand equally near, walled at a seventh of a plate's width and cut a
 twentieth of it deep. `plateFurrowWidth` (0-1) widens the flat floor of that
 furrow, up to a fifth of a plate's width, so a bigger plate carries a wider
