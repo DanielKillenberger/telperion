@@ -22,7 +22,9 @@ mod blossom;
 
 const DISTANCES: [f64; 4] = [25.0, 50.0, 100.0, 200.0];
 /// The sun behind the eye and ahead of it: azimuth and elevation in degrees.
-const SUNS: [(&str, f64, f64); 2] = [("behind", 25.0, 35.0), ("ahead", 165.0, 14.0)];
+const SUNS: [Sun; 2] = [("behind", 25.0, 35.0), ("ahead", 165.0, 14.0)];
+/// A sun: its name, its azimuth and its elevation.
+type Sun = (&'static str, f64, f64);
 /// The whole screen: which trees are drawn how hangs on their share of it.
 const SCREEN: [u32; 2] = [1920, 1080];
 
@@ -237,6 +239,18 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
     let Some(subject) = subject else {
         return;
     };
+    let wrong = past_its_bar(name, &subject, &SUNS, distances, begun);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+/// Every reading past its bar, and how far it goes: 1 at the bar.
+fn past_its_bar(
+    name: &str,
+    subject: &Subject,
+    suns: &[Sun],
+    distances: &[f64],
+    begun: Bar,
+) -> Vec<(String, f64, f64)> {
     let blossoms = subject.tree.organ.is_some();
     // Among many others a tree has no place among the near ones.
     let policy = TierPolicy::default();
@@ -245,13 +259,19 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
         ..policy
     };
     let mut wrong = Vec::new();
+    let mut read = |at: &str, value: f64, bar: &RangeInclusive<f64>| {
+        if !bar.contains(&value) {
+            let end = if value > 1.0 { bar.end() } else { bar.start() };
+            wrong.push((at.to_owned(), value, (value - 1.0) / (end - 1.0)));
+        }
+    };
     // A full tree too stops drawing its twigs once they are thin, which the
     // groups go on standing for: they cover up to 7 % more of a tree in blossom
     // than it does. It is less than of the tree on a picture four times larger.
     let most = if blossoms { 1.08 } else { 1.05 };
     let finest = [0.95..=most, 0.8..=1.2];
     let truth = blossoms.then(|| subject.truth(under(SUNS[0])));
-    for sun in SUNS {
+    for &sun in suns {
         let scene = under(sun);
         let mut ways = [("near", policy), ("far", alone)]
             .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
@@ -265,34 +285,31 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                     let at = format!("{name} {distance} m {} {way} x{coarser}", sun.0);
                     let hue = colour(&bare, &whole, &seen);
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
-                    if !full.contains(&cover) {
-                        wrong.push((at.clone(), cover));
-                    }
+                    read(&at, cover, full);
                     // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
                     // its twigs are drawn a pixel wide, and wider than they are.
                     if let Some(truth) = truth.filter(|_| distance > 25.0) {
                         let cover = spread(&bare, &seen, distance) / truth;
                         println!("{at}: {cover:.3} of the larger picture");
-                        if !(0.93..=1.02).contains(&cover) {
-                            wrong.push((at.clone(), cover));
-                        }
+                        read(&at, cover, &(0.93..=1.02));
                     }
                     // Closer, a full tree's twigs darken it, which its groups do not.
-                    if distance > 25.0 && !bright.contains(&light) {
-                        wrong.push((at.clone(), light));
+                    if distance > 25.0 {
+                        read(&at, light, bright);
                     }
                     // At 50 m they still darken it by a tenth; and past 60 m the
                     // flowers of a full tree have no haze before them, which lifts
                     // green, a petal's darkest, by a sixth at 200 m against the sun.
                     if blossoms && distance > 25.0 {
-                        let off = hue.into_iter().filter(|c| !(0.9..=1.2).contains(c));
-                        wrong.extend(off.map(|c| (at.clone(), c)));
+                        for c in hue {
+                            read(&at, c, &(0.9..=1.2));
+                        }
                     }
                 }
             }
         }
     }
-    assert!(wrong.is_empty(), "{wrong:?}");
+    wrong
 }
 
 /// A crown of few leaves has none to spare: each is seen by itself.

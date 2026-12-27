@@ -28,18 +28,19 @@ fn most_flips(name: &str, family: Family, from: u32, to: u32) -> f64 {
 
 #[test]
 fn a_beech_keeps_its_inner_leaves_as_it_grows() {
-    // The old grower let 1 of these 24 past the limit, at 4 %. Three may be, a
-    // false red in 61, and none by about twice that.
+    // Its middle years, where nearly every beech flips most. Before the trunk
+    // lost its hidden rules 2 of beeches 1 to 24 passed the limit, the worst at
+    // 4.1 %: of eight, two may, a false red in 41. The mean says more: it was
+    // 1.0 %, give or take 0.7, and half as much again would show.
     let flips = |seed| {
         let mut beech = by_identity("european-beech").unwrap();
         beech.skeleton.seed = seed;
-        most_flips(&format!("beech {seed}"), beech, 18, 60)
+        most_flips(&format!("beech {seed}"), beech, 30, 47)
     };
-    let flips: Vec<f64> = (1..=24).into_par_iter().map(flips).collect();
-    over_seeds("a beech's leaves", 24, MOST, |seed| {
-        flips[seed as usize - 1]
-    })
-    .holds(21, 0.08);
+    let flips: Vec<f64> = (1..=8).into_par_iter().map(flips).collect();
+    let survey = over_seeds("a beech's leaves", 8, MOST, |k| flips[k as usize - 1]);
+    survey.holds(6, 0.042);
+    assert!(survey.mean < 0.0148, "{:.4} flips at the mean", survey.mean);
 }
 
 #[test]

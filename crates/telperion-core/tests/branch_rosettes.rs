@@ -1,13 +1,33 @@
 //! A branching crown from the Rank 5 species audit, through the public wire.
 #![cfg(feature = "geometry")]
+use std::sync::OnceLock;
 use telperion_core::{mesh, params, Family};
 
+/// The leaves of one crown.
+const CROWN: usize = 62 + 128;
+
+/// The first seed whose tree has one crown on its stem and rosette tips on its
+/// branches.
+fn seed() -> u32 {
+    static SEED: OnceLock<u32> = OnceLock::new();
+    *SEED.get_or_init(|| {
+        let leaves = |seed, share| {
+            let tree = mesh::drawn(&branching_of(seed, share)).unwrap();
+            tree.foliage_instances()
+        };
+        let fits = |&seed: &u32| leaves(seed, None) == CROWN && leaves(seed, Some(1.)) > CROWN;
+        (1..).find(fits).unwrap()
+    })
+}
+
 fn branching(share: Option<f64>) -> Family {
+    branching_of(seed(), share)
+}
+
+fn branching_of(seed: u32, share: Option<f64>) -> Family {
     let mut f = params::by_identity("oregon-white-oak").unwrap();
     f.age = 19.;
-    // A tree with one crown on its stem and rosette tips on its branches: 44 of
-    // seeds 1 to 60 are such trees.
-    f.skeleton.seed = 3;
+    f.skeleton.seed = seed;
     f.traits.form.rosette_leaf_cap = 100.;
     f.traits.form.cauline_frac = 0.13;
     f.traits.form.opposite_branching = 0.85;
@@ -33,9 +53,9 @@ fn living_branch_tips_bear_both_green_and_withered_blades() {
     let base = mesh::drawn(&branching(None)).unwrap();
     let active = mesh::drawn(&branching(Some(1.))).unwrap();
     assert_eq!(base.curve, active.curve);
-    assert_eq!(base.foliage_instances(), 190);
+    assert_eq!(base.foliage_instances(), CROWN);
     let leaves = &active.foliage.instances.leaves;
-    assert!(leaves.len() > 190, "only the main crown was drawn");
+    assert!(leaves.len() > CROWN, "only the main crown was drawn");
     let dead = leaves.iter().filter(|l| l[2] >> 31 != 0).count();
     assert_eq!(dead * 62, (leaves.len() - dead) * 128);
 }

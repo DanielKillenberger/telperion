@@ -169,7 +169,17 @@ fn the_rosette_absent_leaves_the_wood_clothed_as_it_was() {
 /// tables leave the rosette absent, not because the switch does nothing.
 #[test]
 fn raising_the_rosette_moves_a_crown_the_default_leaves_where_it_was() {
-    let f = family("silver-birch", 10);
+    // The first birch with two stem ends of which one handed its bud on.
+    let ends = |tree: &Tree| {
+        let grows = |i: &usize| !tree.ended.contains(&(*i as u32));
+        let growing = tree.stem_apices().into_iter().filter(grows).count();
+        (apices(tree).len(), growing)
+    };
+    let birch = |seed| family("silver-birch", seed);
+    let f = (1..)
+        .map(birch)
+        .find(|f| ends(&placed(f).0) == (2, 1))
+        .unwrap();
     assert_eq!(f.canopy.rosette_fronds, 0.0);
     assert_eq!(f.canopy.leaflet_count, 1.0);
     assert_eq!(f.canopy.rachis_length, 0.);
@@ -185,13 +195,10 @@ fn raising_the_rosette_moves_a_crown_the_default_leaves_where_it_was() {
         before.leaves, after.leaves,
         "a rosette raised off zero has to move the crown"
     );
-    // One of the birch's two stem ends handed its bud on and bears none.
-    let grows = |i: &usize| !tree.ended.contains(&(*i as u32));
-    let growing = tree.stem_apices().into_iter().filter(grows).count();
-    assert_eq!((apices(&tree).len(), growing), (2, 1));
+    assert_eq!(ends(&tree), (2, 1));
     assert_eq!(
         after.placed(),
-        growing * 12 * 9,
+        12 * 9,
         "twelve fronds of nine leaflets at every stem apex that grows"
     );
 }

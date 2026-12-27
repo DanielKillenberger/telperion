@@ -16,7 +16,7 @@ pub enum ForestTier {
 
 /// Reference viewport height (px) used to normalize projected tree heights so
 /// LOD tier assignment is invariant to canvas resolution and HiDPI DPR scaling.
-const REF_VIEWPORT_HEIGHT: f64 = 1080.0;
+pub(super) const REF_VIEWPORT_HEIGHT: f64 = 1080.0;
 
 /// Screen-size thresholds and foliage prefixes governing forest tier selection.
 #[derive(Debug, Clone, Copy, PartialEq)]

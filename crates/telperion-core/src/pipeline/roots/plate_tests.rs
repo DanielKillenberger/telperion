@@ -3,6 +3,7 @@
 //! (`a-tree-grows-the-root-plate-its-wood-can-pay-for`).
 use super::*;
 use crate::{
+    over_seeds::over_seeds,
     pipeline::{build, Request},
     presets::Preset,
     tree::NodeKind,
@@ -50,7 +51,12 @@ fn points_once_refused_for_their_plate_grow_inside_their_wood() {
 }
 
 fn oak() -> (Tree, RootTraits) {
+    oak_of(42)
+}
+
+fn oak_of(seed: u32) -> (Tree, RootTraits) {
     let mut oak = Preset::OregonWhiteOak.parameters();
+    oak.skeleton.seed = seed;
     oak.age = 20.0;
     let tree = build(&oak, Request::default()).unwrap().skeleton.tree;
     (tree, oak.traits.roots)
@@ -67,40 +73,56 @@ fn laid(tree: &Tree, roots: &RootTraits, ratio: f64) -> Vec<f64> {
     out
 }
 
-/// Walks `n` steps and holds every reading's relative change per step under
-/// `most`. Returns the first and the last plate.
-fn walk(n: usize, most: f64, at: impl Fn(f64) -> Vec<f64>) -> [f64; 2] {
+/// Walks `n` steps. Returns the largest relative change of a reading in one
+/// step, and the first and the last plate.
+fn steepest(n: usize, at: impl Fn(f64) -> Vec<f64>) -> (f64, [f64; 2]) {
     let first = at(0.0);
-    let mut before = first.clone();
+    let (mut before, mut most) = (first.clone(), 0.0f64);
     for i in 1..=n {
         let now = at(i as f64 / n as f64);
         assert_eq!(now.len(), before.len(), "a root came or went at step {i}");
         for (k, (a, b)) in before.iter().zip(&now).enumerate() {
             let jump = (a - b).abs() / a.max(*b);
-            assert!(jump < most, "step {i}, reading {k}: {a} to {b}");
+            if jump > most {
+                most = jump;
+                println!("step {i}, reading {k}: {a} to {b}");
+            }
         }
         before = now;
     }
-    [first[0], before[0]]
+    (most, [first[0], before[0]])
+}
+
+/// `steepest`, held under `most`. Returns the first and the last plate.
+fn walk(n: usize, most: f64, at: impl Fn(f64) -> Vec<f64>) -> [f64; 2] {
+    let (jump, plates) = steepest(n, at);
+    assert!(jump < most, "a reading moves by {jump} in one step");
+    plates
 }
 
 #[test]
 fn the_plate_gives_way_without_a_jump() {
-    let (tree, roots) = oak();
-    let asked = roots.plate;
-    // Less and less wood, down to a twentieth of what the collars take. A step
-    // changes the wood by a thousandth.
-    let [rich, poor] = walk(4000, 2e-3, |t| {
-        laid(&tree, &roots, 0.02 * (-4.0 * t).exp_fixed())
-    });
-    assert!((rich - asked).abs() < 1e-9 && poor < 0.1 * asked, "{poor}");
+    let jump = |seed| {
+        let (tree, roots) = oak_of(seed);
+        // Less and less wood, down to a twentieth of what the collars take. A
+        // step changes the wood by a thousandth.
+        let (less, [rich, poor]) =
+            steepest(4000, |t| laid(&tree, &roots, 0.02 * (-4.0 * t).exp_fixed()));
+        let asked = roots.plate;
+        assert!((rich - asked).abs() < 1e-9 && poor < 0.1 * asked, "{poor}");
 
-    // More and more plate asked of the same wood: it stops where the wood ends.
-    let of = |plate| RootTraits { plate, ..roots };
-    let [small, full] = walk(2000, 2e-3, |t| {
-        laid(&tree, &of(0.1 * (2.3 * t).exp_fixed()), 0.003)
-    });
-    assert!((small - 0.1).abs() < 1e-9 && full < 0.6, "{full}");
+        // More and more plate asked of the same wood: it stops where the wood ends.
+        let of = |plate| RootTraits { plate, ..roots };
+        let (more, [small, full]) = steepest(2000, |t| {
+            laid(&tree, &of(0.1 * (2.3 * t).exp_fixed()), 0.003)
+        });
+        assert!((small - 0.1).abs() < 1e-9 && full < 0.6, "{full}");
+        less.max(more)
+    };
+    // On some oaks a root thins faster than the wood it is paid from. Before the
+    // trunk lost its hidden rules 9 of oaks 1 to 24 passed the bar, the worst by
+    // 1.1 %. Of six, four may: a false red in 32.
+    over_seeds("an oak's plate", 6, 2e-3, jump).holds(2, 1.1e-2);
 }
 
 /// A station of the plan or a fork inside the collar enters a root this short

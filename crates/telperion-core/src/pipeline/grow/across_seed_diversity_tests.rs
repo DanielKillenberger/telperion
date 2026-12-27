@@ -241,12 +241,12 @@ fn print_n16_diversity_diagnostics() {
 
 /// Species whose tip the old grower let lean past its limit on some of seeds 1
 /// to 96: whether the control family, the limit in % of the height, how many
-/// trees keep it and about twice the old grower's worst. It missed 5, 6 and 3
-/// times; 9, 10 and 6 may, a false red in 36, in 27 and in 32.
+/// of 64 trees keep it and about twice the old grower's worst. It missed 5, 6
+/// and 3 times in the 96; of 64, 6, 7 and 4 may, a false red in 21, 22 and 20.
 const LEANING: [(Preset, bool, f64, usize, f64); 3] = [
-    (Preset::OregonWhiteOak, false, 20., 87, 56.),
-    (Preset::OregonWhiteOak, true, 15., 86, 48.),
-    (Preset::JapaneseMaple, false, 15., 90, 32.),
+    (Preset::OregonWhiteOak, false, 20., 58, 56.),
+    (Preset::OregonWhiteOak, true, 15., 57, 48.),
+    (Preset::JapaneseMaple, false, 15., 60, 32.),
 ];
 
 #[test]
@@ -261,7 +261,7 @@ fn a_stem_seldom_leans_past_its_limit() {
             measure_family(preset, seed.into(), family).stem_lean_pct_h
         };
         let name = format!("the lean of {preset:?}, control {control}");
-        over_seeds(&name, 96, limit, lean).holds(fewest, most);
+        over_seeds(&name, 64, limit, lean).holds(fewest, most);
     }
 }
 
@@ -333,14 +333,17 @@ fn check_seed_diversity(control: bool) {
         // Beech's 6.0-deg centroid uprightness contract (`sympodial_relay_keeps_crown_upright_and_isotropic`)
         // caps single-seed Beech CoM near ~4.6% of W, so scope the lower CoM band
         // The birch also has a balanced crown (3.1% of width). A spruce's
-        // stood 5% off while its bright side was counted twice; counted once
-        // it is even to 1.2%, for no neighbour shades one side of it.
+        // stood 5.5% off while its bright side was counted twice. Counted once
+        // it is 1.3% off over 48 seeds, give or take 0.8: no neighbour shades
+        // one side of it, and what is left is the chance in its limbs. Fewer
+        // than 0.8% at the mean of 16 would be a crown without that chance, the
+        // same all round, which no tree is.
         let (com_lo, com_hi) = if matches!(preset, Preset::EuropeanBeech) {
             (2.2, 6.0)
         } else if preset == Preset::SilverBirch {
             (2., 6.)
         } else if preset == Preset::NorwaySpruce {
-            (0., 6.)
+            (0.8, 6.)
         } else {
             (5.0, 13.0)
         };

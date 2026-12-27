@@ -376,13 +376,15 @@ fn lost_leaf(tree: Specimen) -> f64 {
 /// all dies back, but where a bud it woke carries it on.
 #[test]
 fn a_stripped_limb_dies_back_or_sprouts() {
-    // A cherry and an oak whose cut takes all the leaf of some limb it leaves.
-    for tree in [
-        (Preset::YoshinoCherry, 26., 1),
-        (Preset::OregonWhiteOak, 40., 2),
-    ] {
-        let mut cut = grown(tree);
-        cut.cut(&above(0.8 * height(&cut.session)));
+    for (preset, age, _) in TREES[..2].iter().copied() {
+        // The first tree whose cut takes all the leaf of some limb it leaves.
+        let cuts = (1..).map(|seed| {
+            let mut cut = grown((preset, age, seed));
+            cut.cut(&above(0.8 * height(&cut.session)));
+            cut
+        });
+        let bare = |cut: &Grown| cut.session.arena().trims.iter().any(|t| t.share == 0.);
+        let mut cut = cuts.into_iter().find(bare).unwrap();
         let arena = cut.session.arena();
         let limb = |t: &Trim| (&arena.segs[t.seg as usize], t.share);
         let thinned = arena
@@ -399,8 +401,7 @@ fn a_stripped_limb_dies_back_or_sprouts() {
             .map(limb)
             .filter(|(_, share)| *share == 0.);
         let stripped: HashSet<u64> = stripped.map(|(s, _)| s.key).collect();
-        assert!(!stripped.is_empty());
-        cut.session.grow_to(tree.1 as u32 + 10);
+        cut.session.grow_to(age as u32 + 10);
         let segs = &cut.session.arena().segs;
         let bears: HashSet<u32> = segs
             .iter()
@@ -411,7 +412,7 @@ fn a_stripped_limb_dies_back_or_sprouts() {
         let left: Vec<usize> = left.collect();
         println!(
             "{:?}: {} of {} stripped limbs live",
-            tree.0,
+            preset,
             left.len(),
             stripped.len()
         );
