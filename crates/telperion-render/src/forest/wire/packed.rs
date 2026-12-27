@@ -30,7 +30,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 13;
+const VERSION: u32 = 14;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -638,6 +638,9 @@ mod tests {
 
             let tail = tree.segments.last().unwrap().p0 as usize + 2;
             assert!(tail < tree.points.len());
+            // Its gathered twigs, which no segment knows, lie behind these.
+            tree.points.truncate(tree.points.len() - tree.twigs.rows());
+            validate_curve(&tree.points, &tree.segments).unwrap();
             let h = (tail + 1..=tail + tree.points[tail][1] as usize)
                 .find(|&i| tree.points[i][5] != 0)
                 .unwrap();
@@ -725,9 +728,11 @@ mod tests {
         let mut longer = bytes.clone();
         longer.push(0);
         assert!(decode_packed_tree(&longer).is_err());
-        let mut version = bytes.clone();
-        version[4] = VERSION as u8 + 1;
-        assert!(decode_packed_tree(&version).is_err());
+        for other in [VERSION - 1, VERSION + 1] {
+            let mut version = bytes.clone();
+            version[4] = other as u8;
+            assert!(decode_packed_tree(&version).is_err());
+        }
 
         let mut cyclic = tree.clone();
         cyclic.mid_limbs[0].parent = 0;

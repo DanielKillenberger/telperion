@@ -11,7 +11,7 @@ use telperion_core::{
     material::MaterialParams,
     mesh::TreeMesh,
     motion::{MotionLimb, MotionRig},
-    steps::TwigLevel,
+    steps::{leaf_area, TwigLevel},
     supernatural::Reflection,
     surface::{Bounds, Curve},
     Family,
@@ -72,10 +72,13 @@ pub(crate) struct Crowns {
 impl Crowns {
     pub(crate) fn of(mesh: &TreeMesh, passing: bool) -> Result<Self> {
         joined(&mesh.curve)?;
+        let blossoms = blossoms(mesh);
+        let borne = blossoms.iter().map(|b| &b.foliage);
+        let leaves = borne.chain([&mesh.foliage]).map(leaf_area).sum();
         Ok(Self {
             leaves: Groups::of(&mesh.foliage, passing)?,
-            twigs: far_twigs(&mesh.curve, passing),
-            blossoms: blossoms(mesh),
+            twigs: far_twigs(&mesh.curve, leaves, passing),
+            blossoms,
             passing,
         })
     }
@@ -114,9 +117,12 @@ impl PackedTree {
         let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion, thin)?;
         let (mut points, segments) = pack_tree_curve(curve, full_wood, &owners);
         let twigs = append(curve, &crowns.twigs, &owners, &mut points);
-        let (mut wood_vertices, mut wood_indices) = pack_far_wood(curve, thin, &owners)?;
+        let (mut wood_vertices, mut wood_indices, least) = pack_far_wood(curve, thin, &owners)?;
         let widest = crowns.twigs.last().map_or(&[][..], |level| &level.sticks);
-        shade(widest, &owners, &mut wood_vertices, &mut wood_indices);
+        // A sapling's wood may hold its every twig as it is.
+        if least > 0.0 {
+            shade(widest, &owners, &mut wood_vertices, &mut wood_indices);
+        }
         let limbs = |of: &Instances| {
             crate::wind::WindSolver::leaf_limb_map(curve, mesh.bounds, of, of.len(), &owners)
         };

@@ -22,6 +22,15 @@ const TWIG_JOB: u32 = 1 << 31;
 /// Where `CurveJobGpu::first_seg` of one has its size.
 const LEVEL_SHIFT: u32 = 30;
 const TWIGS_A_ROW: usize = 2;
+/// The bits of the box's row that count the sizes, before how far behind.
+const SIZE_BITS: u32 = 8;
+
+#[cfg(test)]
+thread_local! {
+    /// Whether trees packed now are drawn by their own twigs alone, as the
+    /// ones a far tree is held against.
+    pub(crate) static OWN_ALONE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
 
 /// Where one tree's twigs lie among its points.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -41,15 +50,35 @@ impl Eq for TwigSpan {}
 impl TwigSpan {
     /// How many points they take.
     pub(crate) fn rows(&self) -> usize {
-        match self.counts.iter().map(|&c| c as usize).sum::<usize>() {
+        match self.twigs() {
             0 => 0,
             twigs => 1 + twigs.div_ceil(TWIGS_A_ROW),
         }
     }
 
+    /// How many there are of all sizes. Counts from the wire may be past what
+    /// a Wasm `usize` holds, and are then of no tree.
+    fn twigs(&self) -> usize {
+        let counts = self.counts.iter().map(|&c| c as usize);
+        counts.fold(0, usize::saturating_add)
+    }
+
+    /// Whether they are the last of a tree's `points`, size after size.
+    pub(crate) fn closes(&self, points: usize) -> bool {
+        let sound = |v: f32| v.is_finite() && v >= 0.0;
+        let sizes = self.counts.windows(2).all(|c| c[0] > 0 || c[1] == 0);
+        sizes
+            && sound(self.size)
+            && sound(self.reach)
+            && match self.rows() {
+                0 => self.first == 0,
+                rows => (self.first as usize).checked_add(rows) == Some(points),
+            }
+    }
+
     /// The limb each moves with.
     pub(crate) fn limbs<'a>(&self, points: &'a [CurvePointGpu]) -> impl Iterator<Item = u32> + 'a {
-        let twigs = self.counts.iter().map(|&c| c as usize).sum();
+        let twigs = self.twigs();
         let rows = points.get(self.first as usize + 1..).unwrap_or_default();
         let limb = |twig: &[u32; 4]| twig[3] & 0xFFFF;
         let twigs = rows.as_flattened().as_chunks::<4>().0.iter().take(twigs);
@@ -59,8 +88,9 @@ impl TwigSpan {
 
 /// The twigs of `curve` too thin for a far tree, gathered. A sapling keeps
 /// them all in its far wood, which is drawn no further than they are wide.
-pub(crate) fn far_twigs(curve: &Curve, passing: bool) -> Vec<TwigLevel> {
-    telperion_core::steps::twig_levels(curve, thinnest_far(curve, false), passing)
+/// `leaves` is the area of its leaves.
+pub(crate) fn far_twigs(curve: &Curve, leaves: f64, passing: bool) -> Vec<TwigLevel> {
+    telperion_core::steps::twig_levels(curve, thinnest_far(curve, false), leaves, passing)
 }
 
 /// Appends `levels` to the `points` of a tree. `run_to_limb` holds the limb of
@@ -71,6 +101,8 @@ pub(crate) fn append(
     run_to_limb: &[u32],
     points: &mut Vec<CurvePointGpu>,
 ) -> TwigSpan {
+    #[cfg(test)]
+    let levels = if OWN_ALONE.get() { &[] } else { levels };
     let twigs = || levels.iter().flat_map(|l| &l.sticks);
     let ends = || twigs().flat_map(|t| t.ends);
     let (Some(one), Some(bounds)) = (ends().next(), curve.bounds()) else {
@@ -86,7 +118,9 @@ pub(crate) fn append(
     let first = points.len() as u32;
     let size = levels[0].size as f32;
     let f = |v: f64| (v as f32).to_bits();
-    let sizes = levels.len() as u32;
+    // How many sizes, and how far behind its place a twig is drawn, in boxes.
+    let behind = code(levels[0].behind / levels[0].size, 8);
+    let sizes = levels.len() as u32 | behind << SIZE_BITS;
     let [x, y, z] = [min.x, min.y, min.z].map(f);
     points.push([
         x,
@@ -188,24 +222,14 @@ impl CurveSpan {
 /// Refuses twigs that do not lie where `span` says, right behind the rest of
 /// a tree's `points`.
 pub(crate) fn valid(span: &TwigSpan, points: &[CurvePointGpu]) -> Result<()> {
-    let counts = span.counts;
-    let sound = counts.windows(2).all(|c| c[0] > 0 || c[1] == 0)
-        && [span.size, span.reach]
-            .iter()
-            .all(|v| v.is_finite() && *v >= 0.0)
-        && match span.rows() {
-            0 => span.first == 0,
-            rows => {
-                let sizes = counts.iter().filter(|&&c| c > 0).count();
-                let head = points.get(span.first as usize);
-                span.first as usize + rows == points.len()
-                    && head.is_some_and(|head| {
-                        head[7] as usize == sizes
-                            && head[6] == span.size.to_bits()
-                            && head[..6].iter().all(|&v| f32::from_bits(v).is_finite())
-                    })
-            }
-        };
+    let head_is_sound = |head: &CurvePointGpu| {
+        (head[7] & ((1 << SIZE_BITS) - 1)) as usize
+            == span.counts.iter().filter(|&&c| c > 0).count()
+            && head[6] == span.size.to_bits()
+            && head[..6].iter().all(|&v| f32::from_bits(v).is_finite())
+    };
+    let head = points.get(span.first as usize);
+    let sound = span.closes(points.len()) && (span.rows() == 0 || head.is_some_and(head_is_sound));
     let refused = || crate::device::RenderError::InvalidInput("invalid packed twigs".into());
     sound.then_some(()).ok_or_else(refused)
 }
@@ -220,7 +244,7 @@ mod tests {
         family.age = 15.0;
         let curve = mesh::drawn(&family).unwrap().curve;
         let limbs: Vec<u32> = (0..curve.runs.len() as u32).collect();
-        let levels = far_twigs(&curve, false);
+        let levels = far_twigs(&curve, 1.0, false);
         let mut points = vec![[7; 8]; 5];
         let span = append(&curve, &levels, &limbs, &mut points);
         (curve, levels, points, span)
@@ -296,6 +320,10 @@ mod tests {
             },
             TwigSpan {
                 counts: [0, 1, 0, 0],
+                ..span
+            },
+            TwigSpan {
+                counts: [u32::MAX; 4],
                 ..span
             },
             TwigSpan {

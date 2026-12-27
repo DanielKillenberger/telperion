@@ -5,10 +5,14 @@
 use super::{
     cover::{Cover, PASSING, QUICK},
     solved,
-    wood::{cover_runs, Gather, Sticks},
+    wood::{cover_runs, Gather, Sticks, Stretch},
     THIN,
 };
-use crate::{math::Vec3, surface::Curve};
+use std::f64::consts::PI;
+
+use crate::{
+    math::Vec3, mesh::Foliage, pipeline::grow::spray::element_optical_area, surface::Curve,
+};
 
 /// One twig that stands for all in its box.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,6 +33,10 @@ pub struct TwigStick {
 pub struct TwigLevel {
     /// How wide a box is at most in metres, twice as wide deep in shade.
     pub size: f64,
+    /// How far behind its place a stick belongs: a twig has its leaves all
+    /// round it, but one that stands for a box lies before half of theirs. It
+    /// is the box's width, times the share leaves have of leaves and twigs.
+    pub behind: f64,
     pub sticks: Vec<TwigStick>,
 }
 
@@ -39,8 +47,9 @@ const LEVELS: usize = 4;
 /// The runs of `curve` thinner than `thin` metres in radius, gathered, the
 /// finest boxes first. The sticks of each size hide, beside the runs that are
 /// not, what all the wood does. Of a tree with another year soon to take its
-/// place (`passing`) a rougher look will do.
-pub fn twig_levels(curve: &Curve, thin: f64, passing: bool) -> Vec<TwigLevel> {
+/// place (`passing`) a rougher look will do. Its leaves are `leaves` square
+/// metres (`leaf_area`).
+pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<TwigLevel> {
     let twig = |radius: f64| radius < thin;
     let bounds = curve.bounds();
     let Some(bounds) = bounds.filter(|_| curve.runs.iter().any(|r| twig(r.largest_radius))) else {
@@ -63,7 +72,16 @@ pub fn twig_levels(curve: &Curve, thin: f64, passing: bool) -> Vec<TwigLevel> {
         true => 0,
         false => usize::MAX,
     });
-    let mut wide = 1.0;
+    // From all sides a leaf shows half its area on the mean, and a twig a
+    // quarter of pi of its own.
+    let side = |s: &Stretch| s.length() * (s.radii[0] + s.radii[1]);
+    let seen = 0.5 * PI * twigs.iter().map(side).sum::<f64>();
+    let leafy = match seen > 0.0 {
+        true => leaves / (leaves + seen),
+        false => 0.0,
+    };
+    // The most the twigs of a size are widened by, which their boxes allow for.
+    let (mut wide, mut most) = (1.0, 1.0);
     let level = |k: usize| {
         let size = across * FINEST * f64::from(1 << k);
         let gather = Gather {
@@ -71,16 +89,30 @@ pub fn twig_levels(curve: &Curve, thin: f64, passing: bool) -> Vec<TwigLevel> {
             parted: true,
             tips: true,
         };
-        let sticks = Sticks::gathered(&twigs, gather, size * THIN);
-        wide = solved(whole, &under, wide, &|wide, cover| {
-            sticks.cover(wide, cover);
-        });
+        let sticks = loop {
+            let sticks = Sticks::gathered(&twigs, gather, size * THIN / most);
+            wide = solved(whole, &under, wide, &|wide, cover| {
+                sticks.cover(wide, cover);
+            });
+            if wide <= most {
+                break sticks;
+            }
+            most = 1.02 * wide;
+        };
         TwigLevel {
             size,
+            behind: size * leafy,
             sticks: sticks.wide(wide).collect(),
         }
     };
     (0..LEVELS).map(level).collect()
+}
+
+/// The area of all leaves of `foliage`, one side of each, in square metres.
+pub fn leaf_area(foliage: &Foliage) -> f64 {
+    let placed = &foliage.instances;
+    let sizes = placed.leaves.iter().map(|&l| placed.reference.scale(l));
+    element_optical_area(&foliage.element) * sizes.map(|s| s * s).sum::<f64>()
 }
 
 #[cfg(test)]
@@ -99,7 +131,7 @@ mod tests {
     #[test]
     fn wider_boxes_hold_fewer_twigs_and_hide_as_much() {
         let curve = birch();
-        let levels = twig_levels(&curve, UNDER, false);
+        let levels = twig_levels(&curve, UNDER, 1.0, false);
         assert_eq!(levels.len(), LEVELS);
         let side = |l: &TwigLevel| -> f64 {
             let of = |s: &TwigStick| s.half * (s.ends[1] - s.ends[0]).length();
@@ -115,9 +147,9 @@ mod tests {
 
     #[test]
     fn no_twig_is_wider_than_its_box_allows() {
-        for level in twig_levels(&birch(), UNDER, false) {
-            // Twice as wide deep in shade, and by the one factor all share.
-            let most = 2.0 * 1.3 * level.size * THIN;
+        for level in twig_levels(&birch(), UNDER, 1.0, false) {
+            // Twice as wide deep in shade.
+            let most = 2.0 * level.size * THIN;
             let widest = level.sticks.iter().map(|s| s.half).fold(0.0, f64::max);
             assert!(widest <= most.max(UNDER), "{widest} of {most}");
         }
@@ -126,7 +158,7 @@ mod tests {
     #[test]
     fn every_stick_is_a_part_of_a_thin_run_of_the_tree() {
         let curve = birch();
-        for stick in twig_levels(&curve, UNDER, false)
+        for stick in twig_levels(&curve, UNDER, 1.0, false)
             .iter()
             .flat_map(|l| &l.sticks)
         {
@@ -139,8 +171,19 @@ mod tests {
     }
 
     #[test]
+    fn twigs_in_one_place_are_parted_by_their_number() {
+        let mut curve = birch();
+        let twig = curve.runs.iter().find(|r| r.largest_radius < UNDER);
+        let twig = twig.unwrap().clone();
+        curve.runs.extend(std::iter::repeat_n(twig, 4000));
+        let finest = &twig_levels(&curve, UNDER, 1.0, true)[0];
+        let widest = finest.sticks.iter().map(|s| s.half).fold(0.0, f64::max);
+        assert!(widest <= (2.0 * finest.size * THIN).max(UNDER));
+    }
+
+    #[test]
     fn a_tree_with_no_thin_wood_has_none() {
-        assert!(twig_levels(&birch(), 0.0, false).is_empty());
-        assert!(twig_levels(&Curve::default(), UNDER, false).is_empty());
+        assert!(twig_levels(&birch(), 0.0, 1.0, false).is_empty());
+        assert!(twig_levels(&Curve::default(), UNDER, 1.0, false).is_empty());
     }
 }

@@ -3,7 +3,7 @@
 //! the longest stays where it is and takes the width of all of them, so a
 //! bare crown keeps its haze of twigs.
 use super::{
-    boxes::{boxes, deep},
+    boxes::{boxes, deep, extent},
     cover::Cover,
     twigs::TwigStick,
     StepWood,
@@ -36,13 +36,13 @@ pub(super) struct Gather {
 /// The stretch of a run between two of its points.
 pub(super) struct Stretch {
     ends: [Vec3; 2],
-    radii: [f64; 2],
+    pub(super) radii: [f64; 2],
     run: usize,
     sky: f64,
 }
 
 impl Stretch {
-    fn length(&self) -> f64 {
+    pub(super) fn length(&self) -> f64 {
         self.ends[0].distance(self.ends[1])
     }
 }
@@ -247,6 +247,13 @@ fn gathered(
     }
     let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
     let middles: Vec<Vec3> = group.iter().map(middle).collect();
+    let (low, high) = extent(middles.iter().copied());
+    if low == high {
+        // No box parts twigs that lie in one place, so their number does.
+        let (one, other) = group.split_at(group.len() / 2);
+        gathered(all, one, top, gather, thin, out);
+        return gathered(all, other, top, gather, thin, out);
+    }
     let (order, parts) = boxes(
         &middles,
         |i| all[group[i as usize] as usize].sky,

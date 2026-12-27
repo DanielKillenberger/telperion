@@ -6,6 +6,10 @@ use telperion_core::{math::Vec3, steps::TwigStick};
 
 use crate::forest::arena::{pack_low, WoodVertex};
 
+/// `FELL_HINGED` in `forest_fell.wgsl`: a felled tree's gathered twigs all
+/// turn with its crown, those below the cut too.
+const HINGED: u32 = 0x8000_0000;
+
 /// Appends `twigs` to the coarse wood of a tree. `run_to_limb` holds the limb
 /// of each run.
 pub(super) fn shade(
@@ -35,7 +39,8 @@ fn corners(twig: &TwigStick, limb: u32) -> impl Iterator<Item = WoodVertex> {
     let across = up.cross(along).normalized();
     let beside = along.cross(across);
     let out = twig.half * TAU / 27.0_f64.sqrt();
-    let word = 0xFF0000 & ((twig.sky * 255.0).round() as u32) << 16 | limb & 0xFFFF;
+    let sky = (twig.sky * 255.0).round() as u32;
+    let word = HINGED | sky << 16 | limb & 0xFFFF;
     let radius = twig.radius;
     let ends = [(foot, 0.0), (tip, foot.distance(tip))];
     ends.into_iter().flat_map(move |(end, run)| {
@@ -62,4 +67,34 @@ fn corners(twig: &TwigStick, limb: u32) -> impl Iterator<Item = WoodVertex> {
             ]
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use telperion_core::{mesh, presets::Preset};
+
+    use super::HINGED;
+    use crate::{forest::tree::packed::PackedTree, material_atlas::anatomy};
+
+    /// The corners of the coarse wood of a birch, and those of its twigs.
+    fn corners(age: f64, full_wood: bool) -> [usize; 2] {
+        let mut family = Preset::SilverBirch.parameters();
+        family.age = age;
+        let mesh = mesh::drawn(&family).unwrap();
+        let blade = anatomy(&mesh.foliage.element).unwrap();
+        let wood = PackedTree::of(&mesh, blade, full_wood)
+            .unwrap()
+            .wood_vertices;
+        let twigs = wood.iter().filter(|v| v[10] & HINGED != 0).count();
+        [wood.len(), twigs]
+    }
+
+    #[test]
+    fn gathered_twigs_turn_with_a_felled_crown_and_shade_no_sapling_twice() {
+        let [wood, twigs] = corners(15.0, false);
+        assert!(twigs > 0 && twigs < wood);
+        // No run of it is stout enough for the coarse wood, which holds all.
+        assert_eq!(corners(5.0, true)[1], 0);
+        assert!(corners(5.0, false)[1] > 0);
+    }
 }

@@ -29,7 +29,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TND1";
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 const ARRAY_COUNT: usize = 8;
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 /// Magic, version and the head's length.
@@ -222,7 +222,7 @@ impl DetailPacket {
         if leaves > crown.total_count as usize
             || nodes != grouped
             || (points == 0) != (segments == 0)
-            || (twigs.rows() > 0 && twigs.first as usize + twigs.rows() != points)
+            || !twigs.closes(points)
             || (organ_limbs != 0 && organ_limbs != organs)
             || states % 4 != 0
         {

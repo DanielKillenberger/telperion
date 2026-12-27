@@ -2,8 +2,9 @@
 //! as the forest draws it, then with every leaf by itself in its finest mesh
 //! and every twig, from the same place at the same size. It is about as
 //! bright too.
-use std::ops::RangeInclusive;
+use std::{cell::LazyCell, ops::RangeInclusive};
 
+use super::curve_arena::twigs::OWN_ALONE;
 use super::{
     foliage_select::{coarsest, drawn_pages, NEARER},
     renderer::COARSER,
@@ -19,6 +20,7 @@ use telperion_core::{
 };
 
 mod blossom;
+mod glide;
 mod twigs;
 
 const DISTANCES: [f64; 4] = [25.0, 50.0, 100.0, 200.0];
@@ -26,6 +28,10 @@ const DISTANCES: [f64; 4] = [25.0, 50.0, 100.0, 200.0];
 const SUNS: [(&str, f64, f64); 2] = [("behind", 25.0, 35.0), ("ahead", 165.0, 14.0)];
 /// The whole screen: which trees are drawn how hangs on their share of it.
 const SCREEN: [u32; 2] = [1920, 1080];
+
+/// The true picture's side in pixels, and how many of them a metre fills at
+/// least: with fewer a twig is drawn wider than it is (`ribbon_width`).
+const TRUE: [f64; 2] = [2400.0, 400.0];
 
 type Picture = Vec<[f64; 3]>;
 
@@ -106,6 +112,16 @@ fn colour(empty: &Seen, full: &Seen, seen: &Seen) -> [f64; 3] {
     [0, 1, 2].map(|c| seen[c] / full[c])
 }
 
+/// The brightest channel of a colour.
+fn most_of(colour: [f64; 3]) -> f64 {
+    colour.into_iter().fold(0.0, f64::max)
+}
+
+/// Whether a tree has more than either of two trees it is held `to`, or less.
+fn astray(bar: &RangeInclusive<f64>, to: [f64; 2]) -> bool {
+    to.iter().all(|v| v < bar.start()) || to.iter().all(|v| v > bar.end())
+}
+
 /// The forest of one tree, `tall` metres, seen from `distance` metres.
 fn drawn(forest: &mut ForestRenderer, tall: f64, distance: f64) -> Seen {
     drawn_on(forest, tall, distance, (SCREEN, 1.0))
@@ -152,11 +168,32 @@ fn drawn_on(
     seen
 }
 
+/// How many pixels long a metre is so far off.
+fn metre(distance: f64) -> f64 {
+    f64::from(SCREEN[1]) / (2.0 * distance * (0.5 * FIELD_OF_VIEW).to_radians().tan())
+}
+
 /// One tree of `preset`, and how to stand it somewhere.
 struct Subject {
     gpu: Gpu,
     family: Family,
     tree: TreeMesh,
+}
+
+/// A part of the view of a tree, and the same drawn `larger`.
+struct CloseUp {
+    window: ([u32; 2], f64),
+    larger: f64,
+    seen: [Seen; 2],
+}
+
+impl CloseUp {
+    /// How many pixels of the window the true tree hides, and in what colour.
+    fn look(&self) -> (f64, [f64; 3]) {
+        let [bare, whole] = &self.seen;
+        let cover = hides(bare, whole) / self.larger.powi(2);
+        (cover, mean(bare, whole))
+    }
 }
 
 impl Subject {
@@ -197,7 +234,9 @@ impl Subject {
         };
         let bare = seen(900.0);
         NEARER.set(1e4);
+        OWN_ALONE.set(true);
         let whole = seen(0.0);
+        OWN_ALONE.set(false);
         NEARER.set(1.0);
         [bare, whole]
     }
@@ -207,6 +246,22 @@ impl Subject {
     fn truth(&self, scene: SceneRow) -> f64 {
         let [bare, whole] = self.bounds_on(scene, DISTANCES[0], ([3840, 3240], 4.0));
         spread(&bare, &whole, DISTANCES[0]) / 16.0
+    }
+
+    /// A window round its middle as seen from there, and on so much larger a
+    /// picture of it that a twig is drawn no wider than it is
+    /// (`ribbon_width`): without the tree and with it, as it truly looks.
+    fn close_up(&self, scene: SceneRow, distance: f64) -> CloseUp {
+        let size = self.tree.bounds.max - self.tree.bounds.min;
+        let across = size.x.hypot(size.z).max(size.y);
+        let window = (metre(distance) * (1.2 * across).min(TRUE[0] / TRUE[1])).round();
+        let larger = TRUE[0] / window;
+        let screen = ([TRUE[0] as u32; 2], larger);
+        CloseUp {
+            window: ([window as u32; 2], 1.0),
+            larger,
+            seen: self.bounds_on(scene, distance, screen),
+        }
     }
 
     fn tall(&self) -> f64 {
@@ -261,6 +316,23 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
             .map(|(way, policy)| (way, subject.stood(0.0, policy, scene)));
         for &distance in distances {
             let [bare, whole] = subject.bounds(scene, distance);
+            // Near by a full tree's twigs are drawn wider than they are, and
+            // from 50 m on it drops them, which leaves it up to a half brighter
+            // than it truly is. So a tree unlike it may be like its close-up, or
+            // lie between the two.
+            let true_one = LazyCell::new(|| {
+                let close = subject.close_up(scene, distance);
+                let [bare, _] = subject.bounds_on(scene, distance, close.window);
+                (close.window, bare, close.look())
+            });
+            let truly = |forest: &mut ForestRenderer| {
+                let (window, bare, (cover, colour)) = &*true_one;
+                let seen = drawn_on(forest, subject.tall(), distance, *window);
+                let look = mean(bare, &seen);
+                let hue = [0, 1, 2].map(|c| look[c] / colour[c]);
+                let light = most_of(look) / most_of(*colour);
+                (hides(bare, &seen) / cover, light, hue)
+            };
             for (way, forest) in &mut ways {
                 for (coarser, [full, bright]) in [(1.0, &finest), (COARSER, &begun)] {
                     forest.coarser = coarser;
@@ -269,8 +341,29 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                     let at = format!("{name} {distance} m {} {way} x{coarser}", sun.0);
                     let hue = colour(&bare, &whole, &seen);
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
-                    if !full.contains(&cover) {
-                        wrong.push((at.clone(), cover));
+                    let own = 0.9..=1.2;
+                    let far = distance > 25.0;
+                    let alike = full.contains(&cover)
+                        && (!far || bright.contains(&light))
+                        && (!far || !blossoms || hue.iter().all(|c| own.contains(c)));
+                    if !alike {
+                        let (true_cover, true_light, true_hue) = truly(forest);
+                        println!(
+                            "{at}: truly {true_cover:.3}, light {true_light:.2}, colour {true_hue:.2?}"
+                        );
+                        let mut held = |bar: &RangeInclusive<f64>, to: [f64; 2]| {
+                            if astray(bar, to) {
+                                wrong.push((at.clone(), to));
+                            }
+                        };
+                        held(full, [cover, true_cover]);
+                        // Closer, a full tree's twigs darken it, which its groups do not.
+                        if far {
+                            held(bright, [light, true_light]);
+                        }
+                        if far && blossoms {
+                            (0..3).for_each(|c| held(&own, [hue[c], true_hue[c]]));
+                        }
                     }
                     // At 25 m the full tree itself covers 1.08 to 1.15 of that one:
                     // its twigs are drawn a pixel wide, and wider than they are.
@@ -278,21 +371,8 @@ fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64]
                         let cover = spread(&bare, &seen, distance) / truth;
                         println!("{at}: {cover:.3} of the larger picture");
                         if !(0.93..=1.02).contains(&cover) {
-                            wrong.push((at.clone(), cover));
+                            wrong.push((at.clone(), [cover; 2]));
                         }
-                    }
-                    // Closer, a full tree's twigs darken it, which its groups do not.
-                    if distance > 25.0 && !bright.contains(&light) {
-                        wrong.push((at.clone(), light));
-                    }
-                    // A full tree drops its twigs from 50 m on and is up to a
-                    // fifth brighter than it truly is. How dark they may make it
-                    // is `twigs.rs`' to say, by the true picture. And its flowers
-                    // have no haze before them past 60 m, which lifts green, a
-                    // petal's darkest, by a sixth at 200 m against the sun.
-                    if blossoms && distance > 25.0 {
-                        let off = hue.into_iter().filter(|c| !(0.8..=1.2).contains(c));
-                        wrong.extend(off.map(|c| (at.clone(), c)));
                     }
                 }
             }
@@ -317,147 +397,19 @@ fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
     assert!(finest.lit == begun.lit, "it is drawn otherwise");
 }
 
-/// Every tree near, its detail wherever a test puts it.
-fn gliding() -> TierPolicy {
-    TierPolicy {
-        hero_px: 1.0,
-        hero_ramp: 0.25,
-        hero_ramp_rate: 1e-9,
-        ..TierPolicy::default()
-    }
-}
-
-/// So small that only the far page holds the groups it is drawn by.
-#[test]
-fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
-    let Some(subject) = Subject::grown(Preset::NorwaySpruce, 30.0) else {
-        return;
-    };
-    let scene = under(SUNS[0]);
-    let alone = TierPolicy {
-        max_heroes: 0,
-        ..gliding()
-    };
-    let mut forest = subject.stood(0.0, gliding(), scene);
-    let mut far = subject.stood(0.0, alone, scene);
-    let apart = |a: &Seen, b: &Seen| -> f64 {
-        let pairs = a.black.iter().zip(&b.black);
-        pairs.map(|(a, b)| (a[1] - b[1]).abs()).sum()
-    };
-    let mut wrong = Vec::new();
-    let ways = [600.0, 800.0].map(|d| [1.0, COARSER].map(|c| (d, c)));
-    for (distance, coarser) in ways.into_iter().flatten() {
-        (forest.coarser, far.coarser) = (coarser, coarser);
-        let [bare, _] = subject.bounds(scene, distance);
-        let before = drawn(&mut far, subject.tall(), distance);
-        drawn(&mut forest, subject.tall(), distance);
-        forest.trees[0].detail_blend = 0.01;
-        let after = drawn(&mut forest, subject.tall(), distance);
-        assert!((forest.trees[0].detail_blend - 0.01).abs() < 1e-6);
-        let step = apart(&before, &after) / apart(&before, &bare);
-        println!("{distance} m x{coarser}: a step of {step:.4} of the cover");
-        if step > 0.01 {
-            wrong.push((distance, coarser, step));
-        }
-    }
-    assert!(wrong.is_empty(), "{wrong:?}");
-}
-
-/// Its leaves come out of their groups and its twigs in: nowhere on the way
-/// may two crowns stand in the same place, or neither whole.
-#[test]
-fn a_tree_whose_detail_glides_in_stays_as_full() {
-    glides_in_as_full(Preset::NorwaySpruce, 30.0, &[], 0.95..=1.05);
-    // This one holds every leaf on both its pages, and few of them. Its bar is
-    // the range of the seeds 35 to 54 before the leaders grew straight, 0.631
-    // to 1.307; with them straight it is 0.640 to 1.232. Three of those trees
-    // keep within 0.85 to 1.1, before and after: an open fault.
-    glides_in_as_full(Preset::SilverBirch, 5.0, &[], 0.63..=1.31);
-}
-
-/// The mean of three, the preset's own seed first: at 60 m birches cover 1.00
-/// to 1.06 one by one, 1.04 on average, so 3 or 4 of 25 miss the bar by
-/// themselves, before leaves were renewed by share and after. None is off by
-/// more than twice the bar.
-#[test]
-fn a_birch_whose_detail_glides_in_stays_as_full() {
-    glides_in_as_full(Preset::SilverBirch, 40.0, &[1, 2], 0.95..=1.05);
-}
-
-/// The mean over the preset's own seed and `more`, and each by itself.
-fn glides_in_as_full(preset: Preset, age: f64, more: &[u32], full: RangeInclusive<f64>) {
-    let own = preset.parameters().skeleton.seed;
-    let mut wrong = Vec::new();
-    let mut covers = Vec::new();
-    for seed in [own].into_iter().chain(more.iter().copied()) {
-        let mut family = preset.parameters();
-        (family.age, family.skeleton.seed) = (age, seed);
-        let Some(subject) = Subject::of(family) else {
-            return;
-        };
-        covers.push(glides(&subject));
-    }
-    for (i, &(distance, coarser, blend, _)) in covers[0].iter().enumerate() {
-        let cover = covers.iter().map(|one| one[i].3).sum::<f64>() / covers.len() as f64;
-        let each: Vec<f64> = covers.iter().map(|one| one[i].3).collect();
-        println!("{preset:?} {distance} m x{coarser}, {blend} in: cover {cover:.3} of {each:.3?}");
-        let twice = 2.0 * full.start() - 1.0..=2.0 * full.end() - 1.0;
-        let astray = |one: &Vec<Step>| -> bool { !twice.contains(&one[i].3) };
-        if !full.contains(&cover) || covers.iter().any(astray) {
-            wrong.push((preset, distance, coarser, blend, cover));
-        }
-    }
-    assert!(wrong.is_empty(), "{wrong:?}");
-}
-
-/// The distance, the detail factor, how far its detail is in and its cover.
-type Step = (f64, f32, f32, f64);
-
-fn glides(subject: &Subject) -> Vec<Step> {
-    let scene = under(SUNS[0]);
-    let mut forest = subject.stood(0.0, gliding(), scene);
-    let mut covers = Vec::new();
-    for distance in [30.0, 60.0] {
-        let [bare, whole] = subject.bounds(scene, distance);
-        for coarser in [1.0, COARSER] {
-            forest.coarser = coarser;
-            for blend in [0.0, 0.25, 0.5, 0.75, 1.0] {
-                drawn(&mut forest, subject.tall(), distance);
-                forest.trees[0].detail_blend = blend;
-                let seen = drawn(&mut forest, subject.tall(), distance);
-                assert!((forest.trees[0].detail_blend - blend).abs() < 1e-6);
-                // The near page's leaves know which twigs they move with.
-                let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
-                let drawing = (&forest.policy, forest.coarser);
-                let pages = drawn_pages(0, tree, &forest.hero_pool, row, 50.0, drawing);
-                assert_eq!(pages.map(|page| page.3), [0.0, 1.0]);
-                // In water it stays as coarse as the far page was.
-                let [far, near] = [tree.foliage, pages[1].1.map(|(span, _)| span)];
-                let [far, near] = [far, near].map(Option::unwrap);
-                let more = usize::from(near.resident_count > far.resident_count);
-                assert_eq!([&far, &near].map(|page| coarsest(tree, page)), [0, more]);
-                assert_eq!(more == 0, subject.family.age < 10.0);
-                let [cover, _] = hidden(&bare, &whole, &seen);
-                covers.push((distance, coarser, blend, cover));
-            }
-        }
-    }
-    covers
-}
-
 #[test]
 fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::NorwaySpruce, 30.0, [0.965..=1.03, 0.79..=1.1]);
+    a_far_preset_is_as_full(Preset::NorwaySpruce, 30.0, [0.965..=1.03, 0.8..=1.1]);
 }
 
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::ScotsPine, 40.0, [0.98..=1.035, 0.9..=1.1]);
+    a_far_preset_is_as_full(Preset::ScotsPine, 40.0, [0.99..=1.035, 0.9..=1.1]);
 }
 
 #[test]
 fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::SilverBirch, 40.0, [0.95..=1.055, 0.9..=1.22]);
+    a_far_preset_is_as_full(Preset::SilverBirch, 40.0, [0.985..=1.055, 0.9..=1.22]);
 }
 
 #[test]

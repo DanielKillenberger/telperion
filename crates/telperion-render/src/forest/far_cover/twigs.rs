@@ -7,10 +7,6 @@ use telperion_core::params;
 /// A tree this many times its height away is a far one, and still so tall on
 /// screen that its colour is plain to see.
 const HEIGHTS: [f64; 2] = [4.0, 12.0];
-/// The true picture's side in pixels, and how many of them a metre fills at
-/// least: with fewer a twig is drawn wider than it is (`ribbon_width`).
-const TRUE: [f64; 2] = [2400.0, 400.0];
-
 /// The tree of `recipe` seen from afar covers what it truly covers, in the
 /// colour it truly has, or what the full tree does from the same camera: that
 /// one's twigs are drawn wider than they are, and a tree about to become a near
@@ -24,8 +20,6 @@ fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
     let Some(subject) = Subject::of(family) else {
         return;
     };
-    let size = subject.tree.bounds.max - subject.tree.bounds.min;
-    let across = size.x.hypot(size.z).max(size.y);
     let alone = TierPolicy {
         max_heroes: 0,
         ..TierPolicy::default()
@@ -35,27 +29,21 @@ fn is_the_tree(name: &str, family: Family, sun: (&str, f64, f64)) {
     let mut wrong = Vec::new();
     for heights in HEIGHTS {
         let distance = heights * subject.tall();
-        let metre =
-            f64::from(SCREEN[1]) / (2.0 * distance * (0.5 * FIELD_OF_VIEW).to_radians().tan());
-        let window = (metre * (1.2 * across).min(TRUE[0] / TRUE[1])).round();
-        let larger = TRUE[0] / window;
-        let [close, afar] = [(TRUE[0], larger), (window, 1.0)].map(|(n, by)| ([n as u32; 2], by));
-        let [bare, whole] = subject.bounds_on(scene, distance, close);
-        let [empty, full] = subject.bounds_on(scene, distance, afar);
+        let close = subject.close_up(scene, distance);
+        let [empty, full] = subject.bounds_on(scene, distance, close.window);
         // The cover and the colour, over the truth's cover and brightest colour.
-        let truth = (
-            hides(&bare, &whole) / larger.powi(2),
-            mean(&bare, &whole).into_iter().fold(0.0, f64::max),
-        );
-        let look = |empty: &Seen, seen: &Seen, larger: f64| {
-            let [r, g, b] = mean(empty, seen).map(|c| c / truth.1);
-            [hides(empty, seen) / larger.powi(2) / truth.0, r, g, b]
+        let (cover, colour) = close.look();
+        let brightest = most_of(colour);
+        let over = |cover_seen: f64, colour: [f64; 3]| {
+            let [r, g, b] = colour.map(|c| c / brightest);
+            [cover_seen / cover, r, g, b]
         };
-        let [meant, near] = [look(&bare, &whole, larger), look(&empty, &full, 1.0)];
+        let look = |seen: &Seen| over(hides(&empty, seen), mean(&empty, seen));
+        let [meant, near] = [over(cover, colour), look(&full)];
         for coarser in [1.0, COARSER] {
             forest.coarser = coarser;
-            let seen = drawn_on(&mut forest, subject.tall(), distance, afar);
-            let seen = look(&empty, &seen, 1.0);
+            let seen = drawn_on(&mut forest, subject.tall(), distance, close.window);
+            let seen = look(&seen);
             let off = [0, 1, 2, 3].map(|i| {
                 let most = meant[i].max(near[i]);
                 (seen[i] - most).max(0.0) + (seen[i] - meant[i].min(near[i])).min(0.0)
@@ -130,30 +118,63 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
     let Some(subject) = Subject::of(family) else {
         return;
     };
-    let alone = TierPolicy {
-        max_heroes: 0,
-        ..TierPolicy::default()
-    };
-    let screen = ([800; 2], 1.0);
-    let [mut none, mut forest] =
-        [900.0, 0.0].map(|away| subject.stood(away, alone, under(SUNS[0])));
     // Four times as far at the end: every width of twig hands over twice.
-    let walk = (0..=35).map(|step| {
-        let distance = 3.0 * subject.tall() * 1.04_f64.powi(step);
-        let [empty, seen] =
-            [&mut none, &mut forest].map(|f| drawn_on(f, subject.tall(), distance, screen));
-        (
-            distance,
-            spread(&empty, &seen, distance),
-            mean(&empty, &seen)[1],
-        )
-    });
-    let walk: Vec<_> = walk.collect();
-    for pair in walk.windows(2) {
-        let [(_, cover, green), (distance, next, greener)] = [pair[0], pair[1]];
+    let steps = walk_away(&subject, None, 3.0 * subject.tall(), 35);
+    for pair in steps.windows(2) {
+        let [[_, cover, green], [distance, next, greener]] = [pair[0], pair[1]];
         let [cover, green] = [next / cover, greener / green];
         println!("hawthorn {distance:.1} m: cover {cover:.3}, green {green:.3}");
         let step = 0.96..=1.04;
         assert!(step.contains(&cover) && step.contains(&green));
     }
+}
+
+/// What its twigs alone hide stays while the finest hand over to the next. A
+/// quarter of them are alone in their box and so the same in both, which hid a
+/// sixth too little half way (1.22 times as much after as at first). The walk
+/// begins where no twig is drawn wider than it is (`ribbon_weight`).
+#[test]
+fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
+    let birch = |twigs: bool| {
+        let mut subject = Subject::grown(Preset::SilverBirch, 15.0)?;
+        subject.tree.foliage.instances = Default::default();
+        let runs = subject.tree.curve.runs.iter_mut();
+        let thin = runs.filter(|r| !twigs && r.largest_radius < 0.014);
+        thin.for_each(|run| run.count = 1);
+        Some(subject)
+    };
+    let [Some(whole), Some(limbs)] = [true, false].map(birch) else {
+        return;
+    };
+    let steps = walk_away(&whole, Some(&limbs), metre(1.0) / 24.0, 15);
+    let covers: Vec<f64> = steps.iter().map(|s| s[1] / steps[0][1]).collect();
+    println!("bare birch, twigs alone: {covers:.2?}");
+    assert!(covers.iter().all(|c| (0.93..=1.1).contains(c)));
+}
+
+/// The distance, cover and green of `subject` before the bare ground, or
+/// before the tree `without`, at `from` and in so many `steps` of 4 % away.
+fn walk_away(subject: &Subject, without: Option<&Subject>, from: f64, steps: i32) -> Vec<[f64; 3]> {
+    let alone = TierPolicy {
+        max_heroes: 0,
+        ..TierPolicy::default()
+    };
+    let screen = ([800; 2], 1.0);
+    let scene = under(SUNS[0]);
+    let mut seen = subject.stood(0.0, alone, scene);
+    let mut empty = match without {
+        Some(without) => without.stood(0.0, alone, scene),
+        None => subject.stood(900.0, alone, scene),
+    };
+    let step = |step| {
+        let distance = from * 1.04_f64.powi(step);
+        let [empty, seen] = [&mut empty, &mut seen]
+            .map(|forest| drawn_on(forest, subject.tall(), distance, screen));
+        [
+            distance,
+            spread(&empty, &seen, distance),
+            mean(&empty, &seen)[1],
+        ]
+    };
+    (0..=steps).map(step).collect()
 }
