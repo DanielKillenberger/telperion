@@ -6,6 +6,11 @@
 //! fall short of one time in a hundred at the rate then seen over 24 seeds, and
 //! `most`, about twice the worst of those 24. The list is always the seeds from
 //! 1 up, 24 of them or fewer where a tree is dear, so none is picked for passing.
+//!
+//! Some checks were set on 27 Dec 2026 against the grower before the trunk lost
+//! its hidden rules: a tree's limit stays, and as many trees may miss it as that
+//! grower's own rate on the same seeds leaves by chance but one time in twenty.
+//! Each says how often such a rate alone would turn it red (a false red).
 
 /// How the trees came out, in the unit of the measure; less is better.
 pub struct Survey {

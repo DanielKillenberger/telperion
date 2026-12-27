@@ -1,5 +1,5 @@
 //! Surface shading alone must not move a wood silhouette.
-mod common;
+use crate::common;
 use common::surface;
 use telperion_core::{
     material::MaterialParams, math::Vec3, mesh, presets::Preset, surface::SurfaceMesh,

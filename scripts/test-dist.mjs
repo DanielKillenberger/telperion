@@ -1,7 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 /* The package as Node loads it: dist/telperion.js and dist/field.js import
  * with no Wasm source given, so each entry reads its module from beside
@@ -13,15 +14,15 @@ import { fileURLToPath } from 'node:url';
  * memory only grows: a case's `memoryBytes` is its own high-water mark, held
  * at or under 3.5 GiB of the 32-bit binding's 4 GiB (fn-291), and printed:
  * the check that every shipped preset at its own seed (42) builds in Wasm,
- * in place of the kept-phytomer ceiling (fn-369). The 24 cases take about
- * four minutes on the owner's desk (fn-291 PROBE.md). One more case must be
- * refused by name: a tree the machine cannot hold. One moves: an oak
+ * in place of the kept-phytomer ceiling (fn-369). One more case must be
+ * refused by name: a tree the machine cannot hold, which takes half a minute. One
+ * mints a gift's card from the package (test-gift-card.mjs). One moves: an oak
  * built with `motion` sways under wind and stands at rest without it. And
  * one is drawn: `telperion/three`, imported by the package's own name as a
  * consumer does, makes that oak a Three.js group that moves. */
 const dist = new URL('../dist/', import.meta.url);
 const LIMIT = 3.5 * 2 ** 30;
-const REFUSED_AGE = 80;
+const REFUSED_AGE = 28;
 const SEEDS = [1, 7, 42];
 
 /** One case: build it, check its wood chunks and its memory, report a row. */
@@ -198,52 +199,32 @@ if (args[0] === '--refused') {
   if (custom.length) throw Error(`telperion.wasm ships custom sections: ${custom.join(', ')}`);
   const { PRESETS, decodeNormals } = await import(new URL('telperion.js', dist));
   if (typeof decodeNormals !== 'function') throw Error('telperion.js does not export decodeNormals');
-  const failures = [];
-  for (const { id } of PRESETS) {
-    for (const seed of SEEDS) {
+  // Each case in a process of its own, four at a time, the longest first.
+  const self = fileURLToPath(import.meta.url), run = promisify(execFile), failures = [];
+  const cases = [
+    { name: `norway-spruce seed 42 at ${REFUSED_AGE}`, args: [self, '--refused'], say: row => `${row.said}; the next request built ${row.next} nodes in ${mib(row.memory)} MiB` },
+    { name: 'the gift card', args: ['--test', 'scripts/test-gift-card.mjs'] },
+    ...PRESETS.flatMap(({ id }) => SEEDS.map(seed => ({ name: `${id} seed ${seed}`, args: [self, '--case', id, String(seed)],
+      say: row => `${row.nodes} nodes, ${row.chunks} wood chunks, ${mib(row.memory)} MiB, ${row.seconds.toFixed(1)} s` }))),
+    { name: 'oregon-white-oak in motion', args: [self, '--moves'], say: row => `${row.limbs} limbs, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind and stood at rest in calm air` },
+    { name: 'telperion/three', args: [self, '--three'], say: row => `${row.meshes} meshes by the package's own name, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind` },
+  ];
+  const total = cases.length;
+  const work = async () => {
+    for (let next = cases.shift(); next; next = cases.shift()) {
+      const { name, args, say } = next;
       try {
-        const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--case', id, String(seed)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-        const row = JSON.parse(out.trim().split('\n').pop());
-        console.log(`telperion.js: ${id} seed ${seed}: ${row.nodes} nodes, ${row.chunks} wood chunks, ${mib(row.memory)} MiB, ${row.seconds.toFixed(1)} s`);
+        const { stdout } = await run(process.execPath, args, { cwd: fileURLToPath(new URL('..', import.meta.url)), maxBuffer: 2 ** 26 });
+        console.log(`telperion.js: ${name}: ${say ? say(JSON.parse(stdout.trim().split('\n').pop())) : 'as it should be'}`);
       } catch (e) {
-        const said = String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:'));
-        const failure = said ?? `telperion.js: ${id} seed ${seed}: the case process ${e.signal ? `was killed by ${e.signal}` : `exited ${e.status}`}`;
-        console.error(failure);
-        failures.push(failure);
+        const said = say ? String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:')) : e.stdout;
+        failures.push(said || `telperion.js: ${name}: ${e.signal ? `the process was killed by ${e.signal}` : e.message}`);
+        console.error(failures.at(-1));
       }
     }
-  }
-  try {
-    const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--refused'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    const row = JSON.parse(out.trim().split('\n').pop());
-    console.log(`telperion.js: norway-spruce seed 42 at ${REFUSED_AGE}: ${row.said}; the next request built ${row.next} nodes in ${mib(row.memory)} MiB`);
-  } catch (e) {
-    const said = String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:'));
-    const failure = said ?? `telperion.js: norway-spruce seed 42 at ${REFUSED_AGE}: the case process ${e.signal ? `was killed by ${e.signal}` : `exited ${e.status}`}`;
-    console.error(failure);
-    failures.push(failure);
-  }
-  try {
-    const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--moves'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    const row = JSON.parse(out.trim().split('\n').pop());
-    console.log(`telperion.js: oregon-white-oak in motion: ${row.limbs} limbs, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind and stood at rest in calm air`);
-  } catch (e) {
-    const said = String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:'));
-    const failure = said ?? `telperion.js: oregon-white-oak in motion: the case process ${e.signal ? `was killed by ${e.signal}` : `exited ${e.status}`}`;
-    console.error(failure);
-    failures.push(failure);
-  }
-  try {
-    const out = execFileSync(process.execPath, [fileURLToPath(import.meta.url), '--three'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    const row = JSON.parse(out.trim().split('\n').pop());
-    console.log(`telperion.js: telperion/three: ${row.meshes} meshes by the package's own name, the trunk's tip swayed ${row.swayed.toFixed(3)} m in wind`);
-  } catch (e) {
-    const said = String(e.stderr ?? '').trim().split('\n').findLast(l => l.startsWith('telperion.js:'));
-    const failure = said ?? `telperion.js: telperion/three: the case process ${e.signal ? `was killed by ${e.signal}` : `exited ${e.status}`}`;
-    console.error(failure);
-    failures.push(failure);
-  }
-  if (failures.length) throw Error(`${failures.length} of ${PRESETS.length * SEEDS.length + 3} cases failed:\n${failures.join('\n')}`);
+  };
+  await Promise.all([1, 2, 3, 4].map(work));
+  if (failures.length) throw Error(`${failures.length} of ${total} cases failed:\n${failures.join('\n')}`);
   // The field grows on the CPU (fn-353): in Node, without WebGPU, it reads
   // out the grid the main entry's build reads out, from the Wasm beside it.
   const { growField } = await import(new URL('field.js', dist));

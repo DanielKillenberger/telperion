@@ -8,7 +8,7 @@ use telperion_render::{
     STILL_FORMAT,
 };
 
-mod common;
+use crate::common;
 use common::gpu;
 
 /// The still fn-24 judged the clay room by, and the pose and size it was drawn

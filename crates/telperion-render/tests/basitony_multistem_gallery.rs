@@ -40,8 +40,7 @@ fn common_hazel(seed: u32, basitony: f64) -> Family {
     f
 }
 
-#[path = "common/olive.rs"]
-mod olive;
+use crate::olive;
 use olive::mediterranean_olive;
 
 /// Shared hero camera framing every mesh in a group at identical scale.

@@ -1,9 +1,8 @@
 //! Young wood takes the row's shoot colour and gives it up to the bark's as it
 //! thickens. A row with no shoot radius has no young wood and draws the frame
 //! it always drew, whatever shoot colour it states.
-mod common;
-#[path = "common/ramp.rs"]
-mod ramp;
+use crate::common;
+use crate::ramp;
 use ramp::{columns, draw, pixel, ramp, side};
 use telperion_core::{material::MaterialParams, mesh};
 use telperion_render::{Renderer, View, STILL_FORMAT};

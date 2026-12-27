@@ -3,7 +3,10 @@
 //! is covered or not, so a needle far thinner than a sample still counts for
 //! its own area on average, as it does in a picture. Wood is drawn before
 //! leaves, and a sample knows whether one hides it.
-use crate::math::{Transcendental, Vec3};
+use crate::{
+    math::{Transcendental, Vec3},
+    pipeline::foliage::margin::{between, Cutout},
+};
 
 /// Samples a side of each view. A crown covers tens of thousands of them, so
 /// its area is known to well under a percent.
@@ -112,6 +115,12 @@ impl Cover {
         Self::new(self.centre, reach, 0.25, look)
     }
 
+    /// The same views, empty, as they are for a quick look.
+    pub(super) fn quick(&self) -> Self {
+        let reach = self.look.side as f64 / (2.0 * self.scale);
+        Self::new(self.centre, reach, 0.25, QUICK)
+    }
+
     /// One empty view that holds as much from straight above.
     pub(super) fn above(&self, look: Look) -> Self {
         let reach = self.look.side as f64 / (2.0 * self.scale);
@@ -164,15 +173,20 @@ impl Cover {
         ]
     }
 
-    /// Covers the leaves whose triangles are `indices` over `points`.
-    pub(super) fn triangles(&mut self, points: &[Vec3], indices: &[u32]) {
+    /// Covers the leaves whose triangles are `indices` over `points`, each
+    /// inside its outline alone.
+    pub(super) fn triangles(&mut self, points: &[Vec3], indices: &[u32], cut: Option<Cutout>) {
         let mut seen = Vec::with_capacity(points.len());
         for view in 0..self.views.len() {
             seen.clear();
             seen.extend(points.iter().map(|&p| self.seen(view, p)));
             for t in indices.as_chunks::<3>().0 {
                 let corners = t.map(|i| seen[i as usize]);
-                self.views[view].leaf(&corners);
+                let holds = cut.map(|(cut, on)| {
+                    let on = t.map(|i| on[i as usize]);
+                    move |x, y| cut.holds(between(&on, nearest(&corners, x, y)))
+                });
+                self.views[view].leaf(&corners, holds);
             }
         }
     }
@@ -279,9 +293,14 @@ impl View {
         });
     }
 
-    fn leaf(&mut self, corners: &[Point]) {
+    /// Covers a leaf's samples, or those of them it `holds`.
+    fn leaf(&mut self, corners: &[Point], holds: Option<impl Fn(usize, usize) -> bool>) {
         let (near, side) = (nearness(corners), self.rows.len());
         fill(corners, side, |y, w, bits| {
+            let bits = holds.as_ref().map_or(bits, |holds| {
+                let held = each(w, bits).filter(|&x| holds(x, y));
+                held.fold(0, |held, x| held | 1 << (x % 64))
+            });
             self.rows[y][w] |= bits;
             let bare = self.bare.get(y).map_or(0, |row| row[w]);
             for x in each(w, bits & bare) {
@@ -322,6 +341,15 @@ fn nearness(corners: &[Point]) -> impl Fn(usize, usize) -> f32 {
         let off = [x as f64 + 0.5 - a[0], y as f64 + 0.5 - a[1]];
         (a[2] + slope[0] * off[0] + slope[1] * off[1]).min(most) as f32
     }
+}
+
+/// How near a sample is to each corner of the triangle it lies in, one in all.
+fn nearest([a, b, c]: &[Point; 3], x: usize, y: usize) -> [f64; 3] {
+    let to = |p: &Point| [p[0] - (x as f64 + 0.5), p[1] - (y as f64 + 0.5)];
+    let [a, b, c] = [a, b, c].map(to);
+    let across = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
+    let near = [across(b, c), across(c, a), across(a, b)];
+    near.map(|n| n / near.iter().sum::<f64>())
 }
 
 /// The samples whose centres lie from `a` to `b`, on the grid; none where no
@@ -379,7 +407,7 @@ mod tests {
         let across = cover.views[0].across;
         let at = |x: f64, y: f64| across * x + Vec3::Y * y;
         let points = [at(-0.5, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(-0.5, 0.5)];
-        cover.triangles(&points, &[0, 1, 2, 0, 2, 3]);
+        cover.triangles(&points, &[0, 1, 2, 0, 2, 3], None);
         let seen: u32 = cover.views[0]
             .rows
             .iter()
@@ -390,7 +418,7 @@ mod tests {
         assert!((f64::from(seen) / square - 1.0).abs() < 0.02, "{seen}");
         // Asked line by line, the same square covers the same samples.
         let mut asked = Cover::new(Vec3::ZERO, 1.0, 0.25, CLOSE);
-        let solid = super::super::solid::Solid::new(&points, &[0, 1, 2, 0, 2, 3]);
+        let solid = super::super::solid::Solid::new(&points, &[0, 1, 2, 0, 2, 3], None);
         asked.sights(
             Vec3::ZERO,
             [across * 0.8, Vec3::Y * 0.8, Vec3::ZERO],

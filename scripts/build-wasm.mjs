@@ -10,7 +10,8 @@ const target = pathToFileURL(resolve(fileURLToPath(root), process.env.CARGO_TARG
 // Size the dependencies for this package build only. The binding itself
 // retains its size-oriented optimisation and compressed relocations. The JSON
 // reader sees one small request a build, so it is built for size alone.
-execFileSync('cargo', [
+// A CI job builds the three modules in one cargo run first (tests.yml).
+if (!process.env.WASM_BUILT) execFileSync('cargo', [
   'rustc', '--config', 'profile.release.opt-level=2',
   '--config', 'profile.release.package.serde_json.opt-level="z"', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-wasm',
   '--', '-C', 'opt-level=s', '-C', 'link-arg=--compress-relocations', '-C', 'link-arg=--strip-debug',

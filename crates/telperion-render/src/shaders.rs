@@ -232,6 +232,7 @@ pub(crate) fn forest_curve() -> String {
         "shaders/fillet.wgsl",
         "shaders/shoot.wgsl",
         "shaders/forest_shoot.wgsl",
+        "shaders/forest_twig.wgsl",
         "shaders/forest_curve.wgsl"
     )
     .to_string()

@@ -109,11 +109,11 @@ pub struct SaggedPose {
 }
 
 /// The sag pass's buffers, which a growth session's annual creep reuses year to year.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct SagScratch {
     w_dist: Vec<f64>,
     q_dist_tip: Vec<V3>,
-    w_local: Vec<f64>,
+    pub(super) w_local: Vec<f64>,
     rots: Vec<Mat3>,
     pose: SaggedPose,
 }

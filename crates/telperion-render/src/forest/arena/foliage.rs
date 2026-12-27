@@ -16,8 +16,7 @@ fn next_foliage_page_gen() -> u64 {
 use telperion_core::{
     foliage::{Element, Reference},
     mesh,
-    steps::{crown_levels, CrownLevels, CrownRequest},
-    surface::Curve,
+    steps::{blade_normals, crown_levels, CrownLevels, CrownRequest},
 };
 
 use super::{
@@ -79,37 +78,47 @@ struct BucketGpu {
 }
 
 impl ElementBucket {
-    fn from_element(element: &Element) -> Result<Self> {
+    fn from_element(element: &Element, blossom: bool) -> Result<Self> {
         let (raw_levels, raw_index_data) = drawn_levels(element)?;
         let vertex_count = element.positions.len() as u32;
-        let (levels, disjoint_mask, staging) =
-            if !raw_index_data.is_empty() && !element.positions.is_empty() {
-                let positions = foliage::positions(element);
-                let normals = foliage::normals(element);
-                let coords =
-                    buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
-                let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
-                let bundle = build_morph_bundle(
-                    &positions,
-                    &normals,
-                    &coords,
-                    sections,
-                    &raw_levels,
-                    &raw_index_data,
-                );
-                let levels = bundle.levels;
-                let disjoint_mask = bundle.disjoint_mask;
-                let staging = BucketStaging {
-                    positions,
-                    normals,
-                    coords: foliage::coordinates(element),
-                    indices: bundle.indices,
-                    morph_targets: bundle.targets,
-                };
-                (levels, disjoint_mask, Some(staging))
+        let (levels, disjoint_mask, staging) = if !raw_index_data.is_empty()
+            && !element.positions.is_empty()
+        {
+            let positions = foliage::positions(element);
+            let mut normals = foliage::normals(element);
+            // A flower's petals lie as they are.
+            let leaning = if blossom {
+                Vec::new()
             } else {
-                (raw_levels, 0, None)
+                blade_normals(element)
             };
+            for (v, n) in leaning {
+                normals[3 * v as usize..][..3].copy_from_slice(&[n.x, n.y, n.z].map(|c| c as f32));
+            }
+            let coords =
+                buffer::attributes(&element.coords, element.positions.len() * 2).into_owned();
+            let sections = element.anatomy.as_ref().map_or(&[][..], |a| &a.sections);
+            let bundle = build_morph_bundle(
+                &positions,
+                &normals,
+                &coords,
+                sections,
+                &raw_levels,
+                &raw_index_data,
+            );
+            let levels = bundle.levels;
+            let disjoint_mask = bundle.disjoint_mask;
+            let staging = BucketStaging {
+                positions,
+                normals,
+                coords: foliage::coordinates(element),
+                indices: bundle.indices,
+                morph_targets: bundle.targets,
+            };
+            (levels, disjoint_mask, Some(staging))
+        } else {
+            (raw_levels, 0, None)
+        };
         let coarsest_range = levels
             .first()
             .map_or(0..element.indices.len() as u32, |l| l.indices.clone());
@@ -123,7 +132,7 @@ impl ElementBucket {
             sphere,
             caster_shape: foliage::caster_shape(element),
             band_shares: BandShares::of(element),
-            blossom: false,
+            blossom,
             staging,
             gpu: None,
         })
@@ -251,14 +260,9 @@ pub(crate) struct Groups {
 }
 
 impl Groups {
-    /// They hide what the leaves of `foliage` do and what the wood of `curve`
-    /// under `thin` metres would, or nearly so for a `passing` year.
-    pub(crate) fn of(
-        foliage: &mesh::Foliage,
-        (curve, thin): (&Curve, f64),
-        passing: bool,
-    ) -> Result<Self> {
-        joined(curve)?;
+    /// They hide what the leaves of `foliage` do, or nearly so for a `passing`
+    /// year.
+    pub(crate) fn of(foliage: &mesh::Foliage, passing: bool) -> Result<Self> {
         let instances = &foliage.instances;
         let held = instances.len();
         if held == 0 {
@@ -274,13 +278,10 @@ impl Groups {
             &foliage.element,
             &indices[coarsest],
             instances,
-            curve,
             CrownRequest {
                 most: kept(held).min(cluster::MOST_PARENTS),
                 // A far page draws the first in the place of leaves.
                 levels: CLUSTER_LEVELS + usize::from(!few),
-                thin,
-                stroke: cluster::TWIG,
                 passing,
             },
         );
@@ -288,27 +289,6 @@ impl Groups {
         crown.levels.retain(|l| l.pieces.len() < held);
         Ok(Self { crown, total, few })
     }
-
-    /// Those of a crown without its wood.
-    #[cfg(test)]
-    fn alone(foliage: &mesh::Foliage) -> Result<Self> {
-        Self::of(foliage, (&Curve::default(), 0.0), false)
-    }
-}
-
-/// Refuses a curve with a run outside its points or its runs, which a mesh
-/// from the wire may have: this is where a tree is packed from first.
-fn joined(curve: &Curve) -> Result<()> {
-    let (points, runs) = (curve.points.len(), curve.runs.len());
-    let sound = curve.runs.iter().all(|run| {
-        let end = run.first.checked_add(run.count);
-        run.count > 0
-            && end.is_some_and(|end| end as usize <= points)
-            && (run.parent == u32::MAX || (run.parent as usize) < runs)
-    });
-    sound
-        .then_some(())
-        .ok_or_else(|| RenderError::InvalidInput("invalid motion run".into()))
 }
 
 impl PackedFoliage {
@@ -549,10 +529,7 @@ impl FoliageArena {
                 limit: self.hard_limit,
             });
         }
-        let bucket = ElementBucket {
-            blossom,
-            ..ElementBucket::from_element(element)?
-        };
+        let bucket = ElementBucket::from_element(element, blossom)?;
         let id = self.buckets.len() as u32;
         self.buckets.push(bucket);
         self.bucket_map.insert(key, id);
@@ -570,7 +547,7 @@ impl FoliageArena {
         self.push_packed(
             gpu,
             bucket,
-            &PackedFoliage::of(foliage, &Groups::alone(foliage)?, false, &[]),
+            &PackedFoliage::of(foliage, &Groups::of(foliage, false)?, false, &[]),
         )
     }
 
@@ -1231,7 +1208,7 @@ mod tests {
         let element = executor::element(ElementParams::default()).expect("element");
         let pack = |count, whole| {
             let crown = make_foliage(element.clone(), count);
-            PackedFoliage::of(&crown, &Groups::alone(&crown).unwrap(), whole, &[])
+            PackedFoliage::of(&crown, &Groups::of(&crown, false).unwrap(), whole, &[])
         };
         let small = pack(1_000, false);
         assert_eq!((small.leaves.len(), small.total_count), (1_000, 1_000));
@@ -1249,7 +1226,7 @@ mod tests {
         // A crown grown thinner is still counted in full.
         let mut thin = make_foliage(element.clone(), 2_800);
         thin.instances.source_prefix = 0.28;
-        let thin = PackedFoliage::of(&thin, &Groups::alone(&thin).unwrap(), false, &[]);
+        let thin = PackedFoliage::of(&thin, &Groups::of(&thin, false).unwrap(), false, &[]);
         assert_eq!((thin.leaves.len(), thin.total_count), (2_800, 10_000));
     }
 
@@ -1283,7 +1260,7 @@ mod tests {
             let mut bare = elem.clone();
             bare.anatomy = None;
             for (tag, cur_elem) in [("with-anatomy", elem), ("without-anatomy", &bare)] {
-                let bucket = ElementBucket::from_element(cur_elem).expect("element bucket");
+                let bucket = ElementBucket::from_element(cur_elem, false).expect("element bucket");
 
                 if expect_quad {
                     assert_eq!(
@@ -1328,12 +1305,11 @@ mod tests {
                             (f64::from(mt.nrm[2]) * 10_000.0).round() as i64,
                         ];
                         // `staging.coords` starts each vertex with its template UV.
-                        let u = staging.coords[v * foliage::COORD_FLOATS];
-                        let tv = staging.coords[v * foliage::COORD_FLOATS + 1] + mt.nrm[3];
-                        let uv = [
-                            (f64::from(u) * 100_000.0).round() as i64,
-                            (f64::from(tv) * 100_000.0).round() as i64,
-                        ];
+                        let uv = [0, 1].map(|k| {
+                            let own = staging.coords[v * foliage::COORD_FLOATS + k];
+                            let slid = [4.0 * mt.pos[3], mt.nrm[3]][k];
+                            (f64::from(own + slid) * 100_000.0).round() as i64
+                        });
                         (p, n, uv)
                     };
                     let discrete_vtx = |v: usize| -> ([i64; 3], [i64; 3], [i64; 2]) {

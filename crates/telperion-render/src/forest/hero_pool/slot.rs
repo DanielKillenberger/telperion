@@ -6,7 +6,7 @@ use std::sync::Arc;
 use telperion_core::{
     foliage::{Element, Reference},
     mesh::{self, TreeMesh},
-    surface::Curve,
+    steps::TwigLevel,
     Family,
 };
 
@@ -15,8 +15,8 @@ use crate::{
     device::{Gpu, RenderError, Result},
     foliage::Foliage,
     forest::{
-        arena::{FoliageSpan, Groups, PackedFoliage},
-        curve_arena::{thinnest_far, CurveSpan},
+        arena::{FoliageSpan, PackedFoliage},
+        curve_arena::CurveSpan,
         near_wind::SlotWind,
         tree::Crowns,
         wire::{encode_detail, DetailOrgan, DetailPacket, PacketBytes},
@@ -70,12 +70,6 @@ impl HeroSource {
     }
 }
 
-/// The wood its groups stand beside: the twigs are drawn only up close, where
-/// the leaves are drawn one by one, unless `full_wood` is far wood.
-pub(crate) fn far_wood(curve: &Curve, full_wood: bool) -> (&Curve, f64) {
-    (curve, thinnest_far(curve, full_wood))
-}
-
 /// A tree's full mesh, and the crown in it packed for the forest's arenas.
 /// Packing takes many times as long as a frame: `packed` belongs off the
 /// render thread, and a mesh that comes without waits for it as it is handed
@@ -83,25 +77,25 @@ pub(crate) fn far_wood(curve: &Curve, full_wood: bool) -> (&Curve, f64) {
 #[derive(Clone)]
 pub struct HeroMesh {
     pub(crate) mesh: Arc<TreeMesh>,
-    pub(crate) crown: Option<Arc<PackedFoliage>>,
+    pub(crate) crown: Option<(Arc<PackedFoliage>, Arc<[TwigLevel]>)>,
 }
 
 impl HeroMesh {
     pub fn packed(mesh: Arc<TreeMesh>) -> Result<Self> {
-        let groups = Crowns::of(&mesh, false, false)?.leaves;
-        Ok(Self::grouped(mesh, &groups))
+        let crowns = Crowns::of(&mesh, false)?;
+        Ok(Self::grouped(mesh, &crowns))
     }
 
-    /// The same, where the crown's `groups` are known.
-    pub(crate) fn grouped(mesh: Arc<TreeMesh>, groups: &Groups) -> Self {
+    /// The same, where its `crowns` are known.
+    pub(crate) fn grouped(mesh: Arc<TreeMesh>, crowns: &Crowns) -> Self {
         let mut wind = WindSolver::default();
         let leaves = &mesh.foliage.instances;
         wind.set_tree(&mesh.curve, mesh.motion, mesh.bounds, Some(leaves), None);
         let limbs = wind.take_lazy_maps().0.unwrap_or_default();
-        let crown = PackedFoliage::of(&mesh.foliage, groups, true, &limbs);
+        let crown = PackedFoliage::of(&mesh.foliage, &crowns.leaves, true, &limbs);
         Self {
             mesh,
-            crown: Some(Arc::new(crown)),
+            crown: Some((Arc::new(crown), crowns.twigs.clone().into())),
         }
     }
 }

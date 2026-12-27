@@ -4,6 +4,23 @@
 
 The npm package.
 
+### Trees grow by fewer hidden rules
+
+You change no code and no saved family. The same seed grows a slightly different tree, except the date palm, which stays as it was.
+
+- **A trunk bends only by its own wander.** The generator also laid a smooth wave along every trunk but the palm's. It is gone, and `wanderRadPerM` with `wanderHi` alone set how much a trunk wanders.
+- **Nothing starts in a set year.** From its second, fourth or fifth year on, a trunk spaced, tilted and sized its branches differently, and its tip now and then broke aside. It now branches by the same rules in every year.
+- **The bright side counts once.** Every tree stands with one side a little brighter, and its branches grow longer there because their leaves earn more. A second rule stretched the same branches again; it is gone. A spruce's crown, which leaned 5 % of its width to that side, now leans about 1 %, to any side.
+- **One hidden rule stays for now, and is named.** Where `apicalControl` is over 0.55, side branches stop at a set distance from the trunk. The Norway spruce needs it: without it an old one is some 45 m wide. [The pipeline page](docs/pipeline.md#stage-2-the-closed-loop-grower-fn-384) says which trees feel it.
+- **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
+- **No parameter came, went or moved.** Every shipped tree keeps its values.
+
+### Bark can tear into strips
+
+You change no code, and every bark looks as before until you set the new parameter.
+
+- **`barkFibre` (0-1) is the share of long fibres in the outer bark.** Redwoods, cypresses and junipers have it. Their bark comes off in long flat strips instead of breaking into plates.
+
 ### No two trunks carry the same bark marks
 
 Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.
@@ -28,10 +45,22 @@ Trees of one species no longer carry the same bark marks. You change no code and
 - **Answers change where the ball is wide beside the crown.** Through a small tree the share in view moves by 0.05 to 0.18 on average, on single lines by more than half. A ball of 0.4 m behind a grown birch, beech or spruce is answered as before, to 0.002 on average. If your game compares the share with a threshold you tuned closely, look at it again.
 - **A query costs about the same or less.** With a ball of 0.4 m or more it takes a third less time or better through a spruce; the dearest case measured, that ball behind an oak at half size, takes 8 to 9 % more. A model's sight object grows by up to 13 %, about 33 KB, and a date palm's shrinks from 1.7 to 0.5 MB.
 
+**A maple far away is as full as the maple it stands for.** You change no code and no saved family.
+
+- **The distant steps of trees with lobed or toothed leaves cover what those leaves do.** They were sized by the plain mesh under the leaf and not by its outline, so a Japanese maple of 40 years covered 9 to 18 % less than the tree from the side and up to 21 % less from above. It now covers 97 to 99 % from the side and, in its three coarsest steps, 94 to 98 % from above, with the same number of triangles to 1.5 %. Under `WebGPURenderer` on a graphics card it gains as well but still covers 5 to 14 % too little. Oak, beech, birch and willow change by a few percent; trees with plain leaves or needles are the same to the byte. Where such a mesh already follows the outline, as a birch's does, `output.steps.mask` is now `null` and the steps have no `uv`, which spares the leaf its texture.
+- **A maple in our own forest no longer thins out half way.** While its leaves turned into simpler ones, around 60 m at the usual detail, each was cut out in the wrong place and the tree covered 88 % of what it should. It now covers about 100 %. Memory stays as it is.
+
 ### A saved tree opens as it was
 
 - **`engine.open(saved)`** takes a tree you kept as JSON, a Studio download or a library entry, and returns its family in today's parameters. Every tree saved with 0.6.0 or later, and every tree in the library, keeps opening through 1.x. It keeps its character; single twigs may differ.
 - **Use it before `build` for any tree you kept.** `build` gives a missing parameter the default tree's value, so an old cherry could stand without its flowers, and it refuses a parameter that is gone. `open` handles both, and refuses by name what it cannot open. `build` itself is unchanged.
+
+### Willow and pine bark look like the real thing, and young stems are smooth
+
+- **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
+- **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
+- **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
+- **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. The furrows listened to the old one only where bark peels; all other bark drew them 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. In Studio and three.js the patches of tone on a bark that does not peel now get as long as its plates. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
 
 ### The Norway spruce is as full as a healthy one in the open
 
@@ -50,13 +79,14 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 Tree Studio.
 
+- **Maple and oak leaves keep their points from ten metres.** A leaf of 10 to 25 pixels lost its lobes and looked like an oval, and an oak's leaves had small white holes. A frame takes at most 1 % longer on an RTX 3080, and with a maple it is faster.
 - **Studio opens on trees nobody has named.** Ask for twelve others and they grow on your own machine, without end and without showing a tree twice in a visit. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known trees**, and every link to one still opens it.
 - **Go on from any tree.** **More like this** shows small steps around the open tree, and its crown, leaves, bark or flowers can stay while the rest changes. **Further out** goes on in one direction past the known species, and says so when it can go no further. **Ages and siblings** shows one tree at six ages, and six more of its kind from other seeds. It works from a species too: choose **Explore from here**. The sheet can also be narrowed to trees in blossom, umbrellas, red and gold or small trees. Every one of these has a link.
 - **Your AI can explore as well.** Four new tools, `find_new_tree`, `more_like_this`, `go_further_out` and `claim_tree`, take the same steps in your open Studio. The claim stays yours to finish.
 - **Safari can claim a tree and add one to the library.** It writes no WebP, so the library now takes a JPEG as well.
 - **A name in the library is plain text.** A tree's name or its maker's cannot hold a link or a character nobody can see. Studio says so before anything is sent.
 - **A tree you add is free for everyone.** Anyone may use it for anything, without naming you (CC0 1.0), and the form says so before you publish. Your name still stands on its card. There is no licence to choose any more, in Studio or for an AI client, and one that names another licence is told so. Trees already in the library keep theirs.
-- **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has nearly seven times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
+- **A walk between two species follows the core's own blend.** In the Blend tab a birch moved a hair towards an oak fell from 15 to 8 m. Studio had a blending rule of its own; it now uses the core's, on the map, the triangle and the slider, and that birch keeps its height to within 2 %. Where the core itself steps, Studio does too: a spruce moved a hair towards a palm has some four and a half times the leaves. A species on its own dot and every saved tree are unchanged. A `/blend` link still opens at its species and weights, but the tree in between is a different one: oak and spruce half and half now stand 11.9 m tall, not 8.5.
 - **Tree Studio asks which tree you cannot get.** At the bottom of the panel, **Can’t get the tree you want? Tell us** asks which tree it is and what stops it: there is no setting for it, a setting does the wrong thing, or a setting stops too early. It opens a filled-in report on GitHub, which you read and send yourself. If you only miss a tree, it leads you to a shorter form.
 
 C and the Unreal plugin.
@@ -67,7 +97,7 @@ C and the Unreal plugin.
 
 The landscape page.
 
-- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood. Two seconds later it now holds 2.0 to 2.3 GB while the tour runs, and about 0.7 GB once you stop it. It still needs about 8.1 GB while the trees grow. No tree changes. A tree is grown again for its full mesh each time you come near it, so the slowest took 1.9 s where it took 1.0 s, on a Mac with 64 trees. The grove page grows its trees on the same workers, so it lets them go too; its memory was not measured.
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs about 3.6 GB, where it took 9.9, and flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
 
 ## 0.6.2
 

@@ -3,7 +3,7 @@
 //! casters, the caster stride or the person changed, never because the
 //! camera moved.
 //! A frame that reuses them is the frame that would have drawn them.
-mod common;
+use crate::common;
 
 use telperion_core::mesh;
 use telperion_render::{

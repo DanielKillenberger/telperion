@@ -55,7 +55,7 @@ impl Tree<'_> {
                 let wood = groups.wood.mesh(wide, self.ages, f64::INFINITY);
                 let corner = |p: &[f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
                 let points: Vec<_> = wood.positions.as_chunks().0.iter().map(corner).collect();
-                cover.triangles(&points, &wood.indices);
+                cover.triangles(&points, &wood.indices, None);
             });
             return self.drawn(size, &groups, widths.at);
         }

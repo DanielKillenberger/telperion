@@ -178,7 +178,8 @@ export interface TreeOutput {
    * runs in the engine that built it and ends with that build. */
   motion?: TreeMotion;
   /** The tree's steps, coarsest first, where they were asked for, and the
-   * mask that cuts their leaves (`foliage.mask`). `twigs`, where the surface
+   * mask that cuts their leaves (`foliage.mask`): null where their coarser
+   * leaf meshes hardly reach past the outline. `twigs`, where the surface
    * was asked for too, is a step of all wood under `under` metres in radius
    * and nothing else, for a view from close by: beside it only the thicker
    * wood of `surface` need be drawn. */
@@ -321,7 +322,7 @@ export class TreeEngine {
     this.check(e.build());
     const transfer = performance.now();
     type Range = [first: number, end: number, error: number];
-    const { steps, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
+    const { steps, stepsCut, twigs, foliageLevels, organLevels, ...rest } = this.metadata() as Diagnostics & { stepsCut?: boolean; steps: { error: number; far: boolean; flowers: number }[]; twigs: { error: number; under: number } | null; foliageLevels: Range[]; organLevels: Range[] };
     const diagnostics: Diagnostics = rest;
     const f32 = (slot: number) => new Float32Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
     const u8 = (slot: number) => new Uint8Array(e.memory.buffer, e.buffer_ptr(slot) >>> 0, e.buffer_len(slot)).slice();
@@ -342,7 +343,7 @@ export class TreeEngine {
       if (result.organ) result.organ.limbIds = u32(32);
       result.motion = new TreeMotion(this.moving(diagnostics.revision), f32(33), u32(34));
     }
-    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s)), mask: this.mask(), ...(twigs && { twigs: { ...this.step(steps.length, twigs), under: twigs.under } }) };
+    if (outputs.steps) result.steps = { levels: steps.map((s, k) => this.step(k, s)), mask: stepsCut === false ? null : this.mask(), ...(twigs && { twigs: { ...this.step(steps.length, twigs), under: twigs.under } }) };
     if (outputs.structure) result.structure = { values: f64(6), topology: u32(7), roots: { stations: f64(38), ends: u32(39) } };
     if (diagnostics.field) result.field = {
       ...structuredClone(diagnostics.field),

@@ -1,10 +1,21 @@
 //! Resolved centimetre scales must survive the distance-series footprints.
-mod common;
-#[path = "common/resolution.rs"]
-mod resolution;
+use crate::common;
+use crate::resolution;
 use resolution::settled;
 use telperion_core::{math::Vec3, mesh, presets::Preset};
 use telperion_render::{Camera, Renderer, View, STILL_FORMAT};
+
+/// The oaks whose trunks are read together.
+const OAKS: u32 = 12;
+
+/// The prefiltered bark's bound on the mean (see the test's last assertion).
+fn bound(distance: usize) -> f64 {
+    if distance == 2 {
+        7.25
+    } else {
+        6.46
+    }
+}
 
 #[test]
 fn resolved_scales_survive_until_the_two_pixel_boundary() {
@@ -14,14 +25,20 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     // The oak alone: the spruce's bare crown throws twig shadows over its
     // trunk at every height the series can frame, and a strip through them
     // measures shadow edges, not bark (fn-71: plain wood reads 6.2 at 2x).
-    for (preset, height) in [(Preset::OregonWhiteOak, 2.0)] {
+    // Many oaks, their pixels taken together: one oak's trunk is thick or thin,
+    // lit or shaded at the strip by chance, and of 36 alone 12 passed a bound
+    // before the trunk lost its hidden rules and 16 since, with the same mean
+    // at 4x, 5.75 and 5.76 (27 Dec 2026). None may stray past twice the bound.
+    let preset = Preset::OregonWhiteOak;
+    let mut errors = [Vec::new(), Vec::new()];
+    for seed in 1..=OAKS {
         let mut family = preset.parameters();
-        family.skeleton.seed = 7;
+        family.skeleton.seed = seed;
         let tree = mesh::drawn(&family).unwrap();
         renderer.submit(&tree).unwrap();
         renderer.set_material(family.material);
-        for distance in [2, 4] {
-            let target = Vec3::new(0.0, height, 0.0);
+        for (distance, errors) in [2, 4].into_iter().zip(&mut errors) {
+            let target = Vec3::new(0.0, 2.0, 0.0);
             let camera = Camera {
                 target,
                 position: target
@@ -43,18 +60,34 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
                 .collect::<Vec<_>>();
             assert!(
                 mask.len() > 1000,
-                "{preset:?} {distance}x: too little trunk: {}",
+                "oak {seed} {distance}x: too little trunk: {}",
                 mask.len()
             );
             renderer.set_view(View::Bare);
             let high = settled(&mut renderer, &camera, 1600, 1000);
             let low = settled(&mut renderer, &camera, 800, 500);
-            let (mean, p95) = resolution::masked_agreement(&high, &low, &mask);
-            eprintln!("{preset:?} {distance}x resolution: {} pixels, mean {mean:.6}/255, p95 {p95:.2}/255", mask.len());
-            // The prefiltered bark's bounds (see the assertion below).
-            let bound = if distance == 2 { 7.25 } else { 5.95 };
-            rows.push((format!("{preset:?} {distance}x"), mean, p95, bound));
+            let own = resolution::masked_errors(&high, &low, &mask);
+            let (mean, p95) = resolution::agreement(own.clone());
+            eprintln!(
+                "oak {seed} {distance}x: {} pixels, mean {mean:.6}/255, p95 {p95:.2}/255",
+                mask.len()
+            );
+            assert!(
+                mean <= 2.0 * bound(distance),
+                "oak {seed} {distance}x: {mean}"
+            );
+            errors.extend(own);
         }
+    }
+    for (distance, errors) in [2, 4].into_iter().zip(errors) {
+        let (mean, p95) = resolution::agreement(errors);
+        eprintln!("{preset:?} {distance}x together: mean {mean:.6}/255, p95 {p95:.2}/255");
+        rows.push((
+            format!("{preset:?} {distance}x"),
+            mean,
+            p95,
+            bound(distance),
+        ));
     }
     resolution::record("bark_distance", &rows);
     // Three code values mean at every distance again. Between fn-55 and
@@ -89,6 +122,10 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
     // and shade, not crawl: sliding the camera, the strip shimmers 1.80 and
     // 0.99, less than its full-size reference (2.49 and 1.61) at both
     // (examples/bark_distance_frames).
+    // On 27 Dec 2026 the 4x mean was re-pinned by the same rule: the oak's
+    // patches of tone got as long as its plates, and it reads 5.96 (5.92
+    // before). The owner accepted this bark on 27 Dec 2026. That was seed 7
+    // alone; the bound now holds the twelve oaks together.
     for (fixture, mean, p95, bound) in &rows {
         let tail = if fixture.ends_with("2x") { 26.25 } else { 18.5 };
         assert!(

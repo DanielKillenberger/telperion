@@ -13,6 +13,7 @@ use bytemuck::{Pod, Zeroable};
 use telperion_core::{
     foliage::Reference, material::MaterialParams, supernatural::Reflection, surface::Bounds,
 };
+use telperion_materials::BarkBakeInputs;
 
 use crate::{
     buffer::{Owned, Region},
@@ -162,7 +163,7 @@ impl ForestTreeGpu {
     }
 }
 
-/// Deduplicated material row read by batched forest shaders (`464` bytes, 16-byte aligned).
+/// Deduplicated material row read by batched forest shaders (`480` bytes, 16-byte aligned).
 #[repr(C, align(16))]
 #[derive(Clone, Copy, Debug, PartialEq, Pod, Zeroable)]
 pub(crate) struct ForestMaterialGpu {
@@ -195,6 +196,8 @@ pub(crate) struct ForestMaterialGpu {
     pub atlas_layers: [u32; 4],
     pub shedding: [[f32; 4]; 4],
     pub inner_bark: [f32; 4],
+    /// What the outer bark is made of: `(the long fibres that tear, reserved, reserved, reserved)`.
+    pub bark_tissue: [f32; 4],
 }
 
 impl ForestMaterialGpu {
@@ -225,6 +228,12 @@ impl ForestMaterialGpu {
                 m.inner_bark_blue,
                 m.inner_bark_exposure,
             ),
+            bark_tissue: [
+                BarkBakeInputs::from_material(m).long_fibres(),
+                0.0,
+                0.0,
+                0.0,
+            ],
             bark: v4(m.bark_red, m.bark_green, m.bark_blue, m.bark_roughness),
             bark_extra: v4(
                 m.bark_reflectance,
@@ -645,8 +654,13 @@ mod tests {
             depth_strength: 0.25,
             upper_bark_height: 3.5,
             upper_bark_span: 2.0,
+            bark_fibre: 0.9,
+            peel_curl: 0.04,
             ..MaterialParams::default()
         };
+        // Half a papery skin: half of the fibres tear, as in the map.
+        let fibres = BarkBakeInputs::from_material(&params).long_fibres();
+        assert!((fibres - 0.45).abs() < 1e-3, "{fibres}");
         let row = ForestMaterialGpu::from_params(
             &params,
             1,
@@ -656,6 +670,7 @@ mod tests {
             1.0,
         );
         assert_eq!(row.bark_extra[3], 0.25);
+        assert_eq!(row.bark_tissue[0], fibres);
         assert_eq!(row.bark_profile, [0.04, 0.09, 0.7, 0.2]);
         assert_eq!(row.bark_grain, [0.003, 0.35, 0.05, 0.4]);
         assert_eq!(row.lichen, [0.3, 0.5, 0.2, 0.8]);
@@ -714,6 +729,7 @@ mod tests {
             matches_offset!(leaf_pose);
             matches_offset!(bark_tint);
             matches_offset!(bark_height);
+            matches_offset!(bark_tissue);
             matches_offset!(atlas_layers);
         }
     }
@@ -723,7 +739,7 @@ mod tests {
         assert_eq!(size_of::<ForestTreeGpu>() % 16, 0);
         assert_eq!(size_of::<ForestMaterialGpu>() % 16, 0);
         assert_eq!(size_of::<ForestTreeGpu>(), 240);
-        assert_eq!(size_of::<ForestMaterialGpu>(), 464);
+        assert_eq!(size_of::<ForestMaterialGpu>(), 480);
 
         let limits = wgpu::Limits::default();
         let mut table = ForestGpuTable::new(&limits);

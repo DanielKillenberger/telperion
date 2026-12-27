@@ -19,11 +19,12 @@ const BARK_PLATE_RIM = 0.3891;
 // Narrow rough-bark walls keep more flat face. Integrals measured with the
 // same zero-footprint spatial sweep as the smooth profile, at floor rows
 // 0, 0.25 and 0.6; both specializations are checked at the original 0.02 bound.
+// The two rates below lie between plates 1.2 and 3.44 long.
 const BARK_ROUGH_FACE = 0.7540;
 const BARK_ROUGH_DOME = 0.5795;
 const BARK_ROUGH_RIM = 0.3038;
-const BARK_ROUGH_FURROW_FACE = 1.64;
-const BARK_ROUGH_FURROW_DOME = 2.4;
+const BARK_ROUGH_FURROW_FACE = 1.62;
+const BARK_ROUGH_FURROW_DOME = 2.34;
 const BARK_ROUGH_FURROW_RIM = 1.44;
 // How far the furrow row opens the floor, as a fraction of a plate's width at
 // the top of its range, and how fast each of the three levels falls per unit
@@ -71,6 +72,15 @@ fn bark_plate_mean(dome: f32, edge_lift: f32, furrow_width: f32) -> f32 {
 // trunk wears big plates and a young limb small ones off the same row.
 fn bark_plate_size(cell_scale: f32, girth: f32) -> f32 {
     return cell_scale * girth;
+}
+
+// How much longer than wide one patch of the network's colour is. A plate has
+// one length and its tone follows it. A strip that curls on bark that sheds
+// nothing, a birch's or a cherry's, runs across the wood and is no plate: it
+// stays as long as it is wide. `curl` and `sheds` take it over by degree.
+fn bark_patch_stretch(stretch: f32, curl: f32, sheds: f32) -> f32 {
+    let strip = smoothstep(0.0, 0.1, curl) * (1.0 - smoothstep(0.0, 0.05, sheds));
+    return stretch * (1.0 - strip);
 }
 
 // What the network says about one point. Relief is in units of one plate's

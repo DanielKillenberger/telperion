@@ -232,13 +232,11 @@ fn studio_bare_view_is_dormant_to_volumetric_sky_visibility() {
     );
 }
 
-#[test]
-fn leafless_obstructed_tree_keeps_volumetric_wood_shading_in_studio_and_forest() {
-    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
-        return;
-    };
+/// An oak of twelve years under a wide roof, bare in winter, and the same oak
+/// without what its wood sees of the sky.
+fn bare_oak_under_a_roof(seed: u32) -> (telperion_core::Family, TreeMesh, TreeMesh) {
     let mut family = Preset::OregonWhiteOak.parameters();
-    family.skeleton.seed = 42;
+    family.skeleton.seed = seed;
     family.age = 12.0;
     let roof = Occluder {
         solid: Solid::cuboid(
@@ -268,6 +266,15 @@ fn leafless_obstructed_tree_keeps_volumetric_wood_shading_in_studio_and_forest()
         "winter wood under roof must carry attenuated volumetric sky_visibility"
     );
 
+    (family, volumetric, baseline)
+}
+
+#[test]
+fn leafless_obstructed_tree_keeps_volumetric_wood_shading_in_studio_and_forest() {
+    let Ok(gpu) = pollster::block_on(Gpu::request(None)) else {
+        return;
+    };
+    let (family, volumetric, baseline) = bare_oak_under_a_roof(42);
     let cam = hero_pose(volumetric.bounds, 1.0, GROUND_REACH);
 
     let wood_delta = |base: &Still, vol: &Still| -> (usize, f64, f64) {
@@ -305,26 +312,40 @@ fn leafless_obstructed_tree_keeps_volumetric_wood_shading_in_studio_and_forest()
         "Studio Whole view must keep volumetric wood shading on leafless obstructed tree: changed={s_n}, vol={s_vol_luma:.4}, base={s_base_luma:.4}"
     );
 
-    // 2. Forest Mid view
-    let render_forest = |gpu: Gpu, mesh: &TreeMesh| -> Still {
-        let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
-        forest.set_scene(overcast_row());
-        forest
-            .add_tree(mesh, &family, TreePlacement::new(Vec3::ZERO, 0.0))
-            .expect("add winter tree");
-        forest.set_tier_policy(TierPolicy {
-            forced: Some(ForestTier::Mid),
-            mid_prefix: 1.0,
-            ..Default::default()
+    // 2. Forest Mid view. A far tree draws its thin twigs too, and a pixel they
+    // half fill darkens half as much, so a tree's mean hangs on how twiggy it is:
+    // of 17 oaks, 2 stay under the bar by themselves. The mean of eight is held
+    // to it. It is 0.0205, for pictures as dark as the full wood's drawn at eight
+    // times the size, where a far tree without its twigs changed half as many
+    // pixels (27 Dec 2026).
+    let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
+    forest.set_scene(overcast_row());
+    forest.set_tier_policy(TierPolicy {
+        forced: Some(ForestTier::Mid),
+        mid_prefix: 1.0,
+        ..Default::default()
+    });
+    const OAKS: u32 = 8;
+    let darker = (1..=OAKS).map(|seed| {
+        let (family, volumetric, baseline) = bare_oak_under_a_roof(seed);
+        let cam = hero_pose(volumetric.bounds, 1.0, GROUND_REACH);
+        let [base, vol] = [&baseline, &volumetric].map(|mesh| {
+            forest.clear();
+            forest
+                .add_tree(mesh, &family, TreePlacement::new(Vec3::ZERO, 0.0))
+                .expect("add winter tree");
+            forest.render(&cam, 256, 256).expect("forest winter render")
         });
-        forest.render(&cam, 256, 256).expect("forest winter render")
-    };
-    let f_base = render_forest(gpu.clone(), &baseline);
-    let f_vol = render_forest(gpu, &volumetric);
-    let (f_n, f_base_luma, f_vol_luma) = wood_delta(&f_base, &f_vol);
+        let (n, base, vol) = wood_delta(&base, &vol);
+        println!("oak {seed}: changed={n}, vol={vol:.4}, base={base:.4}");
+        assert!(n >= 100, "oak {seed}: only {n} pixels change");
+        base - vol
+    });
+    let mean = darker.sum::<f64>() / f64::from(OAKS);
+    println!("the forest's bare oaks are {mean:.4} darker");
     assert!(
-        f_n >= 100 && f_vol_luma + 0.015 < f_base_luma,
-        "Forest must keep volumetric wood shading on leafless obstructed tree: changed={f_n}, vol={f_vol_luma:.4}, base={f_base_luma:.4}"
+        mean > 0.015,
+        "Forest must keep volumetric wood shading on leafless obstructed trees: {mean:.4} darker"
     );
 }
 

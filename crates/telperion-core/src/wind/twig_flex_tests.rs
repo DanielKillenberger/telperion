@@ -9,8 +9,12 @@ use crate::{
 };
 
 fn oak() -> mesh::TreeMesh {
+    oak_of(7)
+}
+
+fn oak_of(seed: u32) -> mesh::TreeMesh {
     let mut oak = Preset::OregonWhiteOak.parameters();
-    oak.skeleton.seed = 7;
+    oak.skeleton.seed = seed;
     oak.age = 20.0;
     mesh::drawn(&oak).expect("oak drawn")
 }
@@ -273,10 +277,30 @@ fn a_struck_bough_whips_its_twigs_past_rest_and_they_settle() {
 
 #[test]
 fn a_leaf_rides_the_limb_its_twig_rides() {
-    let built = oak();
-    let mut s = solver(&built);
-    let all = points(&built, &s);
-    let (tip, brush, _) = tip_and_brush(&s, &all);
+    // The first oak with over 100 leaves within a metre of its furthest tip.
+    let near = |built: &mesh::TreeMesh, tip: &Point| {
+        let leaves = &built.foliage.instances;
+        let seat = |i| leaves.position(i);
+        let seats = (0..leaves.len()).map(seat);
+        let close = |p: &crate::math::Vec3| {
+            v([p.x as f32, p.y as f32, p.z as f32])
+                .sub(v(tip.rest))
+                .len()
+                <= 1.0
+        };
+        seats.filter(close).count()
+    };
+    let struck = |seed| {
+        let built = oak_of(seed);
+        let s = solver(&built);
+        let all = points(&built, &s);
+        let (tip, brush, _) = tip_and_brush(&s, &all);
+        (built, s, all, tip, brush)
+    };
+    let (built, mut s, all, tip, brush) = (7..)
+        .map(struck)
+        .find(|(built, _, _, tip, _)| near(built, tip) > 100)
+        .unwrap();
     let (leaf_limbs, _) = s.take_lazy_maps();
     let leaf_limbs = leaf_limbs.expect("the leaves' limbs");
     // A second brush wider than the metre of leaves looked at: the oak
@@ -308,10 +332,7 @@ fn a_leaf_rides_the_limb_its_twig_rides() {
         seen += 1;
         flexed += usize::from(own.sub(v(seat)).len() > 0.01);
     }
-    assert!(
-        seen > 100 && flexed > 20,
-        "{flexed} of {seen} leaves flexed"
-    );
+    assert!(flexed > 20, "{flexed} of {seen} leaves flexed");
 }
 
 #[test]

@@ -28,7 +28,8 @@ if (found !== wanted) {
   process.exit(1);
 }
 
-execFileSync(
+// A CI job builds the three modules in one cargo run first (tests.yml).
+if (!process.env.WASM_BUILT) execFileSync(
   'cargo',
   ['build', '--release', '--target', 'wasm32-unknown-unknown', '-p', 'telperion-studio-export'],
   { cwd: root, stdio: 'inherit', timeout: 900_000 },

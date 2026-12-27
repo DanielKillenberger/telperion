@@ -11,14 +11,15 @@
 //! Pass 4: periodic 4×4 symmetric tent mip chain with Toksvig normal-variance
 //!         roughness preservation.
 
+use super::strips::torn_strips;
 use super::threads::*;
 use super::{clamp01, dequantize_unorm8, fract, mix, pack_rgba8, smoothstep, BakedMapPair};
-use crate::inputs::BarkBakeInputs;
+use crate::inputs::{bark_papery, BarkBakeInputs};
 
 const TAU: f32 = 6.28318530718;
 
 #[inline]
-fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+pub(super) fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
     let ci_x = cx.round() as i32;
     let ci_y = cy.round() as i32;
     let pi_x = px.round() as i32;
@@ -35,7 +36,7 @@ fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
 }
 
 #[inline]
-fn site01(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+pub(super) fn site01(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
     0.5 + 0.5 * site(cx, cy, px, py)
 }
 
@@ -45,7 +46,7 @@ fn retained(pixel: f32) -> f32 {
 }
 
 #[inline]
-fn band(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+pub(super) fn band(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 {
     let keep = retained((px * cx).max(py * cy));
     if keep <= 0.0 {
         return 0.0;
@@ -106,9 +107,16 @@ fn stress_knot_warp(ux: f32, uy: f32) -> [f32; 3] {
 
 /// Physical bark atlas tile dimensions (metres), matching `material_math.wgsl::bark_tile_size`.
 #[inline]
-pub fn bark_tile_size(ridge: f32) -> [f32; 2] {
+pub fn bark_tile_size(ridge: f32, elongation: f32) -> [f32; 2] {
+    bake_tile_size(ridge, (1.0 + elongation) / 4.44)
+}
+
+/// `bark_bake.wgsl::bake_tile_size`: `stretch` is the map's height on the wood
+/// over the 4:3 it is baked for.
+#[inline]
+fn bake_tile_size(ridge: f32, stretch: f32) -> [f32; 2] {
     let tile_x = (ridge * 12.0).clamp(0.36, 1.44);
-    [tile_x, tile_x * (4.0 / 3.0)]
+    [tile_x, tile_x * (4.0 / 3.0) * stretch]
 }
 
 #[inline]
@@ -358,7 +366,7 @@ fn colony(field: f32, coverage: f32, keep: f32) -> f32 {
 }
 
 #[inline]
-fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32; 4] {
+fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32; 4] {
     let px_x = v[0];
     let px_y = v[1];
     let px_z = v[2];
@@ -371,9 +379,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let long_plate = px_y / (0.065 + px_y);
     let scales = px_y / (0.018 + px_y);
     let wide = smoothstep(0.010, 0.044, px_x);
-    let peel_skin = smoothstep(0.0, 0.08, pz_w);
-    let pore_skin = smoothstep(0.0, 0.35, px_z);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(pz_w, px_z);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, px_x);
 
     let coarse = band(ux, uy, 5.0, 3.0, px, py);
@@ -386,11 +392,13 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
 
     let helix =
         0.026 * (TAU * uy + 1.15 * coarse).sin() + 0.012 * (2.0 * TAU * uy - 0.85 * oblique).cos();
-    let drift_x = helix * (1.0 - 0.65 * loose)
-        + 0.022 * coarse
-        + 0.013 * med
-        + 0.009 * oblique
-        + knot[0] * (1.0 - 0.65 * loose);
+    let sway = v[12].min(1.0);
+    let drift_x = sway
+        * (helix * (1.0 - 0.65 * loose)
+            + 0.022 * coarse
+            + 0.013 * med
+            + 0.009 * oblique
+            + knot[0] * (1.0 - 0.65 * loose));
     let drift_y =
         0.026 * band(ux, uy, 6.0, 4.0, px, py) + 0.007 * med + knot[1] * (1.0 - 0.65 * loose);
     let qx = ux + drift_x;
@@ -561,7 +569,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
     let dry = scales * ridged * (1.0 - loose);
     let fray = dry * (0.32 * strand + 0.20 * grit + 0.04 - 0.85 * split_mask);
 
-    let total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent[1] - 1.40 * lent[0]);
+    let mut total_h = bark_h + 0.060 * grain + 0.022 * loose * (0.75 * lent[1] - 1.40 * lent[0]);
     let micro_relief = ridged
         * (1.0 - loose)
         * (0.50 * bridge_zone * bridge_fine
@@ -571,7 +579,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
             + 0.26 * scales * sub_shingle
             - 0.40 * plate_craze
             + 0.28 * (rough_cork - 0.25));
-    let fibre_signal = grain
+    let mut fibre_signal = grain
         + threads
         + fray
         + loose
@@ -579,17 +587,29 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 12]) -> [f32;
                 - 0.34 * skin * paper_tear)
         + 0.48 * micro_relief;
 
-    let plate_tone = ridged
+    let mut plate_tone = ridged
         * (1.0 - loose)
         * (0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
             + 0.09 * band(qx, qy, 9.0, 5.0, px, py)
             + 0.06 * med);
 
+    let share = v[13] * ridged * (1.0 - loose);
+    let mut hairs = 0.0;
+    if v[13] > 0.0 {
+        let strips = torn_strips([ux, uy], [px, py], v[13], v[12]);
+        total_h = mix(total_h, strips[0], share);
+        fibre_signal = mix(fibre_signal, 0.6 * strips[1], share);
+        plate_tone = mix(plate_tone, 0.22 * strips[2], share);
+        hairs = strips[3];
+    }
+
     let fleck_hi = band(ux, uy, 317.0, 293.0, px, py);
     let fleck_pin = band(ux + 0.13, uy + 0.29, 461.0, 419.0, px, py);
-    let micro_fleck =
+    let mut micro_fleck =
         (0.34 * chips + 0.34 * grit + 0.24 * fleck_hi + 0.18 * fleck_pin + 0.22 * fibre * grain_on)
             * smoothstep(0.0, 0.002, px_x + py_w * pz_x);
+
+    micro_fleck = mix(micro_fleck, hairs, share);
 
     [total_h, fibre_signal, plate_tone, micro_fleck]
 }
@@ -641,9 +661,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
         });
 
     let ridged = smoothstep(0.0, 0.02, v[0]);
-    let peel_skin = smoothstep(0.0, 0.08, v[11]);
-    let pore_skin = smoothstep(0.0, 0.35, v[2]);
-    let loose = 1.0 - (1.0 - peel_skin) * (1.0 - pore_skin);
+    let loose = bark_papery(v[11], v[2]);
     let eff_grain = v[8] * v[7] / (0.001 + v[7]);
     let oak_furrow = smoothstep(0.0, 0.10, eff_grain).max(smoothstep(0.052, 0.14, v[1]));
     let fracture_amt = ridged * (1.0 - loose) * mix(0.32, 1.0, oak_furrow);
@@ -788,7 +806,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
                 let fgx = 0.070 * (fr - fl);
                 let fgy = 0.070 * (fb - ft);
 
-                let tile = bark_tile_size(v[0]);
+                let tile = bake_tile_size(v[0], v[12]);
                 let relief_depth = 0.0066f32.max(0.45 * v[0]);
                 let nx_raw = -relief_depth * (gx + fgx) / (footprint * tile[0]);
                 let ny_raw = -relief_depth * (gy + fgy) / (footprint * tile[1]);
@@ -1000,10 +1018,9 @@ pub fn bark_coords_collar_cpu(
     circle: [f32; 2],
     along: f32,
     radius: f32,
-    ridge: f32,
+    tile: [f32; 2],
     flow: f32,
 ) -> [f32; 4] {
-    let tile = bark_tile_size(ridge);
     let arc_x = circle[0] * radius;
     let arc_y = circle[1] * radius;
     let macro_gate = smoothstep(0.08, 0.28, radius);
@@ -1081,8 +1098,8 @@ pub fn bark_skirt_lift_cpu(own: f32, bearer: f32, share: f32) -> f32 {
 
 /// CPU mirror of `material_math.wgsl::bark_mesh_lod`.
 #[inline]
-pub fn bark_mesh_lod_cpu(spacing: f32, ridge: f32, edge: u32) -> f32 {
-    (0.75 * spacing * edge as f32 / bark_tile_size(ridge)[0])
+pub fn bark_mesh_lod_cpu(spacing: f32, tile: [f32; 2], edge: u32) -> f32 {
+    (0.75 * spacing * edge as f32 / tile[0].min(tile[1]))
         .max(1.0)
         .log2()
 }

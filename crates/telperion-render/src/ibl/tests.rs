@@ -295,9 +295,7 @@ fn the_cube_is_baked_again_only_when_its_row_changes() {
 #[test]
 #[ignore = "release check: a quiet GPU, for the bake's cost in milliseconds"]
 fn the_bake_costs_under_150_microseconds() {
-    let Some((gpu, scene)) = scene() else {
-        return;
-    };
+    let (gpu, scene) = scene().expect("a graphics card");
     assert!(gpu.timestamps, "the adapter offers no timestamp queries");
     frame(&gpu, &scene, &camera());
     let queries = gpu.device.create_query_set(&wgpu::QuerySetDescriptor {

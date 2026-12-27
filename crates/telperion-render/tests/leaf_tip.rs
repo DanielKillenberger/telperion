@@ -1,6 +1,6 @@
 //! A blade's cup, twist and margin wave stay within the blade, so a narrow
 //! leaf runs out to its own tip.
-mod common;
+use crate::common;
 
 const SPAN: f32 = 0.15;
 const STEPS: usize = 64;

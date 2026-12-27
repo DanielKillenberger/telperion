@@ -499,6 +499,7 @@ function LandscapeViewer() {
                 }
                 const specId = specIdsRef.current.get(treeId)?.id;
                 if (specId === undefined) continue;
+                if (!pool.admits(specId)) break; // the most pressing goes first
                 inFlightRef.current.add(treeId);
                 void pool
                   .refineHero(specId)

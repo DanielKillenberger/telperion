@@ -1,127 +1,12 @@
-//! The outline of one leaf, matching `boundary` in `leaf_bake.wgsl`: the one
-//! CPU description of it. `cpu::leaf` bakes it into the renderers' maps, and
-//! `leaf_mask` draws it as the alpha a standard cutout material tests, for
-//! `telperion/three`, the raw arrays and an exported GLB.
-//!
-//! `v` holds the leaf bake's twenty inputs (`LeafBakeInputs::values`): the
-//! section's roundness at 11 and the outline from 12.
+//! The outline of one leaf (`telperion_core::foliage::margin`) as the alpha a
+//! standard cutout material tests, for `telperion/three`, the raw arrays and an
+//! exported GLB. `cpu::leaf` bakes the same outline into the renderers' maps.
+use telperion_core::foliage::margin::{cuts, margin, ray_frame};
 
 /// Texels along each side of a `leaf_mask`.
 pub const MASK_EDGE: usize = 512;
 /// Samples along each side of a texel the margin crosses.
 const SAMPLES: usize = 4;
-
-#[inline]
-pub(crate) fn clamp01(x: f32) -> f32 {
-    x.clamp(0.0, 1.0)
-}
-
-#[inline]
-pub(crate) fn mix(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
-}
-
-#[inline]
-pub(crate) fn smoothstep(edge0: f32, edge1: f32, x: f32) -> f32 {
-    let t = clamp01((x - edge0) / (edge1 - edge0));
-    t * t * (3.0 - 2.0 * t)
-}
-
-#[inline]
-pub(crate) fn fract(x: f32) -> f32 {
-    x - x.floor()
-}
-
-#[inline]
-pub(crate) fn ray_frame(s: f32, side: f32) -> [f32; 4] {
-    let x = s - 0.085;
-    let qx = x;
-    let qy = side * 0.61 + 0.011 * (7.5 * x).sin() + 0.004 * (17.0 * x + side).sin();
-    let index = (qy.atan2(qx.max(0.00001)) / 0.47).round().clamp(-3.0, 3.0);
-    let angle = index * 0.47;
-    let ax = angle.cos();
-    let ay = angle.sin();
-    let reach = 0.91 - 0.038 * index.abs() - 0.033 * index * index + 0.008 * index;
-    [(qx * ax + qy * ay) / reach, qx * (-ay) + qy * ax, ax, ay]
-}
-
-#[inline]
-fn tooth(along: f32, across: f32, count: f32) -> f32 {
-    let phase = fract(
-        along * count - 1.9 * across
-            + 0.21 * (19.0 * along + across).sin()
-            + 0.09 * (45.0 * along).sin(),
-    );
-    (phase / 0.86).min((1.0 - phase) / 0.14) * smoothstep(0.0, 1.0, count)
-}
-
-/// Lobe, ray and tooth depth, each dormant without its count, and how far
-/// they cut the blade together: zero leaves it whole.
-#[inline]
-fn cuts(v: &[f32; 20]) -> [f32; 4] {
-    let lobes = v[16] * v[15].min(1.0);
-    let fan = v[17];
-    let teeth = v[18] * v[19].min(1.0);
-    let carrier = (10.0 * fan.max(lobes.max(teeth))).min(1.0) * (1.0 - 2.0 * v[11]).max(0.0);
-    [lobes, fan, teeth, carrier]
-}
-
-/// The blade's width at `s` before lobes and teeth, one at its widest.
-#[inline]
-fn blade_envelope(s: f32, v: &[f32; 20]) -> f32 {
-    let widest = v[12].clamp(0.05, 0.95);
-    let t = (s / widest).min((1.0 - s) / (1.0 - widest));
-    let exp_p = if s < widest { v[13] } else { v[14] };
-    (1.5707963 * t).sin().max(0.0).powf(exp_p)
-}
-
-/// How far out the mesh under a cut blade reaches: `half_width` in the core's
-/// `outline.rs`. A whole blade's coordinate is one at its own edge.
-#[inline]
-#[cfg(any(feature = "bake", test))]
-pub(crate) fn mesh_reach(s: f32, v: &[f32; 20]) -> f32 {
-    let [_, fan, _, carrier] = cuts(v);
-    let axial = (1.07 * blade_envelope(s, v) + 0.025).min(1.0);
-    mix(1.0, mix(axial, (4.6 * (1.0 - s)).min(1.0), fan), carrier)
-}
-
-#[inline]
-fn boundary(s: f32, side: f32, ray: [f32; 4], v: &[f32; 20]) -> f32 {
-    let n = v[15]; // profile.w
-    let [lobes, fan, teeth, carrier] = cuts(v);
-    let r = side.abs();
-    if carrier == 0.0 {
-        return 1.0 - s.max(r);
-    }
-    let envelope = blade_envelope(s, v);
-    let phase = n * (s - 0.04 * r + 0.015 * (10.0 * s + side).sin() + 0.014 * side) - 0.5;
-    let wave = 0.5 + 0.5 * (6.2831853 * phase).cos();
-    let rounded = (1.0 - (1.0 - wave).powf(1.42) + 0.006).sqrt() - 0.077;
-    let tip = 1.0 - smoothstep(0.80, 0.98, s);
-    let bulb = (1.0 - (2.0 * s - 1.0).abs().powi(2)).max(0.0).sqrt();
-    let contour = mix(envelope, bulb, 0.72 * lobes);
-    let width = contour * (1.0 - lobes * mix(0.15, 0.84 - 0.88 * rounded, tip));
-    let axial = width * (1.0 - 0.115 * teeth * tooth(s, r, v[19])) - r;
-    let a = clamp01(ray[0]);
-    let breadth = (0.047 + 0.106 * (3.14159265 * a.powf(0.85)).sin()) * (1.0 - 0.57 * a);
-    let taper = (3.3 * (1.0 - ray[0])).min(1.0);
-    let saw = tooth(a, ray[1].abs() * 3.0, v[19]);
-    let finger = breadth * taper * (1.0 - 0.35 * teeth * saw) - ray[1].abs();
-    let bx = s - 0.102;
-    let by = 0.55 * side;
-    let base = 0.102 - (bx * bx + by * by).sqrt();
-    let palm = base.max(finger.min((ray[0] * 0.25).min(s - 0.055 + 0.012 * (side * 6.0).sin())));
-    mix(1.0 - s.max(r), mix(axial, 3.0 * palm, fan), carrier)
-}
-
-/// How near the margin a point of the blade lies, one at the margin, and its
-/// signed distance inside the drawn outline: the leaf is cut where that is
-/// negative.
-#[inline]
-pub(crate) fn margin(s: f32, side: f32, ray: [f32; 4], v: &[f32; 20]) -> [f32; 2] {
-    let edge = 1.0 - boundary(s, side, ray, v);
-    [edge, 1.0 - edge + 0.1 * smoothstep(0.0, 0.5, v[11])]
-}
 
 /// The outline as one byte of alpha a texel, `MASK_EDGE` a side: `u` runs
 /// along the blade from its base and `v` across it from the left margin,
@@ -134,9 +19,8 @@ pub(crate) fn margin(s: f32, side: f32, ray: [f32; 4], v: &[f32; 20]) -> [f32; 2
 /// vanish from afar, so the alpha outside it is not zero but the floor that
 /// holds the whole square's average at the half.
 pub fn leaf_mask(outline: &[f32; 8], roundness: f32) -> Option<Vec<u8>> {
-    let mut v = [0.0; 20];
-    v[11] = roundness;
-    v[12..].copy_from_slice(outline);
+    let mut v = [roundness; 9];
+    v[1..].copy_from_slice(outline);
     if cuts(&v)[3] == 0.0 {
         return None;
     }

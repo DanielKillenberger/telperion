@@ -1008,18 +1008,28 @@ fn prewarming_hero_keeps_mid_foliage_and_shadow_seats() {
     let id = forest
         .add_tree_streaming(&coarse, &family, TreePlacement::new(Vec3::ZERO, 0.7))
         .unwrap();
+    // Stood off until the tree is as tall in the view as a page is built ahead
+    // for and none is drawn yet, whatever its height: at one fixed place 17 of
+    // 24 oaks were too tall or too small for that.
+    let (hero_px, prewarm) = (1400., 0.50);
+    let wanted = 0.5 * (prewarm + PREWARM_UPLOAD) * hero_px;
+    let bounds = forest.trees[id].world_bounds;
+    let tall = bounds.max.y - bounds.min.y;
+    let half = (0.5 * 44_f64).to_radians().tan();
+    let away = tall * crate::forest::tier::REF_VIEWPORT_HEIGHT / (2. * half * wanted);
+    let middle = (bounds.min + bounds.max) * 0.5;
     let camera = Camera {
-        position: Vec3::new(0., 6.8, 13.8),
-        target: Vec3::new(0., 3.45, 0.),
+        position: middle + Vec3::new(0., 0., away),
+        target: middle,
         field_of_view: 44.,
         near: 0.1,
         far: 200.,
     };
     forest.set_tier_policy(crate::TierPolicy {
-        hero_px: 1400.,
+        hero_px,
         hero_ramp: 0.25,
         hero_ramp_rate: 0.06,
-        prewarm: 0.50,
+        prewarm,
         mid_prefix: 0.30,
         ..Default::default()
     });

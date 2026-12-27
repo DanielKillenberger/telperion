@@ -31,6 +31,11 @@ pub mod foliage {
     pub use crate::pipeline::foliage::{
         bloom_box, enlarged, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
     };
+    pub mod margin {
+        pub use crate::pipeline::foliage::margin::{
+            clamp01, cuts, fract, margin, mesh_reach, mix, ray_frame, smoothstep, Outline,
+        };
+    }
     pub mod plan {
         #[cfg(test)]
         pub use crate::pipeline::foliage::plan::*;
@@ -56,8 +61,9 @@ pub mod radius {
 #[cfg(feature = "geometry")]
 pub mod steps {
     pub use crate::pipeline::steps::{
-        crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest, Step, StepFoliage,
-        StepWood, StepsRequest, Twigs,
+        blade_normals, crown_levels, cuts_steps, leaf_area, twig_levels, CrownLevel, CrownLevels,
+        CrownPiece, CrownRequest, Step, StepFoliage, StepWood, StepsRequest, TwigLevel, TwigStick,
+        Twigs,
     };
 }
 

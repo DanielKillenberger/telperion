@@ -1,7 +1,7 @@
 name: A browser job's machine
 description: >-
-  Installs the pinned toolchain, wasm-bindgen, the npm packages and Chromium,
-  and leaves of the checkout only what the suite's key covers.
+  Installs the npm packages and Chromium, leaves of the checkout only what the
+  suite's key covers, and brings the Wasm modules the suite loads.
 
 inputs:
   suite:
@@ -11,16 +11,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Install the pinned Rust toolchain
-      shell: bash
-      run: rustup toolchain install
-
-    - uses: Swatinem/rust-cache@v2
-      with:
-        cache-on-failure: true
-
-    - uses: ./.github/actions/wasm-bindgen
-
     - uses: actions/setup-node@v7
       with:
         node-version-file: package.json
@@ -46,3 +36,5 @@ runs:
           mkdir -p "$crate/src"
           [ -e "$crate/src/lib.rs" ] || touch "$crate/src/lib.rs"
         done
+
+    - uses: ./.github/actions/modules

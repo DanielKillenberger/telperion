@@ -10,7 +10,7 @@ use telperion_render::{
     hero_pose, render, Camera, Renderer, SceneRow, Still, GROUND_REACH, STILL_FORMAT,
 };
 
-mod common;
+use crate::common;
 
 const SIZE: (u32, u32) = (192, 128);
 

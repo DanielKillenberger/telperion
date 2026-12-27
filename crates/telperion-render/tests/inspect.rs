@@ -1,5 +1,5 @@
 //! Exercise the public toggles against the GPU's actual selection counts.
-mod common;
+use crate::common;
 use std::sync::Arc;
 use telperion_core::{math::Vec3, mesh, presets::Preset, Detail};
 use telperion_render::{

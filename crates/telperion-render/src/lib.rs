@@ -28,6 +28,9 @@ mod forest;
 #[cfg(target_arch = "wasm32")]
 mod guides;
 mod inspect;
+#[cfg(test)]
+#[path = "../../telperion-core/tests/over_seeds/mod.rs"]
+mod over_seeds;
 pub use inspect::DiagnosticMode;
 mod hdr;
 #[cfg(not(target_arch = "wasm32"))]

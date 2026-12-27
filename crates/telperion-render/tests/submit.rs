@@ -23,7 +23,7 @@ fn leaves(count: usize) -> Instances {
     out
 }
 
-mod common;
+use crate::common;
 use common::gpu;
 
 /// `runs` straight runs of `points` rings each, side by side: a curve of a

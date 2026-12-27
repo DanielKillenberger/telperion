@@ -19,7 +19,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
 - **The forest's cost has a ceiling.** `forest/cost_tests.rs` holds two
   counts: the values a leaf's corner hands to its pixels, and the vertices
   and triangles each pass draws for eight trees from two views. They are the
-  same on a busy card. The gate prints the card's time beside them, to be
+  same on a busy card. `scripts/gate.py` prints the card's time beside them, to be
   compared by hand. A change that must draw more raises the ceiling and says
   why; the vertex counts are an RTX 3080's, and another card's may differ.
 - **A cold driver cache is part of the picture.** The NVIDIA driver caches
@@ -27,27 +27,23 @@ GPU process can take WebGPU away until a reboot (fn-235).
 - **Release checks run only when asked, on a quiet machine.** A test whose
   answer depends on the machine's load or on a fetched tool is marked
   `#[ignore = "release check: <what it needs>"]`, held to that by the same
-  test as the device-limit probes, and run before a release PR (fn-237 R9,
-  R14):
-  - `every_pipeline_within_2_5_s_cold` builds a first tree with the
-    driver's cache off (`__GL_SHADER_DISK_CACHE=0`), holds every pipeline
-    to 2.5 s and reports the cold total. A compile time measures the
-    machine's load as much as the shader (fn-246 FRICTION.md), so the
-    default suite holds each entry's inlined size to a ceiling instead
-    (`compile_size::tests::every_entry_inlines_under_the_ceiling`), and
-    `compile_size::tests::every_entry_made_cold_alone` measures what that
-    ceiling is read from.
-  - `every_shader_passes_tint` runs every shipped module through Tint, the
-    WGSL compiler in Chrome, one entry at a time as Dawn makes a pipeline.
-    Tint refuses WGSL that naga accepts (a NaN constant, a barrier under
-    non-uniform control, `|` beside `<<` without parentheses). The binary
-    is the prebuilt `bin/tint` in Dawn's Linux release tarball, from
-    Dawn's GitHub releases (checked with v20261009.190412): `gh release
-    download -R google/dawn -p '*ubuntu-latest-Release.tar.gz'`, unpack,
-    then `TINT=<dir>/bin/tint cargo test --profile ci -p telperion-render
-    every_shader_passes_tint -- --ignored`. It needs no device. The
-    default suite holds Tint's NaN, uniformity and operator-mixing rules
-    with checks of its own (`tint_rules`, `tint_mix`).
+  test as the device-limit probes. `npm run release:check`
+  (`scripts/release-check.mjs`) runs them before a release, with every test
+  that draws and what else no pull request waits for; a name after `--` runs
+  one part:
+  - `bake`: the sky's bake in its time.
+  - `tint`: every shipped module through Tint, the WGSL compiler in Chrome,
+    one entry at a time as Dawn makes a pipeline. Tint refuses WGSL that naga
+    accepts (a NaN constant, a barrier under non-uniform control, `|` beside
+    `<<` without parentheses). It is fetched from Dawn's newest GitHub release,
+    and needs no device. The default suite holds Tint's NaN, uniformity and
+    operator-mixing rules with checks of its own (`tint_rules`, `tint_mix`).
+
+  How long a pipeline takes to compile measures the machine's load as much as
+  the shader (fn-246 FRICTION.md), so the default suite holds each entry's
+  inlined size to a ceiling instead
+  (`compile_size::tests::every_entry_inlines_under_the_ceiling`);
+  `every_entry_made_cold_alone` beside it measures what that is read from.
 - **The release scorecard's probe** is `frames`, natively (fn-259 R1, R4):
   `AGE=<years> SEED=<seed> cargo run --profile ci -p telperion-render
   --example frames -- <preset> full whole mid close` prints one JSON line
@@ -90,8 +86,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
   `tests/browser/three-motion.mjs` draws a moving oak with `WebGLRenderer`
   and runs the bend's GLSL through transform feedback against `deformPoint`:
   `npm run test:three` (`scripts/test-three.mjs`), in a headless Chromium on
-  its software renderer (SwiftShader), beside the binding suite in CI's
-  `bindings` job.
+  its software renderer (SwiftShader), in CI's `three` jobs.
   With no WebGL 2 context the run is `inconclusive` and fails.
   `three-light.mjs` measures the light in the crown, and
   `three-versions.mjs` draws an oak and a cherry with both renderers.
@@ -103,9 +98,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   held to the tree drawn many times as sharp: a needle narrower than a pixel is
   lit wrongly by any card. The steps that may miss a bar are listed there by
   name, each with its own bound.
+  `STEPS_TREES=norway-spruce` or `silver-birch` draws one of the two.
   Before a release the same file draws a bare oak, `STEPS_TREES=winter`, and on
-  a graphics card the six grown trees, with each renderer, `webgl` and
-  `webgpu`, all six in a run or the species named:
+  a graphics card the seven grown trees, with each renderer, `webgl` and
+  `webgpu`, all seven in a run or the species named:
   `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. Those
   runs hold the steps for a tree a few pixels tall too, from overhead as well,
   by the mean of trees of fixed seeds: ten on the card, three in software.
@@ -119,8 +115,8 @@ GPU process can take WebGPU away until a reboot (fn-235).
   no timer: `npm run build`, then `npm run bench:game` with nothing else on the
   card. `-- --counts` leaves the times out.
 - **It runs on two versions of three.** The installed three is the lowest the
-  peer range allows. `npm run test:three -- --newest`, run before
-  a release and in no CI job, fetches the one npm's `latest` tag names at that moment, runs the same
+  peer range allows. `npm run test:three -- --newest`, a part
+  of the release check and of no CI job, fetches the one npm's `latest` tag names at that moment, runs the same
   checks and holds its pictures against the lowest one's. It is red when the
   newest three draws the tree wrong, or right but outside the peer range; the
   message names the version, when it was published and that the change under

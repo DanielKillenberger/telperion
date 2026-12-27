@@ -18,14 +18,52 @@ pub(super) fn linear(still: &Still) -> Picture {
 
 /// What a forest looks like, and the same in black: where nothing sways,
 /// `WindActivity` paints every leaf and twig all but black.
-pub(super) struct Seen<P = Picture> {
-    pub(super) lit: P,
-    pub(super) black: P,
+pub(super) struct Seen {
+    /// Its width and height in pixels.
+    pub(super) size: [u32; 2],
+    pub(super) lit: Picture,
+    pub(super) black: Picture,
     /// The black one of the very petals `lit` shows, if `black` shows finer.
-    pub(super) petals: Option<P>,
+    pub(super) petals: Option<Picture>,
 }
 
 impl Seen {
+    fn each(&self, size: [u32; 2], of: impl Fn(&Picture) -> Picture) -> Self {
+        Self {
+            size,
+            lit: of(&self.lit),
+            black: of(&self.black),
+            petals: self.petals.as_ref().map(of),
+        }
+    }
+
+    /// The square in its middle, so many pixels a side.
+    pub(super) fn middle(&self, side: u32) -> Self {
+        let [wide, high] = self.size.map(|v| v as usize);
+        let (square, side) = ([side; 2], side as usize);
+        assert!(side <= high.min(wide));
+        self.each(square, |picture| {
+            let rows = picture.chunks_exact(wide).skip((high - side) / 2);
+            let row = |row: &[[f64; 3]]| row[(wide - side) / 2..][..side].to_vec();
+            rows.take(side).flat_map(row).collect()
+        })
+    }
+
+    /// A square picture `by` times smaller, `side` pixels a side: each the
+    /// mean of those in its place.
+    pub(super) fn smaller(&self, by: usize, side: usize) -> Self {
+        self.each([side as u32; 2], |picture| {
+            let mut out = vec![[0.0; 3]; side * side];
+            for (y, row) in picture.chunks_exact(by * side).enumerate() {
+                for (x, pixel) in row.iter().enumerate() {
+                    let at = &mut out[y / by * side + x / by];
+                    (0..3).for_each(|c| at[c] += pixel[c] / (by * by) as f64);
+                }
+            }
+            out
+        })
+    }
+
     /// How much of the sky at pixel `i` what `lit` shows hides.
     fn lost(&self, empty: &Seen, i: usize) -> f64 {
         let black = self.petals.as_ref().unwrap_or(&self.black);
@@ -42,7 +80,9 @@ fn sky(empty: &Seen) -> impl Iterator<Item = usize> + '_ {
 pub(super) struct Shown {
     /// How much of the sky it hides, in pixels.
     pub(super) hides: f64,
-    /// How bright it is where it hides nearly all.
+    /// How bright it is where it hides all, so that every picture counts
+    /// nearly the same pixels: one of four samples hides three quarters or all, and one
+    /// brought down from many anything between, with bright sky in it.
     pub(super) light: f64,
     /// Its mean colour.
     pub(super) colour: [f64; 3],
@@ -55,7 +95,7 @@ impl Shown {
         for i in sky(empty) {
             hides += (1.0 - seen.black[i][1] / empty.black[i][1]).max(0.0);
             let lost = seen.lost(empty, i);
-            if lost > 0.8 {
+            if lost > 0.95 {
                 light += seen.lit[i].iter().sum::<f64>();
                 full += 1;
             }

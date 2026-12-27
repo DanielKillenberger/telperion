@@ -1,6 +1,5 @@
-mod common;
-#[path = "common/olive.rs"]
-mod olive;
+use crate::common;
+use crate::olive;
 use std::path::PathBuf;
 use telperion_core::{math::Vec3, mesh, params, pipeline::executor, presets::Preset};
 use telperion_render::{

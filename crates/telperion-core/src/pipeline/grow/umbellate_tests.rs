@@ -256,7 +256,7 @@ fn structs_unchanged_and_shipped_crown_arrest_conserves() {
     assert_eq!(std::mem::size_of::<Segment>(), 136);
     #[cfg(target_pointer_width = "64")]
     {
-        assert_eq!(std::mem::size_of::<SinkCandidate>(), 120);
+        assert_eq!(std::mem::size_of::<SinkCandidate>(), 112);
         assert_eq!(std::mem::size_of::<CommittedNewSeg>(), 152);
     }
     let mc = ModelConstants::default();
@@ -770,7 +770,6 @@ fn opposite_branching_preserves_180_pairing_under_ceiling_flattening() {
         grad_light: [0.0, 0.0, 1.0],
         pa_new: 0.2,
         share: 1.0,
-        term_check: 1.0,
     }];
     let mut plan = Vec::new();
     let mut prop = Proposal::default();
@@ -927,7 +926,6 @@ fn summit_fork_azimuth_is_continuous_across_phyllotaxis_wrap() {
         grad_light: [0.0, 0.0, 1.0],
         pa_new: 0.1,
         share: 1.0,
-        term_check: 1.0,
     }];
     let mut prev_sis: Option<[f64; 3]> = None;
     for k in 0..=40 {

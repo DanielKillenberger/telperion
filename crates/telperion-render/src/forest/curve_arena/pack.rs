@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use bytemuck::{Pod, Zeroable};
 use telperion_core::surface::{Curve, CurvePoint, CurveRun, MAX_TRUNK_COLLARS, POINT_WORDS};
 
+use super::twigs::TwigSpan;
 use crate::{
     device::Gpu,
     forest::arena::{Slot, Stream},
@@ -43,10 +44,12 @@ pub(crate) struct CurveSpan {
     pub page: u32,
     pub first_segment: u32,
     pub segment_count: u32,
-    /// Its points, trunk collars first and shoot directory last. The segments
+    /// Its points, trunk collars first, then runs, shoot directory and twigs. The segments
     /// count from the first of them, wherever the page has it.
     pub first_point: u32,
     pub point_count: u32,
+    /// Its gathered twigs, the last of its points.
+    pub twigs: TwigSpan,
 }
 
 impl CurveSpan {

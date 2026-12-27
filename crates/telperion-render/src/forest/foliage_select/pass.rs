@@ -773,7 +773,7 @@ impl FoliagePassState {
                     + bucket.sphere[2] * bucket.sphere[2])
                     .sqrt()
                     + bucket.sphere[3];
-                let leaf_pad = sphere_reach * span.clusters.reach * span.clusters.twigs.max(1.0);
+                let leaf_pad = sphere_reach * span.clusters.reach;
                 let pad = max_sway + leaf_pad;
                 let mut outside = false;
                 for p in &base_cfg.planes {
@@ -862,17 +862,6 @@ impl FoliagePassState {
                 max_pixels * seen[1],
                 force_coarsest,
             );
-
-            // A tree draws its twigs as its detail glides in, and until then
-            // its leaves stand for them.
-            let scale = match tree.hero_source.full_wood() {
-                true => scale,
-                false => {
-                    let depth = cen_depth.max(base_cfg.eye[3]);
-                    let twigs = span.clusters.for_twigs(base_cfg.forward[3] / depth);
-                    scale * (1.0 + (twigs - 1.0) * (1.0 - tree.detail_blend))
-                }
-            };
 
             let entry = jobs_map
                 .entry((span.bucket, page_key))
