@@ -119,6 +119,12 @@ fn bake_tile_size(ridge: f32, stretch: f32) -> [f32; 2] {
     [tile_x, tile_x * (4.0 / 3.0) * stretch]
 }
 
+/// `bark_bake.wgsl::plate_start`: the height a column of plates starts at.
+#[inline]
+fn plate_start(column: f32, cx: f32, cy: f32, seed_off: f32) -> f32 {
+    site01(column + seed_off + 43.0, 5.0, cx, cy)
+}
+
 #[inline]
 pub(crate) fn anastomosing_ridge_field(
     qx: f32,
@@ -130,10 +136,12 @@ pub(crate) fn anastomosing_ridge_field(
 ) -> [f32; 4] {
     let px = qx * cx;
     let py = qy * cy;
-    let bx = px.floor();
-    let by = py.floor();
-    let fx = px - bx;
-    let fy = py - by;
+    // Each column's own cell and the place in it, left to right.
+    let columns = [-1.0f32, 0.0, 1.0].map(|x| {
+        let bx = px.floor() + x;
+        let y = py - plate_start(bx, cx, cy, seed_off);
+        (bx, y.floor(), px - bx, y - y.floor())
+    });
 
     let mut best_d2 = 1e9f32;
     let mut best_rx = 0.0f32;
@@ -142,14 +150,12 @@ pub(crate) fn anastomosing_ridge_field(
     let mut best_iy = 0.0f32;
 
     for y in -2..=2 {
-        for x in -1..=1 {
-            let ox = x as f32;
+        for (ix, by, fx, fy) in columns {
             let oy = y as f32;
-            let ix = bx + ox;
             let iy = by + oy;
             let jx = 0.38 * site(ix + seed_off + 3.0, iy + 11.0, cx, cy);
             let jy = 0.38 * site(ix + 17.0, iy + seed_off + 29.0, cx, cy);
-            let rx = ox + 0.5 + jx - fx;
+            let rx = 0.5 + jx - fx;
             let ry = oy + 0.5 + jy - fy;
             let rmx = rx;
             let rmy = ry * aniso;
@@ -168,10 +174,8 @@ pub(crate) fn anastomosing_ridge_field(
     let mrx = best_rx;
     let mry = best_ry * aniso;
     for y in -2..=2 {
-        for x in -1..=1 {
-            let ox = x as f32;
+        for (ix, by, fx, fy) in columns {
             let oy = y as f32;
-            let ix = bx + ox;
             let iy = by + oy;
             let dx_id = ix - best_ix;
             let dy_id = iy - best_iy;
@@ -180,7 +184,7 @@ pub(crate) fn anastomosing_ridge_field(
             }
             let jx = 0.38 * site(ix + seed_off + 3.0, iy + 11.0, cx, cy);
             let jy = 0.38 * site(ix + 17.0, iy + seed_off + 29.0, cx, cy);
-            let rx = ox + 0.5 + jx - fx;
+            let rx = 0.5 + jx - fx;
             let ry = oy + 0.5 + jy - fy;
             let rmx = rx;
             let rmy = ry * aniso;

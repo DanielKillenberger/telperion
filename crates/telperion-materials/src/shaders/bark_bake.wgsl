@@ -92,6 +92,12 @@ fn bake_tile_size(ridge: f32, stretch: f32) -> vec2f {
     return vec2f(tile_x, tile_x * (4.0 / 3.0) * stretch);
 }
 
+// Every column of plates starts at a height of its own: rows shared around the
+// stem would line the plates' ends up into level bands.
+fn plate_start(column: f32, cells: vec2f, seed_off: f32) -> f32 {
+    return site01(vec2f(column + seed_off + 43.0, 5.0), cells);
+}
+
 // 2D-periodic anisotropic Voronoi ridge-skeleton network on [0, 1)^2.
 // Primary fissures naturally fork, weave diagonally, and merge into irregular
 // braided spindle ridges with exact Euclidean distance to every Voronoi bisector.
@@ -100,20 +106,28 @@ fn bake_tile_size(ridge: f32, stretch: f32) -> vec2f {
 // Returns vec4f(edge_dist, cell_u, cell_v, cell_seed).
 fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -> vec4f {
     let p = q * cells;
-    let base = floor(p);
-    let f = p - base;
+    let column = floor(p.x);
+    // Each column's own cell and the place in it, left to right.
+    var base: array<vec2f, 3>;
+    var f: array<vec2f, 3>;
+    for (var x = 0; x < 3; x++) {
+        let cx = column + f32(x - 1);
+        let y = p.y - plate_start(cx, cells, seed_off);
+        base[x] = vec2f(cx, floor(y));
+        f[x] = vec2f(p.x - cx, y - floor(y));
+    }
 
     var best_d2 = 1e9;
     var best_r = vec2f(0.0);
     var best_id = vec2f(0.0);
 
     for (var y = -2; y <= 2; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let off = vec2f(f32(x), f32(y));
-            let id = base + off;
+        for (var x = 0; x < 3; x++) {
+            let off = vec2f(0.0, f32(y));
+            let id = base[x] + off;
             let jx = 0.38 * site(id + vec2f(seed_off + 3.0, 11.0), cells);
             let jy = 0.38 * site(id + vec2f(17.0, seed_off + 29.0), cells);
-            let r = off + vec2f(0.5 + jx, 0.5 + jy) - f;
+            let r = off + vec2f(0.5 + jx, 0.5 + jy) - f[x];
             let rm = vec2f(r.x, r.y * aniso);
             let d2 = dot(rm, rm);
             if (d2 < best_d2) {
@@ -127,16 +141,16 @@ fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -
     var edge_dist = 1e9;
     let mr = vec2f(best_r.x, best_r.y * aniso);
     for (var y = -2; y <= 2; y++) {
-        for (var x = -1; x <= 1; x++) {
-            let off = vec2f(f32(x), f32(y));
-            let id = base + off;
+        for (var x = 0; x < 3; x++) {
+            let off = vec2f(0.0, f32(y));
+            let id = base[x] + off;
             let did = id - best_id;
             if (dot(did, did) < 0.5) {
                 continue;
             }
             let jx = 0.38 * site(id + vec2f(seed_off + 3.0, 11.0), cells);
             let jy = 0.38 * site(id + vec2f(17.0, seed_off + 29.0), cells);
-            let r = off + vec2f(0.5 + jx, 0.5 + jy) - f;
+            let r = off + vec2f(0.5 + jx, 0.5 + jy) - f[x];
             let rm = vec2f(r.x, r.y * aniso);
             let diff = rm - mr;
             let diff_len = length(diff);
