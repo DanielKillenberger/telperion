@@ -654,7 +654,9 @@ fn check_form(control: bool) {
         // a fifth on the maple and oak, a third on the beech). A shorter
         // fork is a spur.
         if preset != Preset::NorwaySpruce {
-            let few = control && preset == Preset::JapaneseMaple;
+            // A maple's shoots are short, and few of its forks reach `LONG`: 29
+            // on this tree, every one with a joint.
+            let few = preset == Preset::JapaneseMaple;
             assert!(
                 (few || stats.secondary_twigs >= 100)
                     && stats.secondary_curved * 5 >= stats.secondary_twigs * 4,
