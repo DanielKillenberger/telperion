@@ -1,11 +1,12 @@
-name: An idea
-description: Something you wish you could do here.
+name: An idea, or a tree you miss
+description: Something you wish you could do here, or a tree you would like to have.
 labels: ["enhancement"]
 body:
   - type: textarea
     id: want
     attributes:
       label: What would you like to do?
+      description: Do you miss a tree? Say which one. A photograph, or a page that shows it, helps us most. You can drag a photograph into this box.
     validations:
       required: true
   - type: textarea

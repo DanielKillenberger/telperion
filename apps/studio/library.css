@@ -25,6 +25,15 @@
 .library .trouble button,.library .plain button { display:flex;margin-top:8px;padding:0 14px }
 .phone .library .plain button { min-height:44px }
 .library .plain { margin:0 0 16px;padding:10px 14px;border-radius:12px;background:#bcf08812;border:1px solid #c2ee9744;color:#dbe6e0;font-size:15px }
+.gd .library .reasons { display:grid;gap:8px;margin:0 0 16px;padding:0;border:0 }
+.library .reasons legend { padding:0 0 6px;font-weight:550 }
+.library .reasons label { display:flex;gap:12px;align-items:center;min-height:44px;padding:9px 14px;border:var(--rim);border-radius:12px;cursor:pointer }
+.library .reasons label:has(:checked) { border-color:#c2ee9799;background:#bcf08812 }
+.gd .library .reasons input { flex:none;width:20px;height:20px;margin:0;accent-color:var(--accent) }
+.library .reasons b { display:block;font-weight:550 }
+.library .reasons span { color:var(--muted);font-size:15px }
+.library .reasons b { color:#edf6ed;font-size:16px }
+.gd .library .hint a { color:var(--accent);text-decoration:underline }
 .library form details { margin-bottom:12px;padding:0 14px;border:var(--rim);border-radius:12px }
 .library form summary { min-height:44px;padding:10px 0;cursor:pointer }
 .library form summary :is(span,small) { color:var(--muted);font-size:14px }
