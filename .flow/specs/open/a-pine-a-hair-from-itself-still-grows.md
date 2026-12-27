@@ -12,14 +12,48 @@ Every point of the tree space grows a tree. Today a Scots pine moved by a millio
 - **R1:** The shipped Scots pine with `/traits/wood/leafYears` at 3 less 1e-7, 5e-7, 1e-6, 2e-6 and 4e-6 grows with seeds 1 to 12. Today seed 1 is refused at the first three and seed 9 at the first.
 - **R2:** The Scots pine moved by 1e-8, 1e-7, 1e-6, 1e-5 and 1e-4 towards each other shipped species grows with seeds 1 to 12.
 - **R3:** `[inferred]` On those trees no triangle of the wood collapses (`dropped` is 0), so the limit is not merely missed by less.
-- **R4:** `[inferred]` No shipped preset's tree changes.
+- **R4:** `[inferred]` No shipped preset's tree changes, or by nothing that can be seen, with pictures of the most changed (host, 27 Dec 2026).
+- **R5:** A Norway spruce of six years' needles walks to a broadleaf past three years with 12 seeds, nothing collapsed (host, 27 Dec 2026).
+- **R6:** Other rows that shrink a length to nothing in the same way are searched for and listed here, not mended (host, 27 Dec 2026).
 
 ## Boundaries
 
 - The limit on collapsed triangles is not raised and not removed: it is right that it names a fault upstream.
-- Not built yet. Written down while mending "Exported flower stalks stand where the Studio draws them".
+- Two rings that stand too close are not joined in the surface: that would hide the next cause (host, 27 Dec 2026).
 
 ## Decision Context
+
+**Built:** the end of a shoot of one internode stays straight until it turns over 0.1 mm of wood (`bud_bend`, `SLIVER_M`, the length under which a cut leaves no piece of twig either). At that point its end moves by 0.02 mm and its leafy wood gets 0.1 mm shorter: that is the size of the step.
+
+**Tried first: let the angle grow with `crookedness` and keep the room whole** (host). The bend itself comes out right, and its end moves as far as before to first order. But a shoot's leaves sit on the straight wood before its bend, and with the whole room taken that is 40 % of the shoot from the first crook on, where a straight shoot bears along all of it. At 2.999 years the pine of seed 2 kept 4,311 of its 22,655 bundles of needles. Letting the bend bear its share as well gave 4,326: the bundles need one straight run. A third ring on a straight pine shoot would also have cost 13 % more triangles.
+
+**Where it was refused:** wherever the wood is built as a mesh on the processor, so the package's mesh and the exported file. The renderer draws the wood from its curve and showed the pine at 2.9999999 before the repair too.
+
+**Results,** in place of the figures below:
+
+| | Before | After |
+|---|---|---|
+| Pine, 12 seeds, five values just under 3 years (R1) | refused on seeds 1 and 9 | 60 of 60 grow, nothing collapsed |
+| Pine towards 11 species, five shares, 12 seeds (R2) | refused at times | 660 of 660 grow, nothing collapsed |
+| Spruce past three years to four broadleaves, 12 seeds (R5) | refused on seeds 3, 7 and 12, triangles lost on all | 12 of 12 grow, nothing collapsed |
+
+**Shipped trees (R4):** eleven of twelve are the same byte for byte, on their own seed and seeds 1 to 6. The Japanese maple loses a ring on 2 to 8 shoots a tree, moves by 0.014 mm at most, and no leaf moves. In a picture of the whole tree at 1200 by 1200, 514 pixels differ slightly; close up none do.
+
+**Other rows that do the same (R6), not mended.** Every real row but the materials was set 1e-6 beside its shipped value, both ends of its range, and 0, 0.5 and 1 to 6, on nine species at 14 years, one seed. What stood out was run again at the species' own age:
+
+| Row | Where | What happens |
+|---|---|---|
+| `/canopy/leafletFanSpread` | date palm, 0.99999 to 0.9999999 | refused on 3 of 3 seeds, up to 556,718 triangles |
+| `/canopy/skirtLength` | date palm, 1e-7 to 1e-5 | refused on 3 of 3 |
+| `/canopy/leafBaseWidth` | date palm, 1e-7 and 1e-6 | refused on 3 of 3 |
+| `/traits/form/oppositeBranching` | European beech at 0.999999 | refused on 3 of 3; at 0.9999999 it loses 18 to 66 triangles |
+| `/traits/form/oppositeBranching` | Yoshino cherry and Japanese maple, just under 1 | grows, loses 4 to 36 triangles |
+| `/canopy/rachisLength` | date palm, 1e-7 to 1e-3 | grows, with some 14,400 pieces under 0.02 mm |
+| `/traits/form/caulineFrac` | Norway spruce, just over 0 | grows, 5 such pieces |
+
+The search meets a row only at those values. A limit inside a rule, as three years was, stays unseen unless it falls on one of them, and rows a species leaves unset were not tried.
+
+What follows is the finding before the repair.
 
 All run on 61eb5ea9b, 27 Dec 2026, on a Mac with an M3 Max.
 
@@ -51,4 +85,4 @@ All the others towards a tree that sheds its leaves pass by luck: they lose 54 t
 
 ## Open Questions
 
-- **How should the bend come in?** *(owner: host)* Two ways: turn the end only once its room is longer than the mesh can hold, which makes the smallest step in the shape, far below what is seen; or let the wood's surface join two rings that stand closer than that, which would serve every other cause of such pieces too. The second treats the sign and not the cause, but it is the only one that covers causes not yet found.
+None. The host settled how the bend comes in on 27 Dec 2026.
