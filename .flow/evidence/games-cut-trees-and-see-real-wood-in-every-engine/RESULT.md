@@ -75,6 +75,36 @@ The old mesh, clipped, can stand for the first moment but not for good.
 
 ## A fault found on the way
 
-`Curve::seat_saws` (`surface/curve/saw.rs`) indexes the drawing clusters, so a
-cut tree traced with `curve_tables: false` panics. Only the Wasm build asks for
-that, and it cannot cut yet: no shipped path reaches it. The browser cut will.
+`Curve::seat_saws` panicked on a cut tree traced with `curve_tables: false`, which
+only the Wasm build asks for. The same line widened another limb's cluster where a
+sawn limb was too thin for one of its own. Both are fixed, with a test
+(`a_cut_tree_needs_no_tables`).
+
+## For the spec's Decision Context
+
+The spec's text is on master, which this branch does not hold yet. These lines go
+into its Decision Context when the two are joined.
+
+- 27 Dec 2026, builder, R1: in three.js every tool leaves one flat lid with bark on
+  it, in WebGL and WebGPU; Unreal's stump has the same and its piece stays open. A
+  felling cut takes 6 to 10 ms in Wasm, a top cut 120 to 220 and up to 180 more on
+  the page's own thread. Unreal's calls take 200 to 1,750 ms on its game thread.
+- 27 Dec 2026, host: tool marks come as geometry from the core, once a trial shows
+  the nine accepted cuts as good as today's. There is one tool function and never
+  two: our renderer then draws that geometry too. If the trial fails, the shader
+  stays and is generated for every language. Fine saw strokes may stay in it.
+- 27 Dec 2026, host: a cut shows in two steps, the clipped mesh with its face at
+  once and the exact mesh later, the spring-back eased in. The clipping is timed
+  before anything rests on it.
+- 27 Dec 2026, host: `prepareCut` is optional. A cut without it works, only later.
+  The held tree is released after the cut or by a call, and the docs say what it
+  costs in memory.
+- 27 Dec 2026, host: no frame around a cut takes over 33 ms; where the tree's usual
+  frame is above 25 ms, none is more than 8 ms over it. The face is there within
+  100 ms once prepared.
+- 27 Dec 2026, host: the new three.js file may take 40,000 bytes and the main entry
+  grows by less than 1 KB.
+- 27 Dec 2026, host: `tool` is said the same way in C, three.js and Unreal, a named
+  one or the eleven numbers, and is a chainsaw everywhere but in `ApplyAxeStrike`.
+- 27 Dec 2026, host: Unreal's second build of the whole tree for the falling piece
+  belongs to the Unreal step.

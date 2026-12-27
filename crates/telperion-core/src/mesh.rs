@@ -304,7 +304,7 @@ impl GrowthSession {
         Ok(pose.colouring - (1. - pose.leaf_scale))
     }
 
-    fn tree_at_season(
+    pub(crate) fn tree_at_season(
         &self,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,

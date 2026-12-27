@@ -134,3 +134,43 @@ fn a_tool_with_senseless_numbers_cuts_nothing() {
     assert_eq!(before.curve.points.len(), after.curve.points.len());
     assert!(session.cut_with(&saw, &CutTool::NONE).is_ok());
 }
+
+/// A reader of the wood's lines alone, or of the clusters of thick limbs alone,
+/// gets the same saws and the same box as one that takes every table.
+#[test]
+fn a_cut_tree_needs_no_tables() {
+    use crate::pipeline::{self, Detail, Request};
+    let mut family = Preset::SilverBirch.parameters();
+    (family.age, family.skeleton.seed) = (20.0, 7);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    // Aslant, so a face reaches past the last ring of its limb.
+    let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, 4.0, 0.0], [0.5, -0.8, 0.0])]);
+    session.cut(&saw).unwrap();
+    let season = session.season_pose(20.0).unwrap();
+    let curve = |curve_tables, clustered| {
+        let (family, mut tree) = session.tree_at_season(season, Detail::FULL, None).unwrap();
+        let request = Request {
+            curve: true,
+            curve_tables,
+            clustered,
+            ..Request::default()
+        };
+        let built = pipeline::from_tree(&family, &mut tree, request, 0.0).unwrap();
+        built.curve.unwrap()
+    };
+    let (full, bare, thick) = (curve(true, 0.0), curve(false, 0.0), curve(true, 0.03));
+    let ended = full.saws.iter().filter(|saw| saw.years > 0);
+    assert!(ended.clone().count() > 1 && bare.clusters.is_empty());
+    assert!(
+        ended.clone().any(|saw| saw.radius < 0.03),
+        "no thin limb was sawn"
+    );
+    assert!(full.saws == bare.saws && full.saws == thick.saws);
+    assert_eq!(full.bounds(), bare.bounds());
+    assert_eq!(full.bounds(), thick.bounds());
+    // A limb without a cluster leaves the clusters of the others alone.
+    for cluster in &thick.clusters {
+        assert!(full.clusters.contains(cluster), "{cluster:?}");
+    }
+}

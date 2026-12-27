@@ -1,7 +1,7 @@
 //! Where a saw's plane stands on the wood it went through. Limbs that touch
 //! at a cut end on one plane, seated on the thickest of them as it stands
 //! now: the wood has sprung and swayed a little since the cut.
-use super::{Curve, Vec3};
+use super::{Bounds, CambialSite, Curve, Vec3};
 use crate::tree::{CutFace, CutTool, SawPlane};
 
 /// What a saw's plane does to one run: the limb it ends stops on it, and a
@@ -108,8 +108,27 @@ impl Curve {
         std::f64::consts::TAU * MAX_SPIRAL_TURNS * face.grain.spiral / tall + lean / radius
     }
 
-    /// Seats every face's plane, and widens the last cluster of its limb by
-    /// what the slant adds.
+    /// How far a face stands from the last ring of the limb it ends, by its
+    /// slant and its tool's marks, and the box round it.
+    pub(super) fn face_box(&self, saw: &Saw) -> (f64, Bounds) {
+        let run = &self.runs[saw.run as usize];
+        let last = &self.points[(run.first + run.count - 1) as usize];
+        let cosine = saw.plane.normal.dot(saw.axis);
+        let slant = saw.radius * (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
+        let off = saw.centre.distance(last.centre);
+        let more = slant + off + saw.tool.relief(saw.breadth);
+        let ring = self.ring_box(run, CambialSite::on(&self.sites, run.first), last);
+        let all = Vec3::new(more, more, more);
+        let face = Bounds {
+            min: ring.min - all,
+            max: ring.max + all,
+        };
+        (more, face)
+    }
+
+    /// Seats every face's plane, and widens what bounds its limb's end by the
+    /// face: the limb's last cluster, or the box of the runs too thin for one.
+    /// A curve without its tables has neither, and `bounds` adds the face.
     pub(super) fn seat_saws(&mut self) {
         let end = |face: &CutFace| {
             let (centre, axis) = self.sawn_end(face);
@@ -154,16 +173,16 @@ impl Curve {
                 lead: lead as u32,
                 twist: self.twist(lead, breadth),
             });
-            let slant = end.radius * (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
-            let more =
-                slant + ((offset - normal.dot(end.centre)) / cosine).abs() + tool.relief(breadth);
-            let past = |c: &super::CurveCluster| c.run <= self.faces[i].at;
-            let last = self.clusters.partition_point(past) - 1;
-            let cluster = &mut self.clusters[last];
-            cluster.reach += more;
-            let all = Vec3::new(more, more, more);
-            cluster.bounds.min = cluster.bounds.min - all;
-            cluster.bounds.max = cluster.bounds.max + all;
+            let (more, face) = self.face_box(&self.saws[i]);
+            let run = self.faces[i].at;
+            let last = self.clusters.partition_point(|c| c.run <= run);
+            let own = self.clusters[..last].last_mut().filter(|c| c.run == run);
+            if let Some(cluster) = own {
+                cluster.reach += more;
+                cluster.bounds = cluster.bounds.with(face);
+            } else if let Some(thin) = &mut self.unclustered {
+                *thin = thin.with(face);
+            }
         }
         self.tuck_under();
     }

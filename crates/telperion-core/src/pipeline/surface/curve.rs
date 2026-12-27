@@ -684,7 +684,9 @@ impl Curve {
             let points = self.run_points(run).iter();
             points.map(move |p| self.ring_box(run, sites, p))
         });
-        boxes.reduce(Bounds::with)
+        let ended = self.saws.iter().filter(|saw| saw.years > 0);
+        let faces = ended.map(|saw| self.face_box(saw).1);
+        boxes.chain(faces).reduce(Bounds::with)
     }
 
     /// The section's rows a ring reads, with every other row at its default.
