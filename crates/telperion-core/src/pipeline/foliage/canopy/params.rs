@@ -741,15 +741,16 @@ crate::catalogue::rows! {
         /// The share of its lowest leaflets a frond has lost by the end of
         /// its life. They die singly, the first grown first: a young frond
         /// has them all, an old one is brown and gapped toward its foot. Of
-        /// those that died half still hang withered and half have fallen. At
-        /// zero every leaflet lives as long as its frond.
+        /// those that died half still hang withered and half have fallen. A
+        /// frond joined into one blade (`leafletJoin`) loses none. At zero
+        /// every leaflet lives as long as its frond.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_loss: f64 = "leafletLoss" "share"
             Bounds::closed(0.0, 1.0) => [Expand] {
             wire: 486,
             check: input(Site::Rosette, 39, "leaflet loss"),
-            applies: "`rosetteFronds` zero, no leaflet grouping (`leafletCount` one or \
-                `rachisLength` zero), or segments joined into one blade (`leafletJoin`)",
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
             dial: bounded("leaflet_loss", "the share of its lowest leaflets an old frond has \
                 lost, half of them withered and half fallen", [0.05, 0.2]),
         },

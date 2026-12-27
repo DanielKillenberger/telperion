@@ -813,12 +813,12 @@ How unevenly a frond's stalk grows: the most any stretch of it turns to one side
 
 ### `/canopy/leafletLoss`
 
-The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. At zero every leaflet lives as long as its frond.
+The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. A frond joined into one blade (`leafletJoin`) loses none. At zero every leaflet lives as long as its frond.
 
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build
 - checked: Rosette site, rank 39, as invalid input `leaflet loss`
-- dormant: `rosetteFronds` zero, no leaflet grouping (`leafletCount` one or `rachisLength` zero), or segments joined into one blade (`leafletJoin`)
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `leaflet_loss` (the share of its lowest leaflets an old frond has lost, half of them withered and half fallen), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/sprayFlatten`
