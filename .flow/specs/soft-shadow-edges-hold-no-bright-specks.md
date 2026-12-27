@@ -1,0 +1,40 @@
+---
+id: soft-shadow-edges-hold-no-bright-specks
+title: "Soft shadow edges hold no bright specks"
+---
+
+# Soft shadow edges hold no bright specks
+
+## Goal
+
+Where the leaves of a crown throw a soft shadow on the ground, the half shadow is even. Today small bright rectangles stand in it, each lit as if nothing were over it.
+
+## What is known, and how
+
+- Seen on 27 Dec 2026 in the ground view of the 1,000-tree wood and in one of 60 trees. The commit right before #417 (7ed786107) has the same specks in the same places as #417 and as today's master, so the faster lighting of leaves did not bring them. The state before #178 (37df24f6d) has none.
+- The cause, proven on 27 Dec 2026: `pcss_main_shadow` in `common.wgsl`, which lights the single tree and the plain ground, first takes eight samples of the shadow map to learn how far away the thing before the sun is. Where all eight miss, it calls the place fully lit and never makes the filtered lookup, which would have found the leaves between the samples. Its sample pattern is always the same, so the misses form rectangles as large as a texel of the map. With that early return off (the search's miss taken as something far away, so that the lookup is made at its widest) the specks are gone from the same picture of 60 trees, the half shadows end softly where they ended in steps, and I saw no other difference in the ground's shadow.
+- The test of R2 on master: of 65,536 places 48,921 are in half shadow, and 23,114 are lit more than the leaves over them let through, by up to 82 of 255.
+- From reading: the forest's near shadow has the same early return three times, for leaves and wood (`forest_near_pcss`), terrain (`terrain_near_pcss`) and undergrowth (`growth_near_pcss`). There the pattern turns from pixel to pixel, so a miss would show as grain.
+
+## Acceptance Criteria
+
+- **R1:** (Done, see above.) The cause is proven by a run: with the early return off, the specks are gone from the same picture, and nothing else in it changes that a person would notice.
+- **R2:** A test draws leaves apart into the shadow map, all at one height, so that every place under them has one right half shadow, and asks that no place is brighter than that. It fails on master and passes after the repair.
+- **R3:** The lookup stands once in the code. The single tree, the plain ground, the forest's leaves and wood, the terrain and the undergrowth all use it, and the test of R2 covers both maps it is used on.
+- **R4:** A place with nothing near it before the sun takes no more samples than today, unless measurement shows that this cannot be had; then the host decides. The wood's ground view and its view from above are measured in pairs against master, and any added time is reported.
+- **R5:** Before and after are shown at the same size for the wood's ground and for one tree on the plain ground.
+
+## Boundaries
+
+- How wide a half shadow gets, and how large the maps are, stay as they are.
+- No new setting.
+
+## Decision Context
+
+- 27 Dec 2026, host: its own spec and branch, since the fault is on master. Cheapest repair first: where all samples miss right beside half shadow, more samples only there, or the ordinary filtered lookup instead of "fully lit"; not more samples everywhere. One shared function, not four repairs.
+- 27 Dec 2026, host: this stops at the spec, the proof and the failing test (`a_place_in_half_shadow_is_never_lit_in_full` in `shadow/kernel_test.rs`), because the ground view's speed comes first for 1.0. The repair is not begun.
+- For the repair: the lookup at its widest wherever the search misses is one line and passes the idea of R2, but every sunlit place then takes the lookup's twelve samples more, against R4. Its cost is not measured.
+
+## Open Questions
+
+None.
