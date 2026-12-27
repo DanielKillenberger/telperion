@@ -1,52 +1,108 @@
 //! How much sky a crown lets through, as a photograph from the side shows it:
-//! within its outline, the mean share of light no leaf stands in the way of.
-//! Leaves in one spot shade each other, so it falls with their area by
-//! Beer's law and a thin crown reads thin however its leaves are spread.
+//! the holes in its outline that leaves close on every side. A notch between two
+//! limbs is no hole, and where leaves fill some of a spot the eye sees crown.
 use telperion_core::{foliage::Instances, math::Vec3};
 
-/// Cells across the crown's longer side.
-const CELLS: usize = 32;
+/// Cells across the crown's longer side, about what a picture of it resolves.
+const CELLS: usize = 128;
+/// How far off leaves may stand and still close a hole, in cells.
+const REACH: usize = CELLS / 10;
 /// The share of a leaf's area seen from a side, leaves lying every way.
 const FACING: f64 = 0.5;
+/// The share of a cell leaves cover from which it reads as crown. With `CELLS`
+/// this comes within a few hundredths of the holes counted in drawn trees.
+const CROWN: f64 = 0.3;
+
+type Side = fn(&Vec3) -> f64;
 
 /// The sky through `leaves`, `area` square metres together, seen along both
 /// level axes; none where they have no width and height.
 pub fn share(leaves: &Instances, area: f64) -> Option<f64> {
-    let at: Vec<Vec3> = (0..leaves.len())
-        .filter(|i| leaves.reference.scale(leaves.leaves[*i]) > 0.0)
-        .map(|i| leaves.position(i))
-        .collect();
+    let kept = (0..leaves.len()).filter(|i| leaves.reference.scale(leaves.leaves[*i]) > 0.0);
+    of(&kept.map(|i| leaves.position(i)).collect::<Vec<_>>(), area)
+}
+
+fn of(at: &[Vec3], area: f64) -> Option<f64> {
     let each = FACING * area / at.len().max(1) as f64;
-    let sides = [|p: &Vec3| p.x, |p: &Vec3| p.z];
-    let [a, b] = sides.map(|side| through(&at, side, each));
+    let sides: [Side; 2] = [|p| p.x, |p| p.z];
+    let [a, b] = sides.map(|side| Some(holes(&crown(at, side, each)?)));
     Some((a? + b?) / 2.0)
 }
 
-fn through(at: &[Vec3], side: fn(&Vec3) -> f64, each: f64) -> Option<f64> {
-    let least = |of: fn(&Vec3) -> f64| at.iter().map(of).fold(f64::INFINITY, f64::min);
-    let most = |of: fn(&Vec3) -> f64| at.iter().map(of).fold(f64::NEG_INFINITY, f64::max);
-    let (left, foot) = (least(side), least(|p| p.y));
-    let size = (most(side) - left).max(most(|p| p.y) - foot);
-    let cell = size / CELLS as f64;
+/// Which cells read as crown, each leaf covering a square of its size and
+/// leaves in one spot shading each other by Beer's law.
+fn crown(at: &[Vec3], side: Side, each: f64) -> Option<Vec<[bool; CELLS]>> {
+    let ends = |of: Side| {
+        let all = at.iter().map(of);
+        all.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| {
+            (l.min(v), h.max(v))
+        })
+    };
+    let ((left, right), (foot, top)) = (ends(side), ends(|p| p.y));
+    let cell = (right - left).max(top - foot) / CELLS as f64;
     if !cell.is_finite() || cell <= 0.0 {
         return None;
     }
-    let mut area = [[0.0; CELLS]; CELLS];
-    let index = |v: f64| ((v / cell) as usize).min(CELLS - 1);
+    let half = each.sqrt() / 2.0;
+    let index = |v: f64| ((v / cell).max(0.0) as usize).min(CELLS - 1);
+    let span = |v: f64| index(v - half)..=index(v + half);
+    let mut layers = vec![[0.0; CELLS]; CELLS];
     for p in at {
-        area[index(p.y - foot)][index(side(p) - left)] += each;
-    }
-    let (mut inside, mut sky) = (0.0, 0.0);
-    for y in 0..CELLS {
-        for x in 0..CELLS {
-            let held = |v: &f64| *v > 0.0;
-            let across = area[y][..=x].iter().any(held) && area[y][x..].iter().any(held);
-            let along = |rows: &[[f64; CELLS]]| rows.iter().any(|row| held(&row[x]));
-            if across || (along(&area[..=y]) && along(&area[y..])) {
-                inside += 1.0;
-                sky += (-area[y][x] / (cell * cell)).exp();
+        let (rows, columns) = (span(p.y - foot), span(side(p) - left));
+        let cells = (rows.clone().count() * columns.clone().count()) as f64;
+        for row in &mut layers[rows] {
+            for held in &mut row[columns.clone()] {
+                *held += each / (cells * cell * cell);
             }
         }
     }
-    Some(sky / inside)
+    let covered = |held: f64| 1.0 - (-held).exp() > CROWN;
+    Some(layers.into_iter().map(|row| row.map(covered)).collect())
+}
+
+/// The share of the outline that is holes.
+fn holes(crown: &[[bool; CELLS]]) -> f64 {
+    let (mut held, mut open) = (0.0, 0.0);
+    for y in 0..CELLS {
+        for x in 0..CELLS {
+            let before = |v: usize| v.saturating_sub(REACH)..v;
+            let after = |v: usize| v + 1..(v + 1 + REACH).min(CELLS);
+            if crown[y][x] {
+                held += 1.0;
+            } else if before(x).any(|x| crown[y][x])
+                && after(x).any(|x| crown[y][x])
+                && before(y).any(|y| crown[y][x])
+                && after(y).any(|y| crown[y][x])
+            {
+                open += 1.0;
+            }
+        }
+    }
+    open / f64::max(held + open, 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A wall of leaves a tenth of a metre apart, ten metres each way, without
+    /// those `gone` says are missing.
+    fn wall(gone: impl Fn(f64, f64) -> bool) -> f64 {
+        let ticks = || (0..=100).map(|i| f64::from(i) / 10.0);
+        let at = ticks().flat_map(|a| ticks().map(move |y| (a, y)));
+        let at: Vec<Vec3> = at
+            .filter(|(a, y)| !gone(*a, *y))
+            .map(|(a, y)| Vec3::new(a, y, a))
+            .collect();
+        of(&at, 0.04 * at.len() as f64).unwrap()
+    }
+
+    #[test]
+    fn a_hole_is_sky_and_a_notch_is_not() {
+        assert_eq!(wall(|_, _| false), 0.0);
+        let hole = wall(|a, y| (a - 5.0).abs() < 0.35 && (y - 5.0).abs() < 0.35);
+        assert!((0.002..0.01).contains(&hole), "{hole}");
+        assert_eq!(wall(|a, y| (a - 5.0).abs() < 0.35 && y > 5.0), 0.0);
+        assert_eq!(of(&[Vec3::ZERO], 1.0), None);
+    }
 }

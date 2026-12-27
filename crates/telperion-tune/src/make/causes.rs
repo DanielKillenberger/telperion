@@ -129,7 +129,7 @@ const TOLD: [(&str, &str, f64); 15] = [
     ("limb_high_deg", "high limbs", 6.0),
     ("leaf_hang_deg", "leaves hang", 4.0),
     ("twig_hang_deg", "twigs hang", 4.0),
-    ("sky", "sky through crown", 0.02),
+    ("sky", "sky through crown", 0.015),
     ("leaf_cover", "leaf cover", 0.0),
     ("leaf_length_m", "leaf length", 0.0),
     ("width_at_90", "width at top", 0.05),

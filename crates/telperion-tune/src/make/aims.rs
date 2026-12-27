@@ -106,7 +106,7 @@ const START: &str = "the start";
 const KEPT: [(&str, f64, f64, f64); 9] = [
     ("twig_hang_deg", 12.0, 0.0, 0.5),
     ("layers", 0.05, 0.0, 0.5),
-    ("sky", 0.06, 0.0, 1.0),
+    ("sky", 0.04, 0.0, 1.0),
     ("trunk_share", 0.0, 0.25, 0.5),
     ("leaf_cover", 0.0, 0.5, 0.3),
     ("branches", 0.8, 0.0, 0.15),
@@ -152,7 +152,7 @@ pub const SEEN: [(&str, f64, &str); 16] = [
     ("limb_low_deg", 12.0, "how far the lowest limbs stand from upright in the picture, over most of their length: 0 upright, 90 level, more hangs"),
     ("limb_middle_deg", 12.0, "the same for limbs at mid crown"),
     ("limb_high_deg", 12.0, "the same for limbs near the top"),
-    ("sky", 0.06, "share of the leafy crown's outline where sky or background shows through: 0.05 a solid crown, 0.2 airy, 0.4 thin"),
+    ("sky", 0.04, "share of the leafy crown's outline that is holes where sky or background shows, notches between limbs not counted: 0.02 a solid crown, 0.1 airy, 0.2 thin"),
     ("layers", 0.05, "how the leafy masses lie: 0 in rounded masses, 0.1 in flat layers with gaps between, 0.2 in level shelves as an old cedar's, -0.1 in upright plumes"),
     ("trunk_share", 0.012, "trunk thickness at a man's breast height as a share of the tree's height, where no trunk_m is given: 0.02 slender, 0.04 usual, 0.08 stout"),
     ("stems", 0.6, "stems from the ground, thin canes counted"),
