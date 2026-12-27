@@ -205,6 +205,9 @@ struct Tree<'a> {
     bare: f64,
     whole: f64,
     seen: f64,
+    /// The share of the tree its leaves make up, each as large as its mesh:
+    /// how much wider than a group of leaves one of twigs is.
+    leafy: f64,
     /// The samples all of it covers from overhead, of `Cover::above`.
     above: f64,
 }
@@ -229,6 +232,21 @@ impl<'a> Tree<'a> {
         let bare = covers[0].area();
         crowns.iter().flatten().for_each(|c| c.cover(&mut covers));
         let [cover, above] = covers;
+        let whole = cover.area();
+        let leafy = |bare: f64, whole: f64| 1.0 - bare / whole.max(bare).max(1.0);
+        let leafy = match crowns.iter().flatten().any(|c| c.cut.is_some()) {
+            true => {
+                let mut meshes = empty.quick();
+                wood::cover_whole(curve, &mut meshes);
+                let bare = meshes.area();
+                crowns
+                    .iter()
+                    .flatten()
+                    .for_each(|c| c.cover_meshes(&mut meshes));
+                leafy(bare, meshes.area())
+            }
+            false => leafy(bare, whole),
+        };
         Ok(Self {
             curve,
             crowns,
@@ -236,7 +254,8 @@ impl<'a> Tree<'a> {
             across: sides.x.max(sides.y).max(sides.z),
             empty,
             bare,
-            whole: cover.area(),
+            whole,
+            leafy,
             seen: cover.bare(),
             above: above.area(),
         })
@@ -278,7 +297,7 @@ impl<'a> Tree<'a> {
     fn groups(&self, size: f64, by: [f64; 2], parted: bool) -> Groups<'_> {
         // Twigs are gathered wider the more of the tree its leaves make up,
         // which hide them: `by` as much wider, and no wider on a bare one.
-        let leafy = 1.0 - self.bare / self.whole.max(self.bare).max(1.0);
+        let leafy = self.leafy;
         let gather = Gather {
             size: size * (1.0 + leafy * by[1]),
             parted,

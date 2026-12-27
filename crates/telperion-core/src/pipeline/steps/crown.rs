@@ -16,6 +16,7 @@ use super::{
 use crate::{
     foliage::{enlarged, transform_point, Element, Instances},
     math::Vec3,
+    pipeline::foliage::margin::{Cut, Cutout},
 };
 use std::ops::Range;
 
@@ -31,9 +32,11 @@ const GOLDEN: f64 = 0.618_033_988_749_894_9;
 
 /// Every leaf of a tree, or every flower.
 pub(super) struct Crown<'a> {
-    element: &'a Element,
+    pub(super) element: &'a Element,
     instances: &'a Instances,
     matrices: Vec<[f32; 16]>,
+    /// Where its outline cuts the element's mesh.
+    pub(super) cut: Option<Cut>,
     /// The placements that draw the element: a rachis bears no flower.
     drawn: Vec<u32>,
     /// The element at its coarsest, petals first and, where it bears fruit,
@@ -90,6 +93,7 @@ impl<'a> Crown<'a> {
             element,
             instances,
             matrices,
+            cut: None,
             drawn,
             meshes: orders.iter().map(mesh).collect(),
             facing: None,
@@ -123,6 +127,12 @@ impl<'a> Crown<'a> {
         let whole = self.piece([255, 255], self.meshes[0].len());
         let along = Spread::of(&whole).axes(Vec3::Y, Vec3::Z).0[0];
         Facing::of(self.element, along, self.meshes[0].looks(&whole))
+    }
+
+    /// Its outline over the element's own vertices.
+    pub(super) fn cutout(&self) -> Option<Cutout<'_>> {
+        let on = self.element.coords.as_chunks().0;
+        self.cut.as_ref().map(|cut| (cut, on))
     }
 
     pub(super) fn len(&self) -> usize {
@@ -161,6 +171,15 @@ impl<'a> Crown<'a> {
 
     /// Covers in each of `covers` what all of them cover, each drawn in full.
     pub(super) fn cover(&self, covers: &mut [Cover]) {
+        self.cover_each(covers, self.cutout());
+    }
+
+    /// Covers what the meshes of all of them do, uncut.
+    pub(super) fn cover_meshes(&self, cover: &mut Cover) {
+        self.cover_each(std::slice::from_mut(cover), None);
+    }
+
+    fn cover_each(&self, covers: &mut [Cover], cut: Option<Cutout>) {
         let mut solids: Vec<([u8; 2], Solid)> = Vec::new();
         for &i in &self.drawn {
             let i = i as usize;
@@ -171,7 +190,7 @@ impl<'a> Crown<'a> {
                 let grown = |v| self.grown(v, stage);
                 let vertices = 0..self.element.positions.len() as u32;
                 let points: Vec<_> = vertices.map(grown).collect();
-                solids.insert(at, (stage, Solid::new(&points, &self.element.indices)));
+                solids.insert(at, (stage, Solid::new(&points, &self.element.indices, cut)));
                 at
             });
             let solid = &solids[held].1;
@@ -338,11 +357,16 @@ impl<'a> Crown<'a> {
     }
 
     pub(super) fn cover_pieces(&self, pieces: &Pieces, wide: f64, cover: &mut Cover) {
-        let mut points = Vec::new();
-        self.fitted(pieces, wide, |_, (_, indices), own, fit| {
+        let (mut points, mut on) = (Vec::new(), Vec::new());
+        self.fitted(pieces, wide, |_, (sources, indices), own, fit| {
             points.clear();
             points.extend(own.iter().map(|&p| fit.point(p)));
-            cover.triangles(&points, indices);
+            let cut = self.cutout().map(|(cut, all)| {
+                on.clear();
+                on.extend(sources.iter().map(|&v| all[v as usize]));
+                (cut, &on[..])
+            });
+            cover.triangles(&points, indices, cut);
         });
     }
 

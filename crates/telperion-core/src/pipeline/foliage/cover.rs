@@ -1,6 +1,6 @@
 //! A coarse level's own corners. Chords cut a round outline short, so a
 //! level of few of them would hide less than the flower it stands for.
-use super::{levels::distance_to_triangle, steps::sky::Sky, Element, Vec3};
+use super::{levels::distance_to_triangle, margin::Cut, steps::sky::Sky, Element, Vec3};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The share of a surface that may stand farther off than its error says: a
@@ -28,17 +28,19 @@ pub(super) fn over(e: &mut Element, coarse: &mut [u32], whole: &[u32], centre: V
     };
     let sky = Sky::over(&e.positions, whole);
     let hidden = sky.hidden(&e.positions, whole);
-    own(e, coarse, (&sky, hidden), (up, 1.5, up != 1.), |_| centre)
+    let seen = (&sky, None, hidden);
+    own(e, coarse, seen, (up, 1.5, up != 1.), |_| centre)
 }
 
 /// Gives `coarse` corners of its own, as much farther from where `middle`
-/// puts each one's centre as hides `hidden` of `sky`, their first surface
+/// puts each one's centre as hides `hidden` of `sky` inside the outline that
+/// may `cut` them, their first surface
 /// coordinate `up` times what it was. A corner that stays is shared, unless
 /// `alone`. Returns the farthest any moved.
 fn own(
     e: &mut Element,
     coarse: &mut [u32],
-    (sky, hidden): (&Sky, f64),
+    (sky, cut, hidden): (&Sky, Option<&Cut>, f64),
     (up, most, alone): (f32, f64, bool),
     middle: impl Fn(usize) -> Vec3,
 ) -> f64 {
@@ -62,7 +64,7 @@ fn own(
         for i in coarse.iter().map(|i| *i as usize) {
             moved[i] = grown(i, e.positions[i], size);
         }
-        match sky.hidden(&moved, coarse) < hidden {
+        match sky.hidden_by(&moved, coarse, (cut, &e.coords)) < hidden {
             true => low = size,
             false => high = size,
         }
@@ -102,19 +104,28 @@ pub(super) fn keep(e: &mut Element) {
         return;
     }
     let sky = Sky::over(&e.positions, &e.indices);
-    let hidden = sky.hidden(&e.positions, &e.indices);
+    let cut: Option<Cut> = None;
+    let hides = |e: &Element, drawn: &[u32]| {
+        let cut = (cut.as_ref(), &e.coords[..]);
+        sky.hidden_by(&e.positions, drawn, cut)
+    };
+    let hidden = hides(e, &e.indices);
     let alone = joined(e);
     for k in 0..e.levels.len() {
         let range = e.levels[k].indices.start as usize..e.levels[k].indices.end as usize;
         let mut coarse = e.level_indices[range.clone()].to_vec();
-        let share = sky.hidden(&e.positions, &coarse) / hidden;
+        let share = hides(e, &coarse) / hidden;
         if e.levels[k].deviation == 0. || (share - 1.).abs() < SAME {
             continue;
         }
         let middle = middles(e, &coarse);
-        own(e, &mut coarse, (&sky, hidden), (1., 3., alone), |i| {
-            middle[&i]
-        });
+        own(
+            e,
+            &mut coarse,
+            (&sky, cut.as_ref(), hidden),
+            (1., 3., alone),
+            |i| middle[&i],
+        );
         e.level_indices[range].copy_from_slice(&coarse);
     }
 }

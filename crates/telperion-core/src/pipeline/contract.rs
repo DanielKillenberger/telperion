@@ -31,6 +31,11 @@ pub mod foliage {
     pub use crate::pipeline::foliage::{
         bloom_box, enlarged, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
     };
+    pub mod margin {
+        pub use crate::pipeline::foliage::margin::{
+            clamp01, cuts, fract, margin, mesh_reach, mix, ray_frame, smoothstep, Outline,
+        };
+    }
     pub mod plan {
         #[cfg(test)]
         pub use crate::pipeline::foliage::plan::*;

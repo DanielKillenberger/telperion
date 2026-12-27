@@ -7,7 +7,7 @@ pub mod leaf;
 pub use bark::bake_bark_maps;
 pub use leaf::bake_leaf_maps;
 
-pub(crate) use crate::outline::{clamp01, fract, mix, smoothstep};
+pub(crate) use telperion_core::foliage::margin::{clamp01, fract, mix, smoothstep};
 
 /// Rayon's names over the caller's own thread, where the crate has no pool.
 #[cfg(not(any(feature = "cpu", test)))]

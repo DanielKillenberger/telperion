@@ -13,6 +13,7 @@ use super::{
 use crate::{
     foliage::{Element, Instances},
     math::Vec3,
+    pipeline::foliage::margin::Cutout,
     surface::Curve,
 };
 use std::ops::Range;
@@ -80,14 +81,14 @@ const NEAR: f64 = 0.95;
 const TRIES: usize = 8;
 
 /// The mesh every piece is drawn with.
-pub(super) struct Stamp {
+pub(super) struct Stamp<'a> {
     pub(super) own: Own,
-    solid: Solid,
+    solid: Solid<'a>,
     held: (Vec3, Vec3),
 }
 
-impl Stamp {
-    fn new(element: &Element, indices: &[u32]) -> Self {
+impl<'a> Stamp<'a> {
+    fn new(element: &Element, indices: &[u32], cut: Option<Cutout<'a>>) -> Self {
         let mut drawn = indices.to_vec();
         drawn.sort_unstable();
         drawn.dedup();
@@ -96,7 +97,7 @@ impl Stamp {
             .map(|&v| element.positions[v as usize])
             .collect();
         Self {
-            solid: Solid::new(&element.positions, indices),
+            solid: Solid::new(&element.positions, indices, cut),
             held: extent(points.iter().copied()),
             own: Own::square(points),
         }
@@ -134,7 +135,7 @@ pub fn crown_levels(
         // No coarse mesh to stand for a group: every leaf by itself.
         return CrownLevels::alone(instances.len());
     };
-    let stamp = Stamp::new(element, drawn);
+    let stamp = Stamp::new(element, drawn, crown.cutout());
     let (low, high) = extent(crown.middles());
     let (middle, sides) = (low.lerp(high, 0.5), high - low);
     let round = (sides.x * sides.x + sides.z * sides.z).sqrt();

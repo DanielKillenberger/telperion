@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
  * wide. The bar is the host's of 23 Dec 2026. Young trees, so a software
  * renderer draws them needle by needle in a minute; the grown ones are
  * measured on a graphics card, by the same page, with each renderer, `webgl`
- * and `webgpu`, all six in a run or the species named:
+ * and `webgpu`, all seven in a run or the species named:
  * `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
@@ -55,9 +55,9 @@ const PAST = { 'yoshino-cherry at 8': YOUNG, 'silver-birch at 8': YOUNG, 'norway
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
 /* In every step a forest asks for, down to groups of 7 cm. `STEPS_TREES` names
- * the renderer, and after it the trees where they are not all six. */
+ * the renderer, and after it the trees where they are not all seven. */
 const [api, ...only] = (process.env.STEPS_TREES ?? '').split(' '), grown = ['webgl', 'webgpu'].includes(api);
-const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480]]
+const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480], ['japanese-maple', 40, 240]]
   .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
 for (const name of grown ? only : []) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
@@ -134,8 +134,8 @@ try {
     for (const s of reports.flat()) steps.set(`${s.error} ${s.far}`, [...steps.get(`${s.error} ${s.far}`) ?? [], s]);
     for (const [s, ...more] of steps.values()) {
       s.trees = [s, ...more];
-      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.far ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
-      for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.far ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
+      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.above ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
+      for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.above ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
       said.push(...faults(name, r.bare, s));
     }
   }
