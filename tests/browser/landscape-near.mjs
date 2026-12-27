@@ -3,6 +3,7 @@
  * trees are planted; and how long a tree takes to come near where the camera
  * jumps to. A measurement, run by hand on a card nothing else uses:
  * 1,024 trees take 10 GB.
+ * `VIEWS=plant,plant` plants two rounds in one opened page.
  * `BROWSER_URL=<npm run dev> node tests/browser/landscape-near.mjs`. */
 import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -18,7 +19,7 @@ const errors = [];
 const out = { density: +DENSITY, size: SIZE, views: {} };
 
 /** In the page: turns or holds the camera, records, and sums up. */
-async function watch({ view, seconds, plant }) {
+async function watch({ view, seconds, plant, round }) {
   const bench = window.__landscapeBench, { renderer, pool, placed } = bench;
   const wait = ms => new Promise(r => setTimeout(r, ms));
   // The high pose looks over the valley; the ground pose stands among its trees.
@@ -85,8 +86,8 @@ async function watch({ view, seconds, plant }) {
     rows.planting = await record(async () => {
       for (let i = 0; i < 20; i++) {
         const family = presetById(['oregon-white-oak', 'silver-birch', 'european-beech', 'norway-spruce'][i % 4]);
-        family.skeleton.seed = 8000 + i; family.age = 30 + i;
-        const id = 100000 + i, json = wire(family), far = 10 + i, a = facing + ((i % 7) - 3) * 0.16;
+        family.skeleton.seed = 8000 + 20 * round + i; family.age = 30 + i;
+        const id = 100000 + 20 * round + i, json = wire(family), far = 10 + i, a = facing + ((i % 7) - 3) * 0.16;
         await pool.stepTree(id, json, family.age);
         const { age, packed } = await pool.packYear(id, { fullWood: false, passing: false, hero: false });
         pool.rest(id);
@@ -132,16 +133,17 @@ try {
     g[4] += y - g[1]; g[1] = y;
   });
   const cdp = await page.context().newCDPSession(page);
-  for (const view of VIEWS.split(',')) {
+  for (const [round, view] of VIEWS.split(',').entries()) {
     if (PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); }
-    out.views[view] = await page.evaluate(`(${watch})(${JSON.stringify({ view, seconds: 12, plant: view === 'plant' })})`);
+    const name = out.views[view] ? `${view} ${round + 1}` : view; // a view may be asked for again
+    out.views[name] = await page.evaluate(`(${watch})(${JSON.stringify({ view, seconds: 12, plant: view === 'plant', round })})`);
     if (PROFILE) {
       const { profile } = await cdp.send('Profiler.stop');
       const names = new Map(profile.nodes.map(n => [n.id, n.callFrame.functionName])), ms = new Map();
       profile.samples.forEach((id, i) => ms.set(names.get(id), (ms.get(names.get(id)) ?? 0) + profile.timeDeltas[i] / 1000));
-      out.views[view].profile = [...ms].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `${v.toFixed(0)} ms ${k.slice(0, 150)}`);
+      out.views[name].profile = [...ms].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => `${v.toFixed(0)} ms ${k.slice(0, 150)}`);
     }
-    if (OUT) await page.screenshot({ path: OUT.replace(/\.json$/, `-${view}.png`) });
+    if (OUT) await page.screenshot({ path: OUT.replace(/\.json$/, `-${name}.png`) });
   }
   const fatal = await page.locator('.ls-error').textContent({ timeout: 100 }).catch(() => null);
   if (fatal) errors.push(fatal);

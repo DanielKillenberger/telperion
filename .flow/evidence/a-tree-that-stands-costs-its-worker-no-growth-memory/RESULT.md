@@ -1,6 +1,6 @@
 # A tree that stands costs its worker no growth memory: result
 
-Measured 27 Dec 2026 on a MacBook that three other workers shared (load 15 to 27), headless Chromium on Metal, 1920x1080, base 087aa58b9. R1, R2, R5 and R6 hold. **Open, all for the owner's desk and its graphics card:** R3 (the 12 planting runs again, with workers' starts and ends timed), R4 (the memory by the desk's own definition) and R7 (the live check, which fails on this Mac, on master as well).
+Measured 27 Dec 2026, first on a MacBook that three other workers shared (load 15 to 27; headless Chromium on Metal, 1920x1080, base 087aa58b9), then on the owner's desk (Linux, headless Chromium on Vulkan, 1920x1080, base 256db10a1), where other work ran beside it, so its times are rough. R1, R2, R3, R5, R6 and R7 hold. **R4 is missed:** 2,292 and 2,032 MiB against 1,536. `a-growing-tree-needs-a-fraction-of-today-s-memory` lands after this and has to prove R4 on the desk.
 
 ## R1: what a kept session is made of
 
@@ -47,15 +47,32 @@ A tree is grown again each time its full mesh is asked for, and it is asked for 
 | pacing 40 m | 0.25 | 0.21 | 0.39 | 0.29 |
 | walking on, 10 m/s | 0.54 | 0.51 | 1.48 | 0.88 |
 
-No repair was built. Keeping the last few sessions in each worker was simulated: 2 to 8 a worker save a sixth to a quarter of the added work on the tour, and only 16 a worker save most of it (19 s left of 67). That holds all 147 trees, about 270 MiB by R1's sizes. Keeping their full meshes takes 1.3 GB. This is a simulation: the page's frames and memory are not in it, and the live check is still owed (R7).
+No repair was built. Keeping the last few sessions in each worker was simulated: 2 to 8 a worker save a sixth to a quarter of the added work on the tour, and only 16 a worker save most of it (19 s left of 67). That holds all 147 trees, about 270 MiB by R1's sizes. Keeping their full meshes takes 1.3 GB. This is a simulation: the page's frames and memory are not in it. The live check (R7) shows near trees coming in motion, not how late each comes.
 
-## R3: workers end, open
+## R3: workers end
 
 A worker that held growing trees ends with the last of them, and one starts when work comes. 12 planting runs at 1,024 trees, 20 trees each: the longest script of any picture was 9.6 ms, none over 33 (master, three runs: 7.7). Of the 16 near trees wanted after a jump of the camera, 4 to 14 had come within 12 s (mean 8.6), on master 6 to 14 (mean 8.7): this Mac is too uneven to show a small difference. `tests/browser/landscape-near.mjs`.
 
-Those runs timed the page's tick and the placing of a tree, not the starting and ending of workers, which happens on the same thread between ticks. Measured apart on the owner's desk, in a page without the forest: 24 workers that had grown trees of 40 years each took at most 0.2 ms to start and 0.1 ms to end, and the thread was never held longer than 12 ms. `landscape-near.mjs` now reports both while planting; the 12 runs with the forest are owed.
+Those runs timed the page's tick and the placing of a tree, not the starting and ending of workers, which happens on the same thread between ticks. Measured apart on the owner's desk, in a page without the forest: 24 workers that had grown trees of 40 years each took at most 0.2 ms to start and 0.1 ms to end, and the thread was never held longer than 12 ms. `landscape-near.mjs` now reports both while planting.
 
-## R4 and R5: memory and time
+On the desk, with both timed: 12 rounds of 20 trees in one opened page of 1,024 (`VIEWS=plant,plant,…`), after one run in a page of its own. The longest script of any picture was 8.9 to 16.0 ms a round, none over 33. A round started and ended 20 to 25 workers, at most 0.2 ms each. The pictures themselves came ever slower, from 17 ms apart before the first round to 150 ms in the last, also while nothing was planted, while script hardly grew (median 3.6 to 5.2 ms). The rounds put 240 trees 10 to 30 m in front of a camera that stands still; drawing them is the likely cause. It was not looked into, and master was not measured the same way.
+
+## R4: memory on the owner's desk, missed
+
+`GROW=1 node tests/browser/landscape-memory.mjs`, 1,024 trees, all of the browser's processes, MiB:
+
+| | master | now, two runs |
+|---|---|---|
+| 2 s after the last tree stands | 9,843 | 2,292 / 2,032 |
+| highest while planting | 9,883 | 8,095 / 8,145 |
+| 15 s after the tour is stopped | 9,783 | 683 / 618 |
+| empty page to last tree, s | 304 | 257 / 299 |
+
+What remains: the tour runs on, and workers grow and refine its near trees. In the second run ten were at it when weighed, their Wasm 82 to 259 MiB each, 1,493 together, of the renderer process's 1,657. Trees that stand hold nothing: once the tour stops and those workers end, 618 to 683 are left.
+
+What it would take: about 500 to 760 MiB less in the workers that make near trees. `a-growing-tree-needs-a-fraction-of-today-s-memory` limits by size how much of that runs at once; it read at most 1,331 on the MacBook and has to prove it here.
+
+## R4 and R5 on the MacBook
 
 `GROW=1 node tests/browser/landscape-memory.mjs`, three runs each, in turn. The same definition before and after: the sum of `footprint` over the browser's processes, without the graphics process, MiB.
 
@@ -66,19 +83,21 @@ Those runs timed the page's tick and the placing of a tree, not the starting and
 | later, tour stopped | 9,450 / 9,274 / 9,378 | 350 / 435 / 491 |
 | empty page to last tree, s | 217.7 / 206.1 / 200.7 | 172.4 / 203.6 / 203.9 |
 
-The graphics process is left out because a Mac's card has no memory of its own: the process holds about 4.5 GB, card memory and its own together, before and after alike. On the owner's desk it held 293 MiB of its own; with that added, the most is 1,389 MiB, under 1.5 GB. That sum is an estimate, not a run.
+The graphics process is left out because a Mac's card has no memory of its own: the process holds about 4.5 GB, card memory and its own together, before and after alike. The 1,389 MiB estimated from this for the desk was too low: see above.
 
 ## R6: the same trees
 
 No Rust changed; the core's digest checks (`npm run check:pins`) pass on this branch. Compared with master's own pool and worker script, all 1,024 trees of the valley, each at its own seed and age and ten years on, under one made-up neighbour, let go and grown again here and kept there: the packed tree (SHA-256), its age and its crown are equal for every one. For every 26th tree (40) the near and the refined full mesh are equal too (27 Dec 2026, a script not kept). `apps/landscape/landscape-rest.test.ts` runs the page's own worker script on four species at 18 years and ten years on, under a neighbour that grows: packed tree, near mesh and refined mesh are equal byte for byte whether the session was kept or let go.
 
-## R7: the live check, open
+## R7: the live check
 
-`tests/browser/landscape.mjs`, 256 trees, fails two limits of 55 ms on both sides. All else in it passes: no page error, 256 trees mature, pictures not blank, near trees come in motion and after the stop.
+On the owner's desk `tests/browser/landscape.mjs`, 256 trees, passes: 95 of 100 pictures come within 16.8 ms of the last while the forest grows and within 16.7 ms on the tour, against a limit of 55. No page error, 256 trees mature, near trees come in motion and after the stop.
+
+On the MacBook it fails those two limits on both sides. All else in it passes: no page error, 256 trees mature, pictures not blank, near trees come in motion and after the stop.
 
 | | master | now, two runs |
 |---|---|---|
 | growth, p95 between pictures, ms | 300 | 317 / 233 |
 | tour, p95 between pictures, ms | 333 | 217 / 300 |
 
-This Mac draws the page at a few pictures a second. The check needs the owner's desk.
+This Mac draws the page at a few pictures a second.
