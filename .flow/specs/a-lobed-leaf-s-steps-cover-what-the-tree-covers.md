@@ -46,7 +46,7 @@ Measured in the browser on 26 Dec 2026 by the builder of `a-tree-far-away-costs-
 - 27 Dec 2026, host: 93.8 % from above in the maple's coarsest step, where R3 asks for 95, is enough to close.
 - 27 Dec 2026, host: the maple's thin stretch from 85 to 120 m in our forest is a spec of its own: `a-distant-crown-keeps-its-cover-while-its-leaves-change-shape`.
 - 27 Dec 2026, host: the library tree `study-b452` covers 89 to 91 % from the sides, a named exception to R3. Its leaves are exact; its step's wood is thinner than the tree's. That is a piece of work of its own, "limbs keep their width in the distance", with the forest's limbs that thin out and drop.
-- 27 Dec 2026, host: from above, the birch at 90 to 91 % and the willow at 87 to 92 % in the finer steps are named exceptions to R3 as well.
+- 27 Dec 2026, host: from above, the birch at 90 to 91 % (93 to 95 since its steps are no longer cut) and the willow at 87 to 92 % in the finer steps are named exceptions to R3 as well.
 - 27 Dec 2026, host: our forest from above, its table at 70 and 200 m after the last repair, and the frame time of the maple's 0.8 m step are measured on the RTX 3080 before the merge.
 - 27 Dec 2026, host: no exception for the birch of 8 years, whose 0.20 m step fell from 98.2 to 95.0 %. Its cause is to be repaired.
 - 27 Dec 2026, builder: the cause is how three.js cuts a leaf. It reads the outline once a pixel, while the mesh's edge covers a pixel by four samples, so a leaf a few pixels wide loses its rim twice. A birch's coarser leaf mesh already follows its outline, and there is nothing to cut.
