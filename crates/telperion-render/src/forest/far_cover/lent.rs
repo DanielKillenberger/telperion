@@ -1,24 +1,23 @@
 //! The renderers these tests draw with. One takes half a second to make, most
 //! of it for its programs, and a test stands up to thirty forests: what one is
-//! done with, cleared, serves the next.
+//! done with, cleared, serves the next. They and the card go with the test's own
+//! thread, before its process does: a driver still compiles behind a card that
+//! is held, and a process that ends meanwhile dies in it (27 Dec 2026).
 use super::{ForestRenderer, Gpu, SCREEN, STILL_FORMAT};
 use std::{
     cell::{OnceCell, RefCell},
-    mem::ManuallyDrop,
     ops::{Deref, DerefMut},
 };
 
 thread_local! {
-    static GPU: OnceCell<ManuallyDrop<Option<Gpu>>> = const { OnceCell::new() };
-    /// Never dropped: a driver may be gone before a thread's locals are.
-    static SPARE: RefCell<ManuallyDrop<Vec<ForestRenderer>>> =
-        const { RefCell::new(ManuallyDrop::new(Vec::new())) };
+    static GPU: OnceCell<Option<Gpu>> = const { OnceCell::new() };
+    static SPARE: RefCell<Vec<ForestRenderer>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The card, or none where none answers.
 pub(super) fn gpu() -> Option<Gpu> {
-    let ask = || ManuallyDrop::new(pollster::block_on(Gpu::request(None)).ok());
-    GPU.with(|gpu| (**gpu.get_or_init(ask)).clone())
+    let ask = || pollster::block_on(Gpu::request(None)).ok();
+    GPU.with(|gpu| gpu.get_or_init(ask).clone())
 }
 
 /// An empty forest, which goes back to the others when it is dropped.
