@@ -407,6 +407,22 @@ crate::catalogue::rows! {
             dial: bounded("leaflet_decline", "how much strength a compound leaf's tip has lost \
                 by its end, so its last leaflets are smaller", [0.05, 0.2]),
         },
+        /// How far an axis's own growth weakens with the blades it lays
+        /// (`leafletDecline`), so that the stalk between two leaflets
+        /// shortens toward the tip as the leaflets do and they stand as close
+        /// there as below. A leaflet that divides again lays its small blades
+        /// so too. At zero they stand evenly, however small they grow.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub rachis_decline: f64 = "rachisDecline" "share"
+            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+            wire: 487,
+            check: input(Site::Rosette, 40, "rachis decline"),
+            applies: "`leafletDecline` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero)",
+            dial: bounded("rachis_decline", "how far a compound leaf's stalk shortens between \
+                its leaflets toward the tip as they do, so they stand as close there",
+                [0.2, 0.5]),
+        },
         /// How strongly a compound leaflet continues to bear smaller blades
         /// along its midrib. At zero the leaflet remains undivided. The small
         /// blades are the element's own outline, blunt or pointed, with its
@@ -885,6 +901,7 @@ impl Default for CanopyParams {
             // Neutral: the taper acts over the whole leaf and no tip tires.
             leaflet_establishment: crate::ranges::default_leaflet_establishment(),
             leaflet_decline: 0.,
+            rachis_decline: 0.,
             leaflet_join: 0.,
             pinna_continuation: 0.,
             // Neutral: the trunk carries no retained base and no frond bears a

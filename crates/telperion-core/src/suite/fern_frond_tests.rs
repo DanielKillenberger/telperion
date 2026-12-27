@@ -164,3 +164,33 @@ fn the_plan_holds_every_leaflet_of_the_strongest_frond() {
         }
     }
 }
+
+/// An axis that tires lays its last leaflets as close as they are small:
+/// the space to the next one over a leaflet's size hardly moves from the
+/// middle to the tip, the stalk keeps its length, and an axis that does not
+/// tire stands them evenly to the bit.
+#[test]
+fn a_tired_stalk_lays_its_small_leaflets_close() {
+    let stood = |decline: f64, rachis: f64| -> Vec<(f64, f64)> {
+        let mut c = fern(1, 0.0).canopy;
+        (c.leaflet_taper, c.leaflet_fan_spread, c.rachis_arch) = (0.0, 0.0, 0.0);
+        (c.leaflet_decline, c.rachis_decline) = (decline, rachis);
+        let high = Vec3::new(0.0, 9.0, 0.0);
+        let on = foliage::leaflets(high, Vec3::X, (c, Some(0.001.into())), 60, None);
+        on.map(|l| (l.at.x / c.rachis_length, l.share.unwrap_or(1.0)))
+            .collect()
+    };
+    let even = stood(0.9, 0.0);
+    assert!((0..60).all(|k| (even[k].0 - (k + 1) as f64 / 60.0).abs() < 1e-12));
+    let same = stood(0.0, 1.0);
+    assert!((0..60).all(|k| same[k].0 == even[k].0));
+    let tired = stood(0.9, 1.0);
+    assert!((tired[59].0 - 1.0).abs() < 1e-12);
+    let close = |all: &[(f64, f64)], k: usize| (all[k + 2].0 - all[k].0) / all[k + 1].1;
+    let (first, last) = (close(&tired, 4), close(&tired, 54));
+    assert!(
+        (last / first - 1.0).abs() < 0.25,
+        "{first} at the base, {last}"
+    );
+    assert!(close(&even, 54) > 3.0 * close(&even, 4));
+}

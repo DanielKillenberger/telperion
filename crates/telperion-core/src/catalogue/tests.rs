@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 470);
+    assert_eq!(paths.len(), 471);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -198,7 +198,7 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // The rows of a fern's frond, its habit and its buried stem stand
     // at 480 through 486: 467 through 479 are taken on open branches.
     let expected: Vec<u16> = (0..=466)
-        .chain(480..=486)
+        .chain(480..=487)
         .filter(|r| !(13..=15).contains(r) && *r != 24)
         .collect();
     assert_eq!(ranks, expected);

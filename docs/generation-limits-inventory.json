@@ -8172,6 +8172,12 @@
     "reason": "ferns-are-tree-ferns-without-a-trunk: how far a blade faces its own way is a share; at one it is all its own."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": "if tires ( p ) < = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: an axis that does not tire lays its blades evenly, so a place and a number are one; nothing is left out."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". max ( 1 . )",
     "classification": "algorithm",

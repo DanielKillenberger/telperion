@@ -131,7 +131,12 @@ fn narrow(strip: &mut Element, leaf: &ElementParams, p: &CanopyParams) {
         let row = &mut strip.positions[r.clone()];
         let half = row.iter().fold(0., |most: f64, v| most.max(v.x.abs()));
         if half > 0. {
-            let own = 0.5 * leaf.width * pinnule::vigour(p, strip.coords[2 * r.start].into());
+            let own = 0.5
+                * leaf.width
+                * pinnule::vigour(
+                    p,
+                    super::leaflet::number(strip.coords[2 * r.start].into(), p),
+                );
             for v in row {
                 v.x *= 1. - d + d * own / half;
             }

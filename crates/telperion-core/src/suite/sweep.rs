@@ -121,6 +121,7 @@ const HELD: &[&str] = &[
     "/canopy/frondSag",
     "/canopy/frondWander",
     "/canopy/leafletLoss",
+    "/canopy/rachisDecline",
     "/canopy/leafletJoin",
     "/canopy/pinnaContinuation",
     "/canopy/rachisArch",

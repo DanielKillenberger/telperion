@@ -205,10 +205,50 @@ pub(super) fn station(
 /// Leaflet `leaf`'s station and length strung along the rachis, before
 /// any gathering: the pinnate leaf's.
 fn strung(leaf: usize, count: usize, p: &CanopyParams, split: Option<Split>) -> (f64, f64) {
-    match split {
-        Some(s) => s.segment(leaf, count, p.rachis_length, p.size * s.unit),
-        None => ((leaf + 1) as f64 / count as f64, 1.0),
+    let Some(s) = split else {
+        return (laid((leaf + 1) as f64 / count as f64, p), 1.0);
+    };
+    let segment = |leaf| s.segment(leaf, count, p.rachis_length, p.size * s.unit);
+    let ((t, length), (end, _)) = (segment(leaf), segment(count - 1));
+    match end > 0. {
+        true => (end * laid(t / end, p), length),
+        false => (t, length),
     }
+}
+
+/// What an axis's own growth has lost by its end (`rachisDecline`).
+fn tires(p: &CanopyParams) -> f64 {
+    p.rachis_decline * p.leaflet_decline
+}
+
+/// Where the blade that is share `u` of the way along by number stands on
+/// its axis. The stalk between two blades is laid with what strength the axis
+/// has left there, `1 - tires * u^2` as the blades are, and the whole keeps
+/// its length: the integral of that over its end.
+pub(super) fn laid(u: f64, p: &CanopyParams) -> f64 {
+    let c = tires(p) / 3.;
+    match c > 0. {
+        true => u * (1. - c * u * u) / (1. - c),
+        false => u,
+    }
+}
+
+/// How much further apart blades stand at an axis's base than evenly.
+pub(super) fn spaced(p: &CanopyParams) -> f64 {
+    1. / (1. - tires(p) / 3.)
+}
+
+/// The share by number of the blade that would stand at `t`: `laid` undone,
+/// halved in on, as it rises all the way.
+pub(super) fn number(t: f64, p: &CanopyParams) -> f64 {
+    if tires(p) <= 0. {
+        return t;
+    }
+    let halve = |(low, high): (f64, f64), _| match 0.5 * (low + high) {
+        u if laid(u, p) < t => (u, high),
+        u => (low, u),
+    };
+    (0..40).fold((0., 1.), halve).1
 }
 
 /// The share `t` moved toward the rachis's last station `end`, the

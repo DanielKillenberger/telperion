@@ -577,6 +577,16 @@ How much of its strength an axis's tip has lost by its end, by the square of the
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `leaflet_decline` (how much strength a compound leaf's tip has lost by its end, so its last leaflets are smaller), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/rachisDecline`
+
+How far an axis's own growth weakens with the blades it lays (`leafletDecline`), so that the stalk between two leaflets shortens toward the tip as the leaflets do and they stand as close there as below. A leaflet that divides again lays its small blades so too. At zero they stand evenly, however small they grow.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 40, as invalid input `rachis decline`
+- dormant: `leafletDecline` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `rachis_decline` (how far a compound leaf's stalk shortens between its leaflets toward the tip as they do, so they stand as close there), window its bounds (validated bound), steps 0.2 and 0.5
+
 ### `/canopy/pinnaContinuation`
 
 How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided. The small blades are the element's own outline, blunt or pointed, with its teeth, and their number follows from its length over its width.

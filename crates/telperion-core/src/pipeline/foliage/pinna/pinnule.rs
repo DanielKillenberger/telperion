@@ -6,7 +6,10 @@
 use super::{collapsed, gap, station};
 use crate::{
     math::{Transcendental, Vec3},
-    pipeline::foliage::{leaflet::strength, outline, CanopyParams, Element, ElementParams},
+    pipeline::foliage::{
+        leaflet::{laid, spaced, strength},
+        outline, CanopyParams, Element, ElementParams,
+    },
 };
 use std::ops::Range;
 
@@ -80,7 +83,7 @@ impl Blade {
 
 impl Rows {
     pub(super) fn new(leaf: &ElementParams, p: &CanopyParams, (q, rib): (f64, f64)) -> Self {
-        let apart = leaf.length / q;
+        let apart = leaf.length / (q - 0.5) * spaced(p);
         let teeth = leaf.serration_count * 0.62 * leaf.width / leaf.length;
         let own = ElementParams {
             length: 0.62 * leaf.width,
@@ -229,7 +232,8 @@ fn strip(kept: &[usize], tip: usize, footed: bool, mirrored: bool) -> Vec<[u32; 
     out
 }
 
-/// A small blade's share of its size at `t` along its leaflet, which weakens
+/// A small blade's share of its size at `t` of the way along its leaflet by
+/// number, which weakens
 /// toward its tip as the frond that bears it does.
 pub(super) fn vigour(p: &CanopyParams, t: f64) -> f64 {
     strength(p, (1. - t, 1.), 0.55 * t * (1. - p.leaflet_decline), t)
@@ -244,8 +248,10 @@ fn rank(
     sign: f64,
 ) -> Vec<Blade> {
     let blade = |j: usize| {
-        let t = j as f64 / q;
-        let (foot, run) = station(line, t);
+        // The first pair stands half a space from the stalk that bears them,
+        // and a pair comes out at the axis's end.
+        let t = (j as f64 - 0.5) / (q - 0.5);
+        let (foot, run) = station(line, laid(t, p));
         let face = Vec3::X.cross(run).normalized();
         let birth = (q - j as f64).min(1.);
         let born = birth * birth * (3. - 2. * birth);
