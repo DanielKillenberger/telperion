@@ -9,15 +9,32 @@ use std::{
     ops::{Deref, DerefMut},
 };
 
+/// The card and the renderers of one test.
+#[derive(Default)]
+struct Kept {
+    gpu: OnceCell<Option<Gpu>>,
+    spare: RefCell<Vec<ForestRenderer>>,
+}
+
+impl Drop for Kept {
+    /// On a thread of its own: in a debug build wgpu notes its locks in a local
+    /// of the thread, which is gone before this one is.
+    fn drop(&mut self) {
+        let kept = (self.gpu.take(), self.spare.take());
+        std::thread::scope(|scope| {
+            scope.spawn(move || drop(kept));
+        });
+    }
+}
+
 thread_local! {
-    static GPU: OnceCell<Option<Gpu>> = const { OnceCell::new() };
-    static SPARE: RefCell<Vec<ForestRenderer>> = const { RefCell::new(Vec::new()) };
+    static KEPT: Kept = Kept::default();
 }
 
 /// The card, or none where none answers.
 pub(super) fn gpu() -> Option<Gpu> {
     let ask = || pollster::block_on(Gpu::request(None)).ok();
-    GPU.with(|gpu| gpu.get_or_init(ask).clone())
+    KEPT.with(|kept| kept.gpu.get_or_init(ask).clone())
 }
 
 /// An empty forest, which goes back to the others when it is dropped.
@@ -29,7 +46,7 @@ pub(super) struct Lent {
 
 impl Lent {
     pub(super) fn new(gpu: &Gpu) -> Self {
-        let spare = SPARE.with_borrow_mut(|spare| spare.pop());
+        let spare = KEPT.with(|kept| kept.spare.borrow_mut().pop());
         let new = || ForestRenderer::new(gpu.clone(), STILL_FORMAT);
         Self {
             forest: Some(spare.unwrap_or_else(new)),
@@ -73,6 +90,6 @@ impl Drop for Lent {
         forest.coarser = super::COARSER;
         // On its first frame a forest takes its trees in at once.
         forest.frame_index = 0;
-        SPARE.with_borrow_mut(|spare| spare.push(forest));
+        KEPT.with(|kept| kept.spare.borrow_mut().push(forest));
     }
 }
