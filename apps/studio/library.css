@@ -20,6 +20,8 @@
 .gd .library .field :is(input,select,textarea) { width:100%;margin:5px 0 0;font-size:16px }
 .gd .library select { background-color:#0f1a19;min-height:44px;color:inherit }
 .library :is([aria-invalid=true]) { border-color:#ffb38a }
+.gd .library .terms { margin:16px 0 0;color:#f1f7f3;font-size:16px }
+.library .terms small { color:var(--muted);font-size:14px;white-space:nowrap }
 .gd .library .hint { margin:5px 0 0;color:var(--muted);font-size:14px }
 .gd .library .trouble { margin:6px 0 0;color:#ffc9a8;font-size:15px }
 .library .trouble button,.library .plain button { display:flex;margin-top:8px;padding:0 14px }

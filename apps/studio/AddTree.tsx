@@ -1,19 +1,20 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toFamily } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
-import { LICENCES, remember, trouble, type Place, type Trouble } from "./add-tree";
+import { LICENCE } from "../../library/schema";
+import { remember, trouble, type Place, type Trouble } from "./add-tree";
 import { tagsFor } from "./fit/draft";
 import { HumanCheck, humanCheck } from "./HumanCheck";
 import { asStored, publish, Refused, type Fields, type Picture } from "./publish";
 import { libraryJob } from "./trees";
 
 /** What the form's fields read, each as the person sees it. */
-export type Typed = Record<"name" | "author" | "licence" | "species" | "tags" | "notes" | "sources", string>;
+export type Typed = Record<"name" | "author" | "species" | "tags" | "notes" | "sources", string>;
 const MORE: Place[] = ["species", "tags", "notes", "sources"];
 
 /** The form as it stands before anybody types. */
 export const reads = (known: Fields): Typed => ({
-  name: known.common_name, author: known.author, licence: known.licence, species: known.scientific_name,
+  name: known.common_name, author: known.author, species: known.scientific_name,
   tags: known.tags.join(", "), notes: known.notes, sources: known.sources.join(" "),
 });
 
@@ -51,7 +52,11 @@ export function Field({ label, at, hint, trouble, children }: {
   </div>;
 }
 
-/** The three things the library needs, the rest folded away, and one button.
+/** What anybody may do with a tree once it is in the library. It cannot be
+ *  taken back, so it stands above the button. */
+export const Terms = () => <p className="terms">Anyone may use your tree for anything, without naming you. <small>({LICENCE})</small></p>;
+
+/** The two names the library needs, the rest folded away, and one button.
  *  `typed` outlives the form, so closing it loses nothing. */
 export function AddTree({ params, known, typed, type, lock, added }: {
   params: GrowerParams;
@@ -103,7 +108,7 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     if (humanCheck && !token) return refuse({ at: "human", say: "Finish the human check first, then add the tree." });
     const task = job.current = new AbortController();
     const fields: Fields = {
-      ...known, common_name: now.name, author: now.author, licence: now.licence.trim(),
+      ...known, common_name: now.name, author: now.author,
       scientific_name: now.species, notes: now.notes.trim(),
       tags: tagsFor(now.tags.split(",").map(tag => tag.trim()).filter(Boolean), params), sources: now.sources.split(/\s+/).filter(Boolean),
     };
@@ -122,7 +127,6 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     } finally { tell(""); lock(false); }
   }
 
-  const licences = now.licence in LICENCES ? Object.keys(LICENCES) : [now.licence, ...Object.keys(LICENCES)];
   const summary = [now.species, now.tags].filter(Boolean).join(" · ");
   return <form className="add-tree" ref={form} onSubmit={send} noValidate>
     <div className="picture">{picture.url ? <img src={picture.url} alt="Your tree"/> : "Drawing…"}</div>
@@ -130,8 +134,6 @@ export function AddTree({ params, known, typed, type, lock, added }: {
       <input {...aria} {...write("name")} maxLength={80} placeholder="e.g. Crooked garden birch" autoComplete="off"/>}</Field>
     <Field label="Your name" at="author" trouble={wrong} hint="Shown under your tree. A nickname is fine.">{aria =>
       <input {...aria} {...write("author")} maxLength={64} autoComplete="nickname"/>}</Field>
-    <Field label="Licence" at="licence" trouble={wrong} hint={LICENCES[now.licence] ?? "The licence your tree was given in its draft."}>{aria =>
-      <select {...aria} {...write("licence")}>{licences.map(name => <option key={name}>{name}</option>)}</select>}</Field>
     <details open={more} onToggle={event => unfold(event.currentTarget.open)}>
       <summary>More about this tree <span>(optional)</span>{summary && !more && <small>{summary}</small>}</summary>
       <Field label="Scientific name" at="species" trouble={wrong}>{aria =>
@@ -146,6 +148,7 @@ export function AddTree({ params, known, typed, type, lock, added }: {
     </details>
     {humanCheck && <HumanCheck round={round} verify={verify}/>}
     {(wrong?.at === "human" || wrong?.at === "send") && <p className="trouble" role="alert">{wrong.say}{wrong.at === "send" && " What you typed stays here."}</p>}
+    <Terms/>
     <p className="hint">Everyone can see it at once, and you cannot take it back yourself.</p>
     <button className="accent" disabled={!!doing}>{doing || "Add to library"}</button>
   </form>;
