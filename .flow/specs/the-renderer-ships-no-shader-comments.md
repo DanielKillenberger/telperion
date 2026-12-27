@@ -6,7 +6,7 @@ after: a-first-visit-never-holds-the-browser
 
 ## Goal
 
-The renderer's Wasm module holds its shaders as they are written, reasons included: 2,527 lines of comment, 179 KB, which every visitor of a page downloads. Since #422 the renderer cuts them out of each shader before the browser sees it, so nobody reads them. They can stay out of the module. The audit of work nobody needs measured it (branch `work-nobody-needs`, `AUDIT.md`, 3); the parent chat ordered it on 27 Dec 2026.
+The renderer's Wasm module holds its shaders as they are written, reasons included: 2,618 lines of comment, 185 KB, which every visitor of a page downloads. Since #422 the renderer cuts them out of each shader before the browser sees it, so nobody reads them. They can stay out of the module. The audit of work nobody needs measured it (branch `work-nobody-needs`, `AUDIT.md`, 3); the parent chat ordered it on 27 Dec 2026.
 
 ## Acceptance Criteria
 
