@@ -45,6 +45,7 @@ fn aim(name: &str, held: &Value) -> Option<Aim> {
         high: held["range"][1].as_f64()?,
         weight: held["weight"].as_f64().unwrap_or(1.0),
         from: held["from"].as_str().unwrap_or_default().to_string(),
+        estimate: held["estimate"] == true,
     })
 }
 
@@ -123,6 +124,7 @@ mod tests {
             high: 4.6,
             weight: 0.15,
             from: "the start".into(),
+            estimate: false,
         }];
         let back = aims_in(&aims::wire(&kept));
         assert_eq!(format!("{back:?}"), format!("{kept:?}"));

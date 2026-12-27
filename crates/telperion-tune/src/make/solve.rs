@@ -309,6 +309,7 @@ mod tests {
                 high: 1.05 * at,
                 weight: 1.0,
                 from: String::new(),
+                estimate: false,
             }
         };
         let aims = [aim("height_m", 1.25), aim("leaf_length_m", 0.8)];
