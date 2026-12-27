@@ -200,14 +200,23 @@ pub fn mask_leaves(
     renderer.set_organ_mask(true);
 }
 
+/// A byte of a still as linear light. It has 256 values, a still millions of
+/// bytes.
+#[allow(dead_code)]
+pub fn linear(byte: u8) -> f64 {
+    static LIGHT: std::sync::LazyLock<[f64; 256]> = std::sync::LazyLock::new(|| {
+        std::array::from_fn(|byte| match byte as f64 / 255.0 {
+            c if c <= 0.04045 => c / 12.92,
+            c => ((c + 0.055) / 1.055).powf(2.4),
+        })
+    });
+    LIGHT[usize::from(byte)]
+}
+
 /// The share of a masked frame its leaves cover.
 #[allow(dead_code)]
 pub fn masked_share(still: &telperion_render::Still) -> f64 {
     // The mask's grey is half of white in linear light.
-    let linear = |v: u8| match f64::from(v) / 255.0 {
-        c if c <= 0.04045 => c / 12.92,
-        c => ((c + 0.055) / 1.055).powf(2.4),
-    };
     let pixels = still.rgba.as_chunks::<4>().0;
     pixels.iter().map(|p| linear(p[1]) / 0.5).sum::<f64>() / pixels.len() as f64
 }
