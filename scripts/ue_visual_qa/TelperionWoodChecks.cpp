@@ -109,8 +109,32 @@ namespace
     }
 }
 
+/** Every level an old tree keeps for ray tracing costs card memory; one is enough. */
+static void CheckWoodRayTracing(FTelperionCheckStage& Stage)
+{
+    const UTelperionTreeComponent& Tree = *Stage.Plant({ TEXT("oregon-white-oak"), 7, 40 });
+    const FStaticMeshRenderData* Wood = WoodOf(Tree);
+    if (Stage.Check(Wood && Wood->LODResources.Num() > 2 && Wood->RayTracingProxy, TEXT("an old oak's wood is there for ray tracing")))
+    {
+        const int32 Finest = Wood->LODResources[0].GetNumTriangles(), Coarsest = Wood->LODResources.Last().GetNumTriangles();
+        int32 Kept = 0;
+        for (const FStaticMeshRayTracingProxyLOD& Level : Wood->RayTracingProxy->LODs)
+        {
+            for (const FStaticMeshSection& Section : *Level.Sections)
+            {
+                Kept += Section.NumTriangles;
+            }
+        }
+        Stage.Check(Finest > 300000 && Wood->RayTracingProxy->LODs.Num() == 1 && Kept <= FMath::Max(300000, Coarsest), FString::Printf(
+            TEXT("  in %d of %d levels, %d triangles where the finest has %d"),
+            Wood->RayTracingProxy->LODs.Num(), Wood->LODResources.Num(), Kept, Finest));
+    }
+    Stage.Clear();
+}
+
 void CheckWoodLevels(FTelperionCheckStage& Stage)
 {
+    CheckWoodRayTracing(Stage);
     for (const TCHAR* Species : { TEXT("oregon-white-oak"), TEXT("norway-spruce") })
     {
         UTelperionTreeComponent& Tree = *Stage.Plant({ Species, 7, 20 });

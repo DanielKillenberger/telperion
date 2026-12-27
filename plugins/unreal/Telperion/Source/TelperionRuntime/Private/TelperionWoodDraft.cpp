@@ -321,5 +321,7 @@ void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDr
     FTelperionMeshOptions Options;
     Options.NumUVChannels = 7;
     Options.bVertexColors = true;
+    // One level for ray tracing, as the leaves have: bounced light and reflections do not see the difference.
+    Options.RayTracingMaxTriangles = 300000;
     Wood = FTelperionMeshDraft(Lods, Options);
 }
