@@ -117,6 +117,9 @@ const cases = {
     await transition('pagehide');
     assert.equal(await page.locator('.gd-canvas[data-built=true]').count(), 0);
     await transition('pageshow');
+    await page.evaluate(() => { window.__cachedOrbit = null; });
+    await transition('pagehide');
+    await transition('pageshow');
     await page.evaluate(() => window.__release());
     await stands('Alder of ada');
     await page.waitForFunction(() => window.__restoredOrbit?.distance === 4);

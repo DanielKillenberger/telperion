@@ -519,11 +519,13 @@ export function GrowerDev() {
   const metaRef = useRef({ subject: "", exploring: false, draftName: "", lookName: "", custom: false });
   const [continuing, setContinuing] = useState(false);
   const advanced = useRef<GrowerParams | null>(null);
-  const cachedOrbit = useRef<{ subject: string; orbit: ReturnType<Stage["orbit"]> } | null>(null);
+  const cachedOrbit = useRef<{ subject: string; orbit: NonNullable<ReturnType<Stage["orbit"]>> } | null>(null);
   useLayoutEffect(() => {
     if (!pageActive) {
-      if (place !== "sheet" && !two.holding && framedSubject.current === metaRef.current.subject) {
-        cachedOrbit.current = { subject: framedSubject.current, orbit: stageRef.current?.orbit() ?? null };
+      // A second departure before the tree returns must keep the original camera.
+      const orbit = stageRef.current?.orbit();
+      if (orbit && place !== "sheet" && !two.holding && framedSubject.current === metaRef.current.subject) {
+        cachedOrbit.current ??= { subject: framedSubject.current, orbit };
       }
       pendingLight.current ??= scene ?? undefined;
       advanced.current = null;
@@ -579,7 +581,7 @@ export function GrowerDev() {
       stageRef.current?.frameIfWaiting();
       const cached = cachedOrbit.current;
       cachedOrbit.current = null;
-      if (cached?.orbit && cached.subject === subject) stageRef.current?.look(cached.orbit);
+      if (cached?.subject === subject) stageRef.current?.look(cached.orbit);
       onSettled?.();
     }, (error) => {
       /* A scene edit the grower refused is taken back by the editor, which
