@@ -81,8 +81,9 @@ Here, the core's tests sum to 875 s of their own clock against 1,402; no test pa
 | both crowns at once | the glide test by its page weights alone, not by its pictures; the standing birch and spruce by theirs, 0.90 and 0.95 | red |
 | a waiting cherry hides its flowers | 0.665 | red |
 | petals 8 % too large | season 2.72 against 1.44 | red |
-| a near tree that opens to 80 % only | green, and in the old tests too | **held by nothing** |
-| twigs 5 % larger; thin twigs not gathered into wider ones | green: they move the full tree too | not asked of the old tests |
+| a near tree that opens to 80 % only | green, and in the old glide tests too: the full tree opens no further | **held by nothing here** |
+| leaves 5 % too large, near and far | green: the full tree has them too; not asked of the old tests | **held by nothing here** |
+| a thinned crown not counted as thinned, so drawn in finer groups | green: a finer crown is as full | no fault of the picture |
 
 Largest difference of a reading, old against new, over five species: cover 0.011, light 0.04.
 

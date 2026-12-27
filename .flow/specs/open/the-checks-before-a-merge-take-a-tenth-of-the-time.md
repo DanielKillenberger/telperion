@@ -31,8 +31,10 @@ Measured on 27 Dec 2026 on pull request 418: GitHub's Tests took over 35 minutes
 
 ## Follow-ups
 
-- No test notices a near tree whose detail opens only 80 % of the way (put back on 27 Dec 2026, green in the old and the new tests of `far_cover`).
-- No test of `far_cover` notices twigs drawn 5 % too large (put back on 27 Dec 2026).
+Both faults change the full tree that `far_cover` compares with as well, so its tests stay green (put back on 27 Dec 2026).
+
+- No test of `far_cover` notices a near tree whose detail opens only 80 % of the way; the old glide tests did not either.
+- No test of `far_cover` notices leaves drawn 5 % too large.
 
 ## Open Questions
 
