@@ -272,7 +272,8 @@ pub fn clothe(tree: &mut Tree, p: &CanopyParams, blade: f64) -> Result<()> {
         let start = tree.nodes.len() - tail;
         tree.clothing = Some(start);
         // A stored tree keeps its nodes and not the outlines of its bases.
-        let (_, sections) = hung((&table, &axes), p, start);
+        let (nodes, sections) = hung((&table, &axes), p, start);
+        tree.nodes[start..].clone_from_slice(&nodes);
         if !tree.sections.ends_with(&sections) {
             tree.sections.extend(sections);
         }
@@ -300,7 +301,9 @@ pub(crate) fn room(nodes: usize, more: usize, rail: &'static str) -> Result<usiz
 }
 
 /// Whether the tree ends in exactly the bases and axes this table hangs,
-/// `tail` nodes of them, as a tree the expansion clothed once does.
+/// `tail` nodes of them, as a tree the expansion clothed once does. How far
+/// out a base ends is the drawing's to say, and an earlier release said it
+/// otherwise.
 fn clothed(
     tree: &Tree,
     table: (&[LeafBase], &[foliage::Rachis]),
@@ -314,7 +317,16 @@ fn clothed(
         return false;
     }
     let (nodes, sections) = hung(table, p, start);
-    tree.nodes[start..] == nodes[..]
+    let ends = 2 * table.0.len();
+    let same = |(i, (own, hung)): (usize, (&Node, &Node))| {
+        let mut own = own.clone();
+        if i < ends && i % 2 == 1 {
+            own.position = hung.position;
+        }
+        own == *hung
+    };
+    let own = &tree.nodes[start..];
+    own.iter().zip(&nodes).enumerate().all(same)
         && (tree.sections.is_empty() || tree.sections.ends_with(&sections))
 }
 
@@ -421,7 +433,7 @@ fn section(
         rings: [ring(emerges / 2., 1.), ring(emerges, 1.), ring(reach, wear)],
     };
     let whole = emerges + p.leaf_base_length * base.establishment;
-    drawn.clear(base.swing, ring(whole, 1.).reach);
+    drawn.clear(base.swing, ring(whole, 1.).reach, packed);
     drawn
 }
 

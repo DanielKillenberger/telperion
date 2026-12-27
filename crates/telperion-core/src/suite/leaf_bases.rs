@@ -350,6 +350,31 @@ fn a_stored_trees_bases_get_their_outlines_back() {
     }
 }
 
+/// A tree an earlier release stored ends its bases elsewhere: they are brought
+/// to where they end now, and no second set is hung.
+#[test]
+fn an_older_trees_bases_are_moved_and_not_doubled() {
+    let (f, tree) = boots(0.805, 77., 0.1);
+    let mut stored = tree.clone();
+    stored.sections.clear();
+    for (_, tip) in hung(&tree) {
+        stored.nodes[tip].position = stored.nodes[tip].position + Vec3::Y * 0.004;
+    }
+    branching::clothe(&mut stored, &f.canopy, 1.).unwrap();
+    assert_eq!(stored.nodes, tree.nodes);
+    assert_eq!(stored.sections, tree.sections);
+}
+
+/// A peg is no cell of the trunk's: a stub too short for a flat face to clear
+/// the bark keeps the breadth its row gives it.
+#[test]
+fn a_short_peg_keeps_its_breadth() {
+    let (_, tree) = boots(0., 90., 0.0002);
+    for ring in tree.sections.iter().flat_map(|s| s.rings) {
+        assert_eq!(ring.scale, 1.);
+    }
+}
+
 /// The trunk is round and a base's faces are flat, so a face that narrows or
 /// spans too far for the little it stands out runs under the bark, and the
 /// trunk shows through it as a hard-edged patch. No line of a flank or of the
@@ -375,6 +400,11 @@ fn no_face_of_a_base_runs_under_the_bark() {
     let mut few = shipped.canopy.clone();
     few.leaf_bases = 24.;
     asked.push(few);
+    // One straight column of cells, each asked to go twice round the stem.
+    let mut round = shipped.canopy.clone();
+    (round.rosette_divergence, round.leaf_base_width) = (0., 2.);
+    (round.leaf_base_flatness, round.leaf_base_length) = (1., 0.02);
+    asked.push(round);
     let mut tree = grow_clothed(&shipped);
     let bare = tree.clothing.expect("the palm is clothed");
     tree.nodes.truncate(bare);

@@ -3,7 +3,7 @@
 //! past the first check here, so its sweep is the one it always was.
 use super::{
     paths::{Paths, Run},
-    samples::flare,
+    samples::{flare, grade},
     Sample, SurfaceParams,
 };
 use crate::{
@@ -30,9 +30,16 @@ pub(super) fn standing(
     run: &Run,
 ) -> Option<Section> {
     let mut section = *of(tree, paths, run)?;
+    let node = &tree.nodes[section.node as usize];
+    let from = node
+        .parent
+        .map_or(node.position, |p| tree.nodes[p as usize].position);
     let bearer = tree.nodes[paths.nodes[run.start]].radius;
+    // A cane that stands on ground of its own flares from there.
+    let first = paths.runs.get(run.parent).map(|r| paths.nodes[r.start + 1]);
+    let ground = first.map_or(0., |first| grade(tree, first));
     let flare = flare(tree, height, params);
-    section.widen(|y| bearer * (flare(y) - 1.));
+    section.widen(from, |y| bearer * (flare(y - ground) - 1.));
     Some(section)
 }
 

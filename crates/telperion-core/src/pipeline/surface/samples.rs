@@ -51,6 +51,17 @@ pub(super) fn flare(tree: &Tree, height: f64, params: &SurfaceParams) -> impl Fn
     move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
 }
 
+/// The share a stool's canes stand on their own feet, by how far it spreads.
+fn own_foot(tree: &Tree) -> f64 {
+    smoothstep(0., 0.5, tree.stool_spread)
+}
+
+/// The height of the ground under a run whose first own node is `first`.
+pub(super) fn grade(tree: &Tree, first: usize) -> f64 {
+    tree.cane_foot(first)
+        .map_or(0., |foot| foot.y * own_foot(tree))
+}
+
 /// What a run is sampled from, beside the runs it stands on.
 #[derive(Clone, Copy)]
 pub(super) struct Standing<'a> {
@@ -260,13 +271,9 @@ fn branch_run(
     );
     let pw = stool::parenchyma_swell_weight(tree);
     let foot = tree.cane_foot(first);
-    let w = if foot.is_some() {
-        smoothstep(0., 0.5, tree.stool_spread)
-    } else {
-        0.
-    };
+    let w = foot.map_or(0., |_| own_foot(tree));
     let base_d = distance[attach] * (1. - w);
-    let grade = foot.map_or(0., |p| p.y * w);
+    let grade = grade(tree, first);
     let (p0, r0) = if is_basal_stem {
         let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);

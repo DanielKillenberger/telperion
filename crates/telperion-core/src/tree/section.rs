@@ -86,33 +86,48 @@ impl Section {
     /// fan, from its centre to its rim, may span two. The end stands out as
     /// far as the three together need to cover the cell, up to `whole`, the
     /// reach it has unworn; a cell broader than that covers is drawn narrower.
-    pub(crate) fn clear(&mut self, swing: f64, whole: f64) {
+    /// A round peg is not wrapped on the trunk and keeps its size, and a base
+    /// between the two is held clear by the share it is `packed`.
+    pub(crate) fn clear(&mut self, swing: f64, whole: f64, packed: f64) {
         let turn = self.turn();
         if turn <= 0. {
             return;
         }
+        let round = self.rings;
         let [inside, on, end] = &mut self.rings;
         let bark = on.reach + swing;
-        let covers = bark / (turn / 3.).sin_cos_fixed().1;
+        // Past a quarter turn a tangent never comes round to the next.
+        let covers = match turn / 3. < std::f64::consts::FRAC_PI_2 {
+            true => bark / (turn / 3.).sin_cos_fixed().1,
+            false => whole + swing,
+        };
         end.reach = end.reach.max(covers.min(whole + swing));
         let tangent = (bark / end.reach).min(1.).acos_fixed() / turn;
         let broad = (3. * tangent).min(1.);
         (inside.scale, on.scale) = (broad, broad);
         end.scale = end.scale.max(broad - tangent).min(2. * tangent).min(broad);
+        for (ring, round) in self.rings.iter_mut().zip(round) {
+            ring.reach = (1. - packed) * round.reach + packed * ring.reach;
+            ring.scale = (1. - packed) * round.scale + packed * ring.scale;
+        }
     }
 
-    /// Stand the run on a trunk drawn wider by `more` metres at a height. The
+    /// Stand the run, which leaves its stem's axis at `from`, on wood drawn
+    /// wider by `more` metres at a height, whichever way that axis runs. The
     /// ring on the bark starts from its narrowest there, so no edge hangs off
     /// it, and the outer end stands out from its widest. A wider trunk is
     /// turned round less by the same metres.
-    pub(crate) fn widen(&mut self, more: impl Fn(f64) -> f64) {
+    pub(crate) fn widen(&mut self, from: Vec3, more: impl Fn(f64) -> f64) {
         let tall = self.corners[0][1].abs().max(self.corners[1][1].abs());
-        let at = |ring: &SectionRing, side: f64| {
-            let up = ring.rise + side * tall * ring.scale;
-            more((self.origin + self.axis * up).y)
+        let under = |ring: &SectionRing| {
+            [-1., 1.].map(|side| {
+                let up = ring.rise + side * tall * ring.scale;
+                more((from + self.axis * up).y)
+            })
         };
         let [_, on, end] = &self.rings;
-        let (least, most) = (at(on, 1.), at(on, -1.).max(at(end, -1.)));
+        let ([a, b], [c, d]) = (under(on), under(end));
+        let (least, most) = (a.min(b), a.max(b).max(c).max(d));
         let turned = on.reach / (on.reach + most);
         self.rings[1].reach += least;
         self.rings[2].reach += most;
@@ -126,7 +141,7 @@ impl Section {
     fn turn(&self) -> f64 {
         let [a, b] = [self.corners[0][0].abs(), self.corners[1][0].abs()];
         let ellipse = (a * a + b * b).sqrt();
-        (ellipse + self.flatness * (a.max(b) - ellipse)).min(std::f64::consts::PI)
+        ellipse + self.flatness * (a.max(b) - ellipse)
     }
 
     pub(crate) fn is_finite(&self) -> bool {

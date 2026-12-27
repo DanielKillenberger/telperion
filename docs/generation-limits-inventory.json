@@ -5851,21 +5851,9 @@
   },
   {
     "path": "crates/telperion-core/src/tree/section.rs",
-    "site": ". min ( std : : f64 : : consts : : PI )",
-    "classification": "numeric",
-    "reason": "A ring turns at most half round its axis either way."
-  },
-  {
-    "path": "crates/telperion-core/src/tree/section.rs",
     "site": "if turn < = 0 . {",
     "classification": "numeric",
     "reason": "A cell of no breadth round the stem has no face to hold clear of it."
-  },
-  {
-    "path": "crates/telperion-core/src/tree/section.rs",
-    "site": ". max ( at ( end , - 1 . ) )",
-    "classification": "numeric",
-    "reason": "The most the trunk is widened under a base's outer end; it does not limit generated populations."
   },
   {
     "path": "crates/telperion-core/src/tree/section.rs",
