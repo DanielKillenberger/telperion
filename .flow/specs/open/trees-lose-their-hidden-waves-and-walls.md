@@ -18,7 +18,7 @@ A tree's shape comes from its parameters, its light and its wood. The grower als
 - **R4:** `[inferred]` A limb whose own tip died is drawn in one piece with the side shoot that carries it on, where that shoot is at least half as stout. A thinner one stays a run of its own.
 - **R5:** `[inferred]` No parameter comes, goes or moves, and the date palm grows as before.
 - **R6:** `[inferred]` A test that held one named tree to a bar asks a fixed run of seeds. The share that may miss the bar, and by how much at most, is measured on the grower before the change. The bars that did move are listed under Decision Context.
-- **R7:** The owner has seen the trees before and after and says yes (host, 27 Dec 2026). **Not met yet.**
+- **R7:** The owner has seen the trees before and after and says yes (host, 27 Dec 2026). Met the same day: "Yes, as good as before."
 
 ## Boundaries
 
@@ -41,6 +41,7 @@ A tree's shape comes from its parameters, its light and its wood. The grower als
     | birch, 1.13 m | light with the sun | 1.02 | 1.09 | 1.10 → 1.16, for the mean of three trees |
     | birch, 1.60 m | least cover from a side, lowest two trees | 0.855 | 0.858 | 0.86 → 0.85 |
     | bare oak, 1.60 m | cover | 0.963 | 0.960 | 0.95 → 0.91, for the mean of three trees |
+    | bare oak, 1.13 m | cover | 0.977 | 0.971 | 0.95 → 0.93, for the mean of three trees |
     | cherry, 1.13 m | least cover from a side, lowest two trees | 0.879 | 0.880 | 0.90 → 0.87 |
     | spruce, 0.40 m | light against the sun, on a card | 0.91 | 0.94 | 0.90 → 0.88, for its seed |
 
@@ -49,4 +50,4 @@ A tree's shape comes from its parameters, its light and its wood. The grower als
 
 ## Open Questions
 
-- **Does the owner accept the look?** *(owner: Daniel)*
+None.
