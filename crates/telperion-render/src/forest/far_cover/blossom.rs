@@ -251,54 +251,43 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 }
 
 /// A streamed tree may hold a place among the near ones before it is one, or
-/// after: its flowers are not drawn there yet, so its groups stay whole.
-///
-/// While its groups stood for its twigs too, which were in already, it covered
-/// 1.08 on average, its bar: of 24 trees 13 passed it before the trunk lost
-/// its hidden rules, by up to 1.107, and 11 since. Read as shares of the bar,
-/// those trees average 0.98, give or take 0.14, so eight of them average over
-/// 1.063 by chance one time in twenty. None is off by more than twice the bar.
+/// after: its flowers are not drawn there yet, so its groups stay whole. It
+/// hides what the same tree hides without a place.
 #[test]
 fn a_cherry_that_waits_for_its_near_place_keeps_its_flowers() {
-    if gpu().is_none() {
+    let mut family = sargent();
+    family.age = 12.0;
+    let Some(subject) = Subject::of(family) else {
         return;
-    }
-    let survey = over_seeds("waiting cherries", 8, 1.0, |seed| {
-        let mut family = sargent();
-        (family.age, family.skeleton.seed) = (12.0, seed);
-        worst_of(waiting(&Subject::of(family).unwrap()).map(|cover| {
-            let bar = if cover > 1.0 { 1.08 } else { 0.95 };
-            (cover - 1.0) / (bar - 1.0)
-        }))
-    });
-    assert!(survey.mean < 1.063, "{}", survey.mean);
-    survey.holds(0, 2.0);
-}
-
-/// What it covers while it waits, at either detail factor.
-fn waiting(subject: &Subject) -> [f64; 2] {
+    };
     let scene = under(SUNS[0]);
-    let mut forest = Lent::new(&subject.gpu);
-    let at = TreePlacement::new(Vec3::ZERO, 0.4);
-    let (tree, family) = (&subject.tree, &subject.family);
-    let id = forest.add_tree_streaming(tree, family, at).unwrap();
-    forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
-    forest.set_tier_policy(gliding());
-    forest.set_scene(scene);
-    settle(&mut forest, subject, 30.0);
-    assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
-    forest.policy.max_heroes = 0;
-    let (bare, whole) = subject.bounds(scene, 30.0);
-    [1.0, COARSER].map(|coarser| {
-        forest.coarser = coarser;
-        forest.trees[id].detail_blend = 0.94;
-        let seen = drawn(&mut forest, subject, 30.0);
-        assert_ne!(forest.trees[id].last_tier, ForestTier::Hero);
-        assert!(forest.hero_pool.get(id).is_some() && forest.trees[id].detail_blend > 0.9);
-        let cover = Shown::of(&bare, &seen).beside(&whole).hides;
+    let [mut waiting, mut placeless] = [true, false].map(|place| {
+        let mut forest = Lent::new(&subject.gpu);
+        let at = TreePlacement::new(Vec3::ZERO, 0.4);
+        let (tree, family) = (&subject.tree, &subject.family);
+        let id = forest.add_tree_streaming(tree, family, at).unwrap();
+        forest.set_tier_policy(gliding());
+        forest.set_scene(scene);
+        if place {
+            forest.submit_hero_mesh(id, Arc::new(tree.clone())).unwrap();
+            settle(&mut forest, &subject, 30.0);
+            assert_eq!(forest.trees[id].last_tier, ForestTier::Hero);
+        }
+        forest.policy.max_heroes = 0;
+        forest
+    });
+    let bare = subject.bare(scene, 30.0);
+    for coarser in [1.0, COARSER] {
+        (waiting.coarser, placeless.coarser) = (coarser, coarser);
+        waiting.trees[0].detail_blend = 0.94;
+        let [seen, meant] = [&mut waiting, &mut placeless]
+            .map(|forest| Shown::of(&bare, &drawn(forest, &subject, 30.0)));
+        assert_ne!(waiting.trees[0].last_tier, ForestTier::Hero);
+        assert!(waiting.hero_pool.get(0).is_some() && waiting.trees[0].detail_blend > 0.9);
+        let cover = seen.beside(&meant).hides;
         println!("waiting at 30 m x{coarser}: cover {cover:.3}");
-        cover
-    })
+        assert!((0.98..=1.02).contains(&cover), "x{coarser}: {cover}");
+    }
 }
 
 /// Fruit of one ripeness make one crown; the green and the red of a tree that
