@@ -12,6 +12,8 @@ use telperion_core::{
 };
 use telperion_render::{render, Camera, Level, Renderer, View, STILL_FORMAT};
 
+/// Past the last level, so the finest: the one a tree at ten metres draws.
+const FINEST: Level = Level::Forced(1_000);
 const SIZE: u32 = 256;
 const SHARPER: u32 = 8;
 /// Leaves to a side of the wall, and how high it hangs over the ground.
@@ -69,7 +71,7 @@ fn error(renderer: &mut Renderer, preset: Preset, wide: f64) -> f64 {
         near: 0.1,
         far: 1000.0,
     };
-    renderer.submit_at(&tree, Level::Forced(0)).unwrap();
+    renderer.submit_at(&tree, FINEST).unwrap();
     renderer.set_material(preset.parameters().material);
     let drawn = render(renderer, &camera, SIZE, SIZE).unwrap().rgba;
     let sharp = render(renderer, &camera, SIZE * SHARPER, SIZE * SHARPER)
@@ -104,11 +106,14 @@ fn a_lobed_leaf_keeps_its_points_from_ten_pixels_up() {
     renderer.set_view(View::Whole);
     renderer.set_figure(false);
     // With one cut for all four samples the maple stood at 0.325, 0.296 and 0.268,
-    // the oak at 0.296; with a cut for each at 0.293, 0.246, 0.197 and 0.210.
+    // the oak at 0.250, 0.239 and 0.296; with a cut for each at 0.293, 0.246 and
+    // 0.197, and at 0.229, 0.225 and 0.210. Measured on the coarsest mesh.
     for (preset, wide, bar) in [
         (Preset::JapaneseMaple, 10.0, 0.31),
         (Preset::JapaneseMaple, 16.0, 0.27),
         (Preset::JapaneseMaple, 25.0, 0.23),
+        (Preset::OregonWhiteOak, 10.0, 0.24),
+        (Preset::OregonWhiteOak, 16.0, 0.232),
         (Preset::OregonWhiteOak, 25.0, 0.25),
     ] {
         let off = error(&mut renderer, preset, wide);

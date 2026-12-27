@@ -1,6 +1,8 @@
 //! The leaves are laid for their depth and then shaded where that depth is
 //! their own.
-use telperion_core::{foliage::Instances, math::Vec3, mesh, presets::Preset};
+use telperion_core::{
+    foliage::Instances, material::MaterialParams, math::Vec3, mesh, presets::Preset,
+};
 
 use crate::{render, Camera, Gpu, Renderer, STILL_FORMAT};
 
@@ -32,6 +34,12 @@ fn a_leaf_is_shaded_at_none_of_another_ones_samples() {
     };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
     renderer.submit(&tree).expect("room");
+    // Too thick to curl, or each would bend its own way and leave the other's
+    // place. Their colours still differ.
+    renderer.set_material(MaterialParams {
+        thickness: 8.0,
+        ..Default::default()
+    });
     let two_rounds = render(&mut renderer, &camera, 640, 480).unwrap().rgba;
     renderer.foliage.test_by_nearness = true;
     let by_nearness = render(&mut renderer, &camera, 640, 480).unwrap().rgba;

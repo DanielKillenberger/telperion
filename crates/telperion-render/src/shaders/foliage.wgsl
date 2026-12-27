@@ -402,7 +402,9 @@ fn cut_samples(in: Varying, alpha: f32) -> u32 {
     let coord = leaf_sdf_warp_coord(in.coord, unit.seed_edge, unit.ragged);
     let across = array<vec2f, 2>(dpdx(coord), dpdy(coord));
     let width = 0.5 * (abs(across[0]) + abs(across[1]));
-    if (alpha < 0.02 || alpha > 0.98 || max(width.x, 0.5 * width.y) > 0.17) {
+    // A pixel's share of the leaf's length and breadth, a third at three pixels.
+    let pixel = fwidth(in.coord) * vec2f(1.0, 0.5);
+    if (alpha < 0.02 || alpha > 0.98 || max(pixel.x, pixel.y) > 0.333) {
         return leaf_samples(alpha, leaf_of(in));
     }
     let own = leaf_of(in) * 2654435769u;
