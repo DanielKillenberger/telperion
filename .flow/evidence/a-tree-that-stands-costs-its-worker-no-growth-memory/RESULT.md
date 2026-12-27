@@ -31,6 +31,24 @@ The pool keeps each tree's family and each year's neighbour crowns, 19 MiB of Ja
 
 In the page at 64 trees, a near tree's full mesh took its worker 228 to 261 ms at the median and 1.0 s at most; now 286 to 341 ms and 1.9 s.
 
+## A near tree asked for again and again
+
+A tree is grown again each time its full mesh is asked for, and it is asked for often: the renderer keeps 16 near trees, the page asks for any tree over 110 pixels, and one that lost its place is asked for anew. Simulated on the owner's desk, 27 Dec 2026, without the card: the 1,024 trees at their own sizes and places, the renderer's rules for near trees, 12 workers, and each tour tree's growing and refining time measured in Node (147 trees, four processes at once on a shared machine, so the times run high).
+
+- Three rounds of the tour (78 s) ask about 650 times for 147 trees, one of them up to 12 times, most often one round (26 s) later. Turning round on the spot, once in 8 s, asks about 900 times a minute for 104. Standing still asks once for each. Master asks as often and refines each time; only the growing is new.
+- Growing again adds 30 % to the workers' time on the tour (306 s of work for 232). A spruce of 67 years takes longest, 1.5 s to grow beside 2.0 s to refine.
+- The trees do not come clearly later, because a tree grown again goes to the freest worker and no longer queues at its own. Of the 16 nearest trees, on average so many were still missing, with the times as measured and at 0.55 of them (nearer to what the page took):
+
+| | master, 0.55 | now, 0.55 | master, as measured | now, as measured |
+|---|---|---|---|---|
+| tour | 1.11 | 1.27 | 3.26 | 2.67 |
+| turning round | 3.28 | 2.98 | 6.68 | 4.89 |
+| looking left and right | 0.96 | 0.93 | 1.48 | 1.55 |
+| pacing 40 m | 0.25 | 0.21 | 0.39 | 0.29 |
+| walking on, 10 m/s | 0.54 | 0.51 | 1.48 | 0.88 |
+
+No repair was built. Keeping the last few sessions in each worker was simulated: 2 to 8 a worker save a sixth to a quarter of the added work on the tour, and only 16 a worker save most of it (19 s left of 67). That holds all 147 trees, about 270 MiB by R1's sizes. Keeping their full meshes takes 1.3 GB. This is a simulation: the page's frames and memory are not in it, and the live check is still owed (R7).
+
 ## R3: workers end
 
 A worker that held growing trees ends with the last of them, and one starts when work comes. 12 planting runs at 1,024 trees, 20 trees each: the longest script of any picture was 9.6 ms, none over 33 (master, three runs: 7.7). Of the 16 near trees wanted after a jump of the camera, 4 to 14 had come within 12 s (mean 8.6), on master 6 to 14 (mean 8.7): this Mac is too uneven to show a small difference. `tests/browser/landscape-near.mjs`.
