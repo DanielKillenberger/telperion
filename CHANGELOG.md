@@ -15,6 +15,18 @@ You change no code and no saved family. The same seed grows a slightly different
 - **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
 - **No parameter came, went or moved.** Every shipped tree keeps its values.
 
+### Neighbours clear a trunk, not a height
+
+A trunk is bare where neighbours once took the light from the side and its low limbs died. Until now a rule made every limb below a set height die sooner.
+
+**Do you set `crownClearFrac` or `crownClearStrength` yourself?** Both are gone, and stating one is refused by name. Set `/traits/form/neighbourCloseness` instead: 0 is a tree grown in the open, 1 one from a dense wood.
+
+- **Saved trees open.** A saved tree's two old values become the wood that comes nearest to them, so its trunk is about as bare as before, but it is not the same tree.
+- **More than the trunk follows.** Among neighbours a crown is narrower and the trunk thinner, as in a real wood, because one cause now drives all three.
+- **In Studio** the slider is called *Grown among neighbours* and runs from *in the open* to *in a dense wood*.
+- **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
+- **Every tree with limbs grows differently from the same seed.** The date palm stays as it was.
+
 ### No two trunks carry the same bark marks
 
 Trees of one species no longer carry the same bark marks. You change no code and no saved family, and no tree grows differently.
