@@ -7,14 +7,15 @@ use serde_json::{json, Value};
 use telperion_core::{mesh::TreeMesh, Family};
 
 use super::aims::{self, Aim};
+use super::fit::{self, Fit};
 use super::mcp::Answer;
 use super::moves::{self, Move};
 use super::parts::{self, Part};
 use super::starts::{self, Start};
-use super::sweep::{self, Sweep};
+use super::sweep;
 use super::tint::Wanted;
-use super::{alike, causes, numbers, record, solve, tint, views};
-use super::{Maker, Making, Step, AGAIN, FIRST, LATE, LOOKS, SEEDS, STEPS};
+use super::{causes, numbers, record, tint, views};
+use super::{Maker, Making, Step, AGAIN, LATE, LOOKS, SEEDS, STEPS};
 use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
@@ -40,16 +41,6 @@ fn weights(stated: &Value) -> Option<Vec<(String, f64)>> {
     let object = stated.as_object().filter(|o| !o.is_empty())?;
     let each = object.iter().map(|(id, w)| Some((id.clone(), w.as_f64()?)));
     each.collect()
-}
-
-/// The sweeps of the starts named, each with its share.
-fn known<'a>(starts: &'a [Start], from: &[(String, f64)]) -> Vec<(f64, &'a Sweep)> {
-    let total: f64 = from.iter().map(|(_, w)| w).sum();
-    let of = |(id, w): &(String, f64)| {
-        let start = starts.iter().find(|s| s.id == *id)?;
-        Some((w / total, start.sweep.get()?))
-    };
-    from.iter().filter_map(of).collect()
 }
 
 impl Making {
@@ -162,37 +153,37 @@ impl Maker<'_> {
         })
     }
 
-    pub fn start(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
-        if making.steps.len() >= LOOKS {
-            return Err(refuse("no-look-left", "call finish"));
-        }
-        let sheet = making.target["start"]
-            .as_str()
-            .map(|s| vec![(s.to_string(), 1.0)]);
-        let from = weights(&args["from"]).or(sheet);
-        let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
-        let age = making.target["age_asked"].as_f64().unwrap_or(40.0);
-        let mut family = starts::between(&self.shop.starts, &from, age)?;
+    /// The start `named` says a part of the tree comes from, else the first.
+    fn part(&self, args: &Value, name: &str, first: &str) -> Result<&Start, Stop> {
+        starts::named(&self.shop.starts, args[name].as_str().unwrap_or(first))
+    }
+
+    /// The tree of the build `from` tells with the parts `args` name, those
+    /// not named from `first`, and when it is shown in flower or fruit.
+    fn dressed(
+        &self,
+        target: &Value,
+        from: &[(String, f64)],
+        first: &str,
+        args: &Value,
+    ) -> Result<(Family, Option<f64>), Stop> {
+        let age = target["age_asked"].as_f64().unwrap_or(40.0);
+        let mut family = starts::between(&self.shop.starts, from, age)?;
         // Halfway between two barks or two flower heads stands neither.
-        let part = |name: &str| {
-            let id = args[name].as_str().unwrap_or(starts::first(&from));
-            starts::named(&self.shop.starts, id)
-        };
         for (name, of) in [
             ("bark", Part::Bark),
             ("leaves", Part::Leaves),
             ("flowers_like", Part::Flowers),
         ] {
-            family = parts::taken(&family, &part(name)?.family, of)?;
+            family = parts::taken(&family, &self.part(args, name, first)?.family, of)?;
         }
         if args["leaflets"].is_object() {
             numbers::compound(&mut family, &args["leaflets"])?;
         }
         let seen = args["leaf_breadth"].as_f64().filter(|b| *b > 0.0);
-        if let Some(breadth) = numbers::breadth(&making.target).or(seen) {
+        if let Some(breadth) = numbers::breadth(target).or(seen) {
             numbers::broad(&mut family, breadth);
         }
-        let girth = part("bark")?.trunk();
         let mut flowers = args["flowers"].as_f64();
         if args["fruit"].is_object() {
             let ripe = starts::fruiting(&mut family, &args["fruit"])?;
@@ -204,16 +195,37 @@ impl Maker<'_> {
             starts::flowering(&mut family, flowers);
             starts::petals(&mut family, text(args, "flower_colour")?)?;
         }
+        Ok((family, flowers))
+    }
+
+    pub fn start(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
+        if making.steps.len() >= LOOKS {
+            return Err(refuse("no-look-left", "call finish"));
+        }
+        let alone = |id: &str| vec![(id.to_string(), 1.0)];
+        let from = weights(&args["from"]).or(making.target["start"].as_str().map(alone));
+        let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
+        let first = starts::first(&from);
+        let (family, flowers) = self.dressed(&making.target, &from, first, args)?;
+        let mut entries = vec![(from.clone(), family)];
+        for (id, _) in from.iter().filter(|_| from.len() > 1) {
+            let one = alone(id);
+            // A part that cannot stand alone at this age is no choice.
+            if let Ok((family, _)) = self.dressed(&making.target, &one, first, args) {
+                entries.push((one, family));
+            }
+        }
         let mut aims = numbers::of_sheet(&making.target);
         aims::lay(&mut aims, &args["seen"])?;
         making.aims = aims;
-        making.from = from;
-        making.girth = girth;
+        making.girth = self.part(args, "bark", first)?.trunk();
+        making.from.clone_from(&from);
         self.learnt(making)?;
         making.flowers = flowers;
         let mut said = args.clone();
         said.as_object_mut().map(|said| said.remove("species"));
-        self.solve_and_look(making, family, BTreeSet::new(), None, said)
+        let fit = self.best(making, entries)?;
+        self.look(making, fit, BTreeSet::new(), true, said)
     }
 
     pub fn improve(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
@@ -237,72 +249,33 @@ impl Maker<'_> {
         making.wanted.leaves = looks.leaves.or(making.wanted.leaves);
         let said = json!({"why": args["why"], "moves": args["moves"],
             "back_to": args["back_to"], "seen": args["seen"]});
-        self.solve_and_look(making, family, held, Some(kept), said)
+        self.solve_and_look(making, family, held, kept, said)
     }
 
-    /// Solves the measures from `family`, and what it keeps of its start: a
-    /// tree fresh from there keeps what it measures at this age, unsolved, or
-    /// at the oldest age it still bears leaves at.
-    fn fitted(
-        &self,
-        making: &mut Making,
-        mut family: Family,
-        held: &BTreeSet<String>,
-        kept: Option<Vec<Aim>>,
-    ) -> Result<(solve::Solved, Vec<Aim>), Stop> {
-        let room = &self.shop.room;
-        let time = if kept.is_none() { FIRST } else { AGAIN };
-        let known = known(&self.shop.starts, &making.from);
-        let (fresh, fronds) = (kept.is_none(), family.canopy.rosette_fronds > 0.0);
-        let mut aims = making.aims.clone();
-        let kept = kept.unwrap_or_else(|| {
-            let heavy = known.iter().any(|(_, s)| s.heavy);
-            let (family, mut grown, heavy) = sweep::leafy(family.clone(), heavy);
-            // A tree between two may throw whips neither has.
-            let of = |s: &Sweep| s.base.get("crown_shoot_share").copied().flatten();
-            let most = known.iter().filter_map(|(_, s)| of(s)).reduce(f64::max);
-            if let Some(Some(is)) = grown.get_mut("crown_shoot_share") {
-                *is = is.min(most.unwrap_or(*is));
-            }
-            (making.heavy, making.age) = (heavy, family.age);
-            let mut kept = aims::kept(&grown, &aims);
-            kept.push(alike::aim());
-            kept
-        });
-        family.age = making.age;
-        // Where nothing was moved by hand yet, the other starts tell of builds too;
-        // a heavy tree's time is better spent on its own rows.
-        let others: Vec<&Family> = (self.shop.starts.iter().map(|s| &s.family))
-            .filter(|f| fresh && !making.heavy && (f.canopy.rosette_fronds > 0.0) == fronds)
-            .collect();
-        let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);
-        aims.extend(kept.iter().filter(untold).cloned());
-        let (rows, heavy) = (&self.shop.rows, making.heavy);
-        // A heavy tree's rounds take several times as long.
-        let time = time * if heavy { 3 } else { 1 };
-        let solved = making.timed("solve", |_| {
-            let seeds = &SEEDS[..2];
-            solve::solve(
-                &family, &aims, rows, &known, &others, held, seeds, heavy, room, time,
-            )
-        });
-        let solved = solved.map_err(|why| refuse("build-refused", why))?;
-        Ok((solved, kept))
-    }
-
-    /// Fits `family`, draws what came of it and keeps it as the next step. A
-    /// tree fresh from its start, of which nothing is `kept` yet, is coloured
-    /// by the photographs first.
+    /// Fits `family`, holding what is `kept` of its start, and looks.
     pub fn solve_and_look(
         &self,
         making: &mut Making,
         family: Family,
         held: BTreeSet<String>,
-        kept: Option<Vec<Aim>>,
+        kept: Vec<Aim>,
         said: Value,
     ) -> Result<Answer, Stop> {
-        let (room, fresh) = (&self.shop.room, kept.is_none());
-        let (solved, kept) = self.fitted(making, family, &held, kept)?;
+        let fit = self.fitted(making, family, &held, Some(kept), AGAIN)?;
+        self.look(making, fit, held, false, said)
+    }
+
+    /// Draws what was solved and keeps it as the next step. A tree `fresh` from
+    /// its start is coloured by the photographs first.
+    fn look(
+        &self,
+        making: &mut Making,
+        (solved, kept): Fit,
+        held: BTreeSet<String>,
+        fresh: bool,
+        said: Value,
+    ) -> Result<Answer, Stop> {
+        let room = &self.shop.room;
         let (family, image, bare) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
             let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
@@ -349,8 +322,16 @@ impl Maker<'_> {
             true => "It bears no flower or fruit at that time, though it was asked to: a gap.\n",
             false => "",
         };
+        let mix = said["from"].as_object().map_or(0, |from| from.len());
+        let alone = match mix > making.from.len() {
+            true => format!(
+                "{} alone fits better than the mix, so the tree starts from it.\n",
+                starts::first(&making.from)
+            ),
+            false => String::new(),
+        };
         let text = format!(
-            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{younger}{bare}{}",
+            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}",
             making.own(),
             solved.grown,
             solved.rounds,
@@ -372,7 +353,7 @@ impl Maker<'_> {
     pub fn causes(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
         let shop = self.shop;
         let family = making.step(None)?.family.clone();
-        let known = known(&shop.starts, &making.from);
+        let known = fit::known(&shop.starts, &making.from);
         // The start with the largest share answers for a blend.
         let most = known.iter().max_by(|a, b| a.0.total_cmp(&b.0));
         let (_, sweep) = most.expect("a species starts from a tree");

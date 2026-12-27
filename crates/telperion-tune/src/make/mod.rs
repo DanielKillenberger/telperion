@@ -7,6 +7,7 @@ mod alike;
 mod apart;
 mod card;
 mod causes;
+mod fit;
 mod free;
 mod host;
 mod mcp;

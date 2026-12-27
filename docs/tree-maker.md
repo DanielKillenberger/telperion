@@ -55,6 +55,9 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 - **Layers.** A crown of the right width, height and sky can still be a
   cedar's shelves in place of an oak's round masses: `layers` tells them apart by
   how far the leaves round a leaf reach up beside how far they reach out.
+- **A mix beats its parts, or goes.** Between two trees of unlike build may stand
+  one of neither's, all whips, which no solving mends. So a mix and each of its
+  parts alone are fitted for a fifth of the time each, and the nearest goes on.
 - **Lone shoots.** `shoots` is the share of the outline too thin to be a mass.
   It is held to what the start has, or the whippier of two starts, since a tree
   between two may throw whips neither has.

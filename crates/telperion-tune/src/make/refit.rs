@@ -95,13 +95,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let held = super::work::texts(&told, "held").into_iter().collect();
     let kept = aims_in(&told["kept"]);
     let said = json!({"refit": before.display().to_string()});
-    maker.solve_and_look(
-        &mut making,
-        starts::shown(&family, None),
-        held,
-        Some(kept),
-        said,
-    )?;
+    maker.solve_and_look(&mut making, starts::shown(&family, None), held, kept, said)?;
     let words = json!({"gaps": told["gaps"], "left": told["left"]});
     record::finish(&mut making, &words, &shop.room)
 }
