@@ -10,7 +10,7 @@
 pub(crate) mod aerial;
 
 use crate::{
-    math::{smoothstep, Transcendental, Vec3},
+    math::{smoothstep, sort_by, Transcendental, Vec3},
     pipeline::grow::RootTraits,
     tree::{RootCollar, RootRun, RootSample, Tree},
     Error, Result,
@@ -440,7 +440,7 @@ fn build_with_reach_scale(
                     site_forks.push((d_f, j, p_f, rho_f));
                 }
             }
-            site_forks.sort_by(|a, b| a.0.total_cmp(&b.0));
+            sort_by(&mut site_forks, |a, b| a.0.total_cmp(&b.0));
         }
 
         // Pre-resolve ALL qualifying forks (both engulfed `d_f <= d_collar` and distal
@@ -568,7 +568,7 @@ fn build_with_reach_scale(
                 distal.push(d_f);
             }
         }
-        distal.sort_by(f64::total_cmp);
+        sort_by(&mut distal, f64::total_cmp);
 
         let mut stations = Vec::with_capacity(engulfed_forks.len() + distal.len() + 2);
         // A fork swallowed by an older collar still follows the same

@@ -11,6 +11,7 @@ use super::{
 };
 use crate::{
     foliage::Instances,
+    math::sort_by,
     motion::MotionRig,
     surface::{Bounds, Curve},
 };
@@ -161,7 +162,9 @@ fn chosen(curve: &Curve, all: &Branches) -> Vec<bool> {
             .collect();
         if next.len() > room {
             let run = |i: usize| list[i].run;
-            next.sort_by(|a, b| b.1.total_cmp(&a.1).then(run(a.0).cmp(&run(b.0))));
+            sort_by(&mut next, |a, b| {
+                b.1.total_cmp(&a.1).then(run(a.0).cmp(&run(b.0)))
+            });
             next.truncate(room);
         }
         room -= next.len();

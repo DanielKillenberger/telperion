@@ -5,7 +5,7 @@
 use super::arena::Arena;
 use super::light::LightField;
 use super::trait_curves::smoothstep;
-use crate::{tree::Tree, Error, Result};
+use crate::{math::sort_by, tree::Tree, Error, Result};
 
 /// The shares of the light on the plant's well-lit shoots at which a shoot
 /// forms no flower bud, and from which it forms as many as any. Apple needs
@@ -52,7 +52,7 @@ pub(super) fn response(
 /// The least light on the best-lit `WELL_LIT` of the leaves, of each limb's
 /// light and leaf area.
 pub(super) fn well_lit(leaves: &mut [(f64, f64)]) -> f64 {
-    leaves.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    sort_by(leaves, |a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
     let mut left = WELL_LIT * leaves.iter().map(|l| l.1).sum::<f64>();
     let marks = leaves.iter().find(|l| {
         left -= l.1;

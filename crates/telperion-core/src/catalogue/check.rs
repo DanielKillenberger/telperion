@@ -1,7 +1,7 @@
 //! The generated scalar check: each row a site judges, against its bounds, in
 //! the rank the site always judged it at.
 use super::{Bounds, Check, Checked, Refusal, Site};
-use crate::{Error, Result};
+use crate::{math::sort_by, Error, Result};
 
 /// The most rows one group holds; a test keeps every group under it.
 pub(super) const GROUP_LIMIT: usize = 256;
@@ -21,7 +21,8 @@ pub fn check<S>(rows: &[Checked<S>], s: &S, site: Site) -> Result<()> {
 /// The refusal of the lowest-ranked value off its bounds, one copy for every
 /// group.
 fn first_refusal(judged: &mut [Option<(Check, f64, Bounds)>]) -> Result<()> {
-    judged.sort_unstable_by_key(|j| j.map(|(c, ..)| c.rank));
+    let rank = |j: &Option<(Check, f64, Bounds)>| j.map(|(c, ..)| c.rank);
+    sort_by(judged, |a, b| rank(a).cmp(&rank(b)));
     let Some((check, value, _)) = judged
         .iter()
         .flatten()

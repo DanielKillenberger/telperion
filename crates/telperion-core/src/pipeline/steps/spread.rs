@@ -87,7 +87,12 @@ impl Spread {
     pub(super) fn axes(&self, along: Vec3, facing: Vec3) -> ([Vec3; 3], [f64; 3]) {
         let (values, vectors) = principal(self.about);
         let mut order = [0, 1, 2];
-        order.sort_by(|&a, &b| values[b].total_cmp(&values[a]));
+        // Once for each piece of a crown: three places need no list of their own.
+        for (a, b) in [(0, 1), (1, 2), (0, 1)] {
+            if values[order[a]].total_cmp(&values[order[b]]).is_lt() {
+                order.swap(a, b);
+            }
+        }
         let turned = |v: Vec3, to: Vec3| if v.dot(to) < 0.0 { -v } else { v };
         let first = turned(vectors[order[0]], along);
         let third = turned(vectors[order[2]], facing);

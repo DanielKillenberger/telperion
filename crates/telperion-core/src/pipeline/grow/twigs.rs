@@ -18,7 +18,7 @@ use super::twig_steer::{
     leaf_persistence, level_off, level_radius, longest_internode, next_internode, node_least,
     node_spacing, spray_internode, steer_step, turn_between, whips, ShootMotion,
 };
-use crate::math::{Transcendental, Vec3};
+use crate::math::{sort_by, Transcendental, Vec3};
 use crate::tree::{Bloom, BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree};
 use crate::{Error, Result};
 
@@ -1548,8 +1548,9 @@ pub(super) fn append_carried_twigs(
     // Axillary placement looks up the flowering tip by branch. Skeletal
     // tips precede all twig nodes, but the bearer loop interleaves them.
     if stem_share > 0. {
-        tree.blooms
-            .sort_unstable_by_key(|b| tree.nodes[b.node as usize].branch);
+        let nodes = &tree.nodes;
+        let branch = |node: u32| &nodes[node as usize].branch;
+        sort_by(&mut tree.blooms, |a, b| branch(a.node).cmp(branch(b.node)));
     }
     let total_leaf = if skipped_any {
         carried_bearers.iter().map(|b| b.eff_leaf).sum()

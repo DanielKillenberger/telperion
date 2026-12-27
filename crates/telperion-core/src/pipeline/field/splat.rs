@@ -3,7 +3,7 @@
 //! cell's limb system chosen from what every record left there.
 use super::{checked, Grid, Occupancy};
 use crate::{
-    math::Vec3,
+    math::{sort_by, Vec3},
     pipeline::foliage::{
         plan::{Descriptor, Plan},
         Bounds,
@@ -361,7 +361,7 @@ impl Tally {
             return;
         }
         let mut all: Vec<(u64, f64)> = self.overflow.into_iter().collect();
-        all.sort_unstable_by_key(|e| e.0);
+        sort_by(&mut all, |a, b| a.0.cmp(&b.0));
         if best_val.is_empty() {
             let mut best: Option<(usize, f64)> = None;
             for (key, sum) in all {
