@@ -49,7 +49,7 @@ None of these is shipped; they were measured, not looked at. Spruce (0.2) and pi
 
 ## Trees the law keeps small
 
-A shoot now bends with the body it was born with, not with its first sliver of wood alone: a radius of 0.4 of `primaryRadiusM`, the reference radius the shoots' droop already used, added to the wood's section (a stem's section already holds a share of it). Its stiffness is taken as the wood's; no source was found for that. With it the white oak that bears 100 leaf clusters on every tip stands again (it had stayed at 1.5 m at 19 years, from 7.9). The full `primaryRadiusM` was tried and not taken: 6 mm is far too thick for a spruce's shoot, thin shoots stopped sinking and the pine came out a fifth narrower at 40 years.
+A shoot now bends with the body it was born with, not with its first sliver of wood alone: a radius of 0.4 of `primaryRadiusM`, the reference radius the shoots' droop already used, added to the wood's section (a stem's section already holds a share of it). Its stiffness is taken as the wood's; no source was found for that. With it the white oak whose stem may bear 100 m2 of leaf at its tip (`rosetteLeafCap`) stands again (it had stayed at 1.5 m at 19 years, from 7.9). The full `primaryRadiusM` was tried and not taken: 6 mm is far too thick for a spruce's shoot, thin shoots stopped sinking and the pine came out a fifth narrower at 40 years.
 
 Counted on random points of the space, each a blend of three presets, then with some `/traits/form` rows drawn anywhere in their bounds. Trees with leaves before, at 40 years, below 0.75 of the height they had under the old creep, with the same seedling. Found with 4 seeds a point, confirmed with 12:
 
@@ -59,10 +59,43 @@ Counted on random points of the space, each a blend of three presets, then with 
 | and 3 random rows | 3 | 195 |
 | and 10 random rows | 13 | 180 |
 
-- 10 of the 17 are trees that cannot carry themselves; with weightless wood they come to three quarters of the old height or more. Their stem thickens little (`secondaryGrowth` of 0.31 or less), or 400 leaf clusters and more sit on every tip of a thin shoot.
+- 10 of the 17 are trees that cannot carry themselves; with weightless wood they come to three quarters of the old height or more. Their stem thickens little (`secondaryGrowth` of 0.31 or less), or the tip of a thin stem may bear 400 m2 of leaf and more.
 - The other 7 stay below that with weightless wood too. Three of them have a crooked axis (`wanderRadPerM` above 2): the old creep pulled any stem upright for nothing, and now only a new ring does. The cause of the other four was not looked for.
 
+| Random rows / point | Height, of before | Cause | `secondaryGrowth` | `rosetteLeafCap` | `primaryRadiusM`, mm | `fineShootLeafM2` |
+|---|---|---|---|---|---|---|
+| 3 / 44 | 0.06 | weight: stem hardly thickens | 0.06 | 0 | 8 | 0.01 |
+| 3 / 151 | 0.49 | weight: over 400 m2 of leaf a tip | 1.00 | 478 | 7 | 0.01 |
+| 10 / 44 | 0.54 | weight: stem hardly thickens | 0.06 | 410 | 8 | 0.01 |
+| 10 / 46 | 0.72 | weight: stem hardly thickens | 0.31 | 82 | 211 | 1.96 |
+| 10 / 135 | 0.72 | weight: stem hardly thickens | 0.01 | 130 | 102 | 0.93 |
+| 10 / 142 | 0.73 | weight: stem hardly thickens | 0.19 | 0 | 6 | 0.01 |
+| 10 / 152 | 0.67 | weight: over 400 m2 of leaf a tip | 1.00 | 482 | 6 | 0.03 |
+| 10 / 172 | 0.73 | weight: over 400 m2 of leaf a tip | 1.00 | 457 | 6 | 0.05 |
+| 10 / 188 | 0.62 | weight: over 400 m2 of leaf a tip | 1.00 | 485 | 8 | 0.03 |
+| 10 / 192 | 0.66 | weight: stem hardly thickens | 0.09 | 0 | 6 | 0.02 |
+| 0 / 89 | 0.69 | not looked for | 0.83 | 20 | 54 | 0.48 |
+| 3 / 22 | 0.55 | crooked axis | 0.04 | 114 | 287 | 2.71 |
+| 10 / 26 | 0.39 | crooked axis | 0.48 | 62 | 159 | 1.48 |
+| 10 / 51 | 0.53 | not looked for | 0.07 | 419 | 7 | 0.03 |
+| 10 / 123 | 0.64 | not looked for | 0.88 | 98 | 42 | 0.35 |
+| 10 / 147 | 0.53 | crooked axis | 0.41 | 70 | 179 | 1.69 |
+| 10 / 189 | 0.25 | not looked for | 1.00 | 170 | 9 | 0.01 |
+
 The seedling keeps more trees small than the law does, under the old creep as under this law. It starts with nothing in reserve and as long as its first leaves dress. At 19 years, below 0.75 of the height a half-metre start gave: 2 of 200, 12 of 195, 30 of 180. No blend is without leaves then, but 2 of 195 and 9 of 180 are (2 and 6 under the old creep), where 3 of all are with the half-metre start. It hits points whose one shoot bears 3 m2 of leaf or more (14 of 21; the shipped presets end at 2.81): the seedling opens three such shoots at once and cannot pay for them. Not changed here.
+
+A first shoot cut to what a seed can pay was tried and makes it worse. The leaf a shoot carries is one fixed size, so the small seedling can never save up for its first whole shoot. At 19 years, against the half-metre start under this law (200, 195 and 177 points):
+
+| Start | Below 0.75 | Without leaves | Date palm |
+|---|---|---|---|
+| As is | 3, 14, 27 | 0, 2, 7 | 8.9 m |
+| First shoot's leaf cut to 20 g of carbon | 40, 44, 63 | 34, 37, 53 | 0.5 m |
+| Its length cut too | 39, 45, 62 | 38, 42, 54 | dies |
+| Every shoot's leaf at most 0.2 m2 + 4 x height squared | 2, 11, 27 | 0, 3, 9 | 7.6 m |
+| The same, all its parts scaled | 0, 14, 31 | 0, 3, 10 | 7.7 m |
+| First stem long enough for 12 m2 of leaf a square metre of its height, at most a year's shoot | 1, 5, 14 | 0, 3, 1 | 8.9 m |
+
+The last one moves no other shipped preset by more than 0.6 % at 19 years. Points die of their own shade: 12 to 140 m2 of leaf on a stem of 10 to 50 cm, until one lean year takes it all.
 
 ## Known limits
 
