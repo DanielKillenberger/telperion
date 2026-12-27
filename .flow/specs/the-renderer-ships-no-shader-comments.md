@@ -1,7 +1,7 @@
 ---
 id: the-renderer-ships-no-shader-comments
 title: The renderer ships no shader comments
-after: the-forest-asks-for-its-programs-in-the-background
+after: a-first-visit-never-holds-the-browser
 ---
 
 ## Goal
