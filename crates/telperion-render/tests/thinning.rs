@@ -24,17 +24,6 @@ use telperion_render::{hero_pose, render, Renderer, Still, View, GROUND_REACH, S
 /// against the 4x reference is the gate this number stands behind.
 const BLOSSOM_BOUND: f64 = 0.375;
 
-/// A delivered sRGB value as linear light, the space a box average is
-/// taken in.
-fn linear(v: u8) -> f64 {
-    let c = f64::from(v) / 255.0;
-    if c <= 0.04045 {
-        c / 12.92
-    } else {
-        ((c + 0.055) / 1.055).powf(2.4)
-    }
-}
-
 /// The renderer's rule for the size of the leaves kept is the core's, which
 /// the forest reads on the CPU.
 #[test]
@@ -145,7 +134,7 @@ fn blossoming() -> telperion_core::Family {
 /// linear light.
 fn floret_share(still: &Still) -> f64 {
     let pixels = still.rgba.chunks(4);
-    pixels.clone().map(|p| linear(p[1])).sum::<f64>() / pixels.len() as f64
+    pixels.clone().map(|p| common::linear(p[1])).sum::<f64>() / pixels.len() as f64
 }
 
 #[test]
