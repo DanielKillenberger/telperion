@@ -118,18 +118,16 @@ impl SubAssign for Vec3 {
 
 /// Sorts `items` by `by`; equals keep their order. The standard library's sort
 /// is six kilobytes more in the browser's module for each type and order it
-/// sorts by, so every list comes here but the long ones: what `ranked` ranks,
-/// and the leaves of a crown.
+/// sorts by, so every list comes here but those that grow with the tree: this
+/// takes two words more an item, which `sort_unstable_by` does not.
 pub(crate) fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
-    let mut order: Vec<u32> = (0..items.len() as u32).collect();
-    merge_sort(&mut order, &|a, b| {
-        by(&items[a as usize], &items[b as usize]).is_gt()
-    });
+    let mut order: Vec<usize> = (0..items.len()).collect();
+    merge_sort(&mut order, &|a, b| by(&items[a], &items[b]).is_gt());
     // Each round of places that pass their items on, once.
     for start in 0..order.len() {
         let mut to = start;
         loop {
-            let from = std::mem::replace(&mut order[to], to as u32) as usize;
+            let from = std::mem::replace(&mut order[to], to);
             if from == start {
                 break;
             }
@@ -141,7 +139,7 @@ pub(crate) fn sort_by<T>(items: &mut [T], by: impl Fn(&T, &T) -> Ordering) {
 
 /// Sorts places by `after`, whether the first belongs behind the second: ever
 /// longer sorted stretches, merged two by two.
-fn merge_sort(order: &mut Vec<u32>, after: &dyn Fn(u32, u32) -> bool) {
+fn merge_sort(order: &mut Vec<usize>, after: &dyn Fn(usize, usize) -> bool) {
     let mut merged = Vec::with_capacity(order.len());
     let mut sorted = 1;
     while sorted < order.len() {
@@ -191,7 +189,7 @@ mod tests {
     fn a_sort_agrees_with_the_standard_one_and_keeps_equals_in_order() {
         for n in (0..70).chain([1000, 1025]) {
             for kinds in [1, 3, 11, 5000] {
-                let made = |i: usize| ((i * 7919 + 13) * 104_729 % 1_000_003 % kinds, i);
+                let made = |i: u64| ((i * 7919 + 13) * 104_729 % 1_000_003 % kinds, i);
                 let mut ours: Vec<_> = (0..n).map(made).collect();
                 let mut theirs = ours.clone();
                 sort_by(&mut ours, |a, b| a.0.cmp(&b.0));
