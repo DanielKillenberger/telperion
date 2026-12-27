@@ -38,21 +38,24 @@ unsafe fn hand_out(family: &Family, out: *mut *mut c_char) {
     unsafe { *out = text.into_raw() };
 }
 
-/// Judges a family as the grower does. Some of its refusals name a group of
-/// rows and not the one, so the row that `base` alone would be refused with
-/// for the same reason is named first.
+/// The grower names a group of rows in some refusals, and not the one. This is
+/// the row in `rows` that `base` alone would be refused with for the same reason.
+fn culprit(rows: &Value, base: &Family, why: &str) -> Option<String> {
+    catalogue::entries().find_map(|entry| {
+        let path = entry.path();
+        let value = rows.pointer(path)?;
+        let one = params::overlay(base, &at(path, value.clone())).ok()?;
+        let alone = one.validate().err()?.to_string();
+        (alone == why).then(|| format!("{path} = {value}: "))
+    })
+}
+
+/// Judges a family as the grower does, by the name of the row that is wrong.
 fn judge(family: &Family, base: &Family) -> FfiResult<()> {
     let Err(why) = family.validate() else {
         return Ok(());
     };
-    let (is, was) = (params::metadata(family), params::metadata(base));
-    let alone = |path: &str| {
-        let value = is.pointer(path)?;
-        let one = params::overlay(base, &at(path, value.clone())).ok()?;
-        let named = was.pointer(path) != Some(value) && one.validate().as_ref() == Err(&why);
-        named.then(|| format!("{path} = {value}: "))
-    };
-    let row = catalogue::entries().find_map(|entry| alone(entry.path()));
+    let row = culprit(&params::metadata(family), base, &why.to_string());
     let (status, why) = map_core_error(why);
     Err((status, row.unwrap_or_default() + &why))
 }
@@ -135,15 +138,14 @@ pub unsafe extern "C" fn telperion_preset_family(
     })
 }
 
-/// Why a saved tree is refused. Where the grower's rules name a group of rows,
-/// the row is named first, as for any family.
+/// Why a saved tree is refused, by the name of the row that is wrong. One too
+/// large to open is not read for it either.
 fn refusal(document: &str, why: String) -> String {
-    let stated = serde_json::from_str(document).ok();
-    let family = stated.and_then(|stated: Value| params::parse(saved::rows(&stated).0).ok());
-    match family.map(|family| judge(&family, &Family::default())) {
-        Some(Err((_, named))) if named.ends_with(&why) => named,
-        _ => why,
-    }
+    let row = (document.len() <= saved::LIMIT)
+        .then(|| serde_json::from_str::<Value>(document).ok())
+        .flatten()
+        .and_then(|stated| culprit(saved::rows(&stated).0, &Family::default(), &why));
+    row.unwrap_or_default() + &why
 }
 
 /// # Safety

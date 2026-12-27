@@ -31,6 +31,8 @@ const FFI = 'crates/telperion-ffi';
 const COOKED = ['plugins/unreal/Telperion/Content/Materials', 'plugins/unreal/Telperion/Shaders/Private'];
 // ffi_smoke.cpp holds the area a flower's coarser levels keep.
 const FLOWER_AREA = 'plugins/unreal/Telperion/Source/TelperionRuntime/Private/TelperionSilhouette.h';
+// Trees earlier releases saved, which the core's tests and the native library's open.
+const SAVED = ['tests/fixtures/library-50684d316464c391.json', 'tests/fixtures/saved-0.6.2.json'];
 // What the core crate's tests read beyond the crate: the migration fixtures
 // and the species profiles and benchmark protocol under the evidence tree.
 const CORE_TESTS = [
@@ -41,8 +43,7 @@ const CORE_TESTS = [
   'docs/parameters.md', 'src/browser/parameters.generated.ts',
   // generation_limit_guard.rs holds both crates' sources to the inventory.
   'docs/generation-limits-inventory.json', 'crates/telperion-wasm/src',
-  // params/saved/tests.rs opens trees earlier releases saved.
-  'tests/fixtures/library-50684d316464c391.json', 'tests/fixtures/saved-0.6.2.json',
+  ...SAVED,
 ];
 // telperion-materials compares the Three.js shaders with their WGSL.
 const THREE = ['light', 'stalk', 'bark-glsl', 'bark-wgsl', 'marks-glsl', 'marks-wgsl']
@@ -65,7 +66,7 @@ export const SUITES = {
   'rust-render': { profile: 'ci', inputs: [CORE, MATERIALS, RENDER, SCENES] },
   // The small crates beside the binding: materials, glTF exporter, Studio wrapper, and native FFI test with it.
   // ffi/tests/header.rs compiles the C program of docs/native-entry.md.
-  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, 'docs/native-entry.md', ...COOKED, ...THREE, FLOWER_AREA] },
+  'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...SAVED, 'docs/native-entry.md', ...COOKED, ...THREE, FLOWER_AREA] },
   // The harness draws through the render crate, and its tests read the wasm
   // crate's manifest to hold that nothing under it depends on it.
   'rust-tune': {

@@ -145,6 +145,19 @@ fn a_saved_tree_is_refused_by_the_name_of_what_is_wrong() {
         family.to_string()
     };
     let beside = |key: &str, value: Value| json!({"family": cherry, key: value}).to_string();
+    // An older tree with a row that is gone since, and a preset with its own id.
+    let library = include_str!("../../../tests/fixtures/library-50684d316464c391.json");
+    let library: Value = serde_json::from_str(library).unwrap();
+    let older = library.as_object().unwrap().values();
+    let mut older = older
+        .map(|document| params::saved::rows(document).0)
+        .find(|rows| rows.pointer("/canopy/divergence").is_some())
+        .unwrap()
+        .clone();
+    older["surface"]["radialSegments"] = json!(65);
+    let mut preset = cherry.clone();
+    preset["id"] = json!("sargent-cherry");
+    preset["surface"]["radialSegments"] = json!(65);
     for (document, named) in [
         ("".into(), "a saved tree is JSON"),
         (r#"{"canopy": {"scatter": 12}}"#.into(), "states no /"),
@@ -154,6 +167,12 @@ fn a_saved_tree_is_refused_by_the_name_of_what_is_wrong() {
         (
             with("/surface/radialSegments", json!(65)),
             "/surface/radialSegments = 65: ",
+        ),
+        (older.to_string(), "/surface/radialSegments = 65: "),
+        (preset.to_string(), "/surface/radialSegments = 65: "),
+        (
+            " ".repeat(params::saved::LIMIT + 1),
+            params::saved::TOO_LARGE,
         ),
         (beside("schema_revision", json!(99)), "newer Telperion"),
         (beside("seed", json!(8)), "\"seed\" is 8"),
