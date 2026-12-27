@@ -284,7 +284,7 @@ mod tests {
             .split_once("fn bark_roughness(")
             .unwrap()
             .1
-            .split_once("// End bark sample")
+            .split_once("fn bark_mesh_lift(")
             .unwrap()
             .0;
         let math = telperion_materials::wgsl::MATERIAL_MATH;
@@ -543,7 +543,7 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {{
             src.split_once("struct BarkSample")
                 .unwrap()
                 .1
-                .split_once("// End bark sample")
+                .split_once("fn bark_mesh_lift(")
                 .unwrap()
                 .0
         }
