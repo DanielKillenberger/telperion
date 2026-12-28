@@ -67,6 +67,9 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
         let bark = std::f64::consts::TAU * coat.girth * clothed;
         let slots = (STRANDS * bark.max(0.)).ceil() as u32;
         let (reference, _) = foliage::frame(coat.pointed());
+        // The face a cut left at this stem's end, and where it stands.
+        let face = tree.faces.iter().find(|f| f.at as usize == nodes[0]);
+        let face = face.map(|f| (f.plane.normal, tree.nodes[nodes[0]].position));
         for slot in 0..slots {
             let key = placement_key(stem, slot);
             let draw = |of: u32| 0.5 + 0.5 * evenly(key, organ::FIBRE + of);
@@ -82,15 +85,19 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
                 continue;
             }
             let (at, _, _, girth) = super::along(tree, &nodes, &depth, want);
-            // It rises a little inside the wood before it comes out: rooted
-            // this near a cut it went with the wood above.
-            if want < gone.min(RISES * girth) {
-                continue;
-            }
             let (from, axis) = centreline(tree, &nodes, &depth, (top - gone).max(0.), want, girth);
             let (sin, cos) = (std::f64::consts::TAU * draw(2)).sin_cos_fixed();
             let normal = (reference - axis * reference.dot(axis)).normalized();
             let radial = (normal * cos + axis.cross(normal) * sin).normalized();
+            let on = |at: Vec3, out: Vec3, off: f64| at + out * (girth * drawn(at.y) + off);
+            let root = on(from, radial, 0.);
+            // It rises a little inside the wood before it comes out: rooted
+            // this near a cut it went with the wood above. A stem seldom
+            // stands square to its face, so one side of it is nearer.
+            let under = face.map_or(want, |(out, end)| want.min(out.dot(end - root)));
+            if under < gone.min(RISES * girth) {
+                continue;
+            }
             // No longer than the way to the soil.
             let length =
                 (p.stem_fibre_length * grown * (0.5 + 0.5 * draw(3))).min(run - gone - want);
@@ -101,11 +108,10 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
             let thick = RADIUS * grown.sqrt();
             let loose = length * 0.16 * draw(5).powi(6);
             let round = radial.rotate(axis, length * across / girth);
-            let on = |at: Vec3, out: Vec3, off: f64| at + out * (girth * drawn(at.y) + off);
             let low = from - axis * (length * down);
             out.push(Tuft {
                 at,
-                points: [on(from, radial, 0.), on(low, round, thick + loose)],
+                points: [root, on(low, round, thick + loose)],
                 // All wood is drawn wider near the foot; a strand is not.
                 radii: [thick / drawn(from.y), FRAYED * thick / drawn(low.y)],
             });

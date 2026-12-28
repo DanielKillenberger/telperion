@@ -35,6 +35,24 @@ fn drawn(session: &GrowthSession) -> (Tree, Curve) {
     (tree, built.curve.unwrap())
 }
 
+/// The place `along` metres up a run of a curve.
+fn up(curve: &Curve, run: u32, along: f64) -> Vec3 {
+    let points = curve.run_points(&curve.runs[run as usize]);
+    let mut left = along;
+    for pair in points.windows(2) {
+        let (from, to) = (pair[0].centre, pair[1].centre);
+        let long = from.distance(to);
+        if left <= long {
+            return from + (to - from) * (left / long);
+        }
+        left -= long;
+    }
+    panic!("run {run} is {left} m shorter than its stump")
+}
+
+/// The stem ends where the saw went through the tree that stood there. Its
+/// crown may have bent it: it then springs back, and what springs up into the
+/// saw is sawn again, while what sinks keeps its length.
 #[test]
 fn every_species_is_sawn_where_it_is_drawn() {
     for (_, id, ..) in CATALOGUE {
@@ -43,11 +61,16 @@ fn every_species_is_sawn_where_it_is_drawn() {
         cuts.extend((preset == Preset::DatePalm).then_some((30.0, 3.0)));
         for (age, height) in cuts {
             let mut session = grown(preset, age);
+            let (_, whole) = drawn(&session);
             session.cut(&level(height)).unwrap();
             let curve = session.drawn(age).unwrap().curve;
             let ended = curve.saws.iter().filter(|saw| saw.years > 0);
             let stem = ended.max_by(|a, b| a.radius.total_cmp(&b.radius));
-            let y = stem.expect("the stem was sawn").centre.y;
+            let stem = stem.expect("the stem was sawn");
+            let line = curve.run_points(&curve.runs[stem.run as usize]);
+            let long = line.windows(2).map(|p| p[0].centre.distance(p[1].centre));
+            let (was, is) = (up(&whole, stem.run, long.sum()).y, stem.centre.y);
+            let y = was.max(is);
             assert!((y - height).abs() < 2e-3, "{preset:?}: {y} m of {height}");
         }
     }
@@ -169,5 +192,26 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
             let off = was.iter().map(|p| p.distance(*at)).fold(f64::MAX, f64::min);
             assert!(off < 5e-3, "{what}: one stands {off} m from any before");
         }
+    }
+}
+
+#[test]
+fn a_slanted_cut_leaves_no_fibre_over_its_face() {
+    let mut family = Preset::DatePalm.parameters();
+    let canopy = &mut family.canopy;
+    (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
+    let mut session = session(family, 30.0);
+    let (at, down) = ([0.0, 2.0, 0.0], [0.6, -0.8, 0.0]);
+    session
+        .cut(&Solid::from_world([0.0; 3], 0.0, &[(at, down)]))
+        .unwrap();
+    let (stump, curve) = drawn(&session);
+    let stem = curve.saws.iter().find(|saw| saw.years > 0).unwrap();
+    let rooted = stump.fibre.clone().step_by(2);
+    let roots: Vec<_> = rooted.map(|k| stump.nodes[k as usize].position).collect();
+    assert!(roots.len() > 20, "{} strands", roots.len());
+    for root in roots {
+        let under = stem.plane.offset - stem.plane.normal.dot(root);
+        assert!(under > 0.03, "a strand is rooted {under} m under the face");
     }
 }
