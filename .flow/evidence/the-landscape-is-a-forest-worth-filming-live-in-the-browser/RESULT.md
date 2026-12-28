@@ -76,3 +76,39 @@ A second estimate kept just the existing static far wood mesh, coarsest crown, b
 The 64-tree camera probe used 2560 × 1440 and the existing renderer on the same master. CPU load 14.93 → 11.74. First module 140 ms, GPU 1.66 s, placement complete at 4.33 s including 1.47 s sequential loopback reads of uncompressed packs and placement (0.32 s in addPackedTree). A further 23 ms for the queue. Five jobs were still in flight when loading ended. The camera pass peaked at 974 MB PSS and 1,310 MB device. It presented 16 near meshes but reported pending refinement at every stop. This is provisional evidence on a small stand.
 
 The eye is 1.6 m above the ground. The three sunward views are at (35.56, 65), (33.53, 59) and (30.66, 57), looking at 186°, 201° and 210°, sun azimuth 202°, fog 0.32. The second three at (29.76, 51.6), (36.06, 57) and (34.73, 63) look up the bank into shade at 174°, 140° and 175°, sun 185°, fog 0.24. Sun height 13°, fog height 50, other colours and haze from the first light study. The crowns meet, the sun lights the water and the uphill line still enters low branches. The opposite bank looks planted in a row. The floor plants are still angular and repeated. No conclusion about stability follows from these stills.
+
+## What moves under the beeches
+
+28 Dec 2026. The open spec’s R9 added a second study. The first test isolates the near shadow angle. It does not settle R9.
+
+The camera moved from (30.6561, 3.23891, 57) towards negative x at 0.145 m/s and positive z at 0.083716 m/s, translating its aim by the same amount. Heading 210°, rise 0.4 m over 12 m. 48 poses at 24 Hz, the 64 engine-grown trees above, at 1280 × 720 and 2560 × 1440. Wind strength zero with a stopped clock, then strength 0.44 with the spatial field on. Before each pass, 24 draws at the first pose. Wind advanced at 24 Hz starting one second before the windy pass. Each request to the page's real near-wind worker settled before drawing. Stopped the page clock after the asynchronous detail arrivals put 16 trees in the near tier with no in-flight worker jobs or new requests. For each pose, took the next successful draw straight from the WebGPU canvas via copyTextureToBuffer, before video coding. The last nine high-resolution windy frames followed a replay of the previous poses after the first device turn ended. The other checks are uninterrupted.
+
+R, G and B are display codes from the RGBA8 canvas. Luma Y = 0.2126 R + 0.7152 G + 0.0722 B. The reference averages each matching 2 × 2 block of the original higher-resolution run. Δ is the signed change in Y at the same pixel between two draws. The first two figures in a cell below are mean |Δ| on the page and reference, the third is mean |Δ − Δref|, over all pixels and 47 intervals. The last column in each condition uses that same reference against the fixed-angle study. The boxes are visual regions, not individual object masks. Left, top inclusive, right, bottom exclusive.
+
+| Area | x, y, right, bottom | Wind off | Fixed error | Wind on | Fixed error |
+|---|---|---|---:|---|---:|
+| Near canopy | 435, 30, 850, 236 | 14.21 / 11.03 / 12.02 | 12.03 | 17.59 / 14.59 / 14.62 | 14.58 |
+| Far-bank birch | 100, 50, 360, 295 | 8.85 / 7.18 / 11.33 | 11.32 | 9.50 / 7.83 / 11.99 | 11.98 |
+| Creek reflection | 55, 580, 375, 665 | 6.46 / 6.23 / 10.50 | 10.50 | 6.35 / 6.15 / 9.76 | 9.74 |
+| Reeds | 30, 472, 284, 535 | 8.97 / 6.95 / 6.68 | 6.67 | 9.15 / 7.23 / 6.70 | 6.70 |
+| Near grass | 610, 615, 880, 708 | 11.32 / 10.81 / 3.89 | 3.74 | 11.11 / 10.54 / 3.96 | 3.88 |
+| Opposite slope | 12, 385, 178, 442 | 3.63 / 2.57 / 3.60 | 3.60 | 3.61 / 2.59 / 3.57 | 3.57 |
+| Haze | 580, 324, 724, 387 | 0.71 / 0.59 / 0.95 | 0.95 | 0.87 / 0.77 / 1.19 | 1.20 |
+| Shade | 1110, 560, 1250, 690 | 2.41 / 2.38 / 0.62 | 0.63 | 2.43 / 2.39 / 0.75 | 0.75 |
+| Whole | 0, 0, 1280, 720 | 7.22 / 5.93 / 6.56 | 6.56 | 7.91 / 6.63 / 7.13 | 7.12 |
+
+The near foliage, the birches and the moving reflections diverge most. The projected group split depends on pixel scale (`forest_foliage_select.wgsl`). The first draw has 16.80 M triangles at 720p and 22.86 M at 1440p. Different visible geometry and the half-resolution mirror can shift the same motion across adjacent pixels. The values include those shifts. This camera sees 16 near trees and 19 mid trees at the start. The distant bank is a visual layer, with no tree in the renderer's Far tier and no needle-bearing tree here. Do not extrapolate the figures to them.
+
+### The dotted penumbra
+
+A second camera passes through the shade at (35.559, 3.43, 65) with heading 186° and rise 1.8 m, same displacement and timing, still air. In the three near shadow kernels alone, the browser experiment replaced the screen-dependent angle with the main map's existing 0.37 radians, keeping the six blocker taps and eight comparisons. Verified interception of wood, foliage, terrain and undergrowth. The scattering jitter stayed intact.
+
+For each picture at 720p, compare each pixel with the mean of its four immediate neighbours, omitting a one-pixel rim. Mean absolute difference across 47 pictures at (30, 645)–(190, 720) fell from 7.26 to 4.00. At (300, 140)–(460, 215) it fell from 7.94 to 6.70. Whole-view mean frame change was almost identical at 6.013 and 6.010. The former pattern was visible on the leaves and ground at 1440p and disappeared in the same crops with the fixed angle. This addresses the dots. Other movement errors remain.
+
+At 1440p in the shade, 47 draws each with a queue fence, no pixel transfer in the timed intervals, took median 35.2 ms before and 31.6 ms with a fixed angle (p95 39.2 and 33.7). Both were single passes in order on a shared host. These provisional times include CPU and queue latency. They cannot establish a sustained speed gain, a frame budget or an isolated shadow cost.
+
+The shared forest shadow function now uses the existing eight comparisons at 0.37 radians for soil, undergrowth and trees. Both the broad and the near cascade retain their original receiver offsets, including the smaller offsets on ground facing the light. The main Studio map was already at 0.37. Tree shading still accepts the screen argument at its call boundary so the independent foliage work can proceed without changing its callers.
+
+The uneven dark patches in the fixed-angle trial were on the broad ground-plant leaves. No equivalent staircase stood out on the soil or trunks. The angle alone kept the soft edge without adding taps. A straight-edge calculation with known blocker distance, sampling 180 directions in eighth-texel steps, gave median 10–90% widths of 1.75, 4.25 and 8.69 texels at radii 1, 3 and 6. It did not exercise the blocker search. Per the host decision, retain the eight taps and judge the floor again with the intended undergrowth.
+
+The generation limit guard passed (two checks), as did compile size and shader parsing and validation (three checks). The release renderer WebAssembly build succeeded.
