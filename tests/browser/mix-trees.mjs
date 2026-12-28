@@ -124,7 +124,8 @@ async function visit(width, height) {
     await page.locator("[data-find=o26]").click();
     await page.locator(".explorer").waitFor();
     await built();
-    await page.locator(".mix-steps img").nth(2).waitFor();
+    const leaves = Number(await page.locator(".gd-canvas").getAttribute("data-foliage"));
+    await page.locator(".mix-steps img").nth(phone && leaves >= 250000 ? 0 : 2).waitFor();
     await check("pair");
     await click("Leave mix");
     await page.locator(".finds:not([inert])").waitFor();
@@ -173,6 +174,21 @@ async function visit(width, height) {
       await built();
       await page.getByText("Autumn maple", { exact: true }).first().waitFor();
     }
+    if (width === 390) {
+      await page.goto(site + "/blend?a=oregon-white-oak&b=norway-spruce&seed=1");
+      await built();
+      const steps = page.locator(".mix-steps button");
+      await steps.nth(1).locator("img").waitFor();
+      assert.deepEqual(await steps.allTextContents(), ["More oak", "", "More spruce"]);
+      await check("heavy");
+      for (const index of [0, 2]) {
+        await steps.nth(index).click();
+        await built();
+        await steps.nth(index).locator("img").waitFor();
+      }
+      assert.equal(await steps.locator("img").count(), 3);
+      await check("visited");
+    }
     console.log("PASS", width);
   } catch (error) {
     await check("failure");
@@ -182,6 +198,8 @@ async function visit(width, height) {
 }
 
 try {
-  for (const [w,h] of [[1280,900], [390,844], [375,812]]) await visit(w,h);
+  for (const [w,h] of [[1280,900], [390,844], [375,812]]) {
+    if (!process.env.WIDTH || w === Number(process.env.WIDTH)) await visit(w,h);
+  }
   assert.deepEqual(errors, []);
 } finally { await browser.close(); }

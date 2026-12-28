@@ -187,7 +187,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
   const bottom = v[1];
   let top = bounds?.max[1] ?? 0;
   for (let i = 0; i < v.length; i += 6) {
-    const [x,y] = turn([v[i], v[i + 1], v[i + 2]]);
+    const [x, y] = turn([v[i], v[i + 1], v[i + 2]]);
     left = Math.min(left, x - v[i + 3]);
     right = Math.max(right, x + v[i + 3]);
     top = Math.max(top, y);
@@ -210,7 +210,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
   const kept = Math.min(1, Math.max(0, family.traits.wood.leafYears - 1));
 
   // A lit disc, with sub-pixel twigs and leaves widened to survive downsampling.
-  function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number) {
+  function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number, wood = false) {
     for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j <= ground; j++) {
       for (let i = Math.max(0, Math.ceil(x-r)); i <= x+r && i < size; i++) {
         const index = j * size + i;
@@ -222,10 +222,11 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
         const shade = light * (1 - 0.18 * (dx + dy) / r);
         if (dusk) {
           const sun = Math.max(0, .75 - i / size - .5 * j / size + z * scale / size);
-          const lit = shade * (.27 + .44 * sun);
-          pixels[4 * index] = rgb[0] * lit * 1.08 + 9;
-          pixels[4 * index + 1] = rgb[1] * lit * .91 + 14;
-          pixels[4 * index + 2] = rgb[2] * lit * .84 + 17;
+          const lit = shade * (wood ? .88 : .5 + .54 * sun);
+          const sky = (rgb[0] + rgb[1] + rgb[2]) * lit * .08;
+          pixels[4 * index] = rgb[0] * lit * .94 + sky + 12;
+          pixels[4 * index + 1] = rgb[1] * lit * .76 + sky + 17;
+          pixels[4 * index + 2] = rgb[2] * lit * .69 + sky + 19;
           pixels[4 * index + 3] = 255;
           continue;
         }
@@ -249,7 +250,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
       const radius = v[i + 4] * (1 - t) + v[i + 3] * t;
       const y = from[1] + t * dy;
       dab(cx + (from[0] + t * dx) * scale, cy - y * scale, from[2] + t * dz,
-        Math.max(0.57, radius * scale), palette.wood(radius, y - v[1]), 1.18);
+        Math.max(dusk ? .16 : .57, radius * scale), palette.wood(radius, y - v[1]), 1.18, true);
     }
   }
 
@@ -265,8 +266,8 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
         const discs = Math.ceil(stack * scale);
         for (let d = -discs; d <= discs; d++) {
           const height = y + (discs && stack * d / discs);
-          dab(cx + x * scale, cy - height * scale, z, Math.max(0.57, width * scale),
-            palette.wood(half, height - v[1]), 1.18);
+          dab(cx + x * scale, cy - height * scale, z, Math.max(dusk ? .16 : .57, width * scale),
+            palette.wood(half, height - v[1]), 1.18, true);
         }
       }
     }
@@ -325,10 +326,14 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = f
       // Too narrow to show an outline: a mark along the leaf, widened to survive.
       const length = shape.length * growth;
       const steps = Math.ceil(length * scale);
+      // At dusk preserve gaps in the canopy: cover the projected blade area
+      // rather than widening each leaf to a fixed footprint.
+      const projected = shape.width * pixels * Math.abs(face[2]);
+      const radius = dusk ? Math.sqrt((.28 + .55 * projected) / Math.PI) : bloom ? 1.1 : 1.45;
       for (let k = 0; k < steps; k++) {
         const along = length * k / steps;
         dab(cx + (x + along * axis[0]) * scale, cy - (y + along * axis[1]) * scale, z + along * axis[2],
-          dusk ? Math.max(.48, shape.width * pixels / 2) : bloom ? 1.1 : 1.45, tint, light);
+          radius, tint, light);
       }
     }
   }

@@ -9,10 +9,10 @@ import type { Tile } from "./sources";
 import type { SheetState } from "./sheet";
 
 /** Read the displayed frame without changing the camera, even for a single draw. */
-export async function photograph(stage: Stage, root: HTMLElement) {
+export async function photograph(stage: Stage, root: HTMLElement, size = 640) {
   const area = frame(root, covered(root));
   const crop = { left: area.left, top: area.top, side: root.clientWidth - area.left - area.right, width: root.clientWidth };
-  return (await cut(await snap(stage), 640, crop)).toDataURL("image/webp", .9);
+  return (await cut(await snap(stage), size, crop)).toDataURL("image/webp", .9);
 }
 
 /** The sheet remembers the last successful edit of each card for this visit.

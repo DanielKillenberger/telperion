@@ -78,6 +78,8 @@
   width:min(100%,86px);height:86px;color:var(--quiet)
 }
 .gd .mix-steps button[aria-pressed=true] { background:#d3efac0c;border-color:#d3efac88 }
+.mix-steps span { font:14px/1.12 system-ui;white-space:normal;overflow-wrap:anywhere }
+.mix-steps .visited { mask-image:radial-gradient(ellipse 53% 58%,black 52%,transparent 88%) }
 .mix-steps img { width:100%;height:100%;object-fit:contain }
 .gd .ingredients input[type=range] { height:44px;align-self:start;appearance:none;touch-action:pan-y }
 .gd .ingredients input[type=range]::-webkit-slider-thumb {

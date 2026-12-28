@@ -15,6 +15,10 @@ For each pair, open the shared mix at half, wait for the three pictures and move
 
 The early comparison against master at `b35f7987f` for maple and birch was 663 MiB without pictures and 705 MiB with the serial worker. Each portrait took 524, 364 and 327 ms in order. The later comparison above isolates the pictures in the integrated design. Sampling fluctuates. The oak visit has only 1 MiB of headroom in this run.
 
+The table describes the first integrated version. The same visits after matching the portrait angle and leaf size measured 680 MiB and 691 MiB for maple and birch, then 765 MiB and 758 MiB for oak and spruce. In the latter case even a visit without previews passed 750 MiB on the final move. The midpoint had 374,890 foliage instances, against 79,479 for maple and birch. This is why the heavier phone visit uses the named steps and reads the settled canvas.
+
+For the visual comparison, both portrait paths grew the 35-year-old Japanese maple at seed 17, the Silver birch and the three points between, with the same seed throughout. Explore photographs the stage with a 115° azimuth and 13.415° elevation. The saved-look preview drew from straight ahead with a minimum 1.45 px radius for narrow leaves and an exposure chosen for a black field. It closed the gaps in the crown and turned the middle trees yellow and lime. The mix previews use the clearing’s angle, finer marks for leaves and wood, and approximate dusk light. They remain small orthographic pictures without the stage’s perspective or cast shadows. Saved Looks keep their own presentation.
+
 ## Browser and editor
 
 With the local Vite site as `BROWSER_URL`, run `node tests/browser/mix-bar.mjs` and `node tests/browser/mix-trees.mjs`. The latter accepts a `SHOTS` directory. The session browser had no WebGPU adapter, so Chromium ran headless with Vulkan. The live Studio and Explore pages used their real grower. The Library fixture answers reads locally and rejects writes.
