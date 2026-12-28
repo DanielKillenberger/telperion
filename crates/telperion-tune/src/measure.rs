@@ -4,15 +4,15 @@
 use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
+use telperion_core::pipeline::Detail;
 use telperion_core::{foliage::Instances, Family};
+
+use crate::{layers, sky};
 
 // The metrics are the core example's module, read where it lives.
 #[allow(dead_code)]
 #[path = "../../telperion-core/examples/species_metrics/mod.rs"]
 mod species_metrics;
-#[path = "../../telperion-core/examples/species_search/mod.rs"]
-pub mod species_search;
-use species_search::distance;
 
 /// The generator this build measures with (`build.rs`).
 pub const GENERATOR: &str = env!("TUNE_GENERATOR");
@@ -20,6 +20,15 @@ pub const GENERATOR: &str = env!("TUNE_GENERATOR");
 pub const BANDS: usize = 10;
 /// The statuses under which the metrics module states a number.
 const STATED: [&str; 3] = ["measured", "measured_proxy", "estimated"];
+
+/// How far `value` lies outside `[low, high]`, in widths of the range;
+/// zero inside. Where the range is a point the gap is told in the point's
+/// own magnitude, and as it stands where that point is zero.
+fn distance(value: f64, [low, high]: [f64; 2]) -> f64 {
+    let gap = (low - value).max(value - high).max(0.0);
+    let scale = [high - low, low.abs()].into_iter().find(|s| *s > 0.0);
+    gap / scale.unwrap_or(1.0)
+}
 
 /// Every metric of a measurement by name, none where it could not be taken.
 pub type Flat = BTreeMap<String, Option<f64>>;
@@ -67,7 +76,30 @@ fn widest(bands: &[f64]) -> Value {
 /// One specimen of `family` built through the pipeline and measured, with
 /// its crown's profile and the time it took.
 pub fn specimen(family: &Family) -> Result<Value, String> {
-    let built = species_metrics::specimen(family)?;
+    species_metrics::specimen(family).map(profiled)
+}
+
+/// The same read off the grown tree without its mesh, for a search; the leaf
+/// area is the whole tree's though `detail` keeps a share of its leaves.
+pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
+    let built = species_metrics::outline(family, detail)?;
+    let whole = |name: &str| {
+        let kept = built.metrics[name]["value"].as_f64();
+        kept.map(|area| area / detail.foliage_prefix)
+    };
+    let (leaf, area) = (whole("leaf_area_m2"), whole("foliage_area_m2"));
+    let outline = area.and_then(|area| sky::shares(&built.leaves, area));
+    let layers = layers::share(&built.leaves);
+    let mut read = flat(&profiled(built));
+    read.insert("leaf_area_m2".into(), leaf);
+    read.insert("foliage_area_m2".into(), area);
+    read.insert("crown_sky_share".into(), outline.map(|o| o.sky));
+    read.insert("crown_shoot_share".into(), outline.map(|o| o.shoots));
+    read.insert("crown_layers".into(), layers);
+    Ok(read)
+}
+
+fn profiled(built: species_metrics::Specimen) -> Value {
     let mut m = built.metrics;
     if let Some(height) = m["height_m"]["value"].as_f64().filter(|h| *h > 0.0) {
         let bands = profile(&built.leaves, built.ground, height);
@@ -75,7 +107,7 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
         m["crown_profile"] = json!(bands);
     }
     m["build_ms"] = json!(built.build_ms);
-    Ok(m)
+    m
 }
 
 /// A specimen's metrics by name: a stated number under its key, a
@@ -101,7 +133,8 @@ pub fn flat(metrics: &Value) -> Flat {
             out.insert(key.clone(), Some(value));
         }
         for part in [
-            "min", "median", "max", "stems", "foot", "from", "lean_deg", "short_by",
+            "min", "median", "max", "stems", "foot", "canes", "from", "lean_deg", "short_by",
+            "low", "middle", "high",
         ] {
             if let Some(value) = entry[part].as_f64() {
                 out.insert(format!("{key}.{part}"), Some(value));

@@ -10,7 +10,6 @@ use crate::{
     math::Vec3,
     pipeline::foliage::{
         leaflet::{self, Leaflet},
-        rachis,
         rest::{self, Wedge},
         rosette::{self, frame},
         CanopyParams, Element,
@@ -48,10 +47,11 @@ pub(super) fn describe(
         let rosette::Placed {
             rosette: apex,
             stem,
-            apex: at,
             frond,
             count: per,
             table: c,
+            stalk,
+            ..
         } = placed;
         let system = system[apex.apex];
         total = total
@@ -75,8 +75,7 @@ pub(super) fn describe(
             continue;
         }
         let (_, side) = frame(frond.heading);
-        let girth = rachis::girth(&c, &at);
-        for leaf in leaflet::leaflets(frond.at, frond.heading, (c, Some(girth)), per, frond.split) {
+        for leaf in leaflet::leaflets(frond.at, frond.heading, (c, Some(stalk)), per, frond.split) {
             out.push(shape.boxed(&leaf, side, &c, &mut rng, system));
         }
     }

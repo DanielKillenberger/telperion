@@ -158,13 +158,20 @@ fn reach(
     // arched out of that line again, and a rosette spreads its insertions,
     // and its skirt's, down the axis below the apex. Both are off at the neutral rows, so the
     // box every shipped preset quantises against is the box it was.
+    // Only a crown's fronds differ in vigour, and the strongest reaches furthest.
+    let vigour = if canopy.rosette_fronds > 0.0 {
+        canopy.frond_variation
+    } else {
+        0.0
+    };
     let rachis = if canopy.leaflet_count > 1.0 && canopy.rachis_length > 0.0 {
-        canopy.rachis_length * (1.0 + canopy.rachis_arch.abs())
+        canopy.rachis_length * (1.0 + canopy.rachis_arch.abs()) * (1.0 + vigour)
     } else {
         0.0
     };
     let apex = if canopy.rosette_fronds > 0.0 {
-        super::rosette::deepest(&canopy)
+        // A buried crown's fronds come out as far aside as it lies deep.
+        super::rosette::deepest(&canopy) + 2. * super::rosette::burial(&canopy)
     } else {
         0.0
     };

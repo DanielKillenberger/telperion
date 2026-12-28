@@ -92,8 +92,15 @@ impl Rings {
             .filter_map(move |year| year.get(i).map(|&gain| decode(gain)))
     }
 
+    /// The columns, oldest first, to be written as they are.
+    pub(super) fn years(&self) -> &[Vec<u8>] {
+        &self.years
+    }
+    pub(super) fn from_years(years: Vec<Vec<u8>>) -> Self {
+        Self { years }
+    }
+
     /// The bytes held.
-    #[cfg(test)]
     pub(super) fn bytes(&self) -> usize {
         self.years.iter().map(|y| y.len()).sum::<usize>()
             + self.years.len() * std::mem::size_of::<Vec<u8>>()

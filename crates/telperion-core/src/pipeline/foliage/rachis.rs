@@ -79,12 +79,15 @@ pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis>
             }
         });
         // Tapering by its station alone.
-        let r0 = girth(&c, &placed.apex);
+        let r0 = placed.stalk.girth;
         let (lift, _) = frame(frond.heading);
         let (mut points, mut radii) = (Vec::<Vec3>::new(), Vec::new());
         let mut past = None;
         for t in shares(count, &c, frond.split) {
-            let point = rachis(frond.at, frond.heading, lift, &c, r0, t).0;
+            let point = match &placed.stalk.course {
+                Some(course) => course.at(t)[0],
+                None => rachis(frond.at, frond.heading, lift, &c, r0, t).0,
+            };
             let next = (point, radius(r0, t));
             past = points
                 .last()

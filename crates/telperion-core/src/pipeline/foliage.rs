@@ -9,6 +9,7 @@ pub(super) mod clumping;
 mod cluster;
 #[cfg(feature = "geometry")]
 mod compound;
+mod course;
 mod cover;
 mod crown;
 mod element;
@@ -98,7 +99,7 @@ pub use rest::Wedge;
 /// The canopy's own rails, for a pass that reads the canopy rows without
 /// placing a leaf: a bad row is refused by the name `place` refuses it by.
 pub(crate) use rosette::validate as validate_canopy;
-pub(crate) use rosette::{branch_fit, stem_node};
+pub(crate) use rosette::{branch_fit, burial, stem_node};
 pub use rosette::{frame, rosettes, Rosette, MAX_FRONDS, MAX_LEAFLETS};
 #[cfg(feature = "geometry")]
 pub(crate) use station::axis;
@@ -266,6 +267,15 @@ impl Instances {
     pub fn wither(&mut self, from: usize) {
         for leaf in &mut self.leaves[from..] {
             leaf[2] |= packed::WITHERED;
+        }
+    }
+    /// Marks stored leaf `at` as withered, and as fallen where `gone`: it
+    /// keeps its place and is drawn at no size.
+    pub(crate) fn wear(&mut self, at: usize, gone: bool) {
+        let leaf = &mut self.leaves[at];
+        leaf[2] |= packed::WITHERED;
+        if gone {
+            leaf[2] &= packed::WITHERED | 0xffff;
         }
     }
     /// What the station walk produced, before the limb clumping thinned it.

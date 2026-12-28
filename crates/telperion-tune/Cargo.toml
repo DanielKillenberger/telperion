@@ -19,3 +19,5 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 pollster = "1"
 # Reference images and an iteration's own stills are read back into a sheet.
 png = "0.18"
+zune-jpeg = "0.5.19"
+jpeg-encoder = "0.7.1"

@@ -9,7 +9,7 @@
 //! stations toward the rachis's last, the hastula (`gathered`), and turns
 //! each leaflet from its pitch toward its place in a fan of `leafletFanArc`
 //! (`place`). At no spread both are the pinnate leaf's own numbers.
-use super::{crown::Split, rosette::frame, CanopyParams};
+use super::{course::Course, crown::Split, rosette::frame, CanopyParams};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::FINEST,
@@ -19,6 +19,23 @@ use std::{
     cmp::Ordering,
     f64::consts::{PI, TAU},
 };
+
+/// The stalk a frond's leaflets stand on: its radius where it leaves the
+/// stem, and its own path where it takes one.
+#[derive(Debug, Clone)]
+pub(crate) struct Stalk {
+    pub(crate) girth: f64,
+    pub(crate) course: Option<Course>,
+}
+
+impl From<f64> for Stalk {
+    fn from(girth: f64) -> Self {
+        Self {
+            girth,
+            course: None,
+        }
+    }
+}
 
 /// One leaflet on its rachis, before its draws turn and scale it.
 #[derive(Debug, Clone, Copy)]
@@ -144,7 +161,7 @@ pub(super) fn radius(girth: f64, t: f64) -> f64 {
 /// The least share at which a centreline standing `base` high, rising by
 /// `rise` a share and bending by `bend` a share squared, comes down to its
 /// radius (`radius`); none where it never does.
-fn contact(base: f64, rise: f64, bend: f64, girth: f64) -> Option<f64> {
+pub(super) fn contact(base: f64, rise: f64, bend: f64, girth: f64) -> Option<f64> {
     if base <= radius(girth, 0.) {
         return Some(0.);
     }
@@ -188,10 +205,50 @@ pub(super) fn station(
 /// Leaflet `leaf`'s station and length strung along the rachis, before
 /// any gathering: the pinnate leaf's.
 fn strung(leaf: usize, count: usize, p: &CanopyParams, split: Option<Split>) -> (f64, f64) {
-    match split {
-        Some(s) => s.segment(leaf, count, p.rachis_length, p.size * s.unit),
-        None => ((leaf + 1) as f64 / count as f64, 1.0),
+    let Some(s) = split else {
+        return (laid((leaf + 1) as f64 / count as f64, p), 1.0);
+    };
+    let segment = |leaf| s.segment(leaf, count, p.rachis_length, p.size * s.unit);
+    let ((t, length), (end, _)) = (segment(leaf), segment(count - 1));
+    match end > 0. {
+        true => (end * laid(t / end, p), length),
+        false => (t, length),
     }
+}
+
+/// What an axis's own growth has lost by its end (`rachisDecline`).
+fn tires(p: &CanopyParams) -> f64 {
+    p.rachis_decline * p.leaflet_decline
+}
+
+/// Where the blade that is share `u` of the way along by number stands on
+/// its axis. The stalk between two blades is laid with what strength the axis
+/// has left there, `1 - tires * u^2` as the blades are, and the whole keeps
+/// its length: the integral of that over its end.
+pub(super) fn laid(u: f64, p: &CanopyParams) -> f64 {
+    let c = tires(p) / 3.;
+    match c > 0. {
+        true => u * (1. - c * u * u) / (1. - c),
+        false => u,
+    }
+}
+
+/// How much further apart blades stand at an axis's base than evenly.
+pub(super) fn spaced(p: &CanopyParams) -> f64 {
+    1. / (1. - tires(p) / 3.)
+}
+
+/// The share by number of the blade that would stand at `t`: `laid` undone,
+/// halved in on, as it rises all the way.
+pub(super) fn number(t: f64, p: &CanopyParams) -> f64 {
+    if tires(p) <= 0. {
+        return t;
+    }
+    let halve = |(low, high): (f64, f64), _| match 0.5 * (low + high) {
+        u if laid(u, p) < t => (u, high),
+        u => (low, u),
+    };
+    (0..40).fold((0., 1.), halve).1
 }
 
 /// The share `t` moved toward the rachis's last station `end`, the
@@ -231,15 +288,27 @@ fn place(leaf: usize, count: usize, p: &CanopyParams) -> f64 {
 }
 
 /// The share of its size leaflet `leaf` of `count` keeps under the leaf's
-/// taper: the basal pair gives up `leafletTaper` of it, each pair toward
-/// the tip evenly less, and the last leaflet of an odd count none. None
-/// where the leaf states no taper, so such a leaf is scaled by nothing.
+/// taper and decline (`strength`). None where the leaf states neither, so
+/// such a leaf is scaled by nothing.
 fn graded(leaf: usize, count: usize, p: &CanopyParams) -> Option<f64> {
-    (p.leaflet_taper > 0. && count > 1).then(|| {
-        let n = count as f64;
-        let outer = 1. - (2 * (leaf / 2) + 1) as f64 / n;
-        1. - p.leaflet_taper * outer / (1. - 1. / n)
+    ((p.leaflet_taper > 0. || p.leaflet_decline > 0.) && count > 1).then(|| {
+        let (n, rank) = (count as f64, (2 * (leaf / 2) + 1) as f64);
+        // The axis ends a step past its last leaflet, so none is lost whole.
+        strength(p, (1. - rank / n, 1. - 1. / n), 0., rank / (n + 1.))
     })
+}
+
+/// How strong an axis's tip is where it lays a blade. It starts weak by
+/// `leafletTaper` and gains the rest evenly over the first
+/// `leafletEstablishment` of the blades, `left` of them still to come out of
+/// `all`; and it has lost `leafletDecline` of it, by the square of the way
+/// `t`, at its end. The longest blade stands where the gain and the loss
+/// balance. `lost` is what an axis loses beside. The frond and each leaflet
+/// that divides again (`pinna`) follow it alike.
+pub(super) fn strength(p: &CanopyParams, (left, all): (f64, f64), lost: f64, t: f64) -> f64 {
+    let e = p.leaflet_establishment;
+    let young = ((left - (1. - e) * all) / e).max(0.);
+    (1. - p.leaflet_taper * young / all) * (1. - lost - p.leaflet_decline * t * t)
 }
 
 /// A leaflet's share of its size under both what it is borne as and the
@@ -271,7 +340,7 @@ fn tapered(share: Option<f64>, graded: Option<f64>) -> Option<f64> {
 pub(crate) fn leaflets(
     point: Vec3,
     heading: Vec3,
-    (p, girth): (CanopyParams, Option<f64>),
+    (p, stalk): (CanopyParams, Option<Stalk>),
     count: usize,
     split: Option<Split>,
 ) -> impl Iterator<Item = Leaflet> {
@@ -280,10 +349,28 @@ pub(crate) fn leaflets(
     let (lift, _) = frame(heading);
     let pitch = p.leaflet_pitch.to_radians();
     let spread = p.leaflet_fan_spread;
+    // A blade that turned about its stalk as it grew faces its own way.
+    let own = match stalk.as_ref().is_some_and(|s| s.course.is_some()) {
+        true => p.frond_wander.min(1.).max(spread),
+        false => spread,
+    };
     (0..count).map(move |leaf| {
         let (t, length) = station(leaf, count, &p, split);
-        let (at, run) = match girth {
-            Some(girth) => rachis(point, heading, lift, &p, girth, t),
+        let (mut lift, mut own, mut open) = (lift, own, None);
+        let (at, run) = match &stalk {
+            Some(Stalk {
+                course: Some(course),
+                ..
+            }) => {
+                let [at, run, turned] = course.at(t);
+                lift = turned;
+                if let Some((rolled, size)) = course.furled(t) {
+                    // A coil's blades face its middle, wherever the sky is.
+                    (own, open) = (own.max(rolled), Some(size));
+                }
+                (at, run)
+            }
+            Some(Stalk { girth, .. }) => rachis(point, heading, lift, &p, *girth, t),
             // No rachis is drawn, so none rests on any ground: the leaflet
             // leaves on the heading the free rachis has there.
             None => (
@@ -318,14 +405,14 @@ pub(crate) fn leaflets(
                 .rotate(lift, hand * (pitch * closing * (1. - spread)))
                 .rotate(surface, hand * (place(leaf, count, &p) * spread)),
             run,
-            sky: Vec3::Y * (1. - spread) + surface * spread,
+            sky: Vec3::Y * (1. - own) + surface * own,
             surface,
             share: tapered(
                 match (borne, split) {
                     (_, None) => borne.map(|(share, _)| share),
                     (b, Some(_)) => Some(b.map_or(1.0, |(share, _)| share) * length),
                 },
-                graded(leaf, count, &p),
+                tapered(open, graded(leaf, count, &p)),
             ),
         }
     })

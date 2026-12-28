@@ -133,10 +133,10 @@ pub(crate) fn collar_tissue(arena: &Arena, traits: &Traits) -> Collar {
 #[derive(Debug, Clone, Copy)]
 pub struct Scar {
     pub parent: u32,
-    station: f32,
-    heading: [f32; 3],
-    radius: f32,
-    year: u32,
+    pub(super) station: f32,
+    pub(super) heading: [f32; 3],
+    pub(super) radius: f32,
+    pub(super) year: u32,
 }
 
 pub(super) fn shed(arena: &mut Arena, i: usize, year: u32) {

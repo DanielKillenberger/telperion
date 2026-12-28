@@ -10,8 +10,8 @@ use crate::{device::Gpu, Camera};
 use telperion_core::{
     math::Vec3,
     surface::{
-        Curve, Demand, TrunkCollar, Viewer, CLUSTER_WORDS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON,
-        SECTION_FLOATS,
+        Curve, CurvePoint, Demand, PackedPoint, TrunkCollar, Viewer, CLUSTER_WORDS,
+        MAX_TRUNK_COLLARS, RIBBON, SECTION_FLOATS,
     },
 };
 
@@ -144,16 +144,41 @@ pub(crate) enum Side {
     Sun,
 }
 
-fn filled(gpu: &Gpu, label: &str, data: &[u8]) -> Owned {
+fn room(gpu: &Gpu, label: &str, bytes: u64) -> Owned {
     // Copied out as the device's own blocks are (the resident digest).
     let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
-    let b = target::buffer(gpu, label, data.len() as u64, usage);
+    target::buffer(gpu, label, bytes, usage)
+}
+
+fn filled(gpu: &Gpu, label: &str, data: &[u8]) -> Owned {
+    let b = room(gpu, label, data.len() as u64);
     gpu.queue.write_buffer(&b, 0, data);
     b
 }
 
-fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_binding: bool) {
-    let needed = (data.len() as u64).max(256).div_ceil(256) * 256;
+fn point_bytes(curve: &Curve) -> u64 {
+    (curve.points.len() * size_of::<PackedPoint>()) as u64
+}
+
+/// Points packed at a time: a large tree's, packed all at once, are a third
+/// of the tree they stand beside.
+const POINTS_AT_ONCE: usize = 1 << 15;
+
+fn write_points(gpu: &Gpu, buffer: &wgpu::Buffer, curve: &Curve) {
+    let mut packed = Vec::with_capacity(POINTS_AT_ONCE.min(curve.points.len()));
+    let mut offset = 0;
+    for points in curve.points.chunks(POINTS_AT_ONCE) {
+        packed.clear();
+        packed.extend(points.iter().map(CurvePoint::pack));
+        let bytes = bytemuck::cast_slice(&packed);
+        gpu.queue.write_buffer(buffer, offset, bytes);
+        offset += bytes.len() as u64;
+    }
+}
+
+/// Has `slot` hold `bytes`, in the buffer it has where that fits.
+fn reuse(gpu: &Gpu, slot: &mut Owned, label: &str, bytes: u64, whole_binding: bool) {
+    let needed = bytes.max(256).div_ceil(256) * 256;
     let limits = gpu.device.limits();
     let max_bytes = if whole_binding {
         limits
@@ -165,14 +190,17 @@ fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_bin
     let limit = (max_bytes / 256) * 256;
     let cur = slot.size();
     if cur < needed || cur > limit || cur > needed.saturating_mul(4).max(1 << 20) {
-        let usage = wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC;
         let grown = (((needed as f64) * 1.25).ceil() as u64)
             .div_ceil(256)
             .saturating_mul(256)
             .min(limit)
             .max(needed);
-        *slot = target::buffer(gpu, label, grown, usage);
+        *slot = room(gpu, label, grown);
     }
+}
+
+fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_binding: bool) {
+    reuse(gpu, slot, label, data.len() as u64, whole_binding);
     if !data.is_empty() {
         gpu.queue.write_buffer(slot, 0, data);
     }
@@ -249,28 +277,25 @@ impl CurveGpu {
     /// Uploads `curve` and builds its passes; each view's budget is made at
     /// its first frame, from its pixels.
     pub(crate) fn new(gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) -> Self {
-        let points: Vec<[u32; POINT_WORDS]> = curve.packed();
         let mut cuts = Cuts::of(curve, run_to_limb);
         let sections = pack_sections(curve, &mut cuts);
         let clusters = pack_clusters(curve, run_to_limb, &cuts);
-        let blocks = (
-            filled(gpu, "curve points", bytemuck::cast_slice(&points)),
-            filled(gpu, "curve clusters", bytemuck::cast_slice(&clusters)),
-        );
+        let points = room(gpu, "curve points", point_bytes(curve));
+        write_points(gpu, &points, curve);
         // A slice of whole points, on a 256-byte boundary.
         let per_slice = (BINDING / 256) * 256 / 4;
-        let words = points.len() as u64 * POINT_WORDS as u64;
+        let words = point_bytes(curve) / 4;
         Self {
-            points: blocks.0,
+            points,
             point_slice: per_slice.min(words),
             point_bytes: words * 4,
-            clusters: blocks.1,
+            clusters: filled(gpu, "curve clusters", bytemuck::cast_slice(&clusters)),
             sections: filled(gpu, "curve sections", bytemuck::cast_slice(&sections)),
             faces: None,
             cuts,
             burls: has_burls(curve),
             sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
-            count: clusters.len() as u32,
+            count: curve.clusters.len() as u32,
             demand: curve.demand(),
             carving: [0.; 3],
             shape: [
@@ -298,17 +323,17 @@ impl CurveGpu {
     /// Replaces the uploaded curve in place, reusing GPU storage buffers
     /// (`points`, `clusters`, `sections`, and `Shared`) whenever capacity allows.
     pub(crate) fn update(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
-        let points: Vec<[u32; POINT_WORDS]> = curve.packed();
         let mut cuts = Cuts::of(curve, run_to_limb);
         let sections = pack_sections(curve, &mut cuts);
         let clusters = pack_clusters(curve, run_to_limb, &cuts);
-        write_reused(
+        reuse(
             gpu,
             &mut self.points,
             "curve points",
-            bytemuck::cast_slice(&points),
+            point_bytes(curve),
             false,
         );
+        write_points(gpu, &self.points, curve);
         write_reused(
             gpu,
             &mut self.clusters,
@@ -324,7 +349,7 @@ impl CurveGpu {
             true,
         );
         let per_slice = (BINDING / 256) * 256 / 4;
-        let words = points.len() as u64 * POINT_WORDS as u64;
+        let words = point_bytes(curve) / 4;
         self.point_slice = per_slice.min(words);
         self.point_bytes = words * 4;
         self.count = clusters.len() as u32;

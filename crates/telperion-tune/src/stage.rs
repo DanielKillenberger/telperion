@@ -121,6 +121,21 @@ impl Stage {
         render(&mut self.renderer, camera, TILE.0, TILE.1).map_err(refusal)
     }
 
+    /// What is on stage within `bounds` from as near as `shot` says, with no
+    /// person beside it.
+    pub fn close(&mut self, bounds: Bounds, shot: &Shot) -> Result<Still, Refusal> {
+        self.renderer.set_figure(false);
+        let still = self.still(&self::shot(bounds, shot));
+        self.renderer.set_figure(true);
+        still
+    }
+
+    /// `close` with no leaf before the wood; the view it leaves is the bare one.
+    pub fn wood(&mut self, bounds: Bounds, shot: &Shot) -> Result<Still, Refusal> {
+        self.renderer.set_view(View::Bare);
+        self.close(bounds, shot)
+    }
+
     /// One of the `SINGLE` views of `tree`. The person stands in every
     /// view but the two close shots, which imitate a photograph.
     pub fn view(&mut self, tree: &TreeMesh, family: &Family, view: &str) -> Result<Still, Refusal> {

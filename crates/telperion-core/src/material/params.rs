@@ -1305,14 +1305,14 @@ crate::catalogue::rows! {
         },
         /// The blue channel of `bast_red`.
         pub bast_blue: f64 = "bastBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
-            wire: 480,
+            wire: 489,
             check: input(Site::Material, 153, "bast blue"),
             applies: "no cut, or `cutBarkShare` zero",
             dial: crate::catalogue::CUT,
         },
         /// The bark's share of the radius on a cut.
         pub cut_bark_share: f64 = "cutBarkShare" "share" Bounds::closed(0.0, 0.5) => [Draw] {
-            wire: 481,
+            wire: 490,
             check: input(Site::Material, 154, "cut bark share"),
             applies: "no cut",
             dial: crate::catalogue::CUT,
