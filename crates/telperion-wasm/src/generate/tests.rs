@@ -265,7 +265,7 @@ fn the_barks_marks_cross_only_where_it_has_them() {
         let mut family = params::metadata(&params::by_identity(id).unwrap());
         family["age"] = json!(3.0);
         if exfoliation > 0.0 {
-            family["material"]["exfoliation"] = json!(exfoliation);
+            family["material"]["barkShedding"] = json!(exfoliation);
             family["material"]["peelCurl"] = json!(0.4);
             family["material"]["plateCellScale"] = json!(0.12);
         }

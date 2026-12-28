@@ -94,7 +94,8 @@ fn every_release_saved_a_tree_that_opens() {
     // The rows the release did not have.
     assert_eq!(family.material.plate_stretch, 3.44);
     assert_eq!(family.material.bark_fibre, 0.0);
-    let since = "plateStretch barkFibre sapwoodRed sapwoodGreen sapwoodBlue heartwoodRed heartwoodGreen \
+    assert_eq!(family.material.bark_shedding, 0.0);
+    let since = "plateStretch barkFibre barkShedding sapwoodRed sapwoodGreen sapwoodBlue heartwoodRed heartwoodGreen \
         heartwoodBlue latewoodDarkness latewoodShare ringPores woodRays pithRadius bastRed bastGreen \
         bastBlue cutBarkShare";
     let since: Vec<_> = since
@@ -208,7 +209,10 @@ fn every_younger_row_is_answered_and_a_stated_one_kept() {
 
 #[test]
 fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
-    let older = without(today(), &["/material/plateStretch"]);
+    let older = without(
+        today(),
+        &["/material/plateStretch", "/material/barkShedding"],
+    );
     let older = put(older, "/material/plateElongation", json!(6.0));
     for (exfoliation, stretch) in [(0.0, 3.44), (0.05, 6.0), (1.0, 6.0)] {
         let tree = put(older.clone(), "/material/exfoliation", json!(exfoliation));
@@ -237,6 +241,38 @@ fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
         "{why}"
     );
     let new = put(today(), "/material/plateStretch", json!(2.0));
+    assert_eq!(opened(&new), new);
+}
+
+#[test]
+fn an_older_bark_sheds_what_its_curl_let_it_show() {
+    let older = without(today(), &["/material/barkShedding"]);
+    let older = put(older, "/material/exfoliation", json!(0.5));
+    for (curl, shed) in [
+        (0.0, 0.0),
+        (0.04, 0.0),
+        (0.08, 0.04),
+        (0.5, 0.25),
+        (1.0, 0.5),
+    ] {
+        let tree = put(older.clone(), "/material/peelCurl", json!(curl));
+        for revision in 0..=REVISION {
+            let document = json!({"family": tree, "schema_revision": revision});
+            let opened = opened(&document);
+            assert_eq!(opened["material"]["barkShedding"], json!(shed), "{curl}");
+            assert_eq!(opened["material"]["peelCurl"], json!(curl));
+        }
+    }
+    for wrong in [json!("much"), json!(1.5), json!(-0.1)] {
+        let why = refusal(&put(older.clone(), "/material/exfoliation", wrong));
+        assert!(
+            why.contains("/material/barkShedding") || why.contains("bark shedding"),
+            "{why}"
+        );
+    }
+    let both = put(older, "/material/barkShedding", json!(0.5));
+    assert!(refusal(&both).contains("/material/exfoliation is now"));
+    let new = put(today(), "/material/barkShedding", json!(0.5));
     assert_eq!(opened(&new), new);
 }
 

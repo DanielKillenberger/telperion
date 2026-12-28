@@ -632,8 +632,8 @@ TelperionStatus telperion_mesh_blade_variation(const TelperionMesh* mesh, float 
 /* Per-blade pose inputs: normalized canopy scatter, petiole slenderness, reserved, reserved. */
 TelperionStatus telperion_mesh_leaf_pose_params(const TelperionMesh* mesh, float out[4]);
 TelperionStatus telperion_mesh_leaf_back_pubescence(const TelperionMesh* mesh, float* out);
-/** Four linear vectors: fresh RGB/curl, early RGB/exfoliation, late RGB/specimen phase,
- * cell size (m)/plate stretch/edge lift/ridge scale (m). Bark sheds where exfoliation,
+/** Four linear vectors: fresh RGB/curl, early RGB/bark shedding, late RGB/specimen phase,
+ * cell size (m)/plate stretch/edge lift/ridge scale (m). Bark sheds where bark shedding,
  * out[1][3], is above 0. The plate stretch, out[3][1], is set on every bark, since it
  * spaces the furrows; all others are zero when dormant. */
 TelperionStatus telperion_mesh_exfoliation(const TelperionMesh* mesh, float out[4][4]);

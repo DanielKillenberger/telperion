@@ -127,6 +127,8 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/bloom/fruitSet", 0.0),
     ("/bloom/ovaryExpansion", 1.0),
     ("/bloom/axialExpansion", 1.0),
+    ("/bloom/fruitRipening", 0.5),
+    ("/bloom/fruitHang", 0.3),
     ("/bloom/budburst", 0.26),
     ("/bloom/senescence", 0.63),
     ("/bloom/senescenceDuration", 0.2),

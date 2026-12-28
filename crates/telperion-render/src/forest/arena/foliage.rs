@@ -14,7 +14,7 @@ fn next_foliage_page_gen() -> u64 {
 }
 
 use telperion_core::{
-    foliage::{Element, Reference},
+    foliage::{Element, Instances, Reference},
     mesh,
     steps::{blade_normals, crown_levels, CrownLevels, CrownRequest},
 };
@@ -224,6 +224,8 @@ pub(crate) struct FoliageSpan {
     /// The size of the largest single leaf, which bounds the finest level of
     /// the element any of it can need.
     pub max_leaf_scale: f32,
+    /// How many common leaves each of its leaves counts as (`worth`).
+    pub worth: f32,
     pub clusters: ClusterSpan,
 }
 
@@ -243,6 +245,8 @@ pub(crate) struct PackedFoliage {
     pub(crate) clusters: ClusterSpan,
     pub(crate) total_count: u32,
     pub(crate) max_leaf_scale: f32,
+    /// How many common leaves each of its leaves counts as (`worth`).
+    pub(crate) worth: f32,
     /// `Instances::overlap` of the full crown.
     pub(crate) overlap: f32,
     /// The box its leaves and groups are stored against.
@@ -255,8 +259,13 @@ pub(crate) struct Groups {
     crown: CrownLevels,
     /// How many leaves the crown has, of which `foliage` may hold a share.
     total: usize,
-    /// Whether `foliage` holds no more of them than a far tree keeps.
+    /// Whether they are kept leaf by leaf: `foliage` holds no more of them than
+    /// a far tree keeps, or they divide.
     few: bool,
+    /// The least width in metres the first level counts for being split.
+    lost: f32,
+    /// How many common leaves each leaf counts as.
+    worth: f32,
 }
 
 impl Groups {
@@ -271,7 +280,9 @@ impl Groups {
         let source = f64::from(instances.source_prefix.clamp(1e-4, 1.0));
         let total = ((held as f64 / source).round() as usize).max(held);
         let kept = |of: usize| (of as f64 * f64::from(RESIDENT_SHARE)).ceil() as usize;
-        let few = held <= kept(total).max(FEW_LEAVES);
+        // Leaves that divide are all kept: groups in their place would read as
+        // large plain leaves.
+        let few = held <= kept(total).max(FEW_LEAVES) || blades(&foliage.element) > 1.;
         let (levels, indices) = drawn_levels(&foliage.element)?;
         let coarsest = levels[0].indices.start as usize..levels[0].indices.end as usize;
         let mut crown = crown_levels(
@@ -287,7 +298,13 @@ impl Groups {
         );
         // Groups of one leaf each are drawn better as those leaves.
         crown.levels.retain(|l| l.pieces.len() < held);
-        Ok(Self { crown, total, few })
+        Ok(Self {
+            crown,
+            total,
+            few,
+            lost: divided_length(&foliage.element, instances),
+            worth: worth(&foliage.element, instances),
+        })
     }
 }
 
@@ -310,7 +327,8 @@ impl PackedFoliage {
             };
         }
         let whole = whole || groups.few;
-        let packed = cluster::pack(instances, &groups.crown, owners, whole);
+        let mut packed = cluster::pack(instances, &groups.crown, owners, whole);
+        packed.span.size = packed.span.size.max(groups.lost);
         let grown = telperion_core::foliage::enlarged(instances.source_prefix, instances.overlap);
         let sizes = instances
             .leaves
@@ -322,6 +340,7 @@ impl PackedFoliage {
             clusters: packed.span,
             total_count: u32::try_from(groups.total).unwrap_or(u32::MAX),
             max_leaf_scale: grown * sizes.filter(|s| s.is_finite()).fold(0.0, f32::max),
+            worth: groups.worth,
             overlap: instances.overlap,
             reference: packed.reference,
         }
@@ -608,6 +627,7 @@ impl FoliageArena {
             resident_count: packed.leaves.len() as u32,
             total_count: packed.total_count,
             max_leaf_scale: packed.max_leaf_scale,
+            worth: packed.worth,
             clusters: packed.clusters,
         };
         if !packed.leaves.is_empty() {
@@ -720,15 +740,47 @@ impl FoliageArena {
     }
 }
 
+/// How many blades one leaf of `element` bears.
+fn blades(element: &Element) -> f32 {
+    element.anatomy.as_ref().map_or(1., |a| a.blades)
+}
+
+/// How long the leaves of a crown are on the mean, by how far they divide. A
+/// group is a plain leaf: where it stands for divided ones it loses their
+/// blades, over their whole length, and not only the space between them.
+fn divided_length(element: &Element, instances: &Instances) -> f32 {
+    let divides = (blades(element) - 1.).min(1.);
+    let sizes = instances.leaves.iter();
+    let sum: f32 = sizes.map(|l| f16_abs((l[2] >> 16) as u16)).sum();
+    let length = element.positions.iter().fold(0., |l: f64, p| p.y.max(l)) as f32;
+    divides * length * sum / instances.leaves.len().max(1) as f32
+}
+
+/// How many common leaves of 25 cm² one leaf of a crown hides as much as, on
+/// the mean, where it divides: from 1 to the blades it bears. Any other leaf
+/// counts as one.
+fn worth(element: &Element, instances: &Instances) -> f32 {
+    const COMMON: f32 = 0.0025;
+    let sizes = instances.leaves.iter();
+    let squares = sizes.map(|l| f16_abs((l[2] >> 16) as u16).powi(2));
+    let mean = squares.sum::<f32>() / instances.leaves.len().max(1) as f32;
+    let most = blades(element).max(1.);
+    (area(element) as f32 * mean / COMMON).clamp(1., most)
+}
+
 /// How many placements of `element` make the leaf area of one shoot, 75 cm²:
 /// from one, where a leaf is that large, to five.
 fn leaves_a_shoot(element: &Element) -> f32 {
     const SHOOT: f64 = 0.0075;
+    (SHOOT / area(element).max(1e-9)).round().clamp(1., 5.) as f32
+}
+
+/// The area of the leaf's sheet at its own size, in square metres.
+fn area(element: &Element) -> f64 {
     let corners = |t: &[u32; 3]| t.map(|i| element.positions[i as usize]);
     let sheet = |[a, b, c]: [telperion_core::math::Vec3; 3]| 0.5 * (b - a).cross(c - a).length();
     let triangles = element.indices.as_chunks::<3>().0.iter();
-    let area: f64 = triangles.map(corners).map(sheet).sum();
-    (SHOOT / area.max(1e-9)).round().clamp(1., 5.) as f32
+    triangles.map(corners).map(sheet).sum()
 }
 
 /// The levels a bucket draws an element at and the indices they share: its
@@ -1104,6 +1156,7 @@ pub(crate) fn element_hash(element: &Element) -> (u64, u64) {
             mix(s.start as u64);
             mix(s.end as u64);
         }
+        mix(u64::from(a.blades.to_bits()));
     }
     (h1, h2)
 }
@@ -1111,11 +1164,7 @@ pub(crate) fn element_hash(element: &Element) -> (u64, u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use telperion_core::{
-        foliage::{ElementParams, Instances, Reference},
-        math::Vec3,
-        pipeline::executor,
-    };
+    use telperion_core::{foliage::ElementParams, math::Vec3, pipeline::executor};
 
     fn make_foliage(element: Element, count: usize) -> mesh::Foliage {
         let mut instances = Instances::new(Reference::spanning(
@@ -1228,6 +1277,30 @@ mod tests {
         thin.instances.source_prefix = 0.28;
         let thin = PackedFoliage::of(&thin, &Groups::of(&thin, false).unwrap(), false, &[]);
         assert_eq!((thin.leaves.len(), thin.total_count), (2_800, 10_000));
+    }
+
+    #[test]
+    fn a_leaf_that_divides_is_kept_and_counts_by_its_area() {
+        let whole = executor::element(ElementParams::default()).expect("element");
+        let pack = |blades: f32, square_metres: f64| {
+            let mut element = whole.clone();
+            element.anatomy.as_mut().unwrap().blades = blades;
+            let by = (square_metres / area(&whole)).sqrt();
+            element.positions.iter_mut().for_each(|p| *p = *p * by);
+            let crown = make_foliage(element, 10_000);
+            PackedFoliage::of(&crown, &Groups::of(&crown, false).unwrap(), false, &[])
+        };
+        // Ten common leaves' area: undivided one leaf, and else no more than
+        // it has blades.
+        for (blades, worth) in [(1.0, 1.0), (4.0, 4.0), (50.0, 10.0)] {
+            let packed = pack(blades, 0.025);
+            assert!((packed.worth - worth).abs() < 0.01, "{}", packed.worth);
+            assert_eq!(packed.leaves.len() == 10_000, blades > 1.0);
+        }
+        assert_eq!(pack(50.0, 0.001).worth, 1.0);
+        // Its groups open where its own length shows, not where the space
+        // between two leaves does.
+        assert!(pack(50.0, 0.025).clusters.size > pack(1.0, 0.025).clusters.size);
     }
 
     #[test]

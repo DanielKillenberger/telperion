@@ -7,6 +7,7 @@
 .gd .finds-head { align-items:center }
 .gd .finds-head h2 { font:clamp(38px,4.5vw,68px)/1.07 var(--display);letter-spacing:-.045em }
 .gd .finds-head p { font-size:clamp(16px,1.4vw,19px);color:var(--quiet);text-wrap:balance }
+.gd .finds-head a { color:var(--bud);text-decoration:underline;text-underline-offset:3px }
 .gd .finds-head button { border-radius:7px;padding-inline:22px;min-height:48px;font-size:16px }
 .gd .finds .chips { gap:26px;margin:24px 0 20px;border-bottom:1px solid var(--rule) }
 .gd .chips button { color:var(--quiet);background:none;border:none;border-radius:0;padding:0 2px;min-height:48px }

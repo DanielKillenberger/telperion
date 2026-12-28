@@ -226,9 +226,10 @@ pub(crate) fn coarsest(tree: &ForestTree, page: &FoliageSpan) -> usize {
     usize::from(tree.foliage.is_none_or(more))
 }
 
-/// The leaves of a tree's whole crown.
-fn leaves_of(tree: &ForestTree) -> u32 {
-    tree.foliage.map_or(0, |far| far.total_count)
+/// How many common leaves a tree's whole crown counts as.
+fn leaves_of(tree: &ForestTree) -> f32 {
+    let count = |far: FoliageSpan| far.total_count as f32 * far.worth;
+    tree.foliage.map_or(0.0, count)
 }
 
 /// How large a tree's flowers and fruit are drawn by their groups. As its
@@ -264,7 +265,7 @@ struct Page {
 /// the least height it is near at to twice that.
 pub(super) fn seen(
     tree: &ForestTree,
-    holds: u32,
+    holds: f32,
     (policy, coarser): (&TierPolicy, f32),
 ) -> [f32; 2] {
     let grown = match policy.forced {
@@ -273,7 +274,7 @@ pub(super) fn seen(
     };
     let near = tree.detail_blend * grown;
     let [few, many] = FEW_LEAVES;
-    let full = ((holds as f32 / few).ln() / (many / few).ln()).clamp(0.0, 1.0);
+    let full = ((holds / few).ln() / (many / few).ln()).clamp(0.0, 1.0);
     let share = 1.0 / (1.0 + (coarser - 1.0) * full * (1.0 - near));
 
     // The far page may hold fewer than `RESIDENT_SHARE`. What the near page
@@ -731,7 +732,7 @@ impl FoliagePassState {
                     true => 1.0,
                     false => blossom_scale(tree, near),
                 },
-                seen: seen(tree, blossom.span.total_count, factor),
+                seen: seen(tree, blossom.span.total_count as f32, factor),
                 coarsest: 0,
             })
         });

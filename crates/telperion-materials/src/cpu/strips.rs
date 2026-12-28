@@ -1,6 +1,6 @@
 //! Bark of long fibres on the CPU, matching `bark_strips.wgsl`.
 
-use super::bark::{band, site, site01};
+use super::bark::{band, laid, site, site01, unlaid};
 use super::{mix, smoothstep};
 
 const SHEETS: [[f32; 4]; 4] = [
@@ -60,7 +60,8 @@ pub(super) fn torn_strips(uv: [f32; 2], pixel: [f32; 2], fibre: f32, stretch: f3
         let own01 = |id: [f32; 2], x: f32, y: f32| {
             site01(id[0] + 7.0 * k + x, id[1] + 7.0 * k + y, cells[0], cells[1])
         };
-        let p = [q[0] * cells[0] + 0.37 * k, q[1] * cells[1] + 0.61 * k];
+        let p = laid(q[0], q[1], cells[0], cells[1]);
+        let p = [p[0] + 0.37 * k, p[1] + 0.61 * k];
         let under = height;
         for n in 0..9 {
             let id = [
@@ -71,10 +72,8 @@ pub(super) fn torn_strips(uv: [f32; 2], pixel: [f32; 2], fibre: f32, stretch: f3
                 id[0] + 0.5 + 0.5 * own(id, 3.0, 11.0),
                 id[1] + 0.5 + 0.5 * own(id, 17.0, 5.0),
             ];
-            let patch = [
-                centre[0] / cells[0] + 0.21 * k,
-                centre[1] / cells[1] + 0.47 * k,
-            ];
+            let patch = unlaid(centre[0], centre[1], cells[0], cells[1]);
+            let patch = [patch[0] + 0.21 * k, patch[1] + 0.47 * k];
             let worn = grain.band(patch, [4.0, 2.2]);
             let held = fibre * (sheet[3] + 0.55 * worn) - own01(id, 29.0, 2.0);
             if held <= 0.0 {

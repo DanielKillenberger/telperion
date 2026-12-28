@@ -30,7 +30,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 14;
+const VERSION: u32 = 15;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -289,6 +289,7 @@ pub(super) fn write_crown_head(w: &mut Writer, foliage: &PackedFoliage) {
     w.vec3(foliage.reference.extent);
     w.u32(foliage.total_count);
     w.f32(foliage.max_leaf_scale);
+    w.f32(foliage.worth);
     w.f32(foliage.overlap);
     for count in foliage.clusters.counts {
         w.u32(count);
@@ -321,6 +322,7 @@ pub(super) fn read_crown_head(r: &mut Reader<'_>) -> Result<PackedFoliage> {
         },
         total_count: r.u32()?,
         max_leaf_scale: r.f32()?,
+        worth: r.f32()?,
         overlap: r.f32()?,
         clusters: ClusterSpan {
             base: 0,
@@ -330,6 +332,11 @@ pub(super) fn read_crown_head(r: &mut Reader<'_>) -> Result<PackedFoliage> {
         },
         ..PackedFoliage::default()
     };
+    if !(crown.worth.is_finite() && crown.worth >= 0.0) {
+        return Err(invalid(
+            "packed tree leaf worth must be finite and non-negative",
+        ));
+    }
     if !(0.0..=1.0).contains(&crown.overlap) {
         return Err(invalid("packed tree leaf overlap outside 0 to 1"));
     }

@@ -39,6 +39,45 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     }
 }
 
+/// What a tree saved with `exfoliation` drew: that share of the strips gave
+/// way, to a colour the curl alone had aged. Its shedding is now the product.
+#[test]
+fn paper_takes_the_strips_place_before_it_has_aged_and_few_flakes_stay_rough() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+fn far(curl:f32, shed:f32) -> vec4f {
+    let t = peel_response(vec2f(0.25,0), 0.68, 0.25, 0.0, vec2f(0.5), vec3f(0.0),
+        vec4f(vec3f(1.0),curl), vec4f(vec3f(1.0),shed), vec4f(vec3f(1.0),0), vec4f(0.05,3,1,0.02));
+    return vec4f(t.pigment.r, t.fresh, t.amount, t.replaced);
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id:vec3u) {
+    let share = f32(id.x % 8u + 1u) / 8.0;
+    let curl = f32(id.x / 8u + 1u) / 8.0;
+    result[id.x] = far(curl, share * curl);
+    result[id.x + 64u] = far(0.0, share);
+}
+"#;
+    let source = [telperion_materials::wgsl::MATERIAL_MATH, probe].join("\n");
+    let raw = super::compute_probe(&gpu, source, 1, 128);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    let close = |a: &[f32; 4], b: [f32; 4]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 1e-5);
+    for (i, row) in rows[..64].iter().enumerate() {
+        let (share, curl) = ((i % 8 + 1) as f32 / 8., (i / 8 + 1) as f32 / 8.);
+        let shown = share * curl;
+        let was = [5. / 6. * curl, 0.5 * shown, shown, share];
+        assert!(close(row, was), "{share} at {curl}: {row:?} was {was:?}");
+    }
+    for (i, row) in rows[64..].iter().enumerate() {
+        let share = (i % 8 + 1) as f32 / 8.;
+        let want = [share, 14. / 27. * share, 1., 1.];
+        assert!(close(row, want), "{share}: {row:?}");
+    }
+}
+
 #[test]
 fn exfoliation_clusters_by_specimen_and_fades_the_outer_skin_on_fresh_tissue() {
     let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {

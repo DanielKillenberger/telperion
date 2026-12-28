@@ -376,7 +376,7 @@ fn a_strip_that_curls_on_unshed_bark_keeps_its_length() {
     let cherry = Preset::YoshinoCherry.parameters().material;
     let oak = Preset::OregonWhiteOak.parameters().material;
     let mut sheds = birch.clone();
-    sheds.exfoliation = 0.5;
+    sheds.bark_shedding = 0.5;
     for (m, before) in [
         (birch, 0.0),
         (cherry, 0.0),
@@ -409,7 +409,7 @@ fn patches(stretch: f32, id: u32) -> vec3f {{
             m.peel_curl,
             m.plate_stretch,
             m.peel_curl,
-            m.exfoliation,
+            m.bark_shedding,
         );
         let rows = measure(&probe, true, m.plate_edge_shape as f32);
         assert!(rows.iter().all(|r| r[0] == 1.0), "a patch moved");

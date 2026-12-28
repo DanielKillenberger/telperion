@@ -12,7 +12,7 @@ const family = engine.open(JSON.parse(text));
 const tree = buildThreeTree(engine.build(family, outputs), family); // the opened family in both places
 ```
 
-- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: four of its names are gone. `open` puts the new ones in their place ([all four](#if-your-code-sets-parameters)). Bark keeps its look; a clear trunk is usually a little shorter.
+- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: five of its names are gone. `open` puts the new ones in their place ([all five](#if-your-code-sets-parameters)). Bark keeps its look; a clear trunk is usually a little shorter.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.
@@ -20,17 +20,18 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 
 ## If your code sets parameters
 
-Four names are gone, in JavaScript, C and Unreal. Setting one is refused by name.
+Five names are gone, in JavaScript, C and Unreal. Setting one is refused by name.
 
 | 0.6.x | 0.7.0 |
 |---|---|
 | `material.plateElongation`, default 0 | `material.plateStretch`, default 3.44 |
+| `material.exfoliation`, default 0 | `material.barkShedding`, default 0 |
 | `traits.form.crownClearFrac` and `crownClearStrength` | `traits.form.neighbourCloseness`: 0 in the open, 1 in a dense wood |
 | `traits.form.limbLift` | nothing: limbs carry their own weight now |
 
-`open` turns a clear trunk into the closeness frac² × (0.6 + 0.07 × strength), 1 at most, which is a good start for your own code too. A wood also makes the crown narrower and the trunk thinner.
-
-For bark: where `material.exfoliation` is above 0, keep your number. Where it is 0, write 3.44: the old name did not move the furrows there, the new one does.
+- `plateStretch`: where `exfoliation` was above 0, keep your number. Where it was 0, write 3.44: the old name did not move the furrows there, the new one does.
+- `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes. Below a curl of 0.08 a tree you saved loses a tint of at most 8 %, and the raised edges of its plates (`plateDome`, `plateEdgeLift`), which `exfoliation` hid, show again; from there on it keeps its look. A Studio link to a Library tree that sheds bark, and that changes `peelCurl` but not the shedding, shows the Library tree's shedding at the new curl; set `barkShedding` once and copy the link again.
+- `neighbourCloseness`: `open` turns a clear trunk into frac² × (0.6 + 0.07 × strength), 1 at most, which is a good start for your own code too. A wood also makes the crown narrower and the trunk thinner.
 
 The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
@@ -40,6 +41,7 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them.
 - **Eleven species from `presetById` were set anew by photographs**, all but the date palm. Beech, birch, oak and the ordinary tree are 1 to 7 m lower at 80 years, and bare trunks are mostly shorter. A tree you saved keeps its own values.
 - **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own shape.
 - **Each trunk has its own bark marks**, and young stems are smooth.
+- **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
 
 ## If you draw the arrays yourself
