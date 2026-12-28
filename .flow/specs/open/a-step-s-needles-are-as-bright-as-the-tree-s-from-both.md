@@ -18,6 +18,7 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 - The material uses all of `lit` against the sun and a third of it with the sun behind, so one number cannot repair both.
 - On the trees of #392 the preset spruce of 60 years is 20 % too dark from above in its coarsest step (13 % before). A map seen from above is the first use of these steps, so this view comes first.
 - The Japanese maple of 40 years has the second fault too (27 Dec 2026, WebGL, two seeds, sun ahead, two sides). Its 1.6 m step is 89 and 84 % as bright as the tree with `lit`, 118 and 112 % with all of the sun let through; `lit` averages 0.50 and 0.54 there, and 0.69 and 0.80 would match the tree. Its 0.8 m step is 95 % with it and 111 % without. Its exceptions in `three-steps.mjs` go when this is done.
+- **The Norway spruce of 25 years misses a bound on master (28 Dec 2026, WebGL, RTX 3080, ten seeds, before #475).** Its step of 3.20 m, seen from above, is 86.5 % as bright as the tree, mean of the nine trees that have the step, 82.4 to 91.8 % each; the bound is 87 %. Every other bound of that age holds. The commit it began with was not looked for; #460, which draws fine needles calm, is a guess. No bound moved: the host judges it in the full run before 0.7.0.
 - Unknown: why the blades are too bright from the front. Not measured.
 
 ## Acceptance Criteria
