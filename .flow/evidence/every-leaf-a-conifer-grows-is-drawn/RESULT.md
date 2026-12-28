@@ -1,5 +1,9 @@
 # Every leaf a conifer grows is drawn: result
 
+## Correction, 28 Dec 2026
+
+The shares below and in `BASE.md` rest on a miscounted leaf area. `AREA.md` has the corrected table. The Scots pine draws 73 / 79 / 87 % of its leaf at 12 / 30 / 60 years, not 33 / 36 / 40. The other losses stand: weeping willow 52 / 67 / 70, dawn redwood 8 / 10 / 15, Japanese larch 13 / 17 / 22. Of 179 library species, 100 are under 98 %.
+
 ## Before any change (R1)
 
 28 Dec 2026, on a681a9888. `BASE.md` has every species. The share is the leaf area drawn over the leaf area the grower counted, one side of each leaf, at full leaf whatever the day. The tool is `cargo run --profile ci -p telperion-core --example leaf_drawn`; 144 shipped trees take 5 s on 4 cores and 570 library trees 18 s on 8.
