@@ -234,6 +234,15 @@ namespace
     }
 }
 
+void FTelperionTreeDraft::Upload()
+{
+    Wood.Upload();
+    for (FTelperionShadowPiece& Piece : ShadowPieces)
+    {
+        Piece.Mesh.Upload();
+    }
+}
+
 void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings, bool bGrowth)
 {
     const FWoodSource Fine = FineWood(Mesh, bGrowth);

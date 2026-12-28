@@ -62,13 +62,13 @@ pub use stalk::{
 };
 pub use wind::{
     telperion_wind_apply_ground_planes, telperion_wind_apply_strike, telperion_wind_create,
-    telperion_wind_deform_point, telperion_wind_free, telperion_wind_isolate_limbs,
-    telperion_wind_limb_count, telperion_wind_limb_damage, telperion_wind_limb_info,
-    telperion_wind_limb_poses, telperion_wind_limb_sample, telperion_wind_pick_limb,
-    telperion_wind_set_body_motion, telperion_wind_set_contacts, telperion_wind_step,
-    telperion_wind_take_fractures, TelperionBodyMotion, TelperionContact, TelperionFractureEvent,
-    TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo, TelperionLimbPose,
-    TelperionStrikeResult, TelperionWindSolver,
+    telperion_wind_deform_point, telperion_wind_free, telperion_wind_go_on_from,
+    telperion_wind_isolate_limbs, telperion_wind_limb_count, telperion_wind_limb_damage,
+    telperion_wind_limb_info, telperion_wind_limb_poses, telperion_wind_limb_sample,
+    telperion_wind_pick_limb, telperion_wind_set_body_motion, telperion_wind_set_contacts,
+    telperion_wind_step, telperion_wind_take_fractures, TelperionBodyMotion, TelperionContact,
+    TelperionFractureEvent, TelperionGroundPlane, TelperionLimbDamage, TelperionLimbInfo,
+    TelperionLimbPose, TelperionStrikeResult, TelperionWindSolver,
 };
 pub use wind::{
     telperion_wind_deform_twig_point, telperion_wind_twig_poses, telperion_wind_twig_slots,

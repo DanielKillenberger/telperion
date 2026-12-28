@@ -6456,6 +6456,12 @@
     "reason": "A vector or a cap of no length saturates to zero without a division."
   },
   {
+    "path": "crates/telperion-core/src/wind/part.rs",
+    "site": "if self . poses [ i ] . bend [ 3 ] > 0 . 0 & & parent ! = u32 : : MAX {",
+    "classification": "algorithm",
+    "reason": "Whether a limb is a prop that is drawn with the limb it bears, as in the solver's step. It moves a tree that is already cut and limits nothing that grows."
+  },
+  {
     "path": "crates/telperion-core/src/wind/rig.rs",
     "site": ". clamp ( 0 . 08 , 0 . 28 )",
     "classification": "algorithm",

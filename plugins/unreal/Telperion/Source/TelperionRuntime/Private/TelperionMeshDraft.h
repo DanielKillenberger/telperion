@@ -33,6 +33,19 @@ struct FTelperionMeshOptions
     float UnfoldedRadiusCm = 0.0f;
 };
 
+/** A mesh's data for the renderer, and the commands that bring it to the card once a worker has recorded them. */
+struct FTelperionMeshBuffers
+{
+    TUniquePtr<FStaticMeshRenderData> Data;
+    FRHICommandList* Upload = nullptr;
+
+    FTelperionMeshBuffers();
+    /** What was uploaded and never drawn is given back on the render thread. */
+    ~FTelperionMeshBuffers();
+    FTelperionMeshBuffers(const FTelperionMeshBuffers&) = delete;
+    FTelperionMeshBuffers& operator=(const FTelperionMeshBuffers&) = delete;
+};
+
 /**
  * A static mesh's buffers, filled without a UObject so any thread may do it.
  * Commit turns them into a UStaticMesh, on the game thread only.
@@ -42,13 +55,18 @@ struct FTelperionMeshDraft
     FTelperionMeshDraft() = default;
     FTelperionMeshDraft(const TArray<FTelperionMeshLod>& Lods, const FTelperionMeshOptions& InOptions);
 
-    bool IsValid() const { return RenderData.IsValid(); }
+    bool IsValid() const { return Buffers.IsValid(); }
+    /**
+     * On a worker, once the draft is filled: makes the buffers on the card, which for a big tree takes the render
+     * thread many frames' time. Does nothing where the renderer cannot; Commit then leaves it to the render thread.
+     */
+    void Upload();
     UStaticMesh* Commit(UObject* Outer, const TCHAR* Name);
 
 private:
-    void AddRayTracing();
+    void AddRayTracing(FStaticMeshRenderData& Data);
 
-    TUniquePtr<FStaticMeshRenderData> RenderData;
+    TUniquePtr<FTelperionMeshBuffers> Buffers;
     FTelperionMeshOptions Options;
     TArray<float, TInlineAllocator<MAX_STATIC_MESH_LODS>> ScreenSizes;
 };

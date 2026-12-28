@@ -293,6 +293,13 @@ impl Twig {
         self.whip
     }
 
+    /// Goes on with a limb whose collar now turns at `base_spin` and stands at
+    /// `turn`, without a kick from the change.
+    pub(super) fn ride(&mut self, base_spin: V3, turn: Quat) {
+        self.base_spin = base_spin;
+        self.spin = turn.conj().rotate(base_spin).add(self.bend_rate);
+    }
+
     /// Within a tenth of a milliradian of its limb and slower than a
     /// milliradian a second, as a limb is `settled`.
     pub(super) fn quiet(&self) -> bool {

@@ -177,7 +177,8 @@ fn rust() -> Interface {
     let mut sources = Vec::new();
     for file in fs::read_dir(Path::new(CRATE).join("src")).unwrap() {
         let path = file.unwrap().path();
-        if !path.file_name().unwrap().to_str().unwrap().contains("test") {
+        // What stands in a folder is a file's own and nothing a C program sees.
+        if path.is_file() && !path.file_name().unwrap().to_str().unwrap().contains("test") {
             sources.push(bare(&fs::read_to_string(path).unwrap()));
         }
     }

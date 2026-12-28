@@ -263,13 +263,13 @@ void UTelperionTreeComponent::StartCuts()
     LaunchBuild(Session, MoveTemp(Request));
 }
 
-void UTelperionTreeComponent::CommitCuts(FTelperionYear& Year, bool bNow)
+void UTelperionTreeComponent::CommitCuts(FTelperionYear& Year, const FTelperionWindSolver& Whole, bool bNow)
 {
     for (const FTelperionCut& Cut : Year.Cuts)
     {
         CutRecords.Add(TelperionCuts::RecordOf(Cut.Region, Cut.Tool, Cut.Age));
     }
-    DropPieces(Year.Pieces, bNow);
+    DropPieces(Year.Pieces, Whole, bNow);
 }
 
 void UTelperionTreeComponent::HealSolver()
