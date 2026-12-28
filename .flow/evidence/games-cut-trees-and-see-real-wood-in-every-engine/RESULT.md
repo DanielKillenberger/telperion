@@ -266,3 +266,39 @@ Master brought a growing tree that rests small and goes to another worker as byt
 | The nine accepted cuts | identical to the pixel |
 
 One review, one finding: this spec's neighbour still named the old numbers. Corrected; a change of `.flow/` alone is not reviewed again.
+
+## three.js as built (28 Dec 2026)
+
+`tree.cut(region, tool)` keeps the tree's mesh, cuts it at the plane and puts the face on it. A worker splits; the page takes the pieces over a little in every frame. Prepared with `prepareCut()`, seed 42, 900 x 900 pixels, on the owner's Mac while other work ran on it. Milliseconds; the frame figures are the usual one, then the longest around the cut, then the time until the piece and both faces stand.
+
+| Tree, cut | WebGL | WebGPU |
+|---|---|---|
+| birch, felled | 20.8, 28.1, 50 | 16.7, 18.5, 13 |
+| birch, top off | 20.6, **35.0**, 518 | 16.7, 23.6, 340 |
+| birch, one side off | 20.8, **34.8**, 469 | 16.7, 24.7, 308 |
+| pine, felled | 29.6, 31.1, 61 | 35.6, 36.9, 31 |
+| pine, top off | 29.6, 33.1, 308 | 35.5, 39.6, 324 |
+| pine, one side off | 29.5, 35.0, 284 | 35.5, 39.3, 324 |
+| spruce, felled | 50.8, 52.4, 102 | 77.7, 79.1, 80 |
+| spruce, top off | 51.0, 57.1, 1,336 | 77.9, **92.0**, 1,908 |
+| spruce, one side off | 50.7, **59.7**, 1,557 | 77.8, 84.4, 2,149 |
+
+The bar is 33 ms, or 8 over the usual frame where that is above 25. Bold misses it: the birch by 2 ms, the spruce's side in WebGL by 1, its top in WebGPU by 6, each in one or a few frames. The face within 100 ms is met where a tree is felled and nowhere else. `prepareCut()` takes 0.2 to 1.2 s and holds 25 to 290 MB.
+
+The second step, the tree grown again and swapped in, was left out. How far the cut mesh is from it, seed 42:
+
+| | Distance |
+|---|---|
+| Top off | 90 % of the wood within 1 mm, 99 % within 5 |
+| One side off | half within 3 to 8 mm, 90 % within 9 to 16 |
+| Stump of a felled tree, radius at the ground | birch 0.217 to 0.282 m, oak 0.181 to 0.200, pine 0.118 to 0.163, and small roots vanish: a fault of the exact mesh and not of the cut one |
+
+Four faults found by looking at pictures, all mended: a face of an earlier cut stayed in the air when its limb fell; flowers turned white under WebGPU; a second cut under WebGPU showed the years of the first; WebGPURenderer without WebGPU did not compile the face. The last three are what `three-versions` now holds with a cherry cut twice: 0.12 of 255 between the renderers, 0.19 between three 0.187 and 0.188.
+
+A fifth was there before and has nothing to do with cuts: with WebGPURenderer a birch beside a cherry wore the cherry's bark, or the other way round. Three.js draws all materials of one name by the first one's nodes. Now each tree has a name of its own there; `three-versions` draws the two side by side, 2.57 of 255 off before and 0.40 after.
+
+`apps/three-cut` is the small page to try it, `/three-cut.html` under `npm run dev`. Below in WebGPU, after an axe, a saw used twice, and a break:
+
+![A birch, a pine and a cherry, felled](three-cut.jpg)
+
+Sizes against the cuts branch, bytes: `telperion.wasm` 1,786,662 to 1,911,662 (+7.0 %, as Brotli 565,512 to 599,083). New: `three-cut.js` 38,695, loaded at the first cut, and `cut.js` 2,252. `three.js` and what it loads with every tree grew by 1,450.
