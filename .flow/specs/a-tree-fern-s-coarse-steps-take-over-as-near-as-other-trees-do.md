@@ -54,6 +54,10 @@ Read in the code:
 - 28 Dec 2026 [host]: R2 is recorded as not met, and nothing more is built for it here. Tree ferns by the hundred are no condition for 1.0. What each idea would save is in `thirty-tree-ferns-draw-in-one-frame` (parked).
 - 28 Dec 2026 [host]: a wood of 300 is slower, 57 to 67 ms at eye height, since every leaflet is kept. Accepted.
 
+- 28 Dec 2026 [builder]: R3 is one row, `skirtWilt`: a dead stalk loses its stiffness with time and bends under what it carries. A frond's angle follows from how long it has been dead, so no draw is needed and the sword fern's dead frond stays where it was.
+- 28 Dec 2026 [builder]: R4 takes no row. A small leaflet laid before its axis had its strength is as slim as it is short; toward the tip it still fills its room.
+- 28 Dec 2026 [host]: R3 and R4 accepted at full size. The skirt reads as fronds that died one after another, and the small leaflets by the stalk look right.
+
 ## Status
 
-R1 and R5 are met (`.flow/evidence/a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do/RESULT.md`). R2 is not met: thirty take 30.8 ms at eye height and 20.4 ms from above. R3 and R4 come in a change of their own once this one has landed. R6 waits for the live page.
+R1 and R5 are met (`.flow/evidence/a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do/RESULT.md`), and R6: the host's walk on the live page showed no step pop. R2 is not met and parked: thirty take 30.2 ms at eye height and 21.0 ms from above. R3 and R4 are met (`.flow/evidence/ferns-are-tree-ferns-without-a-trunk/RESULT.md`, "The trunk"). What still differs from the photograph is parked in `a-tree-fern-s-crown-has-two-storeys-and-its-dead-fronds`.

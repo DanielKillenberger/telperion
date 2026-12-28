@@ -109,8 +109,9 @@ crate::catalogue::rows! {
             applies: "`card`",
             dial: bounded("leaf_curl", "how far the blade bends along its length", [0.5, 1.0]),
         },
-        /// Lobes along each margin; 0 is an entire margin.
-        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 8.0) => [Plan, Draw] {
+        /// Lobes along each margin; 0 is an entire margin. The most is
+        /// what the mask still draws: 16 texels a lobe.
+        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 64.0) => [Plan, Draw] {
             wire: 71,
             check: input(Site::LeafCounts, 0, "leaf lobe count"),
             applies: "`lobeDepth` zero",
@@ -180,8 +181,9 @@ crate::catalogue::rows! {
             wire: 69,
             check: input(Site::LeafCounts, 1, "leaf segments"),
             applies: "`card`",
-            note: "A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in \
-                `build_element`).",
+            note: "The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, \
+                with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises \
+                to a half.",
             blend: Blend::Up,
             dial: bounded("leaf_axial_segments", "sections the blade is built from along its \
                 length", [8.0, 16.0]).span([2.0, 58.0]),
@@ -374,13 +376,6 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         "foliage connector length",
     )?;
     crate::catalogue::check(ElementParams::CHECKS, &p, Site::LeafCounts)?;
-    // Keep the section budget valid through blends, including shallow
-    // lobes where the strip itself still follows the sinuses.
-    if p.lobe_depth > 0. && p.axial_segments as usize + 1 < 2 * p.lobe_count as usize + 2 {
-        return Err(Error::InvalidInput(
-            "leaf axial segments too few for the lobe count",
-        ));
-    }
     if p.card {
         if p.lobe_count > 0 || p.section_roundness > 0. {
             return Err(Error::InvalidInput(
@@ -398,6 +393,16 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     };
     let rows = p.axial_segments - 1;
     let cover = outline::carrier(&p);
+    // The strip follows a lobe only with a section at its crest and one at
+    // its sinus. With fewer it keeps the whole blade's outline, and the lobes
+    // are the mask's alone. It never cuts deeper than the tenth from which it is
+    // the mask's carrier, and as it rolls shut they fade, as the mask's do: so
+    // it hardly moves where a walk reaches the sections to follow them.
+    let follows = p.axial_segments > 2 * p.lobe_count;
+    let strip = ElementParams {
+        lobe_depth: p.lobe_depth.min(0.1) * f64::from(follows) * outline::open(&p),
+        ..p
+    };
     let mut e = Element {
         section_roundness: p.section_roundness,
         positions: Vec::with_capacity((2 + rows * (columns + 1)) as usize),
@@ -430,7 +435,7 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         // Narrow the terminal fans so a rounded lobe can turn inside
         // the mesh right up to the petiole and tip.
         let t = t + cover * (t * (1. - t) * (2. * t - 1.));
-        let half = outline::half_width(&p, t, cover);
+        let half = outline::half_width(&strip, t, cover);
         let start = e.positions.len();
         let z_bend = if s == 0.0 {
             p.curl * p.length * t * t
