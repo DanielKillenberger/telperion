@@ -8718,6 +8718,12 @@
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the axis is drawn by the leaf's own coarse level, or by its one level where it has no other; a drawing resolution."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": "for i in ( tip + 1 . . points . len ( ) ) . chain ( 0 . . = tip ) {",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the order in which one blade's corners are stored; every corner is."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna/lobes.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
