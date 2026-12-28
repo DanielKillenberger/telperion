@@ -220,3 +220,22 @@ Wait for no outstanding detail requests and 16 detailed trees before freezing th
 All three lose detail on moving bark. Large errors in the reeds rise from 1.10% to 8.10%, 5.96% and 4.56%. The dark deficit one step after a canopy gap opens goes from 1.79 to 5.31, 4.33 and 3.60. Fine branches and the grass step visibly in the first stills. The water changes more quietly at the expense of detail. Reject all three combinations for this stand.
 
 The actual WebGPU textures confirmed 88 bytes per input pixel across HDR picture and samples, both depth targets and canvas multisample colour, versus 16 bytes at one sample. The 72-byte difference at 2226 × 932 would finance the 24 bytes per display pixel of camera history at 3440 × 1440, with 30.5 MB left for other uses. At 1920 × 1080 to 2560 × 1440 that difference would be 60.8 MB. These are attachment sizes, not measured savings in a running browser. No visual or timing conclusion at those display sizes follows from the 720p test.
+
+## Which pixels jump?
+
+The host decided to retain four samples and abandon camera history on this evidence. Removed the disposable history code. No following experiment reuses an earlier frame. The planned continuous timing repeat of the rejected filter was cancelled before drawing.
+
+Each of three isolated browser shader changes had its **own** 48-pose pair of still-air images at 720p and 1440p, with the 720p group choice held. Every step had 16 detailed trees, 293,492 foliage instances and no unfilled requests. Compare the error in the change in brightness to the reduced reference as above. Cleared is the fraction of the original errors over 32 that are no longer over 32. New is the share of **all** pixels that newly exceed 32. This separates removing an error from creating a different one.
+
+| Trial | Canopy mean / >32 | Cleared / new | Birch mean / >32 | Cleared / new |
+|---|---:|---:|---:|---:|
+| Control | 8.65 / 6.26% | — | 8.58 / 3.96% | — |
+| No leaf reflections | 8.68 / 6.31% | 0.9% / 0.10% | 8.64 / 4.03% | 1.4% / 0.12% |
+| No direct shadow on leaves | 9.58 / 8.74% | 27.0% / 4.17% | 10.60 / 7.25% | 24.6% / 4.26% |
+| Flat sky | 8.19 / 5.54% | 22.7% / 0.70% | 8.05 / 3.23% | 26.0% / 0.29% |
+
+- Removing cuticle glints, sheen and the reflected environment, returning that energy to diffuse light and transmission, barely changes the first picture. It has negligible effect on the jumps.
+- Giving leaves the full direct sun colour bypasses the shadow map, contact shadow and within-tree light term. Ambient shading, the shadowed ground and the air march remain. The foliage washes out and jumps more. This test also raises mean leaf brightness, so it cannot isolate moving shadow edges from changes in silhouette contrast.
+- Replacing the rendered sky and its distant ridge by a constant linear grey of 0.125 leaves the lighting environment intact. Sky gaps darken. The error over 32 falls by 12% and 19% relative to control. The sky change alters luminance by over eight levels at either pose in either size for 49% of large canopy errors and 39% in the birches. Such pixels touch a sky contribution, which alone does not establish the cause of a jump.
+
+62% of the original large canopy errors and 58% in the birches stay above 32 through **all three** tests. No lighting change tested here fixes most of the jumps. The variants change overlapping contributions, so their shares cannot be added.
