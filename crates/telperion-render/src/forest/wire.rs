@@ -94,7 +94,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 15;
+const VERSION: u32 = 16;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -832,7 +832,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
         }
         fillets.push(f);
     }
-    let (faces, saws) = cuts::read(r, &runs)?;
+    let (faces, saws) = cuts::read(r, &runs, &points)?;
     let curve = Curve {
         fillets,
         sites,

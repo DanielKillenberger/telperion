@@ -2,7 +2,7 @@
 //! and where its plane stands on the limb. Both are nothing on a tree never
 //! cut.
 use telperion_core::{
-    surface::{CurveRun, Saw},
+    surface::{CurvePoint, CurveRun, Saw},
     tree::{CutFace, CutTool, Grain, SawPlane},
 };
 
@@ -82,9 +82,13 @@ fn read_tool(r: &mut Reader<'_>) -> Result<CutTool> {
     Ok(CutTool::from_numbers(numbers))
 }
 
-/// The faces and saws of a curve of `runs`: each in run order, and to every
-/// face the saw that ended it.
-pub(super) fn read(r: &mut Reader<'_>, runs: &[CurveRun]) -> Result<(Vec<CutFace>, Vec<Saw>)> {
+/// The faces and saws of a curve of `runs` along `points`: each in run order,
+/// and to every face the saw that ended it. No saw is broader than the wood.
+pub(super) fn read(
+    r: &mut Reader<'_>,
+    runs: &[CurveRun],
+    points: &[CurvePoint],
+) -> Result<(Vec<CutFace>, Vec<Saw>)> {
     let n = r.count(FACE)?;
     let mut faces: Vec<CutFace> = Vec::with_capacity(n);
     for _ in 0..n {
@@ -112,6 +116,7 @@ pub(super) fn read(r: &mut Reader<'_>, runs: &[CurveRun]) -> Result<(Vec<CutFace
             grain: Grain { rays, bark, spiral },
         });
     }
+    let widest = points.iter().map(|p| p.radius).fold(0.0, f64::max);
     let n = r.count(SAW)?;
     let mut saws: Vec<Saw> = Vec::with_capacity(n);
     for _ in 0..n {
@@ -124,7 +129,8 @@ pub(super) fn read(r: &mut Reader<'_>, runs: &[CurveRun]) -> Result<(Vec<CutFace
         }
         finite(&[radius, breadth, twist])?;
         let ordered = saws.last().is_none_or(|last| last.run < run);
-        if !ordered || lead as usize >= faces.len() || sawable(runs, run).is_none() {
+        let sized = [radius, breadth].iter().all(|r| (0.0..=widest).contains(r));
+        if !ordered || !sized || lead as usize >= faces.len() || sawable(runs, run).is_none() {
             return Err(invalid());
         }
         saws.push(Saw {
@@ -185,6 +191,13 @@ mod tests {
             let mut unseated = sent.clone();
             unseated.curve.saws.clear();
             assert!(decode_tree_mesh(&encode_tree_mesh(&unseated).unwrap()).is_err());
+            let mut broad = sent.clone();
+            broad.curve.saws[0].radius = f64::MAX;
+            assert!(decode_tree_mesh(&encode_tree_mesh(&broad).unwrap()).is_err());
+            let mut older = bytes;
+            older[4..8].copy_from_slice(&15u32.to_le_bytes());
+            let refused = decode_tree_mesh(&older).unwrap_err().to_string();
+            assert!(refused.contains("wire version 15"), "{refused}");
             let mut astray = sent;
             astray.curve.faces[0].at = astray.curve.runs.len() as u32;
             assert!(decode_tree_mesh(&encode_tree_mesh(&astray).unwrap()).is_err());

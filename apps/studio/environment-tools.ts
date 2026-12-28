@@ -108,8 +108,9 @@ function bark({ origin, direction }: Ray, hit: WoodHit): Point {
   const toward = plus([0, 0, 0], direction, 1 / Math.hypot(...direction));
   const gap = Math.hypot(...plus(plus(origin, toward, hit.distance), hit.drawn, -1));
   const across = Math.hypot(...plus(toward, hit.axis, -dot(toward, hit.axis)));
-  // Beside the wood, within a finger's reach, the nearest place stands for it.
-  const inside = Math.sqrt(Math.max(0, hit.radius ** 2 - gap ** 2)) / Math.max(across, 0.1);
+  // Beside the wood, within a finger's reach, and in a look along it, which
+  // never crosses its bark, the nearest place stands for it.
+  const inside = across < 0.1 ? 0 : Math.sqrt(Math.max(0, hit.radius ** 2 - gap ** 2)) / across;
   return plus(origin, toward, Math.max(0, hit.distance - inside));
 }
 

@@ -263,6 +263,10 @@ it("a plane is put where the press meets the bark, from any height of the eye", 
     cutting(stage, true, () => ({ segment: 0, fraction: 0, drawn, axis: [0, 1, 0], radius: 0.3, distance }), () => 900, choose).down(at);
     expect(choose.mock.lastCall![0].height).toBeCloseTo(1.5, 2);
   }
+  // From right above it the look meets no bark: the plane is put at the wood's own place.
+  aim({ origin: [0, 10, 0], direction: [0, -1, 0] });
+  cutting(stage, true, () => ({ segment: 0, fraction: 0, drawn: [0, 4, 0], axis: [0, 1, 0], radius: 0.3, distance: 6 }), () => 900, choose).down(at);
+  expect(choose.mock.lastCall![0].height).toBe(4);
 });
 
 it("a cut being placed is untried by any change to it or to the tree under it", () => {
