@@ -57,8 +57,8 @@ namespace
         return FMath::Abs(Out);
     }
 
-    /** How far the wood a cut laid bare stands off the plane at most, in the world, at rest. */
-    double OffPlaneCm(const UTelperionTreeComponent& Tree, const FVector& Point, const FVector& Normal)
+    /** How far the wood a cut laid bare stands off the plane at most, at rest where the tree stood: the wind moves a piece from there. */
+    double OffPlaneCm(const UTelperionTreeComponent& Tree, const FTransform& Stood, const FVector& Point, const FVector& Normal)
     {
         const FStaticMeshLODResources& Wood = *FinestWood(Tree);
         const FIndexArrayView Indices = Wood.IndexBuffer.GetArrayView();
@@ -67,7 +67,7 @@ namespace
         for (uint32 i = Cut.FirstIndex; i < Cut.FirstIndex + 3u * Cut.NumTriangles; ++i)
         {
             const FVector At(Wood.VertexBuffers.PositionVertexBuffer.VertexPosition(Indices[i]));
-            Out = FMath::Max(Out, FMath::Abs((Tree.GetComponentTransform().TransformPosition(At) - Point) | Normal));
+            Out = FMath::Max(Out, FMath::Abs((Stood.TransformPosition(At) - Point) | Normal));
         }
         return Out;
     }
@@ -128,7 +128,8 @@ namespace
         /** Both halves bare the same wood, at the plane. */
         void SameFace(const UTelperionTreeComponent& Stump, const UTelperionTreeComponent& Piece, const FVector& Point, const FVector& Normal) const
         {
-            const double Off = FMath::Max(OffPlaneCm(Stump, Point, Normal), OffPlaneCm(Piece, Point, Normal));
+            const FTransform& Stood = Stump.GetComponentTransform();
+            const double Off = FMath::Max(OffPlaneCm(Stump, Stood, Point, Normal), OffPlaneCm(Piece, Stood, Point, Normal));
             const double Stands = FaceCm2(Stump, Normal), Falls = FaceCm2(Piece, Normal);
             Stage.Check(Off < 3.0 && Stands > 10.0 && FMath::Abs(Stands - Falls) < 0.02 * Stands, FString::Printf(
                 TEXT("  the stump bares %.0f cm2 and the piece %.0f, %.1f cm off the plane at most"), Stands, Falls, Off));
@@ -196,6 +197,7 @@ namespace
                     BentCm, *Placed.GetTranslation().ToString(), FMath::RadiansToDegrees(Placed.GetRotation().GetAngle()),
                     Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity().Size(),
                     Fallen.Pieces[0]->PhysicsRoot->GetPhysicsAngularVelocityInDegrees().Size(), Touching, Deep);
+                Stage.Check(Deep < 1.0, FString::Printf(TEXT("  it starts beside its stump, %.1f cm in it at most"), Deep));
             }
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
@@ -256,12 +258,17 @@ namespace
             Stage.Check(Mass.mass_kg > 1.0 && FMath::Abs(Kg - Mass.mass_kg) < 0.01 * Mass.mass_kg && OffCm < 1.0, FString::Printf(
                 TEXT("  the piece weighs %.1f kg where its wood does %.1f, %.2f cm off its middle"), Kg, Mass.mass_kg, OffCm));
             const double From = Actor.GetActorLocation().Z;
-            for (int32 i = 0; i < 30; ++i)
+            // Sawn level it stands on its stump until it has tipped: that takes a few seconds. Nothing may lift it.
+            double Rose = 0.0, Fell = 0.0;
+            int32 Frames = 0;
+            for (; Frames < 600 && Fell < 10.0; ++Frames)
             {
                 Stage.Frame();
+                Fell = From - Actor.GetActorLocation().Z;
+                Rose = FMath::Max(Rose, -Fell);
             }
-            Stage.Check(Actor.GetActorLocation().Z < From - 10.0, FString::Printf(
-                TEXT("  and falls %.0f cm in half a second"), From - Actor.GetActorLocation().Z));
+            Stage.Check(Fell >= 10.0 && Rose < 1.0, FString::Printf(
+                TEXT("  and falls %.0f cm in %d frames, after rising %.1f cm at most"), Fell, Frames, Rose));
         }
 
         /** A saved game: the family and the cuts bring the same tree back. */
