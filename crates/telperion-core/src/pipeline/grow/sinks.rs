@@ -2,6 +2,7 @@
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use super::arena::{Arena, Segment, FLAG_SEVERED};
+use super::damage::released;
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{whole_shoots, ModelConstants, Traits};
@@ -280,25 +281,30 @@ pub fn build_sink_candidates(
         // subdivision-invariant rate + Barthélémy & Caraglio 2007 peripheral
         // pauperization; basitony wakes juvenile proximal collar buds without
         // wounding and reiterates trunk identity smoothly by degree).
-        if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
+        let stocked = s.dormant_buds >= 1.0;
+        if (stocked || s.wound > 0) && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - summer.a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
             let light_gate = l_mid / (l_mid + traits.light_half);
+            let unhurt = if stocked {
+                traits.branch_activity()
+                    * mc.r_wake
+                    * s.length
+                    * (delta_loss * delta_loss)
+                    * light_gate
+                    * g_mid
+            } else {
+                0.0
+            };
             // A wound releases the buds beside it whatever leaf the wood
             // has lost; the term is exactly zero where there is no wound.
-            let p_epi = traits.branch_activity()
-                * mc.r_wake
-                * s.length
-                * (delta_loss * delta_loss)
+            let rate = traits.branch_activity()
+                * mc.r_release
+                * (f64::from(s.wound) / 255.0)
                 * light_gate
-                * g_mid
-                + traits.branch_activity()
-                    * mc.r_release
-                    * (f64::from(s.wound) / 255.0)
-                    * s.length
-                    * light_gate
-                    * g_mid;
-            let (p_basal, reit) = if traits.basitony > 0.0 && s.order == 0 {
+                * g_mid;
+            let p_epi = unhurt + released(rate, s.length, s.dormant_buds);
+            let (p_basal, reit) = if stocked && traits.basitony > 0.0 && s.order == 0 {
                 let base_path = (s.path_len - s.length).max(0.0);
                 // Higher basitony concentrates basal release continuously closer to the
                 // root collar (relative to the species' own shoot scale) while keeping

@@ -3,7 +3,8 @@
 use super::arena::{compute_arena_stocks, Arena};
 use super::convert::{summer_limbs, tree_from_parts, tree_with_owners, SeasonPose};
 use super::cut_twig_tests::{depth, Specimen, TREES};
-use super::environment_tests::{above, height};
+use super::damage::released;
+use super::environment_tests::{above, height, sprouts};
 use super::rng::key_mix;
 use super::trim::Trim;
 use super::{GrowthSession, ModelConstants, Solid};
@@ -511,5 +512,35 @@ fn a_thin_slab_cuts_the_twigs_it_crosses_and_their_carbon_tells_it() {
         let face = left.nodes.iter().find(|n| n.identity == name).unwrap();
         assert!((face.position - at).length() < 1e-3 && face.cut);
         assert!(share > 0. || left.nodes.iter().all(|n| n.identity != end.identity));
+    }
+}
+
+#[test]
+fn a_wound_wakes_as_many_buds_whatever_pieces_the_wood_is_in() {
+    // Two metres of wood, rich and poor in buds, in one piece and in many.
+    for buds in [0.4, 3., 20.] {
+        let whole = released(3., 2., buds);
+        assert_eq!(whole, buds.min(6.));
+        for pieces in [2., 7., 40.] {
+            let each = released(3., 2. / pieces, buds / pieces);
+            assert!((pieces * each - whole).abs() < 1e-12, "{pieces} pieces");
+        }
+    }
+    assert_eq!(released(0., 2., 20.), 0.);
+}
+
+/// A young trunk grown in short pieces has less than one bud on each, and its
+/// stump sprouts all the same.
+#[test]
+fn a_tree_cut_young_sprouts_again() {
+    for (preset, at) in [(Preset::SilverBirch, 1.), (Preset::OregonWhiteOak, 0.5)] {
+        let never = (1..=24).filter(|&seed| {
+            let mut stump = grown((preset, 6., seed));
+            stump.cut(&above(at));
+            stump.session.grow_to(14);
+            height(&stump.session) < at + 0.3 && sprouts(&stump.session, 6) == 0
+        });
+        let never: Vec<u32> = never.collect();
+        assert!(never.is_empty(), "{preset:?} {never:?} never sprout");
     }
 }

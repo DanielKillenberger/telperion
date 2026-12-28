@@ -162,6 +162,13 @@ pub(super) fn wound(segs: &mut [Segment], ends: impl IntoIterator<Item = (usize,
     }
 }
 
+/// The dormant buds a wound is expected to wake this year on wood `length` long
+/// with `buds` of them: `rate` a metre, and never more than there are. A piece
+/// may hold less than one bud, so wood in many pieces wakes as many as in one.
+pub(super) fn released(rate: f64, length: f64, buds: f64) -> f64 {
+    (rate * length).min(buds)
+}
+
 /// The axes this pass goes through for the first time. `ended` holds the
 /// keys of the ends the earlier passes of the cut left. An end met again,
 /// or carried off with the wood below it on its axis, is the same axis.
