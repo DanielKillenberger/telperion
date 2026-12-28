@@ -248,6 +248,28 @@ fn colliders_and_wind_go_with_their_half() {
     }
 }
 
+/// The least distance between two segments.
+fn between(a: Vec3, b: Vec3, c: Vec3, d: Vec3) -> f64 {
+    let onto = |p: Vec3, a: Vec3, b: Vec3| {
+        let way = b - a;
+        let share = (p - a).dot(way) / way.dot(way).max(1e-18);
+        p.distance(a + way * share.clamp(0.0, 1.0))
+    };
+    let ends = [onto(a, c, d), onto(b, c, d), onto(c, a, b), onto(d, a, b)];
+    let (u, v, w) = (b - a, d - c, a - c);
+    let (uu, uv, vv) = (u.dot(u), u.dot(v), v.dot(v));
+    let det = uu * vv - uv * uv;
+    let s = (uv * v.dot(w) - vv * u.dot(w)) / det;
+    let t = (uu * v.dot(w) - uv * u.dot(w)) / det;
+    let inside = det > 1e-18 && (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t);
+    let least = ends.into_iter().fold(f64::INFINITY, f64::min);
+    if inside {
+        least.min((w + u * s - v * t).length())
+    } else {
+        least
+    }
+}
+
 /// What a run was parted into does not overlap itself: a body that starts
 /// inside its stump would be pushed out of it.
 #[test]
@@ -266,19 +288,57 @@ fn the_capsules_of_a_cut_run_stay_on_their_side() {
                 let mut deepest = 0.0f64;
                 for a in trunk(0) {
                     for b in trunk(1) {
-                        let reach = f64::from(a.radius + b.radius);
-                        for i in 0..=20 {
-                            let on = vec(a.a) + (vec(a.b) - vec(a.a)) * (f64::from(i) / 20.0);
-                            let way = vec(b.b) - vec(b.a);
-                            let share = (on - vec(b.a)).dot(way) / way.dot(way).max(1e-12);
-                            let near = vec(b.a) + way * share.clamp(0.0, 1.0);
-                            deepest = deepest.max(reach - on.distance(near));
-                        }
+                        // No engine makes a collider thinner than 1.5 cm.
+                        let reach = f64::from(a.radius.max(0.015) + b.radius.max(0.015));
+                        let apart = between(vec(a.a), vec(a.b), vec(b.a), vec(b.b));
+                        deepest = deepest.max(reach - apart);
                     }
                 }
                 assert!(deepest < 1e-3, "{species} at {y}, {lean}: {deepest} m");
             }
         }
+    }
+}
+
+/// A limb of one ring has a ball for its collider, which has no way to be pulled
+/// in along. It fits its half too, or is left out, and what grew on it then grows
+/// on what it grew on.
+#[test]
+fn a_ball_at_the_cut_fits_its_half() {
+    let grown = Grown::new("silver-birch", &[], 20);
+    let mut whole = grown.seasonal();
+    let plane = saw([0., 1.3, 0.], [0., -1., 0.]);
+    let trunk = whole.capsules[0];
+    let foot = cut(&whole, &grown, &plane).unwrap()[1].capsules[0].a;
+    for (off, sides) in [(0.0f32, [0, 0]), (0.03, [0, 1]), (-0.03, [1, 0])] {
+        let ball = whole.capsules.len() as u32;
+        let at = [foot[0], 1.3 + off, foot[2]];
+        whole.capsules.push(TelperionCapsule {
+            a: at,
+            b: at,
+            radius: 0.05,
+            parent_capsule: 0,
+            ..trunk
+        });
+        let far = [foot[0], 0.2, foot[2]];
+        whole.capsules.push(TelperionCapsule {
+            a: far,
+            b: far,
+            radius: 0.05,
+            parent_capsule: ball,
+            ..trunk
+        });
+        let halves = cut(&whole, &grown, &plane).unwrap();
+        for (half, kept) in halves.iter().zip(sides) {
+            let balls: Vec<_> = half.capsules.iter().filter(|c| c.a == at).collect();
+            assert_eq!(balls.len(), kept, "{off}");
+            assert!(balls.iter().all(|c| c.radius <= off.abs() + 1e-6), "{off}");
+        }
+        let child = halves[0].capsules.last().unwrap();
+        assert_eq!((child.a, child.radius), (far, 0.05));
+        let on = halves[0].capsules[child.parent_capsule as usize];
+        assert_eq!(on.a, if off < 0.0 { at } else { trunk.a });
+        whole.capsules.truncate(ball as usize);
     }
 }
 
