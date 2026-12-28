@@ -179,8 +179,9 @@ impl Laid {
     fn turning(&self, still: &Self, on: &[Vec3], stem: &Stem) -> Way {
         let (mut points, mut runs) = (vec![on[0]], Vec::with_capacity(STEPS));
         for i in 0..STEPS {
-            let frame = |laid: &Self| axes(laid.pieces[i].0, laid.pieces[i].1);
-            let mut run = moved(frame(still), frame(self), on[i + 1] - on[i]) * stem.size(i);
+            // The least turn: what rolls the stalk about itself moves no piece.
+            let by = arc(still.pieces[i].0, self.pieces[i].0);
+            let mut run = turned(on[i + 1] - on[i], by) * stem.size(i);
             let low = stem.radius((i + 1) as f64 * SHARE) - points[i].y;
             let length = run.length();
             if run.y < low && length > 0. {

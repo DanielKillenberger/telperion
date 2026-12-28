@@ -10,7 +10,7 @@ A fern's frond turns about its own stalk, so that one frond shows its upper side
 ## Acceptance Criteria
 
 - **R1** [host] One new growth row, `/canopy/frondTwist`, turns a frond's stalk about its own length and does not bend it. It is a propensity: each frond draws from its own key which way and how far. No species branch.
-- **R2** [host] It is 0 by default, and at 0 every shipped preset and every tracked fern is the same to the byte.
+- **R2** [host] It is 0 by default and then adds no twist of its own. Every shipped preset, and every fern file tracked before this spec, is the same to the byte.
 - **R3** [host] The five ground ferns are fitted anew with it. Over 30 plants each: a median twist near the scan's 62 degrees, no frond closed to a ring, a median bend of at least 150 degrees.
 - **R4** [inferred] Each of the five keeps at most 2,000 leaflets, so the forest view draws it whole.
 - **R5** [host] The five files are committed where the ferns are kept. Male and lady are names of growth variants; nothing here calls them botanically true.
@@ -43,6 +43,8 @@ A fern's frond turns about its own stalk, so that one frond shows its upper side
 | A draw each quarter, 4 | 31 / 68 / 140 | 0.70 |
 
 The scan's fronds turn back on themselves, which one draw cannot give. The cause can change along a stalk as uneven growth does, so it shares that law and its four stretches, with a draw of its own.
+
+**On the ground a twist moves no stalk either.** A stalk whose arch alone meets the ground is drawn from the arch's own pieces, each turned as the solve turned it; that turn is now the least one between the two headings, where the whole change of frame used to swing a twisted stalk aside (14 cm at the tip in the test's case). This also moves fronds that only wander and whose arch alone meets the ground, lifted ones included: 34 of the 3,166 fronds of the five ferns, 30 plants each, by at most 3.33 cm. The presets and the nine older fern files are unchanged to the byte.
 
 **Leaflets follow the turned blade** as they do for `frondWander`: from a twist of 0 to 1 their faces go from the sky to the frond's own surface.
 

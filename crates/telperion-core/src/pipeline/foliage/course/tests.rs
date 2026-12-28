@@ -55,17 +55,19 @@ fn course_converges_to_closed_form_at_zero() {
 
 /// A stalk twists about itself and stays where it was: a straight one keeps
 /// its line while its blade turns, each frond its own way, and twice as far
-/// where the row says twice as much.
+/// where the row says twice as much. One that starts against the ground lies
+/// on it as it did.
 #[test]
 fn a_twist_turns_the_blade_and_bends_no_stalk() {
     let from = foot(2., 40.);
-    let of = |key, twist| {
+    let twisted = |from, key, twist| {
         let p = CanopyParams {
             frond_twist: twist,
             ..stalk(0., 0., 0.)
         };
         Course::of(from, &p, GIRTH, (key, 1., 1.)).unwrap()
     };
+    let of = |key, twist| twisted(from, key, twist);
     // How far the blade has turned about the stalk by share `t`.
     let turn = |c: &Course, t: f64| {
         let ([_, run, was], [_, _, now]) = (c.at(0.), c.at(t));
@@ -92,6 +94,22 @@ fn a_twist_turns_the_blade_and_bends_no_stalk() {
         "{back} of 200 turn back half way"
     );
     assert!((1. ..2.).contains(&most), "{most}");
+    for (high, lean) in [(0.001, 40.), (0.001, 80.), (0.1, 130.)] {
+        let from = foot(high, lean);
+        for key in 0..50 {
+            let course = twisted(from, key, 3.5);
+            for t in stations() {
+                let p = stalk(0., 0., 0.);
+                let (at, run) = rachis(from.0, from.1, from.2, &p, GIRTH, t);
+                let [on, along, _] = course.at(t);
+                let off = (on - at, along.distance(run));
+                assert!(
+                    off.0.length() < 1e-6 && off.1 < 1e-5,
+                    "{high} m, {lean}°, {key}, {t}: {off:?}"
+                );
+            }
+        }
+    }
 }
 
 /// No bend is cut off: under the heaviest blade the rows allow, the thin end

@@ -875,7 +875,7 @@ How unevenly a frond's stalk grows: the most any stretch of it turns to one side
 
 ### `/canopy/frondTwist`
 
-How far askew the cells of a frond's stalk grow: the most any stretch of it twists about its own length, in radians over a whole length. Cells that run aslant round the stalk twist it as they lengthen. Each frond draws from its own key which way and how far, a stretch at a time, so few twist by the whole of it. The twist bends no stalk by itself; it turns the blade, and with it the side an arch or uneven growth (`frondWander`) bends toward. A frond joined into one blade (`leafletJoin`) grows untwisted. At zero every stalk does.
+How far askew the cells of a frond's stalk grow: the most any stretch of it twists about its own length, in radians over a whole length. Cells that run aslant round the stalk twist it as they lengthen. Each frond draws from its own key which way and how far, a stretch at a time, so few twist by the whole of it. The twist bends no stalk by itself; it turns the blade, and with it the side an arch or uneven growth (`frondWander`) bends toward. A frond joined into one blade (`leafletJoin`) grows untwisted. At zero the row adds no twist of its own; uneven growth still turns a stalk.
 
 - real, rad, [0, 10], default 0
 - read by plan, expand; removed growth path: as the direct build

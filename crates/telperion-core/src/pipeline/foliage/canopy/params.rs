@@ -844,8 +844,8 @@ crate::catalogue::rows! {
         /// a stretch at a time, so few twist by the whole of it. The twist
         /// bends no stalk by itself; it turns the blade, and with it the side
         /// an arch or uneven growth (`frondWander`) bends toward. A frond
-        /// joined into one blade (`leafletJoin`) grows untwisted. At zero
-        /// every stalk does.
+        /// joined into one blade (`leafletJoin`) grows untwisted. At zero the
+        /// row adds no twist of its own; uneven growth still turns a stalk.
         #[cfg_attr(feature = "json", serde(default))]
         pub frond_twist: f64 = "frondTwist" "rad"
             Bounds::closed(0.0, 10.0) => [Plan, Expand] {
