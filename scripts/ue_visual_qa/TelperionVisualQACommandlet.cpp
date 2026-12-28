@@ -1272,68 +1272,36 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                     FString::Printf(TEXT("ground_%d_%s.png"), Part, Side < 0.0 ? TEXT("left") : TEXT("right")), false);
             }
         }
+        // The whole crown and the stump, by the leaves themselves: their component's box leaves room for the wind.
         FBox All = TreeActor->PhysicsRoot->Bounds.GetBox() + Piece->PhysicsRoot->Bounds.GetBox();
-        // Leaves in cells of half a metre that touch: every heap but the crown lies apart from it.
         const UInstancedStaticMeshComponent& Leaves = *Piece->TreeComponent->GetLeafInstancesComponent();
-        TMap<FIntVector, TArray<FVector>> Cells;
         for (int32 i = 0; i < Leaves.GetInstanceCount(); ++i)
         {
             FTransform Leaf;
             Leaves.GetInstanceTransform(i, Leaf, true);
-            const FVector At = Leaf.GetLocation() / 50.0;
             All += Leaf.GetLocation();
-            Cells.FindOrAdd(FIntVector(FMath::FloorToInt32(At.X), FMath::FloorToInt32(At.Y), FMath::FloorToInt32(At.Z))).Add(Leaf.GetLocation());
         }
         const double Wide = All.GetExtent().Size2D(), High = All.GetExtent().Z + 0.35 * Wide;
         const double Tan = FMath::Tan(FMath::DegreesToRadians(25.0));
         const double Away = Wide + 1.05 * FMath::Max(Wide / Tan, High * Width / (Height * Tan));
         bSaved &= CaptureShot(All.GetCenter() + Shot1Dir * Away + FVector(0.0, 0.0, 0.35 * Away), All.GetCenter(), 50.0f, TEXT("cut_fallen.png"), false);
-        TArray<TArray<FVector>> Heaps;
-        while (!Cells.IsEmpty())
+        // The trunk's end and the stump from above.
+        bSaved &= CaptureShot(Shot3Target + Along * 100.0 + FVector(1.0, 0.0, 700.0), Shot3Target + Along * 100.0, 50.0f, TEXT("end_above.png"), false);
+        // What stands on the ground at -Spot=along,across from what ground_2 looks at: as it is, at its finest level, and without the ground.
+        FString Spot, SpotAcross;
+        if (FParse::Value(FCommandLine::Get(), TEXT("Spot="), Spot, false) && Spot.Split(TEXT(","), &Spot, &SpotAcross))
         {
-            TArray<FVector>& Heap = Heaps.AddDefaulted_GetRef();
-            TArray<FIntVector> Open = { Cells.CreateConstIterator()->Key };
-            while (!Open.IsEmpty())
-            {
-                const FIntVector Cell = Open.Pop();
-                TArray<FVector> Found;
-                if (!Cells.RemoveAndCopyValue(Cell, Found))
-                {
-                    continue;
-                }
-                Heap.Append(Found);
-                for (int32 n = 0; n < 27; ++n)
-                {
-                    Open.Add(Cell + FIntVector(n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1));
-                }
-            }
-        }
-        Heaps.Sort([](const TArray<FVector>& A, const TArray<FVector>& B) { return A.Num() > B.Num(); });
-        IConsoleVariable* Level = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ForceLOD"));
-        for (int32 h = 1; h < FMath::Min(Heaps.Num(), 5); ++h)
-        {
-            const FVector Aim = FBox(Heaps[h]).GetCenter();
-            double Gap = UE_BIG_NUMBER;
-            for (const FVector& Leaf : Heaps[0])
-            {
-                Gap = FMath::Min(Gap, FVector::Dist(Leaf, Aim));
-            }
-            UE_LOG(LogTelperionVisualQA, Display, TEXT("HEAP %d of %d: %d leaves, %.0f cm from the crown's nearest leaf, %.0f cm up"),
-                h, Heaps.Num(), Heaps[h].Num(), Gap, Aim.Z);
-            const FVector Out = (Aim - Lies.GetLocation()).GetSafeNormal2D();
-            const FVector Eye = Aim + FVector(-Out.Y, Out.X, 0.0) * 500.0 + FVector(0.0, 0.0, 120.0 - Aim.Z);
-            for (const int32 Force : { -1, 0 })
-            {
-                if (Level)
-                {
-                    Level->Set(Force);
-                }
-                bSaved &= CaptureShot(Eye, Aim, 55.0f, FString::Printf(TEXT("heap_%d_%s.png"), h, Force < 0 ? TEXT("as_is") : TEXT("lod0")), false);
-            }
-            if (Level)
-            {
-                Level->Set(-1);
-            }
+            FVector Aim = End + Along * (0.59 * TreeHeight + FCString::Atod(*Spot)) + Across * FCString::Atod(*SpotAcross);
+            Aim.Z = 20.0;
+            const FVector Eye = Aim + Across * 450.0 + FVector(0.0, 0.0, 130.0);
+            IConsoleVariable* Level = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ForceLOD"));
+            bSaved &= CaptureShot(Eye, Aim, 60.0f, TEXT("spot_as_is.png"), false);
+            Level->Set(0);
+            bSaved &= CaptureShot(Eye, Aim, 60.0f, TEXT("spot_lod0.png"), false);
+            Level->Set(-1);
+            GroundActor->SetActorHiddenInGame(true);
+            bSaved &= CaptureShot(Eye, Aim, 60.0f, TEXT("spot_no_ground.png"), false);
+            bSaved &= CaptureShot(Eye + Across * 500.0, Aim, 60.0f, TEXT("spot_no_ground_far.png"), false);
         }
         TeardownWorld();
         return bSaved ? 0 : 4;
