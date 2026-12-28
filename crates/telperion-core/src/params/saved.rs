@@ -249,7 +249,7 @@ fn name_plate_stretch(tree: &mut Value) {
 /// `exfoliation` showed only the share of what it shed that `peelCurl` let
 /// through, so that product carries over. Under the curl of paper it was a tint
 /// of a few hundredths, where the new row sheds whole flakes: there nothing is
-/// shed. A value it never took carries over, so the new row refuses it.
+/// shed, and the plates' raised edges it hid show again. A value it never took carries over, so the new row refuses it.
 fn name_bark_shedding(tree: &mut Value) {
     let curl = number(tree, "/material/peelCurl").unwrap_or(0.0);
     let Some(material) = group(tree, "/material") else {
