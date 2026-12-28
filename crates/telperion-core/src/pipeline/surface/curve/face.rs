@@ -82,7 +82,7 @@ fn axes(normal: Vec3) -> [Vec3; 2] {
 }
 
 /// `at`, moved along `axis` onto a plane.
-fn onto(at: Vec3, normal: Vec3, offset: f64, axis: Vec3) -> Vec3 {
+pub(super) fn onto(at: Vec3, normal: Vec3, offset: f64, axis: Vec3) -> Vec3 {
     at - axis * ((at.dot(normal) - offset) / axis.dot(normal))
 }
 
@@ -163,16 +163,6 @@ impl Curve {
             }
         }
         Some(shape)
-    }
-
-    /// The height of a face's highest edge: a slanting one's is far above its
-    /// middle, and a fluted limb's further than a round one's.
-    pub(crate) fn cut_top(&self, saw: &Saw) -> f64 {
-        let ring = self.end_ring(saw.run, 96);
-        let high = ring
-            .into_iter()
-            .map(|at| onto(at, saw.plane.normal, saw.plane.offset, saw.axis).y);
-        high.fold(f64::MIN, f64::max)
     }
 
     /// The last ring of a limb, `points` places round it: its own form without

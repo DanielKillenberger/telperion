@@ -66,8 +66,7 @@ impl TreeMesh {
         let cut = ended
             .map(|saw| self.curve.cut_top(saw))
             .fold(f64::MIN, f64::max);
-        let grown = self.curve.points.iter().map(|p| p.centre.y);
-        if grown.fold(f64::MIN, f64::max) > cut + SAME {
+        if self.curve.top_beside_cuts() > cut + SAME {
             return self.bounds.max.y;
         }
         self.bounds.max.y.min(cut)

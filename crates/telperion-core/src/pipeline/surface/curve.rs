@@ -19,6 +19,7 @@ pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, PartedChunk, Parting};
 mod saw;
 pub use saw::Saw;
 mod tessellate;
+mod top;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};
 pub use tessellate::{Budget, CoarseWood, Demand, Tessellation, Viewer, RIBBON, SCALES, STROKE};
 
