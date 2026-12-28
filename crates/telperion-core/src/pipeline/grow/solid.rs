@@ -5,6 +5,8 @@ use super::{
     rng::{dot, norm, V3},
 };
 use crate::math::Transcendental;
+#[cfg(feature = "geometry")]
+use crate::{math::Vec3, tree::SawPlane};
 
 /// A line within about this angle of a face, in radians, runs beside it and
 /// never crosses. A sky ray due north carries an east component of 6e-17,
@@ -104,7 +106,7 @@ impl Solid {
     }
 
     /// Refused as `what` when it has no face, a non-finite number or a zero normal.
-    pub(super) fn validate(&self, what: &'static str) -> crate::Result<()> {
+    pub(crate) fn validate(&self, what: &'static str) -> crate::Result<()> {
         let sound = |f: &Face| {
             f.offset.is_finite() && f.normal.iter().all(|v| v.is_finite()) && f.normal != [0.; 3]
         };
@@ -161,6 +163,17 @@ impl Solid {
     pub(super) fn first_inside(&self, a: V3, b: V3) -> Option<f64> {
         let u = std::array::from_fn(|k| b[k] - a[k]);
         self.span(a, u, 1.).map(|(t0, _)| t0)
+    }
+
+    /// Where the way from `a` to `b`, in the tree's own frame with Y up, first
+    /// enters, as its share, and the face it enters by, facing in.
+    #[cfg(feature = "geometry")]
+    pub(crate) fn entered(&self, a: Vec3, b: Vec3) -> Option<(f64, SawPlane)> {
+        let [a, b] = [a, b].map(|v| to_growth([v.x, v.y, v.z], 0.0));
+        let share = self.first_inside(a, b)?;
+        let (n, offset) = self.nearest_face(std::array::from_fn(|k| a[k] + (b[k] - a[k]) * share));
+        let normal = Vec3::new(n[0], n[2], -n[1]);
+        Some((share, SawPlane { normal, offset }))
     }
 
     /// Whether all of `points`, and all within `reach` of them, stand on the

@@ -5,6 +5,8 @@ members = [
     "crates/telperion-ffi",
     "crates/telperion-render",
     "crates/telperion-wasm",
+    "crates/telperion-maker",
+    "crates/telperion-maker-wasm",
     "crates/telperion-tune",
     "crates/telperion-export",
     "crates/telperion-studio-export",

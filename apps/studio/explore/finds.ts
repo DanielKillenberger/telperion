@@ -22,6 +22,8 @@ export interface Find {
   picture?: string;
   /** The known trees have changed since this address was made, and its number means another tree now. */
   moved?: boolean;
+  /** Opened from this device. Its saved recipe takes precedence over its number. */
+  kept?: boolean;
 }
 
 /** What `finds:build` writes beside the pictures. `shape` is the digest of the

@@ -22,7 +22,7 @@ function session(initial: GrowerParams) {
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
-it("takes a blend into Sculpt through Edit in Sculpt's transfer, citing its wood rows to the blended presets, without a prompt", () => {
+it("takes a blend into Sculpt through Keep this tree, citing its wood rows to the blended presets, without a prompt", () => {
   const prompt = vi.fn(() => null);
   vi.stubGlobal("window", { prompt });
   const ids = ["oregon-white-oak", "norway-spruce"], weights = [.25, .75];
@@ -141,4 +141,34 @@ it("shows the tree check's trees in turn and puts its own back, and stops when t
   expect(fit!.live().head).toBe(0);
   expect(left).toEqual([true, false, false, false]);
   clearInterval(draws);
+});
+
+it("puts the tree before back when a step back is dropped while it grows", async () => {
+  vi.stubGlobal("requestAnimationFrame", (done: () => void) => setTimeout(done, 0));
+  const canvas = { working: null as GrowerParams | null, stats: null, error: null, busy: false, canvas: null };
+  let fit: FitSession | undefined;
+  function Host() { fit = useFit(OPENING_PARAMS, canvas, () => {}); return null; }
+  renderToStaticMarkup(createElement(Host));
+  const { tools } = fit!, next = { ...OPENING_PARAMS, seed: 7 }, hold = new AbortController();
+  const edit = tools.apply(next, {});
+  canvas.working = next;
+  await edit;
+  const back = tools.revert(0, hold.signal);
+  expect(tools.params()).toBe(OPENING_PARAMS);
+  hold.abort(Error("taken-over"));
+  await expect(back).rejects.toThrow("taken-over");
+  expect(tools.params()).toBe(next);
+  expect(fit!.live().head).toBe(1);
+});
+
+it("distinguishes keeping an endpoint from returning to the same tree before mixing", () => {
+  const fit = session(OPENING_PARAMS);
+  const mix = { names: ["My tree", "Silver birch"], weights: [1, 0], params: OPENING_PARAMS };
+  transfer(mix, fit.setParams);
+  const kept = fit.live().steps[fit.live().head].params;
+  expect(kept.blend).toContain("My tree 100%");
+  expect(fit.restoreParams(structuredClone(OPENING_PARAMS))).toBe(true);
+  expect(fit.live().head).toBe(0);
+  expect(fit.restoreParams(structuredClone(kept))).toBe(true);
+  expect(fit.live().head).toBe(1);
 });

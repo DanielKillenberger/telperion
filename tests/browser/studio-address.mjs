@@ -113,10 +113,9 @@ const cases = {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       for (const path of [two, three]) {
         if (path === three) await page.goto(site + path);
-        if (phone) await page.getByRole('button', { name: 'Close Shape' }).click();
-        const weights = page.locator('.phone-bar .weights');
+        const weights = page.locator('.phone-bar .ingredients');
         await weights.waitFor();
-        const shares = await weights.locator('span').all();
+        const shares = await weights.locator('.mix-share').all();
         assert.equal(shares.length, path === two ? 2 : 3);
         const bar = await page.locator('.phone-bar').boundingBox();
         if (width === 844) {
@@ -153,6 +152,45 @@ const cases = {
       }
       await close();
     }
+  },
+  async 'A mix from Kept shares and returns to the saved recipe even if its number changed'() {
+    const { page, close } = await studio('/');
+    await page.evaluate(() => localStorage.setItem('telperion.finds.v1', JSON.stringify([{
+      key: 'o01', recipe: '?species=japanese-maple&seed=17&age=19', seed: 17, age: 19,
+      picture: '/finds/t_japanese-maple.webp', at: 1,
+    }])));
+    await page.reload();
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Kept 1').click();
+    await button('Open kept tree 1').click();
+    await page.waitForURL('**/find/o01');
+    const mix = async () => {
+      await button('Mix').click();
+      await page.getByRole('searchbox', { name: 'Search trees' }).fill('Betula');
+      await button('Silver birch').click();
+      await page.waitForURL('**/blend?*');
+      return new URL(page.url()).searchParams.get('a');
+    };
+    const id = await mix();
+    assert.match(id, /^@r_/);
+    await button('Leave mix').click();
+    await page.waitForURL('**/find/o01');
+    assert.equal(await mix(), id);
+    await page.goto(site + '/studio?resume=1');
+    assert.equal(await mix(), id);
+    await close();
+  },
+  async 'Back from Two Trees still finds the mix'() {
+    const { page, close } = await studio('/blend?a=japanese-maple&b=scots-pine');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.locator('.ingredients').waitFor();
+    await button('Tree actions').click();
+    await button('Two Trees').click();
+    await page.waitForURL('**/two-trees**');
+    await page.goBack();
+    await page.locator('.ingredients').waitFor();
+    assert.equal(new URL(page.url()).pathname, '/blend');
+    await close();
   },
   async 'Phone opens the prepared sheet without a stage and recovers from device loss'() {
     const { page, close } = await studio('/', true);

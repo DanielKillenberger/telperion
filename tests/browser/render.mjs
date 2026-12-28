@@ -154,6 +154,10 @@ async function rebuild(page, stats, edit) {
     const canvas = document.querySelector('.gd-canvas[data-built=true][data-revision]');
     return canvas && Number(canvas.dataset.revision) > Number(previous);
   }, before);
+  // Submission can precede the first frame by more than a second. Mix
+  // becomes available when the new tree itself stands on the canvas.
+  await page.locator('.mix-open:enabled').waitFor();
+  await page.getByText('Preparing the picture…', { exact: true }).first().waitFor({ state: 'hidden' });
 }
 
 /** One species, timed on a canvas that draws nothing else. A turning

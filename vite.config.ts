@@ -12,19 +12,20 @@ import { fileURLToPath } from "node:url";
  * scripts put each file beside its entry. */
 const WASM_URL = /new URL\(("\.\/[\w-]+\.wasm"), import\.meta\.url\)/g;
 const IGNORED = /new URL\(\s*\/\* @vite-ignore \*\/\s*("\.\/[\w-]+\.wasm"),\s*import\.meta\.url\s*\)/g;
-/* The worker that bakes a tree's maps is a script of the package's own,
- * `bake.js`, named the same way for the same reason. Vite bundles a worker it
- * sees whatever mark it carries, so until the chunk is written it is hidden. */
-const WORKER = "new URL(\"./bake.ts\", import.meta.url)", HIDDEN = "TELPERION_BAKE_WORKER";
+/* The workers that bake a tree's maps and cut a tree are scripts of the
+ * package's own, `bake.js` and `cut.js`, named the same way for the same reason.
+ * Vite bundles a worker it sees whatever mark it carries, so until the chunk is
+ * written it is hidden. */
+const WORKER = /new URL\("[./\w]*\/(bake|cut)\.ts", import\.meta\.url\)/g, HIDDEN = /TELPERION_WORKER_(\w+)/g;
 function filesBesideEntry(): Plugin {
   return {
     name: "telperion:files-beside-entry",
     apply: "build",
     enforce: "pre",
-    transform: code => code.includes(".wasm\"") || code.includes(WORKER)
-      ? { code: code.replace(WORKER, HIDDEN).replace(WASM_URL, "new URL(/* @vite-ignore */ $1, import.meta.url)"), map: null } : null,
-    renderChunk: code => code.includes("@vite-ignore") || code.includes(HIDDEN)
-      ? { code: code.replace(IGNORED, "new URL($1, import.meta.url)").replace(HIDDEN, "new URL(\"./bake.js\", import.meta.url)"), map: null } : null,
+    transform: code => code.includes(".wasm\"") || code.search(WORKER) >= 0
+      ? { code: code.replace(WORKER, "TELPERION_WORKER_$1").replace(WASM_URL, "new URL(/* @vite-ignore */ $1, import.meta.url)"), map: null } : null,
+    renderChunk: code => code.includes("@vite-ignore") || code.search(HIDDEN) >= 0
+      ? { code: code.replace(IGNORED, "new URL($1, import.meta.url)").replace(HIDDEN, "new URL(\"./$1.js\", import.meta.url)"), map: null } : null,
   };
 }
 
@@ -36,8 +37,8 @@ function tightShaders(): Plugin {
     name: "telperion:tight-shaders",
     apply: "build",
     generateBundle: async (_, bundle) => {
-      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"], bundle["three-marks.js"], bundle["three-stalk.js"]]) {
-        if (chunk?.type === "chunk") chunk.code = (await transformWithEsbuild(chunk.code, chunk.fileName, { minifyWhitespace: true, minifySyntax: true, sourcemap: false })).code;
+      for (const chunk of [bundle["three-light.js"], bundle["three-bark.js"], bundle["three-marks.js"], bundle["three-stalk.js"], bundle["three-cut.js"]]) {
+        if (chunk?.type === "chunk") chunk.code = (await transformWithEsbuild(chunk.code, chunk.fileName, { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: chunk === bundle["three-cut.js"], sourcemap: false })).code;
       }
     },
   };
@@ -60,7 +61,9 @@ function tightShaders(): Plugin {
  * close `three-bark.js`, with `three-marks.js` for a bark that has pores or
  * peels and `three-stalk.js` for the stalks of flowers, which that entry
  * fetches when it meets one. `bake.js` is the worker the main entry starts to
- * bake a tree's maps (src/browser/bake.ts). */
+ * bake a tree's maps (src/browser/bake.ts). What cuts a tree is
+ * `three-cut.js`, fetched for the first cut, with its worker `cut.js`
+ * (src/browser/cut.ts); both it and the entry read `three-bend.js`. */
 const EXTERNAL = [/^three($|\/)/, "telperion", "telperion/three"];
 const CORE = /\/src\/(browser\/(core|motion|wire)\.ts|wasm-source\.ts)$/;
 /* The presets compute their constants and touch nothing else; marked so,
@@ -71,7 +74,9 @@ const LIGHT = /\/packages\/three\/(light(\.webgpu|\.generated)?|leaf)\.ts$/;
 const BARK = /\/packages\/three\/(bark(-\w+\.generated)?|surface(\.webgpu)?)\.ts$/;
 const MARKS = /\/packages\/three\/marks(-\w+\.generated)?\.ts$/;
 const STALK = /\/packages\/three\/stalk(\.generated)?\.ts$/;
-const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"]];
+const BEND = /\/packages\/three\/bend\.ts$/;
+const CUT = /\/packages\/three\/cut(face|mesh|\.generated)?\.ts$/;
+const chunk: [RegExp, string][] = [[CORE, "core"], [PURE, "presets"], [LIGHT, "three-light"], [BARK, "three-bark"], [MARKS, "three-marks"], [STALK, "three-stalk"], [BEND, "three-bend"], [CUT, "three-cut"]];
 
 export default defineConfig({
   plugins: [filesBesideEntry(), tightShaders()],
@@ -84,6 +89,7 @@ export default defineConfig({
         voxelize: fileURLToPath(new URL("./src/field/voxelize.ts", import.meta.url)),
         sight: fileURLToPath(new URL("./src/sight/index.ts", import.meta.url)),
         bake: fileURLToPath(new URL("./src/browser/bake.ts", import.meta.url)),
+        cut: fileURLToPath(new URL("./src/browser/cut.ts", import.meta.url)),
         three: fileURLToPath(new URL("./packages/three/three.ts", import.meta.url)),
         forest: fileURLToPath(new URL("./packages/three/forest.ts", import.meta.url)),
       },

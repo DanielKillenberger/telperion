@@ -15,7 +15,7 @@ path = "tests/all.rs"
 
 [dependencies]
 telperion-core = { path = "../telperion-core", features = ["bytemuck"] }
-telperion-materials = { path = "../telperion-materials", default-features = false }
+telperion-materials = { path = "../telperion-materials", default-features = false, features = ["cut"] }
 wgpu = "30"
 # The scene row is stated as JSON by the command line and by the page alike,
 # so its parser is the renderer's own dependency rather than the browser's.

@@ -5,7 +5,7 @@
 use crate::device::Gpu;
 use telperion_materials::wgsl;
 use telperion_materials::wgsl::{
-    BARK, CUT_TOOL, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK, TIMBER,
+    BARK, CUT_LOOK, CUT_TOOL, LENTICEL, ORGAN, PLATES, RACHIS, SKIN, SMOOTH, STALK, TIMBER,
 };
 
 const MATERIAL_MATH: &str = telperion_materials::wgsl::SURFACE_MATH;
@@ -177,7 +177,7 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool, cut: bool) -> String {
     let wood = if cut {
         let wood = without(wood, "// WHOLE");
         let face = wgsl!("shaders/cut_face.wgsl");
-        format!("{CUT_TOOL}\n{TIMBER}\n{CUT_TABLE}\n{face}\n{wood}")
+        format!("{CUT_TOOL}\n{TIMBER}\n{CUT_LOOK}\n{CUT_TABLE}\n{face}\n{wood}")
     } else {
         without(wood, "// CUT")
     };

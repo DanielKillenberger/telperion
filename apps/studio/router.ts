@@ -400,12 +400,13 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     const rawA = query.get("a") ?? pathPreset;
     const rawB = query.get("b");
     const rawC = query.get("c");
-    const a = isSpeciesId(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
-    const b = isSpeciesId(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
-    const c = isSpeciesId(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
-    if (rawA && !isSpeciesId(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
-    if (rawB && !isSpeciesId(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
-    if (rawC && !isSpeciesId(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
+    const valid = (id: string | null): id is string => !!id?.startsWith("@") && isFindKey(id.slice(1)) || isSpeciesId(id);
+    const a = valid(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
+    const b = valid(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
+    const c = valid(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
+    if (rawA && !valid(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
+    if (rawB && !valid(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
+    if (rawC && !valid(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
     const rawW = query.get("w");
     const weightParts = rawW ? rawW.split(",").length : 0;
     const isThree = rawC !== null || weightParts === 3;
@@ -719,7 +720,7 @@ export function documentTitleForRoute(route: StudioRoute, treeName: string): str
   if (route.mode === "explore") return route.view === "like" ? "More like this · Telperion" : route.view ? "Side by side · Telperion"
     : route.key ? "A find · Telperion" : route.mood ? `${moodOf(route.mood)?.title} · Telperion` : "Telperion · Trees waiting to be found";
   if (route.mode === "two-trees") return "Two Trees · Telperion";
-  if (route.mode === "blend") return "Tree-Space Blend · Telperion";
+  if (route.mode === "blend") return "Mix trees · Telperion";
   if (route.tab === "Trees") return `${treeName} · Telperion Tree Studio`;
   return `${treeName} · ${route.tab} · Telperion`;
 }

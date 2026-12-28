@@ -3,6 +3,7 @@ import type { SceneRow, View } from "@telperion/render";
 import { normalizeAge, normalizeSeed } from "@telperion/render/params";
 
 const paths = {
+  mix: "M15 12a6.5 6.5 0 1 0-13 0 6.5 6.5 0 1 0 13 0Zm7 0a6.5 6.5 0 1 0-13 0 6.5 6.5 0 1 0 13 0Z",
   leaf: "M4 20 16 8M6 18C0 6 14 6 21 3c-1 11-2 18-15 15ZM10 14v-4m3 1h4",
   grow: "M12 21v-7C12 5 17 4 22 4c0 7-4 10-10 10Zm0 2C5 16 2 13 2 8c6 0 10 3 10 8ZM6 21h12",
   replay: "M3 4v6h6M3 10a9 9 0 1 1 2 8",

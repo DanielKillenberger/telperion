@@ -10,25 +10,23 @@ mod explore;
 mod fit;
 mod history;
 mod iterate;
-mod layers;
 mod look;
 mod make;
-mod measure;
 mod pictures;
 mod probe;
 mod promote;
 mod reply;
-mod rows;
 mod schema;
+mod seeds;
 mod session;
 mod sheet;
-mod sky;
 mod stage;
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use telperion_core::{params, Family};
+use telperion_maker::{measure, rows};
 
 use args::Args;
 use reply::{Done, Stop};
@@ -50,7 +48,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
   look <session>
   promote <session> [--dry-run]
-  serve --species DIR [--threads N] [--learn]";
+  serve --species DIR [--threads N] [--learn] [--ship DIR]";
 
 /// The point a command reads rows at: a session's HEAD, or the baseline
 /// preset where it names no session.

@@ -9,16 +9,19 @@ use telperion_core::{mesh::TreeMesh, surface::Bounds, Family};
 use telperion_render::{Shot, View};
 use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
-use super::aims::read;
+use pollster::block_on;
+use telperion_maker::record;
+use telperion_maker::starts::Start;
+use telperion_maker::sweep::{nodes, HEAVY};
+use telperion_maker::views::{self as stands, Stand};
+use telperion_maker::{Grower, Near};
+
 use super::card::{Card, Turn};
-use super::record;
 use super::room::Room;
-use super::starts::Start;
-use super::sweep::{grown, nodes, HEAVY};
 use crate::measure::Flat;
-use crate::pictures::{seeded, Tile};
+use crate::pictures::seeded;
 use crate::reply::{refuse, Refusal, Stop};
-use crate::sheet::{self, Image, Sheet};
+use crate::sheet::{self, Image, Sheet, Tile};
 use crate::stage::{self, TILE};
 
 /// The photograph in the JPEG or PNG file at `path`.
@@ -44,16 +47,10 @@ pub fn photograph(path: &Path) -> Result<Image, String> {
     })
 }
 
-const QUALITY: u8 = 88;
-
 /// Writes `image` to `path` as a JPEG, whose bytes come back.
 pub fn save(image: &Image, path: &Path) -> Result<Vec<u8>, Stop> {
     let io = |why: String| refuse("io", format!("{}: {why}", path.display()));
-    let mut bytes = Vec::new();
-    let (width, height) = (image.width as u16, image.height as u16);
-    jpeg_encoder::Encoder::new(&mut bytes, QUALITY)
-        .encode(&image.rgba, width, height, jpeg_encoder::ColorType::Rgba)
-        .map_err(|e| io(e.to_string()))?;
+    let bytes = image.jpeg()?;
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| io(e.to_string()))?;
     }
@@ -82,48 +79,21 @@ pub fn photographs(folder: &Path, target: &Value) -> Vec<Tile> {
     out
 }
 
-/// The share of the frame a whole tree fills, up and across.
-const FILL: f64 = 0.86;
+/// `stand` as the renderer takes it.
+fn shot(stand: Stand) -> Shot {
+    Shot {
+        elevation: stand.elevation,
+        fill: stand.fill,
+        target_height: stand.target_height,
+        distance: stand.distance,
+        ..Shot::default()
+    }
+}
 
-/// The whole tree from a person's eye level.
+/// The whole tree within `bounds` from a person's eye level.
 fn level(bounds: Bounds) -> Shot {
     let size = bounds.max - bounds.min;
-    let shape = f64::from(TILE.0) / f64::from(TILE.1);
-    let across = shape * size.y / size.x.max(size.z).max(1e-6);
-    Shot {
-        elevation: 2.0,
-        fill: (FILL * across.min(1.0)).max(0.2),
-        ..Shot::default()
-    }
-}
-
-/// Bark as a photograph of a trunk shows it: the stem fills over half the
-/// frame, at breast height or, on a shrub, at a quarter of its height.
-fn bark(metrics: &Flat) -> Shot {
-    let height = read(metrics, "height_m").unwrap_or(5.0).max(0.1);
-    let thick = read(metrics, "trunk_m").unwrap_or(0.02 * height);
-    Shot {
-        elevation: 0.0,
-        fill: 1.0,
-        target_height: (1.3 / height).min(0.25),
-        distance: (3.2 * thick).clamp(0.12, 6.0),
-        ..Shot::default()
-    }
-}
-
-/// A spray at the crown's edge, about `leaves` leaves high.
-fn spray(metrics: &Flat, leaves: f64) -> Shot {
-    let width = read(metrics, "crown_width_m").unwrap_or(2.0);
-    let leaf = read(metrics, "leaf_length_m").unwrap_or(0.08);
-    let near = 1.45 * (leaves * leaf).clamp(0.15, 5.0);
-    let clear = read(metrics, "clear_share").unwrap_or(0.0);
-    Shot {
-        elevation: 0.0,
-        fill: 1.0,
-        target_height: (0.5 + 0.5 * clear).min(0.9),
-        distance: 0.42 * width + near,
-        ..Shot::default()
-    }
+    shot(stands::level(size.y, size.x.max(size.z)))
 }
 
 pub fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMesh>, Stop> {
@@ -140,15 +110,11 @@ pub fn near(
 ) -> Result<Near, Stop> {
     card.draw(|stage| {
         let bounds = stage.show(mesh, family, View::Whole)?;
-        let spray = stage.close(bounds, &spray(metrics, 9.0))?.into();
-        let bark = stage.wood(bounds, &bark(metrics))?.into();
+        let spray =
+            sheet::image(stage.close(bounds, &shot(stands::spray(metrics, stands::SPRAY)))?);
+        let bark = sheet::image(stage.wood(bounds, &shot(stands::bark(metrics)))?);
         Ok(Near { bark, spray })
     })
-}
-
-pub struct Near {
-    pub bark: Image,
-    pub spray: Image,
 }
 
 /// Two trees whole, before one camera.
@@ -162,27 +128,10 @@ pub fn whole(
     card.draw(|stage| {
         let mut whole = |at: usize| -> Result<Tile, Refusal> {
             stage.show(&meshes[at], &families[at], View::Whole)?;
-            Ok(("ours".to_string(), stage.still(&camera)?.into()))
+            Ok(("ours".to_string(), sheet::image(stage.still(&camera)?)))
         };
         Ok(vec![whole(0)?, whole(1)?])
     })
-}
-
-/// The sheet of one look. Above: a whole photograph, the tree at two seeds,
-/// the other whole photograph. Below: a trunk's photograph, our bark, a spray
-/// of ours, the leaves' photograph.
-pub fn look(photographs: &[Tile], whole: Vec<Tile>, near: Near) -> Image {
-    let photo = |slots: &[&str]| -> Option<Tile> {
-        let held = |s: &&str| photographs.iter().find(|(name, _)| name == s);
-        slots.iter().find_map(held).cloned()
-    };
-    let beside = |left: Option<Tile>, ours: Vec<Tile>, right: Option<Tile>| -> Vec<Tile> {
-        left.into_iter().chain(ours).chain(right).collect()
-    };
-    let near = [near.bark, near.spray].map(|image| ("ours".to_string(), image));
-    let above = beside(photo(&["whole1"]), whole, photo(&["whole2", "stand"]));
-    let below = beside(photo(&["trunk"]), near.to_vec(), photo(&["leaves"]));
-    Sheet::default().row(above).row(below).compose().0
 }
 
 /// How many starts stand in one row, and how large each of their pictures is.
@@ -198,15 +147,17 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
     let mut card = card.turn()?;
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
         let read = start.sweep.get().map(|s| s.base.clone());
-        let read = read.or_else(|| room.one(HEAVY, || grown(family, true)));
+        let read = read.or_else(|| block_on(room.one(HEAVY, family, true)));
         let metrics = read.unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
         tiles.extend(card.draw(|stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
-            let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
+            let still = sheet::image(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];
-            let leaves = stage.close(bounds, &spray(&metrics, 5.0))?.into();
-            three.push(stage.wood(bounds, &bark(&metrics))?.into());
+            let leaves = sheet::image(stage.close(bounds, &shot(stands::spray(&metrics, 5.0)))?);
+            three.push(sheet::image(
+                stage.wood(bounds, &shot(stands::bark(&metrics)))?,
+            ));
             three.push(leaves);
             Ok(three)
         })?);

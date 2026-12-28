@@ -92,7 +92,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   its software renderer (SwiftShader), in CI's `three` jobs.
   With no WebGL 2 context the run is `inconclusive` and fails.
   `three-light.mjs` measures the light in the crown, and
-  `three-versions.mjs` draws an oak and a cherry with both renderers.
+  `three-versions.mjs` draws an oak, a cherry, a birch beside a cherry and a
+  cut cherry with both renderers. `WebGPURenderer` draws two materials by the
+  nodes of the first where their keys agree: the program's name, the attributes,
+  and whether the mesh takes a shadow. A test of two trees needs all three alike.
 - **A tree's steps of detail need the same.**
   `tests/browser/three-steps.mjs`, run by the same command, draws a spruce of
   nine years in its step of 0.28 m against the sun, and a birch of eight in
