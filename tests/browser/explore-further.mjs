@@ -35,6 +35,12 @@ const audit = touch => {
     if (touch && el.type !== "range" && box.height < 43.5) wrong.push(`${name} is ${Math.round(box.height)} px high`);
     if (el.matches("button") && el.scrollWidth > el.clientWidth + 1) wrong.push(`${name} is cut off`);
   }
+  for (const label of document.querySelectorAll(".finds .tile .label")) {
+    const tile = label.closest(".tile");
+    if (getComputedStyle(tile).overflowY !== "visible" && label.getBoundingClientRect().bottom > tile.getBoundingClientRect().bottom + 1) {
+      wrong.push(`${label.textContent} is clipped by its tile`);
+    }
+  }
   const way = document.querySelector(".more-like")?.getBoundingClientRect();
   for (const el of way ? document.querySelectorAll("header,.lighting-rigs,.dock,.phone-bar") : []) {
     const box = el.getBoundingClientRect();
