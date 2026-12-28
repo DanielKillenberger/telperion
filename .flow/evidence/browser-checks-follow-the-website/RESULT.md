@@ -17,7 +17,8 @@ Timing results on this shared machine are checks of those limits only.
   path in #139. The current playback check remains.
 - On a 375 × 667 phone a long gift certificate covered its loading message.
   The spinning ring also had no painted edge. Checked the corrected message
-  and ring at that size and on a 1280 × 900 desktop.
+  and ring at that size and on a 1280 × 900 desktop. Returned to the
+  phone size before refusing the graphics adapter.
 - At 320 × 480 with the keyboard up, the Grow sheet began at y=66 while the
   title ended at y=148. The same width left 43 px buttons at rest and an
   unused column in Blend. Two Trees had two Show controls buttons after
@@ -32,10 +33,15 @@ Timing results on this shared machine are checks of those limits only.
 - A random walk reached a tree that stood at 61 years and had no tree
   at 12. Check that exact refusal if present, then open a live 12-year
   tree from a known beech in that case. Still require 12 labels on each
-  sheet and browser Back to Side by side.
+  sheet and browser Back to Side by side. Replayed the refusal with
+  the same shared address. Before leaving it for the beech, opened an
+  available age of the walked tree and checked Back to its exact sheet.
+  The trail also said “Growing…” past a fixed delay at the end of one
+  direction. Wait for its measured height before checking it on reload.
 - Both library visits got a generic warning for an entry with a negative
   age. The binding refuses it with `invalid input: age = -1`. The alert
   now names the invalid saved age without quoting arbitrary server text.
+  Checked that it also identifies the default tree on display.
 - The gift walk could not reach Low sun on desktop. Both layouts use Light.
   After leaving the carving a fixed delay could still show the previous
   trunk. Replayed the Studio part with the saved gift and verified the
@@ -48,7 +54,10 @@ Timing results on this shared machine are checks of those limits only.
 - The desktop Blend percentages sat over the tools. The new Studio address
   case reported overlapping button rectangles before the change and passed
   after removing floating placement. Inspected 50/50 and 33.4/33.3/33.3
-  at 1280 × 900 and 390 × 664. The controls and inputs stay as they were.
+  at 1280 × 900 and 390 × 664. At 480 × 320, measuring the individual
+  shares caught a clipped first percentage and a third over Light. Both
+  mixes now pass at all three sizes by wrapping the shares as a group.
+  The controls and inputs stay as they were.
 - Six labels were present but clipped under refusals on a 390 px sheet.
   The added clipping check caught the missing ages and sibling labels.
   Leave room below each refusal as for a picture. Verified the same
