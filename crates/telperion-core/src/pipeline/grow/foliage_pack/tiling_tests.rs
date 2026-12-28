@@ -92,7 +92,7 @@ fn specimen(
                 opposite_leaves: 0.,
                 scatter: 0.,
                 size_variation: 0.15,
-                max_instances: 64,
+                max_instances: 512,
                 ..Default::default()
             },
             1.,
@@ -256,11 +256,22 @@ fn a_first_hint_of_roundness_leaves_the_size_alone() {
 
 #[test]
 fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
-    let limbs: [&[f64]; 6] = [&[0.625], &[1.], &[0.5], &[1.3], &[0.75, 1.25], &[0.2, 0.3]];
+    let limbs: [&[f64]; 7] = [
+        &[0.625],
+        &[1.],
+        &[0.5],
+        &[1.3],
+        &[0.75, 1.25],
+        &[0.2, 0.3],
+        &[0.5, 2.],
+    ];
     for lengths in limbs {
         for (round, leaf, flat) in [
             (1., 1, 0.),
             (1., 4, 0.),
+            // Where a golden turn and an alternate bank once cancelled out.
+            (1., 10, 0.8225435020578458),
+            (1., 1, 0.9515385400963885),
             (1., 2, 1.),
             (0.5, 2, 1.),
             (0., 2, 1.),

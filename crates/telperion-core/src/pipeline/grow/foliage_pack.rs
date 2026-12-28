@@ -335,20 +335,22 @@ pub fn place_carried_sprays(
                 true => tree.sample_sky_visibility(at),
                 false => 1.,
             };
+            let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
             // How far a shoot is turned about the twig from the one before
-            // it: by degree as they come to stand on the same stretch. In a
-            // flat spray they fan out within the angle its shoots bank by.
-            let (mut turn, mut bank) = (0., round);
+            // it: by degree as they come to stand on the same stretch. A flat
+            // spray narrows the same turns to the angle its shoots bank by, so
+            // no two of them meet on the way.
+            let (mut turn, mut bank) = (0., round * side_sgn);
             // A spray's support is the distance from its first to last peg.
             let (p, mut sc, sky_vis) = if axis_length > 0.0 {
                 let full = sized(piece.shade);
                 let (nth, slots) = (slot.saturating_sub(piece.first), piece.last - piece.first);
                 let rows = slots as f64 * full * axis_length / span_world;
                 let crowd = (rows - 1.).clamp(0., 1.);
-                let about = nth as f64 * TURN;
-                turn = about * crowd * round * (1. - spray_flatten);
-                let fan = (about / std::f64::consts::TAU).fract();
-                bank += crowd * (1. - fan - round);
+                // The golden angle, taken the other way round the twig.
+                let about = (nth as f64 * (1. - TURN / std::f64::consts::TAU)).fract();
+                turn = -about * std::f64::consts::TAU * crowd * round * (1. - spray_flatten);
+                bank += crowd * (1. - 2. * about - bank);
                 let sc = full * expansion;
                 // The final slot ends at the last peg.
                 let along = match slots {
@@ -408,7 +410,6 @@ pub fn place_carried_sprays(
             let d_tw = [axis.x, -axis.z, axis.y];
             let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), b.sd));
             let up_perp = unit_or(cross(d_tw, flank), [0.0, 0.0, 1.0]);
-            let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
 
             let u_phi = unit_f64(key_mix(k, 1, 2, 3));
             let (s_phi, c_phi) =
@@ -463,7 +464,7 @@ pub fn place_carried_sprays(
             let damp = (1.0 - round) * (1.0 - 0.5 * spray_flatten);
             let organic_roll = (unit_f64(key_mix(k, 41, 43, 47)) - 0.5) * 2.0 * scatter_rad * damp;
             // Round shoots of a flat spray bank alternately, as shingles do.
-            let bank_theta = 0.32 * bank * spray_flatten * side_sgn;
+            let bank_theta = 0.32 * bank * spray_flatten;
             let (sb, cb) = (organic_roll + bank_theta + turn).sin_cos_fixed();
             let (x_ax, z_ax) = (x_base * cb + z_base * sb, z_base * cb - x_base * sb);
             if let Some(buds) = &mut placed.axils {
