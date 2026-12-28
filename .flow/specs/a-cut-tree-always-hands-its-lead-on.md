@@ -33,6 +33,7 @@ Built on 28 Dec 2026, after "A cut limb keeps its width". With that change the w
 - The tip of seed 13 was not taken at its joint, as this spec first said: it went along with the twig it stood on. So the order of a lead is read through all the wood that goes.
 - An heir taken off at its own foot leaves the branch an open end. It gets a cut face now; before it had none. The end is marked as open too, so the face is drawn (review, S3).
 - The same holds for a leader that is cut years after it took over.
+- A leader that lives keeps its lead: a shoot cut beside its tip ends nothing below it (review, S5).
 
 ## Result
 

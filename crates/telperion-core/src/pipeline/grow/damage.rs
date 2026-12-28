@@ -335,7 +335,12 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
             }
             let below = segs[p as usize].order;
             let on_branch = segs[at].order > order;
-            let past_foot = on_branch || (top == u32::MAX && leads(segs, at, heirs));
+            // A leader that lives keeps its lead, whatever was cut beside it.
+            let tip = segs.get(apex[at] as usize);
+            let lives = tip.is_some_and(|tip| {
+                tip.order <= order && (tip.order == 0 || heirs.contains(&tip.key))
+            });
+            let past_foot = on_branch || (top == u32::MAX && !lives && leads(segs, at, heirs));
             if below < order || (below > order && !past_foot) {
                 break;
             }
@@ -615,6 +620,24 @@ mod tests {
         segs[1].tip[2] = 0.8;
         hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new());
         assert_eq!((segs[1].order, segs[4].order), (0, 0));
+    }
+
+    /// A shoot is cut beside the tip that the same pass has just given the lead.
+    /// The tip lives and leads on, and the trunk under it is not wounded.
+    #[test]
+    fn a_living_leader_keeps_its_lead() {
+        let mut segs = branched();
+        for gone in [4, 5, 6] {
+            segs[gone].flags = 0;
+        }
+        segs[0].flags = FLAG_ALIVE;
+        (segs[1].length, segs[3].length) = (0.15, 0.15);
+        // The trunk was cut 1.2 m above the whorl.
+        segs[2].flags = FLAG_ALIVE;
+        segs[2].length = 1.2;
+        hand_on(&mut segs, &[(2, None), (3, None)], &mut BTreeSet::new());
+        assert_eq!(segs[3].order, 0);
+        assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
     }
 
     #[test]
