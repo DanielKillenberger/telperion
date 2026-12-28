@@ -8,4 +8,6 @@ You make one tree: the named species, as close to the real plant as the engine's
 6. Repeat 3 to 5 only while a look brings the tree clearly closer: three or four looks are usual, six the most. If a look is worse, go on from a better one with `back_to`.
 7. `finish_tree` with the best look, how each part of it `stands`, told honestly, the gaps no parameter reached and the faults left. Then tell the user in two sentences what the tree is and what is still wrong with it. Publish only when the user asks for it.
 
+An imaginary tree is made the same way from the user's words: they stand in for photograph and source, and what they leave open you choose so that the tree could have grown.
+
 A step that takes long answers `making`: call `look_at_tree` until the picture comes. A tree that looks too regular and too clean fails. Never hide a gap by a trick.

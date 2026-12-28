@@ -34,6 +34,11 @@ Owner, 24 Dec 2026: "what about the mcp server? can it apply there too?" Owner, 
 
 - Host, 28 Dec 2026: rewritten. The first version waited for `tune search`, which #469 removed because the maker's solver replaced it. The owner wants this in the film of 1.0, so it comes before other work on the website's agent.
 - For the film the session runs against the local rehearsal library (`docs/public-library-deploy.md`, "Rehearse and film a live MCP session"), so filming publishes nothing.
+- The site ships ten accepted trees of the maker's folder and a reading of each of the 19 starts (host, 28 Dec 2026), because the page cannot read that folder and a solver without a reading has to find by trial what every parameter does. They are starting points only: not listed as trees of the library, not shown in Explore, and they carry no species claim to the visitor. A reading names its engine. A reading of a start that has other parameters is refused by name, and one of an older engine only fails the release check, since growth rules and bark still change; `--learn` runs once when both have landed.
+- Each of the maker's five steps is a tool of its own, and `look_at_tree` waits for what takes longer than the relay's call may (host, 28 Dec 2026). A solving call goes on in the tab in place of starting again.
+- A look stands in summer leaf, or in flower where flowers were asked for, and says so (host, 28 Dec 2026).
+- Stopping the AI holds in the page and not only in its panel: an edit under way is dropped and later ones are refused until the person hands the tree back (host, 28 Dec 2026).
+- No existing tool is removed (R9). For a named species the maker's tools take the place of `select_preset`, `apply_patch` and `try_parameters`, which stay for changing the tree that is open; the instructions name the short way first.
 - Known from #469: a solving call takes 8 to 16 s natively, more for a heavy tree, and each tried tree grows in a process of its own. In the page that means workers with their own memory.
 
 ## Open Questions

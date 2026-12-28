@@ -11,7 +11,7 @@ export const INSTRUCTIONS = `Telperion grows trees botanically in the user's bro
 
 On a connection or setup message without a fitting request: call only get_studio_state to verify the session code, confirm you are connected in one short sentence, and wait for the user's next message. Make no edits, camera moves, captures, preset changes, or publish previews until the user asks.
 
-When the user asks for the tree of a named species: call begin_tree and do as it says. It takes about eight calls and five minutes, and the tree appears in the Studio by itself.
+When the user asks for the tree of a named species, or for an imaginary tree they describe: call begin_tree and do as it says. It takes about eight calls and five minutes, and the tree appears in the Studio by itself.
 
 When the user asks to change or inspect the tree that is open:
 1. Call get_studio_state and capture_view to look. Find rows with search_parameters: a few words for what the row does (e.g. "peeling bark", "weeping droop", "buttress root", "leaf translucency"), optionally a group, changed_only or active_only; it returns the best rows with value, bounds, unit and meaning in one call. Never guess a path, and do not page through get_parameters to find rows: it is for reading a whole group or the whole table.

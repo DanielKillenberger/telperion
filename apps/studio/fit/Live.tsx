@@ -242,7 +242,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const showSetup = !joined && !offline;
   return <section className="fit-card" aria-labelledby="fit-live">
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
-    <p>Use your Claude Pro, ChatGPT Plus, or coding agent — no API key needed.</p>
+    <p>Ask your own AI for a tree by name, such as “make me a hemlock”, and it takes shape here in a few minutes. Any Claude, ChatGPT or coding agent that can add an MCP server will do; no API key needed.</p>
     {created && <p>Keep this tab open while the AI works. It can make a tree of a named species while you look elsewhere; to change this tree by hand it needs the tab in view.</p>}
     {!created ? <button className="accent" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start live session"}</button> : <>
       <div className="line">

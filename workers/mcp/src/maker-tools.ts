@@ -23,7 +23,7 @@ const SEEN: Record<string, string> = {
 const seen = { type: "object", additionalProperties: false, description: "What photographs or descriptions of the open-grown tree show; only what you know",
   properties: Object.fromEntries(Object.entries(SEEN).map(([name, about]) => [name, number(about)])) };
 const size = (unit: string) => ({ type: "object", additionalProperties: false, required: ["source"], description: unit,
-  properties: { low: { type: "number", minimum: 0 }, high: { type: "number", minimum: 0 }, source: text("Where it is published. Never invented.") } });
+  properties: { low: { type: "number", minimum: 0 }, high: { type: "number", minimum: 0 }, source: text("Where it is published, never invented; for an imaginary tree: the user's words") } });
 const WORDS = ["right", "off", "unreached"];
 const PARTS = ["habit", "crown", "leaves", "bark", "fruit"];
 
@@ -31,10 +31,10 @@ type Declared = { name: string; title: string; description: string; inputSchema:
 type Tool = (name: string, title: string, description: string, properties: object, required?: string[], annotations?: object) => Declared;
 export const makerTools = (tool: Tool, read: object) => [
   tool("begin_tree", "Begin a tree of a species",
-    "How to make the tree of a named species in a few calls, and the trees it can start from. Call it first.", {}, [], read),
+    "How to make the tree of a named species, or an imaginary one, in a few calls, and the trees it can start from. Call it first.", {}, [], read),
   tool("start_tree", "Make the first look",
     "Starts from one known tree or a blend, fits every measure in the user's browser and returns look 1 as a picture. May answer making: then call look_at_tree.",
-    { species: text("Common name"), scientific_name: text("Scientific name"), age: number("Years, 40 where nothing speaks for another"),
+    { species: text("Common name; for an imaginary tree a short name from the user's words"), scientific_name: text("Scientific name; none for an imaginary tree"), age: number("Years, 40 where nothing speaks for another"),
       from: { type: "object", additionalProperties: { type: "number" }, description: "Names from begin_tree with their weights: the build nearest" },
       sizes: { type: "object", additionalProperties: false, description: "Published sizes at about that age, grown in the open", properties: {
         height_m: size("metres"), crown_width_m: size("metres"), trunk_diameter_m: size("metres, at breast height"), clear_trunk_open_m: size("metres of bare trunk"),

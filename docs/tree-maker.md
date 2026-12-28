@@ -12,6 +12,7 @@ cargo build --profile ci -p telperion-tune        # target/ci/tune
 bash scripts/tree-maker.sh                        # the server for one agent, over stdio
 bash scripts/tree-maker.sh --learn                # after the engine changed: read every start again
 bash scripts/tree-maker.sh --refit all            # then: fit every finished tree again
+bash scripts/tree-maker.sh --ship apps/studio/maker/starts   # and give the page its starts
 ```
 
 The agent is `.claude/agents/tree-maker.md`: give it a slug and nothing else.
@@ -162,6 +163,12 @@ the likely easy ones first and those that lack an engine part last.
 `~/.cache/telperion-species/_tools/series_page.py` writes the page that shows
 each tree large beside its photographs with what its maker believes; with
 `--watch` it fills while the series runs. It is kept beside the photographs.
+
+## In the page
+
+The website's AI client makes trees with the same library in the visitor's tab,
+without sheets, photographs or files (`docs/remote-mcp-deploy.md`, "Tools"). It
+takes its starts and their readings from `apps/studio/maker/starts/`.
 
 ## When the engine changes
 
