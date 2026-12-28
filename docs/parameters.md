@@ -2404,7 +2404,7 @@ The share of the outer bark that is sheets of long phloem fibre. Such bark tears
 
 ### `/material/barkShedding`
 
-How readily the outer bark lets go where the stem has stretched it and it has aged. It comes off in whole flakes, each in a year of its own, and the older a bare patch is, the darker it is. A skin that curls (`peel_curl`) is shed as paper.
+How readily the outer bark lets go where the stem has stretched it and it has aged. It comes off in whole flakes, each in a year of its own, and the older a bare patch is, the darker it is. A skin that curls (`peel_curl`) is shed as paper. Where furrows cut bark that sheds and does not curl, their walls show the thin layers the flakes come from.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build

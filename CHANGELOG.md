@@ -25,6 +25,11 @@ You change no code, and **trees look different, many conifers much fuller**. The
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
+### Scots pine bark is a stack of layers
+
+- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
+- **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
+
 ### A trunk's bark no longer folds at a bend
 
 - **No level edge crosses a stout trunk or limb.** A young shoot grows small jogs, and the thick wood round it was drawn with every one of them, so the bark folded over itself, on an English oak by up to 12 cm. Such bends are now spread as the wood thickens; shoots under 35 mm in radius keep theirs. A trunk stands up to 23 cm from where it stood and a limb up to 26, most a few centimetres or not at all.
