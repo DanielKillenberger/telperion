@@ -3,8 +3,8 @@ import { PRESETS, type Family } from "telperion";
 import { Icon } from "./Dock";
 import { species, words } from "./explore/gallery";
 import { Search, Tree } from "./explore/TreeSheet";
-import { fromKept, type Kept } from "./explore/kept";
-import { heldIds, ingredient, suggestions } from "./mixing";
+import type { Kept } from "./explore/kept";
+import { heldIds, keptIngredient, suggestions } from "./mixing";
 import { library, type Species } from "./library-space";
 
 export function MixDialog({ title, close, children }: { title: string; close(): void; children: ReactNode }) {
@@ -36,11 +36,7 @@ export function MixChooser({ choice, trees, kept, close }: {
   const held = useMemo(() => heldIds(choice.exclude), [choice]);
   const { close: near, far } = useMemo(() => suggestions(choice.family, held), [choice, held]);
   const own = useMemo(() => kept.flatMap(item => {
-    try {
-      const find = fromKept(item);
-      const params = { ...find.params, seed: item.seed, family: { ...find.params.family, age: item.age } };
-      return [ingredient(params, find, item.picture)];
-    } catch { return []; }
+    try { return [keptIngredient(item)]; } catch { return []; }
   }), [kept]);
   const known = species(PRESETS, query).map(tile => tile.key.slice(2));
   const available = trees.filter(tree => !held.includes(tree.id));

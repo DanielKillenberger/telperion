@@ -2,7 +2,8 @@ import { beforeAll, expect, it } from "vitest";
 import { loadModule } from "@telperion/render/module";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { presetById } from "telperion";
-import { fromWalk, heldIds, ingredient, portion, suggestions } from "./mixing";
+import { recipe } from "./trees";
+import { fromWalk, heldIds, ingredient, keptIngredient, portion, suggestions } from "./mixing";
 import { BUILTINS } from "./library-space";
 import { decodeRoute, encodeRoute, type BlendRoute } from "./router";
 import { blend, locate, spaceOf } from "./tree-space";
@@ -45,11 +46,28 @@ it("keeps the ratio of the other two trees until one tree takes everything", () 
 
 it("keeps age and seed in a shared link without suggesting the same species again", async () => {
   const first = ingredient({ ...maple, seed: 17, family: { ...maple.family, age: 35 } });
+  expect(first.picture).toBeUndefined();
   expect(heldIds([first.id])).toEqual([first.id, "japanese-maple"]);
   const reopened = await fromWalk(first.id);
   expect(reopened.family.age).toBe(35);
   expect(reopened.name).toBe("Japanese maple");
   expect(heldIds(["@t_japanese-maple~abcd~n01"])).toEqual(["@t_japanese-maple~abcd~n01"]);
+});
+
+it("uses a picture only for the age and seed it shows", () => {
+  const find = { key: "o01", params: maple, picture: "maple.webp" };
+  expect(ingredient(maple, find).picture).toBe(find.picture);
+  const changed = ingredient({ ...maple, seed: maple.seed + 1 }, find);
+  expect(changed.picture).toBeUndefined();
+  expect(changed.id).toMatch(/^@o01~/);
+  expect(ingredient({ ...maple, family: { ...maple.family, age: 5 } }, find).picture).toBeUndefined();
+});
+
+it("shares the saved recipe even if the opening sheet number now means another tree", async () => {
+  const tree = keptIngredient({ key: "o01", recipe: recipe(maple), seed: 17, age: 19, picture: "kept.webp", at: 0 });
+  expect(tree.id).toMatch(/^@r_/);
+  expect(tree.picture).toBe("kept.webp");
+  expect((await fromWalk(tree.id)).family.age).toBe(19);
 });
 
 it("keeps an unedited Library card and records its changed rows by value", async () => {

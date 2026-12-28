@@ -13,7 +13,7 @@ function initial({ ids, weights, seed }: Mix, visit = empty) {
 
 /** Only the active mix. A visit also remembers pictures of trees that
  * may have no other picture, and whether Back leads to the starting tree. */
-export function useExplorer(start?: Mix, attempt = 0) {
+export function useExplorer(start?: Mix, attempt = 0, active = true) {
   const [core, setCore] = useState(false);
   useEffect(() => { loadModule().then(() => setCore(true), () => {}); }, [attempt]);
   const species = useSyncExternalStore(library.subscribe, library.snapshot, library.snapshot);
@@ -55,7 +55,7 @@ export function useExplorer(start?: Mix, attempt = 0) {
   const trees = useMemo(() => ids.map(id => visit.trees.find(t => t.id === id)
     ?? (id.startsWith("@") ? walks.get(id) : species.find(s => s.id === id))), [ids, visit, walks, species]);
   const needLibrary = trees.some((tree,i) => !tree && !ids[i].startsWith("@"));
-  useEffect(() => needLibrary ? library.follow() : undefined, [needLibrary]);
+  useEffect(() => active && needLibrary ? library.follow() : undefined, [active, needLibrary]);
   const absent = trees.some(tree => !tree);
   const status = !absent ? "ready" : trees.some(tree => tree === null) || needLibrary && ready ? "missing" : "loading";
   const names = trees.map(tree => tree?.name ?? (status === "missing" ? "Unavailable tree" : "Loading tree…"));

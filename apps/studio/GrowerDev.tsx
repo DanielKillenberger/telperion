@@ -370,8 +370,8 @@ export function GrowerDev() {
     if (working === edited) setRestore(edited);
   }, [working, edited]);
   const [choice, choose] = useState<Choice | null>(null);
-  const explorer = useExplorer(first?.mode === "blend" ? first : undefined, loadAttempt);
   const exploring = studio && tab === "Blend";
+  const explorer = useExplorer(first?.mode === "blend" ? first : undefined, loadAttempt, exploring);
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
   // A shared mix waits for its ingredients and the core before growing.
@@ -808,6 +808,7 @@ export function GrowerDev() {
   visit.current = {
     origin, shaped: studio && (origin || placed.blend) ? placed : undefined, search: explore.search,
     mix: exploring ? explorer.visit : undefined,
+    seek: !isolated && !env.locked && env.at ? { ...env.at, age: params.family.age } : undefined,
     environment: studio ? env.environment : undefined, light: place !== "sheet" ? scene : undefined,
   };
   const finalizeSeed = useCallback(() => {
@@ -1041,7 +1042,7 @@ export function GrowerDev() {
     }
     // The whole mix occupies one entry. Even a change to its lighting
     // leaves Back pointing at the person’s original tree.
-    const mode = exploring && location.pathname === "/blend" ? "replace"
+    const mode = route.mode === "blend" && location.pathname === "/blend" ? "replace"
       : chosen.delete(placed) ? "push" : navIntentRef.current;
     if (seedEditingRef.current === placed && mode !== "push") {
       return;
@@ -1049,7 +1050,7 @@ export function GrowerDev() {
     seedEditingRef.current = null;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode, visit.current);
-  }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away, studio, find, explore.search, env.environment, scene]);
+  }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away, studio, find, explore.search, env.environment, env.at, scene]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 
@@ -1091,7 +1092,7 @@ export function GrowerDev() {
         && (remote !== null || (route.presetId === decoded.route.presetId && route.look === decoded.route.look));
       const environment = event.state?.environment;
       if (!sameTree || !environment || JSON.stringify(environment) !== JSON.stringify(envRef.current?.environment)) {
-        envRef.current?.restore(environment);
+        envRef.current?.restore(environment, event.state?.seek);
       }
 
       const nextWind = decoded.route.wind;
@@ -1419,14 +1420,14 @@ export function GrowerDev() {
     explorer.startWith(first, second, seed);
   };
   const mixThis = () => {
-    const first = ingredient(params, find);
+    const first = ingredient(displayedAge === age ? params : { ...params, family: { ...params.family, age: displayedAge } }, find);
     choose({
       title: "Mix " + first.name + " with…", family: first.family, exclude: [first.id],
       pick: second => startMix(first, second, params.seed),
     });
   };
   const leaveMix = () => {
-    if (explorer.visit.back) { history.back(); return; }
+    if (explorer.visit.back) { flushShareUrl(); history.back(); return; }
     const first = explorer.trees[0];
     if (first) {
       const next = { family: first.family, seed: explorer.seed, preset: first.family };

@@ -127,6 +127,18 @@ const cases = {
     }
     assert.deepEqual(overlaps, []);
   },
+  async 'Back from Two Trees still finds the mix'() {
+    const { page, close } = await studio('/blend?a=japanese-maple&b=scots-pine');
+    const button = name => page.getByRole('button', { name, exact: true });
+    await page.locator('.ingredients').waitFor();
+    await button('Tree actions').click();
+    await button('Two Trees').click();
+    await page.waitForURL('**/two-trees**');
+    await page.goBack();
+    await page.locator('.ingredients').waitFor();
+    assert.equal(new URL(page.url()).pathname, '/blend');
+    await close();
+  },
   async 'Phone opens the prepared sheet without a stage and recovers from device loss'() {
     const { page, close } = await studio('/', true);
     const card = page.locator('[data-find=o01]');

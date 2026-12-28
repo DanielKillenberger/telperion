@@ -1,24 +1,35 @@
 import type { Family } from "telperion";
 import type { GrowerParams } from "@telperion/render/params";
-import { fromEntry, walkOf } from "./explore/address";
+import { fromEntry, fromHand, walkOf } from "./explore/address";
 import { findOf, knownTree, openingPicture, sameKind, standing, type Find } from "./explore/finds";
+import { fromKept, type Kept } from "./explore/kept";
 import { BUILTINS, type Species } from "./library-space";
 import { locate } from "./tree-space";
+import { recipe } from "./trees";
 
 /** Ordinary species keep their old, short addresses. Other trees carry
  * Explore's walk or recipe, including any edits made since the find. */
-export function ingredient(params: GrowerParams, find?: Find | null, picture?: string): Species {
+export function ingredient(params: GrowerParams, find?: Find | null): Species {
   const known = knownTree(params);
   const entry = params.library && sameKind(params, { ...params, family: params.preset }) ? params.library : undefined;
   const origin = find && sameKind(params, find.params) ? find : null;
+  const stock = known && known.age === params.family.age && known.skeleton.seed === params.seed;
   const id = entry && params.preset.age === params.family.age ? entry.id
-    : known?.age === params.family.age ? known.id
+    : stock ? known.id
     : "@" + standing(origin, params).key;
+  const original = origin && origin.params.family.age === params.family.age && origin.params.seed === params.seed;
   return {
     id, family: params.family, library: !!entry,
     name: entry?.name ?? known?.name ?? (params.blend ? "Your mix" : origin ? params.family.age + "-year-old find" : "Your tree"),
-    picture: picture ?? origin?.picture ?? (known && openingPicture(fromEntry(known.id))),
+    picture: (original ? origin.picture : undefined) ?? (stock ? openingPicture(fromEntry(known.id)) : undefined),
   };
+}
+
+/** A kept tree's recipe is authoritative even if its walk now leads elsewhere. */
+export function keptIngredient(item: Kept): Species {
+  const find = fromKept(item);
+  const params = { ...find.params, seed: item.seed, family: { ...find.params.family, age: item.age } };
+  return { ...ingredient(params, find), id: "@" + fromHand(recipe(params)), picture: item.picture };
 }
 
 export async function fromWalk(id: string): Promise<Species> {

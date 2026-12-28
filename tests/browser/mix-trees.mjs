@@ -105,11 +105,13 @@ async function visit(width, height) {
     assert.match(await page.locator(".mix-source").innerText(), /Japanese maple and Silver birch/);
     await page.goBack();
     await page.locator(".explorer").waitFor();
+    await range.fill("0.27");
     await click("Leave mix");
     await page.waitForURL(site + opening);
     await built();
     await page.goForward();
     await page.locator(".explorer").waitFor();
+    assert.equal(await range.inputValue(), "0.27");
     await page.goForward();
     await page.locator(".mix-source").waitFor();
 
