@@ -159,6 +159,8 @@ struct FTelperionTreeDraft
     /** Fills the draft on the calling thread. False when the mesh lacks a view it needs. */
     bool Fill(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings,
         FTelperionGrowthTransition* Transition, uint32 LimbCount);
+    /** Sends what is large of it to the card, from the worker that filled it. */
+    void Upload();
 
 private:
     void FillWood(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings, bool bGrowth);

@@ -138,6 +138,8 @@ void FTelperionRuntimeModule::ShutdownModule()
     }
 #endif
     FTelperionYearBuild::WaitForAll();
+    // What was uploaded and never drawn is given back by code of this module.
+    FlushRenderingCommands();
     FTelperionDefaultMaterials::Shutdown();
     if (LibraryHandle != nullptr)
     {

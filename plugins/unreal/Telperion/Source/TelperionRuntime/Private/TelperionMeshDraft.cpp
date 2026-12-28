@@ -1,8 +1,11 @@
 #include "TelperionMeshDraft.h"
 
 #include "Engine/StaticMesh.h"
+#include "Misc/App.h"
 #include "PhysicsEngine/BodySetup.h"
+#include "RenderingThread.h"
 #include "RenderUtils.h"
+#include "RHICommandList.h"
 
 namespace
 {
@@ -59,10 +62,43 @@ namespace
             ? EIndexBufferStride::Force32Bit
             : EIndexBufferStride::Force16Bit;
         Dst.IndexBuffer.SetIndices(Src.Indices, Stride);
-        Dst.bHasDepthOnlyIndices = true;
-        Dst.DepthOnlyIndexBuffer.SetIndices(Src.Indices, Stride);
-        Dst.DepthOnlyNumTriangles = Src.Triangles();
+        // Unreal reads a list of its own for depth only where no material moves the vertices, as the wind here does.
+        Dst.bHasDepthOnlyIndices = false;
+        Dst.DepthOnlyNumTriangles = 0;
     }
+
+    /** The buffers FStaticMeshLODResources::InitResources would make. */
+    template <typename TDo>
+    void ForEachBuffer(FStaticMeshLODResources& Level, TDo&& Do)
+    {
+        Do(Level.IndexBuffer);
+        Do(Level.VertexBuffers.StaticMeshVertexBuffer);
+        Do(Level.VertexBuffers.PositionVertexBuffer);
+        if (Level.bHasColorVertexData)
+        {
+            Do(Level.VertexBuffers.ColorVertexBuffer);
+        }
+    }
+}
+
+FTelperionMeshBuffers::FTelperionMeshBuffers() = default;
+
+FTelperionMeshBuffers::~FTelperionMeshBuffers()
+{
+    if (!Upload)
+    {
+        return;
+    }
+    // A recorded list must run, and its buffers go where the renderer keeps them.
+    ENQUEUE_RENDER_COMMAND(TelperionDropMesh)([List = Upload, Gone = Data.Release()](FRHICommandListImmediate& Now)
+    {
+        Now.QueueAsyncCommandListSubmit(List);
+        for (FStaticMeshLODResources& Level : Gone->LODResources)
+        {
+            ForEachBuffer(Level, [](FRenderResource& Buffer) { Buffer.ReleaseResource(); });
+        }
+        delete Gone;
+    });
 }
 
 FTelperionMeshDraft::FTelperionMeshDraft(const TArray<FTelperionMeshLod>& Lods, const FTelperionMeshOptions& InOptions)
@@ -73,7 +109,9 @@ FTelperionMeshDraft::FTelperionMeshDraft(const TArray<FTelperionMeshLod>& Lods, 
         return;
     }
     const int32 NumLods = FMath::Min(Lods.Num(), MAX_STATIC_MESH_LODS);
-    RenderData = MakeUnique<FStaticMeshRenderData>();
+    Buffers = MakeUnique<FTelperionMeshBuffers>();
+    Buffers->Data = MakeUnique<FStaticMeshRenderData>();
+    FStaticMeshRenderData* RenderData = Buffers->Data.Get();
     RenderData->AllocateLODResources(NumLods);
     for (int32 LodIdx = 0; LodIdx < NumLods; ++LodIdx)
     {
@@ -96,7 +134,29 @@ FTelperionMeshDraft::FTelperionMeshDraft(const TArray<FTelperionMeshLod>& Lods, 
     RenderData->Bounds = FBoxSphereBounds(Box);
 }
 
-void FTelperionMeshDraft::AddRayTracing()
+void FTelperionMeshDraft::Upload()
+{
+    if (!Buffers || Buffers->Upload || IsInGameThread() || !FApp::CanEverRender() || !GRHISupportsMultithreadedResources)
+    {
+        return;
+    }
+    TRACE_CPUPROFILER_EVENT_SCOPE(TelperionUpload);
+    // As Unreal streams a mesh's levels (StaticMeshUpdate.cpp). InitResources skips the buffers made here.
+    FRHICommandList* List = new FRHICommandList();
+    List->SwitchPipeline(ERHIPipeline::Graphics);
+    for (FStaticMeshLODResources& Level : Buffers->Data->LODResources)
+    {
+        ForEachBuffer(Level, [List](FRenderResource& Buffer)
+        {
+            Buffer.SetOwnerName(FName(TEXT("TelperionTree")));
+            Buffer.InitResource(*List);
+        });
+    }
+    List->FinishRecording();
+    Buffers->Upload = List;
+}
+
+void FTelperionMeshDraft::AddRayTracing(FStaticMeshRenderData& Data)
 {
 #if !WITH_EDITOR
     if (!IsRayTracingAllowed())
@@ -105,8 +165,8 @@ void FTelperionMeshDraft::AddRayTracing()
     }
 #endif
 #if RHI_RAYTRACING
-    const int32 NumLods = RenderData->LODResources.Num();
-    auto Triangles = [this](int32 Lod) { return RenderData->LODResources[Lod].GetNumTriangles(); };
+    const int32 NumLods = Data.LODResources.Num();
+    auto Triangles = [&Data](int32 Lod) { return Data.LODResources[Lod].GetNumTriangles(); };
     if (Options.RayTracingMaxTriangles > 0 && NumLods > 1 && Triangles(0) > Options.RayTracingMaxTriangles)
     {
         int32 RtLod = NumLods - 1;
@@ -118,12 +178,12 @@ void FTelperionMeshDraft::AddRayTracing()
                 break;
             }
         }
-        RenderData->RayTracingProxy = new FStaticMeshRayTracingProxy();
-        RenderData->RayTracingProxy->bUsingRenderingLODs = false;
-        RenderData->RayTracingProxy->LODVertexFactories = new FStaticMeshVertexFactoriesArray();
-        RenderData->RayTracingProxy->LODVertexFactories->Emplace(GMaxRHIFeatureLevel);
+        Data.RayTracingProxy = new FStaticMeshRayTracingProxy();
+        Data.RayTracingProxy->bUsingRenderingLODs = false;
+        Data.RayTracingProxy->LODVertexFactories = new FStaticMeshVertexFactoriesArray();
+        Data.RayTracingProxy->LODVertexFactories->Emplace(GMaxRHIFeatureLevel);
 
-        FStaticMeshLODResources& Src = RenderData->LODResources[RtLod];
+        FStaticMeshLODResources& Src = Data.LODResources[RtLod];
         FStaticMeshRayTracingProxyLOD* Entry = new FStaticMeshRayTracingProxyLOD();
         Entry->bOwnsRayTracingGeometry = true;
         Entry->RayTracingGeometry = new FRayTracingGeometry();
@@ -133,11 +193,11 @@ void FTelperionMeshDraft::AddRayTracing()
         Entry->bOwnsBuffers = false;
         // The level's own buffers are always there, so wood that bends in the wind can bend here too.
         Entry->bBuffersInlined = true;
-        RenderData->RayTracingProxy->LODs.Add(Entry);
+        Data.RayTracingProxy->LODs.Add(Entry);
         return;
     }
 #endif
-    RenderData->InitializeRayTracingRepresentationFromRenderingLODs();
+    Data.InitializeRayTracingRepresentationFromRenderingLODs();
 }
 
 UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
@@ -146,6 +206,15 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
     if (!Outer || !IsValid())
     {
         return nullptr;
+    }
+    const TUniquePtr<FTelperionMeshBuffers> Taken = MoveTemp(Buffers);
+    if (FRHICommandList* List = Taken->Upload)
+    {
+        Taken->Upload = nullptr;
+        ENQUEUE_RENDER_COMMAND(TelperionUploadMesh)([List](FRHICommandListImmediate& Now)
+        {
+            Now.QueueAsyncCommandListSubmit(List);
+        });
     }
     UStaticMesh* Mesh = NewObject<UStaticMesh>(
         Outer, MakeUniqueObjectName(Outer, UStaticMesh::StaticClass(), Name), RF_Transient);
@@ -169,7 +238,7 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
 #if WITH_EDITORONLY_DATA
     for (int32 LodIdx = 0; LodIdx < ScreenSizes.Num(); ++LodIdx)
     {
-        for (int32 Section = 0; Section < RenderData->LODResources[LodIdx].Sections.Num(); ++Section)
+        for (int32 Section = 0; Section < Taken->Data->LODResources[LodIdx].Sections.Num(); ++Section)
         {
             FMeshSectionInfo Info(Section);
             Info.bEnableCollision = false;
@@ -182,8 +251,8 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
     }
 #endif
 
-    AddRayTracing();
-    Mesh->SetRenderData(MoveTemp(RenderData));
+    AddRayTracing(*Taken->Data);
+    Mesh->SetRenderData(MoveTemp(Taken->Data));
     Mesh->InitResources();
     // InitResources may reset the levels' screen sizes.
     if (FStaticMeshRenderData* Live = Mesh->GetRenderData())

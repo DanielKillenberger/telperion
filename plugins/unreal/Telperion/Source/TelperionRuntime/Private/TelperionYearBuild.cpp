@@ -146,6 +146,15 @@ uint32 FTelperionYearBuild::Run()
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(TelperionYearBuild);
     bBuilt = Year.Build(Session.Get(), Request);
+    // Not for a tree nobody waits for any more.
+    if (bBuilt && State.load() == EState::Running)
+    {
+        Year.Draft.Upload();
+        for (FTelperionPiece& Piece : Year.Pieces)
+        {
+            Piece.Draft.Upload();
+        }
+    }
     if (State.exchange(EState::Done) == EState::Abandoned)
     {
         Free();
