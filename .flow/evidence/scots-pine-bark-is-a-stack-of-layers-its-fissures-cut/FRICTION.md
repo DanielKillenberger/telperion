@@ -1,0 +1,5 @@
+# Friction
+
+- **28 Dec 2026, timing one shader change.** Each run of a minute waited 10 to 50 minutes for the one card, behind up to 14 jobs of other sessions. About four hours of a day's work were waits. What helped: one program that takes parts of a shader away by an environment variable, so one place in the line answers ten questions. What would remove it: such a switch kept in `bark_close`, and a time on the card kept for timings.
+- **28 Dec 2026, a slowdown with no cause in the text.** The London plane, which draws no layers, cost 0.6 ms more of 5.4. The compiler of the driver made slower code because the skins of limb and bearer sat behind one function. Six guesses, one build each, before an exact comparison of texts found it. What would have removed it: splitting the difference by machine first.
+- **28 Dec 2026, one shader for two skins.** Two copies of the layered skin passed the ceiling on inlined size, which only showed once all was written. A line in `docs` on what a skin may cost would have shown it on paper.

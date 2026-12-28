@@ -6,7 +6,9 @@ use crate::{device::Gpu, later::Module, FrameStats};
 
 /// The finish a bark's own parameters ask for.
 fn finish_of(material: &MaterialParams) -> Finish {
-    if telperion_materials::inputs::peel_inputs(material, 0)[1][3] > 0.0 {
+    if telperion_materials::inputs::bark_layered(material) {
+        Finish::Layered
+    } else if telperion_materials::inputs::peel_inputs(material, 0)[1][3] > 0.0 {
         Finish::Peeling
     } else if smooth_bark(material) {
         Finish::Smooth
@@ -26,6 +28,7 @@ pub(crate) enum Finish {
     Plain,
     Smooth,
     Peeling,
+    Layered,
 }
 
 /// The wood's one path (fn-208, host decision 20): the tree's curve on the
@@ -94,18 +97,23 @@ impl Wood {
                 crate::shaders::module(&gpu, label, crate::shaders::inspection(source(), inspect))
             })
         };
-        use crate::shaders::{cut_wood, peeling_wood, wood_variant};
+        use crate::shaders::{cut_wood, layered_wood, peeling_wood, wood_variant, Bark};
         let whole = [("wood", false), ("burls", true)].map(|(label, burls)| {
             [
                 module(label, Box::new(move || wood_variant(false, burls))),
                 module(label, Box::new(move || wood_variant(true, burls))),
                 module(label, Box::new(move || peeling_wood(burls))),
+                module(label, Box::new(move || layered_wood(burls))),
             ]
         });
         let cut = [("cut wood", false), ("cut burls", true)].map(|(label, burls)| {
-            [(false, false), (true, false), (true, true)].map(|(smooth, peeling)| {
-                module(label, Box::new(move || cut_wood(smooth, burls, peeling)))
-            })
+            [
+                (false, Bark::Kept),
+                (true, Bark::Kept),
+                (true, Bark::Shed),
+                (true, Bark::Layered),
+            ]
+            .map(|(smooth, bark)| module(label, Box::new(move || cut_wood(smooth, burls, bark))))
         });
         let modules = [whole, cut];
         crate::curve::CurveDraw::new(gpu, layout, shadow, wind, surface, output, modules)
@@ -133,7 +141,7 @@ impl Wood {
         self.pinned = viewport;
     }
 
-    /// Choose the plain, smooth or exfoliating finish for this material.
+    /// Choose the plain, smooth, exfoliating or layered finish for this material.
     pub fn set_material(&mut self, gpu: &Gpu, material: &MaterialParams) {
         self.finish = finish_of(material);
         self.cut = crate::curve::faces::look(material);

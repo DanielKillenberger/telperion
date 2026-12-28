@@ -561,8 +561,9 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         );
     }
 
-    // Scots Pine, at the furrows its preset states: thick plates with cracks as
-    // deep as an oak's on the low trunk, and an upper bole about half as deep.
+    // Scots Pine, at the furrows its preset states: fissures two centimetres
+    // deep through the layers of the low trunk, and an upper bole about half as
+    // deep.
     // A bole hardly furrowed at all (0.16) stays nearly flat.
     let pine = Preset::ScotsPine.parameters().material;
     let pine_rows = heights(
@@ -593,8 +594,8 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         let oak = Preset::OregonWhiteOak.parameters().material;
         let [pine, shallow, oak] = [pine, shallow, oak].map(crack_depth);
         assert!(
-            pine > oak * 0.8 && shallow < oak * 0.5,
-            "an old pine's low trunk is plated as deep as an oak's: {pine:.4}, {shallow:.4}, {oak:.4} m"
+            pine > 0.018 && pine < oak && shallow < oak * 0.5,
+            "an old pine's low trunk is fissured two centimetres deep: {pine:.4}, {shallow:.4}, {oak:.4} m"
         );
         assert!(
             max_flat < 0.0005,

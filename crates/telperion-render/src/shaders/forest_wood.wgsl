@@ -117,6 +117,13 @@ fn mesh_lift(world: vec3f, position: vec3f, hold: f32, charts: BarkCharts, tree:
     return lift * (1.0 - hold);
 }
 
+// How far this bark is a stack of layers (`layers.wgsl`).
+fn forest_layered(furrow: f32, mat: ForestMaterialGpu) -> f32 {
+    var share = 0.0;
+    share = bark_layer_share(furrow, mat.shedding[1].w, mat.shedding[0].w); // LAYER
+    return share;
+}
+
 fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMaterialGpu, tree: ForestTreeGpu) -> f32 {
     let ridge = mat.bark_profile.x;
     let age = bark_age_eval(chart.z, max(height, 0.0), mat.bark_mature.w, mat.bark_detail.x,
@@ -125,6 +132,7 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
     let taken = bark_mesh_share(chart.z, ridge, furrow * tree.bark_relief_b.z)
         * bark_relief_metres(bark_tearing(chart.z, mat.bark_tissue.x), ridge, furrow, mat.bark_extra.w);
     let flow = bark_relief(chart.z, ridge) * bark_flow(ridge, mat.bark_tissue.x);
+    bark_shuts = forest_layered(furrow * tree.bark_relief_b.z, mat); // LAYER
     return bark_mesh_lift(chart, ridge, mat.shedding[3].y, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
@@ -336,6 +344,8 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     // The same radius/height transition drives colour and the depth of old furrows.
     let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
     let metres = grown * bark_relief_metres(bark_tearing(radius, mat.bark_tissue.x), mat.bark_profile.x, furrow, mat.bark_extra.w);
+    let layered = forest_layered(furrow * in.relief.w, mat);
+    bark_shuts = layered; // LAYER
     var hit = bark_trace(in.surface, radius, in.world, n, footprint, metres,
         furrow * in.relief.w, in.relief.z, mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
@@ -353,7 +363,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         if (grown<=0.0) {return shoot;}
     }
     var peel: PeelResponse; // PEEL
-    if (mat.shedding[1].w > 0.0) { // PEEL
+    if (mat.shedding[1].w > 0.0 && layered < 1.0) { // PEEL
         let rows = mat.shedding; // PEEL
         peel = peel_response(arc, in.surface.x, radius, mat.bark_mature.w, footprint, // PEEL
             base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
@@ -367,6 +377,12 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
             hit.shade = mix(1.0, hit.shade, outer); // PEEL
         } // PEEL
     } // PEEL
+    if (layered > 0.0) { // LAYER
+        let layers = layered_bark(sample, in.surface, radius, hit.uv, bark_tile_size(mat.bark_profile.x, mat.shedding[3].y), // LAYER
+            i32(mat.atlas_layers.x), frame, n, in.world, u.sun_direction.xyz, footprint, base_bark, mat.shedding); // LAYER
+        sample = layer_sample(sample, layers.sample, layered); // LAYER
+        peel = layer_peel(peel, layers, layered); // LAYER
+    } // LAYER
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);

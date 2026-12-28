@@ -24,7 +24,7 @@ struct Lit {
 /// The pipelines the wood is drawn through.
 pub(crate) struct CurveDraw {
     /// By whether a saw has been at the tree, then by burls, then by finish.
-    lit: [[[Lit; 3]; 2]; 2],
+    lit: [[[Lit; 4]; 2]; 2],
     clay_depth: Later<wgpu::RenderPipeline>,
     clay_shaded: Later<wgpu::RenderPipeline>,
     shadow: Later<wgpu::RenderPipeline>,
@@ -47,7 +47,7 @@ impl CurveDraw {
         wind: &wgpu::BindGroupLayout,
         surface: Surface,
         output: Surface,
-        modules: [[[Module; 3]; 2]; 2],
+        modules: [[[Module; 4]; 2]; 2],
     ) -> Self {
         let faces = super::faces::layout(gpu);
         let groups = [Some(scene), Some(wind), Some(shadow.layout()), Some(&faces)];

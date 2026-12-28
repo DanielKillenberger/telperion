@@ -41,18 +41,23 @@ fn peel_key(id: vec3f) -> vec2f {
     return vec2f(f32(h & 4095u), f32(h >> 20u)) / 4096.0;
 }
 
-// `peel_key(cell).x` of a square's four corners at once, eased between them.
-fn peel_noise(p: vec2f) -> f32 {
+// `peel_key(cell).x` of the four corners of a square.
+fn peel_corners(p: vec2f) -> vec4f {
     let c = vec2i(floor(p));
-    let f = fract(p);
-    let w = f * f * (3.0 - 2.0 * f);
     let x = bitcast<vec4u>(c.x + vec4i(0, 1, 0, 1));
     let y = bitcast<vec4u>(c.y + vec4i(0, 0, 1, 1));
     var h = x * 0x9e3779b9u + y * 0x85ebca6bu + 0x68bc21ebu;
     h = (h ^ (h >> vec4u(16u))) * 0x7feb352du;
     h = (h ^ (h >> vec4u(15u))) * 0x846ca68bu;
     h ^= h >> vec4u(16u);
-    let corner = vec4f(h & vec4u(4095u)) / 4096.0;
+    return vec4f(h & vec4u(4095u)) / 4096.0;
+}
+
+// The corners' keys, eased between them.
+fn peel_noise(p: vec2f) -> f32 {
+    let corner = peel_corners(p);
+    let f = fract(p);
+    let w = f * f * (3.0 - 2.0 * f);
     let along = mix(corner.xz, corner.yw, w.x);
     return mix(along.x, along.y, w.y) - 0.5;
 }

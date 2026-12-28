@@ -33,6 +33,9 @@ pub mod wgsl {
     pub const CROWN_LIGHT: &str = wgsl!("shaders/crown_light.wgsl");
     /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
     pub const MATERIAL_MATH: &str = wgsl!("shaders/material_math.wgsl", "shaders/exfoliation.wgsl");
+    /// Shedding bark that its furrows cut into layers; reads `MATERIAL_MATH`
+    /// and `BARK`.
+    pub const LAYERS: &str = wgsl!("shaders/layers.wgsl");
     /// Filtered relief on mature storage tissue.
     pub const CAMBIAL_SKIN: &str = wgsl!("shaders/cambial_skin.wgsl");
     /// The bark's atlas, its view ray and its light. This and the four below

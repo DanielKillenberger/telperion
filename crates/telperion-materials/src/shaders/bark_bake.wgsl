@@ -565,6 +565,40 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     return vec4f(total_h, fibre_signal, plate_tone, micro_fleck);
 }
 
+// Bark that is a stack of layers: the map holds its fissures alone, for the
+// layers make the faces between them. Fissures open and close along their run,
+// so plates join into larger ones of uneven size.
+fn fissures(uv: vec2f, pixel: vec2f) -> vec4f {
+    let coarse = swell(uv, vec2f(5.0, 3.0), pixel);
+    let med = swell(uv, vec2f(17.0, 11.0), pixel);
+    let chips = band(uv, vec2f(47.0, 41.0), pixel);
+    let oblique = band(vec2f(uv.x + uv.y, 2.0 * uv.y), vec2f(11.0, 4.0), pixel);
+    let q = uv + vec2f(0.030 * coarse + 0.016 * med + 0.004 * chips, 0.030 * swell(uv, vec2f(6.0, 4.0), pixel) + 0.012 * med);
+    let net = anastomosing_ridge_field(q, vec2f(10.0, 3.0), 0.80, 0.0);
+    // The stem swells round, not along: fissures along it gape, and across it
+    // a plate only creases, for its flakes' own edges to break it there.
+    let lean = abs(anastomosing_ridge_field(q + vec2f(0.002, 0.0), vec2f(10.0, 3.0), 0.80, 0.0).x - net.x) / 0.02;
+    let upright = smoothstep(0.35, 0.95, lean);
+    let open = upright * smoothstep(-0.75, 0.35, swell(uv + vec2f(0.21, 0.43), vec2f(7.0, 4.0), pixel) + 0.35 * oblique);
+    // A closing fissure narrows to a crack; it never stops in a blunt end.
+    let wide = mix(0.22, 1.0, open);
+    let edge = max(net.x + 0.016 * med + 0.010 * chips, 0.0);
+    let reach = wide * (0.20 + 0.20 * smoothstep(-0.6, 0.7, coarse + 0.5 * med));
+    let slit = 1.0 - smoothstep(0.25, 1.0, edge / (0.055 * wide + 0.008));
+    let bank = 1.0 - smoothstep(0.12, 1.0, edge / reach);
+    let deep = mix(mix(0.08, 0.35, upright), 1.0, open);
+    let h = 0.10 + 0.05 * net.w * smoothstep(0.05, 0.3, net.x) - deep * (0.24 * slit + 0.30 * bank);
+    return vec4f(h, 0.0, 0.05 * coarse, 0.0);
+}
+
+// What the map is baked from, by how far the bark is a stack of layers.
+fn bark_field(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
+    if (p.w.z <= 0.0) { return synthesize_height(uv, pixel, p); }
+    let cut = fissures(uv, pixel);
+    if (p.w.z >= 1.0) { return cut; }
+    return mix(synthesize_height(uv, pixel, p), cut, p.w.z);
+}
+
 fn load_wrap(tex: texture_2d<f32>, coord: vec2i, extent: vec2i) -> vec4f {
     let w = ((coord % extent) + extent) % extent;
     return textureLoad(tex, w, 0);
@@ -587,7 +621,7 @@ fn bake_height(@builtin(global_invocation_id) id: vec3u) {
     if (any(id.xy >= extent)) { return; }
     let footprint = 1.0 / vec2f(extent);
     let uv = (vec2f(id.xy) + 0.5) * footprint;
-    let h = synthesize_height(uv, footprint, params);
+    let h = bark_field(uv, footprint, params);
     textureStore(scratch_out, id.xy, h);
 }
 
@@ -807,7 +841,7 @@ fn bake_mip(@builtin(global_invocation_id) id: vec3u) {
 }
 
 fn evaluate(uv: vec2f, footprint: vec2f, p: BakeInputs) -> SurfacePair {
-    let h = synthesize_height(uv, footprint, p);
+    let h = bark_field(uv, footprint, p);
     let centre = 128.0 / 255.0;
     return SurfacePair(
         vec4f(centre, centre, clamp(centre + h.x, 0.0, 1.0), 1.0),

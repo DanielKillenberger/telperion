@@ -105,3 +105,7 @@ Palmate, sharply lobed leaves on long petioles, alternate along a zigzag shoot; 
 - Attribution: "Ladislav Luppa", via Wikimedia Commons, CC BY-SA 3.0; resized.
 - Caveat: Early-season leaves, some still small; identity from category Platanus × hispanica leaves.
 
+
+## The bark the generator draws (28 Dec 2026)
+
+`bark.json` holds the material rows of the London plane's bark the owner accepted, exactly as judged, for the species' preset or start to take when it has one. `bark-accepted-2026-12-28.jpg` is that bark on the trunk of the Scots pine preset, seed 1, from 0.9 m and from 2.5 m (`bark_close`, `FAMILY=bark.json`). It is a render, not a photograph.

@@ -14,7 +14,24 @@ pub(crate) fn bark_papery(peel: f32, pores: f32) -> f32 {
     1.0 - (1.0 - smoothstep(0.0, 0.08, peel)) * (1.0 - smoothstep(0.0, 0.35, pores))
 }
 
-/// 14 continuous `f32` inputs, padded to whole vectors, driving the 4-pass fracture bark synthesizer
+/// `material_math.wgsl::bark_layer_share` of old bark: how far the map holds
+/// fissures alone, for the layers they cut to be drawn over it.
+fn bark_layer_share(m: &MaterialParams) -> f32 {
+    use telperion_core::foliage::margin::smoothstep;
+    if [m.bark_shedding, m.plate_cell_scale, m.ridge_scale]
+        .into_iter()
+        .any(|v| v <= 0.0)
+    {
+        return 0.0;
+    }
+    let [furrow, shed, curl] =
+        [m.mature_furrow_strength, m.bark_shedding, m.peel_curl].map(|x| x as f32);
+    smoothstep(0.14, 0.24, furrow)
+        * smoothstep(0.0, 0.1, shed)
+        * (1.0 - smoothstep(0.0, 0.08, curl))
+}
+
+/// 15 continuous `f32` inputs, padded to whole vectors, driving the 4-pass fracture bark synthesizer
 /// (`bark_bake.wgsl` and `cpu::bake_bark_maps`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarkBakeInputs {
@@ -41,7 +58,7 @@ impl BarkBakeInputs {
                 peel,
                 (1.0 + m.plate_stretch) / 4.44,
                 m.bark_fibre,
-                0.0,
+                f64::from(bark_layer_share(m)),
                 0.0,
             ]
             .map(|x| x as f32),
@@ -180,6 +197,16 @@ fn fnv1a_f32_slice(values: &[f32], seed: u64) -> u64 {
         }
     }
     h
+}
+
+/// Whether some of the tree's bark is a stack of layers that its furrows cut
+/// through, at some age.
+pub fn bark_layered(m: &MaterialParams) -> bool {
+    let young = MaterialParams {
+        mature_furrow_strength: m.furrow_strength,
+        ..*m
+    };
+    bark_layer_share(m) > 0.0 || bark_layer_share(&young) > 0.0
 }
 
 /// Whether a bark carries marks of its own over its relief: pores, curling

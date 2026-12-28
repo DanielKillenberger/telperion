@@ -221,7 +221,11 @@ impl ForestBatch {
         let peeling_module = {
             let gpu = gpu.clone();
             crate::later::Module::from(move || {
-                shaders::module(&gpu, "forest shedding bark", shaders::forest_finish(true))
+                shaders::module(
+                    &gpu,
+                    "forest shedding bark",
+                    shaders::forest_finish(shaders::Bark::Layered),
+                )
             })
         };
         let felt_module = {

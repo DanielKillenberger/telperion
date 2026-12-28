@@ -659,6 +659,49 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     [total_h, fibre_signal, plate_tone, micro_fleck]
 }
 
+/// `bark_bake.wgsl::fissures`: the map of bark that is a stack of layers.
+fn fissures(ux: f32, uy: f32, px: f32) -> [f32; 4] {
+    let slow = |x: f32, y: f32, cx: f32, cy: f32| swell(x, y, cx, cy, px, px);
+    let coarse = slow(ux, uy, 5.0, 3.0);
+    let med = slow(ux, uy, 17.0, 11.0);
+    let chips = band(ux, uy, 47.0, 41.0, px, px);
+    let oblique = band(ux + uy, 2.0 * uy, 11.0, 4.0, px, px);
+    let qx = ux + 0.030 * coarse + 0.016 * med + 0.004 * chips;
+    let qy = uy + 0.030 * slow(ux, uy, 6.0, 4.0) + 0.012 * med;
+    let net = anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.80, 0.0);
+    let beside = anastomosing_ridge_field(qx + 0.002, qy, 10.0, 3.0, 0.80, 0.0);
+    let upright = smoothstep(0.35, 0.95, (beside[0] - net[0]).abs() / 0.02);
+    let gape = slow(ux + 0.21, uy + 0.43, 7.0, 4.0) + 0.35 * oblique;
+    let open = upright * smoothstep(-0.75, 0.35, gape);
+    let wide = mix(0.22, 1.0, open);
+    let edge = (net[0] + 0.016 * med + 0.010 * chips).max(0.0);
+    let reach = wide * (0.20 + 0.20 * smoothstep(-0.6, 0.7, coarse + 0.5 * med));
+    let slit = 1.0 - smoothstep(0.25, 1.0, edge / (0.055 * wide + 0.008));
+    let bank = 1.0 - smoothstep(0.12, 1.0, edge / reach);
+    let deep = mix(mix(0.08, 0.35, upright), 1.0, open);
+    let crown = 0.10 + 0.05 * net[3] * smoothstep(0.05, 0.3, net[0]);
+    [
+        crown - deep * (0.24 * slit + 0.30 * bank),
+        0.0,
+        0.05 * coarse,
+        0.0,
+    ]
+}
+
+/// `bark_bake.wgsl::bark_field`.
+fn bark_field(ux: f32, uy: f32, px: f32, v: &[f32; 16]) -> [f32; 4] {
+    let layered = v[14];
+    if layered <= 0.0 {
+        return synthesize_height(ux, uy, px, px, v);
+    }
+    let cut = fissures(ux, uy, px);
+    if layered >= 1.0 {
+        return cut;
+    }
+    let whole = synthesize_height(ux, uy, px, px, v);
+    std::array::from_fn(|k| mix(whole[k], cut[k], layered))
+}
+
 #[inline]
 fn wrap_idx(x: i32, y: i32, e: i32) -> usize {
     let wx = ((x % e) + e) % e;
@@ -701,7 +744,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
             let uy = (y as f32 + 0.5) * footprint;
             for (x, dst) in row.iter_mut().enumerate() {
                 let ux = (x as f32 + 0.5) * footprint;
-                *dst = synthesize_height(ux, uy, footprint, footprint, v);
+                *dst = bark_field(ux, uy, footprint, v);
             }
         });
 

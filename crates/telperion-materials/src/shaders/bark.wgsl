@@ -120,7 +120,8 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     furrowed: f32, metres: f32, whole_ridge: f32, fibre: f32) -> BarkSample {
     let circle = normalize(surface.yz);
     let uv = hit.uv;
-    let w = bark_blend(circle);
+    var w = bark_blend(circle);
+    let chart = w;
     // Increasing angle spans a line of constant branch distance. Orient it
     // by the UV Jacobian, then orthogonalize against the smooth wood normal.
     let side = vec2f(-circle.y, circle.x);
@@ -157,6 +158,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     }
     if (w > 0.0) {
         b = textureSampleGrad(bark_atlas_a, bark_repeat, at.zw, layer, gx.zw, gy.zw);
+        w = bark_turned(a.z, b.z, w, uv.y);
         detail = mix(detail, textureSampleGrad(bark_atlas_b, bark_repeat, at.zw, layer, gx.zw, gy.zw), w);
     }
     if (kept < 1.0) {
@@ -245,7 +247,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let cortex = (1.0 - mature) * kept * bark_pass(pixel * 880.0);
     if (cortex > 0.0) {
         let box = vec2f(radius * (length(frame.cx) + length(frame.cy)), abs(dv.x) + abs(dv.y));
-        let young = shoot_cortex(circle, surface.x, radius, box, w);
+        let young = shoot_cortex(circle, surface.x, radius, box, chart);
         normal = normalize(normal - cortex * grazing_n * (t * young.y + up * young.z));
         pigment.x += cortex * (young.x + young.w);
     }
@@ -345,6 +347,17 @@ fn bark_weathering(
     return weather;
 }
 
+// The height where the charts meet, and how far it is the second chart's.
+fn bark_met(a: f32, b: f32, blend: f32, along: f32) -> f32 {
+    if (bark_shuts > 0.0) { return bark_join(a, b, blend, along).x; } // LAYER
+    return mix(a, b, blend);
+}
+
+fn bark_turned(a: f32, b: f32, blend: f32, along: f32) -> f32 {
+    if (bark_shuts > 0.0) { return bark_join(a, b, blend, along).y; } // LAYER
+    return blend;
+}
+
 fn bark_ray_height(at: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
     let uv = bark_lay(at);
     var h = 0.0;
@@ -352,7 +365,8 @@ fn bark_ray_height(at: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
         h = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;
     }
     if (blend > 0.0) {
-        h = mix(h, textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z, blend);
+        let other = textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z;
+        h = bark_met(h, other, blend, at.y);
     }
     return h - 128.0 / 255.0;
 }
