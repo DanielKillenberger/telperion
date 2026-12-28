@@ -396,14 +396,24 @@ fn the_halves_go_on_from_how_the_tree_stood() {
             let slid = placed(foot.limb_id, rim).distance(at(tree, foot.limb_id, rim));
             assert!(slid < 0.002, "cut at {height}: the face is {slid} m off");
         }
-        let (mut jump, mut lean) = (0.0f64, 0.0f64);
+        // The trunk places the piece. A limb the same cut parted from it had
+        // leaned a little otherwise, and what it bears moves by that.
+        let (mut jump, mut beside, mut lean) = (0.0f64, 0.0f64, 0.0f64);
+        let mut on_trunk = Vec::new();
         for capsule in &half.capsules {
             let held = at(tree, capsule.limb_id, capsule.a);
-            let now = placed(capsule.limb_id, capsule.a);
-            jump = jump.max(now.distance(held));
+            let off = placed(capsule.limb_id, capsule.a).distance(held);
+            let parent = on_trunk.get(capsule.parent_capsule as usize);
+            on_trunk.push(capsule.run_id == 0 || parent == Some(&true));
+            if on_trunk.last() == Some(&true) {
+                jump = jump.max(off);
+            } else {
+                beside = beside.max(off);
+            }
             lean = lean.max(held.distance(vec(capsule.a)));
         }
         assert!(jump <= 0.04 * lean, "{jump} m of {lean}");
+        assert!(beside < 0.02, "a limb beside the trunk jumps {beside} m");
         unsafe { telperion_wind_free(solver) };
     }
     let other = Grown::new("oregon-white-oak", &[], 15).seasonal();
@@ -490,15 +500,28 @@ fn a_step_in_a_limbs_outline_ends() {
 /// it, closed to the bark, and is cut again like any other.
 #[test]
 fn a_tree_cut_before_is_built_with_its_faces() {
-    for (id, normal, tool) in [
-        ("silver-birch", [0., -1., 0.], TELPERION_CUT_TOOL_CHAINSAW),
+    // Oaks whose stub lives on: that of seed 7 dies back below the cut and falls.
+    for (id, seed, normal, tool) in [
+        (
+            "silver-birch",
+            7,
+            [0., -1., 0.],
+            TELPERION_CUT_TOOL_CHAINSAW,
+        ),
         (
             "oregon-white-oak",
+            1,
+            [0.5, -0.866, 0.],
+            TELPERION_CUT_TOOL_AXE,
+        ),
+        (
+            "oregon-white-oak",
+            2,
             [0.5, -0.866, 0.],
             TELPERION_CUT_TOOL_AXE,
         ),
     ] {
-        let mut grown = Grown::seed(id, &[], 22, 7);
+        let mut grown = Grown::seed(id, &[], 22, seed);
         grown.grow(20);
         let region = saw([0., 2.0, 0.], normal);
         let mut made = unsafe { std::mem::zeroed() };
