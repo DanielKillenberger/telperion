@@ -48,6 +48,8 @@ fn synthetic_curve(run_points: usize, radius: f64, trunk: bool) -> Curve {
             trunk,
             aerial: false,
             cut: false,
+            dead: false,
+            fibre: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -739,6 +741,8 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 trunk: true,
                 aerial: false,
                 cut: false,
+                dead: false,
+                fibre: false,
                 root: false,
                 parent: u32::MAX,
                 section: None,
@@ -750,6 +754,8 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
                 trunk: false,
                 aerial: false,
                 cut: false,
+                dead: false,
+                fibre: false,
                 root: false,
                 parent: 1,
                 section: None,
@@ -1092,6 +1098,8 @@ fn shared_output_pair_ribbon_transition_and_trunk_zipper() {
             trunk: false,
             aerial: false,
             cut: false,
+            dead: false,
+            fibre: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -1217,6 +1225,8 @@ fn check_shared_ring(gpu: &Gpu, bounds: Bounds, ppm: f64, trunk: bool) {
             trunk,
             aerial: false,
             cut: false,
+            dead: false,
+            fibre: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -1514,6 +1524,8 @@ fn hero_capacity_round_trip_prewarm_glide_and_detail_oversize() {
             trunk: false,
             aerial: false,
             cut: false,
+            dead: false,
+            fibre: false,
             root: false,
             parent: u32::MAX,
             section: None,
@@ -1877,6 +1889,8 @@ fn a_fine_shoots_bend_survives_the_detail_pack() {
         trunk: false,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         root: false,
         parent: u32::MAX,
         section: None,
@@ -1983,6 +1997,8 @@ fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
         root: false,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         section: None,
     });
     let (pts, segs) = pack_detail_tree_curve(&curve, &[]);
@@ -1994,6 +2010,24 @@ fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
     assert_eq!(public.len(), 4);
     assert_eq!(spans.len(), 2);
     assert!(sites::valid_tail(&[], &spans));
+}
+
+/// Strands are drawn with four sides. The shoots' emitter draws eight or more,
+/// past the room counted for a strand, so none goes there: also where the bark
+/// colours no shoots.
+#[test]
+fn fibre_never_takes_the_shoots_way() {
+    let mut f = telperion_core::presets::Preset::DatePalm.parameters();
+    (f.canopy.stem_fibre, f.canopy.stem_fibre_length) = (1.0, 0.2);
+    assert_eq!(f.material.shoot_radius, 0.0);
+    let curve = telperion_core::mesh::drawn(&f).unwrap().curve;
+    let links = curve.shoot_links();
+    let strands = || curve.runs.iter().zip(&links).filter(|(r, _)| r.fibre);
+    assert!(strands().count() > 100 && strands().all(|(_, &link)| link == 0));
+    let (_, segments) = pack_detail_tree_curve(&curve, &[]);
+    let fibre = || segments.iter().filter(|s| s.flags & pack::FLAG_FIBRE != 0);
+    assert!(fibre().count() > 100);
+    assert!(fibre().all(|s| !sites::is_shoot(s.flags)));
 }
 
 #[test]
@@ -2042,6 +2076,8 @@ fn shoot_links_keep_a_short_turn_that_a_chord_would_drop() {
         root: false,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         parent: 0,
         section: None,
         largest_radius: 0.002,
@@ -2082,6 +2118,8 @@ fn mixed_aerial_and_surface_roots_leave_links_to_crown_shoots() {
             root,
             aerial,
             cut: false,
+            dead: false,
+            fibre: false,
             parent: 0,
             section: None,
             largest_radius: 0.01,

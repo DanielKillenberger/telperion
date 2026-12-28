@@ -6,7 +6,7 @@ after: [ferns-are-tree-ferns-without-a-trunk]
 
 ## Goal
 
-Our tree fern has a fern's fronds and still a hint of a palm, because its trunk is a smooth pole. This spec adds the five things its plant has and the engine lacks. Until R1 is met it is not one of the species, and neither the website nor the film shows it (host, 27 Dec 2026).
+Our tree fern has a fern's fronds and still a hint of a palm, because its trunk is a smooth pole. This spec adds the five things its plant has and the engine lacks. Until R1 was met it was not to be shown (host, 27 Dec 2026); it is met, and R3 and R5 are left.
 
 ## Acceptance Criteria
 
@@ -41,7 +41,19 @@ Read in the code on 27 Dec 2026. The causes are proposals: no botanical source w
 - Different seeds: roots, dead stalks and wool each take their own keyed draw.
 - Today's cost, for comparison: 2,812 leaflets, 4.35 million leaf triangles at the finest step, 754,000 from about 8 m, 3.7 MB of wood, 7.5 ms to grow. R4 multiplies the finest step; R1's fibre is a new cost on every tree fern in view.
 
+### Built on 27 and 28 Dec 2026: R1, R2 and R4
+
+The host accepted R1, R2 and R4 from sheet 10 on 28 Dec 2026, so the tree fern may be shown. Pictures, sources and cost: `.flow/evidence/ferns-are-tree-ferns-without-a-trunk/RESULT.md`, "The trunk". R3 and R5 are not built.
+
+- **R4 needs no new row** (builder): `pinnaContinuation` goes on from 1 to 2. A small leaflet that divides is slimmer, so there are half as many more, and as broad as the room beside it.
+- **Dead tissue is marked, not guessed from thickness** (builder): the bark's young green was read from a run's size, so a thin dead stalk turned green.
+- **Relief plus loose strands, not full geometry** (host).
+- **One organ serves tree fern and palm, by degree.** The tissues differ: a tree fern's stem sends [roots](https://vicflora.rbg.vic.gov.au/flora/taxon/9c9ecf70-9027-490a-b26e-add18d163bf7) down its own outside that soon hide the stalk bases; a [windmill palm](https://vicflora.rbg.vic.gov.au/flora/taxon/2d3e1bf0-2f07-4a13-98da-b1ec1c3da515) keeps the fibre of its leaf sheaths, which sometimes falls and leaves a bare trunk. Both are loose fibre with a share, a length and a wear. A [coconut palm's](https://www.fao.org/4/W7731E/w7731e07.htm) trunk bears leaf scars, so its share is zero.
+- `adventitiousRooting` was tried first: it makes props that stand off the trunk.
+- A dead frond's hang angle by its own vigour was tried and taken out: it swung the accepted sword fern's one dead frond to the other side.
+- The rate at which a dead frond sheds, a tuft's size and number, and how far it stands off are fitted by eye; no source gives them.
+- The leaf cost of 5.8 million triangles a plant is accepted for this step, with the leaflets as many as they are (host, 28 Dec 2026). Making it cheap in a forest is `a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do`.
+
 ## Open Questions
 
-- Is the root fibre geometry, or the bark's relief with a few loose strands at the outline? *(owner: host)* The outline is what R1 asks for, and relief alone does not move it.
-- What do sources say on how thick a root mantle grows and how long the bare stalk is? *(owner: builder)* Not looked up.
+- How thick does a root mantle grow? *(owner: builder)* No source gives it; the strands and the flare are by eye.

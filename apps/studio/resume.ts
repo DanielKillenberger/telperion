@@ -26,9 +26,9 @@ function read(): Work {
     if (saved?.tree && saved.base) {
       const base = fromRecipe(saved.base);
       const preset = { ...base.family, skeleton: { ...base.family.skeleton, seed: base.seed } };
-      const params = { ...fromRecipe(saved.tree), preset, library: saved.library, from: saved.from };
+      const params = { ...fromRecipe(saved.tree), preset, library: saved.library, from: saved.from, blend: saved.blend };
       const origin = saved.origin && isFindKey(saved.origin.key)
-        ? { key: saved.origin.key, params: { ...params, ...fromRecipe(saved.origin.tree), preset } } : null;
+        ? { key: saved.origin.key, kept: saved.origin.kept === true, params: { ...params, ...fromRecipe(saved.origin.tree), preset } } : null;
       const light = saved.light && Object.values(saved.light).every(Number.isFinite) ? saved.light : undefined;
       let picture: string | undefined;
       try {
@@ -59,9 +59,9 @@ export function useLastWork(params: GrowerParams | null, find: Find | null, ligh
     const { preset, library, from } = params;
     try {
       localStorage.setItem(key, JSON.stringify({
-        tree: recipe(params), library, from, light, environment,
+        tree: recipe(params), library, from, blend: params.blend, light, environment,
         base: recipe({ ...params, family: preset, seed: preset.skeleton.seed }),
-        origin: find && { key: find.key, tree: recipe(find.params) },
+        origin: find && { key: find.key, kept: find.kept, tree: recipe(find.params) },
       }));
     } catch { /* The current visit still has the tree. */ }
   }, [params, find, light, environment]);

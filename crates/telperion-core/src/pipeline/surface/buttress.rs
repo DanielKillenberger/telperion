@@ -61,6 +61,12 @@ fn plate_eff(tree: &Tree, r0: f64) -> f64 {
     (sum * inv_r_ref_3).clamp(0.0, 1.0)
 }
 
+/// How many times its solved girth a stem is drawn at, `y` over the soil:
+/// `radius` at the foot, easing off over `falloff` metres.
+pub(crate) fn flared(radius: f64, falloff: f64, y: f64) -> f64 {
+    1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
+}
+
 /// Reduced uniform base flare radius in the valleys between roots.
 ///
 /// Returns `params.flare_radius` identically when `tree.roots` has no primary

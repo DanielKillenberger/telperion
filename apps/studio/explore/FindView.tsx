@@ -26,6 +26,7 @@ export interface FindViewProps {
   step: { before?(): void; after?(): void };
   /** Going on from it: small steps, one direction, its other ages and seeds. */
   like(): void;
+  mix(): void;
   /** The way further out, in place of the bar while one is on it. */
   trail: ((size: string) => ReactNode) | null;
 }
@@ -69,7 +70,8 @@ export function FindView(p: FindViewProps) {
       {p.step.after && <button className="glass step after" aria-label="The next tree" onClick={p.step.after}><Icon name="after"/></button>}
     </>}
     {p.trail ? p.trail(size) : <section data-covers className="walk" aria-label="This tree">
-      <button className="glass" disabled={!p.standing} onClick={p.like}><Icon name="like"/>More like this</button>
+      <button className="glass mix-open" disabled={!p.standing} onClick={p.mix}><Icon name="mix"/>Mix</button>
+      <button className="glass" disabled={!p.standing} onClick={p.like} aria-label="More like this"><Icon name="like"/>{p.phone ? "Similar" : "More like this"}</button>
     </section>}
   </>;
 }

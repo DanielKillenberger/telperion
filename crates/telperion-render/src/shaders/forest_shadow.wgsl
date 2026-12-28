@@ -73,7 +73,7 @@ fn wood(
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
     // The resident wood remains intact. Only the shared curve overlay
     // grows radially, weighted by how much of a light texel it resolves.
-    let charts = bark_charts(raw_coord, radius_word);
+    let charts = bark_charts(raw_coord, radius_word, 0.0);
     let radius = charts.child.z;
     var rest = position;
     let slot = carving_slot(tree_id);

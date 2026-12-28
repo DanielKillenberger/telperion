@@ -252,10 +252,14 @@ impl Course {
         if straight || p.rachis_length <= 0. {
             return None;
         }
-        // A piece weighs as the blades it carries, by their area.
+        // A piece weighs as the blades it carries, by their area; the bare
+        // foot carries none.
         let weight: Vec<f64> = (0..STEPS)
-            .map(|i| middle(i) * end)
-            .map(|t| strength(p, (1. - t, 1.), 0., t).powi(2))
+            .map(|i| (middle(i) - p.petiole_share) / (1. - p.petiole_share))
+            .map(|u| match u > 0. {
+                true => strength(p, (1. - u * end, 1.), 0., u * end).powi(2),
+                false => 0.,
+            })
             .collect();
         let load = p.frond_sag / (weight.iter().sum::<f64>() * p.rachis_length.powi(2));
         let coil = furl.map_or([0.; STEPS], Furl::coil);

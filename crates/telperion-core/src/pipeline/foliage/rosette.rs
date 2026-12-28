@@ -206,6 +206,10 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
     Ok(total)
 }
 
+/// How much faster a dead frond's leaflets fall than a living one's: one that
+/// loses a fifth in its life has a tenth left half a life after it.
+const DEAD_LOSS: f64 = 24.;
+
 /// One frond on a rosette's spiral: where it leaves the axis, the way its
 /// rachis heads, the radial it leans out along, the canopy it is drawn at (a
 /// dead frond at its share of a living one, an emerging one at its share of
@@ -225,6 +229,8 @@ pub(super) struct Frond {
     pub(super) dead: bool,
     /// How far it is through its life, none at the newest.
     pub(super) age: f64,
+    /// How long it has been dead, in lives of a living one.
+    pub(super) past: f64,
     /// The share of its life since it emerged: one place on the newest once
     /// it is whole, less while it unfolds (`frondUnrolling`).
     pub(super) emerged: f64,
@@ -337,6 +343,7 @@ fn fronds<'t>(
             split,
             dead: turned >= 0.5,
             age: k.min(oldest) / oldest.max(1.),
+            past: (k - oldest).max(0.) / oldest.max(1.),
             emerged: (k + unfolded) / fronds,
         }
     })
@@ -476,12 +483,16 @@ pub(super) fn clothe(
             // is no leaflet.
             let grouped = count > 1 && apex.rachis_length > 0.;
             let key = frond_key(stem_node(tree, &rosette), frond.serial);
+            // Nothing renews a dead one's: they go on falling, all alike.
+            let whole = (-DEAD_LOSS * p.leaflet_loss * frond.past).exp_fixed();
             for leaf in (0..count).filter(|_| grouped) {
                 let past = p.leaflet_loss * frond.age * (1. - leaf as f64 / count as f64);
                 let own = support::placement_key(key, leaf as u32);
                 let draw = 0.5 + 0.5 * support::evenly(own, support::organ::WEAR);
-                if draw < past {
-                    out.wear(from + leaf, draw < 0.5 * past);
+                // Of those lost in life half hang on; after it all fall.
+                let after = (1. - past) * (1. - whole);
+                if draw < past + after {
+                    out.wear(from + leaf, draw < past * (1. - 0.5 * whole) + after);
                 }
             }
         }

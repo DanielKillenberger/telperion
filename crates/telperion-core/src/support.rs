@@ -212,6 +212,8 @@ pub mod organ {
     /// The first of three: about a stalk's side, its face and itself.
     pub const WANDER: u32 = 8;
     pub const WEAR: u32 = 11;
+    /// The first of six: a tuft's place, share, side, length, stray, lift.
+    pub const FIBRE: u32 = 12;
 }
 
 /// 32-bit finaliser for lineage/organ keys.

@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use telperion_core::{math::Vec3, steps::TwigStick};
 
-use crate::forest::arena::{pack_low, WoodVertex};
+use crate::forest::arena::{bark_radius, pack_low, WoodVertex};
 
 /// `FELL_HINGED` in `forest_fell.wgsl`: a felled tree's gathered twigs all
 /// turn with its crown, those below the cut too.
@@ -41,7 +41,7 @@ fn corners(twig: &TwigStick, limb: u32) -> impl Iterator<Item = WoodVertex> {
     let out = twig.half * TAU / 27.0_f64.sqrt();
     let sky = (twig.sky * 255.0).round() as u32;
     let word = HINGED | sky << 16 | limb & 0xFFFF;
-    let radius = twig.radius;
+    let radius = bark_radius(twig.radius as f32, twig.dead);
     let ends = [(foot, 0.0), (tip, foot.distance(tip))];
     ends.into_iter().flat_map(move |(end, run)| {
         (0..3).map(move |side| {
@@ -51,7 +51,7 @@ fn corners(twig: &TwigStick, limb: u32) -> impl Iterator<Item = WoodVertex> {
             let bits = |v: f64| (v as f32).to_bits();
             let [ny, nz] = [pack_low(n.y as f32, 127), pack_low(n.z as f32, 0)];
             let [x, y, z] = [p.x, p.y, p.z].map(bits);
-            let chart = [run, angle, radius].map(bits);
+            let chart = [run, angle].map(bits);
             [
                 x,
                 y,
@@ -61,7 +61,7 @@ fn corners(twig: &TwigStick, limb: u32) -> impl Iterator<Item = WoodVertex> {
                 nz,
                 chart[0],
                 chart[1],
-                chart[2],
+                radius,
                 0,
                 word,
             ]

@@ -42,7 +42,7 @@ fn candidate(tree: &Tree, params: &SurfaceParams, limit: usize) -> Result<Surfac
         collars: &collars,
     };
     let ordered = rank(at, &mut Scratch::new(at.longest()?)?)?;
-    let runs = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));
+    let runs = ordered.iter().map(|o| (at.rings(o.0), at.sides(o)));
     let layout = Layout::new(runs, true, limit)?;
     let mut out = Rings {
         chunks: Vec::new(),
