@@ -837,6 +837,27 @@ crate::catalogue::rows! {
             dial: bounded("frond_wander", "how unevenly a frond's stalk grows, so that it winds \
                 and its blade turns", [0.3, 1.0]),
         },
+        /// How far askew the cells of a frond's stalk grow: the most any
+        /// stretch of it twists about its own length, in radians over a whole
+        /// length. Cells that run aslant round the stalk twist it as they
+        /// lengthen. Each frond draws from its own key which way and how far,
+        /// a stretch at a time, so few twist by the whole of it. The twist
+        /// bends no stalk by itself; it turns the blade, and with it the side
+        /// an arch or uneven growth (`frondWander`) bends toward. A frond
+        /// joined into one blade (`leafletJoin`) grows untwisted. At zero
+        /// every stalk does.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub frond_twist: f64 = "frondTwist" "rad"
+            Bounds::closed(0.0, 10.0) => [Plan, Expand] {
+            wire: 503,
+            check: input(Site::Rosette, 47, "frond twist"),
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor \
+                `cauline` leaves beside the fronds)",
+            dial: bounded("frond_twist", "how far a frond's stalk twists about its own length, \
+                so that its blade turns from foot to tip", [0.3, 1.0]),
+        },
         /// The share of its life a frond spends unrolling. A fern makes its
         /// frond rolled up, the tip inmost, and opens it from the foot: what
         /// is still rolled is short and its leaflets small, and both grow to
@@ -1035,6 +1056,7 @@ impl Default for CanopyParams {
             // Neutral: a stalk grows straight and holds its own weight.
             frond_sag: 0.0,
             frond_wander: 0.0,
+            frond_twist: 0.0,
             frond_unrolling: 0.0,
             stem_fibre: 0.0,
             stem_fibre_length: 0.3,
