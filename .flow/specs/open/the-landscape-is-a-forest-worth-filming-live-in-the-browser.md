@@ -38,10 +38,10 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 - R4's length was 20 to 40 s; the host shortened it on 28 Dec 2026, because the film loads on the landing page and 11 s already weigh about 10 MB on a desktop.
 - The bars in R4 and R6 are the owner's for 1,000 unique trees; the composition, the views and R5 are the host's.
 - R9 follows the owner's word on a first film of today's valley, 28 Dec 2026: "the video is very noisy and the scene doesn't look AAA." The host kept four samples per pixel on 28 Dec after the camera history trial softened the bark and raised large movement errors in the near canopy from 6.26% to 7.33%. A single sample with history reached 11.20%. Both trials were dropped.
-- For the live view, spend spare frame time on 1.25× or 1.5× as many pixels, stepping only while the camera is still. At 720p in still air the share of errors over 32 fell from 6.26% to 4.88% and 3.80% in the near canopy, and from 3.96% to 1.57% and 1.08% in the birches. For a recording, average four draws of each pose shifted by a quarter pixel along each axis. That reached 2.09% and 0.38%. A recording made this way carries no real-time claim.
+- For the live view, keep native size for now. The host dropped stepping on 28 Dec after a change was visible even at rest. With spare frame time the candidate is to choose once before revealing the wood and resolve 1.25× or 1.5× as many pixels in linear light. A 1.5× Mitchell filter kept the closest grass and canopy detail to the four-draw reference at an extra 1.02 ms in the 1080p study. The earlier tests used box averaging. At 720p in still air the share of errors over 32 fell from 6.26% to 4.88% and 3.80% in the near canopy, and from 3.96% to 1.57% and 1.08% in the birches. For a recording, average four draws of each pose shifted by a quarter pixel along each axis. That reached 2.09% and 0.38%. A recording made this way carries no real-time claim.
 - The growth changes of 28 Dec 2026 alter most trees, so the stand is composed so that it can be drawn again after them, and the film is recorded after them.
 
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
-- How much extra resolution fits on a quiet card, including the browser’s downscale, without a visible jump or a loss of ground detail.
+- How much extra resolution fits on a quiet card, including a single filtered resolve, at the finished wood’s entry?

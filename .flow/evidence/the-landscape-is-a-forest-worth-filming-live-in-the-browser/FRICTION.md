@@ -41,3 +41,5 @@
 28 Dec 2026. The ordinary 64-tree live visit had not finished at the end of its 70 s allowance in the combined turn. The light and water tests completed. Run live growth on its own, exposing progress every ten seconds so the next wait distinguishes slow work from an error.
 
 28 Dec 2026. A 29 s live resolution check never stepped. The renderer still reported pending detail with all 16 near slots filled, no requests and no worker activity, even after the picture settled. Keep the camera and actual upload checks without requiring a completely empty prewarm list.
+
+28 Dec 2026. The 38 s first filter test kept reflection selection at display size but passed the same size to the shader that looks up a reflection from a screen pixel. Static errors in the water doubled. Keep display dimensions for mirror detail and texture size, use actual backing dimensions for the reciprocal pixel coordinates.
