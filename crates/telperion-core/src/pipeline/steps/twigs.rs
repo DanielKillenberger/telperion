@@ -1,12 +1,13 @@
 //! The thin twigs of a tree gathered into fewer and wider ones, at doubling
 //! sizes, for a renderer that picks a size for every part of the view as it
-//! does with `levels.rs`' leaves. The gathering is the steps' own: in each box
-//! the longest twig stays where it is and takes the width of all of them.
+//! does with `levels.rs`' leaves. In each box the longest twig stays as it is,
+//! with all it grows from (`shoots.rs`), and they take the width of all there.
 use super::{
     boxes::deep,
-    cover::{Cover, PASSING, QUICK},
+    cover::{Cover, OPEN, PASSING},
+    shoots::Shoots,
     solved,
-    wood::{cover_runs, Gather, Sticks, Stretch},
+    wood::{cover_runs, Stretch},
     THIN,
 };
 use std::f64::consts::PI;
@@ -16,7 +17,7 @@ use crate::{
     surface::Curve,
 };
 
-/// One twig that stands for all in its box.
+/// A straight part of a twig that is kept, for those of its boxes that are not.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TwigStick {
     pub ends: [Vec3; 2],
@@ -46,8 +47,14 @@ pub struct TwigLevel {
 }
 
 /// The finest boxes, as a share of the tree's longest side.
-const FINEST: f64 = 1.0 / 32.0;
-const LEVELS: usize = 4;
+const FINEST: f64 = 1.0 / 64.0;
+/// How many sizes there are.
+pub const LEVELS: usize = 5;
+/// How far a twig may stray from the one it is, as a share of its box: 1.25
+/// pixels where the box is halved on screen, 15 pixels wide. The finest are not
+/// halved however near they are, and stray a pixel where they are 32 wide: a
+/// tree of 13 metres is 14 metres off then, in a picture of 1440 lines.
+const BENT: [f64; 2] = [1.0 / 32.0, 1.0 / 12.0];
 
 /// The runs of `curve` thinner than `thin` metres in radius, gathered, the
 /// finest boxes first. The sticks of each size hide, beside the runs that are
@@ -65,7 +72,7 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
     let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
     let look = match passing {
         true => PASSING,
-        false => QUICK,
+        false => OPEN,
     };
     let middle = bounds.min.lerp(bounds.max, 0.5);
     let mut under = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, look);
@@ -73,14 +80,11 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
     let mut cover = under.clone();
     cover_runs(curve, twig, &mut cover);
     let whole = cover.area();
-    let twigs = Sticks::stretches(curve, |run| match twig(run.largest_radius) {
-        true => 0,
-        false => usize::MAX,
-    });
+    let shoots = Shoots::new(curve, twig);
     // From all sides a leaf shows half its area on the mean, and a twig a
     // quarter of pi of its own.
     let side = |s: &Stretch| s.length() * (s.radii[0] + s.radii[1]);
-    let seen = 0.5 * PI * twigs.iter().map(side).sum::<f64>();
+    let seen = 0.5 * PI * shoots.twigs.iter().map(side).sum::<f64>();
     let leafy = match seen > 0.0 {
         true => leaves / (leaves + seen),
         false => 0.0,
@@ -88,16 +92,12 @@ pub fn twig_levels(curve: &Curve, thin: f64, leaves: f64, passing: bool) -> Vec<
     let mut wide = 1.0;
     let level = |k: usize| {
         let size = across * FINEST * f64::from(1 << k);
-        let gather = Gather {
-            size,
-            parted: true,
-            tips: true,
-        };
+        let stray = size * BENT[k.min(1)];
         let most = size * THIN;
         let mut thin = most;
         loop {
-            let sticks = Sticks::gathered(&twigs, gather, thin);
-            let drawn = |wide: f64| sticks.wide(1.0).map(move |s| widened(s, wide, most));
+            let sticks = shoots.kept(size, thin, stray);
+            let drawn = |wide: f64| sticks.iter().map(move |s| widened(*s, wide, most));
             let found = solved(whole, &under, wide, &|wide, cover| {
                 drawn(wide).for_each(|s| cover.stroke(s.ends[0], s.ends[1], [s.half; 2]));
             });
@@ -248,6 +248,44 @@ mod tests {
         let finest = &twig_levels(&curve, UNDER, 1.0, false)[0];
         let long = |s: &&TwigStick| s.ends[0].distance(s.ends[1]) > 0.05;
         assert_eq!(finest.sticks.iter().filter(long).count(), 24);
+    }
+
+    /// The highest twig of a tree rises a little and then hangs down.
+    #[test]
+    fn a_twig_that_droops_from_the_top_keeps_its_tip() {
+        let mut curve = Curve::default();
+        let tip = Vec3::new(0.06, 3.91, 0.0);
+        let bent = [Vec3::new(0.0, 4.0, 0.0), Vec3::new(0.01, 4.03, 0.0), tip];
+        for (centres, radius) in [(&[Vec3::ZERO, bent[0]][..], 0.03), (&bent[..], 0.004)] {
+            let first = curve.points.len() as u32;
+            curve
+                .points
+                .extend(centres.iter().map(|&centre| CurvePoint {
+                    centre,
+                    radius,
+                    along: centre.y,
+                    normal: Vec3::X,
+                    binormal: Vec3::Z,
+                    sky_visibility: 1.0,
+                }));
+            curve.runs.push(CurveRun {
+                first,
+                count: centres.len() as u32,
+                trunk: first == 0,
+                aerial: false,
+                root: false,
+                cut: false,
+                dead: false,
+                fibre: false,
+                parent: 0,
+                section: None,
+                largest_radius: radius,
+            });
+        }
+        for level in twig_levels(&curve, UNDER, 1.0, false) {
+            let hangs = level.sticks.iter().any(|s| s.ends[1] == tip);
+            assert!(hangs, "boxes of {} m", level.size);
+        }
     }
 
     #[test]
