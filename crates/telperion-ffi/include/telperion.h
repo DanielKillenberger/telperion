@@ -780,6 +780,10 @@ TelperionStatus telperion_wind_set_contacts(
     const TelperionContact* contacts,
     uint32_t count
 );
+/*
+ * The ground bends what hangs on the tree's own stem, or on the stem of a piece that fell. The stem
+ * itself lies as telperion_wind_set_body_motion says: keep it out of the ground yourself.
+ */
 TelperionStatus telperion_wind_apply_ground_planes(
     TelperionWindSolver* solver,
     const TelperionGroundPlane* planes,

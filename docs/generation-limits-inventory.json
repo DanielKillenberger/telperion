@@ -6409,6 +6409,12 @@
   },
   {
     "path": "crates/telperion-core/src/wind/ground.rs",
+    "site": ". min ( GROUND_MAX_RAD )",
+    "classification": "algorithm",
+    "reason": "How far solid ground bends a limb: until its fibres would tear, and never past the angle at which it lies flat. It moves a tree that has fallen and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/ground.rs",
     "site": "const GROUND_MAX_RAD : f32 = 1 . 15 ;",
     "classification": "algorithm",
     "reason": "Maximum cantilever bend angle under solid terrain contact (~66 deg) so felled branches compress against ground without clipping; limits no growth."
