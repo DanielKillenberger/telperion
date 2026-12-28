@@ -158,6 +158,7 @@ impl Section {
             && self.radial.is_finite()
             && self.across.is_finite()
             && self.flatness.is_finite()
+            && self.packed.is_finite()
             && self.corners.iter().flatten().all(|v| v.is_finite())
     }
 }
