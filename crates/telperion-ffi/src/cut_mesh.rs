@@ -16,7 +16,7 @@ use telperion_core::{
     math::Vec3,
     mesh::{GrowthSession, LimbCut},
     presets::Family,
-    surface::{Curve, CutEnd, FaceMesh},
+    surface::{Curve, CutEnd, FaceMesh, Saw},
     tree::CutTool,
     wind::WindSolver,
 };
@@ -232,14 +232,44 @@ impl Fall {
     }
 }
 
-/// The capsules on either side, those the cut goes through on both. A capsule ends
-/// round: pulled in by its radius it stops at the cut instead of standing in the
-/// other half, so a ray at the rim within a radius of the cut can miss.
+/// `capsule` with its end at the cut, `b` where the wood stays, pulled in until
+/// its round reaches the cut and no further: two halves that stood in each other
+/// would be pushed apart. One too short for that ends as a ball that fits. A ray
+/// at the rim within a radius of the cut can so miss.
+fn short_of(saw: &Saw, stays: bool, capsule: &mut TelperionCapsule) {
+    let radius = f64::from(capsule.radius);
+    let (at, far) = if stays {
+        (&mut capsule.b, capsule.a)
+    } else {
+        (&mut capsule.a, capsule.b)
+    };
+    let (end, way) = (point(*at), point(far) - point(*at));
+    // A limb that comes back past the plane further out is not cut there.
+    let cosine = saw.plane.normal.dot(saw.axis);
+    if end.distance(saw.centre) > 2.0 * radius / cosine {
+        return;
+    }
+    let out = if stays { -1.0 } else { 1.0 };
+    let deep = out * (saw.plane.normal.dot(end) - saw.plane.offset);
+    let deeper = out * saw.plane.normal.dot(way);
+    if deep >= radius || deeper <= 0.0 {
+        return;
+    }
+    let share = ((radius - deep) / deeper).min(1.0);
+    let end = end + way * share;
+    *at = [end.x, end.y, end.z].map(|v| v as f32);
+    capsule.radius = radius.min(deep + deeper * share).max(0.0) as f32;
+}
+
+fn point(p: [f32; 3]) -> Vec3 {
+    Vec3::new(p[0].into(), p[1].into(), p[2].into())
+}
+
+/// The capsules on either side, those the cut goes through on both.
 fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 2] {
     let mut out = [Vec::new(), Vec::new()];
     // Each capsule's place on either side, by which the next find their parents.
     let mut at = [Vec::new(), Vec::new()];
-    let point = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
     for capsule in all {
         let (a, b) = (point(capsule.a), point(capsule.b));
         let end = cut.ends.binary_search_by_key(&capsule.run_id, |e| e.run);
@@ -257,20 +287,17 @@ fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 
             }
         };
         let middle = a + (b - a) * share;
-        let long = (b - a).length();
-        let round = |side: usize| {
-            let left = long * if side == 0 { share } else { 1.0 - share };
-            let back = f64::from(capsule.radius).min(left) / long;
-            let end = middle + (b - a) * if side == 0 { -back } else { back };
-            [end.x, end.y, end.z].map(|v| v as f32)
-        };
+        let middle = [middle.x, middle.y, middle.z].map(|v| v as f32);
         for side in 0..2 {
             let there = if side == 0 { share > 0.0 } else { share < 1.0 };
             let parent = at[side].get(capsule.parent_capsule as usize);
             let mut half = *capsule;
             half.parent_capsule = parent.copied().unwrap_or(u32::MAX);
             if share > 0.0 && share < 1.0 {
-                *(if side == 0 { &mut half.b } else { &mut half.a }) = round(side);
+                *(if side == 0 { &mut half.b } else { &mut half.a }) = middle;
+            }
+            if let Ok(k) = end {
+                short_of(&cut.ends[k].saw, side == 0, &mut half);
             }
             at[side].push(if there {
                 out[side].push(half);
