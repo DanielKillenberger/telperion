@@ -227,6 +227,9 @@ void UTelperionTreeComponent::CommitWood(FTelperionTreeDraft& Draft)
         return;
     }
     const FTelperionProceduralWood& Wood = Draft.ProceduralWood;
+    // This component has no pad to its bounds, only a scale: twigs that fall need room below them.
+    const float ThinCm = static_cast<float>(Draft.WoodBounds.GetExtent().GetMin());
+    WoodMesh->BoundsScale = 1.35f + Draft.FallRoomCm / FMath::Max(ThinCm, 1.0f);
     WoodMesh->CreateMeshSection_LinearColor(0, Wood.Positions, Wood.Indices, Wood.Normals, Wood.UV0, Wood.UV1, Wood.UV2,
         TArray<FVector2D>(), Wood.Colors, Wood.Tangents, false /* the limb capsules collide */);
     if (WoodStaticMeshComponent)

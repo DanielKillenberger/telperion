@@ -260,7 +260,9 @@ void UTelperionTreeComponent::StartCuts()
     WaitingCuts.Reset();
     Request.Uncut = Mesh;
     Request.UncutAge = MeshAge;
-    Request.SmallestPieceKg = FMath::IsFinite(SmallestPieceKg) ? FMath::Max(SmallestPieceKg, 0.0f) : 1.0;
+    // The worker weighs the wood as it was grown. A larger tree's weighs more by its volume (Fall).
+    const double Volume = FMath::Max(FMath::Abs(GetComponentTransform().GetDeterminant()), UE_SMALL_NUMBER);
+    Request.SmallestPieceKg = (FMath::IsFinite(SmallestPieceKg) ? FMath::Max(SmallestPieceKg, 0.0f) : 1.0f) / Volume;
     LaunchBuild(Session, MoveTemp(Request));
 }
 

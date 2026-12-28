@@ -224,7 +224,8 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
 - **One cut can let go of several pieces.** A plane also goes through the limbs beside the trunk, and nothing holds
   those together any more. Each stem of at least `SmallestPieceKg` ("Smallest Piece" in the editor, 1 kg) falls on
   its own, and `OnPieceFell` is called for each, all in one frame and in no set order. The heaviest is the trunk:
-  compare `PhysicsRoot->GetMass()`. Limbs whose wood touches at the cut stay together. The 1 kg is chosen by eye
+  compare `PhysicsRoot->GetMass()`. The weight is that in the world: a tree scaled to twice its size weighs eight
+  times as much. Limbs whose wood touches at the cut stay together. The 1 kg is chosen by eye
   and cost, not from a source; at 0 every twig is a piece, and a level cut high in an old oak lets go of 200.
 - **Lighter stems share one actor**, and `OnTwigsFell` hands it over in the same frame. Each falls by itself, tips
   over and lies still, but it is no body: it falls through boughs, trees and all that moves, and lies on what is

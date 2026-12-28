@@ -446,6 +446,19 @@ namespace
             Stage.Clear();
         }
 
+        /** Ground through the world's origin that never moves, `Up` its normal. */
+        AActor& Ground(const UTelperionTreeComponent& Tree, const FVector& Up) const
+        {
+            AActor& Ground = *Tree.GetWorld()->SpawnActor<AActor>();
+            UBoxComponent* Box = NewObject<UBoxComponent>(&Ground);
+            Box->SetBoxExtent(FVector(5000.0, 5000.0, 100.0));
+            Box->SetCollisionProfileName(TEXT("BlockAll"));
+            Ground.SetRootComponent(Box);
+            Box->RegisterComponent();
+            Ground.SetActorLocationAndRotation(-100.0 * Up, FQuat::FindBetweenNormals(FVector::UpVector, Up));
+            return Ground;
+        }
+
         /**
          * Boughs and twigs on flat ground: a bough lies on its length and not on the middle of its body, and of the
          * twigs too light for a body none stays in the air.
@@ -455,16 +468,16 @@ namespace
             UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
             Fallen.AddToRoot();
             UTelperionTreeComponent& Tree = Plant({ TEXT("silver-birch"), 7, 20 }, Fallen);
-            AActor* Ground = Tree.GetWorld()->SpawnActor<AActor>();
-            UBoxComponent* Box = NewObject<UBoxComponent>(Ground);
-            Box->SetBoxExtent(FVector(5000.0, 5000.0, 100.0));
-            Box->SetCollisionProfileName(TEXT("BlockAll"));
-            Ground->SetRootComponent(Box);
-            Box->RegisterComponent();
-            Ground->SetActorLocation(FVector(0.0, 0.0, -100.0));
+            AActor& Flat = Ground(Tree, FVector::UpVector);
             Tree.CutTree(FVector(0.0, 0.0, 350.0), FVector::DownVector);
             FinishBuilds(Tree);
             const bool bBoth = Fallen.Pieces.Num() > 1 && Fallen.Twigs.Num() == 1;
+            double LightestKg = UE_BIG_NUMBER;
+            for (const ATelperionTreeActor* Piece : Fallen.Pieces)
+            {
+                LightestKg = FMath::Min<double>(LightestKg, Piece->PhysicsRoot->GetMass());
+            }
+            const int32 Pieces = Fallen.Pieces.Num();
             if (Stage.Check(bBoth, FString::Printf(TEXT("a birch cut in its crown lets go of %d pieces and of twigs"), Fallen.Pieces.Num())))
             {
                 const UTelperionTreeComponent& Twigs = *Fallen.Twigs[0]->TreeComponent;
@@ -488,9 +501,70 @@ namespace
                     LiesOnItsLength(*Piece);
                 }
             }
-            Ground->Destroy();
+            Flat.Destroy();
             Fallen.RemoveFromRoot();
             Stage.Clear();
+            if (bBoth)
+            {
+                Stretched(Pieces, LightestKg);
+            }
+        }
+
+        /**
+         * The same cut through the same birch, drawn out to three times its height on a slope: what falls is weighed
+         * as it stands in the world, and the twigs lie along the slope as it is there.
+         */
+        void Stretched(int32 Pieces, double LightestKg) const
+        {
+            UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+            Fallen.AddToRoot();
+            UTelperionTreeComponent& Tree = Plant({ TEXT("silver-birch"), 7, 20 }, Fallen);
+            Tree.GetOwner()->SetActorScale3D(FVector(1.0, 1.0, 3.0));
+            Tree.SmallestPieceKg = static_cast<float>(3.0 * 0.99 * LightestKg);
+            const FVector Up = FVector(0.5, 0.0, 1.0).GetSafeNormal();
+            AActor& Slope = Ground(Tree, Up);
+            Tree.CutTree(FVector(0.0, 0.0, 1050.0), FVector::DownVector);
+            FinishBuilds(Tree);
+            Stage.Check(Fallen.Pieces.Num() == Pieces, FString::Printf(
+                TEXT("a birch three times as heavy lets go of %d pieces of three times the weight, %d before"), Fallen.Pieces.Num(), Pieces));
+            if (Stage.Check(Fallen.Twigs.Num() == 1, TEXT("  and of twigs")))
+            {
+                const UTelperionTreeComponent& Twigs = *Fallen.Twigs[0]->TreeComponent;
+                for (int32 i = 0; i < 1200; ++i)
+                {
+                    Stage.Frame();
+                }
+                const double Deep = DeepestCm(Twigs, Up);
+                Stage.Check(!Twigs.IsComponentTickEnabled() && Deep < 6.0, FString::Printf(
+                    TEXT("  which lie along the slope, %.1f cm in it at most"), Deep));
+            }
+            Slope.Destroy();
+            Fallen.RemoveFromRoot();
+            Stage.Clear();
+        }
+
+        /** How deep the wood of `Twigs`, as they lie, is at most in the ground through the origin. */
+        double DeepestCm(const UTelperionTreeComponent& Twigs, const FVector& Up) const
+        {
+            const TelperionLimbPose* Poses = nullptr;
+            uint32 Count = 0u;
+            telperion_wind_limb_poses(Twigs.GetWindSolver(), &Poses, &Count);
+            const FStaticMeshVertexBuffers& Wood = FinestWood(Twigs)->VertexBuffers;
+            double Deepest = 0.0;
+            for (uint32 i = 0u; i < Wood.PositionVertexBuffer.GetNumVertices(); ++i)
+            {
+                // The limb a vertex sways with, see PackVertex.
+                const int32 Limb = FMath::RoundToInt(Wood.StaticMeshVertexBuffer.GetVertexUV(i, 1).Y);
+                float Rest[3], Lies[3];
+                TelperionCoords::PositionToTelperion(FVector(Wood.PositionVertexBuffer.VertexPosition(i)), Rest);
+                if (Limb >= 0 && Limb < static_cast<int32>(Count) &&
+                    telperion_wind_deform_point(&Poses[Limb], Rest, Lies, nullptr) == TELPERION_OK)
+                {
+                    const FVector At = Twigs.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Lies));
+                    Deepest = FMath::Max(Deepest, -(At | Up));
+                }
+            }
+            return Deepest;
         }
 
         /** The capsules that touch the ground stand well apart, and the piece has come to rest. */

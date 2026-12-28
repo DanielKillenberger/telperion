@@ -1059,7 +1059,9 @@ void UTelperionTreeComponent::FindGroundUnderTwigs(const UWorld& World)
         }
         TelperionGroundPlane& Plane = Planes[i];
         TelperionCoords::PositionToTelperion(ToWorld.InverseTransformPosition(Point), Plane.point);
-        TelperionCoords::VectorToTelperion(ToWorld.InverseTransformVectorNoScale(Up), Plane.normal);
+        // As in CutTree: a plane's normal goes the other way through a scale.
+        const FVector Normal = ToWorld.InverseTransformVectorNoScale(Up) * ToWorld.GetScale3D();
+        TelperionCoords::VectorToTelperion(Normal.GetSafeNormal(), Plane.normal);
         Plane.stiffness = TerrainContactStiffness;
         Plane.friction = TerrainContactFriction;
     }

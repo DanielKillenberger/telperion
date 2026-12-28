@@ -129,10 +129,11 @@ void UTelperionTreeComponent::CommitYear(
     if (OutWhole)
     {
         *OutWhole = MoveTemp(Solver);
-        if (OutWhole->IsValid() && Year.Solver.IsValid())
+        if (OutWhole->IsValid() && Year.Solver.IsValid() &&
+            telperion_wind_go_on_from(Year.Solver.Get(), OutWhole->Get(), nullptr, nullptr) != TELPERION_OK)
         {
-            // Refused where the year was grown again and has other limbs: then it starts from rest, as every year.
-            telperion_wind_go_on_from(Year.Solver.Get(), OutWhole->Get(), nullptr, nullptr);
+            // The year was grown again and has other limbs: it starts from rest, as every year, and so does what fell.
+            OutWhole->Reset();
         }
     }
     Solver = MoveTemp(Year.Solver);
