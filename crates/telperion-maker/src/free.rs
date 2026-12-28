@@ -157,7 +157,10 @@ mod tests {
             let all = [("dbh_m", 0.5), ("pre_cull_instances", leaves)];
             Flat::from(all.map(|(name, v)| (name.to_string(), Some(v))))
         };
-        let [near, rosette] = ["/traits/form/neighbourCloseness", "/traits/form/rosetteLeafCap"];
+        let [near, rosette] = [
+            "/traits/form/neighbourCloseness",
+            "/traits/form/rosetteLeafCap",
+        ];
         let opened = |leaves| [None, Some((0.15, measured(leaves)))];
         let sweep = Sweep {
             base: measured(1e4),
