@@ -80,8 +80,7 @@ fn made(session: &GrowthSession) -> BTreeMap<u32, f64> {
             own
         };
         let share = (1.0 - piece.length / face.taper.reach.max(piece.length)).max(0.0);
-        let at_end = own * (1.0 - face.taper.lost);
-        let wide = share * below + (1.0 - share) * at_end;
+        let wide = share * below + (1.0 - share - face.taper.lost) * own;
         (node_key(piece.key, 0), wide * face.drawn.girth)
     };
     arena.sawn.iter().map(of).collect()

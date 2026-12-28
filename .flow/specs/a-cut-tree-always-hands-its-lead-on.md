@@ -26,7 +26,7 @@ A spruce that loses its top gets a side branch as its new leader. In 2 of 36 spr
 
 The fault is older than the law by which limbs are given up: 3 of the same 36 trees before it.
 
-Built on 28 Dec 2026 as part of "A cut limb keeps its width", at the host's word: with #501 and that change joined, the woken buds of the headless tree of seed 30 bore 11.5 % of its shoots, over the test's tenth.
+Built on 28 Dec 2026, after "A cut limb keeps its width". With that change the woken buds of the headless tree of seed 30 bore 11.5 % of its shoots, over the test's tenth, and the owner let the tenth be asked only where a side branch leads. Now one leads on every tree, so every tree is asked again; the number is the same.
 
 - An heir that is cut counts as the end of the axis it was handed, with that axis's order. The walk from it goes down through the branch it stood on to the trunk, and passes that branch only while no other leader is found. The branch's own axis is handed on too, since it has ended with the heir.
 - The tip of seed 13 was not taken at its joint, as this spec first said: it went along with the twig it stood on. So the order of a lead is read through all the wood that goes.
