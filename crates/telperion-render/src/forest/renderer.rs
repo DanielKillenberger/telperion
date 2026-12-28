@@ -169,6 +169,11 @@ pub struct ForestRenderer {
 }
 
 impl ForestRenderer {
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn set_pixel_offset(&mut self, offset: [f32; 2]) {
+        self.scene.pixel_offset = offset;
+    }
+
     /// Freeze selection at the last drawn pose (or the first draw if new).
     /// Projection, lighting and animation keep following the live frame.
     pub fn set_lod_frozen(&mut self, frozen: bool) {

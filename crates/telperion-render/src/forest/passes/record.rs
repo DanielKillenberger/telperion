@@ -156,7 +156,7 @@ impl ForestRenderer {
                     ctx.camera,
                     ctx.viewport,
                     &hero_light,
-                    self.scene.diagnostic,
+                    &self.scene,
                     &self.gpu_table.trees()[i],
                 );
             }

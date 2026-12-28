@@ -304,6 +304,15 @@ impl WebForestRenderer {
         }
     }
 
+    #[wasm_bindgen(js_name = setPixelOffset)]
+    pub fn set_pixel_offset(&self, x: f32, y: f32) -> std::result::Result<(), JsValue> {
+        if !(x.abs() <= 0.5 && y.abs() <= 0.5) {
+            return Err(JsError::new("The offset must lie within the pixel").into());
+        }
+        self.borrow()?.forest.set_pixel_offset([x, y]);
+        Ok(())
+    }
+
     /// Applies `scene_json` (partial or full `SceneRow` fields on top of
     /// `SceneRow::default()`).
     #[wasm_bindgen(js_name = setScene)]

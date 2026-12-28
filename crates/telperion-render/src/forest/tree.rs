@@ -509,7 +509,7 @@ impl ForestTree {
         world_camera: &Camera,
         viewport: (u32, u32),
         world_light: &Light,
-        diagnostic: crate::DiagnosticMode,
+        scene: &crate::scene::Scene,
         desc: &super::gpu_table::ForestTreeGpu,
     ) {
         let Some((organ_buf, (reference, radius))) =
@@ -556,7 +556,8 @@ impl ForestTree {
             twig_slots: Default::default(),
             foliage_prefix: organ_prefix,
             scatter: 0.0,
-            diagnostic,
+            diagnostic: scene.diagnostic,
+            pixel_offset: scene.pixel_offset,
             hero_fade: 0.0,
             organ_hidden: 1.0 - blossom_scales(self.detail_blend)[1],
             far_wind_sway,
