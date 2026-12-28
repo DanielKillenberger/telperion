@@ -23,7 +23,7 @@ After this, cracked bark breaks the way growing bark does, with cracks that star
 
 - The bark's mathematics belong in the core; no images or scanned textures.
 - Not here: spines (their own spec), strips that hang free of the trunk in 3D (parked), swollen or hollow trunks, fruit.
-- The redwood's strips stay as merged.
+- The redwood keeps the look it was merged with; single strips may stand elsewhere (host, 28 Dec 2026).
 
 ## Decision Context
 
@@ -36,6 +36,8 @@ After this, cracked bark breaks the way growing bark does, with cracks that star
 - Builder, 28 Dec 2026: the old row showed its value times the curl, so a saved tree opens with that product, which draws the same. Under a curl of 0.08 at most 8 % of a tint is lost: the new row would shed whole flakes there.
 - Owner, 28 Dec 2026, on the London plane: "holy shit that plane tree material is insanely good". That picture is the accepted look: `plateCellScale` 0.09, `ridgeScale` 0.03, `barkShedding` 0.75, `peelCurl` 0. More small patches and calmer old ones were tried and not taken (host): they lose the large calm areas and the grain of the old patches.
 - Host, 28 Dec 2026: the shadow triangles on smooth trunks and the tint of plain wood in three.js are pull requests of their own. Ridges as convincing as the plane's flakes are `ridged-bark-is-as-convincing-as-the-plane-s-flakes`. The recook of the Unreal default materials is open for 0.7.0.
+- Host, 28 Dec 2026, after the first review: a Studio link to a Library tree that changed only `peelCurl` shows that tree's saved shedding at the new curl. No version mark is added to links for it; the migration page says so.
+- Host, 28 Dec 2026: at the foot of the redwood level arcs stand stacked between the root ridges, on master too. They are looked at with `ridged-bark-is-as-convincing-as-the-plane-s-flakes`.
 
 ## Open Questions
 
