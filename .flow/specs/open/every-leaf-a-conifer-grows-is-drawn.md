@@ -46,8 +46,16 @@ Measured by the builder of `a-norway-spruce-is-as-full-as-a-healthy-one-in-the-o
 - 28 Dec 2026, host: every living twig bears a needle shoot before any bears two, and shoots on one stretch of twig are turned about it.
 - 28 Dec 2026, host: on a limb with less leaf than twig the shoots shrink, down to 0.7 of their length, along the whole twig, for every species. A starved limb does make shorter shoots.
 - 28 Dec 2026, host: a needle's width and the canopy rows of the spruce and the pine may move to keep their look; no physiology row does. Both have needles 1.5 mm wide now, as real ones are 1 to 2 mm, and the spruce's `forwardLean` is 0.5.
+- 28 Dec 2026, review round 1: no shoot grows past its species' own size to make up for another. A limb takes more shoots until its leaf is drawn, which costs 3 to 15 % more of them than letting them grow by a quarter did.
+- 28 Dec 2026: a "length of living twig" is the wood between two nodes, not the twig from fork to tip. What the rule avoids is bare wood, and that is the same on either.
+- 28 Dec 2026: the smaller blades of `axillaryFlush` (European beech) stand beside the leaf the grower counts and are not counted by it, as before. The measure leaves them out and says so.
 - 28 Dec 2026, host judges R6 from the pictures; the owner need not be waited for.
+
+## Results
+
+`.flow/evidence/every-leaf-a-conifer-grows-is-drawn/RESULT.md`: every tree draws 99.9 to 100.5 % of its leaf.
 
 ## Open Questions
 
+- The giant sequoia, the coast redwood, the sugi, the western red cedar and the hinoki of the library drew a quarter to a half too much leaf and show more twig now. Their leaf rows want fitting again.
 - The grower still shades and pays for the leaf those four rows leave out. Whether it should is a change to the growth law, not to the drawing, and is left open here.

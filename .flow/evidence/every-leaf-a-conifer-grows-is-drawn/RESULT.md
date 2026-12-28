@@ -22,3 +22,50 @@ The last column of the tables splits the loss by the step of the packer that cau
 | tip tuft | `apicalTuft` makes leaves at free tips smaller (kept on purpose, host, 23 Dec 2026). |
 | bare twigs | `cauline` below 1 leaves that share of the twigs bare. |
 | bare foot | `basalShedding` bares the foot of the plant. |
+
+## After the change (R2, R3)
+
+28 Dec 2026. A leaf's area is read from its outline and each limb draws the leaf it grew. On-purpose rows are off in the library count, as they leave leaf out by the host's decision.
+
+| | trees | least drawn | most drawn |
+|---|--:|--:|--:|
+| Shipped species, 5 to 60 years | 44 | 99.9 % | 100.1 % |
+| Library species, 12 and 30 years | 358 | 99.9 % | 100.5 % |
+
+`tests/leaf_drawn.rs` holds 98 to 102 % for every shipped species at 5, 12, 30, 60 and 100 years. It failed on the base.
+
+## Rows (R4)
+
+No physiology row moved.
+
+- Scots pine: needle 1.5 mm wide, 1.8 before. The crown stays open; no form row had to move.
+- Norway spruce: needle 1.5 mm wide, 2.8 before the area was read from the outline; `forwardLean` 0.5 for 0.67.
+- Dawn redwood: none. An earlier picture showed it brown because the test copy had lost the tree's colours; with them it is as green as the photograph.
+
+## Cost (R5)
+
+Seed 7, base 8b6dbf2f5 against the finished change. Build times are from a busy machine.
+
+| Tree | Shoots | All steps, MB | Build, ms |
+|---|--:|--:|--:|
+| Scots pine 12 | 620 → 992 | 0.14 → 0.14 | 204 → 216 |
+| Scots pine 30 | 3,864 → 7,040 | 0.99 → 1.00 | 251 → 293 |
+| Scots pine 60 | 22,075 → 37,178 | 4.80 → 4.85 | 772 → 953 |
+| Norway spruce 40 | 111,456 → 167,759 | 12.60 → 12.63 | 1,564 → 2,392 |
+| Weeping willow 40 | 173,940 → 269,685 | 9.82 → 9.82 | 1,311 → 2,285 |
+| Silver birch 30 | 112,340 → 130,185 | | |
+| European beech 30 | 47,352 → 47,508 | | |
+| Oregon white oak 30 | 18,121 → 20,896 | | |
+| Japanese maple 30 | 23,794 → 47,358 | | 460 → 703 |
+| Yoshino cherry 30 | 2,460 → 2,926 | | |
+| Dawn redwood 30 | 690,422 → 779,879 | 21.0 → 18.5 | 5,370 → 7,141 |
+| Japanese larch 30 | 96,238 → 217,238 | 3.94 → 3.76 | 754 → 1,600 |
+
+The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under the quarter that would have gone to the host. A tree drawn whole has more triangles by the ratio of its shoots, times what a finer needle saves. A wood of eight young trees took the card as long as before.
+
+## Look (R6)
+
+- Scots pine 30: leaf covers 7.3 % of the picture for 6.9 % today; from 3 m 20.5 for 21.3 %. Few twig ends are bare.
+- Norway spruce 40: from 3 m near equal. From afar wood covers 2.4 % of the picture for 1.8 % today, on the lowest boughs. Today's tree draws 9 % more leaf than it carries.
+- `conifers.jpg`: the 22 library conifers whose drawn leaf changes by more than a tenth, today and after, 30 years, seed 7, from the least drawn to the most.
+- **Eight of them drew 16 to 49 % more than they carry and are thinner now.** The giant sequoia, the coast redwood, the sugi, the western red cedar and the hinoki show more brown twig. Their leaf rows were fitted against a tree that drew too much, so they want fitting again.
