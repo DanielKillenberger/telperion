@@ -31,7 +31,12 @@ After this, cracked bark breaks the way growing bark does, with cracks that star
 - To see the dark patches: `target/ci/examples/headless --preset date-palm --seed 1 --no-figure --out boots.png --camera '{"azimuth":205,"elevation":0,"targetHeight":0.15,"distance":4}'`. Reported by the tree maker's builder; the cause was not looked for.
 - The three botanical checks: growth and age stretch and shed the bark (a cause, not an outcome); R3 asks for existing rows first; the pattern comes from the tree's own seed, so two trunks differ.
 - Builder, 28 Dec 2026 (R7, its own pull request): the patches are the trunk showing through. A low, worn leaf base has flat faces on a round trunk, and on 174 of the date palm's 256 bases they ran up to 6.9 mm under the bark. Near the ground 20 bases were buried up to 78 mm, because the surface widens the trunk there and the bases did not follow. A base now stands out as far as its faces need, up to its unworn length, narrows where that is not enough, and follows the widened trunk.
+- Builder, 28 Dec 2026 (R1): three things lined the cracks up. Every column of the map broke at the same share of its height; warps along the stem were a share of a tall map, so they pressed one whole ring of plates to 0.39 of its length; and level noise cells bent all furrows at one height. Columns now start at heights of their own, the warps are a length on the stem, and the noise lattice is turned.
+- Host, 28 Dec 2026 (R3): no new row. `exfoliation` is renamed `barkShedding` and alone says how much is shed; `peelCurl` says how far an edge lifts and whether the skin comes off as paper.
+- Builder, 28 Dec 2026: the old row showed its value times the curl, so a saved tree opens with that product, which draws the same. Under a curl of 0.08 at most 8 % of a tint is lost: the new row would shed whole flakes there.
+- Owner, 28 Dec 2026, on the London plane: "holy shit that plane tree material is insanely good". That picture is the accepted look: `plateCellScale` 0.09, `ridgeScale` 0.03, `barkShedding` 0.75, `peelCurl` 0. More small patches and calmer old ones were tried and not taken (host): they lose the large calm areas and the grain of the old patches.
+- Host, 28 Dec 2026: the shadow triangles on smooth trunks and the tint of plain wood in three.js are pull requests of their own. Ridges as convincing as the plane's flakes are `ridged-bark-is-as-convincing-as-the-plane-s-flakes`. The recook of the Unreal default materials is open for 0.7.0.
 
 ## Open Questions
 
-- Whether the flaking needs a new row is unknown until R1 and R3 are looked at.
+None.

@@ -9,7 +9,7 @@ The npm package.
 ### Bark breaks into plates and flakes, never into level bands
 
 - **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay.
-- **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: large rounded patches with small ones between, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
+- **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look.** `build` refuses it and says what to state instead.
 
 ### Thin shoots no longer stand as dark dots

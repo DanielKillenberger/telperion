@@ -158,7 +158,7 @@ fn bark_plate_field(arc: vec2<f32>, along: f32, ridge_scale: f32, girth: f32,
     // interior one site keeps to itself. That is what makes the network
     // branch and merge, and why three of its boundaries meet at a point.
     let stretch = vec3(wide, wide, elongated);
-    let network = bark_network(warped, stretch, false, 0.0);
+    let network = bark_network(warped, stretch, false);
     let own = bark_plate_own(network.seed);
     let jitter = 2.0 * own - 1.0;
     let lean = (2.0 * fract(own * 71.7) - 1.0) * clamp(network.lean, -1.0, 1.0);

@@ -5,3 +5,7 @@ Each round of bark pictures takes some 40 s to draw and waited up to 5 minutes f
 ## 2026-12-28: a test of the flat map does not see the stem
 
 The first measure of level bands read the unrolled map only. Two causes sat in how the map is laid on the stem (a squeeze that grew with the map's height, and noise cells that stand level), and showed first in a picture of a whole trunk. A test over the stem's own coordinates now holds the first one.
+
+## 28 Dec 2026: waits for the card, and a permission channel that closed
+
+Stills of two trees (8 s of processor time) took 4 min 37 s, and the next three trees passed the 10-minute limit of a foreground command while they waited for the card's lock. During that wait every call that needs a permission began to fail with "Stream closed", and picture work stopped until the next turn. What would have removed it: card work always started in the background, and a permission request that is answered or refused instead of dropped (a local setup problem).

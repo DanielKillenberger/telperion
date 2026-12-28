@@ -70,7 +70,7 @@ fn peel_age(key: vec2f) -> f32 {
     return fract(key.x * 91.6875 + key.y * 13.875);
 }
 
-fn bark_network(p: vec3<f32>, stretch: vec3<f32>, shedding: bool, spread: f32) -> BarkCell {
+fn bark_network(p: vec3<f32>, stretch: vec3<f32>, shedding: bool) -> BarkCell {
     let base = vec3i(floor(p));
     var first = 4096.0;
     var second = 4096.0;
@@ -90,7 +90,7 @@ fn bark_network(p: vec3<f32>, stretch: vec3<f32>, shedding: bool, spread: f32) -
                 if (shedding) {
                     let key = peel_key(id);
                     jitter = vec3f(key, fract(key.x * 43.6875 + key.y * 71.3125));
-                    weight = mix(1.0 - spread, 1.0 + spread, fract(key.x * 17.3125 + key.y * 31.125));
+                    weight = mix(0.72, 1.28, fract(key.x * 17.3125 + key.y * 31.125));
                     age = peel_age(key);
                 } else {
                     let a = bark_hash(id.xy + vec2(37.0, 17.0) * id.z);
@@ -248,8 +248,7 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     // Across-grain sheets bunch together and separate along the length.
     let spacing = transverse * (0.83 * cluster + 0.44 * weather);
     let q = p + vec3f(tangent * (across_warp + lobes.x), end_warp + spacing + lobes.y);
-    // Large flakes leave small ones between them.
-    let cell = bark_network(q, vec3f(1.0), true, mix(0.6, 0.28, paper));
+    let cell = bark_network(q, vec3f(1.0), true);
     let oxidation = 0.33 * drift + 0.20 * weather + 0.095 * bundles + 0.06 * fibres;
     // Neighbouring sites share the climate for shedding but each face
     // releases separately. Quiet zones retain whole mature plates.
