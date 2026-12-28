@@ -441,11 +441,6 @@ pub(super) fn carried_sprays(
             .or(prepared.element.as_ref())
             .unwrap(),
         prepared.axis,
-        if input.element.card {
-            0.
-        } else {
-            input.element.scale_appress
-        },
         (&input.canopy, input.envelope.height),
         prepared.reference.unwrap_or_default(),
         prefix,
@@ -517,6 +512,13 @@ fn leaves(
         if input.canopy.rosette_fronds > 0.0 {
             let mut ros_canopy = input.canopy;
             ros_canopy.cauline = 0.0;
+            if foliage::by_shoot(&input.canopy) > 0.0 {
+                // The one element is a shoot here: each leaflet of a frond is
+                // drawn as one that holds a leaflet's leaf.
+                let blade = foliage::build_element(inputs.plan.element)?;
+                let [one, shoot] = [&blade, element].map(super::grow::spray::element_optical_area);
+                ros_canopy.size *= (one / shoot).sqrt();
+            }
             let (mut rosette, mut ros_owners) = foliage::place_on_tracked(
                 tree,
                 envelope,

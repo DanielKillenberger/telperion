@@ -52,11 +52,11 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
 #[test]
 fn a_tree_whose_detail_glides_in_goes_from_the_far_tree_to_the_near() {
     glides_in(Preset::NorwaySpruce, 30.0, &[], 0.95..=1.05);
-    // This one holds every leaf on both its pages, and few of them: 1,620 at 3
-    // years, where at 5 it now has 4,470 and its far page fewer. Its bar is what
+    // This one holds every leaf on both its pages, and few of them: 1,035 at 2
+    // years, where at 3 it now has 2,075 and its far page fewer. Its bar is what
     // the seeds 35 to 54 ranged over at 5 before the leaders grew straight, 0.631
-    // to 1.307. At 3 they range from 0.817 to 1.155: an open fault.
-    glides_in(Preset::SilverBirch, 3.0, &[], 0.63..=1.31);
+    // to 1.307. This one covers 0.74 to 1.00: an open fault.
+    glides_in(Preset::SilverBirch, 2.0, &[], 0.63..=1.31);
     // At 60 m birches cover 1.00 to 1.06 one by one, 1.04 on average, so 3 or 4
     // of 25 miss the bar by themselves: the mean of three is held to it.
     glides_in(Preset::SilverBirch, 40.0, &[1, 2], 0.95..=1.05);

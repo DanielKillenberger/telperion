@@ -7,14 +7,14 @@ use crate::{
 const AXIS: f64 = 0.02;
 
 fn place(round: f64, lengths: &[f64], count: usize, prefix: f64) -> (Vec<u32>, Instances) {
-    specimen(round, lengths, count, prefix, (0., 0.), None, false)
+    specimen(round, lengths, count, prefix, 0., None, false)
 }
 
 /// The spruce with a needle shoot long enough, whatever the shipped one's,
 /// that its seat moves by more than 10 cm over three years more of needles.
 fn spruce() -> crate::presets::Family {
     let mut family = Preset::NorwaySpruce.parameters();
-    family.traits.form.twig_reach_m = 0.62;
+    family.traits.form.twig_reach_m = 0.9;
     family
 }
 
@@ -23,7 +23,7 @@ fn specimen(
     lengths: &[f64],
     count: usize,
     prefix: f64,
-    (appress, flat): (f64, f64),
+    flat: f64,
     years: Option<f64>,
     sun: bool,
 ) -> (Vec<u32>, Instances) {
@@ -40,8 +40,7 @@ fn specimen(
         indices: vec![0, 1, 2],
         ..Default::default()
     };
-    let area =
-        element_optical_area(&spray) * count as f64 * (1. - 0.6 * appress) * (1. - 0.26 * flat);
+    let area = element_optical_area(&spray) * count as f64;
     let mut tree = Tree {
         nodes: vec![Node::root()],
         ..Default::default()
@@ -87,14 +86,13 @@ fn specimen(
             shoot: Shoot::mesh(axis),
             ..Default::default()
         },
-        appress,
         (
             &CanopyParams {
                 spray_flatten: flat,
                 opposite_leaves: 0.,
                 scatter: 0.,
                 size_variation: 0.15,
-                max_instances: 64,
+                max_instances: 512,
                 ..Default::default()
             },
             1.,
@@ -111,30 +109,33 @@ fn specimen(
 }
 
 #[test]
-fn round_sprays_share_wood_by_length_and_reach_the_last_peg() {
+fn round_sprays_stand_on_every_twig_then_by_length_and_reach_the_last_peg() {
+    // One shoot each, and the four left over by length: 4.2 and 1.8.
     let lengths = [4.8, 1.2];
     // Inspect the seats before UNORM16 position and half-scale encoding.
     use crate::foliage::RECORD_UNQUANTISED;
     RECORD_UNQUANTISED.with(|r| r.set(true));
-    let (owners, sites) = place(1., &lengths, 5, 1.);
+    let (owners, sites) = place(1., &lengths, 6, 1.);
     RECORD_UNQUANTISED.with(|r| r.set(false));
-    assert_eq!(owners, [1, 1, 1, 1, 2]);
-    let mut end = 0.;
-    for i in 0..5 {
-        let start = f64::from(sites.unquantised[i][13]);
-        let length = AXIS * f64::from(sites.unquantised[i][5]);
-        assert!(start >= end - 1e-7 && length > 0. && length < 1.2 * AXIS);
-        end = start + length;
-        if i == 3 || i == 4 {
-            assert!((end - (i + 1) as f64 * 1.2 * AXIS).abs() < 1e-7);
-        } else {
-            assert!((start - i as f64 * (4.8 * AXIS - length) / 3.).abs() < 1e-7);
-        }
+    assert_eq!(owners, [1, 1, 1, 1, 2, 2]);
+    let seats = [
+        (0., 4.8, 0.),
+        (0., 4.8, 1. / 3.),
+        (0., 4.8, 2. / 3.),
+        (0., 4.8, 1.),
+        (4.8, 1.2, 0.),
+        (4.8, 1.2, 1.),
+    ];
+    for (i, (from, wood, along)) in seats.into_iter().enumerate() {
+        let start = f64::from(sites.unquantised[i][13]) / AXIS;
+        let length = f64::from(sites.unquantised[i][5]);
+        assert!(length > 0.7 && length <= 1.2 + 1e-6);
+        assert!((start - from - along * (wood - length)).abs() < 1e-5);
     }
-    let (_, thin) = place(1., &lengths, 5, 0.6);
-    assert!(thin.len() > 0 && thin.len() < 5);
+    let (_, thin) = place(1., &lengths, 6, 0.6);
+    assert!(thin.len() > 0 && thin.len() < 6);
     for i in 0..thin.len() {
-        assert!((0..5).any(|j| thin.matrix(i) == sites.matrix(j)));
+        assert!((0..6).any(|j| thin.matrix(i) == sites.matrix(j)));
     }
 }
 
@@ -142,12 +143,12 @@ fn round_sprays_share_wood_by_length_and_reach_the_last_peg() {
 fn fixed_slot_transforms_move_continuously_with_roundness() {
     // Fix the number of slots and their parent so discrete reallocations
     // cannot mask a jump in scale or seating.
-    let (_, mut prior) = place(0., &[6.], 4, 1.);
+    let (_, mut prior) = place(0., &[4.], 4, 1.);
     for step in 1..=100 {
-        let (_, next) = place(step as f64 / 100., &[6.], 4, 1.);
+        let (_, next) = place(step as f64 / 100., &[4.], 4, 1.);
         assert_eq!(next.len(), 4);
         for i in 0..4 {
-            assert!((prior.position(i) - next.position(i)).length() < 0.04 * 6. * AXIS);
+            assert!((prior.position(i) - next.position(i)).length() < 0.04 * 4. * AXIS);
             let scale = |s: &Instances| {
                 let m = s.matrix(i);
                 Vec3::new(m[4].into(), m[5].into(), m[6].into()).length()
@@ -159,25 +160,35 @@ fn fixed_slot_transforms_move_continuously_with_roundness() {
 }
 
 #[test]
+fn a_poor_twig_bears_shorter_shoots_before_it_stands_bare() {
+    for (leaf, shoots) in [(2, 4), (3, 5), (4, 4), (6, 6)] {
+        let (_, sites) = place(1., &[4.], leaf, 1.);
+        assert_eq!(
+            sites.len(),
+            shoots,
+            "{leaf} shoots' leaf on a twig for four"
+        );
+        let scale = |i| f64::from(sites.matrix(i)[5]);
+        let drawn: f64 = (0..shoots).map(|i| scale(i).powi(2)).sum();
+        assert!((drawn / leaf as f64 - 1.).abs() < 1e-3, "drawn {drawn}");
+    }
+}
+
+#[test]
 fn shingled_sprays_keep_scale_and_distinct_seats() {
-    let shaded_pair = fitted_scale(1., 2, 1., 1.14, 1., ALLOMETRY_MAX);
-    assert!((shaded_pair - 1. / 1.15).abs() < 1e-12);
-    assert_eq!(fitted_scale(1.35, 2, 1., 1.14, 1., 1.), 1.14);
-    // Eight overlapping sprays need 1 + 7 * 0.15 axes at scale one.
-    let crowded = fitted_scale(2.05, 8, 1., 1.14, 1., ALLOMETRY_MAX);
-    assert!((crowded - 1.).abs() < 1e-12);
     for len in [4.8, 4.16] {
-        let (_, sites) = specimen(1., &[len], 8, 1., (0.85, 0.95), None, false);
+        let (_, sites) = specimen(1., &[len], 8, 1., 0.95, None, false);
         assert_eq!(sites.len(), 8);
-        let scale = sites.matrix(0)[5] as f64;
-        assert!((scale - 1.04).abs() < 0.01, "scale {scale}");
-        let step = (len - scale) * AXIS / 7.;
-        assert!(step + 0.00004 >= 0.15 * scale * AXIS);
+        let mut leaf = 0.;
         for i in 0..8 {
-            let start = sites.position(i).y;
+            let (start, scale) = (sites.position(i).y, sites.matrix(i)[5] as f64);
+            let step = (len - scale) * AXIS / 7.;
+            assert!(step + 0.00004 >= 0.15 * scale * AXIS);
             assert!((start - step * i as f64).abs() < 0.00004);
-            assert!(start + sites.matrix(i)[5] as f64 * AXIS <= len * AXIS + 0.00004);
+            leaf += scale * scale;
         }
+        // Eight shoots' leaf, but for each one's own size.
+        assert!((leaf / 8. - 1.).abs() < 0.1, "leaf {leaf}");
     }
 }
 
@@ -193,12 +204,13 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
         let years = 1. + step as f64 / 40.;
         traits.leaf_years = years;
         let spacing = super::super::spray::shootlet_spacing(&traits);
-        let (_, sites) = specimen(1., &[40.], 3, 1., (0., 0.), Some(years), false);
-        assert_eq!(sites.len(), 3);
-        let base = sites.position(2).y;
-        assert!((base + spacing * sites.matrix(2)[5] as f64 - 40. * AXIS).abs() < 0.00015);
+        let (_, sites) = specimen(1., &[48.], 3, 1., 0., Some(years), false);
+        // Three shoots' leaf on a long twig is six shorter ones.
+        assert_eq!(sites.len(), 6);
+        let base = sites.position(5).y;
+        assert!((base + spacing * sites.matrix(5)[5] as f64 - 48. * AXIS).abs() < 0.00015);
         if let Some(prior) = previous {
-            for i in 0..3 {
+            for i in 0..6 {
                 assert!((prior.position(i) - sites.position(i)).length() < 0.006);
             }
         } else {
@@ -231,14 +243,88 @@ fn spruce_leaf_retention_preserves_fixed_bearing_seats() {
 }
 
 #[test]
-fn an_unoccupied_span_fades_out_of_sun_normalization() {
-    // The short span caps its scale even in full sun. Its contribution
-    // to the crown should not disappear at the first hint of roundness.
+fn a_first_hint_of_roundness_leaves_the_size_alone() {
+    // The short span holds its shoot back, and the other makes up for it.
     let scale = |round| {
-        let (owners, sites) = specimen(round, &[4., 0.5], 1, 1., (0., 0.), None, true);
-        assert_eq!(owners, [1]);
+        let (owners, sites) = specimen(round, &[4., 0.5], 1, 1., 0., None, true);
+        assert_eq!(owners, [1, 2]);
         sites.matrix(0)[5]
     };
     let (flat, almost) = (scale(0.), scale(1e-9));
     assert!((flat - almost).abs() < 0.001, "{flat} vs {almost}");
+}
+
+#[test]
+fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
+    let limbs: [&[f64]; 7] = [
+        &[0.625],
+        &[1.],
+        &[0.5],
+        &[1.3],
+        &[0.75, 1.25],
+        &[0.2, 0.3],
+        &[0.5, 2.],
+    ];
+    for lengths in limbs {
+        for (round, leaf, flat) in [
+            (1., 1, 0.),
+            (1., 4, 0.),
+            // Where a golden turn and an alternate bank once cancelled out.
+            (1., 10, 0.8225435020578458),
+            (1., 1, 0.9515385400963885),
+            (1., 2, 1.),
+            (0.5, 2, 1.),
+            (0., 2, 1.),
+        ] {
+            let (_, sites) = specimen(round, lengths, leaf, 1., flat, None, false);
+            let told = format!("{leaf} shoots' leaf on {lengths:?}, round {round}, flat {flat}");
+            let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
+            let drawn: f64 = scales.clone().map(|s| s * s).sum();
+            assert!((drawn / leaf as f64 - 1.).abs() < 0.005, "{told}: {drawn}");
+            let mean = drawn / sites.len() as f64;
+            assert!(
+                mean < 1. + 0.15 * 0.15 / 3. + 0.005,
+                "{told}: they grew to {mean}"
+            );
+            for i in 0..sites.len() {
+                let twin = (0..i).any(|j| sites.matrix(i) == sites.matrix(j));
+                assert!(!twin, "{told}: shoot {i} hides another");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pair_of_leaves_is_sized_for_the_twig_it_stands_on() {
+    let tree = Tree::default();
+    for (pair, count) in [(0., 5), (0.4, 7), (1., 2), (1., 9)] {
+        let (unit, one, axis, tile, vary) = (1., 1., 0., 0., 0.);
+        let law = limb::Law {
+            tree: &tree,
+            unit,
+            one,
+            axis,
+            tile,
+            vary,
+            pair,
+        };
+        let mut pieces = [0.3, 0.2, 0.5].map(|share| limb::Piece {
+            wood: share,
+            hold: 1.,
+            shade: 1.,
+            first: 0,
+            last: 0,
+            from: 0.,
+            to: share * count as f64,
+        });
+        for i in 1..3 {
+            pieces[i].from = pieces[i - 1].to;
+            pieces[i].to += pieces[i].from;
+        }
+        law.seat(count, &mut pieces);
+        for slot in 0..count {
+            let on = &pieces[limb::under(&pieces, law.station(slot, count))];
+            assert!((on.first..on.last).contains(&slot), "{slot} of {count}");
+        }
+    }
 }

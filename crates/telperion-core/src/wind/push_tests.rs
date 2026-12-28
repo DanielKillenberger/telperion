@@ -7,6 +7,7 @@ use crate::{
     mesh::{self, GrowthSession, TreeMesh},
     over_seeds::{over_seeds, worst_of, UNDER_ONE},
     presets::Preset,
+    surface::Bounds,
     Solid,
 };
 use rayon::prelude::*;
@@ -41,6 +42,30 @@ impl Tree {
 
     /// `preset` in the year everything above `share` of its height was cut.
     pub(super) fn cut(preset: Preset, share: f64, seed: u32) -> Self {
+        Self::sawn(preset, seed, |grown| {
+            vec![([0., share * grown.max.y, 0.], [0., -1., 0.])]
+        })
+    }
+
+    /// `preset` in the year its crown was cut back to a pole: at 0.6 of its
+    /// height, and on four sides at 0.15 of its reach.
+    pub(super) fn pole(preset: Preset, seed: u32) -> Self {
+        Self::sawn(preset, seed, |grown| {
+            let size = grown.max - grown.min;
+            let near = 0.15 * 0.5 * size.x.max(size.z);
+            vec![
+                ([0., 0.6 * grown.max.y, 0.], [0., -1., 0.]),
+                ([near, 0., 0.], [-1., 0., 0.]),
+                ([-near, 0., 0.], [1., 0., 0.]),
+                ([0., 0., near], [0., 0., -1.]),
+                ([0., 0., -near], [0., 0., 1.]),
+            ]
+        })
+    }
+
+    /// `preset` after a cut at each plane `at` gives for its bounds, a point
+    /// and the way to the wood that stays.
+    fn sawn(preset: Preset, seed: u32, at: impl Fn(Bounds) -> Vec<([f64; 3], [f64; 3])>) -> Self {
         let mut family = match preset {
             Preset::NorwaySpruce => crate::controls::rising_spruce(),
             _ => preset.parameters(),
@@ -49,9 +74,10 @@ impl Tree {
         let age = family.age;
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
-        let height = share * session.drawn_growth(age).unwrap().bounds.max.y;
-        let above = Solid::from_world([0.; 3], 0., &[([0., height, 0.], [0., -1., 0.])]);
-        session.cut(&above).unwrap();
+        for plane in at(session.drawn_growth(age).unwrap().bounds) {
+            let beyond = Solid::from_world([0.; 3], 0., &[plane]);
+            session.cut(&beyond).unwrap();
+        }
         Self::of(session.drawn_growth(age).unwrap())
     }
 

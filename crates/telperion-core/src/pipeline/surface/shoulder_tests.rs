@@ -7,7 +7,7 @@
 use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
-    tree::{Node, Tree},
+    tree::{CutFace, CutTool, Drawn, Grain, Node, SawPlane, Tree},
 };
 
 /// Node spacing along the stem.
@@ -460,4 +460,38 @@ fn bark_sweep_preserves_disabled_ridges_and_invalid_authored_depth() {
             halfway > 0.0 && (2.0 * halfway - section(&family).extra.furrow_depth).abs() < 1e-12
         );
     }
+}
+
+/// A cut end that is drawn beside its wood takes the rings before it along,
+/// and the side limb that stands on one of them.
+#[test]
+fn a_side_limb_follows_the_shifted_ring_below_a_cut() {
+    let grown = stepped(false, false);
+    let mut cut = grown.clone();
+    let end = cut.nodes.len() - 1;
+    cut.nodes[end].cut = true;
+    cut.faces = vec![CutFace {
+        at: end as u32,
+        rings: vec![0.05, 0.1],
+        sawn: 2,
+        heartwood: 0.0,
+        plane: SawPlane {
+            normal: Vec3::Y,
+            offset: cut.nodes[end].position.y,
+        },
+        tool: CutTool::default(),
+        seed: 1,
+        wood: 1,
+        grain: Grain::default(),
+        drawn: Drawn {
+            girth: 1.0,
+            aside: [0.0, 0.0, 1.2],
+        },
+    }];
+    let [before, after] = [&grown, &cut].map(rings);
+    let moved = |run: usize, ring: usize| after[run].1[ring].p - before[run].1[ring].p;
+    let side = before.iter().position(|run| run.0 == 10).unwrap();
+    let ring = moved(0, 10);
+    assert!(ring.z > 0.1, "{ring:?}");
+    assert!(moved(side, 0).distance(ring) < 1e-9, "{:?}", moved(side, 0));
 }

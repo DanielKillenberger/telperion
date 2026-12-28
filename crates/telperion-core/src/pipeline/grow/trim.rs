@@ -4,7 +4,7 @@
 //! is not kept, since the limbs move with the seasons and with growth.
 use super::arena::{mark_main_stem, Arena, Cohort, Segment};
 use super::convert::LimbWood;
-use super::damage::{carbon, drain, sapwood, thin, wound, CutOutcome};
+use super::damage::{borne_leaf, carbon, drain, remember, sapwood, thin, wound, CutOutcome};
 use super::foliage_pack::CarriedBearer;
 use super::light::LightField;
 use super::rng::{key_mix, norm, sub, V3};
@@ -339,6 +339,7 @@ pub(super) fn trim(
     })?;
 
     let sapwood_before = sapwood(arena);
+    let leaf = borne_leaf(arena);
     let mut out = CutOutcome::default();
     let mut wounds = Vec::new();
     let is_main = if traits.rosette_leaf_cap > 0.0 {
@@ -370,6 +371,7 @@ pub(super) fn trim(
         out.removed_carbon += before - carbon(arena, i, traits);
     }
     arena.end_twigs(found);
+    remember(arena, &leaf);
     wound(&mut arena.segs, wounds);
     out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))

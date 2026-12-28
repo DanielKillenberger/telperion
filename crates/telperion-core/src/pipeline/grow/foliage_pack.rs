@@ -1,7 +1,6 @@
-//! Optical-area-conserving carried cauline spray packer (`fn-384`).
-//! Allocates one instance per composite shootlet with no cap of its own (fn-389),
-//! the count invariant to the supernatural scale, conserves modeled optical leaf area, biases placement along realized meso-twig spans, and orients
-//! sprays toward light and bough planarity. Zero species branches.
+//! Places the leaf a crown carries: how many shoots stand on which twig, and
+//! how large, is each limb's own (`limb`); where on the twig and turned which
+//! way is here. The supernatural scale enlarges shoots and adds none.
 
 use super::rng::V3;
 #[cfg(feature = "geometry")]
@@ -10,7 +9,7 @@ use super::rng::{add, any_perp, cross, key_mix, scale, unit_f64, unit_or};
 use super::spray::{element_optical_area, Shoot};
 use super::traits::Traits;
 #[cfg(feature = "geometry")]
-use crate::math::{ranked, Transcendental, Vec3};
+use crate::math::{Transcendental, Vec3};
 #[cfg(feature = "geometry")]
 use crate::pipeline::foliage::{CanopyParams, Element, Instances, Reference};
 #[cfg(feature = "geometry")]
@@ -18,8 +17,13 @@ use crate::{Error, Result};
 
 #[cfg(feature = "geometry")]
 mod leaf;
+#[cfg(feature = "geometry")]
+mod limb;
 
 const TAG_LEAF: u64 = 0x4C45_4146;
+/// The turn between shoots that share a stretch of twig: the golden angle.
+#[cfg(feature = "geometry")]
+const TURN: f64 = 2.399_963_229_728_653;
 
 /// Placement follows the grouping ratio of the undivided blade, even when
 /// a fascicle or divided leaf changes the area of the drawn element.
@@ -128,241 +132,6 @@ fn to_yup(p: V3) -> Vec3 {
     Vec3::new(p[0], p[2], -p[1])
 }
 
-/// Deterministically distribute `budget` foliage instances across active bearers.
-#[cfg(feature = "geometry")]
-fn allocate_counts(
-    bearers: &[CarriedBearer],
-    total_leaf: f64,
-    budget: usize,
-) -> (Vec<usize>, Vec<f64>) {
-    let n = bearers.len();
-    let mut counts = vec![0usize; n];
-    let mut eff: Vec<f64> = bearers.iter().map(|b| b.eff_leaf).collect();
-    if n == 0 || total_leaf <= 0.0 {
-        return (counts, eff);
-    }
-    if n > budget {
-        let order = ranked((0..n).map(|i| (-eff[i], i)));
-        for &idx in &order[..budget] {
-            counts[idx] = 1;
-        }
-        let kept_leaf: f64 = order[..budget].iter().map(|&idx| eff[idx]).sum();
-        let scale_f = if kept_leaf > 0.0 {
-            total_leaf / kept_leaf
-        } else {
-            1.0
-        };
-        for &idx in &order[..budget] {
-            eff[idx] *= scale_f;
-        }
-        return (counts, eff);
-    }
-
-    let rem_budget = budget - n;
-    let mut assigned = 0usize;
-    let mut fracs: Vec<(f64, usize)> = Vec::with_capacity(n);
-    for idx in 0..n {
-        let extra = (eff[idx] / total_leaf) * (rem_budget as f64);
-        let fl = extra.floor() as usize;
-        counts[idx] = 1 + fl;
-        assigned += fl;
-        fracs.push(((fl as f64) - extra, idx));
-    }
-    let leftover = rem_budget.saturating_sub(assigned);
-    if leftover > 0 {
-        for idx in ranked(fracs).into_iter().take(leftover) {
-            counts[idx] += 1;
-        }
-    }
-    (counts, eff)
-}
-
-/// Allocate cylindrical-needle shootlets across bearers proportional to realized
-/// woody span length via exact 1-pass sorted water-filling, so saturated bearers
-/// redistribute their excess to 1st-degree branches and zero twigs sit bare.
-#[cfg(feature = "geometry")]
-fn allocate_conifer_spans(
-    tree: &crate::tree::Tree,
-    scale: f64,
-    bearers: &[CarriedBearer],
-    elem_y_max: f64,
-    budget: usize,
-    step_mult: f64,
-    min_sl_mult: f64,
-) -> Vec<usize> {
-    // All lengths here are in unscaled grower metres; `crown.scale` cancels
-    // identically between `span_world = sl * scale` and `shoot_world = elem_y_max * needle_sc`.
-    let step_nom = elem_y_max * step_mult;
-    let min_sl = elem_y_max * min_sl_mult;
-    let ramp_w = elem_y_max * 0.15;
-    let n = bearers.len();
-    let mut caps = vec![0usize; n];
-    let mut weights = vec![0.0_f64; n];
-    let mut order: Vec<usize> = Vec::with_capacity(n);
-    let mut w_rem = 0.0_f64;
-    for (bi, b) in bearers.iter().enumerate() {
-        let mut sl_sum = 0.0_f64;
-        for sp in &b.spans {
-            let [a, b] = sp.endpoints(tree);
-            let sl = a.distance(b) / scale;
-            let len_ramp = if sl <= min_sl {
-                0.0
-            } else if sl >= min_sl + ramp_w {
-                1.0
-            } else {
-                (sl - min_sl) / ramp_w
-            };
-            let w_sp = sp.weight * len_ramp;
-            if w_sp <= 0.0 {
-                continue;
-            }
-            sl_sum += sl * w_sp;
-        }
-        // Zero activation floor: as `w_sp -> 0`, both bearer weight and rounded
-        // capacity vanish smoothly (`0` below `0.5 * step_nom`) with no jump at `0+`.
-        let cap_b = if sl_sum > 1e-9 && step_nom > 1e-4 {
-            (sl_sum / step_nom + 0.5).floor() as usize
-        } else {
-            0
-        };
-        caps[bi] = cap_b;
-        let w = if cap_b > 0 { sl_sum } else { 0.0 };
-        weights[bi] = w;
-        if cap_b > 0 {
-            order.push(bi);
-            w_rem += w;
-        }
-    }
-    // Bearers with lowest cap/weight ratio saturate first; fixing them in order
-    // leaves every remaining bearer strictly below its cap in one pass.
-    let order = ranked(order.into_iter().map(|b| (caps[b] as f64 / weights[b], b)));
-    let mut counts = vec![0usize; n];
-    let mut b_rem = budget;
-    let mut fracs: Vec<(f64, usize)> = Vec::with_capacity(order.len());
-    let mut active_start = 0usize;
-    for (pos, &bi) in order.iter().enumerate() {
-        let want = if w_rem > 0.0 {
-            (weights[bi] / w_rem) * (b_rem as f64)
-        } else {
-            0.0
-        };
-        if want >= (caps[bi] as f64) {
-            counts[bi] = caps[bi];
-            b_rem = b_rem.saturating_sub(caps[bi]);
-            w_rem -= weights[bi];
-            active_start = pos + 1;
-        }
-    }
-    let mut used = 0usize;
-    for &bi in &order[active_start..] {
-        let want = if w_rem > 0.0 {
-            (weights[bi] / w_rem) * (b_rem as f64)
-        } else {
-            0.0
-        };
-        let fl = want.floor() as usize;
-        let add_n = if fl > caps[bi] { caps[bi] } else { fl };
-        counts[bi] = add_n;
-        used += add_n;
-        if add_n < caps[bi] {
-            fracs.push(((fl as f64) - want, bi));
-        }
-    }
-    let left = b_rem.saturating_sub(used);
-    if left > 0 {
-        for bi in ranked(fracs).into_iter().take(left) {
-            counts[bi] += 1;
-        }
-    }
-    counts
-}
-
-#[cfg(feature = "geometry")]
-const ALLOMETRY_MIN: f64 = 0.88;
-#[cfg(feature = "geometry")]
-const ALLOMETRY_MAX: f64 = 1.12;
-
-/// Unnormalized sun-vs-shade leaf scale factor from local volumetric `sky_visibility`:
-/// tighter sun-leaves (`0.90x`) on exposed outer/upper tips (`sky_vis = 1.0`) and
-/// broader shade-leaves (`1.10x`) in sheltered interior (`sky_vis = 0.0`). Zero species branches.
-#[cfg(feature = "geometry")]
-#[inline]
-fn raw_shade_allometry(sky_vis: f64) -> f64 {
-    1.10 - 0.20 * sky_vis.clamp(0.0, 1.0)
-}
-
-// Normalize length by the spray extent so the partial blend is unitless.
-// Use the same strata for shade normalization and actual placement.
-#[cfg(feature = "geometry")]
-fn span_weights(
-    tree: &crate::tree::Tree,
-    spans: &[CarriedSpan],
-    scale: f64,
-    extent: f64,
-    min_sl: f64,
-    tile: f64,
-    cumulative: &mut Vec<f64>,
-) -> f64 {
-    let mut sum = 0.;
-    let ramp_w = extent * 0.15;
-    cumulative.clear();
-    for sp in spans {
-        let [a, b] = sp.endpoints(tree);
-        let sl = a.distance(b) / scale;
-        let ramp = if sl <= min_sl {
-            0.
-        } else if sl >= min_sl + ramp_w {
-            1.
-        } else {
-            (sl - min_sl) / ramp_w
-        };
-        let w = sp.weight * ((1. - tile) + tile * ramp);
-        sum += if tile == 0. {
-            w
-        } else {
-            w * (1. + tile * (sl / extent - 1.))
-        };
-        cumulative.push(sum);
-    }
-    sum
-}
-
-// Count stratum centres up to and including this boundary, before loss or thinning.
-#[cfg(feature = "geometry")]
-fn through(w: f64, step: f64) -> usize {
-    (w / step + 0.5).floor() as usize
-}
-
-#[cfg(feature = "geometry")]
-fn fitted_scale(
-    cap: f64,
-    slots: usize,
-    round: f64,
-    needle_sc: f64,
-    season: f64,
-    shade: f64,
-) -> f64 {
-    // One axis fits in full. Each additional seat advances by at least
-    // one axis for paired linear shoots or 15% for overlapping round sprays.
-    let step_min = 1.0 - 0.85 * round;
-    let span_slots = 1.0 + slots.saturating_sub(1) as f64 * step_min;
-    let slot_cap = cap / span_slots;
-    let fitted = slot_cap.min(needle_sc) * season;
-    (fitted * shade).min(slot_cap)
-}
-
-/// A needle shoot's size at a scale of one, from the leaf area its bearer
-/// has over what its shoots draw. A little about one: a needle keeps its
-/// species' length however much leaf there is (OSU-SPRUCE, 12 to 25 mm).
-#[cfg(feature = "geometry")]
-fn needle_size(rel_sc: f64) -> f64 {
-    if rel_sc > 1.0 {
-        1.04 + 0.06 * (rel_sc - 1.0).sqrt()
-    } else {
-        1.00 + 0.04 * rel_sc
-    }
-}
-
 /// The key of leaf `i` of the shoot with key `shoot`; the first takes the
 /// shoot's own.
 #[cfg(feature = "geometry")]
@@ -370,120 +139,6 @@ fn leaf_key(shoot: u64, i: usize) -> u64 {
     match i {
         0 => shoot,
         _ => key_mix(shoot, TAG_LEAF, i as u64, 1),
-    }
-}
-
-/// Crown-wide RMS normalization factor for `raw_shade_allometry` so total modeled
-/// optical leaf area (`sum(sc^2)`) stays conserved and invariant to `prefix` thinning.
-#[cfg(feature = "geometry")]
-#[allow(clippy::too_many_arguments)]
-fn compute_allometry_norm(
-    tree: &crate::tree::Tree,
-    crown: &CarriedCrown,
-    counts: &[usize],
-    eff_raw: &[f64],
-    elem_area: f64,
-    elem_y_max: f64,
-    axis_length: f64,
-    sc_unit: f64,
-    tile: f64,
-    round: f64,
-    min_sl_mult: f64,
-    min_fit: f64,
-    j_var: f64,
-) -> f64 {
-    let min_sl = elem_y_max * min_sl_mult;
-    let mut cumulative = Vec::new();
-    let mut area_base = 0.0_f64;
-    let mut area_mod = 0.0_f64;
-    for (bi, b) in crown.bearers.iter().enumerate() {
-        let n_inst = counts[bi];
-        if n_inst == 0 || b.spans.is_empty() {
-            continue;
-        }
-        let sum_j2 = (n_inst as f64) * j_var;
-        let rel_sc = (eff_raw[bi] / (elem_area * sum_j2.max(1e-9)))
-            .sqrt()
-            .clamp(0.25, 32.0);
-        let raw_sc = sc_unit * rel_sc;
-        let needle_sc = sc_unit * needle_size(rel_sc);
-        let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
-        let sum_w = span_weights(
-            tree,
-            &b.spans,
-            sc_unit,
-            elem_y_max,
-            min_sl,
-            tile,
-            &mut cumulative,
-        );
-        if sum_w <= 1e-12 {
-            continue;
-        }
-        let step = sum_w / n_inst as f64;
-        let mut lo = 0.;
-        let mut b_base = 0.;
-        let mut b_mod = 0.;
-        for (sp, &hi) in b.spans.iter().zip(&cumulative) {
-            // Keep untiled optical weights bit-exact. Subtracting cumulative
-            // weights would round away the low bits of the original weight.
-            let w_sp = if tile == 0. { sp.weight } else { hi - lo };
-            let slots = through(hi, step) - through(lo, step);
-            lo = hi;
-            if w_sp <= 0. {
-                continue;
-            }
-            let [start, end] = sp.endpoints(tree);
-            let span_world = start.distance(end);
-            let shoot_world = elem_y_max * base_sc;
-            let fit_sc = if span_world > 0.0 && span_world < shoot_world {
-                let ratio = span_world / shoot_world;
-                if ratio < min_fit {
-                    min_fit
-                } else {
-                    ratio
-                }
-            } else {
-                1.0
-            };
-            let sc0 = base_sc * (1.0 - tile * (1.0 - fit_sc)) * crown.season_leaf_scale;
-            let mid = start.lerp(end, 0.5);
-            let m = raw_shade_allometry(tree.sample_sky_visibility(mid));
-            let (s_base, s_mod) = if axis_length > 0.0 {
-                let cap = span_world / axis_length;
-                let base = sc0.min(cap);
-                let shaded = (sc0 * m).min(cap);
-                if tile > 0. && slots > 0 {
-                    let fit = |shade| {
-                        fitted_scale(cap, slots, round, needle_sc, crown.season_leaf_scale, shade)
-                    };
-                    (
-                        base + tile * (fit(1.) - base),
-                        shaded + tile * (fit(1. + round * (m - 1.)) - shaded),
-                    )
-                } else {
-                    (base, shaded)
-                }
-            } else {
-                (sc0, sc0 * m)
-            };
-            // Let unoccupied spans fade out with the untiled component.
-            let w_sp = if tile > 0. && axis_length > 0. {
-                (1. - tile) * w_sp + tile * (slots as f64 * step)
-            } else {
-                w_sp
-            };
-            b_base += w_sp * s_base * s_base;
-            b_mod += w_sp * s_mod * s_mod;
-        }
-        let share = (n_inst as f64) / sum_w;
-        area_base += share * b_base;
-        area_mod += share * b_mod;
-    }
-    if area_mod > 1e-12 {
-        (area_base / area_mod).sqrt().clamp(0.86, 1.16)
-    } else {
-        1.0
     }
 }
 
@@ -504,7 +159,6 @@ pub fn place_carried_sprays(
         tile_share,
         share,
     }: SprayAxis,
-    scale_appress: f64,
     (canopy, height): (&CanopyParams, f64),
     reference: Reference,
     prefix: f64,
@@ -519,60 +173,21 @@ pub fn place_carried_sprays(
     if crown.bearers.is_empty() || crown.total_leaf <= 0.0 {
         return Ok(Instances::new(reference));
     }
-    // Tightly appressed imbricate scales on composite shootlets (`axis_length > 0`)
-    // overlap longitudinally by 55-70% along every branchlet axis, and flat
-    // planar sprays project less oblique silhouette than 3D cylindrical brushes;
-    // discount occluded/collapsed area so imbricate flat-fan crowns stay lush all
-    // the way into the upper crown instead of thinning out. Dormant at (0, 0).
-    let overlap_exposure = if axis_length > 0.0 && (scale_appress > 0.0 || spray_flatten > 0.0) {
-        (1.0 - 0.60 * scale_appress) * (1.0 - 0.26 * spray_flatten)
-    } else {
-        1.0
-    };
     // A broad shoot draws its leaf once a seat, each at its own size.
     let leaves = shoot.seats().count().max(1);
     let area = match shoot.seats().map(|s| s.size * s.size).sum::<f64>() {
         0. => 1.,
         seats => seats,
     };
-    let raw_elem_area = element_optical_area(element) * area * overlap_exposure / share;
+    let raw_elem_area = element_optical_area(element) * area / share;
     let elem_area = if raw_elem_area > 1e-6 {
         raw_elem_area
     } else {
         1e-6
     };
-    let spray_act = if scale_appress > spray_flatten {
-        scale_appress
-    } else {
-        spray_flatten
-    };
-    let step_mult = 0.90 - (0.40 * spray_act).max(0.05 * tile_share);
-    let min_sl_mult = 0.95 - (0.48 * spray_act).max(0.55 * tile_share);
-    let min_fit = 0.86 - (0.36 * spray_act).max(0.41 * tile_share);
-    // The natural tree's count at every scale (S1): the scale enlarges each
-    // spray, never the number of them. Only the caller's own ceiling refuses.
-    let raw_budget = (crown.total_leaf / elem_area).round();
-    if !raw_budget.is_finite() || raw_budget < 0.0 || raw_budget > usize::MAX as f64 {
-        return Err(Error::ResourceLimit("foliage instance budget"));
-    }
-    let budget = (raw_budget as usize).max(1);
-    if budget.saturating_mul(leaves) > canopy.max_instances {
-        return Err(Error::ResourceLimit("foliage instance budget"));
-    }
-    let round = if element.section_roundness < 0.0 {
-        0.0
-    } else if element.section_roundness > 1.0 {
-        1.0
-    } else {
-        element.section_roundness
-    };
+    let round = element.section_roundness.clamp(0., 1.);
     let tile = round + tile_share * (1. - round);
-    let mut elem_y_max = 0.0_f64;
-    for p in element.finest() {
-        if p.y > elem_y_max {
-            elem_y_max = p.y;
-        }
-    }
+    let mut elem_y_max = element.reach();
     let blade = elem_y_max;
     for seat in shoot.seats() {
         elem_y_max = elem_y_max.max(seat.along * axis_length + seat.size * blade);
@@ -583,47 +198,25 @@ pub fn place_carried_sprays(
         .min(super::spray::shootlet_spacing(&crown.traits))
         .max(axis_length);
     let sc_unit = if crown.scale > 1e-6 { crown.scale } else { 1.0 };
-    let (counts_raw, eff_raw) = allocate_counts(&crown.bearers, crown.total_leaf, budget);
-    let counts = if tile <= 0.0 {
-        counts_raw
-    } else if tile >= 1.0 {
-        allocate_conifer_spans(
-            tree,
-            sc_unit,
-            &crown.bearers,
-            elem_y_max,
-            budget,
-            step_mult,
-            min_sl_mult,
-        )
-    } else {
-        // Blend optical and length-based allocation before rounding.
-        let conif = allocate_conifer_spans(
-            tree,
-            sc_unit,
-            &crown.bearers,
-            elem_y_max,
-            budget,
-            step_mult,
-            min_sl_mult,
-        );
-        let mut blended = Vec::with_capacity(counts_raw.len());
-        let mut sum = 0usize;
-        for (a, b) in counts_raw.iter().zip(&conif) {
-            let v = ((1.0 - tile) * (*a as f64) + tile * (*b as f64)).round() as usize;
-            blended.push(v);
-            sum += v;
-        }
-        if sum > budget {
-            let mut excess = sum - budget;
-            for v in blended.iter_mut().rev() {
-                let take = if *v > excess { excess } else { *v };
-                *v -= take;
-                excess -= take;
-            }
-        }
-        blended
+    let sv = canopy.size_variation.clamp(0.0, 0.9);
+    // The scale enlarges each spray, never the number of them.
+    let law = limb::Law {
+        tree,
+        unit: sc_unit,
+        one: elem_area,
+        axis: axis_length,
+        tile,
+        vary: sv,
+        pair: canopy.opposite_leaves.clamp(0., 1.),
     };
+    let mut pieces = Vec::new();
+    let mut counts = Vec::new();
+    crate::memory::reserve(&mut counts, crown.bearers.len(), "foliage limbs")?;
+    counts.extend(crown.bearers.iter().map(|b| law.set_out(b, &mut pieces).0));
+    let budget = counts.iter().fold(0_usize, |n, &c| n.saturating_add(c));
+    if budget.saturating_mul(leaves) > canopy.max_instances {
+        return Err(Error::ResourceLimit("foliage instance budget"));
+    }
     let traits = &crown.traits;
     let retained = (traits.leaf_years - 1.).clamp(0., 1.);
     let mixed = retained > 0.
@@ -635,7 +228,7 @@ pub fn place_carried_sprays(
     // identifies the same cohort in winter as at the end of autumn.
     let expansion = if mixed { 1. } else { crown.season_leaf_scale };
     let light_bias = (0.35 + 0.55 * traits.fine_seek()).clamp(0.0, 0.95);
-    let opp = canopy.opposite_leaves.clamp(0.0, 1.0);
+    let opp = law.pair;
 
     let thinning = prefix < 1.0;
     let full_inst = counts.iter().sum::<usize>() * leaves;
@@ -646,30 +239,9 @@ pub fn place_carried_sprays(
     } else {
         full_inst
     };
-    let sv = canopy.size_variation.clamp(0.0, 0.9);
-    let j_var = 1.0 + sv * sv / 3.0;
     let scatter_norm = (canopy.scatter / 90.0).clamp(0.0, 1.0);
     let scatter_rad = scatter_norm * std::f64::consts::FRAC_PI_2;
     let has_sky = tree.has_sky_visibility();
-    let allom_norm = if has_sky {
-        compute_allometry_norm(
-            tree,
-            crown,
-            &counts,
-            &eff_raw,
-            elem_area,
-            elem_y_max,
-            axis_length,
-            sc_unit,
-            tile,
-            round,
-            min_sl_mult,
-            min_fit,
-            j_var,
-        )
-    } else {
-        1.0
-    };
     let budding = axils.is_some();
     let empty = |leaves: usize| {
         let cohort = resolve_cohort.then_some(leaf::Cohort {
@@ -684,47 +256,14 @@ pub fn place_carried_sprays(
         placed.axils = budding.then(Vec::new);
         Ok::<_, Error>(placed)
     };
-    let min_sl = elem_y_max * min_sl_mult;
     // One bearer's leaves, whatever the others hold.
     let bearer = |bi: usize,
                   placed: &mut leaf::Placed,
-                  (jitters, cum_w): &mut (Vec<f64>, Vec<f64>),
+                  pieces: &mut Vec<limb::Piece>,
                   mut coverage: Option<&mut [f32]>|
      -> Result<()> {
         let b = &crown.bearers[bi];
-        let n_inst = counts[bi];
-        if n_inst == 0 || b.spans.is_empty() {
-            return Ok(());
-        }
-        let sum_w = span_weights(tree, &b.spans, sc_unit, elem_y_max, min_sl, tile, cum_w);
-        if sum_w <= 1e-12 {
-            return Ok(());
-        }
-        // Rounded foliage must make the same fit decisions before and
-        // after thinning, so it uses the exact full-set scale jitters.
-        let sum_j2 = if thinning && tile <= 0.0 && !budding {
-            // Expected E[j^2] for j ~ Uniform(1 - sv, 1 + sv) is 1 + sv^2 / 3.
-            (n_inst as f64) * j_var
-        } else {
-            jitters.clear();
-            let mut acc = 0.0_f64;
-            for slot in 0..n_inst {
-                let k = key_mix(b.seg_key, TAG_LEAF, slot as u64, 0);
-                let j = 1.0 + sv * (2.0 * unit_f64(key_mix(k, 10, 11, 12)) - 1.0);
-                acc += j * j;
-                jitters.push(j);
-            }
-            acc
-        };
-        // The spray's size at a scale of one; the scale enlarges it once.
-        let rel_sc = (eff_raw[bi] / (elem_area * sum_j2.max(1e-9)))
-            .sqrt()
-            .clamp(0.25, 32.0);
-        let raw_sc = sc_unit * rel_sc;
-        let needle_sc = sc_unit * needle_size(rel_sc);
-        let base_sc = raw_sc * (1.0 - tile) + needle_sc * tile;
-        let n_sp = b.spans.len();
-        let use_inst = n_inst;
+        let (use_inst, size) = law.set_out(b, pieces);
         let base_p_eff = traits.fine_planarity(b.pa).clamp(0.0, 1.0);
         let p_eff = if spray_flatten == 0.0 {
             base_p_eff
@@ -758,82 +297,27 @@ pub fn place_carried_sprays(
                     continue;
                 }
             }
-            let j = if thinning && tile <= 0.0 {
-                1.0 + sv * (2.0 * unit_f64(key_mix(k, 10, 11, 12)) - 1.0)
-            } else {
-                jitters[slot]
-            };
+            let j = law.stray(k);
             let pair_idx = slot / 2;
             let pair_mem = slot & 1;
-            let single_paired = opp > 0.0 && axis_length <= 0.0 && (slot ^ 1) < use_inst;
-            let target_w_alt = ((slot as f64) + 0.5) * (sum_w / (use_inst as f64));
-            let target_w = if single_paired {
-                // Pair single-leaf stations distally so halving the station count
-                // clothes shoot tips; composite sprays keep their baseline span
-                // assignment (`target_w_alt`) so infinitesimal `opp` never jumps
-                // a spray across distinct twigs.
-                let n_stations = use_inst.div_ceil(2);
-                let u_st = ((pair_idx as f64) + 0.88) / (n_stations as f64);
-                let target_w_opp = u_st * sum_w;
-                target_w_alt + opp * (target_w_opp - target_w_alt)
-            } else {
-                target_w_alt
-            };
-            let raw_idx = cum_w.partition_point(|&cw| cw < target_w);
-            let sp_idx = if raw_idx < n_sp { raw_idx } else { n_sp - 1 };
+            let target_w = law.station(slot, use_inst);
+            let sp_idx = limb::under(pieces, target_w);
+            let piece = pieces[sp_idx];
             let sp = &b.spans[sp_idx];
             if !crate::pipeline::foliage::plan::bears(tree, canopy, sp.node) {
                 continue;
             }
-            let span_lo = if sp_idx == 0 { 0.0 } else { cum_w[sp_idx - 1] };
-            let span_w_raw = cum_w[sp_idx] - span_lo;
-            let span_w = if span_w_raw > 1e-9 { span_w_raw } else { 1e-9 };
             let u_f = unit_f64(k);
             let f_broad_raw = 0.12 + 0.88 * (1.0 - (1.0 - u_f).powf_fixed(1.15));
-            // Compare woody span length and element extent in the same world-metre
-            // coordinate system so fitting is exact and invariant to `crown.scale`.
             let [start, end] = sp.endpoints(tree);
-            let span_world = start.distance(end);
-            let shoot_world = elem_y_max * base_sc * j;
-            let fit_sc = if span_world > 0.0 && span_world < shoot_world {
-                let ratio = span_world / shoot_world;
-                if ratio < min_fit {
-                    min_fit
-                } else {
-                    ratio
-                }
-            } else {
-                1.0
-            };
-            let span_fit = 1.0 - tile * (1.0 - fit_sc);
-            let eff_shoot_world = shoot_world * span_fit;
-            // Composite axes fit the actual slot below. Release the old
-            // short-span rejection as that fit takes over.
-            let fitted_share = if axis_length > 0. { tile } else { 0. };
-            if span_world < eff_shoot_world
-                && unit_f64(key_mix(k, 29, 31, 37)) < tile * (1. - fitted_share)
-            {
-                continue;
-            }
+            let span_world = piece.wood;
             if zone == 0. && !early {
                 placed.full += leaves * usize::from(!shed);
             }
             if zone == 0. && omit && !budding && !resolve_cohort {
                 continue;
             }
-            let avail = if span_world > eff_shoot_world {
-                1.0 - eff_shoot_world / span_world
-            } else {
-                0.0
-            };
-            let strat_raw = (target_w - span_lo) / span_w;
-            let strat = if strat_raw < 0.0 {
-                0.0
-            } else if strat_raw > 1.0 {
-                1.0
-            } else {
-                strat_raw
-            };
+            let strat = ((target_w - piece.from) / (piece.to - piece.from).max(1e-9)).clamp(0., 1.);
             let f_broad = if opp > 0.0 {
                 let f_opp = if axis_length > 0.0 {
                     // Each composite already carries opposite pairs along its
@@ -846,68 +330,41 @@ pub fn place_carried_sprays(
             } else {
                 f_broad_raw
             };
-            let f_needle = avail * strat;
-            let mut sc = base_sc * j * span_fit * expansion;
+            let sized = |shade: f64| (size * shade * j).min(piece.hold) * sc_unit;
+            let sky = |at: Vec3| match has_sky {
+                true => tree.sample_sky_visibility(at),
+                false => 1.,
+            };
+            let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
+            // How far a shoot is turned about the twig from the one before
+            // it: by degree as they come to stand on the same stretch. A flat
+            // spray narrows the same turns to the angle its shoots bank by, so
+            // no two of them meet on the way.
+            let (mut turn, mut bank) = (0., round * side_sgn);
             // A spray's support is the distance from its first to last peg.
-            let (p, sky_vis) = if axis_length > 0.0 {
-                let allom = if has_sky {
-                    let v_mid = tree.sample_sky_visibility(start.lerp(end, 0.5));
-                    (allom_norm * raw_shade_allometry(v_mid)).clamp(ALLOMETRY_MIN, ALLOMETRY_MAX)
-                } else {
-                    1.
+            let (p, mut sc, sky_vis) = if axis_length > 0.0 {
+                let full = sized(piece.shade);
+                let (nth, slots) = (slot.saturating_sub(piece.first), piece.last - piece.first);
+                let rows = slots as f64 * full * axis_length / span_world;
+                let crowd = (rows - 1.).clamp(0., 1.);
+                // The golden angle, taken the other way round the twig.
+                let about = (nth as f64 * (1. - TURN / std::f64::consts::TAU)).fract();
+                turn = -about * std::f64::consts::TAU * crowd * round * (1. - spray_flatten);
+                bank += crowd * (1. - 2. * about - bank);
+                let sc = full * expansion;
+                // The final slot ends at the last peg.
+                let along = match slots {
+                    0 | 1 => 1.,
+                    _ => nth as f64 / (slots - 1) as f64,
                 };
-                sc *= allom;
-                let cap = span_world / axis_length;
-                sc = sc.min(cap);
-                let slot_fraction = if tile > 0. {
-                    // Count the stratum centres in this span before thinning
-                    // or seasonal loss. The final slot ends at the last peg.
-                    let step = sum_w / use_inst as f64;
-                    let first = through(span_lo, step).min(slot);
-                    let last = through(cum_w[sp_idx], step).max(slot + 1);
-                    let slots = last - first;
-                    let t = if slots > 1 {
-                        (slot - first) as f64 / (slots - 1) as f64
-                    } else {
-                        1.
-                    };
-                    let fitted = fitted_scale(
-                        cap,
-                        slots,
-                        round,
-                        needle_sc,
-                        expansion,
-                        1. + round * (allom - 1.),
-                    );
-                    sc += tile * (fitted - sc);
-                    t
-                } else {
-                    0.
-                };
-                let room = 1.0 - (sc * axis_length / span_world);
-                let fit = avail.min(room) * strat;
-                let f_needle_fit = fit + tile * (room * slot_fraction - fit);
-                let f = f_broad * room * (1.0 - tile) + f_needle_fit * tile;
-                let p = start.lerp(end, f);
-                let sv = if has_sky {
-                    tree.sample_sky_visibility(p)
-                } else {
-                    1.0
-                };
-                (p, sv)
+                let room = 1.0 - sc * axis_length / span_world;
+                let p = start.lerp(end, room * (f_broad * (1.0 - tile) + along * tile));
+                (p, sc, sky(p))
             } else {
-                let f = f_broad * (1.0 - tile) + f_needle * tile;
-                let p = start.lerp(end, f);
-                let sv = if has_sky {
-                    let v = tree.sample_sky_visibility(p);
-                    let allom =
-                        (allom_norm * raw_shade_allometry(v)).clamp(ALLOMETRY_MIN, ALLOMETRY_MAX);
-                    sc *= allom;
-                    v
-                } else {
-                    1.0
-                };
-                (p, sv)
+                let sc = sized(piece.shade) * expansion;
+                let room = (1.0 - elem_y_max * sc / span_world).max(0.);
+                let p = start.lerp(end, f_broad * (1.0 - tile) + room * strat * tile);
+                (p, sc, sky(p))
             };
             let mut tuft = 0.;
             let mut p = p;
@@ -953,7 +410,6 @@ pub fn place_carried_sprays(
             let d_tw = [axis.x, -axis.z, axis.y];
             let flank = unit_or(cross([0.0, 0.0, 1.0], d_tw), unit_or(any_perp(d_tw), b.sd));
             let up_perp = unit_or(cross(d_tw, flank), [0.0, 0.0, 1.0]);
-            let side_sgn = if (slot & 1) == 0 { 1.0 } else { -1.0 };
 
             let u_phi = unit_f64(key_mix(k, 1, 2, 3));
             let (s_phi, c_phi) =
@@ -1007,9 +463,9 @@ pub fn place_carried_sprays(
             let z_base = x_base.cross(tangent);
             let damp = (1.0 - round) * (1.0 - 0.5 * spray_flatten);
             let organic_roll = (unit_f64(key_mix(k, 41, 43, 47)) - 0.5) * 2.0 * scatter_rad * damp;
-            // Shoots of a flattened conifer bank alternately, as shingles do.
-            let bank_theta = 0.32 * spray_flatten * round * side_sgn;
-            let (sb, cb) = (organic_roll + bank_theta).sin_cos_fixed();
+            // Round shoots of a flat spray bank alternately, as shingles do.
+            let bank_theta = 0.32 * bank * spray_flatten;
+            let (sb, cb) = (organic_roll + bank_theta + turn).sin_cos_fixed();
             let (x_ax, z_ax) = (x_base * cb + z_base * sb, z_base * cb - x_base * sb);
             if let Some(buds) = &mut placed.axils {
                 // A shoot carries its first leaf pair across local X.
@@ -1048,7 +504,7 @@ pub fn place_carried_sprays(
     let bearers = 0..crown.bearers.len();
     let placed = if coverage.is_some() {
         let mut placed = empty(total_inst)?;
-        let mut scratch = Default::default();
+        let mut scratch = Vec::new();
         for bi in bearers {
             bearer(bi, &mut placed, &mut scratch, coverage.as_deref_mut())?;
         }
@@ -1058,7 +514,7 @@ pub fn place_carried_sprays(
             let own = counts[part.clone()].iter().sum::<usize>() * leaves;
             let own = (own as f64 * prefix.min(1.) * 1.05).ceil() as usize + 16;
             let mut placed = empty(own.min(total_inst))?;
-            let mut scratch = Default::default();
+            let mut scratch = Vec::new();
             for bi in part {
                 bearer(bi, &mut placed, &mut scratch, None)?;
             }

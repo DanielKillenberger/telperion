@@ -9,17 +9,43 @@
 //! leaflet leaving the rachis's end and what was rachis all petiole.
 use super::{
     joined::{self, Segment},
+    lamina::LeafShare,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
-    organs, outline, CanopyParams, Element, ElementParams, Level,
+    organs::by_shoot,
+    outline, CanopyParams, Element, ElementParams, Level,
 };
 use crate::{math::Vec3, memory::reserve, Result};
 
-/// The leaflets a grown shoot's own leaf is drawn as, the plan's count and
-/// the element's alike: none where the crown stands rosettes too, since a
-/// mixed crown shares one blade with them, else the canopy's whole count,
-/// one where it groups none.
-pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
-    (p.rosette_fronds <= 0. && rosette_leaf_cap <= 0.).then(|| organs::leaflets(p))
+/// A grown shoot's own leaf, which its drawing and its plan read alike: the
+/// rows with the whole leaflets it groups, one where it groups none, and the
+/// blade each is built as. Between two whole counts that blade is longer or
+/// shorter (`joined::whole`), and is built so, that its area is read from its
+/// own outline. None where the twigs bear no shoot (`by_shoot`).
+pub(crate) fn hand(
+    p: &CanopyParams,
+    leaf: &ElementParams,
+) -> Option<(CanopyParams, ElementParams)> {
+    let shoots = by_shoot(p);
+    let grouped = p.leaflet_count > 1. && p.rachis_length > 0.;
+    let rows = |leaflet_count| CanopyParams {
+        leaflet_count,
+        ..*p
+    };
+    let meant = match grouped {
+        true => 1. + (p.leaflet_count - 1.) * shoots,
+        false => 1.,
+    };
+    (shoots > 0.).then(|| {
+        let (count, by) = joined::whole(&rows(meant), true);
+        let length = leaf.length * by;
+        let blade = ElementParams {
+            length,
+            width: leaf.width * by,
+            connector_length: leaf.connector_length.min(length),
+            ..*leaf
+        };
+        (rows(count as f64), blade)
+    })
 }
 
 /// `base`, the element `leaf` builds, with its blade drawn once for each
@@ -89,7 +115,8 @@ pub(crate) fn compound(
     };
     if joined::sheeted(p) > 0. {
         let segments: Vec<_> = stood(p, count, hastula, rachis).collect();
-        return webbed(&base, leaf, p, &segments, hastula);
+        let e = webbed(&base, leaf, p, &segments, hastula)?;
+        return counted(e, &base, leaf, p, &segments);
     }
     let leaflets_end = whole.saturating_add((count - 1).saturating_mul(blade));
     // Each leaflet's own stalk, the connector's vertices once more.
@@ -206,14 +233,67 @@ pub(crate) fn compound(
             deviation: level.deviation,
         });
     }
-    Ok(Element {
+    let segments: Vec<_> = stood(p, count, hastula, rachis).collect();
+    let e = Element {
         positions,
         indices,
         coords: texture,
         level_indices,
         levels,
-        ..base
-    })
+        ..base.clone()
+    };
+    counted(e, &base, leaf, p, &segments)
+}
+
+/// The compound leaf `e` with its own area for its share, whatever mesh
+/// draws its blades: `base`'s own, divided again or not, for every leaflet,
+/// a joined sheet's on a mesh of its own, the petiole's outline and the
+/// rachis's, and each leaflet's stalk where it stands out of its blade. A
+/// card is as much leaf as it draws.
+fn counted(
+    mut e: Element,
+    base: &Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    segments: &[Segment],
+) -> Result<Element> {
+    let (Some(a), Some([mut all, mut within, stalk])) = (&base.anatomy, base.parts()) else {
+        return Ok(e);
+    };
+    let radius = base.positions[a.vertices.end].x;
+    let fine = ElementParams {
+        axial_segments: 64,
+        cross_segments: 16,
+        ..*leaf
+    };
+    let join = joined::sheeted(p);
+    let shares: f64 = segments.iter().map(|s| s.share * s.share).sum();
+    if join > 0. {
+        [all, within] = joined::area(base, leaf, p, segments)?;
+    } else {
+        all *= shares;
+        within *= shares;
+    }
+    let rods = stalk + 2. * radius * p.rachis_length + shares * bare(&fine, radius, join);
+    let side = (all + rods) / e.surface();
+    if let Some(a) = &mut e.anatomy {
+        a.share = LeafShare {
+            side,
+            within: (within + rods) / (all + rods),
+        };
+    }
+    Ok(e)
+}
+
+/// How much of a leaflet's stalk, `radius` thick, shows on both sides of its
+/// blade past the join, in square metres.
+fn bare(leaf: &ElementParams, radius: f64, join: f64) -> f64 {
+    const PLACES: u32 = 64;
+    let step = reach(leaf, radius).unwrap_or(0.) / f64::from(PLACES);
+    let at = |i: u32| (f64::from(i) + 0.5) * step / leaf.length;
+    let past = (0..PLACES).map(at).filter(|t| *t > join);
+    let out = past.map(|t| radius - outline::half_width(leaf, t, 0.));
+    2. * step * out.filter(|out| *out > 0.).sum::<f64>()
 }
 
 /// Where each leaflet of the leaf stands, on the station `rachis` gives its
@@ -344,6 +424,26 @@ const STORE: &str = "compound leaf";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stalk as long as its blade is the longest there is, and stays one
+    /// where a leaflet that begins draws the blade shorter.
+    #[test]
+    fn a_shorter_blade_keeps_a_stalk_it_can_stand_on() {
+        let leaf = ElementParams {
+            connector_length: ElementParams::default().length,
+            ..ElementParams::default()
+        };
+        let rows = CanopyParams {
+            cauline: 1.,
+            leaflet_count: 1.5,
+            rachis_length: 0.1,
+            ..CanopyParams::default()
+        };
+        crate::pipeline::foliage::build_element(leaf).unwrap();
+        let (_, blade) = hand(&rows, &leaf).unwrap();
+        assert!(blade.length < leaf.length);
+        crate::pipeline::foliage::build_element(blade).unwrap();
+    }
 
     /// A lobed blade narrows again past its first lobe: the stalk ends at
     /// the first crossing, where the outline is as wide as asked, and not

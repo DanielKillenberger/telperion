@@ -69,7 +69,8 @@ impl CutEnd {
         const RING: f64 = 0.02;
         let cosine = self.saw.plane.normal.dot(self.saw.axis);
         let slant = (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
-        self.saw.tool.relief(self.saw.breadth) + (1.0 + slant) * self.saw.radius + RING
+        let relief = (self.saw.tool).relief_along(self.saw.breadth, self.shape.rise().max(1.0));
+        relief + (1.0 + slant) * self.saw.radius + RING
     }
 }
 

@@ -625,7 +625,7 @@ fn broadleaf_presets_stay_below_conifer_ratio_and_keep_shapes() {
         );
         if preset != Preset::NorwaySpruce {
             assert!(
-                ratio <= 7.5 || f.traits.form.cauline_frac <= 0.0,
+                !f.element.uses_frond(ratio) || f.traits.form.cauline_frac <= 0.0,
                 "{preset:?} unexpectedly entered conifer frond path with ratio={ratio}"
             );
         }
