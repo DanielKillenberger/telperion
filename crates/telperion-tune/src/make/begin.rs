@@ -41,7 +41,7 @@ impl Client<'_> {
             return Ok(held);
         }
         // Its agent may have lost the server on the way.
-        record::plain(slug)?;
+        record::slug(slug)?;
         let last = keep::made(&self.shop.species.join(slug));
         let place = match last.first().filter(|at| keep::open(at)) {
             Some(at) => keep::take(at, false)?,
@@ -61,7 +61,7 @@ impl Client<'_> {
     /// and writes nothing; a client that holds no tree judges none.
     pub fn finishing(&self, args: &Value, held: Option<Arc<Mutex<Held>>>) -> Result<Answer, Stop> {
         let slug = text(args, "species")?;
-        record::plain(slug)?;
+        record::slug(slug)?;
         if let Some(held) = held {
             let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
             return match keep::answered(&held.place.at, args) {
@@ -143,11 +143,7 @@ impl Client<'_> {
     pub fn begin(&self, args: &Value) -> Result<Answer, Stop> {
         let begun = now();
         let slug = text(args, "species")?.to_string();
-        record::plain(&slug)?;
-        // A Mac's disk opens the same folder under another case.
-        if slug.contains(|c: char| c.is_ascii_uppercase()) {
-            return Err(refuse("bad-name", format!("{slug}: in small letters")));
-        }
+        record::slug(&slug)?;
         if args["anew"] != true {
             if let Some(left) = self.left(&slug)? {
                 return Ok(left);

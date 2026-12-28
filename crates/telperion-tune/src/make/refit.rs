@@ -60,7 +60,7 @@ fn ripe(told: &Value, family: &Family) -> Option<f64> {
 /// Solves the last tree of `slug` again and writes it as a new making.
 pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let begun = now();
-    record::plain(slug)?;
+    record::slug(slug)?;
     let folder = shop.species.join(slug);
     let before = last(&folder).ok_or_else(|| {
         let why = format!("{slug} has no finished tree to fit again");
