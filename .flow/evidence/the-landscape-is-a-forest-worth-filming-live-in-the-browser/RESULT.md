@@ -1,0 +1,78 @@
+# What the present valley costs
+
+28 Dec 2026, master `92cfa5f7b`. Exploratory measurements for the open landscape spec. No product, preset, shader, growth or rendering code changed. No review requested for evidence alone. No claim about 1,000 trees or a finished product.
+
+## The visit
+
+Production Vite landscape entry on loopback with release WebAssembly, empty gifts, headless Chromium Vulkan on the RTX 3080. Seven growth workers (eight logical cores exposed), default 256 trees, warm sun and live wind, 1920 × 1080 canvas below the 68 px header. No benchmark switch. The instrumentation observed the page’s own marks and successful draws, worker completions, large WebGPU allocations, buffer writes and queue completion. Timings start at navigation. Browser memory is Linux PSS summed by process across the dedicated headless browser including its graphics process. Device memory uses NVML for those processes. Both sampled about twice a second. MB and GB are decimal. The page's GPU estimate counts its own allocations, not all device memory.
+
+**Still growing at 106.6 s**, when the last sample before the 110 s limit had 147 mature trees and year 46 of 68. The page had simulated 9,039 of 10,120 years, presented 8,872, applied 3,324 packs and taken 174 near meshes. The limit ended the run, so this is a lower bound. CPU load 11.66 → 21.53 on the exclusive card turn, GPU utilisation 3% → 33%. Timings provisional as the load exceeded 12.
+
+- Local delivery and initialisation. Renderer Wasm 5.16 MB, request 49–74 ms, module ready at 89 ms. Growth started at 236 ms, the GPU was ready at 1.21 s, first tree at 1.37 s, ground plants at 1.44 s. Loopback is no network forecast.
+- Growth and uploads overlap. Years 10, 20, 30 and 40 first appeared at 6.65, 20.30, 41.09 and 78.42 s. The main thread spent 3.72 s placing packs. All queue buffer writes including drawing totalled 5.22 GB and 4.28 s of CPU call time to that point. These times overlap and neither measures isolated PCIe transfer.
+- Peaks before the stop were 1,814 MB browser and 2,223 MB card. At 106.6 s the renderer counted 1,868 MB. Live labelled WebGPU buffers then included 465 MB wood arena vertices and indices, 438 MB tessellated curve output, 238 MB curve points and segments, 50 MB curve work, 229 MB foliage placements and groups, 112 MB detail placements and groups, 85 MB leaf records and selected foliage. The material atlas alone was another 117 MB at its base level. These are allocations, including spare room, not the payload or a reconciliation of every driver allocation.
+- A separate final-only trial presenting the arriving trees reached 241 mature at 101.6 s and 1,846 MiB (1.94 GB) on the renderer’s counter, then ran out of its turn. That specific run had no per-buffer instrumentation. The breakdown above is the normal visit at a similar size.
+
+## The same trees grown off the card
+
+A disposable probe ran the page’s own ForestGrowth in jump mode with its normal 25 m neighbourhoods and worker pool, with graphics disabled. It still simulated every year. On load 15.44 → 17.74, the last worker step arrived at 87.65 s. Growth, packing and writing 256 final packs to a local receiver took 90.67 s, including 9.48 s in the placement callback. Saving through the probe is extra work. This is not a pure simulation time. The probe retained the family and placement, original indices, tree age and every year's neighbour input for normal live near-detail requests.
+
+| Closest trees | Radius m | Packed MB | gzip MB | Subset metadata gzip MB |
+|---:|---:|---:|---:|---:|
+| 8 | 17.7 | 6.22 | 4.81 | 0.10 |
+| 16 | 42.4 | 17.41 | 13.58 | 0.21 |
+| 32 | 66.0 | 36.77 | 28.76 | 0.39 |
+| 64 | 110.4 | 106.83 | 84.05 | 0.81 |
+| 128 | 161.6 | 201.81 | 157.18 | 1.51 |
+| 256 | 391.5 | 479.71 | 372.59 | 2.59 |
+
+Each pack compressed independently with gzip level 6, sorted by horizontal distance from (45, 69). The last metadata value is the actual test manifest, which included all trees even in the progressive test. Earlier rows price a subset of the same data. Reading the array lengths in all 256 packs and checking the end offsets accounted for 167 MB leaves, 129 MB groups, 116 MB curve points and segments, 41 MB wood mesh, 25 MB leaf elements and 2 MB wind and headers. Of 372.59 MB compressed, 130 spruces cost 241.86 MB, 37 birches 74.51, 68 beeches 45.62 and 21 oaks 10.60. A complete upfront transfer is too large.
+
+## Camera protocol
+
+The densest 20 m disc on a 1 m grid across the stand contained 11 trunks. Require 2 m clearance and break ties by greatest distance to the nearest trunk (8.22 m). Eye (45, 4.317056, 69), 1.6 m above terrain, heading 167°, aim (47.699413, 5.417056, 57.307559). Heading maximises the sum of inverse horizontal distances to trunks within 35 m in a 62° cone, searched by degree. It is a sparse stand even here.
+
+The temporary loader restored the packs and worker histories, then let the normal page refine, upload and animate the near trees. The only resolution change to the page was raising its 1920 × 1080 pixel ceiling to allow true 2560 × 1440. The captured intervals are the page's non-skipped draw-to-draw animation timestamps as used in the landscape benchmark. They include missed frames and are neither pure GPU times nor display scan-out measurements.
+
+### Frame intervals and memory
+
+**Provisional, one lap per resolution.** Exclusive device turn, no other drawing job seen, but CPU load 46.00 → 44.31, well above the limit of 12. Device utilisation before launch and after closure was 3% → 45%. No page errors, console errors or failed requests. The camera ran 1440p first, then the same process resized to 1080p, so cache history differs. No resolution comparison or real-time claim follows from this run.
+
+| Canvas and view | Drawn / skipped | Mean ms | Median ms | p95 ms | Max ms | Peak browser MB | Peak device MB | Engine peak MB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1920 × 1080 tour | 1232 / 321 | 21.10 | 16.7 | 33.4 | 66.7 | 1411 | 1960 | 1643 |
+| 1920 × 1080 eye | 296 / 35 | 18.64 | 16.7 | 33.4 | 33.5 | 1094 | 1980 | 1655 |
+| 2560 × 1440 tour | 1305 / 254 | 19.92 | 16.7 | 33.4 | 50.1 | 1431 | 2065 | 1705 |
+| 2560 × 1440 eye | 216 / 115 | 25.54 | 33.2 | 33.4 | 50.0 | 1359 | 2070 | 1711 |
+
+The 26 s tour starts at zero and ends on wrap. Each 5.5 s standing sample follows 4.5 s to bring in near trees. Both standing samples ended with 16 near trees, 20 mid and 41 far. Median recorded triangles were 26.51 M and 36.72 M at 1080p and 1440p. Across the entire process including the resize, peak device memory was 2,332 MB. At 1440p after the tour the large buffers included 521 MB of curve output, 205 MB curve inputs, 296 MB of placements and groups, 108 MB of detail placements and groups, 130 MB for records and selection and 41 MB of wood mesh. Saving packs avoids carrying interim growth allocations, but still misses 1.5 GB on the card.
+
+### Restoring the stand
+
+The uninterrupted local reload of all 256 at 1440p started the module at 0.22 s, had the GPU at 2.14 s and finished installing and compacting the packs at 11.56 s. Sequential loopback fetch, decompression and placement took 7.67 s of that, including 0.98 s inside addPackedTree. The 481 MB of buffer writes through the completion mark took 0.35 s inside the API, included in other work. A queue fence waited a further 63 ms. Seven near jobs were still outstanding at the next sample. This is an installation time, not time to full near detail or a remote network result.
+
+The progressive probe paused for inspection after the nearest 8, 16, 32, 64, 128 and 256. Cumulative fetch, decompression and placement took 0.37, 0.64, 1.16, 2.59, 4.42 and 9.77 seconds respectively, excluding those pauses, terrain, manifest and initialisation. The last three views still had live refinement pending. At 16 the near trunks read, but new trees appear at 32 and 64. Even 128 misses the spruce skyline of 256. A distance cut here cannot hide all arrivals for a small first transfer. No exact minimum between 128 and 256 was tested. Load 23.31 → 45.60, device use 8% → 14%, no errors. All timings provisional.
+
+### What a distant tree costs
+
+Measured byte slices, **not decodable files**. Each of the 256 TPK1 v15 packs had three group levels and four twig levels. Read the array lengths in `forest/wire/packed.rs` order, check every end offset, retain only the final group level and compress each tree independently with gzip level 6. The crown arrays alone fall to 10.02 MB raw or 7.46 MB gzip. With all other arrays, headers and counts retained the payload is still 135.42 MB gzip. Retaining only the last twig level as well brings that to 115.10 MB gzip. Including each identical leaf element only once (four distinct elements) gives 102.81 MB before histories and any new framing. Non-twig curve points alone take 71.24 MB compressed. Dropping bytes would require valid indices, bounds and group ancestry and visual testing at the distance of use.
+
+The grower can work from counts and keys. The renderer's worker format sends the result. After the ordinary points come a box and **16 bytes per twig**, two endpoints, motion attachment, width, radius and sky (`forest/curve_arena/twigs.rs`). All levels take 22.95 MB raw, 20.61 MB gzip. The coarsest takes 0.35 MB raw. The renderer still needs real wood at distance.
+
+## What the views show
+
+At 0 s bright haze merges the slope and separate crowns. At 8 s the evenly scattered rocks stand out across open grass. At 12.5 s the narrow strips of reeds and solitary oak flank an otherwise convincing reflection. At 17.5 s both banks run uninterrupted to the horizon. At 23 s the path and water read like parallel lines across a lawn. At 26 s the mountains take over, facing back the opposite way from the opening. The four directions at eye height expose unbroken hills, large folded ground leaves, dustings of yellow on green, sparse triangular grass and smooth rocks. The photographed references show an overhead roof of interlocking crowns, dark near bark against small gaps, roots crossing stone, patchy moss and litter. See [Hainich canopy](https://commons.wikimedia.org/wiki/File:Alte.Buche.Weltnaturerbe.Hainich.B.jpg), [Hainich roots](https://commons.wikimedia.org/wiki/File:Freigespuelte.BuchenwurzelnWeltnaturerbe.Hainich.jpg) and [Ehrenbach backlight](https://commons.wikimedia.org/wiki/File:Beech_forest,_Ehrenbach,_foliage_against_sun.jpg).
+
+The most promising light test used eye height at x 32.2, z 70.3, heading 151°, looking 2.2 m up over 12 m. Sun azimuth 136°, elevation 13°, linear RGB (5.3, 3.8, 2.24), fog 0.35, height 62, anisotropy 0.69, haze 260, glow 0.24, zenith (0.055, 0.12, 0.22), horizon (0.34, 0.42, 0.5). The second put the eye at x 33.7, z 59.1, heading 335°, up 2 m, sun 316°, fog 0.31. The visible disc and broad wedge compete with the place. Wind and near streaming continued during these probes, so individual leaves and refinement differ. No shader change. The existing [scattering measurement](../shadowed-volumetric-sunbeams-and-multi-mip-kawase-bloom/RESULT.md) was 0.388 ms at 1080p with four samples. A pixel-count estimate of 0.69 ms at 1440p is not a measurement of this scene.
+
+## A smaller stand on the bend
+
+A disposable browser study grew 51 beeches, 11 birches and two oaks aged 14–89 on two banks. The first 15 trees border the route. A seeded draw placed another 37 across three bands following the creek and 12 younger trees in gaps, excluding the route. Seeds 83000–83063, up to eight neighbours within 25 m per tree, 3,317 annual steps. Five workers grew and saved the stand in about 21 s under contention. The trial kept the original floor and approximated the foot of each trunk from eight terrain samples. It does not establish root contact.
+
+From (35.559, 65) the first 12 trees are within 10 m, the next 13 within 20 m and the last 39 within 54 m. The full packs total 68.93 MB raw, 53.79 MB gzip. With all headers, elements, wind, non-twig curves, coarsest twig and crown levels and far wood the estimate is 14.87 MB gzip. Replace the nearest 12 such payloads (2.63 MB) with full ones (7.56 MB), add 1.55 MB metadata and 2.75 MB for the page. That suggests **24.1 MB** before any extra framing or detail. At 16 full it becomes 26.9 MB. Distance by itself cannot decide what needs full detail.
+
+A second estimate kept just the existing static far wood mesh, coarsest crown, bounds, wind, element and associated headers, omitting all curve arrays and twig levels. For 64 trees that is 5.44 MB gzip, 5.25 MB sharing identical elements. For the original 256 it is 41.25 MB or 28.94 MB sharing elements. The mesh already includes the far twig shading where applicable (`forest/tree/packed.rs`). Check whether that representation actually draws at the required scale before using it. **None of these slices is a validated pack.** The proposal is to keep the shared worker format and its checks, measure the current engine’s levels in the main view, sun maps and water first, then test promotion on real asynchronous arrivals. No alternative format or loader has shipped.
+
+The 64-tree camera probe used 2560 × 1440 and the existing renderer on the same master. CPU load 14.93 → 11.74. First module 140 ms, GPU 1.66 s, placement complete at 4.33 s including 1.47 s sequential loopback reads of uncompressed packs and placement (0.32 s in addPackedTree). A further 23 ms for the queue. Five jobs were still in flight when loading ended. The camera pass peaked at 974 MB PSS and 1,310 MB device. It presented 16 near meshes but reported pending refinement at every stop. This is provisional evidence on a small stand.
+
+The eye is 1.6 m above the ground. The three sunward views are at (35.56, 65), (33.53, 59) and (30.66, 57), looking at 186°, 201° and 210°, sun azimuth 202°, fog 0.32. The second three at (29.76, 51.6), (36.06, 57) and (34.73, 63) look up the bank into shade at 174°, 140° and 175°, sun 185°, fog 0.24. Sun height 13°, fog height 50, other colours and haze from the first light study. The crowns meet, the sun lights the water and the uphill line still enters low branches. The opposite bank looks planted in a row. The floor plants are still angular and repeated. No conclusion about stability follows from these stills.
