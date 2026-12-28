@@ -202,6 +202,7 @@ pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Making, Stop> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::mcp::Tools;
     use super::super::{card::Card, room::Room, starts, sweep, Maker, Shop, SEEDS};
     use super::*;
     use crate::pictures::seeded;
@@ -273,6 +274,12 @@ mod tests {
         let was: Vec<Value> = making.steps.iter().map(Step::wire).collect();
         let first = agent();
         first.hold(making);
+        // Begun again over the same connection, it is shown as it stands.
+        for look in ["look-1.jpg", "look-2.jpg"] {
+            std::fs::write(at.join(look), look).unwrap();
+        }
+        let again = first.call("begin", &args, Tools::held(&first, &args));
+        assert_eq!(again.unwrap().pictures.len(), 2);
         // It is freed as its client leaves, though the client's object stays.
         first.leave();
         // A newer tree somebody finished does not hide it, nor an empty one, and

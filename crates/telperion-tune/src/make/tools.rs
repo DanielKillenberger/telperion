@@ -115,6 +115,8 @@ impl Tools for Maker<'_> {
 
     fn call(&self, name: &str, args: &Value, held: Option<Self::Held>) -> Result<Answer, Stop> {
         if name == "begin" {
+            // It takes the tree up from where it is kept, once nobody holds it.
+            drop(held);
             return self.begin(args);
         }
         if name == "finish" {
