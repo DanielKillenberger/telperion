@@ -1,0 +1,54 @@
+/* While making, use the drawer itself. Session returns to all AI Fit tools. */
+.gd #drawer:has(> .scroll:not([hidden]) .making) > :is(.task,.stuck),
+.fit:has(> .making) > :not(.making),.hand-back:empty { display:none }
+.hand-back { display:flex;justify-content:center;padding:6px }
+.gd #drawer .scroll:has(.making) { display:flex;overflow:hidden;padding:0;flex:1 }
+.gd .fit:has(.making) { display:flex;min-width:0;width:100% }
+.making { display:flex;flex-direction:column;min-width:0;width:100% }
+.making-body { overflow:auto;padding:4px 20px 18px;scrollbar-width:thin;overscroll-behavior:contain }
+.making-state { color:var(--bud);font-size:15px;display:flex;align-items:center;gap:10px }
+.making-state[data-active=true]::before {
+  content:"";width:9px;height:9px;border-radius:50%;background:currentColor;
+}
+@media (prefers-reduced-motion:no-preference) {
+  .making-state::before { animation:thinking 1.25s ease-in-out infinite alternate }
+  @keyframes thinking { from { opacity:.4;scale:.72 } to { opacity:1;scale:1 } }
+}
+.gd .making h2 { font:28px/1.2 var(--display);margin:14px 0 0 }
+.gd .making h3 { font:21px var(--display);margin:16px 0 8px }
+.gd .making p { font:15px/1.4 system-ui;color:var(--quiet);margin:4px 0 }
+.gd .making .making-reason { color:var(--text);font-size:18px;margin:14px 0 }
+.gd .making .making-count { font-size:15px;margin-top:12px;color:var(--bud) }
+.making-sizes {
+  width:100%;font-variant-numeric:tabular-nums;font-size:14px;text-align:right;
+  border-collapse:collapse;margin:12px 0 0;
+}
+.making-sizes caption { text-align:left;color:var(--quiet);padding-bottom:6px }
+.making-sizes th,.making-sizes td { font-weight:400;padding:4px 0 }
+.making-sizes th { color:var(--quiet) }
+.making-sizes thead { border-block:var(--rim) }
+.making-sizes th:first-child { text-align:left }
+.gd .making details { background:none;padding:0;border:none }
+.gd .making summary { display:flex;align-items:center;min-height:44px;color:var(--bud);padding:0 }
+.making summary::after { content:"+";margin-left:8px }
+.making [open] summary::after { content:"−" }
+.making article { display:flex;align-items:start;gap:14px;border-top:var(--rim);padding:6px 0 14px }
+.making article>span { flex:none;width:77px;aspect-ratio:4/5;overflow:hidden;border-radius:6px;margin-top:8px }
+.making article img { display:block;width:200%;max-width:none }
+.making article>div { flex:1 }
+.gd .making article p { margin:0;font-size:14px }
+.gd .making article button { min-width:44px }
+.making-actions { display:flex;flex-wrap:wrap;gap:10px;padding:14px 18px;border-top:var(--rim);flex:none }
+.gd .making-actions button { flex:1;min-height:46px;font-size:15px }
+.gd .making-actions .accent { flex:1.5 }
+.making-top,.making-session { display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap }
+.gd .making-top button,.gd .making-session button { min-height:44px;color:var(--bud);border:0;background:none;padding:0 }
+.making-session { margin-top:12px;border-top:var(--rim) }
+.gd .making-actions p[role=alert] { color:#ffb09a;flex-basis:100%;max-height:68px;overflow:auto }
+.gd.phone .making-body { padding:0 15px 12px }
+.gd.phone .making-actions { padding:10px 14px }
+.gd.phone .making h2 { font-size:21px;margin-top:0 }
+.gd.phone .making .making-reason { font-size:16px;margin:6px 0 8px }
+@media (orientation:portrait) {
+  .gd.phone #drawer:has(> .scroll:not([hidden]) .making) { height:min(350px,43dvh) }
+}
