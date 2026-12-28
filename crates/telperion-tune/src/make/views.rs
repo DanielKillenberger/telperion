@@ -10,10 +10,10 @@ use telperion_render::{Shot, View};
 use zune_jpeg::{zune_core::bytestream::ZCursor, JpegDecoder};
 
 use pollster::block_on;
-use telperion_maker::aims::read;
 use telperion_maker::record;
 use telperion_maker::starts::Start;
 use telperion_maker::sweep::{nodes, HEAVY};
+use telperion_maker::views::{self as stands, Stand};
 use telperion_maker::{Grower, Near};
 
 use super::card::{Card, Turn};
@@ -79,48 +79,21 @@ pub fn photographs(folder: &Path, target: &Value) -> Vec<Tile> {
     out
 }
 
-/// The share of the frame a whole tree fills, up and across.
-const FILL: f64 = 0.86;
+/// `stand` as the renderer takes it.
+fn shot(stand: Stand) -> Shot {
+    Shot {
+        elevation: stand.elevation,
+        fill: stand.fill,
+        target_height: stand.target_height,
+        distance: stand.distance,
+        ..Shot::default()
+    }
+}
 
-/// The whole tree from a person's eye level.
+/// The whole tree within `bounds` from a person's eye level.
 fn level(bounds: Bounds) -> Shot {
     let size = bounds.max - bounds.min;
-    let shape = f64::from(TILE.0) / f64::from(TILE.1);
-    let across = shape * size.y / size.x.max(size.z).max(1e-6);
-    Shot {
-        elevation: 2.0,
-        fill: (FILL * across.min(1.0)).max(0.2),
-        ..Shot::default()
-    }
-}
-
-/// Bark as a photograph of a trunk shows it: the stem fills over half the
-/// frame, at breast height or, on a shrub, at a quarter of its height.
-fn bark(metrics: &Flat) -> Shot {
-    let height = read(metrics, "height_m").unwrap_or(5.0).max(0.1);
-    let thick = read(metrics, "trunk_m").unwrap_or(0.02 * height);
-    Shot {
-        elevation: 0.0,
-        fill: 1.0,
-        target_height: (1.3 / height).min(0.25),
-        distance: (3.2 * thick).clamp(0.12, 6.0),
-        ..Shot::default()
-    }
-}
-
-/// A spray at the crown's edge, about `leaves` leaves high.
-fn spray(metrics: &Flat, leaves: f64) -> Shot {
-    let width = read(metrics, "crown_width_m").unwrap_or(2.0);
-    let leaf = read(metrics, "leaf_length_m").unwrap_or(0.08);
-    let near = 1.45 * (leaves * leaf).clamp(0.15, 5.0);
-    let clear = read(metrics, "clear_share").unwrap_or(0.0);
-    Shot {
-        elevation: 0.0,
-        fill: 1.0,
-        target_height: (0.5 + 0.5 * clear).min(0.9),
-        distance: 0.42 * width + near,
-        ..Shot::default()
-    }
+    shot(stands::level(size.y, size.x.max(size.z)))
 }
 
 pub fn trees(families: &[Family], nodes: f64, room: &Room) -> Result<Vec<TreeMesh>, Stop> {
@@ -137,8 +110,9 @@ pub fn near(
 ) -> Result<Near, Stop> {
     card.draw(|stage| {
         let bounds = stage.show(mesh, family, View::Whole)?;
-        let spray = sheet::image(stage.close(bounds, &spray(metrics, 9.0))?);
-        let bark = sheet::image(stage.wood(bounds, &bark(metrics))?);
+        let spray =
+            sheet::image(stage.close(bounds, &shot(stands::spray(metrics, stands::SPRAY)))?);
+        let bark = sheet::image(stage.wood(bounds, &shot(stands::bark(metrics)))?);
         Ok(Near { bark, spray })
     })
 }
@@ -180,8 +154,10 @@ fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = sheet::image(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];
-            let leaves = sheet::image(stage.close(bounds, &spray(&metrics, 5.0))?);
-            three.push(sheet::image(stage.wood(bounds, &bark(&metrics))?));
+            let leaves = sheet::image(stage.close(bounds, &shot(stands::spray(&metrics, 5.0)))?);
+            three.push(sheet::image(
+                stage.wood(bounds, &shot(stands::bark(&metrics)))?,
+            ));
             three.push(leaves);
             Ok(three)
         })?);

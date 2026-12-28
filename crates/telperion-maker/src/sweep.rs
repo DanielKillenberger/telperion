@@ -46,7 +46,7 @@ impl Row {
         })
     }
 
-    fn by_ratio(&self) -> bool {
+    pub(crate) fn by_ratio(&self) -> bool {
         self.low > 0.0 && self.high > 3.0 * self.low
     }
 

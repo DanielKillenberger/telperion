@@ -7,7 +7,7 @@ const EMPTY: &str =
     tree trees row value";
 /// General words of a plant's form that mean one thing to a maker, not names
 /// of rows.
-pub const SAME: [&[&str]; 18] = [
+pub const SAME: [&[&str]; 19] = [
     &["scar", "ring", "bases", "boot", "retained", "stub"],
     &[
         "splay",
@@ -38,6 +38,7 @@ pub const SAME: [&[&str]; 18] = [
         "round", "narrow", "broad", "width", "slender", "widest", "tip", "oval", "heart", "base",
     ],
     &["leader", "apical", "trunk", "stem"],
+    &["few", "many", "number", "buds", "readiness"],
     &["limb", "bough", "branch", "lateral", "side"],
     &["fork", "divide", "codominant", "sympodial"],
     &["hang", "droop", "pendulous", "weep", "sag"],
@@ -112,31 +113,77 @@ pub fn words(text: &str) -> Vec<String> {
         .collect()
 }
 
+const LIMBS: &[&str] = &["limb", "bough", "branch"];
+const TRUNK: &[&str] = &["trunk", "bole", "stem"];
+const LEAF: &[&str] = &["leaf", "leaves", "needle", "blade", "frond"];
+
 /// Words that ask for a measure rather than a row: what the sweep saw answers
-/// them better than any name.
-pub const MEASURED: [(&str, &[&str]); 8] = [
+/// them better than any name. A cause names what it speaks of, where that is
+/// not left open, and what is wrong with it.
+pub const MEASURED: [(&str, &[&str], &[&str]); 13] = [
     (
         "shoots",
+        &[],
         &["whip", "ragged", "stray", "spike", "straggl", "lone"],
     ),
-    ("sky", &["open", "gap", "dense", "see", "solid", "airy"]),
+    (
+        "sky",
+        &[],
+        &["open", "gap", "dense", "see", "solid", "airy"],
+    ),
     (
         "leaf_cover",
+        &[],
         &[
             "dense", "sparse", "leafy", "foliage", "thin", "full", "bare",
         ],
     ),
     (
         "twig_hang_deg",
+        &[],
         &["weep", "streamer", "pendulous", "curtain", "droop", "hang"],
     ),
-    ("leaf_hang_deg", &["droop", "hang", "pendulous", "limp"]),
+    (
+        "leaf_hang_deg",
+        LEAF,
+        &["droop", "hang", "pendulous", "limp"],
+    ),
+    (
+        "leaf_length_m",
+        LEAF,
+        &["small", "large", "big", "long", "short"],
+    ),
+    ("limb_low_deg", LIMBS, &["droop", "hang", "sag"]),
     (
         "limb_middle_deg",
+        &[],
         &["steep", "level", "ascend", "horizontal", "upright"],
     ),
-    ("limb_high_deg", &["steep", "ascend", "upright"]),
-    ("fork_at", &["fork", "divide", "leader", "excurrent"]),
+    ("limb_middle_deg", LIMBS, &["droop", "hang", "sag"]),
+    ("limb_high_deg", &[], &["steep", "ascend", "upright"]),
+    ("fork_at", &[], &["fork", "divide", "leader", "excurrent"]),
+    (
+        "trunk_m",
+        TRUNK,
+        &["thick", "thin", "stout", "slender", "fat", "heavy"],
+    ),
+    ("clear_share", TRUNK, &["bare", "clear"]),
+];
+
+/// The measures the words `said` ask for.
+pub fn measured(said: &[String]) -> Vec<&'static str> {
+    (MEASURED.iter())
+        .filter(|(_, of, cues)| holds(said, cues) && (of.is_empty() || holds(said, of)))
+        .map(|(name, ..)| *name)
+        .collect()
+}
+
+/// Words of wood's build, and of how a surface looks.
+pub const WOOD: [&str; 6] = ["limb", "bough", "branch", "trunk", "bole", "fork"];
+pub const LOOKS: [&str; 24] = [
+    "furrow", "ridge", "plate", "fissure", "strip", "crack", "groove", "relief", "rough", "smooth",
+    "peel", "flake", "lenticel", "moss", "lichen", "colour", "color", "dark", "pale", "bright",
+    "grey", "gray", "white", "brown",
 ];
 
 /// Words that ask for a flower or a fruit. The first few are in every such

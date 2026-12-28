@@ -40,12 +40,34 @@ session, row table and library validation as the page's own controls.
 | Group | Tools |
 |---|---|
 | Inspect | `get_studio_state`, `list_presets(query?, include_community?)`, `search_parameters(query?, group?, changed_only?, active_only?, limit?)`, `get_parameters(filter?, offset?)`, `get_timeline` |
+| Make | `begin_tree`, `start_tree(species, from, seen, fruit, …)`, `look_at_tree`, `tree_causes(faults)`, `improve_tree(why, moves, …)`, `finish_tree(stands, gaps, left, look?)` |
 | Fit | `select_preset(id)`, `set_tree_basics(age?, seed?)`, `apply_patch(set, note?, source?, citations?)`, `revert_to_step(step)`, `add_research(notes?, sources?, citations?, replace?)`, `remove_research(url?, citation_path?, clear_notes?)` |
 | Explore | `find_new_tree(mood?)`, `more_like_this(keep?)`, `go_further_out(direction?, keep?)`, `claim_tree(name, finder, confirm?)` |
 | View | `set_view(view?, camera?)`, `set_scene(wind?, sun_elevation?, sun_azimuth?, sun_color?, sky_zenith?, sky_horizon?, ground_color?)`, `capture_view(view?, camera?)` |
 | Publish | `set_tree_metadata`, `get_publish_payload`, `publish_to_library(confirm?)` |
 | Check | `try_parameters(paths, draw?)`, `check_tree(kind, description?, sizes?, photographs?)`, `file_engine_gap(title, fault, severity, rows, missing, proposal, cause, organ, seeds, acceptance, values?, same_as?, confirm?)` |
 
+- **The tree maker's tools** make the tree of a named species in a few looks.
+  They are `docs/tree-maker.md` in the visitor's tab: the same library
+  (`crates/telperion-maker`), compiled into a module that loads at the first
+  of these calls (`crates/telperion-maker-wasm`, `apps/studio/maker/`). The AI
+  brings what it knows of the plant with its sources, and its photographs stay
+  with it. A call that takes longer than about 20 s answers `making`, and
+  `look_at_tree` waits for the picture. Trees are grown in workers of their own,
+  one for every core but two, or but an eighth of many, so the page stays usable and a
+  hidden tab goes on. A phone, and a browser without WebGPU, is refused in
+  plain words. `finish_tree` publishes nothing.
+- **The starts** are nine shipped presets and ten accepted trees of the tree
+  maker's folder, each with a reading of what every parameter does to it
+  (`apps/studio/maker/starts/`, written by `scripts/tree-maker.sh --learn --ship
+  apps/studio/maker/starts`). They are material for the solver: no list, page or library shows
+  them as trees, and nothing tells a visitor they are accepted species. A
+  reading names the engine it was made with. Another engine still makes trees
+  from it, less surely, and the release check asks for new ones.
+- **Taking over.** *Stop the AI and take over* in the AI Fit tab ends what the AI
+  has under way and refuses every later edit until the visitor chooses *Let
+  the AI go on*. The rule is in the page (`apps/studio/fit/reins.ts`), not in the
+  relay: the AI may still read the tree, and is told why it cannot change it.
 - **The explorer's tools** (`apps/studio/fit/explore-tools.ts`) follow the Explore page's own
   rules: the same candidates and moods, the same small and large steps, the same
   parts to keep and the same word on what is a tree. Each makes one timeline

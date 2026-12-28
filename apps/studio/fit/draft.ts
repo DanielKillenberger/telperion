@@ -20,6 +20,8 @@ export interface Draft {
   sources: string[];
   citations: Citations;
   published?: { id: string; url: string };
+  /** Whether a tree maker named it: what its tree grew from says nothing of its species. */
+  made?: boolean;
 }
 
 export const EMPTY: Draft = {
@@ -96,9 +98,9 @@ export const draftFor = (draft: Draft, params: GrowerParams): Draft => ({ ...dra
 /** The draft as the library will receive it, the timeline's citations first.
  *  What it leaves empty, `from` fills with where the tree came from. */
 export function fields(draft: Draft, rows: Citations, from?: ReturnType<typeof origin>): Fields {
-  const { published: _, ...rest } = draft;
+  const { published: _, made, ...rest } = draft;
   return { ...rest, citations: { ...rows, ...draft.citations }, ...(from && {
-    scientific_name: draft.scientific_name || from.scientific_name, tags: draft.tags.length ? draft.tags : from.tags,
+    scientific_name: draft.scientific_name || (made ? "" : from.scientific_name), tags: draft.tags.length || made ? draft.tags : from.tags,
     notes: draft.notes || from.notes, sources: draft.sources.length ? draft.sources : from.sources }) };
 }
 

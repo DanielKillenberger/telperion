@@ -31,6 +31,7 @@ export const CHECKS = [
       mkdir -p "$into"
       [ -x "$into/bin/tint" ] || gh release download "$release" -R google/dawn -p '*ubuntu-latest-Release.tar.gz' -O - | tar -xz --strip-components=1 -C "$into"
       TINT="$PWD/$into/bin/tint" cargo test --profile ci -p telperion-render --lib -- --ignored every_shader_passes_tint`] },
+  { name: 'starts', holds: "what the website's tree maker starts from was read by this engine", run: ['cargo', 'test', '--profile', 'ci', '-p', 'telperion-tune', '--test', 'shipped', '--', '--ignored'] },
   // Draws them again, and git says whether they were those of this engine.
   { name: 'pictures', holds: "the explorer's opening pictures show the trees as they grow now", run: ['npm', 'run', 'finds:build'],
     built: ['bash', '-ec', 'npm run wasm:build && npm run render:build'] },
