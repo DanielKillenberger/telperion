@@ -1,7 +1,8 @@
 //! The surface of a cut as geometry: a mesh of its own from the limb's middle
 //! to just inside its bark, as fine as asked where the tool tore the wood and
-//! as coarse as the wood allows where it is smooth. Every renderer draws this
-//! one; what is finer than its triangles is shading (`cut_tool.wgsl`).
+//! as coarse as the wood allows where it is smooth. Every renderer that shows
+//! a cut's wood draws this one; what is finer than its triangles is shading
+//! (`cut_tool.wgsl`).
 use super::{CambialSite, Curve, Saw, Vec3};
 use crate::math::Transcendental;
 use crate::tree::CutFace;
