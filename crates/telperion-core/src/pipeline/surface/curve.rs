@@ -55,8 +55,8 @@ pub struct CurveRun {
     pub root: bool,
     /// A cut ended it: its end is a face, and no bud.
     pub cut: bool,
-    /// Wood that is no living shoot, on a bark that colours shoots: it shows
-    /// the bark of old wood however thin it is (`Tree::dead`).
+    /// Wood that is no living shoot (`Tree::dead`): it shows the bark of old
+    /// wood however thin it is.
     pub dead: bool,
     /// A strand of loose fibre (`Tree::fibre`).
     pub fibre: bool,
@@ -358,7 +358,7 @@ pub(crate) fn traced_with_extra(
             root: is_root,
             cut: path_id < paths.runs.len()
                 && tree.nodes[paths.nodes[paths.runs[path_id].end - 1]].cut,
-            dead: extra.shoot_radius > 0.0 && at.is_dead(path_id),
+            dead: at.is_dead(path_id),
             fibre: at.is_fibre(path_id),
             parent,
             section,
@@ -689,7 +689,6 @@ impl Curve {
         SurfaceExtra {
             furrow_depth: self.furrow_depth,
             bark_relief: self.bark_relief,
-            shoot_radius: 0.0,
             seed: self.flute_seed,
             min_sides: 0,
             max_sides: None,

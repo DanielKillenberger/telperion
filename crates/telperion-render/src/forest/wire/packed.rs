@@ -700,8 +700,6 @@ mod tests {
     #[test]
     fn packed_dead_wood_and_fibre_round_trip() {
         let mut f = telperion_core::presets::Preset::DatePalm.parameters();
-        // Dead wood is marked where the bark colours young shoots.
-        f.material.shoot_radius = 0.03;
         for fibre in [0., 1.] {
             f.canopy.stem_fibre = fibre;
             f.canopy.stem_fibre_length = 0.2;

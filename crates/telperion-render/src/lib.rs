@@ -626,10 +626,7 @@ impl Renderer {
 
     /// What the tree that is up is made of, as the family stated it. It is set
     /// beside the tree rather than carried by the mesh: a mesh is geometry,
-    /// and no vertex of it changes when the bark does. One thing is the build's:
-    /// wood is marked dead only where `shootRadius` was above zero. A tree
-    /// built at zero is built again before its shoots are coloured, or its
-    /// dead stalks and its fibre turn green with them.
+    /// and no vertex of it changes when the bark does.
     pub fn set_material(&mut self, material: MaterialParams) {
         self.wood.set_material(&material);
         self.atlas.hero(&self.gpu, &material, self.blade);

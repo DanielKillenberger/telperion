@@ -38,7 +38,6 @@ fn needle_origins_touch_rendered_facets_across_bends_and_sockets() {
     let env = Envelope::default();
     let canopy = CanopyParams {
         surface_contact: 1.0,
-        shoot_radius: 0.0,
         ..CanopyParams::default()
     };
     let twig = Some(TwigPlacement {

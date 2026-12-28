@@ -2012,14 +2012,13 @@ fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
 
 /// Strands are drawn with four sides. The shoots' emitter draws eight or more,
 /// past the room counted for a strand, so none goes there: also where the bark
-/// colours no shoots and nothing is marked dead.
+/// colours no shoots.
 #[test]
 fn fibre_never_takes_the_shoots_way() {
     let mut f = telperion_core::presets::Preset::DatePalm.parameters();
     (f.canopy.stem_fibre, f.canopy.stem_fibre_length) = (1.0, 0.2);
     assert_eq!(f.material.shoot_radius, 0.0);
     let curve = telperion_core::mesh::drawn(&f).unwrap().curve;
-    assert!(curve.runs.iter().all(|r| !r.dead));
     let links = curve.shoot_links();
     let strands = || curve.runs.iter().zip(&links).filter(|(r, _)| r.fibre);
     assert!(strands().count() > 100 && strands().all(|(_, &link)| link == 0));

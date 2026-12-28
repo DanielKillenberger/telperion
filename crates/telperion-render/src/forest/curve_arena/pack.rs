@@ -481,7 +481,6 @@ fn pack_full_curve(
             && !run.root
             && run.section.is_none()
             && !run.dead
-            && !run.fibre
             && (run.trunk || run.parent != u32::MAX || run.independent_stem());
         let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
         if !pins[run_idx].is_empty() {

@@ -284,7 +284,6 @@ impl Inputs {
                 extra: SurfaceExtra {
                     furrow_depth,
                     bark_relief,
-                    shoot_radius: family.drawn_material().shoot_radius,
                     seed: skeleton.seed,
                     min_sides,
                     max_sides: None,

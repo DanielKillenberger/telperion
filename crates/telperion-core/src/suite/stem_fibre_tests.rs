@@ -138,7 +138,7 @@ fn fibre_lies_on_the_drawn_stem_and_costs_little() {
 /// fronds' stalks and the stem are not, and only a bark that colours its
 /// young shoots is told.
 #[test]
-fn dead_wood_is_marked_where_the_bark_colours_shoots() {
+fn dead_wood_and_fibre_are_marked_whatever_the_bark_colours() {
     let _turn = crate::one_tree::turn();
     let request = Request {
         curve: true,
@@ -162,7 +162,7 @@ fn dead_wood_is_marked_where_the_bark_colours_shoots() {
     assert!(bases.1 == 0 && skirt.0 > bases.0, "{bases:?} {skirt:?}");
     let clothed = dead(0.02, 1.0, 6.0);
     assert_eq!(clothed.0, skirt.0 + clothed.1);
-    assert_eq!(dead(0.0, 1.0, 6.0).0, 0);
+    assert_eq!(dead(0.0, 1.0, 6.0), clothed);
 }
 
 /// Clothing a clothed stem again changes nothing.
