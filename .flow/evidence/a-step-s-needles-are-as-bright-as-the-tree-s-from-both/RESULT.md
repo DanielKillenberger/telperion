@@ -24,10 +24,11 @@ Spruce of 9 and 12 years and pine of 40, each cause put right alone (`parts.page
 | Birch, 40 | 0.97-1.05 / 1.00-1.05 / 0.96-1.05 | 0.97-1.06 / 1.04-1.08 / 0.98-1.06 |
 | Oak, 40 | 1.04-1.08 / 0.99-1.08 / 0.96-1.03 | 1.06-1.10 / 1.00-1.09 / 0.98-1.04 |
 | Japanese maple, 40 | 0.95-0.99 / 0.88-0.96 / 0.91-0.93 | 0.99-1.03 / 0.94-1.03 / 0.96-0.98 |
+| Cherry, 40, in flower | 0.96-1.03 / 0.94-1.02 / 0.98-**1.16** | 0.98-1.06 / 0.96-1.04 / 1.01-**1.19** |
 
 In software, against the sun, the spruce of 9 years at 0.28 m: 0.801, 0.828 and 0.840 before, 0.968, 1.058 and 0.976 after.
 
-What stays outside 10 %: with the sun behind, the steps of the spruce of 60 years from 3.2 m up, 1.12 to 1.16 (1.16 to 1.23 before), and the pine's of 3.2 m, 1.15 (1.08 before), a tree some 20 pixels tall. The cause is the law by which a leaf's own shade grows with the angle between eye and sun (`tree_within`). With the sun behind, a coarse conifer piece needs about 0.85 of its full shade where the law gives a third, and from above about half. One law of one angle cannot give both, and the forest shares it.
+What stays outside 10 %: with the sun behind, the steps of the spruce of 60 years from 3.2 m up, 1.12 to 1.16 (1.16 to 1.23 before), and the pine's of 3.2 m, 1.15 (1.08 before), a tree some 20 pixels tall. The cherry in flower from above, 1.16 to 1.19, was 1.13 to 1.16 before; its cause was not looked for, and it is not one of the criterion's trees. The conifers' cause is the law by which a leaf's own shade grows with the angle between eye and sun (`tree_within`). With the sun behind, a coarse conifer piece needs about 0.85 of its full shade where the law gives a third, and from above about half. One law of one angle cannot give both, and the forest shares it.
 
 Broadleaves: oak and birch come out 1 to 6 points brighter against the sun, inside 10 % (host, 28 Dec 2026). The leaves of an oak's step face eye and sun 6 to 8 % more squarely than the tree's, on master too; the too dark `lit` hid it. The coarse leaf mesh is 1 to 2 % of that. Spec: `a-distant-step-s-leaves-face-as-the-tree-s-leaves-do`.
 

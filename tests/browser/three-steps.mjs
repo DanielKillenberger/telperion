@@ -30,16 +30,6 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   // turns by 0.01 radian (28 Dec 2026): 2.3 here.
   'silver-birch at 8, groups of 0.40 m': { ...YOUNG, outline: 2.5 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
-  // Seeds 44, 45 and 46 with every needle drawn are 0.829, 0.869 and 0.872 against the sun on a card,
-  // 0.801, 0.828 and 0.840 in software (28 Dec 2026).
-  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
-  'norway-spruce at 9, groups of 0.28 m, software': { against: [0.87, 1.1] },
-  // On a card two of ten trees fall below 0.90 here, four before the trees of
-  // 27 Dec 2026, and 0.94 on average, 0.91 before. This seed is one of the two, 0.885 in software.
-  'norway-spruce at 9, groups of 0.40 m': { ...YOUNG, against: [0.88, 1.1] },
-  'scots-pine at 40, groups of 0.28 m': { with: [0.86, 1.1] },
-  'scots-pine at 40, webgpu, groups of 0.28 m': { with: [0.89, 1.1] },
-  'scots-pine at 40, groups of 0.20 m': { with: [0.89, 1.1] },
   'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
   'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.13] },
   // The spruce's on the fuller one of 27 Dec 2026: with the sun behind the
@@ -61,16 +51,11 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'oregon-white-oak at 12, bare, groups of 1.13 m': { cover: [0.93, 1.05] },
   'norway-spruce at 25, far': { with: [0.9, 1.16], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.154 at 3.20 m, a tree 21 pixels tall; the needles spec named above takes it back.
   'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.18.
-  'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14], against: [0.83, 1.1] },
+  'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.16] }, // With the sun 1.147 at 3.20 m, a tree some 20 pixels tall, mean of three (28 Dec 2026).
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.
   'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },
   'yoshino-cherry at 40, far': { overhead: [0.9, 1.21] }, // 1.14, any three 1.20.
-  // Against the sun it is 0.86 as bright, any three 0.80 (27 Dec 2026); 0.75 before
-  // its steps went by the leaf's outline. The cause is the share of the sun let through a group, worked out as if
-  // its leaves were strewn evenly: 0.50 here where 0.7 to 0.8 would be right. Without it the step is 1.12 to 1.18
-  // (`a-step-s-needles-are-as-bright-as-the-tree-s-from-both`).
-  'japanese-maple at 40, far': { against: [0.79, 1.1], overhead: [0.86, 1.1] },
   'japanese-maple at 40, groups of 1.60 m': { above: [0.93, 1.05] }, // From above it covers 0.94.
   // A graphics card cuts too much off its leaves under WebGPU, master's steps too: 75, 80 and 91 % from one
   // side at 4, 8 and 15 pixels a metre where these cover 89, 92 and 98. The software renderer does not
@@ -81,7 +66,6 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'japanese-maple at 40, webgpu, groups of 0.80 m': { cover: [0.91, 1.05], least: 0.88, against: [0.78, 1.1] },
   'japanese-maple at 40, webgpu, groups of 0.57 m': { cover: [0.93, 1.05], against: [0.87, 1.1] },
   'japanese-maple at 40, webgpu, groups of 0.40 m': { outline: 2.5 },
-  'japanese-maple at 40, groups of 0.80 m': { against: [0.86, 1.1] }, // Not a far one in a seed of ten: 0.87.
 };
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */

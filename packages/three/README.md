@@ -261,31 +261,30 @@ Three.js draws shadows with a material of its own, so the shadow stands still. T
 - Neither a step nor a forest moves in wind: a step is one mesh for every tree of its model, and its groups gather leaves of several limbs. Trees that must sway stand beside the forest as `buildThreeTree` groups.
 - A step's fruit is drawn in the petals' colour. Near you a forest draws it in full.
 - A forest shows its models in the season they were built in. For another season, build other models and plant the trees on those.
-- A step is within 10 % of the brightness of the tree it stands for, with the sun behind you, against it and from above, with one exception: with the sun behind you, a conifer's coarsest steps are too bright. A spruce of 60 years is 12 to 16 % brighter from 800 m on, and a pine of 40 years 15 %, also from 800 m, where it is some 20 pixels tall.
+- A step is within 10 % of the brightness of the tree it stands for, with the sun behind you, against it and from above, with two exceptions. With the sun behind you, a conifer's coarsest steps are too bright: a spruce of 60 years is 12 to 16 % brighter from 800 m on, and a pine of 40 years 15 %, also from 800 m, where it is some 20 pixels tall. And a Yoshino cherry in flower is 16 to 19 % brighter from above in its steps for 400 m and more.
 - **The bias of your shadow map.** The steps let through as much sun as the tree does under a shadow map with a `normalBias` of 5 cm (`light.shadow.normalBias = 0.05`). A tighter bias darkens the tree up close, because its leaves then shade one another from nearer. At 1 cm the steps come out 5 to 15 % too bright against the sun.
 - Under `WebGPURenderer` on a graphics card a Japanese maple's distant steps are still too thin, though less so than in 0.6.x: its steps for 140 to 570 m cover 86 to 95 % of the tree from the side and are 11 to 29 % darker against the sun. Under WebGL they cover 97 to 99 %. An oak is the same under both.
-- The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are new in 0.6.2. A hundred triangles show one tree brighter and its neighbour darker, so each figure is the mean of up to ten trees of different seeds, over those steps from its lowest to its highest, with the single trees in brackets. All are a share of what the tree itself shows; "from the side" is the worst of eight sides:
+- The steps wider than an eighth of the tree, for a tree under some 45 pixels tall, stray further. They are new in 0.6.2. A hundred triangles show one tree brighter and its neighbour darker, so each figure is the mean of several trees of different seeds, two or three for brightness and up to ten for what is covered, over those steps from its lowest to its highest, with the single trees in brackets. All are a share of what the tree itself shows; "from the side" is the worst of eight sides:
 
   | Tree | Brightness, sun behind you | Against the sun | From above | Covers from above | From the side |
   | --- | --- | --- | --- | --- | --- |
-  | Spruce, 9 years | 105 to 108 % (98 to 114) | 89 to 92 % (84 to 97) | 88 to 90 % (86 to 95) | 98 to 102 % (87 to 107) | 95 to 99 % (92 to 99) |
-  | Spruce, 12 | 105 to 111 % (101 to 117) | 91 % (84 to 98) | 89 to 91 % (78 to 96) | 99 to 101 % (97 to 102) | 95 to 99 % (92 to 100) |
-  | Spruce, 30 | 112 to 116 % (105 to 123) | 91 to 95 % (87 to 97) | 87 to 91 % (83 to 94) | 100 % (97 to 102) | 96 to 98 % (92 to 99) |
-  | Spruce, 60 | 118 to 124 % (115 to 130) | 92 to 94 % (86 to 99) | 89 to 90 % (85 to 94) | 99 to 100 % (93 to 102) | 97 to 98 % (93 to 99) |
-  | Pine, 40 | 98 to 111 % (94 to 123) | 88 to 89 % (84 to 93) | 91 to 94 % (84 to 102) | 99 to 101 % (92 to 109) | 93 to 97 % (89 to 99) |
-  | Birch, 40 | 101 to 106 % (94 to 119) | 101 to 108 % (96 to 124) | 103 to 105 % (93 to 117) | 94 to 99 % (80 to 108) | 92 to 94 % (86 to 97) |
-  | Oak, 40 | 108 to 112 % (98 to 119) | 101 to 105 % (88 to 126) | 104 to 106 % (94 to 113) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
-  | Cherry, 40 | 99 to 101 % (92 to 110) | 98 to 99 % (94 to 105) | 105 to 114 % (98 to 122) | 100 to 101 % (97 to 105) | 95 to 97 % (91 to 99) |
-  | Willow, 40 | 102 to 109 % (98 to 117) | 112 to 117 % (104 to 130) | 100 to 109 % (91 to 119) | 97 to 100 % (88 to 103) | 96 to 99 % (94 to 100) |
-  | Japanese maple, 40 | 93 to 94 % (84 to 102) | 86 to 96 % (79 to 103) | 90 to 93 % (85 to 96) | 94 to 98 % (89 to 100) | 94 to 96 % (92 to 98) |
+  | Spruce, 9 years | 102 to 107 % (99 to 109) | 101 to 103 % (99 to 106) | 94 to 96 % (90 to 99) | 98 to 102 % (87 to 107) | 95 to 99 % (92 to 99) |
+  | Spruce, 12 | 102 to 105 % (101 to 105) | 99 to 104 % (96 to 106) | 93 to 96 % (90 to 97) | 99 to 101 % (97 to 102) | 95 to 99 % (92 to 100) |
+  | Spruce, 30 | 106 to 110 % (104 to 113) | 98 to 99 % (94 to 101) | 93 to 94 % (90 to 97) | 100 % (97 to 102) | 96 to 98 % (92 to 99) |
+  | Spruce, 60 | 112 to 116 % (109 to 119) | 92 to 97 % (85 to 99) | 92 to 94 % (87 to 98) | 99 to 100 % (93 to 102) | 97 to 98 % (93 to 99) |
+  | Pine, 40 | 105 to 115 % (104 to 115) | 98 to 104 % (94 to 104) | 104 to 108 % (102 to 110) | 99 to 101 % (92 to 109) | 93 to 97 % (89 to 99) |
+  | Birch, 40 | 97 to 106 % (96 to 109) | 104 to 108 % (99 to 109) | 101 to 106 % (93 to 110) | 94 to 99 % (80 to 108) | 92 to 94 % (86 to 97) |
+  | Oak, 40 | 106 to 109 % (104 to 109) | 100 to 109 % (97 to 112) | 100 to 104 % (95 to 106) | 106 to 107 % (102 to 111) | 99 to 101 % (95 to 102) |
+  | Cherry, 40 | 98 to 106 % (97 to 111) | 96 to 101 % (95 to 104) | 110 to 119 % (106 to 122) | 100 to 101 % (97 to 105) | 95 to 97 % (91 to 99) |
+  | Willow, 40 | 105 to 109 % (101 to 111) | 102 to 105 % (102 to 107) | 103 to 108 % (101 to 116) | 97 to 100 % (88 to 103) | 96 to 99 % (94 to 100) |
+  | Japanese maple, 40 | 101 to 103 % (99 to 108) | 94 to 98 % (92 to 99) | 97 to 98 % (93 to 103) | 94 to 98 % (89 to 100) | 94 to 96 % (92 to 98) |
   | Birch, 40, bare | – | – | – | 71 to 86 % (62 to 98) | 91 to 94 % (86 to 100) |
   | Oak, 40, bare | – | – | – | 80 to 92 % (67 to 97) | 91 to 96 % (88 to 99) |
 
-  - **A map seen from above.** The spruce of 60 years with the preset's own seed is 17 % darker than the tree from above in its coarsest step, more than its mean.
   - A birch's trunk is a thicker stick there, with the dark bark of the twigs.
   - The coarsest step of a birch of 8 years, some 56 triangles, covers 87 % of it from above, a single tree 67 %.
   - Without leaves a birch is 19 to 34 % darker, because the few sticks left have the bark of its twigs and not its white trunk's. A bare oak is up to 26 % brighter with the sun and 16 % darker against it. These are of one tree each.
-- As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets 1 to 8 % darker with the sun behind you and 2 to 9 % brighter against it.
+- As a tree comes closer, one change of step shows more than the others in figures: from the last of those steps to the next finer one a spruce gets up to 3 % darker with the sun behind you, and up to 3 % brighter or darker against it.
 - For a leafless tree, build the family in winter (`family.bloom.displayPhase = 0`). If you hide the leaves of a summer step instead, its bare wood covers up to 15 % less than the tree's.
 - A step has no bark ridges and no leaf veins. On the tree itself they have faded at that distance.
 - A conifer drawn with `error`, or near you in a forest, has flat blades for needles. They are lit as the round needles they stand for.
