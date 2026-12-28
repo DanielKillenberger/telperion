@@ -37,8 +37,9 @@ impl Tools for Maker<'_> {
         json!([
             tool(
                 "begin",
-                "Photographs, facts and the trees to start from.",
-                json!({"species": species}),
+                "Photographs, facts and the trees to start from; or the last look of a tree of this species that was left unfinished.",
+                json!({"species": species, "anew": {"type": "boolean",
+                    "description": "Start over though an unfinished tree is there"}}),
                 &["species"]
             ),
             tool(

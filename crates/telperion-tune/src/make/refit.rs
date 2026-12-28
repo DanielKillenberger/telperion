@@ -49,7 +49,7 @@ fn aim(name: &str, held: &Value) -> Option<Aim> {
     })
 }
 
-fn aims_in(held: &Value) -> Vec<Aim> {
+pub fn aims_in(held: &Value) -> Vec<Aim> {
     let each = held.as_object().into_iter().flatten();
     each.filter_map(|(name, held)| aim(name, held)).collect()
 }
@@ -74,7 +74,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let target = read_json(&folder.join("target.json"))?;
     let mut making = Making {
         slug: slug.to_string(),
-        made: record::fresh(&folder)?,
+        place: record::fresh(&folder, &shop.places)?,
         photographs: views::photographs(&folder, &target),
         target,
         aims: aims_in(&told["aims"]),

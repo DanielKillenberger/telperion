@@ -8,6 +8,7 @@ use telperion_core::{mesh::TreeMesh, Family};
 
 use super::aims::{self, Aim};
 use super::fit::{self, Fit};
+use super::keep::{self, Place};
 use super::mcp::Answer;
 use super::moves::{self, Move};
 use super::parts::{self, Part};
@@ -64,7 +65,7 @@ impl Making {
         let done = work(self);
         let seconds = at.elapsed().as_secs_f64();
         eprintln!("tune: {} {name} {seconds:.1} s", self.slug);
-        *self.spent.entry(name).or_default() += seconds;
+        *self.spent.entry(name.into()).or_default() += seconds;
         done
     }
 
@@ -99,14 +100,86 @@ impl Maker<'_> {
     pub fn making(&self, args: &Value) -> Result<Arc<Mutex<Making>>, Stop> {
         let slug = text(args, "species")?;
         let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        let held = makings.get(slug).cloned();
-        held.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))
+        if let Some(held) = makings.get(slug) {
+            return Ok(held.clone());
+        }
+        drop(makings);
+        // Its agent may have lost the server on the way, `finish` said or not.
+        let last = record::plain(slug)
+            .ok()
+            .and_then(|()| keep::last(&self.shop.species.join(slug)))
+            .and_then(|at| self.shop.places.take(at));
+        let last =
+            last.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))?;
+        self.taken_up(slug, last)
+    }
+
+    fn hold(&self, making: Making) -> Arc<Mutex<Making>> {
+        let slug = making.slug.clone();
+        let making = Arc::new(Mutex::new(making));
+        let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        makings.insert(slug, making.clone());
+        making
+    }
+
+    /// The making kept in `place`, held for this agent.
+    fn taken_up(&self, slug: &str, place: Place) -> Result<Arc<Mutex<Making>>, Stop> {
+        let mut making = keep::read(slug, &self.shop.species.join(slug), place)?;
+        self.learnt(&mut making)?;
+        Ok(self.hold(making))
+    }
+
+    /// The unfinished tree of `slug` another agent left, told so the next one
+    /// goes on from its last look; none where there is none.
+    fn left(&self, slug: &str) -> Result<Option<Answer>, Stop> {
+        // One this client's own agent left is on the disk as well.
+        let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        makings.remove(slug);
+        drop(makings);
+        let last = keep::last(&self.shop.species.join(slug));
+        let Some(at) = last.filter(|at| !keep::finished(at)) else {
+            return Ok(None);
+        };
+        let Some(place) = self.shop.places.wait(&at) else {
+            return Ok(None);
+        };
+        // A look that ended meanwhile, or a `finish`, is read as it now stands.
+        if keep::finished(&at) {
+            return Ok(None);
+        }
+        let making = self.taken_up(slug, place)?;
+        let making = making.lock().unwrap_or_else(PoisonError::into_inner);
+        let n = making.steps.len();
+        let step = &making.steps[n - 1];
+        let facts = record::opening(
+            &making.target,
+            &making.aims,
+            &making.photographs,
+            &self.shop.starts,
+        );
+        let sheet = at.join(format!("look-{n}.jpg"));
+        let picture = std::fs::read(&sheet);
+        let picture = picture.map_err(|e| refuse("io", format!("{}: {e}", sheet.display())))?;
+        Ok(Some(Answer {
+            text: format!(
+                "{STEPS}\n{facts}\nThis tree was begun before and stands at look {n} of {LOOKS}, shown below, {:.0} of {LATE} s used. Go on from it with step 3, or `finish`; `begin` with `anew` starts over. It was last told {}.\n{}",
+                making.own(),
+                step.said,
+                aims::table(&making.aims, &step.metrics)
+            ),
+            picture: Some(picture),
+        }))
     }
 
     pub fn begin(&self, args: &Value) -> Result<Answer, Stop> {
         let begun = Instant::now();
         let slug = text(args, "species")?.to_string();
         record::plain(&slug)?;
+        if args["anew"] != true {
+            if let Some(left) = self.left(&slug)? {
+                return Ok(left);
+            }
+        }
         let folder = self.shop.species.join(&slug);
         let target = read_json(&folder.join("target.json"))?;
         if !target["numbers"].is_object() {
@@ -120,7 +193,7 @@ impl Maker<'_> {
                 format!("{slug} has none to look at"),
             ));
         }
-        let made = record::fresh(&folder)?;
+        let place = record::fresh(&folder, &self.shop.places)?;
         let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
         let waited = self.shop.card.waited();
         let image = views::first(
@@ -130,11 +203,11 @@ impl Maker<'_> {
             &gallery,
             &self.shop.room,
         )?;
-        let picture = views::save(&image, &made.join("begin.jpg"))?;
+        let picture = views::save(&image, &place.at.join("begin.jpg"))?;
         let aims = numbers::of_sheet(&target);
         let mut making = Making {
             slug: slug.clone(),
-            made,
+            place,
             target,
             photographs,
             aims,
@@ -160,12 +233,13 @@ impl Maker<'_> {
             &self.shop.starts,
         );
         let text = format!("{STEPS}\n{facts}");
-        making.spent.insert("begin", begun.elapsed().as_secs_f64());
         making
             .spent
-            .insert("wait for the card", self.shop.card.waited() - waited);
-        let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        makings.insert(slug, Arc::new(Mutex::new(making)));
+            .insert("begin".into(), begun.elapsed().as_secs_f64());
+        making
+            .spent
+            .insert("wait for the card".into(), self.shop.card.waited() - waited);
+        self.hold(making);
         Ok(Answer {
             text,
             picture: Some(picture),
@@ -364,7 +438,7 @@ impl Maker<'_> {
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
             m.set.barren = when.is_some() && !bears(last);
             let mut card = self.shop.card.turn()?;
-            *m.spent.entry("wait for the card").or_default() += card.waited;
+            *m.spent.entry("wait for the card".into()).or_default() += card.waited;
             let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
             if fresh {
                 m.set.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
@@ -383,7 +457,7 @@ impl Maker<'_> {
             Ok((family, views::look(&m.photographs, whole, near)))
         })?;
         let n = making.steps.len() + 1;
-        let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
+        let picture = views::save(&image, &making.place.at.join(format!("look-{n}.jpg")))?;
         let asked = making.target["age_asked"].as_f64();
         let younger = match asked.filter(|asked| making.set.age < *asked) {
             Some(asked) => format!(
@@ -423,6 +497,7 @@ impl Maker<'_> {
             said,
             set: making.set.clone(),
         });
+        keep::write(making)?;
         Ok(Answer {
             text,
             picture: Some(picture),

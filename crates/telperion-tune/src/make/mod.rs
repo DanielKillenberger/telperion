@@ -11,6 +11,7 @@ mod causes;
 mod fit;
 mod free;
 mod host;
+mod keep;
 mod mcp;
 mod moves;
 mod numbers;
@@ -42,6 +43,7 @@ use crate::pictures::Tile;
 use crate::reply::{refuse, Done, Stop};
 use aims::Aim;
 use card::Card;
+use keep::{Place, Places};
 use room::Room;
 use starts::Start;
 use sweep::Row;
@@ -97,7 +99,7 @@ struct Setting {
 struct Making {
     slug: String,
     /// The folder this making writes into.
-    made: PathBuf,
+    place: Place,
     target: Value,
     photographs: Vec<Tile>,
     aims: Vec<Aim>,
@@ -110,7 +112,7 @@ struct Making {
     told: BTreeSet<String>,
     begun: Instant,
     /// Seconds spent in each kind of work.
-    spent: BTreeMap<&'static str, f64>,
+    spent: BTreeMap<String, f64>,
 }
 
 /// What every agent of one server shares.
@@ -120,6 +122,7 @@ struct Shop {
     card: Card,
     starts: Vec<Start>,
     rows: Vec<Row>,
+    places: Places,
 }
 
 /// One client: agents that share a connection each make their own species.
@@ -191,6 +194,7 @@ pub fn serve(args: &Args) -> Done {
         card: Card::new(),
         starts,
         rows,
+        places: Places::default(),
     };
     if let Some(name) = args.value("--refit") {
         let (mut done, mut failed) = (BTreeMap::new(), BTreeMap::new());

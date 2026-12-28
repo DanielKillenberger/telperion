@@ -71,6 +71,12 @@ seen by somebody before it is published.
   reason why the tree shows none, `season` or `unseen`. A tree that bears
   nothing though it was asked to, as every palm does, is told at that look, and
   ends as not reached whatever its maker says.
+- **A dropped connection.** After every look the server writes the tree as it
+  stands to `made/<n>/state.json`. The next agent that calls `begin` for the
+  species gets that last look and goes on from it, with the looks and seconds
+  already used counted; `anew` starts over. `finish` may be called again, also
+  over a new connection. A tree left by another build of the engine is not taken
+  up.
 - **Layers.** A crown of the right width, height and sky can still be a
   cedar's shelves in place of an oak's round masses: `layers` tells them apart by
   how far the leaves round a leaf reach up beside how far they reach out.
