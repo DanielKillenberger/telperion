@@ -15,7 +15,7 @@ Made by the tree maker, one look each, with nothing moved by hand. `year.jpg` sh
 ## Where the durations come from
 
 - Apple: Golden Delicious is ripe 135 to 150 days after full bloom, Red Delicious 143 (PMC4643147, table T1; Virginia Tech, tree fruit horticulture, harvest maturity). Used: 143 days.
-- Sweet cherry: Lapins in full bloom on 19 April 2012, picked until 25 June (dergipark.org.tr, article 142359). Used: 66 days.
+- Sweet cherry: Lapins in full bloom on 19 April 2012, at its best on 22 June and late on 25 June (dergipark.org.tr, article 142359). Used: 66 days, within that.
 - Hawthorn: flowers in May and June, haws ripen in autumn and often stay into winter (Wikipedia, Common hawthorn; Wildlife Trusts; Woodland Trust). No source gives a day; October and February are read from that.
 
 ## What is not right yet

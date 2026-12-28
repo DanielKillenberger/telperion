@@ -55,6 +55,8 @@ All five criteria are met; the three trees, the sources and what is not right ye
 ## Friction
 
 - The three makings waited about 20 minutes for the graphics card behind other programs' long runs. The remedy is the one already accepted: hold the lock for a picture, not for a script.
+- GitHub's page test of the blend shares failed once by chance (15 min to find). It measured the sheet and the shares in two frames, and the bar grows once in between while the page loads. Fixed here: both are read in one frame.
+- One GitHub job hung on fetching the repository until its 15 minutes were over, before any test. Nothing to mend here; it is run again.
 
 ## Open Questions
 
