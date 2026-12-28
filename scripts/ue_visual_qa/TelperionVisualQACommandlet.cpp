@@ -1,6 +1,8 @@
 #include "TelperionVisualQACommandlet.h"
 
 #include "AssetCompilingManager.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -600,6 +602,16 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         GroundComp->SetCollisionProfileName(TEXT("BlockAll"));
         GroundActor->FinishSpawning(FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(6500.0f, 6500.0f, 1.0f)));
         GroundComp->MarkRenderStateDirty();
+        if (FParse::Param(FCommandLine::Get(), TEXT("Cuts")))
+        {
+            // What falls fast may pass a sheet: 50 m of ground under it.
+            GroundComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            UBoxComponent* Earth = NewObject<UBoxComponent>(GroundActor);
+            Earth->SetBoxExtent(FVector(300000.0, 300000.0, 2500.0));
+            Earth->SetCollisionProfileName(TEXT("BlockAll"));
+            Earth->SetWorldLocation(FVector(0.0, 0.0, -2500.0));
+            Earth->RegisterComponent();
+        }
     }
 
     // 2. Calibrated sunlit atmosphere: Movable DirectionalLight at 30 deg elevation + SkyLight + SkyAtmosphere.
@@ -1165,13 +1177,31 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             }
             if (Kind == 0)
             {
-                bSaved &= CaptureShot(Shot1Loc, Shot1Target, 50.0f, TEXT("cut_fallen.png"), false);
+                // The whole crown and the stump, from the side the fall was seen from.
+                const UTelperionTreeComponent& Fell = *Piece->TreeComponent;
+                const FBox All = Fell.GetWoodStaticMeshComponent()->Bounds.GetBox() + Fell.GetLeafInstancesComponent()->Bounds.GetBox() +
+                    TreeComp->GetWoodStaticMeshComponent()->Bounds.GetBox();
+                const double Wide = All.GetExtent().Size2D(), High = All.GetExtent().Z + 0.35 * Wide;
+                const double Tan = FMath::Tan(FMath::DegreesToRadians(25.0));
+                const double Away = Wide + 1.05 * FMath::Max(Wide / Tan, High * Width / (Height * Tan));
+                bSaved &= CaptureShot(All.GetCenter() + Shot1Dir * Away + FVector(0.0, 0.0, 0.35 * Away), All.GetCenter(),
+                    50.0f, TEXT("cut_fallen.png"), false);
             }
             const FTransform Lies = Piece->TreeComponent->GetComponentTransform();
             const FVector End = Lies.TransformPosition(Foot);
             const FVector Along = Lies.TransformVectorNoScale(FVector::UpVector);
             TreeActor->SetActorHiddenInGame(true);
-            bSaved &= CaptureShot(End - Along * (2.2 * Reach) + FVector(0.0, 0.0, 0.5 * Reach), End, 50.0f,
+            double Lowest = UE_BIG_NUMBER;
+            for (const UCapsuleComponent* Cap : Piece->TreeComponent->GetLimbCapsules())
+            {
+                Lowest = FMath::Min(Lowest, Cap->GetComponentLocation().Z - Cap->GetScaledCapsuleRadius() -
+                    FMath::Abs(Cap->GetUpVector().Z) * Cap->GetScaledCapsuleHalfHeight_WithoutHemisphere());
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("LIES %s: the middle of its end %.1f cm over the ground, its lowest capsule %.1f"),
+                Tool, End.Z, Lowest);
+            FVector Eye = End - Along * (2.2 * Reach);
+            Eye.Z = FMath::Max(Eye.Z, 0.0) + 0.5 * Reach;
+            bSaved &= CaptureShot(Eye, End, 50.0f,
                 FString::Printf(TEXT("cut_%s_piece.png"), Tool), false);
             Piece->Destroy();
         }
