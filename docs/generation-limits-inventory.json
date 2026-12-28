@@ -8478,6 +8478,24 @@
     "reason": "Keeps the sine of a limb's slant to the saw real where rounding lifts its cosine past one."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Wood already under a face stays where it is when its box is taken, as it does when it is drawn; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/tool.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Fibres a saw tore stand as high as the tool leaves them on a stout limb and shorter on a thin one; it shapes a cut and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of the way out from a face's middle by which a limb is held under it, as the shader's smoothstep has it; it limits no population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/face.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",

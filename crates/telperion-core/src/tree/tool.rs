@@ -135,11 +135,19 @@ impl CutTool {
         Ok(())
     }
 
+    /// How high the fibres that tore stand on a limb of `radius`: what holds
+    /// them is as thick as the limb, so a thin one's tear off shorter.
+    pub fn fibres(&self, radius: f64) -> f64 {
+        /// The radius from which on they stand as high as the tool leaves them.
+        const STOUT: f64 = 0.1;
+        self.hinge * (radius / STOUT).min(1.0)
+    }
+
     /// The furthest the surface stands off the cut's plane on a limb of
     /// `radius`.
     pub fn relief(&self, radius: f64) -> f64 {
-        let blade =
-            self.stroke + self.step + self.hinge + (self.chip + 0.34 * radius) * self.chip_lean;
+        let fibres = self.fibres(radius);
+        let blade = self.stroke + self.step + fibres + (self.chip + 0.34 * radius) * self.chip_lean;
         blade + self.torn_bark + radius * (self.roof + 1.9 * self.splinter)
     }
 }

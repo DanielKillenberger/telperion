@@ -93,9 +93,30 @@ fn cut(
     (renderer, tree)
 }
 
-/// The ruled spruce sawn through, with its stem's end.
-fn stump(gpu: Gpu, tool: &CutTool) -> (Renderer, CurvePoint, usize) {
-    let (renderer, tree) = sawn(gpu, &ruled(), 0.3, tool);
+/// Where the ruled spruce is sawn through: over its roots' shoulders. Its leader
+/// stands that high in its fourth year, and stood so in its first (28 Dec 2026).
+const HEIGHT: f64 = 0.3;
+
+/// The years the ruled spruce's leader has stood as high as the saw.
+fn years_there() -> usize {
+    let mut session = GrowthSession::begin(ruled()).unwrap();
+    let mut higher = |year: &u32| {
+        let year = f64::from(*year);
+        session.grow_to(year).unwrap();
+        let curve = session.drawn(year).unwrap().curve;
+        let trunk = curve.runs.iter().find(|run| run.trunk).unwrap();
+        curve.points[(trunk.first + trunk.count - 1) as usize]
+            .centre
+            .y
+            >= HEIGHT
+    };
+    let first = (1..=AGE).find(&mut higher).unwrap();
+    (AGE + 1 - first) as usize
+}
+
+/// `family`'s tree sawn through, with its stem's end.
+fn stump(gpu: Gpu, family: &Family, tool: &CutTool) -> (Renderer, CurvePoint, usize) {
+    let (renderer, tree) = sawn(gpu, family, HEIGHT, tool);
     let face = &tree.curve.faces[0];
     let run = &tree.curve.runs[face.at as usize];
     let end = tree.curve.points[(run.first + run.count - 1) as usize];
@@ -117,20 +138,20 @@ fn above(end: &CurvePoint, away: f64, aside: f64) -> Camera {
 #[test]
 fn a_picture_of_a_cut_stem_counts_its_years() {
     let Some(gpu) = common::gpu() else { return };
-    let (mut renderer, end, sawn) = stump(gpu, &CutTool::NONE);
+    let (mut renderer, end, sawn) = stump(gpu, &ruled(), &CutTool::NONE);
     let away = 1.3 * end.radius / 19f64.to_radians().tan();
     let still = render(&mut renderer, &above(&end, away, 0.0), SIDE, SIDE).unwrap();
     let counts: Vec<usize> = (0..24)
         .map(|k| turns(&ray(&still, f64::from(k) * 0.2618 + 0.1)))
         .collect();
-    assert_eq!(sawn, AGE as usize);
+    assert_eq!(sawn, years_there());
     // The pith stands beside the middle, so a ray towards it crosses the first
     // few years twice and one away from it passes them by. Together, two rays
     // that go opposite ways cross every year twice where they go through the
     // pith, less the last one, which ends at the bark, and none cross more. One
     // more or two fewer is the wood's own grain.
     let lines: Vec<usize> = (0..12).map(|k| counts[k] + counts[k + 12]).collect();
-    let most = 2 * (AGE as usize - 1);
+    let most = 2 * (sawn - 1);
     let through = *lines.iter().max().unwrap();
     assert!(
         (most - 2..=most + 1).contains(&through),
@@ -139,11 +160,25 @@ fn a_picture_of_a_cut_stem_counts_its_years() {
 }
 
 /// Rings too fine for the pixels fade into the wood's mean: moving the eye
-/// by half a pixel leaves the face as it was.
+/// by half a pixel leaves the face as it was. The stem holds no limb where it is
+/// sawn: a buried one has an edge of its own there. Of the seeds 1 to 24 it is
+/// the first of 16 such, and 15 of them keep the bar. The third seed's torn
+/// edge, where the saw's two passes meet, moves by 28 levels at 10 m, and by 7
+/// cut smooth: an open fault, held to what it is. Sawn at 0.3 and at 0.8 m, 4 such stems of 35 are
+/// over the bar somewhere, and 3 of 45 were before the leaders grew clear of
+/// their neighbours (28 Dec 2026).
 #[test]
 fn a_far_face_does_not_flicker() {
+    flickers(1, 20);
+    flickers(3, 29);
+}
+
+/// Holds the far face of that stem to `most` levels of 255.
+fn flickers(seed: u32, most: u8) {
     let Some(gpu) = common::gpu() else { return };
-    let (mut renderer, end, _) = stump(gpu, &CutTool::CHAINSAW);
+    let mut family = ruled();
+    family.skeleton.seed = seed;
+    let (mut renderer, end, _) = stump(gpu, &family, &CutTool::CHAINSAW);
     for away in [5.0, 10.0, 20.0] {
         let pixel = 2.0 * away * 19f64.to_radians().tan() / f64::from(SIDE);
         let [a, b] = [0.0, 0.5].map(|share| {
@@ -159,10 +194,10 @@ fn a_far_face_does_not_flicker() {
             }
         }
         eprintln!(
-            "{away} m: {worst} levels of 255 over a face {} pixels wide",
+            "seed {seed}, {away} m: {worst} levels of 255 over a face {} pixels wide",
             2 * reach
         );
-        assert!(worst <= 20, "{away} m: {worst} levels");
+        assert!(worst <= most, "seed {seed}, {away} m: {worst} levels");
     }
 }
 
@@ -239,6 +274,67 @@ fn a_sawn_fork_is_wood_from_limb_to_limb() {
     );
 }
 
+/// A birch of forty years with a limb grown into its trunk where it is sawn:
+/// 8 cm of limb in 19 cm of stem. Birch 1 no longer has one there. In this one
+/// 6,610 pixels are not wood without what holds the bark back, and 19 with it;
+/// others show no bark either way, or their own round the stem (28 Dec 2026).
+fn birch(gpu: Gpu) -> (Renderer, TreeMesh) {
+    let mut family = Preset::SilverBirch.parameters();
+    (family.age, family.skeleton.seed) = (40.0, 3);
+    sawn(gpu, &family, 1.1, &CutTool::CHAINSAW)
+}
+
+/// A young tree has few years to say whose wood was there first: the bark of a
+/// limb its trunk grew round still stays under the trunk's face.
+#[test]
+fn a_limb_in_a_young_trunk_shows_no_bark() {
+    let Some(gpu) = common::gpu() else { return };
+    let (mut renderer, tree) = birch(gpu);
+    let mut ended = tree.curve.saws.iter().filter(|saw| saw.years > 0);
+    let (stem, limb) = (ended.next().unwrap(), ended.next().unwrap());
+    let apart = limb.centre.distance(stem.centre);
+    assert!(apart + limb.radius < 0.8 * stem.radius, "it stands inside");
+    let end = CurvePoint {
+        centre: limb.centre,
+        ..tree.curve.points[0]
+    };
+    let away = 0.4;
+    let still = render(&mut renderer, &above(&end, away, 0.0), SIDE, SIDE).unwrap();
+    let pixel = 2.0 * away * 19f64.to_radians().tan() / f64::from(SIDE);
+    let reach = (1.6 * limb.radius / pixel) as i32;
+    let mut bark = 0;
+    for (dx, dy) in (-reach..=reach).flat_map(|x| (-reach..=reach).map(move |y| (x, y))) {
+        let place = |d: i32| (SIDE as i32 / 2 + d) as usize;
+        let at = 4 * (place(dy) * SIDE as usize + place(dx));
+        let [red, _, blue] = [0, 1, 2].map(|c| i32::from(still.rgba[at + c]));
+        bark += usize::from(dx * dx + dy * dy <= reach * reach && red < blue + 25);
+    }
+    assert!(bark < 60, "{bark} pixels are not wood");
+}
+
+/// The dark soil and the dead leaves under a crown stay when it is cut off,
+/// and bare wood stands on the soil without the leaves, as before the cut.
+#[test]
+fn a_stump_keeps_the_ground_of_its_crown() {
+    let Some(gpu) = common::gpu() else { return };
+    let (mut renderer, tree) = birch(gpu);
+    let brown = |renderer: &mut Renderer, aside: f64| {
+        let end = CurvePoint {
+            centre: Vec3::ZERO,
+            ..tree.curve.points[0]
+        };
+        let still = render(renderer, &above(&end, 2.0, aside), 200, 200).unwrap();
+        let sum = |c: usize| still.rgba.iter().skip(c).step_by(4).map(|&v| f64::from(v));
+        sum(0).sum::<f64>() / sum(1).sum::<f64>()
+    };
+    let (whole, far) = (brown(&mut renderer, 1.0), brown(&mut renderer, 12.0));
+    renderer.set_view(View::Bare);
+    let bare = brown(&mut renderer, 1.0);
+    let said = format!("{whole:.3} at its foot, {bare:.3} in bare view, {far:.3} far off");
+    // Most of the brown is the leaves'; the soil alone adds a hundredth.
+    assert!(whole > bare + 0.02 && bare > far + 0.005, "{said}");
+}
+
 /// Small: how fine a face gets is asked here, not how it looks.
 const FRAME: (u32, u32) = (320, 320);
 
@@ -247,7 +343,7 @@ const FRAME: (u32, u32) = (320, 320);
 #[test]
 fn a_face_gets_finer_from_frame_to_frame() {
     let Some(gpu) = common::gpu() else { return };
-    let (mut renderer, end, _) = stump(gpu.clone(), &CutTool::BREAK);
+    let (mut renderer, end, _) = stump(gpu.clone(), &ruled(), &CutTool::BREAK);
     renderer.set_view(View::Bare);
     let camera = above(&end, 0.1, 0.0);
     let frame = Frame::new(&renderer, "cut", FRAME);

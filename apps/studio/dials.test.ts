@@ -21,4 +21,5 @@ it("finds a trait by the name the Shape panel gives it", () => {
   const found = (filter: string) => rows.filter(row => matchesItem(row, filter, shapeNames.get(row.id))).map(row => row.id);
   expect(found("Grown among neighbours")).toEqual(["/traits/form/neighbourCloseness"]);
   expect(found("neighbour closeness")).toContain("/traits/form/neighbourCloseness");
+  expect(found("Bloom opening")).toEqual(expect.arrayContaining(["/bloom/open", "/supernatural/bloom/open"]));
 });

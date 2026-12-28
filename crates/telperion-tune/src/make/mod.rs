@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use pollster::block_on;
 use serde_json::{json, Value};
 use telperion_maker::starts::{self, Start};
-use telperion_maker::{sweep, tools, Answer, Maker, Making, Shelf};
+use telperion_maker::{builds, sweep, tools, Answer, Maker, Making, Shelf};
 
 use crate::args::Args;
 use crate::reply::{refuse, Done, Stop};
@@ -89,6 +89,18 @@ impl Held {
     }
 }
 
+/// Refuses the build of the species' own earlier tree: each is made new from
+/// its sheet and photographs. Its bark, leaves or flowers may be taken.
+fn anew(making: &Making, args: &Value) -> Result<(), Stop> {
+    let own = &making.slug;
+    let from = builds(&making.target, args).unwrap_or_default();
+    if from.iter().any(|(id, _)| id == own) {
+        let why = format!("{own} is made new, so name another build in `from`");
+        return Err(refuse("own-tree", why));
+    }
+    Ok(())
+}
+
 impl mcp::Tools for Client<'_> {
     fn list(&self) -> Value {
         tools::list()
@@ -117,7 +129,10 @@ impl mcp::Tools for Client<'_> {
         let held = &mut held.lock().unwrap_or_else(PoisonError::into_inner);
         let (maker, before) = (self.shop.maker(), held.making.spent.clone());
         let look = match name {
-            "start" => block_on(maker.start(&mut held.making, args)),
+            "start" => {
+                anew(&held.making, args)?;
+                block_on(maker.start(&mut held.making, args))
+            }
             "improve" => block_on(maker.improve(&mut held.making, args)),
             "causes" => return maker.causes(&mut held.making, args),
             unknown => return Err(Stop::Usage(format!("there is no tool {unknown}"))),
@@ -238,4 +253,30 @@ pub fn serve(args: &Args) -> Done {
     })
     .map_err(io)?;
     Ok(Value::Null)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{anew, Making};
+    use serde_json::json;
+
+    #[test]
+    fn a_species_takes_no_build_from_its_own_earlier_tree() {
+        let sheet = json!({"start": "english-yew"});
+        let yew = Making::new("english-yew", sheet, Vec::new(), 0.0);
+        let refused = |args| anew(&yew, &args).is_err();
+        assert!(refused(json!({"from": {"english-yew": 1.0}})));
+        assert!(refused(
+            json!({"from": {"norway-spruce": 0.7, "english-yew": 0.3}})
+        ));
+        for nothing in [
+            json!({}),
+            json!({"from": {}}),
+            json!({"from": {"norway-spruce": "all"}}),
+        ] {
+            assert!(refused(nothing), "the sheet suggests it");
+        }
+        let other = json!({"from": {"norway-spruce": 1.0}, "bark": "english-yew"});
+        assert!(!refused(other), "its bark may be taken");
+    }
 }

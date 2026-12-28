@@ -34,7 +34,8 @@ fn mark_cut(out: ptr<function, Varying>, coord: vec2f) {
 // Limbs that grew into each other share one cut. Each point of it belongs to
 // the limb whose wood was there first, so a face counts as nearer to the eye
 // by its years since: all of them at the pith, none at the smooth outline,
-// and by the triangle in between. Only the depth moves; the wood stays put.
+// and by the triangle in between. A young limb's years count for more
+// (`cut_years`). Only the depth moves; the wood stays put.
 fn cut_first(years: f32, at: vec3f, clip: vec4f) -> f32 {
     let away = u.eye.xyz - at;
     let far = length(away);

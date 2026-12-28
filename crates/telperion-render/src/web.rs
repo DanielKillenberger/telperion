@@ -763,6 +763,7 @@ fn submitted_value(submitted: &Submitted) -> serde_json::Value {
         "foliageInstances": submitted.foliage_instances,
         "floretInstances": submitted.floret_instances,
         "bounds": { "min": [min.x, min.y, min.z], "max": [max.x, max.y, max.z] },
+        "height": submitted.height,
     })
 }
 

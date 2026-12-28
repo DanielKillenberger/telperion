@@ -15,11 +15,17 @@ struct Varying {
     @location(2) world: vec3<f32>,
 };
 
+/// Half the breadth of the crown the ground lies under, or zero where no tree
+/// is up. A stump keeps the ground of the crown that stood over it.
+fn floor_crown() -> f32 {
+    return max(max(u.crown_radii.x, u.crown_radii.z) * step(0.5, u.crown_centre.w), bitcast<f32>(u.atlas_layers.z));
+}
+
 /// Subtle organic root-collar soil mounding around the trunk base (`r < ~3.8 m`).
 /// Strictly zero in Clay mode, when `groundVariation == 0`, or when no tree is up.
 fn root_mound_height(xz: vec2<f32>) -> f32 {
-    let crown_r = max(u.crown_radii.x, u.crown_radii.z);
-    if (is_clay() || u.ground_dry.w <= 0.0 || crown_r <= 0.1 || u.crown_centre.w < 0.5) {
+    let crown_r = floor_crown();
+    if (is_clay() || u.ground_dry.w <= 0.0 || crown_r <= 0.1) {
         return 0.0;
     }
     let span = clamp(crown_r * 0.45, 1.5, 3.6);
@@ -75,7 +81,8 @@ fn floor_band(place: vec2<f32>, scale: f32, texel: f32, offset: vec2<f32>) -> f3
 
 /// Procedural fallen leaf/needle/twig litter scattered mathematically around
 /// the root flare and crown drip line. Zero bitmaps, zero species branches;
-/// dormant when `u.crown_radii.w < 0.5` (bare/empty) or `groundVariation == 0`.
+/// dormant when `u.crown_radii.w < 0.5` (bare/empty) and no crown was cut off,
+/// in bare view, or when `groundVariation == 0`.
 struct LitterSample {
     albedo: vec3<f32>,
     coverage: f32,
@@ -83,8 +90,9 @@ struct LitterSample {
 };
 
 fn floor_litter(place: vec2<f32>, texel: f32, base_humus: vec3<f32>) -> LitterSample {
-    let crown_r = max(u.crown_radii.x, u.crown_radii.z);
-    if (u.crown_radii.w < 0.5 || crown_r < 0.4 || u.ground_dry.w <= 0.0) {
+    let stood = bitcast<f32>(u.atlas_layers.w);
+    let crown_r = max(max(u.crown_radii.x, u.crown_radii.z), stood);
+    if ((u.crown_radii.w < 0.5 && stood <= 0.0) || crown_r < 0.4 || u.ground_dry.w <= 0.0) {
         return LitterSample(vec3<f32>(0.0), 0.0, vec2<f32>(0.0));
     }
     let dist = length(place);
@@ -238,8 +246,8 @@ fn ground_surface(place: vec2<f32>, n_geo: vec3<f32>, texel: f32) -> GroundSurfa
     albedo *= 1.0 + 0.76 * var_amt * grain;
 
     // Rich dark moist earth & woodland moss apron around the root collar.
-    let crown_r = max(u.crown_radii.x, u.crown_radii.z);
-    let has_tree = select(0.0, 1.0, u.crown_centre.w > 0.5 && crown_r > 0.2);
+    let crown_r = floor_crown();
+    let has_tree = select(0.0, 1.0, crown_r > 0.2);
     let collar_r = clamp(crown_r * 0.44, 1.1, 3.3);
     let dist = length(place);
     let root_collar = has_tree

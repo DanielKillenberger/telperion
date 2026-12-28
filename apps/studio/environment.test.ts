@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { PRESETS } from "telperion";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -10,6 +12,8 @@ import {
   summary, topping, toppingOf, undo, withCut, withField,
 } from "./environment";
 import { begun, chosen, regrown, restated } from "./environment-draft";
+import { Environment } from "./EnvironmentPanel";
+import type { EnvironmentSession } from "./environment-session";
 import { carried, cutting, moving, placing, type Canvas } from "./environment-tools";
 
 /* studio-environment-and-pruning: the editor's own arithmetic, with no
@@ -250,6 +254,25 @@ it("a press on living wood chooses a cut, and a plane's drag carries its height"
   expect(branch.down(at)).toBe(false);
 });
 
+it("a plane is put where the press meets the bark, from any height of the eye", () => {
+  const { stage, aim } = canvas();
+  const choose = vi.fn();
+  // A trunk 0.6 m thick on the axis, pressed where its near side is 1.5 m up.
+  for (const eye of [1.5, 4, 9]) {
+    const long = Math.hypot(eye - 1.5, 7.7);
+    const direction: Ray["direction"] = [0, (1.5 - eye) / long, -7.7 / long];
+    const distance = 8 / (7.7 / long);
+    const drawn: WoodHit["drawn"] = [0, eye + direction[1] * distance, 0];
+    aim({ origin: [0, eye, 8], direction });
+    cutting(stage, true, () => ({ segment: 0, fraction: 0, drawn, axis: [0, 1, 0], radius: 0.3, distance }), () => 900, choose).down(at);
+    expect(choose.mock.lastCall![0].height).toBeCloseTo(1.5, 2);
+  }
+  // From right above it the look meets no bark: the plane is put at the wood's own place.
+  aim({ origin: [0, 10, 0], direction: [0, -1, 0] });
+  cutting(stage, true, () => ({ segment: 0, fraction: 0, drawn: [0, 4, 0], axis: [0, 1, 0], radius: 0.3, distance: 6 }), () => 900, choose).down(at);
+  expect(choose.mock.lastCall![0].height).toBe(4);
+});
+
 it("a cut being placed is untried by any change to it or to the tree under it", () => {
   const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
   // A new plane starts a third of the way up; a branch cut waits for its wood.
@@ -272,4 +295,18 @@ it("a cut being placed is untried by any change to it or to the tree under it", 
   // Another specimen has other wood: a branch cut lets go of its choice, a plane holds.
   expect(regrown(tried, 40, true)).toMatchObject({ year: 12, region: null, state: "editing" });
   expect(regrown(plane, 40, true)).toBe(plane);
+});
+
+it("a cut that failed says so once, right below the button that was pressed", () => {
+  const text = "invalid input: a cut";
+  const shown = (draft: EnvironmentSession["draft"]) => renderToStaticMarkup(createElement(Environment, {
+    age: 40, busy: false,
+    env: { environment: OPEN_SKY, face: "pruning", outcomes: {}, open: true, draft, notice: { tone: "error", text } } as unknown as EnvironmentSession,
+  }));
+  const making = shown(begun(true, 12, 40, 9, []));
+  expect(making.split(text)).toHaveLength(2);
+  expect(making.indexOf(text)).toBeGreaterThan(making.indexOf("Apply cut"));
+  const without = shown(null);
+  expect(without.split(text)).toHaveLength(2);
+  expect(without.indexOf(text)).toBeLessThan(without.indexOf("Try a scene"));
 });

@@ -165,8 +165,9 @@ GPU process can take WebGPU away until a reboot (fn-235).
   and no CI job runs it: CI has no GPU runner.
 - **The Studio's phone layout needs no GPU; its pictures do.**
   `BROWSER_URL=<npm run dev> node tests/browser/studio-phone.mjs` opens every
-  sheet at 390, 375 and 320 px and on its side, and checks sizes, overlaps, the
-  keyboard, the notch and the free part the stage is told. `PHONE_GPU=1` draws
+  sheet at 768, 390, 375 and 320 px and on its side, and checks sizes, overlaps, the
+  keyboard, the notch and the free part the stage is told. At 375, 390 and 768 px
+  it also checks cut and obstacle placement. `PHONE_GPU=1` draws
   the tree and adds the Two Trees and the export; `PHONE_SHOTS=<dir>` saves the
   pictures and `PHONE_ONLY=390` keeps a run to one screen. No CI job runs it.
 - **The Studio's address needs no GPU.** `npm run test:studio-address` walks

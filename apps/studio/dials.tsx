@@ -181,9 +181,11 @@ const sculpt: Record<string, SculptRow[]> = {
   ],
 };
 
-/** What the Shape panel calls a row or a color, so a search finds it by that name too. */
+/** What the Shape panel calls a row or a color, so a search finds it by that name too:
+ * the tree's own, and the supernatural one that takes its place there. */
 export const shapeNames = new Map(Object.values(sculpt).flat()
-  .map(entry => Array.isArray(entry) ? [entry[1], entry[0]] : [entry.prefix, entry.label]));
+  .map(entry => Array.isArray(entry) ? [entry[1], entry[0]] : [entry.prefix, entry.label])
+  .flatMap(([path, label]) => [[path, label], ["/supernatural" + path, label]]));
 
 export function Studio(editor: Editor) {
   const groups = controls(editor.params.preset);
