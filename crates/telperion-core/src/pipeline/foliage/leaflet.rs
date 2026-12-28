@@ -363,7 +363,7 @@ pub(crate) fn leaflets(
     let spread = p.leaflet_fan_spread;
     // A blade that turned about its stalk as it grew faces its own way.
     let own = match stalk.as_ref().is_some_and(|s| s.course.is_some()) {
-        true => p.frond_wander.min(1.).max(spread),
+        true => p.frond_wander.max(p.frond_twist).min(1.).max(spread),
         false => spread,
     };
     (0..count).map(move |leaf| {
