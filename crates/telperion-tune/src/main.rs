@@ -17,6 +17,7 @@ mod probe;
 mod promote;
 mod reply;
 mod schema;
+mod seeds;
 mod session;
 mod sheet;
 mod stage;

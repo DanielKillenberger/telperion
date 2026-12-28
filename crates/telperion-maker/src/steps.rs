@@ -12,7 +12,7 @@ use super::starts::{self, Start};
 use super::sweep;
 use super::tint::Wanted;
 use super::{alike, causes, numbers, seeded, tint};
-use super::{Hands, Maker, Making, Near, Scene, Step, AGAIN, LATE, LOOKS, SEEDS};
+use super::{Hands, Maker, Making, Near, Scene, Setting, Step, AGAIN, LATE, LOOKS, SEEDS};
 use crate::measure::Flat;
 use crate::reply::{refuse, Stop};
 use crate::sheet::{look, Image};
@@ -60,16 +60,63 @@ struct Dressed {
     short: Vec<String>,
 }
 
+/// The two trees of a look: the first in summer leaf, the second in flower or,
+/// with none, in fruit.
+fn pair(family: &Family, set: &Setting) -> [Family; 2] {
+    let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
+    [at(SEEDS[0], None), at(SEEDS[1], set.flowers.or(set.fruit))]
+}
+
+/// The tree whose spray is drawn: where it both flowers and fruits, in fruit.
+fn bearing(family: &Family, set: &Setting) -> Option<Family> {
+    let when = set.fruit.or(set.flowers)?;
+    Some(starts::shown(&seeded(family, SEEDS[1]), Some(when)))
+}
+
+/// The pictures of `family` as it stands in `scene`, its colours fitted to the
+/// photographs.
+async fn pictured(
+    m: &mut Making,
+    scene: &mut impl Scene,
+    mut family: Family,
+    metrics: &Flat,
+    fresh: bool,
+) -> Result<(Family, Image), Stop> {
+    let (bears, asked) = (scene.bears(), m.set.flowers.or(m.set.fruit).is_some());
+    m.set.barren = asked && bears.last() != Some(&true);
+    m.set.bare = asked && !bears.contains(&true);
+    let mut near = scene.near(0, &pair(&family, &m.set)[0], metrics).await?;
+    if fresh {
+        m.set.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
+    }
+    for _ in 0..TINTS {
+        let made = tint::matched(&family, &m.set.wanted, &near.bark, &near.spray)?;
+        let Some(made) = made else { break };
+        family = made;
+        near = scene.near(0, &pair(&family, &m.set)[0], metrics).await?;
+    }
+    if let Some(ripe) = bearing(&family, &m.set) {
+        near.spray = scene.near(bears.len() - 1, &ripe, metrics).await?.spray;
+    }
+    let whole = scene.whole(&pair(&family, &m.set)).await?;
+    let Near { bark, spray } = near;
+    Ok((family, look(&m.photographs, whole, bark, spray)))
+}
+
 impl<H: Hands> Maker<'_, H> {
     /// Reads what each parameter does to the trees this one starts from.
     pub async fn learnt(&self, making: &mut Making) -> Result<(), Stop> {
         let (at, from) = (self.hands.now(), making.set.from.clone());
         let named = |s: &&Start| from.iter().any(|(id, _)| *id == s.id);
+        let mut learnt = Ok(());
         for start in self.shelf.starts.iter().filter(named) {
-            self.hands.learn(start, &self.shelf.rows).await?;
+            learnt = self.hands.learn(start, &self.shelf.rows).await;
+            if learnt.is_err() {
+                break;
+            }
         }
         making.book("learn", self.hands.now() - at);
-        Ok(())
+        learnt
     }
 
     /// The start `named` says a part of the tree comes from, else the first.
@@ -233,43 +280,14 @@ impl<H: Hands> Maker<'_, H> {
         if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
             family = parts::girthed(&family, is / was)?;
         }
-        let when = m.set.flowers.or(m.set.fruit);
-        let two = |family: &Family| {
-            let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
-            [at(SEEDS[0], None), at(SEEDS[1], when)]
-        };
-        // Where it both flowers and fruits, the spray is of its fruit.
-        let ripe = |family: &Family| {
-            let when = m.set.fruit.or(m.set.flowers)?;
-            Some(starts::shown(&seeded(family, SEEDS[1]), Some(when)))
-        };
+        let mut trees = pair(&family, &m.set).to_vec();
         let both = m.set.fruit.is_some() && m.set.flowers.is_some();
-        let mut trees = two(&family).to_vec();
-        trees.extend(ripe(&family).filter(|_| both));
-        let last = trees.len() - 1;
+        trees.extend(bearing(&family, &m.set).filter(|_| both));
         let mut scene = self.hands.stand(trees, sweep::nodes(metrics)).await?;
-        let bears = scene.bears();
-        m.set.barren = when.is_some() && bears.last() != Some(&true);
-        m.set.bare = when.is_some() && !bears.contains(&true);
-        let mut near = scene.near(0, &two(&family)[0], metrics).await?;
-        if fresh {
-            m.set.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
-        }
-        for _ in 0..TINTS {
-            let made = tint::matched(&family, &m.set.wanted, &near.bark, &near.spray)?;
-            let Some(made) = made else { break };
-            family = made;
-            near = scene.near(0, &two(&family)[0], metrics).await?;
-        }
-        if let Some(ripe) = ripe(&family) {
-            near.spray = scene.near(last, &ripe, metrics).await?.spray;
-        }
-        let whole = scene.whole(&two(&family)).await?;
-        let waited = scene.waited();
-        drop(scene);
-        m.waited(waited);
-        let Near { bark, spray } = near;
-        Ok((family, look(&m.photographs, whole, bark, spray)))
+        let drawn = pictured(m, &mut scene, family, metrics, fresh).await;
+        // What others kept the card is not its own, though the look failed.
+        m.waited(scene.waited());
+        drawn
     }
 
     /// Draws what was solved and keeps it as the next step. A tree `fresh` from
@@ -284,8 +302,9 @@ impl<H: Hands> Maker<'_, H> {
     ) -> Result<Answer, Stop> {
         let at = self.hands.now();
         let drawn = self.drawn(making, solved.family, &solved.metrics, fresh);
-        let (family, image) = drawn.await?;
+        let drawn = drawn.await;
         making.book("draw", self.hands.now() - at);
+        let (family, image) = drawn?;
         let n = making.steps.len() + 1;
         let picture = image.jpeg()?;
         let asked = making.target["age_asked"].as_f64();
@@ -344,3 +363,7 @@ impl<H: Hands> Maker<'_, H> {
         })
     }
 }
+
+#[cfg(test)]
+#[path = "steps_tests.rs"]
+mod tests;

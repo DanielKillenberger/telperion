@@ -56,6 +56,16 @@ impl Shop {
 }
 
 impl Held {
+    /// Logs the seconds each kind of work took since `before`.
+    fn log(&self, before: &BTreeMap<String, f64>) {
+        for (work, all) in &self.making.spent {
+            let took = all - before.get(work).unwrap_or(&0.0);
+            if took > 0.0 {
+                eprintln!("tune: {} {work} {took:.1} s", self.making.slug);
+            }
+        }
+    }
+
     /// Writes the sheet of the last look.
     fn drawn(&self, look: &Answer) -> Result<(), Stop> {
         let name = format!("look-{}.jpg", self.making.steps.len());
@@ -103,14 +113,20 @@ impl mcp::Tools for Client<'_> {
         }
         let held = self.making(args, held)?;
         let held = &mut held.lock().unwrap_or_else(PoisonError::into_inner);
-        let maker = self.shop.maker();
+        let (maker, before) = (self.shop.maker(), held.making.spent.clone());
         let look = match name {
-            "start" => block_on(maker.start(&mut held.making, args))?,
-            "improve" => block_on(maker.improve(&mut held.making, args))?,
+            "start" => block_on(maker.start(&mut held.making, args)),
+            "improve" => block_on(maker.improve(&mut held.making, args)),
             "causes" => return maker.causes(&mut held.making, args),
             unknown => return Err(Stop::Usage(format!("there is no tool {unknown}"))),
         };
-        held.drawn(&look)?;
+        held.log(&before);
+        let look = look?;
+        if let Err(why) = held.drawn(&look) {
+            // A look nobody can be shown is none.
+            held.making.steps.pop();
+            return Err(why);
+        }
         keep::write(held)?;
         Ok(look)
     }

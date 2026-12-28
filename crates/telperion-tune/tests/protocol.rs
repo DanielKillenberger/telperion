@@ -261,16 +261,24 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
             "{below} depends on the harness"
         );
     }
-    let manifest = std::fs::read_to_string(here.join("Cargo.toml")).expect("the manifest");
-    let dependencies = manifest
-        .split("[dependencies]")
-        .nth(1)
-        .expect("the dependencies");
-    let named: Vec<&str> = dependencies
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| line.split_once('=').map(|(name, _)| name.trim()))
-        .collect();
+    let dependencies = |of: &str| -> Vec<String> {
+        let manifest = std::fs::read_to_string(here.join(of).join("Cargo.toml")).expect(of);
+        let after = manifest
+            .split("[dependencies]")
+            .nth(1)
+            .expect("dependencies");
+        let own = after
+            .split(
+                "
+[",
+            )
+            .next()
+            .unwrap_or_default()
+            .lines();
+        own.filter(|line| !line.starts_with('#'))
+            .filter_map(|line| line.split_once('=').map(|(name, _)| name.trim().to_owned()))
+            .collect()
+    };
     let allowed = [
         "telperion-core",
         "telperion-maker",
@@ -281,5 +289,14 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
         // Photographs are read as JPEG.
         "zune-jpeg",
     ];
-    assert_eq!(named, allowed);
+    assert_eq!(dependencies("."), allowed);
+    // The maker has no card, no files and no threads: it is given hands.
+    let maker = ["telperion-core", "serde_json", "jpeg-encoder"];
+    assert_eq!(dependencies("../telperion-maker"), maker);
+    for (file, text) in sources(&here.join("../telperion-maker/src")) {
+        let shipped = text.split("#[cfg(test)]").next().unwrap_or_default();
+        for own in ["std::thread", "std::fs", "std::process", "println!"] {
+            assert!(!shipped.contains(own), "{file} uses {own} by itself");
+        }
+    }
 }

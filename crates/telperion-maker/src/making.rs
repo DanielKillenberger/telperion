@@ -39,7 +39,6 @@ impl Making {
 
     /// Books `seconds` of work under `name`.
     pub fn book(&mut self, name: &str, seconds: f64) {
-        eprintln!("tune: {} {name} {seconds:.1} s", self.slug);
         *self.spent.entry(name.into()).or_default() += seconds;
     }
 

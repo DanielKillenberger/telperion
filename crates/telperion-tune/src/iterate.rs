@@ -13,6 +13,7 @@ use crate::measure;
 use crate::pictures::{self, Drawn};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows;
+use crate::seeds;
 use crate::session::{self, Session};
 use crate::sheet::{self, Image};
 use crate::stage::Stage;
@@ -120,7 +121,7 @@ pub fn measured(family: &Family, s: &Brief) -> Result<Value, Value> {
         s.seeds.len(),
         family.age
     );
-    match measure::seeds(family, &s.seeds) {
+    match seeds::measured(family, &s.seeds) {
         Ok(seeds) => Ok(measure::measured(&seeds, family.age, &s.targets)),
         Err(why) => Err(measure::refused(&why, family.age)),
     }

@@ -13,7 +13,7 @@ Owner, 24 Dec 2026: "what about the mcp server? can it apply there too?" Owner, 
 
 ## Acceptance Criteria
 
-- **R1:** The five steps of the tree maker (begin, start, causes, improve, finish) are tools of the website's MCP server, and work on the tree in the visitor's own tab. They run the maker's own code (`crates/telperion-tune/src/make/`), compiled for the page where it can be, not a second copy.
+- **R1:** The five steps of the tree maker (begin, start, causes, improve, finish) are tools of the website's MCP server, and work on the tree in the visitor's own tab. They run the maker's own code (`crates/telperion-maker/`), compiled for the page, not a second copy.
 - **R2:** A species needs no target sheet in the repository: the AI gives the numbers it read (height, trunk, crown, leaf, season) with a source each, and its photographs stay with the AI. A species that has a sheet starts from it. An imaginary tree starts from the person's words.
 - **R3:** It is fast in a browser: on the owner's desk a named species in at most five minutes and at most 60,000 new tokens of the AI, median of ten species the server has not seen. Measured first, before anything else is built: how long one solving step takes in the tab, in as many workers as the page may use. If that alone rules out five minutes, the builder stops and says so.
 - **R4:** The person sees it happen. The large tree in the Studio changes with each step, one line in plain words says what the AI is doing and why ("The branches hang too little"), and every step stands in the timeline and can be undone. The page stays usable, and the person can stop the AI or take over at any moment.
@@ -38,4 +38,4 @@ Owner, 24 Dec 2026: "what about the mcp server? can it apply there too?" Owner, 
 
 ## Open Questions
 
-- How much of the maker compiles for the page as it stands is unknown: the crate depends on the renderer and reads files. R3's first measurement answers it.
+None. How much of the maker compiles for the page was answered on 28 Dec 2026: all of it but its files, processes and drawing, which `crates/telperion-tune` gives it as hands.
