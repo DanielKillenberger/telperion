@@ -8,7 +8,7 @@ use telperion_core::{
     presets::Preset,
     tree::NodeKind,
 };
-use telperion_core::{math, tree, Error, Result};
+use telperion_core::{tree, Error, Result};
 // Recover path membership; mesh spans come from the radius-ordered run table.
 // The audit reads which nodes a run sweeps, not where its girth eases.
 #[path = "../src/pipeline/surface/paths.rs"]
