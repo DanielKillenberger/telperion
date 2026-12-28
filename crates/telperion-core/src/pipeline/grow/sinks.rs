@@ -308,8 +308,8 @@ pub fn build_sink_candidates(
                 * delta_loss
                 * light_gate
                 * g_mid;
-            let buds = whole_shoots(s.dormant_buds, unit_f64(key_mix(s.key, 0, TAG_BUD_DRAW, 0)));
-            let by_wound = released(rate, s.length, s.dormant_buds, buds);
+            let there = unit_f64(key_mix(s.key, 0, TAG_BUD_DRAW, 0)) < s.dormant_buds;
+            let by_wound = released(rate, s.length, s.dormant_buds, there);
             let p_epi = unhurt + by_wound;
             let (p_basal, reit) = if traits.basitony > 0.0 && s.order == 0 {
                 let base_path = (s.path_len - s.length).max(0.0);

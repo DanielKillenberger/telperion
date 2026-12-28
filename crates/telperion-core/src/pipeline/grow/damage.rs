@@ -187,15 +187,18 @@ pub(super) fn wound(segs: &mut [Segment], ends: impl IntoIterator<Item = (usize,
     }
 }
 
-/// The chance that a wound wakes one of the `buds` whole ones on wood `length`
-/// long this year. The wood holds `held` on average, and `rate` a metre are
-/// called: each bud wakes by its share of the call, and never more than there
-/// are. So wood in many pieces, most with no whole bud, wakes as many as in one.
-pub(super) fn released(rate: f64, length: f64, held: f64, buds: u32) -> f64 {
-    if buds == 0 {
-        return 0.0;
+/// The chance that a wound wakes a bud this year on wood `length` long that
+/// holds `held` of them: `rate` a metre are called, and never more than there
+/// are. A piece with less than one either has it or not, `there`, and one that
+/// has it answers for those that have none: so wood in many pieces wakes as
+/// many as in one.
+pub(super) fn released(rate: f64, length: f64, held: f64, there: bool) -> f64 {
+    let called = (rate * length).min(held);
+    match (there, held < 1.0) {
+        (false, _) => 0.0,
+        (true, true) => called / held,
+        (true, false) => called,
     }
-    f64::from(buds) * (rate * length).min(held) / held
 }
 
 /// By how much a bud woke, its `draw` under the `chance`, which gives its shoot
