@@ -42,6 +42,8 @@ export class TreeMaker {
   private worker: Worker | null = null;
   private asks = new Map<number, { resolve(answer: Answer | Making): void; reject(error: Error): void }>();
   private id = 0;
+  /** What stood before the step under way; null where nothing did. */
+  private before?: State | null;
   state: State | null = null;
 
   constructor(private readonly changed: (state: State | null) => void = () => {}, private readonly make = () =>
@@ -73,9 +75,10 @@ export class TreeMaker {
   }
 
   async step(step: Step, args: Record<string, unknown>): Promise<Answer | Making> {
-    const worker = this.open(), works = WORKS.includes(step), before = this.state;
-    if (step === "start") this.state = begun(args);
-    if (works) this.set({ doing: "growing", trees: 0, ...(typeof args.why === "string" && { said: args.why }) });
+    const worker = this.open(), begins = WORKS.includes(step) && this.before === undefined;
+    if (begins) this.before = this.state;
+    if (begins && step === "start") this.state = begun(args);
+    if (begins) this.set({ doing: "growing", trees: 0, ...(typeof args.why === "string" && { said: args.why }) });
     const id = ++this.id;
     let answer: Answer | Making;
     try {
@@ -84,18 +87,23 @@ export class TreeMaker {
         worker.postMessage({ type: "step", id, step, args } satisfies Ask);
       });
     } catch (error) {
-      // A step refused before it made anything leaves what stood.
-      if (this.state && this.state.doing !== "taken") {
-        if (works && before) this.state = before;
-        this.set({ doing: this.state.finish ? "finished" : "thinking" });
-      }
+      if (begins || step === "look") this.back();
       throw error;
     }
     if (!("status" in answer) && answer.tree) this.made(answer);
     return answer;
   }
 
+  /** A step refused or dropped leaves what stood before it. */
+  private back() {
+    if (this.before === undefined) return;
+    this.state = this.before ?? this.state;
+    this.before = undefined;
+    this.resume();
+  }
+
   private made(answer: Answer) {
+    this.before = undefined;
     const { looks, said } = this.state ?? EMPTY, all = measures(answer.measures), tree = params(answer, looks.at(-1));
     if (answer.belief) {
       const { look = 1, belief, stands = {}, gaps = [], left = [] } = answer;
@@ -116,7 +124,8 @@ export class TreeMaker {
 
   /** Drops the step being made. What was made before it stays. */
   halt(why: Error) {
-    this.worker?.postMessage({ type: "halt" } satisfies Ask);
+    this.worker?.postMessage({ type: "halt", unseen: this.before !== undefined } satisfies Ask);
+    this.back();
     for (const { reject } of this.asks.values()) reject(why);
     this.asks.clear();
     this.set({ doing: "taken" });
@@ -132,6 +141,7 @@ export class TreeMaker {
     for (const { reject } of this.asks.values()) reject(why);
     this.asks.clear();
     this.state = null;
+    this.before = undefined;
     this.changed(null);
   }
 }

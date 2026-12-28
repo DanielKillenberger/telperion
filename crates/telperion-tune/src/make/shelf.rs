@@ -67,11 +67,11 @@ pub fn learn(
     if start.sweep.get().is_some() {
         return Ok(());
     }
-    let point = json!([params::metadata(&start.family), sweep::scale(rows)]);
-    let key = digest(&point.to_string());
-    let at = folder.join(format!("{}-{GENERATOR}-{key}{SWEEP}", start.id));
+    let at = place(start, rows, folder);
     let older = || (!anew).then(|| newest(folder, &start.id)).flatten();
-    let kept = read_json(&at).ok().or_else(older);
+    // One kept before readings said what they were taken of is taken again.
+    let whole = |told: &Value| !anew || readings::fitting(told, start, rows).is_ok();
+    let kept = read_json(&at).ok().filter(whole).or_else(older);
     let kept = kept.and_then(|v| Sweep::unwire(&v));
     let swept = match kept {
         Some(kept) => kept,
@@ -85,6 +85,13 @@ pub fn learn(
     };
     start.sweep.get_or_init(|| swept);
     Ok(())
+}
+
+/// Where this generator's reading of `start` is kept.
+fn place(start: &Start, rows: &[Row], folder: &Path) -> PathBuf {
+    let point = json!([params::metadata(&start.family), sweep::scale(rows)]);
+    let key = digest(&point.to_string());
+    folder.join(format!("{}-{GENERATOR}-{key}{SWEEP}", start.id))
 }
 
 /// The last sweep of the start `id`, by whichever generator.
@@ -101,16 +108,16 @@ fn newest(folder: &Path, id: &str) -> Option<Value> {
     read_json(&last.path()).ok()
 }
 
-/// Writes the accepted trees and the last reading of every start to `to`, from
-/// where the website ships them.
+/// Writes the accepted trees and this generator's reading of every start to
+/// `to`, from where the website ships them.
 pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
     let io = |e: std::io::Error| refuse("io", e.to_string());
     std::fs::create_dir_all(to).map_err(io)?;
     for start in &shelf.starts {
-        let last = newest(folder, &start.id).unwrap_or_default();
-        readings::fitting(&last, start, &shelf.rows)?;
+        let read = read_json(&place(start, &shelf.rows, folder)).unwrap_or_default();
+        readings::fitting(&read, start, &shelf.rows)?;
         let reading = to.join(format!("{}.reading.json", start.id));
-        std::fs::write(reading, last.to_string()).map_err(io)?;
+        std::fs::write(reading, read.to_string()).map_err(io)?;
         let accepted = folder.join(format!("{}{ENDING}", start.id));
         if accepted.exists() {
             std::fs::copy(accepted, to.join(format!("{}.tree.json", start.id))).map_err(io)?;

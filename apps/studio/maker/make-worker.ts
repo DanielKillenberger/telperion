@@ -17,6 +17,10 @@ let maker: Promise<WebMaker> | undefined;
 let crew: Crew | undefined;
 /** Settles once a dropped step has let go of the tree. */
 let dropped: Promise<unknown> = Promise.resolve();
+/** Counts the times a step was dropped. */
+let drops = 0;
+/** Whether the last step changed the tree. */
+let stands = false;
 let job: { work: Promise<Answer>; step: Step; at: number } | null = null;
 let trees = 0;
 
@@ -47,26 +51,36 @@ async function open(workers: number) {
 
 /** The look's JPEG as small as the relay wants it. */
 async function small(jpeg: Uint8Array): Promise<Answer["picture"]> {
-  if (!jpeg.length) return undefined;
   const image = await createImageBitmap(new Blob([jpeg as BlobPart], { type: "image/jpeg" }));
-  const canvas = new OffscreenCanvas(image.width, image.height);
-  canvas.getContext("2d")!.drawImage(image, 0, 0);
-  for (const quality of [0.86, 0.75, 0.6, 0.4]) {
-    const blob = await canvas.convertToBlob({ type: "image/webp", quality });
-    if (blob.size > PICTURE) continue;
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let binary = "";
-    for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-    return { mimeType: blob.type, data: btoa(binary) };
+  for (const scale of [1, 0.75, 0.5]) {
+    const canvas = new OffscreenCanvas(image.width * scale, image.height * scale);
+    canvas.getContext("2d")!.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const type of ["image/webp", "image/jpeg"]) for (const quality of [0.86, 0.75, 0.6, 0.4]) {
+      const blob = await canvas.convertToBlob({ type, quality });
+      // A browser that cannot write WebP gives a PNG.
+      if (blob.type !== type) break;
+      if (blob.size > PICTURE) continue;
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let binary = "";
+      for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+      return { mimeType: blob.type, data: btoa(binary) };
+    }
   }
-  return undefined;
+  throw Error("no-picture · This browser could not make the look's picture small enough to send");
 }
 
 async function carried(step: "start" | "improve" | "finish", args: object): Promise<Answer> {
-  const held = await maker!;
+  const mine = drops, held = await maker!;
+  if (mine !== drops) throw Error("the step was dropped");
   const answer: Answer = JSON.parse(await held[step](JSON.stringify(args)));
-  const picture = await small(held.picture());
-  return picture ? { ...answer, picture } : answer;
+  stands = true;
+  if (step === "finish") return answer;
+  try { return { ...answer, picture: await small(held.picture()) }; }
+  catch (error) {
+    held.back();
+    stands = false;
+    throw error;
+  }
 }
 
 /** The step's answer, or how far it is once a call has waited long enough. */
@@ -93,27 +107,35 @@ async function taken(step: Step, args: object): Promise<Answer | Making> {
     if (!job) throw Error("no-look · Nothing is being made; call start_tree or improve_tree");
     return patiently();
   }
+  const mine = drops;
   await dropped;
+  if (mine !== drops) throw Error("the step was dropped");
   if (job) throw Error("making · The step before is not looked at yet; call look_at_tree");
   if (step === "causes") return JSON.parse((await maker!).causes(JSON.stringify(args)));
   trees = 0;
+  stands = false;
   const work = carried(step, args).finally(() => { if (step === "finish") crew?.rest(); });
   work.catch(() => {});
   job = { work, step, at: performance.now() };
   return patiently();
 }
 
-/** Drops the step being made; the looks before it stay. */
+/** Drops the step the page still waits for, made by now or not; the looks
+ *  before it stay. */
 function halt() {
-  if (!job || !crew) return;
-  crew.halt();
-  const hands = crew;
-  dropped = job.work.catch(() => {}).then(() => hands.free());
+  drops++;
+  crew?.halt();
+  const work = job?.work.catch(() => {});
   job = null;
+  dropped = Promise.all([dropped, work]).then(async () => {
+    crew?.free();
+    if (stands) (await maker!).back();
+    stands = false;
+  });
 }
 
 scope.onmessage = ({ data }) => {
-  if (data.type === "halt") { halt(); return; }
+  if (data.type === "halt") { if (data.unseen) halt(); return; }
   if (data.type === "open") {
     maker = open(data.workers);
     maker.catch(() => {});

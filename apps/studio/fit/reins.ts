@@ -34,13 +34,20 @@ export class Reins {
     this.changed(false);
   }
 
+  /** Ends the AI's session: what it has under way is dropped, and it changes
+   *  nothing more until `give`. */
+  end() {
+    this.hold.abort(Error("The live session has ended"));
+    this.changed(false);
+  }
+
   /** Runs one call of the AI, unless the person has taken over or does while it runs. */
-  async run<T extends { result: object }>(tool: LiveTool, work: () => Promise<T>): Promise<T> {
+  async run<T extends { result: object }>(tool: LiveTool, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
     const { signal } = this.hold;
     const also = (answer: T, more: object): T => ({ ...answer, result: { ...answer.result, ...more } });
-    if (this.taken && QUIET.includes(tool)) return also(await work(), { taken_over: "The user has taken over: you can read, not change." });
+    if (this.taken && QUIET.includes(tool)) return also(await work(signal), { taken_over: "The user has taken over: you can read, not change." });
     signal.throwIfAborted();
-    const answer = await Promise.race([work(), ended(signal)]);
+    const answer = await Promise.race([work(signal), ended(signal)]);
     if (!this.back) return answer;
     this.back = false;
     return also(answer, { handed_back: "The user had taken over and has handed the tree back. The canvas may hold their own changes: read get_studio_state, and keep what they did." });
@@ -51,7 +58,7 @@ export class Reins {
     const { signal } = this.hold;
     return { ...tools,
       apply: async (params, rows, note) => { signal.throwIfAborted(); await tools.apply(params, rows, note, signal); },
-      revert: async step => { signal.throwIfAborted(); await tools.revert(step); } };
+      revert: async step => { signal.throwIfAborted(); await tools.revert(step, signal); } };
   }
 
   /** `act`, refused once the person has taken over. */

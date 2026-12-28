@@ -5,8 +5,9 @@ import type { Finish, Look } from "./state";
 export type Step = "start" | "improve" | "look" | "causes" | "finish" | "starts";
 /** The page asks for a step, or for the best use of `workers` threads. */
 export type Ask = { type: "open"; workers: number } | { type: "step"; id: number; step: Step; args: object }
-  /** Drop the step being made; the looks so far stay. */
-  | { type: "halt" };
+  /** Drop the step being made; the looks so far stay. `unseen` where the page
+   *  waits for a step, which is taken back even if it is done by now. */
+  | { type: "halt"; unseen: boolean };
 
 export interface Answer {
   text: string;
@@ -36,7 +37,7 @@ export type Told =
 
 /** Asked of a worker that grows. */
 export interface Grow { id: number; tree: string; sparing: boolean }
-export interface Grown { id: number; measures: string | null }
+export interface Grown { id: number; measures: string | null; /** Whether the worker broke. */ broken?: boolean }
 
 /** Asked of the worker that draws. */
 export type Draw =

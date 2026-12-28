@@ -10,8 +10,7 @@ import type { DraftState } from "./draft";
 import { contactSheet, createChecks, type Meter } from "./check";
 import { ask, connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
-import { Easel } from "./maker-tools";
-import { TreeMaker, unable, type State as MakerState } from "../maker/maker";
+import type { State as MakerState } from "../maker/state";
 import { Reins } from "./reins";
 import { Progress } from "./Progress";
 import type { FitSession } from "./session";
@@ -56,6 +55,9 @@ export interface Studio {
   /** The agent has asked for this tree, which is about to grow. */
   choose(tree: GrowerParams): void;
 }
+
+/** How long a lost line may take to come back before the tree being made is let go, in milliseconds. */
+const LOST = 300_000;
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
@@ -137,7 +139,6 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     const reins = new Reins(setTaken), studio = () => props.current.studio;
     return {
       reins,
-      maker: { tree: new TreeMaker(setMaking), easel: new Easel(() => reins.held(props.current.fit.tools), visible) },
       get tools() { return reins.held(props.current.fit.tools); },
       live: () => props.current.fit.live(),
       view: () => props.current.studio.view,
@@ -185,14 +186,25 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     document.addEventListener("visibilitychange", seen);
     return () => document.removeEventListener("visibilitychange", seen);
   }, [host]);
-  useEffect(() => () => {
-    host.maker?.tree.end();
-    lifecycle.current?.cancel();
-    link.current?.close();
-    host.check?.checks.stop();
-  }, [host]);
+  const leave = useRef(() => {});
+  useEffect(() => () => leave.current(), []);
 
-  const open = (session: Created) => {
+  const lost = useRef<number | undefined>(undefined);
+  /** Ends what the AI had under way and gives back all it held. */
+  const over = () => {
+    window.clearTimeout(lost.current);
+    reins.end();
+    host.maker?.end();
+    host.maker = undefined;
+    host.check?.checks.stop();
+  };
+  const open = async (session: Created) => {
+    const { Maker, unable } = await import("./maker-tools");
+    setWithout(await unable());
+    if (!host.maker) {
+      reins.give(false);
+      host.maker = new Maker(host, setMaking);
+    }
     link.current?.close();
     setJoined(false);
     link.current = lifecycle.current!.connect(session, host, next => {
@@ -200,7 +212,9 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       if (next.kind === "connected" || next.kind === "applied") setJoined(true);
       if (next.kind === "offline") setJoined(false);
       // A dropped line may come back and go on; an ended session does not.
-      if (next.kind === "offline" && next.reason !== "disconnected") host.maker?.tree.end();
+      window.clearTimeout(lost.current);
+      if (next.kind === "offline" && next.reason !== "disconnected") over();
+      else if (next.kind === "offline") lost.current = window.setTimeout(over, LOST);
     });
   };
   const start = async () => {
@@ -208,11 +222,9 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     setError("");
     try {
       const session = await startSession(url);
-      reins.give(false);
-      setWithout(await unable());
-      host.check?.checks.stop();
+      over();
       setCreated(session);
-      open(session);
+      await open(session);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
     } finally {
@@ -220,13 +232,17 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     }
   };
   const stop = () => {
-    host.maker?.tree.end();
     lifecycle.current?.cancel();
     link.current?.close();
-    host.check?.checks.stop();
+    over();
     link.current = null;
     setJoined(false);
     setCreated(null);
+  };
+  leave.current = () => {
+    lifecycle.current?.cancel();
+    link.current?.close();
+    over();
   };
   /** The person shapes the tree from here; what the AI has under way is dropped. */
   const take = () => {
@@ -247,7 +263,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     {!created ? <button className="accent" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start live session"}</button> : <>
       <div className="line">
         <span className="fit-pill" data-kind={status.kind} role="status">{pill(status)}</span>
-        {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : open(created)}>
+        {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : void open(created)}>
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
       {without && <p>{without.replace("unable · ", "")}</p>}

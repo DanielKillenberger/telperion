@@ -270,12 +270,17 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
         }
       }
     },
-    async revert(step) {
+    async revert(step,signal) {
       if (active.current.local) return sync({op:"revert_to_step",step});
       const selected = active.current.steps[step];
       if (!selected) throw Error("no-iteration");
+      const previous = active.current.steps[active.current.head];
       commit(selected);
-      await wait(selected.params);
+      try { await (signal ? Promise.race([wait(selected.params),ended(signal)]) : wait(selected.params)); }
+      catch (e) {
+        if (signal?.aborted && current.current === selected.params) commit(previous);
+        throw e;
+      }
     },
   };
 

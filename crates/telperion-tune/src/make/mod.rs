@@ -197,7 +197,11 @@ pub fn serve(args: &Args) -> Done {
         if let Err(why) = views::kept(&Card::new(), starts, &picture, &room) {
             eprintln!("tune: the starts are not drawn yet: {why:?}");
         }
-        return Ok(json!({"learnt": starts.len(), "shipped": ship(&shelf)?}));
+        let mut told = json!({"learnt": starts.len()});
+        if args.has("--ship") {
+            told["shipped"] = json!(ship(&shelf)?);
+        }
+        return Ok(told);
     }
     let shop = Shop {
         species,

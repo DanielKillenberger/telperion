@@ -89,15 +89,16 @@ fn find<'a>(cause: &str, rows: &'a [Row], today: &Family, sweep: &Sweep) -> Vec<
     let measures = measured(&said);
     let flowers = holds(&FLOWER);
     // Bark is answered with bark's rows, a leaf with those of leaves, and how
-    // wood is built with neither.
+    // the tree is built with neither, nor with how a surface looks.
     let (bark, leaf) = (holds(&["bark"]), holds(&["leaf", "leaves", "foliage"]));
     let (looks, wood) = (holds(&LOOKS), holds(&WOOD));
-    let surface = |row: &Row| row.entry.path().starts_with("/material/");
+    let built = !(leaf || looks) && (wood || !measures.is_empty());
+    let surface = |row: &Row| built && row.entry.path().starts_with("/material/");
     let apt = |row: &Row| match parts::of(&row.entry) {
         Some(Part::Bark) => bark || (looks && !leaf),
-        Some(Part::Leaves) => leaf || !(bark || wood || (surface(row) && !looks)),
+        Some(Part::Leaves) => leaf || !(bark || wood || surface(row)),
         Some(Part::Flowers) => true,
-        None => (!bark || leaf) && (!surface(row) || leaf || looks),
+        None => (!bark || leaf) && !surface(row),
     };
     let flower = |row: &Row| parts::of(&row.entry) == Some(Part::Flowers);
     let mut found: Vec<(f64, &Row)> = (rows.iter().zip(&texts))
@@ -355,6 +356,8 @@ mod tests {
         assert!(!of("branches hang too little").contains(&"leaf_hang_deg"));
         let told = asked("the trunk is too pale", &mut BTreeSet::new());
         assert!(told.contains("/material/"), "{told}");
+        let told = asked("too much cuticle gloss", &mut BTreeSet::new());
+        assert!(told.contains("/material/cuticleGloss"), "{told}");
     }
 
     #[test]

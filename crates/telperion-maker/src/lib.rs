@@ -60,6 +60,7 @@ const FIRST: f64 = 16.0;
 const AGAIN: f64 = 8.0;
 
 /// A tree after a look: what `improve` steps from and `finish` writes.
+#[derive(Clone)]
 pub struct Step {
     pub family: Family,
     pub metrics: Flat,
@@ -93,6 +94,7 @@ pub struct Setting {
 }
 
 /// One species being made.
+#[derive(Clone)]
 pub struct Making {
     pub slug: String,
     pub target: Value,

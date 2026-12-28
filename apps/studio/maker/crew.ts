@@ -71,7 +71,7 @@ export class Crew {
         task.done(measures);
         this.next();
       };
-      worker.onmessage = ({ data }: MessageEvent<Grown>) => over(data.measures, true);
+      worker.onmessage = ({ data }: MessageEvent<Grown>) => over(data.measures, !data.broken);
       worker.onerror = () => over(null, false);
       this.growing.set(worker, () => over(null, false));
       worker.postMessage({ id: ++this.ids, tree: task.tree, sparing: task.sparing } satisfies Grow);

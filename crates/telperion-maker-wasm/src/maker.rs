@@ -32,6 +32,8 @@ pub struct WebMaker {
     shelf: Shelf,
     crew: Crew,
     making: Option<Making>,
+    /// What stood before the last step, for a step nobody saw.
+    before: Option<Making>,
     picture: Vec<u8>,
 }
 
@@ -54,6 +56,7 @@ impl WebMaker {
             shelf: Shelf { starts, rows },
             crew,
             making: None,
+            before: None,
             picture: Vec::new(),
         })
     }
@@ -78,10 +81,9 @@ impl WebMaker {
         };
         let name = args["species"].as_str().unwrap_or("a tree");
         let begun = telperion_maker::Grower::now(&self.crew);
-        let making = Making::new(name, sheet, Vec::new(), begun);
-        let making = self.making.insert(making);
-        let answer = maker.start(making, &args).await.map_err(said)?;
-        self.told(answer)
+        let mut making = Making::new(name, sheet, Vec::new(), begun);
+        let answer = maker.start(&mut making, &args).await.map_err(said)?;
+        self.told(making, answer)
     }
 
     pub async fn improve(&mut self, args: String) -> Result<String, JsError> {
@@ -90,9 +92,9 @@ impl WebMaker {
             shelf: &self.shelf,
             hands: &self.crew,
         };
-        let making = self.making.as_mut().ok_or_else(none)?;
-        let answer = maker.improve(making, &args).await.map_err(said)?;
-        self.told(answer)
+        let mut making = self.making.clone().ok_or_else(none)?;
+        let answer = maker.improve(&mut making, &args).await.map_err(said)?;
+        self.told(making, answer)
     }
 
     pub fn causes(&mut self, args: &str) -> Result<String, JsError> {
@@ -112,12 +114,13 @@ impl WebMaker {
             shelf: &self.shelf,
             hands: &self.crew,
         };
-        let making = self.making.as_mut().ok_or_else(none)?;
-        let finished = maker.finish(making, &args, true, "to the Studio");
+        let mut making = self.making.clone().ok_or_else(none)?;
+        let finished = maker.finish(&mut making, &args, true, "to the Studio");
         let finished = finished.await.map_err(said)?;
         let record = &finished.record;
         let at = record["look"].as_u64().unwrap_or(1) as usize - 1;
-        let tree = canvas(making, &making.steps[at].family)?;
+        let tree = canvas(&making, &making.steps[at].family)?;
+        self.stands(making);
         Ok(
             json!({"text": finished.answer, "tree": saved::stated(&tree),
             "belief": record["belief"], "look": record["look"], "measures": record["aims"],
@@ -131,21 +134,29 @@ impl WebMaker {
         std::mem::take(&mut self.picture)
     }
 
-    fn told(&mut self, answer: Answer) -> Result<String, JsError> {
-        let making = self.making.as_ref().ok_or_else(none)?;
+    /// Takes the last step back.
+    pub fn back(&mut self) {
+        self.making = self.before.take();
+    }
+
+    /// A step counts only once it is whole: one that fails changes nothing.
+    fn stands(&mut self, making: Making) {
+        self.before = self.making.replace(making);
+    }
+
+    fn told(&mut self, making: Making, answer: Answer) -> Result<String, JsError> {
         let step = making.steps.last().ok_or_else(none)?;
         self.picture = answer.pictures.into_iter().next().unwrap_or_default();
-        let tree = canvas(making, &step.family)?;
+        let tree = canvas(&making, &step.family)?;
         let first = starts::first(&making.set.from);
         let base = starts::named(&self.shelf.starts, first).map_err(said)?;
         let measures = aims::record(&making.aims, &step.metrics);
-        Ok(
-            json!({"text": answer.text, "look": making.steps.len(), "tree": saved::stated(&tree),
-            "from": saved::stated(&base.family), "started": first,
+        let told = json!({"text": answer.text, "look": making.steps.len(),
+            "tree": saved::stated(&tree), "from": saved::stated(&base.family), "started": first,
             "season": if making.set.flowers.is_some() { "flower" } else { "leaf" },
-            "measures": measures})
-            .to_string(),
-        )
+            "measures": measures});
+        self.stands(making);
+        Ok(told.to_string())
     }
 }
 

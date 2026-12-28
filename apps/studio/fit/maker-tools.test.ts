@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OPENING_PARAMS } from "@telperion/render/params";
 import type { LiveTool } from "../../../workers/mcp/src/protocol";
-import { TreeMaker, unable } from "../maker/maker";
-import type { Answer, Ask, Told } from "../maker/wire";
-import { Easel } from "./maker-tools";
+import { TreeMaker } from "../maker/maker";
+import type { Answer, Ask, Making, Told } from "../maker/wire";
+import { fields } from "./draft";
+import { Maker, unable } from "./maker-tools";
 import { answer } from "./mcp-client";
 import { Reins } from "./reins";
 import { fakeStudio, type Options } from "./testing";
@@ -23,20 +24,23 @@ function crew() {
     terminate: vi.fn(),
     set onmessage(hear: (event: { data: Told }) => void) { told = data => hear({ data }); },
   };
-  const tell = async (given: Answer) => {
-    const last = asked.findLast(ask => ask.type === "step")!;
-    told({ type: "answer", id: (last as { id: number }).id, answer: given });
+  const last = () => (asked.findLast(ask => ask.type === "step") as { id: number }).id;
+  const say = async (what: Told) => {
+    told(what);
     await new Promise(resolve => setTimeout(resolve));
   };
-  return { asked, tell, tree: new TreeMaker(() => {}, () => worker as unknown as Worker), terminate: worker.terminate };
+  const tell = (answer: Answer | Making) => say({ type: "answer", id: last(), answer });
+  const refuse = (error: string) => say({ type: "refused", id: last(), error });
+  return { asked, tell, refuse, tree: new TreeMaker(() => {}, () => worker as unknown as Worker), terminate: worker.terminate };
 }
 
 function studio(options: Options = {}) {
   const made = fakeStudio(options), workers = crew(), reins = new Reins(), base = made.host.tools;
   let seen = true;
   Object.defineProperty(made.host, "tools", { get: () => reins.held(base) });
-  const easel = new Easel(() => made.host.tools, () => seen);
-  Object.assign(made.host, { reins, maker: { tree: workers.tree, easel } });
+  Object.assign(made.host, { reins, visible: () => seen });
+  const maker = new Maker(made.host, undefined, workers.tree), { easel } = maker;
+  made.host.maker = maker;
   const call = (tool: LiveTool, args = {}) => answer(made.host, { type: "call", id: "1", tool, args });
   const take = () => { reins.take(); easel.clear(); workers.tree.halt(Error("taken-over")); };
   const started = async () => {
@@ -45,7 +49,8 @@ function studio(options: Options = {}) {
     await workers.tell({ ...LOOK, look: 1 });
     return reply;
   };
-  return { ...made, ...workers, maker: workers.tree, reins, easel, call, take, started, look: (on: boolean) => { seen = on; } };
+  const end = () => { reins.end(); maker.end(); };
+  return { ...made, ...workers, end, maker: workers.tree, reins, easel, call, take, started, look: (on: boolean) => { seen = on; } };
 }
 const notes = (steps: { note?: string }[]) => steps.map(step => step.note);
 
@@ -103,7 +108,96 @@ describe("a tree an AI makes in the page", () => {
   });
 });
 
+describe("a step that comes to nothing", () => {
+  it("leaves the tree, its names and its looks when the next start is refused", async () => {
+    const { host, maker, started, call, asked, refuse } = studio();
+    await started();
+    const reply = call("start_tree", { ...START, species: "Oak", scientific_name: "Quercus robur", from: { nonsense: 1 } });
+    await vi.waitFor(() => expect(asked.filter(ask => ask.type === "step")).toHaveLength(2));
+    await refuse("unknown-start · nonsense");
+    expect(await reply).toMatchObject({ ok: false });
+    expect(maker.state).toMatchObject({ species: "Paper birch", doing: "thinking", looks: [{ n: 1 }] });
+    expect(host.draft()).toMatchObject({ common_name: "Paper birch", scientific_name: "Betula papyrifera" });
+  });
+
+  it("keeps growing when a second step is asked for meanwhile", async () => {
+    const { maker, started, call, tell, refuse } = studio();
+    await started();
+    const first = call("improve_tree", { why: "More limbs.", moves: [] });
+    await tell({ status: "making", seconds: 18, trees: 30 });
+    expect(await first).toMatchObject({ ok: true, result: { status: "making" } });
+    const second = call("improve_tree", { why: "Fewer limbs.", moves: [] });
+    await refuse("making · The step before is not looked at yet; call look_at_tree");
+    expect(await second).toMatchObject({ ok: false });
+    expect(maker.state).toMatchObject({ doing: "growing", said: "More limbs." });
+    const look = call("look_at_tree", {});
+    await tell({ ...LOOK, look: 2 });
+    expect(await look).toMatchObject({ ok: true, result: { look: 2 } });
+  });
+});
+
+describe("a finished tree the page has not drawn yet", () => {
+  it("is not published until the Studio shows it", async () => {
+    const { started, call, look, easel } = studio();
+    look(false);
+    await started();
+    for (const tool of ["get_publish_payload", "publish_to_library"] as const)
+      expect(await call(tool, {})).toMatchObject({ ok: false, error: expect.stringMatching(/^pending.*tab/) });
+    look(true);
+    await easel.turn();
+    expect(await call("get_publish_payload", {})).toMatchObject({ ok: true });
+  });
+
+  it("says so where the Studio cannot draw it", async () => {
+    const made = studio();
+    const { apply } = made.host.tools;
+    vi.spyOn(made.reins, "held").mockImplementation(tools => ({ ...tools, apply: async () => { throw Error("build-refused · too large"); } }));
+    await made.started();
+    expect(await made.call("get_publish_payload", {})).toMatchObject({ ok: false, error: expect.stringMatching(/^not-shown.*too large/) });
+    expect(apply).toBeDefined();
+  });
+
+  it("carries no species from the known tree it grew from", async () => {
+    const { host, started } = studio();
+    await started();
+    const from = { scientific_name: "Picea abies", tags: ["norway-spruce"], notes: "Started from Norway spruce.", sources: [] };
+    host.setDraft({ ...host.draft(), scientific_name: "", notes: "" });
+    expect(fields(host.draft(), {}, from)).toMatchObject({ scientific_name: "", tags: [], notes: from.notes });
+    expect(fields(host.draft(), {}, from)).not.toHaveProperty("made");
+  });
+});
+
+describe("the AI's session ends", () => {
+  it("drops what grows and what waits to be shown", async () => {
+    const { started, call, end, look, easel, steps, maker, terminate } = studio({ delay: 20 });
+    look(false);
+    await started();
+    look(true);
+    const flying = call("set_tree_basics", { age: 60 });
+    end();
+    expect(await flying).toMatchObject({ ok: false, error: expect.stringMatching(/session has ended/) });
+    await easel.turn();
+    await new Promise(resolve => setTimeout(resolve, 40));
+    expect(steps).toHaveLength(1);
+    expect(maker.state).toBeNull();
+    expect(terminate).toHaveBeenCalled();
+  });
+});
+
 describe("the person takes over", () => {
+  it("lets no step begin that was still asking whether the browser can draw", async () => {
+    let adapter: (there: object) => void = () => {};
+    vi.stubGlobal("navigator", { hardwareConcurrency: 8, gpu: { requestAdapter: () => new Promise(resolve => { adapter = resolve; }) } });
+    const { call, take, asked } = studio();
+    const flying = call("start_tree", START);
+    await new Promise(resolve => setTimeout(resolve));
+    take();
+    adapter({});
+    expect(await flying).toMatchObject({ ok: false, error: expect.stringMatching(/^taken-over/) });
+    await new Promise(resolve => setTimeout(resolve));
+    expect(asked.filter(ask => ask.type === "step")).toEqual([]);
+  });
+
   it("drops the look under way and refuses the next until they hand back", async () => {
     const { started, call, take, tell, asked, steps, reins, maker } = studio();
     await started();
@@ -111,7 +205,7 @@ describe("the person takes over", () => {
     expect(maker.state!.doing).toBe("growing");
     take();
     expect(await flying).toMatchObject({ ok: false, error: expect.stringMatching(/taken over.*Let the AI go on/) });
-    expect(asked.at(-1)).toEqual({ type: "halt" });
+    expect(asked.at(-1)).toEqual({ type: "halt", unseen: true });
     // What the worker still had to say comes too late.
     await tell({ ...LOOK, look: 2 });
     expect(maker.state).toMatchObject({ doing: "taken", looks: [{ n: 1 }] });

@@ -80,7 +80,7 @@ export const SUITES = {
     profile: 'release',
     inputs: [
       CORE, MATERIALS, RENDER, WASM, EXPORT, STUDIO_EXPORT, MAKER, MAKER_WASM, 'src', 'packages', 'apps', 'tests',
-      'functions', 'library', 'migrations', 'workers', 'scripts', 'scripts/tree-check/rubric.md',
+      'functions', 'library', 'migrations', 'workers', 'scripts', 'scripts/tree-check/rubric.md', 'apps/studio/maker/begin.md',
       // sight.test.ts runs the documents' example, dossiers.test.mjs reads the dossiers,
       // release-page.test.mjs the changelog, report.test.ts an issue form.
       'README.md', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github/workflows', '.github/ISSUE_TEMPLATE',

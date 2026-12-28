@@ -51,7 +51,7 @@ export const makerTools = (tool: Tool, read: object) => [
         together: { type: "number", minimum: 1, description: "How many hang in one bunch; a single cone 1" }, none: { enum: ["season", "unseen"] } } } },
     ["species", "from", "seen", "fruit"]),
   tool("look_at_tree", "Wait for the look",
-    "Waits for the look that start_tree, improve_tree or finish_tree is still making. Call it again while it answers making.", {}, [], read),
+    "Waits for the look that start_tree, improve_tree or finish_tree is still making. Call it again while it answers making.", {}),
   tool("tree_causes", "Find what to move",
     "Parameters that act on each fault, with what moving them did to this kind of tree. Once, with all faults.",
     { faults: { type: "array", items: { type: "string" }, description: "One cause each, in plain words" } }, ["faults"], read),
