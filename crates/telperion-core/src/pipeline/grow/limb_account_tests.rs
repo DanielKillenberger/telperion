@@ -2,7 +2,7 @@ use super::arena::Arena;
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::limb_account::in_debt;
-use super::pass2::{run_pass2a_summer, run_pass2b_turnover, upkeep, SummerAssimilate};
+use super::pass2::{run_pass2a_summer, run_pass2b_turnover, SummerAssimilate};
 use super::traits::{ModelConstants, Traits};
 use crate::presets::Preset;
 

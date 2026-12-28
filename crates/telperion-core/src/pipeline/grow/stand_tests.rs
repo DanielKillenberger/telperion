@@ -214,7 +214,7 @@ fn bare_above_a_tuft(tree: &GrowthSession) -> f64 {
 /// In a wood nearly as tall as the tree every common limb below its top starved,
 /// and one from the first years, that had climbed to the light, was left alone at
 /// the foot: on 7 of 16 of these cherries, 9 of 16 of these Telperions. In a wood
-/// half as tall as the tree, as here, it is 3 of 24 and 4 of 24. A false red in 25.
+/// half as tall as the tree, as here, it was 3 of 24 and 4 of 24. A false red in 25.
 #[test]
 fn no_tuft_is_left_alone_at_the_foot_of_a_clear_trunk() {
     for (preset, years, worst) in [
@@ -228,6 +228,6 @@ fn no_tuft_is_left_alone_at_the_foot_of_a_clear_trunk() {
             tree.grow_to(years);
             bare_above_a_tuft(&tree)
         };
-        over_seeds(&format!("{preset:?}'s lone tuft"), 24, 0.1, gap).holds(17, worst);
+        over_seeds(&format!("{preset:?}'s lone tuft"), 48, 0.1, gap).holds(34, worst);
     }
 }

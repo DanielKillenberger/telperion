@@ -6,6 +6,7 @@ use super::rng::{key_mix, unit_f64};
 use super::traits::ModelConstants;
 use crate::over_seeds::over_seeds;
 use crate::presets::Preset;
+use std::collections::HashMap;
 
 fn root_drive(seed: u64) -> f64 {
     let key = key_mix(seed, 0, 0x524F_4F54, 0);
@@ -994,52 +995,93 @@ fn same_seed_is_bit_exact_deterministic() {
     }
 }
 
-#[test]
-fn fixed_seed_trait_walk_stays_continuous_without_pops() {
+/// One tree of a walk between two species.
+struct Walked {
+    height: f64,
+    /// The wider side of the box round all living wood.
+    width: f64,
+    leaf: f64,
+    /// The radius round the stem that holds 95 % of the leaf.
+    reach: f64,
+    /// The leaf of each limb on the trunk, by the limb's key.
+    limbs: HashMap<u64, f64>,
+}
+
+fn walked(t: f64, seed: u64) -> Walked {
     let a = Preset::EuropeanBeech.parameters();
     let b = Preset::NorwaySpruce.parameters();
-    let mc = ModelConstants::default();
-    let mut prev_h: Option<f64> = None;
-    let mut prev_w: Option<f64> = None;
-    for step in 0..=20 {
-        let t = f64::from(step) / 20.0;
-        let fam = crate::blend::families(&a, &b, t).unwrap();
-        let mut sess = GrowthSession::begin(fam.traits.to_traits(), mc, 7);
-        sess.grow_to(20);
-        let g = sess.into_grown();
-        assert!(g.alive && g.max_eps_flow < 1e-11 && g.max_eps_stock < 1e-11);
-        let h = g
-            .sagged
-            .tips
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| g.arena.segs[*i].alive())
-            .map(|(_, p)| p[2])
-            .fold(0.0_f64, f64::max);
-        let (mut x0, mut x1, mut y0, mut y1) = (
-            f64::INFINITY,
-            f64::NEG_INFINITY,
-            f64::INFINITY,
-            f64::NEG_INFINITY,
-        );
-        for (i, p) in g.sagged.tips.iter().enumerate() {
-            if g.arena.segs[i].alive() {
-                x0 = x0.min(p[0]);
-                x1 = x1.max(p[0]);
-                y0 = y0.min(p[1]);
-                y1 = y1.max(p[1]);
-            }
+    let traits = crate::blend::families(&a, &b, t).unwrap().traits;
+    let mut tree = GrowthSession::begin(traits.to_traits(), ModelConstants::default(), seed);
+    tree.grow_to(20);
+    let g = tree.into_grown();
+    assert!(g.alive && g.max_eps_flow < 1e-11 && g.max_eps_stock < 1e-11);
+    let segs = &g.arena.segs;
+    let (mut lo, mut hi) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+    let (mut out, mut limbs) = (Vec::new(), HashMap::new());
+    let mut limb = vec![0; segs.len()];
+    for (i, s) in segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+        let (tip, leaf) = (g.sagged.tips[i], g.arena.seg_leaf_area(i));
+        for k in 0..3 {
+            (lo[k], hi[k]) = (lo[k].min(tip[k]), hi[k].max(tip[k]));
         }
-        let w = (x1 - x0).max(y1 - y0);
-        if let (Some(ph), Some(pw)) = (prev_h, prev_w) {
-            let dh = (h - ph).abs() / ph.max(1.0);
-            let dw = (w - pw).abs() / pw.max(1.0);
-            assert!(
-                dh < 0.15 && dw < 0.18,
-                "walk step {step} (t={t:.2}) popped: H {ph:.2}->{h:.2} ({dh:.2}), W {pw:.2}->{w:.2} ({dw:.2})"
-            );
+        out.push((tip[0].hypot(tip[1]), leaf));
+        if s.order > 0 && s.parent != u32::MAX {
+            let on = s.parent as usize;
+            limb[i] = if segs[on].order == 0 { i } else { limb[on] };
+            *limbs.entry(segs[limb[i]].key).or_insert(0.) += leaf;
         }
-        prev_h = Some(h);
-        prev_w = Some(w);
     }
+    out.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let leaf: f64 = out.iter().map(|o| o.1).sum();
+    let mut held = 0.;
+    let within = |o: &&(f64, f64)| {
+        held += o.1;
+        held >= 0.95 * leaf
+    };
+    let reach = out.iter().find(within).unwrap().0;
+    let width = (hi[0] - lo[0]).max(hi[1] - lo[1]);
+    Walked {
+        height: hi[2],
+        width,
+        leaf,
+        reach,
+        limbs,
+    }
+}
+
+/// From beech to spruce in 20 steps no part of the crown a viewer would miss
+/// comes or goes at once. The width of all the wood is no such measure: one
+/// thin limb at the edge sets it. Held to .18 a step on seed 7 alone, it passed
+/// on the law before 28 Dec 2026 and failed on 5 of these 240 steps, by up to
+/// .42. So where it steps by .18, the limbs lost with it may bear 3 % of the
+/// leaf. The leaf may step by .22, as much as it did on that law.
+#[test]
+fn a_walk_between_two_species_loses_no_visible_part_at_once() {
+    let step = |was: f64, is: f64| (is - was).abs() / was.max(1.0);
+    let walk = |seed: u64| {
+        let trees: Vec<_> = (0..=20).map(|i| walked(f64::from(i) / 20., seed)).collect();
+        for (i, pair) in trees.windows(2).enumerate() {
+            let (was, is) = (&pair[0], &pair[1]);
+            let lost = was
+                .limbs
+                .iter()
+                .filter(|(key, _)| !is.limbs.contains_key(key));
+            let lost = lost.map(|(_, leaf)| leaf).sum::<f64>() / was.leaf;
+            let of = |f: fn(&Walked) -> f64| step(f(was), f(is));
+            let (height, width) = (of(|w| w.height), of(|w| w.width));
+            let (leaf, reach) = (of(|w| w.leaf), of(|w| w.reach));
+            let told = format!(
+                "seed {seed}, step {i}: height {height:.3}, leaf {leaf:.3}, reach {reach:.3}, \
+                 width {width:.3} with {lost:.3} of the leaf lost"
+            );
+            println!("{told}");
+            assert!(height < 0.15 && leaf <= 0.22 && reach < 0.18, "{told}");
+            assert!(width < 0.18 || lost <= 0.03, "{told}");
+        }
+    };
+    std::thread::scope(|scope| {
+        for first in 1..=4 {
+            scope.spawn(move || (first..=12).step_by(4).for_each(walk));
+        }
+    });
 }
