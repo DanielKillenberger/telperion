@@ -26,6 +26,9 @@ const YOUNG = { top: 3 };
 const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-white-oak at 12, bare': YOUNG,
   // Its topmost twigs are thinner than a pixel, and master is as far off (25 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 0.57 m': { top: 4 },
+  // Its shoots hang loose, and the tree itself strays by more than that when it
+  // turns by 0.01 radian (28 Dec 2026): 2.3 here.
+  'silver-birch at 8, groups of 0.40 m': { ...YOUNG, outline: 2.5 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
   'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
   // On a card two of ten trees fall below 0.90 here, four before the trees of
