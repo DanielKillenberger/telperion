@@ -70,14 +70,18 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone-chips > * { pointer-events:auto }
 .gd.phone .add-pill { border-radius:22px;padding:0 18px 0 14px;gap:7px;box-shadow:0 6px 20px #0c191533 }
 .gd.phone .env-chip { background:#14211eed;border-radius:22px;padding-inline:16px }
-/* Keep the title's space in the camera frame while the tool takes its place. */
-.phone .env-bar { position:static;transform:none;margin-inline:auto;max-width:100% }
-.phone .workspace-title:has(+ .env-bar[data-placing]),.phone.clear .env-bar { visibility:hidden }
-.phone .env-bar[data-placing] {
-  position:absolute;
-  inset:var(--above) var(--after) auto var(--before);
-  width:fit-content;
+/* Year and comparison follow the title, even when its text wraps. */
+.phone .studio-top {
+  position:absolute;inset:var(--above) var(--after) auto var(--before);
+  --covers:top;pointer-events:none;
 }
+.phone .workspace-title { position:static }
+.phone .env-bar {
+  position:static;transform:none;margin:6px auto 0;width:fit-content;max-width:100%;pointer-events:auto;
+}
+/* Placement takes the title's place without moving the camera. */
+.phone .workspace-title:has(+ .env-bar[data-placing]),.phone.clear .env-bar { visibility:hidden }
+.phone .env-bar[data-placing] { position:absolute;inset:0 0 auto;margin-top:0 }
 .phone .env-bar[data-placing] button { flex:none }
 
 /* Bottom */
@@ -96,6 +100,8 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone-age label { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
 .phone-age > span { color:var(--muted);font-size:14px;margin-left:-3px }
 .phone-age .age-track { flex:1;margin-left:6px }
+/* The marker is already 44px tall. Extend its tap target only sideways. */
+.phone .age-mark::before { inset-block:0 }
 .gd.phone #years {
   width:calc(var(--digits) * 1ch + 20px);min-width:44px;padding:0 5px 0 0;margin-left:-8px;text-align:right;
   font-weight:650;color:var(--accent);background:none;border-color:transparent;
