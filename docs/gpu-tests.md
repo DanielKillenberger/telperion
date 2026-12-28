@@ -30,7 +30,10 @@ GPU process can take WebGPU away until a reboot (fn-235).
   test as the device-limit probes. `npm run release:check`
   (`scripts/release-check.mjs`) runs them before a release, with every test
   that draws and what else no pull request waits for; a name after `--` runs
-  one part:
+  one part. Where other work shares the card, `CARD_LOCK=<file>` names the file
+  it is locked by with `flock`: the checks that draw on the card build first and
+  then wait for it, and the grown trees' steps take it for one tree at a time.
+  Among the parts:
   - `bake`: the sky's bake in its time.
   - `tint`: every shipped module through Tint, the WGSL compiler in Chrome,
     one entry at a time as Dawn makes a pipeline. Tint refuses WGSL that naga
@@ -105,6 +108,27 @@ GPU process can take WebGPU away until a reboot (fn-235).
   `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. Those
   runs hold the steps for a tree a few pixels tall too, from overhead as well,
   by the mean of trees of fixed seeds: ten on the card, three in software.
+- **The grown trees' steps are read a tree at a time.** Each of the ten trees is
+  kept in `.flow/tmp/steps/` once it is read, for the commit, the renderer, the
+  card and its driver, and the settings it was read with. Started again, a run
+  goes on where it stopped, and it judges a species once all ten are there:
+
+  ```sh
+  export CARD_LOCK=<file>                          # where the card is shared
+  export STEPS_TREES="webgpu norway-spruce@40"     # one age; without @40, both
+  STEPS_SEEDS=0-3 npm run test:three -- three-steps   # some of the trees 0 to 9
+  STEPS_SEEDS=none npm run test:three -- three-steps  # draws nothing and judges the ten
+  npm run test:three -- three-steps                # the ones missing, and judges
+  ```
+
+  A tree is not kept when the browser reported a graphics error or a reading is
+  no number: the run is `inconclusive`, names the tree and fails. Nothing is kept
+  while a file differs from the commit, on another three.js, or from a server or
+  Wasm this run did not make. To read a tree again on the same commit, remove
+  `.flow/tmp/steps/`.
+- **A page that draws with `WebGPURenderer` in a loop is white in a headless
+  screenshot**, with a tree or without one (28 Dec 2026). Read the canvas with
+  `toDataURL` right after a drawing instead.
 - **What a game's map costs is measured by one command, and gates nothing.**
   `npm run bench:game` (`scripts/bench-game.mjs`) draws 3,788 spruces of six
   models as the README of `telperion/three` instances them, at 1920×1080, from
@@ -117,7 +141,7 @@ GPU process can take WebGPU away until a reboot (fn-235).
 - **It runs on two versions of three.** The installed three is the lowest the
   peer range allows. `npm run test:three -- --newest`, a part
   of the release check and of no CI job, fetches the one npm's `latest` tag names at that moment, runs the same
-  checks and holds its pictures against the lowest one's. It is red when the
+  checks, goes on after a red one so that one run names them all, and holds its pictures against the lowest one's. It is red when the
   newest three draws the tree wrong, or right but outside the peer range; the
   message names the version, when it was published and that the change under
   test is not at fault. `THREE_GPU=1` draws `WebGPURenderer`'s half on WebGPU

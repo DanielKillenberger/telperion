@@ -174,7 +174,8 @@ fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
     }
     let peels = put(older, "/material/exfoliation", json!(1.0));
     let both = put(peels, "/material/plateStretch", json!(2.0));
-    assert!(refusal(&both).contains("/material/plateElongation is now"));
+    let why = refusal(&both);
+    assert!(why.contains("/material/plateElongation is now") && why.contains("engine.open"), "{why}");
     let new = put(today(), "/material/plateStretch", json!(2.0));
     assert_eq!(opened(&new), new);
 }

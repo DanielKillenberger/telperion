@@ -10,7 +10,7 @@
  * spruce drawn needle by needle comes out well over half too bright at 200 m,
  * and settles only as the pixels get smaller than the needles. */
 import {
-  DataUtils, DirectionalLight, HalfFloatType, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, RenderTarget, Scene, Vector3, WebGLRenderer, WebGLRenderTarget,
+  DirectionalLight, HalfFloatType, HemisphereLight, Mesh, PCFShadowMap, PerspectiveCamera, RenderTarget, Scene, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import * as tsl from "three/tsl";
 import { WebGPURenderer } from "three/webgpu";
@@ -45,8 +45,7 @@ async function shoot(renderer, scene, camera, size) {
   else renderer.readRenderTargetPixels(target, 0, 0, size, size, raw);
   renderer.setRenderTarget(null);
   target.dispose();
-  const out = new Float32Array(raw.length);
-  for (let i = 0; i < raw.length; i++) if (raw[i]) out[i] = DataUtils.fromHalfFloat(raw[i]);
+  const out = new Float32Array(new Float16Array(raw.buffer, raw.byteOffset, raw.length));
   // WebGPU's rows run down.
   if (renderer.backend?.isWebGPUBackend) for (let y = 0, row = 4 * size; y < size >> 1; y++) {
     const from = y * row, to = (size - 1 - y) * row, kept = out.slice(from, from + row);
@@ -56,9 +55,10 @@ async function shoot(renderer, scene, camera, size) {
   return out;
 }
 
-/** The same picture drawn `fine` times as sharp and averaged back. */
-async function sharp(renderer, scene, camera, size, fine) {
-  const whole = size * fine, tile = Math.min(whole, Math.floor(TILE / fine) * fine), out = new Float32Array(4 * size * size);
+/** The same picture drawn `fine` times as sharp, in even tiles of at most `most`
+ * pixels a side, none of which reaches past it, and averaged back. */
+async function sharp(renderer, scene, camera, size, fine, most) {
+  const whole = size * fine, tile = Math.ceil(size / Math.ceil(size / Math.floor(most / fine))) * fine, out = new Float32Array(4 * size * size);
   for (let top = 0; top < whole; top += tile) for (let left = 0; left < whole; left += tile) {
     camera.setViewOffset(whole, whole, left, top, tile, tile);
     const raw = await shoot(renderer, scene, camera, tile);
@@ -96,8 +96,8 @@ export function read(raw, size) {
 }
 
 /** `presetId` at `age`, or the tree of a `recipe`, in full and in its steps, in
- * a scene with a sun. */
-export async function stage({ presetId, recipe, age, seed, bare = false, shadows = true, api = "webgl", maps, finest }) {
+ * a scene with a sun. A sharp picture is drawn in tiles of `tile` pixels. */
+export async function stage({ presetId, recipe, age, seed, bare = false, shadows = true, api = "webgl", maps, finest, tile = TILE }) {
   engine ??= await TreeEngine.create();
   const renderer = await rendererOf(api), options = { maps, ...(api !== "webgl" && { tsl }) };
   const family = structuredClone(presetById(recipe ? "ordinary" : presetId));
@@ -141,7 +141,7 @@ export async function stage({ presetId, recipe, age, seed, bare = false, shadows
     // WebGPURenderer draws them again only after a frame of the page.
     if (renderer.isWebGPURenderer) for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     else Object.assign(renderer.shadowMap, { autoUpdate: false, needsUpdate: true });
-    const raw = fine > 1 ? await sharp(renderer, scene, camera, size, fine) : await shoot(renderer, scene, camera, size);
+    const raw = fine > 1 ? await sharp(renderer, scene, camera, size, fine, tile) : await shoot(renderer, scene, camera, size);
     scene.remove(...drawn);
     return raw;
   };

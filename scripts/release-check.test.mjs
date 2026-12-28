@@ -12,7 +12,7 @@ function machine({ red = [], before = '', after = '' } = {}) {
     return { status: red.includes(name) ? 1 : 0 };
   };
   const lines = [];
-  return { ran, lines, of: (...names) => check(names, runner, line => lines.push(line)) };
+  return { ran, lines, of: (...names) => check(names, runner, line => lines.push(line), '') };
 }
 
 describe('the release check', () => {
@@ -21,6 +21,16 @@ describe('the release check', () => {
     expect(m.of()).toEqual(['newest']);
     expect(m.ran).toEqual(all);
     expect(machine().of()).toEqual([]);
+  });
+
+  it('builds before it waits for a card others use, and leaves the lock to the steps themselves', () => {
+    const ran = [];
+    const runner = command => { ran.push(command.join(' ')); return { status: 0, stdout: '' }; };
+    expect(check(['bake', 'webgl'], runner, () => {}, '/a/lock')).toEqual([]);
+    const [webgl, built, bake] = ran.filter(command => !command.startsWith('git'));
+    expect(built).toMatch(/^cargo test .*--no-run$/);
+    expect(bake).toMatch(/^flock \/a\/lock cargo test .*the_bake/);
+    expect(webgl).toBe('npm run test:three -- three-steps');
   });
 
   it('refuses pictures older than the engine', () => {
