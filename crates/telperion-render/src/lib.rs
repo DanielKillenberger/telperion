@@ -489,6 +489,7 @@ impl Renderer {
             foliage_instances: mesh.foliage_instances(),
             floret_instances: mesh.organ.as_ref().map_or(0, |o| o.instances.len()),
             bounds: mesh.bounds,
+            height: mesh.height(),
         })
     }
 

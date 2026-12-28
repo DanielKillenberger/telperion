@@ -255,7 +255,13 @@ fn a_stump_is_as_tall_as_it_was_cut() {
     ] {
         let mut session = grown(preset, age);
         session.cut(&level(height)).unwrap();
-        let tall = session.drawn(age).unwrap().curve.bounds().unwrap().max.y;
+        let stump = session.drawn(age).unwrap();
+        assert!(
+            (stump.height() - height).abs() < 0.001,
+            "{preset:?}: {} m",
+            stump.height()
+        );
+        let tall = stump.curve.bounds().unwrap().max.y;
         assert!(
             (height - 0.01..height + 0.05).contains(&tall),
             "{preset:?}: a stump of {height} m is {tall} m tall"
@@ -295,4 +301,46 @@ fn a_stump_grows_on_from_below_its_face() {
         });
         assert_eq!(inside.count(), 0, "{preset:?}: leaves in the face");
     }
+}
+
+/// Limbs clipped by the plane, and their leaves, make a stump no taller; what
+/// grows over it does.
+#[test]
+fn a_cut_tree_says_how_tall_it_stands() {
+    let mut session = grown(Preset::JapaneseMaple, 48.0);
+    let whole = session.drawn(48.0).unwrap();
+    assert_eq!(whole.height(), whole.bounds.max.y);
+    session.cut(&level(2.1)).unwrap();
+    let cut = session.drawn(48.0).unwrap();
+    assert!(cut.curve.saws.len() > 5 && cut.bounds.max.y > 2.15);
+    assert!((cut.height() - 2.1).abs() < 0.001, "{} m", cut.height());
+
+    let mut family = Preset::SilverBirch.parameters();
+    (family.age, family.skeleton.seed) = (9.0, 7);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(6.0).unwrap();
+    session.cut(&level(1.0)).unwrap();
+    session.grow_to(9.0).unwrap();
+    let grown = session.drawn(9.0).unwrap();
+    assert!(grown.height() > 2.0, "{} m", grown.height());
+    assert_eq!(grown.height(), grown.bounds.max.y);
+}
+
+/// A saw tears no spikes out of a stem as thin as a thumb.
+#[test]
+fn a_thin_stem_tears_short() {
+    let mut session = grown(Preset::SilverBirch, 6.0);
+    session.cut(&level(1.0)).unwrap();
+    let curve = session.drawn(6.0).unwrap().curve;
+    let stem = curve.saws[0];
+    assert!(stem.radius < 0.03, "{} m is no thin stem", stem.radius);
+    let mut maker = curve.cut_shape(&stem).unwrap().maker(0).unwrap();
+    let mesh = maker.advance(&mut usize::MAX.clone()).unwrap();
+    let high = mesh.vertices.iter().map(|v| f64::from(v.position[1]) - 1.0);
+    let high = high.fold(0.0, f64::max);
+    assert!(
+        high < 0.4 * stem.radius,
+        "{high} m on a stem of {} m",
+        stem.radius
+    );
 }
