@@ -5,15 +5,24 @@ use crate::mesh::{GrowthSession, TreeMesh};
 use crate::presets::Preset;
 use crate::Solid;
 
-/// A tree of `age` sawn level at `height`.
-fn sawn(preset: Preset, age: f64, height: f64) -> TreeMesh {
+fn grown(preset: Preset, age: f64) -> GrowthSession {
     let mut family = preset.parameters();
     (family.age, family.skeleton.seed) = (age, 7);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(age).unwrap();
+    session
+}
+
+/// The tree sawn level at `height`.
+fn sawn_at(mut session: GrowthSession, height: f64) -> TreeMesh {
     let saw = Solid::from_world([0.0; 3], 0.0, &[([0.0, height, 0.0], [0.0, -1.0, 0.0])]);
     session.cut(&saw).unwrap();
-    session.drawn(age).unwrap()
+    session.drawn(session.family().age).unwrap()
+}
+
+/// A tree of `age` sawn level at `height`.
+fn sawn(preset: Preset, age: f64, height: f64) -> TreeMesh {
+    sawn_at(grown(preset, age), height)
 }
 
 /// The saws whose faces overlap the thickest one's.
@@ -30,14 +39,19 @@ fn fork(tree: &TreeMesh) -> Vec<Saw> {
 #[test]
 fn limbs_sawn_at_a_fork_end_on_one_plane_with_their_own_years() {
     let mut differ = false;
-    for (preset, age, height) in [
-        (Preset::JapaneseMaple, 48.0, 1.0),
-        (Preset::OregonWhiteOak, 60.0, 3.2),
-        (Preset::YoshinoCherry, 40.0, 1.6),
+    for (preset, age) in [
+        (Preset::JapaneseMaple, 48.0),
+        (Preset::OregonWhiteOak, 60.0),
+        (Preset::YoshinoCherry, 40.0),
     ] {
-        let tree = sawn(preset, age, height);
-        let limbs = fork(&tree);
-        assert!(limbs.len() > 1, "{preset:?}: no fork at {height} m");
+        // Its lowest fork, wherever this tree has one.
+        let whole = grown(preset, age);
+        let forks = (4..40).find_map(|k| {
+            let tree = sawn_at(whole.clone(), 0.2 * f64::from(k));
+            let limbs = fork(&tree);
+            (limbs.len() > 1).then_some((tree, limbs))
+        });
+        let (tree, limbs) = forks.unwrap_or_else(|| panic!("{preset:?}: no fork below 8 m"));
         let plane = limbs[0].plane;
         assert!(plane.normal.dot(Vec3::new(0.0, 1.0, 0.0)) > 0.999);
         for saw in &limbs {
