@@ -302,7 +302,7 @@ impl Groups {
             crown,
             total,
             few,
-            lost: divided_length(&foliage.element, instances),
+            lost: divided_width(&foliage.element, instances),
             worth: worth(&foliage.element, instances),
         })
     }
@@ -745,15 +745,18 @@ fn blades(element: &Element) -> f32 {
     element.anatomy.as_ref().map_or(1., |a| a.blades)
 }
 
-/// How long the leaves of a crown are on the mean, by how far they divide. A
-/// group is a plain leaf: where it stands for divided ones it loses their
-/// blades, over their whole length, and not only the space between them.
-fn divided_length(element: &Element, instances: &Instances) -> f32 {
+/// The least width a group of a crown counts for: three times its leaves' mean
+/// length, by how far they divide. A group is a plain leaf: where it stands for
+/// divided ones it loses their blades over their whole length. And they stand
+/// in rows, which turn into wedges with gaps between where a group takes over
+/// before a leaf is about a pixel broad. At twice the length it does.
+fn divided_width(element: &Element, instances: &Instances) -> f32 {
+    const LENGTHS: f32 = 3.;
     let divides = (blades(element) - 1.).min(1.);
     let sizes = instances.leaves.iter();
     let sum: f32 = sizes.map(|l| f16_abs((l[2] >> 16) as u16)).sum();
     let length = element.positions.iter().fold(0., |l: f64, p| p.y.max(l)) as f32;
-    divides * length * sum / instances.leaves.len().max(1) as f32
+    LENGTHS * divides * length * sum / instances.leaves.len().max(1) as f32
 }
 
 /// How many common leaves of 25 cm² one leaf of a crown hides as much as, on
