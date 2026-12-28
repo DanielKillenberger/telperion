@@ -765,63 +765,77 @@ fn a_far_step_is_none_of_the_others() {
 /// What the steps past an eighth of the tree are for: a map seen whole. The
 /// two trees `far` was not fitted on keep their shape as well as the others,
 /// but not the two hundred triangles: 260 and 190 (26 Dec 2026).
+///
+/// The willow lies at its bars, so one tree tells nothing and many are counted:
+/// how many, how many may miss a bar, and how far. Before the trunk
+/// lost its hidden rules 29 of 48 missed one, by up to 1.80. A false
+/// red in 48.
 #[test]
-fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
-    use Preset::*;
-    for (preset, age, most, counted) in [
-        // It lies at its bars, so one tree tells nothing and many are counted:
-        // how many, how many may miss a bar, and how far. Before the trunk
-        // lost its hidden rules 29 of 48 missed one, by up to 1.80. A false
-        // red in 48.
-        (WeepingWillow, 40.0, 270, Some((12, 10, 3.6))),
-        // Its trees carry a fifth more leaf since limbs hang by their load, and
-        // the mean of twelve is 247 triangles, from 186. Three of them pass 260,
-        // by up to 1.54; five may, a false red in 18.
-        (NorwaySpruce, 30.0, 260, Some((12, 5, 3.1))),
-        // 298 since its twigs carry less leaf each and are far more; it was 250.
-        (JapaneseMaple, 40.0, 330, None),
-        (SilverBirch, 40.0, 200, None),
-    ] {
-        let name = format!("{preset:?} {age}");
-        // What the few triangles of one tree show the sky is chance: the bar is
-        // for the mean of a fixed set, and none is off by twice as much. A step
-        // that one tree of the four alone has is held by the second.
-        let trees = [0, 1, 2, 3].map(|seed| far_steps(&aged(preset, Some(age), seed)));
-        let mut above = trees
-            .iter()
-            .flat_map(|g| g.steps.iter().map(|s| s.error).zip(from_above(g)))
-            .collect::<Vec<_>>();
-        above.sort_by(|a, b| b.0.total_cmp(&a.0));
-        for step in above.chunk_by(|a, b| a.0 == b.0) {
-            let mean = step.iter().map(|s| s.1).sum::<f64>() / step.len() as f64;
-            println!("  from above {step:.3?}, mean {mean:.3}");
-            let held = step.len() == 1 || (mean - 1.0).abs() < 0.12;
-            assert!(held, "{name}: {mean} from above");
-            let one = step.iter().all(|s| (s.1 - 1.0).abs() < 0.24);
-            assert!(one, "{name}: {step:?} from above");
-        }
-        let far = |g: &Grown| {
-            let (tall, triangles) = smallest(g);
-            // At least 13 from its lowest leaf or root to its highest leaf; this
-            // is the wood above the ground alone.
-            assert!((12.5..24.0).contains(&tall), "{name}: {tall} pixels");
-            furthest(&name, g).max(triangles as f64 / f64::from(most))
-        };
-        if let Some((count, may, worst)) = counted {
-            // The trees seen from above are not grown a second time.
-            let far = each_seed((preset, Some(age)), count, |f| {
-                let first = preset.parameters().skeleton.seed;
-                let had = f.skeleton.seed.checked_sub(first);
-                match had.and_then(|i| trees.get(i as usize)) {
-                    Some(g) => far(g),
-                    None => far(&far_steps(&f)),
-                }
-            });
-            over_seeds(&name, count, 1.0, far).holds((count - may) as usize, worst);
-        } else {
-            let worst = far(&trees[0]);
-            assert!(worst <= 1.0, "{name}: a reading at {worst:.3} of its bar");
-        }
+fn a_willow_a_few_pixels_tall_is_a_few_hundred_triangles() {
+    a_few_pixels_tall(Preset::WeepingWillow, 40.0, 270, Some((12, 10, 3.6)));
+}
+
+/// Its trees carry a fifth more leaf since limbs hang by their load, and
+/// the mean of twelve is 247 triangles, from 186. Three of them pass 260,
+/// by up to 1.54; five may, a false red in 18.
+#[test]
+fn a_spruce_a_few_pixels_tall_is_a_few_hundred_triangles() {
+    a_few_pixels_tall(Preset::NorwaySpruce, 30.0, 260, Some((12, 5, 3.1)));
+}
+
+/// 298 since its twigs carry less leaf each and are far more; it was 250.
+#[test]
+fn a_maple_a_few_pixels_tall_is_a_few_hundred_triangles() {
+    a_few_pixels_tall(Preset::JapaneseMaple, 40.0, 330, None);
+}
+
+#[test]
+fn a_birch_a_few_pixels_tall_is_a_few_hundred_triangles() {
+    a_few_pixels_tall(Preset::SilverBirch, 40.0, 200, None);
+}
+
+/// Holds `preset` at `age` to `most` triangles and its shape, on one tree or
+/// on the `counted` many: how many, how many may miss a bar, and how far.
+fn a_few_pixels_tall(preset: Preset, age: f64, most: u32, counted: Option<(u32, u32, f64)>) {
+    let name = format!("{preset:?} {age}");
+    // What the few triangles of one tree show the sky is chance: the bar is
+    // for the mean of a fixed set, and none is off by twice as much. A step
+    // that one tree of the four alone has is held by the second.
+    let trees = [0, 1, 2, 3].map(|seed| far_steps(&aged(preset, Some(age), seed)));
+    let mut above = trees
+        .iter()
+        .flat_map(|g| g.steps.iter().map(|s| s.error).zip(from_above(g)))
+        .collect::<Vec<_>>();
+    above.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for step in above.chunk_by(|a, b| a.0 == b.0) {
+        let mean = step.iter().map(|s| s.1).sum::<f64>() / step.len() as f64;
+        println!("  from above {step:.3?}, mean {mean:.3}");
+        let held = step.len() == 1 || (mean - 1.0).abs() < 0.12;
+        assert!(held, "{name}: {mean} from above");
+        let one = step.iter().all(|s| (s.1 - 1.0).abs() < 0.24);
+        assert!(one, "{name}: {step:?} from above");
+    }
+    let far = |g: &Grown| {
+        let (tall, triangles) = smallest(g);
+        // At least 13 from its lowest leaf or root to its highest leaf; this
+        // is the wood above the ground alone.
+        assert!((12.5..24.0).contains(&tall), "{name}: {tall} pixels");
+        furthest(&name, g).max(triangles as f64 / f64::from(most))
+    };
+    if let Some((count, may, worst)) = counted {
+        // The trees seen from above are not grown a second time.
+        let far = each_seed((preset, Some(age)), count, |f| {
+            let first = preset.parameters().skeleton.seed;
+            let had = f.skeleton.seed.checked_sub(first);
+            match had.and_then(|i| trees.get(i as usize)) {
+                Some(g) => far(g),
+                None => far(&far_steps(&f)),
+            }
+        });
+        over_seeds(&name, count, 1.0, far).holds((count - may) as usize, worst);
+    } else {
+        let worst = far(&trees[0]);
+        assert!(worst <= 1.0, "{name}: a reading at {worst:.3} of its bar");
     }
 }
 

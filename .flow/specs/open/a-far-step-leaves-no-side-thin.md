@@ -35,7 +35,7 @@ Norway spruce of 60 years in the core, 48 trees, the furthest reading as a share
 
 - **R1:** Over the 24 birches the thinnest side covers more at every far step, and the mean cover and the view from above stay within their bars. Met.
 - **R2:** `a_far_step_leaves_no_side_thin` holds the thinnest side of 96 birches at 1.13 m to 0.94 on average; the base has 0.928. Met.
-- **R3:** The core's step tests are green with no bar loosened. Open: `a_tree_a_few_pixels_tall_is_a_few_hundred_triangles` lets 3 of 6 spruces of 60 years miss. The base has 3, this has 4 (seed 1 at 1.11 of its bar). Over 48 trees the two are alike.
+- **R3:** The core's step tests are green with no bar loosened. Open: `a_spruce_a_few_pixels_tall_is_a_few_hundred_triangles` lets 3 of 6 spruces of 60 years miss. The base has 3, this has 4 (seed 1 at 1.11 of its bar). Over 48 trees the two are alike.
 
 ## Boundaries
 

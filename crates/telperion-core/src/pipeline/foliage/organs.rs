@@ -8,9 +8,13 @@ use crate::support::{evenly, organ, organs, placement_key};
 
 /// How far a crown's twigs bear their leaves by the shoot, from 1 to 0. Fronds
 /// share the blade that the twigs are drawn with, so where each apex stands a
-/// whole frond the twigs bear lone blades, and by degree below that.
+/// whole frond the twigs bear lone blades, and by degree below that. Twigs that
+/// bear no leaf bear no shoot.
 pub(crate) fn by_shoot(p: &CanopyParams) -> f64 {
-    (1. - p.rosette_fronds).clamp(0., 1.)
+    match p.cauline > 0. {
+        true => (1. - p.rosette_fronds).clamp(0., 1.),
+        false => 0.,
+    }
 }
 
 /// The table the apex of the stem keyed `stem` draws its crown by: the

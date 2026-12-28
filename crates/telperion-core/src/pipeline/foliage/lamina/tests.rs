@@ -211,6 +211,41 @@ fn a_leaf_of_many_lobes_is_as_much_leaf_on_few_sections() {
     }
 }
 
+/// Fronds on a tree whose twigs bear nothing are drawn with their own blades,
+/// joined or apart, however few of its apices stand one.
+#[test]
+fn a_frond_on_bare_twigs_keeps_its_own_element() {
+    let drawn = |fronds: f64, join: f64| {
+        let mut family = Preset::SilverBirch.parameters();
+        family.age = 4.;
+        let c = &mut family.canopy;
+        (c.cauline, c.rosette_fronds) = (0., fronds);
+        (c.leaflet_count, c.rachis_length, c.leaflet_join) = (5., 0.2, join);
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        let (mut most, mut area) = (0., 0.);
+        for seed in 0..6 {
+            family.skeleton.seed = seed;
+            let built = pipeline::build(&family, request).unwrap().outputs;
+            let (e, placed) = (built.element.unwrap(), built.leaves.unwrap().instances);
+            let sizes = placed.leaves.iter().map(|l| placed.reference.scale(*l));
+            most = sizes.fold(most, f64::max);
+            area = e.leaf_area();
+        }
+        (most, area)
+    };
+    for join in [0., 0.5] {
+        let (few, whole) = (drawn(0.5, join), drawn(1., join));
+        assert_eq!(few.1, whole.1, "{join}: another element");
+        assert!(
+            (few.0 / whole.0 - 1.).abs() < 0.3,
+            "{join}: {few:?} for {whole:?}"
+        );
+    }
+}
+
 /// Where half the stems end in a frond and the twigs bear shoots, the one
 /// element is a shoot, and a frond of it holds as much leaf as one of blades.
 #[test]

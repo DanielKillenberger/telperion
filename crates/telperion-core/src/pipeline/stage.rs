@@ -43,7 +43,7 @@ pub(super) fn leaf_element(
     }
     // The plan has read the segments one by one, as light does; only the
     // drawing joins them.
-    let mixed = input.canopy.cauline > 0. && foliage::by_shoot(&input.canopy) > 0.;
+    let mixed = foliage::by_shoot(&input.canopy) > 0.;
     if input.canopy.rosette_fronds > 0. && !mixed && foliage::joined::sheeted(&input.canopy) > 0. {
         foliage::canopy_rows(input.canopy, None)?;
         let sheet = foliage::joined::frond(raw, &input.element, &input.canopy)?;

@@ -37,9 +37,11 @@ pub(crate) fn hand(
     };
     (shoots > 0.).then(|| {
         let (count, by) = joined::whole(&rows(meant), true);
+        let length = leaf.length * by;
         let blade = ElementParams {
-            length: leaf.length * by,
+            length,
             width: leaf.width * by,
+            connector_length: leaf.connector_length.min(length),
             ..*leaf
         };
         (rows(count as f64), blade)
@@ -422,6 +424,26 @@ const STORE: &str = "compound leaf";
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stalk as long as its blade is the longest there is, and stays one
+    /// where a leaflet that begins draws the blade shorter.
+    #[test]
+    fn a_shorter_blade_keeps_a_stalk_it_can_stand_on() {
+        let leaf = ElementParams {
+            connector_length: ElementParams::default().length,
+            ..ElementParams::default()
+        };
+        let rows = CanopyParams {
+            cauline: 1.,
+            leaflet_count: 1.5,
+            rachis_length: 0.1,
+            ..CanopyParams::default()
+        };
+        crate::pipeline::foliage::build_element(leaf).unwrap();
+        let (_, blade) = hand(&rows, &leaf).unwrap();
+        assert!(blade.length < leaf.length);
+        crate::pipeline::foliage::build_element(blade).unwrap();
+    }
 
     /// A lobed blade narrows again past its first lobe: the stalk ends at
     /// the first crossing, where the outline is as wide as asked, and not

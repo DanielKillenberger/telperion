@@ -85,9 +85,34 @@ Placements at 25 years, the species' own and a millionth of the way on:
 | Scots pine → Oregon white oak | 4,549 → 7,883 | 4,549 → 4,554 |
 | Weeping willow → date palm | 107,255 → 57,347 | 107,255 → 108,090 |
 
+A frond among shoots holds its own leaf in too many small blades, for the tree has one element: `a-frond-among-shoots-is-drawn-with-its-own-leaflets`. Fronds on bare twigs keep their own.
+
 The leaf drawn stays at 100.0 % of the leaf carried. A younger spruce with 24 m² of leaf, walked from no frond to one, goes through 8,505, 13,984 (0.4), 41,503 (0.8), 161,057 (0.95) and 610,675 (0.99) to 584,462 placements. Beside fronds a needle keeps the area of its own blade: a reviewer's frond among shoots held 19 times its leaf before that. Trees whose rows are whole are unchanged byte for byte: 12 shipped species, 183 library trees (11 palms, the two-needle pines), two ferns and two tree ferns.
 
 The field's plan and the placed leaves agree by cell: at 30 years on 8 cells a side 1 to 3 % of the leaf lies in another cell, cherry 9 %, date palm 7 %, willow 12 % (`tests/leaf_drawn.rs`). Leaves strewn evenly over the crown would be 62 to 70 % off. Their number is not comparable, since the plan reckons with a nominal leaf.
+
+## Cost on the card
+
+RTX 3080, 1920×1080, 28 Dec 2026. Before is master at 39765fc80, after is b428f58fc.
+
+Our own forest, 48 Norway spruces of 20 to 60 years 8 m apart, median of 60 frames, mean of two runs. **A stand of spruces is 5 to 7 % slower and takes 10 to 13 % more of the card's memory.**
+
+| seen from | before | after | | triangles | card memory |
+|---|---|---|---|---|---|
+| eye height in the stand | 37.4 ms | 39.3 ms | +5 % | 74.3 → 76.0 M | 668 → 754 MB |
+| eye height at its edge | 53.6 ms | 57.1 ms | +6 % | 124.9 → 121.0 M | 805 → 882 MB |
+| above, 90 m | 3.56 ms | 3.80 ms | +7 % | 3.18 → 3.38 M | |
+
+Three.js, `bench:game`'s map of 3,788 spruces with two near views added, colour and shadow together: no change that can be measured, since its steps are cut to an error in pixels.
+
+| seen from | before | after | triangles |
+|---|---|---|---|
+| eye height | 2.558 ms | 2.559 ms | 9.91 → 10.04 M |
+| 25 m | 0.822 ms | 0.811 ms | 3.24 → 3.35 M |
+| 60 m | 1.344 ms | 1.310 ms | 5.94 → 6.03 M |
+| 150 m | 1.761 ms | 1.745 ms | 6.98 → 7.13 M |
+
+Its meshes take 38.9 MB for 38.5.
 
 ## Look (R6)
 

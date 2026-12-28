@@ -604,7 +604,7 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - real, ratio, [0, 2], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
-- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a frond still establishing
+- dormant: a card, or `leafletCount` one, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a frond still establishing
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletJoin`

@@ -449,7 +449,7 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 2.0) => [Plan, Expand] {
             wire: 407,
             check: input(Site::Rosette, 31, "pinna continuation"),
-            applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or spines \
+            applies: "a card, or `leafletCount` one, or `rachisLength` zero, or spines \
                 (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a \
                 frond still establishing",
             dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),

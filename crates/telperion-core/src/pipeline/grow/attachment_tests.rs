@@ -352,62 +352,71 @@ fn single_carried_leaves_keep_their_petiole() {
 
 #[test]
 fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
+    let form = Preset::NorwaySpruce.parameters().traits.form;
+    reduced_spruce(form.twig_reach_m, form.twig_fork_prob);
+}
+
+/// A short primary must keep its density when supported by a single chord.
+#[test]
+fn reduced_spruce_of_short_twigs_keeps_the_crown_density() {
+    reduced_spruce(0.05, 0.);
+}
+
+#[test]
+fn reduced_spruce_of_short_forked_twigs_keeps_the_crown_density() {
+    let form = Preset::NorwaySpruce.parameters().traits.form;
+    reduced_spruce(0.05, form.twig_fork_prob);
+}
+
+fn reduced_spruce(reach: f64, fork: f64) {
     let preset = Preset::NorwaySpruce;
     let mut f = preset.parameters();
     f.skeleton.seed = 101;
-    let form = f.traits.form;
-    // A short primary must keep its density when supported by a single chord.
-    for (reach, fork) in [
-        (form.twig_reach_m, form.twig_fork_prob),
-        (0.05, 0.),
-        (0.05, form.twig_fork_prob),
-    ] {
-        f.traits.form.twig_reach_m = reach;
-        f.traits.form.twig_fork_prob = fork;
-        for age in [8., 25., 50.] {
-            f.age = age;
-            let draw = |floor, prefix| {
-                let detail = Detail {
-                    min_wood_radius: floor,
-                    foliage_prefix: prefix,
-                };
-                let request = Request {
-                    detail,
-                    ..Request::drawn()
-                };
-                pipeline::build(&f, request).unwrap()
+    f.traits.form.twig_reach_m = reach;
+    f.traits.form.twig_fork_prob = fork;
+    for age in [8., 25., 50.] {
+        f.age = age;
+        let draw = |floor, prefix| {
+            let detail = Detail {
+                min_wood_radius: floor,
+                foliage_prefix: prefix,
             };
-            let leaves = |built: &pipeline::Built| {
-                let leaves = &built.outputs.leaves.as_ref().unwrap().instances;
-                (leaves.len() as f64, f64::from(leaves.source_prefix))
+            let request = Request {
+                detail,
+                ..Request::drawn()
             };
-            let measured = |floor| {
-                let built = draw(floor, 1.);
-                let count = leaves(&built).0;
-                if reach == 0.05 {
-                    let gap = measure_built(&f, preset, floor, built);
-                    assert!(
-                        gap < 0.0005,
-                        "fork {fork} age {age} floor {floor}: gap {gap} m"
-                    );
-                }
-                count
-            };
-            let (full, coarse) = (measured(0.), measured(0.014));
-            let (kept, prefix) = leaves(&draw(0.014, 0.3));
-            let implied = kept / prefix;
-            // The prefix is an `f32`: its rounding moves the count it
-            // implies by up to a part in 2^23, past 0.01 from 84,000 on.
-            let rounding = coarse * f64::from(f32::EPSILON);
-            assert!(
-                (implied - coarse).abs() < rounding.max(0.01),
-                "reach {reach} fork {fork} age {age}: {implied} vs {coarse}"
-            );
-            assert!(
-                (implied / full - 1.).abs() < 0.25,
-                "reach {reach} fork {fork} age {age}: {implied} vs {full}"
-            );
-        }
+            pipeline::build(&f, request).unwrap()
+        };
+        let leaves = |built: &pipeline::Built| {
+            let leaves = &built.outputs.leaves.as_ref().unwrap().instances;
+            (leaves.len() as f64, f64::from(leaves.source_prefix))
+        };
+        let measured = |floor| {
+            let built = draw(floor, 1.);
+            let count = leaves(&built).0;
+            if reach == 0.05 {
+                let gap = measure_built(&f, preset, floor, built);
+                assert!(
+                    gap < 0.0005,
+                    "fork {fork} age {age} floor {floor}: gap {gap} m"
+                );
+            }
+            count
+        };
+        let (full, coarse) = (measured(0.), measured(0.014));
+        let (kept, prefix) = leaves(&draw(0.014, 0.3));
+        let implied = kept / prefix;
+        // The prefix is an `f32`: its rounding moves the count it
+        // implies by up to a part in 2^23, past 0.01 from 84,000 on.
+        let rounding = coarse * f64::from(f32::EPSILON);
+        assert!(
+            (implied - coarse).abs() < rounding.max(0.01),
+            "reach {reach} fork {fork} age {age}: {implied} vs {coarse}"
+        );
+        assert!(
+            (implied / full - 1.).abs() < 0.25,
+            "reach {reach} fork {fork} age {age}: {implied} vs {full}"
+        );
     }
 }
 
