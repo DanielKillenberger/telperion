@@ -30,7 +30,7 @@ Measured on 28 Dec 2026 on an Apple M3 Max, on c31322fe0, whose fern code is tha
 
 Tried: a group at least three times as long as a leaflet. The male fern then keeps its rows up to 28 m and the tree fern up to 97 m, where a leaflet is 1.0 and 1.2 pixels broad. At 40 and 140 m, the next distances tried, the change to groups is under way. At 97 m the crown is lighter than today's and lets more sky through. The same holds with the page's tiers and no full mesh. Twice as long is too little: wedges at 28 and at 97 m.
 
-Time at 1920 by 1080, the mean of two medians, load 6 to 7, now and with three times:
+Time at 1920 by 1080, the mean of two medians (300 tree ferns: one), load 6 to 7, now and with three times:
 
 | Ferns | Eye height | From above |
 |---|---|---|
@@ -39,7 +39,13 @@ Time at 1920 by 1080, the mean of two medians, load 6 to 7, now and with three t
 | 300 | 8.8, 11.1 ms | 5.3, 8.3 ms |
 | 30 tree ferns | 31.2, 31.1 ms | 20.9, 20.8 ms |
 | 100 | 50.1, 50.1 ms | 40.9, 40.8 ms |
+| 300 | 66.9, 66.8 ms | 61.1, 61.7 ms |
 
-## Open Questions
+## Decisions
 
-- Is three times the leaflet's length the rule? *(owner: host)*
+- 28 Dec 2026 [host]: a group counts as at least three times as wide as a leaflet is long, seen at every distance above. The lighter crown at 97 m is closer to the truth than the wedges.
+- 28 Dec 2026 [host]: what 100 and 300 male ferns cost more is accepted.
+
+## Status
+
+R1 to R3 are met. R4 is the host's: the walk of #486 again, with the same script.
