@@ -47,8 +47,15 @@ After this, no trunk or thick limb shows such an edge.
 - Lifting the first restriction alone is not enough. The English oak has one stem from its foot, so the first step already ran on it, twice over, and left 15 mm. Run on every tree it still leaves 14.8 mm on the oak and moves the plane's middle line by 58 to 93 mm.
 - The second step on every tree, repeated until nothing changes, leaves no fold over 2 mm on any trunk or limb measured but the date palm's leaf bases, which are a matter of their own. With the limit it already uses for limbs (0.78) for trunks too, the deepest fold left is 1.1 mm, the plane's middle line moves 8 mm and the pine's 25 mm, and birch does not move at all. Trial runs in a scratch copy, 28 Dec 2026; the choice is the host's.
 - An earlier note on the bark's pull request said that two pieces of trunk meet there and one stands proud. That was a wrong reading of the picture.
+- Host, 28 Dec 2026: the second step (`relax`) serves every tree and is repeated until nothing changes, with no cap on the rounds. The proof that it ends stands beside the code: each round with a move shortens the run by a fixed amount. The first step keeps its trees (several stems from one foot, stored water).
+- Builder, 28 Dec 2026: a sharp bend is measured against the mean of the two pieces that meet in it, no longer the shorter one. A ring now lies between its pieces by their lengths (#487), so the mean is what folds. The shorter one moved trunks that did not fold by up to 171 mm.
+- Host, 28 Dec 2026, on pictures: a trunk's limit is 0.2 and a limb's 0.78, on every tree. At 0.78 no ring of the oak's trunk lies behind another, yet its inner side is squeezed to a fifth and a level edge still shows; at 0.35 a line is left in the bark; at 0.2 the bark runs through. The trunks may move for it.
+- Builder, 28 Dec 2026: the stub under the ground follows a leaning foot only as far as keeps the bark from folding (0.78). The Oregon oak's foot stays upright so, which its roots' test asks for.
+- Builder, 28 Dec 2026: every limb now starts where its bearer is drawn. Limbs did not follow a trunk smoothed by the first step before, on trees with several stems; a Japanese maple's limb feet move up to 63 mm for it.
+- The base changed while this was built. #487 weighs a ring's direction by its pieces' lengths, which alone ended most folds of the table above; what was left, and this change, are in the result.
+- Builder, 28 Dec 2026, after the first review: a fold can stay where stout wood bends sharply at a piece that bears leaves, because leaves are packed along that straight piece and the wood may not move under them (R4). Such a place needs a bend of about 40 cm in one piece on wood over 5 cm in radius; there is none on the nine trees asked, two seeds each.
+- Known limit, host, 28 Dec 2026: a trunk cut at a height ends in a ring that stands where the wood grew, while the whole tree was drawn there with its bends spread. So a stump can step sideways at the cut: from 185 to 443 mm on Telperion seed 7 (radius 765), 67 to 121 and 8 to 39 on the made oak's seeds 4 and 5, 1 to 24 on the Oregon oak's seed 3, 0.5 to 23 on Laurelin's and 1 to 15 on the Scots pine's. `a-cut-limb-keeps-its-width` draws the cut's end on the whole tree's line and takes these numbers as its bar.
 
-## Open Questions
+## Result
 
-- Which of the two existing steps should serve every tree, or whether one replaces both: the host decides.
-- Whether the smear seen under the oak's edge goes with the fold is not known.
+[What was measured](../evidence/a-trunk-s-bark-never-folds-over-itself-at-a-bend/RESULT.md).

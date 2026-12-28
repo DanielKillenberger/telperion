@@ -7021,9 +7021,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": "for _ in 0 . . 12 {",
+    "site": "if axis . y < = 0 . {",
     "classification": "algorithm",
-    "reason": "Relaxation sweeps distribute tight bends across the existing stations."
+    "reason": "A first piece that does not rise has no line to continue below grade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if h . min ( k ) < 1e - 6 * reach {",
+    "classification": "numeric",
+    "reason": "Pieces this short hold no direction a float can tell."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if rings . iter ( ) . all ( | s | s . r < = 0 . 035 ) {",
+    "classification": "algorithm",
+    "reason": "Thin wood keeps its line: no bend there is spread."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
@@ -8860,12 +8872,6 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
-    "site": ". min ( RISES * girth )",
-    "classification": "algorithm",
-    "reason": "How near a cut a strand goes with the wood above, since it rises that far inside the wood; none on a tree never cut. It limits no count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",

@@ -259,64 +259,105 @@ pub(super) fn shape(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
         }
         flare(rings, w, r);
     }
+}
+
+/// The sharpest a stout trunk and a stout limb may bend at a ring: the turn
+/// there times the ring's reach, over the mean of the two pieces that meet in
+/// it. A ring lies between its pieces by their lengths (`frames`), so under 1
+/// at every ring each one's inner side stays ahead of the ring before, and no
+/// bark folds. A trunk tapers fast at its foot, where a ring that is merely
+/// ahead still leaves a level edge to see: it bends less (host, 28 Dec 2026).
+const SHARPEST: [f64; 2] = [0.2, 0.78];
+
+/// The turn at `s` between pieces `h` and `k` long, and the share of it to take
+/// out, 2 % more than the limit asks. None where it bends no sharper than wood
+/// so stout may: the limit is `sharpest` from 55 mm on and gone at 35 mm.
+fn too_sharp(
+    sharpest: f64,
+    [before, s, after]: [Vec3; 3],
+    r: f64,
+    reach: f64,
+    [h, k]: [f64; 2],
+) -> Option<(Vec3, f64)> {
+    // Shorter pieces hold no direction a float can tell.
+    if h.min(k) < 1e-6 * reach {
+        return None;
+    }
+    let (into, out) = ((s - before) * (1. / h), (after - s) * (1. / k));
+    let turn = out - into;
+    // Twice the tangent of half the angle: a ring that turns far also gains
+    // less height on the one before.
+    let angle = 2. * turn.length() / (out + into).length();
+    let bend = 2. * angle * reach / (h + k);
+    let limit = sharpest / smoothstep(0.035, 0.055, r);
+    (bend > limit).then(|| (turn, 1. - 0.98 * limit / bend))
+}
+
+/// Spreads every bend that is too sharp over the rings beside it, until none
+/// is. Leaf bases and fronds keep the line they were laid on.
+///
+/// It ends. A round measures the pieces, `h`, and moves rings one by one. Let
+/// `E = sum |p[i+1] - p[i]|^2 / h[i]`, which is the run's length `L` as the
+/// round opens. A move takes ring `i` the share `s` of the way to where `E` is
+/// least for it, and lowers `E` by `s (2 - s) |turn|^2 h k / (h + k)`. A move
+/// that counts is longer than a fixed step, `s |turn| h k / (h + k)`, so that
+/// is at least some fixed `e`. The run's new length is at most `sqrt(E L)`,
+/// which is under `L - e / 2`: every round that counts shortens the run by a
+/// fixed amount, and its ends hold it apart.
+pub(super) fn relax(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample]) {
+    let path = &paths.nodes[run.start..run.end];
+    let offset = samples.len() - path.len();
+    let rings = &mut samples[offset..];
+    if rings.iter().all(|s| s.r <= 0.035) {
+        return;
+    }
     let id = paths.runs.partition_point(|r| r.start < run.start);
     let relief = CambialSite::on(&paths.relief, id as u32);
-    relax(tree, paths, path, rings, run.trunk, relief);
-    if offset == 1 && rings.len() > 1 {
-        // Continue the first segment below grade. A vertical stub at
-        // the foot of a leaning column would reverse its inner rings.
-        let axis = rings[1].p - rings[0].p;
-        let foot = rings[0].p;
-        if axis.y > 0. {
-            let buried = &mut samples[0];
-            let d = (foot.y - buried.p.y) / axis.y;
-            let aligned = foot - axis * d;
-            buried.p = buried.p.lerp(
-                aligned,
-                smoothstep(0.5, 0.9, axis.normalized().y)
-                    * smoothstep(0., 0.05, weight(tree, path[1])),
-            );
+    let sharpest = SHARPEST[usize::from(!run.trunk)];
+    let held = |i: usize| paths.pinned.get(path[i]) == Some(&true) || tree.in_clothing(path[i]);
+    let mut pieces = Vec::with_capacity(rings.len() - 1);
+    let mut moved = true;
+    while moved {
+        moved = false;
+        pieces.clear();
+        pieces.extend(rings.windows(2).map(|w| w[0].p.distance(w[1].p)));
+        for i in 1..rings.len() - 1 {
+            let s = rings[i];
+            if s.r <= 0.035 || held(i) {
+                continue;
+            }
+            let (h, k) = (pieces[i - 1], pieces[i]);
+            let reach = s.r + CambialSite::bound(relief, s.d);
+            let line = [rings[i - 1].p, s.p, rings[i + 1].p];
+            if let Some((turn, share)) = too_sharp(sharpest, line, s.r, reach, [h, k]) {
+                rings[i].p += turn * (share * h * k / (h + k));
+                // As stored: a step may be lost in a float's own rounding.
+                moved |= rings[i].p.distance(s.p) > 1e-12 * reach;
+            }
         }
+    }
+    if let ([buried, foot, next, ..], 1) = (samples, offset) {
+        seat(weight(tree, path[1]), buried, foot, next);
     }
 }
 
-// Distribute an abrupt bend over neighbouring free stations. Allow less
-// curvature on the main column where the skin spans many short flushes.
-fn relax(
-    tree: &Tree,
-    paths: &Paths,
-    path: &[usize],
-    rings: &mut [Sample],
-    trunk: bool,
-    relief: &[CambialSite],
-) {
-    let target = if trunk { 0.35 } else { 0.78 };
-    for _ in 0..12 {
-        let mut changed = false;
-        for i in 1..rings.len() - 1 {
-            let s = rings[i];
-            if s.r <= 0.035 || paths.pinned.get(path[i]) == Some(&true) {
-                continue;
-            }
-            let a = s.p - rings[i - 1].p;
-            let b = rings[i + 1].p - s.p;
-            let (da, db) = (a.length(), b.length());
-            if da.min(db) < 1e-9 {
-                continue;
-            }
-            let reach = s.r + CambialSite::bound(relief, s.d);
-            let bend = (a / da - b / db).length() * reach / da.min(db);
-            if bend > target {
-                let alpha = (1. - target / bend)
-                    * smoothstep(0.035, 0.055, s.r)
-                    * smoothstep(0., 0.05, weight(tree, path[i]));
-                rings[i].p += (b * da - a * db) * (alpha / (da + db));
-                changed = true;
-            }
-        }
-        if !changed {
-            break;
-        }
+/// Continues the first piece of a leaning column below grade, on one that
+/// stores water as the column stands upright. Then a stub that would still turn
+/// the foot's ring into the next swings over, as far as keeps the bark from
+/// folding, which is all that shows at the ground.
+fn seat(stores: f64, buried: &mut Sample, foot: &Sample, next: &Sample) {
+    let axis = next.p - foot.p;
+    if axis.y <= 0. {
+        return;
+    }
+    let aligned = foot.p - axis * ((foot.p.y - buried.p.y) / axis.y);
+    let upright = smoothstep(0.5, 0.9, axis.normalized().y) * smoothstep(0., 0.05, stores);
+    buried.p = buried.p.lerp(aligned, upright);
+    let (h, k) = (foot.p.distance(buried.p), axis.length());
+    let line = [buried.p, foot.p, next.p];
+    if let Some((_, share)) = too_sharp(SHARPEST[1], line, foot.r, foot.r, [h, k]) {
+        let up = (foot.p - buried.p) * (1. / h);
+        buried.p = foot.p - up.lerp(axis * (1. / k), share).normalized() * h;
     }
 }
 
