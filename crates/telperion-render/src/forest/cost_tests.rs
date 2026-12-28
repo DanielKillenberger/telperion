@@ -53,6 +53,12 @@ struct Pose {
 /// spruce of 20 years before the eye has 2 % fewer vertices at the finest and
 /// 8 % more here, 126 thousand; the other seven trees even out. From high the
 /// count fell by 2 %.
+///
+/// Three rows of leaves rose on 28 Dec 2026, when every limb came to draw the
+/// leaf it grew: the wood bears more shoots, a spruce's half as many again, and
+/// each is smaller. The lit pass from the ground has 7 % more at the finest and
+/// no more as a forest begins; from high the leaf depth has 60 thousand
+/// vertices. The card's time stayed at 4.1, 2.3 and 0.7 ms.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
@@ -61,8 +67,8 @@ const POSES: [Pose; 2] = [
         ceilings: &[
             ("wide shadow", 198, 107),
             ("depth", 88, 51),
-            ("leaf depth", 52, 27),
-            ("lit", 140, 78),
+            ("leaf depth", 64, 33),
+            ("lit", 148, 81),
         ],
         finest: &[
             ("wide shadow", 198, 107),
@@ -85,7 +91,7 @@ const POSES: [Pose; 2] = [
             ("wide shadow", 870, 505),
             ("depth", 521, 332),
             ("leaf depth", 4_015, 3_590),
-            ("lit", 10_050, 7_880),
+            ("lit", 11_300, 8_700),
         ],
     },
 ];

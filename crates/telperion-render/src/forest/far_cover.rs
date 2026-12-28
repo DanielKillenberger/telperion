@@ -237,7 +237,10 @@ fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.99..=1.04, 0.9..=1.1]);
+    // 0.9896 at 50 m on the shipped seed. Eight seeds lie from 0.992 to 1.017
+    // and average 1.004, where they averaged 1.007 before every limb drew the
+    // leaf it grew: a change within chance.
+    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.985..=1.04, 0.9..=1.1]);
 }
 
 #[test]
