@@ -2,6 +2,7 @@
 //! stops the generator is one lost try and never the end of another agent's
 //! work.
 use std::io::{Read, Write};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 
 use serde_json::{json, Value};
@@ -10,14 +11,21 @@ use telperion_core::{params::saved, Family};
 use crate::measure::{self, Flat};
 use crate::reply::{refuse, Done};
 
+/// This very build: on Linux also where another stands in its place by now.
+fn this_build() -> Option<PathBuf> {
+    match cfg!(target_os = "linux") {
+        true => Some("/proc/self/exe".into()),
+        false => std::env::current_exe().ok(),
+    }
+}
+
 /// What `family` measures; a tree known to be heavy is read `sparing`.
 pub fn grown(family: &Family, sparing: bool) -> Option<Flat> {
     // A test's process is not `tune`.
     if cfg!(test) {
         return measure::tree(family, sparing).ok();
     }
-    // This very build, though another may stand in its place by now.
-    let mut tune = Command::new("/proc/self/exe");
+    let mut tune = Command::new(this_build()?);
     tune.args(["serve", "--tree"])
         .args(sparing.then_some("--sparing"));
     tune.stdin(Stdio::piped()).stdout(Stdio::piped());
