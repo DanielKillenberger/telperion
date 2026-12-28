@@ -143,6 +143,31 @@ pub(super) fn thin(arena: &mut Arena, i: usize, t: f64) {
     arena.segs[i].cohort_len = len as u16;
 }
 
+/// The leaf each segment bears, itself and all that stands on it.
+pub(super) fn borne_leaf(arena: &Arena) -> Vec<f64> {
+    let mut leaf = vec![0.0; arena.segs.len()];
+    for (i, s) in arena.segs.iter().enumerate().rev() {
+        if s.alive() {
+            leaf[i] += arena.seg_leaf_area(i);
+            if s.parent != u32::MAX {
+                leaf[s.parent as usize] += leaf[i];
+            }
+        }
+    }
+    leaf
+}
+
+/// Wood that a cut left with less than the `leaf` it bore remembers that much.
+/// The year's own growth has met no summer yet, so its peak is still to come.
+pub(super) fn remember(arena: &mut Arena, leaf: &[f64]) {
+    let left = borne_leaf(arena);
+    for (s, (&had, has)) in arena.segs.iter_mut().zip(leaf.iter().zip(left)) {
+        if s.alive() && has < had {
+            s.peak_distal_leaf = s.peak_distal_leaf.max(had);
+        }
+    }
+}
+
 /// Marks the wood nearest each cut: 255 at the cut, halving with every
 /// `WOUND_REACH_M` of path toward the root. A limb that kept its wood is
 /// wounded by the share of its foliage it lost.
@@ -162,6 +187,29 @@ pub(super) fn wound(segs: &mut [Segment], ends: impl IntoIterator<Item = (usize,
             segs[at].wound = segs[at].wound.max(mark);
         }
     }
+}
+
+/// The chance that a wound wakes a bud this year on wood `length` long that
+/// holds `held` of them: `rate` a metre are called, and never more than there
+/// are. A piece with less than one either has it or not, `there`, and one that
+/// has it answers for those that have none: so wood in many pieces wakes as
+/// many as in one.
+pub(super) fn released(rate: f64, length: f64, held: f64, there: bool) -> f64 {
+    let called = (rate * length).min(held);
+    match (there, held < 1.0) {
+        (false, _) => 0.0,
+        (true, true) => called / held,
+        (true, false) => called,
+    }
+}
+
+/// By how much a bud woke, its `draw` under the `chance`, which gives its shoot
+/// its strength. The part of the chance that is a wound's counts by its share,
+/// and as on wood one shoot long, where the wound has `call` buds: short pieces
+/// have small chances, and their shoots are no weaker for it.
+pub(super) fn margin(chance: f64, (by_wound, call): (f64, f64), draw: f64) -> f64 {
+    let plain = chance - draw;
+    plain + by_wound / chance * (call * (1.0 - draw / chance) - plain)
 }
 
 /// The axes this pass goes through for the first time. `ended` holds the
@@ -324,6 +372,7 @@ pub(super) fn sever<'a>(
         ended.whole = Some(Whole::of(arena, limbs, placed, stood, (year, traits))?);
     }
     let whole = ended.whole.as_ref().expect("read above");
+    let leaf = borne_leaf(arena);
     let mut out = CutOutcome {
         severed: fresh(&arena.segs, &keep, &ended.ends),
         ..CutOutcome::default()
@@ -407,6 +456,7 @@ pub(super) fn sever<'a>(
         );
         arena.sawn.push(Sawn { drawn, ..sawn });
     }
+    remember(arena, &leaf);
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
     hand_on(&mut arena.segs, &ends, &mut ended.heirs);
     out.removed_reserve = drain(arena, sapwood_before, reserve);

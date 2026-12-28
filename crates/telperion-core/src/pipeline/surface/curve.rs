@@ -709,7 +709,7 @@ impl Curve {
             points.map(move |p| self.ring_box(run, sites, p))
         });
         let ended = self.saws.iter().filter(|saw| saw.years > 0);
-        let faces = ended.map(|saw| self.face_box(saw).1);
+        let faces = ended.map(|saw| self.face_box(saw, self.rise(saw)).1);
         boxes.chain(faces).reduce(Bounds::with)
     }
 

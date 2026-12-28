@@ -8514,6 +8514,18 @@
     "reason": "The share of the way out from a face's middle by which a limb is held under it, as the shader's smoothstep has it; it limits no population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
+    "site": ". max ( FLATTEST )",
+    "classification": "numeric",
+    "reason": "How much further a tool's marks lie along a limb that leans: keeps it finite on a limb that runs nearly along the saw, as its face's reach is, and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The box round a face is never taken smaller than on the thickest limb it touches; it limits no population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/face.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
@@ -8848,6 +8860,12 @@
     "site": "for k in 0 . . 3 {",
     "classification": "numeric",
     "reason": "The three corners of a triangle."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Bark is looked for at least as far from a cut as its tool's marks reach on the thickest limb it touches; it limits no population."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",

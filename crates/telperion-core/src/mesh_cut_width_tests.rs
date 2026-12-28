@@ -57,31 +57,50 @@ fn a_cut_where_one_was_changes_nothing() {
     }
 }
 
+/// A cut end widens by the ring its own wood lays, however much that is: a stub
+/// whose buds wake grows by a sixth in a year. Half a millimetre is left for a
+/// thin shoot cut near its fork, whose foot narrows when the fork's lead goes
+/// to another.
 #[test]
 fn a_cut_limb_grows_on_from_the_width_it_had() {
+    const HAIR: f64 = 0.0005;
+    // The width of each sawn limb, and what of it its rings make up.
+    let ends = |curve: &Curve| -> BTreeMap<u32, (f64, f64)> {
+        let of = |(wood, saw): (u32, Saw)| {
+            let face = curve.faces.iter().find(|face| face.at == saw.run).unwrap();
+            let rings = f64::from(*face.rings.last().unwrap());
+            (wood, (saw.radius, rings * face.drawn.girth))
+        };
+        ends(curve).into_iter().map(of).collect()
+    };
+    let mut asked = 0;
     for (id, age) in TREES {
         let mut family = presets::by_identity(id).unwrap();
         family.age = age + 3.0;
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut_with(&above(4.0), &CutTool::CHAINSAW).unwrap();
-        let mut before = widths(&drawn(&session, age));
+        let mut before = ends(&drawn(&session, age));
         for year in 1..=3 {
             let age = age + f64::from(year);
             session.grow_to(age).unwrap();
-            let after = widths(&drawn(&session, age));
-            for (wood, was) in &before {
+            let after = ends(&drawn(&session, age));
+            for (wood, (was, had)) in &before {
                 // A stub without a leaf dies in a few years, face and all.
-                let Some(is) = after.get(wood) else { continue };
-                let off = is / was - 1.0;
+                let Some((is, has)) = after.get(wood) else {
+                    continue;
+                };
+                let (wider, laid) = (is - was, has - had);
                 assert!(
-                    (-1e-4..0.1).contains(&off),
-                    "{id}, year {year}: {was} m, {is} m"
+                    -HAIR < wider && wider < laid + HAIR,
+                    "{id}, year {year}: {was} m, {is} m, {laid} m of it laid"
                 );
+                asked += 1;
             }
             before = after;
         }
     }
+    assert!(asked > 50, "{asked} ends");
 }
 
 /// The radius from which a limb is a stem, held to 2 % of its width.
