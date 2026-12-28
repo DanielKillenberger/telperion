@@ -1609,7 +1609,12 @@ void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses,
         if (FVector::DistSquared(Mid, Ref.LastLocUE) > CapsulePosEpsilonSqCm ||
             !Rot.Equals(Ref.LastRotUE, CapsuleRotEpsilon))
         {
-            Cap->SetRelativeLocationAndRotation(Mid, Rot);
+            // On a falling piece the capsule is welded to the body's root and hangs from that, not from the tree.
+            const USceneComponent* Holder = Cap->GetAttachParent();
+            const FTransform At = Holder == this
+                ? FTransform(Rot, Mid)
+                : FTransform(Rot, Mid) * GetComponentTransform().GetRelativeTransform(Holder->GetComponentTransform());
+            Cap->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation());
             Ref.LastLocUE = Mid;
             Ref.LastRotUE = Rot;
         }
