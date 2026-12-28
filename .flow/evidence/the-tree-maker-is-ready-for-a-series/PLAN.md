@@ -6,7 +6,7 @@ Written 28 Dec 2026 on e51fcfdfd, before the growth rules, the leaf's true area 
 
 The processor is the limit, not memory and not the card. The solver stops by the clock, so more trees at once cost each of them tries, not time.
 
-Measured today with other work running (load 8 to 15), so near and not exact:
+Measured today with other work running (load 8 to 15), so near and not exact. Here with a build from just before the new bark, on the MacBook with it; bark is drawing only:
 
 | First look, 8 threads | Until all are solved | Processor time a tree | Memory together |
 |---|---|---|---|
@@ -44,7 +44,7 @@ Judging and making again come on top: if six of ten need a second making, as in 
 | Six kinds of plant have a part in the engine and no start that uses it | 20 species | add starts, below |
 | A maker's own `ready` | the rowan called ready twice is airier than its photograph | a judge who did not make it |
 
-**Starts to add before `--learn`.** SERIES.md used to name scale leaves, swollen trunks, roots in the air and skirts as missing in the engine. That was wrong: rows for all of them have been there since December. The December documents that use them grow today: `italian-cypress`, `western-red-cedar`, `madagascar-baobab`, `quiver-tree`, `joshua-tree`, `indian-banyan`, and `english-yew` for flat needles in a dense crown. A start is an accepted tree by rule; these are not, and would be named as builds to start from. How they look today has not been seen.
+**Starts to add before `--learn`.** SERIES.md used to name scale leaves, swollen trunks, roots in the air and skirts as missing in the engine. That was wrong: rows for all of them have been there since December. The December documents that use them grow today: `italian-cypress`, `western-red-cedar`, `madagascar-baobab`, `quiver-tree`, `joshua-tree`, `indian-banyan`, and `english-yew` for flat needles in a dense crown. A start is an accepted tree by rule; these are not, and would be named as builds to start from. How they look today has not been seen. They lie ready in `~/.cache/telperion-species/_december/`; the yew's needles had a lobed leaf's outline there and are mended.
 
 An eighth is wanted for its bark: the London plane of December with the four values the owner accepted on 28 Dec 2026 (`plateCellScale` 0.09, `ridgeScale` 0.03, `barkShedding` 0.75, `peelCurl` 0). No start sheds its bark, and five or more of the first 40 do. Without it the maker can still open the row by hand.
 
@@ -77,14 +77,20 @@ Read again beside their photographs, first making and later ones.
 
 | Tree | At fault | What was wrong | What would have caught it |
 |---|---|---|---|
-| European rowan (faults) | tool, sheet | Feathered leaves drawn single and no fruit: neither was asked for then, both are now. The sheet's trunk and crown widths come from young forest trees beside a height for age 40. Later called `ready` twice though airier and more lopsided than the photograph. | a sheet check that trunk and crown belong to a tree of that height; a judge who did not make it |
+| European rowan (faults) | tool, sheet | Feathered leaves drawn single and no fruit: neither was asked for then, both are now. The sheet's trunk was a young forest tree's (8 cm at 8 m), which the tool leaves out, so none was given; and its crown was read off a tree on a moor, shaped by wind. Both are mended. Later called `ready` twice though airier and more lopsided than the photograph. | a sheet check that trunk and crown belong to a tree of that height; a judge who did not make it |
 | London plane (faults) | engine, tool | No flaking bark, on master since today. Bare whips, now held by `shoots`. Leaves small, their lobes narrow. | the engine's gap known before making |
 | Bigleaf hydrangea (faults) | sheet, tool | No number for stems, their lean or the trunk, and photographs of two flower forms. Too few leaves, heads inside the bush, green canes. | a sheet check that a shrub has a stem count and one form |
 | English yew (faults) | sheet, tool | Age 120 with a trunk of a forest tree, the crown of a lone one. The spruce start gives tiers and spokes; no start is dense with flat needles. | the same sheet check; `width_at_30` was 1.22 against 0.72 to 0.88 and the tool said so |
 | Mediterranean olive (failed) | tool, engine | A mix of two unlike starts stood as an acacia's umbrella; a mix is now tried beside its parts. The hollow bole has no part. The sheet shows two unlike trees and no crown width. | a judge after look 1; the gap known before |
 | Joshua tree (failed) | tool | Tufts and skirt are in the engine; the start was the frangipani, a quarter pine, with thin arms. The sheet is sound. | a start of that build |
 
-Two causes return: **sheets that join a forest tree's trunk to a lone tree's crown**, and **no start of the build**. The first is searched for in all sheets now, beginning with the first 20; the second is the list of starts above.
+Two causes return: **sheets without the trunk of a tree in the open**, since most measured trunks are a forest's, and **no start of the build**. The second is the list of starts above. For the first see below.
+
+## The sheets
+
+- **Berlin's tree register** (every city tree with its age, height, crown and trunk; free to use) gives 43 species of the series trees of their age, 8 to 7,494 each. 30 sheets take a trunk from it, 25 of those a height too. A rowan of 40 has 24 cm, not 8. Crown widths stay read off the photographs, since the tree is judged beside them. Without a trunk in the open among the first 20 remain aspen, weeping cherry and fig.
+- **Needles.** Seven more conifers have a sourced needle width now, the Japanese larch among them; blue spruce, Sitka spruce and coast redwood have none that a page states, so the maker reads it off the photograph. The broad outline (22 teeth or 5 lobes on a needle, 160 triangles) stood in the December document of the Japanese larch and in eight more: European larch, dawn redwood, bald cypress, English yew, mugo and krummholz pine, gorse, tamarisk. Mended copies lie in `_december/`; the archive itself is untouched. No sheet and no start of today carries it.
+- **Leaf widths** added for hornbeam, crabapple, holly and saucer magnolia. Shares of rowan and paper birch are read again off the tree that has the asked form.
 
 ## For the host to decide
 

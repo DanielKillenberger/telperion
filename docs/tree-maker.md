@@ -159,6 +159,10 @@ minutes after its last agent.
   `TREE_MAKER_CARD_LOCK` names the lock file where other programs share one. To keep every host off it for a while:
   `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
 
+On a Mac the server runs the same, but for the memory limit, which needs systemd:
+there nothing stops a tree that outgrows the memory. Four trees at once took
+1.2 GB (28 Dec 2026).
+
 ## Many species in a row
 
 `.flow/evidence/the-tree-maker-is-ready-for-a-series/SERIES.md` is the order,
