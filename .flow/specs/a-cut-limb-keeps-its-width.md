@@ -40,6 +40,7 @@ After this, a cut limb ends as wide and where it was when the saw met it, and it
 - Builder: a side limb near a cut is seated on the ring as it was moved. On six cut trees 2,426 side limbs all stand within their bearer.
 - Builder: a cut with several sides gives a face the side the drawn limb goes in by, which just over a fork may be another than its wood's.
 - Builder: all that can fail in a pass is done before any wood goes, so a cut refused halfway leaves the tree as it was.
+- Builder: what a blade leaves stands as high off the saw's plane on every limb it went through (`Saw::rise`). Until now it lay as far along each limb, so on one that leaned it sank less, and stood up to 0.7 mm over its stem. With a limb's end at its true place, 2 cm further out, its bark then showed in the wood of a forty-year birch: 658 pixels, and 20 now, all of a drying crack. The thickest limb's face is the one it was. Splinters of a break still follow each limb's own grain.
 - Tried and taken back: a cut end put on the straight line between two rings. The cause it was made for did not exist.
 
 ## Result

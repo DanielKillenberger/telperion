@@ -131,6 +131,7 @@ impl Curve {
             weak: weak(lead),
             pith: marks::pith(lead.wood),
             way: saw.way(),
+            rise: self.rise(saw),
         };
         let mut shape = CutShape {
             reach: marks.reach(),
@@ -275,6 +276,10 @@ impl CutShape {
     /// The most points any mesh of it has round its edge.
     pub fn widest_ring(&self) -> usize {
         self.outline.len()
+    }
+
+    pub(super) fn rise(&self) -> f64 {
+        self.marks.rise
     }
 
     pub fn centre(&self) -> Vec3 {

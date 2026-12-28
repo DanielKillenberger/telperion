@@ -26,6 +26,9 @@ pub(super) struct Marks {
     pub pith: Place,
     /// The way the tool lies on the face, as a cosine and a sine.
     pub way: Place,
+    /// How much further along this limb than along the thickest one what a
+    /// blade left lies, to stand as high (`Saw::rise`).
+    pub rise: f64,
 }
 
 /// What it left at one place.
@@ -145,6 +148,7 @@ impl Marks {
         ];
         let mut out = self.sawn(q, pixel);
         self.hewn(q, &mut out);
+        out.up *= self.rise;
         if self.tool.splinter > 0.0 {
             out.up += self.tool.splinter * self.breadth * self.tongues(q, edge, pixel);
             out.torn |= edge < 1.0 - self.bark;

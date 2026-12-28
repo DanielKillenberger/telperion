@@ -198,3 +198,26 @@ fn a_mesh_made_in_pieces_is_the_same() {
         assert!(shape.maker(usize::MAX).is_none());
     }
 }
+
+/// What a blade leaves stands as high on a limb that leans as on the stem it
+/// grew into. Higher, the limb's bark would show in the stem's wood.
+#[test]
+fn one_surface_goes_through_limbs_that_lean() {
+    for tool in [CutTool::CHAINSAW, CutTool::HANDSAW, CutTool::AXE] {
+        let curve = sawn(Preset::SilverBirch, 40.0, 1.1, &tool);
+        let [stem, limb] = [0, 1].map(|k| curve.cut_shape(&curve.saws[k]).unwrap());
+        assert!(limb.axis.dot(limb.normal) < 0.75, "it leans");
+        assert_eq!((stem.rise(), curve.saws[1].lead), (1.0, 0));
+        let pixel = 0.001;
+        let up = |shape: &CutShape, at: Vec3| {
+            shape.mark(shape.place(at), 0.5, pixel).up * shape.axis.dot(shape.normal)
+        };
+        for k in 0..200 {
+            let share = f64::from(k % 10) / 10.0;
+            let edge = limb.edge(f64::from(k) / 200.0);
+            let at = limb.centre + (edge - limb.centre) * share;
+            let (own, stems) = (up(&limb, at), up(&stem, at));
+            assert!((own - stems).abs() < 1e-9, "{tool:?}: {own} m, {stems} m");
+        }
+    }
+}
