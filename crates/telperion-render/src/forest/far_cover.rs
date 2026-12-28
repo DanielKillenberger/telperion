@@ -224,10 +224,10 @@ fn past_its_bar(
 }
 
 /// A crown of few leaves has none to spare: each is seen by itself. This one has
-/// 1,620, and at 5 years 4,470 (28 Dec 2026).
+/// 1,035, and at 3 years 2,075 (28 Dec 2026).
 #[test]
 fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
-    let Some(subject) = Subject::grown(Preset::SilverBirch, 3.0) else {
+    let Some(subject) = Subject::grown(Preset::SilverBirch, 2.0) else {
         return;
     };
     let mut forest = subject.stood(0.0, TierPolicy::default(), under(SUNS[0]));
