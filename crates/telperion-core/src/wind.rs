@@ -839,10 +839,10 @@ impl WindSolver {
         }
     }
 
-    /// Whether any ground plane penetrates a limb where it stands now.
+    /// Whether any ground plane penetrates a limb it bends where that stands now.
     fn ground_reaches(&self) -> bool {
         !self.ground_planes.is_empty()
-            && self.limbs.iter().any(|l| {
+            && self.limbs.iter().filter(|l| l.parent != u32::MAX).any(|l| {
                 let len = 1.0 / l.inv_len;
                 ground::moment(
                     &self.ground_planes,
@@ -912,6 +912,12 @@ impl WindSolver {
             };
 
             let len = 1.0 / limb.inv_len;
+            // What stands on no other limb is the body itself, which its owner lays on
+            // the ground: the ground bends what hangs on it.
+            let planes = match parent {
+                u32::MAX => &[],
+                _ => &self.ground_planes[..],
+            };
             let extended = self.body_motion_active
                 || !self.ground_planes.is_empty()
                 || self.damage.is_damaged();
@@ -965,7 +971,7 @@ impl WindSolver {
 
                 let pushed = limb.pressed(&self.contacts, limb.give / comp_scale);
                 let ground_m = ground::moment(
-                    &self.ground_planes,
+                    planes,
                     base_world,
                     base_quat,
                     limb.dir,
@@ -977,11 +983,7 @@ impl WindSolver {
                 );
 
                 let cap = if ground_m.is_some() {
-                    if limb.max_rad > ground::GROUND_MAX_RAD {
-                        limb.max_rad
-                    } else {
-                        ground::GROUND_MAX_RAD
-                    }
+                    limb.ground_cap()
                 } else {
                     limb.max_rad
                 };
@@ -1005,20 +1007,15 @@ impl WindSolver {
             limb.swing(target, w0, dt);
             limb.bend = clamp_vec(limb.bend, bend_cap);
 
-            if !self.ground_planes.is_empty() {
-                let proj_cap = if limb.max_rad > ground::GROUND_MAX_RAD {
-                    limb.max_rad
-                } else {
-                    ground::GROUND_MAX_RAD
-                };
+            if !planes.is_empty() {
                 if ground::project_clearance(
-                    &self.ground_planes,
+                    planes,
                     base_world,
                     base_quat,
                     limb.dir,
                     len,
                     limb.radius,
-                    proj_cap * 1.25,
+                    limb.ground_cap() * 1.25,
                     &mut limb.bend,
                     &mut limb.vel,
                 ) {
