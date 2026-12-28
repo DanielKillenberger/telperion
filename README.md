@@ -27,7 +27,7 @@ In what a build returns, `surface` is the wood and `organ` the flowers and fruit
 | **JavaScript** | `npm install telperion` | You get meshes and data. `telperion/three` turns them into a moving Three.js group (0.187 or 0.188) with the bark relief, leaf veins and crown light of Tree Studio. It draws peeling bark, the pores of smooth bark and flower stalks too. `telperion/forest` draws thousands of trees, and `telperion/sight` tells a game what they hide. |
 | **Unreal Engine 5.9**, beta, Linux only | Not on npm. [Build it from this repository](https://github.com/DanielKillenberger/telperion/blob/master/docs/unreal-plugin.md). | Trees that grow, sway, get cut and fall, with the bark and leaf materials of Tree Studio. |
 
-Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.0 or 0.6.1? Saved families stay as they are, and so does your code, unless it picks a step of a tree [by its place in the list](https://github.com/DanielKillenberger/telperion/blob/master/CHANGELOG.md#if-you-instance-the-trees-yourself). Each seed grows a slightly different tree.
+Coming from 0.5.0? The same seed grows a different tree, and saved families need a small change: [move to 0.6.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.6.0.md). Coming from 0.6.x? Open the trees you saved with `engine.open`; the rest of most games stays as it is: [move to 0.7.0](https://github.com/DanielKillenberger/telperion/blob/master/docs/migration-0.7.0.md). Each seed grows a slightly different tree.
 
 ## Your first tree
 
@@ -87,9 +87,9 @@ function plant(id, seed, x, z) {
 plant("oregon-white-oak", 7, 0, 0);
 
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 500);
-camera.position.set(0, 4, 20);
+camera.position.set(0, 4, 23);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(0, 4.5, 0);
+controls.target.set(0, 5, 0);
 renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
