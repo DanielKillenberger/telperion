@@ -6,8 +6,7 @@ use crate::relief::OwnedWoodBuffers;
 use std::collections::HashMap;
 use telperion_core::{
     math::Vec3,
-    mesh::LimbCut,
-    surface::{BarkEdge, Between, Parted},
+    surface::{BarkEdge, Between, Curve, CutEnd, Parted},
 };
 
 /// No vertex of the new mesh yet.
@@ -116,12 +115,44 @@ impl<'a> Side<'a> {
     }
 }
 
-/// `wood` on either side of `cut`, what stays and what falls, and where the
-/// bark ends at each of the cut's ends, with its colour there. `rise` is what
-/// the bark's first coordinate has over the metres along the wood.
+/// Moves the last ring of each limb of `curve` that `ends` ended, in wood built
+/// of a tree cut before, on past the plane it was cut at: such a limb is built
+/// up to a flat end near there, and `part` then ends it where the tool went.
+pub(crate) fn reach(wood: &mut OwnedWoodBuffers, curve: &Curve, ends: &[CutEnd], rise: f32) {
+    /// Farther than a coordinate of a tall tree's bark is rounded.
+    const LAST: f64 = 1e-4;
+    let stops = wood.runs.iter().skip(1).map(|run| run[1] as usize);
+    let stops = stops.chain([wood.indices.len()]).collect::<Vec<_>>();
+    let mut moved = vec![false; wood.radii.len()];
+    for (&[run, first], stop) in wood.runs.iter().zip(stops) {
+        let Ok(k) = ends.binary_search_by_key(&run, |end| end.run) else {
+            continue;
+        };
+        let last = curve.run_points(&curve.runs[run as usize]).last();
+        let along = last.map_or(f64::INFINITY, |p| p.along) - LAST;
+        let on = ends[k].saw.axis * ends[k].near();
+        for &v in &wood.indices[first as usize..stop] {
+            let v = v as usize;
+            if moved[v] || f64::from(wood.uvs[2 * v] - rise) < along {
+                continue;
+            }
+            moved[v] = true;
+            for (at, on) in wood.positions[3 * v..].iter_mut().zip([on.x, on.y, on.z]) {
+                *at += on as f32;
+            }
+            wood.uvs[2 * v] += ends[k].near() as f32;
+        }
+    }
+}
+
+/// `wood` on either side of a cut, what stays and what falls, and where the
+/// bark ends at each of its `ends`, with its colour there. `kept` says how far
+/// each limb stands, and `rise` is what the bark's first coordinate has over
+/// the metres along the wood.
 pub(crate) fn part(
     wood: &OwnedWoodBuffers,
-    cut: &LimbCut,
+    kept: &[f64],
+    cut: &[CutEnd],
     rise: f32,
 ) -> ([OwnedWoodBuffers; 2], Vec<(BarkEdge, [f32; 4])>) {
     let place = |v: u32| {
@@ -130,18 +161,18 @@ pub(crate) fn part(
     };
     let vertex = |v: u32| (place(v), f64::from(wood.uvs[2 * v as usize] - rise));
     let mut sides = [Side::of(wood), Side::of(wood)];
-    let mut edges = vec![(BarkEdge::default(), [0.0; 4]); cut.ends.len()];
+    let mut edges = vec![(BarkEdge::default(), [0.0; 4]); cut.len()];
     let ends = wood.runs.iter().skip(1).map(|run| run[1] as usize);
     let ends = ends.chain([wood.indices.len()]);
     for (&[run, first], end) in wood.runs.iter().zip(ends) {
         let indices = &wood.indices[first as usize..end];
-        let Ok(k) = cut.ends.binary_search_by_key(&run, |end| end.run) else {
-            let falls = cut.parting.kept[run as usize] == f64::NEG_INFINITY;
+        let Ok(k) = cut.binary_search_by_key(&run, |end| end.run) else {
+            let falls = kept[run as usize] == f64::NEG_INFINITY;
             sides[usize::from(falls)].add(run, indices, &[]);
             continue;
         };
         let mut parted = Parted::default();
-        cut.ends[k].part(indices, vertex, &mut parted, &mut edges[k].0);
+        cut[k].part(indices, vertex, &mut parted, &mut edges[k].0);
         if let Some(p) = parted.divided[0].first() {
             edges[k].1 = mixed(&wood.colors, p);
         }

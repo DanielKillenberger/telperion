@@ -296,3 +296,44 @@ fn a_step_in_a_limbs_outline_ends() {
         assert!(count(&standing) < 2_000_000);
     }
 }
+
+/// A tree that was cut and grew on shows its cut wood in every mesh built of
+/// it, closed to the bark, and is cut again like any other.
+#[test]
+fn a_tree_cut_before_is_built_with_its_faces() {
+    for (id, normal, tool) in [
+        ("silver-birch", [0., -1., 0.], TELPERION_CUT_TOOL_CHAINSAW),
+        (
+            "oregon-white-oak",
+            [0.5, -0.866, 0.],
+            TELPERION_CUT_TOOL_AXE,
+        ),
+    ] {
+        let mut grown = Grown::seed(id, &[], 22, 7);
+        grown.grow(20);
+        let region = saw([0., 2.0, 0.], normal);
+        let mut made = unsafe { std::mem::zeroed() };
+        let named = unsafe { telperion_cut_tool(tool, &mut made) };
+        assert_eq!(named, TelperionStatus::Ok);
+        let cut_it = unsafe { telperion_session_cut(grown.0, &region, &made, ptr::null_mut()) };
+        assert_eq!(cut_it, TelperionStatus::Ok);
+        for later in 0..2 {
+            if later > 0 {
+                grown.grow(2);
+            }
+            let whole = grown.seasonal();
+            for level in 0..=whole.wood_levels.len() as u32 {
+                let bark = area(&wood_triangles(&whole, level));
+                let view = faces(&whole, level);
+                let face = unsafe { triangles(view.positions, view.indices, view.index_count) };
+                let face = area(&face);
+                let left: f64 = (0..3).map(|c| (bark.1[c] + face.1[c]).powi(2)).sum();
+                assert!(level > 0 || left < 1e-9, "{id} is open: {left}");
+                assert!(face.0 > 0.002, "{id} has no face");
+            }
+            let low = saw([0., 1.0, 0.], [0., -1., 0.]);
+            let [stump, log] = cut(&whole, &grown, &low).unwrap();
+            assert!(faces(&log, 0).vertex_count > faces(&stump, 0).vertex_count);
+        }
+    }
+}

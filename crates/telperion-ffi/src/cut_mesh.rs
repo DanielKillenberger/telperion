@@ -15,6 +15,7 @@ use telperion_core::{
     environment::Cut as Region,
     math::Vec3,
     mesh::{GrowthSession, LimbCut},
+    presets::Family,
     surface::{Curve, CutEnd, FaceMesh},
     tree::CutTool,
     wind::WindSolver,
@@ -123,6 +124,12 @@ pub(crate) struct Faces {
 }
 
 impl Faces {
+    fn of(faces: &[Face], level: usize) -> Self {
+        let mut out = Self::default();
+        faces.iter().for_each(|face| out.add(face, level));
+        out
+    }
+
     fn add(&mut self, face: &Face, level: usize) {
         let Some((mesh, bark)) = &face.levels[level] else {
             return;
@@ -275,30 +282,44 @@ struct Wood {
     faces: Vec<Arc<Vec<Option<(FaceMesh, [f32; 4])>>>>,
 }
 
-fn wood(mesh: &TelperionMesh, cut: &LimbCut, rise: f32) -> Wood {
-    let coarser = mesh.wood_levels.iter();
-    let coarser = coarser.map(|level| (&level.wood, level.error_m));
-    let woods: Vec<_> = [(&mesh.wood, 0.0)].into_iter().chain(coarser).collect();
-    // The largest face and the finest wood each take as long as all the rest.
-    let faces = || {
-        let faces = cut.ends.par_iter().map(|end| {
-            let errors = woods.iter().map(|&(_, error_m)| f64::from(error_m));
-            let shown: Vec<_> = errors.map(|error_m| coarseness(end, error_m)).collect();
-            let mut levels: Vec<_> = shown.iter().flatten().copied().collect();
-            levels.dedup();
-            let meshes: Vec<_> = levels.par_iter().map(|&k| made(end, k)).collect();
-            let mesh = move |shown: Option<usize>| {
-                let at = shown.and_then(|k| levels.iter().position(|&level| level == k));
-                at.map_or_else(FaceMesh::default, |k| meshes[k].clone())
-            };
-            shown.into_iter().map(mesh).collect()
-        });
-        faces.collect::<Vec<Vec<FaceMesh>>>()
+/// The faces of `end` beside woods that stand `errors` off.
+fn beside(end: &CutEnd, errors: &[f64]) -> Vec<FaceMesh> {
+    let shown: Vec<_> = errors.iter().map(|&off| coarseness(end, off)).collect();
+    let mut levels: Vec<_> = shown.iter().flatten().copied().collect();
+    levels.dedup();
+    let meshes: Vec<_> = levels.par_iter().map(|&k| made(end, k)).collect();
+    let mesh = |shown: Option<usize>| {
+        let at = shown.and_then(|k| levels.iter().position(|&level| level == k));
+        at.map_or_else(FaceMesh::default, |k| meshes[k].clone())
     };
-    let part = |&(wood, _): &(&OwnedWoodBuffers, f32)| cut_wood::part(wood, cut, rise);
-    let parts = || woods.par_iter().map(part).collect::<Vec<_>>();
-    let (faces, parts) = rayon::join(faces, parts);
-    let faces = faces.into_iter().zip(&cut.ends).enumerate();
+    shown.into_iter().map(mesh).collect()
+}
+
+/// `finest` and its coarser levels on either side of the cut that leaves each
+/// limb `kept` long and has `ends`. Those are fitted to the bark.
+fn wood(
+    finest: &OwnedWoodBuffers,
+    coarser: &[WoodLevel],
+    kept: &[f64],
+    ends: &mut [CutEnd],
+    rise: f32,
+) -> Wood {
+    let coarser = coarser.iter().map(|level| (&level.wood, level.error_m));
+    let woods: Vec<_> = [(finest, 0.0)].into_iter().chain(coarser).collect();
+    let errors: Vec<_> = woods.iter().map(|&(_, off)| f64::from(off)).collect();
+    let part = |&(wood, _): &(&OwnedWoodBuffers, f32)| cut_wood::part(wood, kept, ends, rise);
+    // The largest face and the finest wood each take as long as all the rest.
+    let (mut faces, parts) = rayon::join(
+        || (ends.par_iter().map(|end| beside(end, &errors))).collect::<Vec<_>>(),
+        || woods.par_iter().map(part).collect::<Vec<_>>(),
+    );
+    let bark = ends.par_iter_mut().zip(&parts[0].1);
+    bark.zip(&mut faces).for_each(|((end, (edge, _)), faces)| {
+        if end.shape.fit(&edge.pieces) {
+            *faces = beside(end, &errors);
+        }
+    });
+    let faces = faces.into_iter().zip(&*ends).enumerate();
     let faces = faces.map(|(k, (meshes, end))| {
         let edges = parts.iter().map(|(_, edges)| &edges[k]);
         let joined = meshes.into_iter().zip(edges).map(|(mesh, (edge, bark))| {
@@ -324,6 +345,68 @@ fn wood(mesh: &TelperionMesh, cut: &LimbCut, rise: f32) -> Wood {
     }
 }
 
+/// Gives `mesh`, just built of a tree of `family` that was cut before, the wood
+/// those cuts bare, as it looks the year the mesh shows.
+pub(crate) fn show(mesh: &mut TelperionMesh, family: &Family) {
+    let curve = mesh.curve.clone();
+    let shaped = curve.saws.iter().filter_map(|saw| {
+        let (last, _) = curve.sawn_end(curve.face_of(saw)?);
+        let run = &curve.runs[saw.run as usize];
+        let along = curve.run_points(run).last()?.along;
+        Some(CutEnd {
+            run: saw.run,
+            along: along + (saw.centre - last).dot(saw.axis),
+            saw: *saw,
+            shape: curve.cut_shape(saw)?,
+        })
+    });
+    let mut ends: Vec<_> = shaped.collect();
+    if ends.is_empty() {
+        return;
+    }
+    let rise = bark_place(family.skeleton.seed)[1];
+    let coarser = mesh.wood_levels.iter_mut().map(|level| &mut level.wood);
+    for wood in [&mut mesh.wood].into_iter().chain(coarser) {
+        cut_wood::reach(wood, &curve, &ends, rise);
+    }
+    let mut kept = vec![f64::INFINITY; curve.runs.len()];
+    ends.iter()
+        .for_each(|end| kept[end.run as usize] = end.along);
+    let Wood {
+        sides: [wood, _],
+        levels: [levels, _],
+        faces: meshes,
+    } = wood(&mesh.wood, &mesh.wood_levels, &kept, &mut ends, rise);
+    let mut solver = WindSolver::default();
+    solver.set_tree(&curve, mesh.motion_rig, mesh.bounds, None, None);
+    let mut table = cut::look(&family.drawn_material()).to_vec();
+    let faces = ends.iter().zip(meshes).filter_map(|(end, levels)| {
+        let run = &curve.runs[end.run as usize];
+        let open = curve.run_points(run).last()?.sky_visibility;
+        let face = curve.face_of(&end.saw)?;
+        Some(Face {
+            run: end.run,
+            limb: solver.run_to_limb()[end.run as usize],
+            row: cut::row(&mut table, &curve, &end.saw, face) as u32,
+            side: 1.0,
+            open: open.clamp(0.0, 1.0),
+            levels,
+        })
+    });
+    let faces: Vec<_> = faces.collect();
+    let shown = (0..=levels.len()).map(|level| Faces::of(&faces, level));
+    mesh.cut = Some(Box::new(Cut {
+        kept,
+        limbs: Vec::new(),
+        roots: Vec::new(),
+        levels: shown.collect(),
+        faces,
+        table,
+        bulk: bulk(&curve, |_| [f64::NEG_INFINITY, f64::INFINITY]),
+    }));
+    (mesh.wood, mesh.wood_levels) = (wood, levels);
+}
+
 /// `mesh` cut by `region` with `tool`: what stands and what falls, or nothing
 /// where the region meets no wood. `session` is the tree the mesh was built of,
 /// not grown since.
@@ -337,7 +420,7 @@ pub(crate) fn cut_in_two(
     let before = mesh.cut.as_deref();
     let kept = before.map_or(&[][..], |cut| &cut.kept);
     let cut = session.cut_drawn(curve, kept, region, tool);
-    let Some(cut) = cut.map_err(map_core_error)? else {
+    let Some(mut cut) = cut.map_err(map_core_error)? else {
         return Ok(None);
     };
     let rise = bark_place(session.family().skeleton.seed)[1];
@@ -345,7 +428,13 @@ pub(crate) fn cut_in_two(
         sides,
         levels,
         faces: meshes,
-    } = wood(mesh, &cut, rise);
+    } = wood(
+        &mesh.wood,
+        &mesh.wood_levels,
+        &cut.parting.kept,
+        &mut cut.ends,
+        rise,
+    );
 
     let mut solver = WindSolver::default();
     solver.set_tree(curve, mesh.motion_rig, mesh.bounds, None, None);
@@ -403,11 +492,8 @@ pub(crate) fn cut_in_two(
         limbs.dedup();
         let roots = cut.ends.iter().filter(|_| side == 1);
         let roots = roots.map(|end| (run_to_limb[end.run as usize], end.saw.centre));
-        let mut shown = Vec::new();
-        shown.resize_with(1 + levels.len(), Faces::default);
-        for (level, shown) in shown.iter_mut().enumerate() {
-            faces.iter().for_each(|face| shown.add(face, level));
-        }
+        let shown = (0..=levels.len()).map(|level| Faces::of(&faces, level));
+        let shown = shown.collect();
         let cut = Cut {
             kept: if side == 0 {
                 parting.kept.clone()
@@ -416,9 +502,9 @@ pub(crate) fn cut_in_two(
             },
             limbs,
             roots: roots.collect(),
+            levels: shown,
             faces,
             table: table.clone(),
-            levels: shown,
             bulk: bulk(curve, |run| {
                 let stood = kept.get(run).copied().unwrap_or(f64::INFINITY);
                 let stays = parting.kept[run];

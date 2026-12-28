@@ -607,7 +607,8 @@ typedef struct TelperionCutFacesView {
     const float* table;
 } TelperionCutFacesView;
 /* The faces that go with a level of the wood: 0 with telperion_mesh_wood, k with
- * telperion_mesh_wood_level k - 1. All counts are 0 on a mesh never cut. */
+ * telperion_mesh_wood_level k - 1. Also those of cuts made in earlier years. All counts are
+ * 0 on a tree never cut. */
 TelperionStatus telperion_mesh_cut_faces(
     const TelperionMesh* mesh,
     uint32_t level,

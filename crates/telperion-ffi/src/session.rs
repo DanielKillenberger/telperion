@@ -438,7 +438,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             applied.element.connector_length,
             applied.element.length,
         );
-        let mesh = TelperionMesh::build(
+        let mut mesh = TelperionMesh::build(
             built,
             hierarchy,
             &s.inner.family().material,
@@ -449,6 +449,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             &[],
             None,
         )?;
+        crate::cut_mesh::show(&mut mesh, s.inner.family());
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));
         }
@@ -593,7 +594,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             applied.element.connector_length,
             applied.element.length,
         );
-        let mesh = TelperionMesh::build(
+        let mut mesh = TelperionMesh::build(
             built,
             hierarchy,
             &s.inner.family().material,
@@ -604,6 +605,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             &opening_draws,
             Some(growth),
         )?;
+        crate::cut_mesh::show(&mut mesh, s.inner.family());
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));
         }

@@ -55,8 +55,9 @@ fn length(round: &[Vec3]) -> f64 {
 impl CutShape {
     /// Keeps the face within the bark whose end is `edge`. A limb that lies
     /// almost along the plane is over long before its last ring, moved along
-    /// it, comes to the plane: a palm's old leaf bases under a level cut.
-    pub fn fit(&mut self, edge: &[[Vec3; 2]]) {
+    /// it, comes to the plane: a palm's old leaf bases under a level cut. True
+    /// where that changed the face.
+    pub fn fit(&mut self, edge: &[[Vec3; 2]]) -> bool {
         /// Bark goes a longer way round than the outline, which lacks its relief.
         const LONGER: f64 = 1.1;
         /// The outline lies this much inside the bark's end.
@@ -70,7 +71,7 @@ impl CutShape {
         });
         let round = round.filter(|r| r.len() > 2);
         let Some(round) = round.filter(|r| length(&self.outline) > LONGER * length(r)) else {
-            return;
+            return false;
         };
         let round = turned(round, self.axis);
         let whole = length(&round);
@@ -91,6 +92,7 @@ impl CutShape {
             *out = self.centre + (on - self.centre) * INSIDE;
         }
         self.around = self.longest(count) * count as f64;
+        true
     }
 
     /// The face's `mesh` with the strip between its edge and the bark's, whose

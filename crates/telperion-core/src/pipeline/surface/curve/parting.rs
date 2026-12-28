@@ -67,7 +67,7 @@ pub struct CutEnd {
 
 impl CutEnd {
     /// How far along the wood from its end a ring still reaches the cut.
-    fn near(&self) -> f64 {
+    pub fn near(&self) -> f64 {
         /// The rings either side of the cut hold triangles it goes through.
         const RING: f64 = 0.02;
         let cosine = self.saw.plane.normal.dot(self.saw.axis);
