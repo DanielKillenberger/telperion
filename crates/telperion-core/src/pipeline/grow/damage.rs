@@ -2,6 +2,7 @@
 //! wood left behind remembers the wound (fn-16).
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::convert::LimbWood;
+use super::propose::continuation_key;
 use super::rings::{radius, Outline, Sawn, Taper};
 use super::rng::{dot, sub};
 use super::setting::Placed;
@@ -244,13 +245,30 @@ pub(super) struct Ended<'a> {
     heirs: BTreeSet<u64>,
 }
 
+/// The lowest order of an axis each segment that goes takes along: its own, or
+/// that of an heir on it.
+fn taken_leads(segs: &[Segment], keep: &[f64]) -> Vec<u8> {
+    let mut lead: Vec<u8> = segs.iter().map(|s| s.order).collect();
+    for (i, s) in segs.iter().enumerate().skip(1).rev() {
+        let p = s.parent as usize;
+        if s.alive() && keep[i] == 0.0 && s.parent != u32::MAX && keep[p] < 1.0 {
+            lead[p] = lead[p].min(lead[i]);
+        }
+    }
+    lead
+}
+
 /// Hands each cut axis on. A sprout on the wood within one wound reach of
 /// the end repeats the axis (`FLAG_SEVERED`). The nearest wood below the end
 /// whose laterals still bear a living apex hands the axis's order to the
 /// lowest-order of them, then the highest: a whorl branch's own tip, never a
 /// side twig on it a few millimetres higher. The laterals of one segment
 /// stand as one whorl. An end met again keeps its living heir of `heirs`.
-fn hand_on(segs: &mut [Segment], ends: &[usize], heirs: &mut BTreeSet<u64>) {
+///
+/// An end comes with the order of the axis it ends. An heir that is cut ends
+/// the axis it was handed: that one is handed on from below the branch the heir
+/// stood on, whose own axis has ended too.
+fn hand_on(segs: &mut [Segment], ends: &[(usize, u8)], heirs: &mut BTreeSet<u64>) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
         b == u32::MAX || {
@@ -281,20 +299,34 @@ fn hand_on(segs: &mut [Segment], ends: &[usize], heirs: &mut BTreeSet<u64>) {
             heir[p] = apex[i];
         }
     }
-    for &end in ends {
-        let order = segs[end].order;
+    let mut ends = ends.to_vec();
+    let mut next = 0;
+    while let Some(&(end, order)) = ends.get(next) {
+        next += 1;
         let (mut at, mut path, mut top) = (end, 0.0f64, u32::MAX);
+        let mut axis = order;
         loop {
+            let own = segs[at].order;
+            if own != axis && own > order {
+                ends.push((at, own));
+            }
+            axis = own;
             if path < WOUND_REACH_M {
                 segs[at].flags |= FLAG_SEVERED;
             }
-            if top == u32::MAX {
+            if top == u32::MAX && own <= order {
                 top = heir[at];
             }
             path += segs[at].length;
             let p = segs[at].parent;
             let marked = top != u32::MAX && path >= WOUND_REACH_M;
-            if p == u32::MAX || segs[p as usize].order != order || marked {
+            if p == u32::MAX || marked {
+                break;
+            }
+            // Under an heir's foot the branch has a higher order than its lead,
+            // and is passed only while no other is found.
+            let below = segs[p as usize].order;
+            if below < order || (below > order && top != u32::MAX) {
                 break;
             }
             at = p as usize;
@@ -378,8 +410,10 @@ pub(super) fn sever<'a>(
         ..CutOutcome::default()
     };
     // The wood each cut face is on, and of those the ends of an axis, with
-    // how each narrows.
+    // how each narrows; and the axes to hand on, by the order each had.
     let (mut faces, mut ends, mut tapers) = (Vec::new(), Vec::new(), Vec::new());
+    let lead = taken_leads(&arena.segs, &keep);
+    let mut leads = Vec::new();
     for i in 0..n {
         if !arena.segs[i].alive() || keep[i] == 1.0 {
             continue;
@@ -388,6 +422,7 @@ pub(super) fn sever<'a>(
             tapers.push(taper(arena, limbs, i).cut(keep[i]));
             faces.push(i);
             ends.push(i);
+            leads.push((i, lead[i]));
             continue;
         }
         let s = arena.segs[i];
@@ -398,7 +433,13 @@ pub(super) fn sever<'a>(
             if !faces.contains(&p) {
                 faces.push(p);
             }
-            if s.order == arena.segs[p].order && !ends.contains(&p) {
+            let on = &arena.segs[p];
+            // Its own bud's next piece, though it was handed another order.
+            let goes_on = s.order == on.order || s.key == continuation_key(on.key, s.birth_year);
+            if s.order <= on.order || lead[i] < s.order {
+                leads.push((p, lead[i]));
+            }
+            if goes_on && !ends.contains(&p) {
                 tapers.push(taper(arena, limbs, p));
                 ends.push(p);
             }
@@ -458,7 +499,7 @@ pub(super) fn sever<'a>(
     }
     remember(arena, &leaf);
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
-    hand_on(&mut arena.segs, &ends, &mut ended.heirs);
+    hand_on(&mut arena.segs, &leads, &mut ended.heirs);
     out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
