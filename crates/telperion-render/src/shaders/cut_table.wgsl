@@ -27,6 +27,8 @@ fn cut_row(run: u32) -> u32 {
     return select(0u, lo + 1u, found);
 }
 
+fn cut_plane(row: u32) -> vec4f { return cut_vec(CUT_ROWS + CUT_ROW_WORDS * (row - 1u) + 8u); }
+
 fn cut_timber(row: u32) -> Timber {
     let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u);
     let place = cut_vec(b + 16u);

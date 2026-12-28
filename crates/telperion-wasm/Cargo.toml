@@ -15,5 +15,5 @@ measure-ceiling = ["telperion-core/measure-ceiling"]
 [dependencies]
 # One thread in Wasm: the core without its thread pool (fn-366, lever c).
 telperion-core = { path = "../telperion-core", default-features = false, features = ["geometry", "json"] }
-telperion-materials = { path = "../telperion-materials", features = ["bake"] }
+telperion-materials = { path = "../telperion-materials", features = ["bake", "cut"] }
 serde_json = "1"

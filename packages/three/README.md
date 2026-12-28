@@ -49,7 +49,7 @@ await tree.ready; // only if you want to show the tree once it is complete
 - Trees of one species share one set of maps, which is freed with the last of them.
 - `tree.ready` refuses, naming the reason, where the maps could not be baked. The tree then keeps its plain colours. With `maps: false` or `crownLight: false`, and where no `Worker` exists, only the stalks of flowers are waited for.
 - Far away the detail fades to the colour the tree has without it, so a distant tree does not flicker or change its colour.
-- A bark with pores or peeling fetches `three-marks.js`, and a tree with flowers `three-stalk.js`. Your bundler finds both.
+- A bark with pores or peeling fetches `three-marks.js`, a tree with flowers `three-stalk.js`, and the first cut `three-cut.js`. Your bundler finds them.
 - Bark follows the tree's own size, also when you scale the tree. Under `WebGPURenderer` a tree drawn through a `BatchedMesh` measures its bark from the batch instead of from each tree.
 
 `crownLight: false` leaves the materials as Three.js lights them. Leaves and flowers then show their front colour on both sides, each varied as before, and petals have no coloured eye.
@@ -338,6 +338,45 @@ What it does not do, by measurement or by design:
 - A leaf moves with its limb and does not flutter on its own hinge, as the reference renderer's leaves do.
 - A moving mesh is never frustum-culled, because a bend carries it out of its rest bounds.
 
+## Cutting a tree
+
+A standing tree can be cut anywhere. The piece that falls and the tree that stays both show the wood inside, with the rings of the tree's own years, the heart, the sapwood and the marks of the tool.
+
+```ts
+await tree.prepareCut(); // optional: when the player takes out the saw
+
+// A point on the cut and the way out of what is cut off, in the tree's own space.
+const piece = await tree.cut([{ point: [0, 1.2, 0], normal: [0, -1, 0] }], "chainsaw");
+if (piece) scene.attach(piece); // null: no wood was there
+```
+
+- **What is cut off** is all that lies behind every plane you give. One plane fells the tree or takes its top; a second one keeps the cut to one side of the crown.
+- **The tool** is `"chainsaw"` (the default), `"handsaw"`, `"axe"`, `"break"` for a tree the wind broke, or eleven numbers of your own, below.
+- **The piece** is a `Group` in the tree's own space, in the pose the tree had. It hangs on the tree until you take it: `scene.attach(piece)` hands it to your physics where it stands. `piece.dispose()` frees it. It is drawn from the tree's vertices and materials, so dispose of the tree after its pieces.
+- **More cuts** of the same tree work the same way, one after another. A piece cannot be cut again.
+- **`prepareCut()`** grows the tree a second time in a worker and holds it, which takes about as long as it took to build. Without it the first cut does the same and comes that much later. The held tree takes 25 to 100 MB for most trees and up to 290 MB for a large spruce. `releaseCut()` gives that back; a later cut holds it again. The tree is grown from the family you gave `buildThreeTree`, so leave that as it was, or build from a copy (`structuredClone(family)`). One that would grow another shape by now is refused; one with only other colours or light is cut, and the cut wood takes those it has when the tree is first held. `dispose()` releases it too, and a cut still under way then rejects.
+- **The time.** The page never waits for the worker. What the graphics card needs is handed over a little in every frame, so the tree is seen whole until the piece is ready: about a tenth of a second where a tree is felled, a third to half a second where its crown is split, and up to two seconds for the crown of a large spruce. A break shows a coarser face first and the fine one shortly after; `await piece.ready` waits for it, for a still picture say. It rejects where the tree was disposed of, or released with `releaseCut()`, before the fine face was made; what a release leaves standing keeps its coarser face.
+- A clone, and a tree that has clones, share their meshes and refuse to be cut. Build a tree that is to be cut with a `buildThreeTree` of its own. The trees of a `ThreeForest` cannot be cut; put a tree of your own in the place of one.
+- `output` still describes the whole tree, so what you made from it (contacts, colliders, a sight object) still knows the part that fell.
+
+The eleven numbers of a tool, in metres unless it says otherwise. One at zero adds nothing.
+
+| # | Number | Chainsaw | Axe | Break |
+|---|---|---|---|---|
+| 1 | Depth of a saw's strokes | 0.0016 | 0 | 0 |
+| 2 | Distance between strokes | 0.008 | 0 | 0 |
+| 3 | Radius the strokes bend along | 0.55 | 0 | 0 |
+| 4 | Step where the cut from the other side met the first | 0.004 | 0 | 0 |
+| 5 | Height of the fibres torn between the two | 0.012 | 0 | 0 |
+| 6 | Breadth of an axe's chip | 0 | 0.055 | 0 |
+| 7 | How far a chip's floor leans, as a slope | 0 | 0.42 | 0 |
+| 8 | Slope of the two sides an axe works down | 0 | 0.75 | 0 |
+| 9 | Length of a break's splinters, in radii of the limb | 0 | 0 | 2.2 |
+| 10 | Width of the narrowest splinters | 0 | 0 | 0.012 |
+| 11 | How far the bark is torn back | 0.006 | 0.008 | 0.02 |
+
+[`apps/three-cut`](../../apps/three-cut/main.ts) is a small page to try it: click a tree, and it is cut there and falls. `npm run dev` serves it at `/three-cut.html`.
+
 ## Line of sight
 
 `telperion/sight` tells a game how much of a target a tree hides, and takes Three.js vectors and quaternions as they are:
@@ -358,7 +397,7 @@ The tree is lit inside Three.js's own shaders, whose inner names change between 
 
 ## Packaging
 
-This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js`, with the light in the crown beside it in `dist/three-light.js` and the bark in `dist/three-bark.js`, the marks of some barks in `dist/three-marks.js` and the stalks of flowers in `dist/three-stalk.js`, and exports it as `telperion/three`. `forest.ts` becomes `dist/forest.js`, exported as `telperion/forest`. Both have their declarations in `dist/three/`; `three` and `telperion` stay imports there, so no file carries Three.js or any of the core (each under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or 0.188 is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` or `telperion/forest` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
+This directory is the adapter's one source. The `telperion` package builds `three.ts` into `dist/three.js`, with the light in the crown beside it in `dist/three-light.js` and the bark in `dist/three-bark.js`, the marks of some barks in `dist/three-marks.js` the stalks of flowers in `dist/three-stalk.js`, the sway in `dist/three-bend.js` and the cuts in `dist/three-cut.js` with their worker `dist/cut.js`, and exports it as `telperion/three`. `forest.ts` becomes `dist/forest.js`, exported as `telperion/forest`. Both have their declarations in `dist/three/`; `three` and `telperion` stay imports there, so no file carries Three.js or any of the core (each under its own ceiling in `scripts/artifact-budgets.json`). `three` 0.187 or 0.188 is an optional peer dependency of `telperion`: only a consumer who imports `telperion/three` or `telperion/forest` installs it. Inside this repository the same files are the private workspace package `@telperion/three`, which nothing publishes: the `@telperion` npm scope belongs to someone else, and the owner chose the subpath over a package of its own (13 Dec 2026).
 
 ## Colour
 

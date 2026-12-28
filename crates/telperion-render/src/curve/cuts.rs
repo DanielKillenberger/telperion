@@ -6,6 +6,7 @@
 use super::{Curve, Viewer, SECTION_FLOATS, VERTEX_FLOATS};
 use crate::{buffer::Owned, device::Gpu, forest::arena::pack_low};
 use telperion_core::surface::{CutShape, FaceMaker, FaceMesh, FaceVertex, Saw};
+use telperion_materials::cut::place;
 use wgpu::util::DeviceExt;
 
 /// Words of a vertex as the wood is drawn from it.
@@ -55,22 +56,6 @@ pub(crate) struct Cuts {
     /// The view asked for a mesh that is still being made: the next frame has
     /// more of it.
     pub making: bool,
-}
-
-/// A saw's plane, its limb, and where its tool's marks are laid out from.
-pub(super) fn place(saw: &Saw) -> [f32; 16] {
-    let (n, axis, at, from) = (saw.plane.normal, saw.axis, saw.centre, saw.origin);
-    let rows = [
-        [n.x, n.y, n.z, saw.plane.offset],
-        [axis.x, axis.y, axis.z, f64::from(saw.years)],
-        [at.x, at.y, at.z, saw.radius],
-        [from.x, from.y, from.z, saw.breadth],
-    ];
-    let mut out = [0.0; 16];
-    for (to, from) in out.iter_mut().zip(rows.as_flattened()) {
-        *to = *from as f32;
-    }
-    out
 }
 
 /// Section rows the saws take, their faces' edges with them.

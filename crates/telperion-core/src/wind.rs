@@ -188,6 +188,45 @@ struct SamplePoint {
     limb: u32,
 }
 
+/// The limb nearest to placement `i`.
+fn limb(grid: &SpatialGrid, inst: &Instances, i: usize) -> u32 {
+    let p = inst.position(i);
+    grid.nearest([p.x as f32, p.y as f32, p.z as f32])
+}
+
+/// The limb of each floret. An inflorescence moves as one, with the limb at its
+/// seat: a floret can hang nearer to another. Its rachis follows its florets.
+fn seated(grid: &SpatialGrid, inst: &Instances) -> Vec<u32> {
+    let mut seat = None;
+    let mut limbs: Vec<u32> = (0..inst.len())
+        .rev()
+        .map(|i| {
+            if withered(inst.leaves[i]) {
+                seat = Some(limb(grid, inst, i));
+            }
+            seat.unwrap_or_else(|| limb(grid, inst, i))
+        })
+        .collect();
+    limbs.reverse();
+    limbs
+}
+
+/// The run of `curve` each floret of `inst` hangs on.
+#[cfg(feature = "geometry")]
+pub(crate) fn seats(curve: &crate::surface::Curve, inst: &Instances) -> Vec<u32> {
+    let sample = |(run, limb): (usize, &crate::surface::CurveRun)| {
+        let points = &curve.points[limb.first as usize..][..limb.count as usize];
+        points.iter().map(move |p| SamplePoint {
+            pos: [p.centre.x as f32, p.centre.y as f32, p.centre.z as f32],
+            limb: run as u32,
+        })
+    };
+    let samples: Vec<_> = curve.runs.iter().enumerate().flat_map(sample).collect();
+    curve.bounds().map_or(Vec::new(), |bounds| {
+        seated(&SpatialGrid::build(&samples, bounds), inst)
+    })
+}
+
 /// Cap on the limbs of its own a tree sways on in wind (trunk + primary
 /// boughs + major secondary branches). Deeper branches inherit their nearest
 /// simulated ancestor's rigid cantilever frame, keeping CPU stepping < 0.2 ms
@@ -336,28 +375,8 @@ impl WindSolver {
             );
         }
         let grid = SpatialGrid::build(&self.samples, self.bounds);
-        let limb = |inst: &Instances, i: usize| {
-            let p = inst.position(i);
-            grid.nearest([p.x as f32, p.y as f32, p.z as f32])
-        };
-        // An inflorescence moves as one, with the limb at its seat: a floret
-        // can hang nearer to another. Its rachis follows its florets.
-        let seated = |inst: Instances| {
-            let mut seat = None;
-            let mut limbs: Vec<u32> = (0..inst.len())
-                .rev()
-                .map(|i| {
-                    if withered(inst.leaves[i]) {
-                        seat = Some(limb(&inst, i));
-                    }
-                    seat.unwrap_or_else(|| limb(&inst, i))
-                })
-                .collect();
-            limbs.reverse();
-            limbs
-        };
-        let leaves = |inst: Instances| (0..inst.len()).map(|i| limb(&inst, i)).collect();
-        (foliage.map(leaves), organ.map(seated))
+        let leaves = |inst: Instances| (0..inst.len()).map(|i| limb(&grid, &inst, i)).collect();
+        (foliage.map(leaves), organ.map(|inst| seated(&grid, &inst)))
     }
 
     /// Number of simulated structural limbs.

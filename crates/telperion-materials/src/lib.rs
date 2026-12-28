@@ -3,6 +3,8 @@
 //! Unreal Engine 5 (`telperion-ffi` + `plugins/unreal/Telperion`).
 
 mod band;
+#[cfg(any(feature = "cut", test))]
+pub mod cut;
 pub mod frame;
 pub mod inputs;
 pub mod outline;
@@ -44,6 +46,8 @@ pub mod wgsl {
     pub const CUT_TOOL: &str = wgsl!("shaders/cut_tool.wgsl");
     /// The wood at any point inside a limb; reads `CUT_TOOL`'s axes.
     pub const TIMBER: &str = wgsl!("shaders/timber.wgsl");
+    /// What a pixel of a cut face shows of both.
+    pub const CUT_LOOK: &str = wgsl!("shaders/cut_look.wgsl");
     /// The colour of smooth bark.
     pub const SMOOTH: &str = wgsl!("shaders/smooth.wgsl");
     /// The axis of an inflorescence's rachis.

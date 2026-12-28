@@ -263,6 +263,26 @@ fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
     mix32(node_key(key, year as usize) ^ node_key(place, 0))
 }
 
+/// The face a cut in `year` leaves on segment `end` along `plane`.
+pub(super) fn sawn(
+    arena: &Arena,
+    end: usize,
+    plane: ([f64; 3], f64),
+    (year, tool, grain): (u32, &CutTool, Grain),
+) -> Sawn {
+    let s = &arena.segs[end];
+    let heartwood = s.section - s.sapwood - arena.seg_storage(end);
+    Sawn {
+        seg: end as u32,
+        year,
+        heartwood: radius(heartwood.max(0.0)),
+        plane,
+        tool: *tool,
+        seed: cut_seed(s.key, year, &plane),
+        grain,
+    }
+}
+
 /// One pass of a cut against the limbs as they are `drawn`. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
@@ -334,17 +354,8 @@ pub(super) fn sever(
     for (&end, plane) in ends.iter().zip(planes) {
         // Wood sawn again shows the new face.
         arena.sawn.retain(|face| face.seg != end as u32);
-        let s = &arena.segs[end];
-        let heartwood = s.section - s.sapwood - arena.seg_storage(end);
-        arena.sawn.push(Sawn {
-            seg: end as u32,
-            year,
-            heartwood: radius(heartwood.max(0.0)),
-            plane,
-            tool: *tool,
-            seed: cut_seed(s.key, year, &plane),
-            grain,
-        });
+        let sawn = sawn(arena, end, plane, (year, tool, grain));
+        arena.sawn.push(sawn);
     }
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
     hand_on(&mut arena.segs, &ends, &mut ended.heirs);
