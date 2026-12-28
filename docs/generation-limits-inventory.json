@@ -8764,5 +8764,41 @@
     "site": ". max ( 1 . )",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a crown of one frond has no life to measure the time since a death in; keeps the division from zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",
+    "site": "for _ in 0 . . 9 {",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: bisects how far out a step's own corners stand so that it hides the sky the finest hides; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: a leaflet bears its own blade until it has divided into more than one; the count only tells the renderer how full a crown is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( slots - 1 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the axis is drawn by the leaf's own coarse level, or by its one level where it has no other; a drawing resolution."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": "for i in ( tip + 1 . . points . len ( ) ) . chain ( 0 . . = tip ) {",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the order in which one blade's corners are stored; every corner is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/lobes.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the last row a web holds whole, or the first where there is no web."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/lobes.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the mean over no point is nothing; a measurement."
   }
 ]

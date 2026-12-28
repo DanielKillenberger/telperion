@@ -90,6 +90,26 @@ fn own(
     farthest
 }
 
+/// How many times as far from its place on a rib each corner of `own` stands
+/// where `coarse` hides the sky the whole of `e` does.
+pub(super) fn out(e: &Element, coarse: &[u32], own: &[(u32, Vec3)]) -> f64 {
+    let sky = Sky::over(&e.positions, &e.indices);
+    let hidden = sky.hidden_by(&e.positions, &e.indices, (None, &e.coords));
+    let (mut low, mut high) = (0.5_f64, 3.);
+    let mut moved = e.positions.clone();
+    for _ in 0..9 {
+        let size = (low * high).sqrt();
+        for &(i, rib) in own {
+            moved[i as usize] = rib + (e.positions[i as usize] - rib) * size;
+        }
+        match sky.hidden_by(&moved, coarse, (None, &e.coords)) < hidden {
+            true => low = size,
+            false => high = size,
+        }
+    }
+    (low * high).sqrt()
+}
+
 /// How far the sky a level hides may stand from the finest level's before it
 /// is given corners of its own.
 const SAME: f64 = 0.02;

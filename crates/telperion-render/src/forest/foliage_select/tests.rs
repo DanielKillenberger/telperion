@@ -2121,14 +2121,14 @@ fn the_detail_factor_spares_crowns_of_few_leaves_and_near_trees() {
             tree.detail_blend = blend;
             tree.norm_px = height * policy.hero_px;
             for leaves in [0, 500, 6_000, 900_000] {
-                assert_eq!(seen(tree, leaves, (&policy, 1.0)), alone);
+                assert_eq!(seen(tree, leaves as f32, (&policy, 1.0)), alone);
             }
         }
     }
     let mut share = |leaves: u32, blend: f32, height: f64| {
         tree.detail_blend = blend;
         tree.norm_px = height * policy.hero_px;
-        seen(tree, leaves, (&policy, 2.0))[1]
+        seen(tree, leaves as f32, (&policy, 2.0))[1]
     };
     assert_eq!([500, 2_000].map(|n| share(n, 0.0, 1.0)), [1.0; 2]);
     assert_eq!([20_000, 900_000].map(|n| share(n, 0.0, 1.0)), [0.5; 2]);
