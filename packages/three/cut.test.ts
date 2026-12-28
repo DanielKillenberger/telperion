@@ -202,11 +202,17 @@ it("says when a break's finer faces are on both ends", async () => {
     const [now, there] = points();
     expect(now).toBeGreaterThan(stump);
     expect(there).toBeGreaterThan(end);
-    // A tree let go of meanwhile leaves nobody waiting.
+    // Let go of before they are made, a piece says that they will not come.
     finer = new Promise(() => {});
     const log = (await tree.cut(above(0.5), "break"))!;
+    await tree.releaseCut();
+    await expect(log.ready).rejects.toThrow("released");
+    finer = atOnce;
+    // The stump is held again, bare of leaves as it is.
+    expect(meshes(tree).some(mesh => mesh.name === "foliage")).toBe(false);
+    const short = (await tree.cut(above(0.3), "break"))!;
+    await short.ready;
     tree.dispose();
-    await log.ready;
   } finally { finer = atOnce; }
 });
 

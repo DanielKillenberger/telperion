@@ -21,7 +21,8 @@ export interface Standing { skin: Skin; tree: Group; parts: Mesh[]; meshes: Obje
  * disposed of after it; `dispose()` frees what is its own. */
 export class CutPiece extends Group {
   /** Settled once this cut shows its finest faces on both sides, which a break
-   * has a moment later than the piece. It never rejects. */
+   * has a moment later than the piece. It refuses where they will not come: the
+   * tree was disposed of, or let go of by `releaseCut`, before they were made. */
   ready: Promise<void> = Promise.resolve();
   constructor(private readonly parts: Mesh[] = [], private readonly own: { dispose(): void }[] = []) { super(); }
   dispose(): void {
@@ -78,6 +79,8 @@ export class Cutter {
   private finer: Promise<void> = Promise.resolve();
   /** What the tree was made of, and what was cut since: a tree held anew is cut the same. */
   private readonly whole: string;
+  /** Whether it was drawn with leaves, and with flowers: a cut may take them all. */
+  private readonly clad: boolean[];
   private readonly made: CutRequest[] = [];
 
   constructor(private readonly of: Standing) {
@@ -86,6 +89,7 @@ export class Cutter {
       .map(mesh => ({ mesh, held: numbered(mesh.count) })));
     // Some of a placement's rows are the tree output's own, which stays as it is.
     for (const { mesh } of this.crowns.flat()) for (const { from } of rows(mesh)) from.array = from.array.slice();
+    this.clad = this.crowns.map(crown => crown.length > 0);
     this.whole = String([...this.wood.map(mesh => {
       const { index, attributes: { position: { array } } } = mesh!.geometry;
       let sum = 0;
@@ -135,7 +139,7 @@ export class Cutter {
     worker.onerror = ({ message }) => this.refuse(message || "its worker did not start");
     const { held } = await this.ask({ hold: skin.family }) as { held: CutHeld };
     // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is now.
-    const placed = [held.leaves, held.flowers].map((count, k) => this.crowns[k].length ? count : undefined);
+    const placed = [held.leaves, held.flowers].map((count, k) => this.clad[k] ? count : undefined);
     if (String([...held.chunks, ...placed]) !== this.whole) throw Error("Cutting a tree failed: its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
     this.skin = skin;
     for (const cut of this.made) await (await this.told(cut)).fine;
@@ -191,7 +195,11 @@ export class Cutter {
         throw error;
       }
       still(fall, this.of.skin);
-      if (fine) this.finer = fall.piece.ready = fine.then(refine).catch(() => {});
+      if (fine) {
+        fall.piece.ready = fine.then(refine);
+        // Nobody has to wait for it, and the next cut goes on either way.
+        this.finer = fall.piece.ready.catch(() => {});
+      }
       return fall.piece;
     });
     this.turn = cut.catch(() => {});
