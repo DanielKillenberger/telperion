@@ -35,7 +35,7 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 - One side of one tree strays by 0.02 from its mean over 24 sides, and one tree by 0.015 from the mean of ten.
 - **Where it is worked out.** `lit(layers)` in `crates/telperion-core/src/pipeline/steps/facing.rs` holds the formula for evenly strewn leaves. `Fit::lit` in `steps/fit.rs` asks it with `layers`, what a group's leaves cover each alone over what the group covers. `steps/crown.rs` writes the share as the fourth number of each step normal (`push_normal`). Three.js reads that as `aWithin` (`packages/three/steps.ts`), and `tree_within` (`crates/telperion-materials/src/shaders/crown_light.wgsl`, `light.generated.ts` made from it) dims the sun by it: wholly with the sun straight ahead, less by the distance between the two directions, not at all with the sun right behind the eye. Setting the fourth number to 1 in the page gives the columns "all the sun let through".
 - The forest renderer has the same fault by the same share: `a-distant-tree-in-the-forest-has-the-light-of-the-tree`.
-- Unknown: why the blades are too bright from the front. Not measured.
+- Why the blades are too bright from the front was unknown here; R1 answers it (Decision Context, RESULT.md).
 
 ## Acceptance Criteria
 
@@ -54,6 +54,14 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 
 - 26 Dec 2026, host: the added far steps keep the old formula and name their misses, because repairing one side alone makes the other worse. This spec repairs both together, for all steps.
 - 26 Dec 2026, host: brightness is judged over several seeds, because one tree misled the bounds of #393.
+- 28 Dec 2026, builder, R1: three causes make a step too bright with the sun behind, each shown by a run with it alone put right: the stock gloss in place of the leaf's own, both sides shown where a closed needle shows only one, and a level face where a needle is round. Against the sun a conifer's `lit` was 0.25 to 0.45 where 0.8 to 0.97 was right, because needles stand in shoots and are not strewn. The numbers are in RESULT.md.
+- 28 Dec 2026, host: the bias of the shadow map is taken as 5 cm, with one name in the code (`SHADOW_BIAS`), no option for it, and the README says what a tighter one does.
+- 28 Dec 2026, builder: a shoot counts once in that count, by its nearest needle, and half of the bias lies toward the sun, because a bias works along a leaf's normal and leaves face every way. Without these two, broadleaves came out 3 to 8 points too bright.
+- 28 Dec 2026, builder: a leaf without a place on itself took the colour of its margin almost whole (`tree_leaf`, `three.wgsl`). Only the steps draw such leaves, so nothing else changes.
+- 28 Dec 2026, builder: how `tree_within` falls off with the angle stays. The view with the sun behind would need more shade and the one from above less, and one law of one angle cannot give both. The forest shares it.
+- 28 Dec 2026, host: accepted that oak and birch come out 1 to 6 points brighter against the sun, inside 10 %, for a maple that is much closer. What is behind it is `a-distant-step-s-leaves-face-as-the-tree-s-leaves-do`.
+- 28 Dec 2026, builder: joined with master the browser's module was 8,638 bytes over its ceiling. Four sorts of the cut code now use the core's own `sort_by`, which `math.rs` asks for, and that freed 33 kB.
+- Not taken: the forest renderer's share. `CrownPiece::lit` keeps the formula for strewn leaves, which is just as wrong for its conifers; the count to use is in `Tree::lit`. That is `a-distant-tree-in-the-forest-has-the-light-of-the-tree`.
 
 ## Open Questions
 
