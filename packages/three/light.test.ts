@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { BufferAttribute, Matrix4, MeshStandardMaterial, ShaderLib, Vector2, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import * as tsl from "three/tsl";
 import { PRESETS } from "telperion";
 import type { Bark } from "./bark";
 import { BARK } from "./bark-glsl.generated";
@@ -36,6 +37,19 @@ it("lights Three.js's own standard shader, after what the material already does 
   expect(fragmentShader).toMatch(/#ifndef FLAT_SHADED\ntreeShoot = [^#]*#endif/);
   expect(uniforms.treeRows.value.toArray()).toEqual([oak.material.skyOcclusionStrength, oak.material.interiorDarkening, oak.material.crownShade, oak.material.lightWrap]);
   expect(material.customProgramCacheKey()).toMatch(/:crown$/);
+});
+
+it("shares a program between trees, and with nodes only between the parts of one", () => {
+  const keyed = (family: typeof oak, nodes?: typeof tsl, maps?: Parameters<typeof lightTree>[3]) => {
+    const material = new MeshStandardMaterial();
+    lightTree(material, family, nodes, maps);
+    return material.customProgramCacheKey();
+  };
+  const other = structuredClone(oak), bark = () => ({ ...bare(true), place: new Vector2() });
+  expect(keyed(oak)).toBe(keyed(other));
+  expect(keyed(oak, tsl)).toBe(keyed(oak, tsl));
+  expect(keyed(oak, tsl)).not.toBe(keyed(other, tsl));
+  expect(keyed(oak, tsl, { bark: bark() })).not.toBe(keyed(oak, tsl, { bark: bark() }));
 });
 
 it("steps a leaf's shadow toward each sun, inside Three.js's own shadow guard", () => {
