@@ -1,6 +1,7 @@
 //! What closes a face to bark that was meshed before it was cut: the strip
 //! between the face's own edge and the bark's end.
 use super::{CutShape, FaceMesh, FaceVertex, Vec3};
+use crate::math::sort_by;
 
 /// Ends of the bark's pieces closer than this are one point.
 const SAME: f64 = 1e-6;
@@ -22,7 +23,7 @@ fn rounds(pieces: &[[Vec3; 2]]) -> Vec<Vec<Vec3>> {
         out.push(round);
     }
     let length = |round: &[Vec3]| round.windows(2).map(|p| p[0].distance(p[1])).sum::<f64>();
-    out.sort_by(|a, b| length(b).total_cmp(&length(a)));
+    sort_by(&mut out, |a, b| length(b).total_cmp(&length(a)));
     out
 }
 
