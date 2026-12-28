@@ -1,7 +1,7 @@
 //! Cracks never add up to a ring: how far the bark at one height agrees with
 //! itself around the stem.
 use super::bark::{
-    bake_bark_maps, bark_blend_cpu, bark_coords_collar_cpu, bark_tile_size,
+    bake_bark_maps, bark_blend_cpu, bark_coords_collar_cpu, bark_met_cpu, bark_tile_size,
     sample_bark_height_bilinear,
 };
 use crate::BarkBakeInputs;
@@ -30,24 +30,6 @@ fn mean(line: &[f64], reach: usize) -> Vec<f64> {
         .collect()
 }
 
-/// `layers.wgsl::bark_join`: the height where two charts meet, each filling up
-/// as it runs out. The heights are signed about the map's middle.
-fn joined(a: f32, b: f32, blend: f32, along: f32) -> f32 {
-    if blend <= 0. || blend >= 1. {
-        return a + (b - a) * blend;
-    }
-    let turn = std::f32::consts::TAU * along;
-    let waver =
-        0.55 * (3. * turn).sin() + 0.33 * (7. * turn + 1.3).sin() + 0.12 * (16. * turn + 4.1).sin();
-    let way = blend + 1.1 * waver * blend * (1. - blend);
-    let middle = 128. / 255.;
-    let first = (a + middle).max(way * way);
-    let second = (b + middle).max((1. - way) * (1. - way));
-    let t = ((first - second + 0.05) / 0.1).clamp(0., 1.);
-    let w = t * t * (3. - 2. * t);
-    first + (second - first) * w - middle
-}
-
 /// The correlation of the bark's height along the stem between lines around it:
 /// the mean over lines one and a half to four plates apart, and the most at any
 /// one separation up to twelve. What is slower than the map is high, and each
@@ -68,14 +50,9 @@ fn agreement(material: &MaterialParams) -> [f64; 2] {
                 let along = y as f32 / ALONG as f32 * long;
                 let uv = bark_coords_collar_cpu([cos, sin], along, RADIUS, tile, 0.);
                 let read = |blend| sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend);
-                // Layered bark's charts meet by `bark_join`, over a longer way.
                 let layered = inputs.values[14];
-                let short = bark_blend_cpu([cos, sin]);
-                let long = ((cos * cos - 0.27) / 0.46).clamp(0., 1.);
-                let blend = short + layered * (long - short);
-                let blended = read(blend);
-                let joined = joined(read(0.), read(1.), blend, uv[1]);
-                f64::from(blended + layered * (joined - blended))
+                let blend = bark_blend_cpu([cos, sin], layered);
+                f64::from(bark_met_cpu([read(0.), read(1.)], blend, uv[1], layered))
             };
             let line: Vec<f64> = (0..PLATES * ALONG).map(height).collect();
             let (fine, slow) = (mean(&line, 1), mean(&line, 2 * ALONG));
@@ -186,7 +163,7 @@ fn no_ring_of_plates_is_pressed_short() {
             for i in 0..64 {
                 let (from, to) = (run(i, along), run(i, along + STEP));
                 let turn = i as f32 / 64. * std::f32::consts::TAU;
-                let second = bark_blend_cpu([turn.cos(), turn.sin()]);
+                let second = bark_blend_cpu([turn.cos(), turn.sin()], 0.);
                 for (chart, weight) in [1. - second, second].into_iter().enumerate() {
                     let speed = (to[chart] - from[chart]) * tile[1] / STEP;
                     mean += weight * speed / 64.;

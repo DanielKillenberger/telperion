@@ -27,7 +27,7 @@ You change no code, and **trees look different, many conifers much fuller**. The
 
 ### Scots pine bark is a stack of layers
 
-- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
+- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest, Three.js and Unreal draw it from the same rows.
 - **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
 
 ### A trunk's bark no longer folds at a bend

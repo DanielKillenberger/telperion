@@ -16,12 +16,13 @@ use telperion_materials::{
     cpu::{
         bake_bark_maps,
         bark::{
-            bark_blend_cpu, bark_coords_collar_cpu, bark_mesh_lod_cpu, bark_mesh_share_cpu,
-            bark_relief_cpu, bark_relief_metres_cpu, bark_skirt_lift_cpu, bark_skirt_proud_cpu,
-            bark_tile_size, sample_bark_height_bilinear,
+            bark_blend_cpu, bark_coords_collar_cpu, bark_layer_share_cpu, bark_mesh_lod_cpu,
+            bark_mesh_share_cpu, bark_met_cpu, bark_relief_cpu, bark_relief_metres_cpu,
+            bark_skirt_lift_cpu, bark_skirt_proud_cpu, bark_tile_size, sample_bark_height_bilinear,
         },
         BakedMapPair,
     },
+    inputs::peel_inputs,
     BarkBakeInputs,
 };
 
@@ -124,6 +125,10 @@ struct Relief<'a> {
     /// 1 where the bark furrows, 0 where it peels: how much of the relief the
     /// mesh may take, never how deep the relief is.
     furrows: f32,
+    /// How much of it sheds, and the long fibres that tear, as the shader has
+    /// them (`peel_inputs`, `BarkBakeInputs::long_fibres`).
+    shedding: f32,
+    fibre: f32,
     spacing: f64,
     maps: BakedMapPair,
     /// Where the tree's bark starts on the map (`inputs::bark_place`).
@@ -136,10 +141,12 @@ impl<'a> Relief<'a> {
         let ridge = mat.ridge_scale as f32;
         let furrows = 1.0 - smoothstep_f32(0.08, 0.35, effective_papery(mat));
         let deepest = mat.furrow_strength.max(mat.mature_furrow_strength) as f32;
-        (bark_mesh_share_cpu(1.0, ridge, deepest * furrows) > 0.0).then(|| Self {
+        (bark_mesh_share_cpu(1.0, ridge, deepest * furrows, 0.0) > 0.0).then(|| Self {
             mat,
             ridge,
             furrows,
+            shedding: peel_inputs(mat, 0)[1][3],
+            fibre: bake.long_fibres(),
             spacing: 0.5 * f64::from(ridge),
             maps: bake_bark_maps(bake, RELIEF_BAKE_EDGE, true),
             place,
@@ -158,6 +165,12 @@ impl<'a> Relief<'a> {
         furrow as f32
     }
 
+    /// How far the bark is a stack of layers there: the shader's `bark_shuts`.
+    fn layered(&self, radius: f64, y: f64) -> f32 {
+        let furrow = self.furrow(radius, y) * self.furrows;
+        bark_layer_share_cpu(furrow, self.shedding, self.mat.peel_curl as f32)
+    }
+
     /// The share of the relief that stands in the mesh.
     fn share(&self, trunk: bool, radius: f64, y: f64) -> f64 {
         relief_zone(trunk, radius, y)
@@ -165,6 +178,7 @@ impl<'a> Relief<'a> {
                 radius as f32,
                 self.ridge,
                 self.furrow(radius, y) * self.furrows,
+                self.layered(radius, y),
             ))
     }
 
@@ -194,12 +208,15 @@ impl<'a> Relief<'a> {
         let circle = [angle.cos(), angle.sin()];
         let flow = bark_relief_cpu(radius, self.ridge)
             * smoothstep_f32(0.012, 0.032, self.ridge)
+            * (1.0 - 0.8 * self.fibre)
             * self.furrows;
         let uv = bark_coords_collar_cpu(circle, along, radius, self.tile(), flow);
         let furrow = self.furrow(f64::from(radius), y);
-        let metres =
-            bark_relief_metres_cpu(radius, self.ridge, furrow, self.mat.depth_strength as f32);
-        share * f64::from(metres * (self.height(uv, bark_blend_cpu(circle)) + proud))
+        let tearing = radius * (1.0 + 2.5 * self.fibre);
+        let strength = self.mat.depth_strength as f32;
+        let metres = bark_relief_metres_cpu(tearing, self.ridge, furrow, strength);
+        let height = self.height(uv, circle, self.layered(f64::from(radius), y));
+        share * f64::from(metres * (height + proud))
     }
 
     /// The map's size on the wood, in metres.
@@ -208,15 +225,21 @@ impl<'a> Relief<'a> {
     }
 
     /// The atlas's height, at the level whose texels are as wide as the mesh follows.
-    fn height(&self, uv: [f32; 4], blend: f32) -> f32 {
+    fn height(&self, uv: [f32; 4], circle: [f32; 2], shuts: f32) -> f32 {
         let lod = bark_mesh_lod_cpu(self.spacing as f32, self.tile(), RELIEF_BAKE_EDGE);
-        let at = |mip: u32| {
+        let at = |mip: u32, chart: f32| {
             let mip = mip.min(self.maps.mip_count - 1);
             let texels = self.maps.mip_a(mip).expect("a baked level");
-            sample_bark_height_bilinear(texels, RELIEF_BAKE_EDGE >> mip, uv, blend)
+            sample_bark_height_bilinear(texels, RELIEF_BAKE_EDGE >> mip, uv, chart)
         };
-        let (fine, coarse) = (at(lod as u32), at(lod as u32 + 1));
-        fine + (coarse - fine) * lod.fract()
+        let chart = |chart: f32| {
+            let (fine, coarse) = (at(lod as u32, chart), at(lod as u32 + 1, chart));
+            fine + (coarse - fine) * lod.fract()
+        };
+        let blend = bark_blend_cpu(circle, shuts);
+        let read = |shown: bool, of: f32| if shown { chart(of) } else { 0.0 };
+        let heights = [read(blend < 1.0, 0.0), read(blend > 0.0, 1.0)];
+        bark_met_cpu(heights, blend, uv[1], shuts)
     }
 }
 

@@ -1076,10 +1076,45 @@ fn bark_noise2_cpu(px: f32, py: f32) -> f32 {
     mix(mix(a, b, wx), mix(c, d, wx), wy)
 }
 
-/// CPU parity mirror of `material_math.wgsl::bark_blend`.
+/// CPU parity mirror of `material_math.wgsl::bark_blend`, `shuts` being its
+/// `bark_shuts`: how far the bark is a stack of layers.
 #[inline]
-pub fn bark_blend_cpu(circle: [f32; 2]) -> f32 {
-    smoothstep(0.36, 0.64, circle[0] * circle[0])
+pub fn bark_blend_cpu(circle: [f32; 2], shuts: f32) -> f32 {
+    let across = circle[0] * circle[0];
+    let long = ((across - 0.27) / 0.46).clamp(0.0, 1.0);
+    mix(smoothstep(0.36, 0.64, across), long, shuts)
+}
+
+/// CPU mirror of `bark.wgsl::bark_met` and of `layers.wgsl::bark_join`: the
+/// height where the charts meet, from each one's. They are signed about the
+/// map's middle, as `sample_bark_height_bilinear` gives them.
+pub fn bark_met_cpu([a, b]: [f32; 2], blend: f32, along: f32, shuts: f32) -> f32 {
+    let level = mix(a, b, blend);
+    if shuts <= 0.0 || blend <= 0.0 || blend >= 1.0 {
+        return level;
+    }
+    let turn = std::f32::consts::TAU * along;
+    let waver = 0.55 * (3.0 * turn).sin()
+        + 0.33 * (7.0 * turn + 1.3).sin()
+        + 0.12 * (16.0 * turn + 4.1).sin();
+    let way = blend + 1.1 * waver * blend * (1.0 - blend);
+    let middle = 128.0 / 255.0;
+    let first = (a + middle).max(way * way);
+    let second = (b + middle).max((1.0 - way) * (1.0 - way));
+    let joined = mix(first, second, smoothstep(-0.05, 0.05, first - second));
+    mix(level, joined - middle, shuts)
+}
+
+/// CPU mirror of `material_math.wgsl::bark_layer_share`.
+#[inline]
+pub fn bark_layer_share_cpu(furrow: f32, shedding: f32, curl: f32) -> f32 {
+    bark_furrowed_cpu(furrow) * smoothstep(0.0, 0.1, shedding) * (1.0 - smoothstep(0.0, 0.08, curl))
+}
+
+/// CPU mirror of `material_math.wgsl::bark_furrowed`.
+#[inline]
+fn bark_furrowed_cpu(furrow: f32) -> f32 {
+    smoothstep(0.14, 0.24, furrow)
 }
 
 /// CPU parity mirror of `material_math.wgsl::bark_relief`.
@@ -1167,10 +1202,12 @@ pub fn bark_relief_metres_cpu(radius: f32, ridge: f32, furrow: f32, strength: f3
     1.8 * strength * bark_relief_cpu(radius, ridge) * smoothstep(0.0, 0.02, ridge) * depth
 }
 
-/// CPU mirror of `material_math.wgsl::bark_mesh_share`.
+/// CPU mirror of `material_math.wgsl::bark_mesh_share`, `shuts` being its
+/// `bark_shuts`.
 #[inline]
-pub fn bark_mesh_share_cpu(radius: f32, ridge: f32, furrow: f32) -> f32 {
-    smoothstep(0.14, 0.24, furrow)
+pub fn bark_mesh_share_cpu(radius: f32, ridge: f32, furrow: f32, shuts: f32) -> f32 {
+    let carried = bark_furrowed_cpu(furrow);
+    (carried - shuts * (1.0 - carried))
         * smoothstep(0.025, 0.065, radius)
         * smoothstep(0.005, 0.01, ridge)
 }

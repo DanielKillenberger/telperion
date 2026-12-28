@@ -1585,3 +1585,13 @@ fn fruit_skin(p: vec3f, footprint: f32, seed: vec2f, sunward: f32, ripe: f32, sk
     let matte = clamp(0.47 + 0.48 * rind + wax + 0.12 * pore + 0.28 * basin, 0.44, 1.0); // FRUIT
     return vec4f(mix(marked, russet, basin), matte); // FRUIT
 } // FRUIT
+
+// Ordered 4x4 Bayer screen-door threshold strictly inside (0, 1) for
+// complementary Mid/Hero LOD crossfades and smooth tree fade-in.
+fn bayer4x4(p: vec2<f32>) -> f32 {
+    let x = u32(p.x) & 3u;
+    let y = u32(p.y) & 3u;
+    let q = x ^ y;
+    let v = ((q & 1u) << 3u) | ((y & 1u) << 2u) | (q & 2u) | ((y & 2u) >> 1u);
+    return (f32(v) + 0.5) * (1.0 / 16.0);
+}

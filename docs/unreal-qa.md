@@ -30,7 +30,7 @@ What this does:
 
 ### Re-cook Packaged Path B Default Material Assets
 
-Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush`, `Shaders/Private/TelperionGrowth.ush`, `Shaders/Private/TelperionStalk.ush`, `Shaders/Private/TelperionCutWood.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush`, `Shaders/Private/TelperionBark.ush`, `Shaders/Private/TelperionGrowth.ush`, `Shaders/Private/TelperionStalk.ush`, `Shaders/Private/TelperionCutWood.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
 
 ```bash
 scripts/ue-visual-qa.sh --recook-defaults

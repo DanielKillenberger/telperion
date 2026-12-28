@@ -617,7 +617,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     // 2. Calibrated sunlit atmosphere: Movable DirectionalLight at 30 deg elevation + SkyLight + SkyAtmosphere.
     //    Yaw = 140 deg places the low-angle afternoon sun cleanly under the lower oak boughs so the
     //    trunk & root flare receive direct raking sunlight while the crown casts a crisp ground shadow.
-    const FRotator SunRot(-30.0f, 140.0f, 0.0f);
+    // The bark is seen beside the Studio's stills, so its sun stands where theirs does.
+    FString Views;
+    const bool bBark = FParse::Value(FCommandLine::Get(), TEXT("Views="), Views);
+    const FRotator SunRot(-30.0f, bBark ? 45.0f : 140.0f, 0.0f);
     ADirectionalLight* SunActor = World->SpawnActorDeferred<ADirectionalLight>(
         ADirectionalLight::StaticClass(), FTransform(SunRot, FVector(0.0f, 0.0f, 1500.0f)));
     UDirectionalLightComponent* SunComp = SunActor ? Cast<UDirectionalLightComponent>(SunActor->GetLightComponent()) : nullptr;
@@ -711,7 +714,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         return 2;
     }
     UTelperionTreeComponent* TreeComp = TreeActor->TreeComponent;
-    TreeComp->PresetId = PresetId;
+    (PresetId.EndsWith(TEXT(".json")) ? TreeComp->FamilyJsonPath : TreeComp->PresetId) = PresetId;
     TreeComp->Seed = Seed;
     TreeComp->InitialAgeYears = AgeYears;
     TreeComp->MaxAgeYears = FMath::Max(80, AgeYears + 10);
@@ -845,8 +848,8 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
     //    so dark bark/leaf shadows keep full smooth tonal gradation with zero 8-bit linear quantization.
     const bool bGallery = FParse::Param(FCommandLine::Get(), TEXT("LeafGallery"));
     const bool bDistances = FParse::Param(FCommandLine::Get(), TEXT("Distances"));
-    const int32 Width = bGallery ? 1024 : bDistances ? 1920 : 1280;
-    const int32 Height = bGallery ? 1024 : bDistances ? 1080 : 720;
+    const int32 Width = bGallery ? 1024 : bBark ? 1000 : bDistances ? 1920 : 1280;
+    const int32 Height = bGallery ? 1024 : bBark ? 1000 : bDistances ? 1080 : 720;
     UTextureRenderTarget2D* RT = NewObject<UTextureRenderTarget2D>(GetTransientPackage(), TEXT("TelperionVisualQART"));
     RT->RenderTargetFormat = RTF_RGBA16f;
     RT->bAutoGenerateMips = false;
@@ -1120,6 +1123,55 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             UE_LOG(LogTelperionVisualQA, Display, TEXT("DISTANCE %d m: %.3f ms a frame, longest %.1f, wood level %d of %d, %d triangles, wood %.1f MiB"),
                 Metres, Times[Frames / 2], Times.Last(), Level, Wood->LODResources.Num(), Wood->LODResources[Level].GetNumTriangles(),
                 TreeComp->GetWoodStaticMeshComponent()->GetStaticMesh()->GetResourceSizeBytes(EResourceSizeMode::Exclusive) / 1048576.0);
+        }
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
+
+    // The bark from cameras the Studio's `bark_close` printed, in its metres and its field of view:
+    // a picture each, and what a frame of 2560 by 1440 costs from there. The crown is left out, as
+    // with `BARE=1` there: it hides low bark and costs more than all of it.
+    if (bBark)
+    {
+        TreeActor->ForEachComponent<UPrimitiveComponent>(false, [WoodComp](UPrimitiveComponent* Part)
+        {
+            Part->SetVisibility(Part == WoodComp);
+        });
+        TArray<FString> Asked;
+        Views.ParseIntoArray(Asked, TEXT(";"));
+        bool bSaved = Asked.Num() > 0;
+        for (const FString& View : Asked)
+        {
+            FString Name, Rest;
+            TArray<FString> At;
+            View.Split(TEXT(":"), &Name, &Rest);
+            if (Rest.ParseIntoArray(At, TEXT(",")) != 6)
+            {
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("-Views: %s is no name and six metres"), *View);
+                TeardownWorld();
+                return 3;
+            }
+            const auto Point = [&At](int32 i) { return FVector(FCString::Atod(*At[i + 2]), -FCString::Atod(*At[i]), FCString::Atod(*At[i + 1])) * 100.0; };
+            const FVector Eye = Point(0), Aim = Point(3);
+            constexpr float Upright = 38.0f;
+            bSaved &= CaptureShot(Eye, Aim, Upright, Name + TEXT(".png"), true);
+            RT->ResizeTarget(2560, 1440);
+            CapComp->FOVAngle = FMath::RadiansToDegrees(2.0f * FMath::Atan(FMath::Tan(FMath::DegreesToRadians(0.5f * Upright)) * 16.0f / 9.0f));
+            TArray<double> Times;
+            for (int32 f = 0; f < 150; ++f)
+            {
+                CapActor->SetActorLocation(Eye + FVector(0.0, 0.0, 0.001 * f));
+                CapComp->CaptureScene();
+                FlushRenderingCommands();
+                const double Start = FPlatformTime::Seconds();
+                CapComp->CaptureScene();
+                WaitGpuIdle();
+                Times.Add((FPlatformTime::Seconds() - Start) * 1000.0);
+            }
+            RT->ResizeTarget(Width, Height);
+            Times.Sort();
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("BARK %s %s: %.3f ms a frame, a tenth under %.3f"),
+                *FPaths::GetBaseFilename(PresetId), *Name, Times[Times.Num() / 2], Times[Times.Num() / 10]);
         }
         TeardownWorld();
         return bSaved ? 0 : 4;

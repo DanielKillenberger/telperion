@@ -1,8 +1,10 @@
 //! Canonical WGSL -> HLSL transpilation via `naga` for Unreal Engine 5: the
-//! surface maths (`TelperionMaterialMath.ush`) and the wood a cut shows
-//! (`TelperionCutWood.ush`), guarded against drift in CI.
+//! surface maths (`TelperionMaterialMath.ush`), the bark (`TelperionBark.ush`)
+//! and the wood a cut shows (`TelperionCutWood.ush`), guarded against drift in
+//! CI.
 
-use crate::wgsl::{CUT_LOOK, CUT_TOOL, MATERIAL_MATH, TIMBER};
+use crate::bark_entry;
+use crate::wgsl::{CUT_LOOK, CUT_TOOL, LAYERS, LIMB_LAYERED, MATERIAL_MATH, TIMBER};
 use naga::compact::{compact, KeepUnused};
 
 /// Relative path from workspace root to the checked-in UE5 HLSL header.
@@ -10,6 +12,7 @@ pub const UE_MATERIAL_MATH_USH_RELPATH: &str =
     "plugins/unreal/Telperion/Shaders/Private/TelperionMaterialMath.ush";
 pub const UE_CUT_WOOD_USH_RELPATH: &str =
     "plugins/unreal/Telperion/Shaders/Private/TelperionCutWood.ush";
+pub const UE_BARK_USH_RELPATH: &str = "plugins/unreal/Telperion/Shaders/Private/TelperionBark.ush";
 
 /// Transpiles canonical WGSL into UE5-ready HLSL (`TelperionMaterialMath.ush`).
 pub fn transpile_material_math_hlsl() -> Result<String, String> {
@@ -18,9 +21,32 @@ pub fn transpile_material_math_hlsl() -> Result<String, String> {
     Ok(headed(source, "TELPERION_MATERIAL_MATH_USH", &body))
 }
 
-/// The wood at any point of a cut face: `tree_cut`, as three.js has it. A
-/// material's texture is no global in Unreal, so each function that reads it is
-/// handed it.
+/// The bark at one point: `tree_bark`, the Studio's own skin.
+pub fn transpile_bark_hlsl() -> Result<String, String> {
+    const STAGE: &str = "
+@fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
+    let rows = mat4x4f(a, b, a, b);
+    let bark = tree_bark(a.xyz, b, a.yzw, b.yzw, a.xyw, rows, rows, rows, rows, rows, rows, a, b, b.xy);
+    return bark[0] + bark[1] + bark[2];
+}";
+    let source = bark_entry::source(LAYERS);
+    let place = "    LIMB_AND_BEARER; // BEARER\n";
+    assert!(source.contains(place), "a limb no longer meets its bearer");
+    let source = source.replace(place, LIMB_LAYERED);
+    let dropped = |line: &str| ["// ALONE", "// BURL", "// CUT"].map(|mark| line.ends_with(mark));
+    let kept = source
+        .lines()
+        .filter(|line| !dropped(line.trim_end()).contains(&true));
+    let source = kept.collect::<Vec<_>>().join("\n") + STAGE;
+    let body = asked(&source, "tree_bark", "skin")?;
+    let body = handed(&body, "SamplerState", "bark_repeat");
+    let body = handed(&body, "Texture2D<float4>", "bark_atlas_b");
+    let body = handed(&body, "Texture2D<float4>", "bark_atlas_a");
+    let source = "crates/telperion-materials/src/shaders/three_bark.wgsl";
+    Ok(headed(source, "TELPERION_BARK_USH", &body))
+}
+
+/// The wood at any point of a cut face: `tree_cut`, as three.js has it.
 pub fn transpile_cut_wood_hlsl() -> Result<String, String> {
     const ENTRY: &str = include_str!("shaders/three_cut.wgsl");
     const STAGE: &str = "
@@ -28,29 +54,49 @@ pub fn transpile_cut_wood_hlsl() -> Result<String, String> {
     return tree_cut(a.xyz, b.xyz, a.yzw, a.xyw, b.yzw, a.xzw)[0];
 }";
     let source = format!("{MATERIAL_MATH}\n{CUT_TOOL}\n{TIMBER}\n{CUT_LOOK}\n{ENTRY}\n{STAGE}");
-    let body = written(&source, |module| {
+    let body = asked(&source, "tree_cut", "sawn")?;
+    let body = handed(&body, "Texture2D<float4>", "cut_rows");
+    let source = "crates/telperion-materials/src/shaders/three_cut.wgsl";
+    Ok(headed(source, "TELPERION_CUT_WOOD_USH", &body))
+}
+
+/// The function `entry` of `source` with all it calls. One material may hold
+/// two such files, so everything but the entry has `own` before its name.
+fn asked(source: &str, entry: &str, own: &str) -> Result<String, String> {
+    let body = written(source, |module| {
         compact(module, KeepUnused::No);
-        // The same material may hold the surface maths too.
-        let own = |name: &mut Option<String>| {
-            if let Some(name) = name.as_mut().filter(|name| *name != "tree_cut") {
-                name.insert_str(0, "sawn_");
+        bark_entry::flatten(module);
+        let named = |name: &mut Option<String>| {
+            if let Some(name) = name.as_mut().filter(|name| *name != entry) {
+                name.insert_str(0, &format!("{own}_"));
             }
         };
         let functions = module.functions.iter_mut();
-        functions.for_each(|(_, function)| own(&mut function.name));
+        functions.for_each(|(_, function)| named(&mut function.name));
         let constants = module.constants.iter_mut();
-        constants.for_each(|(_, constant)| own(&mut constant.name));
+        constants.for_each(|(_, constant)| named(&mut constant.name));
+        let types = module.types.iter().filter(|(_, ty)| ty.name.is_some());
+        let types: Vec<_> = types.map(|(at, ty)| (at, ty.clone())).collect();
+        for (at, mut ty) in types {
+            named(&mut ty.name);
+            module.types.replace(at, ty);
+        }
+        let globals = module.global_variables.iter_mut();
+        let private = globals.filter(|(_, global)| global.binding.is_none());
+        private.for_each(|(_, global)| named(&mut global.name));
     })?;
-    let body = body.replace("naga_", "naga_sawn_");
+    let body = body
+        .replace("naga_", &format!("naga_{own}_"))
+        .replace("ZeroValue", &format!("{own}_ZeroValue"));
+    // naga reads a sampler from a heap; Unreal hands a material its own.
+    let heap = |line: &&str| !line.contains("SamplerHeap") && !line.contains("SamplerIndexArray");
+    let body: String = body.split_inclusive('\n').filter(heap).collect();
     let (before, asked) = body
         .split_once("struct FragmentInput_stage")
         .unwrap_or_default();
     let after = asked.split_once("};\n").map_or("", |(_, after)| after);
     let after = after.split("float4 stage(").next().unwrap_or_default();
-    let body = format!("{before}{}", after.trim_start());
-    let body = handed(&body, "Texture2D<float4>", "cut_rows");
-    let source = "crates/telperion-materials/src/shaders/three_cut.wgsl";
-    Ok(headed(source, "TELPERION_CUT_WOOD_USH", &body))
+    Ok(format!("{before}{}", after.trim_start()))
 }
 
 fn written(source: &str, change: impl Fn(&mut naga::Module)) -> Result<String, String> {
@@ -100,8 +146,17 @@ pub(crate) fn filled(source: &str) -> Result<String, String> {
                 out += &format!("    ret[{at}] = {value};\n");
             }
         } else if let Some((into, call)) = line.split_once(" = Constructarray") {
-            let call = call.replacen('(', &format!("({}, ", into.trim_start()), 1);
-            let indent = &line[..into.len() - into.trim_start().len()];
+            let name = into.trim_start();
+            let indent = &line[..into.len() - name.len()];
+            // Where it is also declared here, by `kind name[size]`.
+            let name = match name.split_once(' ') {
+                Some((_, array)) => {
+                    out += &format!("{into};\n");
+                    array.split('[').next().unwrap_or_default()
+                }
+                None => name,
+            };
+            let call = call.replacen('(', &format!("({name}, "), 1);
             out += &format!("{indent}Constructarray{call}");
         } else {
             out += line;
@@ -133,7 +188,8 @@ fn headed(source: &str, guard: &str, body: &str) -> String {
 }
 
 /// `source` with its global `name`, a `kind`, as the first argument of every
-/// function that reads it or calls one that does.
+/// function that reads it or calls one that does: a material's texture is no
+/// global in Unreal.
 fn handed(source: &str, kind: &str, name: &str) -> String {
     let global = |line: &&str| !line.starts_with(&format!("{kind} {name}"));
     let mut source: String = source.split_inclusive('\n').filter(global).collect();

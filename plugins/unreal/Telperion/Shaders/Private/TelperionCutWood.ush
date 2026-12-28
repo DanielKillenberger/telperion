@@ -4,7 +4,7 @@
 #ifndef TELPERION_CUT_WOOD_USH
 #define TELPERION_CUT_WOOD_USH
 
-struct CutTool {
+struct sawn_CutTool {
     float3 origin;
     float breadth;
     float3 stroke;
@@ -18,7 +18,7 @@ struct CutTool {
     int _end_pad_1;
 };
 
-struct Timber {
+struct sawn_Timber {
     float3 centre;
     float radius;
     float3 axis;
@@ -37,7 +37,7 @@ struct Timber {
     float4 grain;
 };
 
-struct CutLook {
+struct sawn_CutLook {
     float3 at;
     int _pad1_0;
     float3 normal;
@@ -142,7 +142,7 @@ float3 sawn_turned_about(float3 v, float3 axis, float angle)
     return (((v * cos(angle)) + (cross(axis, v) * sin(angle))) + ((axis * dot(axis, v)) * (1.0 - cos(angle))));
 }
 
-float3 sawn_tool_unspun(CutTool tool, float3 axis_1, float3 at_1, float up)
+float3 sawn_tool_unspun(sawn_CutTool tool, float3 axis_1, float3 at_1, float up)
 {
     float3 start = (at_1 - tool.origin);
     float3 along_1 = (axis_1 * dot(start, axis_1));
@@ -156,7 +156,7 @@ float sawn_tool_kept(float pixel, float size)
     return (1.0 - smoothstep(0.3, 0.7, (pixel / size)));
 }
 
-float sawn_tool_fine(CutTool tool_1, float2 at_2, float past, float pixel_1)
+float sawn_tool_fine(sawn_CutTool tool_1, float2 at_2, float past, float pixel_1)
 {
     float h_1 = 0.0;
 
@@ -190,7 +190,7 @@ float sawn_tool_fine(CutTool tool_1, float2 at_2, float past, float pixel_1)
     return (_e162 + ((tool_1.nicks * _e165) * _e177));
 }
 
-float2 sawn_tool_slope(CutTool tool_2, float2 at_3, float past_1, float pixel_2)
+float2 sawn_tool_slope(sawn_CutTool tool_2, float2 at_3, float past_1, float pixel_2)
 {
     float reach = max((0.7 * pixel_2), 0.0003);
     const float _e8 = sawn_tool_fine(tool_2, at_3, past_1, pixel_2);
@@ -206,7 +206,7 @@ float2x3 sawn_tool_axes(float3 normal)
     return float2x3(x, cross(normal, x));
 }
 
-float2 sawn_tool_place(CutTool tool_3, float3 normal_1, float3 axis_2, float3 at_4)
+float2 sawn_tool_place(sawn_CutTool tool_3, float3 normal_1, float3 axis_2, float3 at_4)
 {
     float3 start_1 = (at_4 - tool_3.origin);
     float3 down_1 = (start_1 - (axis_2 * (dot(start_1, normal_1) / dot(axis_2, normal_1))));
@@ -307,7 +307,7 @@ float sawn_timber_edge(Texture2D<float4> cut_rows, uint k_1)
     return _e1[min(uint(naga_sawn_mod(k_1, 4u)), 3u)];
 }
 
-float2 sawn_timber_summed(Texture2D<float4> cut_rows, Timber wood_2, float r, float late)
+float2 sawn_timber_summed(Texture2D<float4> cut_rows, sawn_Timber wood_2, float r, float late)
 {
     uint lo = 0u;
     uint hi = (uint)0;
@@ -358,7 +358,7 @@ float2 sawn_timber_summed(Texture2D<float4> cut_rows, Timber wood_2, float r, fl
     return ((_e59 * float2((late / 3.0), sawn_TIMBER_PORES)) + (width * float2(((((late * x_1) * x_1) * x_1) / 3.0), min(t, sawn_TIMBER_PORES))));
 }
 
-float sawn_timber_rays(Timber wood_3, float2 circle, float away, float along, float across, float down)
+float sawn_timber_rays(sawn_Timber wood_3, float2 circle, float away, float along, float across, float down)
 {
     float rays = 0.0;
     int k_2 = int(0);
@@ -422,7 +422,7 @@ void Constructarray6_float_(out float ret[6], float arg0, float arg1, float arg2
     ret[5] = arg5;
 }
 
-float3 sawn_timber(Texture2D<float4> cut_rows, Timber wood_4, float3 at_6, float3 normal_2, float3 dx, float3 dy, float outline, float lift, float3 bark)
+float3 sawn_timber(Texture2D<float4> cut_rows, sawn_Timber wood_4, float3 at_6, float3 normal_2, float3 dx, float3 dy, float outline, float lift, float3 bark)
 {
     float3 asked[6] = (float3[6])0;
     float kept[6] = (float[6])0;
@@ -581,8 +581,8 @@ uint sawn_cut_seed(float low, float high)
     return (naga_sawn_f2u32(low) | (naga_sawn_f2u32(high) << 16u));
 }
 
-CutTool ConstructCutTool(float3 arg0, float arg1, float3 arg2, float arg3, float2 arg4, float arg5, float arg6, float arg7, uint arg8) {
-    CutTool ret = (CutTool)0;
+sawn_CutTool Constructsawn_CutTool(float3 arg0, float arg1, float3 arg2, float arg3, float2 arg4, float arg5, float arg6, float arg7, uint arg8) {
+    sawn_CutTool ret = (sawn_CutTool)0;
     ret.origin = arg0;
     ret.breadth = arg1;
     ret.stroke = arg2;
@@ -595,15 +595,15 @@ CutTool ConstructCutTool(float3 arg0, float arg1, float3 arg2, float arg3, float
     return ret;
 }
 
-CutTool sawn_cut_tool(Texture2D<float4> cut_rows, uint row)
+sawn_CutTool sawn_cut_tool(Texture2D<float4> cut_rows, uint row)
 {
     const float4 _e3 = sawn_cut_vec(cut_rows, (row + 12u));
     const float4 _e6 = sawn_cut_vec(cut_rows, (row + 16u));
     const float4 _e9 = sawn_cut_vec(cut_rows, (row + 20u));
     const float4 _e12 = sawn_cut_vec(cut_rows, (row + 24u));
     const uint _e23 = sawn_cut_seed(_e12.y, _e12.z);
-    const CutTool cuttool = ConstructCutTool(_e3.xyz, _e3.w, _e6.xyz, _e6.w, _e9.xy, _e9.z, _e9.w, _e12.x, _e23);
-    return cuttool;
+    const sawn_CutTool sawn_cuttool = Constructsawn_CutTool(_e3.xyz, _e3.w, _e6.xyz, _e6.w, _e9.xy, _e9.z, _e9.w, _e12.x, _e23);
+    return sawn_cuttool;
 }
 
 float4 sawn_cut_plane(Texture2D<float4> cut_rows, uint row_1)
@@ -612,8 +612,8 @@ float4 sawn_cut_plane(Texture2D<float4> cut_rows, uint row_1)
     return _e1;
 }
 
-Timber ConstructTimber(float3 arg0, float arg1, float3 arg2, float arg3, uint arg4, uint arg5, uint arg6, float arg7, uint arg8, float4 arg9, float4 arg10, float4 arg11, float4 arg12) {
-    Timber ret = (Timber)0;
+sawn_Timber Constructsawn_Timber(float3 arg0, float arg1, float3 arg2, float arg3, uint arg4, uint arg5, uint arg6, float arg7, uint arg8, float4 arg9, float4 arg10, float4 arg11, float4 arg12) {
+    sawn_Timber ret = (sawn_Timber)0;
     ret.centre = arg0;
     ret.radius = arg1;
     ret.axis = arg2;
@@ -630,7 +630,7 @@ Timber ConstructTimber(float3 arg0, float arg1, float3 arg2, float arg3, uint ar
     return ret;
 }
 
-Timber sawn_cut_timber(Texture2D<float4> cut_rows, uint row_2)
+sawn_Timber sawn_cut_timber(Texture2D<float4> cut_rows, uint row_2)
 {
     const float4 _e3 = sawn_cut_vec(cut_rows, (row_2 + 4u));
     const float4 _e6 = sawn_cut_vec(cut_rows, (row_2 + 8u));
@@ -642,12 +642,12 @@ Timber sawn_cut_timber(Texture2D<float4> cut_rows, uint row_2)
     const float4 _e33 = sawn_cut_vec(cut_rows, 4u);
     const float4 _e35 = sawn_cut_vec(cut_rows, 8u);
     const float4 _e37 = sawn_cut_vec(cut_rows, 12u);
-    const Timber timber = ConstructTimber(_e6.xyz, _e6.w, _e3.xyz, _e12.y, naga_sawn_f2u32(_e12.z), naga_sawn_f2u32(_e12.w), naga_sawn_f2u32(_e15.x), _e15.y, _e29, _e31, _e33, _e35, _e37);
-    return timber;
+    const sawn_Timber sawn_timber_1 = Constructsawn_Timber(_e6.xyz, _e6.w, _e3.xyz, _e12.y, naga_sawn_f2u32(_e12.z), naga_sawn_f2u32(_e12.w), naga_sawn_f2u32(_e15.x), _e15.y, _e29, _e31, _e33, _e35, _e37);
+    return sawn_timber_1;
 }
 
-CutLook ConstructCutLook(float3 arg0, float3 arg1, float arg2, float arg3) {
-    CutLook ret = (CutLook)0;
+sawn_CutLook Constructsawn_CutLook(float3 arg0, float3 arg1, float arg2, float arg3) {
+    sawn_CutLook ret = (sawn_CutLook)0;
     ret.at = arg0;
     ret.normal = arg1;
     ret.rho = arg2;
@@ -655,11 +655,11 @@ CutLook ConstructCutLook(float3 arg0, float3 arg1, float arg2, float arg3) {
     return ret;
 }
 
-CutLook sawn_cut_surface(Texture2D<float4> cut_rows, uint row_3, float3 rest, float3 dx_1, float3 dy_1, float rho, float3 form, float past_2)
+sawn_CutLook sawn_cut_surface(Texture2D<float4> cut_rows, uint row_3, float3 rest, float3 dx_1, float3 dy_1, float rho, float3 form, float past_2)
 {
-    const CutTool _e7 = sawn_cut_tool(cut_rows, row_3);
+    const sawn_CutTool _e7 = sawn_cut_tool(cut_rows, row_3);
     const float4 _e8 = sawn_cut_plane(cut_rows, row_3);
-    const Timber _e9 = sawn_cut_timber(cut_rows, row_3);
+    const sawn_Timber _e9 = sawn_cut_timber(cut_rows, row_3);
     float3 axis_3 = _e9.axis;
     const float2x3 _e12 = sawn_tool_axes(_e8.xyz);
     float up_1 = ((dot(_e8.xyz, rest) - _e8.w) / dot(axis_3, _e8.xyz));
@@ -671,13 +671,13 @@ CutLook sawn_cut_surface(Texture2D<float4> cut_rows, uint row_3, float3 rest, fl
     float3 flat_form = (cross(dx_1, dy_1) * ((dot(cross(dx_1, dy_1), _e8.xyz) > 0.0) ? 1.0 : -1.0));
     float3 normal_3 = normalize(((rho > 0.96876) ? flat_form : form));
     float3 leaning = normalize(((normal_3 * (1.0 + dot(_e34, normal_3))) - _e34));
-    const CutLook cutlook = ConstructCutLook(_e24, leaning, rho, turn_1);
-    return cutlook;
+    const sawn_CutLook sawn_cutlook = Constructsawn_CutLook(_e24, leaning, rho, turn_1);
+    return sawn_cutlook;
 }
 
-float3 sawn_cut_wood(Texture2D<float4> cut_rows, uint row_4, CutLook cut, float3 dx_2, float3 dy_2, float lift_1, float3 bark_1)
+float3 sawn_cut_wood(Texture2D<float4> cut_rows, uint row_4, sawn_CutLook cut, float3 dx_2, float3 dy_2, float lift_1, float3 bark_1)
 {
-    const Timber _e6 = sawn_cut_timber(cut_rows, row_4);
+    const sawn_Timber _e6 = sawn_cut_timber(cut_rows, row_4);
     float3 start_3 = (cut.at - _e6.centre);
     float outline_1 = (length((start_3 - (_e6.axis * dot(start_3, _e6.axis)))) / max(cut.rho, 0.001));
     const float3 _e25 = sawn_turned_about(dx_2, _e6.axis, -(cut.turn));
@@ -689,7 +689,7 @@ float3 sawn_cut_wood(Texture2D<float4> cut_rows, uint row_4, CutLook cut, float3
 float4x4 tree_cut(Texture2D<float4> cut_rows, float3 place, float3 rest_1, float3 form_1, float3 dx_3, float3 dy_3, float3 bark_2)
 {
     uint row_5 = naga_sawn_f2u32((place.x + 0.5));
-    const CutLook _e14 = sawn_cut_surface(cut_rows, row_5, rest_1, dx_3, dy_3, place.y, normalize(form_1), saturate(place.z));
+    const sawn_CutLook _e14 = sawn_cut_surface(cut_rows, row_5, rest_1, dx_3, dy_3, place.y, normalize(form_1), saturate(place.z));
     const float3 _e20 = sawn_cut_wood(cut_rows, row_5, _e14, dx_3, dy_3, 0.0, (bark_2 * step(0.96876, place.y)));
     return float4x4(float4(_e20, sawn_CUT_ROUGH), float4(_e14.normal, 0.0), (0.0).xxxx, (0.0).xxxx);
 }

@@ -743,6 +743,12 @@ TelperionStatus telperion_mesh_leaf_back_pubescence(const TelperionMesh* mesh, f
 TelperionStatus telperion_mesh_exfoliation(const TelperionMesh* mesh, float out[4][4]);
 /** Inner-periderm linear reflectance RGB and exposure in [0,1]. All zero when dormant. */
 TelperionStatus telperion_mesh_inner_bark(const TelperionMesh* mesh, float out[4]);
+/** The bark's twenty rows, linear and in metres, in the order `tree_bark` takes them: the first
+ * five of its matrices, of which telperion_mesh_exfoliation gives the sixth. By name:
+ * bark, relief, structure, mottle; fissure, crest, weathering, orientation; shoot, mature bark,
+ * maturity, inner bark; lichen, lenticels, peel, reflectance; plates, plate edge, grain, moss
+ * (`bark_rows` in crates/telperion-materials/src/inputs.rs names every number). */
+TelperionStatus telperion_mesh_bark_rows(const TelperionMesh* mesh, float out[20][4]);
 
 TelperionStatus telperion_mesh_material_params(
     const TelperionMesh* mesh,

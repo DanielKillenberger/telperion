@@ -583,6 +583,34 @@ fn exfoliation_vectors_reach_the_mesh_beside_the_material_parameters() {
             telperion_mesh_exfoliation(mesh, ptr::null_mut()),
             TelperionStatus::ErrNullPtr
         );
+        // The bark's rows are the ones three.js draws by, in its order.
+        let mut rows = [[0.; 4]; 20];
+        assert_eq!(
+            telperion_mesh_bark_rows(mesh, &mut rows),
+            TelperionStatus::Ok
+        );
+        f.material = f.drawn_material();
+        let drawn = &telperion_core::params::metadata(&f)["material"];
+        let three = include_str!("../../../packages/three/bark.ts");
+        let list = three
+            .split("const ROWS: readonly Row[] = [")
+            .nth(1)
+            .unwrap();
+        let named = list
+            .split("];")
+            .next()
+            .unwrap()
+            .split('"')
+            .skip(1)
+            .step_by(2);
+        let named: Vec<f32> = named
+            .map(|row| drawn[row].as_f64().expect(row) as f32)
+            .collect();
+        assert_eq!(rows.as_flattened(), named);
+        assert_eq!(
+            telperion_mesh_bark_rows(mesh, ptr::null_mut()),
+            TelperionStatus::ErrNullPtr
+        );
         telperion_mesh_free(mesh);
         telperion_session_free(session);
     }
