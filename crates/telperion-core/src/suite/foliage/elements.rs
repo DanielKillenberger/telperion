@@ -302,6 +302,47 @@ fn a_strip_too_coarse_for_its_lobes_keeps_the_whole_outline() {
     assert_eq!(rolled(0.5), rolled(0.));
 }
 
+/// One section more lets the strip follow its lobes. Even cupped deep and half
+/// rolled its edge then moves by a hundredth or two of the width, up or across.
+#[test]
+fn a_strip_that_begins_to_follow_its_lobes_hardly_moves() {
+    let rings = |p: ElementParams| {
+        let leaf = build_element(p).unwrap();
+        let sections = leaf.anatomy.unwrap().sections;
+        let ring = |s: std::ops::Range<usize>| leaf.positions[s].to_vec();
+        sections.into_iter().map(ring).collect::<Vec<_>>()
+    };
+    for (lobe_depth, section_roundness) in [(0.05, 0.), (0.1, 0.1), (1., 0.), (1., 0.25)] {
+        let few = ElementParams {
+            lobe_count: 8,
+            lobe_depth,
+            section_roundness,
+            cup: 2.,
+            curl: 0.,
+            widest_at: 0.5,
+            axial_segments: 16,
+            ..ElementParams::default()
+        };
+        let (coarse, fine) = (
+            rings(few),
+            rings(ElementParams {
+                axial_segments: 17,
+                ..few
+            }),
+        );
+        for ring in &fine[1..17] {
+            let next = coarse.iter().position(|r| r[0].y >= ring[0].y).unwrap();
+            let (a, b) = (&coarse[next - 1], &coarse[next]);
+            let t = (ring[0].y - a[0].y) / (b[0].y - a[0].y);
+            for (i, at) in ring.iter().enumerate() {
+                let was = a[i.min(a.len() - 1)].lerp(b[i.min(b.len() - 1)], t);
+                let moved = at.distance(was) / few.width;
+                assert!(moved < 0.03, "{moved} at {lobe_depth}, {section_roundness}");
+            }
+        }
+    }
+}
+
 #[test]
 fn a_leaf_row_outside_its_range_is_refused_by_name() {
     for (bad, named) in [

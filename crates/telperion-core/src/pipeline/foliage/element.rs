@@ -181,9 +181,9 @@ crate::catalogue::rows! {
             wire: 69,
             check: input(Site::LeafCounts, 1, "leaf segments"),
             applies: "`card`",
-            note: "The mesh follows the lobes only with more than twice `lobeCount` sections; with \
-                fewer it keeps the whole blade's outline and the leaf's mask alone cuts them. \
-                Either way they fade as `sectionRoundness` rises to a half.",
+            note: "The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, \
+                with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises \
+                to a half.",
             blend: Blend::Up,
             dial: bounded("leaf_axial_segments", "sections the blade is built from along its \
                 length", [8.0, 16.0]).span([2.0, 58.0]),
@@ -395,10 +395,12 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     let cover = outline::carrier(&p);
     // The strip follows a lobe only with a section at its crest and one at
     // its sinus. With fewer it keeps the whole blade's outline, and the lobes
-    // are the mask's alone. As the blade rolls shut they fade, as the mask's do.
+    // are the mask's alone. It never cuts deeper than the tenth from which it is
+    // the mask's carrier, and as it rolls shut they fade, as the mask's do: so
+    // it hardly moves where a walk reaches the sections to follow them.
     let follows = p.axial_segments > 2 * p.lobe_count;
     let strip = ElementParams {
-        lobe_depth: p.lobe_depth * f64::from(follows) * outline::open(&p),
+        lobe_depth: p.lobe_depth.min(0.1) * f64::from(follows) * outline::open(&p),
         ..p
     };
     let mut e = Element {

@@ -949,6 +949,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
+    "site": ". min ( 0 . 1 )",
+    "classification": "algorithm",
+    "reason": "From a lobe depth of a tenth the mesh is the mask's carrier: the mask cuts the lobes at their full depth, and the mesh follows them no deeper. It does not limit the leaf's lobes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
     "site": "if ratio < = 7 . 5 {",
     "classification": "algorithm",
     "reason": "The existing optical area boundary selects which geometry represents the shootlet."

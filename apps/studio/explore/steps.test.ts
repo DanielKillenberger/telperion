@@ -14,7 +14,7 @@ import { asFound, findOf, sameKind, standing, type Find, type Opening } from "./
 import { outward, type Grow } from "./further";
 import { MOODS, moodOf } from "./moods";
 import { agesAround, inOrder, ofMood, sideBySide } from "./sources";
-import { KIN, partOf, type Part } from "./space";
+import { ERA, KIN, partOf, type Part } from "./space";
 import { canStep, far, KEEPS, near, STEP } from "./steps";
 import { recipe } from "../trees";
 
@@ -57,6 +57,14 @@ describe("going on from a tree", () => {
     const { material } = beyond.family;
     expect(material.hueRangeLow).toBeLessThanOrEqual(material.hueRangeHigh);
     expect(material.brightnessRangeLow).toBeLessThanOrEqual(material.brightnessRangeHigh);
+  });
+
+  it("grows no more lobes than when its first addresses were shared, and takes none from a leaf that has more", async () => {
+    const willow = (await findOf(`t_weeping-willow~${ERA}~fd3-4`)).params;
+    expect([willow.family.element.lobeCount, willow.family.element.axialSegments]).toEqual([8, 20]);
+    const cut = presetToParams(PRESETS.find(tree => tree.id === "weeping-willow")!);
+    cut.family.element.lobeCount = 17;
+    for (let n = 0; n < 12; n++) expect(far(cut, [], n, STEP).family.element.lobeCount).toBeGreaterThan(8);
   });
 
   it("changes no known tree by going nowhere", () => {

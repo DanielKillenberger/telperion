@@ -1143,7 +1143,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 - read by plan; removed growth path: as the direct build
 - checked: LeafCounts site, rank 1, as invalid input `leaf segments`
 - dormant: `card`
-- note: The mesh follows the lobes only with more than twice `lobeCount` sections; with fewer it keeps the whole blade's outline and the leaf's mask alone cuts them. Either way they fade as `sectionRoundness` rises to a half.
+- note: The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises to a half.
 - blend: rounded up; tuning: `leaf_axial_segments` (sections the blade is built from along its length), window its bounds (validated bound), steps 8 and 16, presets span [2, 58]
 
 ### `/element/crossSegments`
