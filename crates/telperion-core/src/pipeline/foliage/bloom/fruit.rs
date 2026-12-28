@@ -88,7 +88,7 @@ impl BloomParams {
         let shown = self.fruited(ripe);
         // The last flower opens half the stagger after the middle one.
         let late = 0.5 * (self.lasts - self.life());
-        let gone = gone.map(|gone| self.fruited(gone - late).min(1.).max(shown));
+        let gone = gone.map(|gone| self.fruited(gone - late).max(shown));
         let hang = gone.map_or(self.fruit_hang, |gone| (gone - shown) / (1. - SHOWN));
         // A fruit that ripens at once hangs ripe from the first on.
         let least = SOONEST.min(shown);
