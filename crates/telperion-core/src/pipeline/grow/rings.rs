@@ -136,7 +136,7 @@ pub(super) fn faces(arena: &Arena, tip: &[u32]) -> Vec<CutFace> {
     faces
 }
 
-fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
+pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
     let i = face.seg as usize;
     let mut edge = 0.0;
     let mut rings: Vec<f64> = arena

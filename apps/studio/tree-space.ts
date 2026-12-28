@@ -5,23 +5,6 @@ import { presetToParams } from "@telperion/render/family";
 import type { GrowerParams } from "@telperion/render/params";
 import { readRow, type Value } from "@telperion/render/rows";
 
-// A and B span the base. C is one pad height above its midpoint.
-export function triangle(x: number, y: number): number[] {
-  const clamp = (v: number) => Math.max(0, Math.min(1, v));
-  const b = x - y / 2;
-  const a = 1 - x - y / 2;
-  if (y <= 0) return [1 - clamp(x), clamp(x), 0];
-  if (Math.min(a, b) >= 0) return [a, b, y];
-  // Orthogonal projection onto the nearer sloping edge of the equilateral triangle.
-  const c = clamp(Math.min(x, 1 - x) / 2 + y * .75);
-  return x < .5 ? [1 - c, 0, c] : [0, 1 - c, c];
-}
-
-export function point(weights: number[]) {
-  const [, b, c = 0] = weights;
-  return { x: b + c / 2, y: c };
-}
-
 export interface Trait {
   row: Parameter;
   values: Value[];

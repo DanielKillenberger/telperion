@@ -12,6 +12,8 @@ default = []
 cpu = ["bake", "dep:rayon"]
 # The same synthesis on the caller's one thread, as Wasm runs it.
 bake = []
+# What the shaders of a cut face read (`cut`), from the core's curve.
+cut = ["telperion-core/geometry"]
 # Build/tool-time WGSL -> HLSL transpilation via naga for Unreal Engine 5 `.ush` generation.
 hlsl = ["dep:naga", "naga/hlsl-out"]
 # Build/tool-time WGSL -> GLSL and WGSL for the three.js materials (`packages/three/light.generated.ts`).

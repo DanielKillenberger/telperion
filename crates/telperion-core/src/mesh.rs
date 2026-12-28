@@ -309,14 +309,18 @@ impl GrowthSession {
         tool: &crate::tree::CutTool,
     ) -> Result<crate::CutOutcome> {
         self.wood = None;
-        let grain = crate::tree::Grain {
-            rays: self.family.material.wood_rays,
-            bark: self.family.material.cut_bark_share,
-            spiral: self.family.surface.spiral_grain,
-        };
+        let grain = self.grain();
         let input = pipeline::GrowInput::of(&self.family)?;
         let setting = pipeline::grow::Setting::of(&input);
         self.inner.cut_with(region, setting, (tool, grain))
+    }
+
+    fn grain(&self) -> crate::tree::Grain {
+        crate::tree::Grain {
+            rays: self.family.material.wood_rays,
+            bark: self.family.material.cut_bark_share,
+            spiral: self.family.surface.spiral_grain,
+        }
     }
 
     /// Whole years simulated so far.
@@ -579,6 +583,12 @@ impl GrowthSession {
         self.drawn_with_season(f64::from(committed), season, pipeline::Detail::FULL, 0.0)
     }
 }
+
+#[cfg(feature = "geometry")]
+#[path = "mesh_cut.rs"]
+mod cut;
+#[cfg(feature = "geometry")]
+pub use cut::{Severed, StandingTree};
 
 #[path = "mesh_pick.rs"]
 mod pick;

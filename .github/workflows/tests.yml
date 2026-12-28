@@ -29,6 +29,7 @@ on:
       - 'README.md'
       - 'CHANGELOG.md'
       - 'scripts/tree-check/rubric.md'
+      - 'apps/studio/maker/begin.md'
   pull_request:
     paths:
       - '**'
@@ -48,6 +49,7 @@ on:
       - 'README.md'
       - 'CHANGELOG.md'
       - 'scripts/tree-check/rubric.md'
+      - 'apps/studio/maker/begin.md'
   # For a push to master that started no run. It neither deploys nor publishes.
   workflow_dispatch:
 
@@ -268,7 +270,7 @@ jobs:
         with:
           packages: >-
             ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
-            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-tune' || '' }}
+            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-maker telperion-maker-wasm telperion-tune' || '' }}
 
   wasm:
     name: wasm
@@ -394,7 +396,7 @@ jobs:
       - uses: ./.github/actions/browser
         with:
           suite: bindings
-      - run: npm run wasm:build && npm run render:build && npm run studio-export:build
+      - run: npm run wasm:build && npm run render:build && npm run studio-export:build && npm run maker:build
       - if: matrix.what == 'address'
         run: |
           npm run test:bindings

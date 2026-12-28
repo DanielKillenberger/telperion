@@ -45,6 +45,8 @@ export interface ScreensProps {
   /** The tree on the canvas is this one now, by its name in the library. */
   adopt(params: GrowerParams): void;
   browse(): void;
+  mix(): void;
+  pair(first: Find, second: Find): void;
   toSheet(): void;
   /** Said before a step the browser's Back undoes. */
   going(): void;
@@ -72,8 +74,23 @@ export function Screens(p: ScreensProps) {
   const [waiting, wait] = useState<Tile | null>(null);
   const request = useRef(0);
   const cancel = () => { request.current++; wait(null); };
-  useEffect(cancel, [place, view, explore.catalogue]);
+  useEffect(() => { cancel(); loadingPick(false); }, [place, view, explore.catalogue]);
+  const [picking, pick] = useState<Find | null | false>(false);
+  const [loading, loadingPick] = useState(false);
+  const stop = () => { cancel(); pick(false); loadingPick(false); };
+  useEffect(() => { if (place !== "sheet") stop(); }, [place]);
   const choose = async (tile: Tile) => {
+    if (picking !== false) {
+      const id = ++request.current;
+      loadingPick(true);
+      const next = await explore.load(tile);
+      if (id !== request.current) return;
+      loadingPick(false);
+      if (!next) return;
+      if (!picking || picking.key === next.key) return pick(picking ? null : next);
+      p.pair(picking, next);
+      return stop();
+    }
     if (view.kind === "like" && tile.place === 0) return back();
     const id = ++request.current;
     const frame = requestAnimationFrame(() => { if (id === request.current) wait(tile); });
@@ -152,7 +169,7 @@ export function Screens(p: ScreensProps) {
   return <>
     <div style={{ display: "contents" }} onClickCapture={e => {
       const card = (e.target as Element).closest<HTMLButtonElement>("button.tile");
-      if (card) start(card);
+      if (card && picking === false) start(card);
     }}>
     {!explore.asked && <Sheet view={view} sheet={sheet} hidden={place !== "sheet" || !!waiting} turn={explore.turn}
       gallery={gallery} filter={explore.catalogue}
@@ -164,6 +181,15 @@ export function Screens(p: ScreensProps) {
         explore.setCatalogue(value);
       }}
       still={p.still && "Open a picture or browse known trees. Growing and editing need a browser with WebGPU."} trouble={place === "sheet" ? explore.trouble : ""}
+      pairing={!p.still && picking === false && <button className="mix-two" onClick={() => pick(null)}><Icon name="mix"/>Mix two trees</button>}
+      picking={picking !== false && <div className="picking glass">
+        {picking?.picture && <img src={picking.picture} alt=""/>}
+        <div role="status">
+          {picking && <strong>{nameOf(picking.params)?.name ?? picking.params.library?.name ?? "Your first tree"}</strong>}
+          {loading ? "Opening…" : picking ? "Pick another tree to mix with it." : "Pick your first tree."}
+        </div>
+        <button onClick={stop}>Cancel</button>
+      </div>}
       open={choose}
       back={back} choose={mood => { p.going(); explore.toAll(mood); }}
       keep={next => explore.like((view as Around).of, next, (view as Around).back)}/>}
@@ -195,6 +221,7 @@ export function Screens(p: ScreensProps) {
     {open && !p.still && <FindView window={stageWindow} key={find.key} phone={p.phone} picture={veil ? undefined : pictured()} veil={veil} standing={p.standing} doing={p.doing} height={p.height}
       age={params.family.age} claimed={claimed} named={named} moved={!!find.moved} trouble={explore.trouble}
       step={{ before: beside(row[at - 1]), after: beside(row[at + 1]) }}
+      mix={p.mix}
       like={() => void around(of => explore.like(of, keep, view))}
       trail={further.trail && (size => <TrailBar further={further} keep={keep} change={explore.setKeep} size={size} standing={p.standing}/>)}/>}
     {open && claiming && <ClaimDialog params={claiming} buildMs={p.buildMs} close={() => claim(null)} taken={again} browse={p.browse}

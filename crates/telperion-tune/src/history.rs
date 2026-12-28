@@ -74,7 +74,7 @@ pub fn diff(root: &Path, args: &Args) -> Done {
         ];
         let path = s.iter(b).join(format!("diff-{a}.png"));
         let image = pictures::row(pictures::lineup(stage, &pair)?);
-        image.write(&path).map_err(|why| refuse("io", why))?;
+        crate::sheet::write(&image, &path).map_err(|why| refuse("io", why))?;
         reply["image"] = json!(path.display().to_string());
     }
     Ok(reply)

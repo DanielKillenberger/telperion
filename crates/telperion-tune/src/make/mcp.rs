@@ -5,14 +5,9 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Mutex, PoisonError};
 
 use serde_json::{json, Value};
+use telperion_maker::Answer;
 
 use crate::reply::Stop;
-
-/// What a tool answers: a text and the JPEGs it drew.
-pub struct Answer {
-    pub text: String,
-    pub pictures: Vec<Vec<u8>>,
-}
 
 /// A set of tools: their declarations, and the call of one by name.
 pub trait Tools: Sync {

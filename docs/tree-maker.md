@@ -12,11 +12,12 @@ cargo build --profile ci -p telperion-tune        # target/ci/tune
 bash scripts/tree-maker.sh                        # the server for one agent, over stdio
 bash scripts/tree-maker.sh --learn                # after the engine changed: read every start again
 bash scripts/tree-maker.sh --refit all            # then: fit every finished tree again
+bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts   # both that and the page's starts
 ```
 
 The agent is `.claude/agents/tree-maker.md`: give it a slug and nothing else.
 Any MCP client can stand in for it, because `begin` tells the steps
-(`crates/telperion-tune/src/make/instructions.md`).
+(`crates/telperion-maker/src/instructions.md`).
 
 ## The five tools
 
@@ -163,9 +164,15 @@ the likely easy ones first and those that lack an engine part last.
 each tree large beside its photographs with what its maker believes; with
 `--watch` it fills while the series runs. It is kept beside the photographs.
 
+## In the page
+
+The website's AI client makes trees with the same library in the visitor's tab,
+without sheets, photographs or files (`docs/remote-mcp-deploy.md`, "Tools"). It
+takes its starts and their readings from `apps/studio/maker/starts/`.
+
 ## When the engine changes
 
-1. `bash scripts/tree-maker.sh --learn` is all the starts need, also after a new
+1. `bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts` is all the starts need, also after a new
    rule of growth: it reads what each parameter does to each of them anew and
    draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait for the card. Until it has, the
    solver begins from the older reading and corrects itself as it goes.

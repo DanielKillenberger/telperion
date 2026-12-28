@@ -17,11 +17,17 @@ import type { Bench } from "./check";
 import { claiming, explore, EXPLORES, type Explores } from "./explore-tools";
 import { floweringStatus } from "./flowering";
 import { addResearch, checkCitations, draftFor, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
+import type { Maker } from "./maker-tools";
+import type { Reins } from "./reins";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
 
 export interface Host {
   tools: Tools;
+  /** Whether the AI or the person shapes the tree. */
+  reins?: Reins;
+  /** Makes the tree of a named species, and shows its looks: only while an AI is connected. */
+  maker?: Maker;
   /** A restricted host can refuse tools or narrow their input before dispatch. */
   prepare?(tool: LiveTool, args: Record<string, unknown>): Record<string, unknown>;
   patchRows?: Parameters<typeof applyPatch>[3];
@@ -60,12 +66,17 @@ export interface Host {
   check?: Bench;
 }
 
+/** The tools that make the tree of a named species. */
+const MAKES: readonly LiveTool[] = ["begin_tree", "start_tree", "look_at_tree", "tree_causes", "improve_tree", "finish_tree"];
 /** The tools that add a timeline step. */
 export const STEPS: readonly LiveTool[] = ["select_preset", "set_tree_basics", "apply_patch", "revert_to_step"];
 /** The tools that only read. */
 export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline", "capture_view", "get_publish_payload", "try_parameters", "check_tree"];
 /** The tools that need the page drawing. */
 const DRAWS: readonly LiveTool[] = [...STEPS, ...EXPLORES, "set_view", "capture_view", "check_tree"];
+
+/** The tools about the names and the publication of the tree on the canvas. */
+const NAMED: readonly LiveTool[] = ["claim_tree", "add_research", "remove_research", "set_tree_metadata", "get_publish_payload", "publish_to_library"];
 
 const VIEWS: View[] = ["whole", "bare", "leaf"];
 const PAGE = 60;
@@ -108,7 +119,7 @@ export function state(host: Host) {
   const tree = sourceTree(params);
   const edited = changes({ ...params, family: params.preset }, params, host.patchRows);
   const count = Object.keys(edited).length;
-  const { published: _, notes, sources, citations, ...metadata } = host.draft();
+  const { published: _, notes, sources, citations, made: __, ...metadata } = host.draft();
   const base_name = params.library?.name ?? tree?.name ?? "Custom tree";
   const draft_name = metadata.common_name.trim() || null;
   return {
@@ -276,17 +287,29 @@ function bench({ check }: Host): Bench {
   return check;
 }
 
+interface Done { result: object; image?: boolean; picture?: Image }
+
 /** One tool call: its result, and whether a screenshot goes with it, or the picture it made itself. */
-export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean; picture?: Image }> {
+export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<Done> {
+  const work = (signal?: AbortSignal) => dispatch(host, tool, args, signal);
+  return host.reins ? host.reins.run(tool, work) : work();
+}
+
+async function dispatch(host: Host, tool: LiveTool, args: Record<string, unknown>, signal?: AbortSignal): Promise<Done> {
   if (host.prepare) args = host.prepare(tool, args);
   const { tools } = host;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
   if (host.occupied()) throw Error("two-trees");
   if (DRAWS.includes(tool) && !host.visible()) throw Error("studio-hidden");
+  if (NAMED.includes(tool)) host.maker?.easel.whole();
   // While the tree check draws, the page shows another tree.
   const busy = host.check?.checks.drawing();
   if (busy && tool !== busy) throw Error("pending · The tree check is drawing its pictures");
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
+  if (MAKES.includes(tool)) {
+    if (!host.maker) throw Error("unavailable · This page has no tree maker");
+    return host.maker.make(host, tool, args, signal);
+  }
   switch (tool) {
     case "get_studio_state": return { result: state(host) };
     case "list_presets": {

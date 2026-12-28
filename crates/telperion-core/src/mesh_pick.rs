@@ -110,26 +110,33 @@ impl WoodPickSnapshot {
             session.inner.traits(),
             &input,
         )?;
-        let mut pieces = Vec::new();
-        for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
-            let drawn = &tree.nodes[node];
-            let Some(parent) = drawn.parent else { continue };
-            // A segment's joints follow one another, from its foot on.
-            let (before, reached) = owners[node - 1];
-            let foot = tree.cane_foot(node);
-            let a = foot.unwrap_or(tree.nodes[parent as usize].position);
-            let b = drawn.position;
-            pieces.push(WoodPickPiece {
-                a: [a.x, a.y, a.z],
-                b: [b.x, b.y, b.z],
-                radius: drawn.radius,
-                segment,
-                from: if before == segment { reached } else { 0.0 },
-                to,
-            });
-        }
-        Ok(Self { pieces })
+        Ok(Self {
+            pieces: pieces(&tree, &owners),
+        })
     }
+}
+
+/// The drawn pieces of `tree`, whose nodes `owners` names the segments of.
+pub(super) fn pieces(tree: &crate::tree::Tree, owners: &[(u32, f64)]) -> Vec<WoodPickPiece> {
+    let mut pieces = Vec::new();
+    for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
+        let drawn = &tree.nodes[node];
+        let Some(parent) = drawn.parent else { continue };
+        // A segment's joints follow one another, from its foot on.
+        let (before, reached) = owners[node - 1];
+        let foot = tree.cane_foot(node);
+        let a = foot.unwrap_or(tree.nodes[parent as usize].position);
+        let b = drawn.position;
+        pieces.push(WoodPickPiece {
+            a: [a.x, a.y, a.z],
+            b: [b.x, b.y, b.z],
+            radius: drawn.radius,
+            segment,
+            from: if before == segment { reached } else { 0.0 },
+            to,
+        });
+    }
+    pieces
 }
 
 /// Where the ray `o + t d`, `t >= 0`, passes nearest the piece `a..b`: the

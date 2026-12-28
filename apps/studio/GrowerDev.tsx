@@ -51,7 +51,12 @@ import { latestBuild } from "@telperion/render/latest-build";
 import { Lighting, LightingRigSwitcher, Telemetry } from "./Lighting";
 import { LightCycle, PairBar, PairTop, useTwoTrees } from "./TwoTrees";
 import { cycleOf, presetOf } from "./two-trees";
-import { Explorer, mixture, transfer, useExplorer, Weights } from "./Explorer";
+import { Explorer, mixture, transfer } from "./Explorer";
+import { HEAVY_CROWN } from "./MixSteps";
+import { useExplorer } from "./use-mix";
+import { ingredient } from "./mixing";
+import { MixChooser, type Choice } from "./MixChooser";
+import type { Species } from "./library-space";
 import { photograph } from "./explore/edits";
 import { Screens } from "./explore/Screens";
 import { findOf, isUnnamed, sameKind, standing, type Find } from "./explore/finds";
@@ -97,6 +102,7 @@ import "./export.css";
 import "./phone.css";
 import "./explore/explore.css";
 import "./workspace.css";
+import "./mixing.css";
 
 /** A build this cheap, in milliseconds, runs on every notch of a dial;
  *  a dearer one waits `BUILD_SETTLE_MS` after the last notch. About
@@ -146,7 +152,7 @@ export function GrowerDev() {
   );
   const [mobile, setMobile] = useState(() => matchMedia("(max-width: 960px)").matches);
   const [open, setOpen] = useState(() =>
-    !first?.panelHidden && tab !== "Trees",
+    !first?.panelHidden && tab !== "Trees" && tab !== "Blend",
   );
   const initialRemote = remoteKey(initialLink.route);
   /* A library tree a link asks for, until it stands and its address is its own; or a gift. */
@@ -364,20 +370,13 @@ export function GrowerDev() {
   useEffect(() => {
     if (working === edited) setRestore(edited);
   }, [working, edited]);
-  const explorer = useExplorer(
-    edited.seed,
-    initialLink.route.mode === "blend"
-      ? { ids: initialLink.route.ids, weights: initialLink.route.weights }
-      : undefined,
-    markNav,
-    loadAttempt,
-  );
+  const [choice, choose] = useState<Choice | null>(null);
   const exploring = studio && tab === "Blend";
+  const explorer = useExplorer(first?.mode === "blend" ? first : undefined, loadAttempt, exploring);
   // A blend with an unresolved corner is no tree: the one last open stays on stage.
   const params = exploring && explorer.params || edited;
-  // A blend whose species are here waits for the core alone: the tree last
-  // open is not built and framed ahead of it.
-  const waitingForCore = exploring && explorer.status === "ready" && !explorer.params;
+  // A shared mix waits for its ingredients and the core before growing.
+  const waitingForCore = exploring && !explorer.params;
   /* A look's tree onto the dials, its seed into the seed box. */
   const applyLook = useCallback((next: GrowerParams) => {
     const taken = setParams(next);
@@ -586,7 +585,7 @@ export function GrowerDev() {
       stageRef.current?.shown(current).then(() => { if (current()) setDrawn(next); }, () => {});
       const meta = metaRef.current;
       const baseName = meta.exploring
-        ? "Tree-Space Blend"
+        ? "Your mix"
         : next.library?.name ?? sourceTree(next)?.name ?? (meta.lookName || "Custom tree");
       const displayName = meta.draftName || baseName;
       setSnapshot({
@@ -604,7 +603,10 @@ export function GrowerDev() {
       // camera reset for some later edit. Blend weights share one subject.
       if (kind === "build" && framedSubject.current !== null && framedSubject.current !== subject) stageRef.current?.frameNext();
       framedSubject.current = subject;
+      const camera = meta.exploring && stageRef.current?.waiting() && stageRef.current.orbit();
       stageRef.current?.frameIfWaiting();
+      const fitted = camera && stageRef.current?.orbit();
+      if (camera && fitted) stageRef.current?.look({ ...fitted, yaw: camera.yaw, elevation: camera.elevation });
       const cached = cachedOrbit.current;
       cachedOrbit.current = null;
       if (cached?.subject === subject) stageRef.current?.look(cached.orbit);
@@ -802,10 +804,12 @@ export function GrowerDev() {
 
   // Keep the unedited find as well as the actual parameters. A studio
   // route alone reconstructs overrides against a built-in preset.
-  const origin = studio && find ? { ...find, picture: undefined } : null;
+  const origin = find && (studio || place === "find" && find.kept) ? { ...find, picture: undefined } : null;
   const visit = useRef({});
   visit.current = {
-    origin, shaped: origin && placed, search: explore.search,
+    origin, shaped: studio && (origin || placed.blend) ? placed : undefined, search: explore.search,
+    mix: exploring ? explorer.visit : undefined,
+    seek: !isolated && !env.locked && env.at ? { ...env.at, age: params.family.age } : undefined,
     environment: studio ? env.environment : undefined, light: place !== "sheet" ? scene : undefined,
   };
   const finalizeSeed = useCallback(() => {
@@ -897,7 +901,7 @@ export function GrowerDev() {
 
   const count = useMemo(() => exploring ? 0 : controls(params.preset).flatMap(g => g.controls)
     .filter(c => changed(c, params.family, params.preset)).length, [params, exploring]);
-  const tree = useMemo(() => exploring ? "Tree-Space Blend" : find && !params.library && !count && isUnnamed(params) ? "Unnamed tree" : giftId ? gift?.name ?? "Gift tree"
+  const tree = useMemo(() => exploring || params.blend ? "Your mix" : find && !params.library && !count && isUnnamed(params) ? "Unnamed tree" : giftId ? gift?.name ?? "Gift tree"
     : params.library?.name ?? sourceTree(params)?.name, [params, exploring, giftId, gift, find, count]) ?? look.opened?.name ?? "Custom tree";
   // A tree whose shape was changed is the person's own, and so is a blend of more than one.
   const mixed = exploring ? new Set(explorer.ids.filter((_, i) => explorer.weights[i] > 0)) : null;
@@ -972,12 +976,12 @@ export function GrowerDev() {
     ? lookBaselineRef.current.params
     : null;
   const ownRoute = useMemo(() => routeFromStudioState({
-    params: placed,
+    params: exploring ? { ...placed, seed: explorer.seed } : placed,
     tab,
     view,
     wind: routeWind,
     colliders: colliders.enabled,
-    panelHidden: !open && tab !== "Trees",
+    panelHidden: !open && tab !== "Trees" && tab !== "Blend",
     communityId: placed.library?.id ?? (gift || placedGift ? null : remoteId),
     giftId: placedGift,
     look: lookName,
@@ -986,7 +990,7 @@ export function GrowerDev() {
     explorerIds: explorer.ids,
     explorerWeights: explorer.weights,
     twoTreesPair: two.asked,
-  }), [placed, tab, view, routeWind, colliders.enabled, mobile, open, remoteId, remote, gift, placedGift, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, two.asked]);
+  }), [placed, tab, view, routeWind, colliders.enabled, mobile, open, remoteId, remote, gift, placedGift, lookName, lookSpecies, activeLookBaseline, explorer.ids, explorer.weights, explorer.seed, exploring, two.asked]);
 
   // A find has its own address, until it is claimed and has the library's.
   const route = useMemo((): StudioRoute => studio || place === "find" && find && params.library ? ownRoute
@@ -1037,19 +1041,23 @@ export function GrowerDev() {
       navIntentRef.current = "replace";
       return;
     }
-    const mode = chosen.delete(placed) ? "push" : navIntentRef.current;
+    // The whole mix occupies one entry. Even a change to its lighting
+    // leaves Back pointing at the person’s original tree.
+    const mode = route.mode === "blend" && location.pathname === "/blend" ? "replace"
+      : chosen.delete(placed) ? "push" : navIntentRef.current;
     if (seedEditingRef.current === placed && mode !== "push") {
       return;
     }
     seedEditingRef.current = null;
     navIntentRef.current = "replace";
     historySyncRef.current?.commit(currentRouteUrl, mode, visit.current);
-  }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away, studio, find, explore.search, env.environment, scene]);
+  }, [currentRouteUrl, placed, routeTitle, popstateSeq, waitingForBaseline, fit.away, studio, find, explore.search, env.environment, env.at, scene]);
 
   useEffect(() => () => historySyncRef.current?.cancel(), []);
 
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
+      choose(null);
       explore.setSearch(event.state?.search ?? "");
       keys.current.open(null);
       if (!stageRef.current) pendingLight.current = event.state?.light;
@@ -1072,7 +1080,9 @@ export function GrowerDev() {
       if (decoded.route.mode === "explore") {
         setOpen(false);
         const { key, seed, age } = decoded.route;
-        if (find && key === find.key && !decoded.route.view && !params.library) showFind(find, { seed, age });
+        const saved = event.state?.origin;
+        if (saved?.kept && key === saved.key && !decoded.route.view) showFind(saved, { seed, age });
+        else if (find && key === find.key && !decoded.route.view && !params.library) showFind(find, { seed, age });
         else explore.request(decoded.route);
         return;
       }
@@ -1085,7 +1095,7 @@ export function GrowerDev() {
         && (remote !== null || (route.presetId === decoded.route.presetId && route.look === decoded.route.look));
       const environment = event.state?.environment;
       if (!sameTree || !environment || JSON.stringify(environment) !== JSON.stringify(envRef.current?.environment)) {
-        envRef.current?.restore(environment);
+        envRef.current?.restore(environment, event.state?.seek);
       }
 
       const nextWind = decoded.route.wind;
@@ -1099,16 +1109,12 @@ export function GrowerDev() {
         }
       }
 
-      setOpen(!decoded.route.panelHidden && (decoded.route.mode === "blend" || decoded.route.tab !== "Trees"));
+      setOpen(!decoded.route.panelHidden && decoded.route.mode === "tree" && decoded.route.tab !== "Trees");
 
       if (decoded.route.mode === "blend") {
-        const blendSeed = decoded.route.seed;
-        explorer.restore(decoded.route.ids, decoded.route.weights);
+        explorer.restore(decoded.route, event.state?.mix);
         colliders.setEnabled(decoded.route.colliders);
         setTab("Blend");
-        setSeedText(String(blendSeed));
-        lastCommittedSeedRef.current = blendSeed;
-        setParams(prev => prev.seed === blendSeed ? prev : { ...prev, seed: blendSeed });
         return;
       }
 
@@ -1214,7 +1220,7 @@ export function GrowerDev() {
     const media = matchMedia("(max-width: 960px)");
     const resize = () => { setMobile(media.matches); if (media.matches) setOpen(false); };
     const toggle = (event: KeyboardEvent) => {
-      if (document.querySelector("dialog[open],.gd.pair,.gd.finding")) return;
+      if (document.querySelector("dialog[open],.gd.pair,.gd.finding,.gd.exploring")) return;
       if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       if (event.target instanceof HTMLTextAreaElement) return;
       if (event.target instanceof HTMLInputElement && !["range", "checkbox"].includes(event.target.type)) return;
@@ -1408,7 +1414,45 @@ export function GrowerDev() {
     } })),
     progress: growing ?? (view === "leaf" && !stats?.foliageInstances ? "No foliage at this age" : null),
   };
-  const onCanvas = exploring ? breadcrumbs[breadcrumbs.length - 1].label : displayTreeName;
+  const startMix = (first: Species, second: Species, seed: number) => {
+    flushShareUrl();
+    going();
+    phone.open(null);
+    explore.leave(null);
+    setOpen(false);
+    setTab("Blend");
+    explorer.startWith(first, second, seed);
+  };
+  const mixThis = () => {
+    const first = ingredient(displayedAge === age ? params : { ...params, family: { ...params.family, age: displayedAge } }, find);
+    choose({
+      title: "Mix " + first.name + " with…", family: first.family, exclude: [first.id],
+      pick: second => startMix(first, second, params.seed),
+    });
+  };
+  const leaveMix = () => {
+    if (explorer.visit.back) { flushShareUrl(); history.back(); return; }
+    const first = explorer.trees[0];
+    if (first) {
+      const next = { family: first.family, seed: explorer.seed, preset: first.family };
+      showLibraryTree(next, restoreLook);
+      setTab("Trees");
+    } else enterStudio();
+  };
+  const keepMix = () => {
+    if (!explorer.params || transfer({ ...explorer, params: explorer.params }, setParams) === false) return;
+    markNav("push");
+    clearRemote();
+    lookBaselineRef.current = null;
+    pendingLookRequestRef.current = null;
+    setLookName(null);
+    setLookSpecies(null);
+    setLookExplicitSeed(null);
+    setTab("Sculpt");
+    setOpen(!mobile);
+    env.restore();
+    setViewState("whole");
+  };
   const shape = () => {
     if (studio && open) { phone.open(null); setOpen(false); return; }
     phone.open(null);
@@ -1435,19 +1479,28 @@ export function GrowerDev() {
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/></div>
     <Screens tools={!paired && !exploring && !giftId ? tools : null} closeMenu={() => phone.open(null)} panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
+      mix={mixThis} pair={(a,b) => startMix(ingredient(a.params,a), ingredient(b.params,b), a.params.seed)}
       show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
       still={!!issue}/>
+    {choice && <MixChooser choice={choice} trees={explorer.species} kept={explore.kept} close={() => choose(null)}/>}
     {place !== "sheet" && !paired && <LimbPoke tool={poke} apart/>}
     {studio && !paired && <>
       {!buildError && (poster ? <Opening src={poster} gone={!!drawn}/>
         : !drawn && <div className="starting" role="status"><Icon name="grow"/>Growing your tree…</div>)}
 
       <div className="workspace-title" data-covers>
-        <div><h2>{draftName || exploring || giftId ? onCanvas : tree}</h2>
-          <span role="status">{doing ?? sizeOf(displayedAge, stats?.bounds.max[1])}</span></div>
-        {carvingChip}{chip}
-        {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()}><Icon name="like"/>More like this</button>}
+        <div><h2>{draftName || giftId ? displayTreeName : tree}</h2>
+          <span role="status">{doing ?? sizeOf(displayedAge, stats?.bounds.max[1])}</span>
+        </div>
+        {!exploring && params.blend && <details className="mix-source">
+          <summary>Mixed from {params.blend.replace(/^Blended from /, "").replace(/ [\d.]+%/g, "").replaceAll(" & ", " and ")}</summary>
+          <p>{params.blend}</p>
+        </details>}
+        {exploring ? <button className="glass leave-mix" onClick={leaveMix}><Icon name="back"/>Leave mix</button>
+          : <>{carvingChip}{chip}
+            <button className="glass mix-open" disabled={params !== drawn || refused} onClick={mixThis}><Icon name="mix"/>Mix</button></>}
+        {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()} aria-label="More like this"><Icon name="like"/>{mobile ? "Similar" : "More like this"}</button>}
       </div>
       {environmentBar}
     </>}
@@ -1483,7 +1536,7 @@ export function GrowerDev() {
       data-covers data-pulls>
       <SheetHead title="Shape" onClose={() => setOpen(false)}/>
       <select className="task" aria-label="What to edit" value={tab} title={tabCues[tab]}
-        onChange={e => selectTab(e.target.value as StudioTab)}>
+        onChange={e => e.target.value === "Blend" ? mixThis() : selectTab(e.target.value as StudioTab)}>
         <optgroup label="Shape this tree">
           <option value="Sculpt">Crown, trunk and leaves</option>
           <option value="All Traits">All parameters</option>
@@ -1491,7 +1544,7 @@ export function GrowerDev() {
         </optgroup>
         <optgroup label="Start a variation">
           <option value="Trees">Choose a tree</option>
-          <option value="Blend">Blend trees</option>
+          <option value="Blend">Mix trees</option>
           <option value="AI Fit">AI Fit</option>
         </optgroup>
       </select>
@@ -1519,19 +1572,6 @@ export function GrowerDev() {
           return new URL(currentRouteUrl, window.location.origin).href;
         }}
           library={<LibraryCard params={params} open={setLibrary} add={mobile}/>}/>}
-        {exploring && <Explorer model={explorer} take={() => {
-          if (!explorer.params) return;
-          markNav("push");
-          clearRemote();
-          lookBaselineRef.current = null;
-          pendingLookRequestRef.current = null;
-          setLookName(null);
-          setLookSpecies(null);
-          setLookExplicitSeed(null);
-          transfer({ ...explorer, params: explorer.params }, setParams);
-          setSeedText(String(params.seed));
-          setTab("Sculpt");
-        }}/>}
         {tab === "Sculpt" && <Studio params={params} setParams={setParams}/>}
         {tab === "All Traits" && <>
           <div className="panel-head"><h2>All Traits</h2></div>
@@ -1567,7 +1607,9 @@ export function GrowerDev() {
     {place === "sheet" || issue || asked || trail ? null : paired ? <LightCycle stage={stage} listen={timeRef} cycle={cycle} phone={mobile
       ? { at: phone, two, onChoose: chooseTwoTrees, onStudio: returnToStudioFromPair, onBeforeCopy: flushShareUrl } : undefined}/>
       : !(mobile && open && studio) && <PhoneStudio editing={studio && open} phone={phone} stage={stageControls} closer={() => stage?.zoom(-6)}
-        blend={exploring ? explorer.params ? <Weights weights={explorer.weights}/> : <></> : null}
+        blend={exploring ? <Explorer model={explorer} ready={params === drawn} choose={choose}
+          heavy={onPhone && (stats?.foliageInstances ?? 0) >= HEAVY_CROWN}/> : null}
+        keep={exploring ? <button className="accent keep-mix" disabled={!explorer.params || refused} onClick={keepMix}>Keep this tree</button> : null}
         light={rigs} push={<PokeModes tool={poke}/>} pushing={poke.enabled}
         colliders={<CollidersControl tool={colliders}/>} inspecting={colliders.enabled} edit={shape}
         menu={<>

@@ -1,0 +1,185 @@
+//! A grown tree held as it is drawn, to be cut there. A game's tree is a mesh
+//! already: what a cut takes is told from the mesh it has, and the wood it bares
+//! from the years the grower wrote down. Nothing grows, sags or is meshed anew,
+//! so a cut takes milliseconds and what it leaves stands where it stood.
+use super::{pick, GrowthSession, TreeMesh, WoodPickPiece};
+use crate::math::Vec3;
+use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw};
+use crate::tree::{CutFace, CutTool};
+use crate::{pipeline, Error, Result, Solid};
+
+/// A tree and its mesh, less what its cuts took. The mesh's leaves and flowers
+/// all stay listed, whether or not they fell.
+pub struct StandingTree {
+    session: GrowthSession,
+    pub mesh: TreeMesh,
+    /// The run each leaf and each flower hangs on, or none once it fell.
+    leaves: Vec<Option<u32>>,
+    flowers: Vec<Option<u32>>,
+    pieces: Vec<WoodPickPiece>,
+    /// How far along the wood each run still stands.
+    kept: Vec<f64>,
+}
+
+/// What one cut did.
+pub struct Severed {
+    /// Each chunk's triangles by where they go. What a cut divides stays in
+    /// chunks of its own behind the others, three points to a triangle, in the
+    /// order it is listed here.
+    pub wood: Vec<PartedChunk>,
+    /// The leaves and the flowers that fall with it, by their place in the mesh.
+    pub leaves: Vec<u32>,
+    pub flowers: Vec<u32>,
+    /// The limbs an earlier cut ended whose ends it took, the faces there with
+    /// them.
+    pub bared: Vec<u32>,
+    /// The limbs it ended, up to their ends: `faces` and `saws` say what each
+    /// shows, `ends` what shapes it, and `edges` where the bark stops.
+    pub limbs: Curve,
+    pub ends: Vec<CutEnd>,
+    pub edges: Vec<BarkEdge>,
+}
+
+impl StandingTree {
+    /// Grows `family` to its age and meshes it, as `rigged` does, and keeps both.
+    pub fn grow(family: crate::presets::Family) -> Result<Self> {
+        let age = family.age;
+        let mut session = GrowthSession::begin(family)?;
+        session.grow_to(age)?;
+        let mut owners = Vec::new();
+        let season = session.season_at(age)?;
+        let detail = pipeline::Detail::FULL;
+        let (family, mut tree) = session.tree_at_season(season, detail, Some(&mut owners))?;
+        let request = pipeline::Request {
+            season: Some(family.bloom.phase(age)),
+            motion: true,
+            curve_tables: false,
+            ..pipeline::Request::mesh()
+        };
+        let mut outputs = pipeline::from_tree(&family, &mut tree, request, 0.0)?;
+        let missing = Error::InvalidInput("a tree to cut needs its limbs");
+        let leaves = outputs.motion.take().ok_or(missing)?.foliage_limbs;
+        let mesh = super::assembled(outputs)?;
+        let flowers = mesh.organ.as_ref().map_or(Vec::new(), |organ| {
+            let seats = crate::wind::seats(&mesh.curve, &organ.instances);
+            seats.into_iter().map(Some).collect()
+        });
+        Ok(Self {
+            pieces: pick::pieces(&tree, &owners),
+            leaves: leaves.into_iter().map(Some).collect(),
+            flowers,
+            kept: Vec::new(),
+            session,
+            mesh,
+        })
+    }
+
+    /// Cuts the tree by `region` with `tool`, where it stands; nothing where
+    /// the region meets no wood.
+    pub fn cut(&mut self, region: &Solid, tool: &CutTool) -> Result<Option<Severed>> {
+        region.validate("cut region")?;
+        tool.validate()?;
+        let curve = &self.mesh.curve;
+        let parting = curve.parting(region, &self.kept);
+        if parting.ends.is_empty() {
+            return Ok(None);
+        }
+        let faces = self.faces(region, &parting.ends, tool);
+        let limbs = curve.ended(&parting.ends, faces);
+        let shaped = |(end, saw): (&LimbEnd, &Saw)| {
+            Some(CutEnd {
+                run: end.run,
+                along: end.along,
+                saw: *saw,
+                shape: limbs.cut_shape(saw)?,
+            })
+        };
+        let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
+        let ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let missing = Error::InvalidInput("a tree to cut needs its wood");
+        let wood = self.mesh.wood.as_mut().ok_or(missing)?;
+        let (wood, edges) = parting.wood(wood, &ends);
+        let leaves = fallen(
+            &mut self.leaves,
+            &self.mesh.foliage.instances,
+            &parting,
+            curve,
+        );
+        let organ = self.mesh.organ.as_ref();
+        let flowers = organ.map_or(Vec::new(), |organ| {
+            fallen(&mut self.flowers, &organ.instances, &parting, curve)
+        });
+        let ended = self.kept.iter().zip(&parting.kept).enumerate();
+        let bared = ended
+            .filter(|(_, (had, kept))| had.is_finite() && kept < had)
+            .map(|(run, _)| run as u32)
+            .collect();
+        self.kept = parting.kept;
+        Ok(Some(Severed {
+            wood,
+            leaves,
+            flowers,
+            bared,
+            limbs,
+            ends,
+            edges,
+        }))
+    }
+
+    /// The years each end shows: those of the piece of wood that stands there.
+    fn faces(&self, region: &Solid, ends: &[LimbEnd], tool: &CutTool) -> Vec<CutFace> {
+        let crossed: Vec<&WoodPickPiece> = (self.pieces.iter())
+            .filter(|p| {
+                let [a, b] = drawn(p);
+                region.entered(a, b).is_some_and(|(share, _)| share > 0.0)
+            })
+            .collect();
+        // Where two limbs stand side by side their girth tells them apart.
+        let off = |end: &LimbEnd, p: &WoodPickPiece| {
+            let [a, b] = drawn(p);
+            let along = b - a;
+            let share = (end.centre - a).dot(along) / along.dot(along).max(f64::MIN_POSITIVE);
+            let at = a + along * share.clamp(0.0, 1.0);
+            at.distance(end.centre) + (p.radius - end.radius).abs()
+        };
+        let made = (tool, self.session.grain());
+        ends.iter()
+            .map(|end| {
+                let near = crossed
+                    .iter()
+                    .copied()
+                    .chain(&self.pieces[..usize::from(crossed.is_empty())]);
+                let piece = near.min_by(|a, b| off(end, a).total_cmp(&off(end, b)));
+                let segment = piece.map_or(0, |p| p.segment);
+                self.session.inner.face_on(segment, end.plane, made)
+            })
+            .collect()
+    }
+}
+
+/// The ends of a piece of wood.
+fn drawn(piece: &WoodPickPiece) -> [Vec3; 2] {
+    [piece.a, piece.b].map(|[x, y, z]| Vec3::new(x, y, z))
+}
+
+/// The placements that fall, each let go by its limb.
+fn fallen(
+    limbs: &mut [Option<u32>],
+    placed: &crate::foliage::Instances,
+    parting: &Parting,
+    curve: &Curve,
+) -> Vec<u32> {
+    let mut out = Vec::new();
+    for (k, limb) in limbs.iter_mut().enumerate() {
+        let falls = limb.is_some_and(|run| parting.takes(curve, run, placed.position(k)));
+        if falls {
+            *limb = None;
+            out.push(k as u32);
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "mesh_cut_tests.rs"]
+mod tests;

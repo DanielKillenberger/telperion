@@ -1,10 +1,10 @@
 //! The Studio's maths for three.js: the crown's light (`shaders/three.wgsl`)
-//! and the bark (`shaders/three_bark.wgsl`) with what each reads of the shared
+//! the bark (`shaders/three_bark.wgsl`) and a cut's faces (`shaders/three_cut.wgsl`) with what each reads of the shared
 //! shaders, written by naga as GLSL for `WebGLRenderer` and as WGSL for
 //! `WebGPURenderer`, into checked-in TypeScript files.
 use crate::wgsl::{
-    BARK, BARK_PAPERY, CROWN_LIGHT, LENTICEL, MATERIAL_MATH, ORGAN, PLATES, RACHIS, SKIN, SMOOTH,
-    STALK,
+    BARK, BARK_PAPERY, CROWN_LIGHT, CUT_LOOK, CUT_TOOL, LENTICEL, MATERIAL_MATH, ORGAN, PLATES,
+    RACHIS, SKIN, SMOOTH, STALK, TIMBER,
 };
 use naga::{
     back::{glsl, wgsl},
@@ -15,6 +15,7 @@ use std::collections::HashMap;
 
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
 const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
+const CUT_ENTRY: &str = include_str!("shaders/three_cut.wgsl");
 const STALK_ENTRY: &str = include_str!("shaders/three_stalk.wgsl");
 /// A stage that asks every question, so that nothing else is kept.
 const STAGE: &str = "
@@ -40,19 +41,29 @@ const STALK_STAGE: &str = "
     return stalk[0] + stalk[1] + stalk[2];
 }";
 
+const CUT_STAGE: &str = "
+@fragment fn stage(@location(0) a: vec4f, @location(1) b: vec4f) -> @location(0) vec4f {
+    let cut = tree_cut(a.xyz, b.xyz, a.yzw, a.xyw, b.yzw, a.xzw);
+    return cut[0] + cut[1];
+}";
+
 /// Every generated file: its path from the workspace root and its text. The
 /// bark is one file a language, since a page loads the one its renderer
 /// reads, and the marks of some barks, pores and peeling, are one more.
-pub fn files() -> Result<[(&'static str, String); 6], String> {
+pub fn files() -> Result<[(&'static str, String); 7], String> {
     let source = format!("{MATERIAL_MATH}\n{CROWN_LIGHT}\n{ENTRIES}\n{STAGE}");
-    let [glsl, wgsl] = written(&source, 't', &mut Names::default())?;
+    let [glsl, wgsl] = written(&source, 't', &mut Names::default(), &[])?;
     let light = constant("LIGHT_GLSL", &glsl) + &constant("LIGHT_WGSL", &wgsl);
     let source = format!("{RACHIS}\n{STALK}\n{ORGAN}\n{STALK_ENTRY}\n{STALK_STAGE}");
-    let [glsl, wgsl] = written(&source, 's', &mut Names::default())?;
+    let [glsl, wgsl] = written(&source, 's', &mut Names::default(), &[])?;
     let stalk = constant("STALK_GLSL", &glsl) + &constant("STALK_WGSL", &wgsl);
-    let mut names = Names::default();
-    let plain = written(&bark_source(false), 'b', &mut names)?;
-    let marked = written(&bark_source(true), 'b', &mut names)?;
+    let source =
+        format!("{MATERIAL_MATH}\n{CUT_TOOL}\n{TIMBER}\n{CUT_LOOK}\n{CUT_ENTRY}\n{CUT_STAGE}");
+    let [glsl, wgsl] = written(&source, 'c', &mut Names::default(), &["cut_rows"])?;
+    let cut = constant("CUT_GLSL", &glsl) + &constant("CUT_WGSL", &wgsl);
+    let (mut names, maps) = (Names::default(), ["bark_atlas_a", "bark_atlas_b"]);
+    let plain = written(&bark_source(false), 'b', &mut names, &maps)?;
+    let marked = written(&bark_source(true), 'b', &mut names, &maps)?;
     let bark = |text: &str| headed("three_bark.wgsl", &constant("BARK", text));
     let marks = |k: usize| headed("three_bark.wgsl", &marks(&plain[k], &marked[k]));
     Ok([
@@ -63,6 +74,10 @@ pub fn files() -> Result<[(&'static str, String); 6], String> {
         (
             "packages/three/stalk.generated.ts",
             headed("three_stalk.wgsl", &stalk),
+        ),
+        (
+            "packages/three/cut.generated.ts",
+            headed("three_cut.wgsl", &cut),
         ),
         ("packages/three/bark-glsl.generated.ts", bark(&plain[0])),
         ("packages/three/bark-wgsl.generated.ts", bark(&plain[1])),
@@ -141,8 +156,14 @@ fn headed(from: &str, text: &str) -> String {
 }
 
 /// A WGSL source's functions as GLSL and as WGSL. One shader holds the light
-/// and the bark, so each names what is its own by a `letter` of its own.
-fn written(source: &str, letter: char, names: &mut Names) -> Result<[String; 2], String> {
+/// and the bark, so each names what is its own by a `letter` of its own. `maps`
+/// are its textures by their bindings, which is how naga names them in GLSL.
+fn written(
+    source: &str,
+    letter: char,
+    names: &mut Names,
+    maps: &[&str],
+) -> Result<[String; 2], String> {
     let mut module = naga::front::wgsl::parse_str(source).map_err(|e| e.emit_to_string(source))?;
     let valid = |module: &naga::Module| {
         Validator::new(ValidationFlags::all(), Capabilities::empty())
@@ -177,15 +198,14 @@ fn written(source: &str, letter: char, names: &mut Names) -> Result<[String; 2],
     .map_err(|e| format!("GLSL: {e:?}"))?;
     let wgsl = wgsl::write_string(&module, &info, wgsl::WriterFlags::empty())
         .map_err(|e| format!("WGSL: {e:?}"))?;
-    let glsl = functions(
+    let mut glsl = functions(
         &glsl,
         "void main()",
         &["precision", "#version", "layout", "in ", "smooth in"],
     );
-    // naga names a GLSL sampler by its binding: 0 and 1 are the bark's maps.
-    let glsl = glsl
-        .replace("_group_0_binding_0_fs", "bark_atlas_a")
-        .replace("_group_0_binding_1_fs", "bark_atlas_b");
+    for (k, map) in maps.iter().enumerate() {
+        glsl = glsl.replace(&format!("_group_0_binding_{k}_fs"), map);
+    }
     let wgsl = functions(&wgsl, "@fragment", &[])
         .replace("<f32>", "f")
         .replace("texture_2df", "texture_2d<f32>");
@@ -202,7 +222,11 @@ fn flatten(module: &mut naga::Module) {
         .map(|(handle, ty)| (handle, ty.clone()))
         .collect();
     for (handle, mut ty) in images {
-        if let TypeInner::Image { arrayed, .. } = &mut ty.inner {
+        if let TypeInner::Image {
+            arrayed: arrayed @ true,
+            ..
+        } = &mut ty.inner
+        {
             *arrayed = false;
             module.types.replace(handle, ty);
         }

@@ -106,14 +106,17 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
       if (typing.current || stage.current !== live) return;
       const free = covered(main);
       const find = main.classList.contains("finding");
-      live.setFree(hidden ? null : margin(frame(main, free), main.clientWidth), glide && !find);
+      // On a wide stage a spreading mix can fill the space above the bar.
+      // Only the gallery needs the square crop of its cards.
+      const area = !on && subject === "blend" ? free : margin(frame(main, free), main.clientWidth);
+      live.setFree(hidden ? null : area, glide && !find);
     };
     say();
     const watch = new ResizeObserver(say);
     watch.observe(main);
     main.querySelectorAll("[data-covers]").forEach(part => watch.observe(part));
     return () => watch.disconnect();
-  }, [stage, on, covers, ready, hidden, sheet, panel, layout]);
+  }, [stage, on, covers, ready, hidden, sheet, panel, layout, subject]);
 
   /* The keyboard covers the bottom of the page without resizing it: the
      controls are lifted over it, and the tree is left where it is. */

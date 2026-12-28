@@ -178,11 +178,11 @@ return vShade.y > 0.25 && away > 0.0 ? -n : n;
 
 /** Writes `code` into a stock shader after `anchor`, or in its place. A
  * shader without the anchor is refused by name: a silent miss lights no tree. */
-function at(source: string, anchor: string, code: string, keep = true): string {
+export function at(source: string, anchor: string, code: string, keep = true): string {
   if (!source.includes(anchor)) throw Error(`The Three.js shader has no "${anchor}" to light the tree at`);
   return source.replace(anchor, () => keep ? `${anchor}\n${code}` : code);
 }
-const chunk = (name: string) => `#include <${name}>`;
+export const chunk = (name: string) => `#include <${name}>`;
 /** Reads the normal inside the triangle. At the centre of a pixel a needle
  * only touches it would point past the needle's edge, and light it wrongly. */
 const VARYING = "varying vec3 vNormal;";
@@ -195,7 +195,10 @@ const inside = (source: string, name: "normal_pars_vertex" | "normal_pars_fragme
 export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: typeof import("three/tsl"), { bark, leaf, stalk }: { bark?: Bark; leaf?: Blade; stalk?: Stalk } = {}): void {
   const rows = uniforms(family), skin = { ...bark && barkUniforms(bark, applied(family)), ...leaf && leafUniforms(leaf) };
   if (tsl) lightNodes(material, rows, tsl, { bark: bark && Object.assign(Object.create(bark) as Bark, { rows: barkRows(applied(family)) }), leaf, stalk });
-  const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}:crown${leaf ? ":leaf" : ""}`;
+  // `WebGPURenderer` draws all materials of one name by the nodes, and so by the
+  // numbers and the maps, of the first: maps are one material's, numbers name themselves.
+  const whose = !tsl ? "" : bark || leaf || stalk ? `:${material.uuid}` : `:${JSON.stringify(rows)}`;
+  const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}${whose}:crown${leaf ? ":leaf" : ""}`;
   material.customProgramCacheKey = () => key + (drawable(bark) ? `:bark${bark.marks ? ":marks" : ""}` : "");
   material.onBeforeCompile = (shader, renderer) => {
     prior(shader, renderer);

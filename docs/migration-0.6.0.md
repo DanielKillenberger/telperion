@@ -154,7 +154,7 @@ const plain = buildThreeTree(tree, family, { maps: false }); // no patterns, no 
 const as050 = buildThreeTree(tree, family, { crownLight: false }); // three.js's own light, as in 0.5.0
 ```
 
-**Files.** A bundler finds everything by itself. If you copy files by hand, copy all of `dist`: `telperion/three` now also loads `three-light.js`, `three-bark.js`, `three-marks.js`, `three-stalk.js` and the worker `bake.js`.
+**Files.** A bundler finds everything by itself. If you copy files by hand, copy all of `dist`: `telperion/three` now also loads `three-light.js`, `three-bark.js`, `three-bend.js`, `three-marks.js`, `three-stalk.js`, `three-cut.js` and the workers `bake.js` and `cut.js`.
 
 ## Your own renderer
 

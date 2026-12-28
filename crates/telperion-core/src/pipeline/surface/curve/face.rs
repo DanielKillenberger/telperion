@@ -10,6 +10,7 @@ use std::f64::consts::TAU;
 
 mod marks;
 mod mesh;
+mod strip;
 
 pub use mesh::FaceMaker;
 
@@ -264,6 +265,19 @@ impl CutShape {
         at - self.axis * off
     }
 
+    /// How far `at`, a point of the limb's bark, stands beyond the bark's end,
+    /// in metres along the limb.
+    pub fn above(&self, at: Vec3) -> f64 {
+        let off = (at.dot(self.normal) - self.offset) / self.axis.dot(self.normal);
+        off - f64::from(self.end(at - self.axis * off))
+    }
+
+    /// How far the bark's end stands off the plane at `on`.
+    fn end(&self, on: Vec3) -> f32 {
+        let pixel = 0.6 * self.marks.finest(FACE_SPACING);
+        self.mark(self.place(on), 1.0, pixel).up as f32
+    }
+
     /// Where the outline stands `turn` of the way round.
     fn edge(&self, turn: f64) -> Vec3 {
         let count = self.outline.len();
@@ -344,12 +358,8 @@ impl CutShape {
 
     /// How far the bark's end stands off the plane, at `count` even angles.
     pub fn rim(&self, count: usize) -> Vec<f32> {
-        let pixel = 0.6 * self.marks.finest(FACE_SPACING);
-        let up = |k: usize| {
-            let on = self.edge(k as f64 / count as f64);
-            self.mark(self.place(on), 1.0, pixel).up as f32
-        };
-        (0..count).map(up).collect()
+        let turn = |k: usize| k as f64 / count as f64;
+        (0..count).map(|k| self.end(self.edge(turn(k)))).collect()
     }
 }
 

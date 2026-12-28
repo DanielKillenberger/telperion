@@ -101,6 +101,27 @@
       "reason": "three-js-trees-look-as-good-as-the-studio-s, 23 Dec 2026: the worker that bakes a tree's maps, held at the other small entry scripts' ceiling",
       "baselineBytes": 345,
       "baselineOn": "three-js-trees-look-as-good-as-the-studio-s, npm run build"
+    },
+    {
+      "path": "dist/three-bend.js",
+      "ceilingBytes": 16000,
+      "reason": "games-cut-trees-and-see-real-wood-in-every-engine, 28 Dec 2026: how a tree sways, moved out of three.js so that the cuts read it too without a copy; held at the other small entry scripts' ceiling",
+      "baselineBytes": 3736,
+      "baselineOn": "games-cut-trees-and-see-real-wood-in-every-engine, npm run build"
+    },
+    {
+      "path": "dist/three-cut.js",
+      "ceilingBytes": 40000,
+      "reason": "host, 27 Dec 2026: cuts a tree and draws the wood inside, over half of it the shared shader once in GLSL and once in WGSL; fetched with the first cut",
+      "baselineBytes": 37858,
+      "baselineOn": "games-cut-trees-and-see-real-wood-in-every-engine, npm run build"
+    },
+    {
+      "path": "dist/cut.js",
+      "ceilingBytes": 16000,
+      "reason": "games-cut-trees-and-see-real-wood-in-every-engine, 28 Dec 2026: the worker that holds a tree to be cut, held at the other small entry scripts' ceiling",
+      "baselineBytes": 2222,
+      "baselineOn": "games-cut-trees-and-see-real-wood-in-every-engine, npm run build"
     }
   ]
 }

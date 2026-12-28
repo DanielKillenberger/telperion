@@ -3,6 +3,7 @@ import type { Submitted } from "@telperion/render";
 import type { GrowerParams } from "@telperion/render/params";
 import { toFamily } from "@telperion/render/family";
 import { difference } from "@telperion/render/look";
+import { ended } from "./reins";
 import { branch, changes, guardedOverrides, uncited, type Entry, type Payload, type Step, type Tools } from "./tools";
 
 interface Snapshot {
@@ -151,7 +152,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     }
     const unchanged = next.preset === current.current.preset && Object.keys(set).length === 0;
     const missing = unchanged ? uncited(steps[head]) : [];
-    if (unchanged && !missing.length) return true;
+    if (unchanged && !missing.length && next.blend === current.current.blend) return true;
     const rows: Record<string,string> = {};
     const guarded = unchanged ? missing : next.preset !== current.current.preset ? guardedOverrides(next)
       : Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
@@ -176,18 +177,20 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     const {steps,head,local} = active.current;
     if (local) return false;
     const target = toFamily(next);
+    let cited: Step | undefined;
     for (let i = steps.length - 1; i >= 0; i--) {
       const step = steps[i];
       if (difference(toFamily(step.params), target) === null &&
           difference(step.params.preset, next.preset) === null &&
           difference(step.params.library ?? null, next.library ?? null) === null) {
-        setError("");
-        commit(step);
-        return true;
+        // An ordinary link can be missing the citation a previous step has.
+        // Prefer the exact visit when an endpoint and a kept mix look alike.
+        if (step.params.blend === next.blend) { cited = step; break; }
+        if (!next.blend) cited ??= step;
       }
     }
     setError("");
-    commit(branch(steps,head,next,"URL",{}));
+    commit(cited ?? branch(steps,head,next,"URL",{}));
     return true;
   },[commit]);
 
@@ -222,14 +225,14 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
       if (!canvas?.width || !canvas.height) throw Error("capture-unavailable");
       return capture ? capture(encode) : encode(canvas);
     },
-    async apply(next,rows,note = "Fit") {
+    async apply(next,rows,note = "Fit",signal) {
       const {steps,head} = active.current;
       // One edit grows at a time, whoever sent it, so each starts from a committed step.
       if (current.current !== steps[head].params) throw Error("pending · Wait for the edit in progress to finish.");
       const previous = current.current;
       show(next);
       try {
-        await wait(next);
+        await (signal ? Promise.race([wait(next),ended(signal)]) : wait(next));
         commit(branch(steps,head,next,note,rows));
       } catch (e) {
         if (current.current === next) show(previous);
@@ -267,12 +270,17 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
         }
       }
     },
-    async revert(step) {
+    async revert(step,signal) {
       if (active.current.local) return sync({op:"revert_to_step",step});
       const selected = active.current.steps[step];
       if (!selected) throw Error("no-iteration");
+      const previous = active.current.steps[active.current.head];
       commit(selected);
-      await wait(selected.params);
+      try { await (signal ? Promise.race([wait(selected.params),ended(signal)]) : wait(selected.params)); }
+      catch (e) {
+        if (signal?.aborted && current.current === selected.params) commit(previous);
+        throw e;
+      }
     },
   };
 
