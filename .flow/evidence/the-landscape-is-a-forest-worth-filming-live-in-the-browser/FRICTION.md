@@ -27,3 +27,15 @@
 28 Dec 2026. Rebuilding the matching one-sample WebAssembly module in a clean target has taken three minutes under a sustained load above 80, still linking. The separate target keeps the control and probe distinct. Measure build times on a quieter host. Restarted the interrupted loopback server in a detached user service at a cost of about 10 s.
 
 28 Dec 2026. Frame copies and loopback transfer between timestamps separated consecutive draws by hundreds of milliseconds under load. The 720p four-sample control ranged from 9.61 to 45.63 ms within one run. Keep the image comparisons and repeat the timing as a continuous sequence with only timestamp retrieval. The original paired turn cost 83 s after nearly 16 minutes waiting for the device.
+
+28 Dec 2026. The narrow canvas and resolution checks passed, then a direct type check spent about 12 s finding the two absent Studio worker bindings. Build the maker and export bindings as the repository type check does before running it in a fresh checkout.
+
+28 Dec 2026. The first single-tree comparison has waited two minutes behind a drawing gate and another job. Its scripts are ready. Keep preparing the camera and water comparisons offline and keep the final timing slot separate.
+
+28 Dec 2026. The first single-tree probe chose a camera from an undefined height and made no picture, costing a five-second start. Use the measured top of the bounds and compare the two shader formulas on the same build.
+
+28 Dec 2026. The combined mirror, single-tree and live check is first waiting for the card behind another drawing gate. The wait has passed eight minutes. Grouped the three checks into one time-limited turn. This is a local scheduling issue.
+
+28 Dec 2026. In the isolated camera comparison the browser refused the Vite hot-reload socket on a synthetic HTML navigation. Four pictures arrived in about 10 s with the expected shaders. Repeat using HTML served from the actual loopback origin to check for clean console output.
+
+28 Dec 2026. The ordinary 64-tree live visit had not finished at the end of its 70 s allowance in the combined turn. The light and water tests completed. Run live growth on its own, exposing progress every ten seconds so the next wait distinguishes slow work from an error.

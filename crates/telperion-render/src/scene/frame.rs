@@ -118,7 +118,9 @@ impl Scene {
         light: &Light,
     ) {
         let mut input = self.frame_input(row);
-        input.pixel_offset = [0.; 2]; // sample the same reflection from every subpixel
+        // Sample the same fraction of a mirror texel. The water reads it
+        // upside down, so a displacement up the frame goes down the mirror.
+        input.pixel_offset[1] = -input.pixel_offset[1];
         input.wind_frame = [0.; 4]; // mirror wood comes from the static arena
         write_tree_uniforms(
             gpu,

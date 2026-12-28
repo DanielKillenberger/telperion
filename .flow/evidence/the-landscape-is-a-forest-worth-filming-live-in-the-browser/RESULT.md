@@ -280,3 +280,32 @@ The first row uses the original bend colours. The other three use sun (7.4, 5.65
 The 13° creek with the second treatment gives a thin beam across the near trunk and a small glint on water. At the fork 17° opens up the shade. At 21° the existing beam is already strong and the change washes out the water. Faint speckling shows near the bright water. At 24° the crown catches light but the floor is still dark. Varying colours and haze together means these views compare complete settings. No single elevation explains the difference. The opposite bank now has depth, though the bare slope beyond the bend still shows. Low forks, angular glossy ground plants and large even patches of green still break the illusion.
 
 The host retained four samples and ended the camera history experiment. The experimental renderer was removed. These light and sampling studies change no shipped code. Review skipped for evidence alone. The final stand, near tree choices, planted floor, moving light and quiet-machine measurements remain open.
+
+## The resolution policy and the display samples
+
+28 Dec 2026, based on `de1b73742`. The desktop landscape starts at the earlier pixel count. While the camera is still, after growth and detail uploads, measure a successful frame through an asynchronous WebGPU queue completion every 250 ms. At the 90th percentile of 20 such samples, step down once if over 16.67 ms. Step up once only if scaling that time by the next ratio of pixel counts would still fit. Each step keeps four samples. The window starts again after camera movement or canvas resizing. Phones, benchmark runs and browsers with no readable queue keep their earlier size. A frame through queue completion includes time waiting behind earlier work and excludes presentation. Studio and Landscape share canvas sizing. Studio keeps its earlier device pixel ratio limit.
+
+The browser offset control translates the projection and adjusts the ray through the image plane. Frame and light selection stay at the same pose. The shader and growth-limit guards passed. A Rust test compares the whole uniform buffer byte for byte at zero including signed zeros and checks the offsets of the projection and rays. Browser-side tests covered resizing, interruption, stepping, delayed queue completion, channel order, row padding, restoration on a missed draw and averaging. A white sample among three black samples gives display code 137. The focused TypeScript tests passed (17) and the type check passed after building both Studio bindings.
+
+The browser canvas exposes the graded, resolved sRGB picture. `hdr_post.wgsl` grades each sample before the ordinary hardware resolve. `tests/browser/forest-capture.mjs` similarly decodes each picture to linear display light, averages the four and encodes once. It cannot recover ungraded HDR radiance. An offset of NaN was refused. The zero-offset first picture repeated byte for byte after four shifted draws.
+
+### Across the water
+
+15:54 UTC. Repeated the 48 positions, wind off, on the 64-tree staggered bank with the new scattering formula and the same group selection across the two sizes. The 720p control and four-draw average used the same 1440p reference reduced by the mean of each two-by-two square of display values. Same canopy and birch boxes as above, now with different trees on the far bank. For the dark reflection use (48, 592) to (378, 663), for the glint (670, 485) to (783, 544), right and bottom excluded. Test each pose after the first against its predecessor. Light changes here are movement errors against the reference, not a measure of absolute brightness.
+
+| Area | One draw mean / >32 | Four draws, mirror fixed mean / >32 |
+|---|---:|---:|
+| Near canopy | 7.80 / 5.025% | 5.55 / 1.984% |
+| Birch region | 2.87 / 0.254% | 1.82 / 0.004% |
+| Dark water | 4.58 / 1.005% | 4.54 / 0.994% |
+| Bright glint | 0.40 / 0.0003% | 0.38 / 0% |
+
+For the 1,205,304 canopy samples with reference brightness above 158, reference mean Y was 183.73, control 184.30 and average 183.46. This includes sunlit leaves. It is a brightness check, not a segmentation of sky. Mean Y over the glint box was 192.78 in the reference and 210.52 in the average. The glint holds in motion but differs in absolute brightness by resolution. The unshifted mirror retained almost all the large movement errors in dark reflected branches.
+
+Three native drawing tests passed in the same exclusive device turn, covering asynchronous forest submission with fog, the repeatability of a lone view with and without fog and thin edges within fog. No speed measurement from this turn.
+
+16:04 UTC. Shift the half-size reflection as well, by the same fraction of its own texel and with the vertical sign reversed to match the water lookup. The 48 control measurements repeated, as did the unshifted opening PNG byte for byte. Dark-water errors fell to **3.59 / 0.329%**, glint to 0.35 / 0%, canopy and birch unchanged. Keep the mirror offset. It applies only to shifted draws. Both Rust guards and the zero-displacement test passed after this change. The light, water and sky tests precede the new growth law and do not establish stability on a final walk.
+
+### A single beech in the same air
+
+On the same browser build, compare the original shadow multiplier restored at shader creation with the corrected formula. European beech, seed 83003 at 42, 1920 × 1080, sun at azimuth 183° and elevation 13°, anisotropy 0.69, wind and presentation clock held at zero. Camera (0, 2.751, 20.961) towards (0, 6.550, 0). The clear views were identical PNG files. At fog 0.32 the new picture was brighter by 11.28 display codes per colour channel on average and 54 at the 99th percentile. The crown admits visibly more light and has less contrast against sky. This change is substantial at this backlit angle. The first isolated browser served the page through a synthetic navigation and reported development reload socket errors after the drawings.
