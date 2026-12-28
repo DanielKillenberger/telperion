@@ -49,6 +49,12 @@ fn weights(stated: &Value) -> Option<Vec<(String, f64)>> {
     each.collect()
 }
 
+/// The builds a tree starts from: those `args` name, else the sheet's own.
+pub fn builds(target: &Value, args: &Value) -> Option<Vec<(String, f64)>> {
+    let alone = |id: &str| vec![(id.to_string(), 1.0)];
+    weights(&args["from"]).or(target["start"].as_str().map(alone))
+}
+
 /// A tree in its bark, leaves and flowers.
 struct Dressed {
     family: Family,
@@ -183,14 +189,13 @@ impl<H: Hands> Maker<'_, H> {
         if making.steps.len() >= LOOKS {
             return Err(refuse("no-look-left", "call finish"));
         }
-        let alone = |id: &str| vec![(id.to_string(), 1.0)];
-        let from = weights(&args["from"]).or(making.target["start"].as_str().map(alone));
+        let from = builds(&making.target, args);
         let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
         let first = starts::first(&from);
         let dressed = self.dressed(&making.target, &from, first, args)?;
         let mut entries = vec![(from.clone(), dressed.family)];
         for (id, _) in from.iter().filter(|_| from.len() > 1) {
-            let one = alone(id);
+            let one = vec![(id.clone(), 1.0)];
             // A part that cannot stand alone at this age is no choice.
             if let Ok(alone) = self.dressed(&making.target, &one, first, args) {
                 entries.push((one, alone.family));
