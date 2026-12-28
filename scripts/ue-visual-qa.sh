@@ -83,7 +83,7 @@ fi
 # The editor with the QA project, offscreen, for at most ten minutes. The stage's lock does not
 # reach the helpers Unreal leaves behind (zenserver, UnrealTraceServer).
 editor() {
-  timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+  ${CARD_LOCK:+flock -o "$CARD_LOCK"} timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
     "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
     -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
 }
