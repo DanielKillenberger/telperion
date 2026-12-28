@@ -67,11 +67,10 @@ fn march(pixel: vec2u, z: f32) {
         transmission = next;
         p += dir * step_m;
     }
-    // Compress the broad sun lobe and retain contrast in partially occluded
-    // shafts. Visibility is the fraction of scattered energy in direct sun.
+    // Each step already weighted the light by its own shadow. A dark
+    // stretch of the ray must not dim the light gathered elsewhere.
     let opacity = 1.0 - transmission;
-    let visibility = direct / max(opacity, 1e-6);
-    let shaft = direct * visibility * visibility * (phase / (1.0 + 0.55 * phase));
+    let shaft = direct * (phase / (1.0 + 0.55 * phase));
     textureStore(veil_out, pixel, vec4f(shaft, opacity, z, 0.0));
 }
 
