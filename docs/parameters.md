@@ -4790,7 +4790,7 @@ Tendency for upper lateral buds and extending shoots to turn toward the sky.
 
 ### `/traits/form/twigSlenderness`
 
-How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. No shoot is drawn under 2 mm thick, the girth of a living tip.
+How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.
 
 - real, length/diameter, [36, ∞], default 146
 - read by grow; removed growth path: as the direct build

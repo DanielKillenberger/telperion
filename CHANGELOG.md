@@ -21,6 +21,7 @@ You change no code, but **every tree grows differently**, a saved one too: the s
 - **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
 - **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
 - **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
+
 ### A tree that stores water is ready sooner
 
 You change no code, and every tree is the same to the byte.
@@ -49,8 +50,15 @@ A trunk is bare where neighbours once took the light from the side and its low l
 - **More than the trunk follows.** Among neighbours a crown is narrower and the trunk thinner, as in a real wood, because one cause now drives all three.
 - **In Studio** the slider is called *Grown among neighbours* and runs from *in the open* to *in a dense wood*.
 - **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
-- **Every tree with limbs grows differently from the same seed.** The date palm stays as it was.
-- **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown. Bare trunks are shorter than before. All moved rows are in `/traits/form`; start from a preset again to get them, a saved family keeps its own.
+- **A limb goes once it no longer earns its keep.** Long bare limbs with a tuft at the end used to stay. A limb is now given up after two years in which its leaves made less than half of what the tree's leaves make on average, and bare shoots go with their leaves.
+- **Every tree with limbs grows differently from the same seed.**
+- **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown, and the birch and the willow hang in curtains. Bare trunks are mostly shorter than before, and beech, birch, oak and the ordinary tree are lower. Start from a preset again to get the new values; a saved family keeps its own.
+
+### Thin shoots hang, and far trees keep their shape
+
+- **New: `/traits/form/twigSlenderness`** says how long a shoot is for its thickness. Raise it and shoots grow thin and hang, as a birch's do; a saved family keeps the old value, 146.
+- **Seen from far away a tree keeps its height and outline better,** a small weeping one most of all, and its leaves are right from above too. Making the far steps of a tree takes up to 60 % longer, 0.35 s for an oak of 40 years where it took 0.27 s.
+- **Line of sight behind small trees with hanging shoots is off by a little less** at the same cost.
 
 ### Fronds can bend, wind and unroll
 

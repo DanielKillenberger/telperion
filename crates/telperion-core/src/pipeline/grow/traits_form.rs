@@ -265,7 +265,7 @@ crate::catalogue::rows! {
             wire: 441, check: value(Site::Traits, 47, "shootOrthotropy"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. No shoot is drawn under 2 mm thick, the girth of a living tip.
+        /// How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_twig_slenderness"))]
         pub twig_slenderness: f64 = "twigSlenderness" "length/diameter" Bounds::at_least(36.0) => [Grow] {
             wire: 495, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
