@@ -5,12 +5,14 @@
 mod aims;
 mod alike;
 mod apart;
+mod begin;
 mod belief;
 mod card;
 mod causes;
 mod fit;
 mod free;
 mod host;
+mod keep;
 mod mcp;
 mod moves;
 mod numbers;
@@ -42,6 +44,7 @@ use crate::pictures::Tile;
 use crate::reply::{refuse, Done, Stop};
 use aims::Aim;
 use card::Card;
+use keep::Place;
 use room::Room;
 use starts::Start;
 use sweep::Row;
@@ -79,21 +82,27 @@ struct Step {
 #[derive(Clone)]
 struct Setting {
     from: Vec<(String, f64)>,
-    /// When it is shown in flower or in fruit, a share of the year.
+    /// When it is shown in flower, a share of the year.
     flowers: Option<f64>,
+    /// When its fruit hangs ripe, a share of the year.
+    fruit: Option<f64>,
     /// How its bark and leaves shall look.
     wanted: Wanted,
     /// The years it is grown to.
     age: f64,
     /// Whether its trees are read without their finest twigs.
     heavy: bool,
+    /// Whether the last asked for of its flowers and fruit does not show.
+    barren: bool,
+    /// Whether it bore nothing at all though it was asked to.
+    bare: bool,
 }
 
 /// One species being made.
 struct Making {
     slug: String,
     /// The folder this making writes into.
-    made: PathBuf,
+    place: Place,
     target: Value,
     photographs: Vec<Tile>,
     aims: Vec<Aim>,
@@ -106,7 +115,7 @@ struct Making {
     told: BTreeSet<String>,
     begun: Instant,
     /// Seconds spent in each kind of work.
-    spent: BTreeMap<&'static str, f64>,
+    spent: BTreeMap<String, f64>,
 }
 
 /// What every agent of one server shares.
@@ -121,7 +130,7 @@ struct Shop {
 /// One client: agents that share a connection each make their own species.
 struct Maker<'a> {
     shop: &'a Shop,
-    makings: Mutex<BTreeMap<String, Arc<Mutex<Making>>>>,
+    makings: Mutex<Option<BTreeMap<String, Arc<Mutex<Making>>>>>,
 }
 
 /// The threads a server grows on unless told otherwise.
@@ -206,7 +215,7 @@ pub fn serve(args: &Args) -> Done {
     host::host(&socket, |stream| {
         let maker = Maker {
             shop: &shop,
-            makings: Mutex::default(),
+            makings: Maker::nothing(),
         };
         let served = stream
             .try_clone()

@@ -1,13 +1,14 @@
 //! What a making says first and leaves behind: the sheet's facts in few words,
 //! the checks for severe faults, and the record beside the recipe.
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde_json::{json, Value};
 
 use super::aims::{self, read, round, Aim};
 use super::alike::{self, apart, ALIKE};
-use super::belief::{self, Stands};
+use super::belief;
+use super::keep::{self, Place};
 use super::refit;
 use super::room::Room;
 use super::starts::{shown, Start};
@@ -30,14 +31,19 @@ pub fn plain(name: &str) -> Result<(), Stop> {
 }
 
 /// The folder a new making of the species writes into: `made/<n>`.
-pub fn fresh(folder: &Path) -> Result<PathBuf, Stop> {
+pub fn fresh(folder: &Path) -> Result<Place, Stop> {
     let made = folder.join("made");
     let io = |e: std::io::Error| refuse("io", format!("{}: {e}", made.display()));
     std::fs::create_dir_all(&made).map_err(io)?;
     for n in 1.. {
         let at = made.join(n.to_string());
         match std::fs::create_dir(&at) {
-            Ok(()) => return Ok(at),
+            Ok(()) => {
+                // Whoever looks for a tree left behind may have it this moment.
+                if let Some(place) = keep::take(&at, true)? {
+                    return Ok(place);
+                }
+            }
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(io(e)),
         }
@@ -46,14 +52,13 @@ pub fn fresh(folder: &Path) -> Result<PathBuf, Stop> {
 }
 
 /// The groups of a sheet that are told in words, and how many sayings each.
-const WORDS: [&str; 7] = [
+const WORDS: [&str; 6] = [
     "habit",
     "trunk",
     "limbs_open",
     "bark_at_age",
     "leaf_size",
     "leaf_arrangement",
-    "flower_or_fruit",
 ];
 const SAYINGS: usize = 3;
 const ROOM: usize = 160;
@@ -62,10 +67,16 @@ fn short(text: &str) -> String {
     text.chars().take(ROOM).collect()
 }
 
-fn said(group: &Value) -> Vec<String> {
+/// What `group` says of what begins with `of`.
+fn said(group: &Value, of: &str) -> Vec<String> {
     let all = group["says"].as_array().into_iter().flatten();
+    let all = all.filter(|s| s["what"].as_str().unwrap_or_default().starts_with(of));
     let words = all.filter_map(|s| s["value"].as_str().or(s["quote"].as_str()));
-    words.take(SAYINGS).map(short).collect()
+    match of {
+        // Its size, colour and number are asked for, and stand anywhere in it.
+        "fruit" => words.map(String::from).collect(),
+        _ => words.take(SAYINGS).map(short).collect(),
+    }
 }
 
 /// The reply of `begin`: who the plant is, what is known of it, what the
@@ -81,10 +92,12 @@ pub fn opening(target: &Value, aims: &[Aim], photographs: &[Tile], starts: &[Sta
     for point in target["diagnostic"].as_array().into_iter().flatten() {
         out += &format!("- {}\n", point.as_str().unwrap_or_default());
     }
-    for group in WORDS {
-        let told = said(&target["target"][group]);
+    let words = WORDS.map(|group| (group, group, ""));
+    let bears = ["flower", "fruit"].map(|of| (of, "flower_or_fruit", of));
+    for (name, group, of) in words.into_iter().chain(bears) {
+        let told = said(&target["target"][group], of);
         if !told.is_empty() {
-            out += &format!("{group}: {}\n", told.join(" | "));
+            out += &format!("{name}: {}\n", told.join(" | "));
         }
     }
     out += "The solver fits by itself:";
@@ -96,9 +109,10 @@ pub fn opening(target: &Value, aims: &[Aim], photographs: &[Tile], starts: &[Sta
         let photo = &target["photographs"][slot];
         let told = |name: &str| photo[name].as_str().unwrap_or("?").to_string();
         out += &format!(
-            "- {slot}: {}; {}; usable: {}\n",
+            "- {slot}: {}; {}; {}; usable: {}\n",
             told("shows"),
             told("stand"),
+            told("season"),
             told("usable")
         );
     }
@@ -156,16 +170,22 @@ fn severe(trees: &BTreeMap<u32, Option<Flat>>, aims: &[Aim]) -> Vec<String> {
 }
 
 /// Grows every seed once more, writes the recipe and the record, and says
-/// what was found. `stands` is what the maker saw of its parts, none where
-/// nobody looked.
+/// what was found. `looked` is whether a maker judged its parts.
 pub(super) fn finish(
     m: &mut Making,
     args: &Value,
-    stands: Option<&Stands>,
+    looked: bool,
     room: &Room,
 ) -> Result<String, Stop> {
-    let (gaps, left) = (texts(args, "gaps"), texts(args, "left"));
     let (look, step) = m.step(args, "look")?;
+    let barren = m.barren(step);
+    let (asked, mut args) = (args, args.clone());
+    belief::fruit(&mut args, barren);
+    let (gaps, left) = (texts(&args, "gaps"), texts(&args, "left"));
+    let stands = match looked {
+        true => Some(belief::read(&args, &gaps)?),
+        false => None,
+    };
     let (family, set) = (step.family.clone(), step.set.clone());
     let (size, keeps) = (nodes(&step.metrics), refit::keeps(step));
     m.set = set;
@@ -178,36 +198,42 @@ pub(super) fn finish(
     let mut mean = super::sweep::mean(&grew);
     mean.insert(alike::APART.into(), alike::likest(&grew));
     let severe = severe(&trees, &m.aims);
-    let belief = belief::of(stands, &severe, &gaps);
-    let recipe = m.made.join("family.json");
+    let belief = belief::of(stands.as_ref(), &severe, &gaps, barren);
+    let recipe = m.place.at.join("family.json");
     write_json(
         &recipe,
-        &fit::encoded(shown(&seeded(&family, SEEDS[0]), m.set.flowers)),
+        &fit::encoded(shown(
+            &seeded(&family, SEEDS[0]),
+            m.set.flowers.or(m.set.fruit),
+        )),
     )?;
     let steps: Vec<Value> = (m.steps.iter().enumerate())
         .map(|(i, s)| json!({"look": i + 1, "said": s.said, "aims": aims::record(&m.aims, &s.metrics)}))
         .collect();
-    let spent: BTreeMap<_, _> = m.spent.iter().map(|(k, v)| (*k, round(*v))).collect();
+    let spent: BTreeMap<_, _> = m.spent.iter().map(|(k, v)| (k, round(*v))).collect();
     let mut record = json!({
         "species": m.slug, "generator": GENERATOR, "age": family.age, "age_asked": m.target["age_asked"], "from": m.set.from,
         "look": look, "sheet": format!("look-{look}.jpg"), "seeds": SEEDS,
         "aims": aims::record(&m.aims, &mean), "severe": severe, "stands": args["stands"], "belief": belief, "gaps": gaps, "left": left,
         "seconds": round(m.begun.elapsed().as_secs_f64()), "spent": spent, "steps": steps,
     });
-    if let (Some(all), Value::Object(keeps)) = (record.as_object_mut(), keeps) {
-        all.extend(keeps);
-    }
-    write_json(&m.made.join("record.json"), &record)?;
     let faults = match severe.is_empty() {
         true => "No severe fault a number sees.".to_string(),
         false => format!("SEVERE: {}.", severe.join("; ")),
     };
-    Ok(format!(
+    let answer = format!(
         "Written: {}\nBelief: {belief}.\n{faults}\nAt {} seeds:\n{}{} s since begin, {} looks.\n",
         recipe.display(),
         grew.len(),
         aims::table(&m.aims, &mean),
         round(m.begun.elapsed().as_secs_f64()),
         m.steps.len()
-    ))
+    );
+    // Asked the same again, this is the answer.
+    (record["asked"], record["answer"]) = (asked.clone(), json!(answer));
+    if let (Some(all), Value::Object(keeps)) = (record.as_object_mut(), keeps) {
+        all.extend(keeps);
+    }
+    write_json(&m.place.at.join(keep::RECORD), &record)?;
+    Ok(answer)
 }

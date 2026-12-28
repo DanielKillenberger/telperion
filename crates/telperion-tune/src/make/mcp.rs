@@ -8,16 +8,22 @@ use serde_json::{json, Value};
 
 use crate::reply::Stop;
 
-/// What a tool answers: a text and, where it drew one, a JPEG.
+/// What a tool answers: a text and the JPEGs it drew.
 pub struct Answer {
     pub text: String,
-    pub picture: Option<Vec<u8>>,
+    pub pictures: Vec<Vec<u8>>,
 }
 
 /// A set of tools: their declarations, and the call of one by name.
 pub trait Tools: Sync {
     fn list(&self) -> Value;
-    fn call(&self, name: &str, arguments: &Value) -> Result<Answer, Stop>;
+    /// What a call works on, which stays its own though the client leaves.
+    type Held: Send;
+    fn held(&self, arguments: &Value) -> Option<Self::Held>;
+    fn call(&self, name: &str, arguments: &Value, held: Option<Self::Held>)
+        -> Result<Answer, Stop>;
+    /// The client has left, though a call of its may still be at work.
+    fn gone(&self) {}
 }
 
 /// The protocol's version where a client names none.
@@ -48,10 +54,10 @@ pub fn why(stop: Stop) -> String {
     }
 }
 
-fn called(tools: &impl Tools, params: &Value) -> Value {
+fn called<T: Tools>(tools: &T, params: &Value, held: Option<T::Held>) -> Value {
     let name = params["name"].as_str().unwrap_or_default();
     // A fault in one agent's call is told to it, and the others work on.
-    let call = AssertUnwindSafe(|| tools.call(name, &params["arguments"]));
+    let call = AssertUnwindSafe(|| tools.call(name, &params["arguments"], held));
     let done = catch_unwind(call).unwrap_or_else(|_| {
         let why = "the server failed at this call; try another start or fewer moves";
         Err(Stop::Usage(why.into()))
@@ -59,7 +65,7 @@ fn called(tools: &impl Tools, params: &Value) -> Value {
     match done {
         Ok(answer) => {
             let mut content = vec![json!({"type": "text", "text": answer.text})];
-            if let Some(jpeg) = answer.picture {
+            for jpeg in answer.pictures {
                 let data = base64(&jpeg);
                 content.push(json!({"type": "image", "data": data, "mimeType": "image/jpeg"}));
             }
@@ -71,7 +77,12 @@ fn called(tools: &impl Tools, params: &Value) -> Value {
     }
 }
 
-fn answered(tools: &impl Tools, instructions: &str, message: &Value) -> Option<Value> {
+fn answered<T: Tools>(
+    tools: &T,
+    instructions: &str,
+    message: &Value,
+    held: Option<T::Held>,
+) -> Option<Value> {
     let id = message.get("id")?;
     let params = &message["params"];
     let result = match message["method"].as_str().unwrap_or_default() {
@@ -83,7 +94,7 @@ fn answered(tools: &impl Tools, instructions: &str, message: &Value) -> Option<V
         }),
         "ping" => json!({}),
         "tools/list" => json!({"tools": tools.list()}),
-        "tools/call" => called(tools, params),
+        "tools/call" => called(tools, params, held),
         unknown => {
             let error = json!({"code": -32601, "message": format!("no method {unknown}")});
             return Some(json!({"jsonrpc": "2.0", "id": id, "error": error}));
@@ -102,13 +113,20 @@ pub fn serve(
 ) -> std::io::Result<()> {
     let out = Mutex::new(out);
     std::thread::scope(|scope| {
-        for line in from.lines() {
-            let Ok(message) = serde_json::from_str::<Value>(&line?) else {
+        let mut lines = from.lines();
+        let ended = loop {
+            let line = match lines.next() {
+                Some(Ok(line)) => line,
+                Some(Err(why)) => break Err(why),
+                None => break Ok(()),
+            };
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
                 continue;
             };
             let out = &out;
+            let held = tools.held(&message["params"]["arguments"]);
             scope.spawn(move || {
-                let Some(reply) = answered(tools, instructions, &message) else {
+                let Some(reply) = answered(tools, instructions, &message, held) else {
                     return;
                 };
                 let mut out = out.lock().unwrap_or_else(PoisonError::into_inner);
@@ -116,8 +134,9 @@ pub fn serve(
                 // ends the loop.
                 let _ = writeln!(out, "{reply}").and_then(|()| out.flush());
             });
-        }
-        Ok(())
+        };
+        tools.gone();
+        ended
     })
 }
 
@@ -130,11 +149,15 @@ mod tests {
         fn list(&self) -> Value {
             json!([{"name": "echo"}])
         }
-        fn call(&self, name: &str, arguments: &Value) -> Result<Answer, Stop> {
+        type Held = ();
+        fn held(&self, _: &Value) -> Option<()> {
+            None
+        }
+        fn call(&self, name: &str, arguments: &Value, _: Option<()>) -> Result<Answer, Stop> {
             match name {
                 "echo" => Ok(Answer {
                     text: arguments["say"].as_str().unwrap_or_default().into(),
-                    picture: Some(b"Ma".to_vec()),
+                    pictures: vec![b"Ma".to_vec()],
                 }),
                 _ => Err(Stop::Usage(format!("no tool {name}"))),
             }
@@ -146,7 +169,7 @@ mod tests {
         let ask = |name: &str| {
             let message = json!({"id": 1, "method": "tools/call",
                 "params": {"name": name, "arguments": {"say": "oak"}}});
-            answered(&Echo, "", &message).unwrap()["result"].clone()
+            answered(&Echo, "", &message, None).unwrap()["result"].clone()
         };
         let said = ask("echo");
         assert_eq!(said["content"][0]["text"], "oak");
@@ -155,10 +178,46 @@ mod tests {
         assert_eq!(ask("elm")["content"][0]["text"], "no tool elm");
     }
 
+    /// Its one call ends only once it knows that the client has left, and still
+    /// has what was held when the client asked.
+    #[derive(Default)]
+    struct Slow(std::sync::atomic::AtomicBool);
+    impl Tools for Slow {
+        fn list(&self) -> Value {
+            Value::Null
+        }
+        type Held = &'static str;
+        fn held(&self, _: &Value) -> Option<&'static str> {
+            let left = self.0.load(std::sync::atomic::Ordering::SeqCst);
+            (!left).then_some("an elm")
+        }
+        fn call(&self, _: &str, _: &Value, held: Option<&str>) -> Result<Answer, Stop> {
+            let begun = std::time::Instant::now();
+            while !self.0.load(std::sync::atomic::Ordering::SeqCst) {
+                assert!(begun.elapsed().as_secs() < 20, "nobody told it");
+                std::thread::yield_now();
+            }
+            Err(Stop::Usage(format!("alone with {held:?}")))
+        }
+        fn gone(&self) {
+            self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn a_client_that_leaves_is_told_of_while_its_call_still_works() {
+        let line = json!({"id": 1, "method": "tools/call", "params": {"name": "grow"}}).to_string();
+        let mut out = Vec::new();
+        serve(&Slow::default(), "", line.as_bytes(), &mut out).unwrap();
+        assert!(String::from_utf8(out)
+            .unwrap()
+            .contains("alone with Some(\\\"an elm"));
+    }
+
     #[test]
     fn a_notification_gets_no_reply() {
         let message = json!({"method": "notifications/initialized"});
-        assert!(answered(&Echo, "", &message).is_none());
+        assert!(answered(&Echo, "", &message, None).is_none());
     }
 
     #[test]
