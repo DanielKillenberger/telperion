@@ -201,3 +201,22 @@ In 41,258 near canopy pixels that reached Y > 158 after rising by over 45, mean 
 A separate off-card study shifted the 16 far-bank trees into staggered groups. Sample the 12 straight links between viewing stations every 10 cm or less, 380 positions with eyes 1.6 m over the terrain. For the 12 stems within 5.5 m of this line, check where substantial side runs start. Count a run reaching 0.5 m horizontally from the base at radius at least 20 mm. Exclude trunks and surface roots. This is a placement study, with no change to the growth law.
 
 Two young trees had substantial branches still below the eye 0.5 m out, and another two had low attachments. At places 62 and 63, changing seeds 83062 and 83063 at ages 16 and 20 to seeds 85062 and 85063 at 36 and 41 put one branch within 40 cm of the camera. Seeds 86062 and 86063 at 61 and 53 raised the first attachments to 3.66 and 3.62 m. The nearby tree at place 5 also changed as the neighbours grew. Place 58 remained low at 1.36 m. A third change to seed 86058 at 48 made it worse at 1.19 m. Keep the second pair as candidates, then repeat the test when growth changes land. These are chord distances to packed, windless wood, excluding fine twigs. They do not establish clearance for a curved route or judge final looks.
+
+A fourth placement test kept the second pair, grew position 58 with seed 87058 at 64 and position 5 with seed 87005 at 75. The latter cleared 2.66 m, but position 58 still had a substantial side run starting 0.94 m up. Neither an older age nor this set of seeds assures a higher attachment. Defer the final choice until the growth update.
+
+## Can fewer samples pay for camera history?
+
+28 Dec 2026. Browser experiment at the same fixed-angle revision as the control (`cd3d93298`). The test asked the stock renderer for one sample through `ForestRenderer::with_samples` in a disposable build. The [WebGPU texture rules](https://www.w3.org/TR/webgpu/#texture-creation) allow only one or four. The one-sample branch uses the renderer's own per-leaf threshold and the same history filter as above, now with a single depth value. The two Rust guards passed in the isolated checkout. These are experiments only.
+
+Wait for no outstanding detail requests and 16 detailed trees before freezing the opening 720p foliage choice. The four-sample control then reproduced every byte of the earlier 48 frames, confirming that the outstanding request did not influence these control pictures. Every trial drew 293,492 foliage instances and used the same camera in still air, 24 warmup draws, then history cleared on frame zero. Compare all four against the same 1440p reference reduced to 720p. The larger inputs change wood tessellation slightly. Browser PSS and card memory are peaks sampled during the visits including readback. The one-sample probe retained an extra RGBA8 display target for the readback, 3.69 MB at 720p. Each run used its own browser.
+
+| Samples and input | Near canopy mean / >32 | Birch mean / >32 | First still canopy / birch | Trunk contrast | Grass mean / >32 | Browser / card MB |
+|---|---:|---:|---:|---:|---:|---:|
+| 4, 1280 × 720, no history | 8.65 / 6.26% | 8.58 / 3.96% | 6.63 / 7.09 | 0.63 | 2.58 / 0.17% | 883 / 674 |
+| 1, 1280 × 720 | 12.37 / 11.20% | 12.59 / 11.24% | 11.31 / 12.48 | 0.36 | 5.97 / 2.43% | 868 / 637 |
+| 1, 1568 × 882 | 11.12 / 9.71% | 11.18 / 9.15% | 10.27 / 11.45 | 0.43 | 5.36 / 1.92% | 977 / 678 |
+| 1, 1810 × 1018 | 10.52 / 9.03% | 10.47 / 8.04% | 9.55 / 10.91 | 0.46 | 5.02 / 1.67% | 859 / 687 |
+
+All three lose detail on moving bark. Large errors in the reeds rise from 1.10% to 8.10%, 5.96% and 4.56%. The dark deficit one step after a canopy gap opens goes from 1.79 to 5.31, 4.33 and 3.60. Fine branches and the grass step visibly in the first stills. The water changes more quietly at the expense of detail. Reject all three combinations for this stand.
+
+The actual WebGPU textures confirmed 88 bytes per input pixel across HDR picture and samples, both depth targets and canvas multisample colour, versus 16 bytes at one sample. The 72-byte difference at 2226 × 932 would finance the 24 bytes per display pixel of camera history at 3440 × 1440, with 30.5 MB left for other uses. At 1920 × 1080 to 2560 × 1440 that difference would be 60.8 MB. These are attachment sizes, not measured savings in a running browser. No visual or timing conclusion at those display sizes follows from the 720p test.

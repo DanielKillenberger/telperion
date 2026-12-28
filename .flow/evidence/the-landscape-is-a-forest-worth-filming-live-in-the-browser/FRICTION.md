@@ -23,3 +23,7 @@
 28 Dec 2026. The camera-only run was terminated after three minutes blocked on the card lock without using the device. Host notified to confirm whether a stop was intended. A long drawing gate was ahead of the run. This concerns local scheduling only.
 
 28 Dec 2026. The host identified the earlier lost turn as a background process receiving a signal on message delivery. The next wait used a detached user service with the same memory, time and device limits and a local log. Waiting for the device has taken more than five minutes. This is a local setup issue.
+
+28 Dec 2026. Rebuilding the matching one-sample WebAssembly module in a clean target has taken three minutes under a sustained load above 80, still linking. The separate target keeps the control and probe distinct. Measure build times on a quieter host. Restarted the interrupted loopback server in a detached user service at a cost of about 10 s.
+
+28 Dec 2026. Frame copies and loopback transfer between timestamps separated consecutive draws by hundreds of milliseconds under load. The 720p four-sample control ranged from 9.61 to 45.63 ms within one run. Keep the image comparisons and repeat the timing as a continuous sequence with only timestamp retrieval. The original paired turn cost 83 s after nearly 16 minutes waiting for the device.
