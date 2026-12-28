@@ -377,6 +377,46 @@ fn a_third_division_comes_by_degree_and_fills_its_leaflet() {
     }
 }
 
+/// A small leaflet that divides again fills the room beside it, but for one
+/// laid before its axis had its strength: that is as slim as it is short.
+#[test]
+fn a_small_leaflet_laid_early_is_as_slim_as_it_is_short() {
+    // Each blade's length and mean breadth.
+    let blades = |taper: f64| {
+        let (mut leaf, mut p) = fern(0.);
+        leaf.serration_depth = 0.;
+        (p.leaflet_establishment, p.leaflet_taper) = (0.5, taper);
+        p.pinna_continuation = 2.;
+        let raw = executor::element(leaf).unwrap();
+        let first = raw.anatomy.as_ref().unwrap().vertices.end as u32;
+        let e = divide(raw, &leaf, &p, 1).unwrap();
+        // Its first and last vertex are its foot and its tip.
+        let mut all: Vec<(u32, u32, f64)> = Vec::new();
+        for t in e.indices.chunks_exact(3).filter(|t| t[0] >= first) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
+            let area = 0.5 * (b - a).cross(c - a).length();
+            let (low, high) = (*t.iter().min().unwrap(), *t.iter().max().unwrap());
+            match all.last_mut().filter(|blade| low <= blade.1) {
+                Some(blade) => *blade = (blade.0.min(low), blade.1.max(high), blade.2 + area),
+                None => all.push((low, high, area)),
+            }
+        }
+        let shape = |(foot, tip, area): (u32, u32, f64)| {
+            let length = e.positions[foot as usize].distance(e.positions[tip as usize]);
+            (length, area / length)
+        };
+        all.into_iter().map(shape).collect::<Vec<_>>()
+    };
+    let (even, tapered) = (blades(0.), blades(0.7));
+    assert_eq!(even.len(), tapered.len());
+    let share = |k: usize| (tapered[k].0 / even[k].0, tapered[k].1 / even[k].1);
+    assert!(share(0).0 < 0.45, "{:?}", share(0));
+    for k in 0..even.len() {
+        let (length, breadth) = share(k);
+        assert!((length - breadth).abs() < 0.01, "{k}: {length} {breadth}");
+    }
+}
+
 /// However short the join, the webs close: over the joined share two
 /// neighbours have one margin, drawn once, at every step near the eye. Such a
 /// rank is one sheet whose tips read one reach, which the renderer keeps in

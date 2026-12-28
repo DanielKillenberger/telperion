@@ -112,8 +112,9 @@ crate::catalogue::rows! {
             applies: "`card`",
             dial: bounded("leaf_curl", "how far the blade bends along its length", [0.5, 1.0]),
         },
-        /// Lobes along each margin; 0 is an entire margin.
-        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 8.0) => [Plan, Draw] {
+        /// Lobes along each margin; 0 is an entire margin. The most is
+        /// what the mask still draws: 16 texels a lobe.
+        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 64.0) => [Plan, Draw] {
             wire: 71,
             check: input(Site::LeafCounts, 0, "leaf lobe count"),
             applies: "`lobeDepth` zero",
@@ -183,8 +184,9 @@ crate::catalogue::rows! {
             wire: 69,
             check: input(Site::LeafCounts, 1, "leaf segments"),
             applies: "`card`",
-            note: "A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in \
-                `build_element`).",
+            note: "The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, \
+                with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises \
+                to a half.",
             blend: Blend::Up,
             dial: bounded("leaf_axial_segments", "sections the blade is built from along its \
                 length", [8.0, 16.0]).span([2.0, 58.0]),
@@ -424,13 +426,6 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         "foliage connector length",
     )?;
     crate::catalogue::check(ElementParams::CHECKS, &p, Site::LeafCounts)?;
-    // Keep the section budget valid through blends, including shallow
-    // lobes where the strip itself still follows the sinuses.
-    if p.lobe_depth > 0. && p.axial_segments as usize + 1 < 2 * p.lobe_count as usize + 2 {
-        return Err(Error::InvalidInput(
-            "leaf axial segments too few for the lobe count",
-        ));
-    }
     if p.card {
         if p.lobe_count > 0 || p.section_roundness > 0. {
             return Err(Error::InvalidInput(

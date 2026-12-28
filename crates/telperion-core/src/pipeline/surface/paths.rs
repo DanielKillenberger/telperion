@@ -15,8 +15,8 @@ pub(super) struct Run {
 pub(super) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
-    /// How far from where it grew each run's joint is drawn, on a tree that
-    /// stores water (`samples::Standing::shift`). Read once the relief stands;
+    /// How far from where it grew each run's joint is drawn
+    /// (`samples::Standing::shift`). Read once the relief stands;
     /// the strands added to it later move no joint.
     #[cfg(feature = "geometry")]
     pub shifts: std::sync::OnceLock<Vec<crate::math::Vec3>>,
@@ -186,11 +186,13 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
             leaders[at] = widest[at];
         }
         // Nor does a limb stop at a dead tip while a side shoot at least half
-        // as stout goes on from the same joint. A stem never becomes a limb.
+        // as stout goes on from the same joint. A stem never becomes a limb. A
+        // sawn stub is no dead tip: it leads as it did before the cut.
         let (leader, on) = (leaders[at], onward[at]);
         if leader != usize::MAX
             && on != usize::MAX
             && !bears[leader]
+            && !nodes[leader].cut
             && nodes[leader].kind != NodeKind::Twig
             && nodes[leader].stem == nodes[on].stem
             && nodes[on].start_radius >= 0.5 * nodes[leader].radius

@@ -6,11 +6,11 @@ use super::competition::{CrownSummary, ExternalCanopy};
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rest::{take, Small};
-use super::rings::{Rings, Sawn};
+use super::rings::{Rings, Sawn, Taper};
 use super::storage::Scar;
 use super::trim::{Trim, TwigEnd};
 use super::wood::Wood;
-use crate::tree::{Before, Coat, CutTool, Grain, Stood};
+use crate::tree::{Before, Coat, CutTool, Drawn, Grain, Stood};
 use crate::{Error, Result};
 
 /// A value written as its own bits.
@@ -77,7 +77,9 @@ plain! {
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run }
-    Sawn { seg, year, heartwood, plane, tool, seed, grain }
+    Taper { reach, lost }
+    Drawn { girth, aside }
+    Sawn { seg, year, heartwood, taper, drawn, plane, tool, seed, grain }
     CutTool {
         stroke, stroke_spacing, stroke_radius, step, hinge, chip, chip_lean, roof, splinter,
         splinter_width, torn_bark

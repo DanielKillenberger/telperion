@@ -177,8 +177,8 @@ fn every_element_trait_moves_every_shipped_preset() {
                 "lobe count",
                 ElementParams {
                     // One lobe more, or one fewer on a table already at the
-                    // rail's top of eight.
-                    lobe_count: if p.lobe_count >= 8 {
+                    // rail's top.
+                    lobe_count: if p.lobe_count >= 64 {
                         p.lobe_count - 1
                     } else {
                         p.lobe_count + 1
@@ -216,37 +216,142 @@ fn every_element_trait_moves_every_shipped_preset() {
     }
 }
 
+/// A leaf of many lobes on few sections walks to any other leaf, and every
+/// step between is a leaf: smooth, shallow-lobed, or rolled into a needle.
 #[test]
-fn a_margin_with_more_lobes_than_sections_is_rejected_by_both_names() {
-    let entire = ElementParams {
-        lobe_count: 5,
-        lobe_depth: 0.0,
-        axial_segments: 4,
+fn a_leaf_of_many_lobes_on_few_sections_blends_into_every_other() {
+    let with = |element| crate::Family {
+        element,
+        ..Preset::OregonWhiteOak.parameters()
+    };
+    let whole = ElementParams {
+        lobe_count: 0,
+        lobe_depth: 0.,
+        axial_segments: 3,
         ..ElementParams::default()
     };
-    // Without depth there is no sinus to carry, so the count costs nothing.
-    assert!(build_element(entire).is_ok());
-    assert_eq!(
-        build_element(ElementParams {
-            lobe_depth: 0.4,
-            ..entire
-        })
-        .err(),
-        Some(Error::InvalidInput(
-            "leaf axial segments too few for the lobe count"
-        ))
-    );
-    // A crest and a sinus per lobe, plus the base and the tip, is enough.
-    assert!(build_element(ElementParams {
-        lobe_depth: 0.4,
-        axial_segments: 11,
-        ..entire
-    })
-    .is_ok());
+    for lobe_count in [5, 19, 64] {
+        let cut = ElementParams {
+            lobe_count,
+            lobe_depth: 0.8,
+            ..whole
+        };
+        let others = [
+            whole,
+            // The count stays while the depth goes.
+            ElementParams {
+                lobe_depth: 0.,
+                ..cut
+            },
+            ElementParams {
+                lobe_depth: 0.03,
+                ..cut
+            },
+            ElementParams {
+                section_roundness: 1.,
+                ..cut
+            },
+        ];
+        let shipped = crate::presets::CATALOGUE
+            .iter()
+            .map(|row| Preset::from_id(row.1).unwrap().parameters().element);
+        for other in others.into_iter().chain(shipped.filter(|e| !e.card)) {
+            for step in 0..=100 {
+                let t = f64::from(step) / 100.;
+                let mid = crate::blend::families(&with(cut), &with(other), t).unwrap();
+                let leaf = build_element(mid.element);
+                let built = leaf.and_then(|leaf| leaf.validate());
+                assert_eq!(built, Ok(()), "{:?}", mid.element);
+            }
+        }
+    }
+}
+
+/// With too few sections to follow them, the strip under shallow lobes is the
+/// whole blade's, so the lobes arrive by degree and never as a bent strip.
+#[test]
+fn a_strip_too_coarse_for_its_lobes_keeps_the_whole_outline() {
+    let whole = ElementParams {
+        lobe_count: 5,
+        lobe_depth: 0.,
+        axial_segments: 10,
+        ..ElementParams::default()
+    };
+    let moved = |axial_segments, lobe_depth| {
+        let at = |lobe_depth| {
+            let p = ElementParams {
+                axial_segments,
+                lobe_depth,
+                ..whole
+            };
+            build_element(p).unwrap().positions
+        };
+        let pairs = at(0.).into_iter().zip(at(lobe_depth));
+        pairs.map(|(a, b)| a.distance(b)).fold(0., f64::max) / whole.width
+    };
+    assert!(moved(10, 1e-6) < 1e-5);
+    // One section more and the strip draws the sinuses itself, while it is
+    // open: a blade half rolled shut has no margin left to cut.
+    assert!(moved(11, 0.02) > 0.);
+    let rolled = |lobe_depth| {
+        let p = ElementParams {
+            axial_segments: 11,
+            section_roundness: 0.5,
+            lobe_depth,
+            ..whole
+        };
+        build_element(p).unwrap().positions
+    };
+    assert_eq!(rolled(0.5), rolled(0.));
+}
+
+/// One section more lets the strip follow its lobes. Even cupped deep and half
+/// rolled its edge then moves by a hundredth or two of the width, up or across.
+#[test]
+fn a_strip_that_begins_to_follow_its_lobes_hardly_moves() {
+    let rings = |p: ElementParams| {
+        let leaf = build_element(p).unwrap();
+        let sections = leaf.anatomy.unwrap().sections;
+        let ring = |s: std::ops::Range<usize>| leaf.positions[s].to_vec();
+        sections.into_iter().map(ring).collect::<Vec<_>>()
+    };
+    for (lobe_depth, section_roundness) in [(0.05, 0.), (0.1, 0.1), (1., 0.), (1., 0.25)] {
+        let few = ElementParams {
+            lobe_count: 8,
+            lobe_depth,
+            section_roundness,
+            cup: 2.,
+            curl: 0.,
+            widest_at: 0.5,
+            axial_segments: 16,
+            ..ElementParams::default()
+        };
+        let (coarse, fine) = (
+            rings(few),
+            rings(ElementParams {
+                axial_segments: 17,
+                ..few
+            }),
+        );
+        for ring in &fine[1..17] {
+            let next = coarse.iter().position(|r| r[0].y >= ring[0].y).unwrap();
+            let (a, b) = (&coarse[next - 1], &coarse[next]);
+            let t = (ring[0].y - a[0].y) / (b[0].y - a[0].y);
+            for (i, at) in ring.iter().enumerate() {
+                let was = a[i.min(a.len() - 1)].lerp(b[i.min(b.len() - 1)], t);
+                let moved = at.distance(was) / few.width;
+                assert!(moved < 0.03, "{moved} at {lobe_depth}, {section_roundness}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_leaf_row_outside_its_range_is_refused_by_name() {
     for (bad, named) in [
         (
             ElementParams {
-                lobe_count: 9,
+                lobe_count: 65,
                 ..ElementParams::default()
             },
             "leaf lobe count",

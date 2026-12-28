@@ -103,15 +103,10 @@ fn a_tree_carries_as_many_leaves_whatever_their_mesh() {
         let mut f = preset.parameters();
         f.age = f.age.min(15.);
         let own = f.element;
-        let few = if own.lobe_count > 0 {
-            2 * own.lobe_count + 1
-        } else {
-            2
-        };
         let count = leaves(&f);
         assert!(count > 0, "{preset:?}");
-        for (axial, cross) in [(few, 2), (few + 1, 4), (9, 6), (20, 2), (20, 16), (64, 2)] {
-            f.element = meshed(own, axial.max(few), cross);
+        for (axial, cross) in [(2, 2), (3, 4), (9, 6), (20, 2), (20, 16), (64, 2)] {
+            f.element = meshed(own, axial, cross);
             assert_eq!(leaves(&f), count, "{preset:?} at {axial} by {cross}");
         }
     }
@@ -178,5 +173,30 @@ fn a_compound_leaf_counts_the_stalks_that_stand_out() {
         let all = 2. * blade + thick * (peg[9].y + canopy.rachis_length);
         let off = e.leaf_area() / all - 1.;
         assert!(off.abs() < 0.006, "widest at {widest_at}: {off:+.4}");
+    }
+}
+
+/// A leaf of many lobes covers what it is counted for, whether its few
+/// sections leave the lobes to the mask or its many follow them.
+#[test]
+fn a_leaf_of_many_lobes_is_as_much_leaf_on_few_sections() {
+    let own = Preset::OregonWhiteOak.parameters().element;
+    for (lobe_count, lobe_depth) in [(5, 0.05), (19, 0.05), (19, 0.8), (64, 0.8)] {
+        let leaf = |sections| {
+            let lobed = ElementParams {
+                lobe_count,
+                lobe_depth,
+                ..own
+            };
+            build_element(meshed(lobed, sections, 16)).unwrap()
+        };
+        let area = leaf(3).leaf_area();
+        for sections in [12, 40, 64] {
+            let off = leaf(sections).leaf_area() / area - 1.;
+            assert!(off.abs() < 1e-9, "{lobe_count} on {sections}: {off:+e}");
+        }
+        let (blade, stalk) = drawn(&leaf(64));
+        let off = (blade + stalk) / area - 1.;
+        assert!(off.abs() < 0.012, "{lobe_count} by {lobe_depth}: {off:+.4}");
     }
 }

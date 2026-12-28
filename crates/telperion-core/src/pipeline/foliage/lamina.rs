@@ -4,13 +4,16 @@ use super::{element::ElementParams, margin, outline};
 use crate::math::{Transcendental, Vec3};
 
 /// Stations along a leaf, and places across it, at which its area is taken.
-/// Four times as many of both move no shipped leaf by 0.6 %.
+/// Four times as many of both move no shipped leaf by 0.6 %. A leaf of more
+/// than eight lobes takes eight stations a lobe.
 const FINE: u32 = 64;
 
 /// The blade the rows describe, sampled at any station.
 pub(super) struct Lamina {
     p: ElementParams,
     cover: f64,
+    /// How deep the strip itself follows the lobes.
+    follows: f64,
     /// Where the blade starts on its connector, in metres.
     pub base: f64,
     /// Columns the rows ask for, and the columns a rolled margin needs.
@@ -28,6 +31,20 @@ pub struct LeafShare {
     /// What lobes, rays and teeth leave of that.
     pub within: f64,
 }
+
+/// How deep a strip of `sections` follows the lobes of `p`: only with a section
+/// at a lobe's crest and one at its sinus. With fewer it keeps the whole
+/// blade's outline, and the lobes are the mask's alone. It never cuts deeper
+/// than the tenth from which it is the mask's carrier, and as it rolls shut
+/// they fade, as the mask's do: so it hardly moves where a walk reaches the
+/// sections to follow them.
+fn follows(p: &ElementParams, sections: u32) -> f64 {
+    match sections > 2 * p.lobe_count {
+        true => p.lobe_depth.min(0.1) * outline::open(p),
+        false => 0.,
+    }
+}
+
 /// Twice the area of the two triangles of a quad.
 fn doubled([a, b, c, d]: [Vec3; 4]) -> f64 {
     (b - a).cross(c - a).length() + (c - a).cross(d - a).length()
@@ -52,6 +69,7 @@ impl Lamina {
         };
         let mut lamina = Self {
             cover: outline::carrier(&p),
+            follows: follows(&p, p.axial_segments),
             p,
             base,
             authored,
@@ -94,7 +112,11 @@ impl Lamina {
     /// The corners across the blade at `t`, each with its place across it.
     pub fn row(&self, t: f64) -> impl Iterator<Item = (Vec3, f64)> + '_ {
         let p = &self.p;
-        let outer = outline::half_width(p, t, self.cover);
+        let strip = ElementParams {
+            lobe_depth: self.follows,
+            ..*p
+        };
+        let outer = outline::half_width(&strip, t, self.cover);
         let half = outer * self.wide;
         let (y, bend) = (self.base + t * p.length, self.bend(t));
         let side = 1. + self.cover * (2. * outer / outline::effective_width(p) - 1.);
@@ -166,7 +188,7 @@ impl Lamina {
         };
         let sections = self.p.axial_segments;
         let coarse = open.surface((0..=sections).map(|row| self.station(row)));
-        1. + (1. - self.cover) * (open.surface(fine()) / coarse - 1.)
+        1. + (1. - self.cover) * (open.surface(self.fine()) / coarse - 1.)
     }
 
     /// One side of the blade in square metres before and after its margin is
@@ -183,13 +205,14 @@ impl Lamina {
             },
             authored: FINE,
             columns: FINE,
+            follows: follows(&self.p, u32::MAX),
             wide: 1.,
             ..*self
         };
         let leaf = margin::outline(round, outline::cut(&self.p));
         let whole = margin::cuts(&leaf)[3] == 0.;
         let (mut all, mut within) = (0., 0.);
-        flat.cells(fine(), |quad, [along, across]| {
+        flat.cells(self.fine(), |quad, [along, across]| {
             let shown = quad.map(|v| Vec3::new(v.x, v.y, 0.));
             let area = ((1. - round) * doubled(quad) + round * doubled(shown)) / 2.;
             all += area;
@@ -199,6 +222,16 @@ impl Lamina {
             }
         });
         [all, within]
+    }
+
+    /// Stations close together at both ends, where a blade widens fastest.
+    fn fine(&self) -> impl Iterator<Item = f64> + use<> {
+        let last = FINE.max(8 * self.p.lobe_count);
+        let turn = std::f64::consts::PI / f64::from(last);
+        (0..=last).map(move |i| match i == last {
+            true => 1.,
+            false => 0.5 - 0.5 * (turn * f64::from(i)).cos_fixed(),
+        })
     }
 
     /// What the leaf's area is of its mesh's `surface`, its stalk's outline
@@ -211,15 +244,6 @@ impl Lamina {
             within: (within + stalk) / (all + stalk),
         }
     }
-}
-
-/// Stations close together at both ends, where a blade widens fastest.
-fn fine() -> impl Iterator<Item = f64> {
-    let turn = std::f64::consts::PI / f64::from(FINE);
-    (0..=FINE).map(move |i| match i {
-        FINE => 1.,
-        _ => 0.5 - 0.5 * (turn * f64::from(i)).cos_fixed(),
-    })
 }
 
 #[cfg(all(test, feature = "geometry"))]

@@ -91,7 +91,13 @@ fn a_cut_tree_is_handed_over_with_its_wounds() {
             stays.grow_to(year);
             goes.grow_to(year);
         }
-        // The faces keep the years they show.
+        // The faces keep how their limbs were drawn, and the years they show.
+        let drawn = |tree: &GrowthSession| {
+            let faces = tree.arena().sawn.iter();
+            faces.map(|face| face.drawn).collect::<Vec<_>>()
+        };
+        assert_eq!(drawn(&stays), drawn(&goes));
+        assert!(drawn(&goes).iter().all(|drawn| drawn.girth > 0.0));
         let rings = |tree: &GrowthSession| {
             let all = tree.arena();
             let of = |face: &Sawn| all.rings.of(face.seg as usize).collect::<Vec<_>>();

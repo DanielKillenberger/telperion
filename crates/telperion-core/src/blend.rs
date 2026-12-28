@@ -14,9 +14,8 @@ use crate::{
 /// `a`'s, and the caller sets the seed it wants on both before it asks.
 ///
 /// Angles take the shortest path between their two bearings. Counts are
-/// rounded last, and the leaf's counts are rounded the way its own rule
-/// demands: lobes down and sections up, so a margin that is legal at both ends
-/// is legal in between. A supernatural field that is off carries no amplitude,
+/// rounded last, and the leaf's counts are rounded lobes down and sections up,
+/// so a mesh that follows its lobes at both ends follows them in between. A supernatural field that is off carries no amplitude,
 /// which is how the bias itself reads it, so a family that switches the terms
 /// on ramps up from nothing.
 pub fn families(a: &Family, b: &Family, t: f64) -> Result<Family> {

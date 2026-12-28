@@ -37,7 +37,13 @@ pub(super) fn carrier(p: &ElementParams) -> f64 {
         0.
     };
     let fan = p.palmate * keep;
-    (10. * teeth.max(lobes).max(fan)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
+    (10. * teeth.max(lobes).max(fan)).min(1.) * open(p)
+}
+
+/// How flat the blade still is: 1 for a strip, 0 from half round on, where a
+/// margin is no longer cut.
+pub(super) fn open(p: &ElementParams) -> f64 {
+    (1. - 2. * p.section_roundness).max(0.)
 }
 
 /// The rows that say where the margin is cut (`AnatomyGeometry::outline`).
