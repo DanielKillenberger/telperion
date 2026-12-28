@@ -6,7 +6,7 @@ import { blend, space } from "./tree-space";
 
 /* The first step out of a species is a small one: a millionth of the way to
  * any other leaves its height and its leaf count within 1 %. The ends below
- * are the core's own steps, measured on 27 Dec 2026, where its blend moves a
+ * are the core's own steps, measured on 28 Dec 2026, where its blend moves a
  * whole number or wakes a dormant row at once; each holds the one measure
  * that moved to what it measured, rounded up, and the other to 1 %.
  *
@@ -26,9 +26,12 @@ const STEPS: Record<string, Step[]> = {
   // of a whole shoot.
   "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] },
     { leaves: .015, towards: ["japanese-maple", "silver-birch", "yoshino-cherry"] }],
-  "japanese-maple": [{ leaves: .079, towards: ["date-palm"] }],
-  "silver-birch": [{ leaves: .056, towards: ["date-palm"] }],
+  "japanese-maple": [{ leaves: .081, towards: ["date-palm"] }],
+  "silver-birch": [{ leaves: .057, towards: ["date-palm"] }],
   "weeping-willow": [{ leaves: .059, towards: ["date-palm"] }],
+  // Some 50 of its 2,850 leaves; before leaves were counted by their outline it stepped by 1.4 %.
+  "yoshino-cherry": [{ leaves: .02, towards: ["norway-spruce", "scots-pine"] },
+    { leaves: .011, towards: ["date-palm"] }],
   "date-palm": [{ leaves: .011, towards: PRESETS.map(tree => tree.id) }],
 };
 

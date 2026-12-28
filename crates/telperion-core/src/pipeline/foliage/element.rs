@@ -228,9 +228,9 @@ impl ElementParams {
         if ratio <= 7.5 {
             return false;
         }
-        // From half round a section is a needle's, and from half way a scale is
-        // pressed to its twig: a trace of either leaves a small blade a blade.
-        if self.section_roundness >= 0.5 || self.active_appression() >= 0.5 {
+        // The broad needles of a monkey puzzle, a Norfolk Island pine and a kauri
+        // are 0.15 round; a lesser trace leaves a small blade a blade.
+        if self.section_roundness >= 0.1 || self.active_appression() >= 0.1 {
             return true;
         }
         // A rolled margin is widest at its vertical tangent, or at the

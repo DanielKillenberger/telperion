@@ -967,7 +967,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
-    "site": "if self . section_roundness > = 0 . 5 | | self . active_appression ( ) > = 0 . 5 {",
+    "site": "if self . section_roundness > = 0 . 1 | | self . active_appression ( ) > = 0 . 1 {",
     "classification": "algorithm",
     "reason": "Section geometry and scale appression distinguish needle sprays from emerging broad blades."
   },
