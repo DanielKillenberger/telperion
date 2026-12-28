@@ -1,6 +1,7 @@
 //! `serve --refit`: brings a finished tree back to its measures on today's
 //! engine, with no agent. The recipe, the aims and what was moved by hand all
 //! stand in the last making's record; the new one is written beside it.
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pollster::block_on;
@@ -89,8 +90,9 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let said = json!({"refit": before.display().to_string()});
     let family = starts::shown(&family, None);
     let look = maker.solve_and_look(&mut held.making, family, moved, kept, said);
-    let look = block_on(look)?;
-    held.drawn(&look)?;
+    let look = block_on(look);
+    held.log(&BTreeMap::new());
+    held.drawn(&look?)?;
     let words = json!({"gaps": told["gaps"], "left": told["left"]});
     held.finish(shop, &words, false)
 }

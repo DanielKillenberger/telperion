@@ -174,7 +174,9 @@ pub fn fruiting(family: &mut Family, stated: &Value) -> Result<(f64, Vec<String>
     let mut to = family.clone();
     let bloom = &mut to.bloom;
     bloom.fruit_set = bloom.fruit_set.max(SET);
-    if let Some(together) = stated["together"].as_f64().filter(|n| *n >= 1.0) {
+    let few = || Stop::Usage("fruit.together counts from 1".into());
+    if let Some(together) = stated["together"].as_f64() {
+        let together = Some(together).filter(|n| *n >= 1.0).ok_or_else(few)?;
         // A cluster of many flowers keeps few of them; one of few gets more.
         bloom.florets = bloom.florets.max(together);
         bloom.fruit_set = together / bloom.florets;

@@ -15,7 +15,7 @@ use super::{alike, causes, numbers, seeded, tint};
 use super::{Hands, Maker, Making, Near, Scene, Setting, Step, AGAIN, LATE, LOOKS, SEEDS};
 use crate::measure::Flat;
 use crate::reply::{refuse, Stop};
-use crate::sheet::{look, Image};
+use crate::sheet::{look, Image, Tile};
 
 /// A month, as a share of the year.
 const MONTH: f64 = 1.0 / 12.0;
@@ -81,13 +81,14 @@ async fn pictured(
     mut family: Family,
     metrics: &Flat,
     fresh: bool,
-) -> Result<(Family, Image), Stop> {
+) -> Result<(Family, Vec<Tile>, Near), Stop> {
     let (bears, asked) = (scene.bears(), m.set.flowers.or(m.set.fruit).is_some());
     m.set.barren = asked && bears.last() != Some(&true);
     m.set.bare = asked && !bears.contains(&true);
     let mut near = scene.near(0, &pair(&family, &m.set)[0], metrics).await?;
     if fresh {
-        m.set.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
+        let seen = Wanted::of(&m.photographs, &near.bark, &near.spray);
+        m.set.wanted = seen.or(m.set.wanted);
     }
     for _ in 0..TINTS {
         let made = tint::matched(&family, &m.set.wanted, &near.bark, &near.spray)?;
@@ -99,8 +100,7 @@ async fn pictured(
         near.spray = scene.near(bears.len() - 1, &ripe, metrics).await?.spray;
     }
     let whole = scene.whole(&pair(&family, &m.set)).await?;
-    let Near { bark, spray } = near;
-    Ok((family, look(&m.photographs, whole, bark, spray)))
+    Ok((family, whole, near))
 }
 
 impl<H: Hands> Maker<'_, H> {
@@ -215,6 +215,7 @@ impl<H: Hands> Maker<'_, H> {
         making.set.from.clone_from(&from);
         self.learnt(making).await?;
         (making.set.flowers, making.set.fruit) = (dressed.flowers, dressed.fruit);
+        making.set.wanted = Wanted::told(args);
         let mut said = args.clone();
         said.as_object_mut().map(|said| said.remove("species"));
         let fit = self.best(making, entries).await?;
@@ -287,7 +288,9 @@ impl<H: Hands> Maker<'_, H> {
         let drawn = pictured(m, &mut scene, family, metrics, fresh).await;
         // What others kept the card is not its own, though the look failed.
         m.waited(scene.waited());
-        drawn
+        drop(scene);
+        let (family, whole, Near { bark, spray }) = drawn?;
+        Ok((family, look(&m.photographs, whole, bark, spray)))
     }
 
     /// Draws what was solved and keeps it as the next step. A tree `fresh` from

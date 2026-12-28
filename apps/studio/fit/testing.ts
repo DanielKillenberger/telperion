@@ -60,9 +60,10 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
     tools: {
       head: () => head,
       params: () => steps[head].params,
-      async apply(params: GrowerParams, rows, note = "Fit") {
+      async apply(params: GrowerParams, rows, note = "Fit", signal) {
         log.order.push("apply " + note);
         if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        signal?.throwIfAborted();
         steps.push(branch(steps, head, params, note, rows));
         head = steps.length - 1;
       },

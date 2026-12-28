@@ -48,7 +48,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
   look <session>
   promote <session> [--dry-run]
-  serve --species DIR [--threads N] [--learn]";
+  serve --species DIR [--threads N] [--learn] [--ship DIR]";
 
 /// The point a command reads rows at: a session's HEAD, or the baseline
 /// preset where it names no session.

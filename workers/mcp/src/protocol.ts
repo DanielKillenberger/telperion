@@ -17,6 +17,7 @@ export const SESSION_TTL_MS = 30 * 60_000;
 export const KEEPALIVE_MS = 30_000;
 
 export const LIVE_TOOLS = [
+  "begin_tree", "start_tree", "look_at_tree", "tree_causes", "improve_tree", "finish_tree",
   "get_studio_state", "list_presets", "get_parameters", "search_parameters", "get_timeline",
   "select_preset", "set_tree_basics", "apply_patch", "revert_to_step",
   "find_new_tree", "more_like_this", "go_further_out", "claim_tree", "add_research", "remove_research",

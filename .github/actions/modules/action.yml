@@ -1,6 +1,6 @@
 name: The Wasm modules the tests load
 description: >-
-  Brings the three modules, and for the node tests parity.test.ts's native
+  Brings the four modules, and for the node tests parity.test.ts's native
   program, which one job each builds and the others only load. One cargo run
   builds the modules, so the core compiles once for all of them, and without the
   fat link, as the ci profile builds the test binaries; the package job links and
@@ -62,7 +62,7 @@ runs:
       env:
         CARGO_PROFILE_RELEASE_LTO: 'off'
         CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
-      run: cargo build --release --target wasm32-unknown-unknown -p telperion-wasm -p telperion-render -p telperion-studio-export
+      run: cargo build --release --target wasm32-unknown-unknown -p telperion-wasm -p telperion-render -p telperion-studio-export -p telperion-maker-wasm
 
     - if: steps.missing.outputs.part == 'wasm'
       uses: actions/cache/save@v6

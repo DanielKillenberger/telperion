@@ -433,6 +433,22 @@ impl GrowthSession {
         }
     }
 
+    /// The face `tool` would leave on segment `segment` along `plane`, in the
+    /// tree's own frame, Y up. The tree stays whole.
+    #[cfg(feature = "geometry")]
+    pub(crate) fn face_on(
+        &self,
+        segment: u32,
+        plane: crate::tree::SawPlane,
+        (tool, grain): (&CutTool, Grain),
+    ) -> crate::tree::CutFace {
+        let n = plane.normal;
+        let plane = ([n.x, -n.z, n.y], plane.offset);
+        let made = (self.age, tool, grain);
+        let sawn = super::damage::sawn(&self.arena, segment as usize, plane, made);
+        super::rings::face_of(&self.arena, &sawn, 0)
+    }
+
     /// Whole years simulated so far.
     pub fn committed(&self) -> u32 {
         self.age

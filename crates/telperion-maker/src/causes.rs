@@ -6,11 +6,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use telperion_core::{catalogue::Dial, Family};
 
 use super::aims::{read, round};
+use super::free::absent;
 use super::moves::CHANNELS;
 use super::parts::{self, Part};
 use super::sweep::{End, Row, Sweep};
 use super::tint;
-use super::words::{holds, stem, words, EVERY, FLOWER, MEASURED, SAME};
+use super::words::{holds, measured, stem, words, EVERY, FLOWER, LOOKS, SAME, WOOD};
 
 /// The group of root rows, and the words that ask for them.
 const ROOT: &str = "/traits/roots/";
@@ -30,7 +31,7 @@ fn moves(row: &Row, sweep: &Sweep, asked: &[&str]) -> f64 {
         let least = if least == 0.0 { SHARE * at } else { least };
         let ends = ends.iter().flatten().filter_map(|(_, m)| read(m, name));
         let most = ends.map(|v| (v - at).abs()).fold(0.0, f64::max);
-        (most / least.max(1e-9) / 4.0).min(1.0)
+        1.0 - (-most / least.max(1e-9) / 4.0).exp()
     };
     asked.iter().map(|name| off(name)).fold(0.0, f64::max)
 }
@@ -58,7 +59,7 @@ fn text(row: &Row) -> BTreeMap<String, f64> {
 }
 
 /// The rows that act on `cause`, the likeliest first.
-fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
+fn find<'a>(cause: &str, rows: &'a [Row], today: &Family, sweep: &Sweep) -> Vec<&'a Row> {
     let texts: Vec<_> = rows.iter().map(text).collect();
     let rare = |word: &str| {
         let n = texts.iter().filter(|t| t.contains_key(word)).count();
@@ -85,18 +86,19 @@ fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
     };
     let said = words(cause);
     let holds = |cues: &[&str]| holds(&said, cues);
-    let measures: Vec<&str> = (MEASURED.iter())
-        .filter(|(_, cues)| holds(cues))
-        .map(|(name, _)| *name)
-        .collect();
+    let measures = measured(&said);
     let flowers = holds(&FLOWER);
-    // Bark is answered with bark's rows, a leaf with those of leaves.
+    // Bark is answered with bark's rows, a leaf with those of leaves, and how
+    // the tree is built with neither, nor with how a surface looks.
     let (bark, leaf) = (holds(&["bark"]), holds(&["leaf", "leaves", "foliage"]));
+    let (looks, wood) = (holds(&LOOKS), holds(&WOOD));
+    let built = !(leaf || looks) && (wood || !measures.is_empty());
+    let surface = |row: &Row| built && row.entry.path().starts_with("/material/");
     let apt = |row: &Row| match parts::of(&row.entry) {
-        Some(Part::Bark) => bark || !leaf,
-        Some(Part::Leaves) => leaf || !bark,
+        Some(Part::Bark) => bark || !(leaf || built),
+        Some(Part::Leaves) => leaf || !(bark || wood || surface(row)),
         Some(Part::Flowers) => true,
-        None => !bark || leaf,
+        None => (!bark || leaf) && !surface(row),
     };
     let flower = |row: &Row| parts::of(&row.entry) == Some(Part::Flowers);
     let mut found: Vec<(f64, &Row)> = (rows.iter().zip(&texts))
@@ -106,8 +108,13 @@ fn find<'a>(cause: &str, rows: &'a [Row], sweep: &Sweep) -> Vec<&'a Row> {
             // A long meaning holds more words by chance.
             let score = weights.iter().map(held).sum::<f64>() / (8.0 + text.len() as f64).sqrt();
             let score = if asleep(row) { 0.5 * score } else { score };
-            // The strongest mover weighs about as much as a good name.
-            (score + 1.5 * moves(row, sweep, &measures), row)
+            // The strongest mover weighs about as much as a good name, but what
+            // makes another kind of tree is found by its name alone.
+            let moved = match absent(row, today, &[(1.0, sweep)]) {
+                true => 0.0,
+                false => moves(row, sweep, &measures),
+            };
+            (score + 2.0 * moved, row)
         })
         .filter(|(score, _)| *score > 0.0)
         .collect();
@@ -224,7 +231,7 @@ pub fn answer(
     let mut out = String::new();
     for cause in causes {
         out += &format!("# {cause}\n");
-        for row in find(cause, rows, sweep) {
+        for row in find(cause, rows, today, sweep) {
             match said.insert(row.entry.path().to_string()) {
                 true => out += &format!("{}\n", line(row, today, sweep)),
                 false => {
@@ -334,6 +341,28 @@ mod tests {
         // Which way a row works is said, or fronds that hang are arched up.
         let told = asked("the fronds should arch and droop", &mut BTreeSet::new());
         assert!(told.contains("negative droops"), "{told}");
+    }
+
+    #[test]
+    fn wood_is_answered_with_what_builds_it_and_never_with_a_surface() {
+        let told = asked("too few limbs", &mut BTreeSet::new());
+        assert!(told.contains("/traits/form/branchReadiness"), "{told}");
+        let told = asked("the trunk is too thick", &mut BTreeSet::new());
+        assert!(!told.contains("/material/"), "{told}");
+        let of = |cause: &str| measured(&words(cause));
+        assert_eq!(of("the trunk is too thick"), ["trunk_m"]);
+        assert!(!of("the trunk leans").contains(&"trunk_m"));
+        assert!(of("branches hang too little").contains(&"limb_middle_deg"));
+        assert!(!of("branches hang too little").contains(&"leaf_hang_deg"));
+        let told = asked("the trunk is too pale", &mut BTreeSet::new());
+        assert!(told.contains("/material/"), "{told}");
+        for (cause, row) in [
+            ("too much cuticle gloss", "/material/cuticleGloss"),
+            ("too much weathering", "/material/weatheringStrength"),
+        ] {
+            let told = asked(cause, &mut BTreeSet::new());
+            assert!(told.contains(row), "{told}");
+        }
     }
 
     #[test]

@@ -13,9 +13,8 @@ use telperion_render::{
 };
 
 use crate::reply::Refusal;
+pub use telperion_maker::views::TILE;
 
-/// The size one tree is drawn at, in pixels: upright, as a tree stands.
-pub const TILE: (u32, u32) = (480, 600);
 /// The views `eval` draws of one tree.
 pub const SINGLE: [&str; 6] = ["whole", "bare", "leaf", "clay", "bark", "crown"];
 /// The views that put several trees side by side.

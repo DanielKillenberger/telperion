@@ -983,6 +983,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "telperion-maker-wasm"
+version = "0.1.0"
+dependencies = [
+ "js-sys",
+ "serde_json",
+ "telperion-core",
+ "telperion-maker",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+]
+
+[[package]]
 name = "telperion-materials"
 version = "0.1.0"
 dependencies = [
