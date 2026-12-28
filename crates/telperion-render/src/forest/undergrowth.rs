@@ -6,7 +6,7 @@
 //! into the near cascade, and the reeds and stones stand in the creek's
 //! mirror. With no undergrowth set the forest draws exactly as before.
 mod gpu;
-mod mesh;
+pub(super) mod mesh;
 
 pub(crate) use gpu::{UndergrowthGpu, UndergrowthPipelines};
 
@@ -86,6 +86,14 @@ impl ForestRenderer {
     /// with the bytes it needed. The stones cast into the near shadow
     /// cascade, so the cached maps are redrawn.
     pub fn set_undergrowth(&mut self, data: Option<&UndergrowthData>) -> Result<()> {
+        self.set_floor_layers(data, None)
+    }
+
+    pub(super) fn set_floor_layers(
+        &mut self,
+        data: Option<&UndergrowthData>,
+        litter: Option<&mesh::GrowthMesh>,
+    ) -> Result<()> {
         self.undergrowth = match data {
             Some(data) => {
                 data.validate()?;
@@ -102,7 +110,7 @@ impl ForestRenderer {
                     .undergrowth_pipelines
                     .as_ref()
                     .expect("built just above");
-                Some(UndergrowthGpu::upload(&self.gpu, pipelines, data)?)
+                Some(UndergrowthGpu::upload(&self.gpu, pipelines, data, litter)?)
             }
             None => None,
         };

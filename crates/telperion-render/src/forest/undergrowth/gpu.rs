@@ -292,6 +292,7 @@ impl UndergrowthGpu {
         gpu: &Gpu,
         pipelines: &UndergrowthPipelines,
         data: &UndergrowthData,
+        litter: Option<&mesh::GrowthMesh>,
     ) -> Result<Self> {
         let limits = gpu.device.limits();
         let counts = data
@@ -312,12 +313,15 @@ impl UndergrowthGpu {
             )
         };
         let meshes = [mesh::tuft(), mesh::frond(), mesh::reed(), mesh::stone()];
-        let mut layers = Vec::with_capacity(4);
-        for (i, (shape, kind)) in meshes.iter().zip(kinds()).enumerate() {
-            let placed: &[UndergrowthInstance] = data.layers()[i];
-            let instances = (counts[i] > 0).then(|| {
+        let mut layers = Vec::with_capacity(5);
+        let mut add = |shape: &mesh::GrowthMesh,
+                       kind: KindUniform,
+                       placed: &[UndergrowthInstance],
+                       name: &str,
+                       count| {
+            let instances = (count > 0).then(|| {
                 let bytes = bytemuck::cast_slice(placed);
-                (init(NAMES[i], bytes, wgpu::BufferUsages::VERTEX), counts[i])
+                (init(name, bytes, wgpu::BufferUsages::VERTEX), count)
             });
             let uniform = init(
                 "undergrowth kind",
@@ -348,6 +352,29 @@ impl UndergrowthGpu {
                 group,
                 instances,
             });
+        };
+        for (i, (shape, kind)) in meshes.iter().zip(kinds()).enumerate() {
+            add(shape, kind, data.layers()[i], NAMES[i], counts[i]);
+        }
+        if let Some(bed) = litter.filter(|m| !m.indices.is_empty()) {
+            fit(&limits, "litter vertices", bed.vertices.len())?;
+            let bytes = bed.indices.len() as u64 * 4;
+            let limit = limits.max_buffer_size.min(u64::from(u32::MAX) * 4);
+            if bytes > limit {
+                return Err(RenderError::Oversize {
+                    buffer: "litter indices",
+                    bytes,
+                    limit,
+                });
+            }
+            // The scattered pieces already lie in world space.
+            let identity = UndergrowthInstance {
+                pos_scale: [0., 0., 0., 1.],
+                rot_tint: [0., 1., 0., 0.],
+            };
+            let mut kind = kinds()[STONES];
+            kind.fade[3] = 4.;
+            add(bed, kind, &[identity], "litter bed", 1);
         }
         Ok(Self { layers })
     }
@@ -391,7 +418,7 @@ impl UndergrowthGpu {
         pass.set_bind_group(0, scene, &[]);
         pass.set_bind_group(2, shadow, &[]);
         for (i, layer) in self.layers.iter().enumerate() {
-            let pipeline = if i == STONES {
+            let pipeline = if i >= STONES {
                 &pipelines.stone
             } else {
                 &pipelines.plant
@@ -418,9 +445,9 @@ impl UndergrowthGpu {
         Self::draw_layer(&self.layers[STONES], pass, stats);
     }
 
-    /// Whether the floor carries any shadow-casting stones.
-    pub(crate) fn has_stones(&self) -> bool {
-        self.layers[STONES].instances.is_some()
+    /// Stones and the pieces of litter both cast into the near map.
+    pub(crate) fn has_casters(&self) -> bool {
+        self.layers[STONES..].iter().any(|l| l.instances.is_some())
     }
 
     /// Draws the stones depth-only into a shadow map under this light.
@@ -430,16 +457,17 @@ impl UndergrowthGpu {
         pass: &mut wgpu::RenderPass<'_>,
         light: &wgpu::BindGroup,
     ) {
-        let layer = &self.layers[STONES];
-        let Some((instances, count)) = layer.instances.as_ref() else {
-            return;
-        };
         pass.set_pipeline(&pipelines.stone_caster);
         pass.set_bind_group(0, light, &[]);
-        pass.set_vertex_buffer(0, layer.vertices.slice(..));
-        pass.set_vertex_buffer(1, instances.slice(..));
-        pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed(0..layer.index_count, 0, 0..*count);
+        for layer in &self.layers[STONES..] {
+            let Some((instances, count)) = layer.instances.as_ref() else {
+                continue;
+            };
+            pass.set_vertex_buffer(0, layer.vertices.slice(..));
+            pass.set_vertex_buffer(1, instances.slice(..));
+            pass.set_index_buffer(layer.indices.slice(..), wgpu::IndexFormat::Uint32);
+            pass.draw_indexed(0..layer.index_count, 0, 0..*count);
+        }
     }
 }
 

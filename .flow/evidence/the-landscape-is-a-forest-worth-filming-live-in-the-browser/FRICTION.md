@@ -55,3 +55,15 @@
 28 Dec 2026. Freezing detail enables organ inspection and changes the first triangle counts even after the view has settled (31-second check). Removed the freeze from the still probe. Use only the page's normal settled draws and check all four triangle, near-tree and foliage counts for equality.
 
 28 Dec 2026. The old sampling pattern had to be separated from the silhouette of the trees. Two headless browser turns took 29 and 28 seconds for matched fog and material-ID controls. The numerical check can be repeated on stills without another device turn. The final check then waited behind a shared-card job for over a minute.
+
+28 Dec 2026. Rebuilding the temporary browser study after clearing scratch took two minutes for the WebGPU module and over a minute for the drawing crate tests. The dry-leaf branch spans 59 files including seasonal growth and packing. Using its roll parameters on the existing canopy element avoids a second growth or packing path. Keep the temporary build directory for the duration of one study, then clear it.
+
+28 Dec 2026. Two instrumented browser checks both requested the same worker count. The timestamp setup failed before the first sample, costing 12 seconds of the reserved turn. Use a single shared worker-count override.
+
+28 Dec 2026. After the timing turn, the next capture spent over 90 seconds waiting on the card. Keep the two-minute timeout inside the lock so that a wait never costs frames.
+
+28 Dec 2026. Omitting the ferns changed how many other trees got close detail, so that 43-second comparison could not isolate the fronds. Another 44-second locked turn kept all the plants resident and masked their foliage in selection. Keep this distinction in drawing profiles.
+
+28 Dec 2026. The shell split a scope wrapper at a semicolon before the build. Stopped the small rebuild during compilation, after about 12 seconds, and restarted with the entire command in the scoped shell. Put compound commands inside the quoted shell.
+
+28 Dec 2026. A twig probe held an obsolete vertex buffer after switching detail. A separate bypass probe then tried to edit the shader in the buffer hook. The 19-second and 32-second checks needed a clean readback. Collect only the last dispatch and scope any code replacement to shader modules.

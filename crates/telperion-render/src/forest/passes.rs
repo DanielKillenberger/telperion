@@ -373,7 +373,7 @@ impl ForestRenderer {
         let has_stones = self
             .undergrowth
             .as_ref()
-            .is_some_and(|growth| growth.has_stones());
+            .is_some_and(|growth| growth.has_casters());
         let forest_bounds = match (self.bounds, self.terrain.as_ref().map(|t| t.bounds)) {
             (Some(tb), Some(gb)) => union_bounds(tb, gb),
             (Some(tb), None) => tb,

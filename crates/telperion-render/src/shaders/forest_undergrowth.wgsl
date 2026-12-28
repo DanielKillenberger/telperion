@@ -209,7 +209,14 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
         stone_relief(p + vec3<f32>(0.0, 0.0, eps)) - h0,
     ) / eps;
     let tilt = gradient - n_geo * dot(n_geo, gradient);
-    let n = normalize(n_geo - 0.06 * near * tilt);
+    // Only resolve the fine broken surface while a mineral grain spans
+    // several pixels. Taper both its albedo and its slope with distance.
+    let fine = 1.0 - smoothstep(4.0, 11.0, length(to_eye_far));
+    let chip = vec3f(
+        value_noise(p.zy * 88.0 + p.x * 31.0),
+        value_noise(p.xz * 74.0 + p.y * 53.0),
+        value_noise(p.xy * 96.0 + p.z * 27.0)) - 0.5;
+    let n = normalize(n_geo - 0.10 * near * tilt + 0.52 * fine * chip);
 
     let grain = value_noise(p.xz * 9.0 + vec2<f32>(p.y * 5.0));
     let speck = value_noise(p.xy * 31.0 + vec2<f32>(p.z * 17.0));
@@ -225,11 +232,13 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let crack = (1.0 - smoothstep(0.02, 0.095, abs(seam - 0.45))) * near;
     let vein = (1.0 - smoothstep(0.01, 0.045, abs(seam - 0.55))) * near;
     albedo *= (1.0 - 0.36 * crack) * (1.0 + 0.31 * vein);
-    let cap = n_geo.y + (grain - 0.5) * 0.35 + 0.27 * in.shade + 0.09 * damp;
+    albedo *= 1.0 + fine * (0.65 * chip.x + 0.45 * chip.z + 0.46 * (speck - 0.5));
+    let cap = n_geo.y + (grain - 0.5) * 0.35 + 0.12 * in.shade;
     let lichen = smoothstep(0.24, 0.76, cap) * smoothstep(0.32, 0.64, h0);
-    let moss = smoothstep(0.40, 0.85, cap) * smoothstep(0.19, 0.59, h0 + 0.15 * in.shade);
+    let tuft = h0 + 0.44 * (grain - 0.5) + 0.23 * (speck - 0.5) + 0.1 * fine * chip.y;
+    let moss = smoothstep(0.48, 0.81, n_geo.y) * smoothstep(0.40, 0.56, tuft);
     albedo = mix(albedo, vec3<f32>(0.084, 0.095, 0.058), 0.75 * lichen);
-    albedo = mix(albedo, kind.accent.rgb * (0.68 + 0.36 * h0), moss);
+    albedo = mix(albedo, kind.accent.rgb * (0.48 + 0.72 * grain + 0.52 * fine * chip.x), moss);
     let skirt = (1.0 - damp) * (1.0 - smoothstep(0.27, 0.69, in.rise + 0.18 * (h0 - 0.5)));
     albedo = mix(albedo, vec3<f32>(0.032, 0.028, 0.019), skirt);
     let above = p.y - kind.tip.w - 0.04 * (grain - 0.5);
@@ -278,6 +287,20 @@ fn mirror_fragment(in: GrowthVarying, @builtin(front_facing) front: bool) -> @lo
 fn stone_fragment(in: GrowthVarying) -> @location(0) vec4<f32> {
     if (is_clay()) {
         return vec4<f32>(u.clay.rgb * clay_light(normalize(in.normal)), 1.0);
+    }
+    if (kind.fade.w == 4.0) {
+        let n = normalize(in.normal);
+        let ss = screen_occlusion(in.clip.xy, in.world);
+        let light = min(floor_sunlight(in.world, n), ss.y);
+        let earth = vec3f(0.066, 0.044, 0.023);
+        let ochre = vec3f(0.310, 0.171, 0.067);
+        let fleck = value_noise(in.world.xz * 110.0);
+        let dry = mix(earth, ochre, in.rise * in.rise) * in.hint * (0.79 + 0.42 * fleck);
+        // Both sides take diffuse bounce from the bank under the leaf.
+        let bounce = u.sun.rgb * vec3f(1.0, 0.82, 0.6) * 0.012;
+        let sky = (ambient(n) * (0.75 + 0.20 * n.y) + bounce) * ss.x;
+        let sun = u.sun.rgb * light * max(dot(n, u.sun_direction.xyz), 0.0);
+        return vec4f(tone(aerial_haze(in.world, dry * (sky + sun))), 1.0);
     }
     return vec4<f32>(tone(stone_shade(in)), 1.0);
 }
