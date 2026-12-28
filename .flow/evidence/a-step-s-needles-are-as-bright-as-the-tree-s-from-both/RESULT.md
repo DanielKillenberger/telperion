@@ -26,9 +26,9 @@ Spruce of 9 and 12 years and pine of 40, each cause put right alone (`parts.page
 | Japanese maple, 40 | 0.95-0.99 / 0.88-0.96 / 0.91-0.93 | 0.99-1.03 / 0.94-1.03 / 0.96-0.98 |
 | Cherry, 40, in flower | 0.96-1.03 / 0.94-1.02 / 0.98-**1.16** | 0.98-1.06 / 0.96-1.04 / 1.01-**1.19** |
 
-Under WebGPU, after only: spruce 9 and 12 lie inside 10 %, spruce 30 but for 1.105 with the sun behind at 4.53 m, the birch inside. The pine's step of 3.20 m is 1.17 with the sun behind and 1.12 from above. The oak reads 1.102 to 1.104 with the sun behind at 2.26, 1.13 and 0.80 m. @GPU@
+Under WebGPU, after only: spruce 9 and 12 lie inside 10 %, spruce 30 but for 1.105 with the sun behind at 4.53 m, the birch inside. The pine's step of 3.20 m is 1.17 with the sun behind and 1.12 from above. The oak reads 1.102 to 1.104 with the sun behind at 2.26, 1.13 and 0.80 m. The spruce of 60 years, two trees, reads 1.10 to 1.21 with the sun behind from 2.26 m up. The Japanese maple is up to 19 % too dark against the sun, because the card cuts its leaves too small there (`a-cut-leaf-keeps-its-size-under-webgpu`).
 
-Spruces of 25 and 40 years were read for the check's known limits, three trees each, WebGL: at 25 every step of which there are two trees lies inside 10 % in all views, down to 0.07 m; at 40 all from 3.2 m down to 0.2 m do, and the two coarsest reach 1.10, 0.91 and 0.90.
+Spruces of 25 and 40 years were read for the check's known limits, three trees each: at 25, with both renderers, every step of which there are two trees lies inside 10 % in all views, down to 0.07 m; at 40, WebGL alone, all from 3.2 m down to 0.2 m do, and the two coarsest reach 1.10, 0.91 and 0.90.
 
 In software, against the sun, the spruce of 9 years at 0.28 m: 0.801, 0.828 and 0.840 before, 0.968, 1.058 and 0.976 after.
 
@@ -57,9 +57,9 @@ So the criterion is not met. With the sun behind, the largest jump shrank or sta
 
 - Positions and indices are the same, so cover, outline and triangles are. `steps/tests.rs` and `three-steps.mjs` hold them.
 - Making the steps, least of four, before and after: spruce 12 259 and 372 ms, spruce 30 1,408 and 1,726, pine 40 421 and 549, birch 40 1,881 and 1,933, oak 40 464 and 526.
-- `dist/three.js` 19,987 bytes before, 20,511 after. `dist/telperion.wasm` 1,971,776 bytes joined with master f462cafa2: the change adds 10.7 kB, and four sorts of the cut code through the core's `sort_by` took 33 kB off.
-- Frame time: @FRAME@
-- A conifer's step carries `aAlong`, 12 bytes a vertex, which it did not before.
+- `dist/three.js` 19,987 bytes before, 20,586 after. `dist/telperion.wasm` 1,971,776 bytes joined with master f462cafa2: the change adds 10.7 kB, and four sorts of the cut code through the core's `sort_by` took 33 kB off.
+- Frame time grew, so the criterion is missed there. `npm run bench:game` against master 057419081, 3,788 spruces drawn as steps alone, colour pass before and after: 0.547 and 0.662 ms from 60 m (the second had not settled), 0.825 and 0.993 from 150 m, 0.543 and 0.621 from 1,070 m. The shadow pass is the same within 0.02 ms, and so are the triangles. A step's leaf now runs through the same shader function as the near leaf; a cheaper one would be a second copy of it.
+- A conifer's step carries `aAlong`, 4 bytes a vertex, which it did not before: the six models' meshes take 42.3 MB in place of 38.9.
 
 ## The bias
 

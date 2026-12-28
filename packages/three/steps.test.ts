@@ -76,7 +76,7 @@ describe("the steps of a tree", () => {
     const { output, family } = grown("norway-spruce", 6), { leaf, levels } = output.steps!, made = buildThreeSteps(output, family);
     expect(leaf!.mean.map(side => side.length)).toEqual([4, 4]);
     const shown = made.steps.at(-1)!.foliage.getAttribute("aAlong"), count = levels.at(-1)!.foliage.placements.length;
-    const share = (side: number) => Array.from({ length: count }, (_, v) => shown.getZ(v)).filter(z => z === side).length / count;
+    const share = (side: number) => Array.from({ length: count }, (_, v) => shown.getZ(v)).filter(z => Math.abs(z - side) < 0.01).length / count;
     expect(share(0.25)).toBeCloseTo(leaf!.sides[0], 1);
     expect(share(0.5)).toBeCloseTo(leaf!.sides[1], 1);
     // Without the light in the crown nothing reads them.

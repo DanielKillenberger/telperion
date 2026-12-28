@@ -33,8 +33,7 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
   'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.13] },
   // The spruce's as measured on 27 Dec 2026, before its needles were as bright as
-  // the tree's; these three were not measured since.
-  'norway-spruce at 25, webgpu, groups of 0.07 m': { with: [0.9, 1.11] },
+  // the tree's; these two were not measured since.
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
   'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
   // The steps wider than an eighth of the tree, with either renderer: a hundred

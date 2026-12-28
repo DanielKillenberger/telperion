@@ -64,6 +64,7 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 - 28 Dec 2026, host: R3 is missed and accepted as such, stated plainly in RESULT.md and in the pull request. Against the sun the jumps of five trees grew, by 3.2 points at most, and from above on five by up to 0.7. Before, one common darkness hid how single coarse steps differ by chance.
 - 28 Dec 2026, host: the pine's step of 3.20 m, brighter than its bound on master, may only be let past by the owner, who is asked. Its exception is one commit of its own and holds for that step alone. The cherry in flower from above stays inside the bound it has.
 - 29 Dec 2026, builder, after the first review: a `ThreeForest` handed its steps on without the leaf's surface and sides, so it missed part of the cure, and `bench:game` did the same. Both keep them now, and steps built without whole leaves know the leaf's margin.
+- 29 Dec 2026, builder: R4 is missed for the colour pass, 0.55 to 0.66 ms with 3,788 spruces from 60 m, because a step's leaf now runs through the near leaf's own shader function. A second, cheaper copy of it for steps was not made: one pipeline (`docs/principles.md`). The host is asked.
 - Not taken: the forest renderer's share. `CrownPiece::lit` keeps the formula for strewn leaves, which is just as wrong for its conifers; the count to use is in `Tree::lit`. That is `a-distant-tree-in-the-forest-has-the-light-of-the-tree`.
 
 ## Open Questions

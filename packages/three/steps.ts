@@ -78,16 +78,17 @@ function shades({ placements, flowers, skyVisibility }: TreeStep["foliage"]): Ui
 
 /** `aAlong` of a step: how far along its petal a flower's vertex stands, and
  * of a leaf which side of itself it shows (`./leaf`), as many of each as show
- * it (`FarLeaf.sides`), spread evenly over the leaves. None where it says nothing. */
+ * it (`FarLeaf.sides`), spread evenly over the leaves. None where it says nothing.
+ * A flower's place goes past 1 where a fruit begins; without one a byte does. */
 function places({ placements, flowers, coords }: TreeStep["foliage"], [upper, under] = [0, 0]): BufferAttribute | undefined {
   if (flowers === placements.length && !(upper + under)) return;
-  const out = new Float32Array(3 * placements.length);
+  const bytes = flowers === placements.length, size = bytes ? 4 : 3, out = new (bytes ? Uint8Array : Float32Array)(size * placements.length);
   placements.forEach((of, v) => {
-    if (v >= flowers) { out[3 * v] = coords[2 * v]; return; }
+    if (v >= flowers) { out[size * v] = coords[2 * v]; return; }
     const drawn = (of * GOLDEN) % 1;
-    out[3 * v + 2] = drawn < upper ? 0.25 : drawn < upper + under ? 0.5 : 0;
+    out[size * v + 2] = (bytes ? 255 : 1) * (drawn < upper ? 0.25 : drawn < upper + under ? 0.5 : 0);
   });
-  return new BufferAttribute(out, 3);
+  return new BufferAttribute(out, size, bytes);
 }
 /** The share whose multiples lie evenly between nought and one. */
 const GOLDEN = (Math.sqrt(5) - 1) / 2;
