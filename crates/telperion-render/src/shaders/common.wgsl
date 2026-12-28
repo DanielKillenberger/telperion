@@ -179,7 +179,7 @@ fn is_clay() -> bool {
     return u.clay.w > 0.5;
 }
 
-/// Deterministic interleaved gradient noise in `[0, 1)` for rotated PCSS kernels.
+/// Interleaved gradient noise in `[0, 1)` jitters the first sample along each fog ray.
 fn shadow_ign(p: vec2<f32>) -> f32 {
     return fract(52.9829189 * fract(dot(p, vec2<f32>(0.06711056, 0.00583715))));
 }
