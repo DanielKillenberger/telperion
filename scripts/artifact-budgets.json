@@ -76,8 +76,8 @@
     },
     {
       "path": "dist/three-marks.js",
-      "ceilingBytes": 80000,
-      "reason": "owner, 28 Dec 2026 (\"Yes, raise it to 80 KB\"): raised from the host's 40,000 of 24 Dec for the layers of a pine's bark; what pores, peeling and layers change of the bark's shader, once in GLSL and once in WGSL; fetched only for a bark that has them",
+      "ceilingBytes": 55000,
+      "reason": "host, 28 Dec 2026: raised from 40,000 for the layers of a pine's bark, within the 80,000 the owner allowed that day (\"Yes, raise it to 80 KB\"); what pores, peeling and layers change of the bark's shader, once in GLSL and once in WGSL; fetched only for a bark that has them",
       "baselineBytes": 48355,
       "baselineOn": "scots-pine-bark-is-a-stack-of-layers, npm run build"
     },
