@@ -211,6 +211,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     host.maker ??= new Maker(host, setMaking);
     link.current?.close();
     setJoined(false);
+    // The code is shown only now that the page is there to answer it.
+    setCreated(session);
     link.current = lifecycle.current!.connect(session, host, next => {
       setStatus(next);
       if (next.kind === "connected" || next.kind === "applied") setJoined(true);
@@ -228,7 +230,6 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       over();
       const mine = turn.current, session = await startSession(url);
       if (mine !== turn.current) return;
-      setCreated(session);
       await open(session, true);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));

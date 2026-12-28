@@ -120,11 +120,8 @@ pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
         read.push(told);
     }
     std::fs::create_dir_all(to).map_err(io)?;
-    for old in std::fs::read_dir(to).map_err(io)?.flatten() {
-        let name = old.file_name().to_string_lossy().into_owned();
-        if name.ends_with(".tree.json") || name.ends_with(".reading.json") {
-            std::fs::remove_file(old.path()).map_err(io)?;
-        }
+    for old in shipped(to)? {
+        std::fs::remove_file(old).map_err(io)?;
     }
     for (start, read) in shelf.starts.iter().zip(read) {
         let reading = to.join(format!("{}.reading.json", start.id));
@@ -137,4 +134,51 @@ pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
     let picture = gallery(folder, &shelf.starts);
     std::fs::copy(picture, to.join("starts.jpg")).map_err(io)?;
     Ok(shelf.starts.len())
+}
+
+/// What an earlier shipment left in `to`. It wrote each tree beside its
+/// reading, so a tree without one is somebody else's and stops the shipment.
+fn shipped(to: &Path) -> Result<Vec<PathBuf>, Stop> {
+    let files = std::fs::read_dir(to).map_err(|e| refuse("io", e.to_string()))?;
+    let mut ours = Vec::new();
+    for file in files.flatten().map(|f| f.path()) {
+        let name = file.file_name().unwrap_or_default().to_string_lossy();
+        if let Some(id) = name.strip_suffix(".tree.json") {
+            if !to.join(format!("{id}.reading.json")).exists() {
+                let why = format!("{} is no start this wrote", file.display());
+                return Err(refuse("not-a-shipment", why));
+            }
+        } else if !name.ends_with(".reading.json") {
+            continue;
+        }
+        ours.push(file);
+    }
+    Ok(ours)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::shipped;
+
+    #[test]
+    fn only_an_earlier_shipment_is_cleared_away() {
+        let to = std::env::temp_dir().join(format!("telperion-shipped-{}", std::process::id()));
+        std::fs::create_dir_all(&to).unwrap();
+        for name in ["oak.tree.json", "oak.reading.json", "starts.jpg"] {
+            std::fs::write(to.join(name), "{}").unwrap();
+        }
+        let mut ours = shipped(&to).unwrap_or_default();
+        ours.sort();
+        std::fs::write(to.join("experiment.tree.json"), "{}").unwrap();
+        let refused = shipped(&to).is_err();
+        std::fs::remove_dir_all(&to).unwrap();
+        assert_eq!(
+            ours,
+            [to.join("oak.reading.json"), to.join("oak.tree.json")]
+        );
+        assert!(
+            refused,
+            "a tree somebody else kept there stops the shipment"
+        );
+    }
 }
