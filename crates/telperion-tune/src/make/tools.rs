@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use super::aims::SEEN;
 use super::belief::{PARTS, WORDS};
 use super::mcp::{Answer, Tools};
+use super::starts::FRUITLESS;
 use super::Maker;
 use crate::reply::Stop;
 
@@ -49,10 +50,12 @@ impl Tools for Maker<'_> {
                         "colour": {"type": "string", "description": "#rrggbb, from the photograph"},
                         "like": {"type": "string", "description": "The start whose flower cluster is nearest"}},
                         "description": "Only for showy flowers. The second tree of a sheet is then shown in flower"},
-                    "fruit": {"type": "object", "required": ["at", "long_m", "wide_m", "colour"], "properties": {
+                    "fruit": {"type": "object", "properties": {
                         "at": number("When it hangs ripe, a share of the year"), "long_m": number("Metres"),
-                        "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"}},
-                        "description": "Only for fruit that marks the plant from afar. The second tree is shown with it, or in flower where both are given"},
+                        "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"},
+                        "together": number("How many hang in one bunch; a single cone 1"),
+                        "none": {"enum": FRUITLESS, "description": "In place of all others: `season`, it hangs at no time the photographs show; `unseen`, it is too small or too few to be seen on the whole tree"}},
+                        "description": "Fruit or cones, asked of every tree. Give them even where you doubt that a parameter can: the reply tells. The second tree is shown with them, or in flower where both are given"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
                     "leaf_breadth": number("Width of one blade, leaflet or needle as a share of its length, off the leaf photograph: a needle 0.05, a willow's 0.12, a lime's 0.9"),
                     "leaves": {"type": "string", "description": "The start whose leaves, or leaflets, are nearest in shape"},
@@ -65,7 +68,7 @@ impl Tools for Maker<'_> {
                     "from": {"type": "object",
                     "additionalProperties": {"type": "number"},
                     "description": "Names of starts with their weights; the sheet's own where left out"}}),
-                &["species", "seen"]
+                &["species", "seen", "fruit"]
             ),
             tool(
                 "causes",

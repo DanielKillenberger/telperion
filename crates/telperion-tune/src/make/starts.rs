@@ -205,11 +205,25 @@ pub fn petals(family: &mut Family, colour: &str) -> Result<(), Stop> {
     Ok(())
 }
 
-/// Has the tree bear the fruit `stated`: when it hangs ripe, its size and its
-/// colour. It flowers as long before as the engine's fruit takes to ripen. What
+/// Why a maker may leave fruit out.
+pub const FRUITLESS: [&str; 2] = ["season", "unseen"];
+
+/// Whether the maker has the tree bear fruit; else it says why it does not.
+pub fn fruits(stated: &Value) -> Result<bool, Stop> {
+    match stated["none"].as_str() {
+        Some(why) if FRUITLESS.contains(&why) => Ok(false),
+        None if stated.is_object() && stated["none"].is_null() => Ok(true),
+        _ => Err(Stop::Usage(format!(
+            "fruit is asked of every tree: {{at, long_m, wide_m, colour, together}}, or {{none}} with one of {FRUITLESS:?}"
+        ))),
+    }
+}
+
+/// Has the tree bear the fruit `stated`: when it hangs ripe, its size, its
+/// colour and how many hang together. It flowers as long before as the engine's fruit takes to ripen. What
 /// the rows of a fruit do not reach comes back in words.
 pub fn fruiting(family: &mut Family, stated: &Value) -> Result<(f64, Vec<String>), Stop> {
-    let usage = || Stop::Usage("fruit is {at, long_m, wide_m, colour}".into());
+    let usage = || Stop::Usage("fruit is {at, long_m, wide_m, colour, together}".into());
     let number = |name: &str| stated[name].as_f64().filter(|n| *n > 0.0).ok_or_else(usage);
     let (at, long, wide) = (number("at")?, number("long_m")?, number("wide_m")?);
     let colour = stated["colour"].as_str().and_then(tint::colour);
@@ -226,6 +240,11 @@ pub fn fruiting(family: &mut Family, stated: &Value) -> Result<(f64, Vec<String>
     let mut to = family.clone();
     let bloom = &mut to.bloom;
     bloom.fruit_set = bloom.fruit_set.max(SET);
+    if let Some(together) = stated["together"].as_f64().filter(|n| *n >= 1.0) {
+        // A cluster of many flowers keeps few of them; one of few gets more.
+        bloom.florets = bloom.florets.max(together);
+        bloom.fruit_set = together / bloom.florets;
+    }
     bloom.ovary_expansion = 0.5 * wide / bloom.petal_length;
     bloom.axial_expansion = long / wide;
     let m = &mut to.material;
@@ -297,6 +316,16 @@ mod tests {
     }
 
     #[test]
+    fn a_maker_says_of_fruit_what_hangs_or_why_none_does() {
+        let told = |stated: Value| fruits(&stated).ok();
+        assert_eq!(told(json!({"at": 0.7})), Some(true));
+        assert_eq!(told(json!({"none": "unseen"})), Some(false));
+        for silent in [json!(null), json!({"none": "forgot"}), json!({"none": 1})] {
+            assert_eq!(told(silent), None);
+        }
+    }
+
+    #[test]
     fn fruit_hangs_when_it_is_said_to_and_no_flower_with_it() {
         let organs = |family: &Family, at: f64| {
             let mesh = crate::stage::grown(&seeded(&shown(family, Some(at)), 1)).unwrap();
@@ -310,6 +339,12 @@ mod tests {
         melon["wide_m"] = json!(9.0);
         assert_eq!(fruiting(&mut cherry.clone(), &melon).unwrap().1.len(), 2);
         let hangs = organs(&cherry, 0.6);
+        let mut alone = cherry.clone();
+        let mut one = stated.clone();
+        one["together"] = json!(1);
+        fruiting(&mut alone, &one).unwrap();
+        assert!((alone.bloom.fruit_set * alone.bloom.florets - 1.0).abs() < 1e-9);
+        assert!(organs(&alone, 0.6) < hangs && organs(&alone, 0.6) > 0);
         cherry.bloom.fruit_set = 0.0;
         assert!(hangs > organs(&cherry, 0.6));
         assert!(organs(&cherry, 0.97) < hangs);

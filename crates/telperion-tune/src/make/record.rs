@@ -46,14 +46,13 @@ pub fn fresh(folder: &Path) -> Result<PathBuf, Stop> {
 }
 
 /// The groups of a sheet that are told in words, and how many sayings each.
-const WORDS: [&str; 7] = [
+const WORDS: [&str; 6] = [
     "habit",
     "trunk",
     "limbs_open",
     "bark_at_age",
     "leaf_size",
     "leaf_arrangement",
-    "flower_or_fruit",
 ];
 const SAYINGS: usize = 3;
 const ROOM: usize = 160;
@@ -62,8 +61,10 @@ fn short(text: &str) -> String {
     text.chars().take(ROOM).collect()
 }
 
-fn said(group: &Value) -> Vec<String> {
+/// What `group` says of what begins with `of`.
+fn said(group: &Value, of: &str) -> Vec<String> {
     let all = group["says"].as_array().into_iter().flatten();
+    let all = all.filter(|s| s["what"].as_str().unwrap_or_default().starts_with(of));
     let words = all.filter_map(|s| s["value"].as_str().or(s["quote"].as_str()));
     words.take(SAYINGS).map(short).collect()
 }
@@ -81,10 +82,12 @@ pub fn opening(target: &Value, aims: &[Aim], photographs: &[Tile], starts: &[Sta
     for point in target["diagnostic"].as_array().into_iter().flatten() {
         out += &format!("- {}\n", point.as_str().unwrap_or_default());
     }
-    for group in WORDS {
-        let told = said(&target["target"][group]);
+    let words = WORDS.map(|group| (group, group, ""));
+    let bears = ["flower", "fruit"].map(|of| (of, "flower_or_fruit", of));
+    for (name, group, of) in words.into_iter().chain(bears) {
+        let told = said(&target["target"][group], of);
         if !told.is_empty() {
-            out += &format!("{group}: {}\n", told.join(" | "));
+            out += &format!("{name}: {}\n", told.join(" | "));
         }
     }
     out += "The solver fits by itself:";
@@ -96,9 +99,10 @@ pub fn opening(target: &Value, aims: &[Aim], photographs: &[Tile], starts: &[Sta
         let photo = &target["photographs"][slot];
         let told = |name: &str| photo[name].as_str().unwrap_or("?").to_string();
         out += &format!(
-            "- {slot}: {}; {}; usable: {}\n",
+            "- {slot}: {}; {}; {}; usable: {}\n",
             told("shows"),
             told("stand"),
+            told("season"),
             told("usable")
         );
     }

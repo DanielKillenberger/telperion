@@ -137,6 +137,7 @@ impl Maker<'_> {
                 wanted: Wanted::default(),
                 age: 0.0,
                 heavy: false,
+                barren: false,
             },
             girth: None,
             steps: Vec::new(),
@@ -189,7 +190,8 @@ impl Maker<'_> {
         first: &str,
         args: &Value,
     ) -> Result<Dressed, Stop> {
-        for name in ["flowers", "fruit", "leaflets"] {
+        let fruits = starts::fruits(&args["fruit"])?;
+        for name in ["flowers", "leaflets"] {
             if !args[name].is_null() && !args[name].is_object() {
                 return Err(Stop::Usage(format!("{name} is an object, see start")));
             }
@@ -216,7 +218,7 @@ impl Maker<'_> {
             numbers::broad(&mut family, breadth);
         }
         let (mut flowers, mut short) = (bloom["at"].as_f64(), Vec::new());
-        if args["fruit"].is_object() {
+        if fruits {
             let ripe;
             (ripe, short) = starts::fruiting(&mut family, &args["fruit"])?;
             flowers = flowers.or(Some(ripe));
@@ -229,7 +231,7 @@ impl Maker<'_> {
             starts::petals(&mut family, text(bloom, "colour")?)?;
             // Fruit takes the engine's time from the flower on.
             let late = (family.bloom.opens - ripened + 0.5).rem_euclid(1.0) - 0.5;
-            if args["fruit"].is_object() && late.abs() > MONTH {
+            if fruits && late.abs() > MONTH {
                 short.push(format!(
                     "it ripens {:.0} months off, after these flowers",
                     12.0 * late
@@ -323,7 +325,7 @@ impl Maker<'_> {
         said: Value,
     ) -> Result<Answer, Stop> {
         let room = &self.shop.room;
-        let (family, image, bare) = making.timed("draw", |m| -> Result<_, Stop> {
+        let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
             let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
             if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
@@ -335,7 +337,7 @@ impl Maker<'_> {
             };
             let meshes = views::trees(&two(&family), sweep::nodes(metrics), room)?;
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
-            let bare = m.set.flowers.is_some() && !bears(&meshes[1]);
+            m.set.barren = m.set.flowers.is_some() && !bears(&meshes[1]);
             let mut card = self.shop.card.turn()?;
             *m.spent.entry("wait for the card").or_default() += card.waited;
             let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
@@ -353,7 +355,7 @@ impl Maker<'_> {
             }
             let whole = views::whole(&mut card, &meshes, &two(&family))?;
             drop(card);
-            Ok((family, views::look(&m.photographs, whole, near), bare))
+            Ok((family, views::look(&m.photographs, whole, near)))
         })?;
         let n = making.steps.len() + 1;
         let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
@@ -365,9 +367,12 @@ impl Maker<'_> {
             ),
             None => String::new(),
         };
-        let bare = match bare {
-            true => "It bears no flower or fruit at that time, though it was asked to: a gap.\n",
-            false => "",
+        let bare = match making.set.barren {
+            true => format!(
+                "{}. Look for no parameter; `finish` tells the gap.\n",
+                belief::BARREN
+            ),
+            false => String::new(),
         };
         let mix = said["from"].as_object().map_or(0, |from| from.len());
         let alone = match mix > making.set.from.len() {
@@ -417,8 +422,12 @@ impl Maker<'_> {
     }
 
     pub fn finish(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
-        let stands = belief::read(args, &texts(args, "gaps"))?;
-        let text = record::finish(making, args, Some(&stands), &self.shop.room)?;
+        let mut args = args.clone();
+        if making.step(&args, "look")?.1.set.barren {
+            belief::barren(&mut args);
+        }
+        let stands = belief::read(&args, &texts(&args, "gaps"))?;
+        let text = record::finish(making, &args, Some(&stands), &self.shop.room)?;
         Ok(Answer {
             text,
             picture: None,
