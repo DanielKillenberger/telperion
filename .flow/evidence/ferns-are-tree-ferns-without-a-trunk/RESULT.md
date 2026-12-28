@@ -67,7 +67,7 @@ One run each, at different loads, so the frame times do not compare strictly. In
 
 **The windmill palm** of the library, 17 years, seeds 4, 104 and 204, with a share of 1, 0.35 m and no wear: the trunk is covered and its outline ragged. At a wear of 0.4 bare wood shows between the strands.
 
-Every family file is a whole saved tree and opens as one (`params::saved`). The older ones are refused when `headless --family` lays them over a preset, because rows have been renamed since they were written; the five of 28 Dec are not. `sword-fern`, `male-fern`, `lady-fern`, `male-fern-old` and `male-fern-small` are of 28 Dec 2026 (`a-frond-twists-along-its-stalk`); the figures above and under Cost are of the ones before them.
+Every family file is a whole saved tree and opens as one (`params::saved`). `sword-fern`, `male-fern`, `lady-fern`, `male-fern-old` and `male-fern-small` are of 28 Dec 2026 (`a-frond-twists-along-its-stalk`); the figures above and under Cost are of the ones before them.
 
 | File | Plant | How |
 |---|---|---|
