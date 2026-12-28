@@ -23,8 +23,8 @@ struct Lit {
 
 /// The pipelines the wood is drawn through.
 pub(crate) struct CurveDraw {
-    /// By burls, then by finish.
-    lit: [[Lit; 3]; 2],
+    /// By whether a saw has been at the tree, then by burls, then by finish.
+    lit: [[[Lit; 3]; 2]; 2],
     clay_depth: Later<wgpu::RenderPipeline>,
     clay_shaded: Later<wgpu::RenderPipeline>,
     shadow: Later<wgpu::RenderPipeline>,
@@ -47,23 +47,25 @@ impl CurveDraw {
         wind: &wgpu::BindGroupLayout,
         surface: Surface,
         output: Surface,
-        modules: [[Module; 3]; 2],
+        modules: [[[Module; 3]; 2]; 2],
     ) -> Self {
-        let groups = [Some(scene), Some(wind), Some(shadow.layout())];
+        let faces = super::faces::layout(gpu);
+        let groups = [Some(scene), Some(wind), Some(shadow.layout()), Some(&faces)];
+        let whole = &groups[..3];
         let buffers = [Some(layout(&LAYOUT))];
-        let lit = |module| Self::lit(gpu, &groups, module, surface);
         let clay_stage = |fragment| Stage {
             vertex: "vertex",
             fragment,
         };
         Self {
-            lit: modules
-                .each_ref()
-                .map(|finishes| finishes.each_ref().map(lit)),
+            lit: [(whole, 0), (&groups[..], 1)].map(|(groups, cut)| {
+                let lit = |module| Self::lit(gpu, groups, module, surface);
+                modules[cut].each_ref().map(|f| f.each_ref().map(lit))
+            }),
             clay_depth: prepass_pipeline(
                 gpu,
-                &groups,
-                &modules[0][0],
+                whole,
+                &modules[0][0][0],
                 output,
                 &buffers,
                 clay_stage("depth_only"),
@@ -71,8 +73,8 @@ impl CurveDraw {
             ),
             clay_shaded: lit_pipeline(
                 gpu,
-                &groups,
-                &modules[0][0],
+                whole,
+                &modules[0][0][0],
                 output,
                 &buffers,
                 Depth::Prepassed,
@@ -94,8 +96,18 @@ impl CurveDraw {
         }
     }
 
-    fn finish(&self, burls: bool, finish: Finish) -> &Lit {
-        &self.lit[usize::from(burls)][finish as usize]
+    /// Everything the pipeline that is set draws of a tree's wood: its tubes
+    /// and ribbons, and the meshes of its cut faces.
+    fn wood(pass: &mut wgpu::RenderPass<'_>, curve: &CurveGpu, t: &super::Target) {
+        pass.set_vertex_buffer(0, t.vertices.slice(..));
+        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed_indirect(&t.args, 0);
+        pass.draw_indexed_indirect(&t.args, 20);
+        curve.cuts.draw(pass);
+    }
+
+    fn finish(&self, (cut, burls): (bool, bool), finish: Finish) -> &Lit {
+        &self.lit[usize::from(cut)][usize::from(burls)][finish as usize]
     }
 
     fn lit(
@@ -154,12 +166,12 @@ impl CurveDraw {
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn needs<'a>(
         &'a self,
-        burls: bool,
+        form: (bool, bool),
         finish: Finish,
         view: crate::View,
         needs: &mut crate::later::Needs<'a>,
     ) {
-        let lit = self.finish(burls, finish);
+        let lit = self.finish(form, finish);
         let [depth, shaded] = match view {
             crate::View::Clay => [&self.clay_depth, &self.clay_shaded],
             _ => [&lit.depth, &lit.shaded],
@@ -190,15 +202,12 @@ impl CurveDraw {
             return FrameStats::default();
         };
         pass.set_bind_group(1, wind, &[]);
-        pass.set_vertex_buffer(0, t.vertices.slice(..));
-        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
         for pipeline in [&self.clay_depth, &self.clay_shaded] {
             pass.set_pipeline(pipeline);
-            pass.draw_indexed_indirect(&t.args, 0);
-            pass.draw_indexed_indirect(&t.args, 20);
+            Self::wood(pass, curve, t);
         }
         FrameStats {
-            draw_calls: 4,
+            draw_calls: 4 + 2 * curve.cuts.draws(),
             triangles: 0,
             instances: 0,
         }
@@ -215,15 +224,15 @@ impl CurveDraw {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = self.finish(curve.burls, finish);
+        let lit = self.finish(curve.form(), finish);
         pass.set_bind_group(1, wind, &[]);
-        pass.set_vertex_buffer(0, t.vertices.slice(..));
-        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        if let Some(faces) = &curve.faces {
+            pass.set_bind_group(3, faces.group(), &[]);
+        }
         pass.set_pipeline(&lit.depth);
-        pass.draw_indexed_indirect(&t.args, 0);
-        pass.draw_indexed_indirect(&t.args, 20);
+        Self::wood(pass, curve, t);
         FrameStats {
-            draw_calls: 2,
+            draw_calls: 2 + curve.cuts.draws(),
             triangles: 0,
             instances: 0,
         }
@@ -240,16 +249,16 @@ impl CurveDraw {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = self.finish(curve.burls, finish);
+        let lit = self.finish(curve.form(), finish);
         pass.set_bind_group(1, wind, &[]);
-        pass.set_vertex_buffer(0, t.vertices.slice(..));
-        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        if let Some(faces) = &curve.faces {
+            pass.set_bind_group(3, faces.group(), &[]);
+        }
         pass.set_pipeline(&lit.shaded);
-        pass.draw_indexed_indirect(&t.args, 0);
-        pass.draw_indexed_indirect(&t.args, 20);
+        Self::wood(pass, curve, t);
         FrameStats {
-            draw_calls: 2,
-            triangles: 0,
+            draw_calls: 2 + curve.cuts.draws(),
+            triangles: curve.cuts.triangles(),
             instances: 0,
         }
     }
@@ -267,25 +276,25 @@ impl CurveDraw {
         let Some(t) = &curve.camera else {
             return FrameStats::default();
         };
-        let lit = self.finish(curve.burls, finish);
+        let lit = self.finish(curve.form(), finish);
         let pipelines = if crossfade {
             [&lit.depth_fade, &lit.shaded_fade]
         } else {
             [&lit.depth, &lit.shaded]
         };
         pass.set_bind_group(1, wind, &[]);
-        pass.set_vertex_buffer(0, t.vertices.slice(..));
-        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
+        if let Some(faces) = &curve.faces {
+            pass.set_bind_group(3, faces.group(), &[]);
+        }
         for pipeline in pipelines {
             pass.set_pipeline(pipeline);
-            pass.draw_indexed_indirect(&t.args, 0);
-            pass.draw_indexed_indirect(&t.args, 20);
+            Self::wood(pass, curve, t);
         }
         // The triangles are the device's count, which a frame does not wait
         // for: a still adds them from the readback (`headless::render`).
         FrameStats {
-            draw_calls: 4,
-            triangles: 0,
+            draw_calls: 4 + 2 * curve.cuts.draws(),
+            triangles: curve.cuts.triangles(),
             instances: 0,
         }
     }
@@ -308,9 +317,6 @@ impl CurveDraw {
         pass.set_pipeline(&self.shadow);
         pass.set_bind_group(1, caster, &[]);
         pass.set_bind_group(2, wind, &[]);
-        pass.set_vertex_buffer(0, t.vertices.slice(..));
-        pass.set_index_buffer(t.indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.draw_indexed_indirect(&t.args, 0);
-        pass.draw_indexed_indirect(&t.args, 20);
+        Self::wood(pass, curve, t);
     }
 }

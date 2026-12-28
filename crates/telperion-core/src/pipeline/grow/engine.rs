@@ -23,6 +23,7 @@ use super::trim::trim;
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
 use crate::math::Transcendental;
 use crate::pipeline::foliage::CanopyParams;
+use crate::tree::{CutTool, Grain};
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
@@ -293,6 +294,8 @@ impl GrowthSession {
             reiter: Vec::new(),
             trims: Vec::new(),
             twig_ends: Vec::new(),
+            rings: Default::default(),
+            sawn: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -364,13 +367,24 @@ impl GrowthSession {
         &self.committed_occluders
     }
 
+    #[cfg(test)]
+    pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
+        self.cut_with(region, canopy, (&CutTool::default(), Grain::default()))
+    }
+
     /// Removes every part of the tree inside `region`, tested against its
     /// limbs and then its twigs as `canopy` draws them in summer. Wood springs
     /// back as its load goes, so the passes repeat until nothing is left
     /// inside. The stocks are restated after each pass, and a failed pass
     /// leaves the passes before it whole.
-    pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
+    pub fn cut_with(
+        &mut self,
+        region: &Solid,
+        canopy: &CanopyParams,
+        (tool, grain): (&CutTool, Grain),
+    ) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
+        tool.validate()?;
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
         let mut ended = Ended::default();
@@ -384,6 +398,7 @@ impl GrowthSession {
                 &mut self.c_res,
                 &self.traits,
                 &mut ended,
+                (self.age, tool, grain),
             )?;
             if pass.is_none() {
                 pass = trim(
@@ -467,9 +482,9 @@ impl GrowthSession {
         let a = &self.arena;
         let wood = size_of_val(&*a.segs) + size_of_val(&*a.cohorts) + size_of_val(&*self.strain);
         let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
-        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends);
+        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + size_of_val(&*a.sawn);
         let light = size_of_val(&*self.last_light.light) + size_of_val(&*self.last_light.density);
-        wood + organs + cuts + light + size_of_val(&*a.root_frames)
+        wood + organs + cuts + light + a.rings.bytes() + size_of_val(&*a.root_frames)
     }
 
     /// Borrow the committed segment arena without cloning.
@@ -595,6 +610,7 @@ impl GrowthSession {
             &self.occluders,
             &self.site_sky,
         )?;
+        let column = self.arena.rings.column(self.arena.segs.len())?;
         self.age = y;
         self.climate_z = next_climate_z;
 
@@ -788,6 +804,9 @@ impl GrowthSession {
         for s in &mut self.arena.segs {
             s.wound >>= 1;
         }
+        self.arena
+            .rings
+            .record(column, &self.arena.segs, &p2b.snapshot.t_prev);
         if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.strain);
         }

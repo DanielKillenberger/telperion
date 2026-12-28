@@ -45,6 +45,7 @@ mod concurrent_request;
 mod conformance;
 mod conifer_sweep;
 mod curve;
+mod cut_rings;
 mod element_steps;
 mod environment;
 mod evergreen;
