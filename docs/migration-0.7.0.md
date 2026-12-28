@@ -15,7 +15,7 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 - **Without `open`, `build` refuses a whole family saved with 0.6.x.** Five of its names are gone, and the error speaks of the first one it meets:
 
   ```text
-  Tree core: /material/exfoliation is now /material/barkShedding, which sheds bark that does not curl too: state its value times /material/peelCurl, and 0 where that curl is below 0.08
+  Tree core: /material/exfoliation is now /material/barkShedding, which sheds bark that does not curl too: state its value times /material/peelCurl, and 0 where that curl is below 0.08; a saved tree opens with `open`
   ```
 
   For a saved tree the answer is `open`, not a change by hand. It puts the new names in place of [all five](#if-your-code-sets-parameters). Bark keeps its look; a clear trunk is usually a little shorter.
@@ -94,6 +94,7 @@ The interface version is 2: build the library and take its header together. A fa
 - `TelperionCrownSummary.center` has Y up now, and `radius` is that of the round crown fitted to the leaves. Single shoots reach further.
 - `uvs` start where the seed starts the bark, no longer at 0 at the foot.
 - `telperion_mesh_exfoliation` is no longer all zero on bark that does not shed: `out[3][1]` holds the plate stretch. Bark sheds where `out[1][3]` is above 0.
+- A tree saved from npm goes through `telperion_family_open` first: `telperion_session_create` refuses its `/id`.
 - Free every family you are handed with `telperion_text_free`.
 
 ## Unreal

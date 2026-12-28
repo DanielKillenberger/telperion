@@ -237,7 +237,7 @@ fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
     let both = put(peels, "/material/plateStretch", json!(2.0));
     let why = refusal(&both);
     assert!(
-        why.contains("/material/plateElongation is now") && why.contains("engine.open"),
+        why.contains("/material/plateElongation is now") && why.contains("opens with `open`"),
         "{why}"
     );
     let new = put(today(), "/material/plateStretch", json!(2.0));
