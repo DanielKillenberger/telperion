@@ -309,8 +309,13 @@ namespace
         {
             UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
             Fallen.AddToRoot();
-            UTelperionTreeComponent& Tree = Plant({ TEXT("oregon-white-oak"), 7, 60 }, Fallen);
-            Waits(Tree, Fallen, FVector(0.0, 0.0, 130.0), TEXT("oregon-white-oak 60"));
+            // The second and third tell what only the first tree pays from what each tree does.
+            for (const TCHAR* Name : { TEXT("oregon-white-oak 60"), TEXT("oregon-white-oak 60, second"), TEXT("oregon-white-oak 60, third") })
+            {
+                UTelperionTreeComponent& Tree = Plant({ TEXT("oregon-white-oak"), 7, 60 }, Fallen);
+                Waits(Tree, Fallen, FVector(0.0, 0.0, 130.0), Name);
+                Stage.Clear();
+            }
             Fallen.RemoveFromRoot();
             Stage.Clear();
         }
