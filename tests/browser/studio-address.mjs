@@ -106,6 +106,7 @@ async function onAlder() {
 const cases = {
   async 'Year and comparison controls are reachable above a phone tree'() {
     const { page, close, stands } = await studio('/tree/silver-birch', true);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     const tap = name => page.getByRole('button', { name, exact: true }).tap();
     const bar = page.locator('.env-bar');
     const done = async () => {
@@ -161,6 +162,21 @@ const cases = {
       await done();
       await page.goto(site + '/tree/silver-birch');
     }
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(site + '/blend?a=oregon-white-oak&b=japanese-maple&c=european-beech&w=0.3,0.3,0.4');
+    await tap('Keep this tree');
+    await tap('Shape this tree');
+    await page.locator('.task').selectOption('Scene');
+    await tap('Obstacles & Pruning');
+    await tap('Wall');
+    await tap('Edit');
+    await tap('Place beside the tree');
+    await page.locator('.mix-source summary').tap();
+    await tap('Compare open sky');
+    const box = await bar.boundingBox();
+    assert(box.y + box.height <= (await page.locator('#drawer').boundingBox()).y, 'mix pushes Done into Shape');
+    await done();
+    await page.locator('.mix-source[open]').waitFor();
     await close();
   },
   async 'Blend shares stay inside the bar and clear of Light, Wind and View'() {

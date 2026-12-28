@@ -76,6 +76,8 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   --covers:top;pointer-events:none;
 }
 .phone .workspace-title { position:static }
+/* Give the year or comparison the disclosure's space until Done. */
+.phone .workspace-title:has(+ .env-bar:not([data-placing])) .mix-source { display:none }
 .phone .workspace-title h2 {
   line-height:1.25;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;

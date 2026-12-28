@@ -47,3 +47,8 @@ view at 320, 375, 390 and 768. No word split and no title was clipped,
 including Oregon white oak and Japanese maple. Longer library names have
 two lines. Done also took taps at 667×375 and 480×320. The follow-up used
 headless Chromium with GPU access disabled.
+
+At 375×812 a mix of Oregon white oak, Japanese maple and European beech
+with its sources expanded put the bottom of Done at 333 px and the Shape
+drawer at 332 px in open sky. The regression failed with “mix pushes Done
+into Shape”. The bar now clears Shape and Done restores the open details.
