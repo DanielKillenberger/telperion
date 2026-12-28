@@ -31,8 +31,8 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'silver-birch at 8, groups of 0.40 m': { ...YOUNG, outline: 2.5 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
   'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
-  // The owner's word, 28 Dec 2026: "Yes, merge with the two limits written down". Seeds 2, 3 and 4 of a crown
-  // grown denser are 0.849, 0.869 and 0.915 here, and 0.869, 0.905 and 0.942 on a card, which keeps 0.89.
+  // The owner's word, 28 Dec 2026: "Yes, merge with the two limits written down". Seeds 44, 45 and 46 of a
+  // crown grown denser are 0.849, 0.869 and 0.915 here, and 0.869, 0.905 and 0.942 on a card, which keeps 0.89.
   // `a-step-s-needles-are-as-bright-as-the-tree-s-from-both` takes it back.
   'norway-spruce at 9, groups of 0.28 m, software': { against: [0.87, 1.1] },
   // On a card two of ten trees fall below 0.90 here, four before the trees of

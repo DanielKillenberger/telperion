@@ -431,6 +431,29 @@ fn a_slanting_cut_is_as_tall_as_its_high_edge() {
     );
 }
 
+/// The steepest cut the Studio makes lies flatter to the trunk than a face can,
+/// and its high edge still tells how tall the stump is.
+#[test]
+fn a_steep_cut_through_the_trunk_counts_its_high_edge() {
+    let mut session = grown(Preset::SilverBirch, 40.0);
+    let (sin, cos) = 80f64.to_radians().sin_cos();
+    let steep = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
+    session.cut(&steep).unwrap();
+    let mesh = session.drawn(40.0).unwrap();
+    let saws = mesh.curve.saws.iter();
+    let trunk = saws.filter(|saw| mesh.curve.runs[saw.run as usize].trunk);
+    let stem = trunk.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+    let mut maker = mesh.curve.cut_shape(stem).unwrap().maker(0).unwrap();
+    let face = maker.advance(&mut usize::MAX.clone()).unwrap();
+    let high = face.vertices.iter().map(|v| f64::from(v.position[1]));
+    let high = high.fold(f64::MIN, f64::max);
+    assert!(high > stem.centre.y + 2.0 * stem.radius);
+    let top = mesh.curve.cut_top(stem);
+    let told = [mesh.height(), top];
+    let right = told.iter().all(|tall| (tall - high).abs() < 0.05);
+    assert!(right, "{told:?} m of {high}");
+}
+
 /// A saw tears no spikes out of a stem as thin as a thumb.
 #[test]
 fn a_thin_stem_tears_short() {

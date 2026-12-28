@@ -8460,12 +8460,6 @@
     "reason": "Wood already under a face stays where it is when its box is taken, as it does when it is drawn; it limits no population."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/surface/curve/top.rs",
-    "site": "if saw . axis . dot ( saw . plane . normal ) < 1 . 001 * FLATTEST {",
-    "classification": "algorithm",
-    "reason": "A limb lying along a saw counts by its middle in the title's height; it limits no growth."
-  },
-  {
     "path": "crates/telperion-core/src/tree/tool.rs",
     "site": ". min ( 1 . 0 )",
     "classification": "algorithm",
