@@ -396,8 +396,11 @@ fn the_halves_go_on_from_how_the_tree_stood() {
             let slid = placed(foot.limb_id, rim).distance(at(tree, foot.limb_id, rim));
             assert!(slid < 0.002, "cut at {height}: the face is {slid} m off");
         }
-        // The trunk places the piece. A limb the same cut parted from it had
-        // leaned a little otherwise, and what it bears moves by that.
+        // The trunk places the piece, so it and what it bears start where the
+        // wind held them. This birch has a second limb that leaves the trunk
+        // below the saw at 1.3 m and is cut along with it. The wind had bent
+        // that one otherwise at the cut, and one body cannot be placed by two
+        // feet: 2 cm is what such a limb may start off its own.
         let (mut jump, mut beside, mut lean) = (0.0f64, 0.0f64, 0.0f64);
         let mut on_trunk = Vec::new();
         for capsule in &half.capsules {
