@@ -93,6 +93,8 @@ Two causes return: **sheets without the trunk of a tree in the open**, since mos
 - **Needles.** Seven more conifers have a sourced needle width now, the Japanese larch among them; blue spruce, Sitka spruce and coast redwood have none that a page states, so the maker reads it off the photograph. The broad outline (22 teeth or 5 lobes on a needle, 160 triangles) stood in the December document of the Japanese larch and in eight more: European larch, dawn redwood, bald cypress, English yew, mugo and krummholz pine, gorse, tamarisk. Mended copies lie in `_december/`; the archive itself is untouched. No sheet and no start of today carries it.
 - **Leaf widths** added for hornbeam, crabapple, holly and saucer magnolia. Shares of rowan and paper birch are read again off the tree that has the asked form.
 
+- **The first 60, read again.** Number of stems, crown shares, clear trunk and limb angle were read off the photographs where a sheet had none; no sheet mixes two flower forms. All 60 pass the sheet check. Still without a photograph of the trunk: Kwanzan cherry, Japanese flowering crabapple, staghorn sumac, golden shower tree, peach, European elder, guelder rose, wild privet, highbush blueberry and rose of Sharon. The Sitka spruce has only a group and a forest tree, the wild privet no whole plant, and the Wollemi pine and kauri show young trees.
+
 ## What the host decided, 28 Dec 2026
 
 1. The eight documents become starts, each after one look, for other species only. Those species themselves are made again like the rest.
@@ -100,4 +102,5 @@ Two causes return: **sheets without the trunk of a tree in the open**, since mos
 3. The MacBook takes half. The host starts its worker.
 4. Up to four looks a tree, two makings, then set aside. A judge who made none of them. A stop after the first 20.
 5. The series waits for four merges: clear trunks (#487), leaf area, every leaf drawn, the oak's fold. After them `--learn` runs once.
-6. All 200 are made new: the 26 set aside come back when their part is built, and the 19 accepted before the series follow at its end.
+6. All are made new but the ten accepted trees that were made with the tool: those are fitted again after the growth changes and looked at. The nine accepted before the tool are made at the end and replace today's tree only if at least as good beside the photographs.
+7. The 26 set aside come back when their part is built. A palm's flowers and fruit come first, right after the series starts, since they free nine species.

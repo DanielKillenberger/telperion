@@ -1,6 +1,6 @@
 # The order of the series
 
-All 200 are made new. 135 can be made with the starts there are, 20 with the eight starts now added, 26 lack a part of the engine and are set aside, and the 19 accepted before the series come last. How they are made, by whom and how long it takes is in [PLAN.md](PLAN.md).
+190 of the 200 are made new. 135 can be made with the starts there are, 20 with the eight starts now added, 26 lack a part of the engine and are set aside, and the 19 accepted before the series come last: ten are only fitted again, nine are made. How they are made, by whom and how long it takes is in [PLAN.md](PLAN.md).
 
 Smooth, peeling and flaking bark comes first, then needles without deep furrows, then shrubs, and deeply furrowed bark last, because that bark is still being built (host, 28 Dec 2026). The easy ones lead in each batch; "easy" is a judgement from the sheets and the trees made so far, not a measurement. The bark is what the sheet's sources say of a tree of the age asked.
 
@@ -270,9 +270,9 @@ Species freed by each part: a palm's cluster 9, hardened thorns 6, prickles 5, d
 
 ## 17. At the end: the 19 accepted before the series
 
-They serve as starts for the others, so they come last. None may start from its own earlier tree.
+They serve as starts for the others, so they come last.
 
-Ten have a sheet; the nine from 192 on have none yet.
+**182 to 191** were made with the tool and accepted by the owner. They are not made again: `bash scripts/tree-maker.sh --refit <slug>` fits each to its sheet once the growth changes are in, and each is looked at.
 
 182. `american-witch-hazel`: strap petals on bare wood
 183. `chinese-windmill-palm`: fans on a hairy trunk
@@ -284,6 +284,9 @@ Ten have a sheet; the nine from 192 on have none yet.
 189. `small-leaved-lime`: dense dome, heart leaf
 190. `teak`: very large leaf
 191. `umbrella-thorn-acacia`: flat crown, leaf divided twice
+
+**192 to 200** come from before the tool. Each is made with it, never from its own earlier tree, and replaces today's tree only if it is at least as good beside the photographs; the owner knows and likes several of them.
+
 192. `date-palm`: feathers on a trunk of leaf bases
 193. `european-beech`: smooth grey bark, dense crown
 194. `japanese-maple`: layers, cut leaf
