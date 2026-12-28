@@ -372,6 +372,11 @@ fn a_leader_cut_at_its_foot_leaves_a_face() {
             .iter()
             .any(|face| arena.segs[face.seg as usize].key == branch);
         assert!(faced, "seed {seed}: the branch ends in no face");
+        // And it is drawn there.
+        let end = arena.segs.iter().position(|s| s.key == branch).unwrap();
+        let pose = spruce.try_sag().unwrap();
+        let limbs = summer_limbs(arena, &pose, age, spruce.traits(), &canopy).unwrap();
+        assert!(limbs.tree.nodes[limbs.tip[end] as usize].cut, "seed {seed}");
         met += 1;
     }
     assert!(met > 3, "{met} leaders");

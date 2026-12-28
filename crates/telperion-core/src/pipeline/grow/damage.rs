@@ -280,9 +280,10 @@ fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8>
 /// side twig on it a few millimetres higher. The laterals of one segment
 /// stand as one whorl. An end met again keeps its living heir of `heirs`.
 ///
-/// An end comes with the order of the axis it ends. An heir that is cut ends
-/// the axis it was handed, which is handed on from below the branch it stood on.
-fn hand_on(segs: &mut [Segment], ends: &[(usize, u8)], heirs: &mut BTreeSet<u64>) {
+/// An end is that of its own axis. An heir that is cut ends the axis it was
+/// handed, whose order comes with the end: it is handed on from below the
+/// branch the heir stood on.
+fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTreeSet<u64>) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
         b == u32::MAX || {
@@ -313,8 +314,9 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, u8)], heirs: &mut BTreeSet<u64>
             heir[p] = apex[i];
         }
     }
-    for &(end, order) in ends {
+    for &(end, lead) in ends {
         let (mut at, mut path, mut top) = (end, 0.0f64, u32::MAX);
+        let order = lead.unwrap_or(segs[end].order);
         loop {
             // The branch under an heir is no part of the axis.
             if segs[at].order <= order {
@@ -418,7 +420,7 @@ pub(super) fn sever<'a>(
         ..CutOutcome::default()
     };
     // The wood each cut face is on, and of those the ends of an axis, with
-    // how each narrows; and the axes to hand on, by the order each had.
+    // how each narrows; and the axes to hand on, with the order of a lost lead.
     let (mut faces, mut ends, mut tapers) = (Vec::new(), Vec::new(), Vec::new());
     let lead = taken_leads(&arena.segs, &keep, &ended.heirs);
     let mut handed = Vec::new();
@@ -430,9 +432,9 @@ pub(super) fn sever<'a>(
             tapers.push(taper(arena, limbs, i).cut(keep[i]));
             faces.push(i);
             ends.push(i);
-            handed.push((i, arena.segs[i].order));
+            handed.push((i, None));
             if lead[i] < arena.segs[i].order {
-                handed.push((i, lead[i]));
+                handed.push((i, Some(lead[i])));
             }
             continue;
         }
@@ -447,10 +449,10 @@ pub(super) fn sever<'a>(
             let on = &arena.segs[p];
             let led = leads(&arena.segs, i, &ended.heirs);
             if s.order == on.order {
-                handed.push((p, s.order));
+                handed.push((p, None));
             }
             if led || lead[i] < s.order {
-                handed.push((p, lead[i]));
+                handed.push((p, Some(lead[i])));
             }
             // The piece an heir went on from ends open, as that of any axis.
             let goes_on = s.key == continuation_key(on.key, s.birth_year);
@@ -511,6 +513,7 @@ pub(super) fn sever<'a>(
             (year, tool, grain),
         );
         arena.sawn.push(Sawn { drawn, ..sawn });
+        arena.segs[end].flags |= FLAG_SEVERED;
     }
     remember(arena, &leaf);
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
@@ -596,10 +599,22 @@ mod tests {
         segs[5].flags = 0;
         segs[6].tip[2] = 0.95;
         let mut heirs = BTreeSet::from([6]);
-        hand_on(&mut segs, &[(1, 0)], &mut heirs);
+        hand_on(&mut segs, &[(1, Some(0))], &mut heirs);
         let orders: Vec<u8> = segs.iter().map(|s| s.order).collect();
         assert_eq!(orders, [0, 1, 0, 1, 2, 1, 0]);
         assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
+    }
+
+    /// A branch given the trunk's lead by the same pass that ends the branch
+    /// hands on what it has been given.
+    #[test]
+    fn an_end_hands_on_the_order_it_has_by_then() {
+        let mut segs = branched();
+        (segs[3].flags, segs[5].flags, segs[6].flags) = (FLAG_ALIVE, 0, 0);
+        segs[1].flags = FLAG_ALIVE | FLAG_TERMINAL_ALIVE;
+        segs[1].tip[2] = 0.8;
+        hand_on(&mut segs, &[(0, None), (1, None)], &mut BTreeSet::new());
+        assert_eq!((segs[1].order, segs[4].order), (0, 0));
     }
 
     #[test]
