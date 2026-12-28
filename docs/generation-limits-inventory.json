@@ -4098,6 +4098,24 @@
     "reason": "Keeps a view with next to nothing in it from dividing by nothing; it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Finds how much of the sun a coarse step's pieces keep from one another, and holds that share from nothing to all; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Finds how much of the sun a coarse step's pieces keep from one another, and holds that share from nothing to all; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "Finds how much of the sun a coarse step's pieces keep from one another, and holds that share from nothing to all; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps/boxes.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
@@ -4105,36 +4123,42 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Keeps a view without a leaf in it from dividing by nothing; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". max ( w * 64 )",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". min ( w * 64 + 63 )",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". max ( b [ 2 ] )",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". max ( c [ 2 ] )",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": "for w in x0 / 64 . . = x1 / 64 {",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
@@ -7980,7 +8004,7 @@
     "reason": "A whole shoot is seated as it is, without the arithmetic that seats the leaves of a cut one."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/steps/cover.rs",
+    "path": "crates/telperion-core/src/pipeline/steps/raster.rs",
     "site": ". min ( side as f64 - 1 . 0 )",
     "classification": "algorithm",
     "reason": "Walks the samples of the pictures a coarse step's covered area is measured on; it measures the grown tree and limits nothing of it."
@@ -9040,6 +9064,24 @@
     "site": "for _ in 0 . . ROUNDS {",
     "classification": "algorithm",
     "reason": "How often the pieces of a coarse step choose again whose face they take; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/facing.rs",
+    "site": ". max ( 1e - 30 )",
+    "classification": "algorithm",
+    "reason": "Turns the normals of a coarse step's blades as the needles they stand for turn; it samples the drawn leaves and limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/facing.rs",
+    "site": ". max ( 1e - 30 )",
+    "classification": "algorithm",
+    "reason": "Turns the normals of a coarse step's blades as the needles they stand for turn; it samples the drawn leaves and limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/facing.rs",
+    "site": "for _ in 0 . . 40 {",
+    "classification": "algorithm",
+    "reason": "Turns the normals of a coarse step's blades as the needles they stand for turn; it samples the drawn leaves and limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",

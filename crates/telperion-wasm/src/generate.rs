@@ -9,6 +9,8 @@ use telperion_core::{
     field::Grid, foliage, math::Vec3, params, pipeline, steps, surface, Error, Result,
 };
 use telperion_materials::{
+    cpu::bake_leaf_maps,
+    frame,
     inputs::{bark_marks, bark_place, peel_inputs},
     outline::leaf_mask,
     BandShares, BarkBakeInputs, LeafBakeInputs,
@@ -84,6 +86,9 @@ impl FieldCells {
         Ok(out)
     }
 }
+/// Texels a side of a leaf's maps where their mean alone is wanted.
+const MEAN_EDGE: u32 = 32;
+
 thread_local! {
     /// The last leaf's outline and roundness, and its mask: a tree built
     /// again, a year older or with another seed, draws the same leaf.
@@ -309,7 +314,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         out.element_indices = blade.indices.clone();
         out.element_coords = blade.coords.clone();
         out.element_levels = blade.level_indices.clone();
-        out.element_blades = telperion_materials::frame::flat(
+        out.element_blades = frame::flat(
             &blade.positions,
             &blade.coords,
             &blade.indices,
@@ -377,6 +382,23 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         .map(|leaf| LeafBakeInputs::from_material_and_element(&material, leaf))
         .transpose()
         .map_err(Error::InvalidInput)?;
+    // Beside the steps, whose leaves are too small to show their own maps: the
+    // mean of each, and how much of a leaf's surface shows one side alone.
+    let far_leaf = o.element.as_ref().filter(|_| !out.steps.is_empty());
+    let far_leaf = far_leaf
+        .map(|leaf| {
+            let inputs = LeafBakeInputs::from_material_and_element(&material, leaf)?;
+            let maps = bake_leaf_maps(&inputs, MEAN_EDGE, true);
+            let mean = [maps.atlas_a, maps.atlas_b].map(|map| map[map.len() - 4..].to_vec());
+            let sides = frame::sides(&leaf.positions, &leaf.coords, &leaf.indices);
+            Ok([
+                mean.concat().into_iter().map(f64::from).collect(),
+                sides.to_vec(),
+            ]
+            .concat())
+        })
+        .transpose()
+        .map_err(Error::InvalidInput)?;
     let margin = o
         .element
         .as_ref()
@@ -399,6 +421,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
         "surfaceChunks":out.surface.as_ref().map_or(0,|s|s.chunks.len()),
         // Whether the mask cuts the steps' leaves too.
         "stepsCut":cut,
+        "stepsLeaf":far_leaf,
         // Each step's size, whether it is for a tree a few pixels tall, and
         // the first of its vertices that is a flower's;
         // its buffers are read field by field through `step_ptr`.

@@ -3,6 +3,10 @@
 //! is covered or not, so a needle far thinner than a sample still counts for
 //! its own area on average, as it does in a picture. Wood is drawn before
 //! leaves, and a sample knows whether one hides it.
+use super::{
+    raster::{bits, each, fill, nearest, nearness, span, Point},
+    solid::Solid,
+};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::foliage::margin::{between, Cutout},
@@ -46,9 +50,6 @@ pub(super) const PASSING: Look = Look {
     ..QUICK
 };
 
-/// A place in a view, and how near to the eye it is, all in samples.
-type Point = [f64; 3];
-
 /// One view's samples, a row of bits after another.
 #[derive(Clone)]
 struct View {
@@ -58,6 +59,10 @@ struct View {
     rows: Vec<[u64; WORDS]>,
     /// Those of the rows asked at which wood is seen, no leaf before it.
     bare: Vec<[u64; WORDS]>,
+    /// How near the nearest and the farthest leaf at each sample is, in metres,
+    /// and where one shades the other or wood is; empty unless asked for.
+    ends: Vec<[f32; 2]>,
+    apart: Vec<[u64; WORDS]>,
     /// How near the wood of each sample of those rows is.
     near: Vec<f32>,
 }
@@ -86,6 +91,8 @@ impl Cover {
                     up: Vec3::Y,
                     rows: vec![[0; WORDS]; look.side],
                     bare: vec![[0; WORDS]; asked],
+                    ends: Vec::new(),
+                    apart: Vec::new(),
                     near: vec![f32::MIN; asked.div_ceil(ASKED) * look.side],
                 }
             })
@@ -142,6 +149,24 @@ impl Cover {
         self.scale.recip()
     }
 
+    /// The same views, of wood alone so far, which from here on tell `lone` too.
+    pub(super) fn deep(mut self) -> Self {
+        for v in &mut self.views {
+            v.apart = v.rows.clone();
+            v.ends = vec![[f32::MAX, f32::MIN]; v.rows.len() * v.rows.len()];
+        }
+        self
+    }
+
+    /// Of the samples at which a leaf is seen, the share with nothing on their
+    /// line to shade it: what a sun right across the tree reaches of what an
+    /// eye sees.
+    pub(super) fn lone(&self) -> f64 {
+        let apart: f64 = self.views.iter().map(|v| count(&v.apart)).sum();
+        let leaves = self.area() - ASKED as f64 * self.bare();
+        (self.area() - apart) / leaves.max(1.0)
+    }
+
     /// The samples covered over all the sides.
     pub(super) fn area(&self) -> f64 {
         self.views.iter().map(|v| count(&v.rows)).sum()
@@ -186,7 +211,7 @@ impl Cover {
                     let on = t.map(|i| on[i as usize]);
                     move |x, y| cut.holds(between(&on, nearest(&corners, x, y)))
                 });
-                self.views[view].leaf(&corners, holds);
+                self.views[view].leaf(&corners, holds, self.scale);
             }
         }
     }
@@ -225,14 +250,15 @@ impl Cover {
     }
 
     /// Covers every sample before the box round `centre`, whose half `sides`
-    /// are given, whose line of sight meets a leaf: what `toward` gives for the
-    /// direction to the eye is asked with a point on the line and how far along
-    /// it the leaf must lie to be seen.
-    pub(super) fn sights<M: Fn(Vec3, f64) -> bool>(
+    /// are given, whose line of sight meets `solid`, which lies where `point`
+    /// puts a place in the view and `turn` a direction of it.
+    pub(super) fn sights(
         &mut self,
         centre: Vec3,
         sides: [Vec3; 3],
-        toward: impl Fn(Vec3) -> M,
+        solid: &Solid,
+        turn: &dyn Fn(Vec3) -> Vec3,
+        point: &dyn Fn(Vec3) -> Vec3,
     ) {
         let side = self.look.side;
         let half = side as f64 / 2.0;
@@ -248,24 +274,42 @@ impl Cover {
                 continue;
             };
             let nearest = near + reach(eye);
-            let meets = toward(eye);
+            let to = turn(eye);
+            let meets = |at, ends: &mut dyn FnMut(f64) -> bool| solid.meets(point(at), to, ends);
             let v = &mut self.views[view];
             let metres = |v: usize| (v as f64 + 0.5 - half) / self.scale;
             let words = (y0..=y1).flat_map(|y| (x0 / 64..=x1 / 64).map(move |w| (y, w)));
             for (y, w) in words {
                 let (seen, bare) = (v.rows[y][w], v.bare.get(y).map_or(0, |row| row[w]));
-                // Those not covered yet, and those of wood a leaf may hide.
-                for x in each(w, bits(w, x0, x1) & (!seen | bare)) {
+                let apart = v.apart.get(y).map_or(u64::MAX, |row| row[w]);
+                // Those not covered yet, those of wood a leaf may hide, and those
+                // where one leaf may shade another.
+                for x in each(w, bits(w, x0, x1) & (!seen | bare | !apart)) {
                     let bit = 1 << (x % 64);
+                    let at = self.centre + across * metres(x) + up * metres(y);
+                    if apart & bit == 0 {
+                        // A shoot is thinner than the bias, so none of its own
+                        // needles shades it.
+                        let mut nearest = f64::MIN;
+                        meets(at, &mut |near| {
+                            nearest = nearest.max(near);
+                            false
+                        });
+                        if nearest > f64::MIN {
+                            v.rows[y][w] |= bit;
+                            let far = part(&mut v.ends[y * side + x], nearest as f32);
+                            v.apart[y][w] |= u64::from(far) << (x % 64);
+                        }
+                        continue;
+                    }
                     // How near the wood is, where it is seen.
                     let wood = (bare & bit != 0).then(|| f64::from(v.near[y / ASKED * side + x]));
                     let wood = wood.filter(|&wood| nearest > wood);
                     if seen & bit != 0 && wood.is_none() {
                         continue;
                     }
-                    let at = self.centre + across * metres(x) + up * metres(y);
                     let past = wood.map_or(f64::NEG_INFINITY, |wood| wood / self.scale);
-                    if meets(at, past) {
+                    if meets(at, &mut |near| near > past) {
                         v.rows[y][w] |= bit;
                         if wood.is_some() {
                             v.bare[y][w] &= !bit;
@@ -277,11 +321,26 @@ impl Cover {
     }
 }
 
+/// The bias taken for a game's shadow map, in metres along a leaf's normal. The
+/// map cannot tell that one leaf shades another closer than that, so the tree a
+/// step is held beside shows no such shade either.
+const SHADOW_BIAS: f32 = 0.05;
+
+/// Widens `ends` to a leaf this `near`, and says whether one end then shades the
+/// other: leaves face every way, so of the bias half lies toward the sun.
+fn part(ends: &mut [f32; 2], near: f32) -> bool {
+    *ends = [ends[0].min(near), ends[1].max(near)];
+    ends[1] - ends[0] > 0.5 * SHADOW_BIAS
+}
+
 impl View {
     fn wood(&mut self, corners: &[Point]) {
         let (near, side) = (nearness(corners), self.rows.len());
         fill(corners, side, |y, w, bits| {
             self.rows[y][w] |= bits;
+            if let Some(row) = self.apart.get_mut(y) {
+                row[w] |= bits;
+            }
             if self.bare.is_empty() || y % ASKED != 0 {
                 return;
             }
@@ -294,7 +353,12 @@ impl View {
     }
 
     /// Covers a leaf's samples, or those of them it `holds`.
-    fn leaf(&mut self, corners: &[Point], holds: Option<impl Fn(usize, usize) -> bool>) {
+    fn leaf(
+        &mut self,
+        corners: &[Point],
+        holds: Option<impl Fn(usize, usize) -> bool>,
+        scale: f64,
+    ) {
         let (near, side) = (nearness(corners), self.rows.len());
         fill(corners, side, |y, w, bits| {
             let bits = holds.as_ref().map_or(bits, |holds| {
@@ -302,6 +366,12 @@ impl View {
                 held.fold(0, |held, x| held | 1 << (x % 64))
             });
             self.rows[y][w] |= bits;
+            if let Some(row) = self.apart.get_mut(y) {
+                for x in each(w, bits & !row[w]) {
+                    let near = near(x, y) / scale as f32;
+                    row[w] |= u64::from(part(&mut self.ends[y * side + x], near)) << (x % 64);
+                }
+            }
             let bare = self.bare.get(y).map_or(0, |row| row[w]);
             for x in each(w, bits & bare) {
                 if near(x, y) > self.near[y / ASKED * side + x] {
@@ -315,86 +385,6 @@ impl View {
 fn count(rows: &[[u64; WORDS]]) -> f64 {
     let ones = rows.iter().flatten().map(|w| u64::from(w.count_ones()));
     ones.sum::<u64>() as f64
-}
-
-/// The samples of word `w` whose bits are set.
-fn each(w: usize, mut bits: u64) -> impl Iterator<Item = usize> {
-    std::iter::from_fn(move || {
-        let x = (bits != 0).then(|| w * 64 + bits.trailing_zeros() as usize);
-        bits &= bits.wrapping_sub(1);
-        x
-    })
-}
-
-/// How near the plane through the first three `corners` is at a sample, and
-/// at most as near as the nearest of them.
-fn nearness(corners: &[Point]) -> impl Fn(usize, usize) -> f32 {
-    let [a, b, c] = [corners[0], corners[1], corners[2]];
-    let [p, q] = [b, c].map(|b| [b[0] - a[0], b[1] - a[1], b[2] - a[2]]);
-    let area = p[0] * q[1] - p[1] * q[0];
-    let slope = match area.abs() > 1e-12 {
-        true => [p[2] * q[1] - p[1] * q[2], p[0] * q[2] - p[2] * q[0]].map(|s| s / area),
-        false => [0.0; 2],
-    };
-    let most = a[2].max(b[2]).max(c[2]);
-    move |x, y| {
-        let off = [x as f64 + 0.5 - a[0], y as f64 + 0.5 - a[1]];
-        (a[2] + slope[0] * off[0] + slope[1] * off[1]).min(most) as f32
-    }
-}
-
-/// How near a sample is to each corner of the triangle it lies in, one in all.
-fn nearest([a, b, c]: &[Point; 3], x: usize, y: usize) -> [f64; 3] {
-    let to = |p: &Point| [p[0] - (x as f64 + 0.5), p[1] - (y as f64 + 0.5)];
-    let [a, b, c] = [a, b, c].map(to);
-    let across = |a: [f64; 2], b: [f64; 2]| a[0] * b[1] - a[1] * b[0];
-    let near = [across(b, c), across(c, a), across(a, b)];
-    near.map(|n| n / near.iter().sum::<f64>())
-}
-
-/// The samples whose centres lie from `a` to `b`, on the grid; none where no
-/// centre does.
-fn span(a: f64, b: f64, side: usize) -> Option<(usize, usize)> {
-    let first = (a - 0.5).ceil().max(0.0);
-    let last = (b - 0.5).floor().min(side as f64 - 1.0);
-    (first <= last).then_some((first as usize, last as usize))
-}
-
-/// The bits of word `w` from sample `x0` to `x1`.
-fn bits(w: usize, x0: usize, x1: usize) -> u64 {
-    let from = u64::MAX << (x0.max(w * 64) - w * 64);
-    from & (u64::MAX >> (63 - (x1.min(w * 64 + 63) - w * 64)))
-}
-
-/// Calls `cover` with each row, word and bits of it whose samples' centres, of
-/// `side` a side, lie in the convex polygon `corners`.
-fn fill(corners: &[Point], side: usize, mut cover: impl FnMut(usize, usize, u64)) {
-    let ends = |k: usize| {
-        let along = corners.iter().map(|c| c[k]);
-        along.fold((f64::MAX, f64::MIN), |(a, b), v| (a.min(v), b.max(v)))
-    };
-    // Most of a far crown's triangles lie between two samples.
-    let (left, right) = ends(0);
-    let (low, high) = ends(1);
-    let (Some(_), Some((y0, y1))) = (span(left, right, side), span(low, high, side)) else {
-        return;
-    };
-    for y in y0..=y1 {
-        let at = y as f64 + 0.5;
-        let (mut left, mut right) = (f64::MAX, f64::MIN);
-        for (i, a) in corners.iter().enumerate() {
-            let b = &corners[(i + 1) % corners.len()];
-            if (a[1] - at) * (b[1] - at) <= 0.0 && a[1] != b[1] {
-                let x = a[0] + (b[0] - a[0]) * (at - a[1]) / (b[1] - a[1]);
-                (left, right) = (left.min(x), right.max(x));
-            }
-        }
-        if let Some((x0, x1)) = span(left, right, side) {
-            for w in x0 / 64..=x1 / 64 {
-                cover(y, w, bits(w, x0, x1));
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -418,14 +408,13 @@ mod tests {
         assert!((f64::from(seen) / square - 1.0).abs() < 0.02, "{seen}");
         // Asked line by line, the same square covers the same samples.
         let mut asked = Cover::new(Vec3::ZERO, 1.0, 0.25, CLOSE);
-        let solid = super::super::solid::Solid::new(&points, &[0, 1, 2, 0, 2, 3], None);
+        let solid = Solid::new(&points, &[0, 1, 2, 0, 2, 3], None);
         asked.sights(
             Vec3::ZERO,
             [across * 0.8, Vec3::Y * 0.8, Vec3::ZERO],
-            |to| {
-                let solid = &solid;
-                move |from, past| solid.meets(from, to, past)
-            },
+            &solid,
+            &|to| to,
+            &|at| at,
         );
         assert!((asked.area() / cover.area() - 1.0).abs() < 0.01);
     }
