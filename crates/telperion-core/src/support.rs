@@ -214,6 +214,7 @@ pub mod organ {
     pub const WEAR: u32 = 11;
     /// The first of six: a tuft's place, share, side, length, stray, lift.
     pub const FIBRE: u32 = 12;
+    pub const TWIST: u32 = 18;
 }
 
 /// 32-bit finaliser for lineage/organ keys.

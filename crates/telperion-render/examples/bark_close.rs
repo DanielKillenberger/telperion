@@ -8,7 +8,8 @@
 //! lowest large limb's exit), from `azimuth` degrees off the sun's and
 //! `elevation` degrees above the level (negative looks up), `distance` metres
 //! from the bark. `AGE` overrides the preset's age, `BARE=1` leaves the crown
-//! out and `FOREST=1` draws the tree as a forest does, as its only tree.
+//! out and `FOREST=<n>` draws the tree as a forest does, with n - 1 more of it
+//! standing in rows behind, as seen from 40 degrees off the sun's azimuth.
 //! `PLAIN=1` paints furrows and plates one colour, so only light and shade show
 //! the relief, `DEPTH` overrides the preset's `depthStrength` and `MOSS` its
 //! `barkMoss`. `FAMILY` lays a file's family over the preset and `SUN` is how
@@ -131,12 +132,24 @@ fn main() {
     }
     let tree = mesh::drawn(&family).unwrap();
     let gpu = pollster::block_on(Gpu::request(None)).expect("a device");
-    let forest = std::env::var("FOREST").is_ok();
-    let mut drawer = if forest {
+    let stands = std::env::var("FOREST").map(|n| n.parse::<u32>().expect("FOREST, a count"));
+    let mut drawer = if let Ok(stands) = stands {
         let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
         forest.set_scene(scene);
-        let stand = TreePlacement::new(Vec3::new(0.0, 0.0, 0.0), 0.0);
-        forest.add_tree_with_recipe(&tree, family, stand).unwrap();
+        let from = trunk::look(&tree.curve, 1.5, scene.sun_azimuth + 40.0, 0.0, 6.0).position;
+        let far = from.x.hypot(from.z);
+        let (x, z) = (-from.x / far, -from.z / far);
+        for k in 0..stands {
+            // Rows of eight, six metres apart, each row half a step aside.
+            let (row, place) = (f64::from(k / 8), f64::from(k % 8));
+            let back = 6.0 * row;
+            let aside = 6.0 * ((place + 0.5 * row + 4.0) % 8.0 - 4.0);
+            let at = Vec3::new(x * back - z * aside, 0.0, z * back + x * aside);
+            let stand = TreePlacement::new(at, 137.5 * f64::from(k));
+            forest
+                .add_tree_with_recipe(&tree, family.clone(), stand)
+                .unwrap();
+        }
         Drawer::Forest(Box::new(forest))
     } else {
         let mut renderer = Renderer::new(gpu, STILL_FORMAT);

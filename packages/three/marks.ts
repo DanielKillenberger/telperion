@@ -7,8 +7,9 @@ import { BARK as WGSL } from "./bark-wgsl.generated";
 import { MARKS as GLSL_MARKS } from "./marks-glsl.generated";
 import { MARKS as WGSL_MARKS } from "./marks-wgsl.generated";
 
+// Both are cut behind each `;` and line, as `three/text.rs` cut them to compare them.
 function marked(plain: string, marks: typeof GLSL_MARKS): string {
-  const lines = plain.split("\n");
-  return marks.map(part => typeof part === "string" ? part : lines.slice(...part).join("\n")).join("\n");
+  const said = plain.match(/[^;\n]*[;\n]|[^;\n]+$/g) ?? [];
+  return marks.map(part => typeof part === "string" ? part : said.slice(...part).join("")).join("");
 }
 export const MARKED = { glsl: marked(GLSL, GLSL_MARKS), wgsl: marked(WGSL, WGSL_MARKS) };
