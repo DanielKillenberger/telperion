@@ -376,6 +376,7 @@ fn runs_beside_a_boot(above: f64) -> Vec<Vec<usize>> {
         across: Vec3::Z,
         corners: [[0.1, 0.], [0., 0.1]],
         flatness: 1.,
+        packed: 1.,
         rings: [ring; 3],
     });
     let paths = paths_with(&tree, false).unwrap();

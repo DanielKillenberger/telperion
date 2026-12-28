@@ -39,9 +39,27 @@ pub(super) fn sample_path(
         distance,
     };
     on.sample(run, on.shift(run), samples);
-    if let Some(section) = super::section::of(tree, paths, run) {
-        super::section::reshape(section, samples);
+    if let Some(section) = super::section::standing(tree, height, params, paths, run) {
+        super::section::reshape(&section, samples);
     }
+}
+
+/// How many times its own radius wood is drawn at a height over the ground.
+pub(super) fn flare(tree: &Tree, height: f64, params: &SurfaceParams) -> impl Fn(f64) -> f64 {
+    let radius = super::buttress::valley_flare_radius(tree, params);
+    let falloff = params.flare_falloff * height;
+    move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
+}
+
+/// The share a stool's canes stand on their own feet, by how far it spreads.
+fn own_foot(tree: &Tree) -> f64 {
+    smoothstep(0., 0.5, tree.stool_spread)
+}
+
+/// The height of the ground under a run whose first own node is `first`.
+pub(super) fn grade(tree: &Tree, first: usize) -> f64 {
+    tree.cane_foot(first)
+        .map_or(0., |foot| foot.y * own_foot(tree))
 }
 
 /// What a run is sampled from, beside the runs it stands on.
@@ -64,9 +82,7 @@ impl<'a> Standing<'a> {
     }
 
     pub(super) fn flare(self) -> impl Fn(f64) -> f64 {
-        let radius = super::buttress::valley_flare_radius(self.tree, self.params);
-        let falloff = self.params.flare_falloff * self.height;
-        move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
+        flare(self.tree, self.height, self.params)
     }
 
     /// Samples `run`, whose first node is drawn `shift` from where it grew.
@@ -255,13 +271,9 @@ fn branch_run(
     );
     let pw = stool::parenchyma_swell_weight(tree);
     let foot = tree.cane_foot(first);
-    let w = if foot.is_some() {
-        smoothstep(0., 0.5, tree.stool_spread)
-    } else {
-        0.
-    };
+    let w = foot.map_or(0., |_| own_foot(tree));
     let base_d = distance[attach] * (1. - w);
-    let grade = foot.map_or(0., |p| p.y * w);
+    let grade = grade(tree, first);
     let (p0, r0) = if is_basal_stem {
         let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
