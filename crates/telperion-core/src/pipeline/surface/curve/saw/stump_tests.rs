@@ -332,7 +332,9 @@ fn a_stump_grows_on_from_below_its_face() {
         (Preset::OregonWhiteOak, 20.0, 3.0),
     ] {
         let mut family = preset.parameters();
-        (family.age, family.skeleton.seed) = (age + 3.0, 7);
+        // Stumps that keep their face. The oak of seed 7 loses its own
+        // (`a_stem_that_does_not_pay_falls_back_to_a_closed_end`).
+        (family.age, family.skeleton.seed) = (age + 3.0, 1);
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut(&level(height)).unwrap();
@@ -357,6 +359,74 @@ fn a_stump_grows_on_from_below_its_face() {
         });
         assert_eq!(inside.count(), 0, "{preset:?}: leaves in the face");
     }
+}
+
+/// This oak stood on two stems at the cut. A shoot on the thinner one becomes
+/// the tree's highest, so the thicker is no longer its main stem and owes for
+/// its wood as any limb does. Its top half metre bears one shoot, does not pay
+/// for two years and falls, and the stem ends blunt at the joint below, over a
+/// living shoot. The other stem keeps its face.
+#[test]
+fn a_stem_that_does_not_pay_falls_back_to_a_closed_end() {
+    let mut family = Preset::OregonWhiteOak.parameters();
+    (family.age, family.skeleton.seed) = (23.0, 7);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    session.cut(&level(3.0)).unwrap();
+    // The two stems by the number their wood is drawn from.
+    let faces = |curve: &Curve| curve.faces.iter().map(|f| f.wood).collect::<Vec<_>>();
+    let curve = drawn(&session).1;
+    let stem_of = |run: u32| {
+        let face = curve.faces.iter().find(|f| f.at == run).unwrap();
+        let saw = curve.saws.iter().find(|s| s.run == run).unwrap();
+        (face.wood, saw.centre, saw.radius)
+    };
+    let [(thick, sawn, wide), (thin, _, narrow)] = [0, 1].map(stem_of);
+    assert!(wide > 2.0 * narrow && narrow > 0.03);
+    session.grow_to(21.0).unwrap();
+    let stand = faces(&drawn(&session).1);
+    assert!(stand.contains(&thick) && stand.contains(&thin));
+    for age in [22.0, 23.0] {
+        session.grow_to(age).unwrap();
+        let curve = drawn(&session).1;
+        let stand = faces(&curve);
+        assert!(!stand.contains(&thick) && stand.contains(&thin), "{age}");
+
+        // The thick stem ends half a metre under where it was sawn.
+        let line = curve.run_points(&curve.runs[0]);
+        let [.., below, end] = line else {
+            unreachable!("a stem has two points")
+        };
+        let aside = (end.centre.x - sawn.x).hypot(end.centre.z - sawn.z);
+        assert!(curve.runs[0].cut && aside < 0.2, "{aside} m aside");
+        assert!((2.4..2.6).contains(&end.centre.y), "{} m", end.centre.y);
+        let way = (end.centre - below.centre).normalized();
+        let under = |run: &crate::surface::CurveRun| {
+            let down = (end.centre - curve.run_points(run)[0].centre).dot(way);
+            run.parent == 0 && !run.dead && !run.cut && (0.1..0.3).contains(&down)
+        };
+        assert!(curve.runs.iter().any(under), "no shoot below the end");
+
+        // Its own triangles reach past the end and leave no edge open.
+        let wood = curve.coarse_prefix(0.09, 0.001).unwrap();
+        let of_stem = |i: &&u32| wood.vertex_runs[**i as usize] == 0;
+        let drawn = wood.mesh.indices.iter().filter(of_stem);
+        let top = drawn.map(|&i| wood.mesh.positions[3 * i as usize + 1]);
+        let top = f64::from(top.fold(f32::MIN, f32::max)) - end.centre.y;
+        assert!((0.0..end.radius).contains(&top), "{top} m past the end");
+        assert_eq!(open_edges(&wood.mesh.indices), 0);
+    }
+}
+
+/// The edges of a mesh that are not between two triangles.
+fn open_edges(indices: &[u32]) -> usize {
+    let mut sides = std::collections::HashMap::new();
+    for t in indices.chunks_exact(3) {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            *sides.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+        }
+    }
+    sides.values().filter(|&&n| n != 2).count()
 }
 
 /// Limbs clipped by the plane, and their leaves, make a stump no taller; what
