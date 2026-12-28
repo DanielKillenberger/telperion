@@ -234,9 +234,12 @@ impl Fall {
 
 /// `capsule` with its end at the cut, `b` where the wood stays, pulled in until
 /// its round reaches the cut and no further: two halves that stood in each other
-/// would be pushed apart. One too short for that ends as a ball that fits. A ray
-/// at the rim within a radius of the cut can so miss.
-fn short_of(saw: &Saw, stays: bool, capsule: &mut TelperionCapsule) {
+/// would be pushed apart. One too short for that ends as a ball that fits, and
+/// where that is too slight to collide with, as none. A ray at the rim within a
+/// radius of the cut can so miss.
+fn short_of(saw: &Saw, stays: bool, mut capsule: TelperionCapsule) -> Option<TelperionCapsule> {
+    /// A game engine makes no collider slighter than this, in metres.
+    const SLIGHTEST: f64 = 0.015;
     let radius = f64::from(capsule.radius);
     let (at, far) = if stays {
         (&mut capsule.b, capsule.a)
@@ -247,18 +250,29 @@ fn short_of(saw: &Saw, stays: bool, capsule: &mut TelperionCapsule) {
     // A limb that comes back past the plane further out is not cut there.
     let cosine = saw.plane.normal.dot(saw.axis);
     if end.distance(saw.centre) > 2.0 * radius / cosine {
-        return;
+        return Some(capsule);
     }
     let out = if stays { -1.0 } else { 1.0 };
     let deep = out * (saw.plane.normal.dot(end) - saw.plane.offset);
     let deeper = out * saw.plane.normal.dot(way);
-    if deep >= radius || deeper <= 0.0 {
-        return;
+    let ball = way.length() == 0.0;
+    if deep >= radius || (deeper <= 0.0 && !ball) {
+        return Some(capsule);
     }
-    let share = ((radius - deep) / deeper).min(1.0);
+    let share = if ball {
+        1.0
+    } else {
+        ((radius - deep) / deeper).min(1.0)
+    };
+    let fits = deep + deeper * share;
     let end = end + way * share;
     *at = [end.x, end.y, end.z].map(|v| v as f32);
-    capsule.radius = radius.min(deep + deeper * share).max(0.0) as f32;
+    // By a hair less than its radius is what rounding leaves of one pulled in.
+    if fits < radius * (1.0 - 1e-6) {
+        capsule.radius = fits.max(0.0) as f32;
+        return (fits >= SLIGHTEST).then_some(capsule);
+    }
+    Some(capsule)
 }
 
 fn point(p: [f32; 3]) -> Vec3 {
@@ -278,11 +292,12 @@ fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 
             Err(_) => 1.0,
             Ok(k) => {
                 let (saw, way) = (&cut.ends[k].saw, b - a);
-                let share = (saw.centre - a).dot(saw.axis) / way.dot(saw.axis);
+                let before = (saw.centre - a).dot(saw.axis);
+                let share = before / way.dot(saw.axis);
                 if share.is_finite() {
                     share.clamp(0.0, 1.0)
                 } else {
-                    1.0
+                    f64::from(before >= 0.0)
                 }
             }
         };
@@ -291,20 +306,21 @@ fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 
         for side in 0..2 {
             let there = if side == 0 { share > 0.0 } else { share < 1.0 };
             let parent = at[side].get(capsule.parent_capsule as usize);
+            let parent = parent.copied().unwrap_or(u32::MAX);
             let mut half = *capsule;
-            half.parent_capsule = parent.copied().unwrap_or(u32::MAX);
+            half.parent_capsule = parent;
             if share > 0.0 && share < 1.0 {
                 *(if side == 0 { &mut half.b } else { &mut half.a }) = middle;
             }
-            if let Ok(k) = end {
-                short_of(&cut.ends[k].saw, side == 0, &mut half);
-            }
-            at[side].push(if there {
+            let half = match end {
+                Ok(k) if there => short_of(&cut.ends[k].saw, side == 0, half),
+                _ => there.then_some(half),
+            };
+            // What grew on one left out grows on what that grew on.
+            at[side].push(half.map_or(parent, |half| {
                 out[side].push(half);
                 out[side].len() as u32 - 1
-            } else {
-                u32::MAX
-            });
+            }));
         }
     }
     out
