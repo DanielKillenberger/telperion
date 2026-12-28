@@ -22,6 +22,8 @@ import { chromium } from 'playwright';
 const root = fileURLToPath(new URL('../', import.meta.url)), OUT = join(root, '.flow/tmp/bench-game');
 const SETTLED = 0.05, ROUNDS = 2, SHORT = 'the card changed its clock too often to tell';
 const counts = process.argv.includes('--counts'), named = process.argv.slice(2).filter(a => !a.startsWith('--'));
+/** What the page keeps of a tree may change with it, so what it kept before does not count. */
+const PAGE = readFileSync(join(root, 'tests/browser/game-bench.page.mjs'));
 const builds = [named[0] ?? '0.6.0', named[1] ?? root].map(build);
 mkdirSync(OUT, { recursive: true });
 
@@ -33,7 +35,7 @@ function build(name) {
     folder = join(held, 'node_modules/telperion');
     if (!existsSync(folder)) execFileSync('npm', ['install', '--prefix', held, '--no-save', '--ignore-scripts', '--legacy-peer-deps', '--no-audit', '--no-fund', `telperion@${name}`], { stdio: 'inherit', timeout: 120_000 });
   }
-  const dist = join(folder, 'dist'), hash = createHash('sha256');
+  const dist = join(folder, 'dist'), hash = createHash('sha256').update(PAGE);
   if (!existsSync(join(dist, 'telperion.wasm'))) throw Error(`${folder} is not built: run npm run build there`);
   const { version } = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'));
   // The presets and the reading of the core's arrays are JavaScript.

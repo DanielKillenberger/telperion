@@ -84,6 +84,16 @@ describe("the steps of a tree", () => {
     made.dispose();
   });
 
+  it("knows a leaf's surface and its margin where no whole leaves are asked for", () => {
+    const family = structuredClone(presetById("oregon-white-oak")!);
+    family.age = 4;
+    family.material!.marginWidth = 0.2;
+    const [alone, beside] = [false, true].map(foliage => engine.build(family, { foliage, steps: true }));
+    expect(alone.maps.margin).toBeGreaterThan(0);
+    expect(alone.maps.margin).toBe(beside.maps.margin);
+    expect(alone.steps!.leaf).toEqual(beside.steps!.leaf);
+  });
+
   it("comes with the twigs of a shrub whose opposite shoots leave their joints as one", () => {
     const over = (base: Record<string, unknown>, own: Record<string, unknown>): Record<string, unknown> => ({ ...base, ...Object.fromEntries(Object.entries(own).map(([key, value]) =>
       [key, value && typeof value === "object" ? over(base[key] as Record<string, unknown>, value as Record<string, unknown>) : value])) });

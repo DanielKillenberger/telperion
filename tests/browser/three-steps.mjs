@@ -32,13 +32,9 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
   'oregon-white-oak at 40, groups of 1.13 m': { with: [0.9, 1.12] },
   'oregon-white-oak at 40, webgpu, groups of 1.13 m': { with: [0.9, 1.13] },
-  // The spruce's on the fuller one of 27 Dec 2026: with the sun behind the
-  // camera a step's needles are too bright, which the spec
-  // a-step-s-needles-are-as-bright-as-the-tree-s-from-both takes away again.
-  'norway-spruce at 25, groups of 0.10 m': { with: [0.9, 1.11] },
-  'norway-spruce at 25, groups of 0.07 m': { with: [0.9, 1.13] },
+  // The spruce's as measured on 27 Dec 2026, before its needles were as bright as
+  // the tree's; these three were not measured since.
   'norway-spruce at 25, webgpu, groups of 0.07 m': { with: [0.9, 1.11] },
-  'norway-spruce at 40, groups of 1.60 m': { with: [0.9, 1.11] },
   'norway-spruce at 40, groups of 0.07 m': { with: [0.9, 1.13] },
   'norway-spruce at 40, webgpu, groups of 0.07 m': { with: [0.9, 1.12] },
   // The steps wider than an eighth of the tree, with either renderer: a hundred
@@ -49,9 +45,8 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   // They cover 0.96 and 0.97, any three 0.91 and 0.936 (27 Dec 2026).
   'oregon-white-oak at 12, bare, groups of 1.60 m': { cover: [0.91, 1.05] },
   'oregon-white-oak at 12, bare, groups of 1.13 m': { cover: [0.93, 1.05] },
-  'norway-spruce at 25, far': { with: [0.9, 1.16], against: [0.89, 1.1], overhead: [0.87, 1.1] }, // With the sun 1.154 at 3.20 m, a tree 21 pixels tall; the needles spec named above takes it back.
-  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // With the sun 1.18.
-  'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.16] }, // With the sun 1.147 at 3.20 m, a tree some 20 pixels tall, mean of three (28 Dec 2026).
+  'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // 1.10, 0.91 and 0.90 at worst, mean of three (28 Dec 2026).
+  'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14] },
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.
   'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },

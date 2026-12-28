@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Box3, type BufferAttribute, Group, InstancedMesh, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
+import { Box3, type BufferAttribute, Group, InstancedMesh, type Material, Matrix4, PerspectiveCamera, Raycaster, Vector3 } from "three";
 import { TreeEngine, presetById } from "telperion";
-import { buildThreeTree } from "telperion/three";
+import { buildThreeSteps, buildThreeTree } from "telperion/three";
 import { ThreeForest, type ForestModel, type ForestOptions, type ForestQuality } from "telperion/forest";
 import { limbsOf } from "./limbs";
 
@@ -45,6 +45,17 @@ describe("a forest", () => {
     expect(shown(forest).some(isCell)).toBe(false);
     forest.dispose();
     expect(forest.children).toHaveLength(0);
+  });
+
+  it("lights a far tree's leaves as the steps alone do", () => {
+    const { output, family } = models[0], forest = new ThreeForest(models), alone = buildThreeSteps(output, family);
+    forest.plant(0, at(0, -300));
+    forest.update(camera, HEIGHT);
+    const [, leaves] = shown(forest), step = alone.steps.find(s => s.foliage.index!.count === leaves.geometry.index!.count)!.foliage;
+    expect(leaves.geometry.getAttribute("aAlong").array).toEqual(step.getAttribute("aAlong").array);
+    expect((leaves.material as Material).customProgramCacheKey()).toBe(alone.foliage.customProgramCacheKey());
+    alone.dispose();
+    forest.dispose();
   });
 
   it("draws a near tree's own limbs and the rest of its wood as gathered twigs", () => {

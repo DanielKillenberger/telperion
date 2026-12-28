@@ -402,7 +402,7 @@ pub(crate) fn generate(v: Value) -> Result<(Output, Value)> {
     let margin = o
         .element
         .as_ref()
-        .filter(|_| leaf_maps.is_some())
+        .filter(|_| leaf_maps.is_some() || far_leaf.is_some())
         .map_or(0., |leaf| BandShares::of(leaf).at(material.margin_width));
     let marks = bark_marks(&material).then(|| peel_inputs(&material, f.skeleton.seed).concat());
     let meta = json!({

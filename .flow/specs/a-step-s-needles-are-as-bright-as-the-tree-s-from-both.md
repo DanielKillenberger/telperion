@@ -61,6 +61,9 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 - 28 Dec 2026, builder: how `tree_within` falls off with the angle stays. The view with the sun behind would need more shade and the one from above less, and one law of one angle cannot give both. The forest shares it.
 - 28 Dec 2026, host: accepted that oak and birch come out 1 to 6 points brighter against the sun, inside 10 %, for a maple that is much closer. What is behind it is `a-distant-step-s-leaves-face-as-the-tree-s-leaves-do`.
 - 28 Dec 2026, builder: joined with master the browser's module was 8,638 bytes over its ceiling. Four sorts of the cut code now use the core's own `sort_by`, which `math.rs` asks for, and that freed 33 kB.
+- 28 Dec 2026, host: R3 is missed and accepted as such, stated plainly in RESULT.md and in the pull request. Against the sun the jumps of five trees grew, by 3.2 points at most, and from above on five by up to 0.7. Before, one common darkness hid how single coarse steps differ by chance.
+- 28 Dec 2026, host: the pine's step of 3.20 m, brighter than its bound on master, may only be let past by the owner, who is asked. Its exception is one commit of its own and holds for that step alone. The cherry in flower from above stays inside the bound it has.
+- 29 Dec 2026, builder, after the first review: a `ThreeForest` handed its steps on without the leaf's surface and sides, so it missed part of the cure, and `bench:game` did the same. Both keep them now, and steps built without whole leaves know the leaf's margin.
 - Not taken: the forest renderer's share. `CrownPiece::lit` keeps the formula for strewn leaves, which is just as wrong for its conifers; the count to use is in `Tree::lit`. That is `a-distant-tree-in-the-forest-has-the-light-of-the-tree`.
 
 ## Open Questions

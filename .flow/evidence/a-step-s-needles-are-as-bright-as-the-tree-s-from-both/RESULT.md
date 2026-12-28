@@ -26,6 +26,10 @@ Spruce of 9 and 12 years and pine of 40, each cause put right alone (`parts.page
 | Japanese maple, 40 | 0.95-0.99 / 0.88-0.96 / 0.91-0.93 | 0.99-1.03 / 0.94-1.03 / 0.96-0.98 |
 | Cherry, 40, in flower | 0.96-1.03 / 0.94-1.02 / 0.98-**1.16** | 0.98-1.06 / 0.96-1.04 / 1.01-**1.19** |
 
+Under WebGPU, after only: spruce 9 and 12 lie inside 10 %, spruce 30 but for 1.105 with the sun behind at 4.53 m, the birch inside. The pine's step of 3.20 m is 1.17 with the sun behind and 1.12 from above. The oak reads 1.102 to 1.104 with the sun behind at 2.26, 1.13 and 0.80 m. @GPU@
+
+Spruces of 25 and 40 years were read for the check's known limits, three trees each, WebGL: at 25 every step of which there are two trees lies inside 10 % in all views, down to 0.07 m; at 40 all from 3.2 m down to 0.2 m do, and the two coarsest reach 1.10, 0.91 and 0.90.
+
 In software, against the sun, the spruce of 9 years at 0.28 m: 0.801, 0.828 and 0.840 before, 0.968, 1.058 and 0.976 after.
 
 What stays outside 10 %: with the sun behind, the steps of the spruce of 60 years from 3.2 m up, 1.12 to 1.16 (1.16 to 1.23 before), and the pine's of 3.2 m, 1.15 (1.08 before), a tree some 20 pixels tall. The cherry in flower from above, 1.16 to 1.19, was 1.13 to 1.16 before; its cause was not looked for, and it is not one of the criterion's trees. The conifers' cause is the law by which a leaf's own shade grows with the angle between eye and sun (`tree_within`). With the sun behind, a coarse conifer piece needs about 0.85 of its full shade where the law gives a third, and from above about half. One law of one angle cannot give both, and the forest shares it.
@@ -47,7 +51,7 @@ The largest change between neighbouring steps, in points, sun behind / ahead / a
 | Oak, 40 | 3.2 / 9.4 / 2.9 | 2.9 / 9.3 / 3.3 |
 | Japanese maple, 40 | 2.0 / 4.0 / 1.3 | 1.7 / 2.8 / 1.1 |
 
-So the criterion is not met to the letter: the largest jump of a tree in any view is as before or smaller, but against the sun it grew on four trees, by 3.2 points at most (spruce 12) and to 5.7 (pine). Before, every step of a conifer was dark by the same 15 %, which hid how much single coarse steps differ by chance.
+So the criterion is not met. With the sun behind, the largest jump shrank or stayed but for spruce 9 (4.7 to 5.1) and the pine (9.4 to 9.5). Against the sun it grew on five trees, by 3.2 points at most (spruce 12) and to 5.7 at most among the conifers (pine). From above it grew by up to 0.7 on five. The host accepted that on 28 Dec 2026, to be said plainly. Before, every step of a conifer was dark by the same 15 %, which hid how much single coarse steps differ by chance.
 
 ## What did not change, and the cost (R4)
 
