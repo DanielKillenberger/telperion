@@ -7,7 +7,9 @@ import { wasmSource } from "../wasm-source";
 
 /** A tool by name, or the eleven numbers of one of the caller's own, in
  * metres: `packages/three/README.md` lists them. */
-export type CutTool = "chainsaw" | "handsaw" | "axe" | "break" | readonly number[];
+export type CutTool = "chainsaw" | "handsaw" | "axe" | "break" | readonly [
+  strokeDepth: number, strokeSpacing: number, strokeRadius: number, step: number, hinge: number,
+  chip: number, chipLean: number, chipSides: number, splinter: number, splinterWidth: number, tornBark: number];
 /** What a cut takes: all that lies behind every one of these planes, each a
  * point on it and the way out, in the tree's own metres. */
 export type CutRegion = readonly { point: readonly [number, number, number]; normal: readonly [number, number, number] }[];

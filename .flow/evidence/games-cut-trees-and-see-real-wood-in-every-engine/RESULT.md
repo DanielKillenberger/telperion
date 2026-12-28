@@ -295,7 +295,7 @@ The second step, the tree grown again and swapped in, was left out. How far the 
 
 Four faults found by looking at pictures, all mended: a face of an earlier cut stayed in the air when its limb fell; flowers turned white under WebGPU; a second cut under WebGPU showed the years of the first; WebGPURenderer without WebGPU did not compile the face. The last three are what `three-versions` now holds with a cherry cut twice: 0.12 of 255 between the renderers, 0.19 between three 0.187 and 0.188.
 
-A fifth was there before and has nothing to do with cuts: with WebGPURenderer a birch beside a cherry wore the cherry's bark, or the other way round. Three.js draws all materials of one name by the first one's nodes. Now each tree has a name of its own there; `three-versions` draws the two side by side, 2.57 of 255 off before and 0.40 after.
+A fifth was there before and has nothing to do with cuts: with WebGPURenderer a birch beside a cherry wore the cherry's bark, or the other way round. Three.js draws all materials of one name by the first one's nodes. Now each has a name of its own there, its maps' or else the numbers it is lit by; `three-versions` draws the two side by side, 2.57 of 255 off before and 0.40 after.
 
 `apps/three-cut` is the small page to try it, `/three-cut.html` under `npm run dev`. Below in WebGPU, after an axe, a saw used twice, and a break:
 

@@ -177,3 +177,37 @@ it("refuses by name what it cannot cut", async () => {
   expect(await own.cut(above(1), "break")).not.toBeNull();
   for (const one of [clone, tree, other, own]) one.dispose();
 });
+
+it("cuts the tree it was built from, whatever became of its family since", async () => {
+  const mine = structuredClone(birch), tree = buildThreeTree(outputs.get(birch)!, mine, { maps: false });
+  mine.age = 6;
+  expect(await tree.cut(above(1))).not.toBeNull();
+  tree.dispose();
+});
+
+it("leaves a disposed tree empty, whenever its cut was asked for", async () => {
+  // Before the held tree is there, and between the frames the new meshes come in.
+  for (const under of ["asked", "parting"]) {
+    const tree = grown(birch);
+    if (under === "parting") await tree.prepareCut();
+    const cut = tree.cut(above(2)), refused = expect(cut).rejects.toThrow(/disposed|released/);
+    if (under === "parting") await vi.waitFor(() => expect(tree.children.some(child => child.name === "cut" && (child as Mesh).visible && (child as Mesh).geometry.getAttribute("position").count > 3)).toBe(true), { interval: 1 });
+    tree.dispose();
+    await refused;
+    expect(tree.children).toEqual([]);
+    await expect(tree.cut(above(1))).rejects.toThrow("disposed");
+    expect(running.at(-1)?.stopped ?? true).toBe(true);
+  }
+});
+
+it("holds a tree again that was let go of while it was being held", async () => {
+  const tree = grown(birch), first = expect(tree.prepareCut()).rejects.toThrow("released");
+  while (!running.length) await new Promise(done => setImmediate(done));
+  await tree.releaseCut();
+  await Promise.all([first, tree.prepareCut()]);
+  expect(running.map(worker => !!worker.stopped)).toEqual([true, false]);
+  const piece = (await tree.cut(above(1)))!;
+  piece.dispose();
+  tree.dispose();
+  expect(tree.children).toEqual([]);
+});

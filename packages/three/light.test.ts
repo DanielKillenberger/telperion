@@ -39,7 +39,7 @@ it("lights Three.js's own standard shader, after what the material already does 
   expect(material.customProgramCacheKey()).toMatch(/:crown$/);
 });
 
-it("shares a program between trees, and with nodes only between the parts of one", () => {
+it("shares a program between trees, and with nodes only where they are lit by the same numbers", () => {
   const keyed = (family: typeof oak, nodes?: typeof tsl, maps?: Parameters<typeof lightTree>[3]) => {
     const material = new MeshStandardMaterial();
     lightTree(material, family, nodes, maps);
@@ -47,8 +47,11 @@ it("shares a program between trees, and with nodes only between the parts of one
   };
   const other = structuredClone(oak), bark = () => ({ ...bare(true), place: new Vector2() });
   expect(keyed(oak)).toBe(keyed(other));
-  expect(keyed(oak, tsl)).toBe(keyed(oak, tsl));
-  expect(keyed(oak, tsl)).not.toBe(keyed(other, tsl));
+  const before = keyed(other, tsl);
+  expect(keyed(oak, tsl)).toBe(before);
+  // One family object, changed for the next tree.
+  other.material.leafSheen += 0.1;
+  expect(keyed(other, tsl)).not.toBe(before);
   expect(keyed(oak, tsl, { bark: bark() })).not.toBe(keyed(oak, tsl, { bark: bark() }));
 });
 

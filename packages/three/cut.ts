@@ -14,7 +14,7 @@ import { bytes, BYTES, dealt, divided, like, moved, numbered, pieces, rows, some
 export type { CutRegion, CutTool };
 
 /** What the adapter lets a cut have of its tree: the lists it frees by. */
-export interface Standing { skin: Skin; tree: Group; parts: Mesh[]; meshes: Object3D[]; instanced: InstancedMesh[]; materials: { dispose(): void }[]; ready: Promise<void> }
+export interface Standing { skin: Skin; tree: Group; parts: Mesh[]; meshes: Object3D[]; instanced: InstancedMesh[]; materials: { dispose(): void }[]; ready: Promise<void>; gone(): boolean }
 
 /** The wood and the leaves a cut took off a tree, standing where they stood, in
  * the tree's own space. It is drawn with the tree's materials, so the tree is
@@ -28,6 +28,7 @@ export class CutPiece extends Group {
       if (part instanceof InstancedMesh) part.dispose();
       part.removeFromParent();
     }
+    this.removeFromParent();
   }
 }
 /** A piece while it is made, with the lists it frees by. */
@@ -53,6 +54,8 @@ function still({ parts, own }: Fall, { moving, tsl }: Skin): void {
   }
   own.push(poses, ...made.values());
 }
+
+const RELEASED = "the tree held for it was released";
 
 /** The cuts of one tree, one after another. */
 export class Cutter {
@@ -83,8 +86,9 @@ export class Cutter {
 
   private ask(request?: CutRequest): Promise<CutAnswer> {
     return new Promise((done, failed) => {
+      if (!this.worker) throw Error(`Cutting a tree failed: ${RELEASED}`);
       this.waits.push({ done, failed });
-      if (request) this.worker!.postMessage(request);
+      if (request) this.worker.postMessage(request);
     });
   }
   private refuse(why: string): void {
@@ -93,12 +97,16 @@ export class Cutter {
 
   /** Holds the tree in the worker, unless it is held already. */
   prepare(): Promise<void> {
-    return this.held ??= this.hold().catch(error => {
-      this.release();
+    if (this.held) return this.held;
+    const held = this.held = this.hold().catch(error => {
+      // One let go of since has nothing left to release: a worker there now is another's.
+      if (this.held === held) this.release();
       throw error;
     });
+    return held;
   }
   private async hold(): Promise<void> {
+    this.standing();
     // The faces' program takes the longest to make ready, and a driver waits with
     // it for something to draw: a face without extent is there from now on.
     if (!this.speck) {
@@ -130,7 +138,23 @@ export class Cutter {
   release(): void {
     this.worker?.terminate();
     this.worker = this.held = undefined;
-    this.refuse("the tree held for it was released");
+    this.refuse(RELEASED);
+  }
+
+  /** Refuses to go on with a tree that was disposed of meanwhile. */
+  private standing(): void {
+    if (this.of.gone()) throw Error("Cutting a tree failed: the tree was disposed of");
+  }
+  /** Spreads `work` over the frames, as long as the tree stands. */
+  private async spread(work: Iterable<number>): Promise<void> {
+    const standing = this.standing.bind(this);
+    await spread(function* () {
+      for (const bytes of work) {
+        yield bytes;
+        standing();
+      }
+    }());
+    standing();
   }
 
   cut(region: CutRegion, tool: CutTool): Promise<CutPiece | null> {
@@ -140,15 +164,21 @@ export class Cutter {
       if (!made) return null;
       // A face changes its mesh for the finer one before anything parts it.
       await this.finer;
+      this.standing();
       this.made.push({ region, tool });
       const parts: Mesh[] = [], own: Fall["own"] = [], fall: Fall = { piece: new CutPiece(parts, own), parts, own };
       this.of.tree.add(fall.piece);
       const old = this.faces, refine = this.bare(made, fall);
-      await this.part(made, fall);
-      this.drop(old, made.bared, fall);
-      for (const [k, fallen] of [made.leaves, made.flowers].entries()) await this.shed(k, fallen, fall);
+      try {
+        await this.part(made, fall);
+        this.drop(old, made.bared, fall);
+        for (const [k, fallen] of [made.leaves, made.flowers].entries()) await this.shed(k, fallen, fall);
+      } catch (error) {
+        fall.piece.dispose();
+        throw error;
+      }
       still(fall, this.of.skin);
-      if (fine) this.finer = fine.then(refine, () => {});
+      if (fine) this.finer = fine.then(refine).catch(() => {});
       return fall.piece;
     });
     this.turn = cut.catch(() => {});
@@ -187,7 +217,7 @@ export class Cutter {
     this.gain(mesh);
     this.faces = [...this.faces, { mesh, rows: faces.rows, runs }];
     take(fall, other);
-    return finer => spread(function* (this: Cutter) {
+    return finer => this.spread(function* (this: Cutter) {
       for (const [part, side] of [[mesh, 1], [other, -1]] as const) {
         if (side > 0 ? !this.of.parts.includes(part) : !fall.parts.includes(part)) continue;
         part.geometry.dispose();
@@ -222,7 +252,7 @@ export class Cutter {
     const points = [0, 1].map(side => chunks.flatMap((chunk, k) => typeof chunk === "object" && chunk.divided[side].length
       ? [[wood[k]!.geometry, chunk.divided[side]] as Points] : []));
     const from = wood.find(Boolean)!;
-    await spread(function* () {
+    await this.spread(function* () {
       for (const [k, chunk] of chunks.entries()) {
         const mesh = wood[k]!;
         if (!chunk) continue;
@@ -268,7 +298,7 @@ export class Cutter {
         slots[way][counts[way]++] = slot;
       }
       const keeps = counts[1] <= counts[0];
-      if (counts[1]) await spread(moved(crown, slots[+keeps].subarray(0, counts[+keeps]), part => {
+      if (counts[1]) await this.spread(moved(crown, slots[+keeps].subarray(0, counts[+keeps]), part => {
         if (keeps) return take(fall, part.mesh);
         this.gain(part.mesh);
         stand.push(part);

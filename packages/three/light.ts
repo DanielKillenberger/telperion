@@ -188,15 +188,6 @@ export const chunk = (name: string) => `#include <${name}>`;
 const VARYING = "varying vec3 vNormal;";
 const inside = (source: string, name: "normal_pars_vertex" | "normal_pars_fragment") => at(source, chunk(name), at(ShaderChunk[name], VARYING, `centroid ${VARYING}`, false), false);
 
-/** A name for each family lit with nodes. */
-const NAMES = new WeakMap<Family, string>();
-let named = 0;
-function nameOf(family: Family): string {
-  const name = NAMES.get(family) ?? `:tree${named++}`;
-  NAMES.set(family, name);
-  return name;
-}
-
 /** Lights every mesh `material` draws as `family`'s tree: under
  * `WebGLRenderer`, and under `WebGPURenderer` too where `tsl`, the three/tsl
  * module, is passed. With `maps` it draws the wood's bark and the leaves'
@@ -205,8 +196,8 @@ export function lightTree(material: MeshStandardMaterial, family: Family, tsl?: 
   const rows = uniforms(family), skin = { ...bark && barkUniforms(bark, applied(family)), ...leaf && leafUniforms(leaf) };
   if (tsl) lightNodes(material, rows, tsl, { bark: bark && Object.assign(Object.create(bark) as Bark, { rows: barkRows(applied(family)) }), leaf, stalk });
   // `WebGPURenderer` draws all materials of one name by the nodes, and so by the
-  // numbers and the maps, of the first: maps are one material's, the rest one tree's.
-  const whose = !tsl ? "" : bark || leaf || stalk ? `:${material.uuid}` : nameOf(family);
+  // numbers and the maps, of the first: maps are one material's, numbers name themselves.
+  const whose = !tsl ? "" : bark || leaf || stalk ? `:${material.uuid}` : `:${JSON.stringify(rows)}`;
   const prior = material.onBeforeCompile.bind(material), key = `${material.customProgramCacheKey()}${whose}:crown${leaf ? ":leaf" : ""}`;
   material.customProgramCacheKey = () => key + (drawable(bark) ? `:bark${bark.marks ? ":marks" : ""}` : "");
   material.onBeforeCompile = (shader, renderer) => {

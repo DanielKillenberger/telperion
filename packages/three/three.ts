@@ -109,8 +109,9 @@ export class TelperionThreeTree extends Group {
   /** What cuts the tree, fetched for the first cut. */
   private get cuts(): Promise<Cutter> {
     const { parts, meshes, instanced, materials, ready, skin, cloned } = this;
+    if (this.disposed) throw Error("A tree that was disposed of cannot be cut");
     if (!skin || cloned) throw Error("A tree that is a clone, or has clones, cannot be cut: they share their meshes. Build this one its own with buildThreeTree");
-    return this.cutter ??= import("./cut").then(({ Cutter }) => new Cutter({ tree: this, skin, parts, meshes, instanced, materials, ready }));
+    return this.cutter ??= import("./cut").then(({ Cutter }) => new Cutter({ tree: this, skin, parts, meshes, instanced, materials, ready, gone: () => !!this.disposed }));
   }
   /** Cuts off all that lies behind every plane of `region`, in the tree's own
    * space, as `tool` cuts, and answers with the piece, or null where no wood
@@ -195,6 +196,8 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   // A stored output of 0.6.2 has twelve numbers for its bark's maps, drawn when
   // every bark that did not peel had plates of one shape, whatever its row said.
   const family = output.maps.bark.length > 12 ? of : { ...of, material: { ...of.material, plateStretch: 3.44 } };
+  // A cut grows the tree again, whatever the caller made of its family since.
+  const grown = structuredClone(of);
   const m = applied(family);
   const variation = rows(m);
   const parts: Mesh[] = [], materials: { dispose(): void }[] = [];
@@ -296,7 +299,7 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   if (merged) for (const { geometry } of parts) alike(geometry, mask);
   const dressed = dress(bakings, maps || 0, also);
   materials.push(dressed);
-  return new TelperionThreeTree(parts, materials, moving, dressed.ready, { family: of, tsl, moving: moving?.uniforms });
+  return new TelperionThreeTree(parts, materials, moving, dressed.ready, { family: grown, tsl, moving: moving?.uniforms });
 }
 
 /** The coarsest level of a leaf's or a flower's mesh that strays at most
