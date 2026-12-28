@@ -1,3 +1,4 @@
+import { sizeCanvas } from "./canvas";
 import { WebRenderer, WebWoodPicker, type WebGrowth } from "./render/telperion_render.js";
 import { loadModule } from "./module";
 import { packContacts, type Contact } from "./contact";
@@ -19,11 +20,6 @@ import { wire } from "telperion/internal/wire";
  * inside the module's own memory, so there is no view over wasm memory
  * here to detach when that memory grows.
  * ------------------------------------------------------------------ */
-
-/** The cap the clay room has always drawn at. Above two device pixels
- *  per CSS pixel the fill cost doubles again for a difference the owner
- *  cannot see on a tree in flat clay. */
-const MAX_PIXEL_RATIO = 2;
 
 /** Metres, Y up, right-handed - the renderer's own frame. */
 export type Point = readonly [number, number, number];
@@ -302,16 +298,7 @@ export async function createRenderer(
 ): Promise<Renderer> {
   await loadModule();
 
-  /* Writing a canvas's size clears its picture even at the same value, and
-     the renderer redraws only on a change (fn-246), so an unchanged size is
-     never written. */
-  const resize = (): void => {
-    const ratio = Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO);
-    const width = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
-    const height = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-  };
+  const resize = () => sizeCanvas(canvas);
   resize();
 
   const renderer = (await WebRenderer.create(canvas)) as WebRenderer;

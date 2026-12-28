@@ -51,6 +51,7 @@ const NEAR_BYTES_PER_FRAME: usize = 2 * 1024 * 1024;
 struct LiveForest {
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
+    entry_pixels: Option<f64>,
     colour: Option<wgpu::TextureView>,
     depth: wgpu::TextureView,
     forest: ForestRenderer,
@@ -83,6 +84,7 @@ impl LiveForest {
         Ok(Self {
             surface,
             config,
+            entry_pixels: None,
             colour,
             depth,
             forest,
@@ -93,16 +95,33 @@ impl LiveForest {
         })
     }
 
-    fn resize(&mut self, width: u32, height: u32) {
+    fn resize(&mut self, width: u32, height: u32) -> std::result::Result<(), JsError> {
         let limit = self.forest.gpu().device.limits().max_texture_dimension_2d;
-        let (width, height) = (width.clamp(1, limit), height.clamp(1, limit));
-        if (width, height) == (self.config.width, self.config.height) {
-            return;
+        let display = (width.clamp(1, limit), height.clamp(1, limit));
+        if display == (self.config.width, self.config.height) {
+            return Ok(());
         }
-        (self.config.width, self.config.height) = (width, height);
+        self.attach(display, self.entry_pixels.unwrap_or(1.0))?;
+        (self.config.width, self.config.height) = display;
         self.surface
             .configure(&self.forest.gpu().device, &self.config);
+        Ok(())
+    }
+
+    fn attach(&mut self, (w, h): (u32, u32), pixels: f64) -> std::result::Result<(), JsError> {
+        let scale = |n| (f64::from(n) * pixels.sqrt()).round() as u32;
+        let (width, height) = (scale(w), scale(h));
+        if pixels > 1.0 {
+            let limit = self.forest.gpu().device.limits().max_texture_dimension_2d;
+            if width.max(height) > limit {
+                return Err(JsError::new(&format!(
+                    "Forest backing needs {width} × {height}, device limit {limit}"
+                )));
+            }
+            self.forest.set_backing((width, height));
+        }
         (self.colour, self.depth) = forest_attachments(&self.forest, width, height);
+        Ok(())
     }
 
     fn texture(&mut self) -> Result<wgpu::SurfaceTexture> {
@@ -396,10 +415,24 @@ impl WebForestRenderer {
     }
 
     /// Reconfigures the canvas surface and attachments for `(width, height)`.
-    pub fn resize(&self, width: u32, height: u32) {
-        if let Ok(mut live) = self.borrow() {
-            live.resize(width, height);
+    pub fn resize(&self, width: u32, height: u32) -> std::result::Result<(), JsValue> {
+        self.borrow()?.resize(width, height).map_err(Into::into)
+    }
+
+    /// Choose once behind the opening still. The canvas and streaming
+    /// queries continue to use display pixels at every window size.
+    #[wasm_bindgen(js_name = selectEntryPixels)]
+    pub fn select_entry_pixels(&self, pixels: f64) -> std::result::Result<(), JsValue> {
+        let mut live = self.borrow()?;
+        if live.entry_pixels.is_some() || ![1.0, 1.25, 1.5].contains(&pixels) {
+            return Err(JsError::new("Expected one forest entry choice of 1, 1.25 or 1.5").into());
         }
+        if pixels > 1.0 {
+            let display = (live.config.width, live.config.height);
+            live.attach(display, pixels)?;
+        }
+        live.entry_pixels = Some(pixels);
+        Ok(())
     }
 
     /// Draws one frame onto the canvas and returns per-frame forest statistics JSON.

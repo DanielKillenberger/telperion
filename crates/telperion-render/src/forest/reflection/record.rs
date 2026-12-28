@@ -94,7 +94,7 @@ impl ForestRenderer {
         let Some(mirror) = self.reflection.as_mut() else {
             return;
         };
-        mirror.ready(&self.gpu, viewport, plan.is_some());
+        mirror.ready(&self.gpu, viewport, plan.map(|p| p.size));
         let Some(plan) = plan else {
             return;
         };

@@ -1,3 +1,4 @@
+import { sizeCanvas } from "@telperion/render/canvas";
 import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
 import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
@@ -297,20 +298,8 @@ function LandscapeViewer() {
     let stopWatching: (() => void) | undefined;
 
     const resizeCanvas = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-      let w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
-      let h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
-      const pixels = w * h;
-      if (pixels > MAX_CANVAS_PIXELS) {
-        const scale = Math.sqrt(MAX_CANVAS_PIXELS / pixels);
-        w = Math.max(1, Math.round(w * scale));
-        h = Math.max(1, Math.round(h * scale));
-      }
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
-      if (readyRef.current && rendererRef.current) {
-        rendererRef.current.resize(w, h);
-      }
+      sizeCanvas(canvas, MAX_PIXEL_RATIO, MAX_CANVAS_PIXELS);
+      if (readyRef.current) rendererRef.current?.resize(canvas.width, canvas.height);
     };
 
     const start = async () => {

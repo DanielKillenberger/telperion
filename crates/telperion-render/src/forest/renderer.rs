@@ -170,6 +170,11 @@ pub struct ForestRenderer {
 
 impl ForestRenderer {
     #[cfg(target_arch = "wasm32")]
+    pub(crate) fn set_backing(&mut self, size: (u32, u32)) {
+        self.hdr.set_backing(&self.gpu, size);
+    }
+
+    #[cfg(target_arch = "wasm32")]
     pub(crate) fn set_pixel_offset(&mut self, offset: [f32; 2]) {
         self.scene.pixel_offset = offset;
     }

@@ -333,6 +333,9 @@ impl ForestRenderer {
         self.frame_index = self.frame_index.wrapping_add(1);
         let scopes = self.gpu.scopes();
         self.atlas.bake(&self.gpu);
+        // A denser raster changes shading samples, never the tree selection.
+        let display = viewport;
+        let viewport = self.hdr.backing_size(display);
         self.hdr.ready(&self.gpu, viewport, self.grade());
         let (depth, depth_gen) = self.hdr.depth_source();
         self.scene.ready_ssao(&self.gpu, viewport, depth, depth_gen);
@@ -348,7 +351,7 @@ impl ForestRenderer {
 
         let world_row = *self.scene.row();
 
-        let (lod, size) = self.lod.frame(camera, viewport);
+        let (lod, size) = self.lod.frame(camera, display);
         // 1. Classify all trees once with shared frustum planes & ppm, capping Hero count.
         let (mut tiers, mut prefixes, mut casters, mut heroes, mut stats) =
             self.classify_forest(&lod, size);
@@ -390,7 +393,7 @@ impl ForestRenderer {
         } else {
             None
         };
-        let mirror_plan = self.classify_mirror(camera, viewport);
+        let mirror_plan = self.classify_mirror(camera, display);
         let view = |camera: &Camera, size| {
             crate::select::frame::planes(&camera.view_projection(crate::pass::aspect_of(size)))
         };
