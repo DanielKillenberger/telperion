@@ -6,6 +6,7 @@
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "TelperionCoords.h"
+#include "TelperionRuntimeModule.h"
 #include "TelperionTreeActor.h"
 #include "TelperionTreeDraft.h"
 #include "TelperionTimed.h"
@@ -152,6 +153,10 @@ void UTelperionTreeComponent::ComeFrom(
         SimElapsedSeconds = Tree->SimElapsedSeconds;
         ForgetPoses();
         UpdateGpuPosesNow();
+    }
+    else
+    {
+        UE_LOG(LogTelperion, Warning, TEXT("A piece starts from rest, not from how the wind held it: %s"), *FTelperionSession::LastError());
     }
     // The tree may have been moved meanwhile.
     GetOwner()->SetActorTransform(Held * Tree->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
