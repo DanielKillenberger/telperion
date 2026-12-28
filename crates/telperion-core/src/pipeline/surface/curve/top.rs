@@ -8,8 +8,10 @@ impl Curve {
     /// middle, and a fluted limb's further than a round one's. A limb lying
     /// along the saw ends askew to it (`FLATTEST`), and its flank stood over
     /// the plane before the cut: it counts by its middle, as wood beside a cut.
+    /// The trunk is what was cut, however steeply.
     pub(crate) fn cut_top(&self, saw: &Saw) -> f64 {
-        if saw.axis.dot(saw.plane.normal) < 1.001 * FLATTEST {
+        let along = saw.axis.dot(saw.plane.normal) < 1.001 * FLATTEST;
+        if along && !self.runs[saw.run as usize].trunk {
             return saw.centre.y;
         }
         let ring = self.end_ring(saw.run, 96);
