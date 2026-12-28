@@ -1125,6 +1125,82 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         return bSaved ? 0 : 4;
     }
 
+    // A cut that is not waited for, one picture a frame with motion blur: the last frames of the whole
+    // tree and the first of the piece. For measuring only.
+    if (FParse::Param(FCommandLine::Get(), TEXT("CutSwap")))
+    {
+        CapComp->ShowFlags.SetMotionBlur(true);
+        CapComp->PostProcessSettings.bOverride_MotionBlurAmount = true;
+        CapComp->PostProcessSettings.MotionBlurAmount = 1.0f;
+        bool bSaved = true;
+        // The first run also meets each material for the first time.
+        for (const TCHAR* View : { TEXT("cold"), TEXT("whole"), TEXT("close") })
+        {
+            const bool bClose = FCString::Strcmp(View, TEXT("close")) == 0;
+            const FVector Eye = bClose ? Shot3Target + Shot3Dir * 600.0 + FVector(0.0, 0.0, 120.0) : Shot1Loc;
+            CapActor->SetActorLocationAndRotation(Eye, ((bClose ? Shot3Target : Shot1Target) - Eye).Rotation());
+            CapComp->FOVAngle = 50.0f;
+            if (!TreeComp->SetPreset(PresetId))
+            {
+                TeardownWorld();
+                return 3;
+            }
+            int32 Number = 0;
+            const auto Draw = [&](TFunctionRef<void()> Move, bool bKeep)
+            {
+                const double From = FPlatformTime::Seconds();
+                AdvanceWorldTick(1.0f / 60.0f);
+                Move();
+                const double Ticked = FPlatformTime::Seconds();
+                CapComp->CaptureScene();
+                WaitGpuIdle();
+                const double Drawn = FPlatformTime::Seconds();
+                UE_LOG(LogTelperionVisualQA, Display, TEXT("SWAP %s frame %d: %.2f ms tick, %.2f ms drawn"),
+                    View, Number, 1000.0 * (Ticked - From), 1000.0 * (Drawn - Ticked));
+                if (bKeep)
+                {
+                    bSaved &= SaveRenderTargetPNG(RT, FPaths::Combine(OutDir, FString::Printf(TEXT("swap_%s_%04d.png"), View, Number)));
+                }
+                ++Number;
+            };
+            const auto Still = [] {};
+            for (int32 i = 0; i < 20; ++i)
+            {
+                Draw(Still, false);
+            }
+            if (!TreeComp->CutTree(Shot3Target, FVector::DownVector, ETelperionCutTool::Chainsaw))
+            {
+                TeardownWorld();
+                return 3;
+            }
+            while (TreeComp->IsGrowthBuildRunning() && Number < 3000)
+            {
+                Draw(Still, true);
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("SWAP %s: the piece is first drawn in frame %d"), View, Number - 1);
+            for (int32 i = 0; i < 6; ++i)
+            {
+                Draw(Still, true);
+            }
+            ATelperionTreeActor* Piece = nullptr;
+            for (TActorIterator<ATelperionTreeActor> It(World); It; ++It)
+            {
+                Piece = *It != TreeActor && IsValid(*It) ? *It : Piece;
+            }
+            if (!Piece)
+            {
+                TeardownWorld();
+                return 3;
+            }
+            // The control: moved a metre in one frame and not told to forget it, it must smear.
+            Draw([&] { Piece->AddActorWorldOffset(SidePerpXY * 100.0); }, true);
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("SWAP %s: the smear on purpose is frame %d"), View, Number - 1);
+            Piece->Destroy();
+        }
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
+
     // The trunk cut through at knee height with each tool: the stump, and the end of what fell.
     if (FParse::Param(FCommandLine::Get(), TEXT("Cuts")))
     {
