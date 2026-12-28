@@ -210,13 +210,28 @@ pub const FRUITLESS: [&str; 2] = ["season", "unseen"];
 
 /// Whether the maker has the tree bear fruit; else it says why it does not.
 pub fn fruits(stated: &Value) -> Result<bool, Stop> {
+    let alone = stated.as_object().is_some_and(|all| all.len() == 1);
     match stated["none"].as_str() {
-        Some(why) if FRUITLESS.contains(&why) => Ok(false),
+        Some(why) if FRUITLESS.contains(&why) && alone => Ok(false),
         None if stated.is_object() && stated["none"].is_null() => Ok(true),
         _ => Err(Stop::Usage(format!(
-            "fruit is asked of every tree: {{at, long_m, wide_m, colour, together}}, or {{none}} with one of {FRUITLESS:?}"
+            "fruit is asked of every tree: {{at, long_m, wide_m, colour, together}}, or {{none}} alone with one of {FRUITLESS:?}"
         ))),
     }
+}
+
+/// The share of a year from a tree's first open flower to its ripe fruit.
+fn ripens(family: &Family) -> f64 {
+    let bloom = &family.bloom;
+    // The middle flower's ovary begins at three quarters of its flowering and
+    // hangs ripe halfway from there to a year after it opened.
+    let life = bloom.lasts * (1.0 - 0.5 * bloom.stagger);
+    0.75 * life + RIPE * (1.0 - 0.75 * life) + 0.5 * (bloom.lasts - life)
+}
+
+/// When the fruit of `family` hangs ripe, a share of the year.
+pub fn ripe(family: &Family) -> f64 {
+    (family.bloom.opens + ripens(family)).rem_euclid(1.0)
 }
 
 /// Has the tree bear the fruit `stated`: when it hangs ripe, its size, its
@@ -228,15 +243,8 @@ pub fn fruiting(family: &mut Family, stated: &Value) -> Result<(f64, Vec<String>
     let (at, long, wide) = (number("at")?, number("long_m")?, number("wide_m")?);
     let colour = stated["colour"].as_str().and_then(tint::colour);
     let colour = colour.ok_or_else(usage)?;
-    let bloom = &mut family.bloom;
-    // The middle flower's ovary begins at three quarters of its flowering and
-    // hangs ripe halfway from there to a year after it opened.
-    let life = bloom.lasts * (1.0 - 0.5 * bloom.stagger);
-    let ripens = 0.75 * life + RIPE * (1.0 - 0.75 * life) + 0.5 * (bloom.lasts - life);
-    flowering(
-        family,
-        Some((at - ripens + 0.5 * family.bloom.lasts).rem_euclid(1.0)),
-    );
+    let flowers = at - ripens(family) + 0.5 * family.bloom.lasts;
+    flowering(family, Some(flowers.rem_euclid(1.0)));
     let mut to = family.clone();
     let bloom = &mut to.bloom;
     bloom.fruit_set = bloom.fruit_set.max(SET);
@@ -345,6 +353,7 @@ mod tests {
         fruiting(&mut alone, &one).unwrap();
         assert!((alone.bloom.fruit_set * alone.bloom.florets - 1.0).abs() < 1e-9);
         assert!(organs(&alone, 0.6) < hangs && organs(&alone, 0.6) > 0);
+        assert!((ripe(&cherry) - 0.6).abs() < 1e-9);
         cherry.bloom.fruit_set = 0.0;
         assert!(hangs > organs(&cherry, 0.6));
         assert!(organs(&cherry, 0.97) < hangs);

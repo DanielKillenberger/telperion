@@ -20,11 +20,17 @@ pub const WORDS: [&str; 3] = ["right", "off", "unreached"];
 /// What is said of a tree that bears nothing though it was asked to.
 pub const BARREN: &str = "no parameter has a tree of this build bear flower, fruit or cone";
 
-/// Holds what the maker says of a tree that bears nothing to that.
-pub fn barren(args: &mut Value) {
+/// Holds what is said of a tree's fruit to whether it is `barren`.
+pub fn fruit(args: &mut Value, barren: bool) {
+    if let Some(gaps) = args["gaps"].as_array_mut() {
+        gaps.retain(|gap| gap != BARREN);
+    }
+    if !barren {
+        return;
+    }
     args["stands"]["fruit"] = json!("unreached");
     match args["gaps"].as_array_mut() {
-        Some(gaps) => gaps.push(json!(BARREN)),
+        Some(gaps) => gaps.insert(0, json!(BARREN)),
         None => args["gaps"] = json!([BARREN]),
     }
 }
@@ -62,12 +68,20 @@ pub fn read(args: &Value, gaps: &[String]) -> Result<Stands, Stop> {
 }
 
 /// The belief in one line; `stands` is none where nobody looked at the tree.
-pub fn of(stands: Option<&Stands>, severe: &[String], gaps: &[String]) -> String {
-    let Some(stands) = stands else {
-        return "second look, because nobody has seen it since it was fitted again".into();
+/// What a `barren` tree lacks is said before any other fault.
+pub fn of(stands: Option<&Stands>, severe: &[String], gaps: &[String], barren: bool) -> String {
+    let mut why: Vec<String> = match stands {
+        Some(stands) => stands.off.iter().map(|p| format!("{p} is off")).collect(),
+        None => vec!["nobody has seen it since it was fitted again".into()],
     };
-    let mut why: Vec<String> = stands.off.iter().map(|p| format!("{p} is off")).collect();
     why.extend(severe.iter().cloned());
+    if barren {
+        why.splice(0..0, gaps.iter().cloned());
+        return format!("not reached, because {}", why.join("; "));
+    }
+    let Some(stands) = stands else {
+        return format!("second look, because {}", why.join("; "));
+    };
     match (why.is_empty(), stands.unreached.is_empty()) {
         (true, true) => "ready".into(),
         (true, false) => format!("not reached, because {}", gaps.join("; ")),
@@ -86,7 +100,7 @@ mod tests {
         let args = json!({"stands": {"habit": "right", "leaves": "right", "fruit": "right",
                 "bark": bark, "crown": crown}});
         let stands = read(&args, &all(gaps)).ok()?;
-        Some(of(Some(&stands), &all(severe), &all(gaps)))
+        Some(of(Some(&stands), &all(severe), &all(gaps), false))
     }
 
     #[test]
@@ -100,7 +114,7 @@ mod tests {
         assert_eq!(both, "second look, because crown is off");
         assert_eq!(told("unreached", "right", &[], &[]), None);
         assert_eq!(told("fine", "right", &[], &[]), None);
-        assert!(of(None, &[], &[]).starts_with("second look"));
+        assert!(of(None, &[], &[], false).starts_with("second look"));
     }
 
     #[test]
@@ -111,11 +125,17 @@ mod tests {
             json!({"stands": stands, "gaps": []}),
             json!({"stands": stands}),
         ] {
-            barren(&mut args);
+            fruit(&mut args, true);
             let gaps = super::super::work::texts(&args, "gaps");
             let stands = read(&args, &gaps).unwrap();
-            let told = of(Some(&stands), &[], &gaps);
-            assert_eq!(told, format!("not reached, because {BARREN}"));
+            let told = |stands, severe: &[String]| of(stands, severe, &gaps, true);
+            let bare = format!("not reached, because {BARREN}");
+            assert_eq!(told(Some(&stands), &[]), bare);
+            assert!(told(Some(&stands), &["height_m is 3".into()]).starts_with(&bare));
+            assert!(told(None, &[]).starts_with(&bare));
+            // An engine that has it bear takes the gap back.
+            fruit(&mut args, false);
+            assert_eq!(args["gaps"], json!([]));
         }
     }
 }

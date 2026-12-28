@@ -7,7 +7,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use telperion_core::params;
+use telperion_core::{params, Family};
 
 use super::aims::{self, Aim};
 use super::tint::Wanted;
@@ -54,6 +54,17 @@ pub fn aims_in(held: &Value) -> Vec<Aim> {
     each.filter_map(|(name, held)| aim(name, held)).collect()
 }
 
+/// When the fruit of the recipe hangs ripe; an older record says so only where
+/// it was asked for.
+fn ripe(told: &Value, family: &Family) -> Option<f64> {
+    if told.get("fruit").is_some() {
+        return told["fruit"].as_f64();
+    }
+    let steps = told["steps"].as_array().into_iter().flatten();
+    let mut asked = steps.filter(|step| step["said"]["fruit"]["at"].is_number());
+    asked.next().map(|_| starts::ripe(family))
+}
+
 /// Solves the last tree of `slug` again and writes it as a new making.
 pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let begun = Instant::now();
@@ -74,14 +85,14 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let target = read_json(&folder.join("target.json"))?;
     let mut making = Making {
         slug: slug.to_string(),
-        place: record::fresh(&folder, &shop.places)?,
+        place: record::fresh(&folder)?,
         photographs: views::photographs(&folder, &target),
         target,
         aims: aims_in(&told["aims"]),
         set: Setting {
             from,
             flowers: told["flowers"].as_f64(),
-            fruit: told["fruit"].as_f64(),
+            fruit: ripe(&told, &family),
             wanted: Wanted::default(),
             age: family.age,
             heavy: told["heavy"] == true,
@@ -103,7 +114,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let said = json!({"refit": before.display().to_string()});
     maker.solve_and_look(&mut making, starts::shown(&family, None), held, kept, said)?;
     let words = json!({"gaps": told["gaps"], "left": told["left"]});
-    record::finish(&mut making, &words, None, &shop.room)
+    record::finish(&mut making, &words, false, &shop.room)
 }
 
 /// What a refit needs of a making besides its aims.
@@ -129,6 +140,18 @@ mod tests {
         let session = crate::fit::unwire(&at);
         std::fs::remove_file(&at).unwrap();
         assert!(session.is_ok());
+    }
+
+    #[test]
+    fn an_older_record_tells_its_fruit_by_what_was_asked() {
+        let mut tree = params::by_identity("silver-birch").unwrap();
+        tree.bloom.opens = 0.3;
+        let asked = json!({"flowers": 0.4, "steps": [{"said": {"fruit": {"at": 0.67}}}]});
+        let ripe = |told: &Value| super::ripe(told, &tree);
+        assert_eq!(ripe(&asked), Some(starts::ripe(&tree)));
+        assert_eq!(ripe(&json!({"flowers": 0.4, "steps": [{}]})), None);
+        assert_eq!(ripe(&json!({"fruit": null, "steps": asked["steps"]})), None);
+        assert_eq!(ripe(&json!({"fruit": 0.7})), Some(0.7));
     }
 
     #[test]

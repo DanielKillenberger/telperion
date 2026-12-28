@@ -27,10 +27,10 @@ Of 30 trees made so far 16 lacked fruit or cones their sheet names, and mostly t
 
 ## Decision Context
 
-- **No test by species or by build for R2.** All 19 starts were asked for fruit: the 17 with branches bore 70 organs and more, the two palms none. The drawn tree is asked, so a palm that one day flowers is met without a change.
+- **No test by species or by build for R2.** All 19 starts were asked for fruit: the 17 with branches bore 70 organs and more, the two palms none. The drawn tree is asked, so a palm that one day flowers is met without a change. A tree that bore at one look and not at the next has lost it to a move, which is said, and is no gap.
 - **A bunch is told by how many hang together** (`together`). A start of 30 florets would else hang 30 apples on one stalk. A large cluster keeps few of its flowers, a small one gets more.
 - **R5.** On 28 Dec 2026 `--learn` read all 19 starts in 9 minutes and then took 48 more for their one picture, because it queued for the card before every tree. It runs again before the series.
-- **R6.** `begin` hands an unfinished tree on by itself, so the next agent needs to know nothing; its looks and seconds stay counted. Two agents never write one tree: the second waits up to 30 s for a look half done, then begins its own. A tree left by another build of the engine is not taken up, since its measures would not repeat.
+- **R6.** `begin` hands the newest unfinished tree on by itself, with every look, so the next agent needs to know nothing; its looks and seconds stay counted. Two agents never write one tree, in one process or two, since each holds a lock on its folder: the second waits up to 30 s for a look half done, then begins its own. A tree left by another build of the engine is not taken up, since its measures would not repeat.
 - The page is written by `~/.cache/telperion-species/_tools/series_page.py`, beside the tools that made the sheets. The list is `.flow/evidence/the-tree-maker-is-ready-for-a-series/SERIES.md`, which the page reads.
 
 ## Open Questions

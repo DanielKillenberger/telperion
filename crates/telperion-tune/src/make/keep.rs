@@ -1,8 +1,8 @@
 //! A making as it stands after its last look, kept beside its sheets: an agent
 //! whose connection drops loses no look, and the next one goes on from there.
 use std::collections::{BTreeMap, BTreeSet};
+use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -17,64 +17,78 @@ use crate::reply::{refuse, Stop};
 use crate::session::{read_json, write_json};
 
 const STATE: &str = "state.json";
+const TAKEN: &str = "taken";
+/// What `finish` leaves, last of all.
+pub const RECORD: &str = "record.json";
 /// How long a new agent waits for a look the last one left half done.
 const PATIENCE: Duration = Duration::from_secs(30);
 const NAP: Duration = Duration::from_millis(100);
 
-/// The folders some agent of this server works in.
-#[derive(Default, Clone)]
-pub struct Places(Arc<Mutex<BTreeSet<PathBuf>>>);
-
-/// One of them, until the agent leaves it.
+/// A making's folder while one agent works in it; no other does, in this
+/// process or another, and the system frees it with whoever held it.
 pub struct Place {
     pub at: PathBuf,
-    all: Places,
+    _taken: File,
 }
 
-impl Places {
-    /// The folder `at`, where nobody else works in it.
-    pub fn take(&self, at: PathBuf) -> Option<Place> {
-        let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        let all = all.insert(at.clone()).then(|| self.clone())?;
-        Some(Place { at, all })
-    }
-
-    /// The same, once the one who works there is done, if that is soon.
-    pub fn wait(&self, at: &Path) -> Option<Place> {
-        let begun = Instant::now();
-        loop {
-            let place = self.take(at.to_path_buf());
-            if place.is_some() || begun.elapsed() > PATIENCE {
-                return place;
-            }
-            std::thread::sleep(NAP);
-        }
-    }
+/// The folder `at`, `new` or known, where nobody else works in it.
+pub fn take(at: &Path, new: bool) -> Option<Place> {
+    let mut how = File::options();
+    let file = how.write(true).create(new).truncate(false);
+    let taken = file.open(at.join(TAKEN)).ok()?;
+    taken.try_lock().ok()?;
+    let at = at.to_path_buf();
+    Some(Place { at, _taken: taken })
 }
 
-impl Drop for Place {
-    fn drop(&mut self) {
-        let mut all = self.all.0.lock().unwrap_or_else(PoisonError::into_inner);
-        all.remove(&self.at);
-    }
-}
-
-/// The last making of the species in `folder`, where it got to a look by this
-/// very engine.
-pub fn last(folder: &Path) -> Option<PathBuf> {
-    let made = std::fs::read_dir(folder.join("made")).ok()?.flatten();
-    let number = |at: &PathBuf| at.file_name()?.to_str()?.parse::<u32>().ok();
-    let last = made
-        .map(|entry| entry.path())
-        .filter(|at| at.join(STATE).exists())
-        .max_by_key(number)?;
-    let kept = read_json(&last.join(STATE)).ok()?;
-    (kept["generator"] == GENERATOR).then_some(last)
+/// Every making of the species in `folder`, the newest first.
+pub fn made(folder: &Path) -> Vec<PathBuf> {
+    let made = std::fs::read_dir(folder.join("made"));
+    let number = |at: &Path| at.file_name()?.to_str()?.parse::<u32>().ok();
+    let mut all: Vec<(u32, PathBuf)> = (made.into_iter().flatten().flatten())
+        .filter_map(|entry| Some((number(&entry.path())?, entry.path())))
+        .collect();
+    all.sort_by(|a, b| b.cmp(a));
+    all.into_iter().map(|(_, at)| at).collect()
 }
 
 /// Whether the making in `at` was finished.
-pub fn finished(at: &Path) -> bool {
-    at.join("record.json").exists()
+fn finished(at: &Path) -> bool {
+    at.join(RECORD).exists()
+}
+
+/// Whether the making in `at` got to a look by this very engine and no
+/// further.
+pub fn open(at: &Path) -> bool {
+    let kept = || read_json(&at.join(STATE)).is_ok_and(|kept| kept["generator"] == GENERATOR);
+    !finished(at) && kept()
+}
+
+/// The newest unfinished making in `folder` that nobody works on. One whose
+/// look is still being drawn is waited for, its first look too.
+pub fn left(folder: &Path) -> Option<Place> {
+    let begun = Instant::now();
+    loop {
+        let mut busy = false;
+        for at in made(folder).iter().filter(|at| !finished(at)) {
+            match take(at, false) {
+                Some(place) if open(at) => return Some(place),
+                None => busy |= at.join(TAKEN).exists(),
+                Some(_) => {}
+            }
+        }
+        if !busy || begun.elapsed() > PATIENCE {
+            return None;
+        }
+        std::thread::sleep(NAP);
+    }
+}
+
+/// What `finish` answered in `at` where it was asked just this before.
+pub fn answered(at: &Path, asked: &Value) -> Option<String> {
+    let record = read_json(&at.join(RECORD)).ok()?;
+    let same = record["asked"] == *asked;
+    same.then(|| record["answer"].as_str().map(String::from))?
 }
 
 impl Setting {
@@ -125,7 +139,7 @@ impl Step {
 pub fn write(making: &Making) -> Result<(), Stop> {
     let steps: Vec<Value> = making.steps.iter().map(Step::wire).collect();
     let state = json!({"generator": GENERATOR, "aims": aims::wire(&making.aims),
-        "steps": steps, "told": making.told, "spent": making.spent,
+        "steps": steps, "spent": making.spent,
         "seconds": making.begun.elapsed().as_secs_f64()});
     let at = making.place.at.join(STATE);
     let new = at.with_extension("new");
@@ -156,7 +170,8 @@ pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Making, Stop> {
         // Its bark was fitted to the trunk at the first look.
         girth: None,
         steps,
-        told: texts(&told, "told").into_iter().collect(),
+        // Another agent has not read what `causes` told the first.
+        told: BTreeSet::new(),
         begun: Instant::now().checked_sub(before).ok_or_else(bad)?,
         spent,
         place,
@@ -165,6 +180,8 @@ pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Making, Stop> {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Mutex;
+
     use super::super::{card::Card, room::Room, starts, sweep, Maker, Shop, SEEDS};
     use super::*;
     use crate::pictures::seeded;
@@ -208,7 +225,6 @@ mod tests {
             card: Card::new(),
             starts: starts::all(&species),
             rows: Vec::new(),
-            places: Places::default(),
         };
         let agent = || Maker {
             shop: &shop,
@@ -216,7 +232,7 @@ mod tests {
         };
         let making = Making {
             slug: "elm".into(),
-            place: record::fresh(&folder, &shop.places).unwrap(),
+            place: record::fresh(&folder).unwrap(),
             target: Value::Null,
             photographs: Vec::new(),
             aims: Vec::new(),
@@ -231,13 +247,28 @@ mod tests {
         let at = making.place.at.clone();
         let args = json!({"species": "elm", "gaps": [], "left": []});
         // While the first agent works on it, nobody else does.
-        assert!(shop.places.take(at.clone()).is_none());
+        assert!(take(&at, false).is_none());
         assert!(agent().making(&args).is_err());
         let was: Vec<Value> = making.steps.iter().map(Step::wire).collect();
-        drop(making);
-
+        let first = agent();
+        first.hold(making);
+        // It is freed as its client leaves, though the client's object stays.
+        first.leave();
+        // A newer tree somebody finished does not hide it, nor an empty one.
+        for n in 1..3 {
+            let newer = record::fresh(&folder).unwrap().at;
+            let other = json!({"asked": {"species": "elm"}, "answer": "another"});
+            if n == 1 {
+                write_json(&newer.join(RECORD), &other).unwrap();
+            }
+        }
+        let found = left(&folder).unwrap();
+        assert_eq!(found.at, at);
         let second = agent();
-        let making = second.making(&args).unwrap();
+        // The newest is not this one: `finish` alone would name no tree surely.
+        assert!(second.making(&args).is_err());
+        assert!(second.answered(&args).unwrap().is_none());
+        let making = second.taken_up("elm", found).unwrap();
         {
             let mut making = making.lock().unwrap();
             let is: Vec<Value> = making.steps.iter().map(Step::wire).collect();
@@ -245,16 +276,35 @@ mod tests {
             assert_eq!(making.spent["solve"], 20.5);
             assert!((70.0..75.0).contains(&making.begun.elapsed().as_secs_f64()));
             assert!(!finished(&at));
-            let said = |m: &mut Making| record::finish(m, &args, None, &shop.room).unwrap();
-            said(&mut making);
-            assert!(finished(&at));
-            let family = std::fs::read(at.join("family.json")).unwrap();
-            // The answer was lost on the way, so it is asked for again.
-            said(&mut making);
-            assert_eq!(std::fs::read(at.join("family.json")).unwrap(), family);
+            let said = record::finish(&mut making, &args, false, &shop.room).unwrap();
+            assert_eq!(answered(&at, &args), Some(said));
         }
+        // The answer was lost on the way, so it is asked for again.
+        let files = || [RECORD, "family.json"].map(|name| std::fs::read(at.join(name)).unwrap());
+        let before = files();
+        assert!(second.answered(&args).unwrap().is_some());
+        assert_eq!(files(), before);
+        let other = json!({"species": "elm", "gaps": ["bark"], "left": []});
+        assert!(second.answered(&other).unwrap().is_none());
         drop((making, second));
-        assert!(shop.places.take(at).is_some());
+        assert!(left(&folder).is_none());
         std::fs::remove_dir_all(&species).unwrap();
+    }
+
+    #[test]
+    fn a_first_look_still_being_drawn_is_waited_for() {
+        let folder = std::env::temp_dir().join(format!("tune-look-{}", std::process::id()));
+        let place = record::fresh(&folder).unwrap();
+        let at = place.at.clone();
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
+                std::thread::sleep(3 * NAP);
+                let state = json!({"generator": GENERATOR});
+                write_json(&place.at.join(STATE), &state).unwrap();
+                drop(place);
+            });
+            assert_eq!(left(&folder).unwrap().at, at);
+        });
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

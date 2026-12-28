@@ -44,7 +44,7 @@ use crate::pictures::Tile;
 use crate::reply::{refuse, Done, Stop};
 use aims::Aim;
 use card::Card;
-use keep::{Place, Places};
+use keep::Place;
 use room::Room;
 use starts::Start;
 use sweep::Row;
@@ -123,7 +123,6 @@ struct Shop {
     card: Card,
     starts: Vec<Start>,
     rows: Vec<Row>,
-    places: Places,
 }
 
 /// One client: agents that share a connection each make their own species.
@@ -195,7 +194,6 @@ pub fn serve(args: &Args) -> Done {
         card: Card::new(),
         starts,
         rows,
-        places: Places::default(),
     };
     if let Some(name) = args.value("--refit") {
         let (mut done, mut failed) = (BTreeMap::new(), BTreeMap::new());

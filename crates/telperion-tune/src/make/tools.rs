@@ -51,7 +51,8 @@ impl Tools for Maker<'_> {
                         "colour": {"type": "string", "description": "#rrggbb, from the photograph"},
                         "like": {"type": "string", "description": "The start whose flower cluster is nearest"}},
                         "description": "Only for showy flowers. The second tree of a sheet is then shown in flower"},
-                    "fruit": {"type": "object", "properties": {
+                    "fruit": {"type": "object", "additionalProperties": false,
+                        "anyOf": [{"required": ["at", "long_m", "wide_m", "colour"]}, {"required": ["none"], "maxProperties": 1}], "properties": {
                         "at": number("When it hangs ripe, a share of the year"), "long_m": number("Metres"),
                         "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"},
                         "together": number("How many hang in one bunch; a single cone 1"),
@@ -101,9 +102,18 @@ impl Tools for Maker<'_> {
         ])
     }
 
+    fn gone(&self) {
+        self.leave();
+    }
+
     fn call(&self, name: &str, args: &Value) -> Result<Answer, Stop> {
         if name == "begin" {
             return self.begin(args);
+        }
+        if name == "finish" {
+            if let Some(answer) = self.answered(args)? {
+                return Ok(answer);
+            }
         }
         let making = self.making(args)?;
         let making = &mut making.lock().unwrap_or_else(PoisonError::into_inner);

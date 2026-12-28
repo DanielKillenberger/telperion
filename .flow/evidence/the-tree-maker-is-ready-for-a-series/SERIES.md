@@ -1,6 +1,6 @@
 # The order of the series
 
-181 species with a sheet, the ten accepted ones left out. 127 need no missing engine part known today and come first; 54 lack one and come last. Sorted on 28 Dec 2026 from the points each sheet names and from the 30 trees made so far. "Likely easy" is a judgement, not a measurement.
+181 species with a sheet, the ten accepted ones left out. 120 need no missing engine part known today and come first; 61 lack one and come last, the seven palms of batch 12 first among them. Sorted on 28 Dec 2026 from the points each sheet names and from the 30 trees made so far. "Likely easy" is a judgement, not a measurement.
 
 The series begins once the growth rules and the bark have landed and `bash scripts/tree-maker.sh --learn` has run. The bark work may move the batch of peeling bark up.
 
@@ -179,7 +179,7 @@ Thyme, sage and lavender came out too tall; try rosemary first.
 119. `common-sage`: mound, short spikes
 120. `common-thyme`: a foot tall
 
-## 12. Palms
+## 12. Missing: flowers and fruit of a palm
 
 No parameter has a palm bear flower or fruit, so each ends as not reached. The rest of the plant can be judged.
 

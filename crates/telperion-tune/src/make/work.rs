@@ -67,6 +67,28 @@ impl Making {
         done
     }
 
+    /// Whether no look of this tree bore anything though one was asked to: then
+    /// it is the engine that has no part for it, not a parameter that stands low.
+    pub fn barren(&self) -> bool {
+        let asked = |s: &&Step| s.set.flowers.or(s.set.fruit).is_some();
+        let mut asked = self.steps.iter().filter(asked).peekable();
+        asked.peek().is_some() && asked.all(|s| s.set.barren)
+    }
+
+    /// What is told of a last look that bore nothing; empty where it did.
+    pub fn bareness(&self) -> String {
+        match (self.steps.last(), self.barren()) {
+            (Some(last), true) if last.set.barren => format!(
+                "{}. Look for no parameter; `finish` tells the gap.\n",
+                belief::BARREN
+            ),
+            (Some(last), false) if last.set.barren => {
+                "It bears nothing here, though it did at another look: a move took it.\n".into()
+            }
+            _ => String::new(),
+        }
+    }
+
     /// The seconds since `begin`, without those it waited for the card.
     pub fn own(&self) -> f64 {
         let waited = self.spent.get("wait for the card").unwrap_or(&0.0);
@@ -209,6 +231,7 @@ impl Maker<'_> {
             let short = dressed.short.join("; ");
             look.text += &format!("The fruit is not as told, a gap: {short}.\n");
         }
+        keep::write(making)?;
         Ok(look)
     }
 
@@ -235,7 +258,9 @@ impl Maker<'_> {
         making.set.wanted.leaves = looks.leaves.or(making.set.wanted.leaves);
         let said = json!({"why": args["why"], "moves": args["moves"],
             "back_to": args["back_to"], "seen": args["seen"]});
-        self.solve_and_look(making, family, held, kept, said)
+        let look = self.solve_and_look(making, family, held, kept, said)?;
+        keep::write(making)?;
+        Ok(look)
     }
 
     /// Fits `family`, holding what is `kept` of its start, and looks.
@@ -314,13 +339,6 @@ impl Maker<'_> {
             ),
             None => String::new(),
         };
-        let bare = match making.set.barren {
-            true => format!(
-                "{}. Look for no parameter; `finish` tells the gap.\n",
-                belief::BARREN
-            ),
-            false => String::new(),
-        };
         let mix = said["from"].as_object().map_or(0, |from| from.len());
         let alone = match mix > making.set.from.len() {
             true => format!(
@@ -330,13 +348,6 @@ impl Maker<'_> {
             false => String::new(),
         };
         let apart = aims::table(&[alike::aim()], &solved.metrics);
-        let text = format!(
-            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}{apart}",
-            making.own(),
-            solved.grown,
-            solved.rounds,
-            aims::table(&making.aims, &solved.metrics)
-        );
         making.steps.push(Step {
             family,
             metrics: solved.metrics,
@@ -345,10 +356,18 @@ impl Maker<'_> {
             said,
             set: making.set.clone(),
         });
-        keep::write(making)?;
+        let bare = making.bareness();
+        let metrics = &making.steps[n - 1].metrics;
+        let text = format!(
+            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}{apart}",
+            making.own(),
+            solved.grown,
+            solved.rounds,
+            aims::table(&making.aims, metrics)
+        );
         Ok(Answer {
             text,
-            picture: Some(picture),
+            pictures: vec![picture],
         })
     }
 
@@ -365,20 +384,15 @@ impl Maker<'_> {
         }
         Ok(Answer {
             text: causes::answer(&faults, &shop.rows, &family, sweep, &mut making.told),
-            picture: None,
+            pictures: Vec::new(),
         })
     }
 
     pub fn finish(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
-        let mut args = args.clone();
-        if making.step(&args, "look")?.1.set.barren {
-            belief::barren(&mut args);
-        }
-        let stands = belief::read(&args, &texts(&args, "gaps"))?;
-        let text = record::finish(making, &args, Some(&stands), &self.shop.room)?;
+        let text = record::finish(making, args, true, &self.shop.room)?;
         Ok(Answer {
             text,
-            picture: None,
+            pictures: Vec::new(),
         })
     }
 }

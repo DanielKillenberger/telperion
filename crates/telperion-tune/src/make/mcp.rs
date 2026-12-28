@@ -8,16 +8,18 @@ use serde_json::{json, Value};
 
 use crate::reply::Stop;
 
-/// What a tool answers: a text and, where it drew one, a JPEG.
+/// What a tool answers: a text and the JPEGs it drew.
 pub struct Answer {
     pub text: String,
-    pub picture: Option<Vec<u8>>,
+    pub pictures: Vec<Vec<u8>>,
 }
 
 /// A set of tools: their declarations, and the call of one by name.
 pub trait Tools: Sync {
     fn list(&self) -> Value;
     fn call(&self, name: &str, arguments: &Value) -> Result<Answer, Stop>;
+    /// The client has left, though a call of its may still be at work.
+    fn gone(&self) {}
 }
 
 /// The protocol's version where a client names none.
@@ -59,7 +61,7 @@ fn called(tools: &impl Tools, params: &Value) -> Value {
     match done {
         Ok(answer) => {
             let mut content = vec![json!({"type": "text", "text": answer.text})];
-            if let Some(jpeg) = answer.picture {
+            for jpeg in answer.pictures {
                 let data = base64(&jpeg);
                 content.push(json!({"type": "image", "data": data, "mimeType": "image/jpeg"}));
             }
@@ -102,8 +104,14 @@ pub fn serve(
 ) -> std::io::Result<()> {
     let out = Mutex::new(out);
     std::thread::scope(|scope| {
-        for line in from.lines() {
-            let Ok(message) = serde_json::from_str::<Value>(&line?) else {
+        let mut lines = from.lines();
+        let ended = loop {
+            let line = match lines.next() {
+                Some(Ok(line)) => line,
+                Some(Err(why)) => break Err(why),
+                None => break Ok(()),
+            };
+            let Ok(message) = serde_json::from_str::<Value>(&line) else {
                 continue;
             };
             let out = &out;
@@ -116,8 +124,9 @@ pub fn serve(
                 // ends the loop.
                 let _ = writeln!(out, "{reply}").and_then(|()| out.flush());
             });
-        }
-        Ok(())
+        };
+        tools.gone();
+        ended
     })
 }
 
@@ -134,7 +143,7 @@ mod tests {
             match name {
                 "echo" => Ok(Answer {
                     text: arguments["say"].as_str().unwrap_or_default().into(),
-                    picture: Some(b"Ma".to_vec()),
+                    pictures: vec![b"Ma".to_vec()],
                 }),
                 _ => Err(Stop::Usage(format!("no tool {name}"))),
             }
@@ -153,6 +162,34 @@ mod tests {
         assert_eq!(said["content"][1]["data"], "TWE=");
         assert_eq!(ask("elm")["isError"], true);
         assert_eq!(ask("elm")["content"][0]["text"], "no tool elm");
+    }
+
+    /// Its one call ends only once it knows that the client has left.
+    #[derive(Default)]
+    struct Slow(std::sync::atomic::AtomicBool);
+    impl Tools for Slow {
+        fn list(&self) -> Value {
+            Value::Null
+        }
+        fn call(&self, _: &str, _: &Value) -> Result<Answer, Stop> {
+            let begun = std::time::Instant::now();
+            while !self.0.load(std::sync::atomic::Ordering::SeqCst) {
+                assert!(begun.elapsed().as_secs() < 20, "nobody told it");
+                std::thread::yield_now();
+            }
+            Err(Stop::Usage("alone".into()))
+        }
+        fn gone(&self) {
+            self.0.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+
+    #[test]
+    fn a_client_that_leaves_is_told_of_while_its_call_still_works() {
+        let line = json!({"id": 1, "method": "tools/call", "params": {"name": "grow"}}).to_string();
+        let mut out = Vec::new();
+        serve(&Slow::default(), "", line.as_bytes(), &mut out).unwrap();
+        assert!(String::from_utf8(out).unwrap().contains("alone"));
     }
 
     #[test]

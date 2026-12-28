@@ -23,17 +23,47 @@ impl Maker<'_> {
             return Ok(held.clone());
         }
         drop(makings);
-        // Its agent may have lost the server on the way, `finish` said or not.
-        let last = record::plain(slug)
-            .ok()
-            .and_then(|()| keep::last(&self.shop.species.join(slug)))
-            .and_then(|at| self.shop.places.take(at));
-        let last =
-            last.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))?;
-        self.taken_up(slug, last)
+        // Its agent may have lost the server on the way.
+        record::plain(slug)?;
+        let last = keep::made(&self.shop.species.join(slug));
+        let last = last.first().filter(|at| keep::open(at));
+        let place = last.and_then(|at| keep::take(at, false));
+        let place =
+            place.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))?;
+        self.taken_up(slug, place)
     }
 
-    fn hold(&self, making: Making) -> Arc<Mutex<Making>> {
+    /// What `finish` answered before, where its answer was lost on the way and
+    /// it is asked for again.
+    pub fn answered(&self, args: &Value) -> Result<Option<Answer>, Stop> {
+        let slug = text(args, "species")?;
+        record::plain(slug)?;
+        let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        let held = makings.get(slug).cloned();
+        drop(makings);
+        let at = match held {
+            Some(held) => {
+                let held = held.lock().unwrap_or_else(PoisonError::into_inner);
+                Some(held.place.at.clone())
+            }
+            // Of another agent's tree the newest answers nothing.
+            None => keep::made(&self.shop.species.join(slug)).into_iter().next(),
+        };
+        let text = at.and_then(|at| keep::answered(&at, args));
+        Ok(text.map(|text| Answer {
+            text,
+            pictures: Vec::new(),
+        }))
+    }
+
+    /// Leaves every tree to whoever takes it up next; a call still at work
+    /// keeps its own to its end.
+    pub fn leave(&self) {
+        let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        makings.clear();
+    }
+
+    pub(super) fn hold(&self, making: Making) -> Arc<Mutex<Making>> {
         let slug = making.slug.clone();
         let making = Arc::new(Mutex::new(making));
         let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
@@ -42,7 +72,7 @@ impl Maker<'_> {
     }
 
     /// The making kept in `place`, held for this agent.
-    fn taken_up(&self, slug: &str, place: Place) -> Result<Arc<Mutex<Making>>, Stop> {
+    pub(super) fn taken_up(&self, slug: &str, place: Place) -> Result<Arc<Mutex<Making>>, Stop> {
         let mut making = keep::read(slug, &self.shop.species.join(slug), place)?;
         self.learnt(&mut making)?;
         Ok(self.hold(making))
@@ -55,38 +85,34 @@ impl Maker<'_> {
         let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
         makings.remove(slug);
         drop(makings);
-        let last = keep::last(&self.shop.species.join(slug));
-        let Some(at) = last.filter(|at| !keep::finished(at)) else {
+        let Some(place) = keep::left(&self.shop.species.join(slug)) else {
             return Ok(None);
         };
-        let Some(place) = self.shop.places.wait(&at) else {
-            return Ok(None);
-        };
-        // A look that ended meanwhile, or a `finish`, is read as it now stands.
-        if keep::finished(&at) {
-            return Ok(None);
-        }
+        let at = place.at.clone();
         let making = self.taken_up(slug, place)?;
         let making = making.lock().unwrap_or_else(PoisonError::into_inner);
         let n = making.steps.len();
-        let step = &making.steps[n - 1];
         let facts = record::opening(
             &making.target,
             &making.aims,
             &making.photographs,
             &self.shop.starts,
         );
-        let sheet = at.join(format!("look-{n}.jpg"));
-        let picture = std::fs::read(&sheet);
-        let picture = picture.map_err(|e| refuse("io", format!("{}: {e}", sheet.display())))?;
+        let (mut told, mut pictures) = (String::new(), Vec::new());
+        for (k, step) in (1..).zip(&making.steps) {
+            let sheet = at.join(format!("look-{k}.jpg"));
+            let picture = std::fs::read(&sheet);
+            pictures.push(picture.map_err(|e| refuse("io", format!("{}: {e}", sheet.display())))?);
+            told += &format!("Look {k} was told {}.\n", step.said);
+        }
         Ok(Some(Answer {
             text: format!(
-                "{STEPS}\n{facts}\nThis tree was begun before and stands at look {n} of {LOOKS}, shown below, {:.0} of {LATE} s used. Go on from it with step 3, or `finish`; `begin` with `anew` starts over. It was last told {}.\n{}",
+                "{STEPS}\n{facts}\nThis tree was begun before and stands at look {n} of {LOOKS}, {:.0} of {LATE} s used; its looks are shown below in their order. Go on from it with step 3, or `finish`; `begin` with `anew` starts over.\n{told}{}Look {n}:\n{}",
                 making.own(),
-                step.said,
-                aims::table(&making.aims, &step.metrics)
+                making.bareness(),
+                aims::table(&making.aims, &making.steps[n - 1].metrics)
             ),
-            picture: Some(picture),
+            pictures,
         }))
     }
 
@@ -112,7 +138,7 @@ impl Maker<'_> {
                 format!("{slug} has none to look at"),
             ));
         }
-        let place = record::fresh(&folder, &self.shop.places)?;
+        let place = record::fresh(&folder)?;
         let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
         let waited = self.shop.card.waited();
         let image = views::first(
@@ -161,7 +187,7 @@ impl Maker<'_> {
         self.hold(making);
         Ok(Answer {
             text,
-            picture: Some(picture),
+            pictures: vec![picture],
         })
     }
 }
