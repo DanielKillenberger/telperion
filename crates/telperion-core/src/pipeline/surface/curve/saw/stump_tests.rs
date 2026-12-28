@@ -373,32 +373,49 @@ fn a_stem_that_does_not_pay_falls_back_to_a_closed_end() {
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(20.0).unwrap();
     session.cut(&level(3.0)).unwrap();
-    session.grow_to(21.0).unwrap();
-    let faced = |curve: &Curve, run| curve.saws.iter().any(|s| s.run == run && s.years > 0);
-    assert!(faced(&drawn(&session).1, 0), "the face stays for a year");
-    session.grow_to(23.0).unwrap();
+    // The two stems by the number their wood is drawn from.
+    let faces = |curve: &Curve| curve.faces.iter().map(|f| f.wood).collect::<Vec<_>>();
     let curve = drawn(&session).1;
-    let stem = &curve.runs[0];
-    let end = *curve.run_points(stem).last().unwrap();
-    assert!(stem.cut && !faced(&curve, 0));
-    assert!((2.4..2.6).contains(&end.centre.y), "{} m", end.centre.y);
-    let lives = |run: &crate::surface::CurveRun| {
-        let foot = curve.run_points(run)[0].centre;
-        run.parent == 0 && !run.dead && !run.cut && foot.distance(end.centre) < 0.3
+    let stem_of = |run: u32| {
+        let face = curve.faces.iter().find(|f| f.at == run).unwrap();
+        let saw = curve.saws.iter().find(|s| s.run == run).unwrap();
+        (face.wood, saw.centre, saw.radius)
     };
-    assert!(curve.runs.iter().any(lives), "no shoot below the end");
-    let other = curve.saws.iter().find(|s| s.years > 0).unwrap();
-    assert!((other.centre.y - 3.0).abs() < 0.05 && other.radius > 0.03);
+    let [(thick, sawn, wide), (thin, _, narrow)] = [0, 1].map(stem_of);
+    assert!(wide > 2.0 * narrow && narrow > 0.03);
+    session.grow_to(21.0).unwrap();
+    let stand = faces(&drawn(&session).1);
+    assert!(stand.contains(&thick) && stand.contains(&thin));
+    for age in [22.0, 23.0] {
+        session.grow_to(age).unwrap();
+        let curve = drawn(&session).1;
+        let stand = faces(&curve);
+        assert!(!stand.contains(&thick) && stand.contains(&thin), "{age}");
 
-    let wood = curve.coarse_prefix(0.09, 0.001).unwrap().mesh;
-    assert_eq!(open_edges(&wood.indices), 0);
-    let top = wood.positions.chunks_exact(3).map(|p| p[1]);
-    let top = f64::from(top.fold(f32::MIN, f32::max));
-    let slack = end.radius;
-    assert!(
-        (end.centre.y..end.centre.y + slack).contains(&top),
-        "{top} m"
-    );
+        // The thick stem ends half a metre under where it was sawn.
+        let line = curve.run_points(&curve.runs[0]);
+        let [.., below, end] = line else {
+            unreachable!("a stem has two points")
+        };
+        let aside = (end.centre.x - sawn.x).hypot(end.centre.z - sawn.z);
+        assert!(curve.runs[0].cut && aside < 0.2, "{aside} m aside");
+        assert!((2.4..2.6).contains(&end.centre.y), "{} m", end.centre.y);
+        let way = (end.centre - below.centre).normalized();
+        let under = |run: &crate::surface::CurveRun| {
+            let down = (end.centre - curve.run_points(run)[0].centre).dot(way);
+            run.parent == 0 && !run.dead && !run.cut && (0.1..0.3).contains(&down)
+        };
+        assert!(curve.runs.iter().any(under), "no shoot below the end");
+
+        // Its own triangles reach past the end and leave no edge open.
+        let wood = curve.coarse_prefix(0.09, 0.001).unwrap();
+        let of_stem = |i: &&u32| wood.vertex_runs[**i as usize] == 0;
+        let drawn = wood.mesh.indices.iter().filter(of_stem);
+        let top = drawn.map(|&i| wood.mesh.positions[3 * i as usize + 1]);
+        let top = f64::from(top.fold(f32::MIN, f32::max)) - end.centre.y;
+        assert!((0.0..end.radius).contains(&top), "{top} m past the end");
+        assert_eq!(open_edges(&wood.mesh.indices), 0);
+    }
 }
 
 /// The edges of a mesh that are not between two triangles.

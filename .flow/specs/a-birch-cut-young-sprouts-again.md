@@ -77,7 +77,7 @@ The shipped spruce "before" is the old rule switched on inside the new code, not
 | the thicker stem's top, from its joint at 2.48 m to the saw at 3.0 m | one shoot at 2.74 m, 1.09 m² of leaf, in debt for a year | the same shoot, 0.88 m² of leaf, in debt for a year |
 | the year after | part of the main stem, which is spared; out of debt | no longer the main stem, so after its second year in debt it falls with its shoot |
 
-So the top was not dead: it bore one living shoot, 0.26 m under the saw. It went by the rule that sheds any limb which does not pay for its wood for two years, and that rule is unchanged. What this spec changed is that the short piece on the other stem wakes, which R2 asks for, and that shoot took the lead. The stem now ends at 2.48 m in a closed blunt stub, over a living shoot at 2.25 m. Seen from 0.6 m the stub's cap shows fine rings; every end that is not sawn is closed so, on master too.
+So the top was not dead: it bore one living shoot, 0.26 m under the saw. It went by the rule that sheds any limb which does not pay for its wood for two years, and that rule is unchanged. What this spec changed is that the short piece on the other stem wakes, which R2 asks for, and that shoot took the lead. The stem now ends at 2.48 m in a closed blunt stub, over a living shoot at 2.25 m. Seen from 0.6 m the stub's cap shows fine rings. This spec changes nothing in how an end is drawn.
 
 Losing a face is no commoner than it was; only seed 7's cause was followed. Stumps of seeds 1 to 16 that still have their sawn face three years after the cut:
 
