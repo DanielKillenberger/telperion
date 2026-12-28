@@ -5,7 +5,6 @@ import { blend } from "./tree-space";
 import type { Model } from "./use-mix";
 import type { Preview } from "./portrait-worker";
 
-export type Capture = () => Promise<string>;
 // At phone size, the heavier of the two measured visits crossed 750 MiB
 // with 374,890 leaves at half. The other had 79,479. Decide once from
 // what the pair actually grew, never from the names on the cards.
@@ -16,36 +15,20 @@ const steps = [.25, .5, .75];
 /** Reuse the cards. A shared recipe may have none, and a gallery blob
  * belongs to the sheet just left. Draw those ends too, in the same worker.
  * The caller remounts for each set of trees, never for a change of share. */
-export function usePictures({ plane, trees, seed, weights }: Model, ready: boolean, capture?: Capture) {
+export function usePictures({ plane, trees, seed }: Model, ready: boolean, heavy: boolean) {
   const [pictures, show] = useState(() => trees.map(tree => {
     const url = tree?.picture;
     return url?.startsWith("blob:") ? undefined : url;
   }));
-  const [source, start] = useState<{ capture?: Capture }>();
+  const [mode, start] = useState<"pictures" | "names">();
   useEffect(() => {
-    if (!source && ready && plane) start({ capture });
-  }, [source, ready, plane, capture]);
-
-  const index = steps.indexOf(weights[1]);
-  const visited = index >= 0 && !!pictures[2 + index];
+    if (!mode && ready && plane) start(heavy ? "names" : "pictures");
+  }, [mode, ready, plane, heavy]);
   useEffect(() => {
-    const take = source?.capture;
-    if (!take || !ready || index < 0 || visited || trees.length !== 2) return;
-    // Let the camera settle first. A slider in motion never stops to take a picture.
-    const timer = setTimeout(() => {
-      void take().then(picture => show(old => {
-        const next = old.slice();
-        next[2 + index] = picture;
-        return next;
-      })).catch(() => { /* The named step remains tappable. */ });
-    }, 420);
-    return () => clearTimeout(timer);
-  }, [source, ready, index, visited, trees.length]);
-  useEffect(() => {
-    if (!source || !plane) return;
+    if (!mode || !plane) return;
     const jobs = trees.flatMap((tree,i) => !tree || tree.picture && !tree.picture.startsWith("blob:") ? []
       : [{ index: i, family: toFamily({ family: tree.family, seed, preset: tree.family }) }]);
-    if (!source.capture && trees.length === 2) steps.forEach((t,i) =>
+    if (mode === "pictures" && trees.length === 2) steps.forEach((t,i) =>
       jobs.push({ index: 2+i, family: toFamily(blend(plane, [1-t,t], seed)) }));
     if (!jobs.length) return;
     let worker: Worker, index = 0;
@@ -68,8 +51,8 @@ export function usePictures({ plane, trees, seed, weights }: Model, ready: boole
     const unwatch = suspendJob(stop, run);
     run();
     return () => { unwatch(); stop(); };
-  }, [source, plane, trees, seed]);
-  return { pictures, named: !!source?.capture };
+  }, [mode, plane, trees, seed]);
+  return { pictures, named: mode === "names" };
 }
 
 export function MixSteps({ pictures, named, value, names, move }: {
@@ -84,7 +67,7 @@ export function MixSteps({ pictures, named, value, names, move }: {
     const picture = pictures[2+i];
     return <button key={t} aria-pressed={value === t} onClick={() => move(t)}
       aria-label={names[0] + " " + (1-t)*100 + "%, " + names[1] + " " + t*100 + "%"}>
-      {picture ? <img className={named ? "visited" : undefined} src={picture} alt=""/> : <span aria-hidden="true">{labels[i]}</span>}
+      {picture ? <img src={picture} alt=""/> : <span aria-hidden="true">{labels[i]}</span>}
     </button>;
   })}</div>;
 }

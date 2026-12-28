@@ -1608,8 +1608,7 @@ export function GrowerDev() {
       ? { at: phone, two, onChoose: chooseTwoTrees, onStudio: returnToStudioFromPair, onBeforeCopy: flushShareUrl } : undefined}/>
       : !(mobile && open && studio) && <PhoneStudio editing={studio && open} phone={phone} stage={stageControls} closer={() => stage?.zoom(-6)}
         blend={exploring ? <Explorer model={explorer} ready={params === drawn} choose={choose}
-          capture={onPhone && stats && stats.foliageInstances >= HEAVY_CROWN
-            ? () => photograph(stageRef.current!, phone.root.current!, 180) : undefined}/> : null}
+          heavy={onPhone && (stats?.foliageInstances ?? 0) >= HEAVY_CROWN}/> : null}
         keep={exploring ? <button className="accent keep-mix" disabled={!explorer.params || refused} onClick={keepMix}>Keep this tree</button> : null}
         light={rigs} push={<PokeModes tool={poke}/>} pushing={poke.enabled}
         colliders={<CollidersControl tool={colliders}/>} inspecting={colliders.enabled} edit={shape}

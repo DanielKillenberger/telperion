@@ -6,7 +6,7 @@ import { library } from "./library-space";
 import { colors, SpaceMap } from "./SpaceMap";
 import { AXES, locate, type Trait } from "./tree-space";
 import { MixDialog, type Choice } from "./MixChooser";
-import { MixSteps, usePictures, type Capture } from "./MixSteps";
+import { MixSteps, usePictures } from "./MixSteps";
 import { portion } from "./mixing";
 import type { Model } from "./use-mix";
 import "./explorer.css";
@@ -116,12 +116,12 @@ export function Compare({ model, close }: { model: Model; close(): void }) {
   </MixDialog>;
 }
 
-interface Props { model: Model; ready: boolean; capture?: Capture; choose(choice: Choice): void }
+interface Props { model: Model; ready: boolean; heavy?: boolean; choose(choice: Choice): void }
 
-function Ingredients({ model, ready, capture, choose }: Props) {
+function Ingredients({ model, ready, heavy, choose }: Props) {
   const { ids, weights, move, params, trees, names } = model;
   const three = weights.length === 3;
-  const { pictures, named } = usePictures(model, ready, capture);
+  const { pictures, named } = usePictures(model, ready, !!heavy);
   const pick = (i: number) => {
     const family = trees[i === 0 ? 1 : 0]?.family ?? model.species[0].family;
     choose({ title: "Replace " + names[i],
@@ -149,12 +149,12 @@ function Ingredients({ model, ready, capture, choose }: Props) {
   </div>;
 }
 
-export function Explorer({ model, ready, capture, choose }: Props) {
+export function Explorer({ model, ready, heavy, choose }: Props) {
   const { ids, weights, status, params, seed } = model;
   const three = weights.length === 3;
   const [compare, more] = useState(false);
   return <div className="explorer">
-    <Ingredients key={ids.join() + ":" + seed + status} model={model} ready={ready} capture={capture} choose={choose}/>
+    <Ingredients key={ids.join() + ":" + seed + status} model={model} ready={ready} heavy={heavy} choose={choose}/>
     {status === "loading" && <p role="status">Loading the trees…</p>}
     {status === "missing" && <p className="unresolved" role="alert">A tree in this mix is unavailable. Choose a replacement above.</p>}
     <nav className="mix-actions">

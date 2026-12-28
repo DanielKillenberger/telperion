@@ -125,7 +125,8 @@ async function visit(width, height) {
     await page.locator(".explorer").waitFor();
     await built();
     const leaves = Number(await page.locator(".gd-canvas").getAttribute("data-foliage"));
-    await page.locator(".mix-steps img").nth(phone && leaves >= 250000 ? 0 : 2).waitFor();
+    if (phone && leaves >= 250000) await page.getByText("Half and half").waitFor();
+    else await page.locator(".mix-steps img").nth(2).waitFor();
     await check("pair");
     await click("Leave mix");
     await page.locator(".finds:not([inert])").waitFor();
@@ -178,15 +179,15 @@ async function visit(width, height) {
       await page.goto(site + "/blend?a=oregon-white-oak&b=norway-spruce&seed=1");
       await built();
       const steps = page.locator(".mix-steps button");
-      await steps.nth(1).locator("img").waitFor();
-      assert.deepEqual(await steps.allTextContents(), ["More oak", "", "More spruce"]);
+      await page.getByText("Half and half").waitFor();
+      assert.deepEqual(await steps.allTextContents(), ["More oak", "Half and half", "More spruce"]);
       await check("heavy");
-      for (const index of [0, 2]) {
+      for (const index of [0, 1, 2]) {
         await steps.nth(index).click();
         await built();
-        await steps.nth(index).locator("img").waitFor();
+        assert.equal(await range.inputValue(), String((index + 1) / 4));
       }
-      assert.equal(await steps.locator("img").count(), 3);
+      assert.equal(await steps.locator("img").count(), 0);
       await check("visited");
     }
     console.log("PASS", width);
