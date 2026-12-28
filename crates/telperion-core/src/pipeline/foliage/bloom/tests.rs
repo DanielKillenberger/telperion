@@ -599,6 +599,57 @@ fn fruit_load_bends_a_cluster_and_its_pedicels_by_degree() {
     assert!(previous < 1.5);
 }
 
+/// The size and colour of every fruit of `p` on each day of a year.
+fn year_of(p: &BloomParams) -> Vec<(f64, f64)> {
+    let day = |d: u32| fruit::develop(p, 7, p.opens + f64::from(d) / 365., 1.);
+    (0..365).map(day).map(|o| (o.scale, o.ripe)).collect()
+}
+
+#[test]
+fn a_fruit_takes_its_own_time_to_ripen_and_to_go() {
+    let mut p = BloomParams {
+        fruit_set: 1.,
+        ovary_expansion: 3.,
+        stagger: 0.,
+        lasts: 0.06,
+        ..Default::default()
+    };
+    // As every fruit ripened before the two rows.
+    let u = |d: usize| (d as f64 / 365. - 0.045) / 0.955;
+    for (d, (size, colour)) in year_of(&p).into_iter().enumerate() {
+        let was = smooth(u(d) / 0.45) * (1. - smooth((u(d) - 0.65) / 0.15));
+        assert!((size - was).abs() < 1e-12, "day {d}");
+        assert!((colour - smooth((u(d) - 0.25) / 0.25)).abs() < 1e-12);
+    }
+    let middle = 0.5 * p.lasts;
+    for (months, stays, opens) in [
+        (2., 1., 0.3),
+        (5., 2., 0.3),
+        (5., 6., 0.95),
+        (10., 1.5, 0.8),
+    ] {
+        let (ripe, gone) = (months / 12., (months + stays) / 12.);
+        p.opens = opens;
+        p.ripen(ripe, Some(gone));
+        assert!((p.ripens() - ripe - middle).abs() < 1e-9, "{months}: {p:?}");
+        let year = year_of(&p);
+        let at = |t: f64| year[((t + middle) * 365.) as usize];
+        assert!(
+            at(ripe).0 > 0.99 && at(ripe).1 > 0.99,
+            "{months}: {:?}",
+            at(ripe)
+        );
+        assert!(at(0.4 * ripe).0 < 0.9 && at(0.4 * ripe).1 < 0.5);
+        assert!(at((gone + 0.01).min(1. - middle - 0.003)).0 < 1e-3);
+        let days = year.iter().zip(year.iter().cycle().skip(1));
+        let step = days.map(|(a, b)| (a.0 - b.0).abs()).fold(0., f64::max);
+        assert!(step < 0.25, "{months}: {step} in a day");
+    }
+    // Told to hang on for ever, it goes before the next flower.
+    (p.fruit_ripening, p.fruit_hang) = (0.6, 0.95);
+    assert!(year_of(&p)[364].0 < 1e-3 && year_of(&p)[0].0 == 0.);
+}
+
 #[test]
 fn sessile_fruit_meets_the_flare_chord_while_green_and_ripe() {
     let mut tree = stem(1, 1.);

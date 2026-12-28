@@ -655,6 +655,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": ". min ( 1 . - self . fruit_ripening )",
+    "classification": "numeric",
+    "reason": "A year's fruit is gone when the next year's flower opens; it limits a time, not how much grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": "const RINGS : u32 = 12 ;",
     "classification": "algorithm",
     "reason": "Latitude resolution of a single ovary surface shared by all fruit."

@@ -2741,6 +2741,26 @@ Axial growth relative to radial ovary expansion.
 - dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
+### `/bloom/fruitRipening`
+
+How long a fruit takes to ripen once its flower fades, as a share of the time to the next year's flower: a cherry's 0.15, an apple's 0.4.
+
+- real, share of the year, [0.05, 0.95], default 0.5
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 41, as invalid input `fruit ripening`
+- dormant: no fruit set
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
+### `/bloom/fruitHang`
+
+How long a ripe fruit hangs, as a share of the same time. It begins to go halfway, and is gone when the next year's flower opens.
+
+- real, share of the year, [0.04, 0.95], default 0.3
+- read by expand; removed growth path: as the direct build
+- checked: Bloom site, rank 42, as invalid input `fruit hang`
+- dormant: no fruit set
+- blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
+
 ### `/bloom/displayPhase`
 
 Annual phase at whole ages, from midwinter through summer at 0.5.

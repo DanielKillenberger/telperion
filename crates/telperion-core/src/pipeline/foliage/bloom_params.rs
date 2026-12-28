@@ -64,6 +64,24 @@ crate::catalogue::rows! {
             applies: "no fruit set",
             dial: crate::catalogue::FLOWERS,
         },
+        /// How long a fruit takes to ripen once its flower fades, as a share of
+        /// the time to the next year's flower: a cherry's 0.15, an apple's 0.4.
+        #[cfg_attr(feature = "json", serde(default = "default_fruit_ripening"))]
+        pub fruit_ripening: f64 = "fruitRipening" "share of the year" Bounds::closed(0.05, 0.95) => [Expand] {
+            wire: 495,
+            check: input(Site::Bloom, 41, "fruit ripening"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
+        /// How long a ripe fruit hangs, as a share of the same time. It begins
+        /// to go halfway, and is gone when the next year's flower opens.
+        #[cfg_attr(feature = "json", serde(default = "default_fruit_hang"))]
+        pub fruit_hang: f64 = "fruitHang" "share of the year" Bounds::closed(0.04, 0.95) => [Expand] {
+            wire: 496,
+            check: input(Site::Bloom, 42, "fruit hang"),
+            applies: "no fruit set",
+            dial: crate::catalogue::FLOWERS,
+        },
         /// Annual phase at whole ages, from midwinter through summer at 0.5.
         #[cfg_attr(feature = "json", serde(default = "default_display_phase"))]
         pub display_phase: f64 = "displayPhase" "share" Bounds::closed(0.0, 1.0) => [Grow] {
@@ -351,6 +369,12 @@ fn unit_expansion() -> f64 {
 fn default_pedicel_width() -> f64 {
     0.0004
 }
+fn default_fruit_ripening() -> f64 {
+    0.5
+}
+fn default_fruit_hang() -> f64 {
+    0.3
+}
 fn default_display_phase() -> f64 {
     0.5
 }
@@ -400,6 +424,8 @@ impl Default for BloomParams {
             fruit_set: 0.0,
             ovary_expansion: 1.0,
             axial_expansion: 1.0,
+            fruit_ripening: default_fruit_ripening(),
+            fruit_hang: default_fruit_hang(),
             display_phase: default_display_phase(),
             budburst: default_budburst(),
             senescence: default_senescence(),
