@@ -396,7 +396,7 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);
   const opened = structuredClone(family);
-  opened.traits.form.neighbourCloseness = 0;
+  Object.assign(opened.traits.form, { neighbourCloseness: 0, apicalRelax: 0, apicalRelaxHeightM: 0, crownArrest: 0, sympodialOrderDecay: 0 });
   expect(params.family).toEqual(opened);
   expect(fromRecipe(recipe(params)).family).toEqual(opened);
 });

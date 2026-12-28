@@ -113,7 +113,7 @@ stand.each(guard, player, 0.4, tree => {
 
 For a 0.4 m target the answer and the truth agree on "at least half in view" for 95 to 99 % of lines, and the share in view is off by 0.01 to 0.05 on average. That holds for grown trees at their own size; [small ones](#small-trees-and-shrubs) are harder.
 
-The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about three cells where its cone leaves the crown is looked at along five rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
+The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about three cells where its cone leaves the crown is looked at along eight rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
 
 ### Small trees and shrubs
 
@@ -121,15 +121,15 @@ Lines at eye height through a tree whose crown stands there:
 
 | Tree | 0 m | 0.3 m | 0.4 m | 0.6 m | 1 m |
 |---|---|---|---|---|---|
-| Silver birch, half size | **84.3 % / 0.203** | **92.8 % / 0.064** | **90.7 % / 0.063** | **89.7 % / 0.067** | **92.3 % / 0.074** |
-| Oregon white oak, half size | **92.7 % / 0.093** | 94.3 % / 0.050 | 94.5 % / 0.047 | 94.8 % / 0.058 | 94.3 % / 0.068 |
-| Norway spruce, half size | **94 % / 0.090** | 99 % / 0.037 | 99 % / 0.041 | 99.5 % / 0.042 | 99 % / 0.049 |
+| Silver birch, half size | **83.2 % / 0.221** | 93.0 % / 0.067 | **90.2 % / 0.070** | **91.7 % / 0.074** | **91.7 % / 0.067** |
+| Oregon white oak, half size | 97.0 % / 0.054 | 94.0 % / 0.046 | 95.0 % / 0.048 | 96.5 % / 0.050 | 96.8 % / 0.060 |
+| Norway spruce, half size | **92.7 % / 0.105** | 97.5 % / 0.056 | 97.5 % / 0.055 | 99.3 % / 0.051 | 99.7 % / 0.055 |
 | Hawthorn | **87.7 % / 0.147** | 100 % / 0.056 | 100 % / 0.056 | 99.8 % / 0.055 | 99.8 % / 0.062 |
 | Rosemary, 1.1 m | 99.3 % / 0.011 | 100 % / 0.036 | 100 % / 0.048 | 100 % / 0.061 | 100 % / 0.059 |
 
-(How often answer and truth agree on "at least half in view", and the mean error of the share. Bold is under 93 % or over 0.08. 600 lines a figure, 192 true rays a line, one for a target of 0 m; 27 Dec 2026. The rosemary is lower than the eye, so it is looked at from above.)
+(How often answer and truth agree on "at least half in view", and the mean error of the share. Bold is under 93 % or over 0.08. 600 lines a figure, 192 true rays a line, one for a target of 0 m; 28 Dec 2026, the hawthorn and the rosemary 27 Dec 2026 with five rays instead of eight. The rosemary is lower than the eye, so it is looked at from above.)
 
-- **The half-size birch stays the hardest,** with 90 to 93 % for a ball. Its crown is open and its leaves hang in clumps smaller than a cell, and a grid does not know where in a cell they are: 64 rays through the same cells came to 93 % with a ball of 0.6 m, and cells half as wide to no more. Five other birches at half size came to 93 to 95 %.
+- **The half-size birch stays the hardest,** with 90 to 93 % for a ball of the shipped tree. Its crown is open and its leaves hang in clumps smaller than a cell, and a grid does not know where in a cell they are: more rays through the same cells, or smaller cells, came to hardly more. Its shoots hang in curtains, and six other birches at half size came to 86 % with a ball of 0.6 m: behind most of them about half of the ball is in view, where the answer turns.
 - **Bare trees in winter are harder** when small: 91 to 93 % for a half-size birch, oak or willow and a ball of 0.6 m, 83 % for a beech.
 - **Behind a small tree expect the share itself to be off** by 0.04 to 0.07, against 0.03 to 0.04 behind a grown one.
 
