@@ -178,6 +178,45 @@ fn a_stalk_winds_as_it_grew() {
     assert_eq!(much, all(3.0));
 }
 
+/// How far each leaf's own axis has turned from where it was, in degrees.
+fn turned(a: &[Vec3], b: &[Vec3]) -> f64 {
+    let off = |(a, b): (&Vec3, &Vec3)| a.dot(*b).clamp(-1.0, 1.0).acos().to_degrees();
+    a.iter().zip(b).map(off).sum::<f64>() / a.len() as f64
+}
+
+/// Cells that grow askew twist a stalk: its leaflets turn about it, faces and
+/// all, by degree, while the stalk stays in its place.
+#[test]
+fn a_twisted_stalk_turns_its_leaflets_about_it() {
+    let _turn = crate::one_tree::turn();
+    let all = |twist: f64| {
+        let mut f = habit(3, 0.0, 0.0);
+        f.canopy.frond_twist = twist;
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        let leaves = pipeline::build(&f, request).unwrap().outputs.leaves;
+        let leaves = leaves.unwrap().instances;
+        let column = |c: usize| -> Vec<Vec3> {
+            let of = |m: [f32; 16]| Vec3::new(m[c].into(), m[c + 1].into(), m[c + 2].into());
+            let axes = (0..leaves.len()).map(|i| of(leaves.matrix(i)));
+            axes.map(|v| v.normalized()).collect()
+        };
+        (stalks(&f), column(4), column(8))
+    };
+    let [still, least, some, much] = [0.0, 0.01, 0.7, 1.4].map(all);
+    for (a, b) in still.0.iter().flatten().zip(much.0.iter().flatten()) {
+        assert!(a.distance(*b) < 1e-3, "{a:?} {b:?}");
+    }
+    let along = [&least, &some, &much].map(|t| turned(&still.1, &t.1));
+    let face = [&least, &some, &much].map(|t| turned(&still.2, &t.2));
+    for turn in [along, face] {
+        assert!(turn[0] < 1.0 && turn[1] > 3.0, "{turn:?}");
+        assert!(turn[2] > turn[1] + 3.0, "{turn:?}");
+    }
+}
+
 /// However far the rows go a stalk keeps its length, stays finite and out of
 /// the ground.
 #[test]
@@ -186,7 +225,9 @@ fn a_stalk_keeps_its_length_at_the_rows_ends() {
     let run = |s: &[Vec3]| s.windows(2).map(|w| w[0].distance(w[1])).sum::<f64>();
     let straight = stalks(&habit(4, 0.0, 0.01));
     for (sag, wander) in [(50.0, 0.0), (0.0, 10.0), (50.0, 10.0)] {
-        let all = stalks(&habit(4, sag, wander));
+        let mut f = habit(4, sag, wander);
+        f.canopy.frond_twist = wander;
+        let all = stalks(&f);
         assert!(lowest(&all) > 0.0, "{sag} {wander}: {}", lowest(&all));
         for (s, mean) in all.iter().zip(&straight) {
             assert!(s.iter().all(|p| p.is_finite()));
@@ -350,13 +391,13 @@ fn stem_burial_is_dormant_without_rosettes() {
 }
 
 /// A joined leaf is one sheet that every frond of the plant draws, so its
-/// stalk neither sags nor winds away from it.
+/// stalk neither sags, winds nor twists away from it.
 #[test]
 fn a_joined_blade_keeps_its_stalk_stiff() {
     let _turn = crate::one_tree::turn();
     let [still, moved] = [(0.0, 0.0), (2.0, 4.0)].map(|(sag, wander)| {
         let mut f = habit(1, sag, wander);
-        f.canopy.pinna_continuation = 0.0;
+        (f.canopy.pinna_continuation, f.canopy.frond_twist) = (0.0, wander);
         (stalks(&f), leaves(&f))
     });
     assert!(!still.1.is_empty());

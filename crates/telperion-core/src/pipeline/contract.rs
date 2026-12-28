@@ -24,8 +24,8 @@ pub mod foliage {
     pub use crate::pipeline::foliage::*;
     pub use crate::pipeline::foliage::{
         blade, leaf_senescence, transform_point, withered, AnatomyGeometry, BloomParams, Bounds,
-        CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances, Leaf, Level,
-        Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS, WITHERED, WORDS,
+        CanopyParams, Crown, Element, ElementParams, FoliageUnit, Instances, Leaf, LeafShare,
+        Level, Reference, Rosette, TwigPlacement, Wedge, MAX_FRONDS, MAX_LEAFLETS, WITHERED, WORDS,
     };
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::foliage::{
@@ -63,7 +63,7 @@ pub mod steps {
     pub use crate::pipeline::steps::{
         blade_normals, crown_levels, cuts_steps, leaf_area, twig_levels, CrownLevel, CrownLevels,
         CrownPiece, CrownRequest, Step, StepFoliage, StepWood, StepsRequest, TwigLevel, TwigStick,
-        Twigs,
+        Twigs, TWIG_LEVELS,
     };
 }
 
@@ -72,11 +72,11 @@ pub mod surface {
     pub use crate::pipeline::surface::*;
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::surface::{
-        BarkAges, BarkEdge, Between, Budget, CambialSite, CoarseWood, Curve, CurveCluster,
+        BarkAges, BarkEdge, Between, Budget, Bulk, CambialSite, CoarseWood, Curve, CurveCluster,
         CurvePoint, CurveRun, CutEnd, CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet,
-        LimbEnd, PackedPoint, PartedChunk, Parting, Saw, Tessellation, TrunkCollar, Viewer,
-        CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON,
-        SCALES, SECTION_FLOATS, STROKE,
+        LimbEnd, PackedPoint, Parted, PartedChunk, Parting, Saw, Stems, Tessellation, TrunkCollar,
+        Viewer, CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS,
+        RIBBON, SCALES, SECTION_FLOATS, STROKE,
     };
     pub use crate::pipeline::surface::{
         Bounds, FlatWood, SurfaceChunk, SurfaceMesh, SurfaceParams, SurfaceRun, WoodExtent,

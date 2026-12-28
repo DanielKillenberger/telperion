@@ -3,7 +3,7 @@
 //! bearer as drawn.
 use super::{
     paths::Run,
-    samples::{relief, Standing},
+    samples::{self, relief, Standing},
     stool,
 };
 use crate::math::Vec3;
@@ -29,13 +29,19 @@ impl Standing<'_> {
         let mut samples = Vec::new();
         for group in runs.chunk_by(|a, b| a.parent == b.parent) {
             let parent = group[0].parent;
-            // Smoothing leaves a bearer's two ends where they are.
+            // A cut's end is drawn where the whole limb was, and the rings
+            // before it come along. Smoothing leaves both ends where they are.
+            let ends = |on: &Run| samples::drawn_end(self.tree, self.nodes(on)).is_some();
+            let cut = runs.get(parent).is_some_and(ends);
             let along = |run: &Run| {
-                !run.trunk && run.socket > runs[parent].start && run.socket + 1 < runs[parent].end
+                !run.trunk
+                    && run.socket > runs[parent].start
+                    && (cut || run.socket + 1 < runs[parent].end)
             };
-            let smooth = group.iter().any(along) && self.smooths(&runs[parent]);
+            let smooth = group.iter().any(along) && (cut || self.smooths(&runs[parent]));
             if smooth {
                 self.sample(&runs[parent], shifts[parent], &mut samples);
+                samples::end_as_drawn(self.tree, self.nodes(&runs[parent]), &mut samples);
             }
             shifts.extend(group.iter().map(|run| {
                 if run.trunk {

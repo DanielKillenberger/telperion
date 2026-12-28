@@ -5,6 +5,7 @@
 #   scripts/ue-visual-qa.sh                     # Build FFI (if needed), build QA project, capture 5 PNGs + metrics.json, run pixel verifier
 #   scripts/ue-visual-qa.sh --recook-defaults   # Re-cook plugins/unreal/Telperion/Content/Materials/*.uasset in UE 5.9
 #   scripts/ue-visual-qa.sh --distances         # The tree at 1080p from 5, 15 and 40 m before its crown: a picture and a frame time each
+#   scripts/ue-visual-qa.sh --cuts              # The tree cut through with each tool: stump and fallen end, close up
 #   scripts/ue-visual-qa.sh --tree-checks       # Count what a picture cannot settle: loose blossoms, standing leaves, async years
 #
 # GPU & Desktop Safety:
@@ -29,7 +30,7 @@ SEED="${SEED:-42}"
 
 RECOOK_DEFAULTS=0
 TREE_CHECKS=()
-ONLY=(Blossoms Autumn Picture Levels Families Wind Pose Years)
+ONLY=(Blossoms Autumn Picture Levels Families Wind Pose Years Cuts)
 SKIP_CARGO=0
 OPTICS=()
 for arg in "$@"; do
@@ -39,6 +40,7 @@ for arg in "$@"; do
     --family=*) TREE_CHECKS+=("-Family=$(realpath -e -- "${arg#*=}")") ;;
     --only=*) ONLY=("${arg#*=}") ;;
     --distances) OPTICS=(-Distances) ;;
+    --cuts) OPTICS=(-Cuts) ;;
     --leaf-optics) OPTICS=(-LeafOptics) ;;
     --leaf-tip) OPTICS=(-LeafOptics -LeafDetail -LeafTip) ;;
     --leaf-gallery) OPTICS=(-LeafOptics -LeafDetail -LeafGallery) ;;
@@ -49,7 +51,7 @@ for arg in "$@"; do
     --age=*) AGE_YEARS="${arg#*=}" ;;
     --seed=*) SEED="${arg#*=}" ;;
     -h|--help)
-      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--distances|--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
+      echo "Usage: $0 [--recook-defaults] [--tree-checks [--family=FILE] [--only=NAME]] [--skip-cargo] [--distances|--cuts|--leaf-optics|--leaf-detail|--leaf-gallery|--leaf-tip] [--out=DIR] [--preset=ID] [--age=N] [--seed=N]"
       exit 0
       ;;
     *)
@@ -81,7 +83,7 @@ fi
 # The editor with the QA project, offscreen, for at most ten minutes. The stage's lock does not
 # reach the helpers Unreal leaves behind (zenserver, UnrealTraceServer).
 editor() {
-  timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
+  ${CARD_LOCK:+flock -o "$CARD_LOCK"} timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
     "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
     -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
 }

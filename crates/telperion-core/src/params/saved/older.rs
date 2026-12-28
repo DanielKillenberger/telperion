@@ -209,6 +209,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/canopy/stemBurial", 0.0),
     ("/canopy/frondSag", 0.0),
     ("/canopy/frondWander", 0.0),
+    ("/canopy/frondTwist", 0.0),
     ("/canopy/leafletLoss", 0.0),
     ("/canopy/rachisDecline", 0.0),
     ("/canopy/frondUnrolling", 0.0),

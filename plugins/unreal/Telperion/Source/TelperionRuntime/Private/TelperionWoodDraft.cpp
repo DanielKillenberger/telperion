@@ -4,6 +4,10 @@
 
 namespace
 {
+    /** Where a cut face's row of the table keeps the limb's radius there, and the years the limb has. */
+    constexpr int32 CutRadius = 11;
+    constexpr int32 CutYears = 32;
+
     /** One wood mesh of the core with its sidecars, null where the core has none. */
     struct FWoodSource
     {
@@ -51,38 +55,6 @@ namespace
         return Out;
     }
 
-    /** The core's vertex numbers after the filter, INDEX_NONE for a vertex left out. */
-    TArray<int32> Renumber(const TelperionWoodView& View, const FTelperionCutFilter& Filter)
-    {
-        TArray<int32> Out;
-        Out.SetNumUninitialized(static_cast<int32>(View.vertex_count));
-        int32 Kept = 0;
-        for (uint32 i = 0u; i < View.vertex_count; ++i)
-        {
-            Out[i] = Filter.Passes(View.limb_ids[i], View.positions + 3 * i) ? Kept++ : INDEX_NONE;
-        }
-        return Out;
-    }
-
-    /** PositionToUE mirrors, which already turns the core's faces to Unreal's winding. */
-    template <typename TIndex>
-    void KeepTriangles(const TelperionWoodView& View, const TArray<int32>& Numbers, TArray<TIndex>& Out)
-    {
-        Out.Reserve(static_cast<int32>(View.index_count));
-        for (uint32 t = 0u; t + 2u < View.index_count; t += 3u)
-        {
-            const int32 A = Numbers[View.indices[t]];
-            const int32 B = Numbers[View.indices[t + 1u]];
-            const int32 C = Numbers[View.indices[t + 2u]];
-            if (A >= 0 && B >= 0 && C >= 0)
-            {
-                Out.Add(static_cast<TIndex>(A));
-                Out.Add(static_cast<TIndex>(B));
-                Out.Add(static_cast<TIndex>(C));
-            }
-        }
-    }
-
     FStaticMeshBuildVertex PackVertex(const FWoodSource& Wood, uint32 i)
     {
         const TelperionWoodView& View = Wood.View;
@@ -121,96 +93,67 @@ namespace
         return V;
     }
 
-    /** The vertex where the edge from a kept vertex to one below the saw meets the saw's plane. */
-    FStaticMeshBuildVertex AtSaw(const FStaticMeshBuildVertex& Above, const FStaticMeshBuildVertex& Below, float Down)
+    /**
+     * The wood cuts laid bare at `Level` of the wood, on the bark's own vertex layout: UV0 where the face's row
+     * starts and the share of the way out, UV1 which of two cuts it belongs to and the limb, UV2 the radius and
+     * the sky like the bark's, UV3 the side it looks to and how much nearer it counts than a younger limb's.
+     */
+    FTelperionMeshLod PackCuts(const TelperionMesh* Mesh, uint32 Level)
     {
-        FStaticMeshBuildVertex Out = Below;
-        Out.Position = FMath::Lerp(Above.Position, Below.Position, Down);
-        Out.TangentX = FMath::Lerp(Above.TangentX, Below.TangentX, Down).GetSafeNormal();
-        Out.TangentY = FMath::Lerp(Above.TangentY, Below.TangentY, Down).GetSafeNormal();
-        Out.TangentZ = FMath::Lerp(Above.TangentZ, Below.TangentZ, Down).GetSafeNormal();
-        for (int32 c = 0; c < UE_ARRAY_COUNT(Out.UVs); ++c)
+        FTelperionMeshLod Out;
+        TelperionCutFacesView View{};
+        if (telperion_mesh_cut_faces(Mesh, Level, &View) != TELPERION_OK)
         {
-            Out.UVs[c] = FMath::Lerp(Above.UVs[c], Below.UVs[c], Down);
+            return Out;
         }
-        Out.UVs[1].Y = Below.UVs[1].Y; // names the limb
+        Out.Vertices.Reserve(static_cast<int32>(View.vertex_count));
+        for (uint32 i = 0u; i < View.vertex_count; ++i)
+        {
+            const float* Place = View.places + 4 * i;
+            const float* Color = View.colors + 4 * i;
+            const float* Face = View.table + FMath::RoundToInt(Place[0]);
+            FStaticMeshBuildVertex& V = Out.Vertices.AddZeroed_GetRef();
+            V.Position = FVector3f(TelperionCoords::PositionToUE(View.positions + 3 * i));
+            V.TangentZ = FVector3f(TelperionCoords::VectorToUE(View.normals + 3 * i).GetSafeNormal());
+            FVector3f Across;
+            V.TangentZ.FindBestAxisVectors(V.TangentX, Across);
+            V.TangentY = FVector3f::CrossProduct(V.TangentZ, V.TangentX);
+            V.Color = FLinearColor(Color[0], Color[1], Color[2], Color[3]).ToFColor(false);
+            V.UVs[0] = FVector2f(Place[0], Place[1]);
+            V.UVs[1] = FVector2f(Place[2], static_cast<float>(View.limb_ids[i]));
+            V.UVs[2] = FVector2f(Face[CutRadius], View.sky_visibility[i]);
+            // Limbs that grew into each other share one cut. The wood that was there first shows: it counts as
+            // nearer by its years since, of which the outline has none left.
+            V.UVs[3] = FVector2f(Place[3], (1.0f - Place[1]) * FMath::Min(Face[CutYears], 131000.0f));
+        }
+        Out.Indices.Append(View.indices, static_cast<int32>(View.index_count));
         return Out;
     }
 
-    /**
-     * Cuts the triangles that cross the saw's plane off at it. The rings of a straight trunk stand too far apart to
-     * drop such a triangle whole: the piece would lose its wood up to the next ring.
-     */
-    void ClipAtSaw(const FWoodSource& Wood, const FTelperionCutFilter& Filter, const TArray<int32>& Numbers, FTelperionMeshLod& Out)
+    /** `Bark` and the cut wood after it, which its section draws. */
+    FTelperionMeshLod WithCuts(FTelperionMeshLod Bark, const FTelperionMeshLod& Cuts)
     {
-        const TelperionWoodView& View = Wood.View;
-        auto Height = [&](uint32 v)
+        Bark.SecondFrom = Bark.Indices.Num();
+        const uint32 First = static_cast<uint32>(Bark.Vertices.Num());
+        Bark.Vertices.Append(Cuts.Vertices);
+        Bark.Indices.Reserve(Bark.Indices.Num() + Cuts.Indices.Num());
+        for (const uint32 Index : Cuts.Indices)
         {
-            const float* P = View.positions + 3 * v;
-            return static_cast<float>(FVector::DotProduct(FVector(P[0], P[1], P[2]) - Filter.PointT, Filter.NormalT));
-        };
-        TMap<uint64, uint32> Cuts;
-        auto Cut = [&](uint32 Above, uint32 Below)
-        {
-            uint32& At = Cuts.FindOrAdd((uint64(Above) << 32) | Below, MAX_uint32);
-            if (At == MAX_uint32)
-            {
-                const float High = FMath::Max(Height(Above), 0.0f);
-                const FStaticMeshBuildVertex Top = Out.Vertices[Numbers[Above]];
-                At = Out.Vertices.Add(AtSaw(Top, PackVertex(Wood, Below), High / (High - Height(Below))));
-            }
-            return At;
-        };
-        for (uint32 t = 0u; t + 2u < View.index_count; t += 3u)
-        {
-            const uint32* Corners = View.indices + t;
-            TArray<uint32, TInlineAllocator<4>> Rest;
-            bool bBelow = false, bElsewhere = false;
-            for (int32 k = 0; k < 3; ++k)
-            {
-                const uint32 A = Corners[k], B = Corners[(k + 1) % 3];
-                const bool bA = Numbers[A] != INDEX_NONE, bB = Numbers[B] != INDEX_NONE;
-                bBelow |= !bA;
-                bElsewhere |= !bA && View.limb_ids[A] != Filter.CutLimb;
-                if (bElsewhere || (!bB && View.limb_ids[B] != Filter.CutLimb))
-                {
-                    bElsewhere = true;
-                    break;
-                }
-                if (bA)
-                {
-                    Rest.Add(Numbers[A]);
-                }
-                if (bA != bB)
-                {
-                    Rest.Add(bA ? Cut(A, B) : Cut(B, A));
-                }
-            }
-            for (int32 k = 2; bBelow && !bElsewhere && k < Rest.Num(); ++k)
-            {
-                Out.Indices.Append({ Rest[0], Rest[k - 1], Rest[k] });
-            }
+            Bark.Indices.Add(First + Index);
         }
+        return Bark;
     }
 
-    /** The vertices the filter keeps and the triangles between them, cut off at the saw's plane. */
-    FTelperionMeshLod PackWood(const FWoodSource& Wood, const FTelperionCutFilter& Filter)
+    FTelperionMeshLod PackWood(const FWoodSource& Wood)
     {
-        const TArray<int32> Numbers = Renumber(Wood.View, Filter);
         FTelperionMeshLod Out;
-        Out.Vertices.Reserve(Numbers.Num());
-        for (int32 i = 0; i < Numbers.Num(); ++i)
+        Out.Vertices.Reserve(static_cast<int32>(Wood.View.vertex_count));
+        for (uint32 i = 0u; i < Wood.View.vertex_count; ++i)
         {
-            if (Numbers[i] != INDEX_NONE)
-            {
-                Out.Vertices.Add(PackVertex(Wood, static_cast<uint32>(i)));
-            }
+            Out.Vertices.Add(PackVertex(Wood, i));
         }
-        KeepTriangles(Wood.View, Numbers, Out.Indices);
-        if (Filter.bCut)
-        {
-            ClipAtSaw(Wood, Filter, Numbers, Out);
-        }
+        // PositionToUE mirrors, which already turns the core's faces to Unreal's winding.
+        Out.Indices.Append(Wood.View.indices, static_cast<int32>(Wood.View.index_count));
         return Out;
     }
 
@@ -227,8 +170,7 @@ namespace
     }
 
     /** The core's coarser wood, the twig under every leaf in each level. */
-    void AppendWoodLevels(
-        const TelperionMesh* Mesh, const FTelperionCutFilter& Filter, bool bGrowth, TArray<FTelperionMeshLod>& Lods)
+    void AppendWoodLevels(const TelperionMesh* Mesh, bool bGrowth, TArray<FTelperionMeshLod>& Lods)
     {
         FBox Box(ForceInit);
         for (const FStaticMeshBuildVertex& V : Lods[0].Vertices)
@@ -250,7 +192,7 @@ namespace
             {
                 return;
             }
-            FTelperionMeshLod Lod = PackWood(LevelWood(Level, bGrowth), Filter);
+            FTelperionMeshLod Lod = WithCuts(PackWood(LevelWood(Level, bGrowth)), PackCuts(Mesh, l + 1u));
             if (Lod.Triangles() > 0)
             {
                 Lod.ScreenSize = WoodScreenSize(RadiusM, ReachM, Level.error_m);
@@ -259,70 +201,102 @@ namespace
         }
     }
 
-    FTelperionProceduralWood PackProcedural(const FWoodSource& Wood, const FTelperionCutFilter& Filter)
+    FTelperionProceduralWood PackProcedural(const FTelperionMeshLod& Mesh)
     {
-        const TArray<int32> Numbers = Renumber(Wood.View, Filter);
         FTelperionProceduralWood Out;
-        for (int32 i = 0; i < Numbers.Num(); ++i)
+        for (const FStaticMeshBuildVertex& V : Mesh.Vertices)
         {
-            if (Numbers[i] == INDEX_NONE)
-            {
-                continue;
-            }
-            const FStaticMeshBuildVertex V = PackVertex(Wood, static_cast<uint32>(i));
-            const float* Color = Wood.View.colors + 4 * i;
             Out.Positions.Add(FVector(V.Position));
             Out.Normals.Add(FVector(V.TangentZ));
             Out.UV0.Add(FVector2D(V.UVs[0]));
             Out.UV1.Add(FVector2D(V.UVs[1]));
             Out.UV2.Add(FVector2D(V.UVs[2]));
-            Out.Colors.Add(FLinearColor(Color[0], Color[1], Color[2], Color[3]));
-            Out.Tangents.Add(FProcMeshTangent(FVector(V.TangentX), Wood.View.tangents[4 * i + 3] > 0.0f));
+            Out.Colors.Add(V.Color.ReinterpretAsLinear());
+            const bool bFlip = FVector3f::DotProduct(FVector3f::CrossProduct(V.TangentZ, V.TangentX), V.TangentY) < 0.0f;
+            Out.Tangents.Add(FProcMeshTangent(FVector(V.TangentX), bFlip));
         }
-        KeepTriangles(Wood.View, Numbers, Out.Indices);
+        Out.Indices.Append(Mesh.Indices);
         return Out;
+    }
+
+    template <typename TView>
+    TArray<FTelperionWoodVertex> RestOf(const TView& View)
+    {
+        TArray<FTelperionWoodVertex> Out;
+        Out.SetNumUninitialized(static_cast<int32>(View.vertex_count));
+        for (uint32 i = 0u; i < View.vertex_count; ++i)
+        {
+            FMemory::Memcpy(Out[i].Pos, View.positions + 3 * i, sizeof(Out[i].Pos));
+            FMemory::Memcpy(Out[i].Normal, View.normals + 3 * i, sizeof(Out[i].Normal));
+            Out[i].LimbId = View.limb_ids[i];
+        }
+        return Out;
+    }
+}
+
+void FTelperionTreeDraft::Upload()
+{
+    Wood.Upload();
+    for (FTelperionShadowPiece& Piece : ShadowPieces)
+    {
+        Piece.Mesh.Upload();
     }
 }
 
 void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings, bool bGrowth)
 {
     const FWoodSource Fine = FineWood(Mesh, bGrowth);
-    const TelperionWoodView& View = Fine.View;
-    RestWood.Reserve(static_cast<int32>(View.vertex_count));
-    for (uint32 i = 0u; i < View.vertex_count; ++i)
+    RestWood = RestOf(Fine.View);
+    for (const FTelperionWoodVertex& Rest : RestWood)
     {
-        if (Settings.Filter.Passes(View.limb_ids[i], View.positions + 3 * i))
+        WoodBounds += TelperionCoords::PositionToUE(Rest.Pos);
+    }
+    if (Settings.bTwigs)
+    {
+        // To the tree's foot, and half as far again where the ground falls away.
+        FallRoomCm = 200.0f + 1.5f * FMath::Max(static_cast<float>(WoodBounds.Max.Z), 0.0f);
+    }
+    TelperionCutFacesView Cuts{};
+    if (telperion_mesh_cut_faces(Mesh, 0u, &Cuts) == TELPERION_OK && Cuts.index_count > 0u)
+    {
+        for (uint32 i = 0u; i + 3u < Cuts.table_count; i += 4u)
         {
-            FTelperionWoodVertex& Rest = RestWood.AddDefaulted_GetRef();
-            FMemory::Memcpy(Rest.Pos, View.positions + 3 * i, sizeof(Rest.Pos));
-            FMemory::Memcpy(Rest.Normal, View.normals + 3 * i, sizeof(Rest.Normal));
-            Rest.LimbId = View.limb_ids[i];
-            WoodBounds += TelperionCoords::PositionToUE(Rest.Pos);
+            CutRows.Emplace(Cuts.table[i], Cuts.table[i + 1u], Cuts.table[i + 2u], Cuts.table[i + 3u]);
         }
     }
+    FTelperionMeshLod Bark = PackWood(Fine);
+    const FTelperionMeshLod Faces = PackCuts(Mesh, 0u);
     if (!Settings.bStaticWood)
     {
-        ProceduralWood = PackProcedural(Fine, Settings.Filter);
+        ProceduralWood = PackProcedural(Bark);
+        ProceduralCuts = PackProcedural(Faces);
+        for (const FStaticMeshBuildVertex& V : Faces.Vertices)
+        {
+            ProceduralCuts.UV3.Add(FVector2D(V.UVs[3]));
+        }
+        RestCuts = RestOf(Cuts);
+        return;
+    }
+    if (Bark.Triangles() == 0)
+    {
         return;
     }
 
     TArray<FTelperionMeshLod> Lods;
-    Lods.Add(PackWood(Fine, Settings.Filter));
-    if (Lods[0].Triangles() == 0)
-    {
-        return;
-    }
+    Lods.Add(WithCuts(MoveTemp(Bark), Faces));
     Lods[0].ScreenSize = 100.0f;
     if (Settings.bCoarseWood)
     {
-        AppendWoodLevels(Mesh, Settings.Filter, bGrowth, Lods);
+        AppendWoodLevels(Mesh, bGrowth, Lods);
     }
 
     FTelperionMeshOptions Options;
+    Options.SecondSlotName = CutRows.Num() > 0 ? FName(TEXT("TelperionCutWood")) : NAME_None;
     Options.NumUVChannels = 7;
     Options.bVertexColors = true;
     // One level is enough for bounced light and reflections. A shadow ray leaves the bark that is drawn,
     // and a coarser level that stands out before it would darken it, so shadows keep every level.
     Options.RayTracingMaxTriangles = Settings.bRayTracedShadows ? 0 : 300000;
+    Options.LeaveRoom(WoodBounds.GetExtent(), FallRoomCm);
     Wood = FTelperionMeshDraft(Lods, Options);
 }

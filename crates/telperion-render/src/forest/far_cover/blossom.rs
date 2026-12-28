@@ -258,8 +258,9 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 /// streamed too, about what the full tree does.
 ///
 /// A tree without a place is drawn as coarsely as the forest's detail factor
-/// says, a near one grown this large on screen as at a factor of 1, and
-/// `detail_blend` carries the one into the other. This one is nearly all the way
+/// says, or less so the fewer flowers it has, a near one grown this large on
+/// screen as at a factor of 1, and `detail_blend` carries the one into the
+/// other. This one is nearly all the way
 /// in, so at either factor it is held to the tree without a place at 1. Until
 /// 28 Dec 2026 that one was drawn at the forest's: at x2 three of 16 cherries
 /// covered more than 1.02 of it, being finer.

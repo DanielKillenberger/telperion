@@ -16,8 +16,8 @@ use crate::{Error, Result, Solid};
 /// Floor on remaining flexural rigidity `EI_eff / EI_0` just prior to sever,
 /// keeping the spring-damper ODE numerically well-conditioned.
 const MIN_STIFFNESS_FACTOR: f32 = 0.08;
-/// Assumed green-wood density (kg/m³) for rotational impulse scaling.
-const WOOD_DENSITY: f32 = 720.0;
+/// Assumed green-wood density (kg/m³).
+pub const WOOD_DENSITY: f32 = 720.0;
 /// Cap on single-strike angular velocity impulse (rad/s) for thin twigs.
 const MAX_STRIKE_OMEGA: f32 = 14.0;
 /// Minimum trunk stump height above ground (metres) for a clean fell cut plane.
@@ -586,7 +586,7 @@ pub(super) fn pick_limb(
     limbs: &[Limb],
     poses: &[super::LimbPose],
     local_point: [f32; 3],
-    allowed_limbs: Option<&[u32]>,
+    among: impl Iterator<Item = u32>,
 ) -> Option<(u32, f32)> {
     let q = V3(local_point[0], local_point[1], local_point[2]);
     let mut best_score = f32::INFINITY;
@@ -651,14 +651,8 @@ pub(super) fn pick_limb(
         }
     };
 
-    if let Some(allowed) = allowed_limbs {
-        for &id in allowed {
-            check_one(id as usize);
-        }
-    } else {
-        for i in 0..limbs.len() {
-            check_one(i);
-        }
+    for id in among {
+        check_one(id as usize);
     }
     best
 }

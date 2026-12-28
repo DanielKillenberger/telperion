@@ -27,22 +27,25 @@ pub struct Parting {
 }
 
 /// A point of a divided triangle: `share` of the way from one vertex of the
-/// chunk to another.
+/// mesh to another.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[repr(C)]
-pub struct Between {
-    pub from: u16,
-    pub to: u16,
+pub struct Between<V = u16> {
+    pub from: V,
+    pub to: V,
     pub share: f32,
 }
 
-/// A chunk's triangles on either side of a cut: what stays, then what falls.
+/// Triangles on either side of a cut: what stays, then what falls.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct PartedChunk {
-    pub indices: [Vec<u16>; 2],
+pub struct Parted<V = u16> {
+    pub indices: [Vec<V>; 2],
     /// Three points to a triangle, of those the cut goes through.
-    pub divided: [Vec<Between>; 2],
+    pub divided: [Vec<Between<V>>; 2],
 }
+
+/// One chunk's.
+pub type PartedChunk = Parted;
 
 /// Where the bark of a cut limb stops.
 #[derive(Debug, Clone, Default)]
@@ -64,12 +67,62 @@ pub struct CutEnd {
 
 impl CutEnd {
     /// How far along the wood from its end a ring still reaches the cut.
-    fn near(&self) -> f64 {
+    pub fn near(&self) -> f64 {
         /// The rings either side of the cut hold triangles it goes through.
         const RING: f64 = 0.02;
         let cosine = self.saw.plane.normal.dot(self.saw.axis);
         let slant = (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
-        self.saw.tool.relief(self.saw.breadth) + (1.0 + slant) * self.saw.radius + RING
+        let relief = (self.saw.tool).relief_along(self.saw.breadth, self.shape.rise().max(1.0));
+        relief + (1.0 + slant) * self.saw.radius + RING
+    }
+
+    /// How far beyond the cut a point of the bark lies, `along` the wood; where
+    /// it is not `near`, by the way along alone.
+    pub fn beyond(&self, at: Vec3, along: f64, near: f64) -> f64 {
+        let off = along - self.along;
+        if off.abs() > near {
+            off
+        } else {
+            self.shape.above(at)
+        }
+    }
+
+    /// Sorts the triangles `indices` of this limb into `out`, and adds to
+    /// `edge` where the cut goes through them. `vertex` tells where one is and
+    /// how many metres along the wood.
+    pub fn part<V: Copy + PartialEq>(
+        &self,
+        indices: &[V],
+        vertex: impl Fn(V) -> (Vec3, f64),
+        out: &mut Parted<V>,
+        edge: &mut BarkEdge,
+    ) {
+        let near = self.near();
+        let beyond = |v: V| {
+            let (at, along) = vertex(v);
+            self.beyond(at, along, near)
+        };
+        for corners in indices.as_chunks::<3>().0 {
+            let off = corners.map(beyond);
+            match off.iter().filter(|&&off| off > 0.0).count() {
+                0 => out.indices[0].extend(corners),
+                3 => out.indices[1].extend(corners),
+                _ => {
+                    for (side, points) in out.divided.iter_mut().enumerate() {
+                        divide(corners, off, side == 1, points);
+                    }
+                    // From where the bark's end comes into the triangle to
+                    // where it leaves, whichever corner lies beyond.
+                    let mut ends = [Vec3::ZERO; 2];
+                    for p in crossings(corners, off) {
+                        let k = corners.iter().position(|&v| v == p.from);
+                        let place = p.place(|v| vertex(v).0);
+                        ends[usize::from(k.is_some_and(|k| off[k] > 0.0))] = place;
+                    }
+                    edge.pieces.push(ends);
+                }
+            }
+        }
     }
 }
 
@@ -218,8 +271,11 @@ impl Parting {
             let end = ends.binary_search_by_key(&piece.run, |end| end.run).ok();
             if let Some(end) = end {
                 let halves = out.divided[0].len();
-                let span = End(&ends[end], mesh.along);
-                span.part(chunk, indices, out, &mut edges[end]);
+                let vertex = |v: u16| {
+                    let along = f64::from(chunk.coords[2 * usize::from(v)]) / 65535.0;
+                    (place(chunk, v), along * mesh.along)
+                };
+                ends[end].part(indices, vertex, out, &mut edges[end]);
                 if let Some(p) = out.divided[0].get(halves) {
                     edges[end].seat = (piece.chunk, p.from);
                 }
@@ -259,65 +315,21 @@ impl Parting {
     }
 }
 
-/// One end, and the metres its mesh's coords span.
-struct End<'a>(&'a CutEnd, f64);
-
-impl End<'_> {
-    /// How far beyond the cut vertex `v` lies.
-    fn beyond(&self, chunk: &super::SurfaceChunk, near: f64, v: u16) -> f64 {
-        let along = f64::from(chunk.coords[2 * usize::from(v)]) / 65535.0 * self.1;
-        let off = along - self.0.along;
-        if off.abs() > near {
-            return off;
-        }
-        self.0.shape.above(place(chunk, v))
-    }
-
-    fn part(
-        &self,
-        chunk: &super::SurfaceChunk,
-        indices: &[u16],
-        out: &mut PartedChunk,
-        edge: &mut BarkEdge,
-    ) {
-        let near = self.0.near();
-        for corners in indices.as_chunks::<3>().0 {
-            let off = corners.map(|v| self.beyond(chunk, near, v));
-            match off.iter().filter(|&&off| off > 0.0).count() {
-                0 => out.indices[0].extend(corners),
-                3 => out.indices[1].extend(corners),
-                _ => {
-                    for (side, points) in out.divided.iter_mut().enumerate() {
-                        divide(corners, off, side == 1, points);
-                    }
-                    // From where the bark's end comes into the triangle to
-                    // where it leaves, whichever corner lies beyond.
-                    let mut ends = [Vec3::ZERO; 2];
-                    for p in crossings(corners, off) {
-                        let k = corners.iter().position(|&v| v == p.from);
-                        ends[usize::from(k.is_some_and(|k| off[k] > 0.0))] = p.place(chunk);
-                    }
-                    edge.pieces.push(ends);
-                }
-            }
-        }
-    }
-}
-
 fn place(chunk: &super::SurfaceChunk, v: u16) -> Vec3 {
     let [x, y, z] = chunk.positions.as_chunks::<3>().0[usize::from(v)];
     Vec3::new(x.into(), y.into(), z.into())
 }
 
-impl Between {
-    fn place(&self, chunk: &super::SurfaceChunk) -> Vec3 {
-        let [a, b] = [self.from, self.to].map(|v| place(chunk, v));
+impl<V: Copy> Between<V> {
+    /// Where it is, by where the mesh's vertices are.
+    pub fn place(&self, vertex: impl Fn(V) -> Vec3) -> Vec3 {
+        let [a, b] = [self.from, self.to].map(vertex);
         a + (b - a) * f64::from(self.share)
     }
 }
 
 /// Where a cut its corners lie `off` from crosses a triangle's sides.
-fn crossings(corners: &[u16; 3], off: [f64; 3]) -> impl Iterator<Item = Between> + '_ {
+fn crossings<V: Copy>(corners: &[V; 3], off: [f64; 3]) -> impl Iterator<Item = Between<V>> + '_ {
     (0..3).filter_map(move |k| {
         let next = (k + 1) % 3;
         let crosses = (off[k] > 0.0) != (off[next] > 0.0);
@@ -330,7 +342,12 @@ fn crossings(corners: &[u16; 3], off: [f64; 3]) -> impl Iterator<Item = Between>
 }
 
 /// The part of a triangle on one side of a cut its corners lie `off` from.
-fn divide(corners: &[u16; 3], off: [f64; 3], beyond: bool, out: &mut Vec<Between>) {
+fn divide<V: Copy + PartialEq>(
+    corners: &[V; 3],
+    off: [f64; 3],
+    beyond: bool,
+    out: &mut Vec<Between<V>>,
+) {
     let mut crossed = crossings(corners, off).peekable();
     let mut part = Vec::with_capacity(4);
     for k in 0..3 {
@@ -373,7 +390,7 @@ impl Divided {
             let into = &mut self.chunks[chunk];
             let first = into.indices.len();
             for (k, p) in points.iter().enumerate() {
-                let at = p.place(from);
+                let at = p.place(|v| place(from, v));
                 into.positions.extend([at.x, at.y, at.z].map(|v| v as f32));
                 let coord = |c: usize| {
                     let [a, b] =

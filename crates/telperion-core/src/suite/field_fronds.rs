@@ -153,7 +153,7 @@ fn a_rested_leaflet_lies_in_its_planned_box() {
         let base = telperion_core::math::Vec3::new(m[12].into(), m[13].into(), m[14].into());
         let reach = run.length() + d.side.length() + d.radii[0];
         base.distance(centre) <= reach + 1e-6
-            && element.positions.iter().all(|v| {
+            && element.finest().iter().all(|v| {
                 let r = transform_point(m, *v) - centre;
                 r.dot(along).abs() <= run.length() + 1e-6
                     && r.dot(d.side.normalized()).abs() <= d.side.length() + 1e-6

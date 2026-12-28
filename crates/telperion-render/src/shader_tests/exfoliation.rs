@@ -199,7 +199,10 @@ fn dormant_wood_omits_exfoliation_access_and_evaluation() {
         assert!(!source.replace(".shedding[3].y", "").contains(".shedding"));
     }
     assert!(!shaders::forest_wood().contains("fn bark_network("));
-    for source in [shaders::peeling_wood(true), shaders::forest_finish(true)] {
+    for source in [
+        shaders::peeling_wood(true),
+        shaders::forest_finish(crate::shaders::Bark::Shed),
+    ] {
         assert!(source.contains("peel = peel_response("));
         assert!(source.contains("peel_maturity(radius,"));
         assert!(source.contains(".shedding["));
@@ -312,5 +315,80 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
             let t = ((i as f32 * 0.5 - lo) / (hi - lo)).clamp(0., 1.);
             assert!((actual - t * t * (3. - 2. * t)).abs() < 1e-5);
         }
+    }
+}
+
+/// A trunk too far off for its scales to be told apart has their mean colour
+/// and shade, so it neither pales nor reddens as one walks away; and about a
+/// tenth of a pine's faces are fresh, whatever its seed.
+#[test]
+fn far_scales_leave_the_mean_of_near_ones_and_few_are_fresh() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::request(None)) else {
+        return;
+    };
+    let probe = r#"
+@group(0) @binding(0) var<storage,read_write> result: array<vec4f>;
+// In the pine's own colours, or with the two freshest red and the rest black.
+fn flakes(id:u32, foot:f32, own:bool) -> Flakes {
+    let seed = f32(id / 1024u) * 0.618034;
+    let turn = f32(id % 32u) * 0.19635;
+    let up = 0.4 + f32((id / 32u) % 32u) * 0.061;
+    let tangent = vec2f(-sin(turn), cos(turn));
+    let rest = vec3f(0.2 * cos(turn), 0.2 * sin(turn), up) + fract(seed * vec3f(1.0, 7.0, 13.0));
+    var rows = array(vec4f(1,0,0,0), vec4f(1,0,0,SHARE), vec4f(0,0,0,seed), vec4f(0.04,1.5,0,0.085));
+    var old = vec3f(0.0);
+    if (own) {
+        rows[0] = vec4f(0.33, 0.205, 0.12, 0.0);
+        rows[1] = vec4f(0.265, 0.175, 0.115, SHARE);
+        rows[2] = vec4f(0.205, 0.152, 0.115, seed);
+        old = vec3f(0.165, 0.125, 0.1);
+    }
+    return shed_flakes(rest, tangent, vec2f(foot), old, rows);
+}
+@compute @workgroup_size(64)
+fn probe(@builtin(global_invocation_id) id:vec3u) {
+    let near = flakes(id.x, 0.0004, true);
+    let far = flakes(id.x, 0.1, true);
+    result[id.x] = vec4f(near.pigment.r, far.pigment.r, near.pigment.b, flakes(id.x, 0.0004, false).pigment.r);
+    result[id.x + 16384u] = vec4f(far.pigment.b, flakes(id.x, 0.00999, true).pigment.r,
+        flakes(id.x, 0.01001, true).pigment.r, 0.0);
+    result[id.x + 8192u] = vec4f(near.line, far.line, length(near.slope), length(far.slope));
+}
+"#;
+    for share in ["0.27", "0.6", "1.0"] {
+        let source = [
+            telperion_materials::wgsl::MATERIAL_MATH,
+            telperion_materials::wgsl::LAYERS,
+            &probe.replace("SHARE", share),
+        ]
+        .join("\n");
+        let raw = super::compute_probe(&gpu, crate::shaders::handed(source), 128, 24576);
+        let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+        let (colour, rest) = rows.split_at(8192);
+        let (shade, blue) = rest.split_at(8192);
+        let mean = |r: &[[f32; 4]], k: usize| r.iter().map(|v| v[k]).sum::<f32>() / r.len() as f32;
+        let fresh =
+            |r: &[[f32; 4]]| r.iter().filter(|v| v[3] > 0.5).count() as f32 / r.len() as f32;
+        let seeds: Vec<f32> = colour.chunks(1024).map(fresh).collect();
+        eprintln!("{share}: fresh by seed {seeds:?}");
+        for (near, far) in [
+            (mean(colour, 0), mean(colour, 1)),
+            (mean(colour, 2), mean(blue, 0)),
+        ] {
+            eprintln!("colour: near {near} far {far}");
+            assert!((near / far - 1.0).abs() < 0.03, "{near} near, {far} far");
+        }
+        let (near, far) = (mean(shade, 0), mean(shade, 1));
+        assert!((near - far).abs() < 0.02, "line: {near} near, {far} far");
+        assert!(mean(shade, 2) > 0.05 && mean(shade, 3) == 0.0);
+        // Where the scales are lost no colour steps.
+        let step = blue.iter().map(|v| (v[1] - v[2]).abs()).fold(0.0, f32::max);
+        assert!(step < 0.003, "{share}: a step of {step}");
+        if share != "0.27" {
+            continue;
+        }
+        let all = seeds.iter().sum::<f32>() / seeds.len() as f32;
+        assert!((0.05..0.16).contains(&all), "{all} of the faces are fresh");
+        assert!(seeds.iter().all(|&s| s < 0.25), "{seeds:?}");
     }
 }

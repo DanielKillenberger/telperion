@@ -363,7 +363,7 @@ pub(crate) fn leaflets(
     let spread = p.leaflet_fan_spread;
     // A blade that turned about its stalk as it grew faces its own way.
     let own = match stalk.as_ref().is_some_and(|s| s.course.is_some()) {
-        true => p.frond_wander.min(1.).max(spread),
+        true => p.frond_wander.max(p.frond_twist).min(1.).max(spread),
         false => spread,
     };
     (0..count).map(move |leaf| {
@@ -399,7 +399,7 @@ pub(crate) fn leaflets(
         // A basal leaflet borne as a spine leaves the rachis at its own pitch
         // and is drawn at its own share of the size the leaflet would have
         // had. No draw moves: the spine is the same instance, scaled.
-        let borne = spine(leaf, &p);
+        let borne = spine(leaf, &p, pitch);
         let pitch = borne.map_or(pitch, |(_, steeper)| steeper);
         // The frond's surface where the leaflet leaves it: its lift, square
         // to the rachis there, and the sky's side of a rachis that lies
@@ -431,16 +431,27 @@ pub(crate) fn leaflets(
 }
 
 /// The share of its own size a basal leaflet is drawn at and the radians it
-/// leaves the rachis on, where the rows bear it as a spine. None everywhere
-/// else, so a frond that bears none is scaled by nothing at all.
-fn spine(index: usize, p: &CanopyParams) -> Option<(f64, f64)> {
-    let borne = (index as f64) < p.acanthophylls && p.acanthophyll_length > 0.;
-    borne.then(|| (p.acanthophyll_length, p.acanthophyll_pitch.to_radians()))
+/// leaves the rachis at, in place of `pitch`, where the rows bear it as a spine:
+/// one that a count between two whole ones ends in is as much of a spine. None
+/// everywhere else, so a frond that bears none is scaled by nothing at all.
+fn spine(index: usize, p: &CanopyParams, pitch: f64) -> Option<(f64, f64)> {
+    let grown = (p.acanthophylls - index as f64).min(1.);
+    let by = |leaflet: f64, spine: f64| match grown < 1. {
+        true => leaflet + (spine - leaflet) * grown,
+        false => spine,
+    };
+    let borne = grown > 0. && p.acanthophyll_length > 0.;
+    borne.then(|| {
+        (
+            by(1., p.acanthophyll_length),
+            by(pitch, p.acanthophyll_pitch.to_radians()),
+        )
+    })
 }
 
 /// Whether the rows bear leaflet `index` as a spine.
 pub(super) fn borne_as_spine(index: usize, p: &CanopyParams) -> bool {
-    spine(index, p).is_some()
+    (index as f64) < p.acanthophylls && p.acanthophyll_length > 0.
 }
 
 /// A leaf's frame after its draws, side, axis and face, and its scale, its

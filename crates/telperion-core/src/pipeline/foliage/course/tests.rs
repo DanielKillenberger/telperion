@@ -25,15 +25,18 @@ fn stations() -> impl Iterator<Item = f64> {
     (0..=97).map(|i| i as f64 / 97.)
 }
 
-/// The two causes act by degree from nothing: at almost none of either the
+/// The causes act by degree from nothing: at almost none of any the
 /// stalk is the arch `leaflet::rachis` draws, in the air, where it meets the
 /// ground and where it starts below it.
 #[test]
 fn course_converges_to_closed_form_at_zero() {
     for arch in [-1., -0.156, 0., 0.156, 1.] {
         for (high, lean) in [(1., 10.), (1., 90.), (0.1, 130.), (0.3, 180.), (-0.2, 40.)] {
-            for (sag, wander) in [(1e-9, 0.), (0., 1e-9)] {
-                let p = stalk(arch, sag, wander);
+            for (sag, wander, twist) in [(1e-9, 0., 0.), (0., 1e-9, 0.), (0., 0., 1e-9)] {
+                let p = CanopyParams {
+                    frond_twist: twist,
+                    ..stalk(arch, sag, wander)
+                };
                 let from = foot(high, lean);
                 let course = Course::of(from, &p, GIRTH, (7, 1., 1.)).unwrap();
                 for t in stations() {
@@ -45,6 +48,65 @@ fn course_converges_to_closed_form_at_zero() {
                         "arch {arch} from {high} m at {lean}°, {t}: {off:?}"
                     );
                 }
+            }
+        }
+    }
+}
+
+/// A stalk twists about itself and stays where it was: a straight one keeps
+/// its line while its blade turns, each frond its own way, and twice as far
+/// where the row says twice as much. One that starts against the ground lies
+/// on it as it did.
+#[test]
+fn a_twist_turns_the_blade_and_bends_no_stalk() {
+    let from = foot(2., 40.);
+    let twisted = |from, key, twist| {
+        let p = CanopyParams {
+            frond_twist: twist,
+            ..stalk(0., 0., 0.)
+        };
+        Course::of(from, &p, GIRTH, (key, 1., 1.)).unwrap()
+    };
+    let of = |key, twist| twisted(from, key, twist);
+    // How far the blade has turned about the stalk by share `t`.
+    let turn = |c: &Course, t: f64| {
+        let ([_, run, was], [_, _, now]) = (c.at(0.), c.at(t));
+        was.cross(now).dot(run).atan2(was.dot(now))
+    };
+    let (mut left, mut back, mut most) = (0, 0, 0f64);
+    for key in 0..200 {
+        let (some, twice) = (of(key, 1.), of(key, 2.));
+        for t in stations() {
+            let [at, run, _] = twice.at(t);
+            let along = from.1 * (0.44 * t);
+            assert!(at.distance(from.0 + along) < 1e-9 && run.distance(from.1) < 1e-9);
+            let turns = [turn(&some, t), turn(&twice, t)];
+            assert!((turns[1] - 2. * turns[0]).abs() < 0.01, "{key}: {turns:?}");
+        }
+        let (half, end) = (turn(&twice, 0.5), turn(&twice, 1.));
+        left += usize::from(end < 0.);
+        back += usize::from((end - half) * half < 0.);
+        most = most.max(end.abs());
+    }
+    assert!((70..130).contains(&left), "{left} of 200 end turned left");
+    assert!(
+        (40..130).contains(&back),
+        "{back} of 200 turn back half way"
+    );
+    assert!((1. ..2.).contains(&most), "{most}");
+    for (high, lean) in [(0.001, 40.), (0.001, 80.), (0.1, 130.)] {
+        let from = foot(high, lean);
+        for key in 0..50 {
+            let course = twisted(from, key, 3.5);
+            for t in stations() {
+                let p = stalk(0., 0., 0.);
+                let (at, run) = rachis(from.0, from.1, from.2, &p, GIRTH, t);
+                let [on, along, _] = course.at(t);
+                let off = (on - at, along.distance(run));
+                assert!(
+                    off.0.length() < 1e-6 && off.1 < 1e-5,
+                    "{high} m, {lean}°, {key}, {t}: {off:?}"
+                );
             }
         }
     }

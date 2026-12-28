@@ -38,31 +38,38 @@ struct Pose {
 /// The leaves are drawn twice on purpose: once for their depth alone, then once
 /// more to be shaded only where they are seen.
 ///
-/// Counted afresh on 28 Dec 2026, when leaders grew clear of their neighbours:
-/// every ceiling is 5 % over its count, and 15 of the 16 rows fell. The one that
-/// rose is leaf depth from high as a forest begins, to 52,202 vertices and
-/// 27,456 triangles from 49,170 and 25,710. Nothing is drawn twice for it. The
-/// birches carry more leaves, 34,850 at 15 years where they had 24,090 and
-/// 55,420 at 20 for 46,390; the younger spruce has fewer shoots, so a forest
-/// that begins coarsens it less. The card's time fell in all four, on an RTX
-/// 3080: from the ground from 4.49 to 3.58 ms at the finest and from 2.59 to
-/// 2.21 as a forest begins, from high from 0.85 to 0.80 and from 0.79 to 0.76.
+/// Counted afresh on 28 Dec 2026, every ceiling 5 % over its count, when every
+/// limb came to draw the leaf it grew and a leaf to count for what its outline
+/// covers. The wood bears more leaves and more shoots, each no larger, so the leaf
+/// rows rose: from high by 6 to 16 %, and from the ground by 16 to 26 % but for
+/// the lit pass at the finest, which has 62 % more vertices and takes 4.3 ms of
+/// an RTX 3080 where it took 3.6. As a forest begins it takes 2.4 ms for 2.2, and
+/// from high 0.8 and 0.7 as before.
+///
+/// Later that day a branch too fine for its distance came to stay joined to its
+/// tree, drawn as fine twigs where it was a few thick sticks. No twig is drawn
+/// twice; there are more of them, so the wood's rows that went over were counted
+/// afresh. From high the wide shadow went from 188.0 thousand vertices and 103.8
+/// thousand triangles to 194.3 and 110.0, the depth from 79.6 and 45.4 to 88.1
+/// and 49.6; from the ground the depth went from 365.2 and 235.9 to 393.7 and
+/// 253.3. The lit pass draws the same wood: the coarser one from high went from
+/// 140.2 and 76.9 to 148.7 and 81.1. Every leaf row counts what it did.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
         eye: [0.0, 30.0, 45.0],
         target: [0.0, 3.0, 0.0],
         ceilings: &[
-            ("wide shadow", 185, 103),
-            ("depth", 84, 48),
-            ("leaf depth", 55, 29),
-            ("lit", 139, 77),
+            ("wide shadow", 205, 116),
+            ("depth", 93, 53),
+            ("leaf depth", 64, 34),
+            ("lit", 157, 86),
         ],
         finest: &[
-            ("wide shadow", 185, 103),
-            ("depth", 84, 48),
-            ("leaf depth", 124, 65),
-            ("lit", 208, 113),
+            ("wide shadow", 205, 116),
+            ("depth", 93, 53),
+            ("leaf depth", 141, 73),
+            ("lit", 225, 120),
         ],
     },
     Pose {
@@ -70,16 +77,16 @@ const POSES: [Pose; 2] = [
         eye: [1.0, 1.7, 13.0],
         target: [-1.0, 4.0, -10.0],
         ceilings: &[
-            ("wide shadow", 706, 407),
-            ("depth", 384, 248),
-            ("leaf depth", 1_917, 1_540),
-            ("lit", 2_300, 1_788),
+            ("wide shadow", 774, 441),
+            ("depth", 414, 267),
+            ("leaf depth", 2_412, 1_954),
+            ("lit", 2_796, 2_201),
         ],
         finest: &[
-            ("wide shadow", 706, 407),
-            ("depth", 384, 248),
-            ("leaf depth", 3_095, 2_745),
-            ("lit", 6_953, 5_474),
+            ("wide shadow", 774, 441),
+            ("depth", 414, 267),
+            ("leaf depth", 3_595, 3_196),
+            ("lit", 11_270, 8_652),
         ],
     },
 ];

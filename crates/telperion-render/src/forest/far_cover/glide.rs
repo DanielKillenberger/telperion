@@ -52,11 +52,11 @@ fn a_tree_whose_detail_begins_far_away_stays_as_it_is() {
 #[test]
 fn a_tree_whose_detail_glides_in_goes_from_the_far_tree_to_the_near() {
     glides_in(Preset::NorwaySpruce, 30.0, &[], 0.95..=1.05);
-    // This one holds every leaf on both its pages, and few of them: 1,620 at 3
-    // years, where at 5 it now has 4,470 and its far page fewer. Its bar is what
+    // This one holds every leaf on both its pages, and few of them: 1,035 at 2
+    // years, where at 3 it now has 2,075 and its far page fewer. Its bar is what
     // the seeds 35 to 54 ranged over at 5 before the leaders grew straight, 0.631
-    // to 1.307. At 3 they range from 0.817 to 1.155: an open fault.
-    glides_in(Preset::SilverBirch, 3.0, &[], 0.63..=1.31);
+    // to 1.307. This one covers 0.74 to 1.00: an open fault.
+    glides_in(Preset::SilverBirch, 2.0, &[], 0.63..=1.31);
     // At 60 m birches cover 1.00 to 1.06 one by one, 1.04 on average, so 3 or 4
     // of 25 miss the bar by themselves: the mean of three is held to it.
     glides_in(Preset::SilverBirch, 40.0, &[1, 2], 0.95..=1.05);
@@ -141,6 +141,43 @@ fn glides(name: &str, subject: &Subject) -> Vec<(String, [f64; 2])> {
     }
     assert!(wrong.is_empty(), "{wrong:.3?}");
     covers
+}
+
+/// One walks slowly up to it: 14 m off, its own twigs and the finest gathered
+/// ones come in by a twentieth of the way at a time. Bare, it hid 11 % less half
+/// way when its gathered twigs hung loose, and 5 % less since (28 Dec 2026). Its
+/// near leaves arrive all at once, a fifth of the picture, with or without them.
+#[test]
+fn a_birch_one_walks_up_to_takes_no_step() {
+    let (scene, distance) = (under(SUNS[0]), 14.0);
+    let far = TierPolicy {
+        max_heroes: 0,
+        ..gliding()
+    };
+    for (leafed, arrives) in [(true, 0.25), (false, 0.03)] {
+        let Some(mut subject) = Subject::grown(Preset::SilverBirch, 15.0) else {
+            return;
+        };
+        if !leafed {
+            subject.tree.foliage.instances = Default::default();
+        }
+        let empty = subject.bare(scene, distance);
+        let hides = |seen: &Seen| Shown::of(&empty, seen).hides;
+        let mut before = drawn(&mut subject.stood(0.0, far, scene), &subject, distance);
+        let first = hides(&before);
+        let mut forest = subject.stood(0.0, gliding(), scene);
+        for twentieth in 0..=20 {
+            settle(&mut forest, &subject, distance);
+            forest.trees[0].detail_blend = twentieth as f32 / 20.0;
+            let after = drawn(&mut forest, &subject, distance);
+            let step = apart(&before, &after) / apart(&before, &empty);
+            let cover = hides(&after) / first;
+            println!("leafed {leafed}, {twentieth}: a step of {step:.3}, cover {cover:.3}");
+            assert!(step < if twentieth == 0 { arrives } else { 0.16 });
+            assert!((0.93..=1.06).contains(&cover));
+            before = after;
+        }
+    }
 }
 
 /// The near page's leaves know which twigs they move with.

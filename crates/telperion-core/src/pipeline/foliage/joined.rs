@@ -12,10 +12,11 @@
 //! shoot's compound leaf carries the same sheet on its petiole
 //! (`compound::compound`).
 use super::{
+    build_element,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
     organs, pinna,
     rosette::frame,
-    CanopyParams, Element, ElementParams,
+    CanopyParams, Element, ElementParams, LeafShare,
 };
 use crate::{
     math::{Transcendental, Vec3},
@@ -85,8 +86,8 @@ impl Segment {
 /// petiole's own direction there and its face the leaf's surface. Every frond
 /// shares the element, so a count between two whole numbers draws the one
 /// (`whole`).
-pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
-    let (count, grown) = whole(p);
+pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Result<Element> {
+    let (count, grown) = whole(p, false);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
     let end = rows[count - 1];
@@ -111,14 +112,23 @@ pub(crate) fn frond(raw: Element, p: &CanopyParams) -> Result<Element> {
             }
         })
         .collect();
-    sheet(&raw, p, &segments)
+    let mut e = sheet(&raw, p, &segments)?;
+    let [all, within] = area(&raw, leaf, p, &segments)?;
+    let side = all / e.surface();
+    let within = within / all;
+    e.anatomy.as_mut().expect("a joined leaf is no card").share = LeafShare { side, within };
+    Ok(e)
 }
 
 /// The whole number of segments a frond of `p`'s count draws, and what each
 /// one's length is taken by so that they cover the area fronds of either
-/// number would between them: of the two, the one that needs less of it.
-pub(super) fn whole(p: &CanopyParams) -> (usize, f64) {
+/// number would between them: of the two, the one that needs less of it. One
+/// alone is no leaflet but the `plain` blade where nothing joins it.
+pub(super) fn whole(p: &CanopyParams, plain: bool) -> (usize, f64) {
     let area = |n: usize| -> f64 {
+        if plain && n == 1 {
+            return 1.;
+        }
         let all = leaflets(Vec3::ZERO, Vec3::X, (*p, None), n, None);
         all.map(|l| l.share.unwrap_or(1.).powi(2)).sum()
     };
@@ -147,14 +157,39 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     };
     let grid = fan.vertices(&mut e, &mut anatomy.sections);
     levels::build(&mut e, &fan, &grid);
+    let free = fan.free();
     for cut in &mut anatomy.outline[4..7] {
-        *cut *= (1. - fan.join / MARGIN).max(0.) as f32;
+        *cut *= free as f32;
     }
     anatomy.vertices = 0..e.positions.len();
     anatomy.indices = 0..e.indices.len();
     e.anatomy = Some(anatomy);
     e.validate()?;
     Ok(e)
+}
+
+/// One side of the sheet of `segments` before and after the margin is cut,
+/// in square metres, `base` the blade of `leaf`. It is taken on one mesh,
+/// whatever `leaf` is drawn with.
+pub(super) fn area(
+    base: &Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    segments: &[Segment],
+) -> Result<[f64; 2]> {
+    let one = build_element(ElementParams {
+        axial_segments: 64,
+        cross_segments: 16,
+        ..*leaf
+    })?;
+    let [all, within, _] = base.parts().expect("a joined leaf is no card");
+    let face = one.anatomy.as_ref().map_or(0, |a| a.indices.end);
+    let blade = one.surface_of(&one.indices[..face]);
+    let fan = Fan::new(&one, p, segments);
+    let mut e = Element::default();
+    let grid = fan.vertices(&mut e, &mut Vec::new());
+    let sheet = e.surface_of(&levels::fine(&e, &fan, &grid)) * all / blade;
+    Ok([sheet, sheet * (1. - fan.free() * (1. - within / all))])
 }
 
 /// One transverse section of the segment's own blade: how far up it stands
@@ -184,6 +219,11 @@ struct Fan {
 type Grid = Vec<Vec<Vec<u32>>>;
 
 impl Fan {
+    /// How much of the margin's teeth and lobes the join leaves.
+    fn free(&self) -> f64 {
+        (1. - self.join / MARGIN).max(0.)
+    }
+
     fn new(base: &Element, p: &CanopyParams, segments: &[Segment]) -> Self {
         let sections = &base.anatomy.as_ref().expect("a blade").sections;
         let seat = base.positions[sections[0].start].y;

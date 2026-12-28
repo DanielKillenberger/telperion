@@ -6,7 +6,7 @@
 //! without panicking or over-allocating.
 use std::{ops::Range, sync::Arc};
 use telperion_core::{
-    foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
+    foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, LeafShare, Level, Reference},
     math::Vec3,
     mesh::{Foliage, GrowthSession, TreeMesh},
     motion::MotionRig,
@@ -94,7 +94,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 16;
+const VERSION: u32 = 18;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -242,6 +242,7 @@ fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()
         vertices,
         indices,
         sections,
+        share,
         blades,
     } = anatomy;
     w.u8(match unit {
@@ -253,6 +254,8 @@ fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()
     }
     w.span(vertices)?;
     w.span(indices)?;
+    w.f64(share.side);
+    w.f64(share.within);
     w.f32(*blades);
     w.len(sections.len())?;
     sections.iter().try_for_each(|section| w.span(section))
@@ -275,6 +278,10 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
     }
     let vertices = r.span(element.positions.len())?;
     let indices = r.span(element.indices.len())?;
+    let share = LeafShare {
+        side: r.f64()?,
+        within: r.f64()?,
+    };
     let blades = r.f32()?;
     if !(blades.is_finite() && blades >= 1.) {
         return Err(RenderError::InvalidInput(
@@ -290,6 +297,7 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
         vertices,
         indices,
         sections,
+        share,
         blades,
     }))
 }

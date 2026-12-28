@@ -15,9 +15,11 @@ mod fillet;
 pub use fillet::Fillet;
 mod pack;
 mod parting;
-pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, PartedChunk, Parting};
+pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, Parted, PartedChunk, Parting};
 mod saw;
 pub use saw::Saw;
+mod stems;
+pub use stems::{Bulk, Stems};
 mod tessellate;
 mod top;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};
@@ -707,7 +709,7 @@ impl Curve {
             points.map(move |p| self.ring_box(run, sites, p))
         });
         let ended = self.saws.iter().filter(|saw| saw.years > 0);
-        let faces = ended.map(|saw| self.face_box(saw).1);
+        let faces = ended.map(|saw| self.face_box(saw, self.rise(saw)).1);
         boxes.chain(faces).reduce(Bounds::with)
     }
 

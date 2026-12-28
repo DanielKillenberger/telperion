@@ -478,13 +478,13 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 
 ### `/canopy/leafletCount`
 
-Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part, and a frond whose leaflets stay joined (`leaflet_join`), one element too, one of the two whole numbers at the fraction's own area.
+Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277). A grown shoot's leaf, one element shared by every spray, takes one of the two whole numbers at the fraction's own area, and so does a frond whose leaflets stay joined (`leaflet_join`), one element too.
 
 - real, leaflets, [1, 256], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
-- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part, and a frond whose segments stay joined (`leafletJoin`) one of the two whole numbers, sized to the count's area.
+- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf, and a frond whose segments stay joined (`leafletJoin`), take one of the two whole numbers, sized to the count's area.
 - blend: linear on the logarithm; tuning: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
@@ -604,7 +604,7 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - real, ratio, [0, 2], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
-- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond still establishing
+- dormant: a card, or `leafletCount` one, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a frond still establishing
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletJoin`
@@ -873,6 +873,16 @@ How unevenly a frond's stalk grows: the most any stretch of it turns to one side
 - dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
 - blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
 
+### `/canopy/frondTwist`
+
+How far askew the cells of a frond's stalk grow: the most any stretch of it twists about its own length, in radians over a whole length. Cells that run aslant round the stalk twist it as they lengthen. Each frond draws from its own key which way and how far, a stretch at a time, so few twist by the whole of it. The twist bends no stalk by itself; it turns the blade, and with it the side an arch or uneven growth (`frondWander`) bends toward. A frond joined into one blade (`leafletJoin`) grows untwisted. At zero the row adds no twist of its own; uneven growth still turns a stalk.
+
+- real, rad, [0, 10], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 47, as invalid input `frond twist`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_twist` (how far a frond's stalk twists about its own length, so that its blade turns from foot to tip), window its bounds (validated bound), steps 0.3 and 1
+
 ### `/canopy/frondUnrolling`
 
 The share of its life a frond spends unrolling. A fern makes its frond rolled up, the tip inmost, and opens it from the foot: what is still rolled is short and its leaflets small, and both grow to their size as they open. So a crown has as many curled young fronds in its middle as it makes in that time. A frond joined into one blade (`leafletJoin`) is made open, and at zero every frond is.
@@ -997,7 +1007,7 @@ Blade/needle longitudinal extent, excluding connector, in metres.
 
 ### `/element/width`
 
-The blade's greatest width in metres, across the midrib. Raising it makes every leaf broader.
+The greatest width of the blade's outline in metres, across the midrib. A coarse mesh is drawn a little wider, so that it covers what the outline does. Raising it makes every leaf broader.
 
 - real, m, [0.0001, 1000], default 0.06
 - read by plan; removed growth path: as the direct build
@@ -2394,7 +2404,7 @@ The share of the outer bark that is sheets of long phloem fibre. Such bark tears
 
 ### `/material/barkShedding`
 
-How readily the outer bark lets go where the stem has stretched it and it has aged. It comes off in whole flakes, each in a year of its own, and the older a bare patch is, the darker it is. A skin that curls (`peel_curl`) is shed as paper.
+How readily the outer bark lets go where the stem has stretched it and it has aged. It comes off in whole flakes, each in a year of its own, and the older a bare patch is, the darker it is. A skin that curls (`peel_curl`) is shed as paper. Where furrows cut bark that sheds and does not curl, their walls show the thin layers the flakes come from.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build

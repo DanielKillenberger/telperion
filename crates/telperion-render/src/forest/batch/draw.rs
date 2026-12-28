@@ -25,6 +25,14 @@ impl ForestBatch {
         bucket.blossom || bucket.levels[level].indices.len() / 3 >= HEAVY
     }
 
+    fn wood(&self, shedding: bool) -> &super::Wood {
+        if shedding {
+            &self.plain.wood_peeling
+        } else {
+            &self.plain.wood_plain
+        }
+    }
+
     /// Draws one GPU-tessellated wood page depth-only for the SSAO prepass.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn draw_wood_depth_indirect(
@@ -36,6 +44,7 @@ impl ForestBatch {
         wood_vertices: &wgpu::Buffer,
         wood_indices: &wgpu::Buffer,
         indirect_args: &wgpu::Buffer,
+        shedding: bool,
         crossfade: bool,
     ) {
         pass.set_bind_group(0, scene_group, &[]);
@@ -43,11 +52,7 @@ impl ForestBatch {
         pass.set_bind_group(2, shadow_group, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
-        pass.set_pipeline(if crossfade {
-            &self.wood_depth_fade
-        } else {
-            &self.wood_depth
-        });
+        pass.set_pipeline(&self.wood(shedding).depth[crossfade as usize]);
         pass.draw_indexed_indirect(indirect_args, 0);
     }
 
@@ -71,12 +76,7 @@ impl ForestBatch {
         pass.set_bind_group(2, shadow_group, &[]);
         pass.set_vertex_buffer(0, wood_vertices.slice(..));
         pass.set_index_buffer(wood_indices.slice(..), wgpu::IndexFormat::Uint32);
-        let finish = if shedding {
-            &*self.plain.wood_peeling
-        } else {
-            &self.plain.wood_plain
-        };
-        pass.set_pipeline(&finish[crossfade as usize]);
+        pass.set_pipeline(&self.wood(shedding).lit[crossfade as usize]);
         pass.draw_indexed_indirect(indirect_args, 0);
         FrameStats {
             draw_calls: 1,

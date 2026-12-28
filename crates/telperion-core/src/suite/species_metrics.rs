@@ -196,7 +196,10 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
         let length = 0.06_f64.hypot(0.01 * 0.06);
         assert!((m["foliage_length_m"]["max"].as_f64().unwrap() - length).abs() < 1e-8);
         // The blade is measured across its face, the shaft across its section.
-        let expected_width = 0.006;
+        // The mesh is wider than its row by what its chords cut off.
+        let xs = e.positions.iter().map(|v| v.x);
+        let expected_width = 6. * xs.fold(0.0f64, f64::max);
+        assert!((0.006..0.0078).contains(&expected_width));
         assert!((m["foliage_width_m"]["max"].as_f64().unwrap() - expected_width).abs() < 1e-8);
         let longer_connector = build_element(ElementParams {
             connector_length: 0.009,
@@ -219,8 +222,8 @@ fn measured_species_subsets_exclude_connectors_and_use_transformed_geometry() {
             assert!(
                 // Five equal intervals; the outline profile at 0, .2, .4, .6,
                 // .8, 1 is 0, 1, .98429, .933033, .825217, 0, a trapezoidal
-                // mean of .748508 across (.002 * 3) by (.02 * 3).
-                (projected - 0.000269462_866).abs() < 1e-9,
+                // mean of .748508 across the mesh's width by (.02 * 3).
+                (projected - 0.748507_96 * expected_width * 0.06).abs() < 1e-9,
                 "canonical projected polygon area, got {projected}"
             );
             assert_eq!(m["foliage_unit"], "needle");

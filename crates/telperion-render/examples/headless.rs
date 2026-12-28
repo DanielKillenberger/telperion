@@ -4,13 +4,15 @@
 //! only place in the renderer that resolves a named family to parameters.
 // A sibling file rather than another example: `examples/*.rs` is a target
 // apiece, so the walk lives one directory down and is named by path.
+#[path = "headless/family.rs"]
+mod family;
 #[path = "headless/walk.rs"]
 mod walk;
 
 use std::path::{Path, PathBuf};
 
 use telperion_core::{
-    blend, mesh, params,
+    blend, mesh,
     presets::{Family, Preset},
 };
 use telperion_render::{
@@ -20,28 +22,17 @@ use telperion_render::{
 
 use walk::{Arguments, Schedule, FPS};
 
-/// A partial wire object at `path`, laid over `family`; the family itself
-/// where there is none.
-fn laid(family: Family, path: Option<&PathBuf>, flag: &str) -> Result<Family, String> {
-    let Some(path) = path else {
-        return Ok(family);
-    };
-    let text = std::fs::read_to_string(path).map_err(|error| format!("{flag}: {error}"))?;
-    let rows = serde_json::from_str(&text).map_err(|error| format!("{flag}: {error}"))?;
-    params::overlay(&family, &rows).map_err(|error| format!("{flag}: {error:?}"))
-}
-
 fn run() -> Result<(), String> {
     let arguments = walk::parse(std::env::args().skip(1))?;
     let preset = Preset::from_id(&arguments.preset)
         .ok_or_else(|| format!("unknown tree \"{}\"", arguments.preset))?;
-    let mut family = laid(preset.parameters(), arguments.family.as_ref(), "--family")?;
+    let mut family = family::laid(preset.parameters(), arguments.family.as_deref(), "--family")?;
     family.skeleton.seed = arguments.seed;
     if let Some(id) = &arguments.to {
         let far = Preset::from_id(id)
             .ok_or_else(|| format!("unknown tree \"{id}\""))?
             .parameters();
-        let mut far = laid(far, arguments.to_family.as_ref(), "--to-family")?;
+        let mut far = family::laid(far, arguments.to_family.as_deref(), "--to-family")?;
         far.skeleton.seed = arguments.seed;
         return transition(&arguments, family, far);
     }

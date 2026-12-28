@@ -121,6 +121,23 @@ pub struct Expansion {
     reference: Reference,
 }
 
+/// The leaf a crown carries on its shoots and the leaf drawn of it, one side
+/// of each, in square metres at a scale of one.
+#[cfg(feature = "geometry")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LeafArea {
+    /// What the grower counted, and shaded the crown with.
+    pub carried: f64,
+    /// Each placement by the leaf that is placed. The smaller blades that
+    /// `axillaryFlush` adds beside it are neither counted by the grower nor
+    /// here.
+    pub drawn: f64,
+    /// The share of a whole shoot the species' twigs have room for.
+    pub share: f64,
+    /// Placements: one a needle shoot, one a broad leaf.
+    pub placed: usize,
+}
+
 impl Expansion {
     pub fn tree(&self) -> &Tree {
         &self.tree
@@ -170,6 +187,45 @@ impl Expansion {
     pub fn wood(&self) -> Result<SurfaceMesh> {
         let s = &self.inputs.surface;
         surface::build_with_extra(&self.tree, s.height, &s.params, s.extra)
+    }
+    /// The leaf its shoots carry and the leaf drawn on them, at full leaf
+    /// whatever the day; `None` on a tree that bears no leafy shoots.
+    #[cfg(feature = "geometry")]
+    pub fn leaf_area(&self) -> Result<Option<LeafArea>> {
+        let plan = &self.inputs.plan;
+        let Some(mut crown) = self.tree.carried.clone() else {
+            return Ok(None);
+        };
+        if crown.bearers.is_empty() || plan.canopy.cauline <= 0. || plan.canopy.size <= 0. {
+            return Ok(None);
+        }
+        crown.season_leaf_keep = 1.;
+        crown.season_leaf_scale = 1.;
+        crown.senescence = 0.;
+        let raw = foliage::build_element(plan.element)?;
+        let (drawn, axis, whole) = super::stage::leaf_element(&self.tree, plan, raw)?;
+        let one = super::grow::spray::element_optical_area(whole.as_ref().unwrap_or(&drawn));
+        let share = axis.share;
+        let prepared = super::stage::Prepared {
+            axis,
+            element: Some(drawn),
+            axils: Vec::new(),
+            placement_element: whole,
+            leaf_plan: None,
+            reference: Some(self.reference),
+            ms: 0.,
+        };
+        let placed = super::drawn::carried_sprays(
+            &self.tree, &crown, plan, &prepared, 1., None, None, None, None,
+        )?;
+        let size = |leaf: &foliage::Leaf| placed.reference.scale(*leaf) / crown.scale;
+        let sizes = placed.leaves.iter().map(|leaf| size(leaf).powi(2));
+        Ok(Some(LeafArea {
+            carried: crown.total_leaf,
+            drawn: sizes.sum::<f64>() * one,
+            share,
+            placed: placed.leaves.len(),
+        }))
     }
     /// The pipeline's own build of this tree.
     pub fn mesh(&self) -> Result<TreeMesh> {

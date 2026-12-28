@@ -280,28 +280,21 @@ fn sun_vs_shade_leaf_allometry_scales_monotonically_and_conserves_optical_area()
         let built = pipeline::build(&family, req).expect("build");
         let inst = &built.outputs.leaves.as_ref().expect("leaves").instances;
 
-        // The same leaves on the unmodulated baseline (sky_light cleared).
+        // The same crown with its sky_light cleared: every leaf the same size
+        // but for its own stray, and so another number of them.
         let mut baseline_tree = built.skeleton.tree.clone();
         baseline_tree.sky_light = None;
         baseline_tree.sky_visibility.clear();
         let base_out = pipeline::from_tree(&family, &mut baseline_tree, req, 0.0).expect("base");
         let base_inst = &base_out.leaves.as_ref().expect("base leaves").instances;
-        assert_eq!(
-            base_inst.len(),
-            inst.len(),
-            "{preset:?}: leaf count unchanged"
-        );
 
-        // Mean scale of the outer exposed and the sheltered interior leaves, as a
-        // share of what each has there: a weak inner shoot's leaves are small by
-        // themselves.
+        // Mean scale of the outer exposed and the sheltered interior leaves.
         let (mut sun_sc, mut sun_n) = (0.0_f64, 0usize);
         let (mut shade_sc, mut shade_n) = (0.0_f64, 0usize);
         let mut area_mod = 0.0_f64;
         for i in 0..inst.len() {
             let s = mean_scale(&inst.matrix(i));
             area_mod += s * s;
-            let s = s / mean_scale(&base_inst.matrix(i));
             let sv = f64::from(inst.sky_visibility_at(i));
             if sv >= 0.65 {
                 sun_sc += s;

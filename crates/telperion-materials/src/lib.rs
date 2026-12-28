@@ -33,6 +33,9 @@ pub mod wgsl {
     pub const CROWN_LIGHT: &str = wgsl!("shaders/crown_light.wgsl");
     /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
     pub const MATERIAL_MATH: &str = wgsl!("shaders/material_math.wgsl", "shaders/exfoliation.wgsl");
+    /// Shedding bark that its furrows cut into layers; reads `MATERIAL_MATH`
+    /// and `BARK`.
+    pub const LAYERS: &str = wgsl!("shaders/layers.wgsl");
     /// Filtered relief on mature storage tissue.
     pub const CAMBIAL_SKIN: &str = wgsl!("shaders/cambial_skin.wgsl");
     /// The bark's atlas, its view ray and its light. This and the four below
@@ -267,23 +270,67 @@ mod tests {
                 "generated HLSL missing canonical function `{symbol}`"
             );
         }
-        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap();
-        let ush_path = repo_root.join(hlsl::UE_MATERIAL_MATH_USH_RELPATH);
-        let checked_in = std::fs::read_to_string(&ush_path).unwrap_or_else(|e| {
-            panic!(
-                "missing checked-in {}: {e}. Run `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`",
-                ush_path.display()
-            )
-        });
-        assert_eq!(
-            checked_in, generated,
-            "DRIFT DETECTED: {} diverged from canonical material_math.wgsl and exfoliation.wgsl! Regenerate with `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`.",
-            hlsl::UE_MATERIAL_MATH_USH_RELPATH
-        );
+        let cut = hlsl::transpile_cut_wood_hlsl().expect("the cut's wood as HLSL");
+        assert!(cut.contains("float4x4 tree_cut(Texture2D<float4> cut_rows, "));
+        // One material may hold both.
+        let defined = |text: &str| {
+            let lines = text
+                .lines()
+                .filter(|l| !l.starts_with([' ', '/', '}', '{']));
+            let named = lines.filter_map(|l| l.split_once('(')?.0.rsplit(' ').next());
+            named.map(str::to_owned).collect::<Vec<_>>()
+        };
+        let maths = defined(&generated);
+        let twice = |name: &String| name.starts_with("Construct") || !maths.contains(name);
+        assert!(defined(&cut).iter().all(twice));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (path, text) in [
+            (hlsl::UE_MATERIAL_MATH_USH_RELPATH, generated),
+            (hlsl::UE_CUT_WOOD_USH_RELPATH, cut),
+        ] {
+            let checked_in = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+            assert!(
+                checked_in == text,
+                "{path} is not what the shaders say: run `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`"
+            );
+        }
+    }
+
+    /// Unreal's shader minifier drops the `typedef` naga hands an array out by.
+    #[test]
+    fn no_array_is_handed_out_by_a_typedef_in_unreal() {
+        let naga = "typedef float ret_Constructarray2_float_[2];
+ret_Constructarray2_float_ Constructarray2_float_(float arg0, float arg1) {
+    float ret[2] = { arg0, arg1 };
+    return ret;
+}
+    kept = Constructarray2_float_(1.0, f(2.0, 3.0));
+";
+        let filled = "void Constructarray2_float_(out float ret[2], float arg0, float arg1) {
+    ret[0] = arg0;
+    ret[1] = arg1;
+}
+    Constructarray2_float_(kept, 1.0, f(2.0, 3.0));
+";
+        assert_eq!(hlsl::filled(naga).unwrap(), filled);
+        for (from, to) in [
+            ("typedef float ", "static typedef float "),
+            ("\nret_Constructarray", "\nstatic ret_Constructarray"),
+            ("kept = Constructarray", "return g(Constructarray"),
+        ] {
+            let told = hlsl::filled(&naga.replace(from, to)).expect_err(to);
+            assert!(told.contains("an array in a new way: `"), "{told}");
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for path in [
+            hlsl::UE_MATERIAL_MATH_USH_RELPATH,
+            hlsl::UE_CUT_WOOD_USH_RELPATH,
+        ] {
+            let text = std::fs::read_to_string(root.join(path)).unwrap();
+            for word in ["ret_Constructarray", "typedef"] {
+                assert!(!text.contains(word), "{path} holds {word}");
+            }
+        }
     }
 
     #[test]
@@ -478,8 +525,8 @@ mod tests {
         // Sweeping finely across q.x and q.y must keep edge_dist strictly C0-continuous
         // across every Voronoi bisector and triple-junction, and strictly 2D-periodic.
         for &qy in &[0.0f32, 0.17, 0.53] {
-            let mut prev = cpu::bark::anastomosing_ridge_field(0.0, qy, 10.0, 3.0, 0.85, 0.0);
-            let wrap = cpu::bark::anastomosing_ridge_field(1.0, qy, 10.0, 3.0, 0.85, 0.0);
+            let mut prev = cpu::bark::anastomosing_ridge_field(0.0, qy, 10.0, 3.0, 0.85, 0.0).0;
+            let wrap = cpu::bark::anastomosing_ridge_field(1.0, qy, 10.0, 3.0, 0.85, 0.0).0;
             assert!(
                 (prev[0] - wrap[0]).abs() < 1e-5,
                 "x-periodicity broke at qy={qy}: {} vs {}",
@@ -488,7 +535,7 @@ mod tests {
             );
             for i in 1..=2000 {
                 let qx = i as f32 / 2000.0;
-                let cur = cpu::bark::anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.85, 0.0);
+                let cur = cpu::bark::anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.85, 0.0).0;
                 assert!(
                     (cur[0] - prev[0]).abs() < 0.025,
                     "edge_dist jumped at q=({qx},{qy}): {} -> {}",
@@ -499,8 +546,8 @@ mod tests {
             }
         }
         for &qx in &[0.0f32, 0.23, 0.67] {
-            let a = cpu::bark::anastomosing_ridge_field(qx, 0.0, 10.0, 3.0, 0.85, 0.0);
-            let b = cpu::bark::anastomosing_ridge_field(qx, 1.0, 10.0, 3.0, 0.85, 0.0);
+            let a = cpu::bark::anastomosing_ridge_field(qx, 0.0, 10.0, 3.0, 0.85, 0.0).0;
+            let b = cpu::bark::anastomosing_ridge_field(qx, 1.0, 10.0, 3.0, 0.85, 0.0).0;
             assert!(
                 (a[0] - b[0]).abs() < 1e-5,
                 "y-periodicity broke at qx={qx}: {} vs {}",

@@ -41,6 +41,14 @@ impl Saw {
         let past = normal.dot(at) - offset + 0.1 * self.radius;
         at - normal * (past.max(0.0) * under)
     }
+
+    /// How much further along this limb than along one that ran `lead` what a
+    /// blade left lies, to stand as high off the plane: one surface goes
+    /// through both, however they lean.
+    fn rise(&self, lead: Vec3) -> f64 {
+        let along = |axis: Vec3| self.plane.normal.dot(axis).max(FLATTEST);
+        along(lead) / along(self.axis)
+    }
 }
 
 /// The least cosine between a limb and the way its face looks. A limb that
@@ -138,6 +146,12 @@ impl Curve {
         (end, (end - self.points[last - 1].centre).normalized())
     }
 
+    /// The face `saw` left, if it ended its limb there.
+    pub fn face_of(&self, saw: &Saw) -> Option<&CutFace> {
+        let k = self.faces.binary_search_by_key(&saw.run, |face| face.at);
+        self.faces.get(k.ok()?).filter(|_| saw.years > 0)
+    }
+
     fn twist(&self, face: usize, radius: f64) -> f64 {
         use crate::pipeline::surface::fluting::MAX_SPIRAL_TURNS;
         let face = &self.faces[face];
@@ -147,15 +161,23 @@ impl Curve {
         std::f64::consts::TAU * MAX_SPIRAL_TURNS * face.grain.spiral / tall + lean / radius
     }
 
+    /// How much further along its limb than along the thickest it touches the
+    /// marks of `saw` lie: one for the thickest.
+    pub(super) fn rise(&self, saw: &Saw) -> f64 {
+        let lead = self.faces[saw.lead as usize].at;
+        let lead = self.saws.binary_search_by_key(&lead, |saw| saw.run);
+        lead.map_or(1.0, |k| saw.rise(self.saws[k].axis))
+    }
+
     /// How far a face stands from the last ring of the limb it ends, by its
     /// slant and its tool's marks, and the box round it.
-    pub(super) fn face_box(&self, saw: &Saw) -> (f64, Bounds) {
+    pub(super) fn face_box(&self, saw: &Saw, rise: f64) -> (f64, Bounds) {
         let run = &self.runs[saw.run as usize];
         let last = &self.points[(run.first + run.count - 1) as usize];
         let cosine = saw.plane.normal.dot(saw.axis);
         let slant = saw.radius * (1.0 - cosine * cosine).max(0.0).sqrt() / cosine;
         let off = saw.centre.distance(last.centre);
-        let more = slant + off + saw.tool.relief(saw.breadth);
+        let more = slant + off + saw.tool.relief_along(saw.breadth, rise.max(1.0));
         let ring = self.ring_box(run, CambialSite::on(&self.sites, run.first), last);
         let all = Vec3::new(more, more, more);
         let face = Bounds {
@@ -212,7 +234,7 @@ impl Curve {
                 lead: lead as u32,
                 twist: self.twist(lead, breadth),
             });
-            let (more, face) = self.face_box(&self.saws[i]);
+            let (more, face) = self.face_box(&self.saws[i], self.saws[i].rise(ends[lead].axis));
             let run = self.faces[i].at;
             let last = self.clusters.partition_point(|c| c.run <= run);
             let own = self.clusters[..last].last_mut().filter(|c| c.run == run);

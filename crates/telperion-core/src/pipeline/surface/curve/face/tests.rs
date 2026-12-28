@@ -198,3 +198,74 @@ fn a_mesh_made_in_pieces_is_the_same() {
         assert!(shape.maker(usize::MAX).is_none());
     }
 }
+
+/// What a blade leaves stands as high on a limb that leans as on the stem it
+/// grew into. Higher, the limb's bark would show in the stem's wood.
+#[test]
+fn one_surface_goes_through_limbs_that_lean() {
+    for tool in [CutTool::CHAINSAW, CutTool::HANDSAW, CutTool::AXE] {
+        let curve = sawn(Preset::SilverBirch, 40.0, 1.1, &tool);
+        let [stem, limb] = [0, 1].map(|k| curve.cut_shape(&curve.saws[k]).unwrap());
+        assert!(limb.axis.dot(limb.normal) < 0.75, "it leans");
+        assert_eq!((stem.rise(), curve.saws[1].lead), (1.0, 0));
+        let pixel = 0.001;
+        let up = |shape: &CutShape, at: Vec3| {
+            shape.mark(shape.place(at), 0.5, pixel).up * shape.axis.dot(shape.normal)
+        };
+        for k in 0..200 {
+            let share = f64::from(k % 10) / 10.0;
+            let edge = limb.edge(f64::from(k) / 200.0);
+            let at = limb.centre + (edge - limb.centre) * share;
+            let (own, stems) = (up(&limb, at), up(&stem, at));
+            assert!((own - stems).abs() < 1e-9, "{tool:?}: {own} m, {stems} m");
+        }
+    }
+}
+
+/// A bent twig is cut to a crescent, and its middle lies in the crook. The way
+/// from there to the open side meets neither its edge nor its bark.
+#[test]
+fn a_crescent_whose_middle_lies_outside_it_is_drawn_in_where_it_has_bark() {
+    let (_, shape) = faces(Preset::SilverBirch, 5.0).swap_remove(0);
+    let axes = super::axes(shape.normal);
+    let at =
+        |x: f64, y: f64, share: f64| shape.centre + (axes[0] * x + axes[1] * y) * (0.001 * share);
+    // There along the outer bend and back along the inner one.
+    let crescent = |share: f64| -> Vec<Vec3> {
+        let out = (0..6).map(|k| f64::from(k) * 0.6 - 1.5);
+        let bend = |x: f64, low: f64| at(x, 0.3 * x * x - low, share);
+        let outer = out.clone().map(|x| bend(x, 0.35));
+        outer.chain(out.rev().map(|x| bend(x, 0.2))).collect()
+    };
+    let vertex = |at: &Vec3, share: f32| super::FaceVertex {
+        position: [at.x, at.y, at.z].map(|c| c as f32),
+        share,
+        ..Default::default()
+    };
+    let edge = crescent(1.0).iter().map(|at| vertex(at, 1.0)).collect();
+    let mut mesh = FaceMesh {
+        ring: 12,
+        vertices: edge,
+        indices: Vec::new(),
+    };
+    let half = crescent(0.8);
+    mesh.vertices.extend(half.iter().map(|at| vertex(at, 0.8)));
+    let before = mesh.vertices.clone();
+    shape.tuck(&mut mesh, &crescent(0.7));
+    let out = |v: &super::FaceVertex| super::strip::place(v).distance(shape.centre);
+    for (k, (old, new)) in before.iter().zip(&mesh.vertices).enumerate() {
+        assert!(
+            new.position.iter().all(|c| c.is_finite()),
+            "point {k}: {new:?}"
+        );
+        if k < mesh.ring {
+            assert!(out(new) < 0.7 * out(old), "point {k} stands over its bark");
+            continue;
+        }
+        // The crook opens upward: wood that lies above its middle has no edge
+        // on one side of it, and stays.
+        let open = (super::strip::place(old) - shape.centre).dot(axes[1]) > 0.0;
+        assert_eq!(old == new, open, "point {k}: {old:?}, {new:?}");
+        assert!(out(new) <= out(old), "point {k} moved out");
+    }
+}

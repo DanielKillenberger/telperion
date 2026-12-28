@@ -332,7 +332,10 @@ impl GrowthSession {
         let grain = self.grain();
         let input = pipeline::GrowInput::of(&self.family)?;
         let setting = pipeline::grow::Setting::of(&input);
-        self.inner.cut_with(region, setting, (tool, grain))
+        let family = &self.family;
+        let outline = |tree: &_, places: &_| pipeline::outline(family, tree, region, places);
+        self.inner
+            .cut_with(region, setting, (tool, grain), &outline)
     }
 
     fn grain(&self) -> crate::tree::Grain {
@@ -608,7 +611,7 @@ impl GrowthSession {
 #[path = "mesh_cut.rs"]
 mod cut;
 #[cfg(feature = "geometry")]
-pub use cut::{Severed, StandingTree};
+pub use cut::{LimbCut, Severed, StandingTree};
 
 #[path = "mesh_pick.rs"]
 mod pick;

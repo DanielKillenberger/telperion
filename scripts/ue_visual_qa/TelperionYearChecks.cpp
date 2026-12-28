@@ -170,8 +170,9 @@ namespace
             UTelperionTreeComponent& Tree = Building(TEXT("a bough is cut"));
             const int32 Trees = Stage.TreeCount();
             const bool bCut = Tree.PruneAtPoint(BoughAt(Tree, 0.01f), FVector::DownVector);
-            Stage.Check(bCut && !Tree.IsGrowthBuildRunning() && Stage.TreeCount() > Trees,
-                TEXT("  the year is shown, and the bough falls from it"));
+            Stage.Check(bCut && Tree.IsGrowthBuildRunning() && Stage.TreeCount() == Trees, TEXT("  the old tree stays whole"));
+            FinishBuilds(Tree);
+            Stage.Check(Stage.TreeCount() > Trees, TEXT("  the year is shown, and the bough falls from it"));
             UTelperionTreeComponent& Twin = Plant();
             Twin.StepYears(1);
             const int32 Whole = Twin.GetLeafInstancesComponent()->GetInstanceCount();

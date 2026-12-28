@@ -459,7 +459,7 @@ pub(super) fn clothe(
     mut owners: Option<&mut Vec<u32>>,
 ) -> Result<()> {
     // The segments of the one sheet every joined frond draws.
-    let sheet = super::joined::whole(p).0;
+    let sheet = super::joined::whole(p, false).0;
     for Placed {
         rosette,
         stem,

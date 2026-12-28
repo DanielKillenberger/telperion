@@ -271,10 +271,10 @@ crate::catalogue::rows! {
         },
         /// Leaflets one placement carries along its rachis. One is the single
         /// blade every family drew. A fraction is split by a keyed draw at each
-        /// placement (fn-277); a grown shoot's leaf, one element shared by
-        /// every spray, takes the whole part, and a frond whose leaflets stay
-        /// joined (`leaflet_join`), one element too, one of the two whole
-        /// numbers at the fraction's own area.
+        /// placement (fn-277). A grown shoot's leaf, one element shared by
+        /// every spray, takes one of the two whole numbers at the fraction's own
+        /// area, and so does a frond whose leaflets stay joined
+        /// (`leaflet_join`), one element too.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_count"))]
         pub leaflet_count: f64 = "leafletCount" "leaflets"
             Bounds::closed(1.0, crate::pipeline::foliage::MAX_LEAFLETS as f64) => [Plan, Expand] {
@@ -282,8 +282,8 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 20, "leaflet count"),
             applies: "`rachisLength` zero",
             note: "Leaflets group only above one and with `rachisLength` above zero. A grown \
-                shoot's leaf takes the count's whole part, and a frond whose segments stay joined \
-                (`leafletJoin`) one of the two whole numbers, sized to the count's area.",
+                shoot's leaf, and a frond whose segments stay joined (`leafletJoin`), take one of \
+                the two whole numbers, sized to the count's area.",
             blend: Blend::Log,
             dial: bounded("leaflet_count", "leaflets along one frond's rachis", [2.0, 8.0]),
         },
@@ -449,9 +449,9 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 2.0) => [Plan, Expand] {
             wire: 407,
             check: input(Site::Rosette, 31, "pinna continuation"),
-            applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or spines \
-                (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond \
-                still establishing",
+            applies: "a card, or `leafletCount` one, or `rachisLength` zero, or spines \
+                (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a \
+                frond still establishing",
             dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),
         },
         /// How far neighbouring segments of a divided leaf stay joined, as a
@@ -837,6 +837,27 @@ crate::catalogue::rows! {
             dial: bounded("frond_wander", "how unevenly a frond's stalk grows, so that it winds \
                 and its blade turns", [0.3, 1.0]),
         },
+        /// How far askew the cells of a frond's stalk grow: the most any
+        /// stretch of it twists about its own length, in radians over a whole
+        /// length. Cells that run aslant round the stalk twist it as they
+        /// lengthen. Each frond draws from its own key which way and how far,
+        /// a stretch at a time, so few twist by the whole of it. The twist
+        /// bends no stalk by itself; it turns the blade, and with it the side
+        /// an arch or uneven growth (`frondWander`) bends toward. A frond
+        /// joined into one blade (`leafletJoin`) grows untwisted. At zero the
+        /// row adds no twist of its own; uneven growth still turns a stalk.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub frond_twist: f64 = "frondTwist" "rad"
+            Bounds::closed(0.0, 10.0) => [Plan, Expand] {
+            wire: 503,
+            check: input(Site::Rosette, 47, "frond twist"),
+            applies: "`rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or \
+                `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor \
+                `cauline` leaves beside the fronds)",
+            dial: bounded("frond_twist", "how far a frond's stalk twists about its own length, \
+                so that its blade turns from foot to tip", [0.3, 1.0]),
+        },
         /// The share of its life a frond spends unrolling. A fern makes its
         /// frond rolled up, the tip inmost, and opens it from the foot: what
         /// is still rolled is short and its leaflets small, and both grow to
@@ -1035,6 +1056,7 @@ impl Default for CanopyParams {
             // Neutral: a stalk grows straight and holds its own weight.
             frond_sag: 0.0,
             frond_wander: 0.0,
+            frond_twist: 0.0,
             frond_unrolling: 0.0,
             stem_fibre: 0.0,
             stem_fibre_length: 0.3,

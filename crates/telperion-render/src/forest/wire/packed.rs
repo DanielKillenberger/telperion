@@ -9,6 +9,7 @@ use bytemuck::Pod;
 use telperion_core::{
     foliage::{Element, Reference},
     motion::{MotionLimb, MotionRig},
+    steps::TWIG_LEVELS,
     surface::{Bounds, MAX_TRUNK_COLLARS},
 };
 
@@ -30,7 +31,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 15;
+const VERSION: u32 = 19;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -227,12 +228,19 @@ pub(super) fn write_twigs(w: &mut Writer, twigs: &TwigSpan) {
 
 /// Reads what `write_twigs` wrote, for `twigs::valid` to check.
 pub(super) fn read_twigs(r: &mut Reader<'_>) -> Result<TwigSpan> {
-    Ok(TwigSpan {
-        first: r.u32()?,
-        counts: [r.u32()?, r.u32()?, r.u32()?, r.u32()?],
-        size: r.f32()?,
-        reach: r.f32()?,
-    })
+    let first = r.u32()?;
+    let mut counts = [0; TWIG_LEVELS];
+    for count in &mut counts {
+        *count = r.u32()?;
+    }
+    let (size, reach) = (r.f32()?, r.f32()?);
+    TwigSpan {
+        first,
+        counts,
+        size,
+        reach,
+    }
+    .named()
 }
 
 fn write_blossoms(w: &mut Writer, blossoms: &[PackedBlossom]) -> Result<()> {

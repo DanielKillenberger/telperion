@@ -146,9 +146,15 @@ impl CutTool {
     /// The furthest the surface stands off the cut's plane on a limb of
     /// `radius`.
     pub fn relief(&self, radius: f64) -> f64 {
+        self.relief_along(radius, 1.0)
+    }
+
+    /// The same along a limb that leans, where what a blade left lies `rise`
+    /// times as far as it stands off the plane (`Saw::rise`).
+    pub(crate) fn relief_along(&self, radius: f64, rise: f64) -> f64 {
         let fibres = self.fibres(radius);
         let blade = self.stroke + self.step + fibres + (self.chip + 0.34 * radius) * self.chip_lean;
-        blade + self.torn_bark + radius * (self.roof + 1.9 * self.splinter)
+        rise * (blade + radius * self.roof) + self.torn_bark + radius * 1.9 * self.splinter
     }
 }
 

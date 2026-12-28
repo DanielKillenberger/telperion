@@ -175,7 +175,7 @@ pub(crate) fn anastomosing_ridge_field(
     cy: f32,
     aniso: f32,
     seed_off: f32,
-) -> [f32; 4] {
+) -> ([f32; 4], f32) {
     let [px, py] = laid(qx, qy, cx, cy);
     // Each column's own cell and the place in it, left to right.
     let columns = [-1.0f32, 0.0, 1.0].map(|x| {
@@ -212,6 +212,7 @@ pub(crate) fn anastomosing_ridge_field(
     }
 
     let mut edge_dist = 1e9f32;
+    let mut across = 0.0f32;
     let mrx = best_rx;
     let mry = best_ry * aniso;
     for y in -2..=2 {
@@ -234,18 +235,22 @@ pub(crate) fn anastomosing_ridge_field(
             let diff_len = (diff_x * diff_x + diff_y * diff_y).sqrt();
             if diff_len > 1e-5 {
                 let d = (0.5 * (mrx + rmx) * diff_x + 0.5 * (mry + rmy) * diff_y) / diff_len;
-                edge_dist = edge_dist.min(d);
+                if d < edge_dist {
+                    edge_dist = d;
+                    across = diff_x.abs() / diff_len;
+                }
             }
         }
     }
 
     let cell_seed = site(best_ix + seed_off + 71.0, best_iy + 37.0, cx, cy);
-    [
+    let cell = [
         edge_dist.max(0.0),
         (-best_rx).clamp(-0.5, 0.5),
         (-best_ry).clamp(-0.5, 0.5),
         cell_seed,
-    ]
+    ];
+    (cell, across)
 }
 
 #[inline]
@@ -451,8 +456,8 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
 
     let aniso_pri = mix(1.08, 0.80, long_plate);
     let aniso_sec = mix(1.18, 0.88, long_plate);
-    let primary = anastomosing_ridge_field(qx, qy, 10.0, 3.0, aniso_pri, 0.0);
-    let secondary = anastomosing_ridge_field(qx + 0.17, qy + 0.31, 16.0, 7.0, aniso_sec, 53.0);
+    let primary = anastomosing_ridge_field(qx, qy, 10.0, 3.0, aniso_pri, 0.0).0;
+    let secondary = anastomosing_ridge_field(qx + 0.17, qy + 0.31, 16.0, 7.0, aniso_sec, 53.0).0;
 
     let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * swell(qx, qy, 7.0, 5.0, px, py));
     let sec_open = mix(
@@ -659,6 +664,48 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     [total_h, fibre_signal, plate_tone, micro_fleck]
 }
 
+/// `bark_bake.wgsl::fissures`: the map of bark that is a stack of layers.
+fn fissures(ux: f32, uy: f32, px: f32) -> [f32; 4] {
+    let slow = |x: f32, y: f32, cx: f32, cy: f32| swell(x, y, cx, cy, px, px);
+    let coarse = slow(ux, uy, 5.0, 3.0);
+    let med = slow(ux, uy, 17.0, 11.0);
+    let chips = band(ux, uy, 47.0, 41.0, px, px);
+    let oblique = band(ux + uy, 2.0 * uy, 11.0, 4.0, px, px);
+    let qx = ux + 0.030 * coarse + 0.016 * med + 0.004 * chips;
+    let qy = uy + 0.030 * slow(ux, uy, 6.0, 4.0) + 0.012 * med;
+    let (net, across) = anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.80, 0.0);
+    let upright = smoothstep(0.35, 0.95, across);
+    let gape = slow(ux + 0.21, uy + 0.43, 7.0, 4.0) + 0.35 * oblique;
+    let open = upright * smoothstep(-0.75, 0.35, gape);
+    let wide = mix(0.22, 1.0, open);
+    let edge = (net[0] + 0.016 * med + 0.010 * chips).max(0.0);
+    let reach = wide * (0.20 + 0.20 * smoothstep(-0.6, 0.7, coarse + 0.5 * med));
+    let slit = 1.0 - smoothstep(0.25, 1.0, edge / (0.055 * wide + 0.008));
+    let bank = 1.0 - smoothstep(0.12, 1.0, edge / reach);
+    let deep = mix(mix(0.08, 0.35, upright), 1.0, open);
+    let crown = 0.10 + 0.05 * net[3] * smoothstep(0.05, 0.3, net[0]);
+    [
+        crown - deep * (0.24 * slit + 0.30 * bank),
+        0.0,
+        0.05 * coarse,
+        0.0,
+    ]
+}
+
+/// `bark_bake.wgsl::bark_field`.
+fn bark_field(ux: f32, uy: f32, px: f32, v: &[f32; 16]) -> [f32; 4] {
+    let layered = v[14];
+    if layered <= 0.0 {
+        return synthesize_height(ux, uy, px, px, v);
+    }
+    let cut = fissures(ux, uy, px);
+    if layered >= 1.0 {
+        return cut;
+    }
+    let whole = synthesize_height(ux, uy, px, px, v);
+    std::array::from_fn(|k| mix(whole[k], cut[k], layered))
+}
+
 #[inline]
 fn wrap_idx(x: i32, y: i32, e: i32) -> usize {
     let wx = ((x % e) + e) % e;
@@ -701,7 +748,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
             let uy = (y as f32 + 0.5) * footprint;
             for (x, dst) in row.iter_mut().enumerate() {
                 let ux = (x as f32 + 0.5) * footprint;
-                *dst = synthesize_height(ux, uy, footprint, footprint, v);
+                *dst = bark_field(ux, uy, footprint, v);
             }
         });
 
