@@ -5329,18 +5329,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "algorithm",
-    "reason": "Nonnegative length/radius/radicand domain; negative geometric magnitude has no physical representation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Non-negative height clamp `attach_pos.y.max(0.0)` when anchoring clump stem sockets vertically above ground (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Floating-point degeneracy/rounding tolerance for geometric arithmetic; it does not limit generated populations."
@@ -8686,5 +8674,95 @@
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
     "reason": "A share of the sky, held in the unit interval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: what the row says past one is the third division; below one there is none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/plan/carried.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a leaflet wholly divided reaches no further with its third division."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/buttress.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: below the soil a flare is as wide as at it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Non-negative height clamp `attach_pos.y.max(0.0)` when anchoring clump stem sockets vertically above ground (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a leaflet wholly divided is divided no further; the row past one divides its blades."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a blade of no width divides no length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": "for k in ( 0 . . lobes . ceil ( ) as usize ) . filter ( | _ | parted > 0 . ) {",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: the lobes of one small blade, by its length over its width."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a stem shorter than its crown is deep has no bark below it to bear fibre."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a tuft that has only begun keeps a positive radius; geometry, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a strand that has only begun keeps a positive radius; geometry, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": ". max ( 1e - 6 )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a strand that has only begun keeps a positive radius; geometry, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": "const NODES : usize = 2 ;",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a strand is one straight piece from its root to its loose end; how it is drawn, not how many there are."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": "for k in 0 . . NODES {",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: the nodes of one strand."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a living frond has been dead for no time."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a crown of one frond has no life to measure the time since a death in; keeps the division from zero."
   }
 ]

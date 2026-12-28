@@ -23,6 +23,8 @@ fn run(first: u32, count: u32, parent: u32, largest_radius: f64) -> CurveRun {
         trunk: parent == u32::MAX,
         aerial: false,
         cut: false,
+        dead: false,
+        fibre: false,
         root: false,
         parent,
         section: None,

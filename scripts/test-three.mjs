@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
+import { commitOf } from './steps-kept.mjs';
 
 /* The Three.js trees alone, moving, lit and at each step of detail: build the
  * core wasm module, serve the source with the workspace's own aliases, and run
@@ -53,7 +54,13 @@ const past = (a, b) => a.split('.').map(Number).reduce((order, n, i) => order ||
 
 async function draw() {
   const named = process.argv.slice(2).filter(arg => !arg.startsWith('--'));
-  for (const name of named.length ? named : ['three-motion', 'three-light', 'three-versions', 'three-steps']) await import(`../tests/browser/${name}.mjs`);
+  const red = [];
+  for (const name of named.length ? named : ['three-motion', 'three-light', 'three-versions', 'three-steps']) {
+    // One run names all there is to mend.
+    try { await import(`../tests/browser/${name}.mjs`); } catch (cause) { red.push({ name, cause }); }
+  }
+  if (red.length === 1) throw red[0].cause;
+  if (red.length) throw new AggregateError(red.map(({ cause }) => cause), red.map(({ name, cause }) => `${name}: ${cause.message}`).join('\n'));
 }
 
 /** Draws with the newest three, and says whose fault a red run is. */
@@ -76,8 +83,11 @@ try {
   const installed = read('node_modules/three/package.json').version;
   if (range !== read('packages/three/package.json').peerDependencies.three || installed !== lowest)
     throw Error(`the peer range ${range} must be the same in package.json and packages/three/package.json, and the installed three ${installed} its lowest`);
-  if (!process.env.BROWSER_URL) execFileSync(process.execPath, ['scripts/build-wasm.mjs'], { stdio: 'inherit', timeout: 600_000 });
   const newest = process.argv.find(arg => /^--newest(=|$)/.test(arg));
+  // The commit the grown trees' readings are kept for: only this checkout as it
+  // is committed, built here and drawn with the installed three.
+  process.env.STEPS_COMMIT = newest || process.env.BROWSER_URL || process.env.WASM_BUILT ? '' : commitOf();
+  if (!process.env.BROWSER_URL) execFileSync(process.execPath, ['scripts/build-wasm.mjs'], { stdio: 'inherit', timeout: 600_000 });
   if (newest) await drawNewest(newest.split('=')[1]);
   else {
     process.env.BROWSER_URL ??= await serve('node_modules/three');

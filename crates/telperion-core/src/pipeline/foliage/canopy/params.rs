@@ -331,6 +331,20 @@ crate::catalogue::rows! {
             dial: bounded("terminal_leaflet", "how far a leaflet closes the rachis's end",
                 [0.05, 0.2]),
         },
+        /// The share of a frond's stalk below its first leaflet. The stalk
+        /// grows this stretch before it lays a leaflet, and the leaflets
+        /// share what is left, each at its own angle: where a fan gathers
+        /// them (`leafletFanSpread`) it turns them too. At zero they begin
+        /// at the stalk's foot.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub petiole_share: f64 = "petioleShare" "share"
+            Bounds::closed(0.0, 0.9) => [Plan, Expand] {
+            wire: 494,
+            check: input(Site::Rosette, 45, "petiole share"),
+            applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
+            dial: bounded("petiole_share", "how much of a frond's stalk is bare below its first \
+                leaflet", [0.05, 0.15]),
+        },
         /// How far a placement's leaflets are gathered from along its rachis
         /// to its end, the hastula: at zero the pinnate leaf, each leaflet at
         /// its own station; rising, the leaflet-bearing span shortens toward
@@ -426,10 +440,13 @@ crate::catalogue::rows! {
         /// How strongly a compound leaflet continues to bear smaller blades
         /// along its midrib. At zero the leaflet remains undivided. The small
         /// blades are the element's own outline, blunt or pointed, with its
-        /// teeth, and their number follows from its length over its width.
+        /// teeth, and their number follows from its length over its width. A
+        /// frond divides by one law again and again: past one the small blades
+        /// are cut into lobes in their turn, and at two these all but reach
+        /// the blade's own midrib.
         #[cfg_attr(feature = "json", serde(default))]
-        pub pinna_continuation: f64 = "pinnaContinuation" "share"
-            Bounds::closed(0.0, 1.0) => [Plan, Expand] {
+        pub pinna_continuation: f64 = "pinnaContinuation" "ratio"
+            Bounds::closed(0.0, 2.0) => [Plan, Expand] {
             wire: 407,
             check: input(Site::Rosette, 31, "pinna continuation"),
             applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or spines \
@@ -545,6 +562,43 @@ crate::catalogue::rows! {
             note: "Stops where the base's flat faces would run under the round trunk.",
             dial: bounded("leaf_base_weathering", "how far the lowest and oldest base is worn \
                 back against the newest; at zero none is worn", [0.05, 0.2]),
+        },
+        /// The share of a stem below its crown that is under loose fibre. A
+        /// tree fern's stem sends roots down its own outside, and a palm's
+        /// dead leaf leaves the woven fibre of its sheath; either stands
+        /// loose of the bark and breaks the trunk's outline. At zero the
+        /// stem sheds all it makes, as a coconut palm does.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub stem_fibre: f64 = "stemFibre" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 491,
+            check: input(Site::Rosette, 42, "stem fibre"),
+            growth: Growth::Ignored,
+            applies: "`stemFibreLength` zero, or `rosetteFronds` zero",
+            dial: bounded("stem_fibre", "how much of the trunk below the crown is under loose \
+                fibre; at zero none is kept", [0.1, 0.3]),
+        },
+        /// Metres one fibre grows to. A long one hangs straight down by its
+        /// own weight, a short one lies at the angle it was woven or grew at.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_stem_fibre_length"))]
+        pub stem_fibre_length: f64 = "stemFibreLength" "m" Bounds::closed(0.0, 3.0) => [Grow] {
+            wire: 492,
+            check: input(Site::Rosette, 43, "stem fibre length"),
+            growth: Growth::Ignored,
+            applies: "`stemFibre` zero, or `rosetteFronds` zero",
+            dial: bounded("stem_fibre_length", "metres the loose fibre on the trunk grows to: \
+                short is a woven mat, long hangs straight", [0.05, 0.2]),
+        },
+        /// The share of its fibre a stem has lost by its foot, where it has
+        /// stood longest. Roots live on and none is lost; a dead leaf's
+        /// sheath rots and falls.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub stem_fibre_wear: f64 = "stemFibreWear" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 493,
+            check: input(Site::Rosette, 44, "stem fibre wear"),
+            growth: Growth::Ignored,
+            applies: "`stemFibre` zero, or `stemFibreLength` zero, or `rosetteFronds` zero",
+            dial: bounded("stem_fibre_wear", "how much of the trunk's loose fibre is gone at its \
+                foot; at zero none is", [0.1, 0.3]),
         },
         /// How broad a retained base is across the trunk, as a share of the cell
         /// the crown's spiral gives it on the bark: at 1 every base meets its
@@ -787,8 +841,10 @@ crate::catalogue::rows! {
         /// its life. They die singly, the first grown first: a young frond
         /// has them all, an old one is brown and gapped toward its foot. Of
         /// those that died half still hang withered and half have fallen. A
-        /// frond joined into one blade (`leafletJoin`) loses none. At zero
-        /// every leaflet lives as long as its frond.
+        /// frond joined into one blade (`leafletJoin`) loses none. A dead
+        /// frond goes on losing them, all alike and faster, until a bare
+        /// stalk hangs (`skirtFronds`). At zero every leaflet lives as long
+        /// as its frond and stays on it.
         #[cfg_attr(feature = "json", serde(default))]
         pub leaflet_loss: f64 = "leafletLoss" "share"
             Bounds::closed(0.0, 1.0) => [Expand] {
@@ -959,6 +1015,10 @@ impl Default for CanopyParams {
             frond_sag: 0.0,
             frond_wander: 0.0,
             frond_unrolling: 0.0,
+            stem_fibre: 0.0,
+            stem_fibre_length: 0.3,
+            stem_fibre_wear: 0.0,
+            petiole_share: 0.0,
             leaflet_loss: 0.0,
             spray_flatten: 0.0,
             opposite_leaves: 0.0,

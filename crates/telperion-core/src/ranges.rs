@@ -101,6 +101,9 @@ pub const fn default_skirt_pitch() -> f64 {
 pub const fn default_skirt_length() -> f64 {
     0.8
 }
+pub const fn default_stem_fibre_length() -> f64 {
+    0.3
+}
 pub const fn default_max_droop() -> f64 {
     0.35
 }

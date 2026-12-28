@@ -5,8 +5,11 @@ fn chart_radius(code: u32) -> f32 {
     return 0.3 * f32(code) / f32(4095u-code);
 }
 
+// Dead wood (`Tree::dead`) carries its radius times 2^24 (`dead_wood` in
+// `collar.wgsl`), past any living one and short of that band.
 fn wood_radius(word: f32) -> f32 {
-    if (word < 8589934592.0) { return word; }
+    if (word < 1024.0) { return word; }
+    if (word < 8589934592.0) { return word / 16777216.0; }
     return chart_radius(bitcast<u32>(word) & 4095u);
 }
 
@@ -22,8 +25,15 @@ fn wood_chart_coord(coord: vec2f, word: f32) -> vec2f {
 
 struct BarkCharts { child: vec3f, parent: vec3f, share: f32 }
 
-fn bark_charts(coord: vec2f, word: f32) -> BarkCharts {
-    if (word < 8589934592.0) { return BarkCharts(vec3f(coord, word), vec3f(0.0), 0.0); }
+// Bark is as old as its wood is thick, and young up to twice `shoot_radius`
+// (`bark_youth`). Dead wood's is never that young, however slender it is.
+fn bark_charts(coord: vec2f, word: f32, shoot_radius: f32) -> BarkCharts {
+    if (word < 8589934592.0) {
+        let radius = wood_radius(word);
+        // Past the edge, not on it: a device may round the quotient below one.
+        let old = max(radius, 2.001 * shoot_radius);
+        return BarkCharts(vec3f(coord, select(radius, old, word >= 1024.0)), vec3f(0.0), 0.0);
+    }
     let code = bitcast<u32>(word) - 0x50000000u;
     return BarkCharts(
         vec3f(unpack_coord(coord.x), wood_radius(word)),

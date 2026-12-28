@@ -1,6 +1,5 @@
 //! What each of the maker's tools does with a species.
-use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::collections::BTreeSet;
 use std::time::Instant;
 
 use serde_json::{json, Value};
@@ -8,6 +7,7 @@ use telperion_core::{mesh::TreeMesh, Family};
 
 use super::aims::{self, Aim};
 use super::fit::{self, Fit};
+use super::keep;
 use super::mcp::Answer;
 use super::moves::{self, Move};
 use super::parts::{self, Part};
@@ -15,10 +15,9 @@ use super::starts::{self, Start};
 use super::sweep;
 use super::tint::Wanted;
 use super::{alike, belief, causes, numbers, record, tint, views};
-use super::{Maker, Making, Setting, Step, AGAIN, LATE, LOOKS, SEEDS, STEPS};
+use super::{Maker, Making, Step, AGAIN, LATE, LOOKS, SEEDS};
 use crate::pictures::seeded;
 use crate::reply::{refuse, Stop};
-use crate::session::read_json;
 
 /// A month, as a share of the year.
 const MONTH: f64 = 1.0 / 12.0;
@@ -26,7 +25,7 @@ const MONTH: f64 = 1.0 / 12.0;
 const TINTS: usize = 2;
 
 /// `args[name]` as a text.
-fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, Stop> {
+pub fn text<'a>(args: &'a Value, name: &str) -> Result<&'a str, Stop> {
     let held = args[name].as_str().filter(|t| !t.trim().is_empty());
     held.ok_or_else(|| Stop::Usage(format!("{name} is missing")))
 }
@@ -48,7 +47,14 @@ fn weights(stated: &Value) -> Option<Vec<(String, f64)>> {
 }
 
 /// A tree in its bark, leaves and flowers.
-type Dressed = (Family, Option<f64>, Vec<String>);
+struct Dressed {
+    family: Family,
+    /// When it flowers and when its fruit is ripe, as shares of the year.
+    flowers: Option<f64>,
+    fruit: Option<f64>,
+    /// What of the fruit no row reaches.
+    short: Vec<String>,
+}
 
 impl Making {
     /// Does `work` and books its seconds under `name`.
@@ -57,12 +63,35 @@ impl Making {
         let done = work(self);
         let seconds = at.elapsed().as_secs_f64();
         eprintln!("tune: {} {name} {seconds:.1} s", self.slug);
-        *self.spent.entry(name).or_default() += seconds;
+        *self.spent.entry(name.into()).or_default() += seconds;
         done
     }
 
+    /// Whether the engine has no part to bear what `step` was asked for: its
+    /// parameters ask for it, and neither this look nor another shows any.
+    pub fn barren(&self, step: &Step) -> bool {
+        let asked = |s: &&Step| s.set.flowers.or(s.set.fruit).is_some();
+        let never = self.steps.iter().filter(asked).all(|s| s.set.bare);
+        let bloom = &step.family.bloom;
+        let grows = bloom.fruit_set > 0.0 && bloom.fruit_load() > 0.0 && bloom.lasts > 0.0;
+        let fruits = step.set.fruit.is_none() || grows;
+        step.set.bare && never && bloom.flowers().is_some() && fruits
+    }
+
+    /// What is told of a last look that bore nothing; empty where it did.
+    pub fn bareness(&self) -> String {
+        match self.steps.last().filter(|last| last.set.barren) {
+            Some(last) if self.barren(last) => format!(
+                "{}. Look for no parameter; `finish` tells the gap.\n",
+                belief::BARREN
+            ),
+            Some(_) => "It bears nothing here: a move took its flowers or fruit.\n".into(),
+            None => String::new(),
+        }
+    }
+
     /// The seconds since `begin`, without those it waited for the card.
-    fn own(&self) -> f64 {
+    pub fn own(&self) -> f64 {
         let waited = self.spent.get("wait for the card").unwrap_or(&0.0);
         self.begun.elapsed().as_secs_f64() - waited
     }
@@ -88,81 +117,6 @@ impl Making {
 }
 
 impl Maker<'_> {
-    /// The species `args` names, where its making has begun.
-    pub fn making(&self, args: &Value) -> Result<Arc<Mutex<Making>>, Stop> {
-        let slug = text(args, "species")?;
-        let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        let held = makings.get(slug).cloned();
-        held.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))
-    }
-
-    pub fn begin(&self, args: &Value) -> Result<Answer, Stop> {
-        let begun = Instant::now();
-        let slug = text(args, "species")?.to_string();
-        record::plain(&slug)?;
-        let folder = self.shop.species.join(&slug);
-        let target = read_json(&folder.join("target.json"))?;
-        if !target["numbers"].is_object() {
-            let why = format!("the sheet of {slug} has no `numbers` to fit");
-            return Err(refuse("no-numbers", why));
-        }
-        let photographs = views::photographs(&folder, &target);
-        if photographs.is_empty() {
-            return Err(refuse(
-                "no-photograph",
-                format!("{slug} has none to look at"),
-            ));
-        }
-        let made = record::fresh(&folder)?;
-        let gallery = starts::gallery(&self.shop.species.join(starts::FOLDER), &self.shop.starts);
-        let waited = self.shop.card.waited();
-        let image = views::first(
-            &self.shop.card,
-            &photographs,
-            &self.shop.starts,
-            &gallery,
-            &self.shop.room,
-        )?;
-        let picture = views::save(&image, &made.join("begin.jpg"))?;
-        let aims = numbers::of_sheet(&target);
-        let mut making = Making {
-            slug: slug.clone(),
-            made,
-            target,
-            photographs,
-            aims,
-            set: Setting {
-                from: Vec::new(),
-                flowers: None,
-                wanted: Wanted::default(),
-                age: 0.0,
-                heavy: false,
-            },
-            girth: None,
-            steps: Vec::new(),
-            told: BTreeSet::new(),
-            begun,
-            spent: BTreeMap::new(),
-        };
-        let facts = record::opening(
-            &making.target,
-            &making.aims,
-            &making.photographs,
-            &self.shop.starts,
-        );
-        let text = format!("{STEPS}\n{facts}");
-        making.spent.insert("begin", begun.elapsed().as_secs_f64());
-        making
-            .spent
-            .insert("wait for the card", self.shop.card.waited() - waited);
-        let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        makings.insert(slug, Arc::new(Mutex::new(making)));
-        Ok(Answer {
-            text,
-            picture: Some(picture),
-        })
-    }
-
     /// Reads what each parameter does to the trees this one starts from.
     pub fn learnt(&self, making: &mut Making) -> Result<(), Stop> {
         let shop = self.shop;
@@ -180,8 +134,7 @@ impl Maker<'_> {
     }
 
     /// The tree of the build `from` tells with the parts `args` name, those
-    /// not named from `first`, when it is shown in flower or fruit, and what of
-    /// the fruit no row reaches.
+    /// not named from `first`.
     fn dressed(
         &self,
         target: &Value,
@@ -189,7 +142,8 @@ impl Maker<'_> {
         first: &str,
         args: &Value,
     ) -> Result<Dressed, Stop> {
-        for name in ["flowers", "fruit", "leaflets"] {
+        let fruits = starts::fruits(&args["fruit"])?;
+        for name in ["flowers", "leaflets"] {
             if !args[name].is_null() && !args[name].is_object() {
                 return Err(Stop::Usage(format!("{name} is an object, see start")));
             }
@@ -215,11 +169,12 @@ impl Maker<'_> {
         if let Some(breadth) = numbers::breadth(target).or(seen) {
             numbers::broad(&mut family, breadth);
         }
-        let (mut flowers, mut short) = (bloom["at"].as_f64(), Vec::new());
-        if args["fruit"].is_object() {
+        let flowers = bloom["at"].as_f64();
+        let (mut fruit, mut short) = (None, Vec::new());
+        if fruits {
             let ripe;
             (ripe, short) = starts::fruiting(&mut family, &args["fruit"])?;
-            flowers = flowers.or(Some(ripe));
+            fruit = Some(ripe);
         } else {
             starts::flowering(&mut family, flowers);
         }
@@ -229,14 +184,20 @@ impl Maker<'_> {
             starts::petals(&mut family, text(bloom, "colour")?)?;
             // Fruit takes the engine's time from the flower on.
             let late = (family.bloom.opens - ripened + 0.5).rem_euclid(1.0) - 0.5;
-            if args["fruit"].is_object() && late.abs() > MONTH {
+            fruit = fruit.map(|ripe| (ripe + late).rem_euclid(1.0));
+            if fruits && late.abs() > MONTH {
                 short.push(format!(
                     "it ripens {:.0} months off, after these flowers",
                     12.0 * late
                 ));
             }
         }
-        Ok((family, flowers, short))
+        Ok(Dressed {
+            family,
+            flowers,
+            fruit,
+            short,
+        })
     }
 
     pub fn start(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
@@ -247,13 +208,13 @@ impl Maker<'_> {
         let from = weights(&args["from"]).or(making.target["start"].as_str().map(alone));
         let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
         let first = starts::first(&from);
-        let (family, flowers, short) = self.dressed(&making.target, &from, first, args)?;
-        let mut entries = vec![(from.clone(), family)];
+        let dressed = self.dressed(&making.target, &from, first, args)?;
+        let mut entries = vec![(from.clone(), dressed.family)];
         for (id, _) in from.iter().filter(|_| from.len() > 1) {
             let one = alone(id);
             // A part that cannot stand alone at this age is no choice.
-            if let Ok((family, ..)) = self.dressed(&making.target, &one, first, args) {
-                entries.push((one, family));
+            if let Ok(alone) = self.dressed(&making.target, &one, first, args) {
+                entries.push((one, alone.family));
             }
         }
         let mut aims = numbers::of_sheet(&making.target);
@@ -262,14 +223,16 @@ impl Maker<'_> {
         making.girth = self.part(args, "bark", first)?.trunk(&self.shop.room);
         making.set.from.clone_from(&from);
         self.learnt(making)?;
-        making.set.flowers = flowers;
+        (making.set.flowers, making.set.fruit) = (dressed.flowers, dressed.fruit);
         let mut said = args.clone();
         said.as_object_mut().map(|said| said.remove("species"));
         let fit = self.best(making, entries)?;
         let mut look = self.look(making, fit, BTreeSet::new(), true, said)?;
-        if !short.is_empty() {
-            look.text += &format!("The fruit is not as told, a gap: {}.\n", short.join("; "));
+        if !dressed.short.is_empty() {
+            let short = dressed.short.join("; ");
+            look.text += &format!("The fruit is not as told, a gap: {short}.\n");
         }
+        keep::write(making)?;
         Ok(look)
     }
 
@@ -296,7 +259,9 @@ impl Maker<'_> {
         making.set.wanted.leaves = looks.leaves.or(making.set.wanted.leaves);
         let said = json!({"why": args["why"], "moves": args["moves"],
             "back_to": args["back_to"], "seen": args["seen"]});
-        self.solve_and_look(making, family, held, kept, said)
+        let look = self.solve_and_look(making, family, held, kept, said)?;
+        keep::write(making)?;
+        Ok(look)
     }
 
     /// Fits `family`, holding what is `kept` of its start, and looks.
@@ -323,21 +288,32 @@ impl Maker<'_> {
         said: Value,
     ) -> Result<Answer, Stop> {
         let room = &self.shop.room;
-        let (family, image, bare) = making.timed("draw", |m| -> Result<_, Stop> {
+        let (family, image) = making.timed("draw", |m| -> Result<_, Stop> {
             let (mut family, metrics) = (solved.family, &solved.metrics);
             let trunk = aims::read(metrics, "trunk_m").filter(|t| *t > 0.0);
             if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
                 family = parts::girthed(&family, is / was)?;
             }
+            let when = m.set.flowers.or(m.set.fruit);
             let two = |family: &Family| {
                 let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
-                [at(SEEDS[0], None), at(SEEDS[1], m.set.flowers)]
+                [at(SEEDS[0], None), at(SEEDS[1], when)]
             };
-            let meshes = views::trees(&two(&family), sweep::nodes(metrics), room)?;
+            // Where it both flowers and fruits, the spray is of its fruit.
+            let ripe = |family: &Family| {
+                let when = m.set.fruit.or(m.set.flowers)?;
+                Some(starts::shown(&seeded(family, SEEDS[1]), Some(when)))
+            };
+            let mut trees = two(&family).to_vec();
+            trees
+                .extend(ripe(&family).filter(|_| m.set.fruit.is_some() && m.set.flowers.is_some()));
+            let meshes = views::trees(&trees, sweep::nodes(metrics), room)?;
+            let last = &meshes[meshes.len() - 1];
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
-            let bare = m.set.flowers.is_some() && !bears(&meshes[1]);
+            m.set.barren = when.is_some() && !bears(last);
+            m.set.bare = when.is_some() && !meshes.iter().any(bears);
             let mut card = self.shop.card.turn()?;
-            *m.spent.entry("wait for the card").or_default() += card.waited;
+            *m.spent.entry("wait for the card".into()).or_default() += card.waited;
             let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
             if fresh {
                 m.set.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
@@ -348,15 +324,15 @@ impl Maker<'_> {
                 family = made;
                 near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
             }
-            if m.set.flowers.is_some() {
-                near.spray = views::near(&mut card, &meshes[1], &two(&family)[1], metrics)?.spray;
+            if let Some(ripe) = ripe(&family) {
+                near.spray = views::near(&mut card, last, &ripe, metrics)?.spray;
             }
             let whole = views::whole(&mut card, &meshes, &two(&family))?;
             drop(card);
-            Ok((family, views::look(&m.photographs, whole, near), bare))
+            Ok((family, views::look(&m.photographs, whole, near)))
         })?;
         let n = making.steps.len() + 1;
-        let picture = views::save(&image, &making.made.join(format!("look-{n}.jpg")))?;
+        let picture = views::save(&image, &making.place.at.join(format!("look-{n}.jpg")))?;
         let asked = making.target["age_asked"].as_f64();
         let younger = match asked.filter(|asked| making.set.age < *asked) {
             Some(asked) => format!(
@@ -364,10 +340,6 @@ impl Maker<'_> {
                 making.set.age
             ),
             None => String::new(),
-        };
-        let bare = match bare {
-            true => "It bears no flower or fruit at that time, though it was asked to: a gap.\n",
-            false => "",
         };
         let mix = said["from"].as_object().map_or(0, |from| from.len());
         let alone = match mix > making.set.from.len() {
@@ -378,13 +350,6 @@ impl Maker<'_> {
             false => String::new(),
         };
         let apart = aims::table(&[alike::aim()], &solved.metrics);
-        let text = format!(
-            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}{apart}",
-            making.own(),
-            solved.grown,
-            solved.rounds,
-            aims::table(&making.aims, &solved.metrics)
-        );
         making.steps.push(Step {
             family,
             metrics: solved.metrics,
@@ -393,9 +358,18 @@ impl Maker<'_> {
             said,
             set: making.set.clone(),
         });
+        let bare = making.bareness();
+        let metrics = &making.steps[n - 1].metrics;
+        let text = format!(
+            "Look {n} of {LOOKS}, {:.0} of {LATE} s used. The solver grew {} trees in {} rounds.\n{alone}{younger}{bare}{}{apart}",
+            making.own(),
+            solved.grown,
+            solved.rounds,
+            aims::table(&making.aims, metrics)
+        );
         Ok(Answer {
             text,
-            picture: Some(picture),
+            pictures: vec![picture],
         })
     }
 
@@ -412,16 +386,15 @@ impl Maker<'_> {
         }
         Ok(Answer {
             text: causes::answer(&faults, &shop.rows, &family, sweep, &mut making.told),
-            picture: None,
+            pictures: Vec::new(),
         })
     }
 
     pub fn finish(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
-        let stands = belief::read(args, &texts(args, "gaps"))?;
-        let text = record::finish(making, args, Some(&stands), &self.shop.room)?;
+        let text = record::finish(making, args, true, &self.shop.room)?;
         Ok(Answer {
             text,
-            picture: None,
+            pictures: Vec::new(),
         })
     }
 }

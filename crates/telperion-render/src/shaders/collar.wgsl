@@ -116,3 +116,9 @@ fn pack_low(z: f32, v: f32) -> f32 {
     let safe = select(max(z, 0.0009765625), min(z, -0.0009765625), z < 0.0);
     return bitcast<f32>((bitcast<u32>(safe) & ~127u) | u32(round(127.0 * clamp(v, 0.0, 1.0))));
 }
+
+// The radius dead wood carries to its bark (`chart.wgsl`): times 2^24, which
+// loses none of it. One that holds two charts stays as it is.
+fn dead_wood(radius: f32) -> f32 {
+    return select(max(radius, 0.0001) * 16777216.0, radius, radius >= 8589934592.0);
+}

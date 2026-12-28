@@ -28,6 +28,8 @@ pub struct TwigStick {
     pub sky: f64,
     /// The run of the curve it is a part of.
     pub run: u32,
+    /// Whether that run is dead.
+    pub dead: bool,
 }
 
 /// The twigs of one size of box.
@@ -190,6 +192,7 @@ mod tests {
                 radius: half,
                 sky,
                 run: 0,
+                dead: false,
             };
             widened(stick, wide, 0.0104).half
         };
@@ -222,6 +225,8 @@ mod tests {
                 aerial: false,
                 root: false,
                 cut: false,
+                dead: false,
+                fibre: false,
                 parent: 0,
                 section: None,
                 largest_radius: radius,

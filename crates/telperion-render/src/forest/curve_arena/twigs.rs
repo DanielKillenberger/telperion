@@ -24,6 +24,9 @@ const LEVEL_SHIFT: u32 = 30;
 const TWIGS_A_ROW: usize = 2;
 /// The bits of the box's row that count the sizes, before how far behind.
 const SIZE_BITS: u32 = 8;
+/// The bit of that row that says some of the twigs are dead, and which are is
+/// then the lowest bit of each one's width.
+const SOME_DEAD: u32 = 1 << 16;
 
 #[cfg(test)]
 thread_local! {
@@ -120,7 +123,9 @@ pub(crate) fn append(
     let f = |v: f64| (v as f32).to_bits();
     // How many sizes, and how far behind its place a twig is drawn, in boxes.
     let behind = code(levels[0].behind / levels[0].size, 8);
-    let sizes = levels.len() as u32 | behind << SIZE_BITS;
+    let some_dead = twigs().any(|t| t.dead);
+    let dead = if some_dead { SOME_DEAD } else { 0 };
+    let sizes = levels.len() as u32 | behind << SIZE_BITS | dead;
     let [x, y, z] = [min.x, min.y, min.z].map(f);
     points.push([
         x,
@@ -143,7 +148,11 @@ pub(crate) fn append(
                 ]
             });
             let limb = run_to_limb.get(t.run as usize).copied().unwrap_or(0) & 0xFFFF;
-            let look = half(t.half) << 16 | radius(t.radius) << 24 | code(t.sky, 4) << 28;
+            let half = match some_dead {
+                true => half(t.half) & !1 | u32::from(t.dead),
+                false => half(t.half),
+            };
+            let look = half << 16 | radius(t.radius) << 24 | code(t.sky, 4) << 28;
             [ax | ay << 16, az | bx << 16, by | bz << 16, limb | look]
         })
         .collect();
@@ -248,6 +257,30 @@ mod tests {
         let mut points = vec![[7; 8]; 5];
         let span = append(&curve, &levels, &limbs, &mut points);
         (curve, levels, points, span)
+    }
+
+    /// Which twigs are dead is told only for a tree that has some, and costs
+    /// each no more than a step of its width.
+    #[test]
+    fn a_packed_twig_says_whether_it_is_dead() {
+        let (curve, mut levels, points, span) = birch();
+        let head = span.first as usize;
+        assert_eq!(points[head][7] & SOME_DEAD, 0);
+        for (i, twig) in levels.iter_mut().flat_map(|l| &mut l.sticks).enumerate() {
+            twig.dead = i % 3 == 0;
+        }
+        let mut packed = vec![[7; 8]; 5];
+        assert_eq!(append(&curve, &levels, &[], &mut packed), span);
+        assert_eq!(packed[head][7], points[head][7] | SOME_DEAD);
+        let words = |rows: &[CurvePointGpu]| rows[head + 1..].as_flattened().to_vec();
+        let [was, is] = [&points, &packed].map(|rows| words(rows));
+        let looks = was.chunks(4).zip(is.chunks(4)).take(span.twigs());
+        for (i, (was, is)) in looks.enumerate() {
+            let wide = |twig: &[u32]| twig[3] >> 16 & 0xFF;
+            assert_eq!(wide(is) & 1 == 1, i % 3 == 0);
+            assert!(wide(is).abs_diff(wide(was)) <= 1);
+            assert_eq!((&is[..3], is[3] >> 24), (&was[..3], was[3] >> 24));
+        }
     }
 
     #[test]

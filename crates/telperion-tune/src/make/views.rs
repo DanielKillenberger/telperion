@@ -194,12 +194,14 @@ const SMALL: (u32, u32) = (102, 128);
 fn gallery(card: &Card, starts: &[Start], room: &Room) -> Result<Image, Stop> {
     let families: Vec<Family> = starts.iter().map(|s| seeded(&s.family, 1)).collect();
     let mut tiles: Vec<Image> = Vec::new();
+    // One turn for them all, or each tree waits behind every other program.
+    let mut card = card.turn()?;
     for (n, (family, start)) in families.iter().zip(starts).enumerate() {
         let read = start.sweep.get().map(|s| s.base.clone());
         let read = read.or_else(|| room.one(HEAVY, || grown(family, true)));
         let metrics = read.unwrap_or_default();
         let meshes = trees(std::slice::from_ref(family), nodes(&metrics), room)?;
-        tiles.extend(card.turn()?.draw(|stage| {
+        tiles.extend(card.draw(|stage| {
             let bounds = stage.show(&meshes[0], family, View::Whole)?;
             let still = Image::from(stage.still(&stage::shot(bounds, &level(bounds)))?);
             let mut three = vec![still.numbered(n + 1)];

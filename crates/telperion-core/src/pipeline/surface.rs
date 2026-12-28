@@ -11,7 +11,6 @@ mod angular;
 mod attachment;
 #[cfg(feature = "geometry")]
 mod build;
-#[cfg(feature = "geometry")]
 pub(crate) mod buttress;
 #[cfg(feature = "geometry")]
 mod chunks;

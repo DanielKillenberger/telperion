@@ -49,8 +49,9 @@ impl BarkAges {
         }
     }
 
-    /// Both shares, the mature first, each a unorm8.
-    pub fn codes(&self, radius: f64, y: f64) -> [u8; 2] {
-        [self.mature(radius, y), self.shoot(radius)].map(|v| (v * 255.0).round() as u8)
+    /// Both shares, the mature first, each a unorm8. Dead wood is no shoot.
+    pub fn codes(&self, radius: f64, y: f64, dead: bool) -> [u8; 2] {
+        let shoot = if dead { 0.0 } else { self.shoot(radius) };
+        [self.mature(radius, y), shoot].map(|v| (v * 255.0).round() as u8)
     }
 }

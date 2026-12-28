@@ -527,6 +527,16 @@ Whether a single leaflet closes the rachis's end, blended 0 to 1: the last leafl
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `terminal_leaflet` (how far a leaflet closes the rachis's end), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/petioleShare`
+
+The share of a frond's stalk below its first leaflet. The stalk grows this stretch before it lays a leaflet, and the leaflets share what is left, each at its own angle: where a fan gathers them (`leafletFanSpread`) it turns them too. At zero they begin at the stalk's foot.
+
+- real, share, [0, 0.9], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 45, as invalid input `petiole share`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `petiole_share` (how much of a frond's stalk is bare below its first leaflet), window its bounds (validated bound), steps 0.05 and 0.15
+
 ### `/canopy/leafletFanSpread`
 
 How far a placement's leaflets are gathered from along its rachis to its end, the hastula: at zero the pinnate leaf, each leaflet at its own station; rising, the leaflet-bearing span shortens toward the rachis's end and each leaflet turns toward its place in the fan (`leafletFanArc`), through the costapalmate leaf; at one every leaflet leaves the one point, the palmate leaf, and what was rachis is all petiole.
@@ -589,9 +599,9 @@ How far an axis's own growth weakens with the blades it lays (`leafletDecline`),
 
 ### `/canopy/pinnaContinuation`
 
-How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided. The small blades are the element's own outline, blunt or pointed, with its teeth, and their number follows from its length over its width.
+How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided. The small blades are the element's own outline, blunt or pointed, with its teeth, and their number follows from its length over its width. A frond divides by one law again and again: past one the small blades are cut into lobes in their turn, and at two these all but reach the blade's own midrib.
 
-- real, share, [0, 1], default 0
+- real, ratio, [0, 2], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
 - dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond still establishing
@@ -669,6 +679,36 @@ How far the lowest and oldest base is worn back against the newest, in both its 
 - dormant: no leaf base
 - note: Stops where the base's flat faces would run under the round trunk.
 - blend: linear; tuning: `leaf_base_weathering` (how far the lowest and oldest base is worn back against the newest; at zero none is worn), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/stemFibre`
+
+The share of a stem below its crown that is under loose fibre. A tree fern's stem sends roots down its own outside, and a palm's dead leaf leaves the woven fibre of its sheath; either stands loose of the bark and breaks the trunk's outline. At zero the stem sheds all it makes, as a coconut palm does.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: not read
+- checked: Rosette site, rank 42, as invalid input `stem fibre`
+- dormant: `stemFibreLength` zero, or `rosetteFronds` zero
+- blend: linear; tuning: `stem_fibre` (how much of the trunk below the crown is under loose fibre; at zero none is kept), window its bounds (validated bound), steps 0.1 and 0.3
+
+### `/canopy/stemFibreLength`
+
+Metres one fibre grows to. A long one hangs straight down by its own weight, a short one lies at the angle it was woven or grew at.
+
+- real, m, [0, 3], default 0.3
+- read by grow; removed growth path: not read
+- checked: Rosette site, rank 43, as invalid input `stem fibre length`
+- dormant: `stemFibre` zero, or `rosetteFronds` zero
+- blend: linear; tuning: `stem_fibre_length` (metres the loose fibre on the trunk grows to: short is a woven mat, long hangs straight), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/stemFibreWear`
+
+The share of its fibre a stem has lost by its foot, where it has stood longest. Roots live on and none is lost; a dead leaf's sheath rots and falls.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: not read
+- checked: Rosette site, rank 44, as invalid input `stem fibre wear`
+- dormant: `stemFibre` zero, or `stemFibreLength` zero, or `rosetteFronds` zero
+- blend: linear; tuning: `stem_fibre_wear` (how much of the trunk's loose fibre is gone at its foot; at zero none is), window its bounds (validated bound), steps 0.1 and 0.3
 
 ### `/canopy/leafBaseWidth`
 
@@ -835,7 +875,7 @@ The share of its life a frond spends unrolling. A fern makes its frond rolled up
 
 ### `/canopy/leafletLoss`
 
-The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. A frond joined into one blade (`leafletJoin`) loses none. At zero every leaflet lives as long as its frond.
+The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. A frond joined into one blade (`leafletJoin`) loses none. A dead frond goes on losing them, all alike and faster, until a bare stalk hangs (`skirtFronds`). At zero every leaflet lives as long as its frond and stays on it.
 
 - real, share, [0, 1], default 0
 - read by expand; removed growth path: as the direct build

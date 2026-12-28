@@ -3,11 +3,10 @@
 //! stand in the last making's record; the new one is written beside it.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::Instant;
 
 use serde_json::{json, Value};
-use telperion_core::params;
+use telperion_core::{params, Family};
 
 use super::aims::{self, Aim};
 use super::tint::Wanted;
@@ -49,9 +48,29 @@ fn aim(name: &str, held: &Value) -> Option<Aim> {
     })
 }
 
-fn aims_in(held: &Value) -> Vec<Aim> {
+pub fn aims_in(held: &Value) -> Vec<Aim> {
     let each = held.as_object().into_iter().flatten();
     each.filter_map(|(name, held)| aim(name, held)).collect()
+}
+
+/// When the fruit of the recipe hangs ripe; an older record says so only where
+/// it was asked for.
+fn ripe(told: &Value, family: &Family) -> Option<f64> {
+    if told.get("fruit").is_some() {
+        return told["fruit"].as_f64();
+    }
+    // The start this look came from asked for it, not one that was given up.
+    let steps = told["steps"].as_array()?;
+    let mut look = told["look"].as_u64().map_or(steps.len(), |n| n as usize);
+    loop {
+        let said = &steps.get(look.checked_sub(1)?)?["said"];
+        if said["moves"].is_null() {
+            let asked = said["fruit"]["at"].is_number();
+            return asked.then(|| starts::ripe(family));
+        }
+        let back = said["back_to"].as_u64().map_or(look - 1, |n| n as usize);
+        look = back.min(look - 1);
+    }
 }
 
 /// Solves the last tree of `slug` again and writes it as a new making.
@@ -74,16 +93,19 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let target = read_json(&folder.join("target.json"))?;
     let mut making = Making {
         slug: slug.to_string(),
-        made: record::fresh(&folder)?,
+        place: record::fresh(&folder)?,
         photographs: views::photographs(&folder, &target),
         target,
         aims: aims_in(&told["aims"]),
         set: Setting {
             from,
             flowers: told["flowers"].as_f64(),
+            fruit: ripe(&told, &family),
             wanted: Wanted::default(),
             age: family.age,
             heavy: told["heavy"] == true,
+            barren: false,
+            bare: false,
         },
         girth: None,
         steps: Vec::new(),
@@ -93,7 +115,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     };
     let maker = Maker {
         shop,
-        makings: Mutex::default(),
+        makings: Maker::nothing(),
     };
     maker.learnt(&mut making)?;
     let held = super::work::texts(&told, "held").into_iter().collect();
@@ -101,12 +123,12 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     let said = json!({"refit": before.display().to_string()});
     maker.solve_and_look(&mut making, starts::shown(&family, None), held, kept, said)?;
     let words = json!({"gaps": told["gaps"], "left": told["left"]});
-    record::finish(&mut making, &words, None, &shop.room)
+    record::finish(&mut making, &words, false, &shop.room)
 }
 
 /// What a refit needs of a making besides its aims.
 pub fn keeps(step: &Step) -> Value {
-    json!({"flowers": step.set.flowers, "heavy": step.set.heavy, "held": step.held,
+    json!({"flowers": step.set.flowers, "fruit": step.set.fruit, "heavy": step.set.heavy, "held": step.held,
         "kept": aims::wire(&step.kept)})
 }
 
@@ -127,6 +149,30 @@ mod tests {
         let session = crate::fit::unwire(&at);
         std::fs::remove_file(&at).unwrap();
         assert!(session.is_ok());
+    }
+
+    #[test]
+    fn an_older_record_tells_its_fruit_by_what_was_asked() {
+        let mut tree = params::by_identity("silver-birch").unwrap();
+        tree.bloom.opens = 0.3;
+        let asked = json!({"flowers": 0.4, "steps": [{"said": {"fruit": {"at": 0.67}}}]});
+        let ripe = |told: &Value| super::ripe(told, &tree);
+        assert_eq!(ripe(&asked), Some(starts::ripe(&tree)));
+        assert_eq!(ripe(&json!({"flowers": 0.4, "steps": [{}]})), None);
+        assert_eq!(ripe(&json!({"fruit": null, "steps": asked["steps"]})), None);
+        assert_eq!(ripe(&json!({"fruit": 0.7})), Some(0.7));
+        // Begun with fruit, then again without, and at last from the first.
+        let of = |look: usize| {
+            let steps = [
+                json!({"fruit": {"at": 0.67}}),
+                json!({"from": {}}),
+                json!({"moves": []}),
+                json!({"moves": [], "back_to": 1}),
+            ];
+            let steps = steps.map(|said| json!({"said": said}));
+            ripe(&json!({"look": look, "steps": steps})).is_some()
+        };
+        assert_eq!([1, 2, 3, 4].map(of), [true, false, false, true]);
     }
 
     #[test]
