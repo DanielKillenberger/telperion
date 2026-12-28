@@ -357,10 +357,10 @@ pub(crate) fn forest_flower() -> String {
 /// The sculpted ground under a forest, lit like the trees standing on it,
 /// with the creek's water in front of it.
 pub(crate) fn forest_terrain() -> String {
-    lit(&format!(
-        "{}\n{}",
-        wgsl!("shaders/forest_water.wgsl"),
-        wgsl!("shaders/forest_terrain.wgsl")
+    lit(wgsl!(
+        "shaders/forest_sunlight.wgsl",
+        "shaders/forest_water.wgsl",
+        "shaders/forest_terrain.wgsl"
     ))
 }
 
@@ -388,7 +388,10 @@ pub(crate) fn forest_mid_wind() -> String {
 
 /// The forest floor's instanced undergrowth, lit like the ground (fn-393).
 pub(crate) fn forest_undergrowth() -> String {
-    lit(wgsl!("shaders/forest_undergrowth.wgsl"))
+    lit(wgsl!(
+        "shaders/forest_sunlight.wgsl",
+        "shaders/forest_undergrowth.wgsl"
+    ))
 }
 
 /// The frame's way out: the glow, the tone curve and the grade (`hdr.rs`).

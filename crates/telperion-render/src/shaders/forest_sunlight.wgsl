@@ -5,8 +5,8 @@ fn forest_shadow_tap(uv: vec2<f32>, z: f32) -> f32 {
     return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, z);
 }
 
-fn forest_wide_sunlight(world: vec3<f32>, normal: vec3<f32>) -> f32 {
-    let receiver = world + normal * u.shadow_offset.x;
+fn forest_wide_sunlight(world: vec3f, normal: vec3f, incidence: f32) -> f32 {
+    let receiver = world + normal * (u.shadow_offset.x * (1.0 - 0.55 * incidence));
     let position = u.light_view_projection * vec4<f32>(receiver, 1.0);
     let ndc = position.xyz / position.w;
     let uv = vec2<f32>(0.5 + 0.5 * ndc.x, 0.5 - 0.5 * ndc.y);
@@ -31,10 +31,12 @@ fn forest_near_tap(uv: vec2<f32>, z: f32) -> f32 {
     return textureSampleCompareLevel(near_shadow_map, shadow_sampler, uv, z);
 }
 
-fn forest_near_pcss(uv: vec2<f32>, z: f32, screen_xy: vec2<f32>) -> f32 {
+// Keep the search and comparison disks in light space. Rotating them
+// independently at every screen pixel stipples the moving penumbra.
+fn forest_near_pcss(uv: vec2f, z: f32) -> f32 {
     let dims = vec2<i32>(textureDimensions(near_shadow_map, 0));
     let dims_f = vec2<f32>(dims);
-    let angle = shadow_ign(screen_xy) * 6.2831853;
+    let angle = 0.37;
     let rot0 = vec2<f32>(cos(angle), sin(angle));
     let texel_inv = near_cascade.params.y;
     let filter_scale = max(near_cascade.params.w * 0.5, 0.25);
@@ -74,20 +76,30 @@ fn forest_near_pcss(uv: vec2<f32>, z: f32, screen_xy: vec2<f32>) -> f32 {
     return sum / 8.0;
 }
 
-fn forest_sunlight(world: vec3<f32>, normal: vec3<f32>, screen_xy: vec2<f32>) -> f32 {
+fn forest_shadow(world: vec3f, normal: vec3f, incidence: f32) -> f32 {
     if (near_cascade.params.x > 0.5) {
-        let near_recv = world + normal * near_cascade.params.z;
+        let near_recv = world + normal * (near_cascade.params.z * (1.0 - 0.65 * incidence));
         let near_pos = near_cascade.matrix * vec4<f32>(near_recv, 1.0);
         let near_ndc = near_pos.xyz / near_pos.w;
         let near_uv = vec2<f32>(0.5 + 0.5 * near_ndc.x, 0.5 - 0.5 * near_ndc.y);
         let edge = min(min(near_uv.x, 1.0 - near_uv.x), min(near_uv.y, 1.0 - near_uv.y));
         if (edge > 0.02 && near_ndc.z >= 0.0 && near_ndc.z <= 1.0) {
-            let near_val = forest_near_pcss(near_uv, near_ndc.z, screen_xy);
+            let near_val = forest_near_pcss(near_uv, near_ndc.z);
             if (edge >= 0.14) {
                 return near_val;
             }
-            return mix(forest_wide_sunlight(world, normal), near_val, smoothstep(0.02, 0.14, edge));
+            return mix(forest_wide_sunlight(world, normal, incidence), near_val, smoothstep(0.02, 0.14, edge));
         }
     }
-    return forest_wide_sunlight(world, normal);
+    return forest_wide_sunlight(world, normal, incidence);
+}
+
+// The canopy receives the full offset. Ground and ground plants need
+// less separation at normal incidence, in both cascades.
+fn forest_sunlight(world: vec3f, normal: vec3f, screen_xy: vec2f) -> f32 {
+    return forest_shadow(world, normal, 0.0);
+}
+
+fn floor_sunlight(world: vec3f, normal: vec3f) -> f32 {
+    return forest_shadow(world, normal, clamp(dot(normal, u.sun_direction.xyz), 0.0, 1.0));
 }
