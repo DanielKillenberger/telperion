@@ -6,6 +6,7 @@
 #include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionTreeActor.h"
+#include "TelperionTimed.h"
 #include "TelperionYearBuild.h"
 
 namespace
@@ -237,8 +238,10 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         return false;
     }
     const TSharedPtr<FTelperionYearBuild> Build = YearBuilds[Count - 1];
+    const FTelperionTimed Whole(TEXT("whole"));
     for (int32 i = 0; i < Count; ++i)
     {
+        const FTelperionTimed Timed(TEXT("waiting for the worker"));
         YearBuilds[i]->Take();
     }
     // A cut is only ever begun before the years that wait behind it.
@@ -259,11 +262,13 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         if (bLost || (!Build->bBuilt && Fallen.Cuts.Num() > 0) || (Build->bBuilt && !Now.Fits(Build->Request)))
         {
             Build->Year = FTelperionYear();
+            const FTelperionTimed Timed(TEXT("built a second time"));
             Build->bBuilt = Build->Year.Build(Session.Get(), Now);
         }
     }
     if (Build->bBuilt)
     {
+        const FTelperionTimed Timed(TEXT("the tree or stump, all of it"));
         CommitYear(MoveTemp(Build->Year), true, bFast);
     }
     else if (bBroke)
@@ -271,7 +276,7 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         HealSolver();
     }
     CommitCuts(Fallen, bWait);
-    StartCuts();
+    { const FTelperionTimed Timed(TEXT("next cuts begun")); StartCuts(); }
     FreeLater(MoveTemp(Build->Year));
     FreeLater(MoveTemp(Build->Request));
     return Build->bBuilt;

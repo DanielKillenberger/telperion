@@ -13,6 +13,7 @@
 #include "TelperionDefaultMaterials.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionTimed.h"
 #include "TelperionYearBuild.h"
 
 namespace
@@ -92,6 +93,9 @@ bool UTelperionTreeComponent::CommitDraftPart(FTelperionTreeDraft& Draft, int32 
 {
     // The wood, the foliage and each shadow piece are sent to the renderer apart. So are the capsules built.
     const int32 Shadows = ShadowPieceHidesAt.Num();
+    const FString PartName = FString::Printf(TEXT("%s, part %d, of %d shadow pieces"),
+        bIsDetachedPiece ? TEXT("piece") : TEXT("tree"), Part, Shadows);
+    const FTelperionTimed Timed(*PartName);
     if (Part == 0)
     {
         return CommitFrame(Draft, bAnimated);
@@ -125,7 +129,7 @@ bool UTelperionTreeComponent::CommitDraftPart(FTelperionTreeDraft& Draft, int32 
 
 bool UTelperionTreeComponent::CommitFrame(FTelperionTreeDraft& Draft, bool bAnimated)
 {
-    EnsureRenderSubcomponents();
+    { const FTelperionTimed Timed(TEXT("  components")); EnsureRenderSubcomponents(); }
     bGrowthTransitionActive = bAnimated;
     GrowthFold = bAnimated ? 1.0f : 0.0f;
     bSeasonUniformsBound = false;
@@ -133,11 +137,12 @@ bool UTelperionTreeComponent::CommitFrame(FTelperionTreeDraft& Draft, bool bAnim
     {
         return false;
     }
-    CommitWood(Draft);
-    CommitCutWood(Draft);
-    CommitElements(Draft);
+    { const FTelperionTimed Timed(TEXT("  wood")); CommitWood(Draft); }
+    { const FTelperionTimed Timed(TEXT("  cut wood")); CommitCutWood(Draft); }
+    { const FTelperionTimed Timed(TEXT("  elements")); CommitElements(Draft); }
     MakeShadowPieces(Draft);
     // Set before the parts that follow reach the renderer, which would else take each of them twice.
+    const FTelperionTimed Timed(TEXT("  materials"));
     bMaterialParamsDirty = true;
     ApplyWpoDistanceSettings();
     RefreshMaterialInstances();

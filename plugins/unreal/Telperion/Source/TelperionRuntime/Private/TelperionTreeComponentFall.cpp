@@ -8,6 +8,7 @@
 #include "TelperionCoords.h"
 #include "TelperionTreeActor.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionTimed.h"
 #include "TelperionYearBuild.h"
 
 namespace
@@ -18,6 +19,7 @@ namespace
 
 ATelperionTreeActor* UTelperionTreeComponent::SpawnPiece()
 {
+    const FTelperionTimed Timed(TEXT("piece, spawned"));
     UWorld* World = GetWorld();
     if (!World || !DetachedPieceClass)
     {
@@ -137,6 +139,7 @@ void UTelperionTreeComponent::DropPieces(TArray<FTelperionPiece>& Pieces, bool b
 
 void UTelperionTreeComponent::ComeFrom(UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, bool bNow)
 {
+    const FTelperionTimed Timed(TEXT("piece, moved to its place"));
     AddWorldOffset(-Waiting, false, nullptr, ETeleportType::TeleportPhysics);
     // The tree may have been moved meanwhile.
     GetOwner()->SetActorTransform(Tree->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
@@ -170,6 +173,7 @@ void UTelperionTreeComponent::ComeFrom(UTelperionTreeComponent* Tree, const FTel
 
 void UTelperionTreeComponent::Fall()
 {
+    const FTelperionTimed Timed(TEXT("piece, rigid body and event"));
     bToFall = false;
     ATelperionTreeActor* Actor = Cast<ATelperionTreeActor>(GetOwner());
     if (!Actor)
