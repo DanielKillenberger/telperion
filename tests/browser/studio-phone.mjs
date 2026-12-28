@@ -207,7 +207,13 @@ try {
           const row = await page.locator('.env-inspector .env-actions').boundingBox();
           const footer = await page.locator('#drawer .stuck').boundingBox();
           assert(row.y + row.height <= footer.y, `${size}: cut actions run under Tell us`);
-          await tap('Cancel');
+          if (gpu) {
+            await tap('Apply cut');
+            await page.getByRole('button', { name: /^Back to \d+y$/ }).waitFor();
+            assert(await page.locator('.workspace-title').isVisible(), `${size}: tree controls return after Apply cut`);
+            await tap('Undo scene edit');
+            await rested();
+          } else await tap('Cancel');
         } else {
           await bar.getByRole('button', { name: 'Done' }).tap();
           await tap('Shape this tree');

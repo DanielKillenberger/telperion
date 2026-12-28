@@ -211,9 +211,10 @@ export function EnvironmentBar({ env, age, expand }: { env: EnvironmentSession; 
   } else if (env.compare) [text, done] = ["Open sky comparison", () => env.setCompare(false)];
   else if (env.at) [text, done] = [`Year ${env.at.at}${env.at.before ? ", before its cut" : ""} of ${age}`, env.home];
   if (!text) return null;
-  return <div className="glass env-bar" role="status">
+  const placing = !!(env.adding || env.draft);
+  return <div className="glass env-bar" role="status" data-placing={placing || undefined}>
     <span>{text}</span>
-    {expand && (env.adding || env.draft) && <button onClick={expand}>Edit</button>}
+    {expand && placing && <button onClick={expand}>Edit</button>}
     {done && <button className="accent" onClick={done}>Done</button>}
   </div>;
 }

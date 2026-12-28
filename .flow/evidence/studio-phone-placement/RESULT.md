@@ -17,11 +17,14 @@ Scrolling to the end already exposed the actions on all three.
 Values are vertical CSS pixels. On the local Studio served by `npm run dev`,
 Edit and Done received their own centre hits for both tools. Tapped Edit on
 the cut, checked the instructions and action row, scrolled to the bottom,
-cancelled and tapped Done on the wall. No page, console or request errors.
+applied a 1 m cut, undid it and tapped Done on the wall. No page, console or request errors.
 The cut editor uses 65dvh instead of 58dvh to fit its instructions at 375×812.
-The title returns when the tool bar closes.
+The title returned after Apply cut while the year was still selected. The
+year view keeps its existing Back to 40y button in Shape. Its separate
+canvas Done button remains obscured outside placement.
 
 `PHONE_ONLY=375,390,768 node tests/browser/studio-phone.mjs` with
 `BROWSER_URL` set to the dev server, layout only on European beech, failed
 on unchanged Studio with `375: tree controls cover Cut above a plane` and
-passed at all three sizes after the change.
+passed at all three sizes after the change. The same test with
+`PHONE_GPU=1 PHONE_ONLY=390` passed including Apply cut and Undo.

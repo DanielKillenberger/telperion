@@ -71,12 +71,14 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .gd.phone .add-pill { border-radius:22px;padding:0 18px 0 14px;gap:7px;box-shadow:0 6px 20px #0c191533 }
 .gd.phone .env-chip { background:#14211eed;border-radius:22px;padding-inline:16px }
 /* Keep the title's space in the camera frame while the tool takes its place. */
-.phone .workspace-title:has(+ .env-bar),.phone.clear .env-bar { visibility:hidden }
-.phone .env-bar {
+.phone .env-bar { position:static;transform:none;margin-inline:auto;max-width:100% }
+.phone .workspace-title:has(+ .env-bar[data-placing]),.phone.clear .env-bar { visibility:hidden }
+.phone .env-bar[data-placing] {
+  position:absolute;
   inset:var(--above) var(--after) auto var(--before);
-  transform:none;margin-inline:auto;width:fit-content;
+  width:fit-content;
 }
-.phone .env-bar button { flex:none }
+.phone .env-bar[data-placing] button { flex:none }
 
 /* Bottom */
 .phone-foot {
