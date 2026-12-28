@@ -92,7 +92,7 @@ export function Dials(editor: Editor) {
   const [filter, setFilter] = useState("");
   const groups = controls(params.preset).map(g => ({ ...g, items: groupColorControls(g.controls) }));
   const anyChanged = groups.some(g => g.controls.some(c => changed(c, params.family, params.preset)));
-  const results = groups.map(g => ({ ...g, shown: g.items.filter(item => matchesItem(item, filter)) }));
+  const results = groups.map(g => ({ ...g, shown: g.items.filter(item => matchesItem(item, filter, shapeNames.get(item.id))) }));
   return <>
     <div className="line">
       <input type="search" placeholder="Search traits…" aria-label="Search traits"
@@ -180,6 +180,12 @@ const sculpt: Record<string, SculptRow[]> = {
     ["Shimmering edges", "/supernatural/marginReflectance", [0, 1]],
   ],
 };
+
+/** What the Shape panel calls a row or a color, so a search finds it by that name too:
+ * the tree's own, and the supernatural one that takes its place there. */
+export const shapeNames = new Map(Object.values(sculpt).flat()
+  .map(entry => Array.isArray(entry) ? [entry[1], entry[0]] : [entry.prefix, entry.label])
+  .flatMap(([path, label]) => [[path, label], ["/supernatural" + path, label]]));
 
 export function Studio(editor: Editor) {
   const groups = controls(editor.params.preset);

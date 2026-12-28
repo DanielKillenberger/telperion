@@ -120,6 +120,8 @@ const FULL_LEAN: f64 = std::f64::consts::FRAC_PI_6;
 struct Year<'a> {
     borne: &'a mut Vec<Borne>,
     bends: bool,
+    /// Whether the wood only springs, with no year going by.
+    springs: bool,
 }
 
 /// Bends the living wood by one year. The load the year added bends the wood
@@ -138,6 +140,17 @@ pub fn bend_year(
     borne: &mut Vec<Borne>,
     scratch: &mut SagScratch,
 ) -> crate::Result<()> {
+    bend(arena, traits, borne, scratch, false)
+}
+
+/// `bend_year`, or where the wood only `springs` the same with no year in it.
+fn bend(
+    arena: &mut Arena,
+    traits: &Traits,
+    borne: &mut Vec<Borne>,
+    scratch: &mut SagScratch,
+    springs: bool,
+) -> crate::Result<()> {
     if arena.segs.is_empty() {
         return Ok(());
     }
@@ -149,7 +162,11 @@ pub fn bend_year(
             needed: (n * std::mem::size_of::<Borne>()) as u64,
         })?;
     borne.resize(n, [0.; 4]);
-    let year = Year { borne, bends: true };
+    let year = Year {
+        borne,
+        bends: true,
+        springs,
+    };
     sag_into(scratch, arena, traits, 1.0, Some(year))?;
     let pose = &scratch.pose;
     for (i, s) in arena.segs.iter_mut().enumerate() {
@@ -178,6 +195,7 @@ pub(super) fn weigh(
     let year = Year {
         borne: &mut now,
         bends: false,
+        springs: true,
     };
     sag_into(scratch, arena, traits, 1.0, Some(year))?;
     Ok(now)
@@ -193,7 +211,7 @@ pub(super) fn spring_back(
     scratch: &mut SagScratch,
 ) -> crate::Result<()> {
     let mut bears = held.clone();
-    bend_year(arena, traits, &mut bears, scratch)?;
+    bend(arena, traits, &mut bears, scratch, true)?;
     for ((b, now), was) in borne.iter_mut().zip(bears).zip(held) {
         b[0] += now[0] - was[0];
         b[1] += now[1] - was[1];
@@ -462,7 +480,7 @@ fn sag_into(
             let pa = fibre * traits.wood_pa(s.order, reit);
             let stiff = |r: f64| pa * std::f64::consts::PI * r.powi(4) / 4.0;
             let moment = scale(cross(lever, [0.0, 0.0, -1.0]), GRAVITY);
-            if let Some(Year { borne, bends }) = &mut year {
+            if let Some(Year { borne, bends, .. }) = &mut year {
                 let [mx, my, was, laid] = borne[i].map(f64::from);
                 let laid = if was > 0.0 {
                     laid
@@ -558,7 +576,13 @@ fn sag_into(
             };
             let raw_need = -room / reach;
             // A need below -1 already clears the plane at every angle.
-            let need_z = if raw_need > 1.0 { 1.0 } else { raw_need };
+            let mut need_z = if raw_need > 1.0 { 1.0 } else { raw_need };
+            // A year on the ground turns wood up towards its clearance. Wood
+            // that springs from a cut is only kept from sinking: each pass of
+            // the cut would else turn a leaning foot up by one year more.
+            if year.as_ref().is_some_and(|year| year.springs) {
+                need_z = need_z.min(d_unbent[2] / s.length);
+            }
             let cur_z = if cur_dir[2] < -1.0 {
                 -1.0
             } else if cur_dir[2] > 1.0 {
