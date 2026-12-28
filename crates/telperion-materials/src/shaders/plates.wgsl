@@ -79,7 +79,7 @@ fn bark_plate_size(cell_scale: f32, girth: f32) -> f32 {
 // nothing, a birch's or a cherry's, runs across the wood and is no plate: it
 // stays as long as it is wide. `curl` and `sheds` take it over by degree.
 fn bark_patch_stretch(stretch: f32, curl: f32, sheds: f32) -> f32 {
-    let strip = smoothstep(0.0, 0.1, curl) * (1.0 - smoothstep(0.0, 0.05, sheds));
+    let strip = smoothstep(0.0, 0.1, curl) * (1.0 - smoothstep(0.0, 0.05 * max(curl, 0.01), sheds));
     return stretch * (1.0 - strip);
 }
 

@@ -4,8 +4,13 @@
 //! Its segments lie beside and over one another, so the nearest kept vertex
 //! may belong to a neighbour. A dropped vertex therefore keeps its own place
 //! across the blade, and of the kept vertices that share it takes the one the
-//! fewest edges away.
+//! fewest edges away. Segments of unlike width write that place a little
+//! differently each, so it is shared by degree (`BESIDE`).
 use std::collections::BTreeMap;
+
+/// How far two places across may differ and be one, in ten thousandths of the
+/// widest: less than from a segment's rib to its margin.
+const BESIDE: i64 = 3_000;
 
 /// Axial coordinate, quantised as a section's key.
 fn along(coords: &[f32], v: usize) -> i64 {
@@ -66,7 +71,8 @@ pub(super) fn collapse(
             let own = across(r, v);
             let place = |u: usize| ((across(to, u) - own).abs(), across(to, u).abs());
             let best = onto.iter().map(|&u| place(u)).min().unwrap_or_default();
-            let same: Vec<_> = onto.iter().copied().filter(|&u| place(u) == best).collect();
+            let shares = |&u: &usize| place(u) == best || place(u).0 < BESIDE;
+            let same: Vec<_> = onto.iter().copied().filter(shares).collect();
             map[v] = nearest(positions, &edges, &mut hops, v, &same);
         }
     }
@@ -124,4 +130,51 @@ fn nearest(
         hops[u] = u32::MAX;
     }
     best
+}
+
+#[cfg(test)]
+mod tests {
+    use telperion_core::{math::Vec3, mesh, presets::Preset};
+
+    use super::super::{build_morph_bundle_for_element, BucketLevel};
+
+    /// The small blades of a leaflet that divides twice are of unlike width. In
+    /// every step between them a corner stays by its own blade, and none of the
+    /// leaflet is handed over whole.
+    #[test]
+    fn a_step_moves_no_corner_onto_another_blade() {
+        let mut family = Preset::DatePalm.parameters();
+        family.age = 3.;
+        (family.element.length, family.element.width) = (1.5, 0.26);
+        (family.element.axial_segments, family.element.cross_segments) = (13, 2);
+        family.canopy.acanthophylls = 0.;
+        family.canopy.frond_establishment = 0.;
+        family.canopy.pinna_continuation = 2.;
+        family.canopy.leaflet_join = 0.1;
+        let element = mesh::drawn(&family).unwrap().foliage.element;
+        assert!(element.anatomy.as_ref().unwrap().blades > 20.);
+        let levels: Vec<_> = (element.levels.iter())
+            .map(|l| BucketLevel {
+                indices: l.indices.clone(),
+                deviation: l.deviation as f32,
+            })
+            .collect();
+        let bundle = build_morph_bundle_for_element(&element, &levels, &element.level_indices);
+        let count = element.positions.len();
+        let steps = levels.len() - 3..levels.len();
+        let length = element.positions.iter().fold(0., |l: f64, p| p.y.max(l));
+        for l in steps {
+            assert_eq!(bundle.disjoint_mask >> l & 1, 0, "level {l} is handed over");
+            let range = &levels[l].indices;
+            let drawn = &element.level_indices[range.start as usize..range.end as usize];
+            // The axis has corners at the surface's origin, which go along it.
+            let blades = drawn.iter().map(|&v| v as usize);
+            for v in blades.filter(|&v| element.coords[2 * v] > 0.) {
+                let to = bundle.targets[l * count + v].pos;
+                let to = Vec3::new(to[0].into(), to[1].into(), to[2].into());
+                let far = element.positions[v].distance(to);
+                assert!(far < 0.05 * length, "level {l}: corner {v} goes {far} m");
+            }
+        }
+    }
 }

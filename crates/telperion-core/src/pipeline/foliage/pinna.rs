@@ -3,6 +3,7 @@
 use super::{CanopyParams, Crown, Element, ElementParams, Level};
 use crate::{math::Vec3, memory::reserve, tree::Tree, Error, Result};
 
+mod lobes;
 mod pinnule;
 
 const STORE: &str = "secondary rachis";
@@ -217,10 +218,10 @@ fn check_indices(
     let slots = e.levels.len();
     let mut total = detail(2 * rows.indices() as u64);
     if slots >= 3 {
-        total += detail(12);
+        total += detail(2 * rows.coarse_indices() as u64);
     }
     if rows.detailed() {
-        total += detail(42);
+        total += detail(42) + detail(2 * rows.lobed_indices() as u64);
     }
     let proxies = slots.saturating_sub(if slots >= 3 { 2 } else { 1 });
     for level in &e.levels[..proxies] {
@@ -254,7 +255,7 @@ pub(crate) fn divide(
         .then_some(d * e.positions[blade].x)
         .filter(|&radius| (0.5 * radius) as f32 > 0.);
     let corners = if peg.is_some() { 4 } else { 0 };
-    let rows = pinnule::Rows::new(leaf, p, (q, peg.unwrap_or(0.)));
+    let mut rows = pinnule::Rows::new(leaf, p, (q, peg.unwrap_or(0.)));
     check_indices(&e, face, (pairs, &rows), count, corners)?;
     // The leaf's own ladder says how many steps there are to share out.
     let slots = e.levels.len();
@@ -272,9 +273,40 @@ pub(crate) fn divide(
         ends(&mut e, radius);
     }
     let mut steps = pinnule::Steps::default();
-    for (list, each) in [(&mut steps.coarse, 12), (&mut steps.plain, 42)] {
+    let lobed = 2 * rows.lobed_indices();
+    for (list, each) in [
+        (&mut steps.coarse, 2 * rows.coarse_indices()),
+        (&mut steps.plain, 42),
+        (&mut steps.lobed, lobed),
+    ] {
         reserve(list, indices + each * pairs, STORE)?;
         list.extend_from_slice(&e.indices);
+    }
+    if rows.lobes.is_some() {
+        // Where the lobes are gone the axis has no more stations than the
+        // leaf's own coarse level.
+        let range = &e.levels[1.min(slots - 1)].indices;
+        let level = &e.level_indices[range.start as usize..range.end as usize];
+        let inner = |t: &&[u32; 3]| t.iter().all(|&i| (i as usize) < blade);
+        let axis: Vec<u32> = level
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .filter(inner)
+            .flatten()
+            .copied()
+            .collect();
+        for list in [&mut steps.coarse, &mut steps.plain] {
+            list.splice(..face, axis.iter().copied());
+        }
+    }
+    // Drawn once to see how far out the coarser steps' own corners stand.
+    if rows.lobes.is_some() {
+        let (mut trial, mut tried) = (e.clone(), steps.clone());
+        pinnule::draw(&mut trial, leaf, p, &line, (q, &rows), &mut tried);
+        let lists = [&tried.lobed, &tried.plain, &tried.coarse];
+        let out = [0, 1, 2].map(|k| super::cover::out(&trial, lists[k], &tried.own[k]));
+        rows.lobes.iter_mut().for_each(|l| l.out = out);
     }
     pinnule::draw(&mut e, leaf, p, &line, (q, &rows), &mut steps);
     narrow(&mut strip, leaf, p);
@@ -298,26 +330,35 @@ pub(crate) fn divide(
     for depth in &mut full.outline[4..7] {
         *depth *= (1. - d) as f32;
     }
+    let borne = 2. * (q - 1.) * count as f64;
+    full.blades = (1. + d * (borne - 1.).max(0.)) as f32;
     full.vertices.end = e.positions.len();
     full.indices.end = e.indices.len();
     e.positions.extend_from_slice(&strip.positions[blade..]);
     e.coords.extend_from_slice(&strip.coords[2 * blade..]);
     let connector = strip.indices[face..].iter().map(|i| i + extra);
-    for list in [&mut e.indices, &mut steps.plain, &mut steps.coarse] {
+    for list in [
+        &mut e.indices,
+        &mut steps.lobed,
+        &mut steps.plain,
+        &mut steps.coarse,
+    ] {
         list.extend(connector.clone());
     }
 
     let mut levels = Vec::new();
     let mut buffer = Vec::new();
-    let stored = steps.coarse.len() + steps.plain.len();
+    let stored = steps.coarse.len() + steps.plain.len() + steps.lobed.len();
     reserve(&mut buffer, stored.saturating_add(e.indices.len()), STORE)?;
-    // Coarsest first: two triangles a blade, then its plain outline where
-    // the finest has rows beyond it.
+    // Coarsest first: a few triangles a blade, then its plain outline where
+    // the finest has rows beyond it, then its lobes as one triangle each.
     let finer = rows.detailed() && steps.plain_error > 0.;
     let coarse = slots >= 3 && steps.coarse_error > if finer { steps.plain_error } else { 0. };
+    let lobes = finer && steps.lobed_error > 0. && steps.lobed_error < steps.plain_error;
     let coarser = [
         (coarse, steps.coarse, steps.coarse_error),
         (finer, steps.plain, steps.plain_error),
+        (lobes, steps.lobed, steps.lobed_error),
     ];
     let mut near_error: f64 = 0.;
     for (_, list, deviation) in coarser.into_iter().filter(|step| step.0) {
@@ -349,9 +390,10 @@ pub(crate) fn divide(
         // A full disjoint copy, stalks included, for Forest's partner morph.
         // Match the summed area seen along the local face of the pinna.
         let mut far = assemble(strip)?;
-        // The plain step stands beside the leaf's own ladder, not in it.
-        far.levels
-            .truncate(slots + usize::from(finer) - near.levels.len());
+        // The plain step and the lobes stand beside the leaf's own ladder, not
+        // in it.
+        let beside = usize::from(finer) + usize::from(lobes);
+        far.levels.truncate(slots + beside - near.levels.len());
         let offset = near.positions.len() as u32;
         let vertices = near.positions.len() + far.positions.len();
         reserve(&mut near.positions, vertices, STORE)?;

@@ -20,6 +20,16 @@ describe("the explorer's new trees", () => {
     expect(new Set(some.map(text)).size).toBe(some.length);
   });
 
+  it("shows live colours, never black, under bark that sheds", () => {
+    const shed = some.map(n => newTree(n).family.material).filter(material => material.barkShedding > 0);
+    expect(shed.length).toBeGreaterThan(5);
+    for (const bark of shed) {
+      expect(bark.peelLateRed).toBeGreaterThan(bark.barkRed);
+      expect(bark.peelRed).toBeGreaterThan(bark.peelEarlyRed);
+      expect(bark.peelEarlyRed).toBeGreaterThan(bark.peelLateRed);
+    }
+  });
+
   it("draws together what a plant cannot have apart", () => {
     for (const { family } of some.map(newTree)) {
       const { wood, form } = family.traits;

@@ -50,7 +50,10 @@ pub fn list() -> Value {
                 "fruit": {"type": "object", "additionalProperties": false,
                     "anyOf": [{"required": ["at", "long_m", "wide_m", "colour"], "not": {"required": ["none"]}},
                         {"required": ["none"], "maxProperties": 1}], "properties": {
-                    "at": number("When it hangs ripe, a share of the year"), "long_m": number("Metres"),
+                    "at": number("When it hangs ripe, a share of the year"),
+                    "flowers": number("When the tree flowers before it, a share of the year, showy or not: a fruit takes its species' own time to ripen. Not needed where flowers.at is given"),
+                    "until": number("When the last have fallen, a share of the year. Left out, as at the start"),
+                    "long_m": number("Metres"),
                     "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"},
                     "together": {"type": "number", "minimum": 1, "description": "How many hang in one bunch; a single cone 1. Left out, as at the start"},
                     "none": {"enum": FRUITLESS, "description": "In place of all others: `season`, it hangs at no time the photographs show; `unseen`, it is too small or too few to be seen on the whole tree"}},

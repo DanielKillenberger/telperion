@@ -3,8 +3,8 @@
 //! A coarse leaf is drawn a little wider than the corners it was thinned from
 //! (`cover.rs` in the core), on corners of its own with the same surface
 //! coordinates. Such a leaf is still nested in the finer one, and no disjoint
-//! partner of it: the finer corners move onto where its own stand. Where the
-//! coordinates do not tell the corners apart, the level is handed over whole.
+//! partner of it: the finer corners move onto where its own stand. A
+//! level that shares no corner with the finer one is handed over whole.
 
 use std::collections::HashMap;
 
@@ -51,15 +51,22 @@ impl Twins {
             return out;
         }
         let coord = |v: usize| [coords[2 * v].to_bits(), coords[2 * v + 1].to_bits()];
-        // The fingers of a joined leaf share coordinates, which then name no
-        // one corner of it.
-        let mut corners: HashMap<(usize, [u32; 2]), Option<usize>> = HashMap::new();
+        // The fingers of a joined leaf share coordinates: of the corners those
+        // name, the nearest is meant.
+        let mut corners: HashMap<(usize, [u32; 2]), Vec<usize>> = HashMap::new();
         for v in 0..count {
             if let Some(leaf) = leaf_of[v] {
-                let entry = corners.entry((leaf, coord(v)));
-                entry.and_modify(|c| *c = None).or_insert(Some(v));
+                corners.entry((leaf, coord(v))).or_default().push(v);
             }
         }
+        let apart = |a: usize, b: usize| -> f32 {
+            let each = (0..3).map(|k| positions[3 * a + k] - positions[3 * b + k]);
+            each.map(|d| d * d).sum()
+        };
+        let nearest = |v: usize, leaf: usize| {
+            let of = corners.get(&(leaf, coord(v)))?.iter().copied();
+            of.min_by(|&a, &b| apart(v, a).total_cmp(&apart(v, b)))
+        };
         for part in connected_components(count, level) {
             // Its base and tip are still the leaf's and say which it is. A
             // step's blades share none, and stand for no one leaf.
@@ -67,7 +74,7 @@ impl Twins {
                 continue;
             };
             let own = part.iter().filter(|&&v| leaf_of[v].is_none());
-            let pairs = own.map(|&v| Some((v, (*corners.get(&(leaf, coord(v)))?)?)));
+            let pairs = own.map(|&v| Some((v, nearest(v, leaf)?)));
             for (v, stands_for) in pairs.collect::<Option<Vec<_>>>().unwrap_or_default() {
                 out.whole.insert(v, stands_for);
                 out.own.insert(stands_for, v);

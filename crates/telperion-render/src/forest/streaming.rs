@@ -387,7 +387,7 @@ mod tests {
         let Some(mut forest) = forest() else { return };
         let mut family = telperion_core::presets::Preset::YoshinoCherry.parameters();
         family.age = 12.;
-        family.material.exfoliation = 1.;
+        family.material.bark_shedding = 1.;
         family.material.leaf_back_pubescence = 1.;
         let mesh = mesh::drawn(&family).unwrap();
         let valley = crate::forest::landscape::landscape_terrain(&[]);
@@ -467,7 +467,7 @@ mod tests {
         for active in [false, true] {
             let row = forest.gpu_table.trees()[id];
             assert_eq!(forest.gpu_table.exfoliating(), active);
-            family.material.exfoliation = if active { 0. } else { 1. };
+            family.material.bark_shedding = if active { 0. } else { 1. };
             let replace = |forest: &mut ForestRenderer| {
                 forest.update_streamed(
                     id,
@@ -528,7 +528,7 @@ mod tests {
         let tier = image(&mut forest);
         forest.set_diagnostic_mode(crate::DiagnosticMode::Off);
         let mut active = family.clone();
-        active.material.exfoliation = 1.;
+        active.material.bark_shedding = 1.;
         active.material.peel_early_red = 1.;
         active.material.peel_late_green = 1.;
         for id in [3, 4] {

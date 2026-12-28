@@ -56,11 +56,11 @@ Owner, 24 Dec 2026: "what about the mcp server? can it apply there too?" Owner, 
 
 ## Friction
 
-What was slow, with what is proposed for each; the host decides.
+What was slow, and what the host decided for each on 28 Dec 2026: all three remedies are accepted. The working record is removed.
 
-- The local relay restarts on every edit under `workers/mcp/` and drops live sessions (6 min): a habit, no edit there while a session is live.
-- A script that holds the card's lock throughout makes short runs wait (up to 5 min each): take the lock per picture, as the maker does.
-- The first blind comparison set trees of unequal versions side by side (6 agents' work lost): compare on one version, and replay the same calls in both first.
+- The local relay restarts on every edit under `workers/mcp/` and drops live sessions (6 min): accepted as a habit, no edit there while a session is live.
+- A script that holds the card's lock throughout makes short runs wait (up to 5 min each): accepted, a script takes the lock per picture, as the maker does.
+- The first blind comparison set trees of unequal versions side by side (6 agents' work lost): accepted, compare on one version, and replay the same calls in both first.
 
 ## Open Questions
 

@@ -22,6 +22,7 @@ const RETIRED_MESSAGES = new Map<string, string>([
   ["/surface/lobeDepth", "/surface/lobeDepth is retired: periodic trunk lobe depth was replaced by continuous organic /surface/cambialFluting (0..=1)"],
   ["/surface/twistRate", "/surface/twistRate is retired: use continuous helical /surface/spiralGrain (-1..=1)"],
   ["/material/plateElongation", "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep its value where /material/exfoliation is above 0, and state 3.44 where it is 0"],
+  ["/material/exfoliation", "/material/exfoliation is now /material/barkShedding, which sheds bark that does not curl too: state its value times /material/peelCurl, and 0 where that curl is below 0.08"],
 ]);
 
 /** What to state instead of a row the catalogue no longer has. */

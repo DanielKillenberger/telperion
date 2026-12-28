@@ -148,13 +148,16 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     var a = vec4f(0.0);
     var b = vec4f(0.0);
     var detail = vec4f(0.0);
+    let at = bark_lay(uv);
+    let gx = bark_lay(x);
+    let gy = bark_lay(y);
     if (w < 1.0) {
-        a = textureSampleGrad(bark_atlas_a, bark_repeat, uv.xy, layer, x.xy, y.xy);
-        detail = textureSampleGrad(bark_atlas_b, bark_repeat, uv.xy, layer, x.xy, y.xy);
+        a = textureSampleGrad(bark_atlas_a, bark_repeat, at.xy, layer, gx.xy, gy.xy);
+        detail = textureSampleGrad(bark_atlas_b, bark_repeat, at.xy, layer, gx.xy, gy.xy);
     }
     if (w > 0.0) {
-        b = textureSampleGrad(bark_atlas_a, bark_repeat, uv.zw, layer, x.zw, y.zw);
-        detail = mix(detail, textureSampleGrad(bark_atlas_b, bark_repeat, uv.zw, layer, x.zw, y.zw), w);
+        b = textureSampleGrad(bark_atlas_a, bark_repeat, at.zw, layer, gx.zw, gy.zw);
+        detail = mix(detail, textureSampleGrad(bark_atlas_b, bark_repeat, at.zw, layer, gx.zw, gy.zw), w);
     }
     if (kept < 1.0) {
         detail = mix(textureLoad(bark_atlas_b, vec2i(0), layer, last), detail, kept);
@@ -191,9 +194,9 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         // the grain finer than that keeps its own.
         let steeper = furrowed * kept * max(bark_relief_tilt(metres, ridge) - slope, 0.0);
         var broad = vec2f(0.0);
-        if (w < 1.0) { broad = bark_broad(uv.xy, x.xy, y.xy, layer, tile) * vec2f(-circle.y, 1.0); }
+        if (w < 1.0) { broad = bark_broad(at.xy, x.xy, y.xy, layer, tile) * vec2f(-circle.y, 1.0); }
         if (w > 0.0) {
-            broad = mix(broad, bark_broad(uv.zw, x.zw, y.zw, layer, tile) * vec2f(circle.x, 1.0), w);
+            broad = mix(broad, bark_broad(at.zw, x.zw, y.zw, layer, tile) * vec2f(circle.x, 1.0), w);
         }
         lean += broad * steeper;
     }
@@ -342,7 +345,8 @@ fn bark_weathering(
     return weather;
 }
 
-fn bark_ray_height(uv: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
+fn bark_ray_height(at: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
+    let uv = bark_lay(at);
     var h = 0.0;
     if (blend < 1.0) {
         h = textureSampleLevel(bark_atlas_a, bark_repeat, uv.xy, layer, lod).z;

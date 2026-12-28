@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 491);
+    assert_eq!(paths.len(), 493);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -188,7 +188,7 @@ fn every_row_has_its_own_rank_on_the_wire() {
     ranks.sort_unstable();
     // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 13..=15;
     // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
-    // Canopy rows occupy 406–407, fruit 408–416, exfoliation 417–423 and corolla 424–426.
+    // Canopy rows occupy 406–407, fruit 408–416, shedding 417–423 and corolla 424–426.
     // Adventitious root traits occupy 427–429 and basal stool spread occupies 430.
     // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 442.
     // Side buds, stalk width and the two cluster variations append 452 through 455.
@@ -196,9 +196,9 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // The joined leaf's share appends 463, the bark's moss 464, the flower
     // stalks' branching 465, the bark's long fibres 466, what a saw lays open 467 through 479
     // and 489 and 490, the rows of a fern's frond, its habit and its buried stem 480 through 488,
-    // a trunk's loose fibre and a stalk's bare foot 491 through 494.
+    // a trunk's loose fibre and a stalk's bare foot 491 through 494, how long a fruit ripens and hangs 495 and 496.
     // Retired `/canopy/divergence` vacated 24.
-    let expected: Vec<u16> = (0..=494)
+    let expected: Vec<u16> = (0..=496)
         .filter(|r| !(13..=15).contains(r) && *r != 24)
         .collect();
     assert_eq!(ranks, expected);
@@ -274,6 +274,7 @@ fn every_row_names_the_stages_that_read_it() {
         "/radii/girthHold",
         "/radii/girthFall",
         "/material/plateElongation",
+        "/material/exfoliation",
     ] {
         assert!(entry(retired).is_none(), "{retired} must not be live");
         assert!(

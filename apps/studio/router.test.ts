@@ -529,6 +529,16 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(() => look("&/material/plateElongation=17&/material/plateStretch=2")).toThrow("is now /material/plateStretch");
   });
 
+  it("reads the old shedding row as far as the bark's curl let it show", () => {
+    const shed = (rows: string) => fromRecipe("?species=scots-pine&/material/exfoliation=0.5" + rows).family.material.barkShedding;
+    expect([0, 0.04, 0.5, 1].map(curl => shed("&/material/peelCurl=" + curl))).toEqual([0, 0, 0.25, 0.5]);
+    const { route, warning } = decodeRoute("/tree/scots-pine", "?/material/exfoliation=0.5&/material/peelCurl=0.5");
+    expect(warning).toBeNull();
+    expect(route.mode === "tree" && paramsFromTreeRoute(route).family.material.barkShedding).toBe(0.25);
+    expect(() => shed("&/material/barkShedding=0.5")).toThrow("is now /material/barkShedding");
+    expect(() => fromRecipe("?species=scots-pine&/material/exfoliation=2")).toThrow("Invalid value");
+  });
+
   it("extracts trait overrides from live edited Studio state", () => {
     const base = { ...presetToParams(presetById("oregon-white-oak")), seed: 1 };
     const edited = { ...base, family: writeRow(base.family, "/surface/flareRadius", 4.5) };
