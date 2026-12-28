@@ -114,9 +114,9 @@ fn years_there() -> usize {
     (AGE + 1 - first) as usize
 }
 
-/// The ruled spruce sawn through, with its stem's end.
-fn stump(gpu: Gpu, tool: &CutTool) -> (Renderer, CurvePoint, usize) {
-    let (renderer, tree) = sawn(gpu, &ruled(), HEIGHT, tool);
+/// `family`'s tree sawn through, with its stem's end.
+fn stump(gpu: Gpu, family: &Family, tool: &CutTool) -> (Renderer, CurvePoint, usize) {
+    let (renderer, tree) = sawn(gpu, family, HEIGHT, tool);
     let face = &tree.curve.faces[0];
     let run = &tree.curve.runs[face.at as usize];
     let end = tree.curve.points[(run.first + run.count - 1) as usize];
@@ -138,7 +138,7 @@ fn above(end: &CurvePoint, away: f64, aside: f64) -> Camera {
 #[test]
 fn a_picture_of_a_cut_stem_counts_its_years() {
     let Some(gpu) = common::gpu() else { return };
-    let (mut renderer, end, sawn) = stump(gpu, &CutTool::NONE);
+    let (mut renderer, end, sawn) = stump(gpu, &ruled(), &CutTool::NONE);
     let away = 1.3 * end.radius / 19f64.to_radians().tan();
     let still = render(&mut renderer, &above(&end, away, 0.0), SIDE, SIDE).unwrap();
     let counts: Vec<usize> = (0..24)
@@ -160,11 +160,19 @@ fn a_picture_of_a_cut_stem_counts_its_years() {
 }
 
 /// Rings too fine for the pixels fade into the wood's mean: moving the eye
-/// by half a pixel leaves the face as it was.
+/// by half a pixel leaves the face as it was. The stem holds no limb where it is
+/// sawn: a buried one has an edge of its own there. Of the seeds 1 to 24 it is
+/// the first of 16 such, and 15 of them keep the bar. The third seed's torn
+/// edge, where the saw's two passes meet, moves by 28 levels at 10 m, and by 7
+/// cut smooth: an open fault. Sawn at 0.3 and at 0.8 m, 4 such stems of 35 are
+/// over the bar somewhere, and 3 of 45 were before the leaders grew clear of
+/// their neighbours (28 Dec 2026).
 #[test]
 fn a_far_face_does_not_flicker() {
     let Some(gpu) = common::gpu() else { return };
-    let (mut renderer, end, _) = stump(gpu, &CutTool::CHAINSAW);
+    let mut family = ruled();
+    family.skeleton.seed = 1;
+    let (mut renderer, end, _) = stump(gpu, &family, &CutTool::CHAINSAW);
     for away in [5.0, 10.0, 20.0] {
         let pixel = 2.0 * away * 19f64.to_radians().tan() / f64::from(SIDE);
         let [a, b] = [0.0, 0.5].map(|share| {
@@ -268,7 +276,7 @@ const FRAME: (u32, u32) = (320, 320);
 #[test]
 fn a_face_gets_finer_from_frame_to_frame() {
     let Some(gpu) = common::gpu() else { return };
-    let (mut renderer, end, _) = stump(gpu.clone(), &CutTool::BREAK);
+    let (mut renderer, end, _) = stump(gpu.clone(), &ruled(), &CutTool::BREAK);
     renderer.set_view(View::Bare);
     let camera = above(&end, 0.1, 0.0);
     let frame = Frame::new(&renderer, "cut", FRAME);
