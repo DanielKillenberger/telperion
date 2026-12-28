@@ -34,7 +34,7 @@ After this, a cut limb ends as wide and where it was when the saw met it, and it
   1. A segment cut short was squeezed: its whole taper went into what was left of it. It now keeps the taper it had (`Taper`).
   2. A sawn stub bears nothing, so the fork below it handed its lead to a side shoot, and the stub was drawn as a side limb. A sawn stub is no dead tip and keeps its lead.
   3. What thickens a limb and moves its middle (the swelling at a bend and at a fork, the spread of sharp bends) is read from the wood on both sides of a ring, and the cut takes one side. This is what the face now keeps (`Drawn`).
-- Builder: the outline is read where the saw's plane meets the drawn limb, not at the wood's own length along it. The two differ by up to 20 cm just over a fork, where a side limb's drawn piece starts inside its bearer.
+- Builder: the outline is read where the drawn limb enters the cut, by the rule that parts the standing tree (`Solid::entered`), not at the wood's own length along it. The two differ by up to 20 cm just over a fork, where a side limb's drawn piece starts inside its bearer.
 - Builder: a freed limb springs up and may meet the saw again. That end too is read from the tree as it stood before the cut (`grow/whole.rs`), else it is read from a tree that has already lost the wood beyond.
 - Builder: all that can fail in a pass is done before any wood goes, so a cut refused halfway leaves the tree as it was.
 - Tried and taken back: a cut end put on the straight line between two rings. The cause it was made for did not exist.
@@ -66,3 +66,8 @@ What still differs, by its cause:
 - **A freed limb springs.** The parted tree does not move and the rebuilt one does. With wood half as stiff the thin limbs' steps to the side double and their widths stay, so it is the spring. Where a limb springs into the saw again it is cut a little lower.
 - **A shoot under 5 cm that leaves its limb in the cut itself** has no wood of its own left. Its face is part of the limb's.
 - **A limb that begins over the cut, inside the wood that bears it,** keeps a millimetre there in the parted tree, where nobody sees it.
+- **A twig under 3 mm in radius** may spring further than its own width. In the cuts above five such twigs, all of 1.8 to 2.9 mm, are not found again where they were.
+- **The same at twice the size:** of a spreading stool drawn at scale 2, two twigs of 5.7 and 6.1 mm are not found where they were.
+- **A twig laid along its bearer** is no limb of the grower's. Its own rule ends it (`grow/trim.rs`), which this change leaves alone, and the rebuilt tree may not show the stub the parted one does.
+
+A side shoot of one piece, cut past its middle, ends within 0.9 % of its width in 14 young cherry shoots. The first reading of the wood's own radius made them 17 to 29 % too wide; the review found it.

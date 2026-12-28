@@ -499,6 +499,9 @@ impl LimbWood {
         let mut tree = self.tree.clone();
         tree.stood = stood.clone();
         tree.sky_scale = setting.scale;
+        for (_, foot) in &mut tree.basal_feet {
+            *foot = *foot * setting.scale;
+        }
         apply_rosette_establishment(&mut tree, setting.canopy, traits, stood.stem)?;
         let collar = super::storage::collar_tissue(arena, traits);
         let nodes = (&self.first[..], &self.tip[..]);

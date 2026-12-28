@@ -363,15 +363,16 @@ pub(super) fn sever<'a>(
         });
         placed.place(i, at)
     };
-    let planes: Vec<_> = ends
-        .iter()
-        .map(|&i| region.nearest_face(ends_at(i)))
-        .collect();
+    let places: Vec<_> = ends.iter().map(|&i| ends_at(i)).collect();
+    let planes: Vec<_> = places.iter().map(|&p| region.nearest_face(p)).collect();
     // An end this cut has already made stays as it was drawn then.
-    let new = ends.iter().zip(&planes).map(|(&i, plane)| {
+    let new = ends.iter().enumerate().map(|(k, &i)| {
         let share = drawn[i].as_ref().map_or(1.0, |s| share(i, s));
         let key = arena.segs[i].key;
-        ended.ends.insert(key).then_some((key, share, plane.0))
+        ended
+            .ends
+            .insert(key)
+            .then_some((key, share, planes[k].0, places[k]))
     });
     let new: Vec<_> = new.collect();
     let shown = whole.shown(&new, outline)?;

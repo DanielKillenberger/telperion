@@ -8982,6 +8982,18 @@
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the mean over no point is nothing; a measurement."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/whole.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a side limb's first piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/whole.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a side limb's first piece lies no further from its end than its foot does."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",

@@ -4,16 +4,17 @@
 use super::arena::Arena;
 use super::convert::{to_yup, LimbWood};
 use super::rings::Outline;
-use super::rng::V3;
+use super::rng::{sub, V3};
 use super::setting::Placed;
 use super::traits::Traits;
-use crate::tree::{Before, BudFate, CutPlace, Drawn, SawPlane, Tree};
+use crate::pipeline::SLIVER_M;
+use crate::tree::{Before, BudFate, CutPlace, Drawn, Tree};
 use crate::Result;
 use std::collections::BTreeMap;
 
 /// An end a cut leaves: the segment's key, the share of its drawn chord that
-/// stays, and the way the face looks.
-pub(super) type End = (u64, f64, V3);
+/// stays, the way the face looks, and where it is.
+pub(super) type End = (u64, f64, V3, V3);
 
 pub(super) struct Whole<'a> {
     limbs: LimbWood,
@@ -45,13 +46,13 @@ impl<'a> Whole<'a> {
     /// was not drawn has none.
     pub fn shown(&self, ends: &[Option<End>], outline: Outline) -> Result<Vec<Drawn>> {
         let places: Vec<_> = ends.iter().map(|end| self.place((*end)?)).collect();
-        let known: Vec<_> = places.iter().copied().flatten().collect();
+        let known: Vec<_> = places.iter().flatten().map(|p| p.1).collect();
         let mut drawn = outline(&self.tree, &known)?.into_iter();
-        let mut beside = |place: &CutPlace| {
+        let mut beside = |(i, place): &(usize, CutPlace)| {
             let (middle, radius) = drawn.next().expect("one for each place");
             let aside = middle - place.wood;
             Drawn {
-                girth: radius / self.radius(place),
+                girth: radius / self.radius(*i, place),
                 aside: [aside.x, aside.y, aside.z],
             }
         };
@@ -61,30 +62,35 @@ impl<'a> Whole<'a> {
             .collect())
     }
 
-    fn place(&self, (key, share, normal): End) -> Option<CutPlace> {
+    fn place(&self, (key, share, normal, end): End) -> Option<(usize, CutPlace)> {
         let i = *self.at.get(&key)?;
         let span = self.limbs.spans[i].as_ref()?;
         let at = std::array::from_fn(|k| span.p0[k] + (span.p1[k] - span.p0[k]) * share);
-        let wood = to_yup(self.placed.place(i, at));
+        let at = self.placed.place(i, at);
         let (node, share) = self.limbs.along(i, share)?;
-        let normal = to_yup(normal);
-        let offset = normal.dot(wood);
-        let plane = SawPlane { normal, offset };
-        Some(CutPlace {
+        let place = CutPlace {
             node,
             share,
-            wood,
-            plane,
-        })
+            wood: to_yup(at),
+            normal: to_yup(normal),
+            off: to_yup(sub(at, end)),
+        };
+        Some((i, place))
     }
 
-    /// The wood's own radius at a place.
-    fn radius(&self, place: &CutPlace) -> f64 {
+    /// The wood's own radius at a place on segment `i`.
+    fn radius(&self, i: usize, place: &CutPlace) -> f64 {
         let on = &self.tree.nodes[place.node as usize];
         let below = &self.tree.nodes[on.parent.unwrap_or(place.node) as usize];
-        // A side limb starts as wide as itself, not as its bearer.
-        let side = on.shoot.bud_fate == BudFate::Lateral;
-        let from = if side { on.radius } else { below.radius };
-        from + (on.radius - from) * place.share
+        if on.shoot.bud_fate != BudFate::Lateral {
+            return below.radius + (on.radius - below.radius) * place.share;
+        }
+        // A side limb narrows from its own foot, not from its bearer's middle.
+        let foot = self.limbs.spans[i]
+            .as_ref()
+            .map_or(on.position, |span| to_yup(self.placed.place(i, span.p0)));
+        let length = on.position.distance(foot).max(SLIVER_M);
+        let left = (on.position.distance(place.wood) / length).min(1.0);
+        on.radius + (on.start_radius - on.radius) * left
     }
 }

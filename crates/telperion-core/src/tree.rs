@@ -344,13 +344,16 @@ pub struct SawPlane {
 }
 
 /// Where a cut meets a limb's wood: the share `share` of the way to `node` from
-/// the node before, its middle at `wood` on `plane`.
+/// the node before, its middle at `wood`, on a face that looks along
+/// `normal`. A limb that sprang into the cut stood `off` that end while it was
+/// whole.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct CutPlace {
     pub node: u32,
     pub share: f64,
     pub wood: Vec3,
-    pub plane: SawPlane,
+    pub normal: Vec3,
+    pub off: Vec3,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a

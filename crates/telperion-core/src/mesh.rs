@@ -313,7 +313,7 @@ impl GrowthSession {
         let input = pipeline::GrowInput::of(&self.family)?;
         let setting = pipeline::grow::Setting::of(&input);
         let family = &self.family;
-        let outline = |tree: &_, places: &_| pipeline::outline(family, tree, places);
+        let outline = |tree: &_, places: &_| pipeline::outline(family, tree, region, places);
         self.inner
             .cut_with(region, setting, (tool, grain), &outline)
     }

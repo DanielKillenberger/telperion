@@ -34,7 +34,7 @@ New, and nothing changes until you call it. A tree you never cut draws as before
 
 You change no code, and a tree never cut stays as it is.
 
-- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. Every stem now ends within 2 % of its width and where it stood, and grows on from there.
+- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood. A limb the cut frees of its load still springs up a little, and more so in soft wood.
 
 ### Thin shoots no longer stand as dark dots
 
