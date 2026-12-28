@@ -77,38 +77,49 @@ fn a_far_preset_is_as_full(preset: Preset, age: f64, begun: Bar) {
 /// `begun` is the bar at the detail factor a forest begins with: what was
 /// measured of the species, and a little more.
 fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64], begun: Bar) {
-    a_far_tree_of_many_is_as_full(name, subject, distances, begun, None);
+    a_far_tree_of_many_is_as_full(name, subject, distances, begun, &[]);
 }
 
 /// How full a tree is drawn at each of `DISTANCES`, at both detail factors.
 type Covers = Vec<[f64; 2]>;
+/// What is asked of a tree's kind: how much `more` it covers than the one tree,
+/// how full the `kind` may be on average, and how full the `one` tree.
+#[derive(Clone)]
+struct Asked {
+    more: f64,
+    kind: RangeInclusive<f64>,
+    one: RangeInclusive<f64>,
+}
+
+/// At each distance where its kind is asked, that at both detail factors.
+type Leads = [Option<[Asked; 2]>];
 
 fn a_far_tree_of_many_is_as_full(
     name: &str,
     subject: Option<Subject>,
     distances: &[f64],
     begun: Bar,
-    lead: Option<Covers>,
+    leads: &Leads,
 ) {
     let Some(subject) = subject else {
         return;
     };
-    let wrong = past_its_bar(name, &subject, distances, begun, lead.as_ref());
+    let wrong = past_its_bar(name, &subject, distances, begun, leads);
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 /// Every reading past its bar beside both trees it is held to (`astray`), and
 /// how far it goes beside the one it is more like: 1 at the bar.
 ///
-/// `lead` is how much more its kind covers than this one tree. It is added to
-/// the tree's cover in every view, so what one view loses is lost to the mean.
+/// What a kind covers more is added to the tree's cover in every view, so what one view loses is
+/// lost to the mean.
 /// The tree by itself is held to the bar of the finest detail factor.
 fn past_its_bar(
     name: &str,
     subject: &Subject,
     distances: &[f64],
     begun: Bar,
-    lead: Option<&Covers>,
+    leads: &Leads,
 ) -> Vec<(String, [f64; 2], f64)> {
     let blossoms = subject.tree.organ.is_some();
     // Among many others a tree has no place among the near ones.
@@ -138,6 +149,7 @@ fn past_its_bar(
     let mut ways = [("near", policy), ("far", alone)]
         .map(|(way, policy)| (way, subject.stood(0.0, policy, scenes[0])));
     for (d, &distance) in distances.iter().enumerate() {
+        let lead = leads.get(d).and_then(Option::as_ref);
         let bounds = subject.bounds_under(&scenes, distance);
         // Near by a full tree's twigs are drawn wider than they are, and
         // from 50 m on it drops them, which leaves it up to a half brighter
@@ -154,6 +166,8 @@ fn past_its_bar(
             let factors = [(1.0, &finest), (COARSER, &begun)];
             for (c, (coarser, [filled, bright])) in factors.into_iter().enumerate() {
                 forest.coarser = coarser;
+                let asked = lead.map(|lead| &lead[c]);
+                let filled = asked.map_or(filled, |asked| &asked.kind);
                 let seen = drawn_under(forest, subject, distance, &scenes);
                 for (s, seen) in seen.into_iter().enumerate() {
                     let ((bare, whole), close) = (&bounds[s], &close[s]);
@@ -167,9 +181,9 @@ fn past_its_bar(
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
                     let own = 0.9..=1.2;
                     let far = distance > 25.0;
-                    let ahead = lead.map_or(0.0, |lead| lead[d][c]);
+                    let ahead = asked.map_or(0.0, |asked| asked.more);
                     let alike = filled.contains(&(cover + ahead))
-                        && (lead.is_none() || finest[0].contains(&cover))
+                        && asked.is_none_or(|asked| asked.one.contains(&cover))
                         && (!far || bright.contains(&light))
                         && (!far || !blossoms || hue.iter().all(|c| own.contains(c)));
                     if !alike {
@@ -183,10 +197,10 @@ fn past_its_bar(
                         );
                         // What many truly are was not asked, so their mean has
                         // the full trees alone to go by.
-                        let by_truth = if lead.is_some() { cover } else { true_cover };
+                        let by_truth = if asked.is_some() { cover } else { true_cover };
                         read(&at, [cover, by_truth].map(|c| c + ahead), filled);
-                        if lead.is_some() {
-                            read(&at, [cover, true_cover], &finest[0]);
+                        if let Some(asked) = asked {
+                            read(&at, [cover, true_cover], &asked.one);
                         }
                         // Closer, a full tree's twigs darken it, which its groups do not.
                         if far {

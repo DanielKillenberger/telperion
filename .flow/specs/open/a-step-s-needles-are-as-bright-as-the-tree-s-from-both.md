@@ -28,7 +28,8 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 
   With the sun behind, the same steps are 1.04 to 1.07, and 1.16 to 1.22 with all the sun let through. Between the two readings, the 0.28 m step would match against the sun at a `lit` of about 0.77 after and 0.66 before.
 - It is not the size of the tree: the spruce of 9 years is 2.4 m tall and 2.0 m wide after, 2.9 and 2.8 before, but at 11 and 12 years, as large as it was, it is still 0.90 (six seeds each).
-- The software renderer reads that step about 0.03 darker than the card does. `three-steps.mjs` looks at seeds 2, 3 and 4 from one side: 0.849, 0.869 and 0.915 in software, 0.869, 0.905 and 0.942 on the card. Why is unknown.
+- The software renderer reads that step about 0.03 darker than the card does. `three-steps.mjs` looks at seeds 44, 45 and 46 (its 2, 3 and 4, added to the preset's 42) from one side: 0.849, 0.869 and 0.915 in software, 0.869, 0.905 and 0.942 on the card. Why is unknown, and the gap may hang on the side: seen from two other sides, one of the trees read 0.893 in software and 0.897 on the card.
+- **Known limit since #487.** Drawn in software, that step may be 0.87 as bright against the sun; on a card it stays at 0.89 (`three-steps.mjs`, `norway-spruce at 9, groups of 0.28 m, software`). The owner's word, 28 Dec 2026: "Yes, merge with the two limits written down".
 - One side of one tree strays by 0.02 from its mean over 24 sides, and one tree by 0.015 from the mean of ten.
 - **Where it is worked out.** `lit(layers)` in `crates/telperion-core/src/pipeline/steps/facing.rs` holds the formula for evenly strewn leaves. `Fit::lit` in `steps/fit.rs` asks it with `layers`, what a group's leaves cover each alone over what the group covers. `steps/crown.rs` writes the share as the fourth number of each step normal (`push_normal`). Three.js reads that as `aWithin` (`packages/three/steps.ts`), and `tree_within` (`crates/telperion-materials/src/shaders/crown_light.wgsl`, `light.generated.ts` made from it) dims the sun by it: wholly with the sun straight ahead, less by the distance between the two directions, not at all with the sun right behind the eye. Setting the fourth number to 1 in the page gives the columns "all the sun let through".
 - The forest renderer has the same fault by the same share: `a-distant-tree-in-the-forest-has-the-light-of-the-tree`.
@@ -37,7 +38,7 @@ Measured by the builder of `a-tree-far-away-costs-a-few-hundred-triangles` on 26
 ## Acceptance Criteria
 
 - **R1:** The cause of the front light is named from a run that shows it, on a spruce and a pine, before anything is changed.
-- **R2:** Every step of spruce 12, 30 and 60, pine 40, birch 40 and oak 40 is within 10 % of the tree's brightness with the sun behind, ahead and seen from above, on both three.js renderers, as the mean of a few fixed seeds. What stays outside is named with its cause, and the README's list of exceptions gets shorter, not longer.
+- **R2:** Every step of spruce 12, 30 and 60, pine 40, birch 40 and oak 40 is within 10 % of the tree's brightness with the sun behind, ahead and seen from above, on both three.js renderers, as the mean of a few fixed seeds. The software limit of 0.87 for the spruce of 9 years is gone. What stays outside is named with its cause, and the README's list of exceptions gets shorter, not longer.
 - **R3:** No step changes brightness against its neighbour by more than today, in any of the three views.
 - **R4:** Cover, outline, triangles and frame time stay as they are.
 - **R5:** The host looks at before and after pictures of a spruce stand at 25, 100, 300 and 1,000 m, sun behind and ahead, and from above.

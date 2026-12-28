@@ -164,14 +164,20 @@ fn a_picture_of_a_cut_stem_counts_its_years() {
 /// sawn: a buried one has an edge of its own there. Of the seeds 1 to 24 it is
 /// the first of 16 such, and 15 of them keep the bar. The third seed's torn
 /// edge, where the saw's two passes meet, moves by 28 levels at 10 m, and by 7
-/// cut smooth: an open fault. Sawn at 0.3 and at 0.8 m, 4 such stems of 35 are
+/// cut smooth: an open fault, held to what it is. Sawn at 0.3 and at 0.8 m, 4 such stems of 35 are
 /// over the bar somewhere, and 3 of 45 were before the leaders grew clear of
 /// their neighbours (28 Dec 2026).
 #[test]
 fn a_far_face_does_not_flicker() {
+    flickers(1, 20);
+    flickers(3, 29);
+}
+
+/// Holds the far face of that stem to `most` levels of 255.
+fn flickers(seed: u32, most: u8) {
     let Some(gpu) = common::gpu() else { return };
     let mut family = ruled();
-    family.skeleton.seed = 1;
+    family.skeleton.seed = seed;
     let (mut renderer, end, _) = stump(gpu, &family, &CutTool::CHAINSAW);
     for away in [5.0, 10.0, 20.0] {
         let pixel = 2.0 * away * 19f64.to_radians().tan() / f64::from(SIDE);
@@ -188,10 +194,10 @@ fn a_far_face_does_not_flicker() {
             }
         }
         eprintln!(
-            "{away} m: {worst} levels of 255 over a face {} pixels wide",
+            "seed {seed}, {away} m: {worst} levels of 255 over a face {} pixels wide",
             2 * reach
         );
-        assert!(worst <= 20, "{away} m: {worst} levels");
+        assert!(worst <= most, "seed {seed}, {away} m: {worst} levels");
     }
 }
 
