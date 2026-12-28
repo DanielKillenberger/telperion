@@ -206,7 +206,7 @@ describe("Parameter search",()=>{
     expect(paths("BARK")).toEqual(paths("bark"));
     // Several words read meanings too: two plate rows speak of peel, and long fibres sleep where a bark curls.
     expect(paths("peel curl")).toEqual(["/material/peelCurl","/material/barkFibre","/material/barkShedding"]);
-    expect(paths("bark PEEL")).toEqual(["/material/plateStretch","/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue","/material/barkFibre",
+    expect(paths("bark PEEL")).toEqual(["/material/plateStretch","/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue","/material/barkFibre","/material/barkShedding",
       "/material/peelEarlyRed","/material/peelEarlyGreen","/material/peelEarlyBlue","/material/peelLateRed","/material/peelLateGreen","/material/peelLateBlue"]);
     expect(paths("leaf length")).toEqual(expect.arrayContaining(["/canopy/leafBaseLength","/canopy/rachisLength"]));
     expect(paths("multi-stem coppice")).toEqual(["/traits/form/basitony"]);
