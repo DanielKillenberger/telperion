@@ -17,8 +17,7 @@
 /traits/form/sympodialAbort = 0.68
 /traits/form/phyllotaxisRad = 1.5707963267948966
 /traits/form/lateralPlanarity = 0.78
-/traits/form/limbLift = 0.175
-/traits/form/crownClearFrac = 0.2
+/traits/form/neighbourCloseness = 0.018
 /traits/form/fineShootLenM = 0.065
 /traits/form/fineShootLeafM2 = 0.033
 /traits/form/twigDroopLo = 0.29

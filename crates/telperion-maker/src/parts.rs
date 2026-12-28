@@ -147,7 +147,7 @@ mod tests {
         ] {
             assert_eq!(part(flower), Some(Part::Flowers), "{flower}");
         }
-        for none in ["/canopy/spacing", "/traits/form/limbLift"] {
+        for none in ["/canopy/spacing", "/traits/form/twigReachM"] {
             assert_eq!(part(none), None, "{none}");
         }
     }

@@ -23,7 +23,7 @@ use std::ops::Range;
 mod balance;
 mod lie;
 
-pub(super) use balance::balance;
+pub(super) use balance::{balance, Choice};
 pub(super) use lie::Lie;
 
 /// The share whose multiples lie evenly between nought and one.
@@ -130,6 +130,8 @@ impl<'a> Crown<'a> {
         let all = crown.meshes[0].len();
         let lies = |stage| (stage, Spread::of(&crown.piece(stage, all)));
         crown.stages = stages.into_iter().map(lies).collect();
+        let whole = crown.piece([255, 255], all);
+        crown.looks = crown.meshes[0].faces(&whole).collect();
         if bare == 0 {
             crown.facing = crown.faced();
         }

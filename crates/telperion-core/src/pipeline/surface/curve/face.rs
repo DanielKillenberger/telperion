@@ -257,13 +257,13 @@ impl CutShape {
     }
 
     /// The `level`th mesh has no more points than this: six for each of
-    /// its edge, where tufts stand thickest, and half of what would lie on it `spacing` apart, for a tool tears the
-    /// wood in places only and the points of what it tears all over stand
-    /// further apart.
+    /// its edge, where tufts stand thickest, and nine tenths of what would lie on
+    /// it `spacing` apart. A trunk torn all over has up to two thirds of those, a
+    /// thin limb an axe went through at a slant up to eight tenths.
     pub fn most_points(&self, level: usize) -> Option<usize> {
         let apart = self.spacing(level)?;
         let area = 0.5 * self.radius * self.around;
-        Some(100 + 6 * self.ring_of(apart) + (0.5 * area / (apart * apart)) as usize)
+        Some(100 + 6 * self.ring_of(apart) + (0.9 * area / (apart * apart)) as usize)
     }
 
     /// How far apart the points of torn wood stand in the `level`th mesh.

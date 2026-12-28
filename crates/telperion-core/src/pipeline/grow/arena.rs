@@ -1,8 +1,10 @@
 //! Flat parent-first `Vec<Segment>` arena paired with flat `Vec<Cohort>` sidecar
 //! (`BENCH-V2-DESIGN.md` §4: zero per-segment heap allocations).
 
-use super::rng::{from_f32, V3};
+use super::propose::continuation_key;
+use super::rng::{flank_at, from_f32, short_way, to_f32, V3};
 use super::traits::Traits;
+use crate::math::Transcendental;
 
 /// The first internode of a cane supplied partly by the stool.
 pub const FLAG_STOOL: u8 = 1 << 5;
@@ -30,6 +32,14 @@ pub fn flank_flags(flank: f64) -> u8 {
     let quarter = (flank / std::f64::consts::FRAC_PI_2).round() as i64;
     (quarter.rem_euclid(4) as u8) << FLAG_FLANK_SHIFT
 }
+
+/// The five bits over a limb's years of debt, which stay below 8: how often
+/// its level flank has gone the whole way round since its birth.
+const FLANK_TURNS_SHIFT: u8 = 3;
+const DEBT_MASK: u8 = (1 << FLANK_TURNS_SHIFT) - 1;
+/// A limb whose heading runs less level than this has no flank to keep count
+/// of: the lean of its twigs is faint, and starts afresh.
+const PLUMB: f64 = 0.03;
 
 #[derive(Debug, Clone, Copy)]
 pub struct Cohort {
@@ -62,7 +72,8 @@ pub struct Segment {
     pub cohort_start: u32,
     pub cohort_len: u16,
     pub birth_year: u16,
-    /// Years on end the limb from here out has not paid its way.
+    /// Years on end the limb from here out has not paid its way (`debt`), and
+    /// how often its flank went round (`flank_turned`).
     pub debt_years: u8,
     pub order: u8,
     pub flags: u8,
@@ -167,6 +178,44 @@ impl Segment {
     #[inline]
     pub fn flank_at_birth(&self) -> f64 {
         f64::from(self.flags >> FLAG_FLANK_SHIFT) * std::f64::consts::FRAC_PI_2
+    }
+    /// How far the limb's level flank has turned round it since its birth, in
+    /// radians: more than half a turn is told from less the other way.
+    pub fn flank_turned(&self) -> f64 {
+        let turns = self.debt_years as i8 >> FLANK_TURNS_SHIFT;
+        self.flank_from_birth() + std::f64::consts::TAU * f64::from(turns)
+    }
+    fn flank_from_birth(&self) -> f64 {
+        let flank = flank_at(self.heading_v3(), self.side_v3());
+        short_way(flank - self.flank_at_birth())
+    }
+    /// Turns the limb to `heading` and `side`, and keeps count of its flank.
+    pub fn face(&mut self, heading: V3, side: V3) {
+        let was = self.flank_turned();
+        (self.heading, self.side) = (to_f32(heading), to_f32(side));
+        let now = self.flank_from_birth();
+        let turns = if heading[0].hypot_fixed(heading[1]) < PLUMB {
+            0.0
+        } else {
+            let on = was + short_way(now - was);
+            ((on - now) / std::f64::consts::TAU)
+                .round()
+                .clamp(-16.0, 15.0)
+        };
+        self.debt_years = self.debt() | ((turns as i8) << FLANK_TURNS_SHIFT) as u8;
+    }
+    #[inline]
+    pub fn debt(&self) -> u8 {
+        self.debt_years & DEBT_MASK
+    }
+    /// A year in debt on top of the ones before it, or none left.
+    pub fn owe(&mut self, more: bool) {
+        let years = if more {
+            (self.debt() + 1).min(DEBT_MASK)
+        } else {
+            0
+        };
+        self.debt_years = self.debt_years & !DEBT_MASK | years;
     }
     #[inline]
     pub fn base_v3(&self) -> V3 {
@@ -310,6 +359,25 @@ impl Arena {
     #[inline]
     pub fn seg_shoots(&self, idx: usize) -> u32 {
         self.seg_cohorts(idx).iter().map(|c| c.shoot_count).sum()
+    }
+
+    /// Drops up to `count` leafy shoots off segment `i`, the oldest first, and
+    /// returns how many went.
+    pub(super) fn drop_shoots(&mut self, i: usize, count: u64) -> u64 {
+        let start = self.segs[i].cohort_start as usize;
+        let cohorts = start..start + usize::from(self.segs[i].cohort_len);
+        let mut went = 0;
+        for c in &mut self.cohorts[cohorts] {
+            let drop = u64::from(c.shoot_count).min(count - went) as u32;
+            if drop > 0 {
+                let left = f64::from(c.shoot_count - drop) / f64::from(c.shoot_count);
+                c.shoot_count -= drop;
+                c.leaf_area *= left;
+                c.wood_vol *= left;
+                went += u64::from(drop);
+            }
+        }
+        went
     }
 
     /// Rebuild flat `Vec<Cohort>` sidecar from per-segment temporary lists.
@@ -483,9 +551,51 @@ pub fn compute_arena_stocks(arena: &Arena, traits: &Traits) -> ArenaStocks {
     }
 }
 
-/// Identify geometric main stem: path from root collar (`seg 0`) to highest living tip.
+/// Identify the main stem: from the root collar (`seg 0`) to the highest living
+/// tip, and on along that axis to its own end, however it hangs.
 pub fn mark_main_stem(segs: &[Segment]) -> Vec<bool> {
     try_mark_main_stem(segs).expect("native main stem allocation")
+}
+
+/// Whether `s` carries its `parent`'s axis on: as its own bud's next piece, or
+/// as a sprout that repeats an axis a cut ended.
+fn carries_on(parent: &Segment, s: &Segment) -> bool {
+    s.key == continuation_key(parent.key, s.birth_year)
+        || (parent.flags & FLAG_SEVERED != 0 && s.order == parent.order)
+}
+
+/// The living pieces that carry the axis of `segs[from]` on to its end, each
+/// the thickest where a cut left several.
+fn axis_beyond(segs: &[Segment], from: usize) -> crate::Result<Vec<usize>> {
+    let refused = |pieces: usize| {
+        move |_| crate::Error::Memory {
+            store: "skeleton",
+            needed: (pieces * std::mem::size_of::<usize>()) as u64,
+        }
+    };
+    // Where each piece from `from` on is carried to; itself where it ends.
+    let mut next: Vec<usize> = Vec::new();
+    let pieces = segs.len() - from;
+    next.try_reserve_exact(pieces).map_err(refused(pieces))?;
+    next.extend(from..segs.len());
+    for (i, s) in segs.iter().enumerate().skip(from + 1) {
+        let p = s.parent as usize;
+        if s.parent == u32::MAX || p < from || !s.alive() || !carries_on(&segs[p], s) {
+            continue;
+        }
+        let known = next[p - from];
+        if known == p || s.section > segs[known].section {
+            next[p - from] = i;
+        }
+    }
+    let mut beyond = Vec::new();
+    let mut at = from;
+    while next[at - from] != at {
+        at = next[at - from];
+        beyond.try_reserve(1).map_err(refused(beyond.len() + 1))?;
+        beyond.push(at);
+    }
+    Ok(beyond)
 }
 
 /// Fallible geometric main-stem identification returning `Error::Memory` on OOM.
@@ -510,6 +620,11 @@ pub fn try_mark_main_stem(segs: &[Segment]) -> crate::Result<Vec<bool>> {
             best_z = tz;
             best_t = s.section;
             best_tip = Some(i);
+        }
+    }
+    if let Some(tip) = best_tip {
+        for i in axis_beyond(segs, tip)? {
+            is_main[i] = true;
         }
     }
     let mut cur = best_tip;

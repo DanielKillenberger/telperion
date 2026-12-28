@@ -4,7 +4,7 @@
 //! transition between two presets has no frame where the tree changes kind.
 use crate::{
     bias::SupernaturalParams,
-    catalogue::{linear, locate, walk},
+    catalogue::{linear, walk},
     presets::{space::Space, Family},
     Error, Result,
 };
@@ -14,9 +14,8 @@ use crate::{
 /// `a`'s, and the caller sets the seed it wants on both before it asks.
 ///
 /// Angles take the shortest path between their two bearings. Counts are
-/// rounded last, and the leaf's counts are rounded the way its own rule
-/// demands: lobes down and sections up, so a margin that is legal at both ends
-/// is legal in between. A supernatural field that is off carries no amplitude,
+/// rounded last, and the leaf's counts are rounded lobes down and sections up,
+/// so a mesh that follows its lobes at both ends follows them in between. A supernatural field that is off carries no amplitude,
 /// which is how the bias itself reads it, so a family that switches the terms
 /// on ramps up from nothing.
 pub fn families(a: &Family, b: &Family, t: f64) -> Result<Family> {
@@ -115,25 +114,18 @@ fn led(points: &[(&Family, f64)], row: impl Fn(&Family) -> (f64, f64)) -> f64 {
         .unwrap_or(f64::NAN)
 }
 
-/// The row's upper bound, read as this compiles: a build that blends carries
-/// none of the catalogue's prose.
-const APICAL_RELAX_HEIGHT_HI: f64 = match locate("/traits/form/apicalRelaxHeightM") {
-    Some((_, bounds, _)) => bounds.high,
-    None => panic!("apicalRelaxHeightM catalogue entry"),
-};
-
-fn effective_apical_relax_height(f: &Family, hi: f64) -> f64 {
+fn effective_apical_relax_height(f: &Family) -> f64 {
     let r = f.traits.form.apical_relax_height_m;
     if r > 0.0 {
         r
     } else {
-        f.traits.form.height_scale.min(hi)
+        f.traits.form.height_scale
     }
 }
 
 /// At zero `apical_relax_height_m` falls back to `height_scale`, so a mixed
-/// endpoint interpolates effective relaxation heights (bounded by the row's
-/// upper limit) rather than jumping from `height_scale` down near zero.
+/// endpoint interpolates effective relaxation heights rather than jumping
+/// from `height_scale` down near zero. Both rows reach as high.
 fn apical_relax_height(a: &Family, b: &Family, t: f64) -> f64 {
     let (ra, rb) = (
         a.traits.form.apical_relax_height_m,
@@ -142,13 +134,11 @@ fn apical_relax_height(a: &Family, b: &Family, t: f64) -> f64 {
     if ra == 0.0 && rb == 0.0 {
         0.0
     } else {
-        let hi = APICAL_RELAX_HEIGHT_HI;
         linear(
-            effective_apical_relax_height(a, hi),
-            effective_apical_relax_height(b, hi),
+            effective_apical_relax_height(a),
+            effective_apical_relax_height(b),
             t,
         )
-        .min(hi)
     }
 }
 
@@ -160,13 +150,13 @@ fn apical_relax_height_centroid(shares: &[(&Family, f64)]) -> f64 {
         .iter()
         .any(|&(p, s)| s > 0.0 && p.traits.form.apical_relax_height_m > 0.0);
     if any_active {
-        let hi = APICAL_RELAX_HEIGHT_HI;
-        let sum: f64 = shares
-            .iter()
-            .filter(|&&(_, s)| s > 0.0)
-            .map(|&(p, s)| s * effective_apical_relax_height(p, hi))
-            .sum();
-        sum.min(hi)
+        let given = shares.iter().filter(|&&(_, s)| s > 0.0);
+        let (sum, most) = given.fold((0.0, 0.0f64), |(sum, most), &(p, s)| {
+            let height = effective_apical_relax_height(p);
+            (sum + s * height, most.max(height))
+        });
+        // A sum of shares can round to a hair over all it was made of.
+        sum.min(most)
     } else {
         0.0
     }
@@ -379,7 +369,7 @@ mod tests {
         let a = make(180.0, 0.0);
         let b = make(20.0, 0.0);
         let c = make(20.0, 10.0);
-        // Effective relaxation heights: min(180, 60)=60, min(20, 60)=20, 10 -> mean 30.0.
+        // Effective relaxation heights: 180, 20 and 10, mean 70.
         let perms = [
             [&a, &b, &c],
             [&a, &c, &b],
@@ -392,11 +382,15 @@ mod tests {
             let out = centroid(&[(perm[0], 1.0), (perm[1], 1.0), (perm[2], 1.0)]).unwrap();
             assert!(out.validate().is_ok());
             assert!(
-                (out.traits.form.apical_relax_height_m - 30.0).abs() < 1e-12,
+                (out.traits.form.apical_relax_height_m - 70.0).abs() < 1e-12,
                 "got {}",
                 out.traits.form.apical_relax_height_m
             );
         }
+        // At the row's end a mix rounds to no more than what it is made of.
+        let end = make(20.0, 200.0);
+        let mixed = centroid(&[(&end, 2.0), (&end, 9.0)]).unwrap();
+        assert_eq!(mixed.traits.form.apical_relax_height_m, 200.0);
         // All-dormant positive weights stay dormant even with a zero-weight active point.
         let dormant = centroid(&[(&a, 1.0), (&b, 1.0), (&c, 0.0)]).unwrap();
         assert_eq!(dormant.traits.form.apical_relax_height_m, 0.0);

@@ -95,6 +95,70 @@ fn a_heavier_blade_arches_its_stalk_over() {
     }
 }
 
+/// A dead stalk gives way with time: each hangs lower than the one that died
+/// after it, the longest dead straight down, by degree, and no living frond
+/// moves.
+#[test]
+fn a_dead_stalk_sinks_with_the_time_since_it_died() {
+    let _turn = crate::one_tree::turn();
+    let dead = 5;
+    let all = |wilt: f64| {
+        // On a stem over the ground, every frond as strong as the next.
+        let mut f = habit(2, 0.5, 0.0);
+        let form = &mut f.traits.form;
+        (form.height_scale, form.shoot_max_m) = (8.0, 0.6);
+        let c = &mut f.canopy;
+        (c.stem_burial, c.frond_variation) = (0.0, 0.0);
+        (c.skirt_fronds, c.skirt_length, c.skirt_pitch) = (dead as f64, 0.7, 95.0);
+        c.skirt_wilt = wilt;
+        stalks(&f)
+    };
+    // How far down a stalk runs over its whole length.
+    let down = |s: &Vec<Vec3>| {
+        let run: f64 = s.windows(2).map(|w| w[0].distance(w[1])).sum();
+        (s[0].y - s[s.len() - 1].y) / run
+    };
+    let (stiff, some, limp) = (all(0.0), all(5.0), all(60.0));
+    let living = stiff.len() - dead;
+    assert_eq!(stiff[..living], limp[..living]);
+    let sunk = [&stiff, &some, &limp].map(|s| s[living..].iter().map(down).collect::<Vec<_>>());
+    println!("{sunk:.2?}");
+    for k in 1..dead - 1 {
+        assert!(sunk[1][k] > sunk[0][k] + 0.01, "{k}: {sunk:?}");
+        assert!(sunk[2][k] > sunk[1][k], "{k}: {sunk:?}");
+        assert!(sunk[2][k] > sunk[2][k - 1] - 1e-3, "{k}: {sunk:?}");
+    }
+    assert!(sunk[2][dead - 2] > 0.85, "{sunk:?}");
+}
+
+/// Without a skirt no frond is dead, at any day of the year: not even the one
+/// that fades while a new one unfolds.
+#[test]
+fn no_living_stalk_gives_way() {
+    let _turn = crate::one_tree::turn();
+    let mut fading = 0;
+    for (fronds, length) in [(0.0, 0.7), (4.0, 0.0)] {
+        let mut f = habit(2, 0.5, 0.0);
+        (f.canopy.skirt_fronds, f.canopy.skirt_length) = (fronds, length);
+        let mut tree = pipeline::build(&f, Request::default())
+            .unwrap()
+            .skeleton
+            .tree;
+        let blade = foliage::blade(&executor::element(f.element).unwrap());
+        for day in 1..=20 {
+            tree.year.as_mut().unwrap().age = 2.0 + day as f64 / 20.0;
+            let mut all = |wilt: f64| {
+                f.canopy.skirt_wilt = wilt;
+                foliage::rachises(&tree, &f.canopy, blade)
+            };
+            let still = all(0.0);
+            fading += usize::from(still.len() > 12);
+            assert_eq!(still, all(100.0), "{fronds} {length}, {day}");
+        }
+    }
+    assert!(fading > 0, "no frond faded");
+}
+
 /// Uneven growth winds a stalk out of its plane, by degree, each frond its
 /// own way, and the same frond the same way in a second build.
 #[test]

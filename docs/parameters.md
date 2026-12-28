@@ -775,7 +775,7 @@ Dead fronds a rosette keeps below its living crown, continuing the crown's own s
 
 ### `/canopy/skirtPitch`
 
-Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed straight down against the stem.
+Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed straight down against the stem. Where its stalk gives way (`skirtWilt`) it leaves the stem at this angle and hangs lower.
 
 - real, degrees, [0, 180], default 140
 - read by plan, expand; removed growth path: as the direct build
@@ -792,6 +792,16 @@ A dead frond's length as a share of a living one's, rachis and leaflets alike. A
 - checked: Rosette site, rank 17, as invalid input `skirt length`
 - dormant: `skirtFronds` zero, or `rosetteFronds` zero
 - blend: linear; tuning: `skirt_length` (a dead frond's length as a share of a living one's; at zero no dead frond is drawn), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/skirtWilt`
+
+How fast a dead frond's stalk loses its stiffness: the times it falls to a third or so (1/e) in one life of a living frond. The stalk then bends under what it carries (`frondSag`) more and more, from its tip down to its foot, until it hangs beside the stem. So each dead frond hangs as low as the time since it died has let it. At zero a dead stalk stays as stiff as it was.
+
+- real, per life, [0, 100], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 46, as invalid input `skirt wilt`
+- dormant: no dead frond, or `frondSag` zero, or a stalk without a course: no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `skirt_wilt` (how fast a dead frond's stalk loses its stiffness and sinks against the stem; at zero it never does), window its bounds (validated bound), steps 3 and 10
 
 ### `/canopy/frondLife`
 
@@ -1056,9 +1066,9 @@ How far the blade bends along its length, as a share of its length at the tip. R
 
 ### `/element/lobeCount`
 
-Lobes along each margin; 0 is an entire margin.
+Lobes along each margin; 0 is an entire margin. The most is what the mask still draws: 16 texels a lobe.
 
-- count (u32), lobes, [0, 8], default 0
+- count (u32), lobes, [0, 64], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: LeafCounts site, rank 0, as invalid input `leaf lobe count`
 - dormant: `lobeDepth` zero
@@ -1133,7 +1143,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 - read by plan; removed growth path: as the direct build
 - checked: LeafCounts site, rank 1, as invalid input `leaf segments`
 - dormant: `card`
-- note: A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in `build_element`).
+- note: The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises to a half.
 - blend: rounded up; tuning: `leaf_axial_segments` (sections the blade is built from along its length), window its bounds (validated bound), steps 8 and 16, presets span [2, 58]
 
 ### `/element/crossSegments`
@@ -4347,6 +4357,33 @@ How far along the water column the parenchyma deposit reaches: 0 holds it at the
 - checked: Traits site, rank 27, as invalid value `storageFocus`
 - blend: with the rows it is coupled to; tuning: none: Physiological species trait calibrated from botanical sources.
 
+### `/traits/wood/limbMoeShare`
+
+Stiffness of a limb's green wood along the grain, as a share of its stem's (`moeGpa`): compression wood and young rings make a conifer's limbs a third as stiff.
+
+- real, share, [0.05, 1.5], default 0.86
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 28, as invalid value `limbMoeShare`
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/creepRatio`
+
+How much further green wood gives over the years under a load than it does at once: 1 doubles the bend.
+
+- real, -, [0, 10], default 0.95
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 29, as invalid value `creepRatio`
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/reactionStrain`
+
+Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero.
+
+- real, microstrain, [0, 5000], default 1840
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 30, as invalid value `reactionStrain`
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
+
 ## `/traits/form`
 
 ### `/traits/form/heightScale`
@@ -4556,13 +4593,13 @@ Radial scaling of draw-time twig reach with distance from trunk.
 - checked: Traits site, rank 22, as invalid value `twigRadialScale`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/crownClearFrac`
+### `/traits/form/neighbourCloseness`
 
-Lower-bole self-pruning clear-trunk share of tree height.
+How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
 
-- real, -, [0, 0.8], default 0.21
+- real, share, [0, 1], default 0.1
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 23, as invalid value `crownClearFrac`
+- checked: Traits site, rank 23, as invalid value `neighbourCloseness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/primaryRadiusM`
@@ -4691,31 +4728,22 @@ Legacy multiplier on terminal bud release, neutral at 0.82 and zero to suppress 
 - checked: Traits site, rank 37, as invalid value `twigForkProb`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/limbLift`
-
-Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.
-
-- real, rad, [0, 0.25], default 0
-- read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 38, as invalid value `limbLift`
-- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
-
 ### `/traits/form/apicalRelax`
 
 Share of apical control a tree gives up toward lateral parity as its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 39, as invalid value `apicalRelax`
+- checked: Traits site, rank 38, as invalid value `apicalRelax`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/apicalRelaxHeightM`
 
 Tree height at which apical relaxation completes; at zero, eases over heightScale.
 
-- real, m, [0, 60], default 0
+- real, m, [0, 200], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 40, as invalid value `apicalRelaxHeightM`
+- checked: Traits site, rank 39, as invalid value `apicalRelaxHeightM`
 - blend: with the rows it is coupled to; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/sympodialOrderDecay`
@@ -4724,16 +4752,7 @@ Per-order attenuation of sympodial relay splitting above the trunk; dormant at z
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 41, as invalid value `sympodialOrderDecay`
-- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
-
-### `/traits/form/crownClearStrength`
-
-Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.
-
-- real, -, [0, 12], default 0
-- read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 42, as invalid value `crownClearStrength`
+- checked: Traits site, rank 40, as invalid value `sympodialOrderDecay`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/oppositeBranching`
@@ -4742,7 +4761,7 @@ Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 18
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 43, as invalid value `oppositeBranching`
+- checked: Traits site, rank 41, as invalid value `oppositeBranching`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basitony`
@@ -4751,7 +4770,7 @@ Proximal collar bud release and reiterative basal multi-stem propensity (0 singl
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 44, as invalid value `basitony`
+- checked: Traits site, rank 42, as invalid value `basitony`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/crownArrest`
@@ -4760,7 +4779,7 @@ Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at relea
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 45, as invalid value `crownArrest`
+- checked: Traits site, rank 43, as invalid value `crownArrest`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalStoolSpread`
@@ -4769,7 +4788,7 @@ Share of basal renewal supported by the root crown. Raise with basitony to sprea
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 46, as invalid value `basalStoolSpread`
+- checked: Traits site, rank 44, as invalid value `basalStoolSpread`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalBudRelease`
@@ -4778,7 +4797,7 @@ Early lateral bud release on the seedling and basal canes. Shortens the first fl
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 47, as invalid value `basalBudRelease`
+- checked: Traits site, rank 45, as invalid value `basalBudRelease`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalDecumbency`
@@ -4787,7 +4806,7 @@ Outward growth at emergence of the seedling and basal canes before gravitropic r
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 48, as invalid value `basalDecumbency`
+- checked: Traits site, rank 46, as invalid value `basalDecumbency`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/shootOrthotropy`
@@ -4796,7 +4815,16 @@ Tendency for upper lateral buds and extending shoots to turn toward the sky.
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 49, as invalid value `shootOrthotropy`
+- checked: Traits site, rank 47, as invalid value `shootOrthotropy`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigSlenderness`
+
+How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.
+
+- real, length/diameter, [36, ∞], default 146
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 48, as invalid value `twigSlenderness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

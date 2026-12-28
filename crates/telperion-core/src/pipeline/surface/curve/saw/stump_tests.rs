@@ -12,8 +12,12 @@ fn grown(preset: Preset, age: f64) -> GrowthSession {
     session(preset.parameters(), age)
 }
 
-fn session(mut family: Family, age: f64) -> GrowthSession {
-    (family.age, family.skeleton.seed) = (age, 7);
+fn session(family: Family, age: f64) -> GrowthSession {
+    seeded(family, age, 7)
+}
+
+fn seeded(mut family: Family, age: f64, seed: u32) -> GrowthSession {
+    (family.age, family.skeleton.seed) = (age, seed);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(age).unwrap();
     session
@@ -172,6 +176,58 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
     }
 }
 
+#[test]
+fn no_fibre_stands_past_the_face_of_a_leaning_palm() {
+    let height = 3.0;
+    for seed in 1..=24 {
+        let mut family = Preset::DatePalm.parameters();
+        let canopy = &mut family.canopy;
+        (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
+        let mut session = seeded(family, 30.0, seed);
+        session.cut(&level(height)).unwrap();
+        let (stump, curve) = drawn(&session);
+        let stem = stump.nodes.iter().filter(|n| n.stem);
+        let tip = stem.max_by(|a, b| a.position.y.total_cmp(&b.position.y));
+        let tip = tip.unwrap();
+        for run in &curve.runs {
+            let points = curve.run_points(run);
+            if points.iter().any(|p| p.radius > 0.02) {
+                continue;
+            }
+            for pair in points.windows(2) {
+                for k in 0..=20 {
+                    let p = Curve::hermite_point(&pair[0], &pair[1], f64::from(k) / 20.);
+                    let off = p.centre - tip.position;
+                    let past = p.centre.y + p.radius - height;
+                    let over = off.x.hypot(off.z) < tip.radius;
+                    assert!(!over || past < 0., "seed {seed}: {past} m past the saw");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_slanted_cut_leaves_no_fibre_over_its_face() {
+    let mut family = Preset::DatePalm.parameters();
+    let canopy = &mut family.canopy;
+    (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
+    let mut session = session(family, 30.0);
+    let (at, down) = ([0.0, 2.0, 0.0], [0.6, -0.8, 0.0]);
+    session
+        .cut(&Solid::from_world([0.0; 3], 0.0, &[(at, down)]))
+        .unwrap();
+    let (stump, curve) = drawn(&session);
+    let stem = curve.saws.iter().find(|saw| saw.years > 0).unwrap();
+    let rooted = stump.fibre.clone().step_by(2);
+    let roots: Vec<_> = rooted.map(|k| stump.nodes[k as usize].position).collect();
+    assert!(roots.len() > 20, "{} strands", roots.len());
+    for root in roots {
+        let under = stem.plane.offset - stem.plane.normal.dot(root);
+        assert!(under > 0.03, "a strand is rooted {under} m under the face");
+    }
+}
+
 /// Half the breadth from above of what stands at `places`, the wider way.
 fn breadth(places: impl Iterator<Item = Vec3>) -> f64 {
     let (mut min, mut max) = ([f64::MAX; 2], [f64::MIN; 2]);
@@ -316,7 +372,8 @@ fn a_cut_tree_says_how_tall_it_stands() {
     assert!((cut.height() - 2.1).abs() < 0.001, "{} m", cut.height());
 
     let mut family = Preset::SilverBirch.parameters();
-    (family.age, family.skeleton.seed) = (9.0, 7);
+    // A seed whose stump sprouts again.
+    (family.age, family.skeleton.seed) = (9.0, 3);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(6.0).unwrap();
     session.cut(&level(1.0)).unwrap();
@@ -326,12 +383,40 @@ fn a_cut_tree_says_how_tall_it_stands() {
     assert_eq!(grown.height(), grown.bounds.max.y);
 }
 
-/// A slanting cut ends far above its middle, and the tree with it.
+/// A limb's foot follows its bearer, over the plane too. The face holds it
+/// down as it is drawn, so the stump stands no taller for it, cut level or
+/// steeply.
+#[test]
+fn a_foot_held_under_the_face_does_not_raise_the_stump() {
+    let (sin, cos) = 80f64.to_radians().sin_cos();
+    let steep = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
+    for (preset, seed, age, cut, stands) in [
+        (Preset::Laurelin, 42, 60.0, level(0.8), 0.8),
+        (Preset::SilverBirch, 7, 40.0, steep, 1.46),
+    ] {
+        let mut family = preset.parameters();
+        (family.age, family.skeleton.seed) = (age, seed);
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        session.cut(&cut).unwrap();
+        let mut mesh = session.drawn(age).unwrap();
+        let tall = mesh.height();
+        assert!((tall - stands).abs() < 0.01, "{preset:?}: {tall} m");
+        let held = mesh.curve.saws.iter().find(|saw| saw.years == 0);
+        let saw = *held.expect("a root held under the face");
+        let foot = mesh.curve.runs[saw.run as usize].first as usize;
+        mesh.curve.points[foot].centre = saw.centre + saw.plane.normal * 0.007;
+        assert_eq!(mesh.height(), tall, "{preset:?}");
+    }
+}
+
+/// A slanting cut ends far above its middle, and the tree with it. It goes in
+/// below the lowest bough, which would else stay and stand over it.
 #[test]
 fn a_slanting_cut_is_as_tall_as_its_high_edge() {
     let mut session = grown(Preset::SilverBirch, 40.0);
     let (sin, cos) = 60f64.to_radians().sin_cos();
-    let slant = Solid::from_world([0.0; 3], 0.0, &[([0.0, 1.0, 0.0], [sin, -cos, 0.0])]);
+    let slant = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
     session.cut(&slant).unwrap();
     let mesh = session.drawn(40.0).unwrap();
     let mut tallest = f64::MIN;
@@ -356,6 +441,29 @@ fn a_slanting_cut_is_as_tall_as_its_high_edge() {
         mesh.height(),
         mesh.bounds.max.y
     );
+}
+
+/// The steepest cut the Studio makes lies flatter to the trunk than a face can,
+/// and its high edge still tells how tall the stump is.
+#[test]
+fn a_steep_cut_through_the_trunk_counts_its_high_edge() {
+    let mut session = grown(Preset::SilverBirch, 40.0);
+    let (sin, cos) = 80f64.to_radians().sin_cos();
+    let steep = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
+    session.cut(&steep).unwrap();
+    let mesh = session.drawn(40.0).unwrap();
+    let saws = mesh.curve.saws.iter();
+    let trunk = saws.filter(|saw| mesh.curve.runs[saw.run as usize].trunk);
+    let stem = trunk.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+    let mut maker = mesh.curve.cut_shape(stem).unwrap().maker(0).unwrap();
+    let face = maker.advance(&mut usize::MAX.clone()).unwrap();
+    let high = face.vertices.iter().map(|v| f64::from(v.position[1]));
+    let high = high.fold(f64::MIN, f64::max);
+    assert!(high > stem.centre.y + 2.0 * stem.radius);
+    let top = mesh.curve.cut_top(stem);
+    let told = [mesh.height(), top];
+    let right = told.iter().all(|tall| (tall - high).abs() < 0.05);
+    assert!(right, "{told:?} m of {high}");
 }
 
 /// A saw tears no spikes out of a stem as thin as a thumb.

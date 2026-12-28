@@ -3,6 +3,7 @@
 //! interior rather than a singular grid vertex (intentional departure from origin-anchored prod).
 
 use super::rng::V3;
+use super::wood::Wood;
 use super::{ExternalCanopy, Occluder};
 use crate::math::Transcendental;
 use std::sync::Arc;
@@ -139,6 +140,7 @@ pub struct LightField {
     pub node_count: usize,
     pub(super) external: Vec<ExternalCanopy>,
     pub(super) occluders: Arc<[Occluder]>,
+    pub(super) wood: Option<Wood>,
     pub(super) rays13: bool,
 }
 
@@ -194,18 +196,21 @@ impl LightField {
             scratch,
             external,
             occluders,
+            None,
             &dirs,
         )
     }
 
     /// The sweep with custom zero-sum sky ray weights (microsite directional sky bias)
-    /// under neighbours' crowns and solid obstacles.
+    /// under neighbours' crowns, solid obstacles and the wood the tree grew up in.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn try_build_with_neighbors_and_sky(
         deposits: &[(V3, f64)],
         extinction_k: f64,
         scratch: &mut LightScratch,
         external: &[ExternalCanopy],
         occluders: &Arc<[Occluder]>,
+        wood: Option<Wood>,
         dirs: &[(V3, f64); 9],
     ) -> crate::Result<Self> {
         Self::try_build_inner(
@@ -214,6 +219,7 @@ impl LightField {
             scratch,
             external,
             occluders,
+            wood,
             dirs,
             false,
             false,
@@ -239,6 +245,7 @@ impl LightField {
                 scratch,
                 external,
                 occluders,
+                None,
                 &dirs,
                 true,
                 true,
@@ -251,6 +258,7 @@ impl LightField {
                 scratch,
                 external,
                 occluders,
+                None,
                 &dirs,
                 true,
                 false,
@@ -265,11 +273,12 @@ impl LightField {
         scratch: &mut LightScratch,
         external: &[ExternalCanopy],
         occluders: &Arc<[Occluder]>,
+        wood: Option<Wood>,
         dirs: &[(V3, f64)],
         ground_reach: bool,
         rays13: bool,
     ) -> crate::Result<Self> {
-        let open_sky = external.is_empty() && occluders.is_empty();
+        let open_sky = external.is_empty() && occluders.is_empty() && wood.is_none();
         for crown in external {
             crown.validate()?;
         }
@@ -304,6 +313,7 @@ impl LightField {
                 density: vec![0.0],
                 external: canopies,
                 occluders: Arc::clone(occluders),
+                wood,
                 node_count: 1,
                 rays13,
             });
@@ -313,8 +323,10 @@ impl LightField {
             high[0] = high[0].saturating_add(1);
             low[1] = low[1].saturating_sub(1);
             high[1] = high[1].saturating_add(1);
-            low[2] = low[2].min(0);
         }
+        // Down to the ground: what hangs below the lowest leaf still stands in
+        // the shade of the crown.
+        low[2] = low[2].min(0);
 
         let size = [
             (high[0] - low[0] + 1) as usize,
@@ -437,6 +449,9 @@ impl LightField {
                     for solid in occluders.iter() {
                         solid.add_depth(shade, nx, origin, toward);
                     }
+                    if let Some(wood) = wood {
+                        wood.darken(shade, nx, origin, toward);
+                    }
                 }
                 let flux = |idx: usize, d: f32| {
                     share_f32 * fast_exp_neg(if shade.is_empty() { d } else { d + shade[idx] })
@@ -528,6 +543,7 @@ impl LightField {
             node_count: nodes,
             external: canopies,
             occluders: Arc::clone(occluders),
+            wood,
             rays13,
         })
     }
@@ -581,7 +597,7 @@ impl LightField {
     fn sky_beyond(&self, outside: f64, p: V3) -> (f64, [f64; 2]) {
         // A bud or gradient probe can reach beyond the focal leaf lattice.
         // There is no local density there, but the same neighbour sky remains.
-        let open_sky = self.external.is_empty() && self.occluders.is_empty();
+        let open_sky = self.external.is_empty() && self.occluders.is_empty() && self.wood.is_none();
         let outside = if outside == 1. && !open_sky {
             static SKY9: std::sync::LazyLock<[(V3, f64); 9]> =
                 std::sync::LazyLock::new(sky_directions);
@@ -596,6 +612,9 @@ impl LightField {
                     }
                     for solid in self.occluders.iter() {
                         solid.add_depth(&mut depth, 1, p, ray);
+                    }
+                    if let Some(wood) = self.wood {
+                        wood.darken(&mut depth, 1, p, ray);
                     }
                     share * f64::from(fast_exp_neg(depth[0]))
                 })
@@ -681,6 +700,18 @@ impl LightField {
         [side[0] / *HALF, side[1] / *HALF]
     }
 
+    /// The share of the sky that what stands outside the tree takes from its
+    /// stem, `height` tall: the mean of five points along it. Exactly zero in
+    /// the open.
+    pub(super) fn taken_from_stem(&self, height: f64) -> f64 {
+        const POINTS: u8 = 5;
+        let taken = (0..POINTS).map(|n| {
+            let z = height * (f64::from(n) + 0.5) / f64::from(POINTS);
+            1.0 - self.sky_beyond(1.0, [0.0, 0.0, z]).0
+        });
+        (taken.sum::<f64>() / f64::from(POINTS)).clamp(0.0, 1.0)
+    }
+
     /// Finite-difference 3D light gradient at `p` over +/- CELL.
     pub fn gradient(&self, p: V3) -> V3 {
         let gx = (self.sample([p[0] + CELL, p[1], p[2]]) - self.sample([p[0] - CELL, p[1], p[2]]))
@@ -725,6 +756,7 @@ impl LightField {
                 density: vec![0.0],
                 external: Vec::new(),
                 occluders: Arc::default(),
+                wood: None,
                 node_count: 1,
                 rays13: false,
             };
@@ -749,10 +781,12 @@ impl LightField {
                 density: vec![0.0],
                 external: Vec::new(),
                 occluders: Arc::default(),
+                wood: None,
                 node_count: 1,
                 rays13: false,
             };
         }
+        low[2] = low[2].min(0);
         let size = [
             (high[0] - low[0] + 1) as usize,
             (high[1] - low[1] + 1) as usize,
@@ -830,6 +864,7 @@ impl LightField {
             node_count: nodes,
             external: Vec::new(),
             occluders: Arc::default(),
+            wood: None,
             rays13: false,
         }
     }

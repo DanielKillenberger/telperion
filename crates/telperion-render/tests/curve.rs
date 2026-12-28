@@ -13,12 +13,12 @@ const SIZE: (u32, u32) = (480, 360);
 
 /// A preset's mesh, which carries its wood's curve; `ordinary` is the
 /// ordinary dressing on a young engine beech (fn-198, `common::ordinary`),
-/// and `ordinary-30` that tree at 30, its own year 30.
+/// and `ordinary-30` and `ordinary-60` that tree in its own years 30 and 60.
 fn tree(id: &str) -> (telperion_core::mesh::TreeMesh, Curve) {
     let family = match id {
         "ordinary" => common::ordinary(),
-        "ordinary-30" => telperion_core::Family {
-            age: 30.0,
+        "ordinary-30" | "ordinary-60" => telperion_core::Family {
+            age: id["ordinary-".len()..].parse().unwrap(),
             ..common::ordinary()
         },
         id => Preset::from_id(id).unwrap().parameters(),
@@ -263,12 +263,14 @@ fn the_second_slices_hold_what_the_first_could_not() {
 
 /// A view whose finest scale does not fit its budget measures the coarser
 /// scales only then (fn-258), and draws the coarsest that fits as the
-/// reference draws it at that scale.
+/// reference draws it at that scale. The smallest view here has room for 4,800
+/// rings. At 40 the tree asks for 2,684 of them, since its limbs that earn too
+/// little go (5,336 before, 28 Dec 2026), so an older one is asked.
 #[test]
 fn a_view_past_its_finest_scale_is_drawn_at_the_coarser_scale_that_fits() {
     let Some(gpu) = gpu() else { return };
     let mut renderer = Renderer::new(gpu, STILL_FORMAT);
-    let (mesh, curve) = tree("ordinary");
+    let (mesh, curve) = tree("ordinary-60");
     renderer.submit(&mesh).unwrap();
     let coarser = (40..=96).step_by(2).find_map(|width| {
         let size = (width, width * 3 / 4);
@@ -550,10 +552,17 @@ fn spreading_stool_matches_cpu_on_device() {
     render(&mut renderer, &camera, SIZE.0, SIZE.1).unwrap();
     let report = renderer.curve_report().unwrap();
     assert_eq!(report.overrun, 0);
+    // The ring a stem of its own starts with, down the slope. A vertex names its
+    // limb and not its run, so it is known by its place.
     let vertices = renderer.curve_mesh().unwrap().0;
-    assert!(vertices.chunks_exact(10).any(|v| {
-        let run = &mesh.curve.runs[(v[9].to_bits() & 0x00ff_ffff) as usize];
-        run.independent_stem() && v[1] < -0.001
+    let stems = mesh.curve.runs.iter().filter(|r| r.independent_stem());
+    let mut feet = stems.map(|r| &mesh.curve.points[r.first as usize]);
+    assert!(feet.any(|foot| {
+        let below = vertices.chunks_exact(10).filter(|v| {
+            let at = Vec3::new(v[0].into(), v[1].into(), v[2].into());
+            at.y < -0.001 && at.distance(foot.centre) < 1.01 * foot.radius
+        });
+        below.count() >= 3
     }));
     println!(
         "{}",

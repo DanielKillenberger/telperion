@@ -9,7 +9,8 @@ use super::convert::BEHIND_FACE;
 use super::foliage_pack::{CarriedBearer, CarriedCrown, CarriedSpan};
 use super::light::LightField;
 use super::rng::{
-    add, any_perp, cross, dot, flank_at, key_mix, norm, scale, sub, unit_f64, unit_or, V3,
+    add, any_perp, cross, dot, flank_at, key_mix, norm, scale, short_way, sub, unit_f64, unit_or,
+    V3,
 };
 use super::sag::SaggedPose;
 use super::trait_curves::smoothstep;
@@ -100,10 +101,10 @@ fn flare(own: f64, bearer: f64) -> f64 {
 }
 
 /// The length over diameter a shoot's wood carries it at: 36 where it
-/// holds itself up, to 146 on a whip that hangs.
+/// holds itself up, to `hanging` on a whip that hangs.
 #[inline]
-fn slenderness(non_weeping: f64) -> f64 {
-    36.0 + 110.0 * (1.0 - non_weeping)
+fn slenderness(non_weeping: f64, hanging: f64) -> f64 {
+    36.0 + (hanging - 36.0) * (1.0 - non_weeping)
 }
 
 struct ActiveMeta {
@@ -1279,7 +1280,7 @@ pub(super) fn append_carried_twigs(
             supple: 1.0 + 2.0 * gnarl,
             pair,
             base_pair,
-            stout: leafy * 0.5 / slenderness(non_weeping),
+            stout: leafy * 0.5 / slenderness(non_weeping, traits.twig_slenderness),
             r_floor,
             floor,
             fork_pa,
@@ -1356,7 +1357,9 @@ pub(super) fn append_carried_twigs(
             };
             // A plumb limb has no level flank, and one near plumb a faint one.
             let level = smoothstep(0.0, 0.35, h[0].hypot_fixed(h[1]));
-            let phi = place.turn(level, flank_at(h, sd_orth), s.flank_at_birth());
+            let (born, turned) = (s.flank_at_birth(), s.flank_turned());
+            let here = short_way(flank_at(h, sd_orth) - born - turned);
+            let phi = place.turn(level, turned + here, born);
             let tilt = ins_tw * (0.70 + 0.42 * unit_f64(key_mix(k, 1, 2, 3)));
             let d = super::shoot::lateral_frame(h, sd_orth, phi, tilt, traits.shoot_orthotropy).0;
 

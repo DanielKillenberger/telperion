@@ -129,6 +129,7 @@ const HELD: &[&str] = &[
     "/canopy/stemFibreLength",
     "/canopy/stemFibreWear",
     "/canopy/petioleShare",
+    "/canopy/skirtWilt",
     "/canopy/leafletJoin",
     "/canopy/pinnaContinuation",
     "/canopy/rachisArch",
@@ -237,6 +238,7 @@ const HELD: &[&str] = &[
     "/traits/wood/nscCapFrac",
     "/traits/wood/rLsHHi",
     "/traits/wood/rLsHLo",
+    "/traits/wood/reactionStrain",
     "/traits/wood/sapwoodResp",
     // scale-conifer-sprays: dormant at 0 across all 12 shipped presets.
     "/canopy/sprayFlatten",

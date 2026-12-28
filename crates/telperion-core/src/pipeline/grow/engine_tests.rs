@@ -17,7 +17,7 @@ fn a_session_between_years_holds_only_its_living_tree() {
         let spare = segs.capacity() - segs.len();
         assert!(spare <= before / 4 + 4, "{spare} spare at {age}");
         shed += usize::from(spare > 0);
-        assert_eq!(session.strain.len(), segs.len());
+        assert_eq!(session.borne.len(), segs.len());
         assert_eq!(session.deposits.capacity(), 0);
         assert_eq!(session.solver_scratch.sections.t_final.capacity(), 0);
         assert_eq!(session.light_scratch.density.capacity(), 0);
@@ -32,7 +32,7 @@ fn a_session_between_years_holds_only_its_living_tree() {
 #[test]
 fn a_year_whose_creep_ran_out_of_memory_ends_as_any_other() {
     let traits = Preset::OregonWhiteOak.parameters().traits.to_traits();
-    let wood = |s: &GrowthSession| format!("{:?}{:?}", s.arena.segs, s.strain);
+    let wood = |s: &GrowthSession| format!("{:?}{:?}", s.arena.segs, s.borne);
     let grown = |short: bool| {
         let mut session = GrowthSession::begin(traits, ModelConstants::default(), 7);
         session.grow_to(11);

@@ -110,13 +110,14 @@ fn points_stand_where_the_tool_tore() {
         let most = if tool.splinter > 0.0 { 0.5 } else { 0.25 } * even;
         assert!((mesh.vertices.len() as f64) < most, "{tool:?}");
         assert!(3 * coarse.vertices.len() < mesh.vertices.len(), "{tool:?}");
-        counts.push(mesh.vertices.len());
+        counts.push(mesh.vertices.len() as f64 / even);
     }
-    assert!(
-        3 * counts[0] < counts[1],
-        "a clean cut has {} points",
-        counts[0]
-    );
+    // Over 16 oaks and heights a clean cut had 4.2 to 5 % of the points of a
+    // face torn all over, most of them where its edge meets the bark. How many
+    // tufts a saw leaves is chance: 2.4 to 4.6 times as many points.
+    let [clean, saw] = [counts[0], counts[1]];
+    assert!(clean < 0.06, "a clean cut has {clean} of all points");
+    assert!(2.0 * clean < saw, "{clean} clean, {saw} sawn");
 }
 
 /// Years laid after a break close over it. They do not choose where it splits,

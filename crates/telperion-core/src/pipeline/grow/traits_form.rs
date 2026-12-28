@@ -123,9 +123,9 @@ crate::catalogue::rows! {
             wire: 342, check: value(Site::Traits, 22, "twigRadialScale"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Lower-bole self-pruning clear-trunk share of tree height.
-        pub crown_clear_frac: f64 = "crownClearFrac" "-" Bounds::closed(0.0, 0.8) => [Grow] {
-            wire: 343, check: value(Site::Traits, 23, "crownClearFrac"), growth: Growth::Same,
+        /// How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
+        pub neighbour_closeness: f64 = "neighbourCloseness" "share" Bounds::closed(0.0, 1.0) => [Grow] {
+            wire: 498, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
@@ -204,78 +204,71 @@ crate::catalogue::rows! {
             wire: 357, check: value(Site::Traits, 37, "twigForkProb"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Annual recovery toward the lateral pitch in shade, in radians
-        /// per unit of vertical direction deficit on young lateral wood.
-        #[cfg_attr(feature = "json", serde(default))]
-        pub limb_lift: f64 = "limbLift" "rad" Bounds::closed(0.0, 0.25) => [Grow] {
-            wire: 371, check: value(Site::Traits, 38, "limbLift"), growth: Growth::Same,
-            blend: Blend::Linear, dial: TRAIT,
-        },
         /// Share of apical control a tree gives up toward lateral parity as
         /// its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub apical_relax: f64 = "apicalRelax" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 384, check: value(Site::Traits, 39, "apicalRelax"), growth: Growth::Same,
+            wire: 384, check: value(Site::Traits, 38, "apicalRelax"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Tree height at which apical relaxation completes; at zero, eases over heightScale.
         #[cfg_attr(feature = "json", serde(default))]
-        pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 60.0) => [Grow] {
-            wire: 388, check: value(Site::Traits, 40, "apicalRelaxHeightM"), growth: Growth::Same,
+        pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 200.0) => [Grow] {
+            wire: 388, check: value(Site::Traits, 39, "apicalRelaxHeightM"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
         /// Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub sympodial_order_decay: f64 = "sympodialOrderDecay" "-" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 389, check: value(Site::Traits, 41, "sympodialOrderDecay"), growth: Growth::Same,
-            blend: Blend::Linear, dial: TRAIT,
-        },
-        /// Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.
-        #[cfg_attr(feature = "json", serde(default))]
-        pub crown_clear_strength: f64 = "crownClearStrength" "-" Bounds::closed(0.0, 12.0) => [Grow] {
-            wire: 390, check: value(Site::Traits, 42, "crownClearStrength"), growth: Growth::Same,
+            wire: 389, check: value(Site::Traits, 40, "sympodialOrderDecay"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub opposite_branching: f64 = "oppositeBranching" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 396, check: value(Site::Traits, 43, "oppositeBranching"), growth: Growth::Same,
+            wire: 396, check: value(Site::Traits, 41, "oppositeBranching"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub basitony: f64 = "basitony" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 400, check: value(Site::Traits, 44, "basitony"), growth: Growth::Same,
+            wire: 400, check: value(Site::Traits, 42, "basitony"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub crown_arrest: f64 = "crownArrest" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 401, check: value(Site::Traits, 45, "crownArrest"), growth: Growth::Same,
+            wire: 401, check: value(Site::Traits, 43, "crownArrest"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Share of basal renewal supported by the root crown. Raise with basitony to spread independently rooted canes across the soil.
         #[cfg_attr(feature = "json", serde(default))]
         pub basal_stool_spread: f64 = "basalStoolSpread" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 430, check: value(Site::Traits, 46, "basalStoolSpread"), growth: Growth::Same,
+            wire: 430, check: value(Site::Traits, 44, "basalStoolSpread"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub basal_bud_release: f64 = "basalBudRelease" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 433, check: value(Site::Traits, 47, "basalBudRelease"), growth: Growth::Same,
+            wire: 433, check: value(Site::Traits, 45, "basalBudRelease"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.
         #[cfg_attr(feature = "json", serde(default))]
         pub basal_decumbency: f64 = "basalDecumbency" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 434, check: value(Site::Traits, 48, "basalDecumbency"), growth: Growth::Same,
+            wire: 434, check: value(Site::Traits, 46, "basalDecumbency"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Tendency for upper lateral buds and extending shoots to turn toward the sky.
         #[cfg_attr(feature = "json", serde(default))]
         pub shoot_orthotropy: f64 = "shootOrthotropy" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 441, check: value(Site::Traits, 49, "shootOrthotropy"), growth: Growth::Same,
+            wire: 441, check: value(Site::Traits, 47, "shootOrthotropy"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_twig_slenderness"))]
+        pub twig_slenderness: f64 = "twigSlenderness" "length/diameter" Bounds::at_least(36.0) => [Grow] {
+            wire: 497, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }
@@ -308,7 +301,7 @@ impl Default for FormTraits {
             bough_upturn: 0.0,
             upturn_half_m: 1.0,
             twig_radial_scale: 0.0,
-            crown_clear_frac: 0.21,
+            neighbour_closeness: 0.1,
             primary_radius_m: 0.006,
             secondary_growth: 1.0,
             cauline_frac: 1.0,
@@ -323,17 +316,16 @@ impl Default for FormTraits {
             twig_plagiotropy: 0.42,
             twig_light_seek: 0.55,
             twig_fork_prob: 0.82,
-            limb_lift: 0.0,
             apical_relax: 0.0,
             apical_relax_height_m: 0.0,
             sympodial_order_decay: 0.0,
-            crown_clear_strength: 0.0,
             opposite_branching: 0.0,
             basitony: 0.0,
             basal_stool_spread: 0.0,
             basal_bud_release: 0.0,
             basal_decumbency: 0.0,
             shoot_orthotropy: 0.,
+            twig_slenderness: crate::ranges::default_twig_slenderness(),
             crown_arrest: 0.0,
         }
     }

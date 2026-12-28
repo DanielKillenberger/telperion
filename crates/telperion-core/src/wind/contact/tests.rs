@@ -234,7 +234,9 @@ fn a_contact_in_wind_adds_to_the_sway_and_releases_to_it() {
     let push = narrow(at.push).map(|v| 1.9 * v);
     let contact = Contact::new(narrow(at.centre), 0.8, push).unwrap();
     let mut t = 0.0;
-    for k in 0..600 {
+    // Ten seconds after release: the longer a bough, the slower it swings, and
+    // those of an oak of 20 years are up to 6 m long.
+    for k in 0..780 {
         t += 1.0 / 60.0;
         let held = if (60..180).contains(&k) {
             vec![contact]
@@ -256,7 +258,7 @@ fn a_contact_in_wind_adds_to_the_sway_and_releases_to_it() {
     let gap = tip(&pushed, i).sub(tip(&plain, i)).len();
     assert!(
         gap < 0.02,
-        "seven seconds after release the bough sways with the wind, gap {gap}"
+        "ten seconds after release the bough sways with the wind, gap {gap}"
     );
 }
 

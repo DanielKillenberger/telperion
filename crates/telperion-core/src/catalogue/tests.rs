@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 493);
+    assert_eq!(paths.len(), 496);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -196,10 +196,14 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // The joined leaf's share appends 463, the bark's moss 464, the flower
     // stalks' branching 465, the bark's long fibres 466, what a saw lays open 467 through 479
     // and 489 and 490, the rows of a fern's frond, its habit and its buried stem 480 through 488,
-    // a trunk's loose fibre and a stalk's bare foot 491 through 494, how long a fruit ripens and hangs 495 and 496.
-    // Retired `/canopy/divergence` vacated 24.
-    let expected: Vec<u16> = (0..=496)
-        .filter(|r| !(13..=15).contains(r) && *r != 24)
+    // a trunk's loose fibre and a stalk's bare foot 491 through 494, how long a fruit ripens and hangs
+    // 495 and 496. How slender a hanging shoot is appends 497, the closeness of a tree's neighbours
+    // 498, and branch wood, creep and reaction strain 499 through 501,
+    // how fast a dead stalk gives way 502.
+    // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
+    // and 390, and `/traits/form/limbLift` 371.
+    let expected: Vec<u16> = (0..=502)
+        .filter(|r| !(13..=15).contains(r) && ![24, 343, 371, 390].contains(r))
         .collect();
     assert_eq!(ranks, expected);
     for (wire, path) in [
@@ -213,13 +217,17 @@ fn every_row_has_its_own_rank_on_the_wire() {
         (440, "/canopy/caulineStemShare"),
         (441, "/traits/form/shootOrthotropy"),
         (442, "/canopy/leafSplay"),
+        (499, "/traits/wood/limbMoeShare"),
+        (500, "/traits/wood/creepRatio"),
+        (501, "/traits/wood/reactionStrain"),
+        (497, "/traits/form/twigSlenderness"),
     ] {
         assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");
     }
 }
 
 /// Every live catalogue row names at least one stage that reads it; only the
-/// three deprecated canopy rows have empty `reads`. All 76 retired legacy
+/// three deprecated canopy rows have empty `reads`. All 77 retired legacy
 /// scaffold/radius/shellDepth/divergence rows are refused by `catalogue::retired`.
 #[test]
 fn every_row_names_the_stages_that_read_it() {
@@ -249,6 +257,7 @@ fn every_row_names_the_stages_that_read_it() {
     for retired in [
         "/shellDepth",
         "/canopy/divergence",
+        "/traits/form/limbLift",
         "/skeleton/attractors",
         "/skeleton/samplingAttemptsPerAttractor",
         "/skeleton/step",

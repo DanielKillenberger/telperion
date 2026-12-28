@@ -48,6 +48,7 @@ mod traits_wood;
 pub(crate) mod trim;
 mod twig_steer;
 pub(crate) mod twigs;
+mod wood;
 mod wood_buds;
 
 #[cfg(all(test, feature = "geometry"))]
@@ -119,3 +120,5 @@ mod stool_tests;
 mod subshrub_tests;
 #[cfg(test)]
 mod umbellate_tests;
+#[cfg(test)]
+mod young_tree_tests;

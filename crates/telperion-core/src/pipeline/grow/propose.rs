@@ -395,14 +395,14 @@ fn apex_pull(
     } else {
         0.
     };
-    let radius = (s.section / std::f64::consts::PI).sqrt();
     let pull = super::shoot::pull(
         u_trop,
         tau,
         ortho,
         g_perp,
         traits.light_seek(s.order),
-        traits.droop(s.pa, radius),
+        // Its weight bends it once it is wood (`sag::bend_year`).
+        0.,
     );
     add(pull, drift_term)
 }

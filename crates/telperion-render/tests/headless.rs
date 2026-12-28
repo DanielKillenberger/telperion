@@ -55,10 +55,13 @@ fn a_still_after_moving_into_the_crown_keeps_the_supporting_twig() {
     renderer.set_family(&family);
     let hero = hero_pose(tree.bounds, 16. / 9., GROUND_REACH);
     render(&mut renderer, &hero, 1280, 720).unwrap();
-    // The paired QA camera is 42 cm from an outer leaf.
+    // The twig that reaches furthest out, from 42 cm inside of its tip.
+    let ends = tree.curve.runs.iter().filter(|run| !run.root);
+    let tips = ends.map(|run| tree.curve.points[(run.first + run.count - 1) as usize].centre);
+    let tip = tips.max_by(|a, b| a.x.total_cmp(&b.x)).unwrap();
     let close = Camera {
-        position: Vec3::new(4.17140563, 5.98103691, -0.34399849),
-        target: Vec3::new(4.4052072, 6.19103691, -0.06536463),
+        position: tip - Vec3::new(0.234, 0.21, 0.279),
+        target: tip,
         field_of_view: 2. * (22_f64.to_radians().tan() * 9. / 16.).atan().to_degrees(),
         near: 0.001,
         far: 500.,

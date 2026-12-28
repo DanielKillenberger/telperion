@@ -178,16 +178,16 @@
 /traits/wood/extinctionK = 0.52
 
 # Living architecture. Young limbs recover their high pitch even in shade.
-/traits/form/heightScale = 27
+/traits/form/heightScale = 33
 /traits/form/shootMaxM = 0.455
-/traits/form/apicalControl = 0.39
+/traits/form/apicalControl = 0.3
 /traits/form/apicalRelax = 0.72
 /traits/form/branchReadiness = 1.8
 /traits/form/paStepBranch = 0.19
 /traits/form/paAgingRate = 0.0045
-/traits/form/insertionRad = 0.5
+/traits/form/insertionRad = 0.9
 /traits/form/insertionPaSlope = 0.65
-/traits/form/lateralAngleTarget = 0.94
+/traits/form/lateralAngleTarget = 0.8
 /traits/form/lateralPitchHi = 0.4
 /traits/form/tropism = 1.2
 /traits/form/tropismHi = 1.1
@@ -197,7 +197,7 @@
 /traits/form/sympodialAbort = 0.37
 /traits/form/phyllotaxisRad = 1.67
 /traits/form/lateralPlanarity = 0.18
-/traits/form/crownClearFrac = 0.8
+/traits/form/neighbourCloseness = 0.35
 /traits/form/budStockPerM = 32
 /traits/form/budDecayRate = 0.03
 /traits/form/fineShootLenM = 0.075
@@ -205,7 +205,6 @@
 /traits/form/twigDroopLo = 0.1
 /traits/form/twigDroopHi = 0.04
 /traits/form/boughUpturn = 0.19
-/traits/form/limbLift = 0.16
 
 # One 28-second cycle. Light concentrates at each flower throat.
 /supernatural/light/red = 0.58

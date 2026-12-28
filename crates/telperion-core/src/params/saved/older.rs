@@ -1,11 +1,13 @@
 //! What a saved tree of an earlier release states and today's parameters do
 //! not, and what it leaves out that they need.
 
-/// Rows that are gone and drew nothing in the trees that carry them, by the
-/// group they stood in.
+/// Rows that are gone, by the group they stood in: they drew nothing in the
+/// trees that carry them, or a law of growth now does what they stated.
 pub(super) const DROPPED: &[(&str, &[&str])] = &[
     ("", &["shellDepth"]),
     ("/canopy", &["divergence"]),
+    // Wood that widens lifts its limb now, by `/traits/wood/reactionStrain`.
+    ("/traits/form", &["limbLift"]),
     (
         "/skeleton",
         &["attractors", "samplingAttemptsPerAttractor", "step"],
@@ -172,11 +174,9 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/material/leafBackPubescence", 0.0),
     ("/surface/cambialFluting", 0.0),
     ("/surface/spiralGrain", 0.0),
-    ("/traits/form/limbLift", 0.0),
     ("/traits/form/apicalRelax", 0.0),
     ("/traits/form/apicalRelaxHeightM", 0.0),
     ("/traits/form/sympodialOrderDecay", 0.0),
-    ("/traits/form/crownClearStrength", 0.0),
     ("/traits/form/oppositeBranching", 0.0),
     ("/traits/form/basitony", 0.0),
     ("/traits/form/basalStoolSpread", 0.0),
@@ -184,6 +184,11 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/basalDecumbency", 0.0),
     ("/traits/form/crownArrest", 0.0),
     ("/traits/form/shootOrthotropy", 0.0),
+    ("/traits/form/twigSlenderness", 146.0),
+    // Every older tree takes the wood of a broadleaf branch.
+    ("/traits/wood/limbMoeShare", 0.86),
+    ("/traits/wood/creepRatio", 0.95),
+    ("/traits/wood/reactionStrain", 1840.0),
     ("/traits/wood/storageParenchyma", 0.0),
     ("/traits/wood/storageFocus", 0.5),
     ("/canopy/oppositeLeaves", 0.0),
@@ -211,9 +216,18 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/canopy/stemFibreLength", 0.3),
     ("/canopy/stemFibreWear", 0.0),
     ("/canopy/petioleShare", 0.0),
+    ("/canopy/skirtWilt", 0.0),
     ("/canopy/sprayFlatten", 0.0),
     ("/supernatural/light/lustre", 0.0),
     ("/supernatural/light/throat", 0.0),
     ("/element/marginRoll", 0.0),
     ("/element/scaleAppress", 0.0),
 ];
+
+/// The closeness that draws a tree most like the one that was held bare up to
+/// the share `bare` of its height by `strength`. Fitted over our species to
+/// the bare trunk, the crown's width and the trunk's thickness alike: the
+/// bare trunk alone asks for a wood so close that the crown loses a third.
+pub(super) fn closeness(bare: f64, strength: f64) -> f64 {
+    bare * bare * (0.6 + 0.07 * strength)
+}

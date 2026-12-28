@@ -15,8 +15,8 @@ pub(super) struct Run {
 pub(super) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
-    /// How far from where it grew each run's joint is drawn, on a tree that
-    /// stores water (`samples::Standing::shift`). Read once the relief stands;
+    /// How far from where it grew each run's joint is drawn
+    /// (`samples::Standing::shift`). Read once the relief stands;
     /// the strands added to it later move no joint.
     #[cfg(feature = "geometry")]
     pub shifts: std::sync::OnceLock<Vec<crate::math::Vec3>>,

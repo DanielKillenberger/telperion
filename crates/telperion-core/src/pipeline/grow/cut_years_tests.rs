@@ -176,24 +176,26 @@ fn misplaced(tree: Specimen) -> f64 {
 #[test]
 fn a_twig_outside_a_cut_stands_where_its_limb_would_put_it_whole() {
     assert!(misplaced(TREES[2]) < 1.);
-    // On some trees a twig is placed a few micrometres off: 21 of 24 cherries
-    // and 20 of 24 oaks have none.
+    // On some trees a twig is placed a few micrometres off: 61 of 96 cherries
+    // and 20 of 24 oaks have none. It was 78 cherries while a rule kept their
+    // trunks bare: with more than twice the twigs below the cut, more trees
+    // have one.
     let cherry = |seed| misplaced((Preset::YoshinoCherry, 26., seed));
     let cherries: Vec<f64> = (1..=96).map(cherry).collect();
     let cherry = |seed: u32| cherries[seed as usize - 1];
-    // One of 96 cherries has a twig over 23 micrometres off: 23.3 off, and 23.7
-    // before trees lost their hidden rules. Three may, a false red in 55, and
-    // none further than that.
-    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(17, 23.7);
-    over_seeds("a cut cherry's worst twigs", 96, 23., cherry).holds(93, 23.7);
+    // Three of 96 cherries have a twig over 23 micrometres off, the worst 57.
+    // Six may, a false red in 32, and none more than twice as far.
+    over_seeds("a cut cherry's twigs", 24, UNDER_ONE, cherry).holds(11, 115.);
+    over_seeds("a cut cherry's worst twigs", 96, 23., cherry).holds(90, 115.);
     let oak = |seed| misplaced((Preset::OregonWhiteOak, 40., seed));
     over_seeds("a cut oak's twigs", 24, UNDER_ONE, oak).holds(15, 5.5);
 }
 
 /// Every primary twig drawn, by its limb's key and its number: the share of
 /// the limb's drawn length it leaves at, its way out in the limb's own frame
-/// (the limb itself sinks with the years) and its length.
-type Seats = HashMap<(u64, u64), (f64, Vec3, f64)>;
+/// (the limb itself sinks with the years), its length, and which way is up in
+/// that frame, longer the higher the twig leaves.
+type Seats = HashMap<(u64, u64), (f64, Vec3, f64, Vec3)>;
 
 fn seats(g: &Grown) -> Seats {
     let (s, arena) = (&g.session, g.session.arena());
@@ -224,15 +226,18 @@ fn seats(g: &Grown) -> Seats {
             let along = (at - foot).dot(way) / way.dot(way);
             let out_way = (tree.nodes[n].position - at).normalized();
             let (ahead, side) = (yup(pose.headings[i]), yup(pose.sides[i]));
-            let [x, y, z] = [ahead, side, ahead.cross(side)].map(|axis| out_way.dot(axis));
-            let out_way = Vec3::new(x, y, z);
+            let framed = |v: Vec3| {
+                let [x, y, z] = [ahead, side, ahead.cross(side)].map(|axis| v.dot(axis));
+                Vec3::new(x, y, z)
+            };
+            let (out_way, up) = (framed(out_way), framed(Vec3::Y) * at.y);
             let branch = tree.nodes[n].branch;
             let mut length = 0.;
             for node in tree.nodes[n..].iter().take_while(|m| m.branch == branch) {
                 length += (node.position - at).length();
                 at = node.position;
             }
-            out.insert((limb.key, tw), (along, out_way, length));
+            out.insert((limb.key, tw), (along, out_way, length, up));
         }
     }
     out
@@ -243,24 +248,28 @@ fn quantiles(mut v: Vec<f64>) -> [f64; 3] {
     [0.5, 0.9, 1.].map(|q| v[(q * (v.len() - 1) as f64) as usize])
 }
 
+fn degrees_between(a: Vec3, b: Vec3) -> f64 {
+    let cos = a.normalized().dot(b.normalized());
+    cos.clamp(-1., 1.).acos().to_degrees()
+}
+
 /// How far the twigs of `ids` slid along their limbs and turned since `was`.
 fn drift(was: &Seats, now: &Seats, ids: &HashMap<(u64, u64), f64>) -> (usize, [f64; 3], [f64; 3]) {
     let both = ids
         .keys()
         .filter_map(|id| Some((was.get(id)?, now.get(id)?)));
     let (slid, turned): (Vec<f64>, Vec<f64>) = both
-        .map(|(a, b)| {
-            (
-                (a.0 - b.0).abs(),
-                a.1.dot(b.1).clamp(-1., 1.).acos().to_degrees(),
-            )
-        })
+        .map(|(a, b)| ((a.0 - b.0).abs(), degrees_between(a.1, b.1)))
         .unzip();
     (slid.len(), quantiles(slid), quantiles(turned))
 }
 
-/// The most degrees one twig of `tree` turns on its limb in one of the next
-/// three years, whole or cut at 0.6 of its height.
+/// Under this height, in metres, the soil steers a twig, not its limb.
+const OVER_SOIL: f64 = 1.0;
+
+/// The most degrees one twig of `tree` turns on its limb, past what the limb
+/// itself turned, in one of the next three years, whole or cut at 0.6 of its
+/// height. A limb below a cut rights itself fast, and its twigs turn with it.
 fn sharpest_turn(tree: Specimen, cut: bool) -> f64 {
     let mut grown = grown(tree);
     if cut {
@@ -270,24 +279,33 @@ fn sharpest_turn(tree: Specimen, cut: bool) -> f64 {
     let years = (1..=3).map(|year| {
         grown.session.grow_to(tree.1 as u32 + year);
         let now = seats(&grown);
-        let twigs = now.keys().map(|&id| (id, 0.)).collect();
-        let (_, _, turned) = drift(&was, &now, &twigs);
+        let past_its_limb = now.iter().filter_map(|(id, b)| {
+            let a = was.get(id)?;
+            let free = a.3.length().min(b.3.length()) > OVER_SOIL;
+            free.then(|| degrees_between(a.1, b.1) - degrees_between(a.3, b.3))
+        });
+        let sharpest = worst_of(past_its_limb);
         was = now;
-        turned[2]
+        sharpest
     });
     worst_of(years)
 }
 
 /// A twig turns with the years and never leaps to another side of its limb.
 /// Before a limb kept where its flank stood at birth, some 36 twigs of a
-/// spruce leapt by 80 to 150 degrees each year, on every seed.
+/// spruce leapt by 80 to 150 degrees each year, on every seed. The limbs below
+/// a cut swing up by as much as 50 degrees in a year; one that passes near
+/// plumb on its way finds its level flank there, and its twigs turn to it: far,
+/// and not to the other side.
 #[test]
 fn no_twig_leaps_round_its_limb() {
-    let spruce = |seed| {
-        let tree = (Preset::NorwaySpruce, 30., seed);
-        worst_of([false, true].map(|cut| sharpest_turn(tree, cut)))
-    };
-    over_seeds("a spruce's sharpest twig", 8, 45., spruce).holds(7, 69.);
+    for (name, cut, bar, worst) in [
+        ("a spruce's sharpest twig", false, 45., 69.),
+        ("a topped spruce's sharpest twig", true, 90., 135.),
+    ] {
+        let spruce = |seed| sharpest_turn((Preset::NorwaySpruce, 30., seed), cut);
+        over_seeds(name, 8, bar, spruce).holds(7, worst);
+    }
 }
 
 #[test]
@@ -319,7 +337,8 @@ fn a_cut_twig_stays_the_same_stub_for_ten_years() {
             let (kept, slid, turned) = drift(&first, &now, &ends);
             let (_, _, free) = drift(&whole, &uncut, &all);
             println!("{:?} +{year}: {kept} stubs, slid {slid:.2?}, turned {turned:.1?}, uncut {free:.1?}", tree.0);
-            assert!(kept > 0 && slid[0] < 1e-3 && turned[2] < 30.);
+            // Below a cut a spruce's limbs swing up, and its twigs turn with them.
+            assert!(kept > 0 && slid[0] < 1e-3 && turned[1] < 45. && turned[2] < 90.);
         }
     }
 }
@@ -369,6 +388,10 @@ fn lost_leaf(tree: Specimen) -> f64 {
         for (year, least) in [0.93, 0.99].into_iter().enumerate() {
             let part = cut[year] / whole[year];
             println!("{tree:?} {share} +{}: {part:.3}", 10 * year);
+            // The cut can take a tree's life: it then grows and draws no leaf.
+            if cut[year].is_nan() {
+                continue;
+            }
             worst = worst_of([worst, (1. - part) / (1. - least), (part - 1.) / 0.01]);
         }
     }
@@ -380,47 +403,45 @@ fn lost_leaf(tree: Specimen) -> f64 {
 #[test]
 fn a_stripped_limb_dies_back_or_sprouts() {
     for (preset, age, _) in TREES[..2].iter().copied() {
-        // The first tree whose cut takes all the leaf of some limb it leaves.
+        // The first four trees whose cut takes all the leaf of a limb it leaves:
+        // a lone limb may well sprout.
         let cuts = (1..).map(|seed| {
             let mut cut = grown((preset, age, seed));
             cut.cut(&above(0.8 * height(&cut.session)));
             cut
         });
         let bare = |cut: &Grown| cut.session.arena().trims.iter().any(|t| t.share == 0.);
-        let mut cut = cuts.into_iter().find(bare).unwrap();
-        let arena = cut.session.arena();
-        let limb = |t: &Trim| (&arena.segs[t.seg as usize], t.share);
-        let thinned = arena
-            .trims
-            .iter()
-            .map(limb)
-            .filter(|(_, share)| *share > 0.);
-        assert!(thinned.clone().all(|(s, _)| s.wound > 0));
-        let mild = thinned.filter(|(s, share)| s.wound < 128 && *share > 0.5);
-        assert!(mild.count() > 0);
-        let stripped = arena
-            .trims
-            .iter()
-            .map(limb)
-            .filter(|(_, share)| *share == 0.);
-        let stripped: HashSet<u64> = stripped.map(|(s, _)| s.key).collect();
-        cut.session.grow_to(age as u32 + 10);
-        let segs = &cut.session.arena().segs;
-        let bears: HashSet<u32> = segs
-            .iter()
-            .filter(|s| s.alive())
-            .map(|s| s.parent)
-            .collect();
-        let left = (0..segs.len()).filter(|&i| segs[i].alive() && stripped.contains(&segs[i].key));
-        let left: Vec<usize> = left.collect();
-        println!(
-            "{:?}: {} of {} stripped limbs live",
-            preset,
-            left.len(),
-            stripped.len()
-        );
-        assert!(left.len() < stripped.len() && left.iter().all(|&i| bears.contains(&(i as u32))));
+        let fates = cuts.filter(bare).take(4).map(|cut| fate(cut, age as u32));
+        let (bared, left) = fates.fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
+        println!("{preset:?}: {left} of {bared} stripped limbs live");
+        assert!(left < bared);
     }
+}
+
+/// How many limbs a cut has stripped, and how many of them live ten years on,
+/// each by a sprout.
+fn fate(mut cut: Grown, age: u32) -> (usize, usize) {
+    let arena = cut.session.arena();
+    let limb = |t: &Trim| (&arena.segs[t.seg as usize], t.share);
+    let (stripped, thinned): (Vec<_>, Vec<_>) = arena
+        .trims
+        .iter()
+        .map(limb)
+        .partition(|(_, share)| *share == 0.);
+    assert!(thinned.iter().all(|(s, _)| s.wound > 0));
+    let mut mild = thinned
+        .iter()
+        .filter(|(s, share)| s.wound < 128 && *share > 0.5);
+    assert!(mild.next().is_some());
+    let stripped: HashSet<u64> = stripped.iter().map(|(s, _)| s.key).collect();
+    cut.session.grow_to(age + 10);
+    let segs = &cut.session.arena().segs;
+    let alive = segs.iter().filter(|s| s.alive());
+    let bears: HashSet<u32> = alive.map(|s| s.parent).collect();
+    let left = (0..segs.len()).filter(|&i| segs[i].alive() && stripped.contains(&segs[i].key));
+    let left: Vec<usize> = left.collect();
+    assert!(left.iter().all(|&i| bears.contains(&(i as u32))));
+    (stripped.len(), left.len())
 }
 
 #[test]

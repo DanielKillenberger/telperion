@@ -126,13 +126,6 @@ pub fn short_way(angle: f64) -> f64 {
     }
 }
 
-/// The way round to `now` that was the short one at `birth`. What leans part
-/// of the way there would leap, not turn, if the ways changed hands.
-pub fn from_birth(now: f64, birth: f64) -> f64 {
-    let way = short_way(now);
-    way + std::f64::consts::TAU * ((short_way(birth) - way) / std::f64::consts::TAU).round()
-}
-
 /// Rotate vector `v` around unit `axis` by `angle` radians.
 #[inline]
 pub fn rodrigues(v: V3, axis: V3, angle: f64) -> V3 {

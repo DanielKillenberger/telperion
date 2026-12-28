@@ -231,15 +231,15 @@ fn a_second_cut_takes_what_the_first_one_left() {
         .unwrap()
         .is_none());
     assert_eq!(wood(&tree), between, "there is nothing up there any more");
-    let second = tree.cut(&above(0.5), &CutTool::default()).unwrap().unwrap();
-    assert_eq!(second.ends.len(), 1);
+    let second = tree.cut(&above(0.2), &CutTool::default()).unwrap().unwrap();
+    assert_eq!(second.ends.len(), 1, "below its lowest limb");
     assert_eq!(first.leaves.len() + second.leaves.len(), leaves);
     let chunks = &tree.mesh.wood.as_ref().unwrap().chunks;
     let highest = |c: &SurfaceChunk| {
         let drawn = c.indices.iter().map(|&v| at(c, v).y);
         drawn.fold(0.0, f64::max)
     };
-    assert!(chunks.iter().map(highest).fold(0.0, f64::max) < 0.51);
+    assert!(chunks.iter().map(highest).fold(0.0, f64::max) < 0.21);
 }
 
 /// A limb that begins where the cut goes has nothing left to say which way it
