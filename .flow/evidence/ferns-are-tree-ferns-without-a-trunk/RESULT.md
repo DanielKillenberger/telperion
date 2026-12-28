@@ -152,9 +152,6 @@ Rebased onto `fcd436e76` and joined with `e2431ef2a` on 27 Dec 2026, and with `6
 | Lost leaflets do not reach fronds joined into one blade | missing | `leafletLoss`, `leafletJoin` |
 | Brown scales on the stalk, and the wool on a tree fern's young stalks | missing | proposal in the spec |
 | Root fibre hangs on the trunk and does not thicken it; `flareRadius` does that evenly | missing | `stemFibre` |
-| A tree fern's coarse leaf steps stray up to 33 mm, so they come in far away only | costly | its own spec, with the two rows below |
-| Small leaflets are nearly round at a leaflet's foot | wrong | `foliage/pinna/pinnule.rs` |
-| All dead fronds hang at one angle | missing | `skirtPitch` |
 | Frond number varies by one from plant to plant (12 or 13 living, 2 or 3 dead); a wider spread takes the sibling files | missing | `rosetteFronds`, `skirtFronds` |
 | The young fronds in a crown are all in different stages; ferns often send up one flush together. The crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
 | No creeping stem | not reached | |

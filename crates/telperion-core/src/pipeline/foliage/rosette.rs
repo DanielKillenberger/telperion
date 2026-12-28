@@ -319,7 +319,8 @@ fn fronds<'t>(
         let (pitch, depth, length) = (mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2));
         // How long it has been dead, and how much less its stalk holds since.
         let past = (k - oldest).max(0.) / oldest.max(1.);
-        let limp = (p.skirt_wilt * past).min(ROPE).exp_fixed();
+        let gives = if skirt(&p) > 0. { p.skirt_wilt } else { 0. };
+        let limp = (gives * past).min(ROPE).exp_fixed();
         let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale * vigour;
         let canopy = CanopyParams {
             size: p.size * length * share,

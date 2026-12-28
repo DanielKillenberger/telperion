@@ -131,6 +131,34 @@ fn a_dead_stalk_sinks_with_the_time_since_it_died() {
     assert!(sunk[2][dead - 2] > 0.85, "{sunk:?}");
 }
 
+/// Without a skirt no frond is dead, at any day of the year: not even the one
+/// that fades while a new one unfolds.
+#[test]
+fn no_living_stalk_gives_way() {
+    let _turn = crate::one_tree::turn();
+    let mut fading = 0;
+    for (fronds, length) in [(0.0, 0.7), (4.0, 0.0)] {
+        let mut f = habit(2, 0.5, 0.0);
+        (f.canopy.skirt_fronds, f.canopy.skirt_length) = (fronds, length);
+        let mut tree = pipeline::build(&f, Request::default())
+            .unwrap()
+            .skeleton
+            .tree;
+        let blade = foliage::blade(&executor::element(f.element).unwrap());
+        for day in 1..=20 {
+            tree.year.as_mut().unwrap().age = 2.0 + day as f64 / 20.0;
+            let mut all = |wilt: f64| {
+                f.canopy.skirt_wilt = wilt;
+                foliage::rachises(&tree, &f.canopy, blade)
+            };
+            let still = all(0.0);
+            fading += usize::from(still.len() > 12);
+            assert_eq!(still, all(100.0), "{fronds} {length}, {day}");
+        }
+    }
+    assert!(fading > 0, "no frond faded");
+}
+
 /// Uneven growth winds a stalk out of its plane, by degree, each frond its
 /// own way, and the same frond the same way in a second build.
 #[test]
