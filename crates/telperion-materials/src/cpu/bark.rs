@@ -1076,7 +1076,9 @@ pub fn bark_coords_collar_cpu(
     let drift = bark_noise2_cpu(arc_x * 5.1 + arc_y * 3.7, along * 2.3) - 0.5;
     let around_x = arc_x / tile[0] + 0.114 * drift + macro_wx;
     let around_y = arc_y / tile[0] + 0.114 * drift + macro_wx;
-    let run = along / tile[1] + 0.19 * drift + macro_wy;
+    // `bark_slip` of `material_math.wgsl`.
+    let slip = (0.48 / tile[1]).min(1.0);
+    let run = along / tile[1] + (0.19 * drift + macro_wy) * slip;
     let skew = 0.32 * (0.36 / tile[0]);
     let mut uv = bark_bend_cpu([
         around_x,
@@ -1090,7 +1092,7 @@ pub fn bark_coords_collar_cpu(
         let phase_b = arc_x * 2.1 + arc_y * 3.1 - along * 1.35;
         let site_w = smoothstep(0.28, 0.92, phase_b.sin() * (phase_a * 0.65 + 1.1).sin());
         let deflect = 0.105 * warp * site_w * phase_a.cos();
-        let compress = -0.072 * warp * site_w * phase_b.sin();
+        let compress = -0.072 * slip * warp * site_w * phase_b.sin();
         let phase_c = -arc_x * 2.8 + arc_y * 3.6 + along * 1.15;
         let eye = smoothstep(
             0.42,

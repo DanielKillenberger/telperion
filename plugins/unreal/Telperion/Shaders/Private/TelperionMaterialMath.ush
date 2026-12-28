@@ -190,7 +190,12 @@ float4 bark_bend(float4 uv_1)
     return (uv_1 + float4(du.x, dv.x, du.y, dv.y));
 }
 
-float4 bark_coords(float2 circle_1, float along, float radius_5, float2 tile)
+float bark_slip(float2 tile)
+{
+    return min((0.48 / tile.y), 1.0);
+}
+
+float4 bark_coords(float2 circle_1, float along, float radius_5, float2 tile_1)
 {
     float2 arc_3 = (circle_1 * radius_5);
     float macro_gate = smoothstep(0.08, 0.28, radius_5);
@@ -201,18 +206,19 @@ float4 bark_coords(float2 circle_1, float along, float radius_5, float2 tile)
     float2 macro_warp = (float2((0.24 * macro_u), (0.22 * macro_v)) * macro_gate);
     const float _e45 = bark_noise2_(float2(dot(arc_3, float2(5.1, 3.7)), (along * 2.3)));
     float drift = (_e45 - 0.5);
-    float2 around = (((arc_3 / (tile.x).xx) + ((0.114 * drift)).xx) + (macro_warp.x).xx);
-    float run = (((along / tile.y) + (0.19 * drift)) + macro_warp.y);
-    float skew = (0.32 * (0.36 / tile.x));
-    const float4 _e83 = bark_bend(float4(around.x, (run + (skew * arc_3.y)), (around.y + 0.37), ((run - (skew * arc_3.x)) + 0.57)));
-    return _e83;
+    float2 around = (((arc_3 / (tile_1.x).xx) + ((0.114 * drift)).xx) + (macro_warp.x).xx);
+    const float _e64 = bark_slip(tile_1);
+    float run = ((along / tile_1.y) + (((0.19 * drift) + macro_warp.y) * _e64));
+    float skew = (0.32 * (0.36 / tile_1.x));
+    const float4 _e85 = bark_bend(float4(around.x, (run + (skew * arc_3.y)), (around.y + 0.37), ((run - (skew * arc_3.x)) + 0.57)));
+    return _e85;
 }
 
-float4 bark_coords_collar(float2 circle_2, float along_1, float radius_6, float2 tile_1, float flow)
+float4 bark_coords_collar(float2 circle_2, float along_1, float radius_6, float2 tile_2, float flow)
 {
     float4 uv_2 = (float4)0;
 
-    const float4 _e5 = bark_coords(circle_2, along_1, radius_6, tile_1);
+    const float4 _e5 = bark_coords(circle_2, along_1, radius_6, tile_2);
     uv_2 = _e5;
     float warp = (clamp(flow, 0.0, 1.0) * smoothstep(0.035, 0.12, radius_6));
     if ((warp > 0.001)) {
@@ -221,15 +227,16 @@ float4 bark_coords_collar(float2 circle_2, float along_1, float radius_6, float2
         float phase_b = (dot(arc_4, float2(2.1, 3.1)) - (along_1 * 1.35));
         float site_1 = smoothstep(0.28, 0.92, (sin(phase_b) * sin(((phase_a * 0.65) + 1.1))));
         float deflect = (((0.105 * warp) * site_1) * cos(phase_a));
-        float compress = (((-0.072 * warp) * site_1) * sin(phase_b));
+        const float _e46 = bark_slip(tile_2);
+        float compress = ((((-0.072 * _e46) * warp) * site_1) * sin(phase_b));
         float phase_c = (dot(arc_4, float2(-2.8, 3.6)) + (along_1 * 1.15));
         float eye_3 = smoothstep(0.42, 0.96, (cos(phase_c) * sin(((along_1 * 2.4) - (phase_a * 0.4)))));
         float eye_deflect = (((0.068 * warp) * eye_3) * sin(phase_c));
-        float4 _e74 = uv_2;
-        uv_2 = (_e74 + float4((deflect + eye_deflect), compress, -((deflect + eye_deflect)), compress));
+        float4 _e76 = uv_2;
+        uv_2 = (_e76 + float4((deflect + eye_deflect), compress, -((deflect + eye_deflect)), compress));
     }
-    float4 _e80 = uv_2;
-    return _e80;
+    float4 _e82 = uv_2;
+    return _e82;
 }
 
 float2 bark_ibl_ggx_weights(float nv, float rough, float f0_)
@@ -279,11 +286,11 @@ float3 cork_filtered(float2 p_3, float2 width)
     return float3((0.5 + (((value - 0.5) * mean.x) * mean.y)), ((grad * derivative) * mean.yx));
 }
 
-float3 cork(float2 uv_3, float cell_1, float2 width_1, float2 tile_2)
+float3 cork(float2 uv_3, float cell_1, float2 width_1, float2 tile_3)
 {
     float3 detail = (float3)0;
 
-    float2 scale_1 = (tile_2 / (cell_1).xx);
+    float2 scale_1 = (tile_3 / (cell_1).xx);
     float2 pitch = (scale_1 * float2(1.65, 0.23));
     float2 bx = (width_1 * pitch);
     const float _e16 = bark_pass((0.5 * max(bx.x, bx.y)));
@@ -312,12 +319,12 @@ float3 cork(float2 uv_3, float cell_1, float2 width_1, float2 tile_2)
     return _e93;
 }
 
-float3 bark_micro_fibre(float2 uv_4, float2 width_2, float pixel, float ridged, float papery, float2 tile_3)
+float3 bark_micro_fibre(float2 uv_4, float2 width_2, float pixel, float ridged, float papery, float2 tile_4)
 {
     float3 out_v = (0.0).xxx;
 
     float orient = (ridged * (1.0 - (0.92 * papery)));
-    float2 t_scale = (tile_3 / float2(0.36, 0.48));
+    float2 t_scale = (tile_4 / float2(0.36, 0.48));
     float2 pitch_a = (lerp(float2(42.0, 290.0), float2(225.0, 38.0), orient) * t_scale);
     float2 box_a = (width_2 * pitch_a);
     const float _e29 = bark_pass((0.85 * max(box_a.x, box_a.y)));
@@ -370,9 +377,9 @@ float charlie_sheen_ndf(float rough_2, float nh)
     return (((2.0 + inv_r) * pow(sin2h, (0.5 * inv_r))) / 6.2831855);
 }
 
-float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_4)
+float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_5)
 {
-    float2 cells = (float2(11.0, 14.0) * (tile_4 / float2(0.36, 0.48)));
+    float2 cells = (float2(11.0, 14.0) * (tile_5 / float2(0.36, 0.48)));
     float foot_1 = max((w_uv.x * cells.x), (w_uv.y * cells.y));
     const float _e21 = bark_pass((foot_1 * 1.15));
     if ((_e21 <= 0.0)) {
@@ -406,7 +413,7 @@ float3 bark_rosette_chart(float2 p_uv, float2 w_uv, float fleck, float2 tile_4)
     return float3(lerp(0.038, (saturate(crust) * present), _e21), (dir.x * rim_slope), (dir.y * rim_slope));
 }
 
-float3 bark_rosette_patina(float4 uv_5, float blend, float4 width_3, float fleck_1, float2 tile_5, float2 arc, float along_2)
+float3 bark_rosette_patina(float4 uv_5, float blend, float4 width_3, float fleck_1, float2 tile_6, float2 arc, float along_2)
 {
     float3 r = (0.0).xxx;
 
@@ -417,12 +424,12 @@ float3 bark_rosette_patina(float4 uv_5, float blend, float4 width_3, float fleck
         return (0.0).xxx;
     }
     if ((blend < 1.0)) {
-        const float3 _e46 = bark_rosette_chart(uv_5.xy, width_3.xy, fleck_1, tile_5);
+        const float3 _e46 = bark_rosette_chart(uv_5.xy, width_3.xy, fleck_1, tile_6);
         r = _e46;
     }
     if ((blend > 0.0)) {
         float3 _e49 = r;
-        const float3 _e52 = bark_rosette_chart(uv_5.zw, width_3.zw, fleck_1, tile_5);
+        const float3 _e52 = bark_rosette_chart(uv_5.zw, width_3.zw, fleck_1, tile_6);
         r = lerp(_e49, _e52, blend);
     }
     float3 _e54 = r;
@@ -585,9 +592,9 @@ float bark_mesh_follow(float spacing, float ridge_6)
     return (1.0 - smoothstep(0.5, 1.0, (spacing / max(ridge_6, 0.0001))));
 }
 
-float bark_mesh_lod(float spacing_1, float2 tile_6, float edge)
+float bark_mesh_lod(float spacing_1, float2 tile_7, float edge)
 {
-    return log2(max((((0.75 * spacing_1) * edge) / min(tile_6.x, tile_6.y)), 1.0));
+    return log2(max((((0.75 * spacing_1) * edge) / min(tile_7.x, tile_7.y)), 1.0));
 }
 
 float bark_relief_tilt(float metres, float ridge_7)

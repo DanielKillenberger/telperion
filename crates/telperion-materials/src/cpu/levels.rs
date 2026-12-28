@@ -131,3 +131,35 @@ fn bark_never_lines_up_around_a_stem() {
     let bare = |[mean, most]: [f64; 2]| mean <= MOST && most <= AGAIN;
     assert!(read.iter().all(|(_, v)| bare(*v)), "{read:.3?}");
 }
+
+/// The bark wanders along the stem by a length. By a share of the map, a tall
+/// map's plates were pressed to a third in a whole ring, and here and there it
+/// ran backwards.
+#[test]
+fn no_ring_of_plates_is_pressed_short() {
+    const STEP: f32 = 0.02;
+    for (ridge, stretch) in [
+        (0.018, 3.44),
+        (0.018, 9.),
+        (0.06, 3.44),
+        (0.12, 3.44),
+        (0.12, 9.),
+    ] {
+        let tile = bark_tile_size(ridge, stretch);
+        let run = |i: usize, along: f32| {
+            let turn = i as f32 / 64. * std::f32::consts::TAU;
+            bark_coords_collar_cpu([turn.cos(), turn.sin()], along, 0.45, tile, 1.)[1]
+        };
+        let (mut ring, mut place) = (f32::MAX, f32::MAX);
+        for k in 0..1500 {
+            let along = k as f32 * STEP;
+            let speeds: Vec<f32> = (0..64)
+                .map(|i| (run(i, along + STEP) - run(i, along)) * tile[1] / STEP)
+                .collect();
+            ring = ring.min(speeds.iter().sum::<f32>() / 64.);
+            place = speeds.into_iter().fold(place, f32::min);
+        }
+        println!("{tile:?}: a ring {ring:.2}, a place {place:.2}");
+        assert!(ring > 0.75 && place > 0.4, "{tile:?}: {ring} {place}");
+    }
+}

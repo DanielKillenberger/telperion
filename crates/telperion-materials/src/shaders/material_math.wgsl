@@ -160,6 +160,13 @@ fn bark_bend(uv: vec4f) -> vec4f {
     return uv + vec4f(du.x, dv.x, du.y, dv.y);
 }
 
+// What the bark slides along the stem as it wanders is a length, so its share of
+// a taller map is smaller. As a share of every map it pressed the plates of a
+// whole ring to a third of their length, one level row round the trunk.
+fn bark_slip(tile: vec2f) -> f32 {
+    return min(0.48 / tile.y, 1.0);
+}
+
 fn bark_coords(circle: vec2f, along: f32, radius: f32, tile: vec2f) -> vec4f {
     let arc = circle * radius;
     // Low-frequency rest-space domain warp (~1.5 m wavelength) eliminates
@@ -171,7 +178,7 @@ fn bark_coords(circle: vec2f, along: f32, radius: f32, tile: vec2f) -> vec4f {
     let macro_warp = vec2f(0.24 * macro_u, 0.22 * macro_v) * macro_gate;
     let drift = bark_noise2(vec2f(dot(arc, vec2f(5.1, 3.7)), along * 2.3)) - 0.5;
     let around = arc / tile.x + 0.114 * drift + macro_warp.x;
-    let run = along / tile.y + 0.19 * drift + macro_warp.y;
+    let run = along / tile.y + (0.19 * drift + macro_warp.y) * bark_slip(tile);
     let skew = 0.32 * (0.36 / tile.x);
     return bark_bend(vec4f(
         around.x,
@@ -194,7 +201,7 @@ fn bark_coords_collar(circle: vec2f, along: f32, radius: f32, tile: vec2f, flow:
         let phase_b = dot(arc, vec2f(2.1, 3.1)) - along * 1.35;
         let site = smoothstep(0.28, 0.92, sin(phase_b) * sin(phase_a * 0.65 + 1.1));
         let deflect = 0.105 * warp * site * cos(phase_a);
-        let compress = -0.072 * warp * site * sin(phase_b);
+        let compress = -0.072 * bark_slip(tile) * warp * site * sin(phase_b);
         // Secondary sparser healed whorl eyes further up mature trunks.
         let phase_c = dot(arc, vec2f(-2.8, 3.6)) + along * 1.15;
         let eye = smoothstep(0.42, 0.96, cos(phase_c) * sin(along * 2.4 - phase_a * 0.4));
