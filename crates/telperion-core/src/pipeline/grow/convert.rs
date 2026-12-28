@@ -1590,6 +1590,7 @@ pub(super) fn stood(
         stem,
         volume: crate::pipeline::roots::shoot_volume(&tree),
         coats: crate::pipeline::branching::coats(&tree, canopy),
+        year: age,
     };
     Ok(now.and(&arena.stood))
 }

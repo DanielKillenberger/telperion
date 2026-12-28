@@ -26,6 +26,9 @@ const FRAYED: f64 = 0.4;
 /// at, and the widest that angle is, in radians.
 const HANGS: f64 = 0.15;
 const CROSSED: f64 = 1.4;
+/// The share of the stem's girth a strand's curve rises above its root inside
+/// the wood, at the most: 4/27 of its way out of the middle, and its own radius.
+const RISES: f64 = 0.2;
 /// The nodes one strand is drawn through.
 pub(super) const NODES: usize = 2;
 
@@ -79,6 +82,11 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
                 continue;
             }
             let (at, _, _, girth) = super::along(tree, &nodes, &depth, want);
+            // It rises a little inside the wood before it comes out: rooted
+            // this near a cut it went with the wood above.
+            if want < gone.min(RISES * girth) {
+                continue;
+            }
             let (from, axis) = centreline(tree, &nodes, &depth, (top - gone).max(0.), want, girth);
             let (sin, cos) = (std::f64::consts::TAU * draw(2)).sin_cos_fixed();
             let normal = (reference - axis * reference.dot(axis)).normalized();

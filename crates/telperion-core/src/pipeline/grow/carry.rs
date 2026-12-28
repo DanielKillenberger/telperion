@@ -178,12 +178,13 @@ fn get_rings(from: &mut &[u8]) -> Result<Rings> {
 }
 
 fn get_stood(from: &mut &[u8]) -> Result<Stood> {
-    let [height, stem, volume] = Plain::get(from);
+    let [height, stem, volume, year]: [f64; 4] = Plain::get(from);
     Ok(Stood {
         height,
         stem,
         volume,
         coats: get_all(from)?,
+        year: year as u32,
     })
 }
 
@@ -276,7 +277,15 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         put_all(&mut out, year)?;
     }
     put_all(&mut out, sawn)?;
-    put_one(&mut out, &[stood.height, stood.stem, stood.volume])?;
+    put_one(
+        &mut out,
+        &[
+            stood.height,
+            stood.stem,
+            stood.volume,
+            f64::from(stood.year),
+        ],
+    )?;
     put_all(&mut out, &stood.coats)?;
     put_all(&mut out, strain)?;
     put_all(&mut out, external)?;

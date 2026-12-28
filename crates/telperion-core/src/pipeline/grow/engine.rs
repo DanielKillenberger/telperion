@@ -393,7 +393,8 @@ impl GrowthSession {
         let c_res_before = self.c_res;
         let mut ended = Ended::default();
         let canopy = setting.canopy;
-        let mut before = None;
+        let known = &self.arena.stood;
+        let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
         loop {
             let pose = self.try_sag()?;
             if before.is_none() {

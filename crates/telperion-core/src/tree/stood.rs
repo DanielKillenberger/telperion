@@ -13,6 +13,8 @@ pub struct Stood {
     /// The volume of its wood, m³, which paid for its roots.
     pub volume: f64,
     pub coats: Vec<Coat>,
+    /// The year of its last cut. Until it grows again it only gets less.
+    pub year: u32,
 }
 
 /// The stem a coat of leaf bases and fibre was laid down.
