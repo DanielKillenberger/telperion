@@ -32,6 +32,7 @@
 #include "Materials/MaterialExpressionTextureCoordinate.h"
 #include "Materials/MaterialExpressionTextureObjectParameter.h"
 #include "Materials/MaterialExpressionTextureSample.h"
+#include "Materials/MaterialExpressionTransform.h"
 #include "Materials/MaterialExpressionTwoSidedSign.h"
 #include "Materials/MaterialExpressionVectorParameter.h"
 #include "Materials/MaterialExpressionVertexColor.h"
@@ -49,18 +50,22 @@ namespace
     const TCHAR* DefaultBarkAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultBark.M_TelperionDefaultBark");
     const TCHAR* DefaultFoliageAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
     const TCHAR* DefaultFoliageRtAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultFoliageRt.M_TelperionDefaultFoliageRt");
+    const TCHAR* DefaultCutWoodAssetPath = TEXT("/Telperion/Materials/M_TelperionDefaultCutWood.M_TelperionDefaultCutWood");
 
     const TCHAR* GameIdentityPoseAssetPath = TEXT("/Game/TelperionDefaults/T_TelperionIdentityLimbPose.T_TelperionIdentityLimbPose");
     const TCHAR* GameDefaultBarkAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultBark.M_TelperionDefaultBark");
     const TCHAR* GameDefaultFoliageAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliage.M_TelperionDefaultFoliage");
     const TCHAR* GameDefaultFoliageRtAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultFoliageRt.M_TelperionDefaultFoliageRt");
+    const TCHAR* GameDefaultCutWoodAssetPath = TEXT("/Game/TelperionDefaults/M_TelperionDefaultCutWood.M_TelperionDefaultCutWood");
 
     const TCHAR* GrowthUsh = TEXT("/Plugin/Telperion/Private/TelperionGrowth.ush");
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
+    const TCHAR* CutWoodUsh = TEXT("/Plugin/Telperion/Private/TelperionCutWood.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
     constexpr float CurrentPathBBarkMaterialGraphVersion = 6.0f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
+    constexpr float CurrentCutWoodMaterialGraphVersion = 2.0f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -194,6 +199,13 @@ namespace
             && Mat->GetVectorParameterValue(FMaterialParameterInfo(TEXT("LeafRtSubsurfaceColor")), DummyCol);
     }
 
+    bool IsCurrentCutWoodMaterial(UMaterialInterface* Mat)
+    {
+        UTexture* Rows = nullptr;
+        return HasCurrentMaterialGraphVersion(Mat, CurrentCutWoodMaterialGraphVersion)
+            && Mat->GetTextureParameterValue(FMaterialParameterInfo(TEXT("CutRows")), Rows);
+    }
+
     struct FCachedAtlasEntry
     {
         TWeakObjectPtr<UTexture2D> AtlasA;
@@ -219,6 +231,7 @@ namespace
     TStrongObjectPtr<UMaterialInterface> GDefaultBarkMaterial;
     TStrongObjectPtr<UMaterialInterface> GDefaultFoliageMaterial;
     TStrongObjectPtr<UMaterialInterface> GDefaultFoliageRtMaterial;
+    TStrongObjectPtr<UMaterialInterface> GDefaultCutWoodMaterial;
     TMap<uint64, FCachedAtlasEntry> GBarkAtlasCache;
     TMap<uint64, FCachedAtlasEntry> GLeafAtlasCache;
 
@@ -1733,6 +1746,142 @@ void FTelperionDefaultMaterials::PopulateDefaultFoliageRtMaterial(UMaterial* Mat
     Mat->PostEditChange();
 }
 
+void FTelperionDefaultMaterials::PopulateDefaultCutWoodMaterial(UMaterial* Mat, UTexture2D* IdentityPoseTex)
+{
+    if (!Mat || !IdentityPoseTex)
+    {
+        return;
+    }
+    Mat->MaterialDomain = MD_Surface;
+    Mat->BlendMode = BLEND_Opaque;
+    Mat->SetShadingModel(MSM_DefaultLit);
+    Mat->TwoSided = false;
+    Mat->bTangentSpaceNormal = false;
+    Mat->bAlwaysEvaluateWorldPositionOffset = false;
+
+    // The vertices' UVs are PackCuts' (TelperionWoodDraft.cpp).
+    auto AddUV = [Mat](int32 Index)
+    {
+        auto* UV = AddExpr<UMaterialExpressionTextureCoordinate>(Mat);
+        UV->CoordinateIndex = Index;
+        return UV;
+    };
+    UMaterialExpression* UV0 = AddUV(0);
+    UMaterialExpression* UV1 = AddUV(1);
+    UMaterialExpression* UV2 = AddUV(2);
+    UMaterialExpression* UV3 = AddUV(3);
+    auto AddMask = [Mat](UMaterialExpression* From, bool bSecond)
+    {
+        auto* Mask = AddExpr<UMaterialExpressionComponentMask>(Mat);
+        Mask->R = !bSecond;
+        Mask->G = bSecond;
+        Mask->B = false;
+        Mask->A = false;
+        Mask->Input.Connect(0, From);
+        return Mask;
+    };
+    auto* VertColor = AddExpr<UMaterialExpressionVertexColor>(Mat);
+    auto* VertNormalWS = AddExpr<UMaterialExpressionVertexNormalWS>(Mat);
+    auto AddTurn = [Mat](UMaterialExpression* From, EMaterialVectorCoordTransformSource Source, EMaterialVectorCoordTransform To)
+    {
+        auto* Turn = AddExpr<UMaterialExpressionTransform>(Mat);
+        Turn->TransformSourceType = Source;
+        Turn->TransformType = To;
+        Turn->Input.Connect(0, From);
+        return Turn;
+    };
+    // The wood is grown in the tree's own space, so it is asked for where the vertex was before the wind.
+    auto* LocalPos = AddExpr<UMaterialExpressionLocalPosition>(Mat);
+    LocalPos->LocalOrigin = ELocalPositionOrigin::Primitive;
+    LocalPos->IncludedOffsets = EPositionIncludedOffsets::ExcludeOffsets;
+    auto* Rest = AddExpr<UMaterialExpressionVertexInterpolator>(Mat);
+    Rest->Input.Connect(0, LocalPos);
+    auto* CutRows = AddLinearTexParam(Mat, TEXT("CutRows"), IdentityPoseTex);
+
+    auto* NormalIn = AddTurn(VertNormalWS, TRANSFORMSOURCE_World, TRANSFORM_Local);
+    auto* GraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentCutWoodMaterialGraphVersion);
+    // The pixel's two sides on the wood come from its neighbours. A ray has none: its hit is 3 mm square on the face.
+    auto AddWood = [&](const TCHAR* Name, const TCHAR* Pixel)
+    {
+        auto* Wood = AddExpr<UMaterialExpressionCustom>(Mat);
+        Wood->Description = Name;
+        Wood->OutputType = CMOT_Float3;
+        Wood->IncludeFilePaths.Add(CutWoodUsh);
+        Wood->Code = FString::Printf(TEXT(
+            "float side = UV3.x < 0.0 ? -1.0 : 1.0;\n"
+            "float3 rest = float3(-RestCm.y, RestCm.z, RestCm.x) * 0.01;\n"
+            "float3 form = side * float3(-NormalLS.y, NormalLS.z, NormalLS.x);\n"
+            "%s"
+            "float4x4 look = tree_cut(CutRows, float3(UV0, UV1.x), rest, form, dx, dy, VertexColor.rgb);\n"
+            "float3 looks = side * look[1].xyz;\n"
+            "OutNormalLS = float3(looks.z, -looks.x, looks.y);\n"
+            "OutRoughness = look[0].w;\n"
+            "return saturate(look[0].xyz + 0.0 * GraphVersion);"), Pixel);
+        Wood->Inputs.Reset();
+        AddCustomIn(Wood, TEXT("CutRows"), CutRows, 0);
+        AddCustomIn(Wood, TEXT("UV0"), UV0, 0);
+        AddCustomIn(Wood, TEXT("UV1"), UV1, 0);
+        AddCustomIn(Wood, TEXT("UV3"), UV3, 0);
+        AddCustomIn(Wood, TEXT("RestCm"), Rest, 0);
+        AddCustomIn(Wood, TEXT("NormalLS"), NormalIn, 0);
+        AddCustomIn(Wood, TEXT("VertexColor"), VertColor, 0);
+        AddCustomIn(Wood, TEXT("GraphVersion"), GraphVersion, 0);
+        Wood->AdditionalOutputs.Reset();
+        FCustomOutput OutN;
+        OutN.OutputName = TEXT("OutNormalLS");
+        OutN.OutputType = CMOT_Float3;
+        Wood->AdditionalOutputs.Add(OutN);
+        FCustomOutput OutR;
+        OutR.OutputName = TEXT("OutRoughness");
+        OutR.OutputType = CMOT_Float1;
+        Wood->AdditionalOutputs.Add(OutR);
+        Wood->RebuildOutputs();
+        return Wood;
+    };
+    auto* Wood = AddWood(TEXT("TelperionCutWood"), TEXT("float3 dx = ddx(rest), dy = ddy(rest);\n"));
+    auto* RtWood = AddWood(TEXT("TelperionCutWoodRayTraced"), TEXT(
+        "float3 dx = 0.003 * normalize(cross(form, abs(form.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));\n"
+        "float3 dy = cross(normalize(form), dx);\n"));
+    auto AddRtSwitch = [&](int32 Output)
+    {
+        auto* Switch = AddExpr<UMaterialExpressionRayTracingQualitySwitch>(Mat);
+        Switch->Normal.Connect(Output, Wood);
+        Switch->RayTraced.Connect(Output, RtWood);
+        return Switch;
+    };
+    auto* NormalLS = AddExpr<UMaterialExpressionComponentMask>(Mat);
+    NormalLS->R = NormalLS->G = NormalLS->B = true;
+    NormalLS->A = false;
+    NormalLS->Input.Connect(0, AddRtSwitch(1));
+
+    UMaterialExpressionCustom* Wind = BuildLimbPoseWPO(
+        Mat, IdentityPoseTex, AddMask(UV1, true), 0, nullptr, nullptr, nullptr, UV2);
+    auto* CamRelPos = AddExpr<UMaterialExpressionWorldPosition>(Mat);
+    CamRelPos->WorldPositionShaderOffset = WPT_CameraRelativeNoOffsets;
+    // Older wood where two limbs share a cut is drawn over the younger, a hair nearer on the same line of sight.
+    auto* Nearer = AddExpr<UMaterialExpressionCustom>(Mat);
+    Nearer->Description = TEXT("TelperionOlderWoodNearer");
+    Nearer->OutputType = CMOT_Float3;
+    Nearer->Code = TEXT(
+        "float3 at = CamRelPosNoOff + Wind;\n"
+        "float far = max(length(at), 0.001);\n"
+        "return Wind - at * min(Years * (0.002 / far + 0.00001), 0.5);");
+    Nearer->Inputs.Reset();
+    AddCustomIn(Nearer, TEXT("Wind"), Wind, 0);
+    AddCustomIn(Nearer, TEXT("CamRelPosNoOff"), CamRelPos, 0);
+    AddCustomIn(Nearer, TEXT("Years"), AddMask(UV3, true), 0);
+
+    UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
+    EditorData->BaseColor.Connect(0, AddRtSwitch(0));
+    EditorData->Normal.Connect(0, AddTurn(NormalLS, TRANSFORMSOURCE_Local, TRANSFORM_World));
+    EditorData->Roughness.Connect(0, AddRtSwitch(2));
+    EditorData->AmbientOcclusion.Connect(0, AddMask(UV2, true));
+    EditorData->WorldPositionOffset.Connect(0, Nearer);
+
+    Mat->PreEditChange(nullptr);
+    Mat->PostEditChange();
+}
+
 bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
 {
     UTexture2D* IdentityTex = LoadPackagedDefaultAsset<UTexture2D>(IdentityPoseAssetPath, GameIdentityPoseAssetPath);
@@ -1740,9 +1889,11 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
     UMaterialInterface* FolMat = LoadPackagedDefaultFoliageMaterial();
     UMaterialInterface* FolRtMat = LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageRtAssetPath, GameDefaultFoliageRtAssetPath);
 
-    if (IdentityTex && BarkMat && FolMat && FolRtMat)
+    UMaterialInterface* CutMat = LoadPackagedDefaultCutWoodMaterial();
+
+    if (IdentityTex && BarkMat && FolMat && FolRtMat && CutMat)
     {
-        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat);
+        RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat, CutMat);
         return true;
     }
 
@@ -1904,8 +2055,27 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
         }
     }
 
-    RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat);
-    return IdentityTex != nullptr && BarkMat != nullptr && FolMat != nullptr;
+    if (!CutMat)
+    {
+        UPackage* CutPkg = PrepareFreshPackage(TargetFolder + TEXT("/M_TelperionDefaultCutWood"));
+        UMaterial* NewCut = FindObject<UMaterial>(CutPkg, TEXT("M_TelperionDefaultCutWood"));
+        if (!NewCut)
+        {
+            NewCut = NewObject<UMaterial>(CutPkg, TEXT("M_TelperionDefaultCutWood"), RF_Public | RF_Standalone);
+        }
+        else
+        {
+            ResetMaterialGraph(NewCut);
+        }
+        PopulateDefaultCutWoodMaterial(NewCut, IdentityTex);
+        if (SavePkg(CutPkg, NewCut))
+        {
+            CutMat = NewCut;
+        }
+    }
+
+    RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat, CutMat);
+    return IdentityTex != nullptr && BarkMat != nullptr && FolMat != nullptr && CutMat != nullptr;
 }
 
 void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
@@ -1913,7 +2083,8 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
     TObjectPtr<UTexture2D>& InOutIdentityTex,
     TObjectPtr<UMaterialInterface>& InOutBarkMat,
     TObjectPtr<UMaterialInterface>& InOutFoliageMat,
-    TObjectPtr<UMaterialInterface>* InOutFoliageRtMat
+    TObjectPtr<UMaterialInterface>* InOutFoliageRtMat,
+    TObjectPtr<UMaterialInterface>* InOutCutWoodMat
 )
 {
     if (!InOuter)
@@ -2022,6 +2193,23 @@ void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
             *InOutFoliageRtMat = FolRt;
         }
     }
+    if (InOutCutWoodMat && InOutIdentityTex && !IsCurrentCutWoodMaterial(InOutCutWoodMat->Get()))
+    {
+        UMaterial* Cut = FindObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultCutWood_Cooked"));
+        if (!IsCurrentCutWoodMaterial(Cut))
+        {
+            if (!Cut)
+            {
+                Cut = NewObject<UMaterial>(InOuter, TEXT("M_TelperionDefaultCutWood_Cooked"), RF_Public);
+            }
+            else
+            {
+                Cut->GetExpressionCollection().Empty();
+            }
+            PopulateDefaultCutWoodMaterial(Cut, InOutIdentityTex.Get());
+        }
+        *InOutCutWoodMat = Cut;
+    }
 }
 #endif // WITH_EDITOR
 
@@ -2029,7 +2217,8 @@ void FTelperionDefaultMaterials::RegisterCookedDefaults(
     UTexture2D* InIdentityTex,
     UMaterialInterface* InBarkMat,
     UMaterialInterface* InFoliageMat,
-    UMaterialInterface* InFoliageRtMat
+    UMaterialInterface* InFoliageRtMat,
+    UMaterialInterface* InCutWoodMat
 )
 {
     auto ShouldUpgrade = [](const UObject* Current, const UObject* Candidate) -> bool
@@ -2056,6 +2245,10 @@ void FTelperionDefaultMaterials::RegisterCookedDefaults(
     {
         GDefaultFoliageRtMaterial.Reset(InFoliageRtMat);
     }
+    if (ShouldUpgrade(GDefaultCutWoodMaterial.Get(), InCutWoodMat))
+    {
+        GDefaultCutWoodMaterial.Reset(InCutWoodMat);
+    }
 }
 
 UTexture2D* FTelperionDefaultMaterials::LoadPackagedIdentityPoseTexture()
@@ -2078,6 +2271,12 @@ UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMateri
 UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultFoliageRtMaterial()
 {
     return LoadPackagedDefaultAsset<UMaterialInterface>(DefaultFoliageRtAssetPath, GameDefaultFoliageRtAssetPath);
+}
+
+UMaterialInterface* FTelperionDefaultMaterials::LoadPackagedDefaultCutWoodMaterial()
+{
+    return LoadPackagedDefaultAsset<UMaterialInterface>(
+        DefaultCutWoodAssetPath, GameDefaultCutWoodAssetPath, IsCurrentCutWoodMaterial);
 }
 
 UTexture2D* FTelperionDefaultMaterials::GetIdentityPoseTexture()
@@ -2321,10 +2520,31 @@ UMaterialInterface* FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial()
     return GDefaultFoliageRtMaterial.Get();
 }
 
+UMaterialInterface* FTelperionDefaultMaterials::GetDefaultCutWoodMaterial()
+{
+    if (!GDefaultCutWoodMaterial.IsValid())
+    {
+        if (UMaterialInterface* PackagedMat = LoadPackagedDefaultCutWoodMaterial())
+        {
+            GDefaultCutWoodMaterial.Reset(PackagedMat);
+            return GDefaultCutWoodMaterial.Get();
+        }
+#if WITH_EDITOR
+        UMaterial* Mat = NewObject<UMaterial>(GetTransientPackage(), TEXT("M_TelperionDefaultCutWood"), RF_Transient);
+        PopulateDefaultCutWoodMaterial(Mat, GetIdentityPoseTexture());
+        GDefaultCutWoodMaterial.Reset(Mat);
+#else
+        return UMaterial::GetDefaultMaterial(MD_Surface);
+#endif
+    }
+    return GDefaultCutWoodMaterial.Get();
+}
+
 void FTelperionDefaultMaterials::Shutdown()
 {
     GLeafAtlasCache.Empty();
     GBarkAtlasCache.Empty();
+    GDefaultCutWoodMaterial.Reset();
     GDefaultFoliageRtMaterial.Reset();
     GDefaultFoliageMaterial.Reset();
     GDefaultBarkMaterial.Reset();

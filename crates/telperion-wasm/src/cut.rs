@@ -33,9 +33,6 @@ pub(crate) struct Faces {
     table: Vec<f32>,
 }
 
-/// Numbers of a face's row before its years (`three_cut.wgsl`).
-const ROW: usize = 36;
-
 fn names(v: &Value) -> Result<CutTool> {
     let unknown = Error::InvalidInput(
         "a tool is \"chainsaw\", \"handsaw\", \"axe\", \"break\" or its eleven numbers",
@@ -146,7 +143,7 @@ impl Held {
             let mesh = end
                 .shape
                 .joined(&mesh.unwrap_or_default(), &cut.edges[k].pieces);
-            let row = faces.row(cut, k);
+            let row = cut::row(&mut faces.table, &cut.limbs, &end.saw, &cut.limbs.faces[k]);
             rows.push(row);
             faces.add(&mesh, row, open(cut, k))?;
         }
@@ -191,28 +188,6 @@ fn open(cut: &Severed, k: usize) -> f32 {
 }
 
 impl Faces {
-    /// Writes down what the shaders read of face `k`; where that starts.
-    fn row(&mut self, cut: &Severed, k: usize) -> usize {
-        let (saw, face) = (&cut.ends[k].saw, &cut.limbs.faces[k]);
-        let start = self.table.len();
-        // A number of thirty-two bits is two a float holds.
-        let halves = |v: u32| [(v & 0xffff) as f32, (v >> 16) as f32];
-        let years = (start + ROW) as f32;
-        self.table.extend(cut::place(saw));
-        self.table.extend(cut::marks(saw));
-        self.table.extend(halves(saw.seed));
-        self.table.extend(halves(face.wood));
-        let taper = cut::taper(&cut.limbs, saw);
-        let (sawn, count) = (face.sawn as f32, face.rings.len() as f32);
-        self.table
-            .extend([taper, years, sawn, count, face.heartwood]);
-        self.table.resize(start + ROW, 0.0);
-        self.table.extend(&face.rings);
-        // A row starts at a whole vector.
-        self.table.resize(self.table.len().next_multiple_of(4), 0.0);
-        start
-    }
-
     fn add(&mut self, mesh: &FaceMesh, row: usize, open: f32) -> Result<()> {
         let first = self.positions.len() / 3;
         let too_many = |_| Error::ResourceLimit("cut faces");

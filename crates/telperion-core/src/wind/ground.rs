@@ -6,7 +6,10 @@
 //! geometric projection so underside branches compress against the terrain
 //! without sustained clipping.
 
-use super::math::{clamp_vec, Quat, V3};
+use super::{
+    math::{clamp_vec, Quat, V3},
+    Limb,
+};
 use crate::{Error, Result};
 
 /// Restoring contact gain per metre of penetration into a surface plane.
@@ -15,7 +18,20 @@ const GROUND_RESTORE_GAIN: f32 = 16.0;
 const GROUND_FRICTION_GAIN: f32 = 2.5;
 /// Maximum cantilever bend permitted under hard terrain compression (~66 deg),
 /// wider than wind's gentle `max_rad` so underside branches flatten against terrain.
-pub(super) const GROUND_MAX_RAD: f32 = 1.15;
+const GROUND_MAX_RAD: f32 = 1.15;
+/// How far the outermost fibres of green wood stretch before they tear. Set by
+/// how a felled crown lies, not from a source. A thick limb is there long
+/// before a thin one.
+const TEARS: f32 = 0.01;
+
+impl Limb {
+    /// The most the ground bends this limb, in radians. Bent evenly, its
+    /// outermost fibres stretch by its radius over the bend's.
+    pub(super) fn ground_cap(&self) -> f32 {
+        let tears = TEARS / (self.radius * self.inv_len);
+        tears.min(GROUND_MAX_RAD).max(self.max_rad)
+    }
+}
 
 /// One local terrain or solid surface plane in tree-local Y-up metres.
 /// Free space lies on the positive side `(p - point) . normal >= 0`.
@@ -63,6 +79,14 @@ impl GroundPlane {
 
     pub fn normal(&self) -> [f32; 3] {
         self.normal
+    }
+
+    pub(super) fn at(&self) -> V3 {
+        V3(self.point[0], self.point[1], self.point[2])
+    }
+
+    pub(super) fn up(&self) -> V3 {
+        V3(self.normal[0], self.normal[1], self.normal[2])
     }
 
     pub fn stiffness(&self) -> f32 {
@@ -191,4 +215,46 @@ pub(super) fn project_clearance(
         }
     }
     projected
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{mesh, presets::Preset, wind::WindSolver};
+
+    /// A felled oak lies with its boughs pressed flat, the thick ones less, and
+    /// its trunk straight, however deep the ground stands over it.
+    #[test]
+    fn the_ground_bends_no_trunk_and_a_thick_bough_little() {
+        let mut family = Preset::OregonWhiteOak.parameters();
+        family.age = 30.0;
+        let tree = mesh::drawn(&family).unwrap();
+        for (up, deep) in [(1.0f32, 0.0f32), (1.0, 0.8), (-1.0, 0.8)] {
+            let mut oak = WindSolver::default();
+            oak.set_tree(&tree.curve, tree.motion, tree.bounds, None, None);
+            let all: Vec<u32> = (0..oak.own as u32).collect();
+            let (_, along) = oak.pick_limb([0.0, 1.3, 0.0], Some(&[0])).unwrap();
+            oak.isolate_parted(&all, &[(0, along)]).unwrap();
+            let half = std::f32::consts::FRAC_1_SQRT_2;
+            let lies = [0.0, 0.0, -up * half, half];
+            oak.set_body_motion(lies, [0.0; 3], [0.0; 3], [0.0; 3])
+                .unwrap();
+            let at = [up * deep, 1.3, 0.0];
+            let ground = GroundPlane::new(at, [up, 0.0, 0.0], 1.0, 0.4).unwrap();
+            oak.apply_ground_planes(&[ground]);
+            for frame in 0..600 {
+                oak.advance(frame as f32 / 60.0, 0.0, 0.0, 0.0);
+            }
+            let trunk = oak.limbs[0].bend.len();
+            assert!(trunk < 0.12, "{trunk} rad");
+            let mut pressed = 0;
+            for limb in &oak.limbs[1..] {
+                pressed += usize::from(limb.bend.len() > limb.max_rad * 1.25);
+                let stretched = limb.bend.len() * limb.radius * limb.inv_len;
+                let held = limb.bend.len() <= limb.max_rad * 1.25 + 1e-4;
+                assert!(held || stretched < 1.3 * TEARS, "{stretched}");
+            }
+            assert!(pressed > 5, "{pressed} boughs lie pressed");
+        }
+    }
 }

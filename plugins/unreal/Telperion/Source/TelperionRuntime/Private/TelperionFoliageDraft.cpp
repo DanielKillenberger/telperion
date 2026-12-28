@@ -48,6 +48,21 @@ namespace
         return static_cast<float>((Hash >> 8) & 0x00FFFFFFu) / 16777215.0f;
     }
 
+    /** `RoomCm` in the scale of the smallest of these, which has to fall as far as the largest. */
+    float RoomOf(const FTelperionInstances& Instances, float RoomCm)
+    {
+        if (RoomCm <= 0.0f)
+        {
+            return 0.0f;
+        }
+        double Smallest = 1.0;
+        for (const FTransform& At : Instances.Transforms)
+        {
+            Smallest = FMath::Min(Smallest, At.GetMinimumAxisScale());
+        }
+        return RoomCm / static_cast<float>(FMath::Max(Smallest, 0.01));
+    }
+
     /** A flower's or rachis's row: it moves with the wood at its seat (TelperionDefaultMaterials.cpp). */
     void PackOrgan(TArray<float>& Out, const FTelperionFoliageSource& Source, uint32 Organ, float Sky, float Draw, float RadiusM)
     {
@@ -90,10 +105,6 @@ TArray<float> FTelperionTreeDraft::FillLeaves(const FTelperionFoliageSource& Sou
     for (uint32 i = 0u; i < Source.View.leaf_count; ++i)
     {
         const TelperionFoliageInstance& Inst = Source.View.instances[i];
-        if (!Settings.Filter.Passes(Inst.limb_id, Inst.transform + 12))
-        {
-            continue;
-        }
         const FTransform Rest = TelperionCoords::MatrixToUETransform(Inst.transform);
         BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(ReachCm * Rest.GetMaximumAxisScale()));
         Leaves.Transforms.Add(Rest);
@@ -125,10 +136,6 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
     {
         const uint32 i = Source.View.leaf_count + o;
         const TelperionFoliageInstance& Inst = Source.View.instances[i];
-        if (!Settings.Filter.Passes(Source.Seats.limb_ids[o], Source.Seats.seats + 4 * o))
-        {
-            continue;
-        }
         const FTransform Rest = TelperionCoords::MatrixToUETransform(Inst.transform);
         const float Draw = Source.OpeningDraws ? Source.OpeningDraws[o] : -2.0f;
         if (Draw >= -1.5f && Draw < -0.5f)
@@ -167,6 +174,15 @@ void FTelperionDraftSettings::HoldMeshesOf(const FTelperionTreeDraft& Before)
     if (!OwnLeafMesh)
     {
         LeafCard = Before.LeafCard;
+    }
+}
+
+void FTelperionDraftSettings::HoldNoMeshes()
+{
+    LeafKey = FlowerKey = RachisKey = 0u;
+    if (!OwnLeafMesh)
+    {
+        LeafCard.Reset();
     }
 }
 
@@ -212,13 +228,15 @@ bool FTelperionTreeDraft::FillFoliage(const TelperionMesh* Mesh, const FTelperio
     {
         return false;
     }
-    const FTelperionElementSource Leaf = LeafSource(Mesh, Settings.LodPixelError, LeafAlphaCoverage);
-    const FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError);
+    FTelperionElementSource Leaf = LeafSource(Mesh, Settings.LodPixelError, LeafAlphaCoverage);
+    FTelperionElementSource Organ = OrganSource(Mesh, Settings.LodPixelError);
     const double LeafReachCm = Settings.OwnLeafMesh ? Settings.OwnLeafReachCm : ElementReachCm(Leaf.View);
     const TArray<float> FallClocks = FillLeaves(Source, Settings, LeafReachCm, Transition);
     float ThickestSeatM = 0.0f, StalkReachCm = 0.0f;
     FillOrgans(Source, Settings, ElementReachCm(Organ.View), ThickestSeatM, StalkReachCm);
 
+    Leaf.FallRoomCm = RoomOf(Leaves, FallRoomCm);
+    Organ.FallRoomCm = RoomOf(Flowers, FallRoomCm);
     FillLeafElement(Leaf, Settings);
     FillOrganElements(Organ, Source.Stalks, Settings, ThickestSeatM, StalkReachCm);
     if (Settings.bShadowPieces && LeafCard && Leaves.Transforms.Num() > 64)

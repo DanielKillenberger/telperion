@@ -4,6 +4,7 @@
 use telperion_core::{
     material::MaterialParams,
     surface::{Curve, Saw},
+    tree::CutFace,
 };
 
 /// The wood's look: `Timber`'s `sap`, `heart`, `bast` and `grain`.
@@ -72,4 +73,28 @@ pub fn taper(curve: &Curve, saw: &Saw) -> f32 {
     let [a, b] = [&curve.points[last - 1], &curve.points[last]];
     let taper = (a.radius - b.radius) / a.centre.distance(b.centre).max(1e-6);
     taper.clamp(0.0, 0.1) as f32
+}
+
+/// Numbers of a face's row before its years (`three_cut.wgsl`).
+pub const ROW: usize = 36;
+
+/// Writes down what the shaders read of the face `saw` left of a limb of
+/// `limbs`: its row in `table`, which starts with the wood's `look`, and its
+/// years behind it. Where the row starts.
+pub fn row(table: &mut Vec<f32>, limbs: &Curve, saw: &Saw, face: &CutFace) -> usize {
+    let start = table.len();
+    // A number of thirty-two bits is two a float holds.
+    let halves = |v: u32| [(v & 0xffff) as f32, (v >> 16) as f32];
+    let years = (start + ROW) as f32;
+    table.extend(place(saw));
+    table.extend(marks(saw));
+    table.extend(halves(saw.seed));
+    table.extend(halves(face.wood));
+    let (sawn, count) = (face.sawn as f32, face.rings.len() as f32);
+    table.extend([taper(limbs, saw), years, sawn, count, face.heartwood]);
+    table.resize(start + ROW, 0.0);
+    table.extend(&face.rings);
+    // A row starts at a whole vector.
+    table.resize(table.len().next_multiple_of(4), 0.0);
+    start
 }

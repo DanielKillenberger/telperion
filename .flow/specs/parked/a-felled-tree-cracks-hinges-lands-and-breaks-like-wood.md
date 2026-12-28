@@ -36,3 +36,4 @@ Today, read in the code on 28 Dec 2026:
 ## Open Questions
 
 - Which published strengths of green wood are used for hinge and boughs?
+- Which limb has an outline that folds, so that the search for a face's points would not end without `deepest` in `curve/face/mesh.rs`? The tree it was made for no longer shows it: without that stop its test, the only one run so, stayed green (28 Dec 2026). A broken face needs such a limb as its test, or the stop goes.

@@ -8,7 +8,6 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
 #include "LandscapeHeightfieldCollisionComponent.h"
 #include "LandscapeProxy.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -55,6 +54,7 @@ UTelperionTreeComponent::UTelperionTreeComponent()
         BuiltInBarkMaterial = FTelperionDefaultMaterials::LoadPackagedDefaultBarkMaterial();
         BuiltInFoliageMaterial = FTelperionDefaultMaterials::LoadPackagedDefaultFoliageMaterial();
         BuiltInFoliageRtMaterial = FTelperionDefaultMaterials::LoadPackagedDefaultFoliageRtMaterial();
+        BuiltInCutWoodMaterial = FTelperionDefaultMaterials::LoadPackagedDefaultCutWoodMaterial();
     }
     else if (const UTelperionTreeComponent* CDO = GetDefault<UTelperionTreeComponent>())
     {
@@ -62,6 +62,7 @@ UTelperionTreeComponent::UTelperionTreeComponent()
         BuiltInBarkMaterial = CDO->BuiltInBarkMaterial;
         BuiltInFoliageMaterial = CDO->BuiltInFoliageMaterial;
         BuiltInFoliageRtMaterial = CDO->BuiltInFoliageRtMaterial;
+        BuiltInCutWoodMaterial = CDO->BuiltInCutWoodMaterial;
     }
 }
 
@@ -78,9 +79,15 @@ UPrimitiveComponent* UTelperionTreeComponent::GetActiveWoodComponent() const
     return WoodStaticMeshComponent.Get();
 }
 
+int32 UTelperionTreeComponent::MotionDistance() const
+{
+    // Twigs that fell hang where they were cut wherever they are not moved.
+    return bTwigs ? 0 : FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+}
+
 int32 UTelperionTreeComponent::LeafMotionDistance() const
 {
-    const int32 Wind = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+    const int32 Wind = MotionDistance();
     if (Wind == 0 || bGrowthTransitionActive)
     {
         return 0;
@@ -105,19 +112,20 @@ int32 UTelperionTreeComponent::LeafMotionDistance() const
 
 void UTelperionTreeComponent::ApplyWpoDistanceSettings()
 {
-    const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+    const int32 WpoDist = MotionDistance();
+    const bool bMovesForRays = (bEvaluateWpoInRayTracing || bTwigs) && !bUseCpuPoseFallback;
     const bool bActiveFlowerBloom = bHasCachedSeasonState
         && CachedSeasonState.flower_presence > 0.001f;
     if (WoodStaticMeshComponent)
     {
         WoodStaticMeshComponent->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
-        WoodStaticMeshComponent->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
+        WoodStaticMeshComponent->bEvaluateWorldPositionOffsetInRayTracing = bMovesForRays;
         WoodStaticMeshComponent->WorldPositionOffsetDisableDistance = bGrowthTransitionActive ? 0 : WpoDist;
     }
     if (LeafInstances)
     {
         LeafInstances->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
-        LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
+        LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bMovesForRays;
         UTelperionFoliageComponent::SetMotionDistance(LeafInstances, LeafMotionDistance());
         const bool bMergedRtActive = ShadowPieceHidesAt.Num() > 0;
         LeafInstances->bVisibleInRayTracing = !bMergedRtActive;
@@ -137,7 +145,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
         if (Flowers)
         {
             Flowers->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
-            Flowers->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
+            Flowers->bEvaluateWorldPositionOffsetInRayTracing = bMovesForRays;
             UTelperionFoliageComponent::SetMotionDistance(Flowers, bActiveFlowerBloom ? 0 : WpoDist);
         }
     }
@@ -210,7 +218,8 @@ void UTelperionTreeComponent::AssignBuiltInDefaults(
     UTexture2D* InIdentityTex,
     UMaterialInterface* InBarkMat,
     UMaterialInterface* InFoliageMat,
-    UMaterialInterface* InFoliageRtMat
+    UMaterialInterface* InFoliageRtMat,
+    UMaterialInterface* InCutWoodMat
 )
 {
     if (InIdentityTex)
@@ -229,6 +238,10 @@ void UTelperionTreeComponent::AssignBuiltInDefaults(
     {
         BuiltInFoliageRtMaterial = InFoliageRtMat;
     }
+    if (InCutWoodMat)
+    {
+        BuiltInCutWoodMaterial = InCutWoodMat;
+    }
 }
 
 void UTelperionTreeComponent::BeginPlay()
@@ -237,7 +250,7 @@ void UTelperionTreeComponent::BeginPlay()
 
     EnsureRenderSubcomponents();
 
-    // Detached pieces are initialized directly via InitializeDetachedPiece.
+    // A fallen piece gets its mesh from the tree it came off (DropPiece).
     if (bAutoGenerateOnBeginPlay && !bIsDetachedPiece && !Session.IsValid() && YearBuilds.IsEmpty())
     {
         if (FamilyJsonPath.IsEmpty())
@@ -270,14 +283,16 @@ void UTelperionTreeComponent::PostLoad()
         BuiltInIdentityPoseTexture.Get(),
         BuiltInBarkMaterial.Get(),
         BuiltInFoliageMaterial.Get(),
-        BuiltInFoliageRtMaterial.Get());
+        BuiltInFoliageRtMaterial.Get(),
+        BuiltInCutWoodMaterial.Get());
 }
 
 #if WITH_EDITOR
 void UTelperionTreeComponent::PreSave(FObjectPreSaveContext SaveContext)
 {
     if (SaveContext.IsCooking() &&
-        (!BuiltInIdentityPoseTexture || !BuiltInBarkMaterial || !BuiltInFoliageMaterial || !BuiltInFoliageRtMaterial))
+        (!BuiltInIdentityPoseTexture || !BuiltInBarkMaterial || !BuiltInFoliageMaterial || !BuiltInFoliageRtMaterial ||
+            !BuiltInCutWoodMaterial))
     {
         const bool bSharedReady = FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets();
         if (bSharedReady)
@@ -286,25 +301,29 @@ void UTelperionTreeComponent::PreSave(FObjectPreSaveContext SaveContext)
                 FTelperionDefaultMaterials::GetIdentityPoseTexture(),
                 FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
                 FTelperionDefaultMaterials::GetDefaultFoliageMaterial(),
-                FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
+                FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial(),
+                FTelperionDefaultMaterials::GetDefaultCutWoodMaterial());
         }
         // If plugin Content dir was read-only (assets remain missing/transient), fall back to outer-owned cookables.
         if (!bSharedReady ||
             !BuiltInIdentityPoseTexture || BuiltInIdentityPoseTexture->GetOutermost() == GetTransientPackage() ||
             !BuiltInBarkMaterial || BuiltInBarkMaterial->GetOutermost() == GetTransientPackage() ||
             !BuiltInFoliageMaterial || BuiltInFoliageMaterial->GetOutermost() == GetTransientPackage() ||
-            !BuiltInFoliageRtMaterial || BuiltInFoliageRtMaterial->GetOutermost() == GetTransientPackage())
+            !BuiltInFoliageRtMaterial || BuiltInFoliageRtMaterial->GetOutermost() == GetTransientPackage() ||
+            !BuiltInCutWoodMaterial || BuiltInCutWoodMaterial->GetOutermost() == GetTransientPackage())
         {
             BuiltInIdentityPoseTexture = nullptr;
             BuiltInBarkMaterial = nullptr;
             BuiltInFoliageMaterial = nullptr;
             BuiltInFoliageRtMaterial = nullptr;
+            BuiltInCutWoodMaterial = nullptr;
             FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(
                 GetOutermost(),
                 BuiltInIdentityPoseTexture,
                 BuiltInBarkMaterial,
                 BuiltInFoliageMaterial,
-                &BuiltInFoliageRtMaterial);
+                &BuiltInFoliageRtMaterial,
+                &BuiltInCutWoodMaterial);
         }
     }
     Super::PreSave(SaveContext);
@@ -566,67 +585,6 @@ FVector UTelperionTreeComponent::EvaluateDeformedFoliageVertexLocal(
     return ClearPivot(DefPivotUE) + TotalRotUE.RotateVector(RestBladeOffsetLocalUE);
 }
 
-void UTelperionTreeComponent::GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const
-{
-    FBox Box(ForceInit);
-    if (bCpuFallbackActive && Drawn.IsValid())
-    {
-        Box = FBox(Drawn->ProceduralWood.Positions);
-    }
-    if (!Box.IsValid && Drawn.IsValid())
-    {
-        Box = Drawn->WoodBounds;
-    }
-    OutCenterUE = Box.IsValid ? Box.GetCenter() : FVector::ZeroVector;
-    OutRadiusCm = Box.IsValid ? FMath::Max(static_cast<float>(Box.GetExtent().GetMin()) * 0.25f, 6.0f) : 12.0f;
-}
-
-void UTelperionTreeComponent::InitializeDetachedPiece(
-    FTelperionMesh&& InMesh,
-    FTelperionWindSolver&& InSolver,
-    const TSet<uint32>& InIncludedLimbs,
-    uint32 InCutLimbId,
-    float InCutChordS,
-    const FVector& CutPointTelperion,
-    const FVector& CutNormalTelperion,
-    const FVector& InitialImpulseWorld,
-    bool bIsFelledTrunk
-)
-{
-    AbandonGrowthBuild();
-    CurrentFamily.Empty();
-    bIsDetachedPiece = true;
-    IncludedLimbs = InIncludedLimbs;
-    bHasCutPartition = true;
-    CutPartitionLimbId = InCutLimbId;
-    CutPartitionPointT = CutPointTelperion;
-    CutPartitionNormalT = CutNormalTelperion.GetSafeNormal();
-    Mesh = MoveTemp(InMesh);
-    Solver = MoveTemp(InSolver);
-
-    if (Solver.IsValid() && IncludedLimbs.Num() > 0)
-    {
-        TArray<uint32> ActiveIds = IncludedLimbs.Array();
-        telperion_wind_isolate_limbs(
-            Solver.Get(),
-            ActiveIds.GetData(),
-            static_cast<uint32>(ActiveIds.Num()),
-            CutPartitionLimbId,
-            InCutChordS);
-    }
-
-    RedrawMesh();
-
-    if (ATelperionTreeActor* TreeActor = Cast<ATelperionTreeActor>(GetOwner()))
-    {
-        FVector LocalCenterUE = FVector::ZeroVector;
-        float AnchorRadiusCm = 12.0f;
-        GetActiveWoodLocalBounds(LocalCenterUE, AnchorRadiusCm);
-        const float MassKg = bIsFelledTrunk ? 350.0f : 35.0f;
-        TreeActor->EnableDynamicRigidBody(InitialImpulseWorld, MassKg, LocalCenterUE, AnchorRadiusCm);
-    }
-}
-
 namespace
 {
     int32 QueryStaticMeshSection0MaterialIndex(const UInstancedStaticMeshComponent* Comp)
@@ -694,57 +652,19 @@ void UTelperionTreeComponent::RebuildLimbCapsules()
     AllValid.Reserve(static_cast<int32>(Colliders.count));
     Structural.Reserve(FMath::Min(static_cast<int32>(Colliders.count), MaxLimbCapsules));
 
-    const bool bFilter = IncludedLimbs.Num() > 0;
     for (uint32 i = 0; i < Colliders.count; ++i)
     {
         const TelperionCapsule& C = Colliders.capsules[i];
-        if (bFilter && !IncludedLimbs.Contains(C.limb_id))
-        {
-            continue;
-        }
-        float ClipA[3] = { C.a[0], C.a[1], C.a[2] };
-        float ClipB[3] = { C.b[0], C.b[1], C.b[2] };
-        if (bHasCutPartition && C.limb_id == CutPartitionLimbId)
-        {
-            const FVector PA(ClipA[0], ClipA[1], ClipA[2]);
-            const FVector PB(ClipB[0], ClipB[1], ClipB[2]);
-            const double dA = FVector::DotProduct(PA - CutPartitionPointT, CutPartitionNormalT);
-            const double dB = FVector::DotProduct(PB - CutPartitionPointT, CutPartitionNormalT);
-            if (dA < 0.0 && dB < 0.0)
-            {
-                continue;
-            }
-            if (dA < 0.0 && dB >= 0.0)
-            {
-                const double t = -dA / FMath::Max(dB - dA, 1e-6);
-                const FVector Clipped = FMath::Lerp(PA, PB, t);
-                ClipA[0] = static_cast<float>(Clipped.X);
-                ClipA[1] = static_cast<float>(Clipped.Y);
-                ClipA[2] = static_cast<float>(Clipped.Z);
-            }
-            else if (dB < 0.0 && dA >= 0.0)
-            {
-                const double t = -dB / FMath::Max(dA - dB, 1e-6);
-                const FVector Clipped = FMath::Lerp(PB, PA, t);
-                ClipB[0] = static_cast<float>(Clipped.X);
-                ClipB[1] = static_cast<float>(Clipped.Y);
-                ClipB[2] = static_cast<float>(Clipped.Z);
-            }
-            const FVector ClippedDelta(ClipB[0] - ClipA[0], ClipB[1] - ClipA[1], ClipB[2] - ClipA[2]);
-            if (ClippedDelta.Size() < 0.01)
-            {
-                continue;
-            }
-        }
         FCapsuleCandidate Cand;
-        FMemory::Memcpy(Cand.A, ClipA, sizeof(Cand.A));
-        FMemory::Memcpy(Cand.B, ClipB, sizeof(Cand.B));
+        FMemory::Memcpy(Cand.A, C.a, sizeof(Cand.A));
+        FMemory::Memcpy(Cand.B, C.b, sizeof(Cand.B));
         Cand.Radius = C.radius;
         Cand.LimbId = C.limb_id;
         Cand.Order = C.order;
         Cand.OrigIndex = i;
         AllValid.Add(Cand);
-        if (C.radius >= MinStructuralCapsuleRadiusMeters || C.order == 0u)
+        // A piece lies on its thin wood too.
+        if (bIsDetachedPiece || C.radius >= MinStructuralCapsuleRadiusMeters || C.order == 0u)
         {
             Structural.Add(Cand);
         }
@@ -814,7 +734,8 @@ void UTelperionTreeComponent::RebuildLimbCapsules()
         }
         Cap->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         Cap->SetCapsuleSize(RadiusCm, HalfHeight, false);
-        Cap->SetRelativeLocationAndRotation(Mid, Rot);
+        // Set there and not swept: a piece that falls this very step would be struck by it.
+        Cap->SetRelativeLocationAndRotation(Mid, Rot, false, nullptr, ETeleportType::TeleportPhysics);
         Cap->ComponentTags.Reset(1);
         Cap->ComponentTags.Add(FName(*FString::Printf(TEXT("TelperionLimb_%u"), Cand.LimbId)));
     }
@@ -826,6 +747,7 @@ void UTelperionTreeComponent::RebuildLimbCapsules()
         }
     }
     LimbCapsules.SetNum(Chosen.Num(), EAllowShrinking::No);
+    bCapsulesAtRest = true;
 }
 
 void UTelperionTreeComponent::TickComponent(
@@ -837,6 +759,10 @@ void UTelperionTreeComponent::TickComponent(
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     CommitGrowthBuild(false);
+    if (bToFall && FallFrame != GFrameCounter)
+    {
+        Fall();
+    }
     if (!Solver.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER)
     {
         return;
@@ -855,7 +781,7 @@ void UTelperionTreeComponent::TickComponent(
         // Consume caller-supplied contacts for this solver step before resuming automatic gathering.
         bHasPendingCustomContacts = false;
     }
-    else if (bEnableActorContacts)
+    else if (bEnableActorContacts && !bTwigs)
     {
         bActorContactsCleared = false;
         if (bHighRateContacts || !LiveColliders.IsEmpty() || (ContactTickCounter % 4u) == 1u)
@@ -870,7 +796,7 @@ void UTelperionTreeComponent::TickComponent(
         bActorContactsCleared = true;
     }
 
-    if (bEnableTerrainContacts)
+    if (bEnableTerrainContacts || bTwigs)
     {
         bTerrainPlanesCleared = false;
         if (bHighRateContacts || (ContactTickCounter % 4u) == 2u)
@@ -904,7 +830,13 @@ void UTelperionTreeComponent::TickComponent(
     // The solver turns the world's wind into the tree's space by the body motion set above.
     telperion_wind_step(Solver.Get(), SimElapsedSeconds, WindStrength, WindDegrees, WindGust);
     ApplyLimbPosesToGeometry();
-    HandlePendingFractures();
+    if (bTwigs && telperion_wind_lies(Solver.Get()) != 0u)
+    {
+        SetComponentTickEnabled(false);
+        return;
+    }
+    TakeBreaks(ETelperionCutTool::Break);
+    StartCuts();
 }
 
 void UTelperionTreeComponent::UpdateBodyMotion(float DeltaTime)
@@ -949,7 +881,10 @@ void UTelperionTreeComponent::UpdateBodyMotion(float DeltaTime)
     PrevWorldQuat = WorldQuat;
 
     TelperionBodyMotion Motion{};
-    TelperionCoords::QuatToTelperion(WorldToLocal, Motion.world_to_local_quat);
+    // Of this the twigs that fall take only which way is down, and that goes through the scale, a mirrored one too.
+    const FVector Down = WorldXform.InverseTransformVector(FVector::DownVector).GetSafeNormal();
+    TelperionCoords::QuatToTelperion(
+        bTwigs ? FQuat::FindBetweenNormals(FVector::DownVector, Down) : WorldToLocal, Motion.world_to_local_quat);
     TelperionCoords::AccelToTelperion(LinearAccelLocalUE, Motion.linear_accel_local);
     TelperionCoords::AxialToTelperion(AngVelLocalUE, Motion.angular_vel_local);
     TelperionCoords::AxialToTelperion(AngAccelLocalUE, Motion.angular_accel_local);
@@ -1100,10 +1035,51 @@ void UTelperionTreeComponent::GatherActorContacts()
     telperion_wind_set_contacts(Solver.Get(), ActorContacts.GetData(), static_cast<uint32>(ActorContacts.Num()));
 }
 
+void UTelperionTreeComponent::FindGroundUnderTwigs(const UWorld& World)
+{
+    const TelperionLimbPose* Poses = nullptr;
+    uint32 Count = 0u;
+    if (bTwigsHaveGround || telperion_wind_limb_poses(Solver.Get(), &Poses, &Count) != TELPERION_OK)
+    {
+        return;
+    }
+    // Once: a twig falls straight down. Only what never moves is ground, no tree and no other piece.
+    bTwigsHaveGround = true;
+    constexpr double DeepCm = 1.0e5;
+    const FTransform& ToWorld = GetComponentTransform();
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(TelperionTwigGround), false, GetOwner());
+    TArray<TelperionGroundPlane> Planes;
+    Planes.SetNumZeroed(static_cast<int32>(Count));
+    for (uint32 i = 0u; i < Count; ++i)
+    {
+        const FVector From = ToWorld.TransformPosition(TelperionCoords::PositionToUE(Poses[i].base_world));
+        FVector Point = From - FVector(0.0, 0.0, DeepCm), Up = FVector::UpVector;
+        FHitResult Hit;
+        if (World.LineTraceSingleByObjectType(Hit, From, Point, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+        {
+            Point = Hit.ImpactPoint;
+            Up = Hit.ImpactNormal;
+        }
+        TelperionGroundPlane& Plane = Planes[i];
+        TelperionCoords::PositionToTelperion(ToWorld.InverseTransformPosition(Point), Plane.point);
+        // As in CutTree: a plane's normal goes the other way through a scale.
+        const FVector Normal = ToWorld.InverseTransformVectorNoScale(Up) * ToWorld.GetScale3D();
+        TelperionCoords::VectorToTelperion(Normal.GetSafeNormal(), Plane.normal);
+        Plane.stiffness = TerrainContactStiffness;
+        Plane.friction = TerrainContactFriction;
+    }
+    telperion_wind_apply_ground_planes(Solver.Get(), Planes.GetData(), Count);
+}
+
 void UTelperionTreeComponent::GatherTerrainGroundPlanes()
 {
     UWorld* World = GetWorld();
     AActor* Owner = GetOwner();
+    if (World && bTwigs)
+    {
+        FindGroundUnderTwigs(*World);
+        return;
+    }
     if (!World || !Owner || CapsuleRefs.Num() == 0)
     {
         return;
@@ -1112,6 +1088,17 @@ void UTelperionTreeComponent::GatherTerrainGroundPlanes()
     const FTransform LocalToWorld = GetComponentTransform();
     const FTransform WorldToLocal = LocalToWorld.Inverse();
     FCollisionQueryParams Params(SCENE_QUERY_STAT(TelperionGround), false, Owner);
+    if (const UTelperionTreeComponent* Stump = CutFrom.Get())
+    {
+        // A trace onto the stump's top would lay a ground without end at that height.
+        for (UCapsuleComponent* Cap : Stump->GetLimbCapsules())
+        {
+            if (Cap)
+            {
+                Params.AddIgnoredComponent(Cap);
+            }
+        }
+    }
 
     TArray<TelperionGroundPlane> Planes;
     // Sample up to 12 representative capsules across the tree for fast Landscape traces.
@@ -1163,6 +1150,11 @@ void UTelperionTreeComponent::GatherTerrainGroundPlanes()
     telperion_wind_apply_ground_planes(Solver.Get(), Planes.GetData(), static_cast<uint32>(Planes.Num()));
 }
 
+UMaterialInterface* UTelperionTreeComponent::DefaultCutWood() const
+{
+    return BuiltInCutWoodMaterial ? BuiltInCutWoodMaterial.Get() : FTelperionDefaultMaterials::GetDefaultCutWoodMaterial();
+}
+
 void UTelperionTreeComponent::RefreshMaterialInstances()
 {
     bool bAnyChanged = false;
@@ -1171,7 +1163,8 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         UMaterialInterface* DefaultMat,
         TObjectPtr<UMaterialInstanceDynamic>& SlotMID,
         TWeakObjectPtr<UMaterialInterface>& SourceTracker,
-        UPrimitiveComponent* TargetComp)
+        UPrimitiveComponent* TargetComp,
+        int32 Slot = 0)
     {
         if (!TargetComp)
         {
@@ -1203,9 +1196,9 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
             SourceTracker = EffectiveSource;
             bAnyChanged = true;
         }
-        if (SlotMID && TargetComp->GetMaterial(0) != SlotMID)
+        if (SlotMID && TargetComp->GetMaterial(Slot) != SlotMID)
         {
-            TargetComp->SetMaterial(0, SlotMID);
+            TargetComp->SetMaterial(Slot, SlotMID);
             bAnyChanged = true;
         }
     };
@@ -1226,6 +1219,14 @@ void UTelperionTreeComponent::RefreshMaterialInstances()
         BarkMID,
         BarkMIDSource,
         GetActiveWoodComponent());
+    if (CutRowsTexture)
+    {
+        EnsureMID(CutWoodMaterial.Get(), DefaultCutWood(), CutWoodMID, CutWoodMIDSource, GetActiveWoodComponent(), 1);
+        if (CutWoodMID)
+        {
+            CutWoodMID->SetTextureParameterValue(TEXT("CutRows"), CutRowsTexture.Get());
+        }
+    }
     EnsureMID(
         LeafMaterial.Get(),
         DefaultFoliage,
@@ -1369,7 +1370,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     ApplyShadowPieceVisibility();
     if (!bUseCpuPoseFallback)
     {
-        const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+        const int32 WpoDist = MotionDistance();
         UTelperionFoliageComponent::SetMotionDistance(LeafInstances, LeafMotionDistance());
         const int32 DesiredFlowerWpoDist = bShowFlowers ? 0 : WpoDist;
         for (UInstancedStaticMeshComponent* Flowers : { FlowerInstances.Get(), RachisInstances.Get() })
@@ -1551,33 +1552,27 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
     {
         return;
     }
-    FTelperionProceduralWood& Wood = Drawn->ProceduralWood;
-    const int32 VCount = FMath::Min(Drawn->RestWood.Num(), Wood.Positions.Num());
-    for (int32 i = 0; i < VCount; ++i)
+    auto UpdateWood = [&](int32 Section, FTelperionProceduralWood& Wood, const TArray<FTelperionWoodVertex>& Rest)
     {
-        const FTelperionWoodVertex& Rv = Drawn->RestWood[i];
-        const uint32 Lid = Rv.LimbId < PoseCount ? Rv.LimbId : 0u;
-        float OutPos[3], OutQuat[4];
-        telperion_wind_deform_twig_point(Solver.Get(), Lid, Rv.Pos, OutPos, OutQuat);
-        Wood.Positions[i] = ClearPivot(TelperionCoords::PositionToUE(OutPos));
-        const FQuat RotUE = TelperionCoords::QuatToUE(OutQuat);
-        Wood.Normals[i] = RotUE.RotateVector(TelperionCoords::VectorToUE(Rv.Normal)).GetSafeNormal();
-    }
-
-    if (WoodMesh && VCount > 0)
-    {
-        WoodMesh->UpdateMeshSection_LinearColor(
-            0,
-            Wood.Positions,
-            Wood.Normals,
-            Wood.UV0,
-            Wood.UV1,
-            Wood.UV2,
-            TArray<FVector2D>(),
-            Wood.Colors,
-            Wood.Tangents
-        );
-    }
+        const int32 VCount = FMath::Min(Rest.Num(), Wood.Positions.Num());
+        for (int32 i = 0; i < VCount; ++i)
+        {
+            const FTelperionWoodVertex& Rv = Rest[i];
+            const uint32 Lid = Rv.LimbId < PoseCount ? Rv.LimbId : 0u;
+            float OutPos[3], OutQuat[4];
+            telperion_wind_deform_twig_point(Solver.Get(), Lid, Rv.Pos, OutPos, OutQuat);
+            Wood.Positions[i] = ClearPivot(TelperionCoords::PositionToUE(OutPos));
+            const FQuat RotUE = TelperionCoords::QuatToUE(OutQuat);
+            Wood.Normals[i] = RotUE.RotateVector(TelperionCoords::VectorToUE(Rv.Normal)).GetSafeNormal();
+        }
+        if (WoodMesh && VCount > 0)
+        {
+            WoodMesh->UpdateMeshSection_LinearColor(
+                Section, Wood.Positions, Wood.Normals, Wood.UV0, Wood.UV1, Wood.UV2, Wood.UV3, Wood.Colors, Wood.Tangents);
+        }
+    };
+    UpdateWood(0, Drawn->ProceduralWood, Drawn->RestWood);
+    UpdateWood(1, Drawn->ProceduralCuts, Drawn->RestCuts);
 
     auto EvalCpuSeasonScale = [&](const FTelperionFoliageItem& Item) -> float
     {
@@ -1649,6 +1644,10 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
 void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses, uint32 PoseCount)
 {
     const int32 CapCount = FMath::Min(CapsuleRefs.Num(), LimbCapsules.Num());
+    // From where they were built to how the wind holds the wood is no motion either. On a tree no wind has moved yet
+    // that can be 40 cm in this one frame, and would throw up a piece that lies on the stump.
+    const ETeleportType Move = bCapsulesAtRest ? ETeleportType::TeleportPhysics : ETeleportType::None;
+    bCapsulesAtRest = false;
     for (int32 i = 0; i < CapCount; ++i)
     {
         UCapsuleComponent* Cap = LimbCapsules[i];
@@ -1673,7 +1672,12 @@ void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses,
         if (FVector::DistSquared(Mid, Ref.LastLocUE) > CapsulePosEpsilonSqCm ||
             !Rot.Equals(Ref.LastRotUE, CapsuleRotEpsilon))
         {
-            Cap->SetRelativeLocationAndRotation(Mid, Rot);
+            // On a falling piece the capsule is welded to the body's root and hangs from that, not from the tree.
+            const USceneComponent* Holder = Cap->GetAttachParent();
+            const FTransform At = Holder == this
+                ? FTransform(Rot, Mid)
+                : FTransform(Rot, Mid) * GetComponentTransform().GetRelativeTransform(Holder->GetComponentTransform());
+            Cap->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation(), false, nullptr, Move);
             Ref.LastLocUE = Mid;
             Ref.LastRotUE = Rot;
         }
@@ -1714,6 +1718,8 @@ void UTelperionTreeComponent::ApplyLimbPosesToGeometry()
         LeafMIDSource.Get() != ExpectedLeaf ||
         FlowerMIDSource.Get() != ExpectedFlower ||
         (ActiveWood && ActiveWood->GetMaterial(0) != BarkMID.Get()) ||
+        (ActiveWood && CutRowsTexture && (!CutWoodMID || ActiveWood->GetMaterial(1) != CutWoodMID.Get() ||
+            CutWoodMIDSource.Get() != (CutWoodMaterial ? CutWoodMaterial.Get() : DefaultCutWood()))) ||
         (LeafInstances && LeafInstances->GetMaterial(0) != LeafMID.Get()) ||
         (FlowerInstances && FlowerInstances->GetMaterial(0) != FlowerMID.Get()) ||
         (RachisInstances && RachisInstances->GetMaterial(0) != FlowerMID.Get());
@@ -1728,330 +1734,4 @@ void UTelperionTreeComponent::ApplyLimbPosesToGeometry()
     }
 
     UpdateLimbCapsules(Poses, PoseCount);
-}
-
-bool UTelperionTreeComponent::FindNearestLimb(
-    const FVector& LocalTelperionPoint,
-    uint32& OutLimbId,
-    float& OutChordS
-) const
-{
-    if (!Solver.IsValid())
-    {
-        return false;
-    }
-    const float QueryPtT[3] = {
-        static_cast<float>(LocalTelperionPoint.X),
-        static_cast<float>(LocalTelperionPoint.Y),
-        static_cast<float>(LocalTelperionPoint.Z)
-    };
-
-    // 1. Honor exact deformed wood-vertex provenance only within floating-point
-    //    coordinate-conversion tolerance (0.01 cm = 0.1 mm), using the full-profile
-    //    picker for all general point queries so buried twig vertices never override.
-    const int32 VCount = Drawn.IsValid() ? Drawn->RestWood.Num() : 0;
-    if (VCount > 0)
-    {
-        const bool bHaveCpuCache = bCpuFallbackActive && Drawn->ProceduralWood.Positions.Num() == VCount;
-        const TelperionLimbPose* Poses = nullptr;
-        uint32 PoseCount = 0u;
-        if (!bHaveCpuCache)
-        {
-            telperion_wind_limb_poses(Solver.Get(), &Poses, &PoseCount);
-        }
-
-        const FVector QueryUE = TelperionCoords::PositionToUE(QueryPtT);
-        float BestVertDistSq = 0.01f * 0.01f; // 0.01 cm (0.1 mm) exact vertex tolerance
-        uint32 MatchedLimb = TELPERION_LIMB_NONE;
-        for (int32 i = 0; i < VCount; ++i)
-        {
-            const FTelperionWoodVertex& Rv = Drawn->RestWood[i];
-            const uint32 Lid = Rv.LimbId;
-            if (IncludedLimbs.Num() > 0 && !IncludedLimbs.Contains(Lid))
-            {
-                continue;
-            }
-            FVector VertUE;
-            if (bHaveCpuCache)
-            {
-                VertUE = Drawn->ProceduralWood.Positions[i];
-            }
-            else if (Poses && PoseCount > 0u)
-            {
-                const uint32 SafeLid = Lid < PoseCount ? Lid : 0u;
-                float OutPos[3];
-                telperion_wind_deform_point(&Poses[SafeLid], Rv.Pos, OutPos, nullptr);
-                VertUE = TelperionCoords::PositionToUE(OutPos);
-            }
-            else
-            {
-                VertUE = TelperionCoords::PositionToUE(Rv.Pos);
-            }
-            const float DistSq = FVector::DistSquared(QueryUE, VertUE);
-            if (DistSq < BestVertDistSq)
-            {
-                BestVertDistSq = DistSq;
-                MatchedLimb = Lid;
-            }
-        }
-        if (MatchedLimb != TELPERION_LIMB_NONE &&
-            telperion_wind_pick_limb(Solver.Get(), QueryPtT, &MatchedLimb, 1u, &OutLimbId, &OutChordS) == TELPERION_OK)
-        {
-            return true;
-        }
-    }
-
-    // 2. Otherwise project directly onto every deformed segment of the exact retained
-    //    curve profiles via telperion_wind_pick_limb (no coarse N-segment approximation).
-    TArray<uint32> Allowed;
-    const uint32* AllowedPtr = nullptr;
-    uint32 AllowedCount = 0;
-    if (IncludedLimbs.Num() > 0)
-    {
-        Allowed = IncludedLimbs.Array();
-        AllowedPtr = Allowed.GetData();
-        AllowedCount = static_cast<uint32>(Allowed.Num());
-    }
-    return telperion_wind_pick_limb(
-               Solver.Get(),
-               QueryPtT,
-               AllowedPtr,
-               AllowedCount,
-               &OutLimbId,
-               &OutChordS) == TELPERION_OK;
-}
-
-FTelperionStrikeOutcome UTelperionTreeComponent::ApplyAxeStrike(
-    FVector WorldPoint,
-    FVector WorldDir,
-    float ImpulseNs,
-    float CutWidthMeters
-)
-{
-    FTelperionStrikeOutcome Out;
-    if (!Solver.IsValid())
-    {
-        return Out;
-    }
-
-    const FTransform WorldToLocal = GetComponentTransform().Inverse();
-    const FVector LocalUEPt = WorldToLocal.TransformPosition(WorldPoint);
-    const FVector LocalUEDir = WorldToLocal.TransformVectorNoScale(WorldDir).GetSafeNormal();
-
-    float PtT[3], DirT[3];
-    TelperionCoords::PositionToTelperion(LocalUEPt, PtT);
-    TelperionCoords::VectorToTelperion(LocalUEDir, DirT);
-
-    uint32 LimbId = 0;
-    float ChordS = 0.5f;
-    if (!FindNearestLimb(FVector(PtT[0], PtT[1], PtT[2]), LimbId, ChordS))
-    {
-        return Out;
-    }
-
-    TelperionStrikeResult Res{};
-    if (telperion_wind_apply_strike(
-            Solver.Get(), LimbId, ChordS, DirT, ImpulseNs, CutWidthMeters, &Res) != TELPERION_OK)
-    {
-        UE_LOG(LogTelperion, Warning, TEXT("ApplyAxeStrike failed: %s"), *FTelperionSession::LastError());
-        return Out;
-    }
-
-    Out.bHit = true;
-    Out.LimbId = static_cast<int32>(Res.limb_id);
-    Out.CutDepth = Res.cut_depth;
-    Out.StiffnessFactor = Res.stiffness_factor;
-    Out.bFractured = Res.fractured != 0;
-    ActiveContactTimer = FMath::Max(ActiveContactTimer, 2.5f);
-
-    if (Out.bFractured)
-    {
-        TelperionLimbInfo Info{};
-        if (telperion_wind_limb_info(Solver.Get(), Res.limb_id, &Info) == TELPERION_OK)
-        {
-            Out.bTrunkFelled = Info.is_trunk != 0;
-        }
-        if (!HandlePendingFractures())
-        {
-            Out.bFractured = false;
-            Out.bTrunkFelled = false;
-        }
-    }
-    return Out;
-}
-
-bool UTelperionTreeComponent::PruneAtPoint(FVector WorldPoint, FVector WorldDir, float RadiusMeters)
-{
-    const FTelperionStrikeOutcome Res = ApplyAxeStrike(WorldPoint, WorldDir, 30.0f, FMath::Max(RadiusMeters * 2.5f, 0.25f));
-    return Res.bHit && Res.bFractured;
-}
-
-bool UTelperionTreeComponent::HandlePendingFractures()
-{
-    if (!Solver.IsValid())
-    {
-        return false;
-    }
-    uint32 EventCount = 0;
-    uint32 LimbCount = 0;
-    if (telperion_wind_take_fractures(
-            Solver.Get(), nullptr, 0, &EventCount, nullptr, 0, &LimbCount) != TELPERION_OK ||
-        EventCount == 0)
-    {
-        return false;
-    }
-
-    TArray<TelperionFractureEvent> Events;
-    Events.SetNumZeroed(static_cast<int32>(EventCount));
-    TArray<uint32> SeveredLimbs;
-    SeveredLimbs.SetNumZeroed(static_cast<int32>(LimbCount));
-    if (telperion_wind_take_fractures(
-            Solver.Get(),
-            Events.GetData(), EventCount, &EventCount,
-            SeveredLimbs.GetData(), LimbCount, &LimbCount) != TELPERION_OK)
-    {
-        return false;
-    }
-
-    if (CommitNewestGrowthBuild())
-    {
-        // The cut belongs on the session's tree, which has grown a year since these limbs broke.
-        BreakAgain(Events);
-        return HandlePendingFractures();
-    }
-
-    UWorld* World = GetWorld();
-    const FTransform ComponentWorld = GetComponentTransform();
-
-    bool bStandingChanged = false;
-    bool bHadUnappliedFracture = false;
-    for (const TelperionFractureEvent& Ev : Events)
-    {
-        TSet<uint32> DetachedSet;
-        for (uint32 k = 0; k < Ev.severed_limbs_count; ++k)
-        {
-            DetachedSet.Add(SeveredLimbs[Ev.severed_limbs_offset + k]);
-        }
-
-        // Snapshot pre-cut mesh & solver before applying the botanical cut, then confirm
-        // the botanical cut actually severed standing wood before spawning the detached piece.
-        FTelperionMesh PieceMesh;
-        FTelperionWindSolver PieceSolver;
-        if (World && DetachedPieceClass && Session.IsValid())
-        {
-            const uint32 Age = telperion_session_age(Session.Get());
-            const double SeasonAge = static_cast<double>(Age - 1) + static_cast<double>(SeasonFraction);
-            TelperionMesh* PieceMeshRaw = nullptr;
-            if (telperion_session_build_seasonal_mesh(Session.Get(), SeasonAge, 0.0f, 1.0f, 0u, &PieceMeshRaw) == TELPERION_OK)
-            {
-                PieceMesh.Reset(PieceMeshRaw);
-                TelperionWindSolver* PieceSolverRaw = nullptr;
-                if (telperion_wind_create(PieceMesh.Get(), &PieceSolverRaw) == TELPERION_OK)
-                {
-                    PieceSolver.Reset(PieceSolverRaw);
-                }
-            }
-        }
-
-        bool bCutSucceeded = false;
-        if (Session.IsValid())
-        {
-            TelperionCutOutcome CutOutcome{};
-            if (telperion_session_add_cut(Session.Get(), &Ev.cut_region, &CutOutcome) == TELPERION_OK &&
-                CutOutcome.severed > 0u)
-            {
-                bCutSucceeded = true;
-                bStandingChanged = true;
-                UE_LOG(LogTelperion, Log,
-                    TEXT("Registered botanical %s cut (severed=%u, removed_segments=%u)."),
-                    Ev.kind == TELPERION_FRACTURE_TRUNK_FELL ? TEXT("TrunkFell") : TEXT("BranchSever"),
-                    CutOutcome.severed, CutOutcome.removed_segments);
-            }
-            else
-            {
-                bHadUnappliedFracture = true;
-            }
-        }
-
-        if (bCutSucceeded && World && DetachedPieceClass && PieceMesh.IsValid() && PieceSolver.IsValid())
-        {
-            ATelperionTreeActor* DetachedActor = World->SpawnActorDeferred<ATelperionTreeActor>(
-                DetachedPieceClass,
-                ComponentWorld,
-                GetOwner(),
-                nullptr,
-                ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-            if (DetachedActor && DetachedActor->TreeComponent)
-            {
-                DetachedActor->TreeComponent->bAutoGenerateOnBeginPlay = false;
-                DetachedActor->TreeComponent->BarkMaterial = BarkMaterial;
-                DetachedActor->TreeComponent->LeafMaterial = LeafMaterial;
-                DetachedActor->TreeComponent->FlowerMaterial = FlowerMaterial;
-                DetachedActor->TreeComponent->BuiltInIdentityPoseTexture = BuiltInIdentityPoseTexture;
-                DetachedActor->TreeComponent->BuiltInBarkMaterial = BuiltInBarkMaterial;
-                DetachedActor->TreeComponent->BuiltInFoliageMaterial = BuiltInFoliageMaterial;
-                DetachedActor->TreeComponent->BuiltInFoliageRtMaterial = BuiltInFoliageRtMaterial;
-                DetachedActor->TreeComponent->bUseCpuPoseFallback = bUseCpuPoseFallback;
-                DetachedActor->TreeComponent->bUseStaticMeshWood = bUseStaticMeshWood;
-                DetachedActor->TreeComponent->bEnableMultiLodWood = bEnableMultiLodWood;
-                DetachedActor->TreeComponent->WindWpoDisableDistanceCm = WindWpoDisableDistanceCm;
-                DetachedActor->TreeComponent->FoliageLodPixelError = FoliageLodPixelError;
-                DetachedActor->TreeComponent->MinWoodRadiusMeters = MinWoodRadiusMeters;
-                DetachedActor->TreeComponent->WoodRadialSegmentsCap = WoodRadialSegmentsCap;
-                DetachedActor->TreeComponent->SeasonFraction = SeasonFraction;
-                DetachedActor->TreeComponent->CachedSeasonState = CachedSeasonState;
-                DetachedActor->TreeComponent->bHasCachedSeasonState = bHasCachedSeasonState;
-                for (int32 PhaseIdx = 0; PhaseIdx < 4; ++PhaseIdx)
-                {
-                    DetachedActor->TreeComponent->LeafPhase[PhaseIdx] = LeafPhase[PhaseIdx];
-                }
-                UGameplayStatics::FinishSpawningActor(DetachedActor, ComponentWorld);
-
-                const FVector ImpulseDirUE = ComponentWorld.TransformVectorNoScale(
-                    TelperionCoords::VectorToUE(Ev.impulse_dir)).GetSafeNormal();
-                const bool bTrunkFell = Ev.kind == TELPERION_FRACTURE_TRUNK_FELL;
-                const float ThrowStrength = bTrunkFell ? 85000.0f : 12000.0f;
-                const FVector CutPtT(Ev.cut_point[0], Ev.cut_point[1], Ev.cut_point[2]);
-                const FVector CutNormT(Ev.cut_normal[0], Ev.cut_normal[1], Ev.cut_normal[2]);
-                DetachedActor->TreeComponent->InitializeDetachedPiece(
-                    MoveTemp(PieceMesh),
-                    MoveTemp(PieceSolver),
-                    DetachedSet,
-                    Ev.limb_id,
-                    Ev.chord_s,
-                    CutPtT,
-                    CutNormT,
-                    ImpulseDirUE * ThrowStrength,
-                    bTrunkFell
-                );
-            }
-            else if (DetachedActor)
-            {
-                UGameplayStatics::FinishSpawningActor(DetachedActor, ComponentWorld);
-            }
-        }
-    }
-
-    // Rebuild standing tree after a confirmed cut, or refresh solver state if an unapplied
-    // fracture occurred so unchanged standing wood is never permanently locked as severed.
-    if ((bStandingChanged || bHadUnappliedFracture) && Session.IsValid())
-    {
-        RebuildMeshAndSolver();
-    }
-    return bStandingChanged;
-}
-
-void UTelperionTreeComponent::BreakAgain(const TArray<TelperionFractureEvent>& Events)
-{
-    for (const TelperionFractureEvent& Ev : Events)
-    {
-        uint32 Limb = 0u;
-        float ChordS = 0.0f, RadiusM = 0.0f;
-        if (telperion_wind_pick_limb(Solver.Get(), Ev.cut_point, nullptr, 0u, &Limb, &ChordS) == TELPERION_OK &&
-            telperion_wind_limb_sample(Solver.Get(), Limb, ChordS, nullptr, nullptr, &RadiusM) == TELPERION_OK)
-        {
-            const float ThroughM = 2.5f * FMath::Max(RadiusM, Ev.cut_radius);
-            telperion_wind_apply_strike(Solver.Get(), Limb, ChordS, Ev.impulse_dir, 0.0f, ThroughM, nullptr);
-        }
-    }
 }
