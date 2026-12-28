@@ -31,7 +31,7 @@ Built on 28 Dec 2026, after "A cut limb keeps its width". With that change the w
 - An heir that is cut counts as the end of the axis it was handed, with that axis's order. The walk from it goes down through the branch it stood on to the trunk, and passes that branch only while no other leader is found. Nothing changes on that branch itself.
 - A lower order than the wood it stands on does not make a shoot a leader: a bud woken on a side twig bears one of order one. A leader is told by an order of nought on a branch, by going on from wood of another order, or by having been given the lead in this cut. A side twig that was given a branch's lead, not the trunk's, is not told from such a shoot in a later year; cut then, it is handled as before this change (review, S1).
 - The tip of seed 13 was not taken at its joint, as this spec first said: it went along with the twig it stood on. So the order of a lead is read through all the wood that goes.
-- An heir taken off at its own foot leaves the branch an open end. It gets a cut face now; before it had none.
+- An heir taken off at its own foot leaves the branch an open end. It gets a cut face now; before it had none. The end is marked as open too, so the face is drawn (review, S3).
 - The same holds for a leader that is cut years after it took over.
 
 ## Result
