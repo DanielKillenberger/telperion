@@ -263,3 +263,20 @@ In a separate continuous run in the same device turn, read back only timestamp p
 | 1280 × 720 again | 10.30 | 10.11 | 11.82 | 12.30 | 2.59 | 4.29 |
 
 The 1.5× pixel option reduced large canopy errors by 39% and birch errors by 73%, for about 0.9 ms extra **at this size**. It still increases mean grass error. This pass excludes the cost of the downscale. Real browser presentation may use a different filter. Neither this small settled scene nor the device spans establish a live frame budget with moving leaves and dynamic detail at the intended size.
+
+## Light through the far bank
+
+28 Dec 2026, 15:32:39–15:33:18 UTC. Still on the earlier growth law. Move 16 of the 64 trees to irregular groups aged 27–74 across the water and up the opposite slope. Regrow the stand from seed with updated neighbours, 3,366 annual steps. Twelve of the moved centres fall in the 62° view across the creek, about 29–63 m away. At the fork and creek, eyes 1.6 m up, wind off and time zero, 1920 × 1080 with four samples. All 16 pictures had 16 detailed trees and no waiting requests.
+
+| Azimuth | Elevation | Fog | Anisotropy | Haze distance m |
+|---:|---:|---:|---:|---:|
+| 202° | 13° | 0.32 | 0.69 | 260 |
+| 202° | 17° | 0.49 | 0.69 | 180 |
+| 220° | 21° | 0.65 | 0.60 | 190 |
+| 190° | 24° | 0.52 | 0.66 | 164 |
+
+The first row uses the original bend colours. The other three use sun (7.4, 5.65, 3.8), horizon (0.53, 0.62, 0.73), zenith (0.13, 0.235, 0.36) and glow 0.11. Fog height 50 throughout. Each pair first draws the existing veil, then omits the final squared visibility factor on the direct scattering term in the browser. Both retain the same 24 shadow samples along the ray. Earlier 2560 × 1440 timings on the original bank gave 0.232 ms for the march and 0.429 ms for its bilateral filter. No timing of the change itself.
+
+The 13° creek with the second treatment gives a thin beam across the near trunk and a small glint on water. At the fork 17° opens up the shade. At 21° the existing beam is already strong and the change washes out the water. Faint speckling shows near the bright water. At 24° the crown catches light but the floor is still dark. Varying colours and haze together means these views compare complete settings. No single elevation explains the difference. The opposite bank now has depth, though the bare slope beyond the bend still shows. Low forks, angular glossy ground plants and large even patches of green still break the illusion.
+
+The host retained four samples and ended the camera history experiment. The experimental renderer was removed. These light and sampling studies change no shipped code. Review skipped for evidence alone. The final stand, near tree choices, planted floor, moving light and quiet-machine measurements remain open.
