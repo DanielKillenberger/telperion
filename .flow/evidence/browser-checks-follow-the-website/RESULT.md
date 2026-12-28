@@ -65,7 +65,11 @@ Timing results on this shared machine are checks of those limits only.
   originally reported x=304 for a measured x=386. Only the bar is centered
   now. The sheet is back at the right edge, and the frame calculation
   matches its measured x=459. Checked each tool in both mixes at four
-  viewport sizes. The controls and inputs stay as they were.
+  viewport sizes. Both empty margins initially intercepted touches at
+  844 × 390. Verified hits on the canvas on both sides of the bar and
+  clicks on the tools and their Close buttons. Only the visible bar and
+  sheet receive input in this footer. The controls and inputs stay as
+  they were.
 - Six labels were present but clipped under refusals on a 390 px sheet.
   The added clipping check caught the missing ages and sibling labels.
   Leave room below each refusal as for a picture. Verified the same

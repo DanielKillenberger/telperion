@@ -119,6 +119,11 @@ const cases = {
         const shares = await weights.locator('span').all();
         assert.equal(shares.length, path === two ? 2 : 3);
         const bar = await page.locator('.phone-bar').boundingBox();
+        if (width === 844) {
+          const sides = await page.evaluate(y => [40, innerWidth - 40].map(x =>
+            document.elementFromPoint(x, y)?.matches('.gd-canvas')), bar.y + bar.height / 2);
+          assert.deepEqual(sides, [true, true], 'a drag beside the bar reaches the tree');
+        }
         const boxes = await Promise.all([weights, ...shares].map(share => share.boundingBox()));
         for (const box of boxes) {
           assert(box.x >= bar.x && box.x + box.width <= bar.x + bar.width, `${width}: ${path} shares fit in the bar`);
@@ -131,7 +136,8 @@ const cases = {
               `${width}: ${path} shares overlap ${name}`);
           }
           await tool.click();
-          const sheet = await page.locator('#phone-sheet').boundingBox();
+          const panel = page.locator('#phone-sheet');
+          const sheet = await panel.boundingBox();
           const visible = await weights.boundingBox();
           assert(sheet.y + sheet.height <= visible.y, `${width}: ${name} sheet covers the shares`);
           if (phone && width > height) {
@@ -142,7 +148,7 @@ const cases = {
             });
             assert(Math.abs(left - sheet.x) <= 1, `${width}: frame ends at ${left} but ${name} starts at ${sheet.x}`);
           }
-          await tool.click();
+          await panel.getByRole('button', { name: /^Close / }).click();
         }
       }
       await close();
