@@ -184,9 +184,15 @@ fn a_face_stays_within_its_bark() {
             let bark = edge.pieces.iter().map(|p| far(p[0])).fold(0.0, f64::max);
             let maker = end.shape.maker(0);
             let face = maker.and_then(|mut maker| maker.advance(&mut usize::MAX.clone()));
-            for vertex in face.into_iter().flat_map(|face| face.vertices) {
+            for (k, vertex) in face.iter().flat_map(|f| f.vertices.iter().enumerate()) {
                 let [x, y, z] = vertex.position.map(f64::from);
-                assert!(far(Vec3::new(x, y, z)) < 1.02 * bark, "{id}: {bark}");
+                let at = Vec3::new(x, y, z);
+                assert!(far(at) < 1.02 * bark, "{id}: {bark}");
+                // The rim stands where the tool left the bark.
+                if k < face.as_ref().unwrap().ring {
+                    let off = end.shape.above(at).abs();
+                    assert!(off < 0.002, "{id}: {off}");
+                }
             }
         }
     }

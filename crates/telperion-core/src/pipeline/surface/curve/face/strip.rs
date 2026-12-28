@@ -62,6 +62,13 @@ impl CutShape {
         /// The outline lies this much inside the bark's end.
         const INSIDE: f64 = 0.97;
         let round = rounds(edge).into_iter().find(|round| round.len() > 2);
+        // The bark's end has the tool's relief, which the face adds to its outline.
+        let round = round.map(|mut round| {
+            round.iter_mut().for_each(|at| *at = self.level(*at));
+            round.dedup_by(|a, b| a.distance(*b) < SAME);
+            round
+        });
+        let round = round.filter(|r| r.len() > 2);
         let Some(round) = round.filter(|r| length(&self.outline) > LONGER * length(r)) else {
             return;
         };
