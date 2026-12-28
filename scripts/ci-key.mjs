@@ -27,6 +27,8 @@ const RENDER = 'crates/telperion-render';
 const WASM = 'crates/telperion-wasm';
 const EXPORT = 'crates/telperion-export';
 const STUDIO_EXPORT = 'crates/telperion-studio-export';
+const MAKER = 'crates/telperion-maker';
+const MAKER_WASM = 'crates/telperion-maker-wasm';
 const FFI = 'crates/telperion-ffi';
 // cooked_materials.rs holds the plugin's cooked materials to its shaders.
 const COOKED = ['plugins/unreal/Telperion/Content/Materials', 'plugins/unreal/Telperion/Shaders/Private'];
@@ -57,7 +59,7 @@ const BROWSER = [
   CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json', '.github/actions/browser/action.yml',
   'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
   // Cargo and npm read the manifest of every member of their workspaces.
-  ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-maker', 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
+  ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, MAKER, MAKER_WASM, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
   ...['field-probe', 'gift', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
 ];
 
@@ -68,27 +70,28 @@ export const SUITES = {
   // ffi/tests/header.rs compiles the C program of docs/native-entry.md.
   'rust-wasm': { profile: 'ci', inputs: [CORE, MATERIALS, WASM, EXPORT, STUDIO_EXPORT, FFI, ...SAVED, 'docs/native-entry.md', ...COOKED, ...THREE, FLOWER_AREA] },
   // The harness draws through the render crate, and its tests read the wasm
-  // crate's manifest to hold that nothing under it depends on it.
+  // crate's manifest to hold that nothing under it depends on it. shipped.rs
+  // holds what the website's maker starts from to the engine.
   'rust-tune': {
     profile: 'ci',
-    inputs: ['crates/telperion-maker', 'crates/telperion-tune', CORE, MATERIALS, RENDER, `${WASM}/Cargo.toml`],
+    inputs: [MAKER, MAKER_WASM, 'crates/telperion-tune', CORE, MATERIALS, RENDER, `${WASM}/Cargo.toml`, 'apps/studio/maker/starts'],
   },
   node: {
     profile: 'release',
     inputs: [
-      CORE, MATERIALS, RENDER, WASM, EXPORT, STUDIO_EXPORT, 'src', 'packages', 'apps', 'tests',
+      CORE, MATERIALS, RENDER, WASM, EXPORT, STUDIO_EXPORT, MAKER, MAKER_WASM, 'src', 'packages', 'apps', 'tests',
       'functions', 'library', 'migrations', 'workers', 'scripts', 'scripts/tree-check/rubric.md',
       // sight.test.ts runs the documents' example, dossiers.test.mjs reads the dossiers,
       // release-page.test.mjs the changelog, report.test.ts an issue form.
       'README.md', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github/workflows', '.github/ISSUE_TEMPLATE',
       // ci-key.test.mjs reads every crate's manifest.
-      `${FFI}/Cargo.toml`, 'crates/telperion-maker/Cargo.toml', 'crates/telperion-tune/Cargo.toml',
+      `${FFI}/Cargo.toml`, 'crates/telperion-tune/Cargo.toml',
       'package.json', 'package-lock.json',
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],
   },
   // The Wasm modules the node and browser jobs load (.github/actions/modules).
-  modules: { profile: 'release', inputs: [CORE, MATERIALS, WASM, RENDER, EXPORT, STUDIO_EXPORT] },
+  modules: { profile: 'release', inputs: [CORE, MATERIALS, WASM, RENDER, EXPORT, STUDIO_EXPORT, MAKER, MAKER_WASM] },
   // CI's browser jobs, which keep only these paths of the checkout, so a file
   // missing here fails the job that reads it (.github/actions/browser).
   three: {
@@ -101,9 +104,9 @@ export const SUITES = {
   bindings: {
     profile: 'release',
     inputs: [
-      ...BROWSER, RENDER, EXPORT, STUDIO_EXPORT, 'apps', 'library', 'workers/mcp/src',
+      ...BROWSER, RENDER, EXPORT, STUDIO_EXPORT, MAKER, MAKER_WASM, 'apps', 'library', 'workers/mcp/src',
       'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'scripts/studio-bridge.mjs',
-      'scripts/build-render.mjs', 'scripts/build-studio-export.mjs', 'scripts/test-bindings.mjs', 'scripts/test-studio-export.mjs',
+      'scripts/build-render.mjs', 'scripts/build-studio-export.mjs', 'scripts/build-maker.mjs', 'scripts/test-bindings.mjs', 'scripts/test-studio-export.mjs',
       'tests/browser/bindings.mjs', 'tests/browser/mock-stage.mjs', 'tests/browser/studio-address.mjs', 'tests/browser/without-webgpu.mjs',
     ],
   },

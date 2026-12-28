@@ -268,7 +268,7 @@ jobs:
         with:
           packages: >-
             ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
-            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-maker telperion-tune' || '' }}
+            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-maker telperion-maker-wasm telperion-tune' || '' }}
 
   wasm:
     name: wasm
@@ -394,7 +394,7 @@ jobs:
       - uses: ./.github/actions/browser
         with:
           suite: bindings
-      - run: npm run wasm:build && npm run render:build && npm run studio-export:build
+      - run: npm run wasm:build && npm run render:build && npm run studio-export:build && npm run maker:build
       - if: matrix.what == 'address'
         run: |
           npm run test:bindings
