@@ -1,4 +1,6 @@
-import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
+import { sizeCanvas } from "@telperion/render/canvas";
+import { LandscapeResolution } from "./landscape-resolution";
+import { drawingQueue, phoneScreen, usePageActive, watchDevice } from "../site/page-active";
 import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
 import { Recovery, SafeStart, useHeavyVisit } from "../site/Recovery";
@@ -296,21 +298,10 @@ function LandscapeViewer() {
     let disposed = false;
     let stopWatching: (() => void) | undefined;
 
+    const resolution = new LandscapeResolution();
     const resizeCanvas = () => {
-      const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
-      let w = Math.max(1, Math.round((canvas.clientWidth || 1) * ratio));
-      let h = Math.max(1, Math.round((canvas.clientHeight || 1) * ratio));
-      const pixels = w * h;
-      if (pixels > MAX_CANVAS_PIXELS) {
-        const scale = Math.sqrt(MAX_CANVAS_PIXELS / pixels);
-        w = Math.max(1, Math.round(w * scale));
-        h = Math.max(1, Math.round(h * scale));
-      }
-      if (canvas.width !== w) canvas.width = w;
-      if (canvas.height !== h) canvas.height = h;
-      if (readyRef.current && rendererRef.current) {
-        rendererRef.current.resize(w, h);
-      }
+      sizeCanvas(canvas, MAX_PIXEL_RATIO, MAX_CANVAS_PIXELS, resolution.pixels);
+      rendererRef.current?.resize(canvas.width, canvas.height);
     };
 
     const start = async () => {
@@ -352,7 +343,10 @@ function LandscapeViewer() {
           applyPose(created, initialPose);
         }
 
-        const observer = new ResizeObserver(resizeCanvas);
+        const observer = new ResizeObserver(() => {
+          resolution.prepare(false);
+          resizeCanvas();
+        });
         observerRef.current = observer;
         observer.observe(canvas);
         const loadStartMs = performance.now();
@@ -366,6 +360,8 @@ function LandscapeViewer() {
         let emaDt = 16.7;
         let lastHudMs = lastMs;
         let lastGpuMb = 0;
+        const queue = benchEnabled || phone ? undefined : drawingQueue(canvas);
+        let lastCamera = cameraRef.current;
         let prevEye = eyeOfCamera(cameraRef.current);
         let smoothVel: [number, number, number] = [0, 0, 0];
         let totalFrames = 0;
@@ -548,6 +544,10 @@ function LandscapeViewer() {
             const wantedMs = performance.now() - tWanted0;
 
             const hadPending = active.hasPendingHeroes();
+            const still = !tourPlayingRef.current && lastCamera === cameraRef.current &&
+              !loadingRef.current && !hadPending && !uploadedThisFrame && !inFlightRef.current.size;
+            lastCamera = cameraRef.current;
+            if (queue && resolution.prepare(still)) resizeCanvas();
             const tDraw0 = performance.now();
             const stats = JSON.parse(active.draw()) as ForestFrameStats;
             const drawCpuMs = performance.now() - tDraw0;
@@ -558,6 +558,7 @@ function LandscapeViewer() {
             } else {
               // Growing can report progress before WebGPU has drawn even the ground.
               if (totalFrames - skippedFrames === 1) setPresented(true);
+              if (queue && still) resolution.drawn(queue, tickStartMs);
               askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
