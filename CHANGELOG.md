@@ -21,7 +21,7 @@ You change no code, and **trees look different, many conifers much fuller**. The
 
 ### Bark breaks into plates and flakes, never into level bands
 
-- **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay.
+- **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay, but for the Scots pine's, which the next entry draws anew.
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
@@ -29,6 +29,7 @@ You change no code, and **trees look different, many conifers much fuller**. The
 
 - **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
 - **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
+- **A pine you saved keeps its own bark**, which sheds nothing. Start from the preset again to get the new one.
 
 ### A trunk's bark no longer folds at a bend
 
@@ -42,7 +43,7 @@ New, and no tree changes until you use it. Every fruit took about half a year to
 
 ### A tree in Three.js can be cut
 
-New, and nothing changes until you call it. A tree you never cut draws as before. The files for cutting, 42 kB and a worker's own copy of the core, are fetched with the first cut or `prepareCut()`; what a page always loads is 1.4 kB larger.
+New, and nothing changes until you call it. A tree you never cut draws as before. The files for cutting, about 41 kB and a worker's own copy of the core, are fetched with the first cut or `prepareCut()`; what a page always loads is 1.4 kB larger.
 
 - **`await tree.cut(planes, tool)`** parts a tree from `buildThreeTree` and hands back the piece that falls, as a `Group`. Both ends show wood, with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. It works with both renderers, on Three.js 0.187 and 0.188. [How to](packages/three/README.md#cutting-a-tree).
 - **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
@@ -194,7 +195,7 @@ Trees of one species no longer carry the same bark marks. You change no code and
 
 - **A young stem has not split yet.** Furrows open as the wood grows thicker than one of its ridges, on every species. Before, a finger-thick willow wore the bark of an old one.
 - **Weeping willow.** Its cracks were painted black and read as stripes from 10 m. They are now dark because the ridges shade them, and the bark is grey-brown.
-- **Scots pine.** The low trunk has thick plates with dark cracks. Higher up it is orange, as before.
+- **Scots pine.** Its low trunk is grey-brown and cut by dark fissures, [as above](#scots-pine-bark-is-a-stack-of-layers). Higher up it is orange, as before.
 - **`plateElongation` is now `plateStretch`, and shapes every bark.** It says how much longer a plate is than wide. The furrows listened to the old one only where bark peels; all other bark drew them 4.44 times as long as wide whatever it said. 3.44 draws that, and is the new default. In Studio and three.js the patches of tone on a bark that does not peel now get as long as its plates. `engine.open` reads a tree with the old name; `build` refuses it and says what to state instead. An opened tree keeps its plates, except where its bark peels: a saved dawn redwood or larch gets longer, straighter ridges.
 
 ### The Norway spruce is as full as a healthy one in the open
@@ -241,6 +242,7 @@ C and the Unreal plugin.
 
 The landscape page.
 
+- **A tree's twigs stay fine and joined at middle distance.** From some way off its grouped twigs hung loose in the air and were too coarse. Each now starts on the wood it grows from, and they get finer in five sizes as you walk closer. Birch, oak, willow and spruce gain most. A forest's trees take about 10 % more memory on the way to the card, and a picture up to 5 % more of its time. At 14 m a tree without its full detail still has twigs that are too wide. In npm the twigs of `steps` are as before.
 - **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs at most about 2.4 GB on a Mac, where it took 8.2, and planting takes about 5 s longer. On a desktop computer, flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
 
 ## 0.6.2

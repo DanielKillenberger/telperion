@@ -38,7 +38,7 @@ Five names are gone, in JavaScript, C and Unreal. Setting one is refused by name
 | `traits.form.limbLift` | nothing: limbs carry their own weight now |
 
 - `plateStretch`: where `exfoliation` was above 0, keep your number. Where it was 0, write 3.44: the old name did not move the furrows there, the new one does.
-- `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes. Below a curl of 0.08 a tree you saved loses a tint of at most 8 %, and the raised edges of its plates (`plateDome`, `plateEdgeLift`), which `exfoliation` hid, show again; from there on it keeps its look. A Studio link to a Library tree that sheds bark, and that changes `peelCurl` but not the shedding, shows the Library tree's shedding at the new curl; set `barkShedding` once and copy the link again.
+- `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes. Furrowed bark that sheds in flakes shows its layers in the furrows. Below a curl of 0.08 a tree you saved loses a tint of at most 8 %, and the raised edges of its plates (`plateDome`, `plateEdgeLift`), which `exfoliation` hid, show again; from there on it keeps its look. A Studio link to a Library tree that sheds bark, and that changes `peelCurl` but not the shedding, shows the Library tree's shedding at the new curl; set `barkShedding` once and copy the link again.
 - `neighbourCloseness`: `open` turns a clear trunk into frac² × (0.6 + 0.07 × strength), 1 at most, which is a good start for your own code too. A wood also makes the crown narrower and the trunk thinner.
 
 The parameters new in 0.7.0 rest at their default, so you can ignore them. One case is worth a look: a conifer you saved opens with the limbs of a broadleaf. Set its `traits.wood.limbMoeShare` to 0.28 and `traits.wood.creepRatio` to 0.7, as the shipped spruce and pine have them.
@@ -51,6 +51,7 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them. One c
 - **A leaf counts for what its outline covers**, so a tree you saved carries another number of leaves: from this alone a Japanese maple 80 % more, most others up to 12 % more or fewer. Needles are drawn as wide as their `width` says, where the mesh used to cut them 15 to 20 % narrower. Every leaf a tree grows is now drawn, so many conifers look much fuller, and a weeping willow too. The shipped Norway spruce and Scots pine have needles 1.5 mm wide: set a saved one's `/element/width` to 0.0015, or its fewer, wider needles look thin.
 - **Each trunk has its own bark marks**, and young stems are smooth.
 - **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
+- **A Scots pine from `presetById` has new bark**: thin grey-brown flakes, cut by fissures. A pine you saved keeps the bark it had.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
 
 ## If you draw the arrays yourself
