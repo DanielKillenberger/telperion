@@ -92,8 +92,10 @@ struct Setting {
     age: f64,
     /// Whether its trees are read without their finest twigs.
     heavy: bool,
-    /// Whether it bore nothing though it was asked to flower or fruit.
+    /// Whether the last asked for of its flowers and fruit does not show.
     barren: bool,
+    /// Whether it bore nothing at all though it was asked to.
+    bare: bool,
 }
 
 /// One species being made.

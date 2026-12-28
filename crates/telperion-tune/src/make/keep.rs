@@ -103,11 +103,20 @@ pub fn answered(at: &Path, asked: &Value) -> Option<String> {
     same.then(|| record["answer"].as_str().map(String::from))?
 }
 
+/// The last answer to a `finish` asked just so of a making in `folder`. A tree
+/// left open since may be what the judgement is of, and then there is none.
+pub fn told(folder: &Path, asked: &Value) -> Option<String> {
+    let done = |at: &PathBuf| at.join(RECORD).metadata()?.modified();
+    let closed = made(folder).into_iter().take_while(|at| !open(at));
+    let all = closed.filter_map(|at| Some((done(&at).ok()?, answered(&at, asked)?)));
+    all.max_by_key(|(done, _)| *done).map(|(_, answer)| answer)
+}
+
 impl Setting {
     fn wire(&self) -> Value {
         json!({"from": self.from, "flowers": self.flowers, "fruit": self.fruit,
             "bark": self.wanted.bark, "leaves": self.wanted.leaves, "age": self.age,
-            "heavy": self.heavy, "barren": self.barren})
+            "heavy": self.heavy, "barren": self.barren, "bare": self.bare})
     }
 
     fn unwire(told: &Value) -> Option<Self> {
@@ -123,6 +132,7 @@ impl Setting {
             age: told["age"].as_f64()?,
             heavy: told["heavy"] == true,
             barren: told["barren"] == true,
+            bare: told["bare"] == true,
         })
     }
 }
@@ -219,6 +229,7 @@ mod tests {
                 age,
                 heavy: false,
                 barren: false,
+                bare: false,
             },
         }
     }
@@ -258,16 +269,17 @@ mod tests {
         let args = json!({"species": "elm", "gaps": [], "left": []});
         // While the first agent works on it, nobody else does.
         assert!(take(&at, false).unwrap().is_none());
-        assert!(agent().making(&args).is_err());
+        assert!(agent().making(&args, None).is_err());
         let was: Vec<Value> = making.steps.iter().map(Step::wire).collect();
         let first = agent();
         first.hold(making);
         // It is freed as its client leaves, though the client's object stays.
         first.leave();
-        // A newer tree somebody finished does not hide it, nor an empty one.
+        // A newer tree somebody finished does not hide it, nor an empty one, and
+        // of two asked alike the last answer counts.
         for n in 1..3 {
             let newer = record::fresh(&folder).unwrap().at;
-            let other = json!({"asked": {"species": "elm"}, "answer": "another"});
+            let other = json!({"asked": args, "answer": "another"});
             if n == 1 {
                 write_json(&newer.join(RECORD), &other).unwrap();
             }
@@ -275,9 +287,8 @@ mod tests {
         let found = left(&folder).unwrap().unwrap();
         assert_eq!(found.at, at);
         let second = agent();
-        // The newest is not this one: `finish` alone would name no tree surely.
-        assert!(second.making(&args).is_err());
-        assert!(second.finishing(&args).is_err());
+        assert!(second.making(&args, None).is_err());
+        assert_ne!(agent().finishing(&args, None).map(|a| a.text).ok(), None);
         let making = second.taken_up("elm", found).unwrap();
         {
             let mut making = making.lock().unwrap();
@@ -292,19 +303,20 @@ mod tests {
         // The answer was lost on the way, so it is asked for again.
         let files = || [RECORD, "family.json"].map(|name| std::fs::read(at.join(name)).unwrap());
         let before = files();
-        assert!(second.finishing(&args).is_ok());
+        assert!(second.finishing(&args, second.held(&args)).is_ok());
         drop(making);
         second.leave();
         // Over a new connection too, though newer trees stand beside it.
         let third = agent();
-        assert!(third.finishing(&args).is_ok());
+        let again = third.finishing(&args, None).unwrap().text;
+        assert_eq!(Some(again), answered(&at, &args));
         let other = json!({"species": "elm", "gaps": ["bark"], "left": []});
-        assert!(third.finishing(&other).is_err());
+        assert!(third.finishing(&other, None).is_err());
         assert!(left(&folder).unwrap().is_none());
         // A tree somebody has open since is not judged by words about another.
         let newer = record::fresh(&folder).unwrap();
         write_json(&newer.at.join(STATE), &json!({"generator": GENERATOR})).unwrap();
-        assert!(third.finishing(&args).is_err());
+        assert!(third.finishing(&args, None).is_err());
         assert_eq!(files(), before);
         // What a client that has left still begins is held by nobody.
         let place = take(&at, false).unwrap().unwrap();

@@ -71,11 +71,11 @@ impl Making {
     /// parameters ask for it, and neither this look nor another shows any.
     pub fn barren(&self, step: &Step) -> bool {
         let asked = |s: &&Step| s.set.flowers.or(s.set.fruit).is_some();
-        let never = self.steps.iter().filter(asked).all(|s| s.set.barren);
+        let never = self.steps.iter().filter(asked).all(|s| s.set.bare);
         let bloom = &step.family.bloom;
-        let flowers = bloom.flowering + bloom.old_wood_flowering + bloom.lateral_flowering > 0.0;
-        let fruits = step.set.fruit.is_none() || bloom.fruit_set > 0.0;
-        step.set.barren && never && flowers && fruits
+        let grows = bloom.fruit_set > 0.0 && bloom.fruit_load() > 0.0 && bloom.lasts > 0.0;
+        let fruits = step.set.fruit.is_none() || grows;
+        step.set.bare && never && bloom.flowers().is_some() && fruits
     }
 
     /// What is told of a last look that bore nothing; empty where it did.
@@ -310,7 +310,8 @@ impl Maker<'_> {
             let meshes = views::trees(&trees, sweep::nodes(metrics), room)?;
             let last = &meshes[meshes.len() - 1];
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
-            m.set.barren = when.is_some() && !meshes.iter().any(bears);
+            m.set.barren = when.is_some() && !bears(last);
+            m.set.bare = when.is_some() && !meshes.iter().any(bears);
             let mut card = self.shop.card.turn()?;
             *m.spent.entry("wait for the card".into()).or_default() += card.waited;
             let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;

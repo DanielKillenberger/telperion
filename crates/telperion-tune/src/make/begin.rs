@@ -31,10 +31,15 @@ impl Maker<'_> {
         Mutex::new(Some(BTreeMap::new()))
     }
 
-    /// The species `args` names, where its making has begun.
-    pub fn making(&self, args: &Value) -> Result<Arc<Mutex<Making>>, Stop> {
+    /// The making of the species `args` names: the one `held`, or the last that
+    /// was left open.
+    pub fn making(
+        &self,
+        args: &Value,
+        held: Option<Arc<Mutex<Making>>>,
+    ) -> Result<Arc<Mutex<Making>>, Stop> {
         let slug = text(args, "species")?;
-        if let Some(held) = self.held(slug) {
+        if let Some(held) = held {
             return Ok(held);
         }
         // Its agent may have lost the server on the way.
@@ -47,35 +52,32 @@ impl Maker<'_> {
         self.taken_up(slug, place.ok_or_else(|| unbegun(slug))?)
     }
 
-    /// The making of `slug` this client works on.
-    fn held(&self, slug: &str) -> Option<Arc<Mutex<Making>>> {
+    /// The making of the species `args` names that this client works on.
+    pub fn held(&self, args: &Value) -> Option<Arc<Mutex<Making>>> {
         let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        makings.as_ref()?.get(slug).cloned()
+        makings.as_ref()?.get(args["species"].as_str()?).cloned()
     }
 
-    /// Finishes the tree this client holds. Asked again just the same, also by a
+    /// Finishes the tree `held`. Asked again just the same, also by a
     /// client that lost the first answer on the way, it answers what it answered
     /// and writes nothing; a client that holds no tree judges none.
-    pub fn finishing(&self, args: &Value) -> Result<Answer, Stop> {
+    pub fn finishing(
+        &self,
+        args: &Value,
+        held: Option<Arc<Mutex<Making>>>,
+    ) -> Result<Answer, Stop> {
         let slug = text(args, "species")?;
         record::plain(slug)?;
-        if let Some(held) = self.held(slug) {
+        if let Some(held) = held {
             let mut making = held.lock().unwrap_or_else(PoisonError::into_inner);
             return match keep::answered(&making.place.at, args) {
                 Some(text) => Ok(said(text)),
                 None => self.finish(&mut making, args),
             };
         }
-        for at in keep::made(&self.shop.species.join(slug)) {
-            if keep::open(&at) {
-                // The judgement may be of this one, which nobody has shown it.
-                break;
-            }
-            if let Some(text) = keep::answered(&at, args) {
-                return Ok(said(text));
-            }
-        }
-        Err(unbegun(slug))
+        keep::told(&self.shop.species.join(slug), args)
+            .map(said)
+            .ok_or_else(|| unbegun(slug))
     }
 
     /// Leaves every tree to whoever takes it up next; a call still at work
@@ -189,6 +191,7 @@ impl Maker<'_> {
                 age: 0.0,
                 heavy: false,
                 barren: false,
+                bare: false,
             },
             girth: None,
             steps: Vec::new(),

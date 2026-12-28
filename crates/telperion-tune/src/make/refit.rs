@@ -105,6 +105,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
             age: family.age,
             heavy: told["heavy"] == true,
             barren: false,
+            bare: false,
         },
         girth: None,
         steps: Vec::new(),

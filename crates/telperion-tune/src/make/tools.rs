@@ -1,6 +1,6 @@
 //! The maker's five tools as an agent sees them. What they say of themselves is
 //! all an agent pays for before it begins, so it is short.
-use std::sync::PoisonError;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{json, Value};
 
@@ -8,7 +8,7 @@ use super::aims::SEEN;
 use super::belief::{PARTS, WORDS};
 use super::mcp::{Answer, Tools};
 use super::starts::FRUITLESS;
-use super::Maker;
+use super::{Maker, Making};
 use crate::reply::Stop;
 
 /// How each part of the finished tree is judged.
@@ -107,14 +107,20 @@ impl Tools for Maker<'_> {
         self.leave();
     }
 
-    fn call(&self, name: &str, args: &Value) -> Result<Answer, Stop> {
+    type Held = Arc<Mutex<Making>>;
+
+    fn held(&self, args: &Value) -> Option<Self::Held> {
+        self.held(args)
+    }
+
+    fn call(&self, name: &str, args: &Value, held: Option<Self::Held>) -> Result<Answer, Stop> {
         if name == "begin" {
             return self.begin(args);
         }
         if name == "finish" {
-            return self.finishing(args);
+            return self.finishing(args, held);
         }
-        let making = self.making(args)?;
+        let making = self.making(args, held)?;
         let making = &mut making.lock().unwrap_or_else(PoisonError::into_inner);
         match name {
             "start" => self.start(making, args),
