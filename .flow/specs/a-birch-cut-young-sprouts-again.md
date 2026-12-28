@@ -62,7 +62,7 @@ Two uncut trees of each of the twelve presets, up to 30 years old, came out iden
 | the tests' own, 4 buds a metre | before | 31 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 1 |
 | | built | 2 | 8 | 6 | 6 | 8 | 4 | 2 | 0 | 104 | 8 |
 
-So the shipped spruce makes fewer than it did, and the tests' spruce more: its pieces were too short to hold a whole bud, as the birch's were. Before, seed 18 of the shipped spruce is not counted: the test's check of who takes the lead stopped on it. Built, it has none. Of the tests' 36, 34 get a new leader, as before.
+So the shipped spruce makes fewer than it did, and the tests' spruce more: its pieces were too short to hold a whole bud, as the birch's were. Before, seed 18 of the shipped spruce is not counted: the test's check of who takes the lead stopped on it. Built, it has five. Of the tests' 36, 34 get a new leader, as before.
 
 The shipped spruce "before" is the old rule switched on inside the new code, not a run of master. The sprouts carry 2.7 % of a shipped tree's needles in the median and 11.5 % at most; 1.7 and 9.7 % on the tests' trees. The limb wood they stand on had lost 84 % of the leaf beyond it in the median.
 
