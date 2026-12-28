@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { SceneRow, View } from "@telperion/render";
 import type { GrowerParams } from "@telperion/render/params";
 import type { Stage } from "@telperion/render/rust-stage";
@@ -38,6 +39,8 @@ function Copy({ text, label, children = "Copy", className }:
 
 /** What the AI Fit tab reaches of the rest of Studio. */
 export interface Studio {
+  handBack: HTMLDivElement | null;
+  selectTab(tab: "Sculpt" | "AI Fit"): void;
   view: View;
   setView(view: View): void;
   stage(): Stage | null;
@@ -131,6 +134,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
   const [making, setMaking] = useState<MakerState | null>(null);
+  const [sessionTools, setSessionTools] = useState(false);
   const [taken, setTaken] = useState(false);
   const [without, setWithout] = useState<string | null>(null);
   const [host] = useState<Host>(() => {
@@ -243,6 +247,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     over();
     link.current = null;
     setJoined(false);
+    setSessionTools(false);
     setCreated(null);
   };
   leave.current = () => {
@@ -259,16 +264,40 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     host.check?.checks.stop();
     lifecycle.current?.cancel();
   };
-  const give = () => { reins.give(); host.maker?.tree.resume(); };
+  const give = () => { setSessionTools(false); reins.give(); host.maker?.tree.resume(); };
   const restore = async (look: Look) => {
+    setError("");
+    take();
     try {
       await fit.tools.apply(look.tree, {}, `Back to look ${look.n}`);
       host.maker?.easel.stands(names => studio.draft.set(names(host.draft())));
+      studio.selectTab("Sculpt");
     } catch (error) { setError(String(error)); }
   };
   const offline = status.kind === "offline";
   const showSetup = !joined && !offline;
+  const edit = () => { take(); studio.selectTab("Sculpt"); };
+  const handBack = taken && joined && studio.handBack && createPortal(
+    <button className="accent" onClick={() => { give(); studio.selectTab("AI Fit"); }}>Let the AI go on</button>,
+    studio.handBack,
+  );
+  if (created && making && !sessionTools && (joined || offline)) {
+    const finished = making.doing === "finished" || making.doing === "taken" ? making.finish : undefined;
+    return <>{handBack}<Progress state={making} offline={offline} restore={restore} actions={<>
+      {offline ? <button className="accent" onClick={() => open(created)}>Reconnect</button>
+        : <button className={finished ? "" : "accent"} onClick={edit}>{taken ? "Shape" : "Take over"}</button>}
+      {finished && <button className="accent" onClick={studio.openPublish}>
+        {fit.tools.params() === finished.tree ? "Review for library" : "Review current tree"}
+      </button>}
+      {(error || fit.error) && <p role="alert">{error || fit.error}</p>}
+    </>}>
+      <button onClick={() => setSessionTools(true)}>Session &amp; timeline</button>
+      <button onClick={stop}>Disconnect</button>
+    </Progress></>;
+  }
   return <section className="fit-card" aria-labelledby="fit-live">
+    {handBack}
+    {making && (joined || offline) && <button className="accent" onClick={() => setSessionTools(false)}>Back to {making.species}</button>}
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
     <p>Ask your own AI for a tree by name, such as “make me a hemlock”, and it takes shape here in a few minutes. Any Claude, ChatGPT or coding agent that can add an MCP server will do; no API key needed.</p>
     {created && <p>Keep this tab open while the AI works. It can make a tree of a named species while you look elsewhere; to change this tree by hand it needs the tab in view.</p>}
@@ -279,8 +308,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
       {without && <p>{without.replace("unable · ", "")}</p>}
-      {making && <Progress state={making} restore={look => void restore(look)}/>}
-      {joined && <button onClick={taken ? give : take}>{taken ? "Let the AI go on" : "Stop the AI and take over"}</button>}
+      {joined && !taken && <button onClick={edit}>Take over</button>}
       {taken && <p role="status">You have the tree. The AI can look, but nothing it sends changes it.</p>}
       {showSetup && <>
         <div className="fit-code">

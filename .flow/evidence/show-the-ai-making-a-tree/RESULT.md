@@ -1,0 +1,33 @@
+# Studio tree making
+
+On 28 December 2026, a headless Chromium session with a hardware WebGPU
+adapter opened Studio, selected AI Fit and started a session. A local socket
+and recorded paper birch worker replies drove the real Studio canvas and
+controls. This checks presentation and interaction. It does not test a
+remote client or repeat the parameter search.
+
+- At 1280 × 900, growing and thinking led with the current sentence. The
+  activity mark had no animation under reduced motion.
+- The second look averaged 14.6 m across seeds against a published range
+  of 13–18 m. The displayed individual was 13.3 m. Leaf width had a
+  published range and no result. The table showed a dash.
+- The three looks met 17, 17 and 15 of 19 measures. The final panel marked
+  the third as kept by eye. Its review opened the library form. No tree
+  was submitted.
+- Resizing the same session to 390 × 844 and 375 × 812 kept the action
+  row and the scrollable body within the sheet. History showed the picture,
+  explanation and Use button for each look. Starting a search on a phone
+  remains unavailable.
+- Session and timeline opened and returned. Take over showed the shape
+  controls and Let the AI go on returned to the panel. Restoring look 1
+  changed the canvas and left control with the person. Review current tree
+  opened the form for that tree. A dropped socket offered Reconnect and
+  returned to the session with the looks intact. Disconnect returned to
+  Start live session.
+- The two focused test files passed all ten tests. TypeScript passed with
+  no output.
+
+```sh
+node_modules/.bin/vitest run --maxWorkers=2 apps/studio/fit/{progress,maker-tools}.test.ts
+node_modules/.bin/tsc --noEmit
+```
