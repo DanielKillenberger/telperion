@@ -248,7 +248,7 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         return false;
     }
     const TSharedPtr<FTelperionYearBuild> Build = YearBuilds[Count - 1];
-    const FTelperionTimed Whole(TEXT("whole"));
+    const FTelperionTimed All(TEXT("whole"));
     for (int32 i = 0; i < Count; ++i)
     {
         const FTelperionTimed Timed(TEXT("waiting for the worker"));
