@@ -25,7 +25,7 @@ New, and nothing changes until you call it. A tree you never cut draws as before
 - **`await tree.cut(planes, tool)`** parts a tree from `buildThreeTree` and hands back the piece that falls, as a `Group`. Both ends show wood, with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. It works with both renderers, on Three.js 0.187 and 0.188. [How to](packages/three/README.md#cutting-a-tree).
 - **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
 - Trees of a `ThreeForest`, clones and fallen pieces cannot be cut.
-- **No gap opens between bark and wood.** On a coarse or furrowed bark, as a Scots pine's, the wood stood out over the bark in places and left dark openings at the rim. The wood now stays inside the bark. The look of the cut is the same. This holds in Unreal and C too.
+- **No gap opens between bark and wood.** On a coarse or furrowed bark, as a Scots pine's, the wood stood out over the bark in places and left dark openings at the rim. The wood now stays inside the bark. In Unreal and C the bark also breaks and splits where the tool went; it used to end in straight lines from corner to corner.
 
 ### A tree in Unreal can be cut, and its piece falls some frames later
 

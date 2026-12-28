@@ -8677,7 +8677,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/curve/face/tuck.rs",
-    "site": ". max ( 2 . 0 * of )",
+    "site": ". max ( 2 . 0 * ( 1 . 0 - most / edge ) )",
     "classification": "numeric",
     "reason": "The share of a face's outer wood that gives way where the bark runs inside it, at most the whole. It moves drawn points, never the tree."
   },

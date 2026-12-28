@@ -79,32 +79,30 @@ impl CutShape {
         let edge = mesh.vertices[..mesh.ring].iter();
         level(&mut own, &mut edge.map(super::strip::place));
         level(&mut bark, &mut round.iter().copied());
-        // How far the edge has to come in at each step, and the share that is.
-        let over = |k: usize| {
+        // How far out the wood may stand at each step.
+        let most = |k: usize| {
             let near = [k + steps - 1, k, k + 1].map(|k| bark.far[k % steps]);
-            let most = INSIDE * near.into_iter().fold(f64::INFINITY, f64::min);
-            let share = 1.0 - most / own.far[k];
-            if share > 0.0 {
-                [share * own.far[k], share]
-            } else {
-                [0.0; 2]
-            }
+            INSIDE * near.into_iter().fold(f64::INFINITY, f64::min)
         };
-        let over: Vec<_> = (0..steps).map(over).collect();
-        if over.iter().all(|o| o[1] == 0.0) {
-            return;
-        }
-        for v in &mut mesh.vertices {
+        let most: Vec<_> = (0..steps).map(most).collect();
+        let ring = mesh.ring;
+        for (k, v) in mesh.vertices.iter_mut().enumerate() {
             let share = f64::from(v.share);
             let at = super::strip::place(v);
             let on = self.level(at);
             let step = own.step(on);
-            let (k, part) = (step as usize % steps, step.fract());
-            let [a, b] = [over[k], over[(k + 1) % steps]];
-            let [come, of] = [0, 1].map(|i| a[i] + (b[i] - a[i]) * part);
-            let gives = GIVES.max(2.0 * of).min(1.0);
-            let by = come * (share - 1.0 + gives) / gives;
-            if by > 0.0 {
+            let (from, part) = (step as usize % steps, step.fract());
+            let to = (from + 1) % steps;
+            let most = most[from].min(most[to]);
+            // A corner of the edge stands beyond its straight sides.
+            let edge = if k < ring {
+                on.distance(self.centre)
+            } else {
+                own.far[from] + (own.far[to] - own.far[from]) * part
+            };
+            let gives = GIVES.max(2.0 * (1.0 - most / edge)).min(1.0);
+            let by = (edge - most) * (share - 1.0 + gives) / gives;
+            if edge > most && by > 0.0 {
                 let to = at - (on - self.centre).normalized() * by;
                 v.position = [to.x, to.y, to.z].map(|c| c as f32);
             }
