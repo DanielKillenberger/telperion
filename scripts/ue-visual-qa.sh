@@ -85,7 +85,7 @@ fi
 editor() {
   ${CARD_LOCK:+flock -o "$CARD_LOCK"} timeout -k 10 590 env -u TELPERION_REPO_ROOT -u LD_LIBRARY_PATH VK_LOADER_LAYERS_DISABLE=~implicit~ \
     "$UE_ROOT/Engine/Binaries/Linux/UnrealEditor-Cmd" "$QA_PROJECT_DIR/TelperionVisualQA.uproject" "$@" \
-    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib 9>&-
+    -AllowCommandletRendering -RenderOffScreen -vulkan -unattended -nop4 -nosplash -nosound -NoShaderDistrib ${UE_QA_EXTRA:-} 9>&-
 }
 
 echo "[2/4] Staging ephemeral UE 5.9 QA project in $QA_PROJECT_DIR..."
