@@ -296,11 +296,13 @@ pub fn build_sink_candidates(
             } else {
                 0.0
             };
-            // A wound releases the buds beside it whatever leaf the wood
-            // has lost; the term is exactly zero where there is no wound.
+            // Living leaf holds buds asleep, so a wound releases those
+            // beside it by the share of leaf their wood has lost; the term
+            // is exactly zero where there is no wound.
             let rate = traits.branch_activity()
                 * mc.r_release
                 * (f64::from(s.wound) / 255.0)
+                * delta_loss
                 * light_gate
                 * g_mid;
             let p_epi = unhurt + released(rate, s.length, s.dormant_buds);
