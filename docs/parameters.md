@@ -873,6 +873,16 @@ How unevenly a frond's stalk grows: the most any stretch of it turns to one side
 - dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
 - blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
 
+### `/canopy/frondTwist`
+
+How far askew the cells of a frond's stalk grow: the most any stretch of it twists about its own length, in radians over a whole length. Cells that run aslant round the stalk twist it as they lengthen. Each frond draws from its own key which way and how far, a stretch at a time, so few twist by the whole of it. The twist bends no stalk by itself; it turns the blade, and with it the side an arch or uneven growth (`frondWander`) bends toward. A frond joined into one blade (`leafletJoin`) grows untwisted. At zero the row adds no twist of its own; uneven growth still turns a stalk.
+
+- real, rad, [0, 10], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 47, as invalid input `frond twist`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_twist` (how far a frond's stalk twists about its own length, so that its blade turns from foot to tip), window its bounds (validated bound), steps 0.3 and 1
+
 ### `/canopy/frondUnrolling`
 
 The share of its life a frond spends unrolling. A fern makes its frond rolled up, the tip inmost, and opens it from the foot: what is still rolled is short and its leaflets small, and both grow to their size as they open. So a crown has as many curled young fronds in its middle as it makes in that time. A frond joined into one blade (`leafletJoin`) is made open, and at zero every frond is.

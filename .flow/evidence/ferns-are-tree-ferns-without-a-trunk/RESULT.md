@@ -2,7 +2,7 @@
 
 27 Dec 2026, on `490291c00`, Apple M3 Max, `ci` profile.
 
-**Our sword fern stands beside a scanned one and is told apart only on a second look, from the side and close by** ([sheet](sword-fern-beside-the-scan.jpg): scan left, ours right). The owner judged the first fern a palm: too regular, on a stub of trunk. Seven rounds mended that, six of them against the scan. Nine new rows in all, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after.
+**Our sword fern stands beside a scanned one and is told apart only on a second look, from the side and close by** ([sheet](sword-fern-beside-the-scan.jpg): scan above, ours below). The owner judged the first fern a palm: too regular, on a stub of trunk. Seven rounds mended that, six of them against the scan. Nine new rows in all, dormant at their defaults; the 12 shipped presets' artifacts have the same digests before and after.
 
 ## The climb
 
@@ -67,14 +67,15 @@ One run each, at different loads, so the frame times do not compare strictly. In
 
 **The windmill palm** of the library, 17 years, seeds 4, 104 and 204, with a share of 1, 0.35 m and no wear: the trunk is covered and its outline ragged. At a wear of 0.4 bare wood shows between the strands.
 
-Every family file is read over the date palm: `headless --preset date-palm --family <file>`.
+Every family file is a whole saved tree and opens as one (`params::saved`). `sword-fern`, `male-fern`, `lady-fern`, `male-fern-old` and `male-fern-small` are of 28 Dec 2026 (`a-frond-twists-along-its-stalk`); the figures above and under Cost are of the ones before them.
 
 | File | Plant | How |
 |---|---|---|
 | `sword-fern.json` | sword fern, *Nephrolepis* | habit fitted to the scan by the yardstick; leaflets and colour by eye and by the picture's own quantiles |
-| `male-fern.json` | male fern | rows fitted to NYBG's measures; frond number, lean, bend and colour by eye |
+| `male-fern.json` | a larger fern of the same growth, 0.6 to 1.0 m high | the sword fern's habit, fitted to the same scan; size, leaflets and colour by eye. A variant of growth, not a botanically true male fern |
+| `lady-fern.json` | a finer, lighter one, 0.5 to 0.95 m high | the same; not a botanically true lady fern |
 | `tree-fern.json` | Dicksonia | leaflet outline from PlantNET's measures; crown, skirt, trunk and colour by eye |
-| `male-fern-young.json`, `male-fern-strong.json` | the male fern at 0.6 and 1.2 of its size, with 8 or 9 and 16 or 17 living fronds | the same rows, lengths scaled; by eye |
+| `male-fern-old.json`, `male-fern-small.json` | the male fern with more and longer fronds, and with fewer and shorter ones | the male fern's habit; size and number by eye |
 | `indigo-fern.json` | 30 cm, indigo, silver beneath | `/supernatural/material`, `backReflectance` |
 | `lantern-fern.json` | tree fern with glowing flowers on its trunk | `budStockPerM` 30, `oldWoodFlowering`, `/supernatural/light` |
 | `twisted-fern.json` | tree fern with a writhing trunk | `/skeleton/bias/supernatural` |
