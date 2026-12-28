@@ -528,7 +528,11 @@ namespace
             Stage.Check(CmPerS < 5.0, FString::Printf(TEXT("  and is at rest, at %.1f cm/s"), CmPerS));
         }
 
-        /** A cut finished in the call that asks for it: nothing is thrown up. Gravity alone moves what is let go. */
+        /**
+         * A tree grown and cut in one call: nothing is thrown up, gravity alone moves what is let go. The wind has not
+         * bent such a tree yet and does so in its first tick, all at once: the stump's colliders jump with it, beside
+         * the piece. After a frame of wind between the two they do not, and this would find nothing.
+         */
         void AtOnce() const
         {
             for (const double Cm : { 130.0, 670.0 })
@@ -536,18 +540,20 @@ namespace
                 UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
                 Fallen.AddToRoot();
                 UTelperionTreeComponent& Tree = Plant({ TEXT("oregon-white-oak"), 37, 60 }, Fallen);
-                for (int32 i = 0; i < 20; ++i)
+                // Two seconds on its clock: the first tick bends a new tree by the wind of all that time.
+                for (int32 i = 0; i < 120; ++i)
                 {
                     Stage.Frame();
                 }
+                Tree.SetPreset(TEXT("oregon-white-oak"));
+                Tree.CutTree(FVector(0.0, 0.0, Cm), FVector::DownVector);
+                Tree.CommitGrowthBuild(true);
                 TArray<FVector> Stood;
                 for (const UCapsuleComponent* Cap : Tree.GetLimbCapsules())
                 {
                     Stood.Add(Cap->GetComponentLocation());
                 }
-                Tree.CutTree(FVector(0.0, 0.0, Cm), FVector::DownVector);
-                Tree.CommitGrowthBuild(true);
-                // The stump's colliders are the whole tree's, set to new places while the piece is there already.
+                Stage.Frame();
                 double JumpCm = 0.0;
                 for (int32 i = 0; i < FMath::Min(Stood.Num(), Tree.GetLimbCapsules().Num()); ++i)
                 {
@@ -557,7 +563,10 @@ namespace
                 int32 When = 0;
                 for (int32 i = 1; i <= 30; ++i)
                 {
-                    Stage.Frame();
+                    if (i > 1)
+                    {
+                        Stage.Frame();
+                    }
                     for (const ATelperionTreeActor* Piece : Fallen.Pieces)
                     {
                         const double Now = Piece->PhysicsRoot->GetPhysicsLinearVelocity().Z;
@@ -569,9 +578,9 @@ namespace
                         }
                     }
                 }
-                UE_LOG(LogTelperionChecks, Display, TEXT("  AT ONCE at %.1f m: a collider of the stump was moved by up to %.0f cm"), 0.01 * Cm, JumpCm);
+                UE_LOG(LogTelperionChecks, Display, TEXT("  AT ONCE at %.1f m: the wind moved a collider of the stump by %.0f cm in the first frame"), 0.01 * Cm, JumpCm);
                 Stage.Check(Fallen.Pieces.Num() > 0 && Up < 50.0, FString::Printf(
-                    TEXT("oak 37 cut at %.1f m in one call: %d pieces, none faster upward than %.0f cm/s (%.0f kg, frame %d)"),
+                    TEXT("oak 37 grown and cut at %.1f m in one call: %d pieces, none faster upward than %.0f cm/s (%.0f kg, frame %d)"),
                     0.01 * Cm, Fallen.Pieces.Num(), Up, Kg, When));
                 Fallen.RemoveFromRoot();
                 Stage.Clear();

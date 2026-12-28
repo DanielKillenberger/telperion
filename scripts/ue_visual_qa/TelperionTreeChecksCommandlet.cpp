@@ -6,6 +6,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/WorldSettings.h"
 #include "GlobalShader.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
@@ -41,6 +42,8 @@ FTelperionCheckStage::FTelperionCheckStage()
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
     World->InitializeActorsForPlay(FURL());
     World->BeginPlay();
+    // Without a game mode nobody else says so, and a tick that is switched on later never comes.
+    World->GetWorldSettings()->NotifyBeginPlay();
 }
 
 FTelperionCheckStage::~FTelperionCheckStage()

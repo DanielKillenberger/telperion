@@ -1639,7 +1639,8 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
 void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses, uint32 PoseCount)
 {
     const int32 CapCount = FMath::Min(CapsuleRefs.Num(), LimbCapsules.Num());
-    // From where they were built to how the wind holds the wood is no motion either.
+    // From where they were built to how the wind holds the wood is no motion either. On a tree no wind has moved yet
+    // that can be 40 cm in this one frame, and would throw up a piece that lies on the stump.
     const ETeleportType Move = bCapsulesAtRest ? ETeleportType::TeleportPhysics : ETeleportType::None;
     bCapsulesAtRest = false;
     for (int32 i = 0; i < CapCount; ++i)
