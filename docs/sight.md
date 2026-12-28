@@ -122,20 +122,20 @@ Lines at eye height through a tree whose crown stands there:
 | Tree | 0 m | 0.3 m | 0.4 m | 0.6 m | 1 m |
 |---|---|---|---|---|---|
 | Silver birch, half size | **83.2 % / 0.221** | 93.0 % / 0.067 | **90.2 % / 0.070** | **91.7 % / 0.074** | **91.7 % / 0.067** |
-| Oregon white oak, half size | 97.0 % / 0.054 | 94.0 % / 0.046 | 95.0 % / 0.048 | 96.5 % / 0.050 | 96.8 % / 0.060 |
+| Oregon white oak, half size | **91 % / 0.121** | **91 % / 0.065** | **86.3 % / 0.066** | **89.7 % / 0.072** | 93.5 % / 0.069 |
 | Norway spruce, half size | **92.7 % / 0.105** | 97.5 % / 0.056 | 97.5 % / 0.055 | 99.3 % / 0.051 | 99.7 % / 0.055 |
 | Hawthorn | **87.7 % / 0.147** | 100 % / 0.056 | 100 % / 0.056 | 99.8 % / 0.055 | 99.8 % / 0.062 |
 | Rosemary, 1.1 m | 99.3 % / 0.011 | 100 % / 0.036 | 100 % / 0.048 | 100 % / 0.061 | 100 % / 0.059 |
 
 (How often answer and truth agree on "at least half in view", and the mean error of the share. Bold is under 93 % or over 0.08. 600 lines a figure, 192 true rays a line, one for a target of 0 m; 28 Dec 2026, the hawthorn and the rosemary 27 Dec 2026 with five rays instead of eight. The rosemary is lower than the eye, so it is looked at from above.)
 
-- **The half-size birch stays the hardest,** with 90 to 93 % for a ball of the shipped tree. Its crown is open and its leaves hang in clumps smaller than a cell, and a grid does not know where in a cell they are: more rays through the same cells, or smaller cells, came to hardly more. Its shoots hang in curtains, and six other birches at half size came to 86 % with a ball of 0.6 m: behind most of them about half of the ball is in view, where the answer turns.
-- **Bare trees in winter are harder** when small: 91 to 93 % for a half-size birch, oak or willow and a ball of 0.6 m, 83 % for a beech.
+- **The half-size birch and oak are the hardest,** with 86 to 94 % for a ball of the shipped tree. The oak's crown is dense and low: twelve of them at half size came to 88 % with a ball of 0.6 m. The birch's crown is open and its leaves hang in clumps smaller than a cell, and a grid does not know where in a cell they are: more rays through the same cells, or smaller cells, came to hardly more. Its shoots hang in curtains, and six other birches at half size came to 86 % with a ball of 0.6 m: behind most of them about half of the ball is in view, where the answer turns.
+- **Bare trees in winter are harder** when small: 91 to 93 % for a half-size birch, oak or willow and a ball of 0.6 m, 85 % for a beech.
 - **Behind a small tree expect the share itself to be off** by 0.04 to 0.07, against 0.03 to 0.04 behind a grown one.
 
 ### Trees scaled unevenly
 
-A tree stretched to 0.8 to 1.25 times its height is answered about as well as an even one. Squashed to half its height it is a tree with a low crown, and answered like one: behind a birch or an oak 4 to 9 lines in a hundred are answered wrongly.
+A tree stretched to 0.8 to 1.25 times its height is answered about as well as an even one. Squashed to half its height it is a tree with a low crown, and answered like one: behind a birch or an oak 4 to 12 lines in a hundred are answered wrongly.
 
 The figures are how often answer and truth agree on "at least half in view", and the mean error of the share in view, by the height a tree of width 1 is given. Bold is worse than the range above, under 93 % or over 0.08. In brackets stands the same tree unscaled, asked along the same lines through it for a round ball: what it misses too is not the scale's doing.
 
@@ -145,10 +145,10 @@ The figures are how often answer and truth agree on "at least half in view", and
 | Silver birch | 0.3 m | 96.3 % / 0.045 | 96.2 % / 0.037 | 96.2 % / 0.038 | 96 % / 0.051 | **91.3 % / 0.066** (89.8 % / 0.091) | 98.3 % / 0.037 | 98 % / 0.033 |
 | Silver birch | 0.6 m | 95 % / 0.040 | 96.5 % / 0.032 | 96.5 % / 0.039 | 95.2 % / 0.044 | 93.3 % / 0.061 | 96.7 % / 0.035 | 96.8 % / 0.034 |
 | Silver birch | 1 m | 95.8 % / 0.043 | 97.2 % / 0.036 | 96.7 % / 0.039 | 94.2 % / 0.052 | **92.3 % / 0.070** (91.2 % / 0.067) | 96.7 % / 0.036 | 97.3 % / 0.037 |
-| Oregon white oak | 0 m | 94.8 % / 0.069 | 94.2 % / 0.072 | 93.8 % / 0.072 | 93.7 % / 0.079 | **92.7 % / 0.093** | 95.8 % / 0.061 | 96.2 % / 0.053 |
-| Oregon white oak | 0.3 m | 97.5 % / 0.036 | 96.5 % / 0.037 | 96.3 % / 0.037 | 98 % / 0.032 | 95.8 % / 0.045 | 97 % / 0.034 | 96.8 % / 0.033 |
-| Oregon white oak | 0.6 m | 96.5 % / 0.037 | 95 % / 0.037 | 94.3 % / 0.034 | 94.5 % / 0.038 | 93.7 % / 0.054 | 95.7 % / 0.036 | 96.5 % / 0.032 |
-| Oregon white oak | 1 m | 96.7 % / 0.038 | 96.8 % / 0.037 | 97.3 % / 0.036 | 96.7 % / 0.043 | **92.5 % / 0.062** (95.2 % / 0.061) | 96.8 % / 0.038 | 96.5 % / 0.037 |
+| Oregon white oak | 0 m | 95.5 % / 0.060 | 96.3 % / 0.049 | 96.3 % / 0.051 | 96.3 % / 0.062 | **91 % / 0.121** | 96 % / 0.055 | 95.7 % / 0.055 |
+| Oregon white oak | 0.3 m | 96.8 % / 0.041 | 96.7 % / 0.037 | 97 % / 0.039 | 97.2 % / 0.047 | 94.2 % / 0.064 | 96.3 % / 0.035 | 97.8 % / 0.034 |
+| Oregon white oak | 0.6 m | 95 % / 0.049 | 95.7 % / 0.040 | 93.8 % / 0.043 | 95.8 % / 0.053 | **87.8 % / 0.069** (87.7 % / 0.067) | 94.5 % / 0.041 | 96 % / 0.038 |
+| Oregon white oak | 1 m | 94.7 % / 0.054 | 96.5 % / 0.041 | 95.3 % / 0.043 | 94.2 % / 0.056 | **89.5 % / 0.073** (91 % / 0.073) | 95.5 % / 0.043 | 97.2 % / 0.041 |
 | Norway spruce | 0 m | 94.7 % / 0.070 | 94.5 % / 0.075 | 95.5 % / 0.064 | 95.5 % / 0.065 | **94 % / 0.090** | **92.7 % / 0.095** | **91.3 % / 0.137** |
 | Norway spruce | 0.3 m | 99 % / 0.028 | 99.3 % / 0.031 | 99.3 % / 0.025 | 98.8 % / 0.031 | 99.2 % / 0.037 | 98.7 % / 0.035 | 96.8 % / 0.045 |
 | Norway spruce | 0.6 m | 99.5 % / 0.035 | 99.5 % / 0.033 | 99.5 % / 0.031 | 99.8 % / 0.035 | 99.2 % / 0.041 | 99.2 % / 0.041 | 95.3 % / 0.052 |

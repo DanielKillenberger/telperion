@@ -48,7 +48,9 @@ describe("the answer against true rays", () => {
   // 0.056 and 95 %, 0.064 and 95 %. On 28 Dec 2026 the birch's shoots began to
   // hang in curtains, which a grid takes for leaves spread evenly: over six
   // seeds 0.074 and 86 %, and no more than 87 % with twelve rays.
-  it.each([["silver-birch", 0.8], ["oregon-white-oak", 0.9]])("holds for a ball wider than a small %s's cells", (id, agree) => {
+  // The oak, set anew that day, has a fuller crown, and it hangs lower: over 12
+  // seeds 0.075 and 88 %, where it had 0.072 and 92 %.
+  it.each([["silver-birch", 0.8], ["oregon-white-oak", 0.82]])("holds for a ball wider than a small %s's cells", (id, agree) => {
     const half = at(0.5, 0.5, 0.5), all = [1, 2, 3].map(seed => {
       const tree = grow(id, undefined, seed), placed = new PlacedSight(createSight(tree), undefined, undefined, 0.5);
       return score(truth(tree, leaf, { lines: 300, rays: 96, radius: 0.6, scale: half }), (eye, target, radius) => placed.visible(eye, target, radius), 0.6);

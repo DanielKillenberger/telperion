@@ -163,3 +163,4 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 | Willow strands, length over span, nine in ten | 1.60 | 1.65; 1.51 to 1.62 over 16 trees | longer strands arch out and hang |
 | Birch twigs no thinner than | 1.9 mm at the median, 1.25 at the least | 1.7 and 1.6; measured 1.81 and 1.71 | it hangs because its shoots are thin |
 | Line of sight past a birch of half size, 0.6 m | 88 % agree | 80 %; 86 % over six seeds, 87 % with twelve rays | a grid takes curtains for leaves spread evenly. Eight rays replace five at the same cost |
+| Line of sight past an oak of half size, 0.6 m | 90 % agree | 82 %; 88 % over twelve seeds, 92 % before the oak's last values | its crown is fuller and lower. The mean error stays, 0.075 from 0.072. A grown oak agrees in 96 % |
