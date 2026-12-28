@@ -11,7 +11,9 @@ use crate::over_seeds::{over_seeds, worst_of};
 use std::sync::Arc;
 use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family};
 
-/// The Sargent cherry of Studio, as its page saves it.
+/// The Sargent cherry of Studio, as its page saves it. Shade alone would let it
+/// carry four times the wood and flowers at 12 years, so five of its rows are set
+/// to the size and the bloom it had by its clear trunk (28 Dec 2026).
 fn sargent() -> Family {
     let saved = include_str!("sargent-cherry.family.json");
     params::parse(&serde_json::from_str(saved).unwrap()).unwrap()
