@@ -12,6 +12,9 @@ use naga::{
     valid::{Capabilities, ValidationFlags, Validator},
 };
 use std::collections::HashMap;
+use text::{functions, marks, numbered, steady, Names};
+
+mod text;
 
 const ENTRIES: &str = include_str!("shaders/three.wgsl");
 const BARK_ENTRY: &str = include_str!("shaders/three_bark.wgsl");
@@ -90,31 +93,6 @@ pub fn files() -> Result<[(&'static str, String); 7], String> {
 /// the package ships would hold the whole text once more.
 fn constant(name: &str, text: &str) -> String {
     format!("export const {name}: string = `{text}`;\n")
-}
-
-/// `marked` told from `plain`: the lines the two share by the first and one
-/// past the last of each run in `plain`, and between them its own lines.
-fn marks(plain: &str, marked: &str) -> String {
-    let lines: Vec<&str> = plain.split('\n').collect();
-    let mut parts: Vec<Result<(usize, usize), String>> = Vec::new();
-    for line in marked.split('\n') {
-        let next = match parts.last() {
-            Some(&Ok((_, end))) if lines.get(end) == Some(&line) => Some(end),
-            _ => lines.iter().position(|l| *l == line),
-        };
-        match (parts.last_mut(), next) {
-            (Some(Ok((_, end))), Some(at)) if *end == at => *end += 1,
-            (_, Some(at)) => parts.push(Ok((at, at + 1))),
-            (Some(Err(own)), None) => *own += &format!("\n{line}"),
-            (_, None) => parts.push(Err(line.into())),
-        }
-    }
-    let parts = parts.iter().map(|part| match part {
-        Ok((from, to)) => format!("[{from}, {to}]"),
-        Err(own) => format!("`{own}`"),
-    });
-    let parts = parts.collect::<Vec<_>>().join(",\n");
-    format!("export const MARKS: readonly (string | [number, number])[] = [{parts}];\n")
 }
 
 fn bark_source(marks: bool) -> String {
@@ -211,7 +189,7 @@ fn written(
     let wgsl = functions(&wgsl, "@fragment", &[])
         .replace("<f32>", "f")
         .replace("texture_2df", "texture_2d<f32>");
-    Ok([glsl, wgsl])
+    Ok([steady(&glsl, names), steady(&wgsl, names)])
 }
 
 /// Makes a plain texture of each texture array: a three.js material holds one
@@ -244,24 +222,6 @@ fn flatten(module: &mut naga::Module) {
     }
 }
 
-/// The short names given so far, by what each names, so that what two shaders
-/// share is written alike in both.
-#[derive(Default)]
-struct Names(HashMap<String, String>);
-
-impl Names {
-    /// A name of two or three letters, `thing`'s alone.
-    fn of(&mut self, thing: String) -> String {
-        let letter = |k: usize| char::from(b'a' + (k % 26) as u8);
-        let k = self.0.len();
-        let name = match k.checked_sub(26 * 26) {
-            None => [k / 26, k].map(letter).iter().collect(),
-            Some(k) => [k / 676, k / 26, k].map(letter).iter().collect(),
-        };
-        self.0.entry(thing).or_insert(name).clone()
-    }
-}
-
 /// Gives everything but the questions themselves a short name, since the
 /// file ships and no one reads it: `three.wgsl` is where the maths is read.
 fn shorten(module: &mut naga::Module, own: char, names: &mut Names) {
@@ -290,15 +250,23 @@ fn shorten(module: &mut naga::Module, own: char, names: &mut Names) {
     for (_, function) in module.functions.iter_mut() {
         let named = function.name.take().unwrap_or_default();
         let asked = named.starts_with("tree_") && named != "tree_flushed";
-        let mut inside = |kind: &str, k: usize| names.of(format!("{named} {kind} {k}"));
-        for (k, argument) in function.arguments.iter_mut().enumerate() {
-            argument.name = Some(inside("takes", k));
+        // By its own name and never its place, which a line put in before it
+        // would move: the marks then share more with the plain bark.
+        let mut met = HashMap::new();
+        let mut inside = |kind: &str, own: &str| {
+            let thing = format!("{named} {kind} {own}");
+            names.of(numbered(&mut met, thing))
+        };
+        for argument in &mut function.arguments {
+            let own = argument.name.take().unwrap_or_default();
+            argument.name = Some(inside("takes", &own));
         }
-        for (k, (_, name)) in function.named_expressions.iter_mut().enumerate() {
-            *name = inside("lets", k);
+        for (_, name) in function.named_expressions.iter_mut() {
+            *name = inside("lets", name);
         }
-        for (k, (_, local)) in function.local_variables.iter_mut().enumerate() {
-            local.name = Some(inside("holds", k));
+        for (_, local) in function.local_variables.iter_mut() {
+            let own = local.name.take().unwrap_or_default();
+            local.name = Some(inside("holds", &own));
         }
         let short = names.of(format!("fn {named}"));
         function.name = Some(if asked {
@@ -307,60 +275,4 @@ fn shorten(module: &mut naga::Module, own: char, names: &mut Names) {
             format!("{own}_{short}")
         });
     }
-}
-
-/// What stands before the stage, without the lines a material states itself
-/// and without the indentation.
-fn functions(source: &str, stage: &str, dropped: &[&str]) -> String {
-    let end = source.find(stage).unwrap_or(source.len());
-    let lines = source[..end].lines().map(str::trim);
-    let kept = lines.filter(|l| !l.is_empty() && !dropped.iter().any(|d| l.starts_with(d)));
-    let source = kept.map(tight).collect::<Vec<_>>().join("\n");
-    // A line ends only behind a block, where `light.webgpu.ts` cuts the functions apart.
-    source.replace(";\n", ";").replace("{\n", "{")
-}
-
-/// The line without the brackets that change nothing, the spaces beside its
-/// operators and the zeros before its decimal points: the file ships.
-fn tight(line: &str) -> String {
-    let line: Vec<char> = unbracketed(line).chars().collect();
-    let word = |k: Option<usize>| {
-        k.and_then(|k| line.get(k))
-            .is_some_and(|c| c.is_alphanumeric() || *c == '_')
-    };
-    let kept = |k: usize| match line[k] {
-        ' ' => word(k.checked_sub(1)) && word(Some(k + 1)),
-        '0' if line.get(k + 1) == Some(&'.') => word(k.checked_sub(1)),
-        _ => true,
-    };
-    (0..line.len())
-        .filter(|&k| kept(k))
-        .map(|k| line[k])
-        .collect()
-}
-
-/// The line without the brackets round a whole value: one that is returned,
-/// assigned, an argument, or bracketed already.
-fn unbracketed(line: &str) -> String {
-    let (mut open, mut dropped) = (Vec::new(), Vec::new());
-    for (at, c) in line.char_indices() {
-        match c {
-            '(' => open.push(at),
-            ')' => {
-                let start = open.pop().expect("naga closes what it opened");
-                let before = line[..start].trim_end();
-                let begins = ["(", ",", " =", "return"]
-                    .iter()
-                    .any(|b| before.ends_with(b));
-                if begins && line[at + 1..].starts_with([')', ',', ';']) {
-                    dropped.extend([start, at]);
-                }
-            }
-            _ => {}
-        }
-    }
-    line.char_indices()
-        .filter(|(at, _)| !dropped.contains(at))
-        .map(|(_, c)| c)
-        .collect()
 }

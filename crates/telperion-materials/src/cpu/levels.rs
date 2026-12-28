@@ -68,11 +68,13 @@ fn agreement(material: &MaterialParams) -> [f64; 2] {
                 let along = y as f32 / ALONG as f32 * long;
                 let uv = bark_coords_collar_cpu([cos, sin], along, RADIUS, tile, 0.);
                 let read = |blend| sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend);
-                let blended = read(bark_blend_cpu([cos, sin]));
                 // Layered bark's charts meet by `bark_join`, over a longer way.
                 let layered = inputs.values[14];
+                let short = bark_blend_cpu([cos, sin]);
                 let long = ((cos * cos - 0.27) / 0.46).clamp(0., 1.);
-                let joined = joined(read(0.), read(1.), long, uv[1]);
+                let blend = short + layered * (long - short);
+                let blended = read(blend);
+                let joined = joined(read(0.), read(1.), blend, uv[1]);
                 f64::from(blended + layered * (joined - blended))
             };
             let line: Vec<f64> = (0..PLATES * ALONG).map(height).collect();
