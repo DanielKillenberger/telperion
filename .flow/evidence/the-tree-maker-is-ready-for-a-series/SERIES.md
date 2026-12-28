@@ -1,6 +1,6 @@
 # The order of the series
 
-190 of the 200 are made new. 135 can be made with the starts there are, 20 with the eight starts now added, 26 lack a part of the engine and are set aside, and the 19 accepted before the series come last: ten are only fitted again, nine are made. How they are made, by whom and how long it takes is in [PLAN.md](PLAN.md).
+190 of the 200 are made new. 135 can be made with the starts there are, 20 with the starts now added, 26 lack a part of the engine and are set aside, and the 19 accepted before the series come last: ten are only fitted again, nine are made. How they are made, by whom and how long it takes is in [PLAN.md](PLAN.md).
 
 Smooth, peeling and flaking bark comes first, then needles without deep furrows, then shrubs, and deeply furrowed bark last, because that bark is still being built (host, 28 Dec 2026). The easy ones lead in each batch; "easy" is a judgement from the sheets and the trees made so far, not a measurement. The bark is what the sheet's sources say of a tree of the age asked.
 
