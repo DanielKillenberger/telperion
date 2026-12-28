@@ -241,11 +241,14 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
         "visible tree emitted too few leaves: {front_total}"
     );
 
-    // Half-clipped frustum (camera pointed beside the crown) emits strictly
-    // fewer leaves than the centered view while keeping the visible half.
+    // Moved aside by half the width it sees, and by what the wind may sway a
+    // leaf, the camera has the crown on the edge of its frame. Every leaf is as
+    // deep in the view as before, and so drawn as fine: only the frustum makes
+    // the count smaller.
+    let half = 18.0 * (0.5 * FIELD_OF_VIEW).to_radians().tan() * f64::from(w) / f64::from(h);
     let side_cam = Camera {
-        position: Vec3::new(0.0, 4.0, 14.0),
-        target: Vec3::new(10.5, 4.0, 0.0),
+        position: Vec3::new(half + 2.0, 4.0, 18.0),
+        target: Vec3::new(half + 2.0, 4.0, 0.0),
         field_of_view: FIELD_OF_VIEW,
         near: 0.2,
         far: 400.0,
@@ -257,7 +260,7 @@ fn foliage_selector_culls_leaves_outside_six_frustum_planes() {
         .read_level_counts(forest.gpu());
     let side_total: u32 = side_counts.iter().sum();
     assert!(
-        side_total < front_total,
+        side_total > 0 && side_total < front_total,
         "per-leaf frustum culling did not reduce side-clipped crown: {side_total} vs {front_total}"
     );
     let (reported_inst, reported_tris) = forest.foliage_selector.steady.reported_counts(0);
