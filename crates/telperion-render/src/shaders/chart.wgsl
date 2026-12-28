@@ -30,7 +30,8 @@ struct BarkCharts { child: vec3f, parent: vec3f, share: f32 }
 fn bark_charts(coord: vec2f, word: f32, shoot_radius: f32) -> BarkCharts {
     if (word < 8589934592.0) {
         let radius = wood_radius(word);
-        let old = max(radius, 2.0 * shoot_radius);
+        // Past the edge, not on it: a device may round the quotient below one.
+        let old = max(radius, 2.001 * shoot_radius);
         return BarkCharts(vec3f(coord, select(radius, old, word >= 1024.0)), vec3f(0.0), 0.0);
     }
     let code = bitcast<u32>(word) - 0x50000000u;
