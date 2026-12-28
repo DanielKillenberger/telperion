@@ -25,7 +25,7 @@ A tree divides the leaf area it grew by the area of one leaf, and that area is r
 - Found by the builder of the fuller spruce; the host split it off on 27 Dec 2026 because it touches every tree.
 
 ## Open Questions
-- None.
+- The cherry's leaf count steps by 1.9 % a millionth of the way towards the spruce and the pine. It stepped by 1.4 % before this change; the cause is unknown.
 
 ## Result (28 Dec 2026)
 
