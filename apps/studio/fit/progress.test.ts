@@ -22,8 +22,8 @@ const state: State = {
   looks: [look(1, 14.1), look(2, 12.6)],
   facts: [{ name: "height_m", low: 15, high: 20, source: "Field notes" }],
 };
-const html = (patch: Partial<State>, offline = false) => renderToStaticMarkup(createElement(Progress, {
-  state: { ...state, ...patch }, offline, restore: () => {}, actions: "Take over", children: null,
+const html = (patch: Partial<State>, connection?: string, restoring = false) => renderToStaticMarkup(createElement(Progress, {
+  state: { ...state, ...patch }, connection, restoring, restore: () => {}, actions: "Take over", children: null,
 }));
 
 it("compares published facts with the retained look, even if the last look was different", () => {
@@ -53,6 +53,26 @@ it("shows actual activity without inventing a percentage or a reference", () => 
     expect(out).toContain(state.said);
     expect(out).not.toMatch(/%|Published|History/);
   }
-  expect(html({}, true)).toContain("Disconnected");
-  expect(html({}, true)).toContain('data-active="false"');
+  expect(html({}, "Disconnected")).toContain("Disconnected");
+  expect(html({}, "Disconnected")).toContain('data-active="false"');
+});
+
+it("never turns malformed bounds into a number", () => {
+  const fact = JSON.parse('{"name":"height_m","source":"","low":null,"high":18}');
+  expect(comparison(fact).published).toBe("up to 18 m");
+  expect(comparison({ ...fact, low: 7, high: Infinity }).published).toBe("at least 7 m");
+});
+
+it("leaves out malformed sources from the client", () => {
+  const facts = JSON.parse('[{"name":"height_m","source":{"title":"Guide"}}]');
+  expect(html({ facts })).not.toContain("Sources");
+});
+
+it("keeps history while waiting for the AI and prevents overlapping restorations", () => {
+  const waiting = html({}, "Waiting for AI…");
+  expect(waiting).toContain("Waiting for AI…");
+  expect(waiting).toContain("Use look 1");
+  expect(waiting).toContain('data-active="false"');
+  const restoring = html({ doing: "taken" }, undefined, true);
+  expect(restoring.match(/<button[^>]+disabled[^>]+aria-label="Use look/g)).toHaveLength(2);
 });

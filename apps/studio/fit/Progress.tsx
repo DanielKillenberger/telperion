@@ -15,7 +15,9 @@ const labels: Record<string, string> = {
 /** Both columns use the same unit. The range comes from the cited fact,
  * not the solver's tolerance or its other, uncited goals. */
 export function comparison(fact: Fact, look?: Look) {
-  const { name, low, high } = fact;
+  const { name } = fact;
+  const low = Number.isFinite(fact.low) ? fact.low : undefined;
+  const high = Number.isFinite(fact.high) ? fact.high : undefined;
   const key = name === "trunk_diameter_m" ? "trunk_m" : name === "clear_trunk_open_m" ? "clear_trunk_m" : name;
   const reached = look?.measures.find(m => m.name === key || m.name === name)?.is;
   const cm = name.startsWith("leaf_") || name === "trunk_diameter_m";
@@ -26,7 +28,7 @@ export function comparison(fact: Fact, look?: Look) {
     : low === high ? size(low) : size(low) + "–" + size(high);
   return {
     label: labels[name] ?? name.replaceAll("_", " "),
-    actual: reached == null ? "—" : size(reached) + unit,
+    actual: typeof reached === "number" && Number.isFinite(reached) ? size(reached) + unit : "—",
     published: published === null ? "—" : published + unit,
   };
 }
@@ -49,11 +51,12 @@ interface Props {
   state: State;
   restore(look: Look): void;
   actions: ReactNode;
-  offline: boolean;
+  connection?: string;
+  restoring?: boolean;
   children: ReactNode;
 }
 
-export function Progress({ state, restore, actions, offline, children }: Props) {
+export function Progress({ state, restore, actions, connection, restoring, children }: Props) {
   const history = useRef<HTMLHeadingElement>(null);
   const { species, scientific, doing, said, facts, looks } = state;
   const finish = doing === "finished" || doing === "taken" ? state.finish : undefined;
@@ -62,13 +65,13 @@ export function Progress({ state, restore, actions, offline, children }: Props) 
   if (finish && finish.belief !== "ready") {
     gaps.unshift(finish.belief.replace(/^second look/, "Needs review"));
   }
-  const active = !offline && doing !== "finished" && doing !== "taken";
-  const sources = facts.filter(fact => fact.source);
+  const active = !connection && doing !== "finished" && doing !== "taken";
+  const sources = facts.filter(fact => typeof fact.source === "string" && fact.source.trim());
   return <section className="making" aria-label="Making a tree">
     <div className="making-body">
       <div className="making-top">
         <div className="making-state" data-active={active} role="status">
-          {offline ? "Disconnected" : activity[doing]}
+          {connection ?? activity[doing]}
         </div>
         {looks.length > 0 && <button onClick={() => {
           history.current?.focus();
@@ -95,7 +98,7 @@ export function Progress({ state, restore, actions, offline, children }: Props) 
           <div>
             <div className="making-top">
               <strong>Look {item.n}{finish?.look === item.n && " · Kept by eye"}</strong>
-              <button onClick={() => restore(item)} aria-label={`Use look ${item.n}`}>Use</button>
+              <button disabled={restoring} onClick={() => restore(item)} aria-label={`Use look ${item.n}`}>Use</button>
             </div>
             {item.asked > 0 && <p>{item.met} of {item.asked} measures met</p>}
             {item.said && <p>{item.said}</p>}

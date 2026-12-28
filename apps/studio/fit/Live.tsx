@@ -135,6 +135,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   props.current = { fit, studio };
   const [making, setMaking] = useState<MakerState | null>(null);
   const [sessionTools, setSessionTools] = useState(false);
+  const [restoring, setRestoring] = useState(false);
   const [taken, setTaken] = useState(false);
   const [without, setWithout] = useState<string | null>(null);
   const [host] = useState<Host>(() => {
@@ -267,37 +268,48 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const give = () => { setSessionTools(false); reins.give(); host.maker?.tree.resume(); };
   const restore = async (look: Look) => {
     setError("");
+    setRestoring(true);
     take();
     try {
+      // The aborted edit rolls back in its promise handler before the next frame.
+      await frames();
       await fit.tools.apply(look.tree, {}, `Back to look ${look.n}`);
       host.maker?.easel.stands(names => studio.draft.set(names(host.draft())));
       studio.selectTab("Sculpt");
-    } catch (error) { setError(String(error)); }
+    } catch (error) {
+      setError(String(error));
+    } finally {
+      setRestoring(false);
+    }
   };
   const offline = status.kind === "offline";
   const showSetup = !joined && !offline;
   const edit = () => { take(); studio.selectTab("Sculpt"); };
-  const handBack = taken && joined && studio.handBack && createPortal(
-    <button className="accent" onClick={() => { give(); studio.selectTab("AI Fit"); }}>Let the AI go on</button>,
+  const handBack = taken && created && !offline && studio.handBack && createPortal(
+    <button className="accent" disabled={restoring} onClick={() => { give(); studio.selectTab("AI Fit"); }}>Let the AI go on</button>,
     studio.handBack,
   );
-  if (created && making && !sessionTools && (joined || offline)) {
+  if (created && making && !sessionTools) {
     const finished = making.doing === "finished" || making.doing === "taken" ? making.finish : undefined;
-    return <>{handBack}<Progress state={making} offline={offline} restore={restore} actions={<>
-      {offline ? <button className="accent" onClick={() => open(created)}>Reconnect</button>
-        : <button className={finished ? "" : "accent"} onClick={edit}>{taken ? "Shape" : "Take over"}</button>}
-      {finished && <button className="accent" onClick={studio.openPublish}>
+    const connection = !joined && status.kind !== "working" ? pill(status) : undefined;
+    return <>{handBack}<Progress state={making} connection={connection}
+      restoring={restoring} restore={restore} actions={<>
+      {offline ? <button className="accent" onClick={() => void open(created)}>Reconnect</button>
+        : <button className={finished ? "" : "accent"} disabled={restoring} onClick={edit}>
+          {restoring ? "Restoring…" : taken ? "Shape" : "Take over"}
+        </button>}
+      {finished && <button className="accent" disabled={restoring} onClick={studio.openPublish}>
         {fit.tools.params() === finished.tree ? "Review for library" : "Review current tree"}
       </button>}
       {(error || fit.error) && <p role="alert">{error || fit.error}</p>}
     </>}>
-      <button onClick={() => setSessionTools(true)}>Session &amp; timeline</button>
-      <button onClick={stop}>Disconnect</button>
+      <button disabled={restoring} onClick={() => setSessionTools(true)}>Session &amp; timeline</button>
+      <button disabled={restoring} onClick={stop}>Disconnect</button>
     </Progress></>;
   }
   return <section className="fit-card" aria-labelledby="fit-live">
     {handBack}
-    {making && (joined || offline) && <button className="accent" onClick={() => setSessionTools(false)}>Back to {making.species}</button>}
+    {making && <button className="accent" onClick={() => setSessionTools(false)}>Back to {making.species}</button>}
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
     <p>Ask your own AI for a tree by name, such as “make me a hemlock”, and it takes shape here in a few minutes. Any Claude, ChatGPT or coding agent that can add an MCP server will do; no API key needed.</p>
     {created && <p>Keep this tab open while the AI works. It can make a tree of a named species while you look elsewhere; to change this tree by hand it needs the tab in view.</p>}

@@ -24,8 +24,15 @@ remote client or repeat the parameter search.
   opened the form for that tree. A dropped socket offered Reconnect and
   returned to the session with the looks intact. Disconnect returned to
   Start live session.
-- The two focused test files passed all ten tests. TypeScript passed with
-  no output.
+- With no further AI call after reconnecting, the panel used to disappear.
+  It now shows Waiting for AI and keeps the history in place. Selecting
+  look 1 immediately when look 2 arrived used to leave a pending edit
+  error. The same action now opens the restored tree in Sculpt. The
+  handback button was disabled during restoration and worked afterward.
+- A null lower bound previously turned into zero and an object in place
+  of a source crashed the panel. Focused tests reproduced both failures
+  before the changes and check the missing values stay unknown.
+- All 13 focused tests and the TypeScript check passed.
 
 ```sh
 node_modules/.bin/vitest run --maxWorkers=2 apps/studio/fit/{progress,maker-tools}.test.ts
