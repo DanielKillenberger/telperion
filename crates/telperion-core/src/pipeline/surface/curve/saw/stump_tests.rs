@@ -144,24 +144,10 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
             assert!(top < height + 0.08, "a boot stands to {top} m");
         }
     }
-    // Nor does a strand's own rise inside the wood come out of the face. On the
-    // upper side of a leaning stem it stands higher by its share of the lean.
-    let stem = |y: f64| {
-        let nodes = stump.nodes.iter().filter(|n| n.stem);
-        nodes
-            .map(|n| n.position)
-            .min_by(|a, b| (a.y - y).abs().total_cmp(&(b.y - y).abs()))
-            .unwrap()
-    };
-    let way = (stem(height) - stem(height - 0.5)).normalized();
-    let lift = |k: u32| {
-        let from = stump.nodes[k as usize].position - stem(height);
-        (from.x * way.x + from.z * way.z).abs()
-    };
-    for k in stump.fibre.clone().step_by(2) {
-        let y = stump.nodes[k as usize].position.y;
-        let most = height - 0.03 + lift(k);
-        assert!(y < most, "a strand is rooted at {y} m of {most}");
+    // Nor does a strand's own rise inside the wood come out of the face.
+    let rooted = stump.fibre.clone().step_by(2);
+    for y in rooted.map(|k| stump.nodes[k as usize].position.y) {
+        assert!(y < height - 0.03, "a strand is rooted at {y} m");
     }
     let boots = |tree: &Tree| tree.sections.iter().map(|s| s.origin).collect::<Vec<_>>();
     let strands = |tree: &Tree| {
@@ -182,6 +168,38 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
         for at in is.iter().filter(|p| p.y < height - 0.7) {
             let off = was.iter().map(|p| p.distance(*at)).fold(f64::MAX, f64::min);
             assert!(off < 5e-3, "{what}: one stands {off} m from any before");
+        }
+    }
+}
+
+#[test]
+fn no_fibre_stands_past_the_face_of_a_leaning_palm() {
+    let height = 3.0;
+    for seed in 1..=24 {
+        let mut family = Preset::DatePalm.parameters();
+        let canopy = &mut family.canopy;
+        (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
+        family.skeleton.seed = seed;
+        let mut session = session(family, 30.0);
+        session.cut(&level(height)).unwrap();
+        let (stump, curve) = drawn(&session);
+        let stem = stump.nodes.iter().filter(|n| n.stem);
+        let tip = stem.max_by(|a, b| a.position.y.total_cmp(&b.position.y));
+        let tip = tip.unwrap();
+        for run in &curve.runs {
+            let points = curve.run_points(run);
+            if points.iter().any(|p| p.radius > 0.02) {
+                continue;
+            }
+            for pair in points.windows(2) {
+                for k in 0..=20 {
+                    let p = Curve::hermite_point(&pair[0], &pair[1], f64::from(k) / 20.);
+                    let off = p.centre - tip.position;
+                    let past = p.centre.y + p.radius - height;
+                    let over = off.x.hypot(off.z) < tip.radius;
+                    assert!(!over || past < 0., "seed {seed}: {past} m past the saw");
+                }
+            }
         }
     }
 }
