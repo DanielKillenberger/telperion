@@ -63,6 +63,8 @@ export class Cutter {
   private readonly waits: { done(answer: CutAnswer): void; failed(error: Error): void }[] = [];
   private held?: Promise<void>;
   private speck?: Mesh;
+  /** What the tree's cuts are drawn by, from the first time it was held. */
+  private skin?: Skin;
   private turn: Promise<unknown> = Promise.resolve();
   /** The wood's meshes by the held tree's chunks; none where all of one fell. */
   private readonly wood: (Mesh | undefined)[];
@@ -112,10 +114,11 @@ export class Cutter {
   }
   private async hold(): Promise<void> {
     this.standing();
+    const skin = this.skin ?? { ...this.of.skin, family: structuredClone(this.of.skin.family) };
     // The faces' program takes the longest to make ready, and a driver waits with
     // it for something to draw: a face without extent is there from now on.
     if (!this.speck) {
-      const { mesh, own } = faceMesh(SPECK, { colours: [[0, 0, 0]], limbs: [0] }, this.of.skin, 1);
+      const { mesh, own } = faceMesh(SPECK, { colours: [[0, 0, 0]], limbs: [0] }, skin, 1);
       mesh.frustumCulled = false;
       this.gain(this.speck = mesh);
       this.of.materials.push(...own);
@@ -127,10 +130,11 @@ export class Cutter {
       else this.waits.shift()?.done(data);
     };
     worker.onerror = ({ message }) => this.refuse(message || "its worker did not start");
-    const { held } = await this.ask({ hold: this.of.skin.family }) as { held: CutHeld };
-    // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is.
+    const { held } = await this.ask({ hold: skin.family }) as { held: CutHeld };
+    // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is now.
     const placed = [held.leaves, held.flowers].map((count, k) => this.crowns[k].length ? count : undefined);
     if (String([...held.chunks, ...placed]) !== this.whole) throw Error("Cutting a tree failed: its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
+    this.skin = skin;
     for (const cut of this.made) await (await this.told(cut)).fine;
   }
   /** What the worker says to a cut; the finer faces, where it makes them, come after. */
@@ -209,7 +213,7 @@ export class Cutter {
 
   /** Shows the faces on both sides, and returns what puts finer ones there. */
   private bare({ faces, seats, runs }: CutMade, fall: Fall): (faces: CutFaces) => Promise<void> {
-    const { skin, materials } = this.of;
+    const { materials } = this.of, skin = this.skin!;
     const read = (name: string) => seats.map(([chunk, vertex]) => {
       const attribute = this.wood[chunk]!.geometry.getAttribute(name);
       return Array.from({ length: attribute.itemSize }, (_, c) => attribute.getComponent(vertex, c));

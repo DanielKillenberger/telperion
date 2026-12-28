@@ -187,6 +187,27 @@ it("refuses a tree whose family grows another by now, even one of as many vertic
   tree.dispose();
 });
 
+it("draws every cut by the colours and light its family had when the tree was first held", async () => {
+  const mine = structuredClone(birch), tree = buildThreeTree(outputs.get(birch)!, mine, { maps: false });
+  await tree.prepareCut();
+  /** The wood's sixteen numbers and the light over it, at the piece's own end. */
+  const looks = async (y: number) => {
+    const piece = (await tree.cut(above(y)))!, face = meshes(piece).find(mesh => mesh.name === "cut")!;
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, IUniform> };
+    (face.material as Material).onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    const { cut_rows, treeRows } = shader.uniforms;
+    return [...(cut_rows.value.image.data as Float32Array).slice(0, 16), ...treeRows.value];
+  };
+  const first = await looks(3);
+  expect(first[16]).toBe(birch.material.skyOcclusionStrength);
+  mine.material.sapwoodRed /= 2;
+  mine.material.skyOcclusionStrength /= 2;
+  expect(await looks(2)).toEqual(first);
+  await tree.releaseCut();
+  expect(await looks(1)).toEqual(first);
+  tree.dispose();
+});
+
 it("leaves a disposed tree empty, whenever its cut was asked for", async () => {
   // Before the held tree is there, and between the frames the new meshes come in.
   for (const under of ["asked", "parting"]) {
