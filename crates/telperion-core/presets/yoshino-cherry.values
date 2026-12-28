@@ -252,12 +252,10 @@
 /material/heartwoodRed = 0.451
 /material/heartwoodGreen = 0.21
 /material/heartwoodBlue = 0.108
-/material/bastRed = 0.15
 /material/bastGreen = 0.05
 /material/bastBlue = 0.025
 /material/latewoodDarkness = 0.2
 /material/latewoodShare = 0.1
 /material/ringPores = 0.25
 /material/woodRays = 0.3
-/material/pithRadius = 0.002
 /material/cutBarkShare = 0.04
