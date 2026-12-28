@@ -3,6 +3,7 @@ use super::arena::{compute_arena_stocks, mark_main_stem, Arena, Segment, FLAG_SE
 use super::convert::established_position;
 use super::environment_tests::{
     above, beyond, bits, canopy_of, height, new_leader, session, sprouts, traits_of,
+    woken_beside_rest,
 };
 use super::rng::{norm, sub};
 use super::traits::Traits;
@@ -286,14 +287,21 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<u8>) {
     (spruce, cut, order)
 }
 
-/// Whorled laterals and old wood with next to no buds: a lateral takes the lead.
+/// Whorled laterals and old wood with few buds: a lateral takes the lead, stands
+/// above every shoot the cut woke, and those stay a small part of the tree.
 ///
-/// Now and then one old bud wakes too. Norway spruce does form shoots from buds
-/// that rested two seasons or more, in place of needles lost under stress
-/// (Polak et al. 2006, Forest Ecology and Management 225, 337-348). That says
-/// nothing of a tree that lost its top, so "at most one" is our measured limit:
-/// one bud in 5 of these 36 trees on 28 Dec 2026, none before a limb was held
-/// to its tree's mean.
+/// Norway spruce does form shoots from buds that rested two seasons or more, in
+/// place of needles lost under stress (Polak et al. 2006, Forest Ecology and
+/// Management 225, 337-348). That says nothing of a tree that lost its top, so
+/// both limits are ours: of these 36 trees on 28 Dec 2026 the leader stood at
+/// least 1.16 times as high as any woken shoot, and those carried at most 9.7 %
+/// of the needles. The test once allowed one woken bud, which held only because
+/// a piece of wood with less than a whole bud never woke. These two promises
+/// replaced it: "Yes, check the growth instead of the number" (owner, 28 Dec
+/// 2026).
+///
+/// This spruce has 4 buds a metre. The shipped one has 45, and neither limit is
+/// true of each of its trees.
 ///
 /// In 2 of the 36, 3 before, the cut takes the new leader again while the tree
 /// springs up, and none follows: `a-cut-tree-always-hands-its-lead-on`.
@@ -305,12 +313,17 @@ fn a_topped_spruce_is_led_by_a_side_branch() {
         let (tall, leader) = (height(&spruce), new_leader(&spruce, 25));
         let woken = sprouts(&spruce, 25);
         println!("spruce {seed}: cut {cut:.2} m, {tall:.2} m, leader {leader:.2} m, {woken} woken");
-        assert!(woken <= 1, "seed {seed}");
+        let ([sprout, rest], needles) = woken_beside_rest(&spruce, 25);
+        assert!(needles <= 0.1, "seed {seed}: {needles:.3} of the needles");
         if order.is_none() && seed <= 36 {
             headless += 1;
             continue;
         }
         assert!(leader >= 1.4 * cut && tall >= 1.4 * cut, "seed {seed}");
+        assert!(
+            rest > sprout,
+            "seed {seed}: a woken shoot at {sprout:.2} m leads"
+        );
         // The cut at seed 123 clips its whorl's highest branch tips, and a side
         // twig a few mm higher once took the lead and stalled at 5.59 m. The
         // whorl branch's own tip leads instead.

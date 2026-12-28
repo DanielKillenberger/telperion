@@ -66,7 +66,7 @@ So the shipped spruce makes fewer than it did, and the tests' spruce more: its p
 
 The shipped spruce "before" is the old rule switched on inside the new code, not a run of master. The sprouts carry 2.7 % of a shipped tree's needles in the median and 11.5 % at most; 1.7 and 9.7 % on the tests' trees. The limb wood they stand on had lost 84 % of the leaf beyond it in the median.
 
-`a_topped_spruce_is_led_by_a_side_branch` asks the tests' spruce, allows one woken bud, and is red until the operator has judged the pictures.
+`a_topped_spruce_is_led_by_a_side_branch` allowed one woken bud. It now asks the tests' spruce for two things instead: where a side branch takes the lead it stands above every woken shoot (1.16 times as high at the least), and woken shoots carry at most a tenth of the needles (9.7 % at the most). "Yes, check the growth instead of the number" (owner, 28 Dec 2026, with pictures and counts of the shipped spruce from the build before the last mend, which made 12 at most). The shipped spruce keeps neither on every tree: on 6 of 36 a woken shoot is the tallest, and one tree reaches 11.5 %.
 
 **Left open.** Many stumps of 20-year-old trees do not stand 0.3 m above the cut eight years later: `a-stump-of-twenty-years-stays-low`.
 

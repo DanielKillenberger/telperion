@@ -56,15 +56,33 @@ pub(super) fn height(tree: &GrowthSession) -> f64 {
 /// wood's tip: neither a continuation nor a fork, but a woken bud.
 pub(super) fn sprouts(tree: &GrowthSession, year: u16) -> usize {
     let segs = &tree.arena().segs;
-    let woken = |s: &&Segment| {
-        if !s.alive() || s.birth_year <= year || s.parent == u32::MAX {
-            return false;
-        }
-        let parent = &segs[s.parent as usize];
-        let gap = norm(sub(s.base_v3(), parent.tip_v3()));
-        parent.birth_year <= year && gap > 0.25 * parent.length
-    };
-    segs.iter().filter(woken).count()
+    segs.iter().filter(|s| woken(segs, s, year)).count()
+}
+
+fn woken(segs: &[Segment], s: &Segment, year: u16) -> bool {
+    if !s.alive() || s.birth_year <= year || s.parent == u32::MAX {
+        return false;
+    }
+    let parent = &segs[s.parent as usize];
+    let gap = norm(sub(s.base_v3(), parent.tip_v3()));
+    parent.birth_year <= year && gap > 0.25 * parent.length
+}
+
+/// The highest summer tip on the buds woken after `year` and on all the rest,
+/// and the share of the tree's leafy shoots the woken ones carry.
+pub(super) fn woken_beside_rest(tree: &GrowthSession, year: u16) -> ([f64; 2], f64) {
+    let (arena, pose) = (tree.arena(), tree.try_sag().unwrap());
+    let segs = &arena.segs;
+    let mut on_woken = vec![false; segs.len()];
+    let (mut top, mut shoots) = ([0f64; 2], [0f64; 2]);
+    for (i, s) in segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+        let carried = s.parent != u32::MAX && on_woken[s.parent as usize];
+        on_woken[i] = carried || woken(segs, s, year);
+        let side = usize::from(!on_woken[i]);
+        top[side] = top[side].max(pose.tips[i][2]);
+        shoots[side] += f64::from(arena.seg_shoots(i));
+    }
+    (top, shoots[0] / (shoots[0] + shoots[1]))
 }
 
 /// The highest summer tip of an order-0 shoot born after `year`.
