@@ -207,10 +207,14 @@ fn colliders_and_wind_go_with_their_half() {
     let grown = Grown::new("silver-birch", &[], 20);
     let whole = grown.seasonal();
     let [standing, piece] = cut(&whole, &grown, &saw([0., 1.2, 0.], [0., -1., 0.])).unwrap();
-    let highest = standing.capsules.iter().flat_map(|c| [c.a[1], c.b[1]]);
-    assert!(highest.fold(f32::MIN, f32::max) < 1.3);
+    // Round ends and all, the capsules of either half stop at the cut.
+    let highest = standing.capsules.iter();
+    let highest = highest.map(|c| c.a[1].max(c.b[1]) + c.radius);
+    let highest = highest.fold(f32::MIN, f32::max);
+    assert!((highest - 1.2).abs() < 0.05, "{highest}");
     let lowest = piece.capsules.iter().find(|c| c.order == 0).unwrap();
-    assert!((lowest.a[1] - 1.2).abs() < 0.05, "{:?}", lowest.a);
+    let foot = lowest.a[1] - lowest.radius;
+    assert!((foot - 1.2).abs() < 0.05, "{foot}");
     for half in [&standing, &piece] {
         unsafe {
             let mut solver = ptr::null_mut();

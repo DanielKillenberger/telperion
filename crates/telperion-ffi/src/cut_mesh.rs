@@ -232,7 +232,9 @@ impl Fall {
     }
 }
 
-/// The capsules on either side, those the cut goes through on both.
+/// The capsules on either side, those the cut goes through on both. A capsule ends
+/// round: pulled in by its radius it stops at the cut instead of standing in the
+/// other half, so a ray at the rim within a radius of the cut can miss.
 fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 2] {
     let mut out = [Vec::new(), Vec::new()];
     // Each capsule's place on either side, by which the next find their parents.
@@ -255,14 +257,20 @@ fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 
             }
         };
         let middle = a + (b - a) * share;
-        let middle = [middle.x, middle.y, middle.z].map(|v| v as f32);
+        let long = (b - a).length();
+        let round = |side: usize| {
+            let left = long * if side == 0 { share } else { 1.0 - share };
+            let back = f64::from(capsule.radius).min(left) / long;
+            let end = middle + (b - a) * if side == 0 { -back } else { back };
+            [end.x, end.y, end.z].map(|v| v as f32)
+        };
         for side in 0..2 {
             let there = if side == 0 { share > 0.0 } else { share < 1.0 };
             let parent = at[side].get(capsule.parent_capsule as usize);
             let mut half = *capsule;
             half.parent_capsule = parent.copied().unwrap_or(u32::MAX);
             if share > 0.0 && share < 1.0 {
-                *(if side == 0 { &mut half.b } else { &mut half.a }) = middle;
+                *(if side == 0 { &mut half.b } else { &mut half.a }) = round(side);
             }
             at[side].push(if there {
                 out[side].push(half);
