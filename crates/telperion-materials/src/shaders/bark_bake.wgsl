@@ -600,10 +600,12 @@ fn fissures(uv: vec2f, pixel: vec2f) -> vec4f {
 
 // What the map is baked from, by how far the bark is a stack of layers.
 fn bark_field(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
-    if (p.w.z <= 0.0) { return synthesize_height(uv, pixel, p); }
-    let cut = fissures(uv, pixel);
-    if (p.w.z >= 1.0) { return cut; }
-    return mix(synthesize_height(uv, pixel, p), cut, p.w.z);
+    // Each is called once: every page compiles this before its first tree.
+    var whole = vec4f(0.0);
+    var cut = vec4f(0.0);
+    if (p.w.z < 1.0) { whole = synthesize_height(uv, pixel, p); }
+    if (p.w.z > 0.0) { cut = fissures(uv, pixel); }
+    return mix(whole, cut, saturate(p.w.z));
 }
 
 fn load_wrap(tex: texture_2d<f32>, coord: vec2i, extent: vec2i) -> vec4f {
