@@ -2,8 +2,10 @@
 //! tree stood and moved, so nothing jumps where the halves take its place.
 
 use super::{
+    body::INERTIAL_GAIN,
+    contact::NEWTONS,
     math::{Quat, V3},
-    WindSolver,
+    Limb, WindSolver, WOOD_DENSITY,
 };
 use crate::{Error, Result};
 
@@ -23,6 +25,26 @@ impl Stance {
         shift: [0.0; 3],
         turn: [0.0, 0.0, 0.0, 1.0],
     };
+}
+
+impl Limb {
+    /// Parts it from its foot. What it leaned on is gone: the whole piece moves
+    /// as one body, and in that this stem bends only as its wood gives under
+    /// its own weight, a bole by nothing the eye sees and a twig by much.
+    pub(super) fn cut_loose(&mut self) {
+        self.parent = u32::MAX;
+        self.ground_anchor = false;
+        let kg: f32 = self
+            .profile
+            .windows(2)
+            .map(|p| {
+                let r = 0.5 * (p[0].radius + p[1].radius);
+                std::f32::consts::PI * r * r * p[1].pos.sub(p[0].pos).len() * WOOD_DENSITY
+            })
+            .sum();
+        let sags = self.give * kg / (NEWTONS * INERTIAL_GAIN);
+        self.compliance = self.compliance.min(sags);
+    }
 }
 
 impl WindSolver {
@@ -203,6 +225,51 @@ mod tests {
         let stance = piece.go_on_from(&whole).unwrap();
         let (jumps, stood) = jump(&piece, stance, &whole, &tree, |_, _| true);
         assert!(stood > 0.1 && jumps < 1e-3, "{jumps} of {stood}");
+    }
+
+    /// An oak of sixty years topples over its stump and hits the ground.
+    #[test]
+    fn a_felled_trunk_stays_straight_through_its_fall() {
+        let mut family = Preset::OregonWhiteOak.parameters();
+        (family.age, family.skeleton.seed) = (60.0, 42);
+        let mut piece = still(&mesh::drawn(&family).unwrap());
+        let all: Vec<u32> = (0..piece.own as u32).collect();
+        let (_, along) = piece.pick_limb([0.0, 1.3, 0.0], Some(&[0])).unwrap();
+        piece.isolate_parted(&all, &[(0, along)]).unwrap();
+        let foot = piece.limbs[0].pivot;
+        let dt = 1.0 / 60.0;
+        let (mut tilt, mut turning, mut was) = (0.05f32, 0.0f32, V3::ZERO);
+        let (mut trunk, mut boughs) = (0.0f32, 0.0f32);
+        for frame in 1..600 {
+            let before = turning;
+            let lies = tilt > std::f32::consts::FRAC_PI_2;
+            turning = if lies {
+                0.0
+            } else {
+                turning + 0.9 * tilt.sin() * dt
+            };
+            tilt += turning * dt;
+            let to_world = Quat::from_rotvec(V3(0.0, 0.0, -tilt));
+            let to_tree = to_world.conj();
+            let spin = V3(0.0, 0.0, -turning);
+            let speed = spin.cross(to_world.rotate(foot.scale(-1.0)));
+            let pull = to_tree.rotate(speed.sub(was).scale(1.0 / dt));
+            was = speed;
+            piece
+                .set_body_motion(
+                    to_tree.arr(),
+                    [pull.0, pull.1, pull.2],
+                    [spin.0, spin.1, spin.2],
+                    [0.0, 0.0, (before - turning) / dt],
+                )
+                .unwrap();
+            piece.advance(frame as f32 * dt, 0.6, 0.3, 0.6);
+            trunk = trunk.max(piece.limbs[0].bend.len());
+            let bends = piece.limbs[1..].iter().map(|l| l.bend.len());
+            boughs = bends.fold(boughs, f32::max);
+        }
+        // Two degrees over ten metres of trunk are not seen; its boughs whip.
+        assert!(trunk < 0.035 && boughs > 0.2, "{trunk} and {boughs} rad");
     }
 
     /// What stands goes on to the bit, through the steps after the cut too.
