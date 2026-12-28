@@ -14,7 +14,17 @@ class UTelperionPieceCounter : public UObject
 
 public:
     UFUNCTION()
-    void Count(ATelperionTreeActor* Piece) { Pieces.Add(Piece); }
+    void Count(ATelperionTreeActor* Piece)
+    {
+        Pieces.Add(Piece);
+        if (Look && Piece)
+        {
+            Look(*Piece);
+        }
+    }
+
+    /** What is to be read of a piece as it is let go, before the engine moves it. */
+    TFunction<void(ATelperionTreeActor&)> Look;
 
     UPROPERTY()
     TArray<TObjectPtr<ATelperionTreeActor>> Pieces;

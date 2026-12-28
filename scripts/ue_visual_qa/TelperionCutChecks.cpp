@@ -72,8 +72,8 @@ namespace
         return Out;
     }
 
-    /** How deep the capsules of a piece reach into its tree's at most, and how many of them do. */
-    double OverlapCm(const UTelperionTreeComponent& Piece, const UTelperionTreeComponent& Tree, int32& Count)
+    /** How deep the capsules of a piece, its body's own too, reach into its tree's at most, and how many of them do. */
+    double OverlapCm(const ATelperionTreeActor& Piece, const UTelperionTreeComponent& Tree, int32& Count)
     {
         const auto Half = [](const UCapsuleComponent& Cap)
         {
@@ -81,7 +81,12 @@ namespace
         };
         double Deepest = 0.0;
         Count = 0;
-        for (const UCapsuleComponent* A : Piece.GetLimbCapsules())
+        TArray<const UCapsuleComponent*> Body{ Piece.PhysicsRoot.Get() };
+        for (const UCapsuleComponent* Cap : Piece.TreeComponent->GetLimbCapsules())
+        {
+            Body.Add(Cap);
+        }
+        for (const UCapsuleComponent* A : Body)
         {
             double Deep = 0.0;
             const FVector AtA = A->GetComponentLocation();
@@ -121,6 +126,41 @@ namespace
         return Tree.GetComponentTransform().TransformPosition(Tree.EvaluateDeformedPointLocal(Limb, Rest));
     }
 
+    /** How a piece stands at the moment it is let go. The engine may move it within that frame. */
+    struct FTelperionLetGo
+    {
+        double Height = 0.0;
+        double OffCm = 0.0, JumpCm = 0.0, LeanCm = 0.0, BentCm = 0.0, Deep = 0.0;
+        int32 Touching = 0;
+        FTransform Placed;
+        double CmPerS = 0.0, DegreesPerS = 0.0;
+
+        void Read(const ATelperionTreeActor& Actor, const UTelperionTreeComponent& Tree, uint32 High, const float Rest[3], const FVector& Held)
+        {
+            const UTelperionTreeComponent& Piece = *Actor.TreeComponent;
+            Height = Actor.GetActorLocation().Z;
+            OffCm = FVector::Dist(Piece.GetComponentLocation(), Tree.GetComponentLocation());
+            JumpCm = FVector::Dist(HeldAt(Piece, High, Rest), Held);
+            LeanCm = FVector::Dist(Tree.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Rest)), Held);
+            BentCm = FVector::Dist(Piece.EvaluateDeformedPointLocal(High, Rest), TelperionCoords::PositionToUE(Rest));
+            Deep = OverlapCm(Actor, Tree, Touching);
+            Placed = Piece.GetComponentTransform().GetRelativeTransform(Tree.GetComponentTransform());
+            CmPerS = Actor.PhysicsRoot->GetPhysicsLinearVelocity().Size();
+            DegreesPerS = Actor.PhysicsRoot->GetPhysicsAngularVelocityInDegrees().Size();
+        }
+
+        void Check(FTelperionCheckStage& Stage) const
+        {
+            Stage.Check(OffCm < 5.0, FString::Printf(TEXT("  from its place on the tree, %.2f cm off"), OffCm));
+            Stage.Check(JumpCm < 5.0, FString::Printf(
+                TEXT("  its crown %.2f cm from where the wind held it, which was %.2f cm from rest"), JumpCm, LeanCm));
+            UE_LOG(LogTelperionChecks, Display, TEXT("  HANDOVER the piece is bent %.2f cm there, moved %s cm and turned %.3f degrees; %.0f cm/s, %.0f degrees/s; %d of its capsules %.1f cm in the stump's"),
+                BentCm, *Placed.GetTranslation().ToString(), FMath::RadiansToDegrees(Placed.GetRotation().GetAngle()),
+                CmPerS, DegreesPerS, Touching, Deep);
+            Stage.Check(Deep < 1.0, FString::Printf(TEXT("  it starts beside its stump, %.1f cm in it at most"), Deep));
+        }
+    };
+
     struct FCutChecks
     {
         FTelperionCheckStage& Stage;
@@ -143,8 +183,11 @@ namespace
             return Tree;
         }
 
-        /** The frames until a cut is shown: the whole tree stands in each of them. */
-        void Waits(UTelperionTreeComponent& Tree, const UTelperionPieceCounter& Fallen, const FVector& Point, const TCHAR* Name) const
+        /**
+         * The frames until a cut is shown: the whole tree stands in each of them.
+         * Returns how high the piece was let go, in the world.
+         */
+        double Waits(UTelperionTreeComponent& Tree, UTelperionPieceCounter& Fallen, const FVector& Point, const TCHAR* Name) const
         {
             double Usual = 0.0;
             FTelperionFrameTime Longest;
@@ -162,6 +205,8 @@ namespace
             float Rest[3];
             const uint32 High = HighestLimb(Tree, Rest);
             FVector Held = HeldAt(Tree, High, Rest);
+            FTelperionLetGo LetGo;
+            Fallen.Look = [&](ATelperionTreeActor& Piece) { LetGo.Read(Piece, Tree, High, Rest, Held); };
             while ((Tree.IsGrowthBuildRunning() || Fallen.Pieces.IsEmpty()) && Frames < 10000)
             {
                 bStood &= !Tree.IsGrowthBuildRunning() ||
@@ -177,27 +222,12 @@ namespace
                         Frames, 1000.0 * Frame.Whole(), 1000.0 * Frame.Tick, 1000.0 * Frame.Updates, 1000.0 * Frame.Render);
                 }
             }
+            Fallen.Look = nullptr;
             Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() == 1, FString::Printf(
                 TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
             if (Fallen.Pieces.Num() == 1)
             {
-                const double OffCm = FVector::Dist(
-                    Fallen.Pieces[0]->TreeComponent->GetComponentLocation(), Tree.GetComponentLocation());
-                Stage.Check(OffCm < 5.0, FString::Printf(TEXT("  from its place on the tree, %.2f cm off"), OffCm));
-                const double JumpCm = FVector::Dist(HeldAt(*Fallen.Pieces[0]->TreeComponent, High, Rest), Held);
-                const double LeanCm = FVector::Dist(Tree.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Rest)), Held);
-                Stage.Check(JumpCm < 5.0, FString::Printf(
-                    TEXT("  its crown %.2f cm from where the wind held it, which was %.2f cm from rest"), JumpCm, LeanCm));
-                const UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
-                const FTransform Placed = Piece.GetComponentTransform().GetRelativeTransform(Tree.GetComponentTransform());
-                const double BentCm = FVector::Dist(Piece.EvaluateDeformedPointLocal(High, Rest), TelperionCoords::PositionToUE(Rest));
-                int32 Touching = 0;
-                const double Deep = OverlapCm(Piece, Tree, Touching);
-                UE_LOG(LogTelperionChecks, Display, TEXT("  HANDOVER the piece is bent %.2f cm there, moved %s cm and turned %.3f degrees; %.0f cm/s, %.0f degrees/s; %d of its capsules %.1f cm in the stump's"),
-                    BentCm, *Placed.GetTranslation().ToString(), FMath::RadiansToDegrees(Placed.GetRotation().GetAngle()),
-                    Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity().Size(),
-                    Fallen.Pieces[0]->PhysicsRoot->GetPhysicsAngularVelocityInDegrees().Size(), Touching, Deep);
-                Stage.Check(Deep < 1.0, FString::Printf(TEXT("  it starts beside its stump, %.1f cm in it at most"), Deep));
+                LetGo.Check(Stage);
             }
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
@@ -205,6 +235,7 @@ namespace
                 Name, 1000.0 * Longest.Tick, 1000.0 * Longest.Updates, 1000.0 * Longest.Render);
             // The bar is 33 ms, read from the line above. On a shared machine only a stall fails.
             Stage.Check(Longest.Whole() < 0.1 && Launched - Started < 0.1, FString::Printf(TEXT("%s: no frame of the cut stalls"), Name));
+            return LetGo.Height;
         }
 
         void Halves() const
@@ -225,7 +256,7 @@ namespace
                 TEXT("a cut above the tree changes nothing"));
 
             const FVector Point(0.0, 0.0, 0.5 * TopCm);
-            Waits(Tree, Fallen, Point, TEXT("silver-birch 20"));
+            const double From = Waits(Tree, Fallen, Point, TEXT("silver-birch 20"));
             if (Fallen.Pieces.Num() == 1)
             {
                 UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
@@ -237,7 +268,7 @@ namespace
                 Stage.Check(Kept > 0 && Lost > 0 && Kept + Lost == Leaves, FString::Printf(
                     TEXT("  %d leaves stay and %d fall, of %d"), Kept, Lost, Leaves));
                 Stage.Check(!Piece.CutTree(Point, FVector::DownVector) && Piece.GetCuts().IsEmpty(), TEXT("  the piece is not cut again"));
-                Body(Piece);
+                Body(Piece, From);
             }
             Saved(Tree, Birch, Fallen);
             Stage.Check(Tree.StepYears(1) && HasCutWood(Tree), TEXT("  a year later the tree still shows the cut"));
@@ -246,7 +277,7 @@ namespace
         }
 
         /** The piece weighs what its wood does, turns about its middle, and falls. */
-        void Body(const UTelperionTreeComponent& Piece) const
+        void Body(const UTelperionTreeComponent& Piece, double From) const
         {
             const ATelperionTreeActor& Actor = *CastChecked<ATelperionTreeActor>(Piece.GetOwner());
             TelperionMeshMass Mass{};
@@ -257,9 +288,8 @@ namespace
                 Piece.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Middle)));
             Stage.Check(Mass.mass_kg > 1.0 && FMath::Abs(Kg - Mass.mass_kg) < 0.01 * Mass.mass_kg && OffCm < 1.0, FString::Printf(
                 TEXT("  the piece weighs %.1f kg where its wood does %.1f, %.2f cm off its middle"), Kg, Mass.mass_kg, OffCm));
-            const double From = Actor.GetActorLocation().Z;
             // Sawn level it stands on its stump until it has tipped: that takes a few seconds. Nothing may lift it.
-            double Rose = 0.0, Fell = 0.0;
+            double Fell = From - Actor.GetActorLocation().Z, Rose = FMath::Max(0.0, -Fell);
             int32 Frames = 0;
             for (; Frames < 600 && Fell < 10.0; ++Frames)
             {
