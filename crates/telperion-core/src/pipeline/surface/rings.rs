@@ -339,8 +339,9 @@ pub(super) fn written(
         };
         let sides = run[0].sides;
         let ring = samples.len() * sides;
+        let section = at.section(path_id);
         let shape = (
-            at.section(path_id),
+            section.as_ref(),
             at.is_trunk(path_id),
             at.is_root(path_id),
             at.bearer(path_id).is_some(),
@@ -460,7 +461,7 @@ impl Scratch {
             }
         }
         if let Some(shape) = at.section(path_id) {
-            section::square(shape, &mut self.frame);
+            section::square(&shape, &mut self.frame);
         }
         (&self.samples, &self.frame)
     }
@@ -609,11 +610,12 @@ impl Swept<'_> {
     }
 
     /// The cell a path's run is drawn as, if the tree shapes it.
-    pub(super) fn section(&self, path_id: usize) -> Option<&Section> {
+    pub(super) fn section(&self, path_id: usize) -> Option<Section> {
         if self.is_root(path_id) {
             return None;
         }
-        section::of(self.tree, self.paths, &self.paths.runs[path_id])
+        let run = &self.paths.runs[path_id];
+        section::standing(self.tree, self.height, self.params, self.paths, run)
     }
 
     /// The sides of a run whose widest ring is `radius` (`build::sides`).

@@ -30,6 +30,9 @@ fn palm(bases: u32) -> Family {
     f.canopy.leaf_base_width = 1.;
     f.canopy.leaf_base_flatness = 1.;
     f.canopy.leaf_base_weathering = 0.;
+    // Long enough for flat faces to clear the round bark over the widest cell
+    // asked for; a shorter base is drawn narrower than its cell.
+    f.canopy.leaf_base_length = 0.1;
     f
 }
 

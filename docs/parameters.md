@@ -667,6 +667,7 @@ How far the lowest and oldest base is worn back against the newest, in both its 
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 11, as invalid input `leaf base weathering`
 - dormant: no leaf base
+- note: Stops where the base's flat faces would run under the round trunk.
 - blend: linear; tuning: `leaf_base_weathering` (how far the lowest and oldest base is worn back against the newest; at zero none is worn), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseWidth`
@@ -677,6 +678,7 @@ How broad a retained base is across the trunk, as a share of the cell the crown'
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 12, as invalid input `leaf base width`
 - dormant: no leaf base
+- note: Drawn narrower where `leafBaseLength` is too short for flat faces that broad to clear the round trunk.
 - blend: linear; tuning: `leaf_base_width` (how broad a retained base is across the trunk as a share of the cell the crown's spiral gives it: 1 meets its neighbours edge to edge; at zero the base is a round peg, which turns into its cell as this rises), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseFlatness`

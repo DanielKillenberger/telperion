@@ -411,6 +411,8 @@ mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fork_tests;
 #[cfg(all(test, feature = "geometry"))]
+mod section_tests;
+#[cfg(all(test, feature = "geometry"))]
 mod shoulder_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod sides_tests;
