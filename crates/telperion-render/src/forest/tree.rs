@@ -541,6 +541,7 @@ impl ForestTree {
             leaf_overlap: 0.0,
             band_shares: &self.band_shares,
             crown: self.crown,
+            stood_crown: 0.0,
             leaf_reference: reference,
             motion: self.motion,
             wind_time: slot.wind.time,

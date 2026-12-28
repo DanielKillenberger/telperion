@@ -143,7 +143,7 @@ pub fn write(held: &Held) -> Result<(), Stop> {
 pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Held, Stop> {
     let at = place.at.join(STATE);
     let told = read_json(&at)?;
-    record::plain(slug)?;
+    record::slug(slug)?;
     let target = read_json(&folder.join("target.json"))?;
     let photographs = views::photographs(folder, &target);
     let making = Making::unwire(&told, slug, target, photographs, now());

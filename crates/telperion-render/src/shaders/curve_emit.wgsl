@@ -297,7 +297,9 @@ fn put_face(lane: u32, saw: u32, run: u32, at: u32, t: u32, rim: u32, sides: u32
 // The rim's angle says its limb's years too: `cut_face.wgsl`, `cut_rim`. They // CUT
 // only settle which of two merged limbs lies on top, so a hundred thousand do. // CUT
 fn rim_angle(angle: f32, saw: u32) -> f32 { // CUT
-    return 64.0 + angle - TAU * floor(angle / TAU) + 8.0 * min(sections[(saw - 1u) * SECTION_FLOATS + 7u], 131000.0); // CUT
+    let b = (saw - 1u) * SECTION_FLOATS; // CUT
+    let years = floor(sections[b + 7u] * sections[b + 21u]); // CUT
+    return 64.0 + angle - TAU * floor(angle / TAU) + 8.0 * min(years, 131000.0); // CUT
 } // CUT
 
 fn triangle(at: u32, a: u32, b: u32, c: u32) {
