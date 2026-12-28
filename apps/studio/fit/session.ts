@@ -151,7 +151,7 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     }
     const unchanged = next.preset === current.current.preset && Object.keys(set).length === 0;
     const missing = unchanged ? uncited(steps[head]) : [];
-    if (unchanged && !missing.length) return true;
+    if (unchanged && !missing.length && next.blend === current.current.blend) return true;
     const rows: Record<string,string> = {};
     const guarded = unchanged ? missing : next.preset !== current.current.preset ? guardedOverrides(next)
       : Object.keys(set).filter(path => path.startsWith("/traits/wood/"));
@@ -176,18 +176,20 @@ export function useFit(initial: GrowerParams, stage: Stage, seed: (s:string)=>vo
     const {steps,head,local} = active.current;
     if (local) return false;
     const target = toFamily(next);
+    let cited: Step | undefined;
     for (let i = steps.length - 1; i >= 0; i--) {
       const step = steps[i];
       if (difference(toFamily(step.params), target) === null &&
           difference(step.params.preset, next.preset) === null &&
           difference(step.params.library ?? null, next.library ?? null) === null) {
-        setError("");
-        commit(step);
-        return true;
+        // An ordinary link can be missing the citation a previous step has.
+        // Prefer the exact visit when an endpoint and a kept mix look alike.
+        if (step.params.blend === next.blend) { cited = step; break; }
+        if (!next.blend) cited ??= step;
       }
     }
     setError("");
-    commit(branch(steps,head,next,"URL",{}));
+    commit(cited ?? branch(steps,head,next,"URL",{}));
     return true;
   },[commit]);
 

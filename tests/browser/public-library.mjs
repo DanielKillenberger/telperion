@@ -135,14 +135,17 @@ async function walk(kind) {
     await click("Close");
     // The end of a blend is one of its trees as it comes.
     await page.locator(".task").selectOption("Blend");
-    await click("Snap to A");
+    await dialog.getByRole("button", { name: "Silver birch", exact: true }).click();
+    await page.locator(".ingredients input").fill("0");
+    await stands(page);
     await click("Add to library");
     await dialog.getByText(/This blend is all .+ so far/).waitFor();
     assert.equal(await dialog.locator("form").count(), 0);
     await click("Close");
     // Taken into the editor it is named by its blend, not by the tree it is counted from.
-    await click("Snap to B");
-    await click("Edit in Studio →");
+    await page.locator(".ingredients input").fill("1");
+    await stands(page);
+    await click("Keep this tree");
     await stands(page);
     await click("Add to library");
     await dialog.getByText("More about this tree").click();
@@ -320,6 +323,8 @@ async function talk() {
   assert.equal(payload.scientific_name, "Fagus sylvatica");
   // A blend on the canvas makes room: the form holds the AI's tree, never the blend under its name.
   await page.locator(".task").selectOption("Blend");
+  await dialog.getByRole("button", { name: "Silver birch", exact: true }).click();
+  await stands(page);
   const reply = await call("publish_to_library", { confirm: true });
   console.log("AI reads:", reply.message);
   assert.equal(reply.status, "awaiting_user_confirmation", "this build has no human check");

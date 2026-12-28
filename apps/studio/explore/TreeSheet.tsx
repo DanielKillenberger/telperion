@@ -56,7 +56,11 @@ function Breeze() {
     onEnded={e => e.currentTarget.removeAttribute("data-playing")}/>;
 }
 
-function Tree({ tile, place, even, open }: { tile?: Tile; place: number; even: boolean; open(tile: Tile): void }) {
+export function Search({ label, value, change }: { label: string; value: string; change(text: string): void }) {
+  return <input type="search" aria-label={label} placeholder={label} value={value} onChange={e => change(e.target.value)}/>;
+}
+
+export function Tree({ tile, place, even, open }: { tile?: Tile; place: number; even: boolean; open(tile: Tile): void }) {
   const [failed, fail] = useState<string>();
   const size = !even && LARGE.includes(place % SHEET) ? "tile large" : "tile";
   if (!tile) return <span className={size + " growing"} aria-hidden="true"/>;
@@ -80,6 +84,8 @@ export interface SheetProps {
   filter?: "known" | "new" | "claimed";
   filterBy(value?: "known" | "new" | "claimed"): void;
   hidden: boolean;
+  pairing?: ReactNode;
+  picking?: ReactNode;
   turn(): void;
   open(tile: Tile): void;
   /** Back to the tree this sheet goes on from. */
@@ -96,7 +102,7 @@ const left = new WeakMap<View, Map<string, number>>();
 
 /** A sheet of trees. It stays in the page while a tree is open, so the way
  *  back leads to the same place on it. */
-export function Sheet({ view, sheet, gallery, filter, filterBy, hidden, turn, open, back, choose, keep, trouble, still }: SheetProps) {
+export function Sheet({ pairing, picking, view, sheet, gallery, filter, filterBy, hidden, turn, open, back, choose, keep, trouble, still }: SheetProps) {
   const around = view.kind !== "all", even = around || gallery.only;
   const columns = useSyncExternalStore(watchWidth, () => matchMedia(wide).matches, () => false) ? 13 : 7;
   const lead = !even && sheet.size >= columns;
@@ -132,6 +138,7 @@ export function Sheet({ view, sheet, gallery, filter, filterBy, hidden, turn, op
     <div className="finds-head">
       <div><h2>{still ? "Tree gallery" : title}</h2>{!still && <p>{says}</p>}</div>
       <div className="finds-ways">
+        {pairing}
         {view.kind === "beside" && <button className="back" onClick={back}><Icon name="back"/>Original tree</button>}
         {!still && !gallery.only && view.sheets.goesOn && <button className="accent others" disabled={!!still} onClick={event => {
           event.currentTarget.closest(".finds")?.scrollTo({ top: 0 });
@@ -149,9 +156,10 @@ export function Sheet({ view, sheet, gallery, filter, filterBy, hidden, turn, op
         <option value="">Any mood</option>
         {MOODS.map(mood => <option key={mood.id} value={mood.id}>{mood.name}</option>)}
       </select>}
-      {filter !== "new" && <input type="search" aria-label={gallery.people ? "Search claimed trees" : "Search species"} placeholder={gallery.people ? "Search claimed trees" : "Search species"}
-        value={gallery.search} onChange={e => gallery.setSearch(e.target.value)}/>}
+      {filter !== "new" && <Search label={gallery.people ? "Search claimed trees" : "Search species"}
+        value={gallery.search} change={gallery.setSearch}/>}
     </div>}
+    {picking}
     {gallery.empty && <p role="status">{gallery.empty}</p>}
     {view.kind === "like" && <Keeping keep={view.keep} change={keep} off={!!still}/>}
     {still && <p className="finds-trouble">{still}</p>}

@@ -8,10 +8,10 @@ import { loadModule, openTree } from "@telperion/render/module";
 import { validateFamily } from "../../library/schema";
 import { newer, OVERLAP_MS, watch, type Card, type Summary } from "./library-live";
 
-export interface Species { id: string; name: string; family: Family; library: boolean }
+export interface Species { id: string; name: string; family: Family; library: boolean; picture?: string }
 
 export const BUILTINS: readonly Species[] = PRESETS.map(tree =>
-  ({ id: tree.id, name: tree.name, family: presetToParams(tree).family, library: false }));
+  ({ id: tree.id, name: tree.name, family: presetToParams(tree).family, library: false, picture: "/finds/t_" + tree.id + ".webp" }));
 
 const BUILTIN_IDS = new Set(BUILTINS.map(s => s.id));
 
@@ -21,7 +21,7 @@ export function admit(card: Card): Species | null {
   try {
     const family = openTree(card.family_json);
     validateFamily(family);
-    return { id: card.id, name: String(card.common_name), family, library: true };
+    return { id: card.id, name: String(card.common_name), family, library: true, picture: card.thumb_key && "/api/thumbs/" + card.thumb_key };
   } catch (error) {
     console.warn(`Library tree ${card.id} could not be opened`, error);
     return null;

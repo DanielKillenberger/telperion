@@ -1,0 +1,130 @@
+.gd .mix-open svg,.gd .mix-two svg { color:var(--bud);width:21px;height:21px }
+.gd .mix-open { padding-inline:14px }
+.workspace-title:has(.mix-source) { flex-wrap:wrap;row-gap:6px }
+.gd .mix-source {
+  pointer-events:auto;flex-basis:100%;order:1;color:var(--quiet);font-size:14px;overflow-wrap:anywhere
+}
+.gd .mix-source summary,.gd .mix-source p {
+  width:fit-content;max-width:100%;padding:0 16px;margin:0;background:var(--surface);border-radius:10px
+}
+.gd .mix-source p { padding-block:8px }
+.gd .mix-source summary { display:flex;align-items:center;min-height:44px;color:var(--bud) }
+.gd .mix-source summary::after { content:"+";margin-left:8px }
+.gd .mix-source[open] summary::after { content:"−" }
+.gd .finds-ways { gap:12px }
+.gd .picking {
+  display:flex;align-items:center;gap:12px;position:sticky;top:2px;z-index:2;
+  width:fit-content;max-width:100%;margin:8px auto;padding:6px 10px 6px 16px;font-size:16px
+}
+.picking img { width:64px;border-radius:7px }
+.picking strong { display:block;font:18px var(--display);overflow-wrap:anywhere }
+.gd .mix-dialog {
+  width:min(884px,96vw);height:min(830px,92dvh);max-width:none;max-height:none;
+  color:var(--text);background:var(--ink);border:1px solid var(--rule);border-radius:16px;padding:0
+}
+.mix-dialog::backdrop { background:#040e0bb3 }
+.mix-dialog article { display:flex;flex-direction:column;height:100%;padding:22px 30px 0;gap:16px }
+.gd .mix-dialog header { position:static;justify-content:space-between;padding:0;display:flex }
+.gd .mix-dialog header button { background:none;border:none;flex:0 0 44px;min-height:44px }
+.mix-dialog h2 { margin:0;font:34px/1.12 var(--display);letter-spacing:-.025em;overflow-wrap:anywhere }
+.mix-dialog h3 { margin:16px 0 12px;font:23px/1.2 var(--display) }
+.gd .mix-dialog input { padding:0 14px;font-size:16px;min-height:48px;flex:none }
+.mix-results { overflow:auto;padding:0 4px 24px;margin-inline:-4px;scrollbar-width:thin }
+.suggestions { display:grid;grid-template-columns:1fr 1fr;gap:32px }
+.mix-cards { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px }
+.suggestions .mix-cards { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.gd .mix-cards .tile { width:100%;padding:0;display:block;border:0;white-space:normal;overflow-wrap:anywhere }
+.gd .mix-cards .tile .species { font-size:16px;min-height:46px }
+.gd .mix-dialog:has(.comparison) { width:min(490px,100%) }
+@media(min-width:1080px) {
+  .mix-dialog:has(.comparison)::backdrop { background:#040e0b44 }
+  .gd .mix-dialog:has(.comparison) { margin-right:16px;width:min(440px,34vw) }
+}
+.gd .comparison summary { min-height:48px;display:flex;align-items:center;border-top:var(--rim);color:var(--bud);font-size:16px }
+.comparison summary::before { content:"+";margin-right:8px }
+.comparison details[open] summary::before { content:"−" }
+.comparison .reading-line { margin:12px 0;font-size:15px }
+.comparison .inspector { overflow:visible }
+.comparison .inspector>.line { gap:8px;flex-wrap:wrap;overflow-wrap:anywhere }
+.gd.exploring .phone-foot { max-width:704px }
+.gd.exploring .phone-bar { display:block;padding:10px 18px }
+.gd.exploring .phone-buttons {
+  display:grid;width:100%;grid-template-columns:repeat(3,70px) 1fr;padding-top:8px;border-top:1px solid var(--rule)
+}
+.gd.exploring .phone-buttons .keep-mix {
+  background:var(--bud);color:var(--ink);justify-self:end;align-self:center;font-size:16px;
+  font-weight:650;padding-inline:18px;min-height:44px
+}
+.gd .ingredients { display:grid;grid-template-columns:144px minmax(0,1fr) 144px;align-items:center;text-align:center;gap:0 12px }
+.ingredient { min-width:0 }
+.gd .ingredient label {
+  color:var(--text);display:flex;align-items:center;flex-direction:column;gap:2px;cursor:pointer;
+  white-space:normal;overflow-wrap:anywhere;width:100%;font:17px/1.12 var(--display);padding:0
+}
+.gd .ingredient label span { max-width:100% }
+.gd .ingredient button { width:90px;height:90px;max-width:100%;padding:0;background:none;border:0 }
+.gd .ingredient label:hover span { color:var(--bud) }
+.mix-share { font:600 16px/1.2 system-ui;color:var(--bud);font-variant-numeric:tabular-nums }
+.ingredient img { width:90px;height:90px;object-fit:contain }
+.ingredient img,.picking img {
+  filter:url("#clearing-sky");mask-image:radial-gradient(ellipse 65% 65%,black 60%,transparent 84%)
+}
+.ingredients:not(.trio) .ingredient { grid-row:1/3 }
+.ingredients:not(.trio) .ingredient:nth-child(2) { grid-column:3 }
+.ingredients.trio { grid-template-columns:repeat(3,minmax(0,1fr));align-items:end }
+.mix-steps { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-self:end }
+.gd .mix-steps button {
+  background:none;border:1px solid transparent;padding:2px;justify-self:center;min-width:44px;
+  width:min(100%,86px);height:86px;color:var(--quiet)
+}
+.gd .mix-steps button[aria-pressed=true] { background:#d3efac0c;border-color:#d3efac88 }
+.mix-steps img { width:100%;height:100%;object-fit:contain }
+.gd .ingredients input[type=range] { height:44px;align-self:start;appearance:none;touch-action:pan-y }
+.gd .ingredients input[type=range]::-webkit-slider-thumb {
+  appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--bud)
+}
+.mix-actions { display:flex;justify-content:space-between;align-items:center;padding-block:2px }
+.gd .mix-actions button { background:none;border:none;padding:0 8px;font-size:15px;color:var(--bud) }
+@media(max-width:960px) {
+  .gd .workspace-title .mix-open,.gd .walk .mix-open,.gd .walk button,.gd .workspace-title .more-like {
+    gap:5px;padding-inline:9px;font-size:14px
+  }
+  .gd .find-top:not(.find-still) { right:186px }
+  .gd .workspace-title .mix-open,.gd .workspace-title .more-like { flex-shrink:0 }
+  .gd:has(.sheet) .workspace-title .mix-open { visibility:hidden }
+  .gd .mix-source summary { padding-inline:12px }
+  .gd .picking { gap:8px;padding:6px 10px;font-size:14px }
+  .gd .finds-ways { gap:8px }
+  .picking img { width:54px }
+  .gd .mix-dialog { width:100%;height:calc(100dvh - var(--mast));margin:var(--mast) 0 0;border:0;border-radius:0 }
+  .mix-dialog article { gap:10px;padding:12px 16px 0 }
+  .mix-dialog h2 { font-size:24px }
+  .mix-dialog h3 { font-size:20px }
+  .suggestions { display:block }
+  .gd .mix-cards { grid-template-columns:repeat(3,minmax(0,1fr));gap:8px }
+  .gd .mix-cards .tile .species { font-size:15px;min-height:40px }
+  .gd.exploring .phone-bar { padding:6px 10px 8px }
+  .gd.exploring .phone-buttons { grid-template-columns:repeat(3,minmax(44px,1fr)) minmax(130px,1.9fr) }
+  .gd.exploring .phone-buttons .keep-mix { padding-inline:12px;font-size:14px }
+  .gd .mix-actions button { padding:0 5px;font-size:14px }
+  .gd .ingredient label { font-size:15px }
+  .gd .ingredient button { width:68px;height:68px }
+  .ingredient img { width:68px;max-width:100%;height:68px }
+  .gd .ingredients { gap:0 4px }
+  .gd .ingredients.trio { column-gap:2px }
+  .gd .ingredients:not(.trio) { position:relative;grid-template-columns:1fr 1fr;align-items:start }
+  .ingredients:not(.trio) .ingredient:nth-child(n) { grid-column:auto;grid-row:1 }
+  .gd .ingredients:not(.trio) .ingredient label { align-items:start;text-align:left }
+  .gd .ingredients:not(.trio) .ingredient button { width:40% }
+  .gd .ingredients:not(.trio) .ingredient:nth-child(2) label { align-items:end;text-align:right }
+  .ingredients:not(.trio)>input { grid-row:2;grid-column:1/-1 }
+  .mix-steps { position:absolute;inset:3px 20% auto;gap:3px }
+  .gd .mix-steps button { height:62px }
+}
+@media(max-width:960px) and (max-height:500px) and (orientation:landscape) {
+  .gd.exploring .phone-bar { display:grid;grid-template-columns:1fr minmax(180px,32%);gap:8px }
+  .gd.exploring .phone-buttons { grid-template-columns:repeat(3,minmax(44px,1fr));border:none;padding:0 }
+  .gd.exploring .phone-buttons .keep-mix { grid-column:1/-1;justify-self:stretch }
+  .gd .ingredient button,.gd .ingredient img,.gd .mix-steps button { height:44px }
+  .gd .explorer { gap:0 }
+}
