@@ -6,10 +6,14 @@ const TWIG_JOB: u32 = 0x80000000u;
 const TWIG_LEVEL_SHIFT: u32 = 29u;
 // The width of a box in pixels at which its twigs begin to give way to those
 // of the boxes half as wide, and at which they have.
-const TWIG_SPLIT: vec2f = vec2f(8.0, 11.0);
-// The same width of the finest boxes, a sixty-fourth of the tree: between the
-// two its twigs come to be drawn as wide as a near tree's.
-const TWIG_NEAR: vec2f = vec2f(1.0, 2.5);
+const TWIG_SPLIT: vec2f = vec2f(11.0, 15.0);
+// The same width of the widest boxes, a quarter of the tree: between the two
+// its twigs come to be drawn as wide as a near tree's.
+const TWIG_NEAR: vec2f = vec2f(16.0, 40.0);
+// How many sizes a near tree has. A far one goes without the finest, which so
+// comes in by degree as the tree's own twigs begin to.
+const TWIG_SIZES: u32 = 5u;
+const TWIG_FINEST_IN: f32 = 0.25;
 // Half the width in pixels past which none is drawn wider than what it stands
 // for: a few thick bars are no crown of fine twigs, however much they hide.
 const TWIG_MOST: f32 = 1.5;
@@ -92,13 +96,16 @@ fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec2f {
     let pixels = view.pixels;
     let head = (job.first_point & ~TWIG_JOB) * POINT_WORDS;
     let level = job.first_seg >> TWIG_LEVEL_SHIFT;
-    let finest = bitcast<f32>(points[head + 6u]) * pixels;
-    let own = finest * exp2(f32(level));
-    let finer = select(smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, own), 0.0, level == 0u);
-    let wider = select(1.0 - smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, 2.0 * own), 0.0,
-        level + 1u == (points[head + 7u] & 0xFFu));
+    let sizes = points[head + 7u] & 0xFFu;
+    let own = bitcast<f32>(points[head + 6u]) * pixels * exp2(f32(level));
+    let near_by = select(1.0, smoothstep(0.0, TWIG_FINEST_IN, blend), sizes == TWIG_SIZES);
+    let finer = select(smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, own), 0.0, level == 0u)
+        * select(1.0, near_by, level == 1u);
+    let wider = select(1.0 - smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, 2.0 * own)
+        * select(1.0, near_by, level == 0u), 0.0, level + 1u == sizes);
+    let widest = own * exp2(f32(sizes - 1u - level));
     let near = max(twig.radius, own_twig(twig.radius, view));
-    let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, finest));
+    let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, widest));
     let most = twig.radius * max(1.0, TWIG_MOST / (twig.half * pixels));
     let left = clamp(whole - own_twig(twig.radius * blend, view), 0.0, most);
     return vec2f((1.0 - finer) * (1.0 - wider), finer - wider) * left / twig.radius;

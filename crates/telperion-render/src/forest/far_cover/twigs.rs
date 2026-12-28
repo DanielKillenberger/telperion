@@ -143,9 +143,9 @@ fn a_walk_away_from_a_hawthorn_shows_no_step() {
 /// One birch strays by chance, so 24 are asked and their mean is held. Trees
 /// hand over at other steps, which the mean evens out, so each is held by its
 /// own furthest step too. Of forty, 19 kept the bar with twigs that hung loose
-/// and 18 with joined ones, with the same mean over the walk (28 Dec 2026): at
-/// that rate fewer than six of 24 keep it one time in a hundred. The worst may
-/// be off by 2.6, where those forty went to 1.8. With lone twigs drawn twice in
+/// and 18 with joined ones, with the same mean over the walk (28 Dec 2026): as
+/// large a share has to as of eight before, nine of 24. The worst may be off by
+/// 2.6, where those forty went to 1.8. With lone twigs drawn twice in
 /// one place nearly all leave it and the mean does not.
 #[test]
 fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
@@ -175,7 +175,7 @@ fn a_walk_away_from_a_bare_birch_keeps_what_its_twigs_hide() {
     });
     println!("bare birches, twigs alone: {covers:.2?}");
     assert!(covers.iter().all(|c| (0.93..=1.1).contains(c)));
-    survey.holds(6, 2.6);
+    survey.holds(9, 2.6);
 }
 
 /// The distance, cover and green of `subject` before the bare ground, or

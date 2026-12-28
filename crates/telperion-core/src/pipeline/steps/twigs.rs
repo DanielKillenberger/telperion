@@ -50,8 +50,8 @@ pub struct TwigLevel {
 const FINEST: f64 = 1.0 / 64.0;
 /// How many sizes there are.
 pub const LEVELS: usize = 5;
-/// How far a twig may stray from the one it is, as a share of its box: a
-/// pixel where the box is halved on screen, 11 pixels wide. The finest are not
+/// How far a twig may stray from the one it is, as a share of its box: 1.25
+/// pixels where the box is halved on screen, 15 pixels wide. The finest are not
 /// halved however near they are, and stray a pixel where they are 32 wide: a
 /// tree of 13 metres is 14 metres off then, in a picture of 1440 lines.
 const BENT: [f64; 2] = [1.0 / 32.0, 1.0 / 12.0];

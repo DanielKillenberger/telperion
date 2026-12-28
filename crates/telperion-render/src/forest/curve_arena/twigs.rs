@@ -18,7 +18,7 @@ use crate::device::{RenderError, Result};
 /// The width of a box on screen, in pixels, at which the twigs in it begin to
 /// give way to the finer ones, and at which they have: `TWIG_SPLIT` in
 /// `forest_twig.wgsl`.
-const SPLIT_PX: [f64; 2] = [8.0, 11.0];
+const SPLIT_PX: [f64; 2] = [11.0, 15.0];
 /// `CurveJobGpu::first_point` of a job of twigs.
 const TWIG_JOB: u32 = 1 << 31;
 /// Where `CurveJobGpu::first_seg` of one has its size.
@@ -230,7 +230,9 @@ impl CurveSpan {
             };
             from += counts[level];
             let own = f64::from(size) * f64::from(1u32 << level);
-            let wide = level == 0 || own * least < SPLIT_PX[1];
+            // The finest comes in by degree beside the next.
+            let nearest = usize::from(last == TWIG_LEVELS);
+            let wide = level <= nearest || own * least < SPLIT_PX[1];
             let fine = level + 1 == last || 2.0 * own * most > SPLIT_PX[0];
             (wide && fine).then(|| {
                 out += counts[level];
@@ -335,7 +337,7 @@ mod tests {
             let jobs = tree.twig_jobs(distance, 1000.0, 50);
             jobs.map(|j| j.first_seg >> LEVEL_SHIFT).collect()
         };
-        assert_eq!(sizes(0.0), [0], "the eye in the crown");
+        assert_eq!(sizes(0.0), [0, 1], "the eye in the crown");
         assert_eq!(sizes(1e4), [TWIG_LEVELS as u32 - 1]);
         let mut before = 0;
         for metres in 1..400 {
