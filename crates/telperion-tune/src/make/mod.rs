@@ -139,17 +139,30 @@ const THREADS: u64 = 8;
 /// for these species, which it starts where there is none, until the agent
 /// leaves. `--host` is that server; `--learn` only reads what each parameter
 /// does to every start, draws them all and ends; `--refit SLUG|all` fits finished trees to
-/// their measures again. `--tree` is one tree of a server's, in its own process.
+/// their measures again; `--ship DIR` writes the starts for the website to `DIR`.
+/// `--tree` is one tree of a server's, in its own process.
 pub fn serve(args: &Args) -> Done {
     if args.has("--tree") {
         args.only(&["--tree", "--sparing"])?;
         return apart::alone(args.has("--sparing"));
     }
-    args.only(&["--species", "--threads", "--learn", "--host", "--refit"])?;
+    args.only(&[
+        "--species",
+        "--threads",
+        "--learn",
+        "--host",
+        "--refit",
+        "--ship",
+    ])?;
     let io = |e: std::io::Error| refuse("io", e.to_string());
     let species = args.value("--species").map(Path::new);
     let species = species.ok_or_else(|| Stop::Usage("serve needs --species DIR".into()))?;
     let species = species.canonicalize().map_err(io)?;
+    if let Some(to) = args.value("--ship") {
+        let shelf = shelf::of(&species);
+        let shipped = shelf::ship(&shelf, &species.join(shelf::FOLDER), Path::new(to))?;
+        return Ok(json!({"shipped": shipped}));
+    }
     let threads = args.number("--threads")?.unwrap_or(THREADS).max(1);
     // Another build of `tune` is another host.
     let build = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());

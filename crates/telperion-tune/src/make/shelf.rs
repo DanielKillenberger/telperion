@@ -6,6 +6,7 @@ use std::sync::PoisonError;
 use pollster::block_on;
 use serde_json::{json, Value};
 use telperion_core::params;
+use telperion_maker::readings;
 use telperion_maker::starts::{self, digest, Start};
 use telperion_maker::sweep::{self, Row, Sweep};
 use telperion_maker::{Grower, Shelf, SEEDS};
@@ -78,7 +79,7 @@ pub fn learn(
             eprintln!("tune: reading what each parameter does to {}", start.id);
             let swept = block_on(sweep::sweep(&start.family, rows, SEEDS[0], grower));
             let swept = swept.map_err(|why| refuse("build-refused", why))?;
-            write_json(&at, &swept.wire())?;
+            write_json(&at, &readings::kept(&swept, GENERATOR, start, rows))?;
             swept
         }
     };
@@ -98,4 +99,22 @@ fn newest(folder: &Path, id: &str) -> Option<Value> {
         .filter(|f| ours(&f.file_name().to_string_lossy()))
         .max_by_key(|f| f.metadata().and_then(|m| m.modified()).ok())?;
     read_json(&last.path()).ok()
+}
+
+/// Writes the accepted trees and the last reading of every start to `to`, from
+/// where the website ships them.
+pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
+    let io = |e: std::io::Error| refuse("io", e.to_string());
+    std::fs::create_dir_all(to).map_err(io)?;
+    for start in &shelf.starts {
+        let last = newest(folder, &start.id).unwrap_or_default();
+        readings::fitting(&last, start, &shelf.rows)?;
+        let reading = to.join(format!("{}.reading.json", start.id));
+        std::fs::write(reading, last.to_string()).map_err(io)?;
+        let accepted = folder.join(format!("{}{ENDING}", start.id));
+        if accepted.exists() {
+            std::fs::copy(accepted, to.join(format!("{}.tree.json", start.id))).map_err(io)?;
+        }
+    }
+    Ok(shelf.starts.len())
 }

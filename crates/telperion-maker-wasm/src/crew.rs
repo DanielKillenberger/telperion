@@ -2,10 +2,11 @@
 use serde_json::{json, Value};
 use telperion_core::{params::saved, Family};
 use telperion_maker::measure::Flat;
+use telperion_maker::readings;
 use telperion_maker::reply::{refuse, Stop};
 use telperion_maker::sheet::{Image, Tile};
 use telperion_maker::starts::Start;
-use telperion_maker::sweep::{Row, Sweep};
+use telperion_maker::sweep::Row;
 use telperion_maker::views::{self, Stand, TILE};
 use telperion_maker::{Grower, Hands, Near, Scene};
 use wasm_bindgen::prelude::*;
@@ -96,17 +97,14 @@ impl Grower for Crew {
 impl Hands for Crew {
     type Scene<'a> = Stood<'a>;
 
-    async fn learn(&self, start: &Start, _: &[Row]) -> Result<(), Stop> {
+    async fn learn(&self, start: &Start, rows: &[Row]) -> Result<(), Stop> {
         if start.sweep.get().is_some() {
             return Ok(());
         }
         let read = self.reading(&start.id).await;
         let read = read.map_err(failed("no-reading"))?;
-        let read = parsed(&read).and_then(|v| Sweep::unwire(&v));
-        let sweep = read.ok_or_else(|| {
-            let why = format!("{} was never read; start from another tree", start.id);
-            refuse("no-reading", why)
-        })?;
+        let told = parsed(&read).unwrap_or(Value::Null);
+        let sweep = readings::fitting(&told, start, rows)?;
         start.sweep.get_or_init(|| sweep);
         Ok(())
     }

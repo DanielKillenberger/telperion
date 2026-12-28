@@ -15,6 +15,7 @@ pub mod measure;
 mod moves;
 pub mod numbers;
 mod parts;
+pub mod readings;
 pub mod record;
 pub mod reply;
 pub mod rows;
