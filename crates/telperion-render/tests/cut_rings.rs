@@ -239,6 +239,64 @@ fn a_sawn_fork_is_wood_from_limb_to_limb() {
     );
 }
 
+/// A birch of forty years with a limb grown into its trunk where it is sawn.
+fn birch(gpu: Gpu) -> (Renderer, TreeMesh) {
+    let mut family = Preset::SilverBirch.parameters();
+    (family.age, family.skeleton.seed) = (40.0, 1);
+    sawn(gpu, &family, 1.5, &CutTool::CHAINSAW)
+}
+
+/// A young tree has few years to say whose wood was there first: the bark of a
+/// limb its trunk grew round still stays under the trunk's face.
+#[test]
+fn a_limb_in_a_young_trunk_shows_no_bark() {
+    let Some(gpu) = common::gpu() else { return };
+    let (mut renderer, tree) = birch(gpu);
+    let mut ended = tree.curve.saws.iter().filter(|saw| saw.years > 0);
+    let (stem, limb) = (ended.next().unwrap(), ended.next().unwrap());
+    let apart = limb.centre.distance(stem.centre);
+    assert!(apart + limb.radius < 0.8 * stem.radius, "it stands inside");
+    let end = CurvePoint {
+        centre: limb.centre,
+        ..tree.curve.points[0]
+    };
+    let away = 0.4;
+    let still = render(&mut renderer, &above(&end, away, 0.0), SIDE, SIDE).unwrap();
+    let pixel = 2.0 * away * 19f64.to_radians().tan() / f64::from(SIDE);
+    let reach = (1.6 * limb.radius / pixel) as i32;
+    let mut bark = 0;
+    for (dx, dy) in (-reach..=reach).flat_map(|x| (-reach..=reach).map(move |y| (x, y))) {
+        let place = |d: i32| (SIDE as i32 / 2 + d) as usize;
+        let at = 4 * (place(dy) * SIDE as usize + place(dx));
+        let [red, _, blue] = [0, 1, 2].map(|c| i32::from(still.rgba[at + c]));
+        bark += usize::from(dx * dx + dy * dy <= reach * reach && red < blue + 25);
+    }
+    assert!(bark < 60, "{bark} pixels are not wood");
+}
+
+/// The dark soil and the dead leaves under a crown stay when it is cut off,
+/// and bare wood stands on the soil without the leaves, as before the cut.
+#[test]
+fn a_stump_keeps_the_ground_of_its_crown() {
+    let Some(gpu) = common::gpu() else { return };
+    let (mut renderer, tree) = birch(gpu);
+    let brown = |renderer: &mut Renderer, aside: f64| {
+        let end = CurvePoint {
+            centre: Vec3::ZERO,
+            ..tree.curve.points[0]
+        };
+        let still = render(renderer, &above(&end, 2.0, aside), 200, 200).unwrap();
+        let sum = |c: usize| still.rgba.iter().skip(c).step_by(4).map(|&v| f64::from(v));
+        sum(0).sum::<f64>() / sum(1).sum::<f64>()
+    };
+    let (whole, far) = (brown(&mut renderer, 1.0), brown(&mut renderer, 12.0));
+    renderer.set_view(View::Bare);
+    let bare = brown(&mut renderer, 1.0);
+    let said = format!("{whole:.3} at its foot, {bare:.3} in bare view, {far:.3} far off");
+    // Most of the brown is the leaves'; the soil alone adds a hundredth.
+    assert!(whole > bare + 0.02 && bare > far + 0.005, "{said}");
+}
+
 /// Small: how fine a face gets is asked here, not how it looks.
 const FRAME: (u32, u32) = (320, 320);
 

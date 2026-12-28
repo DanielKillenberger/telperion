@@ -30,6 +30,7 @@ impl Deref for Before {
             height: 0.0,
             stem: 0.0,
             volume: 0.0,
+            crown: 0.0,
             coats: Vec::new(),
             year: 0,
         };
@@ -47,6 +48,8 @@ pub struct Stood {
     pub stem: f64,
     /// The volume of its wood, m³, which paid for its roots.
     pub volume: f64,
+    /// Half its breadth from above, the wider way, in metres.
+    pub crown: f64,
     pub coats: Vec<Coat>,
     /// The year of its last cut. Until it grows again it only gets less.
     pub year: u32,
@@ -78,6 +81,7 @@ impl Stood {
         self.height = self.height.max(other.height);
         self.stem = self.stem.max(other.stem);
         self.volume = self.volume.max(other.volume);
+        self.crown = self.crown.max(other.crown);
         for coat in &other.coats {
             match self.coats.iter_mut().find(|own| own.stem == coat.stem) {
                 Some(own) if own.run >= coat.run => {}
