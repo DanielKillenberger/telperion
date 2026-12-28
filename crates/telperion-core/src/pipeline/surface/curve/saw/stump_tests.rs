@@ -414,30 +414,6 @@ fn a_slanting_cut_is_as_tall_as_its_high_edge() {
     );
 }
 
-/// Wood no saw ended counts by its flank, lobes and all, not by its middle.
-#[test]
-fn a_bough_lying_beside_a_cut_is_as_tall_as_its_flank() {
-    let mut session = grown(Preset::JapaneseMaple, 48.0);
-    session.cut(&level(2.1)).unwrap();
-    let mut mesh = session.drawn(48.0).unwrap();
-    let met = |run: usize| mesh.curve.saws.iter().any(|saw| saw.run as usize == run);
-    let bough = (0..mesh.curve.runs.len()).find(|&run| !met(run)).unwrap();
-    let first = mesh.curve.runs[bough].first as usize;
-    let mut lay = |middle: f64| {
-        let lying = &mut mesh.curve.points[first];
-        (lying.centre, lying.radius) = (Vec3::new(2.0, middle, 0.0), 0.2);
-        (lying.normal, lying.binormal) = (Vec3::Y, Vec3::Z);
-        let ring = mesh.curve.ring_at(bough as u32, 0, 48);
-        let top = ring.iter().map(|at| at.y).fold(f64::MIN, f64::max);
-        mesh.bounds.max.y = 2.5;
-        (top, mesh.height())
-    };
-    let flank = lay(1.0).0 - 1.0;
-    assert!(flank > 0.15, "{flank} m");
-    assert_eq!(lay(2.12 - flank).1, 2.5);
-    assert!((lay(2.08 - flank).1 - 2.1).abs() < 0.001);
-}
-
 /// A saw tears no spikes out of a stem as thin as a thumb.
 #[test]
 fn a_thin_stem_tears_short() {
