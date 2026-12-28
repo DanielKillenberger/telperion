@@ -103,6 +103,31 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Blend shares stay inside the bar and clear of Light, Wind and View'() {
+    const two = '/blend?a=japanese-maple&b=scots-pine&w=0.5,0.5';
+    const three = '/blend?a=japanese-maple&b=scots-pine&c=silver-birch&w=0.334,0.333,0.333';
+    const overlaps = [];
+    for (const phone of [false, true]) {
+      const { page, close } = await studio(two, phone);
+      for (const path of [two, three]) {
+        if (path === three) await page.goto(site + path);
+        if (phone) await page.getByRole('button', { name: 'Close Shape' }).click();
+        const weights = page.locator('.phone-bar .weights');
+        await weights.waitFor();
+        assert.equal(await weights.locator('span').count(), path === two ? 2 : 3);
+        const box = await weights.boundingBox(), bar = await page.locator('.phone-bar').boundingBox();
+        assert(box.x >= bar.x && box.x + box.width <= bar.x + bar.width, 'shares fit in the bar');
+        for (const name of ['Light', 'Wind', 'View']) {
+          const b = await page.getByRole('button', { name, exact: true }).boundingBox();
+          if (b.x < box.x + box.width && box.x < b.x + b.width && b.y < box.y + box.height && box.y < b.y + b.height) {
+            overlaps.push([phone ? 'phone' : 'desktop', path, name]);
+          }
+        }
+      }
+      await close();
+    }
+    assert.deepEqual(overlaps, []);
+  },
   async 'Phone opens the prepared sheet without a stage and recovers from device loss'() {
     const { page, close } = await studio('/', true);
     const card = page.locator('[data-find=o01]');

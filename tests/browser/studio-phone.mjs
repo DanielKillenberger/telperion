@@ -249,6 +249,7 @@ try {
       }
       await tap('Hide controls');
       await look('pair-hidden');
+      assert.equal(await page.locator('main :is(button,a,input,select):visible').count(), 1, 'one button remains with two trees');
       await tap('Show controls');
       // A paused light keeps its place as the layout changes, and one tree is two taps away.
       const light = page.getByRole('slider', { name: 'Light cycle position' });

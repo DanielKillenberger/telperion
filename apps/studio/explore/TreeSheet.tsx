@@ -72,7 +72,7 @@ export function Tree({ tile, place, even, open }: { tile?: Tile; place: number; 
   return <div className="slot"><button className={size} data-find={tile.key} data-opens={tile.find?.key ?? tile.key} aria-label={tile.undo ? "Your tree" : tile.species ? undefined : tile.label ?? `Open tree ${place + 1}${tile.dimensions ? ", " + tile.dimensions : ""}`} onClick={() => open(tile)}>
     {!tile.picture || failed === tile.picture
       ? <span className="unavailable">Preview unavailable</span>
-      : <img onLoad={e => align(e.currentTarget)} onError={() => fail(tile.picture)} src={tile.picture} alt="" decoding="async" draggable={false} loading={place < (phoneScreen() ? 4 : SHEET) ? "eager" : "lazy"}/>}
+      : <picture><img onLoad={e => align(e.currentTarget)} onError={() => fail(tile.picture)} src={tile.picture} alt="" decoding="async" draggable={false} loading={place < (phoneScreen() ? 4 : SHEET) ? "eager" : "lazy"}/></picture>}
     {!even && !place && !tile.undo && tile.key === OPENING_KEYS[0] && <Breeze/>}{label}
   </button>{tile.undo && <button className="undo" onClick={tile.undo}>Undo</button>}</div>;
 }

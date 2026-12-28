@@ -1299,7 +1299,11 @@ export function GrowerDev() {
     {look.error && <div role="alert" className="glass">{look.error}
       <button onClick={look.dismiss}>Dismiss</button>
     </div>}
-    {linkError && <div role="alert" className="glass">This link could not open as saved{!issue && ". Showing the default tree."}
+    {linkError && <div role="alert" className="glass">
+      {linkError.startsWith("Stale tree · ") ? <>
+        Stale tree · {linkError.startsWith("Stale tree · invalid input: age =")
+          ? "The saved age is invalid." : "This saved tree can no longer grow."} Choose another tree in the library.
+      </> : <>This link could not open as saved{!issue && ". Showing the default tree."}</>}
       <button onClick={() => setLinkError(null)}>Dismiss</button>
     </div>}
   </>;
@@ -1463,8 +1467,10 @@ export function GrowerDev() {
     !paired && studio && open && "open", !paired && exploring && "exploring"].filter(Boolean).join(" ");
   return <div className="over-bar">{bar}<main ref={phone.root} onPointerDownCapture={e => pauseOnEdit(e.target)} onFocusCapture={e => pauseOnEdit(e.target)}
     onChangeCapture={e => pauseOnEdit(e.target)} className={classes}>
-    {mobile && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
-    <div className="stage-window"><canvas data-built={params === working && !!stats && !refused} className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
+    {mobile && !paired && phone.hidden && <button className="glass restore" onClick={() => phone.setHidden(false)}>Show controls</button>}
+    <div className="stage-window"><canvas data-built={params === working && !!stats && !refused}
+      data-revision={snapshot?.revision} data-foliage={stats?.foliageInstances}
+      className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/></div>
     <Screens tools={!paired && !exploring && !giftId ? tools : null} closeMenu={() => phone.open(null)} panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
       height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
