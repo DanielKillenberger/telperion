@@ -13,8 +13,9 @@ Seven barks beside a photograph at noon and under a low sun, and the twelve ship
 - Western hemlock, black walnut, Scots pine, Oregon white oak, weeping willow: the level rows are gone; plates break at heights of their own.
 - London plane: equal to the picture the owner accepted (mean difference below 2 in a million).
 - Birch, beech, cherry, maple, date palm, Ordinary: the same bark, single marks elsewhere. Birch bark bends less in waves.
+- Norway spruce: the same grey bark and ridges, straighter: the waves that bent them all at one height are gone.
 - Redwood: the same strips, colours and torn ends, each strip elsewhere (accepted by the host).
-- English oak: the bark is mended, but a straight level edge crosses its lower trunk, before and after at the same place. It is an edge in the wood's surface with a smear under it, not the bark's pattern. Cause not looked for. Open.
+- English oak: the bark is mended, but a straight level edge crosses its lower trunk, before and after at the same place. It is an edge in the wood's surface with a smear under it, not the bark's pattern. In three.js the London plane shows the same edge at a bend 2 m up, before and after: two pieces of the trunk meet there and the end of one stands proud of the other. Not mended here. Open.
 - Laurelin and Telperion: smeared arcs on the ridges of the root foot, before and after. Open, with the ridged bark spec.
 
 ## Distance and motion (R5)
@@ -30,7 +31,17 @@ Pairs of stills a five-hundredth of the distance apart, the nearer one shrunk ba
 
 The mean colour of the middle of the trunk moves from 0.258 to 0.273 on the hemlock and from 0.613 to 0.617 on the plane between 1 and 8 m: no jump. At 16 m the window also holds sky and limbs.
 
-- **three.js:** plane and hemlock bark drawn near and far in WebGL, the plane near in WebGPU too: the same plates and flakes, no seam.
+- **three.js:** plane and hemlock bark drawn near and far in WebGL, the plane near in WebGPU too: the same plates and flakes, no seam. In motion, WebGL on a software renderer, distances from the bark, the same measure:
+
+| three.js | 1 m | 2 m | 4 m | 8 m | 16 m |
+|---|---|---|---|---|---|
+| hemlock, before | 0.0024 | 0.0023 | 0.0032 | 0.0018 | 0.0025 |
+| hemlock, after | 0.0022 | 0.0021 | 0.0025 | 0.0019 | 0.0027 |
+| plane, before (it shed nothing) | 0.0024 | 0.0021 | 0.0021 | 0.0022 | 0.0020 |
+| plane, after | 0.0023 | 0.0022 | 0.0022 | 0.0022 | 0.0024 |
+
+  Between 1 and 8 m the mean colour moves from 0.100 to 0.093 on the hemlock and from 0.668 to 0.674 on the plane. Motion in WebGPU was not measured.
+
 - **Exported model (GLB):** carries one plain bark colour and roughness and no pattern, so nothing changes there.
 - **Unreal:** source changed (graph 6.0), not recooked and not looked at.
 
