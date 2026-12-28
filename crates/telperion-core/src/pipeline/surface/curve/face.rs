@@ -162,18 +162,23 @@ impl Curve {
 
     /// The last ring of a limb, `points` places round it: its own form without
     /// the relief its bark adds.
-    fn end_ring(&self, run: u32, points: usize) -> Vec<Vec3> {
+    pub(super) fn end_ring(&self, run: u32, points: usize) -> Vec<Vec3> {
+        self.ring_at(run, self.runs[run as usize].count - 1, points)
+    }
+
+    /// The same of the limb's `k`th ring.
+    pub(super) fn ring_at(&self, run: u32, k: u32, points: usize) -> Vec<Vec3> {
         let run = &self.runs[run as usize];
-        let last = run.first + run.count - 1;
-        let p = &self.points[last as usize];
-        let slope = self.slope(last as usize, run.first, run.count);
+        let at = (run.first + k) as usize;
+        let p = &self.points[at];
+        let slope = self.slope(at, run.first, run.count);
         let sites = CambialSite::on(&self.sites, run.first);
         let (fillet, relief) = (self.fillet(run.first), self.carries_relief(run));
         let place = |k: usize| {
             let angle = TAU * k as f64 / points as f64;
             if let Some(section) = run.section {
-                let count = run.count as usize;
-                return self.cell_vertex((section, count - 1, count), angle).0;
+                let place = (section, at - run.first as usize, run.count as usize);
+                return self.cell_vertex(place, angle).0;
             }
             let (trunk, root, aerial) = (run.trunk, run.root, run.aerial);
             self.vertex_with_sites(p, angle, slope, trunk, root, aerial, relief, sites, fillet)

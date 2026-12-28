@@ -17,9 +17,11 @@ struct Varying {
 
 /// Subtle organic root-collar soil mounding around the trunk base (`r < ~3.8 m`).
 /// Strictly zero in Clay mode, when `groundVariation == 0`, or when no tree is up.
+/// A stump keeps the soil of the crown that stood over it.
 fn root_mound_height(xz: vec2<f32>) -> f32 {
-    let crown_r = max(u.crown_radii.x, u.crown_radii.z);
-    if (is_clay() || u.ground_dry.w <= 0.0 || crown_r <= 0.1 || u.crown_centre.w < 0.5) {
+    let own = max(u.crown_radii.x, u.crown_radii.z) * step(0.5, u.crown_centre.w);
+    let crown_r = max(own, bitcast<f32>(u.atlas_layers.z));
+    if (is_clay() || u.ground_dry.w <= 0.0 || crown_r <= 0.1) {
         return 0.0;
     }
     let span = clamp(crown_r * 0.45, 1.5, 3.6);

@@ -250,6 +250,21 @@ it("a press on living wood chooses a cut, and a plane's drag carries its height"
   expect(branch.down(at)).toBe(false);
 });
 
+it("a plane is put where the press meets the bark, from any height of the eye", () => {
+  const { stage, aim } = canvas();
+  const choose = vi.fn();
+  // A trunk 0.6 m thick on the axis, pressed where its near side is 1.5 m up.
+  for (const eye of [1.5, 4, 9]) {
+    const long = Math.hypot(eye - 1.5, 7.7);
+    const direction: Ray["direction"] = [0, (1.5 - eye) / long, -7.7 / long];
+    const distance = 8 / (7.7 / long);
+    const drawn: WoodHit["drawn"] = [0, eye + direction[1] * distance, 0];
+    aim({ origin: [0, eye, 8], direction });
+    cutting(stage, true, () => ({ segment: 0, fraction: 0, drawn, axis: [0, 1, 0], radius: 0.3, distance }), () => 900, choose).down(at);
+    expect(choose.mock.lastCall![0].height).toBeCloseTo(1.5, 2);
+  }
+});
+
 it("a cut being placed is untried by any change to it or to the tree under it", () => {
   const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
   // A new plane starts a third of the way up; a branch cut waits for its wood.

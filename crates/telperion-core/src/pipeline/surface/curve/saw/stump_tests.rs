@@ -171,3 +171,128 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
         }
     }
 }
+
+/// Half the breadth from above of what stands at `places`, the wider way.
+fn breadth(places: impl Iterator<Item = Vec3>) -> f64 {
+    let (mut min, mut max) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for at in places {
+        for (k, v) in [at.x, at.z].into_iter().enumerate() {
+            (min[k], max[k]) = (min[k].min(v), max[k].max(v));
+        }
+    }
+    0.5 * (max[0] - min[0]).max(max[1] - min[1])
+}
+
+#[test]
+fn a_stump_knows_the_crown_that_stood_over_it() {
+    for (preset, age) in [
+        (Preset::SilverBirch, 30.0),
+        (Preset::DatePalm, 30.0),
+        (Preset::Telperion, 20.0),
+    ] {
+        let mut session = grown(preset, age);
+        let whole = session.drawn(age).unwrap();
+        assert_eq!(whole.curve.stood_crown, 0.0);
+        let leaves = &whole.foliage.instances;
+        let crown = breadth((0..leaves.len()).map(|k| leaves.position(k)));
+        for height in [0.5, 0.3] {
+            session.cut(&level(height)).unwrap();
+            let kept = session.drawn(age).unwrap().curve.stood_crown;
+            assert!(
+                (kept / crown - 1.0).abs() < 0.15,
+                "{preset:?}: {kept} m of {crown}"
+            );
+        }
+    }
+}
+
+#[test]
+fn nothing_grows_out_of_a_face() {
+    let mut family = Preset::SilverBirch.parameters();
+    (family.age, family.skeleton.seed) = (40.0, 1);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(40.0).unwrap();
+    session.cut(&level(1.5)).unwrap();
+    let stump = session.drawn(40.0).unwrap();
+    let trunk = stump.curve.saws[0];
+    let leaves = &stump.foliage.instances;
+    let places = (0..leaves.len()).map(|k| leaves.position(k));
+    let inside =
+        |p: &Vec3| p.y > 1.3 && (p.x - trunk.centre.x).hypot(p.z - trunk.centre.z) < trunk.radius;
+    assert_eq!(places.filter(inside).count(), 0);
+    // The box says how tall the stump is.
+    let top = stump.bounds.max.y;
+    assert!(
+        (1.5..1.55).contains(&top),
+        "a stump of 1.5 m is {top} m tall"
+    );
+}
+
+#[test]
+fn a_root_keeps_under_all_of_a_lobed_face() {
+    let mut session = grown(Preset::Laurelin, 60.0);
+    session.cut(&level(0.8)).unwrap();
+    let curve = session.drawn(60.0).unwrap().curve;
+    let trunk = *curve.saws.iter().find(|saw| saw.years > 0).unwrap();
+    let ring = curve.end_ring(trunk.run, 64);
+    let edge = |p: &Vec3| p.distance(trunk.centre);
+    let widest = ring.iter().map(edge).fold(0.0, f64::max);
+    let under = curve.saws.iter().filter(|saw| saw.years == 0);
+    let reaches: Vec<f64> = under.map(|saw| saw.radius).collect();
+    assert!(widest > 1.2 * trunk.radius && !reaches.is_empty());
+    let most = reaches.iter().copied().fold(0.0, f64::max);
+    assert!(most > 0.95 * widest, "{most} m of {widest}");
+}
+
+#[test]
+fn a_stump_is_as_tall_as_it_was_cut() {
+    for (preset, age, height) in [
+        (Preset::Laurelin, 60.0, 1.0),
+        (Preset::Laurelin, 60.0, 0.6),
+        (Preset::Telperion, 40.0, 1.0),
+        (Preset::SilverBirch, 40.0, 0.3),
+        (Preset::OregonWhiteOak, 60.0, 0.3),
+    ] {
+        let mut session = grown(preset, age);
+        session.cut(&level(height)).unwrap();
+        let tall = session.drawn(age).unwrap().curve.bounds().unwrap().max.y;
+        assert!(
+            (height - 0.01..height + 0.05).contains(&tall),
+            "{preset:?}: a stump of {height} m is {tall} m tall"
+        );
+    }
+}
+
+#[test]
+fn a_stump_grows_on_from_below_its_face() {
+    for (preset, age, height) in [
+        (Preset::SilverBirch, 6.0, 1.0),
+        (Preset::OregonWhiteOak, 20.0, 3.0),
+    ] {
+        let mut family = preset.parameters();
+        (family.age, family.skeleton.seed) = (age + 3.0, 7);
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        session.cut(&level(height)).unwrap();
+        let wood = |session: &GrowthSession| drawn(session).1.points.len();
+        let before = wood(&session);
+        session.grow_to(age + 3.0).unwrap();
+        let (_, curve) = drawn(&session);
+        assert!(curve.points.len() > before, "{preset:?}: nothing grew");
+        let stump = *curve.saws.iter().find(|saw| saw.run == 0).unwrap();
+        assert!((stump.centre.y - height).abs() < 0.05, "{preset:?}");
+        // What is new leaves the limb from its side, under the face.
+        for run in curve.runs.iter().skip(1).filter(|run| run.parent == 0) {
+            let foot = curve.points[run.first as usize].centre;
+            assert!(foot.y < stump.centre.y, "{preset:?}: a shoot at {foot:?}");
+        }
+        let mesh = session.drawn(age + 3.0).unwrap();
+        let leaves = &mesh.foliage.instances;
+        let places = (0..leaves.len()).map(|k| leaves.position(k));
+        let inside = places.filter(|p| {
+            let aside = (p.x - stump.centre.x).hypot(p.z - stump.centre.z);
+            (height - 0.2..height + 0.1).contains(&p.y) && aside < 0.9 * stump.radius
+        });
+        assert_eq!(inside.count(), 0, "{preset:?}: leaves in the face");
+    }
+}
