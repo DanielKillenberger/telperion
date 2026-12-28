@@ -78,10 +78,14 @@ fn every_shader_file_is_checked() {
             let text: String = lines.filter(|l| !remark(l.as_bytes())).collect();
             let forms = ["// CUT", "// WHOLE"].map(|mark| crate::shaders::without(&text, mark));
             // The wood leaves a place for how a limb meets its bearer, which
-            // has files of its own.
-            !(forms.iter())
-                .flat_map(|form| form.split("    LIMB_AND_BEARER;\n"))
-                .all(|part| all.iter().any(|s| s.contains(part)))
+            // has files of its own: what stands before and after it is found
+            // in that order in one source.
+            let holds = |source: &str, form: &str| {
+                (form.split("    LIMB_AND_BEARER;\n"))
+                    .try_fold(source, |rest, part| Some(rest.split_once(part)?.1))
+                    .is_some()
+            };
+            !(forms.iter()).all(|form| all.iter().any(|source| holds(source, form)))
         })
         .map(|f| f.display().to_string())
         .collect();
