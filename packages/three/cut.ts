@@ -20,6 +20,9 @@ export interface Standing { skin: Skin; tree: Group; parts: Mesh[]; meshes: Obje
  * the tree's own space. It is drawn with the tree's materials, so the tree is
  * disposed of after it; `dispose()` frees what is its own. */
 export class CutPiece extends Group {
+  /** Settled once this cut shows its finest faces on both sides, which a break
+   * has a moment later than the piece. It never rejects. */
+  ready: Promise<void> = Promise.resolve();
   constructor(private readonly parts: Mesh[] = [], private readonly own: { dispose(): void }[] = []) { super(); }
   dispose(): void {
     for (const own of this.own.splice(0)) own.dispose();
@@ -72,7 +75,7 @@ export class Cutter {
   /** The faces of earlier cuts that still stand, and the limb each ends. */
   private faces: { mesh: Mesh; rows: readonly number[]; runs: readonly number[] }[] = [];
   /** The last cut's finer faces, once they are in place. */
-  private finer: Promise<unknown> = Promise.resolve();
+  private finer: Promise<void> = Promise.resolve();
   /** What the tree was made of, and what was cut since: a tree held anew is cut the same. */
   private readonly whole: string;
   private readonly made: CutRequest[] = [];
@@ -188,7 +191,7 @@ export class Cutter {
         throw error;
       }
       still(fall, this.of.skin);
-      if (fine) this.finer = fine.then(refine).catch(() => {});
+      if (fine) this.finer = fall.piece.ready = fine.then(refine).catch(() => {});
       return fall.piece;
     });
     this.turn = cut.catch(() => {});

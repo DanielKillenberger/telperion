@@ -8,10 +8,13 @@ import { buildThreeTree, type TelperionThreeTree } from "./three";
  * pictures and the time are the browser's to show. Each answer is a task of its
  * own, as a worker's is. */
 const running: { stopped?: boolean }[] = [];
+/** What a break's finer faces wait for. */
+const atOnce = Promise.resolve();
+let finer = atOnce;
 class SameThread {
   onmessage?: (event: { data: CutAnswer }) => void;
   stopped?: boolean;
-  private readonly scope = { postMessage: (data: CutAnswer) => void setTimeout(() => this.stopped || this.onmessage?.({ data })) } as { postMessage(data: CutAnswer): void; onmessage(event: { data: CutRequest }): Promise<void> };
+  private readonly scope = { postMessage: (data: CutAnswer) => void ("faces" in data ? finer : atOnce).then(() => setTimeout(() => this.stopped || this.onmessage?.({ data }))) } as { postMessage(data: CutAnswer): void; onmessage(event: { data: CutRequest }): Promise<void> };
   private readonly started: Promise<unknown>;
   constructor(readonly url: URL) {
     running.push(this);
@@ -185,6 +188,26 @@ it("refuses a tree whose family grows another by now, even one of as many vertic
   mine.surface.flareRadius = birch.surface.flareRadius;
   expect(await tree.cut(above(1))).not.toBeNull();
   tree.dispose();
+});
+
+it("says when a break's finer faces are on both ends", async () => {
+  let send = () => {};
+  finer = new Promise(done => { send = done; });
+  try {
+    const tree = grown(birch), piece = (await tree.cut(above(1), "break"))!;
+    const points = () => [tree, piece].map(part => Math.max(...meshes(part).filter(mesh => mesh.name === "cut").map(mesh => mesh.geometry.getAttribute("position").count)));
+    const [stump, end] = points();
+    send();
+    await piece.ready;
+    const [now, there] = points();
+    expect(now).toBeGreaterThan(stump);
+    expect(there).toBeGreaterThan(end);
+    // A tree let go of meanwhile leaves nobody waiting.
+    finer = new Promise(() => {});
+    const log = (await tree.cut(above(0.5), "break"))!;
+    tree.dispose();
+    await log.ready;
+  } finally { finer = atOnce; }
 });
 
 it("draws every cut by the colours and light its family had when the tree was first held", async () => {
