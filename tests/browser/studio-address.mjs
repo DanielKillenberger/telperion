@@ -106,7 +106,7 @@ const cases = {
   async 'Blend shares stay inside the bar and clear of Light, Wind and View'() {
     const two = '/blend?a=japanese-maple&b=scots-pine&w=0.5,0.5';
     const three = '/blend?a=japanese-maple&b=scots-pine&c=silver-birch&w=0.334,0.333,0.333';
-    for (const [width, height] of [[1280, 900], [390, 664], [480, 320]]) {
+    for (const [width, height] of [[1280, 900], [390, 664], [844, 390], [480, 320]]) {
       const phone = width < 960;
       const { page, close } = await studio(two, phone);
       await page.setViewportSize({ width, height });
@@ -134,6 +134,14 @@ const cases = {
           const sheet = await page.locator('#phone-sheet').boundingBox();
           const visible = await weights.boundingBox();
           assert(sheet.y + sheet.height <= visible.y, `${width}: ${name} sheet covers the shares`);
+          if (phone && width > height) {
+            const left = await page.evaluate(async () => {
+              const { covered } = await import('/apps/studio/Phone.tsx');
+              const root = document.querySelector('main');
+              return root.getBoundingClientRect().right - covered(root).right;
+            });
+            assert(Math.abs(left - sheet.x) <= 1, `${width}: frame ends at ${left} but ${name} starts at ${sheet.x}`);
+          }
           await tool.click();
         }
       }
