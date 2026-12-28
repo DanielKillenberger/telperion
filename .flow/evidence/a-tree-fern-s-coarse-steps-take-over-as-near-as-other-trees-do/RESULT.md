@@ -32,7 +32,7 @@ Measured on 28 Dec 2026 on an Apple M3 Max at 1920 by 1080, wall time of a whole
 
 Before, a fern's leaflets were merged beyond a few metres into large plain leaves. Every one is drawn now, so a wood of 300 is slower than it was.
 
-The 12 shipped trees at 4, 12 and 40 m and the sword fern at seven distances and in a wood are the same to the pixel. The male fern is the same up to 8 m; farther off its leaflets merge later, and a wood of 30 takes 5.9 ms for 5.4. That follows from the rule that a divided leaf is not merged into a plain one, and the host accepted it on 28 Dec 2026: at 20 m the fern was a few large shards and is now a fern.
+The 12 shipped trees at 4, 12 and 40 m and the sword fern at seven distances and in a wood are the same to the pixel. The male fern is the same up to 8 m; farther off its leaflets merge later, and a wood of 30 takes 5.9 ms for 5.4. That follows from the rule that a divided leaf is not merged into a plain one, and the host accepted it on 28 Dec 2026. At 20 m the fern was a few large shards. It has more of its rows now, but it is not a whole fern there: from 12 to 16 m on its leaflets still turn into wedges, as the tree fern's do from 50 to 70 m. `a-frond-keeps-its-rows-until-they-are-a-pixel-wide` mends that.
 
 `scripts/gate.py` failed ten drawing tests on this card. The same ten fail on a0048a0b7 here, so the card or its driver is the likely cause. An eleventh, `bark_depth::the_depth_row_moves_no_wood_and_changes_the_picture`, goes from pass to fail and back between runs, and has failed here on a0048a0b7 too.
 
