@@ -144,12 +144,12 @@ export function toppingOf(region: CutRegion): { height: number; tilt: number } |
   return { height: region.point[1], tilt: Math.round(Math.atan2(region.outward[0], -region.outward[1]) * 1800 / Math.PI) / 10 };
 }
 
-/** A bounded cut across the axis a pick met: a small box about the place
- *  the grower holds that wood, wide enough to take its centreline and
+/** A bounded cut across the axis a pick met: a small box about the place,
+ *  wide enough to take its centreline and
  *  small enough to leave its neighbours. */
 export function branchCut(id: string, year: number, hit: WoodHit): CutEvent {
   const half = Math.max(1.5 * hit.radius, 0.04);
-  return { id, year, region: { kind: "box", center: hit.structural, size: [2 * half, 2 * half, 2 * half], yaw: 0 } };
+  return { id, year, region: { kind: "box", center: hit.drawn, size: [2 * half, 2 * half, 2 * half], yaw: 0 } };
 }
 
 /** The cuts with `event` in the place of the one it restates, else last. */

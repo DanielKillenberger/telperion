@@ -30,7 +30,7 @@ fn dark_ends(seed: u32) -> f64 {
     s.grow_to(10);
     let g = s.snapshot();
     let input = GrowInput::of(&f).unwrap();
-    let (tree, owners, _) =
+    let (tree, owners) =
         tree_with_owners(&g.arena, &g.light, &g.sagged, 10, s.traits(), &input).unwrap();
 
     let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());

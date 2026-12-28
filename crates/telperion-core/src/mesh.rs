@@ -166,7 +166,7 @@ pub struct GrowthSession {
     inner: pipeline::grow::GrowthSession,
     /// The summer wood a pointer picks from, made on the first pick after
     /// a year or a cut and let go by the next (`pick_wood`).
-    wood: Option<pick::Wood>,
+    wood: Option<pick::WoodPickSnapshot>,
 }
 
 /// A session that waits between its years, as most of a growing forest does,
@@ -310,8 +310,9 @@ impl GrowthSession {
     ) -> Result<crate::CutOutcome> {
         self.wood = None;
         let grain = self.grain();
-        self.inner
-            .cut_with(region, &self.family.canopy, (tool, grain))
+        let input = pipeline::GrowInput::of(&self.family)?;
+        let setting = pipeline::grow::Setting::of(&input);
+        self.inner.cut_with(region, setting, (tool, grain))
     }
 
     fn grain(&self) -> crate::tree::Grain {

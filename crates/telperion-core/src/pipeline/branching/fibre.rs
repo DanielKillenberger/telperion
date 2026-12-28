@@ -9,7 +9,7 @@
 //! leaf base is. It lies on the coat at the angle it grew at, less the longer
 //! and heavier it is, and breaks the trunk's outline; the coat itself is the
 //! bark's own relief.
-use super::leaf_bases::{centreline, polyline, reach};
+use super::leaf_bases::{centreline, laid, reach, Laid};
 use crate::{
     math::{smoothstep, Transcendental, Vec3},
     pipeline::foliage::{self, CanopyParams},
@@ -26,6 +26,9 @@ const FRAYED: f64 = 0.4;
 /// at, and the widest that angle is, in radians.
 const HANGS: f64 = 0.15;
 const CROSSED: f64 = 1.4;
+/// The share of the stem's girth a strand's curve rises above its root inside
+/// the wood, at the most: 4/27 of its way out of the middle, and its own radius.
+const RISES: f64 = 0.2;
 /// The nodes one strand is drawn through.
 pub(super) const NODES: usize = 2;
 
@@ -49,16 +52,21 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
     let mut out = Vec::new();
     for rosette in foliage::rosettes(tree) {
         let stem = foliage::stem_node(tree, &rosette);
-        let (nodes, depth) = polyline(tree, rosette.apex);
+        let Laid {
+            stem: nodes,
+            depth,
+            coat,
+            gone,
+        } = laid(tree, &rosette);
         if nodes.len() < 2 {
             continue;
         }
-        let run = depth[depth.len() - 1];
+        let run = coat.run;
         let top = reach(tree, &rosette, p, run);
         let clothed = run - top;
-        let bark = std::f64::consts::TAU * tree.nodes[nodes[nodes.len() / 2]].radius * clothed;
+        let bark = std::f64::consts::TAU * coat.girth * clothed;
         let slots = (STRANDS * bark.max(0.)).ceil() as u32;
-        let (reference, _) = foliage::frame(rosette.axis);
+        let (reference, _) = foliage::frame(coat.pointed());
         for slot in 0..slots {
             let key = placement_key(stem, slot);
             let draw = |of: u32| 0.5 + 0.5 * evenly(key, organ::FIBRE + of);
@@ -69,14 +77,23 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
             if grown <= 0. {
                 continue;
             }
-            let want = top + clothed * age;
+            let want = top + clothed * age - gone;
+            if want < 0. {
+                continue;
+            }
             let (at, _, _, girth) = super::along(tree, &nodes, &depth, want);
-            let (from, axis) = centreline(tree, &nodes, &depth, top, want, girth);
+            // It rises a little inside the wood before it comes out: rooted
+            // this near a cut it went with the wood above.
+            if want < gone.min(RISES * girth) {
+                continue;
+            }
+            let (from, axis) = centreline(tree, &nodes, &depth, (top - gone).max(0.), want, girth);
             let (sin, cos) = (std::f64::consts::TAU * draw(2)).sin_cos_fixed();
             let normal = (reference - axis * reference.dot(axis)).normalized();
             let radial = (normal * cos + axis.cross(normal) * sin).normalized();
             // No longer than the way to the soil.
-            let length = (p.stem_fibre_length * grown * (0.5 + 0.5 * draw(3))).min(run - want);
+            let length =
+                (p.stem_fibre_length * grown * (0.5 + 0.5 * draw(3))).min(run - gone - want);
             let strays = CROSSED * evenly(key, organ::FIBRE + 4);
             let (across, down) = (strays * HANGS / (HANGS + length)).sin_cos_fixed();
             // It goes round the stem as it goes down. Few stand off far:

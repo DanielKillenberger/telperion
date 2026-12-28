@@ -13,7 +13,7 @@ use crate::{
 pub use leaf_bases::leaf_bases;
 #[cfg(test)]
 pub(crate) use leaf_bases::room;
-pub(crate) use leaf_bases::{along, polyline};
+pub(crate) use leaf_bases::{along, coats, polyline};
 pub use leaf_bases::{clothe, LeafBase, MAX_LEAF_BASES};
 
 crate::catalogue::rows! {

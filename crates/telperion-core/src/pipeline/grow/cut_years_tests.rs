@@ -1,7 +1,7 @@
 //! What a cut's record of the twigs it met does to the twigs that stand, at
 //! once and over the years after it.
 use super::arena::{compute_arena_stocks, Arena};
-use super::convert::{tree_from_parts, tree_with_owners, SeasonPose};
+use super::convert::{summer_limbs, tree_from_parts, tree_with_owners, SeasonPose};
 use super::cut_twig_tests::{depth, Specimen, TREES};
 use super::environment_tests::{above, height};
 use super::rng::key_mix;
@@ -199,7 +199,7 @@ fn seats(g: &Grown) -> Seats {
     let (s, arena) = (&g.session, g.session.arena());
     let pose = s.try_sag().unwrap();
     let input = GrowInput::of(&g.family).unwrap();
-    let (tree, _, spans) = tree_with_owners(
+    let (tree, _) = tree_with_owners(
         arena,
         s.last_light(),
         &pose,
@@ -208,6 +208,8 @@ fn seats(g: &Grown) -> Seats {
         &input,
     )
     .unwrap();
+    let limbs = summer_limbs(arena, &pose, s.committed(), s.traits(), &input.canopy);
+    let spans = limbs.unwrap().spans;
     let first = twigs(&tree);
     let mut out = HashMap::new();
     for (i, limb) in arena.segs.iter().enumerate() {

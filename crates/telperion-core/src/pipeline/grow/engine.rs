@@ -4,7 +4,7 @@ use super::arena::{
     compute_arena_stocks, merge_year_cohort, Arena, ArenaStocks, Cohort, Segment, FLAG_ALIVE,
     FLAG_TERMINAL_ALIVE,
 };
-use super::convert::summer_limbs;
+use super::convert::{stood, summer_limbs};
 use super::damage::{sever, CutOutcome, Ended};
 use super::deficit::{finalize_reserve_and_exude, run_deficit_branch};
 use super::lean_year::shed_costliest;
@@ -15,6 +15,7 @@ use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     apply_annual_creep, sag_tree, try_sag_tree, try_sag_tree_at_load, SagScratch, SaggedPose,
 };
+use super::setting::{Placed, Setting};
 use super::sinks::build_sink_candidates;
 use super::solver::{apply_commit, solve_and_select_proposal, SolverScratch};
 use super::trait_curves::smoothstep;
@@ -22,6 +23,7 @@ use super::traits::{ModelConstants, Traits};
 use super::trim::trim;
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
 use crate::math::Transcendental;
+#[cfg(test)]
 use crate::pipeline::foliage::CanopyParams;
 use crate::tree::{CutTool, Grain};
 use std::sync::Arc;
@@ -296,6 +298,7 @@ impl GrowthSession {
             twig_ends: Vec::new(),
             rings: Default::default(),
             sawn: Vec::new(),
+            stood: Default::default(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -369,18 +372,19 @@ impl GrowthSession {
 
     #[cfg(test)]
     pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
-        self.cut_with(region, canopy, (&CutTool::default(), Grain::default()))
+        let marks = (&CutTool::default(), Grain::default());
+        self.cut_with(region, Setting::plain(canopy), marks)
     }
 
     /// Removes every part of the tree inside `region`, tested against its
-    /// limbs and then its twigs as `canopy` draws them in summer. Wood springs
+    /// limbs and then its twigs where `setting` draws them in summer. Wood springs
     /// back as its load goes, so the passes repeat until nothing is left
     /// inside. The stocks are restated after each pass, and a failed pass
     /// leaves the passes before it whole.
     pub fn cut_with(
         &mut self,
         region: &Solid,
-        canopy: &CanopyParams,
+        setting: Setting,
         (tool, grain): (&CutTool, Grain),
     ) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
@@ -388,12 +392,21 @@ impl GrowthSession {
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
         let mut ended = Ended::default();
+        let canopy = setting.canopy;
+        let known = &self.arena.stood;
+        let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
         loop {
             let pose = self.try_sag()?;
+            if before.is_none() {
+                let (arena, light) = (&self.arena, &self.last_light);
+                before = Some(stood(arena, light, &pose, self.age, &self.traits, setting)?.into());
+            }
+            let before = before.as_ref().expect("read above");
             let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
+            let placed = Placed::of(setting, &limbs, before, &self.traits)?;
             let mut pass = sever(
                 &mut self.arena,
-                &limbs.spans,
+                (&limbs.spans, &placed),
                 region,
                 &mut self.c_res,
                 &self.traits,
@@ -405,6 +418,7 @@ impl GrowthSession {
                     &mut self.arena,
                     &pose,
                     limbs,
+                    &placed,
                     &self.last_light,
                     self.age,
                     canopy.cauline_stem_share,
@@ -424,6 +438,7 @@ impl GrowthSession {
                 }
                 return Ok(total);
             };
+            self.arena.stood = before.clone();
             compact_dead(&mut self.arena, &mut self.strain);
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
@@ -498,7 +513,10 @@ impl GrowthSession {
         let a = &self.arena;
         let wood = size_of_val(&*a.segs) + size_of_val(&*a.cohorts) + size_of_val(&*self.strain);
         let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
-        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + size_of_val(&*a.sawn);
+        let stood = a.stood.a_cut();
+        let stood = stood.map_or(0, |s| size_of_val(s) + size_of_val(&*s.coats));
+        let sawn = size_of_val(&*a.sawn) + stood;
+        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + sawn;
         let light = size_of_val(&*self.last_light.light) + size_of_val(&*self.last_light.density);
         wood + organs + cuts + light + a.rings.bytes() + size_of_val(&*a.root_frames)
     }

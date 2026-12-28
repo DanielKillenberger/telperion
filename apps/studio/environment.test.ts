@@ -10,7 +10,7 @@ import {
   summary, topping, toppingOf, undo, withCut, withField,
 } from "./environment";
 import { begun, chosen, regrown, restated } from "./environment-draft";
-import { carried, cutting, displaced, moving, placing, type Canvas } from "./environment-tools";
+import { carried, cutting, moving, placing, type Canvas } from "./environment-tools";
 
 /* studio-environment-and-pruning: the editor's own arithmetic, with no
    page and no renderer. What grows is tested where it grows
@@ -93,12 +93,11 @@ it("makes a topping plane that removes what is above it, and reads it back", () 
   expect(SCENARIOS.find((s) => s.id === "topped")!.environment.cuts).toEqual([topping("topping", 25, 2.51)]);
 });
 
-it("puts a branch cut on the wood the grower holds, not where a scaled tree draws it", () => {
-  const hit: WoodHit = { segment: 7, fraction: 0.5, drawn: [2, 6, 0], structural: [1, 3, 0], axis: [1, 0, 0], radius: 0.25, distance: 9 };
+it("puts a branch cut on the wood where it is drawn", () => {
+  const hit: WoodHit = { segment: 7, fraction: 0.5, drawn: [2, 6, 0], axis: [1, 0, 0], radius: 0.25, distance: 9 };
   const cut = branchCut("cut-1", 12, hit);
-  expect(cut.region).toEqual({ kind: "box", center: [1, 3, 0], size: [0.75, 0.75, 0.75], yaw: 0 });
+  expect(cut.region).toEqual({ kind: "box", center: [2, 6, 0], size: [0.75, 0.75, 0.75], yaw: 0 });
   expect(toppingOf(cut.region)).toBeNull();
-  expect(displaced(hit)).toBeCloseTo(Math.hypot(1, 3));
   // A twig's cut is never thinner than a hand can see.
   expect(branchCut("c", 1, { ...hit, radius: 0.001 }).region).toMatchObject({ size: [0.08, 0.08, 0.08] });
   const cuts = [cut];
@@ -214,8 +213,8 @@ it("the height handle carries an obstacle up and down, wherever the eye stands",
   expect(carried(WALL, pick, down(3, 1))).toBeNull();
 });
 
-it("a press on living wood chooses a cut, and a plane's drag carries its height on a scaled tree", () => {
-  const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], structural: [0, 2, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
+it("a press on living wood chooses a cut, and a plane's drag carries its height", () => {
+  const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
   const { stage, aim } = canvas();
   const level = (y: number): Ray => ({ origin: [0, y, 10], direction: [0, 0, -1] });
   const choose = vi.fn();
@@ -230,10 +229,10 @@ it("a press on living wood chooses a cut, and a plane's drag carries its height 
   expect(reaches[1]).toBeGreaterThan(reaches[0]);
   const plane = cutting(stage, true, pick, () => 900, choose);
   plane.down(at);
-  expect(choose).toHaveBeenLastCalledWith({ hit, height: { drawn: 4, structural: 2 } });
+  expect(choose).toHaveBeenLastCalledWith({ hit, height: 4 });
   aim(level(6));
   plane.move(at, true);
-  expect(choose).toHaveBeenLastCalledWith({ hit, height: { drawn: 6, structural: 3 } });
+  expect(choose).toHaveBeenLastCalledWith({ hit, height: 6 });
   plane.up(at);
   const calls = choose.mock.calls.length;
   plane.move(at, false);
@@ -252,13 +251,12 @@ it("a press on living wood chooses a cut, and a plane's drag carries its height 
 });
 
 it("a cut being placed is untried by any change to it or to the tree under it", () => {
-  const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], structural: [0, 2, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
+  const hit: WoodHit = { segment: 1, fraction: 0, drawn: [0, 4, 0], axis: [0, 1, 0], radius: 0.2, distance: 8 };
   // A new plane starts a third of the way up; a branch cut waits for its wood.
   const plane = begun(true, 12, 40, 9, []);
   expect([plane.id, plane.year, toppingOf(plane.region!)!.height, plane.state]).toEqual(["cut-1", 12, 2.7, "editing"]);
   const branch = chosen(begun(false, 12, 40, 9, []), { hit });
   expect(branch.region).toEqual(branchCut("cut-1", 12, hit).region);
-  expect(branch.offset).toBe(2);
   // One of the scene's, taken up on a younger tree, comes back to its age.
   expect(begun(false, 3, 30, 9, [], topping("old", 35, 2))).toMatchObject({ plane: true, id: "old", year: 30 });
 
@@ -272,6 +270,6 @@ it("a cut being placed is untried by any change to it or to the tree under it", 
   // A younger tree brings the year back to its age and keeps the wood chosen.
   expect(regrown(tried, 8, false)).toMatchObject({ year: 8, state: "editing", region: branch.region });
   // Another specimen has other wood: a branch cut lets go of its choice, a plane holds.
-  expect(regrown(tried, 40, true)).toMatchObject({ year: 12, region: null, offset: 0, state: "editing" });
+  expect(regrown(tried, 40, true)).toMatchObject({ year: 12, region: null, state: "editing" });
   expect(regrown(plane, 40, true)).toBe(plane);
 });

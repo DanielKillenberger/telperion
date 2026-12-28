@@ -157,12 +157,6 @@
   },
   {
     "path": "crates/telperion-core/src/mesh_pick.rs",
-    "site": ". max ( 1e - 300 )",
-    "classification": "numeric",
-    "reason": "Positive-denominator guard in the ray-to-segment distance of Studio's wood pick; it reads the grown tree and limits no growth."
-  },
-  {
-    "path": "crates/telperion-core/src/mesh_pick.rs",
     "site": "if ! sound | | ! tolerance . is_finite ( ) | | tolerance < 0 . 0 {",
     "classification": "parameter",
     "reason": "Named validation of a pick query's ray and tolerance rejects invalid input explicitly; it does not truncate generation."
@@ -328,6 +322,12 @@
     "site": ". max ( out . length ( ) * past . sin_cos_fixed ( ) . 1 )",
     "classification": "algorithm",
     "reason": "The furthest the stem swings out under one base, over the segments beneath it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no bases."
   },
   {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
@@ -1795,12 +1795,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". clamp ( 1 , 8 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1822,12 +1816,6 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "Height above soil and elapsed tissue age cannot be negative."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
@@ -1874,18 +1862,6 @@
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 002 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( 0 . 5 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". max ( 1 . 0 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
@@ -1945,18 +1921,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": ". min ( bias . max_writhe_magnitude * height * 0 . 25 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
-    "site": "if ! bias . enabled | | bias . writhe_amplitude < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": "if ! input . supernatural . enabled | | ( explicit - 1 . 0 ) . abs ( ) > 1e - 9 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -2008,6 +1972,54 @@
     "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": "if canopy . rosette_fronds < = 0 . 0 | | canopy . frond_establishment < = 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Dormant without a rosette or its establishment: the stem's place is the grower's own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of the tree's height a point writhes by; it moves wood and limits none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "Height above soil cannot be negative where the writhe is read."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". max ( 0 . 5 )",
+    "classification": "algorithm",
+    "reason": "Positive wavelength of the writhe, a divisor."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The height the writhe is a share of, a divisor held positive for a seedling."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The height the writhe is a share of, a divisor held positive for a seedling."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". max ( 1e - 3 )",
+    "classification": "algorithm",
+    "reason": "The initial shoot rise is a denominator in the establishment profile."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
+    "site": ". min ( bias . max_writhe_magnitude * height * 0 . 25 )",
+    "classification": "algorithm",
+    "reason": "The writhe's sway stays a quarter of the family's own greatest; it moves wood and limits none."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/damage.rs",
@@ -8776,6 +8788,18 @@
     "site": "for k in 0 . . NODES {",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: the nodes of one strand."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
+    "site": ". min ( RISES * girth )",
+    "classification": "algorithm",
+    "reason": "How near a cut a strand goes with the wood above, since it rises that far inside the wood; none on a tree never cut. It limits no count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",

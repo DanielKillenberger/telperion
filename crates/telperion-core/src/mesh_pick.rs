@@ -1,9 +1,6 @@
 //! Picking the wood a cut acts on (studio-environment-and-pruning R8). A
-//! pointer's ray meets the tree as it is drawn: after the conversion's
-//! rosette establishment, supernatural scale and writhe. A cut tests the
-//! summer pose the grower holds, before all three. So the ray is met against
-//! the drawn wood and answered with the place on the grower's own wood that
-//! the drawn place was converted from.
+//! pointer's ray meets the tree as it is drawn, and a cut is made on the tree
+//! as it is drawn, so the place met is the place to cut.
 use super::GrowthSession;
 use crate::{math::Vec3, pipeline, Error, Result};
 
@@ -13,21 +10,19 @@ pub struct WoodHit {
     /// The arena segment met, and how far along it, 0 at its base to 1.
     pub segment: u32,
     pub fraction: f64,
-    /// The place on the drawn centreline, world metres, Y up.
+    /// The place on the wood's centreline, world metres, Y up: the frame of a
+    /// cut's region (`Solid::from_world` for a tree at the origin).
     pub drawn: [f64; 3],
-    /// The same place on the wood the grower holds, in the world frame a
-    /// cut's region is stated in (`Solid::from_world` for a tree at the origin).
-    pub structural: [f64; 3],
-    /// The direction the axis runs there, a unit vector in that frame.
+    /// The direction the axis runs there, a unit vector.
     pub axis: [f64; 3],
-    /// The grower's radius of the wood there, metres.
+    /// The wood's radius there, metres.
     pub radius: f64,
     /// Metres along the ray to its nearest point to the centreline.
     pub distance: f64,
 }
 
-/// One drawn piece of a segment paired with its structural segment pose,
-/// for synchronous ray-picking off the worker thread.
+/// One drawn piece of a segment: its ends, its radius, and the shares of its
+/// segment it spans.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct WoodPickPiece {
     pub a: [f64; 3],
@@ -36,15 +31,10 @@ pub struct WoodPickPiece {
     pub segment: u32,
     pub from: f64,
     pub to: f64,
-    pub pose_base: [f64; 3],
-    pub pose_tip: [f64; 3],
-    pub rest_axis: [f64; 3],
-    pub structural_radius: f64,
 }
 
-/// Self-contained snapshot of a committed tree's summer wood pieces and
-/// structural segment poses so pruning picks run synchronously on the UI
-/// thread while the `GrowthSession` lives in a Web Worker.
+/// A committed tree's summer wood as it is drawn, piece by piece: picks run
+/// on it without the `GrowthSession`, which may live in a Web Worker.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct WoodPickSnapshot {
     pieces: Vec<WoodPickPiece>,
@@ -60,12 +50,6 @@ fn validate_ray(origin: [f64; 3], ray: [f64; 3], tolerance: f64) -> Result<(Vec3
         return Err(Error::InvalidInput("wood pick ray"));
     }
     Ok((o, d.normalized()))
-}
-
-fn rest_axis(base: [f64; 3], tip: [f64; 3]) -> [f64; 3] {
-    let rest: [f64; 3] = std::array::from_fn(|k| tip[k] - base[k]);
-    let length = rest.iter().map(|c| c * c).sum::<f64>().sqrt().max(1e-300);
-    rest.map(|c| c / length)
 }
 
 impl WoodPickSnapshot {
@@ -100,64 +84,25 @@ impl WoodPickSnapshot {
         let Some((distance, s, piece)) = best else {
             return Ok(None);
         };
-        let fraction = piece.from + (piece.to - piece.from) * s;
-        let (from, to) = (piece.pose_base, piece.pose_tip);
-        let at: [f64; 3] = std::array::from_fn(|k| from[k] + (to[k] - from[k]) * fraction);
-        let run: [f64; 3] = std::array::from_fn(|k| to[k] - from[k]);
-        let length = run.iter().map(|c| c * c).sum::<f64>().sqrt();
-        let run = if length > 0.0 {
-            run.map(|c| c / length)
-        } else {
-            piece.rest_axis
-        };
-        let a = Vec3::new(piece.a[0], piece.a[1], piece.a[2]);
-        let b = Vec3::new(piece.b[0], piece.b[1], piece.b[2]);
-        let drawn = a + (b - a) * s;
+        let [a, b] = [piece.a, piece.b].map(|[x, y, z]| Vec3::new(x, y, z));
+        let (drawn, axis) = (a + (b - a) * s, (b - a).normalized());
         Ok(Some(WoodHit {
             segment: piece.segment,
-            fraction,
+            fraction: piece.from + (piece.to - piece.from) * s,
             drawn: [drawn.x, drawn.y, drawn.z],
-            structural: world(at),
-            axis: world(run),
-            radius: piece.structural_radius,
+            axis: [axis.x, axis.y, axis.z],
+            radius: piece.radius,
             distance,
         }))
     }
-}
 
-/// One drawn piece of a segment: its ends, its drawn radius, and the shares
-/// of its segment it spans.
-#[cfg_attr(test, derive(Clone))]
-pub(super) struct Piece {
-    pub(super) a: Vec3,
-    pub(super) b: Vec3,
-    pub(super) radius: f64,
-    pub(super) segment: u32,
-    from: f64,
-    to: f64,
-}
-
-/// The summer wood as it is drawn, piece by piece.
-#[cfg_attr(test, derive(Clone))]
-pub(super) struct Wood {
-    pieces: Vec<Piece>,
-    /// Where each segment is drawn before the tree's scale and bias, which
-    /// is where a cut tests it.
-    held: Vec<Option<pipeline::grow::SegSpan>>,
-}
-
-fn world(g: [f64; 3]) -> [f64; 3] {
-    [g[0], g[2], -g[1]]
-}
-
-impl Wood {
     fn of(session: &GrowthSession) -> Result<Self> {
         let committed = session.inner.committed();
         let mut family = session.family.clone();
         family.age = f64::from(committed);
         let input = pipeline::GrowInput::of(&family)?;
         let pose = session.inner.try_sag()?;
-        let (tree, owners, held) = pipeline::grow::tree_with_owners(
+        let (tree, owners) = pipeline::grow::tree_with_owners(
             session.inner.arena(),
             session.inner.last_light(),
             &pose,
@@ -165,30 +110,26 @@ impl Wood {
             session.inner.traits(),
             &input,
         )?;
-        let pieces = pieces(&tree, &owners);
-        Ok(Self { pieces, held })
-    }
-
-    /// The ends of segment `i` where a cut tests it.
-    fn chord(&self, i: usize) -> ([f64; 3], [f64; 3]) {
-        let span = self.held[i].expect("a drawn piece has its segment's span");
-        (span.p0, span.p1)
+        Ok(Self {
+            pieces: pieces(&tree, &owners),
+        })
     }
 }
 
 /// The drawn pieces of `tree`, whose nodes `owners` names the segments of.
-pub(super) fn pieces(tree: &crate::tree::Tree, owners: &[(u32, f64)]) -> Vec<Piece> {
+pub(super) fn pieces(tree: &crate::tree::Tree, owners: &[(u32, f64)]) -> Vec<WoodPickPiece> {
     let mut pieces = Vec::new();
     for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
         let drawn = &tree.nodes[node];
         let Some(parent) = drawn.parent else { continue };
         // A segment's joints follow one another, from its foot on.
         let (before, reached) = owners[node - 1];
-        pieces.push(Piece {
-            a: tree
-                .cane_foot(node)
-                .unwrap_or(tree.nodes[parent as usize].position),
-            b: drawn.position,
+        let foot = tree.cane_foot(node);
+        let a = foot.unwrap_or(tree.nodes[parent as usize].position);
+        let b = drawn.position;
+        pieces.push(WoodPickPiece {
+            a: [a.x, a.y, a.z],
+            b: [b.x, b.y, b.z],
             radius: drawn.radius,
             segment,
             from: if before == segment { reached } else { 0.0 },
@@ -223,41 +164,19 @@ fn nearest(o: Vec3, d: Vec3, a: Vec3, b: Vec3) -> (f64, f64, f64) {
 }
 
 impl GrowthSession {
-    /// Captures a self-contained snapshot of the committed summer wood pieces
-    /// and structural poses so a UI thread can run `pick_wood` synchronously
-    /// without holding the `GrowthSession`.
+    /// The committed summer wood for picks elsewhere. The first pick after a
+    /// year or a cut converts the tree once; those after it reuse that until
+    /// the tree next grows or is cut.
     pub fn pick_snapshot(&mut self) -> Result<WoodPickSnapshot> {
-        if self.inner.committed() == 0 {
-            return Ok(WoodPickSnapshot::default());
+        Ok(self.drawn_wood()?.cloned().unwrap_or_default())
+    }
+
+    /// None before the first year.
+    fn drawn_wood(&mut self) -> Result<Option<&WoodPickSnapshot>> {
+        if self.inner.committed() > 0 && self.wood.is_none() {
+            self.wood = Some(WoodPickSnapshot::of(self)?);
         }
-        if self.wood.is_none() {
-            self.wood = Some(Wood::of(self)?);
-        }
-        let segs = &self.inner.arena().segs;
-        let wood = self.wood.as_ref().expect("made above");
-        let pieces = wood
-            .pieces
-            .iter()
-            .map(|piece| {
-                let idx = piece.segment as usize;
-                let held = &segs[idx];
-                let (base, tip) = (held.base_v3(), held.tip_v3());
-                let (pose_base, pose_tip) = wood.chord(idx);
-                WoodPickPiece {
-                    a: [piece.a.x, piece.a.y, piece.a.z],
-                    b: [piece.b.x, piece.b.y, piece.b.z],
-                    radius: piece.radius,
-                    segment: piece.segment,
-                    from: piece.from,
-                    to: piece.to,
-                    pose_base,
-                    pose_tip,
-                    rest_axis: rest_axis(base, tip),
-                    structural_radius: (held.section / std::f64::consts::PI).sqrt(),
-                }
-            })
-            .collect();
-        Ok(WoodPickSnapshot::from_pieces(pieces))
+        Ok(self.wood.as_ref())
     }
 
     /// The living wood a ray meets first, as the committed year draws it in
@@ -265,57 +184,17 @@ impl GrowthSession {
     /// ray meets wood it passes within the wood's drawn radius of, widened by
     /// `tolerance` metres for each metre from `origin` (a finger's reach on
     /// the screen). None before the first year and where it meets no wood.
-    /// The first pick after a year or a cut converts the tree once; picks
-    /// after it reuse that until the tree next grows or is cut.
     pub fn pick_wood(
         &mut self,
         origin: [f64; 3],
         ray: [f64; 3],
         tolerance: f64,
     ) -> Result<Option<WoodHit>> {
-        let (o, d) = validate_ray(origin, ray, tolerance)?;
-        if self.inner.committed() == 0 {
-            return Ok(None);
+        validate_ray(origin, ray, tolerance)?;
+        match self.drawn_wood()? {
+            Some(wood) => wood.pick_wood(origin, ray, tolerance),
+            None => Ok(None),
         }
-        if self.wood.is_none() {
-            self.wood = Some(Wood::of(self)?);
-        }
-        let wood = self.wood.as_ref().expect("made above");
-        let pieces = &wood.pieces;
-        let mut best: Option<(f64, f64, &Piece)> = None;
-        for piece in pieces {
-            let (t, s, gap) = nearest(o, d, piece.a, piece.b);
-            let met = gap <= piece.radius + tolerance * t;
-            if met && best.is_none_or(|(least, ..)| t < least) {
-                best = Some((t, s, piece));
-            }
-        }
-        let Some((distance, s, piece)) = best else {
-            return Ok(None);
-        };
-        let fraction = piece.from + (piece.to - piece.from) * s;
-        let held = &self.inner.arena().segs[piece.segment as usize];
-        let (base, tip) = (held.base_v3(), held.tip_v3());
-        let (from, to) = wood.chord(piece.segment as usize);
-        let at: [f64; 3] = std::array::from_fn(|k| from[k] + (to[k] - from[k]) * fraction);
-        let run: [f64; 3] = std::array::from_fn(|k| to[k] - from[k]);
-        let length = run.iter().map(|c| c * c).sum::<f64>().sqrt();
-        // A segment with no length in the pose runs as the arena holds it.
-        let run = if length > 0.0 {
-            run.map(|c| c / length)
-        } else {
-            rest_axis(base, tip)
-        };
-        let drawn = piece.a + (piece.b - piece.a) * s;
-        Ok(Some(WoodHit {
-            segment: piece.segment,
-            fraction,
-            drawn: [drawn.x, drawn.y, drawn.z],
-            structural: world(at),
-            axis: world(run),
-            radius: (held.section / std::f64::consts::PI).sqrt(),
-            distance,
-        }))
     }
 }
 

@@ -247,6 +247,8 @@ pub struct Arena {
     pub rings: super::rings::Rings,
     /// The faces cuts left; empty on a tree never cut.
     pub sawn: Vec<super::rings::Sawn>,
+    /// The tree that stood before them.
+    pub stood: crate::tree::Before,
 }
 
 impl Arena {

@@ -21,8 +21,8 @@ use crate::{
 const STUDIO_MAGIC: &[u8; 4] = b"STP1";
 const STUDIO_VERSION: u32 = 2;
 const PICK_MAGIC: &[u8; 4] = b"WPK1";
-const PICK_VERSION: u32 = 1;
-const PICK_PIECE_BYTES: usize = 156;
+const PICK_VERSION: u32 = 2;
+const PICK_PIECE_BYTES: usize = 76;
 
 /// Decoded Studio growth/build packet ready for fast main-thread GPU upload.
 pub(crate) struct StudioPacket {
@@ -486,10 +486,6 @@ pub(crate) fn encode_wood_pick(snapshot: &WoodPickSnapshot) -> Result<Vec<u8>> {
         write_u32(&mut out, p.segment);
         write_f64(&mut out, p.from);
         write_f64(&mut out, p.to);
-        write_vec3(&mut out, p.pose_base);
-        write_vec3(&mut out, p.pose_tip);
-        write_vec3(&mut out, p.rest_axis);
-        write_f64(&mut out, p.structural_radius);
     }
     Ok(out)
 }
@@ -517,11 +513,7 @@ pub(crate) fn decode_wood_pick(bytes: &[u8]) -> Result<WoodPickSnapshot> {
         let segment = r.u32()?;
         let from = finite_f64(&mut r)?;
         let to = finite_f64(&mut r)?;
-        let pose_base = finite_vec3(&mut r)?;
-        let pose_tip = finite_vec3(&mut r)?;
-        let rest_axis = finite_vec3(&mut r)?;
-        let structural_radius = finite_f64(&mut r)?;
-        if radius < 0.0 || structural_radius < 0.0 || from < 0.0 || to > 1.0 || from > to {
+        if radius < 0.0 || from < 0.0 || to > 1.0 || from > to {
             return Err(RenderError::InvalidInput(
                 "wood pick piece bounds out of range".into(),
             ));
@@ -533,10 +525,6 @@ pub(crate) fn decode_wood_pick(bytes: &[u8]) -> Result<WoodPickSnapshot> {
             segment,
             from,
             to,
-            pose_base,
-            pose_tip,
-            rest_axis,
-            structural_radius,
         });
     }
     if r.remaining() != 0 {
