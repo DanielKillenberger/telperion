@@ -180,3 +180,24 @@ These observations are for a small, settled stand. The landscape currently limit
 The last four rows give context only. The CPU call overlaps device work. Neither the span nor the fence measures delivered frame intervals. The renderer allocation omits driver overhead. Changing canvas size also changes detail selection.
 
 The two largest passes together occupy 64–68% of the wide spans. Main lighting includes sky, leaves, wood, terrain and ground plants. The leaf depth prepass tests actual four-sample silhouettes before expensive lighting. Cutting it would move work into the lit pass. The existing selector already culls against the frustum with wind padding. A tighter proven bound and deferring the shape atlas fetch for empty samples are candidates for measurement. No speedup has been demonstrated. Keep the creek reflection, the light march and its bilateral reconstruction for now.
+
+## Camera motion from depth, first experiment
+
+Same 48 still-air poses. For the controls, fix the group choice at 1280 × 720 and also draw those groups at 2560 × 1440. Average each square of four reference pixels in display values. For the test, offset the main projection and ray directions in an eight-frame cycle of eighth-pixel offsets. Resolve the linear scene before bloom to a new RGBA16F image. Store nearest depth in R32F. Use this to reproject through the preceding view, reject depth disagreements above 2% or 4 cm (whichever is greater), clamp luminance and chroma to a 3 × 3 neighbourhood and weight history at 84% on ordinary pixels and 55% across mixed depths. Grade that image through the usual display curve. This differs from the original, which grades individual samples before resolving. An extra copy of the original composite was left in the disposable probe. No timing conclusion.
+
+All 48 control and candidate poses agreed in triangles and foliage instance count, with 16 detailed trees and 293,492 foliage instances each. Under freeze the control reported one wanted detail request, the test none. Equal counts alone do not prove equal selection. The still is after 24 warmups at the opening pose, not a cut. The contrast is the mean absolute difference from the four adjacent pixels over all poses. For bark track the darkest 27-wide strip across the trunk in the reference and take its inner 21 pixels in each image, y = 299 to 466.
+
+| Region | Mean movement error | Error >32, % | Still error | Contrast | Reference contrast |
+|---|---:|---:|---:|---:|---:|
+| Near canopy | 8.65 → 9.59 | 6.26 → 7.33 | 6.63 → 9.21 | 13.58 → 7.01 | 12.12 |
+| Birch | 8.58 → 6.87 | 3.96 → 1.63 | 7.09 → 8.17 | 13.37 → 7.29 | 11.51 |
+| Trunk | 0.47 → 0.69 | 0 → 0 | 0.56 → 0.70 | 0.63 → 0.36 | 0.97 |
+| Grass | 2.58 → 5.04 | 0.17 → 1.04 | 1.62 → 2.58 | 5.08 → 3.41 | 4.74 |
+
+In 41,258 near canopy pixels that reached Y > 158 after rising by over 45, mean positive dark deficit against the reference went from 3.70 to 4.34. On the 34,592 still bright a frame later it went from 1.79 to 3.64. This is a proxy for trails. Reject this filter. The first still shows softer edges, motion gets worse in the near canopy and grass, and the birch improvement costs fine detail.
+
+## Clearing the view
+
+A separate off-card study shifted the 16 far-bank trees into staggered groups. Sample the 12 straight links between viewing stations every 10 cm or less, 380 positions with eyes 1.6 m over the terrain. For the 12 stems within 5.5 m of this line, check where substantial side runs start. Count a run reaching 0.5 m horizontally from the base at radius at least 20 mm. Exclude trunks and surface roots. This is a placement study, with no change to the growth law.
+
+Two young trees had substantial branches still below the eye 0.5 m out, and another two had low attachments. At places 62 and 63, changing seeds 83062 and 83063 at ages 16 and 20 to seeds 85062 and 85063 at 36 and 41 put one branch within 40 cm of the camera. Seeds 86062 and 86063 at 61 and 53 raised the first attachments to 3.66 and 3.62 m. The nearby tree at place 5 also changed as the neighbours grew. Place 58 remained low at 1.36 m. A third change to seed 86058 at 48 made it worse at 1.19 m. Keep the second pair as candidates, then repeat the test when growth changes land. These are chord distances to packed, windless wood, excluding fine twigs. They do not establish clearance for a curved route or judge final looks.

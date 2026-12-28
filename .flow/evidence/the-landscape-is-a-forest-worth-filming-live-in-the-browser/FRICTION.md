@@ -19,3 +19,7 @@
 28 Dec 2026. The pass timer mapped only the occupied bytes of a WebGPU query buffer and requested the whole range. The read failed after the first warmup, costing a roughly ten-second turn. Use the same byte count for both calls.
 
 28 Dec 2026. The control pair took nearly the whole 117-second turn under heavy CPU load. Both reference images at every pose were saved, but the next browser was stopped during setup. Split controls and each candidate into independent turns so slow downloads cannot consume a second run.
+
+28 Dec 2026. The camera-only run was terminated after three minutes blocked on the card lock without using the device. Host notified to confirm whether a stop was intended. A long drawing gate was ahead of the run. This concerns local scheduling only.
+
+28 Dec 2026. The host identified the earlier lost turn as a background process receiving a signal on message delivery. The next wait used a detached user service with the same memory, time and device limits and a local log. Waiting for the device has taken more than five minutes. This is a local setup issue.
