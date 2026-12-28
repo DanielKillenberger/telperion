@@ -134,7 +134,8 @@ fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Saw)> {
         // it had, and a thin one leaves its limb in the cut itself: the wood
         // below then shows its face.
         let below = || {
-            let there = after.iter().map(|(_, is)| *is);
+            let others = after.iter().filter(|(on, _)| *on != wood);
+            let there = others.map(|(_, is)| *is);
             let there = there.filter(|is| apart(is) < was.radius + is.radius);
             there.max_by(|a, b| a.radius.total_cmp(&b.radius))
         };
@@ -174,6 +175,9 @@ fn holds(of: &str, family: &Family, height: f64) {
     let widest = pairs.iter().map(|(was, _)| was.radius).fold(0.0, f64::max);
     for (was, is) in pairs {
         let r = was.radius;
+        // Its last piece still runs the way the whole limb ran there.
+        let runs = was.axis.dot(is.axis);
+        assert!(runs > 0.7, "{of} at {height} m: {r} m turns by {runs}");
         let off = is.radius / r - 1.0;
         let most = if r > STEM { 0.02 } else { 0.05 };
         assert!(
@@ -223,6 +227,53 @@ fn a_cut_limb_that_stores_water_ends_as_wide_as_it_was_drawn() {
 #[test]
 fn every_stem_of_a_forked_oak_ends_as_wide_as_it_was_drawn() {
     holds("english-oak", &stiff("english-oak", None, 4), 3.0);
+}
+
+/// Over a fork a limb is drawn beside its wood, so a corner that lies between
+/// the two is met by the one through one face and by the other through the other.
+#[test]
+fn a_face_lies_in_the_plane_the_drawn_limb_met() {
+    let family = stiff("oregon-white-oak", Some(20.0), 3);
+    let grown = StandingTree::grow(family.clone()).unwrap();
+    let whole = drawn(&grown.session, family.age);
+    let lines = whole.runs.iter().filter(|run| !run.root && !run.trunk);
+    let lines = lines.map(|run| whole.run_points(run));
+    let stout = lines.filter(|line| line.len() > 4 && line[2].radius > 0.01);
+    let mut met = 0;
+    for line in stout.take(12) {
+        let (at, along) = (line[2], (line[3].centre - line[2].centre).normalized());
+        let side = along.cross(Vec3::new(0.3, 0.5, 0.8)).normalized();
+        for side in [
+            side,
+            side * -1.0,
+            along.cross(side),
+            along.cross(side) * -1.0,
+        ] {
+            let corner = at.centre + side * 2e-4;
+            let faces = [side, side * -1.0].map(|side| {
+                let out = side - along;
+                ([corner.x, corner.y, corner.z], [out.x, out.y, out.z])
+            });
+            let region = Solid::from_world([0.0; 3], 0.0, &faces);
+            let mut tree = StandingTree::grow(family.clone()).unwrap();
+            let tool = CutTool::CHAINSAW;
+            let cut = tree.cut(&region, &tool).unwrap().unwrap();
+            tree.session.cut_with(&region, &tool).unwrap();
+            let near = |curve: &Curve| {
+                let apart = |saw: &Saw| saw.centre.distance(at.centre);
+                let there = sawn(curve).map(|(_, saw)| saw);
+                let there = there.filter(|saw| apart(saw) < 3e-3);
+                there.min_by(|a, b| apart(a).total_cmp(&apart(b)))
+            };
+            let after = drawn(&tree.session, family.age);
+            if let (Some(was), Some(is)) = (near(&cut.limbs), near(&after)) {
+                let turned = is.plane.normal.dot(was.plane.normal);
+                assert!(turned > 0.9, "{was:?}, {is:?}");
+                met += 1;
+            }
+        }
+    }
+    assert!(met > 20, "{met} faces");
 }
 
 /// Its canes stand on feet of their own, and it is drawn at twice its size.

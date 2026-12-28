@@ -381,7 +381,12 @@ impl GrowthSession {
         let marks = (&CutTool::default(), Grain::default());
         let bare = |tree: &crate::tree::Tree, places: &[crate::tree::CutPlace]| {
             let nodes = places.iter().map(|p| &tree.nodes[p.node as usize]);
-            Ok(nodes.map(|n| (n.position, n.radius)).collect())
+            let seen = nodes.map(|n| crate::tree::Seen {
+                middle: n.position,
+                radius: n.radius,
+                plane: None,
+            });
+            Ok(seen.collect())
         };
         self.cut_with(region, Setting::plain(canopy), marks, &bare)
     }

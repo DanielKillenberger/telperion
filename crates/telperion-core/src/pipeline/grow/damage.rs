@@ -395,9 +395,16 @@ pub(super) fn sever<'a>(
         // Wood sawn again shows the new face.
         let mut faces = arena.sawn.iter();
         let first = faces.find(|face| new[k].is_none() && face.seg == end as u32);
-        let drawn = first.map_or(shown[k], |face| face.drawn);
+        let known = first.map(|face| (face.drawn, Some(face.plane)));
+        let (drawn, seen) = known.unwrap_or(shown[k]);
         arena.sawn.retain(|face| face.seg != end as u32);
-        let sawn = sawn(arena, end, taper, plane, (year, tool, grain));
+        let sawn = sawn(
+            arena,
+            end,
+            taper,
+            seen.unwrap_or(plane),
+            (year, tool, grain),
+        );
         arena.sawn.push(Sawn { drawn, ..sawn });
     }
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));

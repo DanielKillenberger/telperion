@@ -57,10 +57,23 @@ pub(super) fn end_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) 
     let Some((node, drawn)) = face.filter(|(_, drawn)| drawn.girth > 0.0) else {
         return;
     };
-    let last = samples.last_mut().expect("a run has two rings");
     let [x, y, z] = drawn.aside;
-    last.p = node.position + Vec3::new(x, y, z);
-    last.r = node.radius * drawn.girth;
+    let middle = node.position + Vec3::new(x, y, z);
+    let radius = node.radius * drawn.girth;
+    let (first, last) = (samples[0].d, samples[samples.len() - 1]);
+    let (by, wider) = (middle - last.p, radius - last.r);
+    // The rings before it come along, over thrice the way: a last ring moved
+    // alone would bend the limb back on itself under its face.
+    let reach = (3.0 * by.length()).max(2.0 * radius).min(last.d - first);
+    for ring in samples.iter_mut() {
+        let share = 1.0 - (last.d - ring.d) / reach;
+        if share > 0.0 {
+            ring.p += by * share;
+            ring.r += wider * share;
+        }
+    }
+    let last = samples.last_mut().expect("a run has two rings");
+    (last.p, last.r) = (middle, radius);
 }
 
 /// How many times its own radius wood is drawn at a height over the ground.

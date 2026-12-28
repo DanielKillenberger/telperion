@@ -137,9 +137,11 @@ impl Taper {
     }
 }
 
-/// Tells how a tree is drawn where its limbs are cut: the middle and the radius.
-pub(crate) type Outline<'a> =
-    &'a dyn Fn(&crate::tree::Tree, &[crate::tree::CutPlace]) -> crate::Result<Vec<(Vec3, f64)>>;
+/// Tells how a tree is drawn where its limbs are cut.
+pub(crate) type Outline<'a> = &'a dyn Fn(
+    &crate::tree::Tree,
+    &[crate::tree::CutPlace],
+) -> crate::Result<Vec<crate::tree::Seen>>;
 
 /// A face a cut left at the end of a segment.
 #[derive(Debug, Clone, Copy)]

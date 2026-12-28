@@ -356,6 +356,15 @@ pub(crate) struct CutPlace {
     pub off: Vec3,
 }
 
+/// How a limb is drawn where a cut meets it, and the face it goes in by, which
+/// may be another than its wood's. None where the drawn limb misses the cut.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Seen {
+    pub middle: Vec3,
+    pub radius: f64,
+    pub plane: Option<SawPlane>,
+}
+
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a
 /// fraction into its last, and its stem's days from the whole age to
 /// budburst and of a shoot's elongation and a leaf's expansion

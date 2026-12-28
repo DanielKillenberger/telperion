@@ -8838,6 +8838,12 @@
     "reason": "Non-negative height clamp `attach_pos.y.max(0.0)` when anchoring clump stem sockets vertically above ground (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 2 . 0 * radius )",
+    "classification": "algorithm",
+    "reason": "The rings before a cut end move with it over at least its width; the length of an ease, it limits nothing grown."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",

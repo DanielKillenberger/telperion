@@ -2,7 +2,7 @@
 //! the cut went through it. A freed limb springs and may meet the cut again:
 //! that end too is read here, where the limb was whole.
 use super::arena::Arena;
-use super::convert::{to_yup, LimbWood};
+use super::convert::{to_yup, to_zup, LimbWood};
 use super::rings::Outline;
 use super::rng::{sub, V3};
 use super::setting::Placed;
@@ -15,6 +15,9 @@ use std::collections::BTreeMap;
 /// An end a cut leaves: the segment's key, the share of its drawn chord that
 /// stays, the way the face looks, and where it is.
 pub(super) type End = (u64, f64, V3, V3);
+
+/// A saw's plane: its normal, into the wood it takes, and its distance.
+type Plane = (V3, f64);
 
 pub(super) struct Whole<'a> {
     limbs: LimbWood,
@@ -42,23 +45,28 @@ impl<'a> Whole<'a> {
         })
     }
 
-    /// How each of `ends` was drawn, beside the wood it had there. An end that
-    /// was not drawn has none.
-    pub fn shown(&self, ends: &[Option<End>], outline: Outline) -> Result<Vec<Drawn>> {
+    /// How each of `ends` was drawn, beside the wood it had there, and the face
+    /// it was drawn to go in by. An end that was not drawn has neither.
+    pub fn shown(
+        &self,
+        ends: &[Option<End>],
+        outline: Outline,
+    ) -> Result<Vec<(Drawn, Option<Plane>)>> {
         let places: Vec<_> = ends.iter().map(|end| self.place((*end)?)).collect();
         let known: Vec<_> = places.iter().flatten().map(|p| p.1).collect();
         let mut drawn = outline(&self.tree, &known)?.into_iter();
         let mut beside = |(i, place): &(usize, CutPlace)| {
-            let (middle, radius) = drawn.next().expect("one for each place");
-            let aside = middle - place.wood;
-            Drawn {
-                girth: radius / self.radius(*i, place),
+            let seen = drawn.next().expect("one for each place");
+            let aside = seen.middle - place.wood;
+            let drawn = Drawn {
+                girth: seen.radius / self.radius(*i, place),
                 aside: [aside.x, aside.y, aside.z],
-            }
+            };
+            (drawn, seen.plane.map(|p| (to_zup(p.normal), p.offset)))
         };
         let each = places.iter().map(|place| place.as_ref());
         Ok(each
-            .map(|place| place.map_or(Drawn::default(), &mut beside))
+            .map(|place| place.map_or(Default::default(), &mut beside))
             .collect())
     }
 
