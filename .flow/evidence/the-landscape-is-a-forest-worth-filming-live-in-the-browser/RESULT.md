@@ -148,3 +148,35 @@ With the same held selection, drew four 720p pictures at each pose and wind time
 Four draws lowered the still-air movement error by 34% and 38%. Pixel changes missing the reference by over 32 levels fell from 6.48% to 2.15% and from 3.99% to 0.38%. The first still lost some contrast. Standard deviations of Y were 51.3 against 53.0 in the canopy and 31.4 against 32.8 in the birches. This test uses current samples only, with no reprojection, occlusion changes between samples or history rejection. It measures neither live temporal quality nor its cost.
 
 These observations are for a small, settled stand. The landscape currently limits its canvas to 1920 × 1080 pixels by area. At full screen this implies a 1.33× enlargement at 2560 × 1440 and about 1.55× at 3440 × 1440. This test did not measure those presentation sizes or changes in the most recent tree generation work. The one-sample mirror, other species, motion towards the trees, streaming, sustained performance and a final native-resolution comparison remain open.
+
+## Where the bend spends a draw
+
+28 Dec 2026, 14:29:01–14:29:35 UTC. Release browser renderer with fixed near-shadow angle, same 64-tree test bend, 16 detailed trees, no requests waiting in any measured draw. This is the earlier growth law. One exclusive card turn, CPU load 102.16 → 102.58. Wind on at 0.44. At each size in table order, 24 warm-up draws with the camera still, then 48 draws along the same 33 cm movement, wind clock 1.00 to 2.96 seconds. WebGPU timestamp pairs on every compute and render pass. The span runs from first begin to last end. It includes gaps between passes. The seven glow passes are summed. The wide shadow was already cached. Curve tessellation ran on 47 poses, with its zero included in the mean.
+
+| Mean ms unless marked | 2226 × 932 | 3440 × 1440 | 2560 × 1440 | 1920 × 1080 |
+|---|---:|---:|---:|---:|
+| Wind grid | 0.008 | 0.008 | 0.008 | 0.007 |
+| Mid wind | 0.124 | 0.124 | 0.120 | 0.120 |
+| Selection and packing | 0.939 | 1.003 | 0.925 | 0.880 |
+| Wood curve tessellation | 1.546 | 1.712 | 1.486 | 1.407 |
+| Near shadow | 1.158 | 1.089 | 1.137 | 1.132 |
+| Reflection | 0.600 | 0.508 | 0.624 | 0.576 |
+| Opaque depth | 0.391 | 0.609 | 0.439 | 0.324 |
+| Screen-space occlusion | 0.138 | 0.333 | 0.218 | 0.149 |
+| Leaf depth | 4.629 | 6.482 | 5.021 | 3.856 |
+| Main lighting | 6.936 | 10.480 | 8.190 | 6.142 |
+| Sunbeam march | 0.142 | 0.302 | 0.232 | 0.123 |
+| Bilateral sunlight | 0.254 | 0.575 | 0.429 | 0.267 |
+| Glow chain | 0.060 | 0.091 | 0.083 | 0.057 |
+| Composite | 0.263 | 0.632 | 0.466 | 0.251 |
+| Gaps | 0.808 | 0.940 | 0.828 | 0.792 |
+| GPU span | 17.997 | 24.888 | 20.204 | 16.081 |
+| GPU span p95 | 18.454 | 25.441 | 20.791 | 16.700 |
+| CPU draw call, loaded | 5.271 | 4.427 | 4.117 | 3.644 |
+| Through fence, loaded | 36.648 | 42.235 | 36.044 | 30.131 |
+| Mean triangles, millions | 23.764 | 29.389 | 22.632 | 19.635 |
+| Peak renderer allocation, MB | 608 | 834 | 757 | 656 |
+
+The last four rows give context only. The CPU call overlaps device work. Neither the span nor the fence measures delivered frame intervals. The renderer allocation omits driver overhead. Changing canvas size also changes detail selection.
+
+The two largest passes together occupy 64–68% of the wide spans. Main lighting includes sky, leaves, wood, terrain and ground plants. The leaf depth prepass tests actual four-sample silhouettes before expensive lighting. Cutting it would move work into the lit pass. The existing selector already culls against the frustum with wind padding. A tighter proven bound and deferring the shape atlas fetch for empty samples are candidates for measurement. No speedup has been demonstrated. Keep the creek reflection, the light march and its bilateral reconstruction for now.

@@ -13,3 +13,9 @@
 28 Dec 2026. The leaf comparison was ready while a local drawing gate occupied the exclusive device for over six minutes, with three more requests ahead. The host was notified. No change to scheduling or to the production code.
 
 28 Dec 2026. The second leaf probe received SIGTERM before launch after about five minutes waiting for the device. The next drawing job was already active. The first pass was on disk and the second can be started independently. Coordinate the device turn before the final run.
+
+28 Dec 2026. The first agreed profiling window opened with two earlier jobs in front of the browser. After 150 s it was still waiting. The host was notified. Use the time the lock is actually acquired when arranging a quiet slot.
+
+28 Dec 2026. The pass timer mapped only the occupied bytes of a WebGPU query buffer and requested the whole range. The read failed after the first warmup, costing a roughly ten-second turn. Use the same byte count for both calls.
+
+28 Dec 2026. The control pair took nearly the whole 117-second turn under heavy CPU load. Both reference images at every pose were saved, but the next browser was stopped during setup. Split controls and each candidate into independent turns so slow downloads cannot consume a second run.
