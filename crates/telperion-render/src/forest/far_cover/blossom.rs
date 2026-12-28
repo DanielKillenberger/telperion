@@ -307,7 +307,7 @@ fn waiting(subject: &Subject) -> [f64; 2] {
     });
     let (bare, whole) = subject.bounds(scene, 30.0);
     [1.0, COARSER].map(|coarser| {
-        (waiting.coarser, placeless.coarser) = (coarser, coarser);
+        (waiting.coarser, placeless.coarser) = (coarser, 1.0);
         waiting.trees[0].detail_blend = 0.94;
         let [seen, meant] = [&mut waiting, &mut placeless]
             .map(|forest| Shown::of(&bare, &drawn(forest, subject, 30.0)));
