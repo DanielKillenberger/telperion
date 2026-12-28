@@ -13,8 +13,9 @@ against the local dev server in layout mode.
 
 A separate headless Chromium sweep with the test stage, library and AI relay
 checked 37 states at each size. After scrolling each visible, enabled button
-into reach, it checked its centre and clipping, plus edges on targets at least 30 px square. It also checked
-links, disclosure controls and the captions under Similar thumbnails.
+into reach, it checked its centre and clipping, plus edges on targets at least
+30 px square. It also checked links, disclosure controls and the captions
+under Similar thumbnails.
 
 - Rest, Grow, Light, Wind, View and Tree actions.
 - Each Shape group at entry and with sections expanded, including AI Fit.
@@ -25,13 +26,24 @@ links, disclosure controls and the captions under Similar thumbnails.
 No blocked or clipped buttons remained in those states. The sweep opened
 the submission form without publishing a tree and used a simulated pairing.
 
-On the local Studio in headless Chromium with NVIDIA Ampere WebGPU,
+Before the title changes, on the local Studio with NVIDIA Ampere WebGPU,
 all nine Done taps reached the button (69×44 CSS pixels) and closed the bar.
 At each size I checked Topped Trunk at year 25 with Shape open before the cut
 and closed after it, the return to 45 years and Side Wall in open sky.
 Wind and Light passed the edge check. No page, console or request errors.
 
-The title “European beech” breaks mid-word beside “1 obstacle” on both
-phones. It remains readable and the buttons fit. This check leaves the
-title design alone. The after-cut pictures show the controls while the
-tree is still preparing.
+The after-cut pictures show the controls while the tree is still preparing.
+The live check showed “European beech” breaking mid-word on both phones.
+
+## Title and drawer follow-up
+
+With the mock stage I reproduced Done behind the side drawer at 844×390
+and below an 80-character library name at 375×812. The expanded case now
+passes both. In landscape the year or comparison replaces the name until
+Done. On narrow phones the count sits under Mix and Similar.
+
+I measured the header with each of the 12 built-in names in the Side Wall
+view at 320, 375, 390 and 768. No word split and no title was clipped,
+including Oregon white oak and Japanese maple. Longer library names have
+two lines. Done also took taps at 667×375 and 480×320. The follow-up used
+headless Chromium with GPU access disabled.

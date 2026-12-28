@@ -15,6 +15,7 @@ const entry = (id, name, preset, age, status = 'ok') => {
     family_json: family, seed: family.skeleton.seed, age, status };
 };
 const LIBRARY = [entry('alder', 'Alder of ada', 'japanese-maple', 5), entry('birch', 'Birch of ada', 'silver-birch', 6),
+  entry('long-name', 'Long name '.repeat(7) + 'by the sea', 'silver-birch', 45),
   entry('refused', 'Refused tree', 'silver-birch', REFUSED_AGE), entry('stale', 'Stale tree', 'silver-birch', 7, 'stale')];
 const GIFT = { id: 'g1', recipientName: 'Mira', favoriteTree: 'japanese-maple', familyJson: LIBRARY[0].family_json, seed: LIBRARY[0].seed,
   age: 5, carving: { yMin: 0.2, yMax: 0.4, yaw: 0, halfAngle: 0.5, relief: 0.01, burn: 0.5 }, faceUrl: '/api/gifts/assets/face' };
@@ -104,7 +105,7 @@ async function onAlder() {
 
 const cases = {
   async 'Year and comparison controls are reachable above a phone tree'() {
-    const { page, close } = await studio('/tree/silver-birch', true);
+    const { page, close, stands } = await studio('/tree/silver-birch', true);
     const tap = name => page.getByRole('button', { name, exact: true }).tap();
     const bar = page.locator('.env-bar');
     const done = async () => {
@@ -117,12 +118,20 @@ const cases = {
       await button.tap();
       await bar.waitFor({ state: 'hidden' });
     };
-    for (const [width, height] of [[375, 812], [390, 844], [768, 1024]]) {
+    for (const [width, height] of [[375, 812], [390, 844], [768, 1024], [844, 390]]) {
       await page.setViewportSize({ width, height });
+      if (width === 375) {
+        await page.goto(site + '/?tree=long-name');
+        await stands('Long name');
+      }
       await tap('Shape this tree');
       await page.locator('.task').selectOption('Scene');
       await tap('Obstacles & Pruning');
       await page.locator('.env-scenes button', { hasText: 'Topped Trunk' }).tap();
+      if (width === 375) {
+        await tap('Use on my tree');
+        await stands('Long name');
+      }
       await page.locator('.env-face button', { hasText: 'Pruning' }).tap();
       await page.locator('.env-list li > button').tap();
       await tap('Before');
@@ -138,6 +147,16 @@ const cases = {
       await tap('Shape this tree');
       await tap('Obstacles');
       await page.locator('.env-scenes button', { hasText: 'Side Wall' }).tap();
+      if (width < 400) {
+        const title = page.locator('.workspace-title');
+        await title.getByText('European beech', { exact: true }).waitFor();
+        const count = await title.locator('.env-chip').boundingBox();
+        const mix = await title.locator('.mix-open').boundingBox();
+        assert(count.y >= mix.y + mix.height, `${width}: obstacle crowds the name`);
+        assert(await title.locator('h2').evaluate(el =>
+          el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+        ), `${width}: clipped tree name`);
+      }
       await tap('Compare open sky');
       await done();
       await page.goto(site + '/tree/silver-birch');
