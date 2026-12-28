@@ -1,0 +1,298 @@
+//! `telperion_mesh_cut`: the two halves are the mesh that was cut, no more and
+//! no less, each with the wood it bared.
+use super::*;
+use crate::season_tests::Grown;
+use std::{ptr, slice};
+
+fn saw(point: [f32; 3], normal: [f32; 3]) -> TelperionCutRegion {
+    let mut region: TelperionCutRegion = unsafe { std::mem::zeroed() };
+    region.kind = TELPERION_CUT_HALF_SPACE;
+    region.origin = point;
+    region.normal = normal;
+    region
+}
+
+fn cut(
+    mesh: &TelperionMesh,
+    grown: &Grown,
+    region: &TelperionCutRegion,
+) -> Option<[Box<TelperionMesh>; 2]> {
+    cut_with(mesh, grown, region, ptr::null())
+}
+
+fn cut_with(
+    mesh: &TelperionMesh,
+    grown: &Grown,
+    region: &TelperionCutRegion,
+    tool: *const TelperionCutTool,
+) -> Option<[Box<TelperionMesh>; 2]> {
+    let mut halves = [ptr::null_mut(); 2];
+    let [standing, piece] = &mut halves;
+    unsafe {
+        let made = telperion_mesh_cut(mesh, grown.0, region, tool, standing, piece);
+        assert_eq!(made, TelperionStatus::Ok);
+        (!halves[0].is_null()).then(|| halves.map(|half| Box::from_raw(half)))
+    }
+}
+
+/// The wood of a level, 0 the finest.
+fn wood(mesh: &TelperionMesh, level: u32) -> TelperionWoodView {
+    unsafe {
+        if level == 0 {
+            let mut view = std::mem::zeroed();
+            assert_eq!(telperion_mesh_wood(mesh, &mut view), TelperionStatus::Ok);
+            return view;
+        }
+        let mut view: TelperionWoodLevel = std::mem::zeroed();
+        let read = telperion_mesh_wood_level(mesh, level - 1, &mut view);
+        assert_eq!(read, TelperionStatus::Ok);
+        view.wood
+    }
+}
+
+fn faces(mesh: &TelperionMesh, level: u32) -> TelperionCutFacesView {
+    unsafe {
+        let mut view = std::mem::zeroed();
+        let read = telperion_mesh_cut_faces(mesh, level, &mut view);
+        assert_eq!(read, TelperionStatus::Ok);
+        view
+    }
+}
+
+type Corners = [[f64; 3]; 3];
+
+unsafe fn triangles(positions: *const f32, indices: *const u32, count: u32) -> Vec<Corners> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let indices = slice::from_raw_parts(indices, count as usize);
+    let at = |v: u32| [0, 1, 2].map(|c| f64::from(*positions.add(3 * v as usize + c)));
+    let corners = indices.as_chunks::<3>().0.iter();
+    corners.map(|t| t.map(at)).collect()
+}
+
+fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    std::array::from_fn(|c| a[c] - b[c])
+}
+
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|c| a[(c + 1) % 3] * b[(c + 2) % 3] - a[(c + 2) % 3] * b[(c + 1) % 3])
+}
+
+/// Twice the sum of the triangles' areas, each with its direction.
+fn area(triangles: &[Corners]) -> (f64, [f64; 3]) {
+    let mut out = (0.0, [0.0; 3]);
+    for [a, b, c] in triangles {
+        let n = cross(sub(*b, *a), sub(*c, *a));
+        out.0 += n.iter().map(|v| v * v).sum::<f64>().sqrt();
+        out.1 = std::array::from_fn(|k| out.1[k] + n[k]);
+    }
+    out
+}
+
+fn wood_triangles(mesh: &TelperionMesh, level: u32) -> Vec<Corners> {
+    let view = wood(mesh, level);
+    unsafe { triangles(view.positions, view.indices, view.index_count) }
+}
+
+fn mass(mesh: &TelperionMesh) -> TelperionMeshMass {
+    unsafe {
+        let mut out = std::mem::zeroed();
+        assert_eq!(telperion_mesh_mass(mesh, &mut out), TelperionStatus::Ok);
+        out
+    }
+}
+
+/// All of a mesh's wood is in one half or the other at every level, and each
+/// half is closed by its faces: the areas of a closed surface cancel out. The
+/// coarser levels leave the ends of thin twigs open, so there it says less.
+#[test]
+fn both_halves_make_up_the_mesh_and_are_closed() {
+    let grown = Grown::new("silver-birch", &[], 20);
+    let whole = grown.seasonal();
+    let region = saw([0., 1.2, 0.], [0., -1., 0.]);
+    let halves = cut(&whole, &grown, &region).unwrap();
+    for level in 0..=whole.wood_levels.len() as u32 {
+        let (before, open) = area(&wood_triangles(&whole, level));
+        let mut after = 0.0;
+        for half in &halves {
+            let wood = area(&wood_triangles(half, level));
+            let view = faces(half, level);
+            let face = unsafe { triangles(view.positions, view.indices, view.index_count) };
+            let face = area(&face);
+            assert!(face.0 > 0.01, "level {level} has no face");
+            let left: f64 = (0..3)
+                .map(|c| (wood.1[c] + face.1[c]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            let had = open.iter().map(|v| v * v).sum::<f64>().sqrt();
+            println!(
+                "level {level}: open {left:.6} of face {:.6}, was {had:.6}",
+                face.0
+            );
+            assert!(left < had + 1e-3 * face.0, "level {level} is open");
+            after += wood.0;
+        }
+        assert!((after - before).abs() < 1e-5 * before);
+    }
+    let [standing, piece] = &halves;
+    let leaves = |mesh: &TelperionMesh| mesh.leaf_count;
+    assert_eq!(leaves(standing) + leaves(piece), leaves(&whole));
+    assert!(leaves(piece) > 9 * leaves(standing));
+    let [all, stump, log] = [&whole, standing, piece].map(|half| mass(half));
+    assert!((stump.mass_kg + log.mass_kg - all.mass_kg).abs() < 1e-6 * all.mass_kg);
+    assert!(log.center[1] > 1.2 && stump.center[1] < 1.2 && stump.mass_kg > 1.0);
+    println!("tree {:.1} kg, piece {:.1} kg", all.mass_kg, log.mass_kg);
+}
+
+/// A face looks up from the stump and down from the piece, and names a row of
+/// the table with the tree's years behind it.
+#[test]
+fn a_face_looks_out_of_its_half() {
+    let grown = Grown::new("scots-pine", &[], 25);
+    let whole = grown.seasonal();
+    assert_eq!(
+        faces(&whole, 0).vertex_count + faces(&whole, 0).table_count,
+        0
+    );
+    let halves = cut(&whole, &grown, &saw([0., 1.0, 0.], [0., -1., 0.])).unwrap();
+    for (half, side) in halves.iter().zip([1.0f32, -1.0]) {
+        let view = faces(half, 0);
+        let n = view.vertex_count as usize;
+        let (up, places, table) = unsafe {
+            let normals = slice::from_raw_parts(view.normals, 3 * n);
+            let up: f32 = normals.as_chunks::<3>().0.iter().map(|n| n[1]).sum();
+            let places = slice::from_raw_parts(view.places, 4 * n).as_chunks::<4>().0;
+            let table = slice::from_raw_parts(view.table, view.table_count as usize);
+            (up / n as f32, places, table)
+        };
+        assert!(up * side > 0.5, "{up}");
+        assert!(places.iter().all(|p| p[3] == side));
+        let row = places[0][0] as usize;
+        assert!(table[row + 5] > 0.99, "it looks along the trunk");
+        let years = table[row + 32];
+        assert!((15.0..=25.0).contains(&years), "{years} years at a metre");
+    }
+}
+
+/// A second cut takes the first one's faces where their limbs fall, and a
+/// piece is not cut.
+#[test]
+fn a_standing_half_is_cut_again() {
+    let grown = Grown::new("silver-birch", &[], 20);
+    let whole = grown.seasonal();
+    let top = f64::from(wood(&whole, 0).bounds_max[1]) as f32;
+    let high = saw([0., 0.6 * top, 0.], [0., -1., 0.]);
+    let low = saw([0., 1.0, 0.], [0., -1., 0.]);
+    let [standing, crown] = cut(&whole, &grown, &high).unwrap();
+    assert!(
+        cut(&standing, &grown, &high).is_none(),
+        "nothing left there"
+    );
+    let [stump, log] = cut(&standing, &grown, &low).unwrap();
+    let count = |mesh: &TelperionMesh| faces(mesh, 0).vertex_count;
+    assert!(count(&log) > count(&crown) && count(&stump) > 0);
+    let weights = [&stump, &log, &crown, &whole].map(|mesh| mass(mesh).mass_kg);
+    let sum: f64 = weights[..3].iter().sum();
+    assert!((sum - weights[3]).abs() < 1e-6 * weights[3]);
+    let mut halves = [ptr::null_mut(); 2];
+    let [a, b] = &mut halves;
+    let refused = unsafe { telperion_mesh_cut(&*log, grown.0, &low, ptr::null(), a, b) };
+    assert_eq!(refused, TelperionStatus::ErrInvalidArg);
+}
+
+/// Colliders end at the cut, and a solver of either half swings its own limbs.
+#[test]
+fn colliders_and_wind_go_with_their_half() {
+    let grown = Grown::new("silver-birch", &[], 20);
+    let whole = grown.seasonal();
+    let [standing, piece] = cut(&whole, &grown, &saw([0., 1.2, 0.], [0., -1., 0.])).unwrap();
+    let highest = standing.capsules.iter().flat_map(|c| [c.a[1], c.b[1]]);
+    assert!(highest.fold(f32::MIN, f32::max) < 1.3);
+    let lowest = piece.capsules.iter().find(|c| c.order == 0).unwrap();
+    assert!((lowest.a[1] - 1.2).abs() < 0.05, "{:?}", lowest.a);
+    for half in [&standing, &piece] {
+        unsafe {
+            let mut solver = ptr::null_mut();
+            assert_eq!(
+                telperion_wind_create(&**half, &mut solver),
+                TelperionStatus::Ok
+            );
+            let mut info: TelperionLimbInfo = std::mem::zeroed();
+            let read = telperion_wind_limb_info(solver, 0, &mut info);
+            assert_eq!(read, TelperionStatus::Ok);
+            let foot = if ptr::eq(half, &piece) { 1.2 } else { 0.0 };
+            assert!((info.pivot[1] - foot).abs() < 0.1, "{:?}", info.pivot);
+            telperion_wind_free(solver);
+        }
+    }
+}
+
+/// The same cut of the same tree is the same to the last bit.
+#[test]
+fn a_cut_repeats() {
+    let numbers = || {
+        let grown = Grown::new("oregon-white-oak", &[], 15);
+        let halves = cut(
+            &grown.seasonal(),
+            &grown,
+            &saw([0., 0.7, 0.], [0., -1., 0.]),
+        )
+        .unwrap();
+        halves.map(|half| {
+            let view = faces(&half, 0);
+            let of =
+                |p: *const f32, n: u32| unsafe { slice::from_raw_parts(p, n as usize) }.to_vec();
+            let face = [
+                of(view.positions, 3 * view.vertex_count),
+                of(view.table, view.table_count),
+            ];
+            (face, half.wood.positions.clone(), half.wood.indices.clone())
+        })
+    };
+    assert!(numbers() == numbers());
+}
+
+#[test]
+fn a_named_tool_is_its_eleven_numbers() {
+    unsafe {
+        let mut tool = std::mem::zeroed();
+        assert_eq!(
+            telperion_cut_tool(TELPERION_CUT_TOOL_AXE, &mut tool),
+            TelperionStatus::Ok
+        );
+        assert_eq!((tool.chip, tool.roof, tool.stroke), (0.055, 0.75, 0.0));
+        assert_eq!(
+            telperion_cut_tool(4, &mut tool),
+            TelperionStatus::ErrInvalidArg
+        );
+        let grown = Grown::new("silver-birch", &[], 12);
+        tool.chip = f64::NAN;
+        let region = saw([0., 0.5, 0.], [0., -1., 0.]);
+        let cut = telperion_session_cut(grown.0, &region, &tool, ptr::null_mut());
+        assert_ne!(cut, TelperionStatus::Ok);
+        let mut out: TelperionCutOutcome = std::mem::zeroed();
+        let cut = telperion_session_cut(grown.0, &region, ptr::null(), &mut out);
+        assert_eq!(cut, TelperionStatus::Ok);
+        assert!(out.removed_segments > 0);
+    }
+}
+
+/// Limbs of this tree have steps of 8 and 19 mm in their outlines, and folds.
+/// The search for points to follow either with never ended.
+#[test]
+fn a_step_in_a_limbs_outline_ends() {
+    let grown = Grown::seeded("telperion", &[], 60, 42);
+    let whole = grown.seasonal();
+    let region = saw([0.6, 0., 0.], [-1., 0., 0.]);
+    for kind in [TELPERION_CUT_TOOL_CHAINSAW, TELPERION_CUT_TOOL_BREAK] {
+        let mut tool = unsafe { std::mem::zeroed() };
+        let named = unsafe { telperion_cut_tool(kind, &mut tool) };
+        assert_eq!(named, TelperionStatus::Ok);
+        let [standing, piece] = cut_with(&whole, &grown, &region, &tool).unwrap();
+        let count = |mesh: &TelperionMesh| faces(mesh, 0).vertex_count;
+        println!("{} points on the faces", count(&standing));
+        assert_eq!(count(&standing), count(&piece));
+        assert!(count(&standing) < 2_000_000);
+    }
+}

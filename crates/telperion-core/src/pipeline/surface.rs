@@ -73,9 +73,9 @@ pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
 #[cfg(feature = "geometry")]
 pub use curve::{
     BarkEdge, Between, Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, CutEnd,
-    CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet, LimbEnd, PackedPoint, PartedChunk,
-    Parting, Saw, Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, POINT_WORDS,
-    RIBBON, SCALES, SECTION_FLOATS, STROKE,
+    CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet, LimbEnd, PackedPoint, Parted,
+    PartedChunk, Parting, Saw, Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS,
+    POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
 };
 #[cfg(feature = "geometry")]
 pub(crate) use fluting::SurfaceExtra;

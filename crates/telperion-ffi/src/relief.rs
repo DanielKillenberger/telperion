@@ -30,6 +30,7 @@ const RELIEF_TRUNK_MAX_Y_M: f64 = 6.0;
 const RELIEF_TRUNK_FADE_Y_M: f64 = 4.5;
 const RELIEF_BAKE_EDGE: u32 = 256;
 
+#[derive(Default)]
 pub(crate) struct OwnedWoodBuffers {
     pub collapse_deltas: Vec<[f32; 3]>,
     pub positions: Vec<f32>,
@@ -46,6 +47,21 @@ pub(crate) struct OwnedWoodBuffers {
     /// Per-vertex share, 0 to 1, of the bark's relief that stands in the positions.
     pub relief_shares: Vec<f32>,
     pub indices: Vec<u32>,
+    /// Each run in the order of the triangles, and its first index: how a cut
+    /// tells limbs apart that sway as one.
+    pub runs: Vec<[u32; 2]>,
+}
+
+/// Where in `indices` each run of `run_ids` starts.
+fn runs_of(indices: &[u32], run_ids: &[u32]) -> Vec<[u32; 2]> {
+    let mut runs: Vec<[u32; 2]> = Vec::new();
+    for (t, corners) in indices.as_chunks::<3>().0.iter().enumerate() {
+        let run = run_ids[corners[0] as usize];
+        if runs.last().is_none_or(|last| last[0] != run) {
+            runs.push([run, 3 * t as u32]);
+        }
+    }
+    runs
 }
 
 #[inline]
@@ -399,6 +415,7 @@ pub(crate) fn finalize_wood_buffers(
         sky_visibility,
         parent_contacts: std::mem::take(contacts_vec),
         relief_shares,
+        runs: runs_of(&indices, &run_ids),
         indices,
     }
 }

@@ -2,6 +2,9 @@
 //! engine, rigged wood/foliage/collider mesh buffers, and always-physical
 //! `WindSolver` to Unreal Engine 5 and native C/C++ consumers.
 
+mod cut;
+mod cut_mesh;
+mod cut_wood;
 mod family;
 mod materials;
 mod mesh;
@@ -18,6 +21,7 @@ use std::ffi::{c_char, CString};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use telperion_core::Error;
 
+pub use cut::*;
 pub use family::{
     telperion_family_blend, telperion_family_change, telperion_family_open,
     telperion_preset_family, telperion_text_free,
@@ -176,6 +180,8 @@ pub extern "C" fn telperion_last_error() -> *const c_char {
 mod cut_tests;
 #[cfg(test)]
 mod family_tests;
+#[cfg(test)]
+mod mesh_cut_tests;
 #[cfg(test)]
 mod season_tests;
 #[cfg(test)]

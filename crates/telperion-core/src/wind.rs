@@ -52,6 +52,7 @@ pub use carry::Drive;
 pub use contact::Contact;
 pub use damage::{
     FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection, StrikeResult, TreeDamageState,
+    WOOD_DENSITY,
 };
 pub use ground::GroundPlane;
 pub use twig::{flex, TwigContactRing, TwigImpulseSlot, TwigPose, TWIG_SLOTS};
@@ -502,6 +503,11 @@ impl WindSolver {
         active_limbs: &[u32],
         cut_root: Option<(u32, f32)>,
     ) -> Result<()> {
+        self.isolate_parted(active_limbs, cut_root.as_slice())
+    }
+
+    /// The same where a cut parted any number of limbs from their feet.
+    pub fn isolate_parted(&mut self, active_limbs: &[u32], cut_roots: &[(u32, f32)]) -> Result<()> {
         if active_limbs.is_empty() {
             return Err(crate::Error::InvalidValue {
                 field: "isolate_limbs",
@@ -519,7 +525,7 @@ impl WindSolver {
             }
             keep[idx] = true;
         }
-        if let Some((root_id, cut_s)) = cut_root {
+        for &(root_id, cut_s) in cut_roots {
             let ridx = root_id as usize;
             if ridx >= self.limbs.len() || !keep[ridx] {
                 return Err(crate::Error::InvalidValue {

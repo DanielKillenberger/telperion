@@ -74,7 +74,7 @@ pub mod surface {
     pub use crate::pipeline::surface::{
         BarkAges, BarkEdge, Between, Budget, CambialSite, CoarseWood, Curve, CurveCluster,
         CurvePoint, CurveRun, CutEnd, CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet,
-        LimbEnd, PackedPoint, PartedChunk, Parting, Saw, Tessellation, TrunkCollar, Viewer,
+        LimbEnd, PackedPoint, Parted, PartedChunk, Parting, Saw, Tessellation, TrunkCollar, Viewer,
         CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON,
         SCALES, SECTION_FLOATS, STROKE,
     };

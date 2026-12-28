@@ -32,11 +32,21 @@ pub struct TelperionOrganSeatView {
 
 pub(crate) struct Stalks {
     params: TelperionStalkParams,
-    seats: Vec<[f32; 4]>,
-    limb_ids: Vec<u32>,
+    pub(crate) seats: Vec<[f32; 4]>,
+    pub(crate) limb_ids: Vec<u32>,
 }
 
 impl Stalks {
+    /// Those of `organs` alone.
+    pub(crate) fn sharing(&self, organs: &[u32]) -> Self {
+        let each = || organs.iter().map(|&k| k as usize);
+        Self {
+            params: self.params,
+            seats: each().map(|k| self.seats[k]).collect(),
+            limb_ids: each().map(|k| self.limb_ids[k]).collect(),
+        }
+    }
+
     pub(crate) fn of(
         organs: Option<&Instances>,
         bloom: &BloomParams,

@@ -966,6 +966,7 @@ name = "telperion-ffi"
 version = "0.1.0"
 dependencies = [
  "naga",
+ "rayon",
  "serde_json",
  "telperion-core",
  "telperion-materials",

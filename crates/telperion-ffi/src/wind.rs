@@ -178,6 +178,9 @@ pub unsafe extern "C" fn telperion_wind_create(
         let m = unsafe { &*mesh };
         let mut solver = WindSolver::default();
         solver.set_tree(&m.curve, m.motion_rig, m.bounds, None, None);
+        if let Some(cut) = &m.cut {
+            cut.isolate(&mut solver).map_err(map_core_error)?;
+        }
         let boxed = Box::new(TelperionWindSolver {
             inner: solver,
             contact_scratch: Vec::new(),

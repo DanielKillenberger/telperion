@@ -5,7 +5,7 @@ use super::*;
 use std::ptr;
 
 /// A session grown to `age`, freed with it.
-pub(crate) struct Grown(*mut TelperionSession, u32);
+pub(crate) struct Grown(pub(crate) *mut TelperionSession, u32);
 
 impl Grown {
     pub(crate) fn new(species: &str, changes: &[(&str, f64)], age: u32) -> Self {
