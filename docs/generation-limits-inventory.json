@@ -8676,6 +8676,18 @@
     "reason": "Follows an outline until no piece goes on from its end; each piece is taken once."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/tuck.rs",
+    "site": ". max ( 2 . 0 * of )",
+    "classification": "numeric",
+    "reason": "The share of a face's outer wood that gives way where the bark runs inside it, at most the whole. It moves drawn points, never the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/tuck.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of a face's outer wood that gives way where the bark runs inside it, at most the whole. It moves drawn points, never the tree."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",

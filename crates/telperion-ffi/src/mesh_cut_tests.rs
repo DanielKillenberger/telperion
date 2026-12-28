@@ -352,3 +352,39 @@ fn a_tree_cut_before_is_built_with_its_faces() {
         }
     }
 }
+
+/// Bark is meshed more coarsely than the wood a cut bares, the more so from
+/// far off, and is furrowed. Where it ran inside the face's edge that stood out
+/// over it, and what joins the two was turned over and gaped.
+#[test]
+fn no_wood_stands_out_over_the_bark() {
+    let grown = Grown::new("scots-pine", &[], 30);
+    let whole = grown.seasonal();
+    let region = saw([0., 1.2, 0.], [0., -1., 0.]);
+    let mut tool = unsafe { std::mem::zeroed() };
+    let named = unsafe { telperion_cut_tool(TELPERION_CUT_TOOL_AXE, &mut tool) };
+    assert_eq!(named, TelperionStatus::Ok);
+    let [stump, _] = cut_with(&whole, &grown, &region, &tool).unwrap();
+    for level in 0..=whole.wood_levels.len() as u32 {
+        let view = faces(&stump, level);
+        let (indices, places) = unsafe {
+            (
+                slice::from_raw_parts(view.indices, view.index_count as usize),
+                slice::from_raw_parts(view.places, 4 * view.vertex_count as usize),
+            )
+        };
+        let corners = unsafe { triangles(view.positions, view.indices, view.index_count) };
+        let (mut joins, mut over) = (0.0, 0.0);
+        for (t, [a, b, c]) in indices.as_chunks::<3>().0.iter().zip(&corners) {
+            // The trunk's alone: a limb beside it is cut almost along its bark.
+            let trunk = a[0].hypot(a[2]) < 0.15;
+            if trunk && t.iter().any(|&v| places[4 * v as usize + 1] == 1.0) {
+                let up = cross(sub(*b, *a), sub(*c, *a))[1];
+                joins += up.abs();
+                over += (-up).max(0.0);
+            }
+        }
+        println!("level {level}: {:.2} % of {joins:.6}", 100.0 * over / joins);
+        assert!(over < 0.01 * joins, "level {level}: {over} of {joins} m2");
+    }
+}

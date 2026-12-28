@@ -26,7 +26,7 @@ fn rounds(pieces: &[[Vec3; 2]]) -> Vec<Vec<Vec3>> {
     out
 }
 
-fn place(v: &FaceVertex) -> Vec3 {
+pub(super) fn place(v: &FaceVertex) -> Vec3 {
     let [x, y, z] = v.position.map(f64::from);
     Vec3::new(x, y, z)
 }
@@ -43,7 +43,7 @@ fn turned(mut round: Vec<Vec3>, axis: Vec3) -> Vec<Vec3> {
 }
 
 /// The way round `round`, back to its start.
-fn sides(round: &[Vec3]) -> impl Iterator<Item = [Vec3; 2]> + '_ {
+pub(super) fn sides(round: &[Vec3]) -> impl Iterator<Item = [Vec3; 2]> + '_ {
     let next = round.iter().cycle().skip(1);
     round.iter().zip(next).map(|(&a, &b)| [a, b])
 }
@@ -107,6 +107,9 @@ impl CutShape {
         let inner: Vec<u32> = (0..out.ring as u32).collect();
         let mut rounds = rounds(edge).into_iter().filter(|round| round.len() > 2);
         if let Some(round) = rounds.next() {
+            if out.ring > 1 {
+                self.tuck(&mut out, &round);
+            }
             self.fill(&mut out, &inner, round);
         }
         // Bark the cut went through twice is closed there by a point.

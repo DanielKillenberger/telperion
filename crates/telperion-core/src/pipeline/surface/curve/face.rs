@@ -12,6 +12,7 @@ use std::f64::consts::TAU;
 mod marks;
 mod mesh;
 mod strip;
+mod tuck;
 
 pub use mesh::FaceMaker;
 
