@@ -180,22 +180,26 @@ fn get_rings(from: &mut &[u8]) -> Result<Rings> {
 /// Only a tree that was cut writes more than that it was not.
 fn put_stood(out: &mut Vec<u8>, stood: &Before) -> Result<()> {
     let Some(stood) = stood.a_cut() else {
-        return put_all::<[f64; 4]>(out, &[]);
+        return put_all::<[f64; 5]>(out, &[]);
     };
     let year = f64::from(stood.year);
-    put_all(out, &[[stood.height, stood.stem, stood.volume, year]])?;
+    put_all(
+        out,
+        &[[stood.height, stood.stem, stood.volume, stood.crown, year]],
+    )?;
     put_all(out, &stood.coats)
 }
 
 fn get_stood(from: &mut &[u8]) -> Result<Before> {
-    let known: Vec<[f64; 4]> = get_all(from)?;
-    let Some(&[height, stem, volume, year]) = known.first() else {
+    let known: Vec<[f64; 5]> = get_all(from)?;
+    let Some(&[height, stem, volume, crown, year]) = known.first() else {
         return Ok(Before::default());
     };
     let stood = Stood {
         height,
         stem,
         volume,
+        crown,
         coats: get_all(from)?,
         year: year as u32,
     };

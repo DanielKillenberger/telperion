@@ -326,3 +326,47 @@ fn notches_and_splits_to_look_at() {
         }
     }
 }
+
+/// Each cut's years are weighed among the limbs that touch there: an old limb
+/// sawn elsewhere on the tree takes nothing from a young fork's.
+#[test]
+fn every_cut_weighs_its_years_by_itself() {
+    let mut family = Preset::NorwaySpruce.parameters();
+    (family.age, family.skeleton.seed) = (24.0, 3);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(24.0).unwrap();
+    let side = [([0.1, 0.0, 0.0], [-1.0, 0.0, 0.0])];
+    session
+        .cut(&Solid::from_world([0.0; 3], 0.0, &side))
+        .unwrap();
+    let curve = session.drawn(24.0).unwrap().curve;
+    let words = table(&curve);
+    let row = |saw: &Saw| {
+        let first = curve.runs[saw.run as usize].first;
+        // The count and its padding come first.
+        let rows = words[4..].chunks_exact(ROW);
+        let row = rows.take(words[0] as usize).find(|row| row[0] == first);
+        let row = row.expect("a row for every face");
+        f64::from(row[6]) * f64::from(f32::from_bits(row[7]))
+    };
+    let ended = || curve.saws.iter().filter(|saw| saw.years > 0);
+    let oldest = |lead: u32| {
+        ended()
+            .filter(move |saw| saw.lead == lead)
+            .map(|saw| saw.years)
+    };
+    let mut ages = Vec::new();
+    for saw in ended() {
+        let most = oldest(saw.lead).max().unwrap();
+        ages.push(most);
+        if saw.years == most {
+            assert!(
+                (row(saw) - 150.0).abs() < 0.01,
+                "{most} years count {}",
+                row(saw)
+            );
+        }
+    }
+    let (young, old) = (ages.iter().min().unwrap(), ages.iter().max().unwrap());
+    assert!(2 * young < *old, "cuts of {young} to {old} years");
+}
