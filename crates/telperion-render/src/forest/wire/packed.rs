@@ -9,6 +9,7 @@ use bytemuck::Pod;
 use telperion_core::{
     foliage::{Element, Reference},
     motion::{MotionLimb, MotionRig},
+    steps::TWIG_LEVELS,
     surface::{Bounds, MAX_TRUNK_COLLARS},
 };
 
@@ -227,9 +228,14 @@ pub(super) fn write_twigs(w: &mut Writer, twigs: &TwigSpan) {
 
 /// Reads what `write_twigs` wrote, for `twigs::valid` to check.
 pub(super) fn read_twigs(r: &mut Reader<'_>) -> Result<TwigSpan> {
+    let first = r.u32()?;
+    let mut counts = [0; TWIG_LEVELS];
+    for count in &mut counts {
+        *count = r.u32()?;
+    }
     Ok(TwigSpan {
-        first: r.u32()?,
-        counts: [r.u32()?, r.u32()?, r.u32()?, r.u32()?],
+        first,
+        counts,
         size: r.f32()?,
         reach: r.f32()?,
     })

@@ -63,7 +63,7 @@ pub mod steps {
     pub use crate::pipeline::steps::{
         blade_normals, crown_levels, cuts_steps, leaf_area, twig_levels, CrownLevel, CrownLevels,
         CrownPiece, CrownRequest, Step, StepFoliage, StepWood, StepsRequest, TwigLevel, TwigStick,
-        Twigs,
+        Twigs, TWIG_LEVELS,
     };
 }
 

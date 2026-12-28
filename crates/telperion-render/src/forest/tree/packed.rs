@@ -116,7 +116,7 @@ impl PackedTree {
         let element = &mesh.foliage.element;
         let (mid_limbs, owners) = super::mid::mid_ownership(curve, mesh.motion, thin)?;
         let (mut points, segments) = pack_tree_curve(curve, full_wood, &owners);
-        let twigs = append(curve, &crowns.twigs, &owners, &mut points);
+        let twigs = append(curve, &crowns.twigs, &owners, &mut points)?;
         let (mut wood_vertices, mut wood_indices, least) = pack_far_wood(curve, thin, &owners)?;
         let widest = crowns.twigs.last().map_or(&[][..], |level| &level.sticks);
         // A sapling's wood may hold its every twig as it is.

@@ -4200,6 +4200,36 @@
     "reason": "Finds the directions a group of leaves spreads along, over three axes and to rounding error; it reads grown leaves and limits none."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/steps/shoots.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Draws a tree's thin twigs as fewer that hang together, from the grown tree's own curve; every run is still grown and counted into a box, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/shoots.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "algorithm",
+    "reason": "Draws a tree's thin twigs as fewer that hang together, from the grown tree's own curve; every run is still grown and counted into a box, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/shoots.rs",
+    "site": ". max ( 1e - 18 )",
+    "classification": "algorithm",
+    "reason": "Draws a tree's thin twigs as fewer that hang together, from the grown tree's own curve; every run is still grown and counted into a box, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/shoots.rs",
+    "site": "for k in pair [ 0 ] + 1 . . = pair [ 1 ] {",
+    "classification": "algorithm",
+    "reason": "Draws a tree's thin twigs as fewer that hang together, from the grown tree's own curve; every run is still grown and counted into a box, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/twigs.rs",
+    "site": ". min ( 1 )",
+    "classification": "algorithm",
+    "reason": "Draws a tree's thin twigs as fewer that hang together, from the grown tree's own curve; every run is still grown and counted into a box, so it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps/wood.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "algorithm",

@@ -1,15 +1,15 @@
 // A far tree's thin twigs, gathered into fewer and wider ones
 // (`curve_arena/twigs.rs`). A job of them is one size of one tree: its
 // `first_point` names the row with their box and bit 31, its `first_seg` the
-// first twig and, in its top two bits, the size.
+// first twig and, in its top three bits, the size.
 const TWIG_JOB: u32 = 0x80000000u;
-const TWIG_LEVEL_SHIFT: u32 = 30u;
+const TWIG_LEVEL_SHIFT: u32 = 29u;
 // The width of a box in pixels at which its twigs begin to give way to those
 // of the boxes half as wide, and at which they have.
 const TWIG_SPLIT: vec2f = vec2f(8.0, 11.0);
-// The same width of the finest boxes, a thirty-second of the tree: between the
+// The same width of the finest boxes, a sixty-fourth of the tree: between the
 // two its twigs come to be drawn as wide as a near tree's.
-const TWIG_NEAR: vec2f = vec2f(2.0, 5.0);
+const TWIG_NEAR: vec2f = vec2f(1.0, 2.5);
 // Half the width in pixels past which none is drawn wider than what it stands
 // for: a few thick bars are no crown of fine twigs, however much they hide.
 const TWIG_MOST: f32 = 1.5;
@@ -104,6 +104,14 @@ fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec2f {
     return vec2f((1.0 - finer) * (1.0 - wider), finer - wider) * left / twig.radius;
 }
 
+// How far aside one drawn so wide is in metres: past the tree's own twig in its
+// place, which while it comes in is as far to the other side (`emit_curve`).
+fn twig_aside(drawn: vec2f, twig: Twig, view: TwigView, blend: f32) -> f32 {
+    let own = own_twig(twig.radius * blend, view);
+    let more = drawn.x * (1.0 - twig.radius / max(twig.half, twig.radius));
+    return drawn.y + own + min(more, own);
+}
+
 // Where a point of a twig is drawn as seen from `eye`: further off along the
 // line of sight, by its box's width times the leaves' share of leaves and
 // twigs. A shoot has its own leaves all round it, but the one drawn for a box
@@ -154,14 +162,17 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
     p.normal = normalize(cross(up, tg));
     p.binormal = cross(tg, p.normal);
     p.sky_vis = twig.sky;
-    let drawn = twig.half * behind.w * twig_share(job, twig, twig_view(ends), saturate(tree.wind_meta.w));
+    let blend = saturate(tree.wind_meta.w);
+    let view = twig_view(ends);
+    let drawn = twig.half * behind.w * twig_share(job, twig, view, blend);
+    let aside = twig_aside(drawn, twig, view, blend);
     let faced = ribbon_facing(p, tg, eye);
     for (var k = 0u; k < 2u; k++) {
         let edge = 2.0 * f32(k) - 1.0;
         let out = faced.side * edge;
         let n = normalize(faced.crest * 0.25 + out);
         let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
-        write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + drawn.y), n, p.along, angle,
+        write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + aside), n, p.along, angle,
             twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
     }
     if (emit_lane != 0u) { return; }
