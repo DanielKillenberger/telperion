@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 464);
+    assert_eq!(paths.len(), 465);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -197,9 +197,11 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // stalks' branching 465, the bark's long fibres 466, the closeness of a
     // tree's neighbours 467; branch wood, creep and reaction strain 468 through
     // 470. Retired `/canopy/divergence` vacated 24, the two rows of a trunk
-    // kept bare to a height 343 and 390, and `/traits/form/limbLift` 371.
+    // kept bare to a height 343 and 390, and `/traits/form/limbLift` 371. How
+    // slender a hanging shoot is appends 495.
     let expected: Vec<u16> = (0..=470)
         .filter(|r| !(13..=15).contains(r) && ![24, 343, 371, 390].contains(r))
+        .chain([495])
         .collect();
     assert_eq!(ranks, expected);
     for (wire, path) in [
@@ -216,6 +218,7 @@ fn every_row_has_its_own_rank_on_the_wire() {
         (468, "/traits/wood/limbMoeShare"),
         (469, "/traits/wood/creepRatio"),
         (470, "/traits/wood/reactionStrain"),
+        (495, "/traits/form/twigSlenderness"),
     ] {
         assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");
     }

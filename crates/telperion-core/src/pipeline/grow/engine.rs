@@ -158,10 +158,16 @@ impl GrowthSession {
         traits.height_scale =
             perturb_mul_bounded(traits.height_scale, lo, hi, 0.10 * activity * z_vigor);
         if traits.crown_arrest > 0.0 && traits.apical_relax_height_m > 0.0 {
+            // As with the height, seeds under the former ceiling stay as they were.
+            let (lo, hi) = if traits.apical_relax_height_m <= 60. {
+                (0., 60.)
+            } else {
+                (60., 200.)
+            };
             traits.apical_relax_height_m = perturb_mul_bounded(
                 traits.apical_relax_height_m,
-                0.0,
-                200.0,
+                lo,
+                hi,
                 0.08 * activity * traits.crown_arrest * z_vigor,
             );
         }

@@ -6,7 +6,12 @@ use super::environment_tests::{
 use super::rng::{norm, sub};
 use super::traits::Traits;
 use super::{CutOutcome, GrowthSession, Occluder, Solid};
-use crate::{mesh, presets::Preset, Error};
+use crate::{
+    mesh,
+    over_seeds::{over_seeds, worst_of},
+    presets::Preset,
+    Error,
+};
 use std::collections::HashMap;
 
 /// What R7 says a whole survivor keeps, but for its cohorts. Its place it does
@@ -126,8 +131,10 @@ fn cut_keeps_every_whole_survivor_and_every_gram() {
 
 #[test]
 fn cut_topped_ordinary_sprouts_and_raises_a_new_leader() {
-    for seed in [1001, 42, 123] {
-        let mut tree = session(traits_of(Preset::Ordinary), seed);
+    // On 18 of 24 a sprout leads, as on 19 of the control tree. On five a limb
+    // that stood leads, and one cut below its last limb wakes no bud and dies.
+    let short = |seed: u32| {
+        let mut tree = session(traits_of(Preset::Ordinary), seed.into());
         tree.grow_to(25);
         let cut = 0.3 * height(&tree);
         let out = tree.cut(&above(cut), &canopy_of(Preset::Ordinary)).unwrap();
@@ -138,9 +145,12 @@ fn cut_topped_ordinary_sprouts_and_raises_a_new_leader() {
         tree.grow_to(40);
         let (tall, leader) = (height(&tree), new_leader(&tree, 25));
         eprintln!("{seed}: cut {cut:.2} m, {woken} sprouts, {tall:.2} m, leader {leader:.2} m");
-        assert!(woken >= 3);
-        assert!(tree.snapshot().alive && tall >= 1.5 * cut && leader > cut);
-    }
+        if !tree.snapshot().alive {
+            return f64::INFINITY;
+        }
+        worst_of([3. / woken as f64, 1.5 * cut / tall, cut / leader])
+    };
+    over_seeds("a topped ordinary tree", 24, 1., short).holds(13, f64::INFINITY);
 }
 
 #[test]

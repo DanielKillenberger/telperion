@@ -332,11 +332,11 @@
 /traits/wood/pMax = 0.56
 /traits/wood/lightHalf = 0.135
 /traits/wood/extinctionK = 0.5
-/traits/form/heightScale = 200
+/traits/form/heightScale = 70
 /traits/form/shootMaxM = 1.56
 # Its neighbours clear the foot, so the leader can give way early enough for
 # broad limbs, whose weak outer shoots turn down and hang.
-/traits/form/apicalControl = 0.84
+/traits/form/apicalControl = 0.6
 /traits/form/apicalRelax = 0.68
 /traits/form/twigRadialScale = 0.2
 /traits/form/branchReadiness = 5.4
@@ -345,24 +345,29 @@
 /traits/form/insertionRad = 0.53
 /traits/form/insertionPaSlope = 0.28
 /traits/form/lateralAngleTarget = 0.9
-/traits/form/lateralPitchHi = -1
+/traits/form/lateralPitchHi = 0.2
 /traits/form/tropism = 0.7
-/traits/form/tropismHi = 0.75
+/traits/form/tropismHi = 0.3
 /traits/form/phototropism = 0.2
 /traits/form/wanderHi = 0.41
 /traits/form/sympodialAbort = 0.035
 /traits/form/phyllotaxisRad = 2.51
 /traits/form/acrotonyStart = 0.42
 /traits/form/lateralPlanarity = 0.0
-/traits/form/neighbourCloseness = 0.75
+/traits/form/neighbourCloseness = 0.38
 /traits/form/primaryRadiusM = 0.0056
 /traits/form/budStockPerM = 3
 /traits/form/budDecayRate = 0.04
 /traits/form/fineShootLenM = 0.069
-/traits/form/fineShootLeafM2 = 0.019
+/traits/form/fineShootLeafM2 = 0.055
 /traits/form/twigDroopLo = 3.65
 /traits/form/twigDroopHi = 4.95
 /traits/form/twigReachM = 0.93
+
+# The shoots hang in curtains, about 3 mm thick and 1 to 1.5 m long. Both are
+# read off photographs of Betula pendula: a short search found the species'
+# hanging shoots called long and thin, and no measured pair of the two.
+/traits/form/twigSlenderness = 480
 /traits/form/apicalRelaxHeightM = 18
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.5

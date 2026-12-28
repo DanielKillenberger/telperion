@@ -90,7 +90,7 @@ All under `/traits/form/` unless a group is written. `docs/parameters.md` has ea
 | Old limbs hang too little or too much | `limbMoeShare` `creepRatio` `reactionStrain`, each by its source |
 | Several stems at the foot | `basitony` `basalStoolSpread` `basalBudRelease` `basalDecumbency` |
 | Straight or winding wood | `wanderRadPerM` (young) `wanderHi` (old) `tropism` |
-| Twigs: number, length, hang | `twigForkProb` `fineShootLenM` `twigReachM` `twigDroopLo` `twigDroopHi` |
+| Twigs: number, length, hang | `twigForkProb` `fineShootLenM` `twigReachM` `twigDroopLo` `twigDroopHi` `twigSlenderness` (how thin a hanging one is) |
 | Limbs from one point, tiers | `whorlStrength` `acrotonyStart` `paStepBranch` |
 | Trunk's foot | `/surface/flareRadius` `/surface/flareFalloff` `/surface/cambialFluting` `/traits/roots/buttress` `/traits/roots/exposure` |
 | Leaves hang or stand | `/canopy/upward` `/element/curl` `/canopy/scatter` `/canopy/outward`; not every row acts on every crown, so try them together |

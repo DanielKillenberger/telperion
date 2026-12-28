@@ -180,6 +180,10 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 200.0
 /traits/form/shootMaxM = 1.4
+
+# The limbs reach further a year than the twigs do, whose internodes stay short
+# enough to crook: 0.73 of the longer shoot is the length they had.
+/traits/form/twigReachM = 0.73
 # 0.4 was fitted on seedlings that began as a bare half-metre stem, which
 # kept the first limbs off the ground. Begun small, a sapling at 0.4 grew one
 # into a second stem; a leader that holds it back is set by eye.

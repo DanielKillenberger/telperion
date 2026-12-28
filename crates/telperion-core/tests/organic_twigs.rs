@@ -652,17 +652,28 @@ fn check_form(control: bool) {
         // A broadleaf's forks of `LONG` or more are shoots of several
         // internodes, not single sticks: four in five of them (d834c2460:
         // a fifth on the maple and oak, a third on the beech). A shorter
-        // fork is a spur.
-        if preset != Preset::NorwaySpruce {
-            // A maple's shoots are short, and few of its forks reach `LONG`: 29
-            // on this tree, every one with a joint.
-            let few = preset == Preset::JapaneseMaple;
+        // fork is a spur. The weeping willow's strands do not fork.
+        if f.traits.form.twig_fork_prob == 0.0 {
+            assert_eq!(stats.secondary_twigs, 0, "{preset:?}: no shoot forks");
+        } else if preset != Preset::NorwaySpruce {
+            // A maple's shoots are short, and few of its forks reach `LONG`, so
+            // more of its trees are grown until a hundred are counted.
+            let (mut forks, mut jointed) = (stats.secondary_twigs, stats.secondary_curved);
+            for seed in (1..=12).take_while(|_| preset == Preset::JapaneseMaple) {
+                if forks >= 100 {
+                    break;
+                }
+                f.skeleton.seed = seed;
+                let more = pipeline::build(&f, Request::drawn()).unwrap();
+                let curve = more.outputs.curve.as_ref().unwrap();
+                let more = measure_twig_curvature(&more.skeleton.tree, curve);
+                println!("{preset:?} {seed}: {} long forks", more.secondary_twigs);
+                forks += more.secondary_twigs;
+                jointed += more.secondary_curved;
+            }
             assert!(
-                (few || stats.secondary_twigs >= 100)
-                    && stats.secondary_curved * 5 >= stats.secondary_twigs * 4,
-                "{preset:?}: {} of {} forks have a joint, under four in five",
-                stats.secondary_curved,
-                stats.secondary_twigs
+                forks >= 100 && jointed * 5 >= forks * 4,
+                "{preset:?}: {jointed} of {forks} forks have a joint, under four in five"
             );
         }
 

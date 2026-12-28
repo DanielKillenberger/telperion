@@ -166,6 +166,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/traits/form/basalDecumbency", 0.0),
     ("/traits/form/crownArrest", 0.0),
     ("/traits/form/shootOrthotropy", 0.0),
+    ("/traits/form/twigSlenderness", 146.0),
     // Every older tree takes the wood of a broadleaf branch.
     ("/traits/wood/limbMoeShare", 0.86),
     ("/traits/wood/creepRatio", 0.95),

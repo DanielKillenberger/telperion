@@ -95,6 +95,7 @@ function shape({ next, put, lin, log, asleep }: Draw) {
   form("shootOrthotropy", asleep(0.6, next));
   form("twigDroopLo", asleep(0.25, () => log(0.08, 5)));
   form("twigDroopHi", log(0.06, 5));
+  form("twigSlenderness", log(90, 600));
   form("twigRadialScale", asleep(0.5, () => lin(0, 1.2)));
 }
 

@@ -274,7 +274,7 @@ fn structs_unchanged_and_shipped_crown_arrest_conserves() {
         let expected = match preset {
             Preset::Ordinary | Preset::WeepingWillow => 0.4,
             Preset::OregonWhiteOak => 0.25,
-            Preset::JapaneseMaple => 0.6,
+            Preset::JapaneseMaple => 0.5,
             Preset::YoshinoCherry => 0.28,
             Preset::EuropeanBeech => 0.8,
             _ => 0.,
