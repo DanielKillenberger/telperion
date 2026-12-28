@@ -8,6 +8,8 @@ struct FTelperionMeshLod
 {
     TArray<FStaticMeshBuildVertex> Vertices;
     TArray<uint32> Indices;
+    /** The first index the second material draws; none when unset. */
+    int32 SecondFrom = MAX_int32;
     float ScreenSize = 1.0f;
 
     int32 Triangles() const { return Indices.Num() / 3; }
@@ -16,6 +18,8 @@ struct FTelperionMeshLod
 struct FTelperionMeshOptions
 {
     FName SlotName = FName(TEXT("TelperionSlot0"));
+    /** A second material, for what lies past a level's SecondFrom. */
+    FName SecondSlotName;
     int32 NumUVChannels = 1;
     bool bVertexColors = false;
     bool bForceOpaqueRt = false;

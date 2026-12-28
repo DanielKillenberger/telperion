@@ -1,9 +1,35 @@
 #pragma once
 
 #include "HAL/Runnable.h"
+#include "TelperionCut.h"
 #include "TelperionTreeDraft.h"
 
 #include <atomic>
+
+/** One cut: where it goes through the tree, with what, and what becomes of the piece. */
+struct FTelperionCut
+{
+    TelperionCutRegion Region{};
+    ETelperionCutTool Tool = ETelperionCutTool::Chainsaw;
+    /** How fast and which way the strike throws the piece, in the component's space. */
+    FVector ThrowCmPerS = FVector::ZeroVector;
+    /** The break a strike made, unset for a cut asked for by its plane. */
+    TOptional<TelperionFractureEvent> Break;
+    /** The year of the tree it was made on. */
+    uint32 Age = 0u;
+};
+
+/** What a cut took off, ready to be shown. */
+struct FTelperionPiece
+{
+    FTelperionMesh Mesh;
+    FTelperionWindSolver Solver;
+    FTelperionTreeDraft Draft;
+    /** What the draft was made for. */
+    FTelperionDraftSettings Settings;
+    TelperionMeshMass Mass{};
+    FVector ThrowCmPerS = FVector::ZeroVector;
+};
 
 /** What one tree is built from: a session's year, and how the component wants it. */
 struct FTelperionYearRequest
@@ -19,6 +45,10 @@ struct FTelperionYearRequest
     /** The tree on screen, which the year after it grows out of. Unset, the new tree stands at once. */
     FTelperionMesh Shown;
     uint32 ShownAge = 0u;
+    /** Cuts to make in the mesh `Uncut`, which was built at `UncutAge`, instead of building one. */
+    TArray<FTelperionCut> Cuts;
+    FTelperionMesh Uncut;
+    uint32 UncutAge = 0u;
     FTelperionDraftSettings Draft;
 
     /** Whether a year built for `Other` is the year this asks for. Its season is only set on the materials. */
@@ -37,9 +67,17 @@ struct FTelperionYear
     FTelperionTreeDraft Draft;
     uint32 Age = 0u;
     bool bAnimated = false;
+    /** The cuts that met wood, and the piece each took off. */
+    TArray<FTelperionCut> Cuts;
+    TArray<FTelperionPiece> Pieces;
 
-    /** Grows and builds on the calling thread. False, with the reason logged, leaves this unfinished. */
+    /** Grows and builds on the calling thread. False, with the reason logged, leaves this unfinished.
+     *  So do cuts that all miss the wood, without a word. */
     bool Build(TelperionSession* Session, const FTelperionYearRequest& Request);
+
+private:
+    bool BuildMesh(TelperionSession* Session, const FTelperionYearRequest& Request);
+    bool MakeCuts(TelperionSession* Session, const FTelperionYearRequest& Request);
 };
 
 /**

@@ -62,3 +62,14 @@ void CheckFamilies(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specim
 void CheckWind(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
 /** The two pose textures a motion vector is drawn from. */
 void CheckLastFramesPose(FTelperionCheckStage& Stage, const FTelperionSpecimen& Specimen);
+/** A tree cut by a plane or an axe: what is drawn meanwhile, both halves, and the piece as a body. */
+void CheckCuts(FTelperionCheckStage& Stage);
+
+/** Shows what is still being built, a cut that waited for a year too. */
+inline void FinishBuilds(UTelperionTreeComponent& Tree)
+{
+    while (Tree.IsGrowthBuildRunning())
+    {
+        Tree.CommitGrowthBuild(true);
+    }
+}

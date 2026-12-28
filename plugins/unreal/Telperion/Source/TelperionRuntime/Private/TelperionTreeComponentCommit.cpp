@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -40,11 +41,6 @@ namespace
 FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthStep) const
 {
     FTelperionDraftSettings Out;
-    Out.Filter.Limbs = IncludedLimbs;
-    Out.Filter.bCut = bHasCutPartition;
-    Out.Filter.CutLimb = CutPartitionLimbId;
-    Out.Filter.PointT = CutPartitionPointT;
-    Out.Filter.NormalT = CutPartitionNormalT;
     Out.Seed = Seed;
     Out.LodPixelError = FoliageLodPixelError;
     Out.bStaticWood = bUseStaticMeshWood && !bUseCpuPoseFallback;
@@ -95,6 +91,7 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
         return;
     }
     CommitWood(Draft);
+    CommitCutWood(Draft);
     CommitElements(Draft);
     CommitFoliage(Draft);
     CommitShadowPieces(Draft);
@@ -195,6 +192,49 @@ void UTelperionTreeComponent::CommitWood(FTelperionTreeDraft& Draft)
     {
         Draft.ProceduralWood = FTelperionProceduralWood();
     }
+}
+
+void UTelperionTreeComponent::CommitCutWood(const FTelperionTreeDraft& Draft)
+{
+    CutRowsTexture = nullptr;
+    if (Draft.CutRows.IsEmpty())
+    {
+        CutWoodMID = nullptr;
+        return;
+    }
+    const FTelperionProceduralWood& Cuts = Draft.ProceduralCuts;
+    if (WoodMesh && Cuts.Indices.Num() > 0)
+    {
+        WoodMesh->CreateMeshSection_LinearColor(1, Cuts.Positions, Cuts.Indices, Cuts.Normals, Cuts.UV0, Cuts.UV1, Cuts.UV2,
+            Cuts.UV3, Cuts.Colors, Cuts.Tangents, false);
+    }
+    // CUT_WIDE of TelperionCutWood.ush.
+    constexpr int32 Wide = 256;
+    const int32 High = FMath::DivideAndRoundUp(Draft.CutRows.Num(), Wide);
+    UTexture2D* Rows = UTexture2D::CreateTransient(Wide, High, PF_A32B32G32R32F);
+    if (!Rows)
+    {
+        return;
+    }
+    Rows->SRGB = false;
+    Rows->CompressionSettings = TC_HDR_F32;
+    Rows->Filter = TF_Nearest;
+    Rows->AddressX = TA_Clamp;
+    Rows->AddressY = TA_Clamp;
+    Rows->LODGroup = TEXTUREGROUP_Pixels2D;
+    Rows->NeverStream = true;
+#if WITH_EDITORONLY_DATA
+    Rows->MipGenSettings = TMGS_NoMipmaps;
+#endif
+    FTexture2DMipMap& Mip = Rows->GetPlatformData()->Mips[0];
+    if (FLinearColor* Texels = static_cast<FLinearColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE)))
+    {
+        FMemory::Memzero(Texels, static_cast<size_t>(Wide) * High * sizeof(FLinearColor));
+        FMemory::Memcpy(Texels, Draft.CutRows.GetData(), Draft.CutRows.Num() * sizeof(FLinearColor));
+    }
+    Mip.BulkData.Unlock();
+    Rows->UpdateResource();
+    CutRowsTexture = Rows;
 }
 
 void UTelperionTreeComponent::CommitElements(FTelperionTreeDraft& Draft)

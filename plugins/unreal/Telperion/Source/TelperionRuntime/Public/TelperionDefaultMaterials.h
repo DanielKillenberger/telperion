@@ -46,6 +46,8 @@ public:
     static UMaterialInterface* GetDefaultBarkMaterial();
     static UMaterialInterface* GetDefaultFoliageMaterial();
     static UMaterialInterface* GetDefaultFoliageRtMaterial();
+    /** The wood a cut lays bare, which reads its rings and tool marks from the component's "CutRows". */
+    static UMaterialInterface* GetDefaultCutWoodMaterial();
 
     /** The maps a tree's atlases are made from, empty where the cache already holds them. Any thread may ask. */
     static FTelperionBakedMaps BakeBarkMapsOnce(const TelperionMesh* Mesh, uint64 BarkParamHash);
@@ -68,6 +70,7 @@ public:
     static UMaterialInterface* LoadPackagedDefaultBarkMaterial();
     static UMaterialInterface* LoadPackagedDefaultFoliageMaterial();
     static UMaterialInterface* LoadPackagedDefaultFoliageRtMaterial();
+    static UMaterialInterface* LoadPackagedDefaultCutWoodMaterial();
 
     /** Registers cooked default assets loaded from any placed component so later
      *  runtime-spawned actors and detached pieces share them even without /Telperion/Materials/. */
@@ -75,7 +78,8 @@ public:
         UTexture2D* InIdentityTex,
         UMaterialInterface* InBarkMat,
         UMaterialInterface* InFoliageMat,
-        UMaterialInterface* InFoliageRtMat = nullptr
+        UMaterialInterface* InFoliageRtMat = nullptr,
+        UMaterialInterface* InCutWoodMat = nullptr
     );
 
 #if WITH_EDITOR
@@ -85,6 +89,8 @@ public:
     static void PopulateDefaultFoliageMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /** Populates a lightweight BLEND_Opaque two-sided canopy proxy material for Hardware Ray Tracing (zero AnyHit). */
     static void PopulateDefaultFoliageRtMaterial(class UMaterial* Mat);
+    /** Populates the material of cut wood, the same maths as Three.js and the Studio draw it with. */
+    static void PopulateDefaultCutWoodMaterial(class UMaterial* Mat, UTexture2D* IdentityPoseTex);
     /**
      * Ensures default GPU-WPO assets exist and are loadable by the current engine version.
      * Preserves any individually loadable assets under /Telperion/Materials/ or
@@ -103,7 +109,8 @@ public:
         TObjectPtr<UTexture2D>& InOutIdentityTex,
         TObjectPtr<UMaterialInterface>& InOutBarkMat,
         TObjectPtr<UMaterialInterface>& InOutFoliageMat,
-        TObjectPtr<UMaterialInterface>* InOutFoliageRtMat = nullptr
+        TObjectPtr<UMaterialInterface>* InOutFoliageRtMat = nullptr,
+        TObjectPtr<UMaterialInterface>* InOutCutWoodMat = nullptr
     );
 #endif
 

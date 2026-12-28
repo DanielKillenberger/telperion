@@ -16,6 +16,78 @@ namespace
         UE_LOG(LogTelperion, Error, TEXT("%s failed: %s"), Step, *FTelperionSession::LastError());
         return false;
     }
+
+    bool MakeSolver(const FTelperionMesh& Mesh, FTelperionWindSolver& Out)
+    {
+        TelperionWindSolver* Raw = nullptr;
+        const bool bMade = telperion_wind_create(Mesh.Get(), &Raw) == TELPERION_OK;
+        Out.Reset(Raw);
+        return bMade;
+    }
+}
+
+bool FTelperionYear::BuildMesh(TelperionSession* Session, const FTelperionYearRequest& Request)
+{
+    TelperionMesh* Raw = nullptr;
+    const double SeasonAge = static_cast<double>(Age - 1u) + static_cast<double>(Request.SeasonFraction);
+    if (telperion_session_build_seasonal_mesh(
+            Session, SeasonAge, Request.MinWoodRadiusM, 1.0f, Request.WoodRadialCap, &Raw) != TELPERION_OK)
+    {
+        return Failed(TEXT("telperion_session_build_seasonal_mesh"));
+    }
+    Mesh.Reset(Raw);
+    return true;
+}
+
+bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearRequest& Request)
+{
+    // The mesh on screen is cut as it is, unless the session has grown past it.
+    Mesh = Request.Uncut;
+    if ((!Mesh.IsValid() || Request.UncutAge != Age) && !BuildMesh(Session, Request))
+    {
+        return false;
+    }
+    FTelperionDraftSettings Own = Request.Draft;
+    Own.HoldNoMeshes();
+    for (const FTelperionCut& Asked : Request.Cuts)
+    {
+        TelperionCutTool Tool{};
+        TelperionCutOutcome Outcome{};
+        TelperionMesh* RawStanding = nullptr;
+        TelperionMesh* RawFallen = nullptr;
+        if (telperion_cut_tool(static_cast<uint32>(Asked.Tool), &Tool) != TELPERION_OK ||
+            telperion_mesh_cut(Mesh.Get(), Session, &Asked.Region, &Tool, &RawStanding, &RawFallen) != TELPERION_OK)
+        {
+            Failed(TEXT("telperion_mesh_cut"));
+            continue;
+        }
+        const FTelperionMesh Standing(RawStanding), Fallen(RawFallen);
+        if (!Standing.IsValid() || !Fallen.IsValid())
+        {
+            continue; // No wood was there.
+        }
+        if (telperion_session_cut(Session, &Asked.Region, &Tool, &Outcome) != TELPERION_OK)
+        {
+            Failed(TEXT("telperion_session_cut"));
+            continue;
+        }
+        Mesh = Standing;
+        Cuts.Add_GetRef(Asked).Age = Age;
+        FTelperionPiece Piece;
+        Piece.Mesh = Fallen;
+        Piece.Settings = Own;
+        Piece.ThrowCmPerS = Asked.ThrowCmPerS;
+        if (MakeSolver(Fallen, Piece.Solver) && telperion_mesh_mass(Fallen.Get(), &Piece.Mass) == TELPERION_OK &&
+            Piece.Draft.Fill(Fallen.Get(), Own, nullptr, 0u))
+        {
+            Pieces.Add(MoveTemp(Piece));
+        }
+        else
+        {
+            Failed(TEXT("Marshalling the piece"));
+        }
+    }
+    return Cuts.Num() > 0;
 }
 
 bool FTelperionYear::Build(TelperionSession* Session, const FTelperionYearRequest& Request)
@@ -25,29 +97,19 @@ bool FTelperionYear::Build(TelperionSession* Session, const FTelperionYearReques
     {
         return Failed(TEXT("telperion_session_step_year"));
     }
-    if (Age == 0u)
+    if (Age == 0u || !(Request.Cuts.Num() > 0 ? MakeCuts(Session, Request) : BuildMesh(Session, Request)))
     {
         return false;
     }
-    TelperionMesh* RawMesh = nullptr;
-    const double SeasonAge = static_cast<double>(Age - 1u) + static_cast<double>(Request.SeasonFraction);
-    if (telperion_session_build_seasonal_mesh(
-            Session, SeasonAge, Request.MinWoodRadiusM, 1.0f, Request.WoodRadialCap, &RawMesh) != TELPERION_OK)
-    {
-        return Failed(TEXT("telperion_session_build_seasonal_mesh"));
-    }
-    Mesh.Reset(RawMesh);
-    TelperionWindSolver* RawSolver = nullptr;
-    if (telperion_wind_create(RawMesh, &RawSolver) != TELPERION_OK)
+    if (!MakeSolver(Mesh, Solver))
     {
         return Failed(TEXT("telperion_wind_create"));
     }
-    Solver.Reset(RawSolver);
 
     FTelperionGrowthTransition Transition;
     bAnimated = Request.Shown.IsValid() && Request.ShownAge > 0u && Age == Request.ShownAge + 1u &&
-        Transition.Prepare(Request.Shown.Get(), RawMesh);
-    return Draft.Fill(RawMesh, Request.Draft, bAnimated ? &Transition : nullptr, telperion_wind_limb_count(RawSolver))
+        Transition.Prepare(Request.Shown.Get(), Mesh.Get());
+    return Draft.Fill(Mesh.Get(), Request.Draft, bAnimated ? &Transition : nullptr, telperion_wind_limb_count(Solver.Get()))
         || Failed(TEXT("Marshalling the tree"));
 }
 

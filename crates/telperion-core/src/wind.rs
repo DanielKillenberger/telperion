@@ -480,12 +480,22 @@ impl WindSolver {
     /// Picks the nearest simulated limb and exact arc fraction `s` in `[0, 1]`
     /// to `local_point` by projecting onto every deformed segment of each
     /// limb's retained curve profile (optionally restricted to `allowed_limbs`).
+    /// A limb that `isolate_parted` left out is not there to be picked.
     pub fn pick_limb(
         &self,
         local_point: [f32; 3],
         allowed_limbs: Option<&[u32]>,
     ) -> Option<(u32, f32)> {
-        damage::pick_limb(&self.limbs, &self.poses, local_point, allowed_limbs)
+        let pick = |among: &mut dyn Iterator<Item = u32>| {
+            damage::pick_limb(&self.limbs, &self.poses, local_point, among)
+        };
+        match allowed_limbs {
+            Some(allowed) => pick(&mut allowed.iter().copied()),
+            None => {
+                let woken = self.own as u32..self.limbs.len() as u32;
+                pick(&mut self.order.iter().copied().chain(woken))
+            }
+        }
     }
 
     /// Isolates simulation to `active_limbs` for a detached branch or felled

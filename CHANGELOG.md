@@ -14,6 +14,17 @@ New, and nothing changes until you call it. A tree you never cut draws as before
 - **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
 - Trees of a `ThreeForest`, clones and fallen pieces cannot be cut.
 
+### A tree in Unreal can be cut, and its piece falls some frames later
+
+This changes how pruning and felling behave in Unreal. A tree you never cut is drawn as before.
+
+- **`CutTree(WorldPoint, WorldNormal, Tool)`**, in C++ and Blueprint, parts a tree along a plane. Stump and piece show wood with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. [How to](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+- **The piece no longer exists when `PruneAtPoint` or `ApplyAxeStrike` returns.** Both still say at once whether the limb broke. The halves are made on a worker while the whole tree stays drawn, and the new event `OnPieceFell` hands the piece over when it falls. If you looked for the piece right after the call, move that code into the event. The game no longer stands still for two builds of the whole tree.
+- **A piece has its real weight and centre of mass.** Every trunk weighed 350 kg and every branch 35.
+- **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.
+- **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`. The C++ function `InitializeDetachedPiece` is gone.
+- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
+
 ### Thin shoots no longer stand as dark dots
 
 You change no code, and no tree grows differently.

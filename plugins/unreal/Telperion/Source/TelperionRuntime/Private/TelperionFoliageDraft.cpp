@@ -90,10 +90,6 @@ TArray<float> FTelperionTreeDraft::FillLeaves(const FTelperionFoliageSource& Sou
     for (uint32 i = 0u; i < Source.View.leaf_count; ++i)
     {
         const TelperionFoliageInstance& Inst = Source.View.instances[i];
-        if (!Settings.Filter.Passes(Inst.limb_id, Inst.transform + 12))
-        {
-            continue;
-        }
         const FTransform Rest = TelperionCoords::MatrixToUETransform(Inst.transform);
         BladeReachCm = FMath::Max(BladeReachCm, static_cast<float>(ReachCm * Rest.GetMaximumAxisScale()));
         Leaves.Transforms.Add(Rest);
@@ -125,10 +121,6 @@ void FTelperionTreeDraft::FillOrgans(const FTelperionFoliageSource& Source, cons
     {
         const uint32 i = Source.View.leaf_count + o;
         const TelperionFoliageInstance& Inst = Source.View.instances[i];
-        if (!Settings.Filter.Passes(Source.Seats.limb_ids[o], Source.Seats.seats + 4 * o))
-        {
-            continue;
-        }
         const FTransform Rest = TelperionCoords::MatrixToUETransform(Inst.transform);
         const float Draw = Source.OpeningDraws ? Source.OpeningDraws[o] : -2.0f;
         if (Draw >= -1.5f && Draw < -0.5f)
@@ -167,6 +159,15 @@ void FTelperionDraftSettings::HoldMeshesOf(const FTelperionTreeDraft& Before)
     if (!OwnLeafMesh)
     {
         LeafCard = Before.LeafCard;
+    }
+}
+
+void FTelperionDraftSettings::HoldNoMeshes()
+{
+    LeafKey = FlowerKey = RachisKey = 0u;
+    if (!OwnLeafMesh)
+    {
+        LeafCard.Reset();
     }
 }
 

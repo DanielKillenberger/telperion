@@ -30,13 +30,13 @@ What this does:
 
 ### Re-cook Packaged Path B Default Material Assets
 
-Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush`, `Shaders/Private/TelperionGrowth.ush`, `Shaders/Private/TelperionStalk.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
+Whenever `TelperionDefaultMaterials.cpp`, `Shaders/Private/TelperionMaterialMath.ush`, `Shaders/Private/TelperionGrowth.ush`, `Shaders/Private/TelperionStalk.ush`, `Shaders/Private/TelperionCutWood.ush` or `Shaders/Private/TelperionClearance.ush` changes, re-cook the packaged `.uasset` files in `plugins/unreal/Telperion/Content/Materials/` before running QA or `RunUAT.sh BuildPlugin`:
 
 ```bash
 scripts/ue-visual-qa.sh --recook-defaults
 ```
 
-This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
+This compiles `M_TelperionDefaultBark`, `M_TelperionDefaultFoliage`, `M_TelperionDefaultFoliageRt`, `M_TelperionDefaultCutWood` and `T_TelperionIdentityLimbPose` on UE 5.9 (zero static bitmap textures), fails loudly on any HLSL compile error, and writes the fresh `.uasset` files directly to `plugins/unreal/Telperion/Content/Materials/`.
 
 Forgetting it leaves Unreal's leaves in the engine's plain material. `cargo test -p telperion-ffi --test cooked_materials`, which CI runs, fails when a cooked material calls a function of the `.ush` files that is gone or takes another number of arguments. It does not see a changed argument type or formula.
 
@@ -64,8 +64,9 @@ counted apart:
 | `Wind` | Do trees turned apart bend to the same side of the world, 0 degrees toward -Y and 90 toward +X, also after the actor they hang on is turned? |
 | `Pose` | Does a motion vector start at last frame's pose, also over a still frame, two uploads in one frame, a crowd of colliders that widens the textures, and a year swap? |
 | `Years` | Is a year built on a worker the same tree as one built at once, whatever happens to the component meanwhile? |
+| `Cuts` | Does the whole tree stand until a cut's two halves are ready, do both show their cut wood at the plane, does the piece weigh what its wood does and fall, and do the saved cuts bring the same tree back? It logs a `CUT` line with the longest frame for a young birch and an old oak. |
 
-Run all eight after a change to the plugin's meshes, poses, growth or foliage material.
+Run all nine after a change to the plugin's meshes, poses, growth, cuts or foliage material.
 
 ### Re-run Pixel Verifier Standalone
 
@@ -129,6 +130,18 @@ beneath them. Compare the times only with runs on an equally quiet machine.
 
 ```bash
 scripts/ue-visual-qa.sh --skip-cargo --distances --preset=scots-pine --age=40 --out=DIR
+```
+
+## Cuts close up
+
+`--cuts` cuts the trunk through at knee height with each of the four tools. It writes
+`cut_<tool>_stump.png` and, once the piece has lain down, `cut_<tool>_piece.png`, and the
+whole scene as `cut_falling.png` and `cut_fallen.png`. Look for rings centred on the pith, a
+heartwood of its own colour where the species has one, bark that meets the wood without a gap,
+and the tool's own marks: strokes, a step, chips or splinters.
+
+```bash
+scripts/ue-visual-qa.sh --skip-cargo --cuts --preset=silver-birch --age=30 --out=DIR
 ```
 
 ## Matched leaf optics gallery

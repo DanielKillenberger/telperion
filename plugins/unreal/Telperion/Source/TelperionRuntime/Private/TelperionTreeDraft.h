@@ -16,26 +16,9 @@ struct FTelperionLeafCard
     static TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> FromMesh(const UStaticMesh* Mesh);
 };
 
-/** The limbs and the side of the cut a detached piece keeps; everything when unset. */
-struct FTelperionCutFilter
-{
-    TSet<uint32> Limbs;
-    bool bCut = false;
-    uint32 CutLimb = 0u;
-    FVector PointT = FVector::ZeroVector;
-    FVector NormalT = FVector::UpVector;
-
-    bool Passes(uint32 Limb, const float PosT[3]) const
-    {
-        return (Limbs.IsEmpty() || Limbs.Contains(Limb)) && (!bCut || Limb != CutLimb ||
-            FVector::DotProduct(FVector(PosT[0], PosT[1], PosT[2]) - PointT, NormalT) >= -0.02);
-    }
-};
-
 /** Everything a draft reads of the component, copied so a worker never reads the component. */
 struct FTelperionDraftSettings
 {
-    FTelperionCutFilter Filter;
     int32 Seed = 0;
     float LodPixelError = 1.0f;
     bool bStaticWood = true;
@@ -57,6 +40,8 @@ struct FTelperionDraftSettings
 
     /** The component will hold the meshes of `Before` once that draft is committed. */
     void HoldMeshesOf(const struct FTelperionTreeDraft& Before);
+    /** The draft is for a component that has none yet. */
+    void HoldNoMeshes();
 
     /** Whether a draft made for `Other` still fits a component that now asks for these. */
     bool Fits(const FTelperionDraftSettings& Other) const
@@ -89,7 +74,7 @@ struct FTelperionFoliageItem
     bool bIsFlower = false;
 };
 
-/** The wood as the procedural mesh component takes it. */
+/** The wood, or the cut wood, as the procedural mesh component takes it. */
 struct FTelperionProceduralWood
 {
     TArray<FVector> Positions;
@@ -97,6 +82,8 @@ struct FTelperionProceduralWood
     TArray<FVector2D> UV0;
     TArray<FVector2D> UV1;
     TArray<FVector2D> UV2;
+    /** Cut wood only. */
+    TArray<FVector2D> UV3;
     TArray<FLinearColor> Colors;
     TArray<FProcMeshTangent> Tangents;
     TArray<int32> Indices;
@@ -149,6 +136,10 @@ struct FTelperionTreeDraft
     FTelperionMeshDraft Wood;
     FTelperionProceduralWood ProceduralWood;
     TArray<FTelperionWoodVertex> RestWood;
+    /** The wood cuts laid bare: what their material reads of it, empty on a tree never cut. */
+    TArray<FLinearColor> CutRows;
+    FTelperionProceduralWood ProceduralCuts;
+    TArray<FTelperionWoodVertex> RestCuts;
     FBox WoodBounds = FBox(ForceInit);
 
     FTelperionElementDraft LeafElement;

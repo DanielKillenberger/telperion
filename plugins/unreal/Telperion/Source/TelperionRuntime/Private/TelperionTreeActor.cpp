@@ -36,7 +36,7 @@ void ATelperionTreeActor::EnableDynamicRigidBody(
     // spawning an unrelated trunk-sized blocking capsule at the standing tree's ground base.
     if (!LocalCenterOffsetUE.IsNearlyZero() && TreeComponent)
     {
-        const FVector WorldOffset = GetActorQuat().RotateVector(LocalCenterOffsetUE);
+        const FVector WorldOffset = GetActorTransform().TransformVector(LocalCenterOffsetUE);
         SetActorLocation(GetActorLocation() + WorldOffset, false, nullptr, ETeleportType::TeleportPhysics);
         TreeComponent->SetRelativeLocation(-LocalCenterOffsetUE);
     }
@@ -47,7 +47,7 @@ void ATelperionTreeActor::EnableDynamicRigidBody(
     PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     PhysicsRoot->SetSimulatePhysics(true);
     PhysicsRoot->SetEnableGravity(true);
-    PhysicsRoot->SetMassOverrideInKg(NAME_None, FMath::Max(MassKg, 5.0f), true);
+    PhysicsRoot->SetMassOverrideInKg(NAME_None, FMath::Max(MassKg, 0.05f), true);
     PhysicsRoot->SetLinearDamping(0.25f);
     PhysicsRoot->SetAngularDamping(0.35f);
 
@@ -62,6 +62,13 @@ void ATelperionTreeActor::EnableDynamicRigidBody(
                 Cap->WeldTo(PhysicsRoot);
             }
         }
+    }
+
+    // The capsules are a coarse picture of the wood. The body turns about the middle of the wood itself.
+    if (!LocalCenterOffsetUE.IsNearlyZero())
+    {
+        PhysicsRoot->SetCenterOfMass(PhysicsRoot->GetComponentQuat().UnrotateVector(
+            PhysicsRoot->GetComponentLocation() - PhysicsRoot->GetCenterOfMass()));
     }
 
     if (!LinearImpulseWorld.IsNearlyZero())

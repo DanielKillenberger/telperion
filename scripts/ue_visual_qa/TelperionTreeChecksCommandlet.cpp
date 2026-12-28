@@ -366,6 +366,10 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     {
         CheckYearBuilds(Stage, Cherry);
     }
+    if (Wanted(TEXT("Cuts")))
+    {
+        CheckCuts(Stage);
+    }
     Stage.Check(bAny, bAny ? TEXT("every check asked for has run") : *FString::Printf(TEXT("there is no check called %s"), *Only));
     return Stage.Failures() > 0 ? 1 : 0;
 }

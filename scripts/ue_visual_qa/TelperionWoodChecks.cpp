@@ -96,6 +96,7 @@ namespace
                 const FVector Saw = TelperionCoords::PositionToUE(At);
                 OutSawCm = static_cast<float>(Saw.Z);
                 Tree.PruneAtPoint(Saw, FVector::ForwardVector);
+                FinishBuilds(Tree);
                 break;
             }
         }

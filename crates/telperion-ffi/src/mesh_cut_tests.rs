@@ -223,6 +223,21 @@ fn colliders_and_wind_go_with_their_half() {
             assert_eq!(read, TelperionStatus::Ok);
             let foot = if ptr::eq(half, &piece) { 1.2 } else { 0.0 };
             assert!((info.pivot[1] - foot).abs() < 0.1, "{:?}", info.pivot);
+            // Where the other half's wood was nothing is left to hit.
+            for other in standing.capsules.iter().chain(&piece.capsules) {
+                let (mut limb, mut along) = (0, 0.0);
+                let all = ptr::null();
+                let hit = telperion_wind_pick_limb(
+                    solver,
+                    other.a.as_ptr(),
+                    all,
+                    0,
+                    &mut limb,
+                    &mut along,
+                );
+                assert_eq!(hit, TelperionStatus::Ok);
+                assert!(half.capsules.iter().any(|c| c.limb_id == limb), "{limb}");
+            }
             telperion_wind_free(solver);
         }
     }

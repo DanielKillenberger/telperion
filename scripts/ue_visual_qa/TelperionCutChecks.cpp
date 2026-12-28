@@ -1,0 +1,245 @@
+// CutTree and the strikes that go through, on a tree ticked by hand: what stays drawn until the
+// halves are ready, that both are what the plane left, and that the piece is a body of the wood's weight.
+#include "TelperionCheckStage.h"
+
+#include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "HAL/PlatformTime.h"
+#include "Materials/Material.h"
+#include "Misc/CoreMisc.h"
+#include "StaticMeshResources.h"
+#include "TelperionCoords.h"
+#include "TelperionTreeChecksCommandlet.h"
+
+namespace
+{
+    const FStaticMeshLODResources* FinestWood(const UTelperionTreeComponent& Tree)
+    {
+        const UStaticMeshComponent* Wood = Tree.GetWoodStaticMeshComponent();
+        const FStaticMeshRenderData* Data = Wood && Wood->GetStaticMesh() ? Wood->GetStaticMesh()->GetRenderData() : nullptr;
+        return Data && Data->LODResources.Num() > 0 ? &Data->LODResources[0] : nullptr;
+    }
+
+    double WoodTopCm(const UTelperionTreeComponent& Tree)
+    {
+        return Tree.GetWoodStaticMeshComponent()->GetStaticMesh()->GetBoundingBox().Max.Z;
+    }
+
+    bool HasCutWood(const UTelperionTreeComponent& Tree)
+    {
+        const FStaticMeshLODResources* Wood = FinestWood(Tree);
+        const UMaterialInterface* Material = Tree.GetWoodStaticMeshComponent()->GetMaterial(1);
+        return Wood && Wood->Sections.Num() == 2 && Wood->Sections[1].NumTriangles > 0u && Wood->Sections[1].MaterialIndex == 1 &&
+            Material && Material->GetMaterial()->GetName() == TEXT("M_TelperionDefaultCutWood");
+    }
+
+    /** How far the wood a cut laid bare stands off the plane at most, in the world, at rest. */
+    double OffPlaneCm(const UTelperionTreeComponent& Tree, const FVector& Point, const FVector& Normal)
+    {
+        const FStaticMeshLODResources& Wood = *FinestWood(Tree);
+        const FIndexArrayView Indices = Wood.IndexBuffer.GetArrayView();
+        const FStaticMeshSection& Cut = Wood.Sections[1];
+        double Out = 0.0;
+        for (uint32 i = Cut.FirstIndex; i < Cut.FirstIndex + 3u * Cut.NumTriangles; ++i)
+        {
+            const FVector At(Wood.VertexBuffers.PositionVertexBuffer.VertexPosition(Indices[i]));
+            Out = FMath::Max(Out, FMath::Abs((Tree.GetComponentTransform().TransformPosition(At) - Point) | Normal));
+        }
+        return Out;
+    }
+
+    struct FCutChecks
+    {
+        FTelperionCheckStage& Stage;
+
+        UTelperionTreeComponent& Plant(const FTelperionSpecimen& Specimen, UTelperionPieceCounter& Fallen) const
+        {
+            UTelperionTreeComponent& Tree = *Stage.Plant(Specimen);
+            Fallen.Pieces.Reset();
+            Tree.OnPieceFell.AddDynamic(&Fallen, &UTelperionPieceCounter::Count);
+            return Tree;
+        }
+
+        /** The frames until a cut is shown: the whole tree stands in each of them. */
+        void Waits(UTelperionTreeComponent& Tree, const UTelperionPieceCounter& Fallen, const FVector& Point, const TCHAR* Name) const
+        {
+            double Usual = 0.0, Longest = 0.0;
+            for (int32 i = 0; i < 20; ++i)
+            {
+                const double From = FPlatformTime::Seconds();
+                Stage.Frame();
+                Usual = FMath::Max(i > 4 ? Usual : 0.0, FPlatformTime::Seconds() - From);
+            }
+            const UStaticMesh* Whole = Tree.GetWoodStaticMeshComponent()->GetStaticMesh();
+            const int32 Leaves = Tree.GetLeafInstancesComponent()->GetInstanceCount();
+            const double Started = FPlatformTime::Seconds();
+            const bool bAsked = Tree.CutTree(Point, FVector::DownVector);
+            const double Launched = FPlatformTime::Seconds();
+            int32 Frames = 0;
+            bool bStood = true;
+            while (Tree.IsGrowthBuildRunning() && Frames < 10000)
+            {
+                bStood &= Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() &&
+                    Tree.GetLeafInstancesComponent()->GetInstanceCount() == Leaves;
+                const double From = FPlatformTime::Seconds();
+                Stage.Frame();
+                Longest = FMath::Max(Longest, FPlatformTime::Seconds() - From);
+                ++Frames;
+            }
+            Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() == 1, FString::Printf(
+                TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
+            UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
+                Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest, 1000.0 * Usual);
+        }
+
+        void Halves() const
+        {
+            const FTelperionSpecimen Birch{ TEXT("silver-birch"), 7, 20 };
+            UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+            Fallen.AddToRoot();
+            UTelperionTreeComponent& Tree = Plant(Birch, Fallen);
+            const FStaticMeshLODResources* Uncut = FinestWood(Tree);
+            Stage.Check(Uncut && Uncut->Sections.Num() == 1 && Tree.GetCuts().IsEmpty(), TEXT("a tree never cut has no cut wood"));
+
+            const UStaticMesh* Whole = Tree.GetWoodStaticMeshComponent()->GetStaticMesh();
+            const double TopCm = WoodTopCm(Tree);
+            const int32 Leaves = Tree.GetLeafInstancesComponent()->GetInstanceCount();
+            Tree.CutTree(FVector(0.0, 0.0, 2.0 * TopCm), FVector::DownVector);
+            FinishBuilds(Tree);
+            Stage.Check(Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() && Tree.GetCuts().IsEmpty(),
+                TEXT("a cut above the tree changes nothing"));
+
+            const FVector Point(0.0, 0.0, 0.5 * TopCm);
+            Waits(Tree, Fallen, Point, TEXT("silver-birch 20"));
+            if (Fallen.Pieces.Num() == 1)
+            {
+                UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
+                Stage.Check(HasCutWood(Tree) && HasCutWood(Piece), TEXT("  both halves show their cut wood"));
+                const int32 Kept = Tree.GetLeafInstancesComponent()->GetInstanceCount(), Lost = Piece.GetLeafInstancesComponent()->GetInstanceCount();
+                Stage.Check(Kept > 0 && Lost > 0 && Kept + Lost == Leaves, FString::Printf(
+                    TEXT("  %d leaves stay and %d fall, of %d"), Kept, Lost, Leaves));
+                Stage.Check(!Piece.CutTree(Point, FVector::DownVector) && Piece.GetCuts().IsEmpty(), TEXT("  the piece is not cut again"));
+                Body(Piece);
+            }
+            Saved(Tree, Birch, Fallen);
+            Stage.Check(Tree.StepYears(1) && HasCutWood(Tree), TEXT("  a year later the tree still shows the cut"));
+            Fallen.RemoveFromRoot();
+            Stage.Clear();
+        }
+
+        /** The piece weighs what its wood does, turns about its middle, and falls. */
+        void Body(const UTelperionTreeComponent& Piece) const
+        {
+            const ATelperionTreeActor& Actor = *CastChecked<ATelperionTreeActor>(Piece.GetOwner());
+            TelperionMeshMass Mass{};
+            telperion_mesh_mass(Piece.GetTelperionMesh(), &Mass);
+            const float Middle[3] = { float(Mass.center[0]), float(Mass.center[1]), float(Mass.center[2]) };
+            const double Kg = Actor.PhysicsRoot->GetMass();
+            const double OffCm = FVector::Dist(Actor.PhysicsRoot->GetCenterOfMass(),
+                Piece.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Middle)));
+            Stage.Check(Mass.mass_kg > 1.0 && FMath::Abs(Kg - Mass.mass_kg) < 0.01 * Mass.mass_kg && OffCm < 1.0, FString::Printf(
+                TEXT("  the piece weighs %.1f kg where its wood does %.1f, %.2f cm off its middle"), Kg, Mass.mass_kg, OffCm));
+            const double From = Actor.GetActorLocation().Z;
+            for (int32 i = 0; i < 30; ++i)
+            {
+                Stage.Frame();
+            }
+            Stage.Check(Actor.GetActorLocation().Z < From - 10.0, FString::Printf(
+                TEXT("  and falls %.0f cm in half a second"), From - Actor.GetActorLocation().Z));
+        }
+
+        /** A saved game: the family and the cuts bring the same tree back. */
+        void Saved(const UTelperionTreeComponent& Tree, const FTelperionSpecimen& Specimen, UTelperionPieceCounter& Fallen) const
+        {
+            UTelperionTreeComponent& Twin = Plant(Specimen, Fallen);
+            const TArray<FTelperionCutRecord> Cuts = Tree.GetCuts();
+            const bool bBack = Cuts.Num() == 1 && Twin.LoadFamilyJson(Tree.GetFamilyJson()) && Twin.ApplyCuts(Cuts);
+            const int32 Leaves = Tree.GetLeafInstancesComponent()->GetInstanceCount(), Back = Twin.GetLeafInstancesComponent()->GetInstanceCount();
+            const double OffCm = FMath::Abs(WoodTopCm(Tree) - WoodTopCm(Twin));
+            Stage.Check(bBack && HasCutWood(Twin) && Fallen.Pieces.IsEmpty() && Twin.GetCuts().Num() == 1 && OffCm < 5.0 &&
+                FMath::Abs(Leaves - Back) <= Leaves / 50, FString::Printf(
+                TEXT("  saved and grown again it stands cut: %d leaves of %d, top %.1f cm off"), Back, Leaves, OffCm));
+
+            TArray<FTelperionCutRecord> Later = Cuts;
+            Later[0].AgeYears = Specimen.Age + 1;
+            const UStaticMesh* Before = Twin.GetWoodStaticMeshComponent()->GetStaticMesh();
+            // The engine ends a run that logged an error as a failed one; this error is expected.
+            FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion off"), *GLog);
+            const bool bRefused = !Twin.ApplyCuts(Later);
+            FSelfRegisteringExec::StaticExec(nullptr, TEXT("log LogTelperion log"), *GLog);
+            Stage.Check(bRefused && Twin.GetWoodStaticMeshComponent()->GetStaticMesh() == Before, TEXT("  a cut from the future is refused"));
+        }
+
+        /** The plane is the world's, however the tree stands in it. */
+        void Turned() const
+        {
+            UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+            Fallen.AddToRoot();
+            UTelperionTreeComponent& Tree = Plant({ TEXT("scots-pine"), 7, 20 }, Fallen);
+            Tree.GetOwner()->SetActorTransform(FTransform(FRotator(0.0, 40.0, 0.0), FVector(300.0, 200.0, 50.0), FVector(1.2, 1.2, 1.6)));
+            const FVector Point = Tree.GetComponentTransform().TransformPosition(FVector(0.0, 0.0, 0.4 * WoodTopCm(Tree)));
+            const FVector Normal = FVector(0.3, 0.1, -1.0).GetSafeNormal();
+            Tree.CutTree(Point, Normal, ETelperionCutTool::Handsaw);
+            FinishBuilds(Tree);
+            if (Stage.Check(Fallen.Pieces.Num() == 1 && HasCutWood(Tree) && HasCutWood(*Fallen.Pieces[0]->TreeComponent),
+                    TEXT("a turned and stretched tree is cut aslant")))
+            {
+                const double Stump = OffPlaneCm(Tree, Point, Normal), Log = OffPlaneCm(*Fallen.Pieces[0]->TreeComponent, Point, Normal);
+                Stage.Check(FMath::Max(Stump, Log) < 3.0, FString::Printf(
+                    TEXT("  its stump's face is %.1f cm off the plane, the piece's %.1f"), Stump, Log));
+            }
+            Fallen.RemoveFromRoot();
+            Stage.Clear();
+        }
+
+        /** An axe goes through a trunk blow by blow, and says so at once. */
+        void Strikes() const
+        {
+            UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+            Fallen.AddToRoot();
+            UTelperionTreeComponent& Tree = Plant({ TEXT("norway-spruce"), 7, 15 }, Fallen);
+            FTelperionStrikeOutcome Blow;
+            int32 Blows = 0;
+            while (!Blow.bFractured && Blows < 200)
+            {
+                Blow = Tree.ApplyAxeStrike(FVector(0.0, 0.0, 100.0), FVector::ForwardVector);
+                ++Blows;
+            }
+            const bool bWaits = Tree.IsGrowthBuildRunning() && Fallen.Pieces.IsEmpty();
+            FinishBuilds(Tree);
+            Stage.Check(Blows > 1 && Blow.bFractured && Blow.bTrunkFelled && bWaits && Fallen.Pieces.Num() == 1, FString::Printf(
+                TEXT("an axe fells a spruce in %d blows"), Blows));
+            Stage.Check(Tree.GetCuts().Num() == 1 && Tree.GetCuts()[0].Tool == ETelperionCutTool::Axe && HasCutWood(Tree), TEXT("  and its mark is on the wood"));
+            if (Fallen.Pieces.Num() == 1)
+            {
+                const FVector Speed = Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity();
+                Stage.Check(Speed.X > 100.0 && Speed.X < 400.0 && FMath::Abs(Speed.Y) < 20.0, FString::Printf(
+                    TEXT("  the piece leaves the way of the blow, at %.0f cm/s"), Speed.X));
+            }
+            Fallen.RemoveFromRoot();
+            Stage.Clear();
+        }
+
+        /** A big tree, for the frame times. */
+        void Large() const
+        {
+            UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+            Fallen.AddToRoot();
+            UTelperionTreeComponent& Tree = Plant({ TEXT("oregon-white-oak"), 7, 60 }, Fallen);
+            Waits(Tree, Fallen, FVector(0.0, 0.0, 130.0), TEXT("oregon-white-oak 60"));
+            Fallen.RemoveFromRoot();
+            Stage.Clear();
+        }
+    };
+}
+
+void CheckCuts(FTelperionCheckStage& Stage)
+{
+    const FCutChecks Checks{ Stage };
+    Checks.Halves();
+    Checks.Turned();
+    Checks.Strikes();
+    Checks.Large();
+}

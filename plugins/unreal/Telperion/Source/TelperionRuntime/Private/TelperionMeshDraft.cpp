@@ -6,6 +6,27 @@
 
 namespace
 {
+    void AddSection(
+        FStaticMeshLODResources& Dst, const FTelperionMeshLod& Src, int32 Material, int32 From, int32 To, bool bForceOpaque)
+    {
+        FStaticMeshSection& Section = Dst.Sections.AddDefaulted_GetRef();
+        Section.MaterialIndex = Material;
+        Section.FirstIndex = static_cast<uint32>(From);
+        Section.NumTriangles = static_cast<uint32>(To - From) / 3u;
+        Section.MinVertexIndex = TNumericLimits<uint32>::Max();
+        Section.MaxVertexIndex = 0u;
+        for (int32 i = From; i < To; ++i)
+        {
+            Section.MinVertexIndex = FMath::Min(Section.MinVertexIndex, Src.Indices[i]);
+            Section.MaxVertexIndex = FMath::Max(Section.MaxVertexIndex, Src.Indices[i]);
+        }
+        Section.bEnableCollision = false;
+        Section.bCastShadow = true;
+        Section.bVisibleInRayTracing = true;
+        Section.bAffectDistanceFieldLighting = false;
+        Section.bForceOpaque = bForceOpaque;
+    }
+
     void FillLevel(FStaticMeshLODResources& Dst, const FTelperionMeshLod& Src, const FTelperionMeshOptions& Options)
     {
         Dst.VertexBuffers.PositionVertexBuffer.Init(Src.Vertices);
@@ -27,32 +48,20 @@ namespace
             Dst.VertexBuffers.ColorVertexBuffer.InitFromSingleColor(FColor::White, Src.Vertices.Num());
         }
 
-        uint32 MinVertIdx = TNumericLimits<uint32>::Max();
-        uint32 MaxVertIdx = 0u;
-        for (uint32 Idx : Src.Indices)
+        const int32 First = FMath::Min(Src.SecondFrom, Src.Indices.Num());
+        AddSection(Dst, Src, 0, 0, First, Options.bForceOpaqueRt);
+        if (First < Src.Indices.Num())
         {
-            MinVertIdx = FMath::Min(MinVertIdx, Idx);
-            MaxVertIdx = FMath::Max(MaxVertIdx, Idx);
+            AddSection(Dst, Src, 1, First, Src.Indices.Num(), Options.bForceOpaqueRt);
         }
-        const EIndexBufferStride::Type Stride = (MaxVertIdx > TNumericLimits<uint16>::Max())
+
+        const EIndexBufferStride::Type Stride = Dst.Sections.Last().MaxVertexIndex > TNumericLimits<uint16>::Max()
             ? EIndexBufferStride::Force32Bit
             : EIndexBufferStride::Force16Bit;
         Dst.IndexBuffer.SetIndices(Src.Indices, Stride);
         Dst.bHasDepthOnlyIndices = true;
         Dst.DepthOnlyIndexBuffer.SetIndices(Src.Indices, Stride);
         Dst.DepthOnlyNumTriangles = Src.Triangles();
-
-        FStaticMeshSection& Section = Dst.Sections.AddDefaulted_GetRef();
-        Section.MaterialIndex = 0;
-        Section.FirstIndex = 0;
-        Section.NumTriangles = Src.Triangles();
-        Section.MinVertexIndex = MinVertIdx;
-        Section.MaxVertexIndex = MaxVertIdx;
-        Section.bEnableCollision = false;
-        Section.bCastShadow = true;
-        Section.bVisibleInRayTracing = true;
-        Section.bAffectDistanceFieldLighting = false;
-        Section.bForceOpaque = Options.bForceOpaqueRt;
     }
 }
 
@@ -143,23 +152,35 @@ UStaticMesh* FTelperionMeshDraft::Commit(UObject* Outer, const TCHAR* Name)
     Mesh->NeverStream = true;
     Mesh->bSupportRayTracing = true;
 
-    FStaticMaterial Slot(nullptr, Options.SlotName);
-    // Cooked games never fill this in, and texture streaming reports an unset one as an error.
-    Slot.UVChannelData.bInitialized = true;
+    for (const FName& SlotName : { Options.SlotName, Options.SecondSlotName })
+    {
+        if (SlotName.IsNone())
+        {
+            continue;
+        }
+        FStaticMaterial Slot(nullptr, SlotName);
+        // Cooked games never fill this in, and texture streaming reports an unset one as an error.
+        Slot.UVChannelData.bInitialized = true;
 #if WITH_EDITORONLY_DATA
-    Slot.ImportedMaterialSlotName = Options.SlotName;
+        Slot.ImportedMaterialSlotName = SlotName;
+#endif
+        Mesh->GetStaticMaterials().Add(Slot);
+    }
+#if WITH_EDITORONLY_DATA
     for (int32 LodIdx = 0; LodIdx < ScreenSizes.Num(); ++LodIdx)
     {
-        FMeshSectionInfo Info(0);
-        Info.bEnableCollision = false;
-        Info.bCastShadow = true;
-        Info.bVisibleInRayTracing = true;
-        Info.bAffectDistanceFieldLighting = false;
-        Info.bForceOpaque = Options.bForceOpaqueRt;
-        Mesh->GetSectionInfoMap().Set(LodIdx, 0, Info);
+        for (int32 Section = 0; Section < RenderData->LODResources[LodIdx].Sections.Num(); ++Section)
+        {
+            FMeshSectionInfo Info(Section);
+            Info.bEnableCollision = false;
+            Info.bCastShadow = true;
+            Info.bVisibleInRayTracing = true;
+            Info.bAffectDistanceFieldLighting = false;
+            Info.bForceOpaque = Options.bForceOpaqueRt;
+            Mesh->GetSectionInfoMap().Set(LodIdx, Section, Info);
+        }
     }
 #endif
-    Mesh->GetStaticMaterials().Add(Slot);
 
     AddRayTracing();
     Mesh->SetRenderData(MoveTemp(RenderData));
