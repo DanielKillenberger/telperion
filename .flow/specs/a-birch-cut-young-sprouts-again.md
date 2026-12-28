@@ -78,6 +78,8 @@ The shipped spruce "before" is the old rule switched on inside the new code, not
 | maple of 20 years, cut at 1 m | 10 | 10 |
 | birch of 20 years, cut at 1 m | 15 | 15 |
 
+**A slow test beside it (host, 28 Dec 2026).** `a_chain_of_short_pieces_bends_as_one_run_does` reached the 120 s limit on GitHub. The sprouts add nothing to it: same trees, same turns, 70 s here and 74 s on master. It searched seeds for eight spruces whose cut top leaves a stub in short pieces, and since #487 one spruce in ten has one, so it grew 80. It now cuts each crown back to a pole, which leaves such stubs on every spruce: 24 stubs on nine trees where there were 10, the same stroke and the same bar, 10 s. With the beam taken from chains it is red on all 24.
+
 **Left open.** Many stumps of 20-year-old trees do not stand 0.3 m above the cut eight years later: `a-stump-of-twenty-years-stays-low`.
 
 A piece of wood still wakes at most one bud a year, so a long piece with a high rate wakes fewer than R2 expects of it. That is older than this change.

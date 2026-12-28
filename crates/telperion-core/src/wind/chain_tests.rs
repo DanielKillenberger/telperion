@@ -69,11 +69,12 @@ impl Tree {
     }
 }
 
-/// The first `count` cut trees of a species, by seed, that keep such a stub,
-/// and those stubs. On 27 Dec 2026, 22 spruces of 24 did and 4 cherries.
+/// The first `count` trees of a species, by seed, that keep such a stub when
+/// cut back to a pole, and those stubs. A cut through the top alone leaves one
+/// on a spruce in ten, so eighty were grown to find eight.
 fn with_chains(preset: Preset, count: usize) -> Vec<(Tree, Vec<Branch>)> {
     let cut = (1..=96).map(|seed| {
-        let tree = Tree::cut(preset, 0.6, seed);
+        let tree = Tree::pole(preset, seed);
         let chains = tree.chains();
         (tree, chains)
     });
@@ -100,10 +101,9 @@ fn a_chain_of_short_pieces_bends_as_one_run_does() {
     }
     println!("degrees, in pieces and in one run: {turns:.4?}");
     // The stroke must move the wood, or the two would agree at rest: half a
-    // degree is four times the 0.124 that a chain without a beam turned. Some
-    // stubs are stiff even in one run: of those of 48 spruces 113 of 131 turn
-    // that far, 111 of 127 before trees lost their hidden rules, and of these
-    // trees' own 19 of 24. Seven in ten must.
+    // degree is four times the 0.124 that a chain without a beam turned. A stub
+    // may be stiff even in one run, so seven in ten must turn that far; on
+    // 28 Dec 2026 all 24 did.
     let moved = turns.iter().filter(|[_, one]| *one > 0.5).count();
     assert!(10 * moved >= 7 * turns.len(), "one run turns {turns:.3?}");
     for [pieces, one] in &turns {
