@@ -31,8 +31,8 @@ extern "C" {
     /// What was read of the start `id`, as JSON.
     #[wasm_bindgen(method, catch)]
     async fn reading(this: &Crew, id: &str) -> Result<JsValue, JsValue>;
-    /// Grows trees to be drawn: the size of the first two and whether the
-    /// last bears, as JSON.
+    /// Grows trees to be drawn: the size of the first two and which of
+    /// them bear, as JSON.
     #[wasm_bindgen(method, catch)]
     async fn stand(this: &Crew, trees: Vec<String>) -> Result<JsValue, JsValue>;
     /// Tree `at` clad as `family`, by `camera`, as RGBA.
@@ -116,7 +116,7 @@ impl Hands for Crew {
         let stood = parsed(&stood).unwrap_or(json!({}));
         Ok(Stood {
             crew: self,
-            bears: stood["bears"] == true,
+            bears: serde_json::from_value(stood["bears"].clone()).unwrap_or_default(),
             tall: stood["tall"].as_f64().unwrap_or(1.0),
             wide: stood["wide"].as_f64().unwrap_or(1.0),
         })
@@ -126,7 +126,7 @@ impl Hands for Crew {
 /// Trees that stand with the worker that draws.
 pub struct Stood<'a> {
     crew: &'a Crew,
-    bears: bool,
+    bears: Vec<bool>,
     /// The room the first two take together, in metres.
     tall: f64,
     wide: f64,
@@ -158,8 +158,8 @@ impl Stood<'_> {
 }
 
 impl Scene for Stood<'_> {
-    fn bears(&self) -> bool {
-        self.bears
+    fn bears(&self) -> Vec<bool> {
+        self.bears.clone()
     }
 
     async fn near(&mut self, at: usize, family: &Family, metrics: &Flat) -> Result<Near, Stop> {

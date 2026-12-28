@@ -14,13 +14,15 @@ async function done(ask: Draw): Promise<string | Uint8Array> {
   const look = await opened;
   if (ask.type === "picture") return look.picture(ask.at, ask.family, ask.whole, ask.bare, new Float64Array(ask.camera), WIDE, TALL);
   look.clear();
-  let stood = "{}";
-  // The first two decide how much room both need, and the last whether it bears.
+  const bears: boolean[] = [];
+  let size = {};
+  // The first two decide how much room both need.
   ask.trees.forEach((tree, at) => {
-    const now = JSON.parse(look.stand(tree));
-    stood = JSON.stringify(at < 2 ? now : { ...JSON.parse(stood), bears: now.bears });
+    const { bears: has, ...room } = JSON.parse(look.stand(tree));
+    bears.push(has);
+    if (at < 2) size = room;
   });
-  return stood;
+  return JSON.stringify({ ...size, bears });
 }
 
 scope.onmessage = ({ data }) => {

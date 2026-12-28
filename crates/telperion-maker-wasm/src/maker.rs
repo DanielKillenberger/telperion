@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use telperion_core::{params, params::saved};
 use telperion_maker::reply::Stop;
 use telperion_maker::starts::{self, Start};
-use telperion_maker::{encoded, measure, seeded, sweep, Answer, Maker, Making, Shelf, SEEDS};
+use telperion_maker::{aims, encoded, measure, seeded, sweep, Answer, Maker, Making, Shelf, SEEDS};
 use wasm_bindgen::prelude::*;
 
 use crate::crew::Crew;
@@ -115,9 +115,15 @@ impl WebMaker {
         let making = self.making.as_mut().ok_or_else(none)?;
         let finished = maker.finish(making, &args, true, "to the Studio");
         let finished = finished.await.map_err(said)?;
+        let record = &finished.record;
+        // It stands in summer leaf, or in flower where flowers were asked for.
+        let at = record["look"].as_u64().unwrap_or(1) as usize - 1;
+        let tree = seeded(&making.steps[at].family, SEEDS[0]);
+        let tree = reopened(encoded(starts::shown(&tree, making.set.flowers)))?;
         Ok(
-            json!({"text": finished.answer, "tree": saved::stated(&reopened(finished.recipe)?),
-            "belief": finished.record["belief"], "look": finished.record["look"]})
+            json!({"text": finished.answer, "tree": saved::stated(&tree),
+            "belief": record["belief"], "look": record["look"], "measures": record["aims"],
+            "stands": record["stands"], "gaps": record["gaps"], "left": record["left"]})
             .to_string(),
         )
     }
@@ -134,17 +140,11 @@ impl WebMaker {
         let tree = reopened(encoded(seeded(&step.family, SEEDS[0])))?;
         let first = starts::first(&making.set.from);
         let base = starts::named(&self.shelf.starts, first).map_err(said)?;
-        let shares: Vec<Option<f64>> = (making.aims.iter())
-            .map(|aim| {
-                let at = telperion_maker::aims::read(&step.metrics, &aim.name)?;
-                Some(aim.stand(at))
-            })
-            .collect();
-        let met = shares.iter().flatten().filter(|s| s.abs() <= 1.0).count();
+        let measures = aims::record(&making.aims, &step.metrics);
         Ok(
             json!({"text": answer.text, "look": making.steps.len(), "tree": saved::stated(&tree),
             "from": saved::stated(&base.family), "started": first,
-            "met": met, "asked": shares.len()})
+            "measures": measures})
             .to_string(),
         )
     }
