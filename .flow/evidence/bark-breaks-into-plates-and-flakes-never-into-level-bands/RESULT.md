@@ -1,6 +1,6 @@
 # Bark breaks into plates and flakes: what was measured
 
-28 Dec 2026, on an RTX card, trees without a crown. "Before" is master at f002b7381, "after" this branch before it joined later masters.
+28 Dec 2026, trees without a crown. "Before" is master at f002b7381, "after" this branch before it joined later masters.
 
 ## Bands (R1, R2)
 
