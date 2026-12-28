@@ -16,16 +16,17 @@ pub(super) fn active(p: &BloomParams) -> bool {
 }
 
 pub(super) fn develop(p: &BloomParams, key: u64, now: f64, vigour: f64) -> Ovary {
-    let life = p.lasts * (1. - 0.5 * p.stagger);
+    let life = p.life();
     let offset = unit(key, OPENING) * (p.lasts - life);
     let elapsed = (now - p.opens - offset).rem_euclid(1.);
-    let u = (elapsed - 0.75 * life) / (1. - 0.75 * life);
-    let growth = smooth(u / 0.45) * (1. - smooth((u - 0.65) / 0.15));
+    let u = (elapsed - FADES * life) / (1. - FADES * life);
+    let (ripe, half) = (p.fruit_ripening, 0.5 * p.hangs());
+    let growth = smooth(u / (0.9 * ripe)) * (1. - smooth((u - (ripe + half)) / half));
     let scale = vigour * presence(p.fruit_set, unit(key, FRUIT_SET)) * growth;
     let radius = p.petal_length * p.ovary_expansion * scale;
     Ovary {
         scale,
-        ripe: smooth((u - 0.25) / 0.25),
+        ripe: smooth((u - 0.5 * ripe) / (0.5 * ripe)),
         load: load(radius, p.axial_expansion),
     }
 }
@@ -34,7 +35,77 @@ pub(super) fn load(radius: f64, aspect: f64) -> f64 {
     (radius / 0.02).powi(3) * aspect
 }
 
+/// The share of its life after which a flower gives way to its fruit.
+const FADES: f64 = 0.75;
+/// Where in the time it hangs a fruit is shown as ripe: all of it is still there.
+const SHOWN: f64 = 1. / 6.;
+/// The least share of its time a fruit takes to ripen, the row's own bound.
+const SOONEST: f64 = 0.05;
+/// The least share of its time a ripe fruit hangs, the row's own bound.
+const BRIEFEST: f64 = 0.04;
+
 impl BloomParams {
+    /// How long one flower lives, a share of the year.
+    fn life(&self) -> f64 {
+        self.lasts * (1. - 0.5 * self.stagger)
+    }
+
+    /// How long a ripe fruit hangs: no longer than to the next year's flower.
+    fn hangs(&self) -> f64 {
+        self.fruit_hang.min(1. - self.fruit_ripening)
+    }
+
+    /// The share of the year from the first open flower to the time the fruit
+    /// of the middle one hangs ripe.
+    pub fn ripens(&self) -> f64 {
+        let life = self.life();
+        let shown = self.fruit_ripening + SHOWN * self.hangs();
+        FADES * life + shown * (1. - FADES * life) + 0.5 * (self.lasts - life)
+    }
+
+    /// The share of the year from the first open flower to the last fruit's fall.
+    pub fn falls(&self) -> f64 {
+        let life = self.life();
+        FADES * life + (self.fruit_ripening + self.hangs()) * (1. - FADES * life) + self.lasts
+            - life
+    }
+
+    /// Whether the fruit of the middle flower hangs ripe, with none of it going
+    /// yet, `after` of a year after that flower stands open.
+    pub fn hangs_ripe(&self, after: f64) -> bool {
+        let into = self.fruited(after) - self.fruit_ripening;
+        (-1e-9..=0.5 * self.hangs() + 1e-9).contains(&into)
+    }
+
+    /// How far a fruit is, `after` of a year after the middle of its flower's
+    /// life: from there the flower has a quarter left to it.
+    fn fruited(&self, after: f64) -> f64 {
+        let life = self.life();
+        (after - (FADES - 0.5) * life) / (1. - FADES * life)
+    }
+
+    /// Has the fruit hang ripe `ripe` of a year after the middle flower stands
+    /// open and, where told, the last of all be gone `gone` of a year after it.
+    pub fn ripen(&mut self, ripe: f64, gone: Option<f64>) {
+        let shown = self.fruited(ripe);
+        // The last flower opens half the stagger after the middle one.
+        let late = 0.5 * (self.lasts - self.life());
+        // A fruit that ripens at once hangs ripe from the first on.
+        let least = SOONEST.min(shown);
+        if let Some(gone) = gone {
+            let last = self.fruited(gone - late).min(1.);
+            let ripening = (shown - SHOWN * (last - shown) / (1. - SHOWN)).max(least);
+            self.fruit_hang = (last - ripening).max(BRIEFEST);
+            // Where both cannot be, the harvest keeps its date.
+            self.fruit_ripening = (last - self.fruit_hang).max(shown - 0.5 * self.fruit_hang);
+            return;
+        }
+        self.fruit_ripening = (shown - SHOWN * self.fruit_hang).max(least);
+        if self.fruit_ripening + self.fruit_hang > 1. {
+            self.fruit_ripening = ((shown - SHOWN) / (1. - SHOWN)).max(least);
+        }
+    }
+
     /// Volume of the unit-scale ovary for the renderer. The developed
     /// floret scale supplies the remaining cubic factor at each stalk.
     pub fn fruit_load(&self) -> f32 {

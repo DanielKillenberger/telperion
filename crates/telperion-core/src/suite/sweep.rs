@@ -94,6 +94,8 @@ const HELD: &[&str] = &[
     "/bloom/fruitSet",
     "/bloom/ovaryExpansion",
     "/bloom/axialExpansion",
+    "/bloom/fruitRipening",
+    "/bloom/fruitHang",
     "/bloom/seasonAdvance",
     "/bloom/senescence",
     "/bloom/senescenceDuration",

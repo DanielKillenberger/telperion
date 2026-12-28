@@ -12,6 +12,12 @@ The npm package.
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
+### A fruit ripens in its species' own time
+
+New, and no tree changes until you use it. Every fruit took about half a year to ripen, so an apple that flowers in late April hung ripe in the middle of November.
+
+- **`bloom.fruitRipening`** says how long a fruit takes from its flower until it is ripe, and **`bloom.fruitHang`** how long it then hangs. Both are shares of the time to the next year's flower, 0.5 and 0.3 as before. A cherry can be ripe in June and a haw hang in the bare crown.
+
 ### A tree in Three.js can be cut
 
 New, and nothing changes until you call it. A tree you never cut draws as before. The files for cutting, 42 kB and a worker's own copy of the core, are fetched with the first cut or `prepareCut()`; what a page always loads is 1.4 kB larger.

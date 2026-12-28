@@ -68,7 +68,10 @@ seen by somebody before it is published.
   wood no thicker than a ridge shows none.
 - **Flowers and fruit.** Named with their time of year, size and colour, they
   hang on the second tree of a look, which is closed in on in that season; a tree
-  given both stands whole in flower and close by in fruit. Fruit and cones are asked of every tree: `start` is refused without them or the
+  given both stands whole in flower and close by in fruit. A fruit takes its
+  species' own time: `fruit` has when the tree flowers, when it hangs ripe (`at`)
+  and when the last have fallen (`until`). With the harvest alone the flowers are
+  set back by the start's own time, and the look says that this is a guess. Fruit and cones are asked of every tree: `start` is refused without them or the
   reason why the tree shows none, `season` or `unseen`. A tree that bears
   nothing though it was asked to, as every palm does, is told at that look, and
   ends as not reached whatever else its maker says of it. One that bore at another
