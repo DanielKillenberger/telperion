@@ -60,7 +60,7 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   // (27 Dec 2026, `a-cut-leaf-keeps-its-size-under-webgpu`).
   'japanese-maple at 40, webgpu, groups of 2.26 m': { cover: [0.84, 1.05], least: 0.79, against: [0.7, 1.1] },
   'japanese-maple at 40, webgpu, groups of 1.60 m': { cover: [0.88, 1.05], least: 0.83, above: [0.91, 1.05], against: [0.73, 1.1] },
-  'japanese-maple at 40, webgpu, groups of 1.13 m': { cover: [0.89, 1.05], least: 0.85 },
+  'japanese-maple at 40, webgpu, groups of 1.13 m': { cover: [0.89, 1.05], least: 0.85, against: [0.86, 1.1] },
   'japanese-maple at 40, webgpu, groups of 0.80 m': { cover: [0.91, 1.05], least: 0.88, against: [0.78, 1.1] },
   'japanese-maple at 40, webgpu, groups of 0.57 m': { cover: [0.93, 1.05], against: [0.87, 1.1] },
   'japanese-maple at 40, webgpu, groups of 0.40 m': { outline: 2.5 },
