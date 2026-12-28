@@ -9012,7 +9012,7 @@
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the mean over no point is nothing; a measurement."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "path": "crates/telperion-core/src/pipeline/foliage/organs.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
     "reason": "The share of a crown that still bears its leaves by the shoot; it limits no generated population."

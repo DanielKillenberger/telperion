@@ -11,16 +11,10 @@ use super::{
     joined::{self, Segment},
     lamina::LeafShare,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
+    organs::by_shoot,
     outline, CanopyParams, Element, ElementParams, Level,
 };
 use crate::{math::Vec3, memory::reserve, Result};
-
-/// How far a crown's twigs bear their leaves by the shoot, from 1 to 0. Fronds
-/// share the blade that the twigs are drawn with, so where each apex stands a
-/// whole frond the twigs bear lone blades, and by degree below that.
-pub(crate) fn by_shoot(p: &CanopyParams) -> f64 {
-    (1. - p.rosette_fronds).clamp(0., 1.)
-}
 
 /// The whole leaflets a grown shoot's own leaf is drawn as, the plan's count
 /// and the element's alike, and what each one's length is taken by where the

@@ -66,7 +66,7 @@ pub use bloom_params::BloomParams;
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};
 #[cfg(feature = "geometry")]
-pub(crate) use compound::{by_shoot, compound, hand, sized};
+pub(crate) use compound::{compound, hand, sized};
 pub use crown::{blade, establishment, waited, Crown};
 pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 pub use lamina::LeafShare;
@@ -79,9 +79,9 @@ pub(crate) use leaflet::leaflets;
 #[cfg(all(test, feature = "geometry"))]
 pub(crate) use leaflet::rachis;
 pub use levels::Level;
-pub(crate) use organs::apex;
 #[cfg(feature = "geometry")]
 pub(crate) use organs::flush;
+pub(crate) use organs::{apex, by_shoot};
 #[cfg(feature = "geometry")]
 pub use overlap::enlarged;
 pub use packed::{withered, Leaf, Reference, WITHERED, WORDS};
