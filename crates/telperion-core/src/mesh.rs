@@ -70,8 +70,7 @@ impl TreeMesh {
         let cut = ended
             .map(|saw| self.curve.cut_top(saw))
             .fold(f64::MIN, f64::max);
-        let mut middles = self.curve.points.iter().map(|p| p.centre.y);
-        if middles.any(|high| high > cut + SAME) {
+        if self.curve.middles().any(|at| at.y > cut + SAME) {
             return self.bounds.max.y;
         }
         self.bounds.max.y.min(cut)
