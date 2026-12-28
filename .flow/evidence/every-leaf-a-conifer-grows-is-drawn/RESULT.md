@@ -65,6 +65,19 @@ Seed 7, base 8b6dbf2f5 against the finished change. Build times are from a busy 
 
 The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under the quarter that would have gone to the host. A tree drawn whole has more triangles by the ratio of its shoots, times what a finer needle saves. A wood of eight young trees was counted on 16b8fcf55: from the ground at the finest the lit pass has 10.7 million vertices for 6.6 and takes the card 4.3 ms for 3.6; as a forest begins 2.4 ms for 2.2; from high as long as before. The Wasm grows by 9,253 bytes, to 1,981,004 of 2,000,000.
 
+## A first step out of a species
+
+A row that steps by a whole number changes what one placement holds, not the leaf. A millionth of the way to another species the leaf moves by less than 1 % (seven steps at 25 years), but the placements do not keep still:
+
+| from → towards | placements | leaf drawn, m² |
+|---|---|---|
+| Norway spruce → date palm | 75,994 → 5,143,647 | 221.9 → 221.8 |
+| Scots pine → date palm | 4,549 → 563,352 | 36.5 → 36.3 |
+| Scots pine → Oregon white oak | 4,549 → 7,883 | 36.5 → 36.5 |
+| Weeping willow → date palm | 107,255 → 57,347 | 78.8 → 78.4 |
+
+Towards a palm the crown also stands fronds, and such a crown places its leaves one by one (`stage::leaf_element`, "but no grouping"). A pine's pair of needles is cut to one by `organs::leaflets`, which drops the fraction. Both rules are older than this change; before it, the leaf that found no place was dropped, so the spruce stepped to 3.5 times its placements and not to 68.
+
 ## Look (R6)
 
 - Scots pine 30: leaf covers 7.3 % of the picture for 6.9 % today; from 3 m 20.5 for 21.3 %. Few twig ends are bare.

@@ -5,7 +5,7 @@
 //! a Scots pine of 12 years lost a quarter of its own.
 #![cfg(feature = "geometry")]
 use std::sync::atomic::{AtomicUsize, Ordering};
-use telperion_core::{pipeline::executor, presets};
+use telperion_core::{pipeline::executor, presets, Family};
 
 /// The least share of its leaf a tree draws, and the most: a leaf too many
 /// is as untrue as one too few.
@@ -62,4 +62,32 @@ fn every_shipped_species_draws_the_leaf_it_carries() {
         "leaf left out or added:\n{}",
         strayed.join("\n")
     );
+}
+
+/// A row that steps by a whole number changes what one placement holds, a
+/// shoot or a lone leaf, two needles or one, and never the leaf of the tree.
+#[test]
+fn a_first_step_keeps_the_leaf() {
+    let area = |family: &Family| {
+        let tree = executor::grow(family).unwrap().expansion().unwrap();
+        tree.leaf_area().unwrap().unwrap()
+    };
+    let singles = |family: &mut Family| family.canopy.leaflet_count -= 1e-6;
+    let fronds = |family: &mut Family| family.canopy.rosette_fronds += 1e-4;
+    let steps: [(&str, &dyn Fn(&mut Family)); 4] = [
+        ("scots-pine", &singles),
+        ("scots-pine", &fronds),
+        ("norway-spruce", &fronds),
+        ("weeping-willow", &fronds),
+    ];
+    for (id, step) in steps {
+        let mut family = presets::by_identity(id).unwrap();
+        family.age = 12.;
+        let own = area(&family);
+        step(&mut family);
+        let near = area(&family);
+        let moved = near.drawn / own.drawn - 1.;
+        assert_ne!(near.placed, own.placed, "{id}: no whole number moved");
+        assert!(moved.abs() < 0.01, "{id}: its leaf moves by {moved}");
+    }
 }

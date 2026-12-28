@@ -9,3 +9,7 @@
 ## 28 Dec 2026, joining a base that moved four times
 
 The base got four new heads in three hours, and each one cost a build of 2 to 4 minutes, a core suite and new counts. A drawing check of 24 s waited up to 11 minutes for the card, and at a load of 80 to 105 three sound tests passed their 120 s. Cost: about an hour. What would have removed it: one worker who joins, once the branches before it are on master, and a card lock that shows its queue.
+
+## 28 Dec 2026, three suites nobody named were red on GitHub
+
+The browser bindings, the studio's tree space walk and the Three.js steps all read a grown tree's leaves, and none is in the gate or was run before the draft. A log cannot be read until the whole run ends, 16 minutes. Cost: about 40 minutes. Would have helped: the draft opened before the first review, or a line in AGENTS.md that names these three for a change to leaves.
