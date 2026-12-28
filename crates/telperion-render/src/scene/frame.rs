@@ -189,6 +189,9 @@ fn offset_projection(u: &mut Uniforms, offset: [f32; 2]) {
     }
     let x = 2. * offset[0] * u.shadow_offset[1];
     let y = 2. * offset[1] * u.shadow_offset[2];
+    // Each quarter-pixel projection samples a different fourth of a fog
+    // step. A stationary camera always sees the same stratification.
+    u.shadow_offset[3] = 0.5 * offset[0] + offset[1];
     for column in u.view_projection.chunks_exact_mut(4) {
         column[0] += x * column[3];
         column[1] += y * column[3];
@@ -820,6 +823,12 @@ mod tests {
         assert_eq!(u.view_projection[8..10], [-1. / 1024., 1. / 512.]);
         assert_eq!(u.view_projection[12..14], [1. / 512., -1. / 256.]);
         assert_eq!(u.ray_forward, [-1. / 512., 1. / 512., -1., 3.]);
+        let phases = [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].map(|offset| {
+            let mut shifted = before;
+            offset_projection(&mut shifted, offset);
+            shifted.shadow_offset[3]
+        });
+        assert_eq!(phases, [-0.375, -0.125, 0.125, 0.375]);
     }
 
     #[test]

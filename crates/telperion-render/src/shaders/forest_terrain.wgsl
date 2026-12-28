@@ -244,7 +244,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     floor_tone = mix(floor_tone, humus, smoothstep(0.50, 0.78, patches) * (0.68 - 0.28 * shade));
     floor_tone *= (0.82 + 0.34 * fine_soft) * (0.90 + 0.20 * grit);
 
-    let grassy = smoothstep(0.20, 0.64, cover.y + 0.26 * (broad - 0.5)) * (1.0 - 0.72 * shade);
+    let grassy = smoothstep(0.20, 0.64, cover.y + 0.26 * (broad - 0.5))
+        * (1.0 - smoothstep(0.1, 0.6, shade));
     var albedo = mix(floor_tone, grass, grassy);
 
     // Deep woodland paint driven purely by cover.y and cover.w: the far
@@ -295,16 +296,26 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let dapple = 0.55 * (mid - 0.5) + 0.30 * (fine - 0.5) + 0.15 * tufts;
     let gathered = shade * (1.0 + 0.68 * dapple);
     let root = smoothstep(0.39, 0.86, gathered) * (1.0 - rocky) * (1.0 - trodden) * (1.0 - deep_wood);
-    let litter = mix(ROOT_LITTER, HUMUS, smoothstep(0.3, 0.7, patches)) * (0.75 + 0.5 * fine);
-    let duff = smoothstep(0.07, 0.53, gathered) * (1.0 - rocky) * (1.0 - deep_wood);
-    let leaves = smoothstep(0.48, 0.76, grit * 0.7 + fine * 0.3);
-    albedo = mix(albedo, litter * (0.8 + 0.55 * leaves), max(root * 0.55, duff * leaves * 0.52));
 
-    if (duff > 0.0 && texel < 0.026) {
-        // Narrow russet needles in the duff, turned across the path.
-        let grain = mat2x2<f32>(0.8, 0.6, -0.6, 0.8) * place;
-        let needles = terrain_band(grain * vec2<f32>(1.0, 0.23), 0.028, texel, vec2<f32>(3.9, 1.7));
-        albedo = mix(albedo, vec3<f32>(0.32, 0.14, 0.044), duff * smoothstep(0.65, 0.89, needles));
+    // Damp hollows hold moss, the drier patches gather leaf fragments and
+    // twigs. Share the tree floor's scatter, at twice the fragment size.
+    var tilt = vec2f(0);
+    let woods = smoothstep(0.06, 0.42, gathered) * (1.0 - rocky) * (1.0 - deep_wood)
+        * (1.0 - trodden) * smoothstep(0.3, 1.5, from_water);
+    if (woods > 0.0) {
+        let pores = terrain_band(place, 0.018, texel, vec2f(3.9, 1.7));
+        let crumbs = terrain_band(place, 0.047, texel, vec2f(-8.5, 4.1));
+        let damp = smoothstep(0.35, 0.69, fine * 0.42 + mid * 0.28 + grit * 0.18 + crumbs * 0.12);
+        let earth = mix(SOIL, HUMUS, grit) * (0.35 + 0.68 * fine + 0.28 * crumbs);
+        let moss = mix(MOSS_DEEP, GRASS_LUSH, crumbs) * (0.45 + 0.36 * fine + 0.43 * grit);
+        albedo = mix(albedo, mix(earth, moss, damp), woods);
+        let gather = woods * (0.37 + 0.72 * patches) * (1.0 - 0.59 * damp);
+        let drift = vec2f(tufts, fine - 0.5) * 0.08;
+        let bed = fallen_litter((place + drift) * 0.5, texel * 0.5, gather, grit, fine,
+            ROOT_LITTER * 0.65, vec3f(0.21, 0.112, 0.048), SOIL * 0.48, 0.48);
+        albedo = mix(albedo, bed.albedo, bed.coverage);
+        albedo *= 1.0 + woods * (0.56 * (pores - 0.5) + 0.29 * (crumbs - 0.5));
+        tilt = bed.tilt + woods * 0.32 * (vec2f(crumbs, grit) - 0.5);
     }
 
     // The wet shore: the bank's own ground darkened by water to 0.46-0.76
@@ -321,7 +332,8 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
         albedo = mix(albedo, mix(damp, cobbles, exposed), shore);
     }
 
-    let n = terrain_bumped(n_geo, place, texel, rocky, trodden * (1.0 - shore));
+    let surface = terrain_bumped(n_geo, place, texel, rocky, trodden * (1.0 - shore));
+    let n = normalize(surface + vec3f(tilt.x, 0.0, tilt.y) * 0.65);
 
     // Golden sun, cool sky fill grounded by interlocking canopy & root AO,
     // and warm sunlit valley bounce suppressed beneath dense groves.

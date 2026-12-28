@@ -52,7 +52,13 @@ fn march(pixel: vec2u, z: f32) {
     let phase = (1.0 - g*g) / (12.56637 * pow(max(0.001, 1.0 + g*g - 2.0*g*mu), 1.5));
 
     let step_m = min(z * length(ray), veil_reach()) / 24.0;
-    let jitter = shadow_ign(vec2f(pixel));
+    // One sample per quarter of the interval across neighbouring rays.
+    // Rotate each quartet independently: a regular gradient repeats on
+    // screen when the distant shadows line up with the march steps.
+    let tile = pixel / 2u;
+    let rotation = vary(tile.x | (tile.y << 16u)).x;
+    let lane = ((pixel.x ^ pixel.y) & 1u) * 2u + (pixel.y & 1u);
+    let jitter = fract(rotation + 0.25 * f32(lane) + u.shadow_offset.w);
     var p = u.eye.xyz + dir * (0.5 * step_m);
     let offset = dir * ((jitter - 0.5) * step_m);
     let drift = vec3f(0.12, 0.0, -0.08) * u.wind.w;

@@ -53,3 +53,5 @@
 28 Dec 2026. A second, 20-second still study showed the middle pose had just changed detailed trees with no more worker requests. The shadow cache mark differed between draws. Allow the transition to finish, freeze the settled selection for each four-draw still and compare the geometry counts across all four samples.
 
 28 Dec 2026. Freezing detail enables organ inspection and changes the first triangle counts even after the view has settled (31-second check). Removed the freeze from the still probe. Use only the page's normal settled draws and check all four triangle, near-tree and foliage counts for equality.
+
+28 Dec 2026. The old sampling pattern had to be separated from the silhouette of the trees. Two headless browser turns took 29 and 28 seconds for matched fog and material-ID controls. The numerical check can be repeated on stills without another device turn. The final check then waited behind a shared-card job for over a minute.

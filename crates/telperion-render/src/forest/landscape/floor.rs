@@ -91,7 +91,7 @@ fn tufts(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         let margin = 0.25 + 0.75 * smoothstep(1.35, 2.2, path);
         let clump = 0.22 + 0.78 * smoothstep(0.3, 0.7, fbm(x / 7.0, z / 7.0, 3, 701));
         let shade = floor.shade(x, z);
-        let lit = 1.0 - 0.55 * smoothstep(0.3, 0.8, shade);
+        let lit = 1.0 - 0.86 * smoothstep(0.13, 0.63, shade);
         if unit(n, 11) > margin * clump * lit {
             return None;
         }
@@ -162,7 +162,7 @@ fn reed_bed(z: f64, side: f64) -> f64 {
     let clumps = smoothstep(0.42, 0.6, fbm(z / 5.5, side * 13.0 + 7.0, 2, 907));
     let stony = smoothstep(0.45, 0.7, fbm(z / 9.0, side * 5.0 + 1.0, 2, 1001));
     let lush = smoothstep(0.002, 0.006, bend(z)).max(stony);
-    long * (clumps + (1.0 - clumps) * 0.75 * lush)
+    long * clumps * (0.7 + 0.3 * lush)
 }
 
 fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
@@ -173,17 +173,26 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
         if beyond_reach(x, z) || trail_distance(x, z) < 1.6 {
             return None;
         }
-        let wet = 1.0 - 0.55 * smoothstep(0.0, 2.2, from_water);
-        if unit(n, 32) > reed_bed(z, side) * wet || floor.root_clearance(x, z) < 0.2 {
+        // A bed has a tall heart and low, ragged fringes. Cross-bank
+        // variation breaks the silhouette even when viewed along the creek.
+        let pocket = fbm(x / 1.9, z / 2.4, 2, 919);
+        let wet = 1.0 - 0.72 * smoothstep(0.0, 2.2, from_water);
+        let vigour = reed_bed(z, side) * smoothstep(0.27, 0.65, pocket) * wet;
+        if unit(n, 32) >= vigour || floor.root_clearance(x, z) < 0.2 {
             return None;
         }
         let y = mesh_height(x, z).max(WATER_LEVEL);
         let drift = fbm(z / 12.0, side * 4.0 + 11.0, 2, 913) - 0.5;
         Some(instance(
-            [x, y, z, 0.65 + 0.9 * unit(n, 33)],
+            [
+                x,
+                y,
+                z,
+                (0.38 + 1.03 * vigour.sqrt()) * (0.55 + 0.62 * unit(n, 33)),
+            ],
             [
                 TAU * unit(n, 34),
-                0.2 * (unit(n, 35) - 0.5) + 0.12 * drift,
+                0.82 * (unit(n, 35) - 0.5) + 0.46 * drift,
                 floor.shade(x, z),
                 unit(n, 36),
             ],
@@ -287,6 +296,35 @@ pub fn landscape_undergrowth(trees: &[LandscapeTree]) -> UndergrowthData {
 mod tests {
     use super::super::landscape_specs;
     use super::*;
+
+    #[test]
+    fn reed_beds_leave_open_shore_and_have_low_and_leaning_stems() {
+        let trees = landscape_specs(64);
+        let beds = reeds(&Floor {
+            trees: &trees,
+            shade: Shade::new(&trees),
+        });
+        let mut banks = [[0; 170]; 2];
+        let mut low = 0;
+        let mut tall = 0;
+        let mut leaning = 0;
+        for reed in &beds {
+            let [x, _, z, scale] = reed.pos_scale.map(f64::from);
+            let bank = usize::from(x > creek_x(z));
+            banks[bank][((z + 170.) / 2.) as usize] += 1;
+            low += usize::from(scale < 0.6);
+            tall += usize::from(scale > 1.);
+            leaning += usize::from(reed.rot_tint[1].abs() > 0.24);
+        }
+        for bank in banks {
+            // Count both gaps and substantial beds in two-metre stretches.
+            assert!(bank.iter().filter(|&&n| n == 0).count() > 15);
+            assert!(bank.iter().filter(|&&n| n >= 10).count() > 15);
+        }
+        for count in [low, tall, leaning] {
+            assert!(count * 10 > beds.len(), "{count} of {}", beds.len());
+        }
+    }
 
     #[test]
     fn hillside_boulders_sit_deeper_than_the_river_bed_offset() {

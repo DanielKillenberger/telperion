@@ -213,8 +213,7 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
 
     let grain = value_noise(p.xz * 9.0 + vec2<f32>(p.y * 5.0));
     let speck = value_noise(p.xy * 31.0 + vec2<f32>(p.z * 17.0));
-    // Dry outcrops share the slate of the ledges. Keep the warmer
-    // granite and bright wet reflections on the creek stones.
+    // Dry outcrops share the slate of the ledges. Creek stones are warmer.
     let damp = 1.0 - smoothstep(kind.tip.w + 0.12, kind.tip.w + 1.3, p.y);
     let granite = mix(kind.root.rgb, kind.tip.rgb, smoothstep(0.25, 0.75, h0 * 0.65 + in.tint * 0.35));
     var albedo = granite * mix(vec3<f32>(0.40, 0.48, 0.56), vec3<f32>(1.0), damp);
@@ -233,8 +232,9 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     albedo = mix(albedo, kind.accent.rgb * (0.68 + 0.36 * h0), moss);
     let skirt = (1.0 - damp) * (1.0 - smoothstep(0.27, 0.69, in.rise + 0.18 * (h0 - 0.5)));
     albedo = mix(albedo, vec3<f32>(0.032, 0.028, 0.019), skirt);
-    let wet = 1.0 - smoothstep(kind.tip.w + 0.05, kind.tip.w + 0.30, p.y);
-    albedo *= 1.0 - 0.45 * wet;
+    let above = p.y - kind.tip.w - 0.04 * (grain - 0.5);
+    let wet = 1.0 - smoothstep(0.0, 0.24, above);
+    albedo *= 1.0 - 0.5 * wet;
 
     let towards = u.sun_direction.xyz;
     let ss = screen_occlusion(in.clip.xy, p);
@@ -245,18 +245,16 @@ fn stone_shade(in: GrowthVarying) -> vec3<f32> {
     let sky_light = ambient(n) * (1.0 - 0.4 * clamp(in.shade, 0.0, 1.0)) * (0.45 + 0.55 * under) * ss.x;
     let half_way = normalize(towards + to_eye);
     let lit = max(dot(n, half_way), 0.0);
-    let gloss = pow(lit, 14.0) * 0.009 * (1.0 - moss) + pow(lit, 86.0) * 0.41 * wet * (1.0 - 0.65 * moss);
+    let gloss = pow(lit, 22.0) * (0.009 + 0.042 * wet) * (1.0 - 0.8 * moss);
     var seen_sky = reflect(-to_eye, n);
     seen_sky.y = abs(seen_sky.y);
     let rim = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);
-    let sheen = sky_radiance(seen_sky) * (wet * (0.03 + 0.2 * rim * rim * rim));
+    // A little sky on the upper facets. The waterline is a damp gradient,
+    // with no bright band around every stone or its reflection.
+    let film = wet * smoothstep(0.0, 0.10, above) * (1.0 - 0.75 * moss);
+    let sheen = sky_radiance(seen_sky) * (film * (0.008 + 0.024 * rim * rim));
     let radiance = albedo * (sky_light + direct) + u.sun.rgb * (gloss * sun_seen * terminator) + sheen;
-    // Broken film at the actual water contact, including stones that
-    // stand beyond the bank's narrow foam band.
-    let line = abs(p.y - kind.tip.w - 0.014 - 0.022 * (grain - 0.5));
-    let collar = (1.0 - smoothstep(0.004, 0.036, line)) * near * smoothstep(0.3, 0.66, grain);
-    let froth = vec3<f32>(0.52, 0.54, 0.53) * (ambient(n) + u.sun.rgb * (0.1 + 0.18 * sun_seen));
-    return aerial_haze(p, mix(radiance, froth, 0.74 * collar));
+    return aerial_haze(p, radiance);
 }
 
 @fragment
