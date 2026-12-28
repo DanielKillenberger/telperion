@@ -11,16 +11,47 @@ use super::{
     joined::{self, Segment},
     lamina::LeafShare,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
-    organs, outline, CanopyParams, Element, ElementParams, Level,
+    outline, CanopyParams, Element, ElementParams, Level,
 };
 use crate::{math::Vec3, memory::reserve, Result};
 
-/// The leaflets a grown shoot's own leaf is drawn as, the plan's count and
-/// the element's alike: none where the crown stands rosettes too, since a
-/// mixed crown shares one blade with them, else the canopy's whole count,
-/// one where it groups none.
-pub(crate) fn hand(p: &CanopyParams, rosette_leaf_cap: f64) -> Option<usize> {
-    (p.rosette_fronds <= 0. && rosette_leaf_cap <= 0.).then(|| organs::leaflets(p))
+/// How far a crown's twigs bear their leaves by the shoot, from 1 to 0. Fronds
+/// share the blade that the twigs are drawn with, so where each apex stands a
+/// whole frond the twigs bear lone blades, and by degree below that.
+pub(crate) fn by_shoot(p: &CanopyParams) -> f64 {
+    (1. - p.rosette_fronds).clamp(0., 1.)
+}
+
+/// The whole leaflets a grown shoot's own leaf is drawn as, the plan's count
+/// and the element's alike, and what each one's length is taken by where the
+/// canopy's count lies between two whole ones (`joined::whole`): one where it
+/// groups none, and none where the twigs bear no shoot (`by_shoot`).
+pub(crate) fn hand(p: &CanopyParams) -> Option<(usize, f64)> {
+    let shoots = by_shoot(p);
+    let grouped = p.leaflet_count > 1. && p.rachis_length > 0.;
+    let leaflet_count = match grouped {
+        true => 1. + (p.leaflet_count - 1.) * shoots,
+        false => 1.,
+    };
+    (shoots > 0.).then(|| {
+        joined::whole(&CanopyParams {
+            leaflet_count,
+            ..*p
+        })
+    })
+}
+
+/// `leaf` with its blade `by` times as long and as wide, on its own connector.
+pub(crate) fn sized(mut leaf: Element, by: f64) -> Element {
+    let blade = leaf.anatomy.as_ref().map(|a| a.vertices.clone());
+    let blade = blade.unwrap_or(0..leaf.positions.len());
+    let seat = Vec3::Y * leaf.positions.get(blade.start).map_or(0., |v| v.y);
+    if by != 1. {
+        for v in &mut leaf.positions[blade] {
+            *v = seat + (*v - seat) * by;
+        }
+    }
+    leaf
 }
 
 /// `base`, the element `leaf` builds, with its blade drawn once for each

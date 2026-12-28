@@ -43,20 +43,27 @@ pub(super) fn leaf_element(
     }
     // The plan has read the segments one by one, as light does; only the
     // drawing joins them.
-    if input.canopy.rosette_fronds > 0. && foliage::joined::sheeted(&input.canopy) > 0. {
+    let mixed = input.canopy.cauline > 0. && foliage::by_shoot(&input.canopy) > 0.;
+    if input.canopy.rosette_fronds > 0. && !mixed && foliage::joined::sheeted(&input.canopy) > 0. {
         foliage::canopy_rows(input.canopy, None)?;
         let sheet = foliage::joined::frond(raw, &input.element, &input.canopy)?;
         return Ok((sheet, SprayAxis::default(), None));
     }
     #[cfg(feature = "geometry")]
-    if let Some(carried) = tree.carried.as_ref() {
+    if tree.carried.is_some() {
         use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
         // The rows on their rails before any is read: a build that asks
         // for the leaves alone meets them here first.
         foliage::canopy_rows(input.canopy, None)?;
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
-        let count = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap);
+        let hand = foliage::hand(&input.canopy);
+        let (count, grown) = (hand.map(|(count, _)| count), hand.map_or(1., |h| h.1));
+        let canopy = foliage::CanopyParams {
+            leaflet_count: count.map_or(input.canopy.leaflet_count, |n| n as f64),
+            ..input.canopy
+        };
+        let raw = foliage::sized(raw, grown);
         let target_area = if count.is_some() {
             SHOOTLET_TARGET_AREA
         } else {
@@ -65,7 +72,7 @@ pub(super) fn leaf_element(
         // A shoot's own leaf is compound where the canopy groups leaflets:
         // the blade drawn once a leaflet, by the law a frond's are.
         let grouped = |leaf: Element, rows: &foliage::ElementParams| match count {
-            Some(count) => foliage::compound(leaf, rows, &input.canopy, count),
+            Some(count) => foliage::compound(leaf, rows, &canopy, count),
             None => Ok(leaf),
         };
         // Cards declare `scaleAppress` dormant; keep it zero through composite
@@ -79,7 +86,9 @@ pub(super) fn leaf_element(
                 ..input.element
             };
             let free = foliage::build_element(rows).ok();
-            let free = free.map(|e| grouped(e, &rows)).transpose()?;
+            let free = free
+                .map(|e| grouped(foliage::sized(e, grown), &rows))
+                .transpose()?;
             free.map(|e| super::grow::spray::element_optical_area(&e))
         } else {
             None
@@ -91,21 +100,21 @@ pub(super) fn leaf_element(
                 target_area,
                 &input.traits,
                 &input.element,
-                &input.canopy,
+                &canopy,
                 Some(area),
             )?;
             let axis = SprayAxis::new(
                 shoot,
                 target_area / area,
-                input.canopy.opposite_leaves,
+                canopy.opposite_leaves,
                 &input.element,
                 &input.traits,
             );
             Ok((drawn, axis))
         };
-        let flush = foliage::flush(&input.canopy);
+        let flush = foliage::flush(&canopy);
         let expand = flush > 0.;
-        let divided = count.filter(|&n| n > 1 && pinna::active(&input.canopy, &input.element));
+        let divided = count.filter(|&n| n > 1 && pinna::active(&canopy, &input.element));
         if expand || divided.is_some() {
             // Both the grouping decision and the site allocator read the
             // undivided leaf, including its original reach along a twig.
@@ -114,7 +123,7 @@ pub(super) fn leaf_element(
                 grouping_area.unwrap_or_else(|| super::grow::spray::element_optical_area(&whole));
             let (reference, _) = spray(whole.clone(), Some(area))?;
             let mut leaf = match divided {
-                Some(n) => pinna::divide(raw, &input.element, &input.canopy, n)?,
+                Some(n) => pinna::divide(raw, &input.element, &canopy, n)?,
                 None => whole,
             };
             if expand {

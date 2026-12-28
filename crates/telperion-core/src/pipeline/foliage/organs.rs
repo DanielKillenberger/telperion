@@ -3,7 +3,7 @@
 //! (`telperion_space::organs`), an apex its fronds and dead fronds, a
 //! placement its leaflets and spines, so the expected count is the row's
 //! and a walk between leaf forms changes the leaves by degree.
-use super::CanopyParams;
+use super::{by_shoot, CanopyParams};
 use crate::support::{evenly, organ, organs, placement_key};
 
 /// The table the apex of the stem keyed `stem` draws its crown by: the
@@ -67,12 +67,12 @@ pub(super) fn placed(p: &CanopyParams, bearer: u32, ordinal: u32) -> CanopyParam
     placement(p, placement_key(bearer, ordinal))
 }
 
-/// A mixed crown shares its blade with the rosettes.
+/// How strongly a blade's axil flushes, as far as the crown bears shoots.
 pub(crate) fn flush(p: &CanopyParams) -> f64 {
-    if p.rosette_fronds > 0. || p.axillary_flush < f64::from(f32::EPSILON) {
-        0.
-    } else {
-        p.axillary_flush
+    let strength = p.axillary_flush * by_shoot(p);
+    match strength < f64::from(f32::EPSILON) {
+        true => 0.,
+        false => strength,
     }
 }
 

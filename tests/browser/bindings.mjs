@@ -207,8 +207,8 @@ try {
       check(!woodOnly.foliage && !woodOnly.structure && !woodOnly.field && !woodOnly.diagnostics.stages.foliage && woodOnly.diagnostics.biologicalUnits === null, id + ' independent wood surface');
       const fieldOnly = engine.build(specimen, { field: { n: 24 } });
       check(!fieldOnly.foliage && fieldOnly.diagnostics.foliageAnatomy === null && fieldOnly.diagnostics.biologicalUnits === null && fieldOnly.diagnostics.leavesPlaced === 0, id + ' field-only places no leaf and reports no units');
-      // The plan reckons its leaves by a nominal one, and never was the count of
-      // those placed: it only lay above it while placing left leaves out.
+      // How the plan's leaves lie beside those placed is asked of every species in
+      // `tests/leaf_drawn.rs`; their number is reckoned by a nominal leaf.
       check(fieldOnly.diagnostics.stages.plan && !fieldOnly.diagnostics.stages.placement && fieldOnly.diagnostics.leavesPlanned > 0, id + ' field-only plans its leaves');
       const both = engine.build(specimen, { foliage: true, field: { n: 24 } });
       check(both.diagnostics.stages.plan && both.diagnostics.stages.placement && both.diagnostics.biologicalUnits === d.biologicalUnits, id + ' foliage with field places for the render and plans for the field');

@@ -67,16 +67,27 @@ The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under 
 
 ## A first step out of a species
 
-A row that steps by a whole number changes what one placement holds, not the leaf. A millionth of the way to another species the leaf moves by less than 1 % (seven steps at 25 years), but the placements do not keep still:
+A millionth of the way from one species to another moved the placements by up to 68 times. The leaf was right each time; four older switches answered to the first trace of a row. Each now works by degree:
 
-| from → towards | placements | leaf drawn, m² |
+| switch | what it did | now |
 |---|---|---|
-| Norway spruce → date palm | 75,994 → 5,143,647 | 221.9 → 221.8 |
-| Scots pine → date palm | 4,549 → 563,352 | 36.5 → 36.3 |
-| Scots pine → Oregon white oak | 4,549 → 7,883 | 36.5 → 36.5 |
-| Weeping willow → date palm | 107,255 → 57,347 | 78.8 → 78.4 |
+| a trace of `rosetteFronds` or `rosetteLeafCap` | placed every needle alone | a shoot carries less of its leaf as whole fronds take it over |
+| `leafletCount` 1.999999 | made a pair of needles one | rounds to the nearest whole leaflet |
+| a trace of `acanthophylls` | made a whole needle a spine | the last spine comes in by its size |
+| a trace of a frond | put `axillaryFlush` out | it fades with the shoots' share |
 
-Towards a palm the crown also stands fronds, and such a crown places its leaves one by one (`stage::leaf_element`, "but no grouping"). A pine's pair of needles is cut to one by `organs::leaflets`, which drops the fraction. Both rules are older than this change; before it, the leaf that found no place was dropped, so the spruce stepped to 3.5 times its placements and not to 68.
+Placements at 25 years, the species' own and a millionth of the way on:
+
+| from → towards | before | now |
+|---|---|---|
+| Norway spruce → date palm | 75,994 → 5,143,647 | 75,994 → 75,967 |
+| Scots pine → date palm | 4,549 → 563,352 | 4,549 → 4,530 |
+| Scots pine → Oregon white oak | 4,549 → 7,883 | 4,549 → 4,554 |
+| Weeping willow → date palm | 107,255 → 57,347 | 107,255 → 108,090 |
+
+The leaf drawn stays at 100.0 % of the leaf carried. A younger spruce with 24 m² of leaf, walked from no frond to one, goes through 8,505, 13,984 (0.4), 41,503 (0.8), 161,057 (0.95) and 610,675 (0.99) to 584,462 placements. Trees whose rows are whole are unchanged byte for byte: 12 shipped species, 183 library trees (11 palms, the two-needle pines), two ferns and two tree ferns.
+
+The field's plan and the placed leaves agree by cell: at 30 years on 8 cells a side 1 to 3 % of the leaf lies in another cell, cherry 9 %, date palm 7 %, willow 12 % (`tests/leaf_drawn.rs`). Leaves strewn evenly over the crown would be 62 to 70 % off. Their number is not comparable, since the plan reckons with a nominal leaf.
 
 ## Look (R6)
 

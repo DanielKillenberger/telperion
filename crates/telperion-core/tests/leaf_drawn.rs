@@ -5,7 +5,10 @@
 //! a Scots pine of 12 years lost a quarter of its own.
 #![cfg(feature = "geometry")]
 use std::sync::atomic::{AtomicUsize, Ordering};
-use telperion_core::{pipeline::executor, presets, Family};
+use telperion_core::{
+    pipeline::{self, executor, FieldRequest, Request},
+    presets, Family,
+};
 
 /// The least share of its leaf a tree draws, and the most: a leaf too many
 /// is as untrue as one too few.
@@ -64,17 +67,21 @@ fn every_shipped_species_draws_the_leaf_it_carries() {
     );
 }
 
-/// A row that steps by a whole number changes what one placement holds, a
-/// shoot or a lone leaf, two needles or one, and never the leaf of the tree.
+/// Between two species a shoot changes by degree: a pair of needles a hair
+/// short of two is still a pair, and a crown that begins to stand fronds still
+/// bears its leaves by the shoot. Until 28 Dec 2026 such a pine took 74 % more
+/// shoots, and such a spruce 68 times as many.
 #[test]
-fn a_first_step_keeps_the_leaf() {
+fn a_first_step_moves_neither_the_leaf_nor_its_shoots() {
     let area = |family: &Family| {
         let tree = executor::grow(family).unwrap().expansion().unwrap();
         tree.leaf_area().unwrap().unwrap()
     };
     let singles = |family: &mut Family| family.canopy.leaflet_count -= 1e-6;
     let fronds = |family: &mut Family| family.canopy.rosette_fronds += 1e-4;
-    let steps: [(&str, &dyn Fn(&mut Family)); 4] = [
+    let spines = |family: &mut Family| family.canopy.acanthophylls += 1e-5;
+    let steps: [(&str, &dyn Fn(&mut Family)); 5] = [
+        ("scots-pine", &spines),
         ("scots-pine", &singles),
         ("scots-pine", &fronds),
         ("norway-spruce", &fronds),
@@ -86,8 +93,57 @@ fn a_first_step_keeps_the_leaf() {
         let own = area(&family);
         step(&mut family);
         let near = area(&family);
-        let moved = near.drawn / own.drawn - 1.;
-        assert_ne!(near.placed, own.placed, "{id}: no whole number moved");
-        assert!(moved.abs() < 0.01, "{id}: its leaf moves by {moved}");
+        let leaf = near.drawn / own.drawn - 1.;
+        let shoots = near.placed as f64 / own.placed as f64 - 1.;
+        println!("{id}: leaf {leaf:.5}, shoots {shoots:.5}");
+        assert!(leaf.abs() < 0.01, "{id}: its leaf moves by {leaf}");
+        assert!(shoots.abs() < 0.01, "{id}: its shoots move by {shoots}");
     }
+}
+
+/// The field reads where a tree's leaves are and not how many: its plan
+/// reckons with a leaf of nominal size, so its total is from a sixth less than
+/// what is placed to ten times that. What a cell holds of all the leaves is
+/// right. On eight cells a side the two are 1 to 12 % apart at 30 years, the
+/// willow the most, whose plan strews a hanging twig's leaves about it; leaves
+/// strewn evenly over the crown's cells would be 62 to 70 %.
+#[test]
+fn the_field_holds_each_cells_share_of_the_leaves() {
+    const N: u32 = 8;
+    let apart = |id: &str| {
+        let mut family = presets::by_identity(id).unwrap();
+        family.age = 30.;
+        let request = Request {
+            leaves: true,
+            field: Some(FieldRequest {
+                n: N,
+                limb_order: None,
+            }),
+            ..Request::default()
+        };
+        let built = pipeline::build(&family, request).unwrap().outputs;
+        let (field, placed) = (built.field.unwrap(), built.leaves.unwrap().instances);
+        let frame = field.frame;
+        let mut held = vec![0.; field.cells.len()];
+        for leaf in &placed.leaves {
+            let at = (placed.reference.position(*leaf) - frame.origin) / frame.cell;
+            let [x, y, z] = [at.x, at.y, at.z].map(|v| (v.max(0.) as usize).min(N as usize - 1));
+            held[x + N as usize * (y + N as usize * z)] += 1. / placed.len() as f64;
+        }
+        let planned: f64 = field.cells.iter().map(|c| c.leaves).sum();
+        let off = held.iter().zip(&field.cells);
+        off.map(|(own, c)| (own - c.leaves / planned).abs())
+            .sum::<f64>()
+            / 2.
+    };
+    let told: Vec<_> = presets::CATALOGUE
+        .iter()
+        .map(|r| (r.1, apart(r.1)))
+        .collect();
+    println!("{told:.3?}");
+    let strayed: Vec<_> = told.iter().filter(|(_, off)| *off > 0.15).collect();
+    assert!(
+        strayed.is_empty(),
+        "the field misplaces leaves: {strayed:.3?}"
+    );
 }

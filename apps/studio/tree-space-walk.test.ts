@@ -20,25 +20,16 @@ import { blend, space } from "./tree-space";
 const CLOSE = .01;
 type Step = { towards: string[]; height?: number; leaves?: number };
 const STEPS: Record<string, Step[]> = {
-  // What one placement holds changes, not the leaf: that stays within 1 %
-  // (`tests/leaf_drawn.rs`, "a_first_step_keeps_the_leaf"). A crown that also
-  // stands fronds, as every tree does towards a palm, places its leaves one by
-  // one and no longer by the shoot.
-  "oregon-white-oak": [{ leaves: .077, towards: ["date-palm"] }],
-  "norway-spruce": [{ leaves: 65, towards: ["date-palm"] }],
-  // Its needles stand in twos, and a pair a millionth short of two is one needle:
-  // more shoots then carry the same leaf.
-  "scots-pine": [{ leaves: 123, towards: ["date-palm"] },
-    { leaves: .75, towards: PRESETS.map(tree => tree.id).filter(id => id !== "date-palm") }],
-  "japanese-maple": [{ leaves: .2, towards: ["date-palm"] }],
-  "european-beech": [{ leaves: .04, towards: ["date-palm"] }],
-  "silver-birch": [{ leaves: .14, towards: ["date-palm"] }],
-  "weeping-willow": [{ leaves: .41, towards: ["date-palm"] }],
+  // Towards a palm a leaf becomes a frond of leaflets from the first step.
+  "norway-spruce": [{ leaves: 3.6, towards: ["date-palm"] }],
+  "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] }],
+  "japanese-maple": [{ leaves: .081, towards: ["date-palm"] }],
+  "silver-birch": [{ leaves: .057, towards: ["date-palm"] }],
+  "weeping-willow": [{ leaves: .059, towards: ["date-palm"] }],
   // Some 50 of its 2,850 leaves; before leaves were counted by their outline it stepped by 1.4 %.
   "yoshino-cherry": [{ leaves: .02, towards: ["norway-spruce", "scots-pine"] },
     { leaves: .011, towards: ["date-palm"] }],
   "date-palm": [{ leaves: .011, towards: PRESETS.map(tree => tree.id) }],
-  laurelin: [{ leaves: .058, towards: ["date-palm"] }],
 };
 
 let engine: TreeEngine;

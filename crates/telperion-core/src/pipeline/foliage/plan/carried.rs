@@ -117,7 +117,7 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let count = hand(&p, carried.traits.rosette_leaf_cap).unwrap_or(1);
+    let count = hand(&p).map_or(1, |(count, _)| count);
     let (unit_area, spray_reach, leaves) = plan_spray_metrics(element, count, p.rachis_length);
     let spray_reach = if count > 1 && super::super::pinna::active(&p, &element) {
         // Extra reach grows with the sag and the length of the pinnules.

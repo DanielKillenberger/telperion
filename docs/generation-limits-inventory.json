@@ -7831,7 +7831,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if input . canopy . rosette_fronds > 0 . & & foliage : : joined : : sheeted ( & input . canopy ) > 0 . {",
+    "site": "if input . canopy . rosette_fronds > 0 . & & ! mixed & & foliage : : joined : : sheeted ( & input . canopy ) > 0 . {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws the segments' own blade as before; the row's dormant state, not a limit."
   },
@@ -8404,6 +8404,12 @@
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "ferns-are-tree-ferns-without-a-trunk: how far a blade faces its own way is a share; at one it is all its own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "How much of a spine the last of a count of spines is; at one it is all a spine."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
@@ -9004,5 +9010,11 @@
     "site": ". max ( 1 )",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the mean over no point is nothing; a measurement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of a crown that still bears its leaves by the shoot; it limits no generated population."
   }
 ]

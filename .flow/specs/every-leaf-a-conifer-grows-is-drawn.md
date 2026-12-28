@@ -59,5 +59,4 @@ Measured by the builder of `a-norway-spruce-is-as-full-as-a-healthy-one-in-the-o
 
 - The grower still shades and pays for the leaf that `apicalTuft`, `cauline`, `basalShedding` and short twigs leave out. Whether it should is a change to the growth law, not to the drawing, and is left open here.
 - Leaves that one very short twig bears share its point, and they were already on the base: 9,151 of the 23,545 leaves of a weeping willow at 15 years. All the leaf grown there is drawn now, so 22,711 of 43,200 do. Shoots crowded by the hundred on a twig a twentieth of their length can also round to one packed direction. This gets a spec of its own (host).
-- A crown that also stands fronds places each needle alone: a spruce of 25 years a millionth of the way to a date palm has 5.1 million placements for 76,000. The leaf is right, the cost is not (RESULT.md, "A first step out of a species").
-- A leaf of 1.999999 leaflets has one, because the fraction is dropped. The same leaf then stands on more shoots.
+- A crown with one whole frond or more places each needle alone: a young spruce with 24 m² of leaf has 584,462 placements there for 8,505 without. The way there goes by degree, steeply at its end (RESULT.md, "A first step out of a species").

@@ -138,27 +138,20 @@ fn check_blend(appress: f64, flatten: f64) {
 }
 
 #[test]
-fn mixed_rosette_uses_one_fascicle_and_cauline_shrub_groups_them() {
+fn a_flushing_shrub_groups_its_fascicles() {
     let mut f = crate::params::overlay(
         &Preset::EuropeanBeech.parameters(),
         &serde_json::from_str(include_str!("../../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
     f.skeleton.seed = 1;
-    for cap in [0.001, 0.] {
-        f.traits.form.rosette_leaf_cap = cap;
-        let m = crate::mesh::drawn(&f).unwrap();
-        let base = crate::pipeline::foliage::build_element(f.element).unwrap();
-        let raw = fascicle(base, 0.85, 1).unwrap();
-        // As grown: a simpler shape brings corners of its own.
-        let n = crate::pipeline::executor::own_element(&f).positions.len();
-        if cap > 0. {
-            assert_eq!(n, raw.positions.len())
-        } else {
-            assert!(n > raw.positions.len())
-        }
-        assert!(m.foliage.instances.len() > 0);
-    }
+    let m = crate::mesh::drawn(&f).unwrap();
+    let base = crate::pipeline::foliage::build_element(f.element).unwrap();
+    let raw = fascicle(base, 0.85, 1).unwrap();
+    // As grown: a simpler shape brings corners of its own.
+    let own = crate::pipeline::executor::own_element(&f);
+    assert!(own.positions.len() > raw.positions.len());
+    assert!(m.foliage.instances.len() > 0);
 }
 
 #[test]

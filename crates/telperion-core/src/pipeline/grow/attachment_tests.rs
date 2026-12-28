@@ -119,8 +119,8 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
     let elem = built.outputs.element.unwrap();
     let base = build_element(f.element).unwrap();
     let peg_offset = base.positions.len() - 2;
-    let base = match crate::pipeline::foliage::hand(&f.canopy, f.traits.form.rosette_leaf_cap) {
-        Some(n) => crate::pipeline::foliage::compound(base, &f.element, &f.canopy, n).unwrap(),
+    let base = match crate::pipeline::foliage::hand(&f.canopy) {
+        Some((n, _)) => crate::pipeline::foliage::compound(base, &f.element, &f.canopy, n).unwrap(),
         None => base,
     };
     // The first copy always has the full blade and connector. Its

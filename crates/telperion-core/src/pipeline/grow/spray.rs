@@ -10,7 +10,9 @@ use super::spray_sparse::SPARSE;
 use super::traits::Traits;
 use crate::math::{ranked, Transcendental, Vec3};
 use crate::memory::reserve;
-use crate::pipeline::foliage::{AnatomyGeometry, CanopyParams, Element, ElementParams, Level};
+use crate::pipeline::foliage::{
+    by_shoot, AnatomyGeometry, CanopyParams, Element, ElementParams, Level,
+};
 use crate::Result;
 
 mod broad;
@@ -1032,7 +1034,7 @@ pub(crate) fn build_composite_spray(
             needle_density(ratio),
             (
                 whole_axis(traits, element, ratio),
-                cut(shoot_share(traits, element, ratio)),
+                cut(shoot_share(traits, element, ratio)) * by_shoot(canopy),
             ),
             element.active_appression(),
             canopy,
