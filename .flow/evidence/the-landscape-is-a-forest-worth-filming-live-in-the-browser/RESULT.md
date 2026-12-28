@@ -239,3 +239,27 @@ Each of three isolated browser shader changes had its **own** 48-pose pair of st
 - Replacing the rendered sky and its distant ridge by a constant linear grey of 0.125 leaves the lighting environment intact. Sky gaps darken. The error over 32 falls by 12% and 19% relative to control. The sky change alters luminance by over eight levels at either pose in either size for 49% of large canopy errors and 39% in the birches. Such pixels touch a sky contribution, which alone does not establish the cause of a jump.
 
 62% of the original large canopy errors and 58% in the birches stay above 32 through **all three** tests. No lighting change tested here fixes most of the jumps. The variants change overlapping contributions, so their shares cannot be added.
+
+## More pixels with the four samples kept
+
+Same 48 poses in still air. No history. Use the same 720p group choice at every size and the same 1440p reference. For each output pixel integrate the overlapping input pixels in proportion to overlap area in both axes, using display brightness. The 1432 × 806 aspect ratio differs from 16:9 by 0.06%. The other sizes match 16:9. The still column is the opening view. The last row averages four 720p draws at the same four offsets as the earlier test, now using the repeated control. The earlier ideal comparison was 2.15% and 0.38% over 32 respectively.
+
+| Input | Near canopy mean / >32 | Birch mean / >32 | First still canopy / birch | Grass mean / >32 | Reeds mean / >32 |
+|---|---:|---:|---:|---:|---:|
+| 1280 × 720 | 8.65 / 6.26% | 8.58 / 3.96% | 6.63 / 7.09 | 2.58 / 0.17% | 6.16 / 1.10% |
+| 1432 × 806 | 8.09 / 4.88% | 7.12 / 1.57% | 6.88 / 7.96 | 3.60 / 0.33% | 7.04 / 0.79% |
+| 1568 × 882 | 7.19 / 3.80% | 6.44 / 1.08% | 5.97 / 6.22 | 3.01 / 0.16% | 5.52 / 0.27% |
+| Four offsets | 5.74 / 2.09% | 5.32 / 0.38% | 4.96 / 5.18 | 2.26 / 0.03% | 5.48 / 0.25% |
+
+The three-second comparison used 72 poses at 24 per second. The first 48 unshifted frames repeated the original control byte for byte. H.264 CRF 7 inspection copies were verified to load and play together, 1280 × 720 each. Numbers above use uncompressed readings. The four-offset result costs four renders per output picture and has no live timing claim.
+
+In a separate continuous run in the same device turn, read back only timestamp pairs until all sizes were done. 24 warmup draws at each size, 48 measured with no pixel readback or file transfer between draws. The control ran first and last. Each draw reported 16 detailed trees and no requests waiting. The near shadow was drawn on 47 of 48 poses. The 21 GPU clock samples during these passes were all 1965 MHz. Device utilisation 17% before and 26% after the timing and image pair. CPU load 20.45 → 21.22. Provisional, 28 Dec 2026 at 15:31 UTC.
+
+| Input | GPU mean ms | Median | p95 | Max | Leaf depth mean | Main lighting mean |
+|---|---:|---:|---:|---:|---:|---:|
+| 1280 × 720 | 10.36 | 10.12 | 11.85 | 12.25 | 2.61 | 4.32 |
+| 1432 × 806 | 10.85 | 10.46 | 12.54 | 13.26 | 2.66 | 4.49 |
+| 1568 × 882 | 11.22 | 10.76 | 12.86 | 13.47 | 2.67 | 4.73 |
+| 1280 × 720 again | 10.30 | 10.11 | 11.82 | 12.30 | 2.59 | 4.29 |
+
+The 1.5× pixel option reduced large canopy errors by 39% and birch errors by 73%, for about 0.9 ms extra **at this size**. It still increases mean grass error. This pass excludes the cost of the downscale. Real browser presentation may use a different filter. Neither this small settled scene nor the device spans establish a live frame budget with moving leaves and dynamic detail at the intended size.
