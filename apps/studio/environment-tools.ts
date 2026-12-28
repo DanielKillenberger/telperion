@@ -99,6 +99,21 @@ export function moving(canvas: Canvas, find: (id: string) => Obstacle | undefine
   };
 }
 
+const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const plus = (a: Point, b: Point, by: number): Point => [a[0] + b[0] * by, a[1] + b[1] * by, a[2] + b[2] * by];
+
+/** Where a ray meets the bark of the wood it hit. The wood's own place is
+ *  its middle, which a slanting look sees through the bark at another height. */
+function bark({ origin, direction }: Ray, hit: WoodHit): Point {
+  const toward = plus([0, 0, 0], direction, 1 / Math.hypot(...direction));
+  const gap = Math.hypot(...plus(plus(origin, toward, hit.distance), hit.drawn, -1));
+  const across = Math.hypot(...plus(toward, hit.axis, -dot(toward, hit.axis)));
+  // Beside the wood, within a finger's reach, and in a look along it, which
+  // never crosses its bark, the nearest place stands for it.
+  const inside = across < 0.1 ? 0 : Math.sqrt(Math.max(0, hit.radius ** 2 - gap ** 2)) / across;
+  return plus(origin, toward, Math.max(0, hit.distance - inside));
+}
+
 /** Where a press chose a cut: the wood it met, and for a plane the height
  *  it was dragged to. */
 export interface Chosen {
@@ -114,16 +129,18 @@ export interface Chosen {
 export function cutting(canvas: Canvas, plane: boolean, pick: (ray: Ray, reach: number) => WoodHit | null,
   cssHeight: () => number, choose: (chosen: Chosen | null) => void): Tool {
   let held: WoodHit | null = null;
+  let from: Point = [0, 0, 0];
   const lifted = (hit: WoodHit, pointer: Pointer): Chosen => {
     const ray = canvas.ray(pointer);
     const flat = Math.hypot(ray.direction[0], ray.direction[2]);
-    const to = flat > 1e-6 ? planePoint(ray, hit.drawn, [ray.direction[0] / flat, 0, ray.direction[2] / flat]) : null;
-    return { hit, height: round(Math.max(0.05, to ? to[1] : hit.drawn[1])) };
+    const to = flat > 1e-6 ? planePoint(ray, from, [ray.direction[0] / flat, 0, ray.direction[2] / flat]) : null;
+    return { hit, height: round(Math.max(0.05, to ? to[1] : from[1])) };
   };
   return {
     down: (pointer) => {
       held = pick(canvas.ray(pointer), reachOf(pointer.pointerType, cssHeight()));
       if (!held) return false;
+      from = bark(canvas.ray(pointer), held);
       choose(plane ? lifted(held, pointer) : { hit: held });
       return true;
     },

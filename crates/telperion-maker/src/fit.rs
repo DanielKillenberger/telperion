@@ -132,8 +132,11 @@ impl<H: Hands> Maker<'_, H> {
             None => at_start().await?,
         };
         family.age = making.set.age;
-        // A heavy tree's time is better spent on its own rows.
-        let others: Vec<&Family> = (self.shelf.starts.iter().map(|s| &s.family))
+        // A heavy tree's time is better spent on its own rows, and a species
+        // leans on its own earlier tree only where it was named.
+        let others: Vec<&Family> = (self.shelf.starts.iter())
+            .filter(|s| s.id != making.slug)
+            .map(|s| &s.family)
             .filter(|f| fresh && !making.set.heavy && (f.canopy.rosette_fronds > 0.0) == fronds)
             .collect();
         let untold = |k: &&Aim| !making.aims.iter().any(|a| a.name == k.name);

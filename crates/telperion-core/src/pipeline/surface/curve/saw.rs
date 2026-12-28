@@ -65,6 +65,32 @@ fn within(normal: Vec3, axis: Vec3) -> Vec3 {
     aside * (1.0 - FLATTEST * FLATTEST).sqrt() + axis * FLATTEST
 }
 
+/// The part of `bounds` a sawn limb's end can lie in: none of it stands past
+/// the plane by more than its tool's marks, which lean out as they rise.
+fn below(bounds: Bounds, saw: &Saw) -> Bounds {
+    let SawPlane { normal, offset } = saw.plane;
+    let most = offset + 1.25 * saw.tool.relief(saw.breadth);
+    let (n, mut min, mut max) = (
+        [normal.x, normal.y, normal.z],
+        [bounds.min.x, bounds.min.y, bounds.min.z],
+        [bounds.max.x, bounds.max.y, bounds.max.z],
+    );
+    let least = |k: usize| (n[k] * min[k]).min(n[k] * max[k]);
+    let all: f64 = (0..3).map(least).sum();
+    let ends = [0, 1, 2].map(|k| (most - all + least(k)) / n[k]);
+    for (k, end) in ends.into_iter().enumerate() {
+        if n[k] > 1e-6 {
+            max[k] = max[k].min(end).max(min[k]);
+        } else if n[k] < -1e-6 {
+            min[k] = min[k].max(end).min(max[k]);
+        }
+    }
+    Bounds {
+        min: Vec3::new(min[0], min[1], min[2]),
+        max: Vec3::new(max[0], max[1], max[2]),
+    }
+}
+
 /// The ends that touch, as the least index of each group.
 fn groups(ends: &[End]) -> Vec<usize> {
     let mut group: Vec<usize> = (0..ends.len()).collect();
@@ -185,12 +211,57 @@ impl Curve {
             let own = self.clusters[..last].last_mut().filter(|c| c.run == run);
             if let Some(cluster) = own {
                 cluster.reach += more;
-                cluster.bounds = cluster.bounds.with(face);
+                let saw = &self.saws[i];
+                cluster.bounds = below(cluster.bounds.with(face), saw);
             } else if let Some(thin) = &mut self.unclustered {
-                *thin = thin.with(face);
+                *thin = thin.with(below(face, &self.saws[i]));
             }
         }
         self.tuck_under();
+    }
+
+    /// How far the face of `saw` reaches over a limb that leaves it by
+    /// `points`: a flute or a root's own buttress stands out past the radius.
+    fn reach_over(&self, saw: &Saw, points: &[super::CurvePoint]) -> f64 {
+        const ROUND: usize = 64;
+        let aside = |p: Vec3| {
+            let from = p - saw.centre;
+            from - saw.axis * from.dot(saw.axis)
+        };
+        let ring = self.end_ring(saw.run, ROUND).into_iter().map(aside);
+        let over = |edge: Vec3| {
+            let covers = |p: &super::CurvePoint| {
+                let at = aside(p.centre);
+                at.length() < edge.length() + p.radius
+                    && at.normalized().dot(edge.normalized()) > 0.9
+            };
+            points.iter().any(covers)
+        };
+        let reaches = ring.filter(|&edge| over(edge)).map(|edge| edge.length());
+        reaches.fold(saw.radius, f64::max)
+    }
+
+    /// True where a face holds limb `run` down.
+    pub(super) fn held(&self, run: u32) -> bool {
+        let saw = self.saws.binary_search_by_key(&run, |saw| saw.run);
+        saw.is_ok_and(|k| self.saws[k].years == 0)
+    }
+
+    /// The box round a limb the face of `saw` holds down, each ring where
+    /// `curve_emit.wgsl` draws it (`sawn`).
+    pub(super) fn held_box(&self, saw: &Saw) -> Option<Bounds> {
+        let SawPlane { normal, offset } = saw.plane;
+        let drawn = |at: Vec3| {
+            let out = (at - saw.centre).cross(saw.axis).length() / saw.radius;
+            let t = ((out - 0.75) / 0.25).clamp(0.0, 1.0);
+            let under = 1.0 - t * t * (3.0 - 2.0 * t);
+            let past = normal.dot(at) - offset + 0.1 * saw.radius;
+            at - normal * (past.max(0.0) * under)
+        };
+        let rings = 0..self.runs[saw.run as usize].count;
+        let places = rings.flat_map(|k| self.ring_at(saw.run, k, 32));
+        let at = places.map(drawn).map(|at| Bounds { min: at, max: at });
+        at.reduce(Bounds::with)
     }
 
     /// Finds the limbs that leave a sawn one so close below its face that
@@ -210,9 +281,10 @@ impl Curve {
             };
             let points = &self.points[limb.first as usize..][..limb.count as usize];
             let under = saw_of(run).is_none() && points.iter().any(swells);
-            under.then_some(Saw {
+            under.then(|| Saw {
                 run,
                 years: 0,
+                radius: self.reach_over(&saw, points),
                 ..saw
             })
         };

@@ -188,7 +188,7 @@ impl Marks {
                 let tuft = noise([q[1] / r * 6.0, q[0] / r * 9.0], seed.wrapping_add(7));
                 let tuft = band * smoothstep(-0.16, 0.3, tuft) * kept(pixel, 0.005);
                 let fibres = kept(pixel, 0.0025) * splinters([q[0] * 420.0, q[1] * 170.0], seed);
-                out.up += self.tool.hinge * tuft * (0.25 + 0.9 * fibres);
+                out.up += self.tool.fibres(r) * tuft * (0.25 + 0.9 * fibres);
                 out.torn = tuft > 0.03;
             }
         }

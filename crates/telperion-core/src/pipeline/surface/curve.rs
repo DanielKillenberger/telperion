@@ -19,6 +19,7 @@ pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, Parted, PartedChunk, Parti
 mod saw;
 pub use saw::Saw;
 mod tessellate;
+mod top;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};
 pub use tessellate::{Budget, CoarseWood, Demand, Tessellation, Viewer, RIBBON, SCALES, STROKE};
 
@@ -144,6 +145,9 @@ pub struct Curve {
     pub bark_relief: [f32; 7],
     pub flute_seed: u32,
     pub height: f64,
+    /// Half the breadth of the crown a cut took, `Stood::crown`: the soil at
+    /// the foot stays as it lay under it. Zero on a tree never cut.
+    pub stood_crown: f64,
 }
 
 /// The curve of a solved tree: the sweep's samples and frames, run by run in
@@ -225,6 +229,7 @@ pub(crate) fn traced_with_extra(
 ) -> Result<Traced> {
     tree.validate()?;
     let mut out = rows(height, params, extra)?;
+    out.stood_crown = tree.stood.crown;
     let height = out.height;
     let has_aerial = tree.roots.iter().any(|r| r.bearer.is_some());
     // Retain every direct foliage support below the wood floor. Only
@@ -684,10 +689,16 @@ impl Curve {
     }
 
     /// The box round every ring, lobes included: that of its clusters, or
-    /// where it has none the same box from its rings.
+    /// where it has none the same box from its rings. What a face holds down
+    /// is boxed as it is drawn, since a stump's height is read from here.
     pub fn bounds(&self) -> Option<Bounds> {
-        let clusters = self.clusters.iter().map(|c| c.bounds);
-        if let Some(all) = clusters.chain(self.unclustered).reduce(Bounds::with) {
+        let held = self.saws.iter().filter(|saw| saw.years == 0);
+        let held = held.filter_map(|saw| self.held_box(saw));
+        let free = |c: &&CurveCluster| self.saws.is_empty() || !self.held(c.run);
+        let clusters = self.clusters.iter().filter(free).map(|c| c.bounds);
+        let all = clusters.chain(self.unclustered);
+        if let Some(all) = all.reduce(Bounds::with) {
+            let all = held.fold(all, Bounds::with);
             return Some(all);
         }
         let boxes = self.runs.iter().flat_map(|run| {

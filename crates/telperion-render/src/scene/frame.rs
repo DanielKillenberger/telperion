@@ -20,6 +20,7 @@ pub(crate) struct FrameInput<'a> {
     pub leaf_overlap: f32,
     pub band_shares: &'a BandShares,
     pub crown: Option<Bounds>,
+    pub stood_crown: f32,
     pub volumetric_sky: bool,
     pub leaf_reference: telperion_core::foliage::Reference,
     pub motion: telperion_core::motion::MotionRig,
@@ -147,6 +148,7 @@ impl Scene {
             leaf_overlap: self.leaf_overlap,
             band_shares: &self.band_shares,
             crown: self.crown,
+            stood_crown: self.stood_crown,
             volumetric_sky: self.volumetric_sky,
             leaf_reference: self.leaf_reference,
             motion: self.motion,
@@ -265,9 +267,8 @@ fn build_uniforms(
     let (right, up, forward) = axes(camera, aspect);
     // A leaf on its own has no crown to stand deep inside, and the clay
     // room takes no material term at all.
-    let inside = input
-        .crown
-        .filter(|_| view == View::Whole || view == View::Bare);
+    let stands = view == View::Whole || view == View::Bare;
+    let inside = input.crown.filter(|_| stands);
     let centre = inside.map_or([0.0; 4], |b| {
         let c = (b.min + b.max) * 0.5;
         colour(c.x, c.y, c.z, 1.0)
@@ -538,7 +539,21 @@ fn build_uniforms(
             ..Default::default()
         },
         shedding: telperion_materials::inputs::peel_inputs(m, input.bark_seed),
-        atlas_layers: [input.atlas_layers[0], input.atlas_layers[1], 0, 0],
+        atlas_layers: [
+            input.atlas_layers[0],
+            input.atlas_layers[1],
+            if stands {
+                input.stood_crown.to_bits()
+            } else {
+                0
+            },
+            // Its dead leaves lie only where leaves are drawn.
+            if view == View::Whole {
+                input.stood_crown.to_bits()
+            } else {
+                0
+            },
+        ],
         contact: [
             f32::from(u8::from(input.contact_posed)),
             input.twig_slots.count as f32,
@@ -777,6 +792,7 @@ mod tests {
         };
         let light = crate::sun_light(&row, &[]);
         let pack = |material: &MaterialParams, crown: Option<Bounds>, view: View| {
+            let stood_crown = if crown.is_none() { 2.5 } else { 0.0 };
             let input = FrameInput {
                 row: &row,
                 lighting: Default::default(),
@@ -794,6 +810,7 @@ mod tests {
                 leaf_overlap: 0.0,
                 band_shares: &band_shares,
                 crown,
+                stood_crown,
                 volumetric_sky: false,
                 leaf_reference: Default::default(),
                 motion: Default::default(),
@@ -839,6 +856,13 @@ mod tests {
         assert_eq!(whole.crown_radii, [2.0, 3.0, 2.0, 1.0]);
         assert_eq!(bare.crown_radii, [2.0, 3.0, 2.0, 0.0]);
         assert_eq!(dormant.crown_radii, [0.0; 4]);
+        // A stump's soil lies as it did under the crown the cut took.
+        assert_eq!(dormant.atlas_layers[2..], [2.5_f32.to_bits(); 2]);
+        let stump = pack(&MaterialParams::default(), None, View::Bare);
+        assert_eq!(stump.atlas_layers[2..], [2.5_f32.to_bits(), 0]);
+        assert_eq!(whole.atlas_layers[2..], [0; 2]);
+        let leaf = pack(&MaterialParams::default(), None, View::Leaf);
+        assert_eq!(leaf.atlas_layers[2..], [0; 2]);
 
         let module = naga::front::wgsl::parse_str(&crate::shaders::wood(false)).unwrap();
         let (_, ty) = module

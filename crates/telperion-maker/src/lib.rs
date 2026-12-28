@@ -41,7 +41,7 @@ pub use hands::{Grower, Hands, Near, Scene};
 use measure::Flat;
 use sheet::Tile;
 use starts::Start;
-pub use steps::{text, texts, Answer};
+pub use steps::{builds, text, texts, Answer};
 use sweep::Row;
 use tint::Wanted;
 
