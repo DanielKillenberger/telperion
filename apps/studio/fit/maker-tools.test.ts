@@ -63,6 +63,15 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("a tree an AI makes in the page", () => {
+  it("shows the AI every start by its number before it chooses", async () => {
+    const { asked, call, tell } = studio();
+    const reply = call("begin_tree");
+    await vi.waitFor(() => expect(asked.some(ask => ask.type === "step")).toBe(true));
+    await tell({ text: "", starts: [{ id: "teak", flowers: null }, { id: "date-palm", flowers: null }], picture: { mimeType: "image/jpeg", data: "AAAA" } });
+    expect(await reply).toMatchObject({ ok: true, image: { mimeType: "image/jpeg", data: "AAAA" },
+      result: { starts: [{ n: 1, id: "teak" }, { n: 2, id: "date-palm" }] } });
+  });
+
   it("tells the page each look with its sentence, picture, measures and tree", async () => {
     const { maker, started, call, tell, host } = studio();
     expect(await started()).toMatchObject({ ok: true, result: { look: 1, text: "Look.\nThe Studio shows it in summer leaf." }, image: { data: "AAAA" } });
@@ -118,9 +127,11 @@ describe("a step that comes to nothing", () => {
     host.setDraft({ ...host.draft(), notes: "" });
     const odd = call("start_tree", { ...START, sizes: { height_m: null } });
     await vi.waitFor(() => expect(asked.some(ask => ask.type === "step")).toBe(true));
-    await refuse("bad-argument · height_m");
+    await refuse("unknown-start · nonsense");
     expect(await odd).toMatchObject({ ok: false });
     asked.length = 0;
+    for (const species of [null, 42]) expect(await call("start_tree", { ...START, species })).toMatchObject({ ok: false });
+    expect(asked).toEqual([]);
     await started();
     expect(maker.state).toMatchObject({ looks: [{ n: 1 }] });
   });
@@ -182,6 +193,30 @@ describe("a finished tree the page has not drawn yet", () => {
     await next;
     await wait();
     expect(host.draft().common_name).toBe("Paper birch");
+  });
+
+  it("takes its names where the person puts it back by hand after taking over", async () => {
+    const { host, started, take, look, wait, easel } = studio();
+    host.setDraft({ ...host.draft(), common_name: "Old oak" });
+    look(false);
+    await started();
+    take();
+    look(true);
+    await wait();
+    easel.stands();
+    expect(host.draft().common_name).toBe("Paper birch");
+  });
+
+  it("stands with its names where the notes were filled while it grew", async () => {
+    const { host, started, look, wait, call } = studio();
+    look(false);
+    await started();
+    const notes = "x".repeat(4090);
+    host.setDraft({ ...host.draft(), common_name: "Paper birch", notes });
+    look(true);
+    await wait();
+    expect(host.draft()).toMatchObject({ common_name: "Paper birch", scientific_name: "Betula papyrifera", notes });
+    expect(await call("remove_research", { clear_notes: true })).toMatchObject({ ok: true });
   });
 
   it("says so where the Studio cannot draw it", async () => {

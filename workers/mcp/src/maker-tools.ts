@@ -31,7 +31,7 @@ type Declared = { name: string; title: string; description: string; inputSchema:
 type Tool = (name: string, title: string, description: string, properties: object, required?: string[], annotations?: object) => Declared;
 export const makerTools = (tool: Tool, read: object) => [
   tool("begin_tree", "Begin a tree of a species",
-    "How to make the tree of a named species, or an imaginary one, in a few calls, and the trees it can start from. Call it first.", {}, [], read),
+    "How to make the tree of a named species, or an imaginary one, in a few calls, and a picture of the trees it can start from. Call it first.", {}, [], read),
   tool("start_tree", "Make the first look",
     "Starts from one known tree or a blend, fits every measure in the user's browser and returns look 1 as a picture. May answer making: then call look_at_tree.",
     { species: text("Common name; for an imaginary tree a short name from the user's words"), scientific_name: text("Scientific name; none for an imaginary tree"), age: number("Years, 40 where nothing speaks for another"),

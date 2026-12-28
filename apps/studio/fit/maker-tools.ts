@@ -36,6 +36,12 @@ export class Easel {
   /** Gives the draft the names of the tree begun last, once a look of it stands. */
   private names?: () => void;
 
+  /** A look of the tree begun last stands on the canvas, by the AI or the person. */
+  stands() {
+    this.names?.();
+    this.names = undefined;
+  }
+
   /** Forgets the looks not shown yet. */
   clear() {
     this.names = this.waiting.findLast(shown => shown.names)?.names ?? this.names;
@@ -59,8 +65,7 @@ export class Easel {
     try {
       await this.tools().apply(next.params, {}, next.note);
       this.failed = undefined;
-      this.names?.();
-      this.names = undefined;
+      this.stands();
     }
     catch (error) {
       if (String(error).includes("pending") && waiting === this.waiting) {
@@ -103,10 +108,17 @@ export class Maker {
   }
 }
 
-/** The draft of the tree the AI has begun, with the sizes it read of it. */
-function drafted(draft: Draft, { species, scientific, facts }: State): Draft {
-  const next = named(draft, { species, scientific_name: scientific || undefined }), notes = said(facts);
+/** The draft of the tree the AI begins, with the sizes it read of it. */
+function drafted(draft: Draft, args: Record<string, unknown>, facts: Fact[]): Draft {
+  const next = named(draft, args), notes = said(facts);
   return notes && !next.notes.includes(notes) ? addResearch(next, { notes }) : next;
+}
+
+/** The same once the tree stands. The person may have filled the notes since:
+ *  theirs stay, and the sizes stand in the panel alone. */
+function standing(draft: Draft, { species, scientific, facts }: State): Draft {
+  const names = { species, scientific_name: scientific || undefined };
+  try { return drafted(draft, names, facts); } catch { return named(draft, names); }
 }
 
 async function make(host: Host, tool: LiveTool, args: Record<string, unknown>, signal?: AbortSignal): Promise<{ result: object; picture?: Image }> {
@@ -119,9 +131,12 @@ async function make(host: Host, tool: LiveTool, args: Record<string, unknown>, s
     // The person may have taken over while the browser was asked.
     signal?.throwIfAborted();
   }
-  if (!step) return { result: { how: guide, starts: await maker.starts() } };
+  if (!step) {
+    const { starts, picture } = await maker.starts();
+    return { result: { how: guide, starts }, ...(picture && { picture }) };
+  }
   // Names the library will not have are refused before anything grows.
-  if (step === "start") drafted(host.draft(), begun(args));
+  if (step === "start") drafted(host.draft(), args, begun(args).facts);
   const answer = await maker.step(step, given);
   signal?.throwIfAborted();
   if ("status" in answer) return { result: { ...answer, next: "call look_at_tree" } };
@@ -130,7 +145,7 @@ async function make(host: Host, tool: LiveTool, args: Record<string, unknown>, s
   const shown = state.finish ?? state.looks.at(-1)!;
   const { said: why, season } = state.looks.at(-1)!;
   const note = belief ? `AI · ${state.species}, finished: ${belief}` : look === 1 ? `AI · ${state.species}, look 1` : `AI · look ${look}: ${why}`;
-  const names = look === 1 && !belief ? () => host.setDraft(drafted(host.draft(), state)) : undefined;
+  const names = look === 1 && !belief ? () => host.setDraft(standing(host.draft(), state)) : undefined;
   easel.show({ params: shown.tree, note: note.slice(0, 200), names });
   return { result: { look, text: `${text}${SEASON[season]}` }, ...(picture && { picture }) };
 }

@@ -2,6 +2,8 @@
  * long as an AI is connected, and its workers end with it. */
 import init, { WebMaker } from "./wasm/telperion_maker_wasm.js";
 import { Crew } from "./crew";
+/** Every start by its number: the whole tree, its bark, its leaves. */
+import gallery from "./starts/starts.jpg?url";
 import type { Answer, Ask, Making, Step, Told } from "./wire";
 
 const scope = globalThis as unknown as { onmessage: (event: MessageEvent<Ask>) => void; postMessage(message: Told): void };
@@ -24,10 +26,18 @@ let stands = false;
 let job: { work: Promise<Answer>; step: Step; at: number } | null = null;
 let trees = 0;
 
-async function text(url: string) {
+async function read(url: string) {
   const response = await fetch(url);
   if (!response.ok) throw Error(`could not read ${url}`);
-  return response.text();
+  return response;
+}
+const text = async (url: string) => (await read(url)).text();
+
+async function encoded(blob: Blob): Promise<NonNullable<Answer["picture"]>> {
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+  return { mimeType: blob.type, data: btoa(binary) };
 }
 
 async function open(workers: number) {
@@ -60,10 +70,7 @@ async function small(jpeg: Uint8Array): Promise<Answer["picture"]> {
       // A browser that cannot write WebP gives a PNG.
       if (blob.type !== type) break;
       if (blob.size > PICTURE) continue;
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      let binary = "";
-      for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-      return { mimeType: blob.type, data: btoa(binary) };
+      return encoded(blob);
     }
   }
   throw Error("no-picture · This browser could not make the look's picture small enough to send");
@@ -102,7 +109,10 @@ async function patiently(): Promise<Answer | Making> {
 }
 
 async function taken(step: Step, args: object): Promise<Answer | Making> {
-  if (step === "starts") return { text: "", starts: JSON.parse((await maker!).starts()) };
+  if (step === "starts") {
+    const jpeg = (await read(gallery)).arrayBuffer();
+    return { text: "", starts: JSON.parse((await maker!).starts()), picture: await encoded(new Blob([await jpeg], { type: "image/jpeg" })) };
+  }
   if (step === "look") {
     if (!job) throw Error("no-look · Nothing is being made; call start_tree or improve_tree");
     return patiently();

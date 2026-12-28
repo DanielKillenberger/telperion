@@ -108,8 +108,8 @@ fn newest(folder: &Path, id: &str) -> Option<Value> {
     read_json(&last.path()).ok()
 }
 
-/// Writes the accepted trees and this generator's reading of every start to
-/// `to`, from where the website ships them.
+/// Writes the accepted trees, this generator's reading of every start and the
+/// picture of them all to `to`, from where the website ships them.
 pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
     let io = |e: std::io::Error| refuse("io", e.to_string());
     std::fs::create_dir_all(to).map_err(io)?;
@@ -123,5 +123,7 @@ pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
             std::fs::copy(accepted, to.join(format!("{}.tree.json", start.id))).map_err(io)?;
         }
     }
+    let picture = gallery(folder, &shelf.starts);
+    std::fs::copy(picture, to.join("starts.jpg")).map_err(io)?;
     Ok(shelf.starts.len())
 }

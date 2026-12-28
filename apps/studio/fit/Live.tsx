@@ -10,7 +10,7 @@ import type { DraftState } from "./draft";
 import { contactSheet, createChecks, type Meter } from "./check";
 import { ask, connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
-import type { State as MakerState } from "../maker/state";
+import type { Look, State as MakerState } from "../maker/state";
 import { Reins } from "./reins";
 import { Progress } from "./Progress";
 import type { FitSession } from "./session";
@@ -259,6 +259,12 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     lifecycle.current?.cancel();
   };
   const give = () => { reins.give(); host.maker?.tree.resume(); };
+  const restore = async (look: Look) => {
+    try {
+      await fit.tools.apply(look.tree, {}, `Back to look ${look.n}`);
+      host.maker?.easel.stands();
+    } catch (error) { setError(String(error)); }
+  };
   const offline = status.kind === "offline";
   const showSetup = !joined && !offline;
   return <section className="fit-card" aria-labelledby="fit-live">
@@ -272,7 +278,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
       {without && <p>{without.replace("unable · ", "")}</p>}
-      {making && <Progress state={making} restore={look => void fit.tools.apply(look.tree, {}, `Back to look ${look.n}`).catch(e => setError(String(e)))}/>}
+      {making && <Progress state={making} restore={look => void restore(look)}/>}
       {joined && <button onClick={taken ? give : take}>{taken ? "Let the AI go on" : "Stop the AI and take over"}</button>}
       {taken && <p role="status">You have the tree. The AI can look, but nothing it sends changes it.</p>}
       {showSetup && <>

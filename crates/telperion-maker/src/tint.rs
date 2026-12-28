@@ -37,16 +37,20 @@ pub fn colour(text: &str) -> Option<Colour> {
     Some(rgb.map(linear))
 }
 
-/// `colour` as `#rrggbb`.
-pub fn hex(colour: Colour) -> String {
-    let byte = |v: f64| {
+/// `colour` as a picture holds it.
+fn bytes(colour: Colour) -> [u8; 3] {
+    colour.map(|v| {
         let v = match v <= 0.0031308 {
             true => 12.92 * v,
             false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
         };
         (255.0 * v.clamp(0.0, 1.0)).round() as u8
-    };
-    let [r, g, b] = colour.map(byte);
+    })
+}
+
+/// `colour` as `#rrggbb`.
+pub fn hex(colour: Colour) -> String {
+    let [r, g, b] = bytes(colour);
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
@@ -93,12 +97,13 @@ fn seen(image: &Image, part: Part) -> Option<Colour> {
     }))
 }
 
-/// The colour the leaves of `family` have by themselves. A red or a golden leaf
-/// is not told from bark in a picture, so it is read here.
-fn bare(family: &Family, part: Part) -> Option<Colour> {
+/// The colour the leaves of `family` have by themselves, where they are red or
+/// golden and shall be green: a picture does not tell such a leaf from bark.
+fn turning(family: &Family, wanted: Colour) -> Option<Colour> {
     let m = &family.material;
     let leaf = [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue];
-    (part == Part::Leaves).then_some(leaf)
+    let green = |colour| counts(Part::Leaves, bytes(colour));
+    (green(wanted) && !green(leaf)).then_some(leaf)
 }
 
 fn light([r, g, b]: Colour) -> f64 {
@@ -169,8 +174,9 @@ pub fn matched(
         (Part::Bark, wanted.bark, bark),
         (Part::Leaves, wanted.leaves, spray),
     ] {
-        let Some((wanted, ours)) = wanted.zip(seen(ours, part).or_else(|| bare(family, part)))
-        else {
+        let Some(wanted) = wanted else { continue };
+        let own = || (part == Part::Leaves).then(|| turning(family, wanted))?;
+        let Some(ours) = seen(ours, part).or_else(own) else {
             continue;
         };
         let factor = [0, 1, 2].map(|c| (wanted[c] / ours[c].max(1e-4)).clamp(0.25, 4.0));
@@ -241,6 +247,15 @@ mod tests {
         let made = matched(&maple, &wanted, &red, &red).unwrap().unwrap();
         let is = &made.material;
         assert!(is.leaf_front_green > 1.5 * is.leaf_front_red);
+        // A red one that shall be red, or a green one the picture does not
+        // show, keeps what it was given.
+        let kept = Wanted {
+            bark: None,
+            leaves: colour("#902020"),
+        };
+        assert!(matched(&maple, &kept, &red, &red).unwrap().is_none());
+        let beech = params::by_identity("european-beech").unwrap();
+        assert!(matched(&beech, &wanted, &red, &red).unwrap().is_none());
     }
 
     #[test]

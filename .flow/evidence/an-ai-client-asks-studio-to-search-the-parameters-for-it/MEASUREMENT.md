@@ -44,3 +44,43 @@ Drawing the look in the page and its size as a picture, growing the full mesh of
 - The maker's own module (3.0 MB), its workers, starts, readings, guide and tool code are loaded when a live session starts, none before.
 - The renderer draws the looks (`WebLook`) with the shaders and pipelines it already has: 26 KB of 5,123 KB more, 10 KB of 1,721 KB gzipped, built with and without it. A renderer of its own for the maker would be 5 MB more to load, so it stays in the one module. Nothing of it runs, and no memory is taken for it, before a look is drawn.
 - A line that is lost is waited for five minutes; then the maker and what it holds are let go.
+
+## Ten species the server had not seen (R3, 28 Dec 2026, 04:27 to 05:03)
+
+Page at `b6b25f1b6`, Chrome on the owner's desk, the card to itself. The AI was Claude Opus 5.6 in a fresh session each time, told only "make me a …": no photograph, no web. Every tree counts, the bad ones too.
+
+| | time | looks | the AI's own word |
+|---|---|---|---|
+| western hemlock | 256 s | 4 | second look |
+| European rowan | 186 s | 4 | second look |
+| horse chestnut | 151 s | 6 | second look |
+| sugar maple | 186 s | 4 | second look; orange in summer, a fault of the colour fit, mended since |
+| maidenhair tree | 192 s | 4 | not reached: no fan leaf, no short shoots |
+| bald cypress | 98 s | 4 | second look |
+| southern magnolia | 175 s | 4 | second look |
+| European larch | 128 s | 5 | second look |
+| flowering dogwood | 133 s | 5 | second look |
+| tulip tree | 181 s | 4 | second look |
+| **median** | **178 s** | 4 | |
+| an imaginary tree, not in the median | 231 s | 4 | 4 of 18 measures met |
+
+New tokens (input not cached, cache written, output): median 35,700, from 32,600 to 42,100, without the client's own opening. That opening, about 36,000 tokens of its system prompt and tools before the first call, differs by client; with it the median is about 71,600. The bar is 60,000 new tokens of the AI.
+
+In four of the ten the spray hangs in fruit on bare twigs, so the AI cannot judge the leaves there. Fruit that ripens after leaf fall is a gap of the growth rules, not of the page.
+
+## Beside `tune serve` (R7)
+
+Three judges a time, blind, sides shuffled, photographs of the plant beside. Both sides on the same version of the maker and with the same photographs and sheet facts, except where noted. Score 0 to 10, mean of three.
+
+| | page, before the mend | page, after | `tune serve` | preferred after the mend |
+|---|---|---|---|---|
+| western hemlock | 5.0 | 5.8 | 5.5 | page 2, `tune serve` 1 |
+| horse chestnut | 3.0 | 3.8 | 5.0 | `tune serve` 3 |
+| European rowan | 5.0 (from the name alone) | 5.3 | 6.8 | `tune serve` 3 |
+| **mean** | 4.3 | 5.0 | 5.8 | |
+
+- The engine and the solver are not the cause. The recorded calls of one making, replayed in both, choose the same start and give like measures in like time: 75 s in the page, 73 s in `tune serve`.
+- Before the mend the page lost all nine. Its AI chose the start by name, where that of `tune serve` saw every start's habit, bark and leaves. `begin_tree` now returns that picture (195 KB, about 1,100 tokens).
+- What is left: one making a side and species, so chance is in it, and `tune serve` still knows more, a prepared sheet with a suggested start and the photographs beside every look. **R7 is not shown to be met.**
+- The three after the mend took 168, 253 and 144 s.
+- The imaginary tree has no counterpart in `tune serve`, which works from sheets, and was not compared.

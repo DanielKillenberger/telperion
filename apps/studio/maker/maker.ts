@@ -28,7 +28,8 @@ const WORKS: readonly Step[] = ["start", "improve", "finish"];
 
 /** A making as the AI asks for it, before anything of it is made. */
 export function begun(args: Record<string, unknown>): State {
-  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: number; high?: number; source?: string } | null>);
+  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: number; high?: number; source?: string } | null>)
+    .filter(([, size]) => size?.low !== undefined || size?.high !== undefined);
   const from = Object.keys((args.from ?? {}) as object).map(id => id.replaceAll("-", " "));
   return { ...EMPTY, species: String(args.species ?? ""), scientific: String(args.scientific_name ?? ""),
     said: from.length ? `It starts from the known trees nearest in build: ${from.join(" and ")}.` : "",
@@ -117,10 +118,10 @@ export class TreeMaker {
     this.set({ doing: "thinking", looks: [...looks, look], finish: undefined });
   }
 
-  /** The known trees a species can start from. */
+  /** The known trees a species can start from, numbered as in their picture. */
   async starts() {
-    const answer = await this.step("starts", {});
-    return "starts" in answer ? answer.starts : [];
+    const { starts = [], picture } = await this.step("starts", {}) as Answer;
+    return { starts: starts.map((start, n) => ({ n: n + 1, ...start })), picture };
   }
 
   /** Drops the step being made. What was made before it stays. */
