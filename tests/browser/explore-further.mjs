@@ -137,7 +137,8 @@ async function walk(kind) {
     await stands();
   }
   await at(/^\/find\/o28~\w{4}~n4\w+~f4/);
-  await page.waitForTimeout(900);
+  // The trail can report the end of a direction before its last tree is drawn.
+  await page.locator(".trail-head span").filter({ hasText: /[\d.]+ m tall/ }).waitFor();
   await shot("further");
   const out = await path(), height = await page.locator(".trail-head span").textContent();
   await page.getByRole("slider", { name: "How far from the tree you left" }).press("Home");
@@ -161,19 +162,30 @@ async function walk(kind) {
     await shot(name);
     assert.equal(await page.locator(".finds .label").count(), 12);
   };
+  const openAge = async label => {
+    const sheet = await path();
+    await button(label).click();
+    await stands();
+    const age = label.split(",")[0];
+    await page.locator(".find-name").filter({ hasText: age + " old" }).waitFor();
+    await page.goBack();
+    await at(sheet);
+    await page.getByRole("heading", { name: "Side by side" }).waitFor();
+  };
   await beside("beside");
   if (!await button("12 years").count()) {
     const missing = page.locator(".finds .none").filter({ has: page.getByText("12 years", { exact: true }) });
     assert.equal(await missing.locator("p").innerText(), "What grows here is no tree yet.");
+    // Open another age of the walked tree before leaving its own sheet.
+    const other = page.getByRole("button", { name: /^\d+ years$/ }).first();
+    const current = page.getByRole("button", { name: /^\d+ years, this one$/ });
+    const available = await other.count() ? other : current;
+    await openAge(await available.getAttribute("aria-label"));
     await page.goto(url.origin + "/find/t_european-beech");
     await stands();
     await beside("beside-beech");
   }
-  await button("12 years").click();
-  await stands();
-  assert.match(await page.locator(".find-name").textContent(), /12 years old/);
-  await page.goBack();
-  await page.getByRole("heading", { name: "Side by side" }).waitFor();
+  await openAge("12 years");
 
   // A known tree goes on from where it stands, and keeps its name until it changes.
   await page.goto(url.origin + "/tree/european-beech");

@@ -1307,7 +1307,8 @@ export function GrowerDev() {
       {linkError.startsWith("Stale tree · ") ? <>
         Stale tree · {linkError.startsWith("Stale tree · invalid input: age =")
           ? "The saved age is invalid." : "This saved tree can no longer grow."} Choose another tree in the library.
-      </> : <>This link could not open as saved{!issue && ". Showing the default tree."}</>}
+      </> : "This link could not open as saved."}
+      {!issue && " Showing the default tree."}
       <button onClick={() => setLinkError(null)}>Dismiss</button>
     </div>}
   </>;
