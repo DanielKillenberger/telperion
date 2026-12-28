@@ -7,7 +7,7 @@ import type { Explore } from "./session";
 import type { Tile } from "./sources";
 
 /** Match the two names on the card, independently of punctuation and accents. */
-const words = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{Mark}/gu, "").replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
+export const words = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{Mark}/gu, "").replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
 
 export function species(trees: readonly TreePreset[], query: string, mood?: Set<string>): Tile[] {
   const terms = words(query);

@@ -58,4 +58,4 @@ export function keep(store: Storage | null, found: Find, params: GrowerParams, p
 }
 
 /** The find behind a kept tree; its own seed and age are `Kept`'s. */
-export const fromKept = ({ key, recipe, library, from }: Kept): Find => ({ key, params: { ...asFound(fromRecipe(recipe)), library, from } });
+export const fromKept = ({ key, recipe, library, from }: Kept): Find => ({ key, kept: true, params: { ...asFound(fromRecipe(recipe)), library, from } });

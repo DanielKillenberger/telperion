@@ -396,7 +396,7 @@ export function useEnvironment(deps: Deps, initial?: Environment) {
       setSelected(null);
     },
     /** A different visit has its own cuts and obstacles, never an undo step on this tree. */
-    restore(scene?: Environment) {
+    restore(scene?: Environment, year?: typeof seek) {
       endCut();
       playing.current = null;
       setHistory(scene ? { ...START, present: { environment: scene } } : START);
@@ -406,7 +406,7 @@ export function useEnvironment(deps: Deps, initial?: Environment) {
       setSelected(null);
       setAdding(null);
       setExpanded(null);
-      setSeek(null);
+      setSeek(year ?? null);
       setHidden(false);
     },
     clear() {
