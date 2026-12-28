@@ -95,7 +95,9 @@ impl Client<'_> {
     /// The making kept in `place`, held for this agent.
     pub(super) fn taken_up(&self, slug: &str, place: Place) -> Result<Arc<Mutex<Held>>, Stop> {
         let mut held = keep::read(slug, &self.shop.species.join(slug), place)?;
+        let before = held.making.spent.clone();
         block_on(self.shop.maker().learnt(&mut held.making))?;
+        held.log(&before);
         Ok(self.hold(held))
     }
 

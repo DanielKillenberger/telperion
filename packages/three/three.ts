@@ -20,6 +20,7 @@ import {
   type Contact, type ElementLevel, type Family, type LeafMask, type LeafReference, type SurfaceChunk, type TreeMotion, type TreeOutput, type Vector,
 } from "telperion";
 import type { Bark } from "./bark";
+import type { Cutter, Standing, CutPiece, CutRegion, CutTool } from "./cut";
 import { develop } from "./fruit";
 import { bend, poseTexture, type BendUniforms } from "./bend";
 import { instanceColours, woodColours, type Variation } from "./colour";
@@ -28,6 +29,7 @@ import { applied, channels, KIND, lightTree, PARTS, rgb, shadeOf } from "./light
 import type { Stalk } from "./stalk";
 import { bare, dress, type Baking } from "./surface";
 
+export type { CutPiece, CutRegion, CutTool } from "./cut";
 export { buildThreeSteps, type ThreeTreeStep, type ThreeTreeSteps } from "./steps";
 
 type Rows = Family["material"];
@@ -47,9 +49,15 @@ export class TelperionThreeTree extends Group {
    * veins, or refuses by name where they could not be baked. Until then, and
    * where it refuses, the tree stands in its plain colours. */
   declare ready: Promise<void>;
+  /** What the tree was drawn from, and what cuts it. */
+  declare private skin?: Standing["skin"];
+  declare private cutter?: Promise<Cutter>;
+  /** Whether a clone draws from this tree's geometries. */
+  declare private cloned?: boolean;
 
-  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving, ready = Promise.resolve()) {
+  constructor(private readonly parts: Mesh[] = [], private readonly materials: { dispose(): void }[] = [], private moving?: Moving, ready = Promise.resolve(), skin?: Standing["skin"]) {
     super();
+    this.skin = skin;
     this.ready = ready;
     this.meshes = [...parts];
     this.instanced = parts.filter(part => part instanceof InstancedMesh);
@@ -98,6 +106,24 @@ export class TelperionThreeTree extends Group {
     return deformPoint(this.poses, limbId, restPoint);
   }
 
+  /** What cuts the tree, fetched for the first cut. */
+  private get cuts(): Promise<Cutter> {
+    const { parts, meshes, instanced, materials, ready, skin, cloned } = this;
+    if (this.disposed) throw Error("A tree that was disposed of cannot be cut");
+    if (!skin || cloned) throw Error("A tree that is a clone, or has clones, cannot be cut: they share their meshes. Build this one its own with buildThreeTree");
+    return this.cutter ??= import("./cut").then(({ Cutter }) => new Cutter({ tree: this, skin, parts, meshes, instanced, materials, ready, gone: () => !!this.disposed }));
+  }
+  /** Cuts off all that lies behind every plane of `region`, in the tree's own
+   * space, as `tool` cuts, and answers with the piece, or null where no wood
+   * was in it. The piece hangs on the tree until the game takes it:
+   * `scene.attach(piece)`. */
+  async cut(region: CutRegion, tool: CutTool = "chainsaw"): Promise<CutPiece | null> { return (await this.cuts).cut(region, tool); }
+  /** Readies the tree to be cut, so that a cut is there at once. It holds the
+   * tree a second time, until `releaseCut`. */
+  async prepareCut(): Promise<void> { return (await this.cuts).prepare(); }
+  /** Lets go of the tree held to be cut. A later cut holds it again. */
+  async releaseCut(): Promise<void> { (await this.cutter)?.release(); }
+
   /** Three.js clones through here. A clone shares this tree's geometries and
    * materials, which this tree frees, and owns the instance buffers Three.js
    * copied for its own instanced meshes. A moving tree's clone is drawn, and
@@ -106,6 +132,7 @@ export class TelperionThreeTree extends Group {
     const had = this.children.length;
     super.copy(source, recursive);
     this.ready = (source as this).ready;
+    (source as this).cloned = true;
     const copied = this.children.slice(had);
     copied.forEach((child, k) => {
       const original = source.children[k];
@@ -123,6 +150,7 @@ export class TelperionThreeTree extends Group {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    void this.releaseCut();
     this.moving?.uniforms.telperionPoses.value.dispose();
     this.moving = undefined;
     for (const part of this.parts) part.geometry.dispose();
@@ -269,7 +297,7 @@ export function buildThreeTree(output: TreeOutput, of: Family, { tsl, crownLight
   if (merged) for (const { geometry } of parts) alike(geometry, mask);
   const dressed = dress(bakings, maps || 0, also);
   materials.push(dressed);
-  return new TelperionThreeTree(parts, materials, moving, dressed.ready);
+  return new TelperionThreeTree(parts, materials, moving, dressed.ready, { family: of, tsl, moving: moving?.uniforms });
 }
 
 /** The coarsest level of a leaf's or a flower's mesh that strays at most

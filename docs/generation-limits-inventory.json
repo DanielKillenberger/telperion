@@ -8670,6 +8670,72 @@
     "reason": "A face begins as six triangles round its middle, however many they are halved into. A drawing resolution, never a limit on the tree."
   },
   {
+    "path": "crates/telperion-core/src/mesh_cut.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of the way along a limb's piece, held in the unit interval."
+  },
+  {
+    "path": "crates/telperion-core/src/mesh_cut.rs",
+    "site": ". max ( f64 : : MIN_POSITIVE )",
+    "classification": "numeric",
+    "reason": "Positive divisor guard for a piece of a limb with no length."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/strip.rs",
+    "site": "const SAME : f64 = 1e - 6 ;",
+    "classification": "numeric",
+    "reason": "Two ends of cut bark a thousandth of a millimetre apart are one point."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/strip.rs",
+    "site": "while ( n > 1 & & i < n ) | | j < m {",
+    "classification": "algorithm",
+    "reason": "Goes once round both outlines a strip of bark joins, however many points they have."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/strip.rs",
+    "site": "while let Some ( k ) = left . iter ( ) . position ( | p | p [ 0 ] . distance ( end ) < SAME ) {",
+    "classification": "algorithm",
+    "reason": "Follows an outline until no piece goes on from its end; each piece is taken once."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Rounding may leave a squared sine just below zero before its root."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A limb that ends at a cut keeps the ring it starts with."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": "const DIVIDED_POINTS : usize = 3 * 4096 ;",
+    "classification": "algorithm",
+    "reason": "Points of divided triangles to a chunk; what is over goes into the next chunk, so that a frame uploads one at a time. A drawing resolution, never a limit on the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": "for k in 0 . . 3 {",
+    "classification": "numeric",
+    "reason": "The three corners of a triangle."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A normal's part, held in the range sixteen bits stand for."
+  },
+  {
+    "path": "crates/telperion-wasm/src/cut.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A share of the sky, held in the unit interval."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",

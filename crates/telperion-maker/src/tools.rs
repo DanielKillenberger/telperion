@@ -52,7 +52,7 @@ pub fn list() -> Value {
                         {"required": ["none"], "maxProperties": 1}], "properties": {
                     "at": number("When it hangs ripe, a share of the year"), "long_m": number("Metres"),
                     "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"},
-                    "together": number("How many hang in one bunch; a single cone 1. Left out, as at the start"),
+                    "together": {"type": "number", "minimum": 1, "description": "How many hang in one bunch; a single cone 1. Left out, as at the start"},
                     "none": {"enum": FRUITLESS, "description": "In place of all others: `season`, it hangs at no time the photographs show; `unseen`, it is too small or too few to be seen on the whole tree"}},
                     "description": "Fruit or cones, asked of every tree. Give them even where you doubt that a parameter can: the reply tells. The second tree and its spray are shown with them; where flowers are given too, only the spray"},
                 "bark": {"type": "string", "description": "The start whose bark is nearest"},

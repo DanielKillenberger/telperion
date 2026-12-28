@@ -2,6 +2,7 @@
 //! and of the leaves' photograph beside the same middle of our picture. A
 //! photograph's light is unknown, blue in the shade and yellow at evening, so
 //! its hue counts in good part and its brightness by half.
+use serde_json::Value;
 use telperion_core::Family;
 
 use super::moves::CHANNELS;
@@ -36,16 +37,20 @@ pub fn colour(text: &str) -> Option<Colour> {
     Some(rgb.map(linear))
 }
 
-/// `colour` as `#rrggbb`.
-pub fn hex(colour: Colour) -> String {
-    let byte = |v: f64| {
+/// `colour` as a picture holds it.
+fn bytes(colour: Colour) -> [u8; 3] {
+    colour.map(|v| {
         let v = match v <= 0.0031308 {
             true => 12.92 * v,
             false => 1.055 * v.powf(1.0 / 2.4) - 0.055,
         };
         (255.0 * v.clamp(0.0, 1.0)).round() as u8
-    };
-    let [r, g, b] = colour.map(byte);
+    })
+}
+
+/// `colour` as `#rrggbb`.
+pub fn hex(colour: Colour) -> String {
+    let [r, g, b] = bytes(colour);
     format!("#{r:02x}{g:02x}{b:02x}")
 }
 
@@ -92,6 +97,15 @@ fn seen(image: &Image, part: Part) -> Option<Colour> {
     }))
 }
 
+/// The colour the leaves of `family` have by themselves, where they are red or
+/// golden and shall be green: a picture does not tell such a leaf from bark.
+fn turning(family: &Family, wanted: Colour) -> Option<Colour> {
+    let m = &family.material;
+    let leaf = [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue];
+    let green = |colour| counts(Part::Leaves, bytes(colour));
+    (green(wanted) && !green(leaf)).then_some(leaf)
+}
+
 fn light([r, g, b]: Colour) -> f64 {
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
@@ -124,6 +138,23 @@ impl Wanted {
             leaves: read("leaves", Part::Leaves, spray),
         }
     }
+
+    /// What `told` says in colours, by a maker who keeps the photographs.
+    pub fn told(told: &Value) -> Self {
+        let read = |name: &str| told[name].as_str().and_then(colour);
+        Self {
+            bark: read("bark_colour"),
+            leaves: read("leaf_colour"),
+        }
+    }
+
+    /// These, and `other` where these say nothing.
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            bark: self.bark.or(other.bark),
+            leaves: self.leaves.or(other.leaves),
+        }
+    }
 }
 
 /// How far a channel may be off and still look the same.
@@ -143,7 +174,9 @@ pub fn matched(
         (Part::Bark, wanted.bark, bark),
         (Part::Leaves, wanted.leaves, spray),
     ] {
-        let Some((wanted, ours)) = wanted.zip(seen(ours, part)) else {
+        let Some(wanted) = wanted else { continue };
+        let own = || (part == Part::Leaves).then(|| turning(family, wanted))?;
+        let Some(ours) = seen(ours, part).or_else(own) else {
             continue;
         };
         let factor = [0, 1, 2].map(|c| (wanted[c] / ours[c].max(1e-4)).clamp(0.25, 4.0));
@@ -199,6 +232,30 @@ mod tests {
         let (was, is) = (&beech.material, &made.material);
         assert!(is.bark_red / is.bark_blue > 1.5 * was.bark_red / was.bark_blue);
         assert_eq!(is.leaf_front_green, was.leaf_front_green);
+    }
+
+    #[test]
+    fn red_leaves_turn_green_where_green_is_wanted() {
+        let mut maple = params::by_identity("european-beech").unwrap();
+        let m = &mut maple.material;
+        [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue] = [0.3, 0.04, 0.03];
+        let wanted = Wanted {
+            bark: None,
+            leaves: colour("#48702f"),
+        };
+        let red = plain([170, 60, 50]);
+        let made = matched(&maple, &wanted, &red, &red).unwrap().unwrap();
+        let is = &made.material;
+        assert!(is.leaf_front_green > 1.5 * is.leaf_front_red);
+        // A red one that shall be red, or a green one the picture does not
+        // show, keeps what it was given.
+        let kept = Wanted {
+            bark: None,
+            leaves: colour("#902020"),
+        };
+        assert!(matched(&maple, &kept, &red, &red).unwrap().is_none());
+        let beech = params::by_identity("european-beech").unwrap();
+        assert!(matched(&beech, &wanted, &red, &red).unwrap().is_none());
     }
 
     #[test]

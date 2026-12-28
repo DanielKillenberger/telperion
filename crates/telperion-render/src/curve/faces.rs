@@ -7,6 +7,7 @@ use telperion_core::{
     material::MaterialParams,
     surface::{Curve, Saw},
 };
+use telperion_materials::cut;
 
 /// Words before the rows: the wood's look and the count, padded.
 const ROWS: usize = 24;
@@ -32,50 +33,16 @@ pub(crate) struct Faces {
 
 pub(crate) fn look(m: &MaterialParams) -> Look {
     let mut look = [0.0; COUNT];
-    let rows = [
-        [
-            m.sapwood_red,
-            m.sapwood_green,
-            m.sapwood_blue,
-            m.latewood_darkness,
-        ],
-        [
-            m.heartwood_red,
-            m.heartwood_green,
-            m.heartwood_blue,
-            m.latewood_share,
-        ],
-        [m.bast_red, m.bast_green, m.bast_blue, m.cut_bark_share],
-        [m.ring_pores, m.wood_rays, m.pith_radius, 0.0],
-    ];
-    for (to, from) in look.iter_mut().zip(rows.as_flattened()) {
-        *to = *from as f32;
-    }
+    look[..16].copy_from_slice(&cut::look(m));
     look
 }
 
 /// The tool's finest marks, as the shader's `cut_tool` reads them after the
 /// place it is laid out from.
 fn tool(saw: &Saw) -> [u32; 12] {
-    let tool = &saw.tool;
-    let nicks = if tool.chip > 0.0 { 0.00025 } else { 0.0 };
-    let [cos, sin] = saw.way();
-    let numbers = [
-        tool.stroke,
-        tool.stroke_spacing,
-        tool.stroke_radius,
-        nicks,
-        cos,
-        sin,
-        saw.pivot(),
-        saw.turn(),
-        saw.splay(),
-    ];
     let mut words = [0; 12];
-    for (to, from) in words.iter_mut().zip(numbers) {
-        *to = (from as f32).to_bits();
-    }
-    words[numbers.len()] = saw.seed;
+    words[..9].copy_from_slice(&cut::marks(saw).map(f32::to_bits));
+    words[9] = saw.seed;
     words
 }
 
@@ -89,17 +56,13 @@ fn table(curve: &Curve) -> Vec<u32> {
     let mut at = ROWS + ROW * rows.len();
     for (first, face) in &rows {
         let years = face.rings.len() as u32;
-        let run = &curve.runs[face.at as usize];
-        let last = (run.first + run.count - 1) as usize;
-        let [a, b] = [&curve.points[last - 1], &curve.points[last]];
-        let taper = (a.radius - b.radius) / a.centre.distance(b.centre).max(1e-6);
         let k = curve.saws.binary_search_by_key(&face.at, |saw| saw.run);
         let saw = &curve.saws[k.expect("a face has its saw")];
-        let taper = (taper.clamp(0.0, 0.1) as f32).to_bits();
+        let taper = cut::taper(curve, saw).to_bits();
         let sawn = face.sawn as u32;
         out.extend([*first, at as u32, sawn, face.heartwood.to_bits()]);
         out.extend([taper, face.wood, years, 0]);
-        out.extend(super::cuts::place(saw).map(f32::to_bits));
+        out.extend(cut::place(saw).map(f32::to_bits));
         out.extend(tool(saw));
         at += face.rings.len();
     }

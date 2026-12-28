@@ -89,6 +89,25 @@ impl CutTool {
         ..Self::NONE
     };
 
+    /// The tool `numbers` describe, in the order they are listed.
+    pub fn from_numbers(numbers: [f64; Self::NUMBERS]) -> Self {
+        let [stroke, stroke_spacing, stroke_radius, step, hinge, chip, chip_lean, roof, splinter, splinter_width, torn_bark] =
+            numbers;
+        Self {
+            stroke,
+            stroke_spacing,
+            stroke_radius,
+            step,
+            hinge,
+            chip,
+            chip_lean,
+            roof,
+            splinter,
+            splinter_width,
+            torn_bark,
+        }
+    }
+
     pub fn numbers(&self) -> [f64; Self::NUMBERS] {
         [
             self.stroke,

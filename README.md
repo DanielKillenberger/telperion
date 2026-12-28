@@ -183,7 +183,9 @@ Use **Inspect LOD** in Valley Landscape or under **Scene → Lighting** in Studi
 
 Change a tree in Tree Studio and it is yours: choose **Add to library**, give it a name, put yours under it and pass one human check. It appears in the community library at once, with a link that opens it on any device. An AI client can prepare the tree and fill in the form; the check stays with you. It is then free for anyone to use for anything, without naming you (CC0 1.0). The library also opens trees from earlier releases, unless they used the retired trunk lobes or twist.
 
-An AI client connected through Studio's MCP session can explore as you do: `find_new_tree`, `more_like_this`, `go_further_out`, and `claim_tree` once you have named one. To fit a species it calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
+Connect your own AI to Studio and ask it for a tree by name, such as "make me a hemlock": it takes shape in your tab in a few minutes, look by look, on a computer with WebGPU. You can stop it, go back to any look or take over, and nothing is published until you do it.
+
+An AI client connected through Studio's MCP session can also explore as you do: `find_new_tree`, `more_like_this`, `go_further_out`, and `claim_tree` once you have named one. To fit a species it calls `search_parameters` to find the rows that match a few words, and `get_parameters` to page through rows filtered by path, group or meaning. `check_tree` has a model that did not make the tree, real or imaginary, say where it differs, and names the parameters worth moving or what the engine cannot do yet.
 
 https://github.com/user-attachments/assets/47c668ef-1174-4dfc-9d89-cf11f4834613
 

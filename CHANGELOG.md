@@ -6,6 +6,14 @@ The npm package.
 
 **A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old name of one bark parameter. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
+### A tree in Three.js can be cut
+
+New, and nothing changes until you call it. A tree you never cut draws as before. The files for cutting, 42 kB and a worker's own copy of the core, are fetched with the first cut or `prepareCut()`; what a page always loads is 1.4 kB larger.
+
+- **`await tree.cut(planes, tool)`** parts a tree from `buildThreeTree` and hands back the piece that falls, as a `Group`. Both ends show wood, with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. It works with both renderers, on Three.js 0.187 and 0.188. [How to](packages/three/README.md#cutting-a-tree).
+- **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
+- Trees of a `ThreeForest`, clones and fallen pieces cannot be cut.
+
 ### Thin shoots no longer stand as dark dots
 
 You change no code, and no tree grows differently.
@@ -136,11 +144,12 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 ### Fixed
 
+- **Each tree wears its own bark under `WebGPURenderer`.** Of several trees built without bark maps, all wore the bark and the light of the first one drawn: a birch beside a cherry stood in the cherry's bark. Seen in 0.6.2.
 - **No twig leaps round its limb as a tree grows.** On trees whose sprays lie more or less flat (spruce, Japanese maple, beech, willow, pine, Telperion, Laurelin and the ordinary tree), a twig could jump to another side of its limb from one year to the next: some 36 twigs of a 30-year-old spruce each year. Now each keeps its side. The whole tree looks the same; single twigs stand elsewhere than in 0.6.2.
 
 ### Not in the npm package
 
-- **A sawn limb or stem shows its rings.** When our renderer shows a single tree, as Tree Studio does, the end of a cut is now wood, with one ring for each year that part of the tree has lived, as wide as it grew that year. A cut through a fork leaves one flat face with each limb's own rings. The face carries the marks of the saw: soft bands, a line where the second cut met the first, a few torn fibres and a ragged bark edge. No two cuts look alike, and the same cut looks the same each time. The forest view, Three.js and Unreal still show the old end. A tree you never cut is the same to the last byte.
+- **A sawn limb or stem shows its rings.** When our renderer shows a single tree, as Tree Studio does, the end of a cut is now wood, with one ring for each year that part of the tree has lived, as wide as it grew that year. A cut through a fork leaves one flat face with each limb's own rings. The face carries the marks of the saw: soft bands, a line where the second cut met the first, a few torn fibres and a ragged bark edge. No two cuts look alike, and the same cut looks the same each time. The forest view and Unreal still show the old end. A tree you never cut is the same to the last byte.
 - **In Rust, a cut can also be an axe's or a break.** `GrowthSession::cut_with` takes a `CutTool`: `CHAINSAW`, `HANDSAW`, `AXE`, `BREAK` or your own numbers. Numbers that make no sense are refused by name. It changes how the cut looks and nothing the tree does after.
 
 Tree Studio.

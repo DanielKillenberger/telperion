@@ -306,7 +306,7 @@ export function LibraryDialog({ mode, open, close, params, citations, draft, ask
         // maker, and a tree still being fitted keeps what it was added with. Its timeline
         // keeps its own citations, which follow each row's next change.
         if (!session) draft.set({ ...EMPTY, ...maker(), published });
-        else if (!blend) draft.set({ ...sent, citations: given.citations, published });
+        else if (!blend) draft.set({ ...sent, citations: given.citations, published, made: given.made });
         keep({ ...params, blend: undefined, preset: toFamily(params), library: { id: published.id, name: common_name, author, licence: LICENCE, provenance: { notes, sources, citations } } });
       }}/>}
   </dialog>;

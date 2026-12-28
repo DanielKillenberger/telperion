@@ -10,6 +10,9 @@ import type { DraftState } from "./draft";
 import { contactSheet, createChecks, type Meter } from "./check";
 import { ask, connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
+import type { Look, State as MakerState } from "../maker/state";
+import { Reins } from "./reins";
+import { Progress } from "./Progress";
 import type { FitSession } from "./session";
 
 export function pill(status: Status) {
@@ -52,6 +55,9 @@ export interface Studio {
   /** The agent has asked for this tree, which is about to grow. */
   choose(tree: GrowerParams): void;
 }
+
+/** How long a lost line may take to come back before the tree being made is let go, in milliseconds. */
+const LOST = 300_000;
 
 const frames = () => new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 
@@ -124,20 +130,26 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   // The socket outlives renders, so the host reads the latest props.
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
+  const [making, setMaking] = useState<MakerState | null>(null);
+  const [taken, setTaken] = useState(false);
+  const [without, setWithout] = useState<string | null>(null);
   const [host] = useState<Host>(() => {
     const stage = () => props.current.studio.stage();
+    const visible = () => document.visibilityState !== "hidden";
+    const reins = new Reins(setTaken), studio = () => props.current.studio;
     return {
-      get tools() { return props.current.fit.tools; },
+      reins,
+      get tools() { return reins.held(props.current.fit.tools); },
       live: () => props.current.fit.live(),
       view: () => props.current.studio.view,
-      setView: view => props.current.studio.setView(view),
+      setView: reins.guard(view => studio().setView(view)),
       camera: () => stage()?.orbit() ?? null,
-      look: orbit => stage()?.look(orbit),
-      frame: () => stage()?.frame(),
+      look: reins.guard(orbit => stage()?.look(orbit)),
+      frame: reins.guard(() => stage()?.frame()),
       reframe: reason => { if (reason !== "basics") stage()?.frameNext(); },
       settle: frames,
       scene: () => props.current.studio.scene(),
-      setScene: patch => props.current.studio.setScene(patch),
+      setScene: reins.guard(patch => studio().setScene(patch)),
       async open(id) {
         const { params } = await libraryTree("?tree=" + id, new AbortController().signal);
         props.current.studio.choose(params);
@@ -145,14 +157,14 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       },
       community,
       draft: () => props.current.studio.draft.current(),
-      setDraft: draft => props.current.studio.draft.set(draft),
+      setDraft: reins.guard(draft => studio().draft.set(draft)),
       get human() { return props.current.studio.human; },
-      openPublish: () => props.current.studio.openPublish(),
+      openPublish: reins.guard(() => studio().openPublish()),
       send: fields => lifecycle.current!.run(signal =>
         publish(props.current.fit.tools.params(), fields, "", signal),
       ),
       busy: publishing,
-      visible: () => document.visibilityState !== "hidden",
+      visible,
       occupied: () => props.current.studio.occupied,
       check: {
         checks: createChecks(meter()),
@@ -167,31 +179,58 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       },
     };
   });
-  const { live } = studio, session = !!created;
+  const reins = host.reins!, { live } = studio, session = !!created;
   useEffect(() => live(session), [live, session]);
-  useEffect(() => () => {
-    lifecycle.current?.cancel();
-    link.current?.close();
-    host.check?.checks.stop();
+  useEffect(() => {
+    const seen = () => void host.maker?.easel.turn();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
   }, [host]);
+  const leave = useRef(() => {});
+  useEffect(() => () => leave.current(), []);
 
-  const open = (session: Created) => {
+  const lost = useRef<number | undefined>(undefined);
+  /** Counts the connections begun or ended, so one given up while it opens stays shut. */
+  const turn = useRef(0);
+  /** Ends what the AI had under way and gives back all it held. */
+  const over = () => {
+    turn.current++;
+    window.clearTimeout(lost.current);
+    reins.end();
+    host.maker?.end();
+    host.maker = undefined;
+    host.check?.checks.stop();
+  };
+  const open = async (session: Created, anew = false) => {
+    const mine = ++turn.current;
+    const { Maker, unable } = await import("./maker-tools");
+    const why = await unable();
+    if (mine !== turn.current) return;
+    setWithout(why);
+    reins.begin(anew);
+    host.maker ??= new Maker(host, setMaking);
     link.current?.close();
     setJoined(false);
+    // The code is shown only now that the page is there to answer it.
+    setCreated(session);
     link.current = lifecycle.current!.connect(session, host, next => {
       setStatus(next);
       if (next.kind === "connected" || next.kind === "applied") setJoined(true);
       if (next.kind === "offline") setJoined(false);
+      // A dropped line may come back and go on; an ended session does not.
+      window.clearTimeout(lost.current);
+      if (next.kind === "offline" && next.reason !== "disconnected") over();
+      else if (next.kind === "offline") lost.current = window.setTimeout(over, LOST);
     });
   };
   const start = async () => {
     setBusy(true);
     setError("");
     try {
-      const session = await startSession(url);
-      host.check?.checks.stop();
-      setCreated(session);
-      open(session);
+      over();
+      const mine = turn.current, session = await startSession(url);
+      if (mine !== turn.current) return;
+      await open(session, true);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
     } finally {
@@ -201,23 +240,48 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const stop = () => {
     lifecycle.current?.cancel();
     link.current?.close();
-    host.check?.checks.stop();
+    over();
     link.current = null;
     setJoined(false);
     setCreated(null);
+  };
+  leave.current = () => {
+    lifecycle.current?.cancel();
+    link.current?.close();
+    over();
+  };
+  /** The person shapes the tree from here; what the AI has under way is dropped. */
+  const take = () => {
+    reins.take();
+    const why = Error("taken-over");
+    host.maker?.easel.clear();
+    host.maker?.tree.halt(why);
+    host.check?.checks.stop();
+    lifecycle.current?.cancel();
+  };
+  const give = () => { reins.give(); host.maker?.tree.resume(); };
+  const restore = async (look: Look) => {
+    try {
+      await fit.tools.apply(look.tree, {}, `Back to look ${look.n}`);
+      host.maker?.easel.stands(names => studio.draft.set(names(host.draft())));
+    } catch (error) { setError(String(error)); }
   };
   const offline = status.kind === "offline";
   const showSetup = !joined && !offline;
   return <section className="fit-card" aria-labelledby="fit-live">
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
-    <p>Use your Claude Pro, ChatGPT Plus, or coding agent — no API key needed.</p>
-    {created && <p>Keep this tab visible beside your AI chat: browsers pause drawing in background tabs.</p>}
+    <p>Ask your own AI for a tree by name, such as “make me a hemlock”, and it takes shape here in a few minutes. Any Claude, ChatGPT or coding agent that can add an MCP server will do; no API key needed.</p>
+    {created && <p>Keep this tab open while the AI works. It can make a tree of a named species while you look elsewhere; to change this tree by hand it needs the tab in view.</p>}
     {!created ? <button className="accent" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start live session"}</button> : <>
       <div className="line">
         <span className="fit-pill" data-kind={status.kind} role="status">{pill(status)}</span>
-        {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : open(created)}>
+        {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : void open(created)}>
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
+      {without && <p>{without.replace("unable · ", "")}</p>}
+      {making && <Progress state={making} restore={look => void restore(look)}/>}
+      {joined && <button onClick={taken ? give : take}>{taken ? "Let the AI go on" : "Stop the AI and take over"}</button>}
+      {taken && <p role="status">You have the tree. The AI can look, but nothing it sends changes it.</p>}
       {showSetup && <>
         <div className="fit-code">
           <span>Session code</span>
