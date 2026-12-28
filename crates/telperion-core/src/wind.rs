@@ -580,7 +580,6 @@ impl WindSolver {
                 limb.dir = new_dir;
                 limb.inv_len = 1.0 / new_len;
                 limb.radius = cut_sec.radius;
-                limb.ground_anchor = false;
                 let rem = (1.0 - cut_s).max(1e-4);
                 let mut truncated = Vec::with_capacity(limb.profile.len());
                 truncated.push(damage::LimbSample {
@@ -608,6 +607,7 @@ impl WindSolver {
                 if slack > 0.0 {
                     limb.give *= limb.slack() / slack;
                 }
+                limb.cut_loose();
                 if let Some(pose) = self.poses.get_mut(ridx) {
                     pose.base_rest = [new_pivot.0, new_pivot.1, new_pivot.2, limb.inv_len];
                     pose.base_world = [new_pivot.0, new_pivot.1, new_pivot.2, 0.0];
@@ -637,8 +637,7 @@ impl WindSolver {
                     };
                 }
                 if limb.parent != u32::MAX && !keep[limb.parent as usize] {
-                    limb.parent = u32::MAX;
-                    limb.ground_anchor = false;
+                    limb.cut_loose();
                     if let Some(pose) = self.poses.get_mut(i) {
                         pose.dir[3] = pose.dir[3].abs();
                     }
