@@ -248,7 +248,7 @@ pub(super) fn rings_mode(
     } else {
         widths(at, &mut scratch)?
     };
-    let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));
+    let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o)));
     out.layout = Layout::new(rings, sweep.drawn, limit)?;
     let coords = match (sweep.drawn, sweep.distances) {
         (false, _) => Coords::None,
@@ -347,6 +347,7 @@ pub(super) fn written(
             at.bearer(path_id).is_some(),
             at.is_grounded(path_id),
         );
+        let dead = at.is_dead(path_id);
         let mut v = 0;
         emit_run(
             samples,
@@ -397,7 +398,9 @@ pub(super) fn written(
                                     // the run's first ring and its last.
                                     let own = if v == ring { 0 } else { v / sides };
                                     let radius = samples[own.min(samples.len() - 1)].r;
-                                    chunk.ages.extend(ages.codes(radius, f64::from(xyz[1])));
+                                    chunk
+                                        .ages
+                                        .extend(ages.codes(radius, f64::from(xyz[1]), dead));
                                     chunk.girths.push(encode::girth(radius, along));
                                 }
                             }
@@ -618,9 +621,27 @@ impl Swept<'_> {
         section::standing(self.tree, self.height, self.params, self.paths, run)
     }
 
-    /// The sides of a run whose widest ring is `radius` (`build::sides`).
-    pub(super) fn sides(&self, radius: f64) -> usize {
-        sides(radius, self.rounds.cap())
+    /// Whether a path's run is dead wood.
+    pub(super) fn is_dead(&self, path_id: usize) -> bool {
+        !self.is_root(path_id) && {
+            let run = &self.paths.runs[path_id];
+            self.tree.is_dead(self.paths.nodes[run.end - 1])
+        }
+    }
+
+    /// Whether a path's run is a strand of loose fibre.
+    pub(super) fn is_fibre(&self, path_id: usize) -> bool {
+        !self.is_root(path_id) && {
+            let run = &self.paths.runs[path_id];
+            let last = self.paths.nodes[run.end - 1] as u32;
+            self.tree.fibre.contains(&last)
+        }
+    }
+
+    /// The sides of a path's run whose widest ring is `radius`
+    /// (`build::sides`).
+    pub(super) fn sides(&self, &(path_id, radius): &(usize, f64)) -> usize {
+        sides(radius, self.is_fibre(path_id), self.rounds.cap())
     }
 
     /// Records every node's contact rings over the layout of `ordered`.

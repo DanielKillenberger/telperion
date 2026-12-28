@@ -64,7 +64,7 @@ mod tests {
     fn a_cap_under_three_holds_three_sides() {
         for cap in 0..3 {
             let rounds = Rounds::new(cap).unwrap();
-            let sides = crate::pipeline::surface::build::sides(1.0, rounds.cap());
+            let sides = crate::pipeline::surface::build::sides(1.0, false, rounds.cap());
             assert_eq!((rounds.cap(), sides), (3, 3), "cap {cap}");
             assert_eq!(rounds.of(sides).len(), 3, "cap {cap}");
         }

@@ -344,7 +344,7 @@ fn a_stored_trees_bases_get_their_outlines_back() {
         let (f, tree) = boots(width, 77., 0.1);
         let mut stored = tree.clone();
         stored.sections.clear();
-        branching::clothe(&mut stored, &f.canopy, 1.).unwrap();
+        branching::clothe(&mut stored, &f.canopy, 1., &|_| 1.).unwrap();
         assert_eq!(stored.nodes.len(), tree.nodes.len(), "at width {width}");
         assert_eq!(stored.sections, tree.sections, "at width {width}");
     }
@@ -360,7 +360,7 @@ fn an_older_trees_bases_are_moved_and_not_doubled() {
     for (_, tip) in hung(&tree) {
         stored.nodes[tip].position = stored.nodes[tip].position + Vec3::Y * 0.004;
     }
-    branching::clothe(&mut stored, &f.canopy, 1.).unwrap();
+    branching::clothe(&mut stored, &f.canopy, 1., &|_| 1.).unwrap();
     assert_eq!(stored.nodes, tree.nodes);
     assert_eq!(stored.sections, tree.sections);
 }
@@ -411,7 +411,7 @@ fn no_face_of_a_base_runs_under_the_bark() {
     for canopy in asked {
         let mut clothed = tree.clone();
         (clothed.clothing, clothed.sections) = (None, Vec::new());
-        branching::clothe(&mut clothed, &canopy, 1.).unwrap();
+        branching::clothe(&mut clothed, &canopy, 1., &|_| 1.).unwrap();
         let table = branching::leaf_bases(&clothed, &canopy);
         assert_eq!(table.len(), clothed.sections.len());
         let mut under = (0, 0_f64);

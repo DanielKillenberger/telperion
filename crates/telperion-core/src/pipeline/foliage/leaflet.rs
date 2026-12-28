@@ -188,9 +188,10 @@ fn root(a: f64, b: f64, c: f64, lo: f64, hi: f64) -> Option<f64> {
 /// Where leaflet `leaf` of `count` leaves its rachis, as a share of the
 /// rachis, and its length as a share of a mature leaflet's: evenly to the
 /// rachis's end on a mature frond, and where its strip begins on a young
-/// one (`Split::segment`), each gathered toward the last of them by the
-/// fan's spread (`gathered`). The leaflets and the frond's axis both stand
-/// on these stations.
+/// one (`Split::segment`), all past the stalk's bare foot (`petioleShare`)
+/// and each gathered toward the last of them by the fan's spread
+/// (`gathered`). The leaflets and the frond's axis both stand on these
+/// stations.
 pub(super) fn station(
     leaf: usize,
     count: usize,
@@ -199,6 +200,7 @@ pub(super) fn station(
 ) -> (f64, f64) {
     let (t, length) = strung(leaf, count, p, split);
     let (end, _) = strung(count - 1, count, p, split);
+    let t = gathered(t, end, p.petiole_share);
     (gathered(t, end, p.leaflet_fan_spread), length)
 }
 
@@ -238,6 +240,11 @@ pub(super) fn spaced(p: &CanopyParams) -> f64 {
     1. / (1. - tires(p) / 3.)
 }
 
+/// The room between the blades at number `u`, as a share of that at the base.
+pub(super) fn room(u: f64, p: &CanopyParams) -> f64 {
+    1. - tires(p) * u * u
+}
+
 /// The share by number of the blade that would stand at `t`: `laid` undone,
 /// halved in on, as it rises all the way.
 pub(super) fn number(t: f64, p: &CanopyParams) -> f64 {
@@ -259,7 +266,7 @@ fn gathered(t: f64, end: f64, spread: f64) -> f64 {
 
 /// The shares of its rachis a frond's axis is drawn through, base to
 /// hastula: where it leaves the stem, then every station its `count`
-/// leaflets stand at, each once. A fan's petiole, bare below its first
+/// leaflets stand at, each once. A petiole, bare below its first
 /// gathered leaflet, keeps the stations the pinnate leaf had there, so it
 /// follows the rachis's arch and its rest on the ground as the rachis did.
 pub(super) fn shares(count: usize, p: &CanopyParams, split: Option<Split>) -> Vec<f64> {

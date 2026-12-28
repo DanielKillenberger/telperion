@@ -23,6 +23,7 @@ struct Twig {
     radius: f32, // the mean radius of those it stands for
     sky: f32,
     limb: u32,
+    dead: bool,
 }
 
 fn is_twig_job(job: CurveJob) -> bool {
@@ -41,7 +42,10 @@ fn load_twig(job: CurveJob, i: u32) -> Twig {
     var twig: Twig;
     twig.ends[0] = low + side * vec3f(xy, zx.x);
     twig.ends[1] = low + side * vec3f(zx.y, yz);
-    twig.half = exp2(f32(extractBits(look, 16u, 8u)) * (15.0 / 255.0) - 13.0);
+    // Where some of the tree's are dead, the lowest bit of the width says which.
+    let wide = extractBits(look, 16u, 8u);
+    twig.dead = (points[head + 7u] & (wide << 16u) & 0x10000u) != 0u;
+    twig.half = exp2(f32(wide) * (15.0 / 255.0) - 13.0);
     twig.radius = exp2(f32(extractBits(look, 24u, 4u)) * (6.0 / 15.0) - 12.0);
     twig.sky = f32(look >> 28u) / 15.0;
     twig.limb = look & 0xFFFFu;
@@ -130,6 +134,7 @@ fn count_twig(job: CurveJob, i: u32, tree: ForestTreeGpu) -> u32 {
 
 fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32) {
     let twig = load_twig(job, i);
+    dead = twig.dead;
     let ends = twig_ends(twig, tree);
     let felled = fell_cut(tree.fell);
     fell_hinged = select(0u, FELL_HINGED, felled);

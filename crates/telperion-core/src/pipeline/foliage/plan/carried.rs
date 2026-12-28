@@ -123,7 +123,7 @@ pub fn plan_carried(
         // Extra reach grows with the sag and the length of the pinnules.
         // Include the spray copy's scale and the blade's bend and cup.
         let extra = (element.curl.abs() + 0.12) * element.length + 1.5 * element.width;
-        spray_reach + p.pinna_continuation * 1.15 * extra
+        spray_reach + p.pinna_continuation.min(1.) * 1.15 * extra
     } else {
         spray_reach
     };

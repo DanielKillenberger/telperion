@@ -48,8 +48,8 @@ fn vertex(
     @location(3) raw_radius: f32,
     @location(4) limb: u32,
 ) -> Varying {
-    let charts = bark_placed(bark_charts(raw_coord, raw_radius), u.moss.yz); // WHOLE
-    let charts = bark_placed(bark_charts(cut_coord(raw_coord), raw_radius), u.moss.yz); // CUT
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius, u.shoot.w), u.moss.yz); // WHOLE
+    let charts = bark_placed(bark_charts(cut_coord(raw_coord), raw_radius, u.shoot.w), u.moss.yz); // CUT
     let coord = charts.child.xy;
     let radius = charts.child.z;
     var out: Varying;

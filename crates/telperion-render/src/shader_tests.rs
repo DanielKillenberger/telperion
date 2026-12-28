@@ -339,6 +339,64 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     assert!(rows.iter().any(|v| v[2] > 0.7));
 }
 
+/// The flags of a ring's record share a word with the number of its saw, so
+/// each has a bit of its own below it, and every saw a buffer of section rows
+/// holds has its number above them.
+#[test]
+fn a_rings_flags_have_a_bit_each_below_its_saw() {
+    let walk = include_str!("shaders/curve_walk.wgsl");
+    let flags = &walk[walk.find("// Record flags").unwrap()..walk.find("const SAW_SHIFT").unwrap()];
+    let value = |line: &str| line.split_once("u32 = ")?.1.split_once('u')?.0.parse().ok();
+    let flags: Vec<u32> = flags.lines().filter_map(value).collect();
+    let shift = walk.split_once("const SAW_SHIFT: u32 = ").unwrap().1;
+    let shift: u32 = shift.split_once('u').unwrap().0.parse().unwrap();
+    assert!(flags.len() > 8 && flags.iter().all(|f| f.is_power_of_two()));
+    // An aerial root's, 256, is written where it is set.
+    let all = flags.iter().sum::<u32>() + 256;
+    assert_eq!(all, (1 << shift) - 1, "{flags:?}");
+    // The rows of the 128 MiB every adapter binds, two to a saw.
+    let rows = (128 << 20) / (4 * telperion_core::surface::SECTION_FLOATS as u32);
+    assert!((rows / 2).leading_zeros() >= shift, "{rows} rows");
+}
+
+/// Dead wood is never read as a young shoot, whatever its girth and its
+/// family's, and keeps its own radius for its shadow. Living wood is read as
+/// it was.
+#[test]
+fn dead_wood_is_never_young() {
+    let gpu = match pollster::block_on(crate::Gpu::request(None)) {
+        Ok(gpu) => gpu,
+        Err(error) => return println!("skipped: {error}"),
+    };
+    let collar = include_str!("shaders/collar.wgsl");
+    let dead = &collar[collar.find("fn dead_wood(").unwrap()..];
+    let probe = r#"
+        @group(0) @binding(0) var<storage, read_write> out: array<vec4f>;
+        @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
+            let radius = 0.0002 * exp2(f32(id.x % 32u) * 0.5);
+            let shoot = array(0.0, 0.005, 0.03, 0.06, 0.2, 0.7, 1.3, 2.0)[(id.x / 32u) % 8u];
+            let word = dead_wood(radius);
+            let alive = bark_charts(vec2f(0.0), radius, shoot).child.z;
+            out[id.x] = vec4f(
+                bark_youth(bark_charts(vec2f(0.0), word, shoot).child.z, shoot),
+                wood_radius(word) - radius,
+                alive - radius,
+                bark_youth(alive, shoot));
+        }
+    "#;
+    let source = [
+        telperion_materials::wgsl::MATERIAL_MATH,
+        include_str!("shaders/chart.wgsl"),
+        dead,
+        probe,
+    ]
+    .join("\n");
+    let raw = compute_probe(&gpu, source, 4, 256);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    assert!(rows.iter().all(|r| r[..3] == [0.0; 3]), "{rows:?}");
+    assert!(rows.iter().any(|r| r[3] == 1.0));
+}
+
 /// Value noise reads each lattice corner from the cells on both sides of it. A
 /// device's compiler may round the neighbour's place otherwise than the cell's
 /// own, and the hash turns the last bit into another value: a level line across

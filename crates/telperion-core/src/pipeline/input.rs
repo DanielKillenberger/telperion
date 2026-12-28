@@ -14,7 +14,7 @@ use crate::{
     pipeline::bias::SupernaturalParams,
     pipeline::foliage::{BloomParams, CanopyParams, ElementParams, TwigPlacement},
     pipeline::grow::GrowthTraits,
-    pipeline::surface::{BarkAges, SurfaceParams},
+    pipeline::surface::{buttress, BarkAges, SurfaceParams},
     pipeline::twigs::TwigParams,
     presets::Family,
     supernatural::Supernatural,
@@ -128,6 +128,14 @@ pub fn envelope(folds: Folds, points: impl Iterator<Item = Vec3> + Clone) -> Env
     }
 }
 
+/// The height a stem's flare is drawn over. A stem all below the soil has
+/// none; its depth is as long.
+fn stem_height(envelope: &Envelope, canopy: &CanopyParams) -> f64 {
+    envelope
+        .height
+        .max(crate::pipeline::foliage::burial(canopy))
+}
+
 /// The element, the leaf plan and the box leaves are quantised against.
 #[derive(Debug, Clone)]
 pub(crate) struct PlanInput {
@@ -147,6 +155,16 @@ pub(crate) struct PlanInput {
     /// trees of the same species share one `ElementBucket` across seeds.
     #[cfg(feature = "geometry")]
     pub(crate) traits: crate::pipeline::grow::Traits,
+}
+
+impl PlanInput {
+    /// How many times its solved girth `tree`'s stem is drawn at by height,
+    /// the same whether its wood is built or only its structure.
+    pub(crate) fn flare(&self, tree: &Tree) -> impl Fn(f64) -> f64 {
+        let radius = buttress::valley_flare_radius(tree, &self.surface);
+        let falloff = self.surface.flare_falloff * stem_height(&self.envelope, &self.canopy);
+        move |y| buttress::flared(radius, falloff, y)
+    }
 }
 
 /// The rings and the wood swept on them.
@@ -276,10 +294,7 @@ impl Inputs {
             },
             #[cfg(feature = "geometry")]
             surface: SurfaceInput {
-                // A stem all below the soil has no height; its depth is as long.
-                height: envelope
-                    .height
-                    .max(crate::pipeline::foliage::burial(&canopy)),
+                height: stem_height(&envelope, &canopy),
                 params: surface,
                 extra: SurfaceExtra {
                     furrow_depth,

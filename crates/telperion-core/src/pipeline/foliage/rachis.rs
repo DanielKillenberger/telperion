@@ -28,6 +28,7 @@ pub(crate) struct Rachis {
     pub(crate) at: usize,
     pub(crate) points: Vec<Vec3>,
     pub(crate) radii: Vec<f64>,
+    pub(crate) dead: bool,
 }
 
 /// Whether this table draws any axis: a width, a rosette, and leaflets
@@ -105,7 +106,13 @@ pub(crate) fn rachises(tree: &Tree, p: &CanopyParams, blade: f64) -> Vec<Rachis>
             radii.push(end.1);
         }
         if points.len() > 1 {
-            out.push(Rachis { at, points, radii });
+            let dead = frond.dead;
+            out.push(Rachis {
+                at,
+                points,
+                radii,
+                dead,
+            });
         }
     }
     out

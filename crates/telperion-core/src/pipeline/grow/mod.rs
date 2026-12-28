@@ -104,7 +104,7 @@ mod limb_account_tests;
 mod opposite_attachment_tests;
 #[cfg(test)]
 mod parenchyma_tests;
-#[cfg(test)]
+#[cfg(all(test, feature = "geometry"))]
 mod rings_tests;
 #[cfg(test)]
 mod side_light_tests;
