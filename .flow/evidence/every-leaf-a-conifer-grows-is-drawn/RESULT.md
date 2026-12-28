@@ -63,7 +63,7 @@ Seed 7, base 8b6dbf2f5 against the finished change. Build times are from a busy 
 | Dawn redwood 30 | 690,422 → 779,879 | 21.0 → 18.5 | 5,370 → 7,141 |
 | Japanese larch 30 | 96,238 → 217,238 | 3.94 → 3.76 | 754 → 1,600 |
 
-The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under the quarter that would have gone to the host. A tree drawn whole has more triangles by the ratio of its shoots, times what a finer needle saves. A wood of eight young trees was counted on 16b8fcf55: from the ground at the finest the lit pass has 10.7 million vertices for 6.6 and takes the card 4.3 ms for 3.6; as a forest begins 2.4 ms for 2.2; from high as long as before. The Wasm grows by 9,253 bytes, to 1,981,004 of 2,000,000.
+The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under the quarter that would have gone to the host. A tree drawn whole has more triangles by the ratio of its shoots, times what a finer needle saves. A wood of eight young trees was counted on 16b8fcf55: from the ground at the finest the lit pass has 10.7 million vertices for 6.6 and costs what "Cost on the card" below says. The Wasm grows by 9,253 bytes, to 1,981,004 of 2,000,000.
 
 ## A first step out of a species
 
@@ -102,6 +102,8 @@ Our own forest, 48 Norway spruces of 20 to 60 years 8 m apart, median of 60 fram
 | eye height in the stand | 37.4 ms | 39.3 ms | +5 % | 74.3 → 76.0 M | 668 → 754 MB |
 | eye height at its edge | 53.6 ms | 57.1 ms | +6 % | 124.9 → 121.0 M | 805 → 882 MB |
 | above, 90 m | 3.56 ms | 3.80 ms | +7 % | 3.18 → 3.38 M | |
+
+A small mixed wood of eight young trees (`forest/cost_tests.rs`), before against the head joined with #500, two runs each: **from the ground at the finest 4.5 ms for 3.6, +25 %** (3.49 and 3.72 before, 4.50 and 4.51 after; 10.7 million vertices lit for 6.6), as a forest begins 2.5 ms for 2.3, +11 %, from high 0.75 ms for 0.74.
 
 Three.js, `bench:game`'s map of 3,788 spruces with two near views added, colour and shadow together: no change that can be measured, since its steps are cut to an error in pixels.
 
