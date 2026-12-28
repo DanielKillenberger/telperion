@@ -1,3 +1,5 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { PRESETS } from "telperion";
 import { OPENING_PARAMS } from "@telperion/render/params";
@@ -10,6 +12,8 @@ import {
   summary, topping, toppingOf, undo, withCut, withField,
 } from "./environment";
 import { begun, chosen, regrown, restated } from "./environment-draft";
+import { Environment } from "./EnvironmentPanel";
+import type { EnvironmentSession } from "./environment-session";
 import { carried, cutting, moving, placing, type Canvas } from "./environment-tools";
 
 /* studio-environment-and-pruning: the editor's own arithmetic, with no
@@ -291,4 +295,18 @@ it("a cut being placed is untried by any change to it or to the tree under it", 
   // Another specimen has other wood: a branch cut lets go of its choice, a plane holds.
   expect(regrown(tried, 40, true)).toMatchObject({ year: 12, region: null, state: "editing" });
   expect(regrown(plane, 40, true)).toBe(plane);
+});
+
+it("a cut that failed says so once, right below the button that was pressed", () => {
+  const text = "invalid input: a cut";
+  const shown = (draft: EnvironmentSession["draft"]) => renderToStaticMarkup(createElement(Environment, {
+    age: 40, busy: false,
+    env: { environment: OPEN_SKY, face: "pruning", outcomes: {}, open: true, draft, notice: { tone: "error", text } } as unknown as EnvironmentSession,
+  }));
+  const making = shown(begun(true, 12, 40, 9, []));
+  expect(making.split(text)).toHaveLength(2);
+  expect(making.indexOf(text)).toBeGreaterThan(making.indexOf("Apply cut"));
+  const without = shown(null);
+  expect(without.split(text)).toHaveLength(2);
+  expect(without.indexOf(text)).toBeLessThan(without.indexOf("Try a scene"));
 });

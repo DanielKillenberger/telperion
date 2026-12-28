@@ -35,6 +35,7 @@
 .env-cut { padding:2px 0 8px;display:grid;gap:6px }
 .gd .env-wide { width:100%;margin-top:12px }
 .gd .env-notice { margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1px solid #e4c78c66;color:#ffdfab;font-size:14px }
+.gd .env-inspector .env-notice { margin:12px 0 0 }
 .gd .env-notice.error { border-color:#ffab9199;color:#ffc9b8 }
 .gd .env-notice button { display:flex;margin-top:8px;min-height:40px }
 .env-foot { margin-top:18px;padding-top:14px;border-top:var(--rim) }
