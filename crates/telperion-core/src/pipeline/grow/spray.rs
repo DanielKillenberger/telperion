@@ -22,6 +22,7 @@ pub(crate) use broad::Shoot;
 /// leaf plan, not a ceiling on how many a tree carries.
 pub(crate) const SHOOTLET_TARGET_AREA: f64 = 0.0075;
 
+pub(crate) static PROBE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FF0_0000_0000_0000);
 /// Compute one-sided optical area of a foliage element mesh.
 pub fn element_optical_area(element: &Element) -> f64 {
     let mut tri_area = 0.0_f64;
@@ -46,7 +47,7 @@ pub fn element_optical_area(element: &Element) -> f64 {
         tri_area *= 1. - cut * (1. - 2. * element.section_roundness).max(0.);
     }
     let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
-    (tri_area / round_div).max(1e-6)
+    (tri_area / round_div * f64::from_bits(PROBE.load(std::sync::atomic::Ordering::SeqCst))).max(1e-6)
 }
 
 #[allow(clippy::too_many_arguments)]

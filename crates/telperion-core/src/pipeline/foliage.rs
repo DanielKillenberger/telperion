@@ -2,6 +2,8 @@
 #[cfg(test)]
 use crate::math::Transcendental;
 #[cfg(feature = "geometry")]
+#[cfg(test)]
+mod area_probe;
 mod bloom;
 mod bloom_params;
 mod canopy;
