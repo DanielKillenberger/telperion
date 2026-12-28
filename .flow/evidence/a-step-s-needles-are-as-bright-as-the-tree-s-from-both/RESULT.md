@@ -30,6 +30,17 @@ Under WebGPU, after only: spruce 9 and 12 lie inside 10 %, spruce 30 but for 1.1
 
 Spruces of 25 and 40 years were read for the check's known limits, three trees each: at 25, with both renderers, every step of which there are two trees lies inside 10 % in all views, down to 0.07 m; at 40, WebGL alone, all from 3.2 m down to 0.2 m do, and the two coarsest reach 1.10, 0.91 and 0.90.
 
+The release check reads ten trees at a sharper picture, down to 0.4 m, and one tree below (`three-steps.mjs`, 29 Dec 2026). It is kinder to the coarse steps than the three trees above, and its figures are the ones that count:
+
+| Tree, years | Renderer | Result |
+|---|---|---|
+| Pine, 40 | WebGL | inside; the 3.20 m step 1.07 / 0.98 / 1.06 |
+| Pine, 40 | WebGPU | the 3.20 m step 1.09 / 1.01 / 1.09; **the 0.10 m step 1.112 against the sun**, three trees 1.10 to 1.11, master 0.98 |
+| Oak, 40 | WebGPU | inside its bounds |
+| Spruce, 25 | both | inside; its lowered limits are gone |
+| Japanese maple, 40 | WebGL | inside |
+| Japanese maple, 40 | WebGPU | light inside its bounds; cover from above and outline miss theirs as on master, which misses two of light as well |
+
 In software, against the sun, the spruce of 9 years at 0.28 m: 0.801, 0.828 and 0.840 before, 0.968, 1.058 and 0.976 after.
 
 What stays outside 10 %: with the sun behind, the steps of the spruce of 60 years from 3.2 m up, 1.12 to 1.16 (1.16 to 1.23 before), and the pine's of 3.2 m, 1.15 (1.08 before), a tree some 20 pixels tall. The cherry in flower from above, 1.16 to 1.19, was 1.13 to 1.16 before; its cause was not looked for, and it is not one of the criterion's trees. The conifers' cause is the law by which a leaf's own shade grows with the angle between eye and sun (`tree_within`). With the sun behind, a coarse conifer piece needs about 0.85 of its full shade where the law gives a third, and from above about half. One law of one angle cannot give both, and the forest shares it.
