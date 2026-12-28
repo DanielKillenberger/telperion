@@ -1,7 +1,9 @@
 //! A stump is what stood below the cut: it ends where the saw went, and its
 //! foot and its coat stay those of the tree that stood on it.
+use crate::math::Vec3;
 use crate::mesh::GrowthSession;
-use crate::pipeline::{self, surface::Curve, Detail, Request};
+use crate::pipeline::surface::{AttachmentSurface, Curve};
+use crate::pipeline::{self, Detail, Request};
 use crate::presets::{Family, Preset, CATALOGUE};
 use crate::tree::Tree;
 use crate::Solid;
@@ -96,6 +98,20 @@ fn a_stump_keeps_the_foot_of_its_tree() {
         let (stump, after) = drawn(&session);
         assert_eq!(whole.roots, stump.roots, "{preset:?}: other roots");
         assert_eq!(before.height, after.height, "{preset:?}");
+        // A leaf low on the stem finds the bark where it is drawn.
+        let params = preset.parameters().surface;
+        let own = pipeline::grown_envelope(&stump).height;
+        let low = (1..stump.crossover).find(|&n| {
+            let node = &stump.nodes[n];
+            node.stem && node.position.y > 0.05
+        });
+        let low = low.expect("a stem");
+        let seat = |height| {
+            let bark = AttachmentSurface::new(&stump, height, &params).unwrap();
+            let (at, out) = (stump.nodes[low].position, Vec3::new(1.0, 0.0, 0.0));
+            bark.point(low, at, out, stump.nodes[low].radius)
+        };
+        assert_eq!(seat(own), seat(after.height), "{preset:?}: a leaf's seat");
         let foot = |curve: &Curve| -> Vec<_> {
             let trunk = curve.run_points(&curve.runs[0]).iter();
             let low = trunk.take_while(|p| p.centre.y < 0.5 * height);

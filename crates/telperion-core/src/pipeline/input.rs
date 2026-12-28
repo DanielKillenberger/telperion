@@ -162,7 +162,8 @@ impl PlanInput {
     /// the same whether its wood is built or only its structure.
     pub(crate) fn flare(&self, tree: &Tree) -> impl Fn(f64) -> f64 {
         let radius = buttress::valley_flare_radius(tree, &self.surface);
-        let falloff = self.surface.flare_falloff * stem_height(&self.envelope, &self.canopy);
+        let height = stem_height(&self.envelope, &self.canopy).max(tree.stood.height);
+        let falloff = self.surface.flare_falloff * height;
         move |y| buttress::flared(radius, falloff, y)
     }
 }
