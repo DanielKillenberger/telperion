@@ -36,10 +36,10 @@ export function usePictures({ plane, trees, seed }: Model, ready: boolean) {
           return next;
         });
         if (++index === jobs.length) { stop(); unwatch(); }
-        else worker.postMessage(jobs[index].family);
+        else worker.postMessage({ dusk: jobs[index].family });
       };
       worker.onerror = () => { stop(); unwatch(); };
-      worker.postMessage(jobs[index].family);
+      worker.postMessage({ dusk: jobs[index].family });
     };
     const unwatch = suspendJob(stop, run);
     run();
