@@ -332,8 +332,8 @@ fn a_stump_grows_on_from_below_its_face() {
         (Preset::OregonWhiteOak, 20.0, 3.0),
     ] {
         let mut family = preset.parameters();
-        // A stump that keeps its face: some shed their dead top, down to the
-        // highest living shoot.
+        // Stumps that keep their face. The oak of seed 7 loses its own
+        // (`a_stem_that_does_not_pay_falls_back_to_a_closed_end`).
         (family.age, family.skeleton.seed) = (age + 3.0, 1);
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
@@ -359,6 +359,57 @@ fn a_stump_grows_on_from_below_its_face() {
         });
         assert_eq!(inside.count(), 0, "{preset:?}: leaves in the face");
     }
+}
+
+/// This oak stood on two stems at the cut. A shoot on the thinner one becomes
+/// the tree's highest, so the thicker is no longer its main stem and owes for
+/// its wood as any limb does. Its top half metre bears one shoot, does not pay
+/// for two years and falls, and the stem ends blunt at the joint below, over a
+/// living shoot. The other stem keeps its face.
+#[test]
+fn a_stem_that_does_not_pay_falls_back_to_a_closed_end() {
+    let mut family = Preset::OregonWhiteOak.parameters();
+    (family.age, family.skeleton.seed) = (23.0, 7);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    session.cut(&level(3.0)).unwrap();
+    session.grow_to(21.0).unwrap();
+    let faced = |curve: &Curve, run| curve.saws.iter().any(|s| s.run == run && s.years > 0);
+    assert!(faced(&drawn(&session).1, 0), "the face stays for a year");
+    session.grow_to(23.0).unwrap();
+    let curve = drawn(&session).1;
+    let stem = &curve.runs[0];
+    let end = *curve.run_points(stem).last().unwrap();
+    assert!(stem.cut && !faced(&curve, 0));
+    assert!((2.4..2.6).contains(&end.centre.y), "{} m", end.centre.y);
+    let lives = |run: &crate::surface::CurveRun| {
+        let foot = curve.run_points(run)[0].centre;
+        run.parent == 0 && !run.dead && !run.cut && foot.distance(end.centre) < 0.3
+    };
+    assert!(curve.runs.iter().any(lives), "no shoot below the end");
+    let other = curve.saws.iter().find(|s| s.years > 0).unwrap();
+    assert!((other.centre.y - 3.0).abs() < 0.05 && other.radius > 0.03);
+
+    let wood = curve.coarse_prefix(0.09, 0.001).unwrap().mesh;
+    assert_eq!(open_edges(&wood.indices), 0);
+    let top = wood.positions.chunks_exact(3).map(|p| p[1]);
+    let top = f64::from(top.fold(f32::MIN, f32::max));
+    let slack = end.radius;
+    assert!(
+        (end.centre.y..end.centre.y + slack).contains(&top),
+        "{top} m"
+    );
+}
+
+/// The edges of a mesh that are not between two triangles.
+fn open_edges(indices: &[u32]) -> usize {
+    let mut sides = std::collections::HashMap::new();
+    for t in indices.chunks_exact(3) {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            *sides.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+        }
+    }
+    sides.values().filter(|&&n| n != 2).count()
 }
 
 /// Limbs clipped by the plane, and their leaves, make a stump no taller; what
