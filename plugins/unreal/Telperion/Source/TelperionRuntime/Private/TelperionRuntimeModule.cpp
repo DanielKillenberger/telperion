@@ -74,39 +74,43 @@ void FTelperionRuntimeModule::StartupModule()
                         FTelperionDefaultMaterials::GetIdentityPoseTexture(),
                         FTelperionDefaultMaterials::GetDefaultBarkMaterial(),
                         FTelperionDefaultMaterials::GetDefaultFoliageMaterial(),
-                        FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
+                        FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial(),
+                        FTelperionDefaultMaterials::GetDefaultCutWoodMaterial());
                 }
             }
             ModifyCookHandle = FGameDelegates::Get().GetModifyCookDelegate().AddLambda(
                 [](TConstArrayView<const ITargetPlatform*>, TArray<FName>& InOutPackagesToCook, TArray<FName>&)
                 {
-                    if (FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets())
+                    // An error fails the cook: a game must not ship with wood in the engine's grey.
+                    if (!FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets())
                     {
-                        TArray<FString> PackageFiles;
-                        auto AddPkg = [&InOutPackagesToCook, &PackageFiles](const UObject* Obj)
+                        UE_LOG(LogTelperion, Error, TEXT("A default material is missing or out of date and could not be saved into the project."));
+                    }
+                    TArray<FString> PackageFiles;
+                    auto AddPkg = [&InOutPackagesToCook, &PackageFiles](const UObject* Obj)
+                    {
+                        if (Obj && Obj->GetOutermost() && Obj->GetOutermost() != GetTransientPackage())
                         {
-                            if (Obj && Obj->GetOutermost() && Obj->GetOutermost() != GetTransientPackage())
+                            const FName PkgName = Obj->GetOutermost()->GetFName();
+                            InOutPackagesToCook.AddUnique(PkgName);
+                            FString Filename;
+                            if (FPackageName::TryConvertLongPackageNameToFilename(
+                                    PkgName.ToString(), Filename, FPackageName::GetAssetPackageExtension()))
                             {
-                                const FName PkgName = Obj->GetOutermost()->GetFName();
-                                InOutPackagesToCook.AddUnique(PkgName);
-                                FString Filename;
-                                if (FPackageName::TryConvertLongPackageNameToFilename(
-                                        PkgName.ToString(), Filename, FPackageName::GetAssetPackageExtension()))
-                                {
-                                    PackageFiles.AddUnique(Filename);
-                                }
+                                PackageFiles.AddUnique(Filename);
                             }
-                        };
-                        AddPkg(FTelperionDefaultMaterials::GetIdentityPoseTexture());
-                        AddPkg(FTelperionDefaultMaterials::GetDefaultBarkMaterial());
-                        AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
-                        AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
-                        if (PackageFiles.Num() > 0)
+                        }
+                    };
+                    AddPkg(FTelperionDefaultMaterials::GetIdentityPoseTexture());
+                    AddPkg(FTelperionDefaultMaterials::GetDefaultBarkMaterial());
+                    AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageMaterial());
+                    AddPkg(FTelperionDefaultMaterials::GetDefaultFoliageRtMaterial());
+                    AddPkg(FTelperionDefaultMaterials::GetDefaultCutWoodMaterial());
+                    if (PackageFiles.Num() > 0)
+                    {
+                        if (IAssetRegistry* AssetRegistry = IAssetRegistry::Get())
                         {
-                            if (IAssetRegistry* AssetRegistry = IAssetRegistry::Get())
-                            {
-                                AssetRegistry->ScanFilesSynchronous(PackageFiles, /*bForceRescan=*/true);
-                            }
+                            AssetRegistry->ScanFilesSynchronous(PackageFiles, /*bForceRescan=*/true);
                         }
                     }
                 });
@@ -134,6 +138,8 @@ void FTelperionRuntimeModule::ShutdownModule()
     }
 #endif
     FTelperionYearBuild::WaitForAll();
+    // What was uploaded and never drawn is given back by code of this module.
+    FlushRenderingCommands();
     FTelperionDefaultMaterials::Shutdown();
     if (LibraryHandle != nullptr)
     {

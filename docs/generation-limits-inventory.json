@@ -6541,6 +6541,12 @@
   },
   {
     "path": "crates/telperion-core/src/wind/ground.rs",
+    "site": ". min ( GROUND_MAX_RAD )",
+    "classification": "algorithm",
+    "reason": "How far solid ground bends a limb: until its fibres would tear, and never past the angle at which it lies flat. It moves a tree that has fallen and limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/ground.rs",
     "site": "const GROUND_MAX_RAD : f32 = 1 . 15 ;",
     "classification": "algorithm",
     "reason": "Maximum cantilever bend angle under solid terrain contact (~66 deg) so felled branches compress against ground without clipping; limits no growth."
@@ -6586,6 +6592,12 @@
     "site": "if m < = 1e - 6 | | cap < = 1e - 6 {",
     "classification": "numeric",
     "reason": "A vector or a cap of no length saturates to zero without a division."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/part.rs",
+    "site": "if self . poses [ i ] . bend [ 3 ] > 0 . 0 & & parent ! = u32 : : MAX {",
+    "classification": "algorithm",
+    "reason": "Whether a limb is a prop that is drawn with the limb it bears, as in the solver's step. It moves a tree that is already cut and limits nothing that grows."
   },
   {
     "path": "crates/telperion-core/src/wind/rig.rs",
@@ -8892,6 +8904,18 @@
     "reason": "Follows an outline until no piece goes on from its end; each piece is taken once."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/tuck.rs",
+    "site": ". max ( 2 . 0 * ( 1 . 0 - most / edge ) )",
+    "classification": "numeric",
+    "reason": "The share of a face's outer wood that gives way where the bark runs inside it, at most the whole. It moves drawn points, never the tree."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/face/tuck.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of a face's outer wood that gives way where the bark runs inside it, at most the whole. It moves drawn points, never the tree."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
@@ -9142,6 +9166,60 @@
     "site": ". max ( 1e - 12 )",
     "classification": "numeric",
     "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/stems.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of a piece of a run that lies between two places along it. It weighs cut wood, and limits nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/stems.rs",
+    "site": ". max ( f64 : : MIN_POSITIVE )",
+    "classification": "numeric",
+    "reason": "Keeps the middle of no wood at all finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/stems.rs",
+    "site": "const NONE : u32 = u32 : : MAX ;",
+    "classification": "algorithm",
+    "reason": "Names no stem, for a run that does not fall."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/loose.rs",
+    "site": ". clamp ( 0 . 0 , 0 . 1 )",
+    "classification": "algorithm",
+    "reason": "Fallen twigs are moved on by a tenth of a second a frame at most, so that a stalled frame does not throw them through the ground."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/loose.rs",
+    "site": ". max ( 1 )",
+    "classification": "numeric",
+    "reason": "Keeps the spread of a twig without wood finite."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/loose.rs",
+    "site": ". max ( 1e - 4 )",
+    "classification": "numeric",
+    "reason": "A twig whose wood is one point would turn without end; its spread is a centimetre at least."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/loose.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "A twig that is in the ground leaves it by a metre a second at most, so that it is not thrown up."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/loose.rs",
+    "site": "const PASSES : usize = 4 ;",
+    "classification": "algorithm",
+    "reason": "How often a step goes over the points of a fallen twig that touch the ground. It limits nothing that grows."
+  },
+  {
+    "path": "crates/telperion-core/src/wind/loose.rs",
+    "site": "for _ in 0 . . PASSES {",
+    "classification": "algorithm",
+    "reason": "Goes over the points of a fallen twig that touch the ground."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/lamina.rs",

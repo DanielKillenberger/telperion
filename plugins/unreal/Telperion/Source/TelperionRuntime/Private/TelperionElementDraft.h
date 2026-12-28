@@ -22,6 +22,8 @@ struct FTelperionElementSource
     float PedicelCm = 0.0f;
     /** The farthest any flower's stalk stands from its base, in that flower's own scale: a bud on a full stalk reaches far. */
     float StalkReachCm = 0.0f;
+    /** How far the smallest one may fall, in its own scale (FTelperionTreeDraft::FallRoomCm). */
+    float FallRoomCm = 0.0f;
 
     /** Covers all the mesh is built from: equal keys mean equal meshes, whatever tree asks. */
     uint64 Key() const;

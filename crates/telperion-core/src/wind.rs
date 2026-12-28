@@ -32,7 +32,9 @@ mod damage;
 mod grid;
 mod ground;
 mod gust;
+mod loose;
 mod math;
+mod part;
 #[cfg(test)]
 mod physical_tests;
 #[cfg(test)]
@@ -52,8 +54,11 @@ pub use carry::Drive;
 pub use contact::Contact;
 pub use damage::{
     FractureEvent, FractureKind, LimbDamage, LimbInfo, LimbSection, StrikeResult, TreeDamageState,
+    WOOD_DENSITY,
 };
 pub use ground::GroundPlane;
+pub use loose::LooseTwig;
+pub use part::Stance;
 pub use twig::{flex, TwigContactRing, TwigImpulseSlot, TwigPose, TWIG_SLOTS};
 
 /// One limb's deformed pose as a shader reads it (`80` bytes, `5 × vec4<f32>`).
@@ -276,6 +281,8 @@ pub struct WindSolver {
     pending_fractures: Vec<FractureEvent>,
     last_time: f32,
     active: bool,
+    /// Twigs that fall, instead of limbs that sway.
+    loose: Option<loose::Loose>,
 }
 
 impl Default for WindSolver {
@@ -307,6 +314,7 @@ impl Default for WindSolver {
             pending_fractures: Vec::new(),
             last_time: 0.0,
             active: false,
+            loose: None,
         }
     }
 }
@@ -479,12 +487,22 @@ impl WindSolver {
     /// Picks the nearest simulated limb and exact arc fraction `s` in `[0, 1]`
     /// to `local_point` by projecting onto every deformed segment of each
     /// limb's retained curve profile (optionally restricted to `allowed_limbs`).
+    /// A limb that `isolate_parted` left out is not there to be picked.
     pub fn pick_limb(
         &self,
         local_point: [f32; 3],
         allowed_limbs: Option<&[u32]>,
     ) -> Option<(u32, f32)> {
-        damage::pick_limb(&self.limbs, &self.poses, local_point, allowed_limbs)
+        let pick = |among: &mut dyn Iterator<Item = u32>| {
+            damage::pick_limb(&self.limbs, &self.poses, local_point, among)
+        };
+        match allowed_limbs {
+            Some(allowed) => pick(&mut allowed.iter().copied()),
+            None => {
+                let woken = self.own as u32..self.limbs.len() as u32;
+                pick(&mut self.order.iter().copied().chain(woken))
+            }
+        }
     }
 
     /// Isolates simulation to `active_limbs` for a detached branch or felled
@@ -502,6 +520,11 @@ impl WindSolver {
         active_limbs: &[u32],
         cut_root: Option<(u32, f32)>,
     ) -> Result<()> {
+        self.isolate_parted(active_limbs, cut_root.as_slice())
+    }
+
+    /// The same where a cut parted any number of limbs from their feet.
+    pub fn isolate_parted(&mut self, active_limbs: &[u32], cut_roots: &[(u32, f32)]) -> Result<()> {
         if active_limbs.is_empty() {
             return Err(crate::Error::InvalidValue {
                 field: "isolate_limbs",
@@ -519,7 +542,7 @@ impl WindSolver {
             }
             keep[idx] = true;
         }
-        if let Some((root_id, cut_s)) = cut_root {
+        for &(root_id, cut_s) in cut_roots {
             let ridx = root_id as usize;
             if ridx >= self.limbs.len() || !keep[ridx] {
                 return Err(crate::Error::InvalidValue {
@@ -562,7 +585,6 @@ impl WindSolver {
                 limb.dir = new_dir;
                 limb.inv_len = 1.0 / new_len;
                 limb.radius = cut_sec.radius;
-                limb.ground_anchor = false;
                 let rem = (1.0 - cut_s).max(1e-4);
                 let mut truncated = Vec::with_capacity(limb.profile.len());
                 truncated.push(damage::LimbSample {
@@ -590,6 +612,7 @@ impl WindSolver {
                 if slack > 0.0 {
                     limb.give *= limb.slack() / slack;
                 }
+                limb.cut_loose();
                 if let Some(pose) = self.poses.get_mut(ridx) {
                     pose.base_rest = [new_pivot.0, new_pivot.1, new_pivot.2, limb.inv_len];
                     pose.base_world = [new_pivot.0, new_pivot.1, new_pivot.2, 0.0];
@@ -619,8 +642,7 @@ impl WindSolver {
                     };
                 }
                 if limb.parent != u32::MAX && !keep[limb.parent as usize] {
-                    limb.parent = u32::MAX;
-                    limb.ground_anchor = false;
+                    limb.cut_loose();
                     if let Some(pose) = self.poses.get_mut(i) {
                         pose.dir[3] = pose.dir[3].abs();
                     }
@@ -757,6 +779,9 @@ impl WindSolver {
         direction_rad: f32,
         gust: f32,
     ) {
+        if self.fall_on(seconds) {
+            return;
+        }
         self.wake();
         let calm = strength <= 0.0;
         let physical_active = self.body_motion_active || self.damage.is_damaged();
@@ -821,10 +846,10 @@ impl WindSolver {
         }
     }
 
-    /// Whether any ground plane penetrates a limb where it stands now.
+    /// Whether any ground plane penetrates a limb it bends where that stands now.
     fn ground_reaches(&self) -> bool {
         !self.ground_planes.is_empty()
-            && self.limbs.iter().any(|l| {
+            && self.limbs.iter().filter(|l| l.parent != u32::MAX).any(|l| {
                 let len = 1.0 / l.inv_len;
                 ground::moment(
                     &self.ground_planes,
@@ -867,8 +892,8 @@ impl WindSolver {
     fn substep(&mut self, dt: f32, t: f32, strength: f32, dir: (f32, f32), gust: f32) -> bool {
         let mut reached = false;
         self.ring.step(dt);
-        for &idx in &self.order {
-            let i = idx as usize;
+        for k in 0..self.order.len() {
+            let i = self.order[k] as usize;
             let parent = self.limbs[i].parent;
             let anchor = self.poses[i].bend[3];
             if anchor > 0. && parent != u32::MAX {
@@ -876,22 +901,10 @@ impl WindSolver {
                 // supports have no independent oscillator to dissipate it.
                 self.limbs[i].bend = V3::ZERO;
                 self.limbs[i].vel = V3::ZERO;
-                self.poses[i] = self.poses[parent as usize];
-                self.poses[i].bend[3] = anchor;
-                self.twig_poses[i] = self.twig_poses[parent as usize];
+                self.lean_on(i, parent as usize);
                 continue;
             }
-            let (base_world, base_quat, base_spin) = if parent == u32::MAX {
-                (self.limbs[i].pivot, Quat::IDENTITY, V3::ZERO)
-            } else {
-                let p = &self.limbs[parent as usize];
-                let (world, quat, s) = p.carry(self.limbs[i].pivot);
-                let turning = &self.twigs[parent as usize];
-                let spin = turning
-                    .base_spin
-                    .add(p.base_quat.rotate(turning.bend_rate.scale(s)));
-                (world, quat, spin)
-            };
+            let (base_world, base_quat, base_spin) = self.foot(i);
 
             let limb = &mut self.limbs[i];
             limb.base_world = base_world;
@@ -906,6 +919,12 @@ impl WindSolver {
             };
 
             let len = 1.0 / limb.inv_len;
+            // What stands on no other limb is the body itself, which its owner lays on
+            // the ground: the ground bends what hangs on it.
+            let planes = match parent {
+                u32::MAX => &[],
+                _ => &self.ground_planes[..],
+            };
             let extended = self.body_motion_active
                 || !self.ground_planes.is_empty()
                 || self.damage.is_damaged();
@@ -959,7 +978,7 @@ impl WindSolver {
 
                 let pushed = limb.pressed(&self.contacts, limb.give / comp_scale);
                 let ground_m = ground::moment(
-                    &self.ground_planes,
+                    planes,
                     base_world,
                     base_quat,
                     limb.dir,
@@ -971,11 +990,7 @@ impl WindSolver {
                 );
 
                 let cap = if ground_m.is_some() {
-                    if limb.max_rad > ground::GROUND_MAX_RAD {
-                        limb.max_rad
-                    } else {
-                        ground::GROUND_MAX_RAD
-                    }
+                    limb.ground_cap()
                 } else {
                     limb.max_rad
                 };
@@ -999,20 +1014,15 @@ impl WindSolver {
             limb.swing(target, w0, dt);
             limb.bend = clamp_vec(limb.bend, bend_cap);
 
-            if !self.ground_planes.is_empty() {
-                let proj_cap = if limb.max_rad > ground::GROUND_MAX_RAD {
-                    limb.max_rad
-                } else {
-                    ground::GROUND_MAX_RAD
-                };
+            if !planes.is_empty() {
                 if ground::project_clearance(
-                    &self.ground_planes,
+                    planes,
                     base_world,
                     base_quat,
                     limb.dir,
                     len,
                     limb.radius,
-                    proj_cap * 1.25,
+                    limb.ground_cap() * 1.25,
                     &mut limb.bend,
                     &mut limb.vel,
                 ) {
@@ -1033,6 +1043,28 @@ impl WindSolver {
             reached |= self.step_woken(i, dt);
         }
         reached
+    }
+
+    /// Limb `i`, a prop, drawn with the limb it bears.
+    fn lean_on(&mut self, i: usize, parent: usize) {
+        let anchor = self.poses[i].bend[3];
+        self.poses[i] = self.poses[parent];
+        self.poses[i].bend[3] = anchor;
+        self.twig_poses[i] = self.twig_poses[parent];
+    }
+
+    /// Where limb `i` stands on its parent as that is bent, how it is turned
+    /// there, and how fast it turns.
+    fn foot(&self, i: usize) -> (V3, Quat, V3) {
+        let limb = &self.limbs[i];
+        if limb.parent == u32::MAX {
+            return (limb.pivot, Quat::IDENTITY, V3::ZERO);
+        }
+        let parent = &self.limbs[limb.parent as usize];
+        let (world, quat, s) = parent.carry(limb.pivot);
+        let turning = &self.twigs[limb.parent as usize];
+        let spin = parent.base_quat.rotate(turning.bend_rate.scale(s));
+        (world, quat, turning.base_spin.add(spin))
     }
 
     pub fn poses(&self) -> &[LimbPose] {

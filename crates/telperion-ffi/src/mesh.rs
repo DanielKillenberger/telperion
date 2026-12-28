@@ -1,10 +1,12 @@
 //! Owned flattened wood, 3D foliage/flower elements, per-instance transforms,
 //! per-vertex `limb_id` / bark maturation attributes, and collider capsules.
 
+use crate::relief::OwnedWoodBuffers;
 use crate::{
     ffi_guard, map_core_error, materials::TelperionUnifiedMaterialParams, stalk::Stalks, FfiResult,
     TelperionStatus, TELPERION_ORGAN_FLOWER, TELPERION_ORGAN_LEAF, TELPERION_ORGAN_WITHERED_BIT,
 };
+use std::sync::Arc;
 use telperion_core::{
     colliders,
     foliage::{enlarged, withered, BloomParams, Element, Instances},
@@ -304,41 +306,28 @@ impl OwnedElement {
 
 pub struct TelperionMesh {
     growth: Option<telperion_core::mesh::GrowthMetadata>,
-    collapse_deltas: Vec<[f32; 3]>,
     // Retained for deterministic WindSolver construction matching wood/foliage limb_ids.
-    pub(crate) curve: Curve,
+    pub(crate) curve: Arc<Curve>,
     pub(crate) motion_rig: MotionRig,
     pub(crate) bounds: Bounds,
-    // Flattened wood buffers.
-    wood_positions: Vec<f32>,
-    wood_normals: Vec<f32>,
-    wood_tangents: Vec<f32>,
-    wood_uvs: Vec<f32>,
-    wood_colors: Vec<f32>,
-    wood_limb_ids: Vec<u32>,
-    wood_bark_maturation: Vec<f32>,
-    wood_radii: Vec<f32>,
-    wood_sky_visibility: Vec<f32>,
-    wood_parent_contacts: Vec<f32>,
-    wood_relief_shares: Vec<f32>,
+    pub(crate) wood: OwnedWoodBuffers,
     pub(crate) has_wood_volumetric_sky: bool,
-    wood_indices: Vec<u32>,
     pub(crate) wood_levels: Vec<crate::wood_levels::WoodLevel>,
     // Foliage & flower meshes + unified per-instance array.
-    leaf_element: OwnedElement,
-    leaf_frames: Vec<[f32; 4]>,
-    leaf_pivots: Vec<[f32; 4]>,
-    organ_element: OwnedElement,
-    foliage_instances: Vec<TelperionFoliageInstance>,
-    foliage_sky_visibility: Vec<f32>,
+    leaf_element: Arc<OwnedElement>,
+    leaf_frames: Arc<Vec<[f32; 4]>>,
+    leaf_pivots: Arc<Vec<[f32; 4]>>,
+    organ_element: Arc<OwnedElement>,
+    pub(crate) foliage_instances: Vec<TelperionFoliageInstance>,
+    pub(crate) foliage_sky_visibility: Vec<f32>,
     has_foliage_volumetric_sky: bool,
-    organ_opening_draws: Vec<f32>,
+    pub(crate) organ_opening_draws: Vec<f32>,
     pub(crate) stalks: Stalks,
     pub(crate) leaf_fall_clocks: Vec<f32>,
-    leaf_count: u32,
+    pub(crate) leaf_count: u32,
     organ_count: u32,
     // Colliders.
-    capsules: Vec<TelperionCapsule>,
+    pub(crate) capsules: Vec<TelperionCapsule>,
     material: TelperionMaterialInfo,
     procedural_pbr: TelperionProceduralPbrInfo,
     pub(crate) bark_bake_inputs: BarkBakeInputs,
@@ -350,6 +339,8 @@ pub struct TelperionMesh {
     pub(crate) blade_variation: [f32; 2],
     pub(crate) leaf_pose_params: [f32; 4],
     pub(crate) unified_material: TelperionUnifiedMaterialParams,
+    /// What cuts did to it, and nothing on a tree never cut.
+    pub(crate) cut: Option<Box<crate::cut_mesh::Cut>>,
 }
 
 impl TelperionMesh {
@@ -533,20 +524,7 @@ impl TelperionMesh {
             leaf_bake_inputs.param_hash(),
         );
 
-        let fitted =
-            colliders::fit(&built.curve, colliders::Fit::default()).map_err(map_core_error)?;
-        let capsules = fitted
-            .into_iter()
-            .map(|c| TelperionCapsule {
-                a: [c.a.x as f32, c.a.y as f32, c.a.z as f32],
-                b: [c.b.x as f32, c.b.y as f32, c.b.z as f32],
-                radius: c.radius as f32,
-                run_id: c.run,
-                limb_id: limb_of(c.run),
-                parent_capsule: c.parent,
-                order: c.order,
-            })
-            .collect();
+        let capsules = fitted(&built.curve, colliders::Fit::default(), limb_of)?;
 
         let has_mature_bark = mat.mature_radius > 0.0 || mat.upper_bark_height > 0.0;
         let has_relief = mat.ridge_scale > 1e-4;
@@ -646,28 +624,16 @@ impl TelperionMesh {
 
         Ok(Self {
             growth,
-            collapse_deltas: primary_wood.collapse_deltas,
-            curve: built.curve,
+            curve: Arc::new(built.curve),
             motion_rig: built.motion,
             bounds: built.bounds,
-            wood_positions: primary_wood.positions,
-            wood_normals: primary_wood.normals,
-            wood_tangents: primary_wood.tangents,
-            wood_uvs: primary_wood.uvs,
-            wood_colors: primary_wood.colors,
-            wood_limb_ids: primary_wood.limb_ids,
-            wood_bark_maturation: primary_wood.bark_maturation,
-            wood_radii: primary_wood.radii,
-            wood_sky_visibility: primary_wood.sky_visibility,
-            wood_parent_contacts: primary_wood.parent_contacts,
-            wood_relief_shares: primary_wood.relief_shares,
+            wood: primary_wood,
             has_wood_volumetric_sky,
-            wood_indices: primary_wood.indices,
             wood_levels,
-            leaf_element,
-            leaf_frames: sheets.frames,
-            leaf_pivots: sheets.pivots,
-            organ_element,
+            leaf_element: Arc::new(leaf_element),
+            leaf_frames: Arc::new(sheets.frames),
+            leaf_pivots: Arc::new(sheets.pivots),
+            organ_element: Arc::new(organ_element),
             foliage_instances,
             foliage_sky_visibility,
             has_foliage_volumetric_sky,
@@ -722,7 +688,87 @@ impl TelperionMesh {
             ],
             leaf_pose_params,
             unified_material,
+            cut: None,
         })
+    }
+}
+
+/// The capsules of `curve` by `fit`, each with the limb its run sways on.
+pub(crate) fn fitted(
+    curve: &Curve,
+    fit: colliders::Fit,
+    limb_of: impl Fn(u32) -> u32,
+) -> FfiResult<Vec<TelperionCapsule>> {
+    let xyz = |p: Vec3| [p.x as f32, p.y as f32, p.z as f32];
+    let capsules = colliders::fit(curve, fit).map_err(map_core_error)?;
+    let capsules = capsules.into_iter().map(|c| TelperionCapsule {
+        a: xyz(c.a),
+        b: xyz(c.b),
+        radius: c.radius as f32,
+        run_id: c.run,
+        limb_id: limb_of(c.run),
+        parent_capsule: c.parent,
+        order: c.order,
+    });
+    Ok(capsules.collect())
+}
+
+/// What of a mesh one side of a cut takes.
+pub(crate) struct Share {
+    pub wood: OwnedWoodBuffers,
+    pub levels: Vec<crate::wood_levels::WoodLevel>,
+    pub leaves: Vec<u32>,
+    pub organs: Vec<u32>,
+    pub capsules: Vec<TelperionCapsule>,
+    pub cut: crate::cut_mesh::Cut,
+}
+
+impl TelperionMesh {
+    /// The mesh with `share` of its wood, its leaves and its flowers. It
+    /// carries nothing of the year's growth, which a cut ends.
+    pub(crate) fn sharing(&self, share: Share) -> Self {
+        fn picked<T: Clone>(from: &[T], at: impl Iterator<Item = u32>) -> Vec<T> {
+            // A mesh without a season has no such row.
+            at.filter_map(|k| from.get(k as usize).cloned()).collect()
+        }
+        let Share { leaves, organs, .. } = &share;
+        let hang = || {
+            let organs = organs.iter().map(|k| self.leaf_count + k);
+            leaves.iter().copied().chain(organs)
+        };
+        let points = share.wood.positions.as_chunks::<3>().0.iter();
+        let points = points.map(|p| Vec3::new(p[0].into(), p[1].into(), p[2].into()));
+        let bounds = points.fold(None, |bounds: Option<Bounds>, p| {
+            let Bounds { min, max } = bounds.unwrap_or(Bounds { min: p, max: p });
+            Some(Bounds {
+                min: Vec3::new(min.x.min(p.x), min.y.min(p.y), min.z.min(p.z)),
+                max: Vec3::new(max.x.max(p.x), max.y.max(p.y), max.z.max(p.z)),
+            })
+        });
+        Self {
+            growth: None,
+            curve: self.curve.clone(),
+            motion_rig: self.motion_rig,
+            bounds: bounds.unwrap_or(self.bounds),
+            has_wood_volumetric_sky: self.has_wood_volumetric_sky,
+            leaf_element: self.leaf_element.clone(),
+            leaf_frames: self.leaf_frames.clone(),
+            leaf_pivots: self.leaf_pivots.clone(),
+            organ_element: self.organ_element.clone(),
+            foliage_instances: picked(&self.foliage_instances, hang()),
+            foliage_sky_visibility: picked(&self.foliage_sky_visibility, hang()),
+            has_foliage_volumetric_sky: self.has_foliage_volumetric_sky,
+            organ_opening_draws: picked(&self.organ_opening_draws, organs.iter().copied()),
+            stalks: self.stalks.sharing(organs),
+            leaf_fall_clocks: picked(&self.leaf_fall_clocks, leaves.iter().copied()),
+            leaf_count: leaves.len() as u32,
+            organ_count: organs.len() as u32,
+            wood: share.wood,
+            wood_levels: share.levels,
+            capsules: share.capsules,
+            cut: Some(Box::new(share.cut)),
+            ..*self
+        }
     }
 }
 
@@ -1069,16 +1115,16 @@ pub unsafe extern "C" fn telperion_mesh_wood(
         let b = m.bounds;
         unsafe {
             *out_wood = TelperionWoodView {
-                vertex_count: (m.wood_positions.len() / 3) as u32,
-                index_count: m.wood_indices.len() as u32,
-                positions: ptr_or_null(&m.wood_positions),
-                normals: ptr_or_null(&m.wood_normals),
-                tangents: ptr_or_null(&m.wood_tangents),
-                uvs: ptr_or_null(&m.wood_uvs),
-                colors: ptr_or_null(&m.wood_colors),
-                limb_ids: ptr_or_null(&m.wood_limb_ids),
-                bark_maturation: ptr_or_null(&m.wood_bark_maturation),
-                indices: ptr_or_null(&m.wood_indices),
+                vertex_count: (m.wood.positions.len() / 3) as u32,
+                index_count: m.wood.indices.len() as u32,
+                positions: ptr_or_null(&m.wood.positions),
+                normals: ptr_or_null(&m.wood.normals),
+                tangents: ptr_or_null(&m.wood.tangents),
+                uvs: ptr_or_null(&m.wood.uvs),
+                colors: ptr_or_null(&m.wood.colors),
+                limb_ids: ptr_or_null(&m.wood.limb_ids),
+                bark_maturation: ptr_or_null(&m.wood.bark_maturation),
+                indices: ptr_or_null(&m.wood.indices),
                 bounds_min: [b.min.x as f32, b.min.y as f32, b.min.z as f32],
                 bounds_max: [b.max.x as f32, b.max.y as f32, b.max.z as f32],
             };
@@ -1247,8 +1293,8 @@ pub unsafe extern "C" fn telperion_mesh_wood_contacts(
         }
         let m = unsafe { &*mesh };
         unsafe {
-            *out_ptr = ptr_or_null(&m.wood_parent_contacts);
-            *out_vertex_count = (m.wood_parent_contacts.len() / 4) as u32;
+            *out_ptr = ptr_or_null(&m.wood.parent_contacts);
+            *out_vertex_count = (m.wood.parent_contacts.len() / 4) as u32;
         }
         Ok(())
     })
@@ -1275,8 +1321,8 @@ pub unsafe extern "C" fn telperion_mesh_wood_relief_shares(
         }
         let m = unsafe { &*mesh };
         unsafe {
-            *out_ptr = ptr_or_null(&m.wood_relief_shares);
-            *out_vertex_count = m.wood_relief_shares.len() as u32;
+            *out_ptr = ptr_or_null(&m.wood.relief_shares);
+            *out_vertex_count = m.wood.relief_shares.len() as u32;
         }
         Ok(())
     })
@@ -1299,9 +1345,9 @@ pub unsafe extern "C" fn telperion_mesh_wood_attributes(
         let m = unsafe { &*mesh };
         unsafe {
             *out_attrs = TelperionWoodAttributesView {
-                vertex_count: m.wood_radii.len() as u32,
-                radii: ptr_or_null(&m.wood_radii),
-                sky_visibility: ptr_or_null(&m.wood_sky_visibility),
+                vertex_count: m.wood.radii.len() as u32,
+                radii: ptr_or_null(&m.wood.radii),
+                sky_visibility: ptr_or_null(&m.wood.sky_visibility),
                 has_volumetric_sky: u32::from(m.has_wood_volumetric_sky),
             };
         }
@@ -1490,8 +1536,8 @@ pub unsafe extern "C" fn telperion_mesh_wood_growth(
             ));
         };
         *view = TelperionWoodGrowthView {
-            vertex_count: m.collapse_deltas.len() as u32,
-            collapse_deltas: ptr_or_null(&m.collapse_deltas).cast(),
+            vertex_count: m.wood.collapse_deltas.len() as u32,
+            collapse_deltas: ptr_or_null(&m.wood.collapse_deltas).cast(),
         };
         Ok(())
     })

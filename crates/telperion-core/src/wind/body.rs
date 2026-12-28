@@ -14,7 +14,7 @@ const GRAVITY: f32 = 9.81;
 /// Converts m/s² of specific inertial acceleration into the wind solver's
 /// dimensionless force units (`1g` lateral ≈ `0.48` wind-drag units, so a
 /// `3-5g` impact slam drives strong downward crown whip and elastic rebound).
-const INERTIAL_GAIN: f32 = 0.48 / GRAVITY;
+pub(super) const INERTIAL_GAIN: f32 = 0.48 / GRAVITY;
 /// Direct angular-acceleration torque coupling into local limb bend.
 const ANGULAR_INERTIA_GAIN: f32 = 0.08;
 

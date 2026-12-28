@@ -5,6 +5,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture2D.h"
 #include "HAL/IConsoleManager.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "ProceduralMeshComponent.h"
@@ -12,6 +13,7 @@
 #include "TelperionDefaultMaterials.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionYearBuild.h"
 
 namespace
 {
@@ -40,11 +42,6 @@ namespace
 FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthStep) const
 {
     FTelperionDraftSettings Out;
-    Out.Filter.Limbs = IncludedLimbs;
-    Out.Filter.bCut = bHasCutPartition;
-    Out.Filter.CutLimb = CutPartitionLimbId;
-    Out.Filter.PointT = CutPartitionPointT;
-    Out.Filter.NormalT = CutPartitionNormalT;
     Out.Seed = Seed;
     Out.LodPixelError = FoliageLodPixelError;
     Out.bStaticWood = bUseStaticMeshWood && !bUseCpuPoseFallback;
@@ -71,7 +68,7 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     {
         Out.LeafCard = FTelperionLeafCard::FromMesh(LeafStaticMeshOverride);
     }
-    return Out;
+    return bTwigs ? Out.ForTwigs() : Out;
 }
 
 void UTelperionTreeComponent::RedrawMesh()
@@ -86,18 +83,71 @@ void UTelperionTreeComponent::RedrawMesh()
 void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFastGrowthStep, bool bAnimated)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(TelperionCommitDraft);
+    for (int32 Part = 0; CommitDraftPart(Draft, Part, bFastGrowthStep, bAnimated); ++Part)
+    {
+    }
+}
+
+bool UTelperionTreeComponent::CommitDraftPart(FTelperionTreeDraft& Draft, int32 Part, bool bFastGrowthStep, bool bAnimated)
+{
+    // The wood, the foliage and each shadow piece are sent to the renderer apart. So are the capsules built.
+    const int32 Shadows = ShadowPieceHidesAt.Num();
+    if (Part == 0)
+    {
+        return CommitFrame(Draft, bAnimated);
+    }
+    if (Part == 1)
+    {
+        CommitFoliage(Draft);
+        return true;
+    }
+    if (Part < 2 + Shadows)
+    {
+        FTelperionShadowPiece& Shadow = Draft.ShadowPieces[Part - 2];
+        ShadowPieces[Part - 2]->SetStaticMesh(Shadow.Mesh.Commit(this, TEXT("TelperionLeafRtProxy")));
+        return true;
+    }
+    if (Part == 2 + Shadows)
+    {
+        if (!bFastGrowthStep)
+        {
+            RebuildLimbCapsules();
+        }
+        return true;
+    }
+    if (Part == 3 + Shadows)
+    {
+        CommitPoses(Draft);
+        return true;
+    }
+    return false;
+}
+
+bool UTelperionTreeComponent::CommitFrame(FTelperionTreeDraft& Draft, bool bAnimated)
+{
     EnsureRenderSubcomponents();
     bGrowthTransitionActive = bAnimated;
     GrowthFold = bAnimated ? 1.0f : 0.0f;
     bSeasonUniformsBound = false;
     if (!GetActiveWoodComponent() || !ReadMeshMaterials(Draft))
     {
-        return;
+        return false;
     }
     CommitWood(Draft);
+    CommitCutWood(Draft);
     CommitElements(Draft);
-    CommitFoliage(Draft);
-    CommitShadowPieces(Draft);
+    MakeShadowPieces(Draft);
+    // Set before the parts that follow reach the renderer, which would else take each of them twice.
+    bMaterialParamsDirty = true;
+    ApplyWpoDistanceSettings();
+    RefreshMaterialInstances();
+    return true;
+}
+
+void UTelperionTreeComponent::CommitPoses(FTelperionTreeDraft& Draft)
+{
+    Draft.ShadowPieces.Empty();
+    FreeLater(MoveTemp(Drawn));
     Drawn = MakeShared<FTelperionTreeDraft>(MoveTemp(Draft));
 
     bCpuFallbackActive = bUseCpuPoseFallback;
@@ -106,11 +156,6 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
     ContactTickCounter = 0u;
     bActorContactsCleared = false;
     bTerrainPlanesCleared = false;
-    bMaterialParamsDirty = true;
-    if (!bFastGrowthStep)
-    {
-        RebuildLimbCapsules();
-    }
 
     // These are other limbs than last frame's, so they have not moved from anywhere.
     ForgetPoses();
@@ -125,7 +170,6 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
         }
     }
     ApplyWpoDistanceSettings();
-    RefreshMaterialInstances();
     BindLimbPoseParameters();
     ApplySeasonalMaterialState();
 }
@@ -183,6 +227,9 @@ void UTelperionTreeComponent::CommitWood(FTelperionTreeDraft& Draft)
         return;
     }
     const FTelperionProceduralWood& Wood = Draft.ProceduralWood;
+    // This component has no pad to its bounds, only a scale: twigs that fall need room below them.
+    const float ThinCm = static_cast<float>(Draft.WoodBounds.GetExtent().GetMin());
+    WoodMesh->BoundsScale = 1.35f + Draft.FallRoomCm / FMath::Max(ThinCm, UE_KINDA_SMALL_NUMBER);
     WoodMesh->CreateMeshSection_LinearColor(0, Wood.Positions, Wood.Indices, Wood.Normals, Wood.UV0, Wood.UV1, Wood.UV2,
         TArray<FVector2D>(), Wood.Colors, Wood.Tangents, false /* the limb capsules collide */);
     if (WoodStaticMeshComponent)
@@ -195,6 +242,49 @@ void UTelperionTreeComponent::CommitWood(FTelperionTreeDraft& Draft)
     {
         Draft.ProceduralWood = FTelperionProceduralWood();
     }
+}
+
+void UTelperionTreeComponent::CommitCutWood(const FTelperionTreeDraft& Draft)
+{
+    CutRowsTexture = nullptr;
+    if (Draft.CutRows.IsEmpty())
+    {
+        CutWoodMID = nullptr;
+        return;
+    }
+    const FTelperionProceduralWood& Cuts = Draft.ProceduralCuts;
+    if (WoodMesh && Cuts.Indices.Num() > 0)
+    {
+        WoodMesh->CreateMeshSection_LinearColor(1, Cuts.Positions, Cuts.Indices, Cuts.Normals, Cuts.UV0, Cuts.UV1, Cuts.UV2,
+            Cuts.UV3, Cuts.Colors, Cuts.Tangents, false);
+    }
+    // CUT_WIDE of TelperionCutWood.ush.
+    constexpr int32 Wide = 256;
+    const int32 High = FMath::DivideAndRoundUp(Draft.CutRows.Num(), Wide);
+    UTexture2D* Rows = UTexture2D::CreateTransient(Wide, High, PF_A32B32G32R32F);
+    if (!Rows)
+    {
+        return;
+    }
+    Rows->SRGB = false;
+    Rows->CompressionSettings = TC_HDR_F32;
+    Rows->Filter = TF_Nearest;
+    Rows->AddressX = TA_Clamp;
+    Rows->AddressY = TA_Clamp;
+    Rows->LODGroup = TEXTUREGROUP_Pixels2D;
+    Rows->NeverStream = true;
+#if WITH_EDITORONLY_DATA
+    Rows->MipGenSettings = TMGS_NoMipmaps;
+#endif
+    FTexture2DMipMap& Mip = Rows->GetPlatformData()->Mips[0];
+    if (FLinearColor* Texels = static_cast<FLinearColor*>(Mip.BulkData.Lock(LOCK_READ_WRITE)))
+    {
+        FMemory::Memzero(Texels, static_cast<size_t>(Wide) * High * sizeof(FLinearColor));
+        FMemory::Memcpy(Texels, Draft.CutRows.GetData(), Draft.CutRows.Num() * sizeof(FLinearColor));
+    }
+    Mip.BulkData.Unlock();
+    Rows->UpdateResource();
+    CutRowsTexture = Rows;
 }
 
 void UTelperionTreeComponent::CommitElements(FTelperionTreeDraft& Draft)
@@ -239,24 +329,21 @@ void UTelperionTreeComponent::CommitFoliage(FTelperionTreeDraft& Draft)
     Take(RachisInstances, Draft.Rachises, TelperionFlowerFloats);
 }
 
-void UTelperionTreeComponent::CommitShadowPieces(FTelperionTreeDraft& Draft)
+void UTelperionTreeComponent::MakeShadowPieces(const FTelperionTreeDraft& Draft)
 {
     ShadowPieceHidesAt.Reset();
-    for (FTelperionShadowPiece& Piece : Draft.ShadowPieces)
+    for (const FTelperionShadowPiece& Piece : Draft.ShadowPieces)
     {
         const int32 i = ShadowPieceHidesAt.Add(Piece.HidesAt);
         if (!ShadowPieces.IsValidIndex(i))
         {
             ShadowPieces.Add(MakeShadowPiece());
         }
-        ShadowPieces[i]->SetStaticMesh(Piece.Mesh.Commit(this, TEXT("TelperionLeafRtProxy")));
     }
     for (int32 i = ShadowPieceHidesAt.Num(); i < ShadowPieces.Num(); ++i)
     {
         ShadowPieces[i]->SetStaticMesh(nullptr);
     }
-    Draft.ShadowPieces.Empty();
-    ApplyShadowPieceVisibility();
 }
 
 UStaticMeshComponent* UTelperionTreeComponent::MakeShadowPiece()

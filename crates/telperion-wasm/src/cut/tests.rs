@@ -88,7 +88,10 @@ fn a_side_off_leaves_faces_of_whole_numbers_on_every_twig() {
                 let bad = faces.positions.iter().position(|v| !v.is_finite());
                 let row = bad.map(|k| {
                     let row = faces.places[k / 3 * 3] as usize;
-                    (k, faces.table[row..row + ROW].to_vec())
+                    (
+                        k,
+                        faces.table[row..row + telperion_materials::cut::ROW].to_vec(),
+                    )
                 });
                 assert_eq!(row, None, "{id} {tool} {fine}");
                 assert!(faces
