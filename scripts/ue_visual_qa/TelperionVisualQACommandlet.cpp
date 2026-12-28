@@ -1234,15 +1234,27 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         const FVector Foot = Stood.InverseTransformPosition(Shot3Target);
         const FVector Middle = TreeCenterXY + FVector(0.0, 0.0, 0.35 * TreeHeight);
         bool bSaved = true;
+        // Across the way it falls, once it leans enough to tell.
+        FVector Beside = Shot1Dir, Ahead = FVector::ZeroVector;
         for (int32 Tick = 0; Tick <= 900; ++Tick)
         {
+            const FVector Up = Piece->TreeComponent->GetComponentTransform().TransformVectorNoScale(FVector::UpVector);
+            if (Ahead.IsZero() && Up.Size2D() > 0.05)
+            {
+                Ahead = Up.GetSafeNormal2D();
+                Beside = FVector(-Ahead.Y, Ahead.X, 0.0);
+                Beside *= (Beside | Shot1Dir) < 0.0 ? -1.0 : 1.0;
+            }
             if (Tick % 18 == 0 && (Tick <= 450 || Tick == 900))
             {
-                bSaved &= CaptureShot(Middle + Shot1Dir * (2.6 * TreeHeight) + FVector(0.0, 0.0, 0.15 * TreeHeight), Middle, 50.0f,
-                    FString::Printf(TEXT("fall_%04d.png"), Tick), false);
-                const FVector Up = Piece->TreeComponent->GetComponentTransform().TransformVectorNoScale(FVector::UpVector);
+                const FVector Aim = Middle + Ahead * (0.4 * TreeHeight);
+                bSaved &= CaptureShot(Aim + Beside * (1.9 * TreeHeight), Aim, 50.0f, FString::Printf(TEXT("side_%04d.png"), Tick), false);
                 UE_LOG(LogTelperionVisualQA, Display, TEXT("FALL %.1f s: leans %.1f degrees"), Tick / 60.0,
                     FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Up.Z, -1.0, 1.0))));
+            }
+            if (Tick == 90)
+            {
+                bSaved &= CaptureShot(Shot1Loc, Shot1Target, 50.0f, TEXT("cut_falling.png"), false);
             }
             AdvanceWorldTick(1.0f / 60.0f);
         }
@@ -1260,6 +1272,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                     FString::Printf(TEXT("ground_%d_%s.png"), Part, Side < 0.0 ? TEXT("left") : TEXT("right")), false);
             }
         }
+        FBox All = TreeActor->PhysicsRoot->Bounds.GetBox() + Piece->PhysicsRoot->Bounds.GetBox();
         // Leaves in cells of half a metre that touch: every heap but the crown lies apart from it.
         const UInstancedStaticMeshComponent& Leaves = *Piece->TreeComponent->GetLeafInstancesComponent();
         TMap<FIntVector, TArray<FVector>> Cells;
@@ -1268,8 +1281,13 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             FTransform Leaf;
             Leaves.GetInstanceTransform(i, Leaf, true);
             const FVector At = Leaf.GetLocation() / 50.0;
+            All += Leaf.GetLocation();
             Cells.FindOrAdd(FIntVector(FMath::FloorToInt32(At.X), FMath::FloorToInt32(At.Y), FMath::FloorToInt32(At.Z))).Add(Leaf.GetLocation());
         }
+        const double Wide = All.GetExtent().Size2D(), High = All.GetExtent().Z + 0.35 * Wide;
+        const double Tan = FMath::Tan(FMath::DegreesToRadians(25.0));
+        const double Away = Wide + 1.05 * FMath::Max(Wide / Tan, High * Width / (Height * Tan));
+        bSaved &= CaptureShot(All.GetCenter() + Shot1Dir * Away + FVector(0.0, 0.0, 0.35 * Away), All.GetCenter(), 50.0f, TEXT("cut_fallen.png"), false);
         TArray<TArray<FVector>> Heaps;
         while (!Cells.IsEmpty())
         {
@@ -1303,7 +1321,7 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             UE_LOG(LogTelperionVisualQA, Display, TEXT("HEAP %d of %d: %d leaves, %.0f cm from the crown's nearest leaf, %.0f cm up"),
                 h, Heaps.Num(), Heaps[h].Num(), Gap, Aim.Z);
             const FVector Out = (Aim - Lies.GetLocation()).GetSafeNormal2D();
-            const FVector Eye = Aim + FVector(-Out.Y, Out.X, 0.0) * 700.0 + FVector(0.0, 0.0, 250.0);
+            const FVector Eye = Aim + FVector(-Out.Y, Out.X, 0.0) * 500.0 + FVector(0.0, 0.0, 120.0 - Aim.Z);
             for (const int32 Force : { -1, 0 })
             {
                 if (Level)
