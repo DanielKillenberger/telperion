@@ -38,16 +38,23 @@ pub(super) struct Gather {
 
 /// The stretch of a run between two of its points.
 pub(super) struct Stretch {
-    ends: [Vec3; 2],
+    pub(super) ends: [Vec3; 2],
     pub(super) radii: [f64; 2],
-    run: usize,
+    pub(super) run: usize,
+    /// The later of the two, counted from the run's first.
+    pub(super) point: usize,
     dead: bool,
-    sky: f64,
+    pub(super) sky: f64,
 }
 
 impl Stretch {
     pub(super) fn length(&self) -> f64 {
         self.ends[0].distance(self.ends[1])
+    }
+
+    /// Half of what it hides from the side.
+    pub(super) fn area(&self) -> f64 {
+        self.length() * (self.radii[0] + self.radii[1]) / 2.0
     }
 }
 
@@ -67,14 +74,16 @@ impl Sticks {
     pub(super) fn stretches(curve: &Curve, from: impl Fn(&CurveRun) -> usize) -> Vec<Stretch> {
         let mut twigs = Vec::new();
         for (run, r) in curve.runs.iter().enumerate() {
-            let points = curve.run_points(r).get(from(r)..).unwrap_or_default();
-            for pair in points.windows(2) {
+            let foot = from(r);
+            let points = curve.run_points(r).get(foot..).unwrap_or_default();
+            for (k, pair) in points.windows(2).enumerate() {
                 let ends = [pair[0].centre, pair[1].centre];
                 if ends[0].y.max(ends[1].y) > 0.0 {
                     twigs.push(Stretch {
                         ends,
                         radii: [pair[0].radius, pair[1].radius],
                         run,
+                        point: foot + k + 1,
                         dead: r.dead,
                         sky: f64::from(pair[1].sky_visibility),
                     });
@@ -87,16 +96,17 @@ impl Sticks {
     /// One for the `twigs` of each box, none wider than `thin` in half width
     /// where the boxes are `parted`.
     pub(super) fn gathered(twigs: &[Stretch], gather: Gather, thin: f64) -> Self {
-        let height = |&i: &usize| twigs[i].ends[1].y;
-        let top = (0..twigs.len()).max_by(|a, b| height(a).total_cmp(&height(b)));
-        let top = top.map_or(0, |i| i as u32);
-        let middle = |s: &Stretch| s.ends[0].lerp(s.ends[1], 0.5);
-        let middles: Vec<Vec3> = twigs.iter().map(middle).collect();
-        let (order, groups) = boxes(&middles, |i| twigs[i as usize].sky, gather.size);
-        let mut sticks = Vec::with_capacity(groups.len());
-        for g in groups {
-            gathered(twigs, &order[g], top, gather, thin, &mut sticks);
-        }
+        let top = highest(twigs);
+        let mut sticks = Vec::new();
+        parted(twigs, gather.size, |group, size, wide| {
+            let whole = stick(twigs, group, top, size * wide, gather);
+            let fits = !gather.parted || whole.twig.half <= thin * wide;
+            if fits || group.len() == 1 {
+                sticks.push(whole);
+                return true;
+            }
+            false
+        });
         Self(sticks)
     }
 
@@ -239,37 +249,41 @@ fn strokes(points: &[CurvePoint], cover: &mut Cover) {
     }
 }
 
-/// The sticks for one box: one, or where that would be thicker than wood this
-/// step draws as it is, those of the smaller boxes in it. Twigs that lie in
-/// one place, as the feet of two opposite shoots do, no box can part: each is
-/// its own stick.
-fn gathered(
-    all: &[Stretch],
-    group: &[u32],
-    top: u32,
-    gather: Gather,
-    thin: f64,
-    out: &mut Vec<Stick>,
-) {
-    let mut left = vec![(group.to_vec(), gather.size)];
+/// The one of `twigs` that ends highest.
+pub(super) fn highest(twigs: &[Stretch]) -> u32 {
+    let height = |&i: &usize| twigs[i].ends[1].y;
+    let top = (0..twigs.len()).max_by(|a, b| height(a).total_cmp(&height(b)));
+    top.map_or(0, |i| i as u32)
+}
+
+/// Hands `take` the twigs of each box of `size`, with the size and how many
+/// times as wide a box may be there. Those it does not take come again in the
+/// smaller boxes in it. Twigs that lie in one place, as the feet of two
+/// opposite shoots do, no box can part: each comes alone, and is to be taken.
+pub(super) fn parted(all: &[Stretch], size: f64, mut take: impl FnMut(&[u32], f64, f64) -> bool) {
+    let middle = |i: u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
+    let every: Vec<u32> = (0..all.len() as u32).collect();
+    let halved = |group: &[u32], size: f64| {
+        let middles: Vec<Vec3> = group.iter().map(|&i| middle(i)).collect();
+        let sky = |i: u32| all[group[i as usize] as usize].sky;
+        let (order, parts) = boxes(&middles, sky, size);
+        let part = |at: Range<usize>| order[at].iter().map(|&i| group[i as usize]).collect();
+        let parts = parts.into_iter().rev().map(|at| (part(at), size));
+        parts.collect::<Vec<(Vec<u32>, f64)>>()
+    };
+    let mut left = halved(&every, size);
     while let Some((group, size)) = left.pop() {
         let wide = deep(group.iter().map(|&i| all[i as usize].sky));
-        let one = |group: &[u32]| stick(all, group, top, size * wide, gather);
-        let whole = one(&group);
-        if !gather.parted || whole.twig.half <= thin * wide || group.len() == 1 {
-            out.push(whole);
+        if take(&group, size, wide) {
             continue;
         }
-        let middle = |&i: &u32| all[i as usize].ends[0].lerp(all[i as usize].ends[1], 0.5);
-        let middles: Vec<Vec3> = group.iter().map(middle).collect();
-        let (low, high) = extent(middles.iter().copied());
+        let (low, high) = extent(group.iter().map(|&i| middle(i)));
         if low.distance(high) > 0.0 {
-            let sky = |i: u32| all[group[i as usize] as usize].sky;
-            let (order, parts) = boxes(&middles, sky, size / 2.0);
-            let part = |at: Range<usize>| order[at].iter().map(|&i| group[i as usize]).collect();
-            left.extend(parts.into_iter().rev().map(|at| (part(at), size / 2.0)));
+            left.extend(halved(&group, size / 2.0));
         } else {
-            out.extend(group.iter().map(|&i| one(&[i])));
+            for &i in &group {
+                take(&[i], size, wide);
+            }
         }
     }
 }
@@ -281,7 +295,6 @@ fn gathered(
 /// there, or a longer side twig would take the leader's place and lower the tree.
 fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) -> Stick {
     let at = |i: u32| &all[i as usize];
-    let wood = |s: &Stretch| s.length() * (s.radii[0] + s.radii[1]) / 2.0;
     let (mut ends, mut most, mut of) = ([at(group[0]).ends[0]; 2], 0.0, group[0]);
     for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
         if run.contains(&top) {
@@ -292,7 +305,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) ->
         let much = if gather.parted {
             chord[0].distance_squared(chord[1])
         } else {
-            run.iter().map(|&i| wood(at(i))).sum()
+            run.iter().map(|&i| at(i).area()).sum()
         };
         if much > most {
             (ends, most, of) = (chord, much, run[0]);
@@ -305,7 +318,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) ->
         let s = at(i);
         past = past.max((s.ends[1] - ends[1]).dot(out));
         length += s.length();
-        area += wood(s);
+        area += s.area();
         sky += s.length() * s.sky;
     }
     if gather.tips && !group.contains(&top) {
@@ -333,7 +346,7 @@ fn sides(radius: f64, stray: f64) -> usize {
 
 /// The points between which the run is straight and even to within `stray`,
 /// its two ends among them.
-fn simpler(points: &[CurvePoint], stray: f64) -> Vec<usize> {
+pub(super) fn simpler(points: &[CurvePoint], stray: f64) -> Vec<usize> {
     let mut kept = vec![0];
     let mut open = vec![points.len() - 1];
     while let Some(&last) = open.last() {

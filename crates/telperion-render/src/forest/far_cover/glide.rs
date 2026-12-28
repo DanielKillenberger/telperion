@@ -143,6 +143,43 @@ fn glides(name: &str, subject: &Subject) -> Vec<(String, [f64; 2])> {
     covers
 }
 
+/// One walks slowly up to it: 14 m off, its own twigs and the finest gathered
+/// ones come in by a twentieth of the way at a time. Bare, it hid 11 % less half
+/// way when its gathered twigs hung loose, and 5 % less since (28 Dec 2026). Its
+/// near leaves arrive all at once, a fifth of the picture, with or without them.
+#[test]
+fn a_birch_one_walks_up_to_takes_no_step() {
+    let (scene, distance) = (under(SUNS[0]), 14.0);
+    let far = TierPolicy {
+        max_heroes: 0,
+        ..gliding()
+    };
+    for (leafed, arrives) in [(true, 0.25), (false, 0.03)] {
+        let Some(mut subject) = Subject::grown(Preset::SilverBirch, 15.0) else {
+            return;
+        };
+        if !leafed {
+            subject.tree.foliage.instances = Default::default();
+        }
+        let empty = subject.bare(scene, distance);
+        let hides = |seen: &Seen| Shown::of(&empty, seen).hides;
+        let mut before = drawn(&mut subject.stood(0.0, far, scene), &subject, distance);
+        let first = hides(&before);
+        let mut forest = subject.stood(0.0, gliding(), scene);
+        for twentieth in 0..=20 {
+            settle(&mut forest, &subject, distance);
+            forest.trees[0].detail_blend = twentieth as f32 / 20.0;
+            let after = drawn(&mut forest, &subject, distance);
+            let step = apart(&before, &after) / apart(&before, &empty);
+            let cover = hides(&after) / first;
+            println!("leafed {leafed}, {twentieth}: a step of {step:.3}, cover {cover:.3}");
+            assert!(step < if twentieth == 0 { arrives } else { 0.16 });
+            assert!((0.93..=1.06).contains(&cover));
+            before = after;
+        }
+    }
+}
+
 /// The near page's leaves know which twigs they move with.
 fn draws_its_near_page(forest: &ForestRenderer, subject: &Subject) {
     let (tree, row) = (&forest.trees[0], &forest.gpu_table.trees()[0]);
