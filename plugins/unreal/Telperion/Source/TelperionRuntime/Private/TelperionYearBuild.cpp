@@ -26,6 +26,44 @@ namespace
         Out.Reset(Raw);
         return bMade;
     }
+
+    /** The stems of what one cut took off, a mesh of each. */
+    bool PartStems(const FTelperionMesh& Fallen, double LeastKg, TArray<FTelperionMesh>& Out)
+    {
+        uint32 Count = 0u;
+        if (telperion_mesh_stems(Fallen.Get(), LeastKg, nullptr, 0u, &Count) != TELPERION_OK)
+        {
+            return false;
+        }
+        if (Count < 2u)
+        {
+            Out.Add(Fallen);
+            return true;
+        }
+        TArray<TelperionMesh*> Raw;
+        Raw.SetNumZeroed(static_cast<int32>(Count));
+        const bool bParted = telperion_mesh_stems(Fallen.Get(), LeastKg, Raw.GetData(), Count, &Count) == TELPERION_OK;
+        for (TelperionMesh* Stem : Raw)
+        {
+            Out.Add(FTelperionMesh(Stem));
+        }
+        return bParted;
+    }
+
+    bool MakePiece(const FTelperionMesh& Stem, const FTelperionDraftSettings& Settings, FTelperionPiece& Out)
+    {
+        TelperionWoodView Wood{};
+        TelperionFoliageView Foliage{};
+        Out.Mesh = Stem;
+        Out.Settings = Settings;
+        if (!Stem.IsValid() || !MakeSolver(Stem, Out.Solver) || telperion_mesh_mass(Stem.Get(), &Out.Mass) != TELPERION_OK ||
+            telperion_mesh_wood(Stem.Get(), &Wood) != TELPERION_OK || telperion_mesh_foliage(Stem.Get(), &Foliage) != TELPERION_OK)
+        {
+            return false;
+        }
+        Out.Size = 1 + static_cast<int64>(Wood.vertex_count) + Foliage.leaf_count + Foliage.organ_count;
+        return Out.Draft.Fill(Stem.Get(), Settings, nullptr, 0u);
+    }
 }
 
 bool FTelperionYear::BuildMesh(TelperionSession* Session, const FTelperionYearRequest& Request)
@@ -68,15 +106,19 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         {
             continue; // No wood was there.
         }
-        // The cut counts only once its piece is ready: until then the tree stands whole.
-        FTelperionPiece Piece;
-        Piece.Mesh = Fallen;
-        Piece.Settings = Own;
-        Piece.ThrowCmPerS = Asked.ThrowCmPerS;
-        if (!MakeSolver(Fallen, Piece.Solver) || telperion_mesh_mass(Fallen.Get(), &Piece.Mass) != TELPERION_OK ||
-            !Piece.Draft.Fill(Fallen.Get(), Own, nullptr, 0u))
+        // The cut counts only once all its pieces are ready: until then the tree stands whole.
+        TArray<FTelperionMesh> Stems;
+        TArray<FTelperionPiece> Fell;
+        bool bMade = PartStems(Fallen, Request.SmallestPieceKg, Stems);
+        for (int32 i = 0; bMade && i < Stems.Num(); ++i)
         {
-            Failed(TEXT("Marshalling the piece"));
+            FTelperionPiece& Piece = Fell.AddDefaulted_GetRef();
+            Piece.ThrowCmPerS = Asked.ThrowCmPerS;
+            bMade = MakePiece(Stems[i], Own, Piece);
+        }
+        if (!bMade)
+        {
+            Failed(TEXT("Marshalling the pieces"));
             continue;
         }
         if (telperion_session_cut(Session, &Asked.Region, &Tool, &Outcome) != TELPERION_OK)
@@ -86,7 +128,7 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         }
         Mesh = Standing;
         Cuts.Add_GetRef(Asked).Age = Age;
-        Pieces.Add(MoveTemp(Piece));
+        Pieces.Append(MoveTemp(Fell));
     }
     return Cuts.Num() > 0;
 }

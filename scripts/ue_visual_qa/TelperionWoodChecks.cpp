@@ -1,3 +1,4 @@
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
@@ -83,7 +84,7 @@ namespace
         return Out;
     }
 
-    /** Saws the trunk through low down, and returns what falls. */
+    /** Saws the trunk through low down, and returns what falls of it: the heaviest piece. */
     const UTelperionTreeComponent* Fell(UTelperionTreeComponent& Tree, float& OutSawCm)
     {
         for (uint32 i = 0u; i < telperion_wind_limb_count(Tree.GetWindSolver()); ++i)
@@ -100,14 +101,16 @@ namespace
                 break;
             }
         }
+        const ATelperionTreeActor* Out = nullptr;
         for (TActorIterator<ATelperionTreeActor> It(Tree.GetWorld()); It; ++It)
         {
-            if (*It != Tree.GetOwner() && It->TreeComponent)
+            if (*It != Tree.GetOwner() && It->TreeComponent &&
+                (!Out || It->PhysicsRoot->GetMass() > Out->PhysicsRoot->GetMass()))
             {
-                return It->TreeComponent;
+                Out = *It;
             }
         }
-        return nullptr;
+        return Out ? Out->TreeComponent.Get() : nullptr;
     }
 }
 

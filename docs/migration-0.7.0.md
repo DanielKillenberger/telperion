@@ -101,7 +101,7 @@ Build the library and the plugin together, then compile your project. A Blueprin
 
 - Trees you placed by preset or by a whole JSON file with a whole age need no change. A JSON file that states only some parameters is refused: use `ChangeParameters`.
 - The wind blows as before.
-- `PruneAtPoint` and `ApplyAxeStrike` return before the piece exists. Take it from the new event `OnPieceFell`. A component that does not tick calls `CommitGrowthBuild` for it.
+- `PruneAtPoint` and `ApplyAxeStrike` return before the piece exists. Take it from the new event `OnPieceFell`, which is called for each piece where one cut lets go of several. A component that does not tick calls `CommitGrowthBuild` for it.
 - A piece weighs what its wood does, no longer 350 or 35 kg. An impulse you give it moves it by its own weight.
 - `InitializeDetachedPiece` is gone.
 - A material of your own that reads `UV0` of the wood: its metres no longer begin at 0 at the foot.

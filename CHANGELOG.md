@@ -37,13 +37,14 @@ This changes how pruning and felling behave in Unreal. A tree you never cut is d
 
 - **`CutTree(WorldPoint, WorldNormal, Tool)`**, in C++ and Blueprint, parts a tree along a plane. Stump and piece show wood with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. [How to](docs/unreal-plugin.md#cut-a-tree-in-your-game).
 - **The piece no longer exists when `PruneAtPoint` or `ApplyAxeStrike` returns.** Both still say at once whether the limb broke. The halves are made on a worker while the whole tree stays drawn, and the new event `OnPieceFell` hands the piece over when it falls. The piece comes into the scene over a few frames, so that no single one carries all of it. If you looked for the piece right after the call, move that code into the event. The game no longer stands still for two builds of the whole tree.
+- **A cut lets go of every stem on its own.** A plane through a tree also goes through the limbs beside the trunk. Each stem of 1 kg or more is a piece, and `OnPieceFell` is called for each. `SmallestPieceKg` changes that weight; lighter stems fall with the nearest piece.
 - **A tree built on the worker brings its buffers to the card there too.** That goes for `StepGrowthYearAsync` and for stump and piece; the render thread stood still for the wood of a large tree. The wood also takes about a sixth less memory on the card: its triangles were stored twice.
 - **A piece has its real weight and centre of mass.** Every trunk weighed 350 kg and every branch 35.
 - **A felled trunk lies straight.** The ground pressed any limb of a fallen tree up to 82 degrees round, a thick trunk as well. It now bends only what hangs on the piece's own stem, and a thick bough less than a thin one. The stem itself no longer leans on the foot it lost: the hit bent a sixty-year oak's by 14 degrees, now by one.
 - **The colliders of stump and piece stop at the cut**, so the piece starts free of its stump. They end round, so a ray at the very rim, within one radius of the cut, can miss.
 - **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.
 - **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`. The C++ function `InitializeDetachedPiece` is gone.
-- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
+- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_stems` parts what fell into its stems, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
 
 ### A cut limb keeps its width
 

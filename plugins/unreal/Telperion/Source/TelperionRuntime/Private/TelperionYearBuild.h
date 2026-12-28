@@ -48,6 +48,8 @@ struct FTelperionPiece
     /** What the draft was made for. */
     FTelperionDraftSettings Settings;
     TelperionMeshMass Mass{};
+    /** Its vertices and leaves: how much of it is to be brought into the scene. */
+    int64 Size = 1;
     FVector ThrowCmPerS = FVector::ZeroVector;
 };
 
@@ -69,6 +71,8 @@ struct FTelperionYearRequest
     TArray<FTelperionCut> Cuts;
     FTelperionMesh Uncut;
     uint32 UncutAge = 0u;
+    /** A stem a cut lets go of falls on its own from this weight up. */
+    double SmallestPieceKg = 1.0;
     FTelperionDraftSettings Draft;
 
     /** Whether a year built for `Other` is the year this asks for. Its season is only set on the materials. */
@@ -87,7 +91,7 @@ struct FTelperionYear
     FTelperionTreeDraft Draft;
     uint32 Age = 0u;
     bool bAnimated = false;
-    /** The cuts that met wood, and the piece each took off. */
+    /** The cuts that met wood, and the pieces they took off. */
     TArray<FTelperionCut> Cuts;
     TArray<FTelperionPiece> Pieces;
 

@@ -5,6 +5,8 @@ use crate::season_tests::Grown;
 use std::{ptr, slice};
 use telperion_core::math::Vec3;
 
+mod stems;
+
 fn saw(point: [f32; 3], normal: [f32; 3]) -> TelperionCutRegion {
     let mut region: TelperionCutRegion = unsafe { std::mem::zeroed() };
     region.kind = TELPERION_CUT_HALF_SPACE;

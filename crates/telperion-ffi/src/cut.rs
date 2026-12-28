@@ -1,7 +1,7 @@
 //! Cutting a tree with a tool: the growing tree, or the mesh that is drawn.
 
 use crate::{
-    cut_mesh::{bulk, cut_in_two},
+    cut_mesh::{bulk, cut_in_two, stems},
     ffi_guard, map_core_error,
     mesh::{ptr_or_null, TelperionMesh},
     session::{TelperionCutOutcome, TelperionCutRegion, TelperionSession},
@@ -206,6 +206,46 @@ pub unsafe extern "C" fn telperion_mesh_cut(
     })
 }
 
+/// Parts a piece that fell into the stems nothing joins any more, the heaviest
+/// first. One lighter than `least_kg` stays with the nearest that is not; 0
+/// parts all. `out_count` gets how many there are, and `out_stems` a mesh of
+/// each where it has room for them all.
+///
+/// # Safety
+/// `piece` must be null or valid; `out_stems` must be null or have room for
+/// `capacity` meshes; `out_count` must be null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_mesh_stems(
+    piece: *const TelperionMesh,
+    least_kg: f64,
+    out_stems: *mut *mut TelperionMesh,
+    capacity: u32,
+    out_count: *mut u32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        set(out_count, "out_count")?;
+        unsafe { out_count.write(0) };
+        let piece = unsafe { given(piece, "piece") }?;
+        let refused = |message: &str| (TelperionStatus::ErrInvalidArg, message.to_string());
+        if least_kg.is_nan() || least_kg < 0.0 {
+            return Err(refused("least_kg is below 0 or no number"));
+        }
+        let cut = piece.cut.as_ref();
+        let parted =
+            cut.and_then(|cut| cut.stems(&piece.curve, least_kg / f64::from(WOOD_DENSITY)));
+        let parted = parted.ok_or_else(|| refused("only what one cut took off is parted"))?;
+        let count = parted.bulk.len();
+        if !out_stems.is_null() && capacity as usize >= count {
+            let meshes = stems::part(piece, &parted).unwrap_or_default();
+            for (k, mesh) in meshes.into_iter().enumerate() {
+                unsafe { out_stems.add(k).write(Box::into_raw(Box::new(mesh))) };
+            }
+        }
+        unsafe { out_count.write(count as u32) };
+        Ok(())
+    })
+}
+
 /// Borrows the faces cuts left on a mesh, as they go with one level of its
 /// wood: 0 with `telperion_mesh_wood`, `k` with level `k - 1`. All counts are
 /// zero on a mesh never cut.
@@ -264,10 +304,11 @@ pub unsafe extern "C" fn telperion_mesh_mass(
         let whole = |_| [f64::NEG_INFINITY, f64::INFINITY];
         let cut = mesh.cut.as_ref().map(|cut| cut.bulk);
         let wood = cut.unwrap_or_else(|| bulk(&mesh.curve, whole));
+        let centre = wood.centre();
         let mass = TelperionMeshMass {
             volume_m3: wood.volume,
             mass_kg: wood.volume * f64::from(WOOD_DENSITY),
-            center: [wood.centre.x, wood.centre.y, wood.centre.z],
+            center: [centre.x, centre.y, centre.z],
         };
         unsafe { out_mass.write(mass) };
         Ok(())

@@ -589,6 +589,22 @@ TelperionStatus telperion_mesh_cut(
     TelperionMesh** out_standing,
     TelperionMesh** out_piece
 );
+/*
+ * Parts what one cut took off into the stems nothing joins any more: a plane through a tree lets
+ * go of every limb beside the trunk that it goes through. The heaviest comes first. Limbs whose
+ * wood touches at the cut are one stem. One lighter than `least_kg` stays with the nearest that is
+ * not, so nothing is lost; 0 parts all. *out_count gets their number. Where `out_stems` has room
+ * for that many it gets a mesh of each, to be freed like any other, and else none: ask with NULL
+ * first. `piece` stays as it is. Of one stem no copy is needed: use the piece. A stem behaves as a
+ * piece does, but is not parted again.
+ */
+TelperionStatus telperion_mesh_stems(
+    const TelperionMesh* piece,
+    double least_kg,
+    TelperionMesh** out_stems,
+    uint32_t capacity,
+    uint32_t* out_count
+);
 /* The cut wood a mesh shows, borrowed for its lifetime. `places` has four floats a vertex:
  * where its face's row starts in `table`, the share of the way from the limb's middle to its
  * edge, which of two cuts it belongs to, and 1 on a stump or -1 on the end of a piece.

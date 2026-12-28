@@ -18,6 +18,8 @@ mod parting;
 pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, Parted, PartedChunk, Parting};
 mod saw;
 pub use saw::Saw;
+mod stems;
+pub use stems::{Bulk, Stems};
 mod tessellate;
 mod top;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};

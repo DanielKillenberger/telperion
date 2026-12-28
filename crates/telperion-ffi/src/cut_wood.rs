@@ -138,3 +138,29 @@ pub(crate) fn part(
     }
     (sides.map(|side| side.out), edges)
 }
+
+/// `wood` by the part each of its limbs is `of`, of so many.
+pub(crate) fn sorted(
+    wood: &OwnedWoodBuffers,
+    of: impl Fn(u32) -> u32,
+    count: usize,
+) -> Vec<OwnedWoodBuffers> {
+    let stops = wood.runs.iter().skip(1).map(|run| run[1] as usize);
+    let stops = stops.chain([wood.indices.len()]);
+    let mut runs = vec![Vec::new(); count];
+    for (&[run, first], stop) in wood.runs.iter().zip(stops) {
+        runs[of(run) as usize].push((run, &wood.indices[first as usize..stop]));
+    }
+    let finer = Finer::of(wood, 0.0);
+    let mut side = Side::of(&finer);
+    let part = |runs: Vec<(u32, &[u32])>| {
+        for &(run, indices) in &runs {
+            side.add(run, indices, &[]);
+        }
+        // Two parts share no vertex, though they may share a place.
+        let gone = runs.iter().flat_map(|(_, indices)| *indices);
+        gone.for_each(|&v| side.at[v as usize] = NONE);
+        std::mem::take(&mut side.out)
+    };
+    runs.into_iter().map(part).collect()
+}

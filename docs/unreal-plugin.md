@@ -215,11 +215,18 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
 
 - **The piece comes some frames later.** Both halves are made on a worker, a young tree's in tens
   of milliseconds, a large one's in up to a few seconds. The whole tree stays drawn, sways and
-  can be hit until then. The worker also brings the wood to the card. The piece comes into the scene in parts, one a frame, 100 km below its tree, so no
-  frame carries all of it. Then stump and piece replace the tree in one tick, bent as the wind held it, and a frame later the piece
-  falls and `OnPieceFell` hands it over. A class of your own in `DetachedPieceClass` begins play before
+  can be hit until then. The worker also brings the wood to the card. The piece comes into the scene in parts, one a frame,
+  100 km below its tree, so no frame carries all of it; several small pieces share a frame. Then stump and pieces
+  replace the tree in one tick, bent as the wind held it, and a frame later they
+  fall and `OnPieceFell` hands each over. A class of your own in `DetachedPieceClass` begins play before
   that: use the event for what belongs to the fall, and leave the actor alone until then. A component that
   does not tick calls `CommitGrowthBuild` itself until it returns `true`.
+- **One cut can let go of several pieces.** A plane also goes through the limbs beside the trunk, and nothing holds
+  those together any more. Each stem of at least `SmallestPieceKg` ("Smallest Piece" in the editor, 1 kg) falls on
+  its own, and `OnPieceFell` is called for each, all in one frame and in no set order. The heaviest is the trunk:
+  compare `PhysicsRoot->GetMass()`. A lighter stem falls with the nearest of those, stiffly, though nothing joins
+  them, so no wood or leaf is lost. Limbs whose wood touches at the cut stay together. At 0 every twig is an
+  actor: a level cut high in an old oak lets go of 200. The 1 kg is chosen by eye and cost, not from a source.
 - **Both ends show wood** with the tree's own rings and the marks of the tool: `Chainsaw`,
   `Handsaw`, `Axe` or `Break`. `CutWoodMaterial` replaces the material.
 - **The piece is a body** with the weight of its green wood and its true middle, on the limb capsules. How it

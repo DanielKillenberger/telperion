@@ -4,6 +4,7 @@
 
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
+#include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "TelperionCoords.h"
 #include "TelperionRuntimeModule.h"
@@ -15,6 +16,8 @@ namespace
 {
     /** Where a piece waits: a tree there is smaller than a pixel, and lights and shades nothing. */
     const FVector Waiting(0.0, 0.0, -1.0e7);
+    /** So long a frame goes on bringing in small parts. */
+    constexpr double PrepareSeconds = 0.002;
 }
 
 ATelperionTreeActor* UTelperionTreeComponent::SpawnPiece()
@@ -73,20 +76,41 @@ ATelperionTreeActor* UTelperionTreeComponent::SpawnPiece()
 bool UTelperionTreeComponent::PreparePieces()
 {
     TArray<FTelperionPiece>& Pieces = YearBuilds[0]->Year.Pieces;
+    int64 Largest = 1;
+    for (const FTelperionPiece& Piece : Pieces)
+    {
+        Largest = FMath::Max(Largest, Piece.Size);
+    }
+    // A frame takes on one part of the largest piece, or as much of smaller ones.
+    const double Started = FPlatformTime::Seconds();
+    int64 Taken = 0;
+    while (Taken < Largest && FPlatformTime::Seconds() - Started < PrepareSeconds)
+    {
+        if (!PreparePart(Pieces))
+        {
+            break;
+        }
+        Taken += Pieces[Falling.Num() - 1].Size;
+    }
+    return Taken == 0;
+}
+
+bool UTelperionTreeComponent::PreparePart(TArray<FTelperionPiece>& Pieces)
+{
     if (Falling.Num() > 0)
     {
         const ATelperionTreeActor* Actor = Falling.Last().Get();
         if (Actor && Actor->TreeComponent && Actor->TreeComponent->TakePart(Pieces[Falling.Num() - 1]))
         {
-            return false;
+            return true;
         }
     }
     if (Falling.Num() == Pieces.Num())
     {
-        return true;
+        return false;
     }
     Falling.Add(SpawnPiece());
-    return false;
+    return true;
 }
 
 bool UTelperionTreeComponent::TakePart(FTelperionPiece& Piece)

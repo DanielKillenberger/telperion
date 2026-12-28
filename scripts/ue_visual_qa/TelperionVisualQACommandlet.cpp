@@ -1141,11 +1141,24 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 TeardownWorld();
                 return 3;
             }
+            // The trunk is the heaviest of what fell.
+            TArray<ATelperionTreeActor*> Pieces;
             ATelperionTreeActor* Piece = nullptr;
             for (TActorIterator<ATelperionTreeActor> It(World); It; ++It)
             {
-                Piece = *It != TreeActor && IsValid(*It) ? *It : Piece;
+                if (*It != TreeActor && IsValid(*It))
+                {
+                    Pieces.Add(*It);
+                    Piece = !Piece || It->PhysicsRoot->GetMass() > Piece->PhysicsRoot->GetMass() ? *It : Piece;
+                }
             }
+            const auto Hide = [&Pieces](bool bHidden)
+            {
+                for (ATelperionTreeActor* Fell : Pieces)
+                {
+                    Fell->SetActorHiddenInGame(bHidden);
+                }
+            };
             if (!Piece)
             {
                 UE_LOG(LogTelperionVisualQA, Error, TEXT("--cuts: nothing fell"));
@@ -1163,10 +1176,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             const FTransform Stood = Piece->TreeComponent->GetComponentTransform();
             const FVector Foot = Stood.InverseTransformPosition(Shot3Target);
             const double Reach = TrunkRadiusCm + 45.0;
-            Piece->SetActorHiddenInGame(true);
+            Hide(true);
             bSaved &= CaptureShot(Shot3Target + Shot3Dir * Reach + FVector(0.0, 0.0, 0.9 * Reach), Shot3Target, 50.0f,
                 FString::Printf(TEXT("cut_%s_stump.png"), Tool), false);
-            Piece->SetActorHiddenInGame(false);
+            Hide(false);
             for (int32 Tick = 0; Tick < 600; ++Tick)
             {
                 AdvanceWorldTick(1.0f / 60.0f);
@@ -1209,7 +1222,10 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             Eye.Z = FMath::Max(Eye.Z, 0.0) + 0.5 * Reach;
             bSaved &= CaptureShot(Eye, End, 50.0f,
                 FString::Printf(TEXT("cut_%s_piece.png"), Tool), false);
-            Piece->Destroy();
+            for (ATelperionTreeActor* Fell : Pieces)
+            {
+                Fell->Destroy();
+            }
         }
         TeardownWorld();
         return bSaved ? 0 : 4;

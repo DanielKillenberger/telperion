@@ -260,6 +260,7 @@ void UTelperionTreeComponent::StartCuts()
     WaitingCuts.Reset();
     Request.Uncut = Mesh;
     Request.UncutAge = MeshAge;
+    Request.SmallestPieceKg = FMath::IsFinite(SmallestPieceKg) ? FMath::Max(SmallestPieceKg, 0.0f) : 1.0;
     LaunchBuild(Session, MoveTemp(Request));
 }
 

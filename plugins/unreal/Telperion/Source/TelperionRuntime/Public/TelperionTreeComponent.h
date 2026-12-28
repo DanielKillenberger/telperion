@@ -159,6 +159,13 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
     TSubclassOf<ATelperionTreeActor> DetachedPieceClass;
 
+    /** A cut can go through limbs beside the trunk too, and then lets go of several stems. Each from this weight up
+     *  falls as a piece of its own. A lighter one falls with the nearest of those. 0 parts every twig, which can be
+     *  hundreds of actors high in a crown. The 1 kg is chosen by eye and cost, not taken from a source. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics",
+        meta = (DisplayName = "Smallest Piece", ClampMin = "0.0", Units = "kg"))
+    float SmallestPieceKg = 1.0f;
+
     /** Opt-in O(N_vertices + N_leaves) CPU deformation fallback for custom materials that do not read LimbPoseTex.
      *  Defaults to false so trees deform on the GPU in O(N_limbs) via LimbPoseTex WPO. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
@@ -269,15 +276,17 @@ public:
     /**
      * Cuts the tree along a plane through WorldPoint. WorldNormal is the way out of what falls: straight down
      * fells the tree or takes its top. The cut is made on a worker. The whole tree stays drawn until both halves
-     * are ready and in the scene, which takes the piece a few frames more. A frame after it is shown, OnPieceFell
-     * hands it over, a body with its real weight. Until then its actor is not to be touched. Where no wood is behind the
-     * plane nothing happens. The tree grows on from the cut. False on a fallen piece, which is not cut again,
-     * and before the first tree.
+     * are ready and in the scene, which takes the piece a few frames more. A plane that goes through limbs beside
+     * the trunk too lets go of several pieces at once, see SmallestPieceKg. A frame after they are shown, OnPieceFell
+     * hands each over, a body with its real weight. Until then its actor is not to be touched. Where no wood is
+     * behind the plane nothing happens. The tree grows on from the cut. False on a fallen piece, which is not cut
+     * again, and before the first tree.
      */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
     bool CutTree(FVector WorldPoint, FVector WorldNormal, ETelperionCutTool Tool = ETelperionCutTool::Chainsaw);
 
-    /** Something came off the tree and falls now: by CutTree, PruneAtPoint or a strike that went through. */
+    /** Something came off the tree and falls now: by CutTree, PruneAtPoint or a strike that went through. It is called
+     *  for each piece of a cut, all in one frame and in no set order; PhysicsRoot->GetMass() tells the trunk. */
     UPROPERTY(BlueprintAssignable, Category = "Telperion|Physics")
     FTelperionPieceFell OnPieceFell;
 
@@ -449,8 +458,10 @@ private:
     // What a cut took off, on its way into the scene (TelperionTreeComponentFall.cpp).
     /** An empty piece of this tree, waiting far below it. */
     ATelperionTreeActor* SpawnPiece();
-    /** Brings one more part of the first build's pieces into the scene. True once none is missing. */
+    /** Brings a frame's share of the first build's pieces into the scene. True once none is missing. */
     bool PreparePieces();
+    /** One part of the piece in the making, or the next piece's actor. False where there is none left. */
+    bool PreparePart(TArray<FTelperionPiece>& Pieces);
     /** On a piece: takes its next part, for the renderer needs too long for all of them in one frame. False once it has all. */
     bool TakePart(FTelperionPiece& Piece);
     void DropPieces(TArray<FTelperionPiece>& Pieces, const FTelperionWindSolver& Whole, bool bNow);

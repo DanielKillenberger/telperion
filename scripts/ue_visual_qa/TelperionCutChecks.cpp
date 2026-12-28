@@ -2,6 +2,7 @@
 // halves are ready, that both are what the plane left, and that the piece is a body of the wood's weight.
 #include "TelperionCheckStage.h"
 
+#include "Algo/Sort.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -187,14 +188,19 @@ namespace
     {
         FTelperionCheckStage& Stage;
 
-        /** Both halves bare the same wood, at the plane. */
-        void SameFace(const UTelperionTreeComponent& Stump, const UTelperionTreeComponent& Piece, const FVector& Point, const FVector& Normal) const
+        /** The stump and all that fell bare the same wood, at the plane. */
+        void SameFace(const UTelperionTreeComponent& Stump, const UTelperionPieceCounter& Fallen, const FVector& Point, const FVector& Normal) const
         {
             const FTransform& Stood = Stump.GetComponentTransform();
-            const double Off = FMath::Max(OffPlaneCm(Stump, Stood, Point, Normal), OffPlaneCm(Piece, Stood, Point, Normal));
-            const double Stands = FaceCm2(Stump, Normal), Falls = FaceCm2(Piece, Normal);
+            const double Stands = FaceCm2(Stump, Normal);
+            double Off = OffPlaneCm(Stump, Stood, Point, Normal), Falls = 0.0;
+            for (const ATelperionTreeActor* Fell : Fallen.Pieces)
+            {
+                Off = FMath::Max(Off, OffPlaneCm(*Fell->TreeComponent, Stood, Point, Normal));
+                Falls += FaceCm2(*Fell->TreeComponent, Normal);
+            }
             Stage.Check(Off < 3.0 && Stands > 10.0 && FMath::Abs(Stands - Falls) < 0.02 * Stands, FString::Printf(
-                TEXT("  the stump bares %.0f cm2 and the piece %.0f, %.1f cm off the plane at most"), Stands, Falls, Off));
+                TEXT("  the stump bares %.0f cm2 and what fell %.0f, %.1f cm off the plane at most"), Stands, Falls, Off));
         }
 
         UTelperionTreeComponent& Plant(const FTelperionSpecimen& Specimen, UTelperionPieceCounter& Fallen) const
@@ -227,8 +233,19 @@ namespace
             FTelperionHeld Foot = FTelperionHeld::Trunk(Tree, Point), Crown = FTelperionHeld::Crown(Tree);
             Foot.At = Foot.Now(Tree);
             Crown.At = Crown.Now(Tree);
+            // The trunk is the heaviest piece. The others only are not to start in the stump.
             FTelperionLetGo LetGo;
-            Fallen.Look = [&](ATelperionTreeActor& Piece) { LetGo.Read(Piece, Tree, Foot, Crown); };
+            double TrunkKg = 0.0, BesideCm = 0.0;
+            Fallen.Look = [&](ATelperionTreeActor& Piece)
+            {
+                int32 Touching = 0;
+                BesideCm = FMath::Max(BesideCm, OverlapCm(Piece, Tree, Touching));
+                if (Piece.PhysicsRoot->GetMass() > TrunkKg)
+                {
+                    TrunkKg = Piece.PhysicsRoot->GetMass();
+                    LetGo.Read(Piece, Tree, Foot, Crown);
+                }
+            };
             while ((Tree.IsGrowthBuildRunning() || Fallen.Pieces.IsEmpty()) && Frames < 10000)
             {
                 bStood &= !Tree.IsGrowthBuildRunning() ||
@@ -249,11 +266,14 @@ namespace
                 }
             }
             Fallen.Look = nullptr;
-            Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() == 1, FString::Printf(
-                TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
-            if (Fallen.Pieces.Num() == 1)
+            Algo::SortBy(Fallen.Pieces, [](const ATelperionTreeActor* Fell) { return Fell->PhysicsRoot->GetMass(); }, TGreater<>());
+            if (Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() > 0, FString::Printf(
+                    TEXT("%s: the whole tree stands for %d frames, then %d pieces fall in one"), Name, Frames, Fallen.Pieces.Num())))
             {
                 LetGo.Check(Stage);
+                Stage.Check(BesideCm < 1.0, FString::Printf(TEXT("  every piece starts beside its stump, %.1f cm in it at most"), BesideCm));
+                Stage.Check(Fallen.Pieces.Num() == 1 || Fallen.Pieces.Last()->PhysicsRoot->GetMass() > 0.99 * Tree.SmallestPieceKg, FString::Printf(
+                    TEXT("  the lightest of them weighs %.2f kg"), Fallen.Pieces.Last()->PhysicsRoot->GetMass()));
             }
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
@@ -283,14 +303,20 @@ namespace
 
             const FVector Point(0.0, 0.0, 0.5 * TopCm);
             const double From = Waits(Tree, Fallen, Point, TEXT("silver-birch 20"));
-            if (Fallen.Pieces.Num() == 1)
+            Stage.Check(Fallen.Pieces.Num() > 1, TEXT("  the limbs beside the trunk fall on their own"));
+            if (Fallen.Pieces.Num() > 0)
             {
                 UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
                 if (Stage.Check(HasCutWood(Tree) && HasCutWood(Piece), TEXT("  both halves show their cut wood")))
                 {
-                    SameFace(Tree, Piece, Point, FVector::DownVector);
+                    SameFace(Tree, Fallen, Point, FVector::DownVector);
                 }
-                const int32 Kept = Tree.GetLeafInstancesComponent()->GetInstanceCount(), Lost = Piece.GetLeafInstancesComponent()->GetInstanceCount();
+                const int32 Kept = Tree.GetLeafInstancesComponent()->GetInstanceCount();
+                int32 Lost = 0;
+                for (const ATelperionTreeActor* Fell : Fallen.Pieces)
+                {
+                    Lost += Fell->TreeComponent->GetLeafInstancesComponent()->GetInstanceCount();
+                }
                 Stage.Check(Kept > 0 && Lost > 0 && Kept + Lost == Leaves, FString::Printf(
                     TEXT("  %d leaves stay and %d fall, of %d"), Kept, Lost, Leaves));
                 Stage.Check(!Piece.CutTree(Point, FVector::DownVector) && Piece.GetCuts().IsEmpty(), TEXT("  the piece is not cut again"));
@@ -366,10 +392,10 @@ namespace
             const FVector Normal = FVector(0.3, 0.1, -1.0).GetSafeNormal();
             Tree.CutTree(Point, Normal, ETelperionCutTool::Handsaw);
             FinishBuilds(Tree);
-            if (Stage.Check(Fallen.Pieces.Num() == 1 && HasCutWood(Tree) && HasCutWood(*Fallen.Pieces[0]->TreeComponent),
+            if (Stage.Check(Fallen.Pieces.Num() > 0 && HasCutWood(Tree) && HasCutWood(*Fallen.Pieces[0]->TreeComponent),
                     TEXT("a turned and stretched tree is cut aslant")))
             {
-                SameFace(Tree, *Fallen.Pieces[0]->TreeComponent, Point, Normal);
+                SameFace(Tree, Fallen, Point, Normal);
             }
             Fallen.RemoveFromRoot();
             Stage.Clear();
@@ -390,10 +416,10 @@ namespace
             }
             const bool bWaits = Tree.IsGrowthBuildRunning() && Fallen.Pieces.IsEmpty();
             FinishBuilds(Tree);
-            Stage.Check(Blows > 1 && Blow.bFractured && Blow.bTrunkFelled && bWaits && Fallen.Pieces.Num() == 1, FString::Printf(
+            Stage.Check(Blows > 1 && Blow.bFractured && Blow.bTrunkFelled && bWaits && Fallen.Pieces.Num() > 0, FString::Printf(
                 TEXT("an axe fells a spruce in %d blows"), Blows));
             Stage.Check(Tree.GetCuts().Num() == 1 && Tree.GetCuts()[0].Tool == ETelperionCutTool::Axe && HasCutWood(Tree), TEXT("  and its mark is on the wood"));
-            if (Fallen.Pieces.Num() == 1)
+            if (Fallen.Pieces.Num() > 0)
             {
                 int32 Count = 0;
                 const double Deep = OverlapCm(*Fallen.Pieces[0], Tree, Count);
@@ -417,6 +443,21 @@ namespace
             Fallen.RemoveFromRoot();
             Stage.Clear();
         }
+
+        /** Through the boughs of the demo's oak, for what a dozen pieces cost beside the one of a cut through the trunk. */
+        void Boughs() const
+        {
+            for (const double Cm : { 130.0, 670.0 })
+            {
+                UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+                Fallen.AddToRoot();
+                UTelperionTreeComponent& Tree = Plant({ TEXT("oregon-white-oak"), 37, 60 }, Fallen);
+                Waits(Tree, Fallen, FVector(0.0, 0.0, Cm), Cm < 200.0 ? TEXT("oak 37 at 1.3 m") : TEXT("oak 37 at 6.7 m"));
+                Stage.Check((Fallen.Pieces.Num() > 5) == (Cm > 200.0), FString::Printf(TEXT("  %d pieces"), Fallen.Pieces.Num()));
+                Fallen.RemoveFromRoot();
+                Stage.Clear();
+            }
+        }
     };
 }
 
@@ -427,4 +468,5 @@ void CheckCuts(FTelperionCheckStage& Stage)
     Checks.Turned();
     Checks.Strikes();
     Checks.Large();
+    Checks.Boughs();
 }

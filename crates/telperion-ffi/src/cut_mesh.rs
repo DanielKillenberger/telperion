@@ -2,6 +2,9 @@
 //! moves: the wood parts where the tool went, each leaf, flower and collider
 //! goes with its limb, and both halves show the years the grower wrote down.
 
+mod hang;
+pub(crate) mod stems;
+
 use crate::{
     cut_wood, map_core_error,
     mesh::{Share, TelperionCapsule, TelperionMesh},
@@ -9,6 +12,7 @@ use crate::{
     wood_levels::WoodLevel,
     FfiResult,
 };
+use hang::Hang;
 use rayon::prelude::*;
 use std::sync::Arc;
 use telperion_core::{
@@ -16,7 +20,7 @@ use telperion_core::{
     math::Vec3,
     mesh::{GrowthSession, LimbCut},
     presets::Family,
-    surface::{Curve, CutEnd, FaceMesh, Saw},
+    surface::{Bulk, Curve, CutEnd, FaceMesh, Parting, Saw},
     tree::CutTool,
     wind::WindSolver,
 };
@@ -51,6 +55,16 @@ pub(crate) struct Cut {
     pub table: Vec<f32>,
     pub levels: Vec<Faces>,
     pub bulk: Bulk,
+    /// What a piece is parted into its stems by.
+    fell: Option<Fell>,
+}
+
+/// How a piece came off.
+struct Fell {
+    parting: Parting,
+    /// How far each run stood before.
+    stood: Vec<f64>,
+    run_to_limb: Vec<u32>,
 }
 
 impl Cut {
@@ -75,38 +89,12 @@ impl Cut {
     }
 }
 
-/// How much wood there is, in cubic metres, and its middle.
-#[derive(Clone, Copy, Default)]
-pub(crate) struct Bulk {
-    pub volume: f64,
-    pub centre: Vec3,
-}
-
 /// The wood of `curve` between two places along each run.
 pub(crate) fn bulk(curve: &Curve, span: impl Fn(usize) -> [f64; 2]) -> Bulk {
-    let (mut volume, mut moment) = (0.0, Vec3::ZERO);
-    for (k, run) in curve.runs.iter().enumerate() {
-        let [from, to] = span(k);
-        for pair in curve.run_points(run).windows(2) {
-            let [a, b] = [&pair[0], &pair[1]];
-            let share = |along: f64| ((along - a.along) / (b.along - a.along)).clamp(0.0, 1.0);
-            let [s, t] = [share(from), share(to)];
-            // Not above also where a ring stands on another.
-            if !(t > s) {
-                continue;
-            }
-            let at = |s: f64| a.centre + (b.centre - a.centre) * s;
-            let [r, q] = [s, t].map(|s| a.radius + (b.radius - a.radius) * s);
-            let sum = r * r + r * q + q * q;
-            let part = std::f64::consts::PI / 3.0 * at(s).distance(at(t)) * sum;
-            // Where the middle of a cone cut off lies between its two ends.
-            let lean = (r * r + 2.0 * r * q + 3.0 * q * q) / (4.0 * sum);
-            volume += part;
-            moment = moment + at(s + (t - s) * lean) * part;
-        }
-    }
-    let centre = moment / volume.max(f64::MIN_POSITIVE);
-    Bulk { volume, centre }
+    let runs = 0..curve.runs.len();
+    runs.fold(Bulk::default(), |sum, run| {
+        sum.with(curve.bulk(run, span(run)))
+    })
 }
 
 /// All faces of one level of the wood in one mesh.
@@ -169,67 +157,6 @@ fn made(end: &CutEnd, level: usize) -> FaceMesh {
     let mesh = end.shape.maker(level);
     let mesh = mesh.and_then(|mut maker| maker.advance(&mut usize::MAX.clone()));
     mesh.unwrap_or_default()
-}
-
-/// Which side what hangs on a limb goes to.
-enum Way {
-    /// All of the limb's wood goes there.
-    Whole(bool),
-    /// By the wood nearest to it: the places of the limb's points from the
-    /// lowest up, and which of them fall.
-    Parted(Vec<(Vec3, bool)>),
-}
-
-/// The way of every limb of a cut tree.
-struct Fall(Vec<Way>);
-
-impl Fall {
-    fn of(curve: &Curve, cut: &LimbCut, run_to_limb: &[u32]) -> Self {
-        let limbs = run_to_limb.iter().max().map_or(0, |&l| l as usize + 1);
-        let mut runs = vec![Vec::new(); limbs];
-        for (run, &limb) in run_to_limb.iter().enumerate() {
-            runs[limb as usize].push(run);
-        }
-        let way = |runs: Vec<usize>| {
-            let points = runs.iter().flat_map(|&run| {
-                let kept = cut.parting.kept[run];
-                let points = curve.run_points(&curve.runs[run]).iter();
-                points.map(move |p| (p.centre, p.along > kept))
-            });
-            let mut points: Vec<_> = points.collect();
-            let first = points.first().is_some_and(|p| p.1);
-            if points.iter().all(|p| p.1 == first) {
-                return Way::Whole(first);
-            }
-            points.sort_by(|a, b| a.0.y.total_cmp(&b.0.y));
-            Way::Parted(points)
-        };
-        Self(runs.into_iter().map(way).collect())
-    }
-
-    fn takes(&self, limb: u32, at: Vec3) -> bool {
-        let points = match &self.0[limb as usize] {
-            Way::Whole(falls) => return *falls,
-            Way::Parted(points) => points,
-        };
-        // Up and down from its own height until no nearer one can come.
-        let (below, above) = points.split_at(points.partition_point(|p| p.0.y < at.y));
-        let mut nearest = (f64::INFINITY, false);
-        let mut search = |points: &mut dyn Iterator<Item = &(Vec3, bool)>| {
-            for &(p, falls) in points {
-                if (p.y - at.y).powi(2) > nearest.0 {
-                    break;
-                }
-                let away = (p - at).dot(p - at);
-                if away < nearest.0 {
-                    nearest = (away, falls);
-                }
-            }
-        };
-        search(&mut below.iter().rev());
-        search(&mut above.iter());
-        nearest.1
-    }
 }
 
 /// `capsule` with its end at the cut, `b` where the wood stays, pulled in until
@@ -461,6 +388,7 @@ pub(crate) fn show(mesh: &mut TelperionMesh, family: &Family) {
         faces,
         table,
         bulk: bulk(&curve, |_| [f64::NEG_INFINITY, f64::INFINITY]),
+        fell: None,
     }));
     (mesh.wood, mesh.wood_levels) = (wood, levels);
 }
@@ -526,28 +454,15 @@ pub(crate) fn cut_in_two(
         faces[0].push(face);
     }
 
-    let fall = Fall::of(curve, &cut, run_to_limb);
-    let (mut leaves, mut organs) = ([Vec::new(), Vec::new()], [Vec::new(), Vec::new()]);
-    let hang = &mesh.foliage_instances[..mesh.leaf_count as usize];
-    for (k, leaf) in hang.iter().enumerate() {
-        let [x, y, z] = [12, 13, 14].map(|c| f64::from(leaf.transform[c]));
-        let falls = fall.takes(leaf.limb_id, Vec3::new(x, y, z));
-        leaves[usize::from(falls)].push(k as u32);
-    }
-    let seats = mesh.stalks.seats.iter().zip(&mesh.stalks.limb_ids);
-    for (k, (seat, &limb)) in seats.enumerate() {
-        let [x, y, z] = [0, 1, 2].map(|c| f64::from(seat[c]));
-        organs[usize::from(fall.takes(limb, Vec3::new(x, y, z)))].push(k as u32);
-    }
+    // What hangs on a limb the cut goes through goes with the nearest wood.
+    let falls = |run: usize, along: f64| Some(u32::from(along > cut.parting.kept[run]));
+    let [leaves, organs] = Hang::of(curve, run_to_limb, falls).shared(mesh, 2);
 
     let halves = sides.into_iter().zip(levels).zip(leaves).zip(organs);
     let halves = halves.zip(capsules(&mesh.capsules, &cut)).zip(faces);
     let parting = &cut.parting;
     let halves = halves.enumerate().map(|(side, all)| {
         let (((((wood, levels), leaves), organs), capsules), faces) = all;
-        let mut limbs = wood.limb_ids.clone();
-        limbs.sort_unstable();
-        limbs.dedup();
         let roots = cut.ends.iter().filter(|_| side == 1);
         let roots = roots.map(|end| (run_to_limb[end.run as usize], end.saw.centre));
         let shown = (0..=levels.len()).map(|level| Faces::of(&faces, level));
@@ -558,7 +473,7 @@ pub(crate) fn cut_in_two(
             } else {
                 Vec::new()
             },
-            limbs,
+            limbs: stems::limbs(&wood.limb_ids),
             roots: roots.collect(),
             levels: shown,
             faces,
@@ -571,6 +486,11 @@ pub(crate) fn cut_in_two(
                 } else {
                     [stays, stood]
                 }
+            }),
+            fell: (side == 1).then(|| Fell {
+                parting: parting.clone(),
+                stood: kept.to_vec(),
+                run_to_limb: run_to_limb.to_vec(),
             }),
         };
         mesh.sharing(Share {
