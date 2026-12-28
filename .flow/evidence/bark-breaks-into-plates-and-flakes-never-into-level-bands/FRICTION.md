@@ -9,3 +9,7 @@ The first measure of level bands read the unrolled map only. Two causes sat in h
 ## 28 Dec 2026: waits for the card, and a permission channel that closed
 
 Stills of two trees (8 s of processor time) took 4 min 37 s, and the next three trees passed the 10-minute limit of a foreground command while they waited for the card's lock. During that wait every call that needs a permission began to fail with "Stream closed", and picture work stopped until the next turn. What would have removed it: card work always started in the background, and a permission request that is answered or refused instead of dropped (a local setup problem).
+
+## 28 Dec 2026: old names in test fixtures hid behind a narrow test list
+
+Renaming `exfoliation` left 18 fixture trees with the old name, in the core's root tests and the renderer's far cover. The strict reader refused them, but my list of narrow tests ran neither suite, so three reviewers and a red GitHub run found it: one review round. A search for the old name in quotes over `*.json` after a rename finds them in a second.
