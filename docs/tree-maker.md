@@ -66,8 +66,8 @@ seen by somebody before it is published.
   photograph; a slimmer needle then stands closer to the next. A bark keeps its number of ridges round the new trunk, since
   wood no thicker than a ridge shows none.
 - **Flowers and fruit.** Named with their time of year, size and colour, they
-  hang on the second tree of a look, which is closed in on in that season. Fruit
-  and cones are asked of every tree: `start` is refused without them or the
+  hang on the second tree of a look, which is closed in on in that season; a tree
+  given both stands whole in flower and close by in fruit. Fruit and cones are asked of every tree: `start` is refused without them or the
   reason why the tree shows none, `season` or `unseen`. A tree that bears
   nothing though it was asked to, as every palm does, is told at that look, and
   ends as not reached whatever its maker says.

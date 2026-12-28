@@ -81,6 +81,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
         set: Setting {
             from,
             flowers: told["flowers"].as_f64(),
+            fruit: told["fruit"].as_f64(),
             wanted: Wanted::default(),
             age: family.age,
             heavy: told["heavy"] == true,
@@ -107,7 +108,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
 
 /// What a refit needs of a making besides its aims.
 pub fn keeps(step: &Step) -> Value {
-    json!({"flowers": step.set.flowers, "heavy": step.set.heavy, "held": step.held,
+    json!({"flowers": step.set.flowers, "fruit": step.set.fruit, "heavy": step.set.heavy, "held": step.held,
         "kept": aims::wire(&step.kept)})
 }
 

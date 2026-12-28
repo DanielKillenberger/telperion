@@ -55,7 +55,7 @@ impl Tools for Maker<'_> {
                         "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"},
                         "together": number("How many hang in one bunch; a single cone 1"),
                         "none": {"enum": FRUITLESS, "description": "In place of all others: `season`, it hangs at no time the photographs show; `unseen`, it is too small or too few to be seen on the whole tree"}},
-                        "description": "Fruit or cones, asked of every tree. Give them even where you doubt that a parameter can: the reply tells. The second tree is shown with them, or in flower where both are given"},
+                        "description": "Fruit or cones, asked of every tree. Give them even where you doubt that a parameter can: the reply tells. The second tree and its spray are shown with them; where flowers are given too, only the spray"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
                     "leaf_breadth": number("Width of one blade, leaflet or needle as a share of its length, off the leaf photograph: a needle 0.05, a willow's 0.12, a lime's 0.9"),
                     "leaves": {"type": "string", "description": "The start whose leaves, or leaflets, are nearest in shape"},

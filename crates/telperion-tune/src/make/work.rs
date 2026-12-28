@@ -48,7 +48,14 @@ fn weights(stated: &Value) -> Option<Vec<(String, f64)>> {
 }
 
 /// A tree in its bark, leaves and flowers.
-type Dressed = (Family, Option<f64>, Vec<String>);
+struct Dressed {
+    family: Family,
+    /// When it flowers and when its fruit is ripe, as shares of the year.
+    flowers: Option<f64>,
+    fruit: Option<f64>,
+    /// What of the fruit no row reaches.
+    short: Vec<String>,
+}
 
 impl Making {
     /// Does `work` and books its seconds under `name`.
@@ -134,6 +141,7 @@ impl Maker<'_> {
             set: Setting {
                 from: Vec::new(),
                 flowers: None,
+                fruit: None,
                 wanted: Wanted::default(),
                 age: 0.0,
                 heavy: false,
@@ -181,8 +189,7 @@ impl Maker<'_> {
     }
 
     /// The tree of the build `from` tells with the parts `args` name, those
-    /// not named from `first`, when it is shown in flower or fruit, and what of
-    /// the fruit no row reaches.
+    /// not named from `first`.
     fn dressed(
         &self,
         target: &Value,
@@ -217,11 +224,12 @@ impl Maker<'_> {
         if let Some(breadth) = numbers::breadth(target).or(seen) {
             numbers::broad(&mut family, breadth);
         }
-        let (mut flowers, mut short) = (bloom["at"].as_f64(), Vec::new());
+        let flowers = bloom["at"].as_f64();
+        let (mut fruit, mut short) = (None, Vec::new());
         if fruits {
             let ripe;
             (ripe, short) = starts::fruiting(&mut family, &args["fruit"])?;
-            flowers = flowers.or(Some(ripe));
+            fruit = Some(ripe);
         } else {
             starts::flowering(&mut family, flowers);
         }
@@ -231,6 +239,7 @@ impl Maker<'_> {
             starts::petals(&mut family, text(bloom, "colour")?)?;
             // Fruit takes the engine's time from the flower on.
             let late = (family.bloom.opens - ripened + 0.5).rem_euclid(1.0) - 0.5;
+            fruit = fruit.map(|ripe| (ripe + late).rem_euclid(1.0));
             if fruits && late.abs() > MONTH {
                 short.push(format!(
                     "it ripens {:.0} months off, after these flowers",
@@ -238,7 +247,12 @@ impl Maker<'_> {
                 ));
             }
         }
-        Ok((family, flowers, short))
+        Ok(Dressed {
+            family,
+            flowers,
+            fruit,
+            short,
+        })
     }
 
     pub fn start(&self, making: &mut Making, args: &Value) -> Result<Answer, Stop> {
@@ -249,13 +263,13 @@ impl Maker<'_> {
         let from = weights(&args["from"]).or(making.target["start"].as_str().map(alone));
         let from = from.ok_or_else(|| Stop::Usage("from names no start".into()))?;
         let first = starts::first(&from);
-        let (family, flowers, short) = self.dressed(&making.target, &from, first, args)?;
-        let mut entries = vec![(from.clone(), family)];
+        let dressed = self.dressed(&making.target, &from, first, args)?;
+        let mut entries = vec![(from.clone(), dressed.family)];
         for (id, _) in from.iter().filter(|_| from.len() > 1) {
             let one = alone(id);
             // A part that cannot stand alone at this age is no choice.
-            if let Ok((family, ..)) = self.dressed(&making.target, &one, first, args) {
-                entries.push((one, family));
+            if let Ok(alone) = self.dressed(&making.target, &one, first, args) {
+                entries.push((one, alone.family));
             }
         }
         let mut aims = numbers::of_sheet(&making.target);
@@ -264,13 +278,14 @@ impl Maker<'_> {
         making.girth = self.part(args, "bark", first)?.trunk(&self.shop.room);
         making.set.from.clone_from(&from);
         self.learnt(making)?;
-        making.set.flowers = flowers;
+        (making.set.flowers, making.set.fruit) = (dressed.flowers, dressed.fruit);
         let mut said = args.clone();
         said.as_object_mut().map(|said| said.remove("species"));
         let fit = self.best(making, entries)?;
         let mut look = self.look(making, fit, BTreeSet::new(), true, said)?;
-        if !short.is_empty() {
-            look.text += &format!("The fruit is not as told, a gap: {}.\n", short.join("; "));
+        if !dressed.short.is_empty() {
+            let short = dressed.short.join("; ");
+            look.text += &format!("The fruit is not as told, a gap: {short}.\n");
         }
         Ok(look)
     }
@@ -331,13 +346,23 @@ impl Maker<'_> {
             if let Some((was, is)) = m.girth.take().filter(|w| *w > 0.0).zip(trunk) {
                 family = parts::girthed(&family, is / was)?;
             }
+            let when = m.set.flowers.or(m.set.fruit);
             let two = |family: &Family| {
                 let at = |seed: u32, when| starts::shown(&seeded(family, seed), when);
-                [at(SEEDS[0], None), at(SEEDS[1], m.set.flowers)]
+                [at(SEEDS[0], None), at(SEEDS[1], when)]
             };
-            let meshes = views::trees(&two(&family), sweep::nodes(metrics), room)?;
+            // Where it both flowers and fruits, the spray is of its fruit.
+            let ripe = |family: &Family| {
+                let when = m.set.fruit.or(m.set.flowers)?;
+                Some(starts::shown(&seeded(family, SEEDS[1]), Some(when)))
+            };
+            let mut trees = two(&family).to_vec();
+            trees
+                .extend(ripe(&family).filter(|_| m.set.fruit.is_some() && m.set.flowers.is_some()));
+            let meshes = views::trees(&trees, sweep::nodes(metrics), room)?;
+            let last = &meshes[meshes.len() - 1];
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
-            m.set.barren = m.set.flowers.is_some() && !bears(&meshes[1]);
+            m.set.barren = when.is_some() && !bears(last);
             let mut card = self.shop.card.turn()?;
             *m.spent.entry("wait for the card").or_default() += card.waited;
             let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
@@ -350,8 +375,8 @@ impl Maker<'_> {
                 family = made;
                 near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;
             }
-            if m.set.flowers.is_some() {
-                near.spray = views::near(&mut card, &meshes[1], &two(&family)[1], metrics)?.spray;
+            if let Some(ripe) = ripe(&family) {
+                near.spray = views::near(&mut card, last, &ripe, metrics)?.spray;
             }
             let whole = views::whole(&mut card, &meshes, &two(&family))?;
             drop(card);

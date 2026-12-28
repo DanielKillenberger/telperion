@@ -186,7 +186,10 @@ pub(super) fn finish(
     let recipe = m.made.join("family.json");
     write_json(
         &recipe,
-        &fit::encoded(shown(&seeded(&family, SEEDS[0]), m.set.flowers)),
+        &fit::encoded(shown(
+            &seeded(&family, SEEDS[0]),
+            m.set.flowers.or(m.set.fruit),
+        )),
     )?;
     let steps: Vec<Value> = (m.steps.iter().enumerate())
         .map(|(i, s)| json!({"look": i + 1, "said": s.said, "aims": aims::record(&m.aims, &s.metrics)}))
