@@ -31,6 +31,8 @@ mod environment;
 mod forest;
 /// A tree growing for the page, on the CPU (fn-270 R6, R7; fn-353).
 mod growing;
+/// Trees drawn off every canvas, for the maker.
+mod look;
 /// Two trees on the one canvas, and the clock a page holds them at.
 mod pair;
 mod ready;

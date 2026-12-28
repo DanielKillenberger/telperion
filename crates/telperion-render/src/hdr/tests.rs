@@ -1,5 +1,5 @@
 use super::*;
-use crate::headless::{readback, Frame};
+use crate::{headless::readback, Frame};
 
 #[test]
 fn the_glow_is_gathered_at_a_quarter_and_never_at_nothing() {

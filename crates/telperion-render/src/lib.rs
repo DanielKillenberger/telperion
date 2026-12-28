@@ -40,6 +40,7 @@ mod later;
 mod light;
 mod mass;
 mod material_atlas;
+mod offscreen;
 mod pair;
 mod pass;
 mod programs;
@@ -92,6 +93,7 @@ pub use forest::{
     ForestStats, ForestTier, GroundHeight, HeroMesh, NearWindSolvers, TerrainMesh, TierPolicy,
     TreeFell, TreePick, TreePlacement, UndergrowthData, UndergrowthInstance, DEFAULT_CUT_HEIGHT_M,
 };
+pub use offscreen::{Frame, STILL_FORMAT};
 pub use pair::{pair_offset, pair_pose};
 pub use scene::{
     figure_counts, figure_lit, figure_placement, figure_placement_from, figure_points,
@@ -112,7 +114,7 @@ pub use wind::Contact;
 pub use web::{WebForestRenderer, WebRenderer};
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use headless::{render, render_pair, write_png, Frame, Still, STILL_FORMAT};
+pub use headless::{render, render_pair, write_png, Still};
 #[cfg(not(target_arch = "wasm32"))]
 pub use structure::{centroid, crop_mean, measure_frame, measure_png, Structure, CROP};
 #[cfg(not(target_arch = "wasm32"))]

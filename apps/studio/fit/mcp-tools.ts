@@ -17,11 +17,15 @@ import type { Bench } from "./check";
 import { claiming, explore, EXPLORES, type Explores } from "./explore-tools";
 import { floweringStatus } from "./flowering";
 import { addResearch, checkCitations, draftFor, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
+import { make, MAKES, type Easel } from "./maker-tools";
+import type { TreeMaker } from "../maker/maker";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
 
 export interface Host {
   tools: Tools;
+  /** Makes the tree of a named species, and shows its looks. */
+  maker?: { tree: TreeMaker; easel: Easel };
   /** A restricted host can refuse tools or narrow their input before dispatch. */
   prepare?(tool: LiveTool, args: Record<string, unknown>): Record<string, unknown>;
   patchRows?: Parameters<typeof applyPatch>[3];
@@ -287,6 +291,10 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
   const busy = host.check?.checks.drawing();
   if (busy && tool !== busy) throw Error("pending · The tree check is drawing its pictures");
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
+  if (MAKES.includes(tool)) {
+    if (!host.maker) throw Error("unavailable · This page has no tree maker");
+    return make(host.maker.tree, host.maker.easel, tool, args);
+  }
   switch (tool) {
     case "get_studio_state": return { result: state(host) };
     case "list_presets": {

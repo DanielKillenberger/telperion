@@ -3,6 +3,7 @@
  * in the user's tab, which validates with Studio's own rules. */
 
 import { SHOTS } from "../../../apps/studio/fit/camera";
+import { makerTools } from "./maker-tools";
 import { ROWS_MAX } from "./gap";
 import { PHOTOGRAPHS_MAX, SIZES } from "./judge";
 
@@ -10,7 +11,9 @@ export const INSTRUCTIONS = `Telperion grows trees botanically in the user's bro
 
 On a connection or setup message without a fitting request: call only get_studio_state to verify the session code, confirm you are connected in one short sentence, and wait for the user's next message. Make no edits, camera moves, captures, preset changes, or publish previews until the user asks.
 
-Once the user asks to fit or inspect a tree:
+When the user asks for the tree of a named species: call begin_tree and do as it says. It takes about eight calls and five minutes, and the tree appears in the Studio by itself.
+
+When the user asks to change or inspect the tree that is open:
 1. Call get_studio_state and capture_view to look. Find rows with search_parameters: a few words for what the row does (e.g. "peeling bark", "weeping droop", "buttress root", "leaf translucency"), optionally a group, changed_only or active_only; it returns the best rows with value, bounds, unit and meaning in one call. Never guess a path, and do not page through get_parameters to find rows: it is for reading a whole group or the whole table.
 2. Keep the currently open tree unless the user asks for another species or base. select_preset replaces the live tree with that preset's default age and seed (resetting edits, though revert_to_step can return to any prior step); set_tree_basics changes age or seed. select_preset keeps the draft names and research of the tree before it (see carried_over_draft in its reply): when switching to a new species, call set_tree_metadata straight away with the new common_name and scientific_name, and replace or remove research that belonged to the old one (add_research with replace, remove_research).
 3. Change a few rows at a time with apply_patch and inspect with capture_view before the next change. revert_to_step undoes.
@@ -48,6 +51,7 @@ const tool = (name: string, title: string, description: string, properties: obje
     properties: { session_code: code, ...properties } }, annotations });
 
 export const TOOLS = [
+  ...makerTools(tool, read),
   tool("get_studio_state", "Read the Studio state",
     "The live tree: draft_name vs base_preset, changed_rows, age, seed, view, camera, scene, current timeline step and recent steps, metadata and research drafts, build metrics (height, bounds, foliage_instances, floret_instances, flowering status) and publish readiness.",
     {}, [], read),

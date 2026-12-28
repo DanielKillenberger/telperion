@@ -10,6 +10,8 @@ import type { DraftState } from "./draft";
 import { contactSheet, createChecks, type Meter } from "./check";
 import { ask, connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
+import { Easel } from "./maker-tools";
+import { TreeMaker, type State as MakerState } from "../maker/maker";
 import type { FitSession } from "./session";
 
 export function pill(status: Status) {
@@ -124,9 +126,12 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   // The socket outlives renders, so the host reads the latest props.
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
+  const [making, setMaking] = useState<MakerState | null>(null);
   const [host] = useState<Host>(() => {
     const stage = () => props.current.studio.stage();
+    const visible = () => document.visibilityState !== "hidden";
     return {
+      maker: { tree: new TreeMaker(setMaking), easel: new Easel(() => props.current.fit.tools, visible) },
       get tools() { return props.current.fit.tools; },
       live: () => props.current.fit.live(),
       view: () => props.current.studio.view,
@@ -152,7 +157,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
         publish(props.current.fit.tools.params(), fields, "", signal),
       ),
       busy: publishing,
-      visible: () => document.visibilityState !== "hidden",
+      visible,
       occupied: () => props.current.studio.occupied,
       check: {
         checks: createChecks(meter()),
@@ -169,7 +174,13 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   });
   const { live } = studio, session = !!created;
   useEffect(() => live(session), [live, session]);
+  useEffect(() => {
+    const seen = () => void host.maker?.easel.turn();
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [host]);
   useEffect(() => () => {
+    host.maker?.tree.end();
     lifecycle.current?.cancel();
     link.current?.close();
     host.check?.checks.stop();
@@ -199,6 +210,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     }
   };
   const stop = () => {
+    host.maker?.tree.end();
     lifecycle.current?.cancel();
     link.current?.close();
     host.check?.checks.stop();
@@ -218,6 +230,9 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
         {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : open(created)}>
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
+      {making && <p className="fit-making" role="status">{making.species}: {making.doing}
+        {making.look > 0 && `, look ${making.look}, ${making.met} of ${making.asked} measures met`}
+        {making.said && ` — “${making.said}”`}</p>}
       {showSetup && <>
         <div className="fit-code">
           <span>Session code</span>

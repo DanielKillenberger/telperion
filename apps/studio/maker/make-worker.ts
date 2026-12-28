@@ -1,0 +1,111 @@
+/* Holds the tree being made and carries its steps, beside the page. It lives as
+ * long as an AI is connected, and its workers end with it. */
+import init, { WebMaker } from "./wasm/telperion_maker_wasm.js";
+import { Crew } from "./crew";
+import type { Answer, Ask, Making, Step, Told } from "./wire";
+
+const scope = globalThis as unknown as { onmessage: (event: MessageEvent<Ask>) => void; postMessage(message: Told): void };
+/** How long one call is let wait, in milliseconds: the relay gives up at 25 s. */
+const PATIENCE = 18_000;
+/** The most bytes of a picture, as the relay takes it. */
+const PICTURE = 250 * 1024;
+
+const accepted = import.meta.glob<string>("./starts/*.tree.json", { query: "?url", import: "default", eager: true });
+const readings = import.meta.glob<string>("./starts/*.reading.json", { query: "?url", import: "default", eager: true });
+
+let maker: Promise<WebMaker> | undefined;
+let job: { work: Promise<Answer>; step: Step; at: number } | null = null;
+let trees = 0;
+
+async function text(url: string) {
+  const response = await fetch(url);
+  if (!response.ok) throw Error(`could not read ${url}`);
+  return response.text();
+}
+
+async function open(workers: number) {
+  const url = new URL("./wasm/telperion_maker_wasm_bg.wasm", import.meta.url);
+  const module = await WebAssembly.compile(await (await fetch(url)).arrayBuffer());
+  await init({ module_or_path: module });
+  const reading = async (id: string) => {
+    const url = readings[`./starts/${id}.reading.json`];
+    return url ? text(url) : null;
+  };
+  const crew = new Crew(workers, module, reading, ({ grown, drawing }) => {
+    if (grown) trees++;
+    scope.postMessage({ type: "progress", trees, drawing: !!drawing });
+  });
+  const kept: Record<string, unknown> = {};
+  await Promise.all(Object.entries(accepted).map(async ([path, url]) => {
+    kept[path.slice("./starts/".length, -".tree.json".length)] = JSON.parse(await text(url));
+  }));
+  return new WebMaker(crew, JSON.stringify(kept));
+}
+
+/** The look's JPEG as small as the relay wants it. */
+async function small(jpeg: Uint8Array): Promise<Answer["picture"]> {
+  if (!jpeg.length) return undefined;
+  const image = await createImageBitmap(new Blob([jpeg as BlobPart], { type: "image/jpeg" }));
+  const canvas = new OffscreenCanvas(image.width, image.height);
+  canvas.getContext("2d")!.drawImage(image, 0, 0);
+  for (const quality of [0.86, 0.75, 0.6, 0.4]) {
+    const blob = await canvas.convertToBlob({ type: "image/webp", quality });
+    if (blob.size > PICTURE) continue;
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    let binary = "";
+    for (let at = 0; at < bytes.length; at += 0x8000) binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+    return { mimeType: blob.type, data: btoa(binary) };
+  }
+  return undefined;
+}
+
+async function carried(step: "start" | "improve" | "finish", args: object): Promise<Answer> {
+  const held = await maker!;
+  const answer: Answer = JSON.parse(await held[step](JSON.stringify(args)));
+  const picture = await small(held.picture());
+  return picture ? { ...answer, picture } : answer;
+}
+
+/** The step's answer, or how far it is once a call has waited long enough. */
+async function patiently(): Promise<Answer | Making> {
+  const { work, at } = job!;
+  let bell: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>(resolve => { bell = setTimeout(() => resolve(null), PATIENCE); });
+  try {
+    const answer = await Promise.race([work, late]);
+    if (!answer) return { status: "making", seconds: Math.round((performance.now() - at) / 1000), trees };
+    job = null;
+    return answer;
+  } catch (error) {
+    job = null;
+    throw error;
+  } finally {
+    clearTimeout(bell);
+  }
+}
+
+async function taken(step: Step, args: object): Promise<Answer | Making> {
+  if (step === "starts") return { text: "", starts: JSON.parse((await maker!).starts()) };
+  if (step === "look") {
+    if (!job) throw Error("no-look · Nothing is being made; call start_tree or improve_tree");
+    return patiently();
+  }
+  if (job) throw Error("making · The step before is not looked at yet; call look_at_tree");
+  if (step === "causes") return JSON.parse((await maker!).causes(JSON.stringify(args)));
+  trees = 0;
+  const work = carried(step, args);
+  work.catch(() => {});
+  job = { work, step, at: performance.now() };
+  return patiently();
+}
+
+scope.onmessage = ({ data }) => {
+  if (data.type === "open") {
+    maker = open(data.workers);
+    maker.catch(() => {});
+    return;
+  }
+  taken(data.step, data.args).then(
+    answer => scope.postMessage({ type: "answer", id: data.id, answer }),
+    error => scope.postMessage({ type: "refused", id: data.id, error: String(error?.message ?? error) }));
+};

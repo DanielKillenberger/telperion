@@ -2,6 +2,7 @@
 //! and of the leaves' photograph beside the same middle of our picture. A
 //! photograph's light is unknown, blue in the shade and yellow at evening, so
 //! its hue counts in good part and its brightness by half.
+use serde_json::Value;
 use telperion_core::Family;
 
 use super::moves::CHANNELS;
@@ -122,6 +123,23 @@ impl Wanted {
         Self {
             bark: read("trunk", Part::Bark, bark),
             leaves: read("leaves", Part::Leaves, spray),
+        }
+    }
+
+    /// What `told` says in colours, by a maker who keeps the photographs.
+    pub fn told(told: &Value) -> Self {
+        let read = |name: &str| told[name].as_str().and_then(colour);
+        Self {
+            bark: read("bark_colour"),
+            leaves: read("leaf_colour"),
+        }
+    }
+
+    /// These, and `other` where these say nothing.
+    pub fn or(self, other: Self) -> Self {
+        Self {
+            bark: self.bark.or(other.bark),
+            leaves: self.leaves.or(other.leaves),
         }
     }
 }

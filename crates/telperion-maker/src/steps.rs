@@ -87,7 +87,8 @@ async fn pictured(
     m.set.bare = asked && !bears.contains(&true);
     let mut near = scene.near(0, &pair(&family, &m.set)[0], metrics).await?;
     if fresh {
-        m.set.wanted = Wanted::of(&m.photographs, &near.bark, &near.spray);
+        let seen = Wanted::of(&m.photographs, &near.bark, &near.spray);
+        m.set.wanted = seen.or(m.set.wanted);
     }
     for _ in 0..TINTS {
         let made = tint::matched(&family, &m.set.wanted, &near.bark, &near.spray)?;
@@ -215,6 +216,7 @@ impl<H: Hands> Maker<'_, H> {
         making.set.from.clone_from(&from);
         self.learnt(making).await?;
         (making.set.flowers, making.set.fruit) = (dressed.flowers, dressed.fruit);
+        making.set.wanted = Wanted::told(args);
         let mut said = args.clone();
         said.as_object_mut().map(|said| said.remove("species"));
         let fit = self.best(making, entries).await?;

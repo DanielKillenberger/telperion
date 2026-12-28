@@ -10,7 +10,6 @@ mod fit;
 mod free;
 mod hands;
 pub mod layers;
-
 mod making;
 pub mod measure;
 mod moves;
@@ -27,6 +26,7 @@ mod steps;
 pub mod sweep;
 pub mod tint;
 pub mod tools;
+pub mod views;
 mod wire;
 mod words;
 

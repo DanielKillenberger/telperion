@@ -1,0 +1,39 @@
+/* What the page says to the worker that makes a tree, and what it hears. */
+import type { Family } from "telperion";
+
+export type Step = "start" | "improve" | "look" | "causes" | "finish" | "starts";
+/** The page asks for a step, or for the best use of `workers` threads. */
+export type Ask = { type: "open"; workers: number } | { type: "step"; id: number; step: Step; args: object };
+
+export interface Answer {
+  text: string;
+  /** Which look this is, from 1. */
+  look?: number;
+  tree?: Family;
+  /** The known tree it started from. */
+  from?: Family;
+  started?: string;
+  /** How many of the measures asked for the tree meets. */
+  met?: number;
+  asked?: number;
+  belief?: string;
+  starts?: { id: string; flowers: string | null }[];
+  picture?: { mimeType: string; data: string };
+}
+/** A step that needs longer than one call may take. */
+export interface Making { status: "making"; seconds: number; trees: number }
+
+export type Told =
+  | { type: "answer"; id: number; answer: Answer | Making }
+  | { type: "refused"; id: number; error: string }
+  | { type: "progress"; trees: number; drawing: boolean };
+
+/** Asked of a worker that grows. */
+export interface Grow { id: number; tree: string; sparing: boolean }
+export interface Grown { id: number; measures: string | null }
+
+/** Asked of the worker that draws. */
+export type Draw =
+  | { id: number; type: "stand"; trees: string[] }
+  | { id: number; type: "picture"; at: number; family: string; whole: boolean; bare: boolean; camera: number[] };
+export interface Drawn { id: number; value?: string | Uint8Array; error?: string }
