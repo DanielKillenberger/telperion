@@ -383,6 +383,21 @@ fn a_cut_tree_says_how_tall_it_stands() {
     assert_eq!(grown.height(), grown.bounds.max.y);
 }
 
+/// A limb's foot follows its bearer, over the plane too. The face holds it
+/// down as it is drawn, so the stump stands no taller for it.
+#[test]
+fn a_foot_held_under_the_face_does_not_raise_the_stump() {
+    let mut session = grown(Preset::Laurelin, 60.0);
+    session.cut(&level(0.8)).unwrap();
+    let mut cut = session.drawn(60.0).unwrap();
+    let tall = cut.height();
+    let held = cut.curve.saws.iter().find(|saw| saw.years == 0);
+    let saw = *held.expect("a root held under the face");
+    let foot = cut.curve.runs[saw.run as usize].first as usize;
+    cut.curve.points[foot].centre = saw.centre + Vec3::Y * 0.007;
+    assert_eq!(cut.height(), tall);
+}
+
 /// A slanting cut ends far above its middle, and the tree with it. It goes in
 /// below the lowest bough, which would else stay and stand over it.
 #[test]
