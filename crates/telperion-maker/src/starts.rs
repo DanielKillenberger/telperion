@@ -235,7 +235,7 @@ fn bounded(was: &Family, to: &Family) -> Result<(Family, Vec<String>), Stop> {
     for row in rows::live().filter(|e| e.get(was).number() != e.get(to).number()) {
         let (value, bounds) = (row.get(to).number().unwrap_or_default(), row.info().bounds);
         let held = value.clamp(bounds.low, bounds.high);
-        if held != value {
+        if (held - value).abs() > 1e-9 {
             short.push(format!("{} stands at {held}, not {value:.3}", row.path()));
         }
         changes.push(Change {
@@ -354,6 +354,7 @@ mod tests {
             (Some(0.6), 0.0, Some(0.1)),      // At New Year.
             (Some(0.33), 0.735, Some(0.785)), // The last falls soon after.
             (Some(0.3), 0.7, Some(0.735)),    // As short as a fruit can hang.
+            (Some(0.3), 0.38, Some(0.65)),    // Ripe as soon as one can be.
             (None, 0.6, Some(0.45)),          // Held until the next flowers.
             (None, 0.6, Some(0.15)),          // Held long, and no flower dated.
         ] {

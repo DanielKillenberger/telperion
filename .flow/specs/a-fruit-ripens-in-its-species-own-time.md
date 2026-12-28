@@ -46,6 +46,16 @@ Read in the code on 28 Dec 2026, then run as a test: an apple that flowers at th
 - Every renderer takes the fruit's state from `develop()`; none repeats its numbers.
 - The Studio's short list of sliders is left as it is; that page's look is other work. The rows are in the full parameter list and in the maker.
 
+- The last fruit of all falls on the date told, not the middle one. Where harvest and fall cannot both be met the harvest keeps its date, and the maker names the gap.
+
+## Result
+
+All five criteria are met; the three trees, the sources and what is not right yet are in `.flow/evidence/a-fruit-ripens-in-its-species-own-time/RESULT.md`.
+
+## Friction
+
+- The three makings waited about 20 minutes for the graphics card behind other programs' long runs. The remedy is the one already accepted: hold the lock for a picture, not for a script.
+
 ## Open Questions
 
 None.
