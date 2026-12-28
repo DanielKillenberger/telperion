@@ -263,6 +263,17 @@ fn light_stems_fall_each_by_itself() {
         }
     }
     let solver = made(light);
+    // The oak has these limbs and more, and the birch grew on in a year.
+    for (name, age) in [("oregon-white-oak", 15), ("silver-birch", 21)] {
+        let other = made(&Grown::new(name, &[], age).seasonal());
+        let none = ptr::null_mut();
+        let refused = unsafe { telperion_wind_go_on_from(solver, other, none, none) };
+        assert_eq!(refused, TelperionStatus::ErrInvalidArg, "{name}");
+        for &(limb, _, rest) in &points {
+            assert!(at(solver, limb, rest).distance(vec(rest)) < 1e-5);
+        }
+        unsafe { telperion_wind_free(other) };
+    }
     let (mut shift, mut turn) = ([0.0f32; 3], [0.0f32; 4]);
     let (to, by) = (shift.as_mut_ptr(), turn.as_mut_ptr());
     let went = unsafe { telperion_wind_go_on_from(solver, tree, to, by) };

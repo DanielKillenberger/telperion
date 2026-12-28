@@ -85,7 +85,7 @@ impl Cut {
     /// Leaves it the limbs this mesh has. Those a cut parted from their foot swing from there.
     pub(crate) fn solver(&self, mut whole: WindSolver) -> telperion_core::Result<WindSolver> {
         if !self.loose.is_empty() {
-            return Ok(WindSolver::loose(&self.loose));
+            return Ok(WindSolver::loose(&self.loose, &whole));
         }
         self.isolate(&mut whole)?;
         Ok(whole)

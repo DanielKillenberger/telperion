@@ -51,6 +51,10 @@ namespace
     /** `RoomCm` in the scale of the smallest of these, which has to fall as far as the largest. */
     float RoomOf(const FTelperionInstances& Instances, float RoomCm)
     {
+        if (RoomCm <= 0.0f)
+        {
+            return 0.0f;
+        }
         double Smallest = 1.0;
         for (const FTransform& At : Instances.Transforms)
         {

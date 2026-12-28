@@ -12,6 +12,10 @@ use crate::{Error, Result};
 /// Two limbs' feet nearer than this, in metres, are one.
 const SAME: f32 = 1e-3;
 
+pub(super) fn same(a: V3, b: V3) -> bool {
+    a.sub(b).len() < SAME
+}
+
 /// How a half is turned and moved from where it was built.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Stance {
@@ -54,14 +58,14 @@ impl WindSolver {
     /// where that wood carried its thickest limb. Refuses another tree's
     /// solver, and then stays as it was.
     pub fn go_on_from(&mut self, whole: &WindSolver) -> Result<Stance> {
-        if let Some(stance) = self.drop_from(whole) {
-            return Ok(stance);
-        }
         if !self.is_part_of(whole) {
             return Err(Error::InvalidValue {
                 field: "wind solver",
                 value: "of another tree than the one that was cut".into(),
             });
+        }
+        if self.drop_from(whole) {
+            return Ok(Stance::STILL);
         }
         let stance = self.stance_in(whole);
         self.sleep_past(self.own);
@@ -78,7 +82,9 @@ impl WindSolver {
     /// Whether every limb is one of `whole`: it ends where that one does, and
     /// starts there too unless a cut gave it a new foot.
     fn is_part_of(&self, whole: &WindSolver) -> bool {
-        let same = |a: V3, b: V3| a.sub(b).len() < SAME;
+        if let Some(loose) = &self.loose {
+            return loose.is_of(whole);
+        }
         self.own == whole.own
             && self.order.iter().all(|&i| {
                 let (own, theirs) = (&self.limbs[i as usize], &whole.limbs[i as usize]);
@@ -95,7 +101,7 @@ impl WindSolver {
         let mut thickest: Option<usize> = None;
         for i in feet.filter(|&i| self.limbs[i].parent == u32::MAX) {
             let (own, theirs) = (&self.limbs[i], &whole.limbs[i]);
-            if theirs.parent == u32::MAX && own.pivot.sub(theirs.pivot).len() < SAME {
+            if theirs.parent == u32::MAX && same(own.pivot, theirs.pivot) {
                 return Stance::STILL;
             }
             if thickest.is_none_or(|k| self.limbs[k].radius < own.radius) {

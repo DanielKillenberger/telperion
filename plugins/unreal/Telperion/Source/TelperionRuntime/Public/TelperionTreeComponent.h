@@ -161,8 +161,9 @@ public:
 
     /** A cut can go through limbs beside the trunk too, and then lets go of several stems. Each from this weight up
      *  is a piece of its own, a body that lands and rolls. Lighter ones share one actor without a body, in which each
-     *  falls to the ground by itself, through all but that. 0 makes every twig a piece, which can be hundreds of
-     *  actors high in a crown. The 1 kg is chosen by eye and cost, not taken from a source. */
+     *  falls to the ground by itself, through all but that. The heaviest stem of a cut is a piece whatever it weighs,
+     *  so a twig pruned alone comes by OnPieceFell. A body weighs 50 g at least. 0 makes every twig a piece, which can
+     *  be hundreds of actors high in a crown. The 1 kg is chosen by eye and cost, not taken from a source. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics",
         meta = (DisplayName = "Smallest Piece", ClampMin = "0.0", Units = "kg"))
     float SmallestPieceKg = 1.0f;

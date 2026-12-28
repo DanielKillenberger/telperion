@@ -3,7 +3,8 @@
 //! still. They fall through each other and through all but the ground.
 use super::{
     math::{Quat, V3},
-    GroundPlane, LimbPose, Stance, TwigPose, WindSolver,
+    part::same,
+    GroundPlane, LimbPose, TwigPose, WindSolver,
 };
 use crate::math::Vec3;
 
@@ -38,6 +39,8 @@ pub struct LooseTwig {
 #[derive(Clone, Debug)]
 struct Falling {
     ends: [(u32, V3); 2],
+    /// Where the limbs at its ends start and end, by which their tree is known.
+    limbs: [Option<[V3; 2]>; 2],
     rest: V3,
     /// The outermost of its wood, from its middle, and the radius there.
     hull: Vec<(V3, f32)>,
@@ -62,8 +65,13 @@ fn between(from: V3, to: V3) -> Quat {
     Quat(x, y, z, from.len() * to.len() + from.dot(to)).normalize()
 }
 
+fn span(tree: &WindSolver, limb: u32) -> Option<[V3; 2]> {
+    let limb = tree.limbs.get(limb as usize)?;
+    Some([limb.pivot, limb.profile.last()?.pos])
+}
+
 impl Falling {
-    fn new(twig: &LooseTwig) -> Self {
+    fn new(twig: &LooseTwig, whole: &WindSolver) -> Self {
         let rest = v3(twig.centre);
         let points = twig.wood.iter().map(|&(p, r)| (v3(p).sub(rest), r as f32));
         let points: Vec<_> = points.collect();
@@ -82,6 +90,7 @@ impl Falling {
         hull.dedup();
         Self {
             ends: twig.ends.map(|(limb, end)| (limb, v3(end))),
+            limbs: twig.ends.map(|(limb, _)| span(whole, limb)),
             rest,
             hull: hull.into_iter().map(|k| points[k]).collect(),
             // No wood is a point: that would spin without end.
@@ -195,12 +204,33 @@ impl Falling {
 #[derive(Clone, Debug)]
 pub(super) struct Loose(Vec<Falling>);
 
+impl Loose {
+    /// Whether they hung on the limbs of `whole`. One that a cut parted from
+    /// its foot since is known by its end alone.
+    pub(super) fn is_of(&self, whole: &WindSolver) -> bool {
+        let known = |(limb, _): (u32, V3), was: Option<[V3; 2]>| {
+            let parted = |limb: u32| whole.limbs[limb as usize].parent == u32::MAX;
+            match (was, span(whole, limb)) {
+                (Some([foot, tip]), Some([at, end])) => {
+                    same(tip, end) && (parted(limb) || same(foot, at))
+                }
+                (was, is) => was.is_none() && is.is_none(),
+            }
+        };
+        self.0
+            .iter()
+            .all(|twig| (0..2).all(|k| known(twig.ends[k], twig.limbs[k])))
+    }
+}
+
 impl WindSolver {
-    /// A solver whose limbs are `twigs`, each its own, that fall as it
-    /// advances. No wind moves them. Of its ground planes each is under the
-    /// twig of the same place in the row; one without falls on.
-    pub fn loose(twigs: &[LooseTwig]) -> Self {
-        let loose = Loose(twigs.iter().map(Falling::new).collect());
+    /// A solver whose limbs are `twigs` of the tree `whole` moves, each its
+    /// own, that fall as it advances. No wind moves them. Of its ground planes
+    /// each is under the twig of the same place in the row; one without falls
+    /// on.
+    pub fn loose(twigs: &[LooseTwig], whole: &WindSolver) -> Self {
+        let loose = twigs.iter().map(|twig| Falling::new(twig, whole));
+        let loose = Loose(loose.collect());
         let stiff = TwigPose {
             core: STIFF,
             ..TwigPose::default()
@@ -219,9 +249,12 @@ impl WindSolver {
         loose.is_none_or(|loose| loose.0.iter().all(Falling::lies))
     }
 
-    /// Lets each twig start where `whole` held its foot, if this is `loose`.
-    pub(super) fn drop_from(&mut self, whole: &WindSolver) -> Option<Stance> {
-        let loose = self.loose.as_mut()?;
+    /// Lets each twig start where `whole` held its foot. False where this is
+    /// not `loose`.
+    pub(super) fn drop_from(&mut self, whole: &WindSolver) -> bool {
+        let Some(loose) = self.loose.as_mut() else {
+            return false;
+        };
         for (twig, pose) in loose.0.iter_mut().zip(&mut self.poses) {
             let held = |(limb, V3(x, y, z)): (u32, V3)| whole.deform(limb, [x, y, z]);
             let [foot, tip] = twig.ends;
@@ -238,7 +271,7 @@ impl WindSolver {
             *pose = twig.pose();
         }
         self.last_time = whole.last_time;
-        Some(Stance::STILL)
+        true
     }
 
     /// Lets the twigs fall on to `seconds`. False where this is not `loose`.
@@ -293,7 +326,7 @@ mod tests {
             rod(Vec3::new(2.0, 3.0, 0.0), Vec3::new(0.0, 0.6, 0.8)),
             rod(Vec3::new(-2.0, 1.0, 0.0), Vec3::new(1.0, 0.0, 0.0)),
         ];
-        let mut solver = WindSolver::loose(&twigs);
+        let mut solver = WindSolver::loose(&twigs, &WindSolver::default());
         let planes = [flat, flat, slope];
         solver.apply_ground_planes(&planes);
         let mut fastest = 0.0f32;
@@ -322,7 +355,7 @@ mod tests {
     #[test]
     fn a_twig_without_ground_falls_on() {
         let twig = rod(Vec3::new(0.0, 1.0, 0.0), Vec3::new(1.0, 0.0, 0.0));
-        let mut solver = WindSolver::loose(&[twig]);
+        let mut solver = WindSolver::loose(&[twig], &WindSolver::default());
         (1..=300).for_each(|f| solver.advance(f as f32 / 60.0, 0.0, 0.0, 0.0));
         assert!(!solver.lies() && solver.poses()[0].base_world[1] < -20.0);
     }

@@ -224,17 +224,19 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
 - **One cut can let go of several pieces.** A plane also goes through the limbs beside the trunk, and nothing holds
   those together any more. Each stem of at least `SmallestPieceKg` ("Smallest Piece" in the editor, 1 kg) falls on
   its own, and `OnPieceFell` is called for each, all in one frame and in no set order. The heaviest is the trunk:
-  compare `PhysicsRoot->GetMass()`. The weight is that in the world: a tree scaled to twice its size weighs eight
-  times as much. Limbs whose wood touches at the cut stay together. The 1 kg is chosen by eye
-  and cost, not from a source; at 0 every twig is a piece, and a level cut high in an old oak lets go of 200.
+  compare `PhysicsRoot->GetMass()`. The weight is that in the world: a tree scaled to twice its size weighs
+  eight times as much. The heaviest stem is a piece whatever it weighs: a twig of 200 g pruned by itself comes
+  by `OnPieceFell`, and `OnTwigsFell` is not called. Limbs whose wood touches at the cut stay together. The 1 kg
+  is chosen by eye and cost, not from a source; at 0 every twig is a piece, and a level cut high in an old oak
+  lets go of 200.
 - **Lighter stems share one actor**, and `OnTwigsFell` hands it over in the same frame. Each falls by itself, tips
   over and lies still, but it is no body: it falls through boughs, trees and all that moves, and lies on what is
   static (`WorldStatic`) straight below. No wind moves it. The material moves it, by the same poses as the wind
   (`LimbPoseTex`), so with a material of your own that leaves those out the twigs stay in the air. Destroy the actor when you like.
 - **Both ends show wood** with the tree's own rings and the marks of the tool: `Chainsaw`,
   `Handsaw`, `Axe` or `Break`. `CutWoodMaterial` replaces the material.
-- **The piece is a body** with the weight of its green wood and its true middle, on the limb capsules. How it
-  falls is your game's affair. `DetachedPieceClass` names the actor.
+- **The piece is a body** with the weight of its green wood, 50 g at least, and its true middle, on the limb capsules.
+  How it falls is your game's affair. `DetachedPieceClass` names the actor.
 - **`ApplyAxeStrike`** takes a blow and deepens a notch in the limb's strength. The blow that goes through
   returns `bFractured` at once and cuts the tree there, with the axe's marks. The notch itself is not drawn yet.
   **`PruneAtPoint`** saws the nearest branch off in one go.

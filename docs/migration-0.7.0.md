@@ -104,6 +104,6 @@ Build the library and the plugin together, then compile your project. A Blueprin
 - The wind blows as before.
 - `PruneAtPoint` and `ApplyAxeStrike` return before the piece exists. Take it from the new event `OnPieceFell`, which is called for each piece where one cut lets go of several. A component that does not tick calls `CommitGrowthBuild` for it.
 - A piece weighs what its wood does, no longer 350 or 35 kg. An impulse you give it moves it by its own weight.
-- Twigs under 1 kg that a cut lets go of come in one actor of their own, without a body, by the event `OnTwigsFell`. If you clear away what fell, clear that too.
+- Twigs under 1 kg that a cut lets go of come in one actor of their own, without a body, by the event `OnTwigsFell`. The heaviest stem of a cut always comes by `OnPieceFell`, a single pruned twig too. If you clear away what fell, clear that too.
 - `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
 - A material of your own that reads `UV0` of the wood: its metres no longer begin at 0 at the foot.
