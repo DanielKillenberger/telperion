@@ -37,7 +37,7 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 
 | Belief | When |
 |---|---|
-| `ready` | habit, crown, leaves and bark each look right, and no number is far off |
+| `ready` | habit, crown, leaves, bark and fruit each look right, and no number is far off |
 | `second look, because …` | a part is off, or a number is, that another making might mend; or nobody has seen the tree since a refit |
 | `not reached, because …` | all else is right, but the engine has no such part: the gap is named |
 
@@ -66,7 +66,11 @@ seen by somebody before it is published.
   photograph; a slimmer needle then stands closer to the next. A bark keeps its number of ridges round the new trunk, since
   wood no thicker than a ridge shows none.
 - **Flowers and fruit.** Named with their time of year, size and colour, they
-  hang on the second tree of a look, which is closed in on in that season.
+  hang on the second tree of a look, which is closed in on in that season. Fruit
+  and cones are asked of every tree: `start` is refused without them or the
+  reason why the tree shows none, `season` or `unseen`. A tree that bears
+  nothing though it was asked to, as every palm does, is told at that look, and
+  ends as not reached whatever its maker says.
 - **Layers.** A crown of the right width, height and sky can still be a
   cedar's shelves in place of an oak's round masses: `layers` tells them apart by
   how far the leaves round a leaf reach up beside how far they reach out.
@@ -142,11 +146,19 @@ minutes after its last agent.
   `TREE_MAKER_CARD_LOCK` names the lock file where other programs share one. To keep every host off it for a while:
   `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
 
+## Many species in a row
+
+`.flow/evidence/the-tree-maker-is-ready-for-a-series/SERIES.md` is the order,
+the likely easy ones first and those that lack an engine part last.
+`~/.cache/telperion-species/_tools/series_page.py` writes the page that shows
+each tree large beside its photographs with what its maker believes; with
+`--watch` it fills while the series runs. It is kept beside the photographs.
+
 ## When the engine changes
 
 1. `bash scripts/tree-maker.sh --learn` is all the starts need, also after a new
    rule of growth: it reads what each parameter does to each of them anew and
-   draws the picture of them all, in about ten minutes (27 Dec 2026). Until it has, the
+   draws the picture of them all, in about ten minutes (27 Dec 2026) and one wait for the card. Until it has, the
    solver begins from the older reading and corrects itself as it goes.
 2. `bash scripts/tree-maker.sh --refit all` fits every finished tree to its own
    aims again, without an agent, and writes a new making beside the old one with
