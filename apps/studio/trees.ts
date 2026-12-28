@@ -36,10 +36,10 @@ export function recipe(params: GrowerParams, fallback?: string): string {
   return "?" + query;
 }
 
-/** A link's or a Saved Look's rows under today's names, each as
+/** A link's or a Saved Look's rows on `base` under today's names, each as
  * `params/saved.rs` opens it. */
-export const currentNames = (stated: Record<string, string>, family: Family) =>
-  neighbourly(plateStretched(stated, family));
+export const currentNames = (stated: Record<string, string>, base: GrowerParams) =>
+  neighbourly(plateStretched(stated, base.family), CLEARED[sourceTree(base)?.id ?? ""]);
 
 /** `plateElongation` shaped only bark that peels, so any other tree goes without
  * it. A value it never took goes on to the new row, which refuses it. Both names
@@ -51,16 +51,26 @@ function plateStretched({ "/material/plateElongation": old, ...stated }: Record<
   return within(old, 16) && !peels ? stated : { "/material/plateStretch": old, ...stated };
 }
 
+/** How high and how hard each built-in kept its trunk bare while it did: what a
+ * link that changed one of the two left unsaid. */
+const CLEARED: Record<string, readonly [string, string]> = {
+  "date-palm": ["0", "0"], "european-beech": ["0.295", "11"], "japanese-maple": ["0.37", "8"],
+  laurelin: ["0.59", "12"], "norway-spruce": ["0.08", "6"], ordinary: ["0.21", "0"],
+  "oregon-white-oak": ["0.44", "12"], "scots-pine": ["0.688", "12"], "silver-birch": ["0.55", "0"],
+  telperion: ["0.8", "0"], "weeping-willow": ["0.48", "8"], "yoshino-cherry": ["0.675", "12"],
+};
+
 /** A tree once stated how high its trunk was kept bare and how hard, and now how
  * close its neighbours stood; what lifted its limbs is now its wood. A value
  * those rows never took stays, and is refused. */
-function neighbourly(rows: Record<string, string>) {
+function neighbourly(rows: Record<string, string>, cleared = ["0", "0"] as readonly [string, string]) {
   const {
-    "/traits/form/crownClearFrac": bare, "/traits/form/crownClearStrength": strength = "0",
+    "/traits/form/crownClearFrac": high, "/traits/form/crownClearStrength": hard,
     "/traits/form/limbLift": lift = "0", ...stated
   } = rows;
-  if (!within(bare ?? "0", 0.8) || !within(strength, 12) || !within(lift, 0.25)) return rows;
-  if (bare === undefined || "/traits/form/neighbourCloseness" in stated) return stated;
+  const [bare, strength] = [high ?? cleared[0], hard ?? cleared[1]];
+  if (!within(bare, 0.8) || !within(strength, 12) || !within(lift, 0.25)) return rows;
+  if ((high ?? hard) === undefined || "/traits/form/neighbourCloseness" in stated) return stated;
   return { "/traits/form/neighbourCloseness": String(Number(bare) ** 2 * (0.6 + 0.07 * Number(strength))), ...stated };
 }
 
@@ -73,7 +83,7 @@ export function fromRecipe(search: string): GrowerParams {
   const seed = normalizeSeed(query.get("seed") ?? "") ?? base.seed;
   const age = normalizeAge(query.get("age") ?? "") ?? base.family.age;
   let family = { ...base.family, age };
-  for (const [path, raw] of Object.entries(currentNames(Object.fromEntries(query), family))) {
+  for (const [path, raw] of Object.entries(currentNames(Object.fromEntries(query), base))) {
     if (!path.startsWith("/")) continue;
     const p = PARAMETERS.find(row => row.path === path);
     if (!p || path === "/age" || path === "/skeleton/seed") throw Error("Unknown trait " + path);

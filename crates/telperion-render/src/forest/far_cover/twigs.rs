@@ -3,7 +3,7 @@
 //! twigs, a crown of bark would turn into one of leaf.
 use super::*;
 use crate::over_seeds::{over_seeds, worst_of};
-use telperion_core::params;
+use telperion_core::params::saved;
 
 /// A tree this many times its height away is a far one, and still so tall on
 /// screen that its colour is plain to see.
@@ -13,7 +13,7 @@ const HEIGHTS: [f64; 2] = [4.0, 12.0];
 /// one's twigs are drawn wider than they are, and a tree about to become a near
 /// one shall not change. Of a large tree a window round its middle is compared.
 fn is_the_tree_it_is(name: &str, recipe: &str) {
-    let family = params::parse(&serde_json::from_str(recipe).unwrap()).unwrap();
+    let family = saved::read(recipe.as_bytes()).unwrap();
     is_the_tree(name, family, &SUNS[..1]);
 }
 
@@ -111,7 +111,7 @@ fn a_far_italian_cypress_is_the_tree_it_is() {
 /// to a fifth brighter than it truly is: only the true picture tells.
 #[test]
 fn a_far_cherry_in_blossom_shows_its_twigs() {
-    let sargent = params::parse(&serde_json::from_str(recipe!("sargent-cherry")).unwrap()).unwrap();
+    let sargent = saved::read(recipe!("sargent-cherry").as_bytes()).unwrap();
     is_the_tree("sargent", sargent, &SUNS);
     is_the_tree("yoshino", Preset::YoshinoCherry.parameters(), &SUNS);
 }
@@ -120,7 +120,7 @@ fn a_far_cherry_in_blossom_shows_its_twigs() {
 /// the walk shows.
 #[test]
 fn a_walk_away_from_a_hawthorn_shows_no_step() {
-    let family = params::parse(&serde_json::from_str(recipe!("hawthorn")).unwrap()).unwrap();
+    let family = saved::read(recipe!("hawthorn").as_bytes()).unwrap();
     let Some(subject) = Subject::of(family) else {
         return;
     };

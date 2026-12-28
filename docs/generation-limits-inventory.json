@@ -8829,7 +8829,13 @@
     "path": "crates/telperion-core/src/pipeline/grow/wood.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "numeric",
-    "reason": "How far a line of sight runs through the wood around the tree, none where it enters above it; it is shade, and limits no growth."
+    "reason": "Where a line of sight enters and leaves the wood's leaves, never behind the leaf it starts at; it is shade, and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "How much of that way lies in the open gap, none where the line misses it; it is shade, and limits no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/wood.rs",

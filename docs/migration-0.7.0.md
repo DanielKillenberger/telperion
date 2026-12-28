@@ -12,27 +12,32 @@ const family = engine.open(JSON.parse(text));
 const tree = buildThreeTree(engine.build(family, outputs), family); // the opened family in both places
 ```
 
-- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: `/material/plateElongation` is now `/material/plateStretch`. `open` renames it and keeps the look.
+- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: four of its names are gone. `open` puts the new ones in their place ([all four](#if-your-code-sets-parameters)). Bark keeps its look; a clear trunk is usually a little shorter.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.
 - A tree from 0.5.0 or earlier needs [the steps to 0.6.0](migration-0.6.0.md) first.
 
-## If your code sets bark
+## If your code sets parameters
 
-Only one name changed, in JavaScript, C and Unreal.
+Four names are gone, in JavaScript, C and Unreal. Setting one is refused by name.
 
 | 0.6.x | 0.7.0 |
 |---|---|
 | `material.plateElongation`, default 0 | `material.plateStretch`, default 3.44 |
+| `traits.form.crownClearFrac` and `crownClearStrength` | `traits.form.neighbourCloseness`: 0 in the open, 1 in a dense wood |
+| `traits.form.limbLift` | nothing: limbs carry their own weight now |
 
-Where `material.exfoliation` is above 0, keep your number. Where it is 0, write 3.44: the old name did not move the furrows there, the new one does.
+`open` turns a clear trunk into the closeness frac² × (0.6 + 0.07 × strength), 1 at most, which is a good start for your own code too. A wood also makes the crown narrower and the trunk thinner.
+
+For bark: where `material.exfoliation` is above 0, keep your number. Where it is 0, write 3.44: the old name did not move the furrows there, the new one does.
 
 The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
 ## What looks different
 
-- **The same seed grows a slightly different tree**, as after 0.6.1 and 0.6.2. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
+- **The same seed grows a different tree**, more so than after 0.6.1 and 0.6.2: limbs hang by their weight and go once they no longer earn their keep. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
+- **Eleven species from `presetById` were set anew by photographs**, all but the date palm. Beech, birch, oak and the ordinary tree are 1 to 7 m lower at 80 years, and bare trunks are mostly shorter. A tree you saved keeps its own values.
 - **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own shape.
 - **Each trunk has its own bark marks**, and young stems are smooth.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
@@ -63,7 +68,7 @@ The interface version is 2: build the library and take its header together. A fa
 | `telperion_wind_reset` | gone: free the solver and create it again |
 | `telperion_mesh_material_params_v2` | `telperion_mesh_material_params` |
 
-- No call hands out the old defaults. The ordinary tree differs from them in its age (40, before 100), its roots and the tint and form of its leaves: the rows of [its value file](../crates/telperion-core/presets/ordinary.values). If you built on the old ones, set these rows with `telperion_family_change` to the defaults in [the parameters](parameters.md).
+- No call hands out the old defaults. The ordinary tree differs from them in its age (40, before 100), its growth, its roots and the tint and form of its leaves: the rows of [its value file](../crates/telperion-core/presets/ordinary.values). If you built on the old ones, set these rows with `telperion_family_change` to the defaults in [the parameters](parameters.md).
 - `telperion_wind_step` takes the direction in **degrees**. The type is the same, so your compiler does not warn: multiply radians by 57.2958.
 - `TelperionCrownSummary.center` has Y up now, and `radius` is that of the round crown fitted to the leaves. Single shoots reach further.
 - `uvs` start where the seed starts the bark, no longer at 0 at the foot.

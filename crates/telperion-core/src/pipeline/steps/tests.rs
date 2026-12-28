@@ -338,24 +338,37 @@ fn every_step_of_a_young_birch_keeps_its_shape() {
     over_seeds("a young birch's steps", 48, 1.0, birch).holds(9, 2.6);
 }
 
+/// Of twelve of a kind at least ten keep every bar. Seven must, a false red in
+/// thousands.
+fn twelve_keep_their_shape(name: &str, preset: Preset, age: Option<f64>) {
+    let worst = each_seed((preset, age), 12, |f| furthest_bare_too(name, &f));
+    over_seeds(name, 12, 1.0, worst).holds(7, 2.7);
+}
+
 #[test]
-fn every_step_keeps_the_height_the_outline_and_the_cover() {
+fn every_step_of_a_young_tree_keeps_its_height_outline_and_cover() {
     use Preset::*;
-    // Of twelve of a kind at least ten keep every bar. Seven must, a false red
-    // in thousands.
-    for (name, preset, age) in [
-        ("sapling", NorwaySpruce, Some(9.0)),
-        ("young cherry", YoshinoCherry, Some(8.0)),
-        ("young oak", OregonWhiteOak, Some(12.0)),
-        ("spruce", NorwaySpruce, None),
-        ("pine", ScotsPine, None),
-        ("birch", SilverBirch, None),
-        ("oak", OregonWhiteOak, None),
-        ("willow", WeepingWillow, Some(40.0)),
-    ] {
-        let worst = each_seed((preset, age), 12, |f| furthest_bare_too(name, &f));
-        over_seeds(name, 12, 1.0, worst).holds(7, 2.7);
-    }
+    twelve_keep_their_shape("sapling", NorwaySpruce, Some(9.0));
+    twelve_keep_their_shape("young cherry", YoshinoCherry, Some(8.0));
+    twelve_keep_their_shape("young oak", OregonWhiteOak, Some(12.0));
+}
+
+#[test]
+fn every_step_of_a_conifer_keeps_its_height_outline_and_cover() {
+    twelve_keep_their_shape("spruce", Preset::NorwaySpruce, None);
+    twelve_keep_their_shape("pine", Preset::ScotsPine, None);
+}
+
+#[test]
+fn every_step_of_a_birch_and_a_willow_keeps_its_height_outline_and_cover() {
+    twelve_keep_their_shape("birch", Preset::SilverBirch, None);
+    twelve_keep_their_shape("willow", Preset::WeepingWillow, Some(40.0));
+}
+
+#[test]
+fn every_step_of_an_oak_and_a_cherry_keeps_its_height_outline_and_cover() {
+    use Preset::*;
+    twelve_keep_their_shape("oak", OregonWhiteOak, None);
     // All eight of the grown cherries keep every bar, the furthest at 0.94 of it.
     let cherry = |f| furthest_bare_too("cherry", &f);
     let cherry = each_seed((YoshinoCherry, None), 8, cherry);
@@ -765,7 +778,8 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         // the mean of twelve is 247 triangles, from 186. Three of them pass 260,
         // by up to 1.54; five may, a false red in 18.
         (NorwaySpruce, 30.0, 260, Some((12, 5, 3.1))),
-        (JapaneseMaple, 40.0, 250, None),
+        // 298 since its twigs carry less leaf each and are far more; it was 250.
+        (JapaneseMaple, 40.0, 330, None),
         (SilverBirch, 40.0, 200, None),
     ] {
         let name = format!("{preset:?} {age}");
@@ -788,7 +802,9 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         }
         let far = |g: &Grown| {
             let (tall, triangles) = smallest(g);
-            assert!((13.0..24.0).contains(&tall), "{name}: {tall} pixels");
+            // At least 13 from its lowest leaf or root to its highest leaf; this
+            // is the wood above the ground alone.
+            assert!((12.5..24.0).contains(&tall), "{name}: {tall} pixels");
             furthest(&name, g).max(triangles as f64 / f64::from(most))
         };
         if let Some((count, may, worst)) = counted {

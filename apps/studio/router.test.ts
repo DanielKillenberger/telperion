@@ -537,6 +537,10 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     const look = (rows: string) => fromRecipe("?species=silver-birch" + rows).family.traits.form.neighbourCloseness;
     expect(look("&" + old.slice(1))).toBeCloseTo(0.36);
     expect(look("&/traits/form/limbLift=0.1")).toBe(presetById("silver-birch").traits.form.neighbourCloseness);
+    // A link holds what differs from its species: the other half is what that one had.
+    const pine = (rows: string) => fromRecipe("?species=scots-pine&/traits/form/crownClear" + rows).family.traits.form.neighbourCloseness;
+    expect(pine("Strength=0")).toBeCloseTo(0.688 ** 2 * 0.6);
+    expect(pine("Frac=0.5")).toBeCloseTo(0.36);
     expect(() => look("&/traits/form/crownClearFrac=0.9")).toThrow("Unknown trait /traits/form/crownClearFrac");
   });
 

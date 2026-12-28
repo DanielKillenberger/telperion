@@ -2245,7 +2245,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
           "budStockPerM": 40,
           "caulineFrac": 1,
           "crownArrest": 0.5,
-          "fineShootLeafM2": 0.022,
+          "fineShootLeafM2": 0.011,
           "fineShootLenM": 0.083,
           "heightScale": 11,
           "insertionPaSlope": 0.17,

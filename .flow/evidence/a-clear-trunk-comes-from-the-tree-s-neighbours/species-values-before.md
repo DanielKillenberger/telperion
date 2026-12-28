@@ -44,6 +44,7 @@ Before: `crownClearFrac` 0.37, `crownClearStrength` 8.
 | `/traits/form/apicalRelaxHeightM` | 5.7 | 4.5 |
 | `/traits/form/branchReadiness` | 2.12 | 1.2 |
 | `/traits/form/crownArrest` | 0.32 | 0.5 |
+| `/traits/form/fineShootLeafM2` | 0.022 | 0.011 |
 | `/traits/form/heightScale` | 15.0 | 11.0 |
 | `/traits/form/insertionRad` | 0.49 | 1.0 |
 | `/traits/form/lateralAngleTarget` | 1.2 | 0.1 |

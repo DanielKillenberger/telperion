@@ -393,15 +393,11 @@ impl GrowthSession {
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
         let mut ended = Ended::default();
+        let mut scratch = SagScratch::default();
         loop {
             let pose = self.try_sag()?;
             let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
-            let mut held = weigh(
-                &self.arena,
-                &self.traits,
-                &self.borne,
-                &mut self.sag_scratch,
-            )?;
+            let mut held = weigh(&self.arena, &self.traits, &self.borne, &mut scratch)?;
             let mut pass = sever(
                 &mut self.arena,
                 &limbs.spans,
@@ -443,7 +439,7 @@ impl GrowthSession {
                 &self.traits,
                 &mut self.borne,
                 held,
-                &mut self.sag_scratch,
+                &mut scratch,
             )?;
             self.stocks = compute_arena_stocks(&self.arena, &self.traits);
             total.severed += pass.severed;
