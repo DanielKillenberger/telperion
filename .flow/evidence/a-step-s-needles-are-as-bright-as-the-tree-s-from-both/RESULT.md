@@ -58,7 +58,7 @@ So the criterion is not met. With the sun behind, the largest jump shrank or sta
 - Positions and indices are the same, so cover, outline and triangles are. `steps/tests.rs` and `three-steps.mjs` hold them.
 - Making the steps, least of four, before and after: spruce 12 259 and 372 ms, spruce 30 1,408 and 1,726, pine 40 421 and 549, birch 40 1,881 and 1,933, oak 40 464 and 526.
 - `dist/three.js` 19,987 bytes before, 20,586 after. `dist/telperion.wasm` 1,971,776 bytes joined with master f462cafa2: the change adds 10.7 kB, and four sorts of the cut code through the core's `sort_by` took 33 kB off.
-- Frame time grew, so the criterion is missed there. `npm run bench:game` against master 057419081, 3,788 spruces drawn as steps alone, colour pass before and after: 0.547 and 0.662 ms from 60 m (the second had not settled), 0.825 and 0.993 from 150 m, 0.543 and 0.621 from 1,070 m. The shadow pass is the same within 0.02 ms, and so are the triangles. A step's leaf now runs through the same shader function as the near leaf; a cheaper one would be a second copy of it.
+- Frame time grew, so the criterion is missed there; the host accepted it on 29 Dec 2026. `npm run bench:game` against master 057419081, 3,788 spruces drawn as steps alone, colour pass before and after: 0.547 and 0.662 ms from 60 m (the second had not settled), 0.825 and 0.993 from 150 m, 0.543 and 0.621 from 1,070 m. The shadow pass is the same within 0.02 ms, and so are the triangles. A step's leaf now runs through the same shader function as the near leaf; a cheaper one would be a second copy of it.
 - A conifer's step carries `aAlong`, 4 bytes a vertex, which it did not before: the six models' meshes take 42.3 MB in place of 38.9.
 
 ## The bias
