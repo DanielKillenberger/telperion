@@ -270,23 +270,30 @@ mod tests {
                 "generated HLSL missing canonical function `{symbol}`"
             );
         }
-        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .parent()
-            .unwrap();
-        let ush_path = repo_root.join(hlsl::UE_MATERIAL_MATH_USH_RELPATH);
-        let checked_in = std::fs::read_to_string(&ush_path).unwrap_or_else(|e| {
-            panic!(
-                "missing checked-in {}: {e}. Run `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`",
-                ush_path.display()
-            )
-        });
-        assert_eq!(
-            checked_in, generated,
-            "DRIFT DETECTED: {} diverged from canonical material_math.wgsl and exfoliation.wgsl! Regenerate with `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`.",
-            hlsl::UE_MATERIAL_MATH_USH_RELPATH
-        );
+        let cut = hlsl::transpile_cut_wood_hlsl().expect("the cut's wood as HLSL");
+        assert!(cut.contains("float4x4 tree_cut(Texture2D<float4> cut_rows, "));
+        // One material may hold both.
+        let defined = |text: &str| {
+            let lines = text
+                .lines()
+                .filter(|l| !l.starts_with([' ', '/', '}', '{']));
+            let named = lines.filter_map(|l| l.split_once('(')?.0.rsplit(' ').next());
+            named.map(str::to_owned).collect::<Vec<_>>()
+        };
+        let maths = defined(&generated);
+        let twice = |name: &String| name.starts_with("Construct") || !maths.contains(name);
+        assert!(defined(&cut).iter().all(twice));
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for (path, text) in [
+            (hlsl::UE_MATERIAL_MATH_USH_RELPATH, generated),
+            (hlsl::UE_CUT_WOOD_USH_RELPATH, cut),
+        ] {
+            let checked_in = std::fs::read_to_string(root.join(path)).unwrap_or_default();
+            assert!(
+                checked_in == text,
+                "{path} is not what the shaders say: run `cargo run -p telperion-materials --features hlsl --example emit_ue_ush`"
+            );
+        }
     }
 
     #[test]
