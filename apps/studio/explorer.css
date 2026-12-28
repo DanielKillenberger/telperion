@@ -1,9 +1,6 @@
 .gd.exploring { --foot:74px }
+.gd:not(.phone) .weights { margin-right:auto }
 .weights {
-  position:absolute;
-  bottom:22px;
-  left:calc((100% - var(--side))/2);
-  transform:translateX(-50%);
   display:flex;
   gap:20px;
   padding:10px 20px;
