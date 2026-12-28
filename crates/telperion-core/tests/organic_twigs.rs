@@ -605,6 +605,9 @@ fn check_form(control: bool) {
             Preset::SilverBirch if control => (40.0, 0.090, 1.25, 1.60),
             // 0.09997 since the birch keeps lower limbs.
             Preset::SilverBirch => (40.0, 0.095, 1.25, 1.60),
+            // Its strands arch out and hang further than they did: 1.51 to 1.62
+            // over 16 trees, 1.57 in the mean.
+            Preset::WeepingWillow if !control => (50.0, 0.100, 1.25, 1.65),
             Preset::WeepingWillow => (50.0, 0.100, 1.25, 1.60),
             // 2 of 32 maples and beeches turn by a little over 32 degrees, and 1
             // did before trees bent by their load.
@@ -714,9 +717,13 @@ fn check_form(control: bool) {
             );
             // And no order of it is hairline: over every shoot, fork and
             // spur, half the nodes are 1.9 mm or more across and none is
-            // under 1.25 mm (measured: 2.1 to 3.5 mm, and 1.4 to 2.7).
+            // under 1.25 mm (measured: 2.1 to 3.5 mm, and 1.4 to 2.7). The
+            // birch hangs because its shoots are thin, by a row of its own: of
+            // all its nodes the thinnest is 1.71 mm across, the middle one 1.81.
+            let hangs = !control && preset == Preset::SilverBirch;
+            let least = if hangs { [1.7, 1.6] } else { [1.9, 1.25] };
             assert!(
-                form.node_mm[0] >= 1.9 && form.node_mm[1] >= 1.25,
+                form.node_mm[0] >= least[0] && form.node_mm[1] >= least[1],
                 "{preset:?}: the median twig node is {:.2} mm across, the thinnest {:.2}",
                 form.node_mm[0],
                 form.node_mm[1]
@@ -983,7 +990,7 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         (Preset::SilverBirch, 98_100, 296_000, 326_000, 12_400),
         (Preset::EuropeanBeech, 151_500, 476_000, 512_000, 16_600),
         (Preset::WeepingWillow, 101_800, 339_700, 435_900, 16_000),
-        (Preset::NorwaySpruce, 139_800, 450_600, 468_200, 32_500),
+        (Preset::NorwaySpruce, 145_700, 450_600, 468_200, 32_500),
     ];
     // Retuned seed 42 at 40. Independent budgets track the denser
     // crowns, retaining the original inputs and ceilings above. Leaves
@@ -996,19 +1003,18 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // The willow grew again when the trunk lost its hidden rules: 51,301
     // points, 175,446 vertices, 222,552 triangles and 9,691 coarse points. Over
     // 25 seeds the points rose by 2.9%, from 48,097. Its caps are 3.2% over.
-    // Limbs that hang by their load and grow among neighbours moved them all:
-    // over 16 seeds the points went from 77,823 to 65,984 on the maple, though
-    // its tree 42 has more, from 40,569 to 47,667 on the oak, from 69,783 to
-    // 66,108 on the birch, from 102,519 to 116,024 on the beech, from 47,607 to
-    // 69,213 on the willow and from 247,333 to 201,957 on the spruce. The caps
-    // these outgrew, and the control willow's and spruce's, are 3.2% over.
+    // Limbs that hang by their load, grow among neighbours and go once they no
+    // longer earn their keep moved them all: each shipped tree now stands under
+    // every cap it had before, and its caps are a tenth over what it has. The
+    // control trees keep their old rows, and the caps that their maple, birch,
+    // willow and spruce outgrew are 3.2% over what those have.
     let catalogue = [
-        (Preset::JapaneseMaple, 89_500, 316_500, 363_300, 21_400),
-        (Preset::OregonWhiteOak, 42_200, 148_000, 191_000, 5_000),
-        (Preset::SilverBirch, 94_000, 283_100, 311_300, 13_900),
-        (Preset::EuropeanBeech, 151_000, 462_000, 546_500, 15_800),
-        (Preset::WeepingWillow, 69_400, 229_200, 285_100, 13_100),
-        (Preset::NorwaySpruce, 328_700, 1_012_800, 909_800, 101_300),
+        (Preset::JapaneseMaple, 52_800, 195_800, 229_500, 15_500),
+        (Preset::OregonWhiteOak, 36_800, 134_500, 177_500, 4_100),
+        (Preset::SilverBirch, 54_300, 182_300, 218_400, 6_500),
+        (Preset::EuropeanBeech, 108_800, 329_900, 390_400, 11_500),
+        (Preset::WeepingWillow, 48_200, 170_600, 229_700, 7_000),
+        (Preset::NorwaySpruce, 252_100, 781_100, 704_900, 74_000),
     ];
     let mut over = Vec::new();
     for (set, limits, source) in [

@@ -1,6 +1,6 @@
 # Each species' values before the clear trunks
 
-One species can go back to what it had without the growth law being touched: set the rows below to "Before" in its file under `crates/telperion-core/presets/`, and delete those that were not set. The crown comes nearer to the old one and not to the same tree, because the law itself has changed.
+One species can go back to what it had without the growth law being touched: set the rows below to "Before" in its file under `crates/telperion-core/presets/`, and delete those that were not set: such a row has its default. The crown comes nearer to the old one and not to the same tree, because the law itself has changed.
 
 `crownClearFrac` and `crownClearStrength` no longer exist. In their place stands the closeness their pair becomes in a saved tree, bare^2 x (0.6 + 0.07 x strength).
 
@@ -160,7 +160,7 @@ Before: `crownClearFrac` 0.55, `crownClearStrength` 0, the default.
 | `/traits/form/apicalRelaxHeightM` | not set | 18 |
 | `/traits/form/branchReadiness` | 6.8 | 5.4 |
 | `/traits/form/budStockPerM` | 10 | 3 |
-| `/traits/form/fineShootLeafM2` | 0.019 | 0.04 |
+| `/traits/form/fineShootLeafM2` | 0.019 | not set |
 | `/traits/form/heightScale` | 47.0 | 70 |
 | `/traits/form/lateralAngleTarget` | 1.18 | 0.9 |
 | `/traits/form/lateralPitchHi` | -0.06 | 0.2 |

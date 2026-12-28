@@ -359,7 +359,6 @@
 /traits/form/budStockPerM = 3
 /traits/form/budDecayRate = 0.04
 /traits/form/fineShootLenM = 0.069
-/traits/form/fineShootLeafM2 = 0.04
 /traits/form/twigDroopLo = 3.65
 /traits/form/twigDroopHi = 4.95
 /traits/form/twigReachM = 1.3
