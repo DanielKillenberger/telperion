@@ -141,11 +141,11 @@ mod tests {
 
     #[test]
     fn a_row_moves_by_tenths_and_never_past_its_bounds() {
-        let up = json!([{"parameter": "/traits/form/limbLift", "by": 1}]);
+        let up = json!([{"parameter": "/traits/form/twigReachM", "by": 1}]);
         let (from, to, paths) = moved(up).ok().unwrap();
-        assert!(to.traits.form.limb_lift > from.traits.form.limb_lift);
-        assert_eq!(paths, ["/traits/form/limbLift"]);
-        let most = json!([{"parameter": "/traits/form/limbLift", "by": 10}]);
+        assert!(to.traits.form.twig_reach_m > from.traits.form.twig_reach_m);
+        assert_eq!(paths, ["/traits/form/twigReachM"]);
+        let most = json!([{"parameter": "/traits/form/twigReachM", "by": 10}]);
         assert!(moved(most).ok().unwrap().1.validate().is_ok());
     }
 
@@ -162,8 +162,8 @@ mod tests {
     #[test]
     fn what_is_no_move_is_refused() {
         for bad in [
-            json!([{"parameter": "/traits/form/limbLift"}]),
-            json!([{"parameter": "/traits/form/limbLift", "by": 11}]),
+            json!([{"parameter": "/traits/form/twigReachM"}]),
+            json!([{"parameter": "/traits/form/twigReachM", "by": 11}]),
             json!([{"parameter": "/traits/form/beauty", "by": 1}]),
         ] {
             assert!(moved(bad.clone()).is_err(), "{bad}");

@@ -66,7 +66,7 @@ fn grounded(seed: u32) -> Family {
 /// Old enough for limbs of its own, with stalks that reach past them.
 fn older(seed: u32) -> Family {
     let mut family = forked(seed);
-    family.age = 14.0;
+    family.age = 18.0;
     (family.bloom.florets, family.bloom.pedicel) = (8.0, 0.08);
     family
 }
