@@ -14,7 +14,7 @@ The npm package.
 
 ### A trunk's bark no longer folds at a bend
 
-- **No level edge crosses a stout trunk or limb.** A young shoot grows small jogs, and the thick wood round it was drawn with every one of them, so the bark folded over itself, on an English oak by up to 12 cm. Such bends are now spread as the wood thickens; shoots under 35 mm in radius keep theirs. Trunks and the limbs on them stand up to 23 cm from where they stood, most a few centimetres or not at all.
+- **No level edge crosses a stout trunk or limb.** A young shoot grows small jogs, and the thick wood round it was drawn with every one of them, so the bark folded over itself, on an English oak by up to 12 cm. Such bends are now spread as the wood thickens; shoots under 35 mm in radius keep theirs. A trunk stands up to 23 cm from where it stood and a limb up to 26, most a few centimetres or not at all.
 
 ### A fruit ripens in its species' own time
 
