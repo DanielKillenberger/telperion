@@ -86,8 +86,7 @@ async function inStudio(browser, url, mobile) {
   const page = await open(browser, url, mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 });
   const prefix = mobile ? 'phone' : 'desktop';
   const focus = page.getByRole('button', { name: 'View carving' });
-  // Mobile hides the foliage counter. This button only enables once the
-  // stored tree has been submitted and its carving attached.
+  // This button enables when the stored tree has been submitted and its carving attached.
   await focus.click({ trial: true, timeout: 90_000 });
   await page.waitForTimeout(1500);
   assert.equal(new URL(page.url()).pathname, new URL(url).pathname);
@@ -96,16 +95,20 @@ async function inStudio(browser, url, mobile) {
   await focus.click();
   await page.waitForTimeout(1200);
   await shot(page, prefix + '-studio-carving');
-  if (mobile) await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await page.getByRole('button', { name: 'Light', exact: true }).click();
   await page.getByRole('button', { name: 'Low sun', exact: true }).click();
+  await page.getByRole('button', { name: 'Close Light', exact: true }).click();
   await page.waitForTimeout(900);
   await shot(page, prefix + '-studio-low-sun');
   if (!mobile) {
+    await page.getByRole('button', { name: 'Shape this tree' }).click();
+    await page.getByLabel('What to edit').selectOption('Trees');
     await page.getByRole('button', { name: 'silver birch', exact: true }).click();
     await page.waitForURL('**/tree/silver-birch*');
     await focus.waitFor({ state: 'detached' });
     assert.equal(await page.locator('meta[name=robots][content*="noindex"]').count(), 0);
-    await page.waitForTimeout(1800);
+    // Studio enables this only after the replacement has been presented.
+    await page.getByRole('button', { name: 'More like this', exact: true }).click({ trial: true });
     await shot(page, prefix + '-studio-switched');
   }
   await page.close();

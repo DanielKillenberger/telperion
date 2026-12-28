@@ -289,7 +289,9 @@ async function walk(kind) {
   const original = await (await page.request.get(api)).json();
   await page.route(api, route => route.fulfill({ json: { ...original, family_json: { ...original.family_json, age: -1 } } }));
   await page.goto(link);
-  await page.getByRole("alert").filter({ hasText: /Stale tree .*age/i }).waitFor();
+  const stale = page.getByRole("alert").filter({ hasText: /Stale tree .*age/i });
+  await stale.waitFor();
+  assert.match(await stale.innerText(), /Showing the default tree/);
   assert.deepEqual(errors, []);
   await context.close();
   console.log(`PASS ${kind}: changed, added, refused in words, seen, copied, opened elsewhere.`);
