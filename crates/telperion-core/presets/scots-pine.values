@@ -98,7 +98,7 @@
 /material/shootBlue = 0.045
 /material/ridgeScale = 0.085
 /material/plateScale = 0.1
-/material/furrowStrength = 0.44
+/material/furrowStrength = 0.27
 /material/innerBarkRed = 0.24
 /material/innerBarkGreen = 0.11
 /material/innerBarkBlue = 0.055

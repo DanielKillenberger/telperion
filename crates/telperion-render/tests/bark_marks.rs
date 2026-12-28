@@ -121,3 +121,25 @@ fn another_seed_carries_other_marks_in_the_studio() {
 fn another_seed_carries_other_marks_in_the_forest() {
     seeds_carry_their_own_marks(forest);
 }
+
+/// Layered bark moves the surface by a rule of its own, and the forest draws a
+/// colour only where the depth is exactly its own: moved in one and not in the
+/// other, the trunk would open on the sky.
+#[test]
+fn a_layered_trunk_in_a_forest_has_no_holes() {
+    let Some(gpu) = common::gpu() else { return };
+    let empty = ForestRenderer::new(gpu.clone(), STILL_FORMAT)
+        .render(&camera(), SIZE.0, SIZE.1)
+        .unwrap();
+    let pines = [1, 2, 3].map(|seed| seeded(Preset::ScotsPine, seed));
+    for (seed, still) in forest(&gpu, &pines).iter().enumerate() {
+        let sky = |(a, b): &(&[u8], &[u8])| a.iter().zip(*b).all(|(a, b)| a.abs_diff(*b) < 4);
+        let (drawn, empty) = (still.rgba.chunks_exact(4), empty.rgba.chunks_exact(4));
+        let seen = drawn.zip(empty).filter(sky).count();
+        assert!(
+            seen < 20,
+            "seed {}: the sky shows in {seen} pixels",
+            seed + 1
+        );
+    }
+}

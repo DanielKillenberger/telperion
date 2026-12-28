@@ -236,7 +236,8 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     } // PEEL
     if (layered > 0.0) { // LAYER
         let layers = layered_bark(sample, in.surface, radius, hit.uv, bark_tile_size(u.bark_detail.x, u.plate.y), // LAYER
-            i32(u.atlas_layers.x), frame, base_normal, in.world, u.sun_direction.xyz, footprint, base, u.shedding); // LAYER
+            i32(u.atlas_layers.x), frame, base_normal, in.world, u.eye.xyz - in.world, u.sun_direction.xyz, footprint, metres, base, // LAYER
+            select(u.bark.rgb, u.mature.rgb, u.mature_radius.x > 0.0 || u.mature_radius.z > 0.0), u.shedding); // LAYER
         sample = layer_sample(sample, layers.sample, layered); // LAYER
         peel = layer_peel(peel, layers, layered); // LAYER
     } // LAYER

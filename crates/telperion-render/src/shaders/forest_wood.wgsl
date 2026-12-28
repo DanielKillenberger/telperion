@@ -379,7 +379,8 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     } // PEEL
     if (layered > 0.0) { // LAYER
         let layers = layered_bark(sample, in.surface, radius, hit.uv, bark_tile_size(mat.bark_profile.x, mat.shedding[3].y), // LAYER
-            i32(mat.atlas_layers.x), frame, n, in.world, u.sun_direction.xyz, footprint, base_bark, mat.shedding); // LAYER
+            i32(mat.atlas_layers.x), frame, n, in.world, u.eye.xyz - in.world, u.sun_direction.xyz, footprint, metres, base_bark, // LAYER
+            select(mat.bark.rgb, mat.bark_mature.rgb, mat.bark_mature.w > 0.0 || mat.bark_height.x > 0.0), mat.shedding); // LAYER
         sample = layer_sample(sample, layers.sample, layered); // LAYER
         peel = layer_peel(peel, layers, layered); // LAYER
     } // LAYER

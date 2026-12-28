@@ -7,6 +7,8 @@
 // height cuts through.
 const LAYER: f32 = 0.002;
 const STACK: f32 = 22.0;
+// How deep that is where the count holds: thinner bark has fewer layers to cut.
+const DEEP: f32 = 0.036;
 
 // Two noises for one hash, each like `peel_noise`.
 fn twin_noise(p: vec2f) -> vec2f {
@@ -59,7 +61,7 @@ fn cut_layers(depth: f32, fall: vec2f, rest: vec3f, square: vec2f, foot: vec2f, 
     let steep = max(slant, 60.0);
     let down = fall / steep;
     let start = max(floor(depth) - 2.0, 0.0);
-    let bevel = max(0.0011, 0.7 * px);
+    let bevel = max(0.0011, 2.0 * px);
     var out = Wall(vec2f(0.0), 0.0, 0.0, 1.0, 0.0);
     var layer = start;
     if (start > 0.0) { out.face = 0.0; }
@@ -75,8 +77,9 @@ fn cut_layers(depth: f32, fall: vec2f, rest: vec3f, square: vec2f, foot: vec2f, 
         // The outermost layer ends at the valley, never out on the open face.
         // Where the valley lies level no edge wanders into being.
         let loose = select(1.0, 0.35, k == 0.0) * smoothstep(0.0, 160.0, slant);
-        // Metres below this layer's edge, on the way down.
-        let past = (depth - k - 0.5 - loose * wander) / steep;
+        // Metres below this layer's edge, on the way down. The wander itself
+        // rises by about 150 layers a metre, so the edge lies that much nearer.
+        let past = (depth - k - 0.5 - loose * wander) / length(vec2f(steep, 150.0 * loose));
         let under = saturate(past / px + 0.5);
         if (past > 0.0) { layer = max(layer, k + 1.0); }
         if (k == 0.0) { out.face = 1.0 - under; }
@@ -87,18 +90,22 @@ fn cut_layers(depth: f32, fall: vec2f, rest: vec3f, square: vec2f, foot: vec2f, 
         } else {
             // Its shadow, only where the sun stands behind it.
             let thrown = max(-LAYER * dot(light, down), 0.0006);
-            let far = saturate(past / max(thrown, px));
-            out.shade = max(out.shade, (1.0 - far * far) * min(1.0, thrown / px));
+            // Under two pixels it stays as wide and grows paler.
+            let wide = max(thrown, 2.2 * px);
+            let far = saturate(past / wide);
+            out.shade = max(out.shade, (1.0 - far * far) * thrown / wide);
         }
     }
     let own = rest + (layer + seed) * vec3f(1.31, 2.17, 0.73);
     out.under = layer;
-    // The torn face of a layer is drawn out in fibres along the stem.
+    // The torn face of a layer is drawn out in fibres along the stem. One that
+    // lies level was never torn.
+    let torn = (1.0 - out.face) * smoothstep(0.0, 250.0, slant);
     let fibre = face_grain(own, vec2f(420.0, 60.0), square, foot);
     let slab = face_grain(own, vec2f(170.0, 26.0), square, foot);
-    out.slope += (1.0 - out.face) * vec2f(0.75 * fibre.x + 0.45 * slab.x, 0.3 * fibre.y);
+    out.slope += torn * vec2f(0.75 * fibre.x + 0.45 * slab.x, 0.3 * fibre.y);
     out.tone = 1.2 * (peel_key(vec3f(layer, seed * 4096.0, 3.0)).x - 0.5)
-        + 1.6 * face_grain(own, vec2f(30.0, 7.0), square, foot).x + 0.8 * fibre.x;
+        + 1.6 * face_grain(own, vec2f(30.0, 7.0), square, foot).x + 0.8 * torn * fibre.x;
     return out;
 }
 
@@ -123,7 +130,7 @@ fn shed_flakes(rest: vec3f, tangent: vec2f, foot: vec2f, old: vec3f, rows: array
     let span = size * vec3f(1.0, 1.0, 1.0 + 0.5 * rows[3].y);
     let px = max(foot.x, foot.y);
     // Scales under a pixel leave their mean.
-    let keep = bark_pass(px / (0.6 * size));
+    let keep = bark_pass(px / (0.25 * size));
     var top = -1.0;
     var own = vec2f(0.5);
     var site = rest;
@@ -173,7 +180,7 @@ fn shed_flakes(rest: vec3f, tangent: vec2f, foot: vec2f, old: vec3f, rows: array
         let loose = twin_strands(q, vec2f(1.1), near);
         let hold = smoothstep(-0.30, 0.22, loose.x);
         let covered = select(0.0, 1.0, top >= 0.0);
-        let bevel = max(0.0014, 0.7 * px);
+        let bevel = max(0.0014, 2.0 * px);
         let t = saturate(inside * size / bevel);
         let fall = vec2f(dot(outward.xy, tangent), outward.z);
         out.line = 0.85 * mix(0.18, 1.0, hold) * pow(1.0 - beside / reach, 1.6) * min(1.0, 0.0055 / px);
@@ -184,7 +191,7 @@ fn shed_flakes(rest: vec3f, tangent: vec2f, foot: vec2f, old: vec3f, rows: array
         out.slope = pit.yz + covered * (0.22 * (own - 0.5) - fall * hold * mix(0.5, 1.3, own.y) * LAYER * (1.0 - t * t) / bevel);
         // Hairlines where a scale has begun to split.
         let split = face_grain(rest + 0.035 * wander.y, vec2f(38.0, 11.0), square, foot).x;
-        let hair = smoothstep(0.05, 0.25, wander.x) * bark_pass(px * 500.0) * (1.0 - smoothstep(0.0, 0.035, abs(split)));
+        let hair = smoothstep(0.05, 0.25, wander.x) * bark_pass(px * 900.0) * (1.0 - smoothstep(0.0, 0.035, abs(split)));
         out.tone = 1.5 * (own.y - 0.5) + 1.7 * face_grain(rest, vec2f(75.0, 48.0), square, foot).x + pit.x - 1.8 * hair;
     }
     // One age for a whole scale, and where they are too small to tell, one of
@@ -225,12 +232,19 @@ fn peel_rise(p: vec2f) -> vec3f {
 // The line of shade scales leave on a face, averaged over it.
 const FLAKE_LINE: f32 = 0.08;
 
+// The shade layers throw on one another, averaged over a wall.
+const WALL_SHADE: f32 = 0.75;
+
+// How many pixels a layer needs to be told from the next.
+const LAYERS_TOLD: f32 = 3.0;
+
 struct LayeredBark { sample: BarkSample, pigment: vec3f, shadow: f32 }
 
 // The bark at one point of a stack of layers. `skin` is the map's own answer
-// there, `old` the bark's colour and `rows` what `peel_response` reads.
+// there, `metres` its relief for one unit of the map's height, `old` the bark's
+// colour here, `ripe` that of its oldest, and `rows` what `peel_response` reads.
 fn layered_bark(skin: BarkSample, surface: vec3f, radius: f32, uv: vec4f, tile: vec2f, layer: i32,
-    frame: BarkFrame, n: vec3f, world: vec3f, sun: vec3f, footprint: vec2f, old: vec3f, rows: array<vec4f, 4>) -> LayeredBark {
+    frame: BarkFrame, n: vec3f, world: vec3f, eye: vec3f, sun: vec3f, footprint: vec2f, metres: f32, old: vec3f, ripe: vec3f, rows: array<vec4f, 4>) -> LayeredBark {
     let circle = normalize(surface.yz);
     let arc = circle * radius;
     let tangent = vec2f(-circle.y, circle.x);
@@ -239,27 +253,45 @@ fn layered_bark(skin: BarkSample, surface: vec3f, radius: f32, uv: vec4f, tile: 
     let texels = f32(textureDimensions(bark_atlas_a, 0).x);
     let lod = log2(max(1.0, max(footprint.x / tile.x, footprint.y / tile.y) * texels));
     let raw = bark_ray_height(uv, blend, layer, lod);
-    let depth = STACK * (0.05 - raw);
-    var wall = Wall(vec2f(0.0), 0.0, 0.0, 1.0, 0.0);
+    // Bark a fissure hardly cuts is all face, a layer clear of any wall.
+    let thick = saturate(metres / DEEP);
+    let depth = thick * STACK * (0.05 - raw) - 1.1 * (1.0 - thick);
+    // Layers under a pixel leave a wall that greys and darkens as it goes down.
+    var wall = Wall(vec2f(0.0), WALL_SHADE * smoothstep(0.0, 2.0, depth) * mix(0.8, 1.2, smoothstep(3.0, 7.0, depth)), 0.0, 1.0 - smoothstep(0.0, 1.0, depth), max(depth, 0.0));
+    let apart = bark_pass(max(footprint.x, footprint.y) / 0.007);
     // The first layer's edge never wanders farther out than this.
-    if (depth > -0.35) {
+    if (depth > -0.35 && apart > 0.0) {
         let reach = 0.0015;
         var fall = vec2f(0.0);
         for (var k = 0; k < 4; k++) {
             let to = vec2f(f32(k & 1), f32((k + 1) & 1)) * f32(1 - (k & 2));
             let at = uv + reach * vec4f(tangent.x * to.x / tile.x, to.y / tile.y, tangent.y * to.x / tile.x, to.y / tile.y);
-            fall -= to * bark_ray_height(at, blend, layer, lod) * STACK / (2.0 * reach);
+            fall -= to * bark_ray_height(at, blend, layer, lod) * thick * STACK / (2.0 * reach);
         }
-        // The sun along the bark: round it and up it.
-        let level = max(dot(sun, n), 0.15);
+        // Which way is round the bark and which is up it.
         let upward = normalize(vec3f(0.0, 1.0, 0.0) - n * n.y);
         let around = cross(upward, n);
         let hand = sign(dot(frame.dx, around) * dot(tangent, frame.cx) + dot(frame.dy, around) * dot(tangent, frame.cy));
-        wall = cut_layers(depth, fall, vec3f(arc, surface.x), squarely(tangent), footprint,
-            vec2f(hand * dot(sun, around), dot(sun, upward)) / level, rows[2].w);
+        let light = vec2f(hand * dot(sun, around), dot(sun, upward)) / max(dot(sun, n), 0.15);
+        let view = vec2f(hand * dot(eye, around), dot(eye, upward)) / max(dot(eye, n), 0.15 * length(eye));
+        // A pixel takes in more of a wall that leans from the eye, and less of
+        // one that faces it.
+        let lean = clamp(1.0 + dot(fall, view) * metres / (thick * STACK), 0.25, 2.0);
+        let foot = footprint / mix(vec2f(1.0), vec2f(lean), abs(fall) / max(length(fall), 1.0));
+        // Where a layer goes by in under three pixels its edge breaks into dots,
+        // so their mean is drawn.
+        let told = apart * bark_pass(LAYERS_TOLD * dot(abs(fall), foot));
+        if (told > 0.0) {
+            let near = cut_layers(depth, fall, vec3f(arc, surface.x), squarely(tangent), foot, light, rows[2].w);
+            wall = Wall(told * near.slope, mix(wall.shade, near.shade, told), told * near.tone,
+                mix(wall.face, near.face, told), mix(wall.under, near.under, told));
+        }
     }
-    var flakes = Flakes(old, vec2f(0.0), 0.0, 0.0);
-    if (wall.face > 0.0) { flakes = shed_flakes(rest, tangent, footprint, old, rows); }
+    var flakes = Flakes(ripe, vec2f(0.0), 0.0, 0.0);
+    if (wall.face > 0.0) { flakes = shed_flakes(rest, tangent, footprint, ripe, rows); }
+    // The rows state the flakes of the oldest bark. On younger bark they differ
+    // from it as much, each way.
+    let scale = saturate(flakes.pigment + old - ripe);
     var out = LayeredBark(skin, old, 0.0);
     // Every layer lies flat; only its edge is steep.
     out.sample.normal = normalize(mix(skin.normal, n, mix(0.55, 0.85, wall.face)));
@@ -268,8 +300,8 @@ fn layered_bark(skin: BarkSample, surface: vec3f, radius: f32, uv: vec4f, tile: 
     // The oldest wood of all is grey, and dark where the crack is deep.
     let deep = saturate(wall.under / 5.0);
     let greyed = mix(old, vec3f(dot(old, vec3f(0.2126, 0.7152, 0.0722))), 0.12 + 0.38 * deep) * mix(1.0, 0.74, deep);
-    let floor_dark = mix(1.0, 0.30, 1.0 - smoothstep(-0.42, -0.20, raw));
-    out.pigment = mix(greyed * floor_dark * (1.0 + 0.30 * wall.tone), flakes.pigment * (1.0 + 0.27 * flakes.tone), wall.face);
+    let floor_dark = mix(1.0, 0.30, smoothstep(5.5, 10.3, depth));
+    out.pigment = mix(greyed * floor_dark * (1.0 + 0.30 * wall.tone), scale * (1.0 + 0.27 * flakes.tone), wall.face);
     out.shadow = max(0.80 * wall.face * flakes.line, 0.62 * wall.shade);
     return out;
 }

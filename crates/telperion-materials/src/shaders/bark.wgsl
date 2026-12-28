@@ -227,7 +227,10 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let close_micro = (1.0 - smoothstep(1.4, 2.35, eye_dist))
         * (1.0 - smoothstep(0.0007, 0.0016, pixel))
         * smoothstep(0.18, 0.55, view_facing)
-        * kept * skin;
+        * kept * skin
+        * (1.0 - bark_shuts) // LAYER
+        ;
+    // Layers have a grain of their own. // LAYER
     if (close_micro > 0.0) {
         var mf = vec3f(0.0);
         if (w < 1.0) {

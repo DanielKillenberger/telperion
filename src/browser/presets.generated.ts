@@ -1603,7 +1603,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "fruitGreen": 0.06,
         "fruitRed": 0.55,
         "fruitRoughness": 0.45,
-        "furrowStrength": 0.44,
+        "furrowStrength": 0.27,
         "heartwoodBlue": 0.11,
         "heartwoodGreen": 0.228,
         "heartwoodRed": 0.478,
