@@ -40,6 +40,14 @@ Measured by the builder of `a-norway-spruce-is-as-full-as-a-healthy-one-in-the-o
 
 - 26 Dec 2026, host: its own piece of work, because it changes the look of an accepted pine. The spruce is tuned first and fits its leaf without this change.
 
+- 28 Dec 2026, measured: the grower read a leaf's area from its mesh, which made a pine's needle count for less than half. With the area read from the outline (`a-leaf-s-area-comes-from-its-outline-not-from-its-mesh`) the pine draws 73 to 87 % of its leaf on the base, not 33 to 40 %. The other losses stand: dawn redwood 8 to 15 %, Japanese larch 13 to 22 %, weeping willow 52 to 70 %. Both changes land as one pull request (host).
+- 28 Dec 2026, host: leaf stays on the limb that grew it. No leaf moves to another limb to find room.
+- 28 Dec 2026, host: four rows leave leaf out on purpose and stay as they are: `apicalTuft`, `cauline`, `basalShedding`, and short twigs, which have room for less than a whole shoot. R2 counts what is left after them.
+- 28 Dec 2026, host: every living twig bears a needle shoot before any bears two, and shoots on one stretch of twig are turned about it.
+- 28 Dec 2026, host: on a limb with less leaf than twig the shoots shrink, down to 0.7 of their length, along the whole twig, for every species. A starved limb does make shorter shoots.
+- 28 Dec 2026, host: a needle's width and the canopy rows of the spruce and the pine may move to keep their look; no physiology row does. Both have needles 1.5 mm wide now, as real ones are 1 to 2 mm, and the spruce's `forwardLean` is 0.5.
+- 28 Dec 2026, host judges R6 from the pictures; the owner need not be waited for.
+
 ## Open Questions
 
-None before R6.
+- The grower still shades and pays for the leaf those four rows leave out. Whether it should is a change to the growth law, not to the drawing, and is left open here.
