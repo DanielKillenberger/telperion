@@ -32,6 +32,8 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 
 ## Decision Context
 
+- [Browser measurements and motion tests](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md) cover the original valley and a small stand at the bend.
+
 - Asked for by the owner on 28 Dec 2026, after the site's overhaul had set the landscape's own treatment aside for later.
 - The bars in R4 and R6 are the owner's for 1,000 unique trees; the composition, the views and R5 are the host's.
 - R9 follows the owner's word on a first film of today's valley, 28 Dec 2026: "the video is very noisy and the scene doesn't look AAA." In its raw frames, grass, reeds and small leaves are thinner than a pixel; the film's low bitrate added to it.

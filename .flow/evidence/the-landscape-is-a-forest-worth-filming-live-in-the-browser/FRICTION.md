@@ -9,3 +9,7 @@
 28 Dec 2026. Reading the complete 720p and doubled raw camera pairs through the browser automation connection took the full 112 s capture window, ending nine pictures short on the last pass. Send binary data as a Blob over loopback, and split the resolutions over device turns where needed. No increase to the window.
 
 28 Dec 2026. A throwaway 12-tap browser comparison failed to reach the page ready mark within 16 s after a four-minute device wait. The browser receives only declarations reachable in the original shader. A probe that introduces an array reference must include its declaration and surface any shader errors immediately. No change to the shipping shader pipeline.
+
+28 Dec 2026. The leaf comparison was ready while a local drawing gate occupied the exclusive device for over six minutes, with three more requests ahead. The host was notified. No change to scheduling or to the production code.
+
+28 Dec 2026. The second leaf probe received SIGTERM before launch after about five minutes waiting for the device. The next drawing job was already active. The first pass was on disk and the second can be started independently. Coordinate the device turn before the final run.

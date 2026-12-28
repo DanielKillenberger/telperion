@@ -112,3 +112,39 @@ The shared forest shadow function now uses the existing eight comparisons at 0.3
 The uneven dark patches in the fixed-angle trial were on the broad ground-plant leaves. No equivalent staircase stood out on the soil or trunks. The angle alone kept the soft edge without adding taps. A straight-edge calculation with known blocker distance, sampling 180 directions in eighth-texel steps, gave median 10–90% widths of 1.75, 4.25 and 8.69 texels at radii 1, 3 and 6. It did not exercise the blocker search. Per the host decision, retain the eight taps and judge the floor again with the intended undergrowth.
 
 The generation limit guard passed (two checks), as did compile size and shader parsing and validation (three checks). The release renderer WebAssembly build succeeded.
+
+### How much is leaf selection?
+
+On the same move at `cd3d93298`, the 96 uncompressed 720p pictures matched the fixed-angle experiment byte for byte. Intercepting WebGPU pipeline creation confirmed four samples on the main foliage depth and colour passes and one on the reflection. Held the 720p starting pose and viewport for detail selection with `setLodFrozen` and moved the draw camera as before. Repeated from the same 720p selection with the canvas resized to 1440p. Read the GPU cursor and sorted the compacted 24-byte draw records by tree and node ID. All 293,492 records matched, including morph factors, at the first and last poses of both resolutions with wind on and off. At the start the entire scene still differed by 38,604 triangles out of 16.80 million. These are image regions, so the remainder includes other geometry, shading and postprocessing as well as leaf sampling.
+
+Read all records on each of 48 live-selection draws in still air. Mean 291,498 visible entries including 171,117 individual leaves. On average 31.1 entries arrived and 112.1 disappeared per step, of which 16.6 and 83.0 were individual leaves. Total turnover 0.049%, maximum 0.061%. No incoming node replaced a departing direct parent or vice versa. Motion was almost exactly across the line of sight and depth hardly changed. These counts include frustum crossings. A walk towards the trees can cross other detail thresholds.
+
+Against the same held 1440p reference, holding the groups at 720p reduced the error by just 0.07 in the canopy and 0.05 in the birches in still air. At the largest turnover, step 15, mean |Δlive − Δheld| was 0.27 and 1.66 against means of 0.34 and 2.39. The largest such differences came at steps 37 and 47. No region-wide pop at maximum turnover. A local 8 × 8 block reached 40.76 in the canopy and 15.43 in the birches, so the means do not exclude local flashes. The two captures agree at pose zero. The birches diverge gradually to a mean absolute image difference of 2.43 by the end.
+
+The mask probe replaced only the forest foliage module’s `leaf_samples` with a threshold at alpha 0.5, taking either zero or all four samples. This changes coverage in depth and colour. The one-sample path in the same module also shares this function, so this probe does not isolate the mirror. The same endpoint check on its held groups also passed. Columns are mean |Δ − Δref|. The first uses the old double-size reference with its own finer selection. The middle three all use the same double-size reference with held groups and normal masks. The last uses the threshold at both sizes.
+
+| Region | Original reference | Live | Held | Held cutout | Cutout reference |
+|---|---:|---:|---:|---:|---:|
+| Canopy, still air | 12.03 | 8.87 | 8.80 | 8.57 | 8.37 |
+| Birch, still air | 11.32 | 8.65 | 8.60 | 8.37 | 8.33 |
+| Canopy, wind | 14.58 | 8.87 | 8.73 | 8.55 | 8.32 |
+| Birch, wind | 11.98 | 8.83 | 8.79 | 8.56 | 8.51 |
+
+About three quarters of the still-air error remains with the same leaves. The differences between columns are changes to a mean absolute error, not additive shares. A binary cut improves that measure by about 2.5% against the common reference. It changes coverage and does not address most of the error. Leave the masks alone.
+
+The compiled shade test also matched all 48 fixed-angle 720p pictures and the 1440p still byte for byte. The repeat 47 fenced draws took 35.2 ms median and 41.4 ms p95 on a loaded host. A gain in speed is unproven.
+
+### An optimistic test for smoothing
+
+With the same held selection, drew four 720p pictures at each pose and wind time. Shifted the main projection by each pair of ±0.25 pixel offsets and adjusted the forward ray. Left the shadow cameras and selection alone. Averaged either the first and last diagonal offsets or all four in RGBA8 display values, rounding to nearest. Used the same unshifted held 1440p reference. Every cell below uses mean |Δ − Δref| except the first still, which uses mean |Y − Yref|.
+
+| Region | One draw | Two | Four | First still, one → four |
+|---|---:|---:|---:|---:|
+| Canopy, still air | 8.80 | 7.76 | 5.82 | 6.77 → 5.11 |
+| Birch, still air | 8.60 | 6.88 | 5.33 | 7.11 → 5.21 |
+| Canopy, wind | 8.73 | 7.75 | 6.03 | 6.55 → 5.02 |
+| Birch, wind | 8.79 | 7.15 | 5.52 | 7.18 → 5.29 |
+
+Four draws lowered the still-air movement error by 34% and 38%. Pixel changes missing the reference by over 32 levels fell from 6.48% to 2.15% and from 3.99% to 0.38%. The first still lost some contrast. Standard deviations of Y were 51.3 against 53.0 in the canopy and 31.4 against 32.8 in the birches. This test uses current samples only, with no reprojection, occlusion changes between samples or history rejection. It measures neither live temporal quality nor its cost.
+
+These observations are for a small, settled stand. The landscape currently limits its canvas to 1920 × 1080 pixels by area. At full screen this implies a 1.33× enlargement at 2560 × 1440 and about 1.55× at 3440 × 1440. This test did not measure those presentation sizes or changes in the most recent tree generation work. The one-sample mirror, other species, motion towards the trees, streaming, sustained performance and a final native-resolution comparison remain open.
