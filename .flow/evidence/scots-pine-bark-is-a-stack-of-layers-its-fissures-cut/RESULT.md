@@ -45,3 +45,15 @@ Other programs kept the machine busy during these runs. An earlier pair on the s
 - three.js draws from a map of 512 texels a side unless told otherwise, half the Studio's. Close up some fissures' lips show fine teeth. `maps: 1024` halves the texel.
 - One layered tree in a forest puts the layered shader on all of that forest's wood, so other trees there cost more.
 - A forest with a tree that sheds compiles its wood shader for 5 to 8 s the first time, where shedding alone took 3.5 to 6.5. A shader with one call for a limb and its bearer took 4 s, but drew a plane's bark up close 48 % slower and a pine's 5 %, so it was left out.
+
+## The mesh of a hardly furrowed trunk (28 Dec 2026)
+
+The drawing tests found that a pine trunk with a furrow strength of 0.16 moved its mesh by 0.55 mm, over the bar of 0.5 mm. Wider ridges (0.085 m for 0.06 m) gave 0.07 mm of the rise from master's 0.43 mm; the layers' map, which holds its deepest fissures wherever it is read, gave 0.05 mm. On layered bark the share the mesh carries now fades with the furrow.
+
+| Largest lift, one ring at 1.5 m | furrow 0.16 | upper trunk | low trunk |
+| --- | --- | --- | --- |
+| master's pine | 0.427 mm | 8.992 mm | 18.766 mm |
+| before | 0.554 mm | 7.952 mm | 15.828 mm |
+| after | 0.057 mm | 7.952 mm | 15.828 mm |
+
+Two pines at 0.9 m, 2.5 m and 9 m up, a pine in a forest, and plane, redwood, birch and beech draw the same bytes as before. Between 0.16 and 0.24 more of the relief is left to the ray; no shipped tree stands there.

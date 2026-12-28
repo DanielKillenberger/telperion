@@ -24,6 +24,7 @@ fn bark_layered(furrow: f32) -> f32 {
 
 // The share of the relief the mesh takes; papery bark leaves it to the ray.
 fn mesh_share(radius: f32, furrow: f32) -> f32 {
+    bark_shuts = bark_layered(furrow); // LAYER
     return bark_mesh_share(radius, u.bark_detail.x, furrow * papery_gate());
 }
 
@@ -159,7 +160,6 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
         * smoothstep(0.0, 1.0, u.lenticel.x);
     let skin = saturate(lenticels + u.peel.w);
     let layered = bark_layered(furrow);
-    bark_shuts = layered; // LAYER
     var hit = bark_trace(in.surface, radius, in.world, base_normal, footprint,
         metres, furrow * papery_gate(), in.relief.z, u.bark_detail.x, i32(u.atlas_layers.x), u.bark_structure.y, frame);
     // Ink-thin marks are attached to the outer skin. Moving them down

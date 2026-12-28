@@ -35,7 +35,6 @@ fn mesh_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32) -> f32 {
     let flow = bark_relief(chart.z, ridge) * bark_flow(ridge, u.moss.w) * papery_gate();
     let furrow = bark_furrow(bark_age(chart.z, max(height, 0.0)));
     let share = mesh_share(chart.z, furrow);
-    bark_shuts = bark_layered(furrow); // LAYER
     return bark_mesh_lift(chart, ridge, u.plate.y, share * relief_metres(chart.z, furrow, share), flow,
         i32(u.atlas_layers.x), spacing, skirt);
 }

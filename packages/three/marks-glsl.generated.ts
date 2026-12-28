@@ -2,220 +2,223 @@
  * the reference renderer's own maths (`crates/telperion-materials/src/shaders/three_bark.wgsl`):
  * change that, never this. */
 export const MARKS: readonly (string | [number, number])[] = [[0,12],
-`struct Bcor{vec3 col;float com;vec2 con;float coo;float cop;float coq;`,
+`struct Bcot{vec3 con;float coo;vec2 cop;float coq;float cor;float cos_;`,
 [11,42],
-`vec4 cos_[4];`,
+`vec4 cou[4];`,
 [42,88],
-`struct Bcow{Bcm cot;vec3 cou;float cov;};struct Bcpc{vec2 cox;float coy;float coz;float cpa;float cpb;};struct Bcph{vec3 cpd;vec2 cpe;float cpf;float cpg;`,
+`struct Bcoy{Bcm cov;vec3 cow;float cox;};struct Bcpe{vec2 coz;float cpa;float cpb;float cpc;float cpd;};struct Bcpj{vec3 cpf;vec2 cpg;float cph;float cpi;`,
 [87,99],
 `const bool b_dv=true;`,
 [100,102],
-`const float b_cpi=.036;const float b_cpj=22.0;const float b_cpk=.75;const float b_cpl=3.0;const float b_cpm=.002;const float b_cpn=.453;const float b_cpo=.11;float bark_shuts=.0;Bbq u=Bbq(vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),uvec4(0u),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4[4](vec4(.0),vec4(.0),vec4(.0),vec4(.0)));`,
+`const float b_cpk=.036;const float b_cpl=22.0;const float b_cpm=.75;const float b_cpn=3.0;const float b_cpo=.002;const float b_cpp=.453;const float b_cpq=.11;float bark_shuts=.0;Bbq u=Bbq(vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),uvec4(0u),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4(.0),vec4[4](vec4(.0),vec4(.0),vec4(.0),vec4(.0)));`,
 [103,140],
-`float _dhm=bark_shuts;if(_dhm>.0){float _dhn=bark_shuts;return mix(ey,clamp(((ew.x*ew.x)-.27)/.46,.0,1.0),_dhn);}
+`float _dho=bark_shuts;if(_dho>.0){float _dhp=bark_shuts;return mix(ey,clamp(((ew.x*ew.x)-.27)/.46,.0,1.0),_dhp);}
 `,
 [140,449],
-`float b_cpv(float cpp,float cpq,float cpr){float _dho=b_tw(cpp);return(_dho*smoothstep(.0,.1,cpq))*(1.0-smoothstep(.0,.08,cpr));`,
-[448,488],
-`vec4 b_cqc(vec2 cpw){uvec4 cqb=uvec4(0u);ivec2 cpy=ivec2(floor(cpw));uvec4 cpz=uvec4(ivec4(cpy.x)+ivec4(0,1,0,1));uvec4 cqa=uvec4(ivec4(cpy.y)+ivec4(0,0,1,1));cqb=((cpz*2654435769u)+(cqa*2246822507u))+uvec4(1757159915u);uvec4 _dhp=cqb;uvec4 _dhq=cqb;cqb=(_dhp^(_dhq>>uvec4(16u)))*2146121005u;uvec4 _dhr=cqb;uvec4 _dhs=cqb;cqb=(_dhr^(_dhs>>uvec4(15u)))*2221713035u;uvec4 _dht=cqb;uvec4 _dhu=cqb;cqb=_dht^(_dhu>>uvec4(16u));uvec4 _dhv=cqb;return vec4(_dhv&uvec4(4095u))/vec4(4096.0);}
-float b_cqj(vec2 cqd){vec4 _dhw=b_cqc(cqd);vec2 cqg=fract(cqd);vec2 cqh=(cqg*cqg)*(vec2(3.0)-(2.0*cqg));vec2 cqi=mix(_dhw.xz,_dhw.yw,cqh.x);return mix(cqi.x,cqi.y,cqh.y)-.5;}
-float b_cqs(vec3 cqk,vec2 cql,vec2 cqm){float _dhx=b_ep(max(cqm.x*cql.x,cqm.y*cql.y));if(_dhx<=.0){return .0;}
-vec3 cqr=cqk*cql.xxy;float _dhy=b_cqj(cqr.xz);float _dhz=b_cqj(-(cqr.yz));return(.72*_dhx)*(_dhy+_dhz);`,
-[487,582],
-`vec3 b_crg(float cqt,vec3 cqu,vec3 cqv,vec3 cqw,vec3 cqx){float crd=cqt*3.0;vec3 cre=mix(cqu,cqv,smoothstep(.0,1.0,crd));vec3 crf=mix(cre,cqw,smoothstep(1.0,2.0,crd));return mix(crf,cqx,smoothstep(2.0,3.0,crd));}
-float b_crj(float crh){return 1.0-(.96*smoothstep(.08,.74,crh));}
-float b_crq(float crk,float crl,float crm){return(crk*crl)*(1.0-((.8*crm)*smoothstep(.1,.57,-(crk))));}
-float b_csc(float crr,float crs,float crt,vec4 cru){vec2 csa=vec2(.006,.022);bool csb=false;if(crs>.0){csb=crs<.022;}else{csb=false;}
-bool _dia=csb;if(_dia){float crz=max(.003,crs);csa=vec2(max(.0015,crz*.27272728),crz);}
-float _dib=csa.x;float _dic=csa.y;return(crt*smoothstep(_dib,_dic,crr))*smoothstep(.0,.002,min(cru.x,cru.w));}
-float b_csk(float csd,float cse,vec4 csf[4]){bool csj=false;if(!(cse<=.0)){csj=cse>=.022;}else{csj=true;}
-bool _did=csj;if(_did){return .0;}
-float _die=b_csc(csd,cse,csf[1].w,csf[3]);return _die*(1.0-smoothstep(.012,.022,cse));}
-float b_csr(vec3 csl,float csm){float _dif=b_cqs(csl,vec2(.23,.17),vec2(.0));vec2 _dig=b_ws(csl);float _dih=b_wv(_dig);float csq=_dih/max(csm*(1.0+(1.4*_dif)),.0001);return(csq<1.0)?(floor(3.0*sqrt(csq))/3.0):1.0;}
-Bcor b_cwj(vec2 css,float cst,float csu,float csv,vec2 csw,vec3 csx,vec4 csy,vec4 csz,vec4 cta,vec4 ctb){vec2 cwg=vec2(.0);vec3 cwh[2]=vec3[2](vec3(.0),vec3(.0));int cwi=0;float ctm=smoothstep(.0,.08,csy.w);float ctn=mix(smoothstep(.0,.05,csz.w),csz.w,ctm);float _dii=b_csc(csu,csv,ctn,ctb);if(_dii<=.0){return Bcor(csx,.0,vec2(.0),.0,.0,.0);}
-float ctp=mix(ctn,min(1.0,csz.w/max(csy.w,.0001)),ctm);float ctq=(_dii*ctp)/ctn;float ctr=ctn/ctp;float cts=csu/ctb.w;float ctt=mix(.5,1.0,smoothstep(.006,.036,csu));float ctu=ctb.x*(.3+(.7*smoothstep(2.5,20.0,cts)));float ctv=smoothstep(4.0,16.0,ctb.y);float ctw=ctm*(1.0-smoothstep(.0,1.1,ctb.y));vec2 ctx=ctu*vec2((1.0+(3.0*csy.w))*(1.0-(.53*ctv)),1.0+ctb.y);vec2 cty=vec2(ctx.x*ctt,ctx.y);float ctz=max(csw.x,csw.y)/min(cty.x,cty.y);float _dij=b_ep(ctz);vec3 cub=mix(mix(csx,((csy.xyz+(3.0*csz.xyz))+(5.0*cta.xyz))/vec3(9.0),csz.w),((csy.xyz+(2.0*(csz.xyz+cta.xyz)))+csx)/vec3(6.0),ctm);float cuc=mix(1.0-(.5185185*csz.w),.5,ctm);if(_dij<=.0){return Bcor(mix(csx,cub,ctr),(1.0-cuc)*_dii,vec2(.0),.0,_dii,ctq);}
-vec3 cud=fract(cta.w*vec3(1.0,7.0,13.0));vec3 cue=vec3(css,cst)+cud;float _dik=b_cqs(cue,vec2(9.0,5.5-(2.5*ctv)),csw);float _dil=b_cqs(cue,vec2(17.0,12.0),csw);vec3 cuh=vec3((css/vec2(ctt))+cud.xy,cue.z)/ctx.xxy;float cui=min(cty.x,cty.y);vec2 cuj=vec2(-(css.y),css.x)/vec2(csu);float _dim=b_cqs(cuh,vec2(1.6,1.2),csw/cty);float _din=b_cqs(cuh,vec2(4.3,3.1),csw/cty);vec2 cum=mix(vec2(1.0,.21),vec2(.22,1.0),ctw);float cun=cty.x/cty.y;float _dio=b_cqs(cuh,mix(vec2(2.6,2.6/cun),10.0*cum,ctm),csw/cty);float cup=ctm*_dio;float _dip=b_cqs(cue,285.0*cum,csw);float cuq=ctm*_dip;float _diq=b_cqs(cue,vec2(560.0,29.0),csw);float cur=ctm*_diq;float _dir=b_cqs(cue,mix(vec2(3.7/cty.x),vec2(174.0,144.0),ctm),csw);float cut=ctm*_dir;vec2 cuu=(.62*(1.0-ctm))*vec2(_dio,cun*_dir);float cuv=smoothstep(-.19,.19,cuq+(.45*cur))-.5;float cuw=((.22*cup)+(.065*cuv))+(.09*cuq);float cux=((.075*cut)+(.085*cur))*(1.0-(.6*ctv));float cuy=(((.55*_dim)+(.24*_din))+(mix(.35,1.0,ctw)*cuw))+cux;float cuz=(((.39*_din)-(.36*_dim))+(mix(1.0,.29,ctw)*cuw))-cux;float cva=ctw*((.83*_dil)+(.44*_din));vec3 cvb=cuh+vec3(cuj*(cuy+cuu.x),(cuz+cva)+cuu.y);Bal _dis=b_xu(cvb,vec3(1.0),true);float cvd=(((.33*_dim)+(.2*_din))+(.095*cup))+(.06*cur);float cve=(_dik+(.42*_dil))+(.16*_din);`,
-[670,671],
-`while(true){if(!loop_init_3){int _dit=cwi;cwi=_dit+1;`,
-[673,675],
-`int _diu=cwi;if(_diu<2){}else{break;}
-{int _div=cwi;vec3 cvf=floor((cvb+_dis.aj)+(float(1-_div)*_dis.ak));vec2 _diw=b_ws(cvf);float _dix=b_wv(_diw);float cvh=smoothstep(-.14,.04,cve+(.22*(.5-_dix)));int _diy=cwi;float _diz=b_csr(cvf,csz.w);cwg[_diy]=mix(_diz,mix(1.0,clamp(_dix+cvd,.0,1.0),cvh),ctm);int _dja=cwi;int _djb=cwi;float _djc=cwg[_djb];vec3 _djd=b_crg(_djc,csy.xyz,csz.xyz,cta.xyz,csx);cwh[_dja]=_djd;}
+`float b_cpx(float cpr,float cps,float cpt){float _dhq=b_tw(cpr);return(_dhq*smoothstep(.0,.1,cps))*(1.0-smoothstep(.0,.08,cpt));`,
+[448,453],
+`float _dhr=bark_shuts;float _dhs=ud;ud=_bnj-(_dhr*(1.0-_dhs));float _dht=ud;return(_dht*smoothstep(.025,.065,tx))*smoothstep(.005,.01,ty);`,
+[454,491],
+`vec4 b_cqe(vec2 cpy){uvec4 cqd=uvec4(0u);ivec2 cqa=ivec2(floor(cpy));uvec4 cqb=uvec4(ivec4(cqa.x)+ivec4(0,1,0,1));uvec4 cqc=uvec4(ivec4(cqa.y)+ivec4(0,0,1,1));cqd=((cqb*2654435769u)+(cqc*2246822507u))+uvec4(1757159915u);uvec4 _dhu=cqd;uvec4 _dhv=cqd;cqd=(_dhu^(_dhv>>uvec4(16u)))*2146121005u;uvec4 _dhw=cqd;uvec4 _dhx=cqd;cqd=(_dhw^(_dhx>>uvec4(15u)))*2221713035u;uvec4 _dhy=cqd;uvec4 _dhz=cqd;cqd=_dhy^(_dhz>>uvec4(16u));uvec4 _dia=cqd;return vec4(_dia&uvec4(4095u))/vec4(4096.0);}
+float b_cql(vec2 cqf){vec4 _dib=b_cqe(cqf);vec2 cqi=fract(cqf);vec2 cqj=(cqi*cqi)*(vec2(3.0)-(2.0*cqi));vec2 cqk=mix(_dib.xz,_dib.yw,cqj.x);return mix(cqk.x,cqk.y,cqj.y)-.5;}
+float b_cqu(vec3 cqm,vec2 cqn,vec2 cqo){float _dic=b_ep(max(cqo.x*cqn.x,cqo.y*cqn.y));if(_dic<=.0){return .0;}
+vec3 cqt=cqm*cqn.xxy;float _did=b_cql(cqt.xz);float _die=b_cql(-(cqt.yz));return(.72*_dic)*(_did+_die);`,
+[490,585],
+`vec3 b_cri(float cqv,vec3 cqw,vec3 cqx,vec3 cqy,vec3 cqz){float crf=cqv*3.0;vec3 crg=mix(cqw,cqx,smoothstep(.0,1.0,crf));vec3 crh=mix(crg,cqy,smoothstep(1.0,2.0,crf));return mix(crh,cqz,smoothstep(2.0,3.0,crf));}
+float b_crl(float crj){return 1.0-(.96*smoothstep(.08,.74,crj));}
+float b_crs(float crm,float crn,float cro){return(crm*crn)*(1.0-((.8*cro)*smoothstep(.1,.57,-(crm))));}
+float b_cse(float crt,float cru,float crv,vec4 crw){vec2 csc=vec2(.006,.022);bool csd=false;if(cru>.0){csd=cru<.022;}else{csd=false;}
+bool _dif=csd;if(_dif){float csb=max(.003,cru);csc=vec2(max(.0015,csb*.27272728),csb);}
+float _dig=csc.x;float _dih=csc.y;return(crv*smoothstep(_dig,_dih,crt))*smoothstep(.0,.002,min(crw.x,crw.w));}
+float b_csm(float csf,float csg,vec4 csh[4]){bool csl=false;if(!(csg<=.0)){csl=csg>=.022;}else{csl=true;}
+bool _dii=csl;if(_dii){return .0;}
+float _dij=b_cse(csf,csg,csh[1].w,csh[3]);return _dij*(1.0-smoothstep(.012,.022,csg));}
+float b_cst(vec3 csn,float cso){float _dik=b_cqu(csn,vec2(.23,.17),vec2(.0));vec2 _dil=b_wt(csn);float _dim=b_ww(_dil);float css=_dim/max(cso*(1.0+(1.4*_dik)),.0001);return(css<1.0)?(floor(3.0*sqrt(css))/3.0):1.0;}
+Bcot b_cwl(vec2 csu,float csv,float csw,float csx,vec2 csy,vec3 csz,vec4 cta,vec4 ctb,vec4 ctc,vec4 ctd){vec2 cwi=vec2(.0);vec3 cwj[2]=vec3[2](vec3(.0),vec3(.0));int cwk=0;float cto=smoothstep(.0,.08,cta.w);float ctp=mix(smoothstep(.0,.05,ctb.w),ctb.w,cto);float _din=b_cse(csw,csx,ctp,ctd);if(_din<=.0){return Bcot(csz,.0,vec2(.0),.0,.0,.0);}
+float ctr=mix(ctp,min(1.0,ctb.w/max(cta.w,.0001)),cto);float cts=(_din*ctr)/ctp;float ctt=ctp/ctr;float ctu=csw/ctd.w;float ctv=mix(.5,1.0,smoothstep(.006,.036,csw));float ctw=ctd.x*(.3+(.7*smoothstep(2.5,20.0,ctu)));float ctx=smoothstep(4.0,16.0,ctd.y);float cty=cto*(1.0-smoothstep(.0,1.1,ctd.y));vec2 ctz=ctw*vec2((1.0+(3.0*cta.w))*(1.0-(.53*ctx)),1.0+ctd.y);vec2 cua=vec2(ctz.x*ctv,ctz.y);float cub=max(csy.x,csy.y)/min(cua.x,cua.y);float _dio=b_ep(cub);vec3 cud=mix(mix(csz,((cta.xyz+(3.0*ctb.xyz))+(5.0*ctc.xyz))/vec3(9.0),ctb.w),((cta.xyz+(2.0*(ctb.xyz+ctc.xyz)))+csz)/vec3(6.0),cto);float cue=mix(1.0-(.5185185*ctb.w),.5,cto);if(_dio<=.0){return Bcot(mix(csz,cud,ctt),(1.0-cue)*_din,vec2(.0),.0,_din,cts);}
+vec3 cuf=fract(ctc.w*vec3(1.0,7.0,13.0));vec3 cug=vec3(csu,csv)+cuf;float _dip=b_cqu(cug,vec2(9.0,5.5-(2.5*ctx)),csy);float _diq=b_cqu(cug,vec2(17.0,12.0),csy);vec3 cuj=vec3((csu/vec2(ctv))+cuf.xy,cug.z)/ctz.xxy;float cuk=min(cua.x,cua.y);vec2 cul=vec2(-(csu.y),csu.x)/vec2(csw);float _dir=b_cqu(cuj,vec2(1.6,1.2),csy/cua);float _dis=b_cqu(cuj,vec2(4.3,3.1),csy/cua);vec2 cuo=mix(vec2(1.0,.21),vec2(.22,1.0),cty);float cup=cua.x/cua.y;float _dit=b_cqu(cuj,mix(vec2(2.6,2.6/cup),10.0*cuo,cto),csy/cua);float cur=cto*_dit;float _diu=b_cqu(cug,285.0*cuo,csy);float cus=cto*_diu;float _div=b_cqu(cug,vec2(560.0,29.0),csy);float cut=cto*_div;float _diw=b_cqu(cug,mix(vec2(3.7/cua.x),vec2(174.0,144.0),cto),csy);float cuv=cto*_diw;vec2 cuw=(.62*(1.0-cto))*vec2(_dit,cup*_diw);float cux=smoothstep(-.19,.19,cus+(.45*cut))-.5;float cuy=((.22*cur)+(.065*cux))+(.09*cus);float cuz=((.075*cuv)+(.085*cut))*(1.0-(.6*ctx));float cva=(((.55*_dir)+(.24*_dis))+(mix(.35,1.0,cty)*cuy))+cuz;float cvb=(((.39*_dis)-(.36*_dir))+(mix(1.0,.29,cty)*cuy))-cuz;float cvc=cty*((.83*_diq)+(.44*_dis));vec3 cvd=cuj+vec3(cul*(cva+cuw.x),(cvb+cvc)+cuw.y);Bal _dix=b_xv(cvd,vec3(1.0),true);float cvf=(((.33*_dir)+(.2*_dis))+(.095*cur))+(.06*cut);float cvg=(_dip+(.42*_diq))+(.16*_dis);`,
+[673,674],
+`while(true){if(!loop_init_3){int _diy=cwk;cwk=_diy+1;`,
+[676,678],
+`int _diz=cwk;if(_diz<2){}else{break;}
+{int _dja=cwk;vec3 cvh=floor((cvd+_dix.aj)+(float(1-_dja)*_dix.ak));vec2 _djb=b_wt(cvh);float _djc=b_ww(_djb);float cvj=smoothstep(-.14,.04,cvg+(.22*(.5-_djc)));int _djd=cwk;float _dje=b_cst(cvh,ctb.w);cwi[_djd]=mix(_dje,mix(1.0,clamp(_djc+cvf,.0,1.0),cvj),cto);int _djf=cwk;int _djg=cwk;float _djh=cwi[_djg];vec3 _dji=b_cri(_djh,cta.xyz,ctb.xyz,ctc.xyz,csz);cwj[_djf]=_dji;}
 }
-float cvi=length(_dis.ak)/max(length(_dis.ak/cty.xxy),1e-5);float cvj=_dis.ag*cvi;float cvk=max(csw.x,csw.y);float cvl=max(.014*cui,cvk*1.08);float cvm=.5+(.5*smoothstep(.0,cvl,cvj));float _dje=cwg.y;float _djf=cwg.x;float cvn=mix(cuc,mix(_dje,_djf,cvm),_dij);float _djg=cwg.x;float _djh=cwg.y;float cvo=_djg-_djh;float cvp=smoothstep(.0,.29,abs(cvo));float cvq=smoothstep(-.27,.25,(_din+(.58*cup))+(.36*cut));float cvr=clamp(.21*cui,.0033,.011)*mix(.32,1.15,cvq);float cvs=cvj/max(cvr,cvk);float _dji=b_ep((.58*cvk)/cvr);float cvt=_dij*_dji;float cvu=(((ctb.z*cvt)*cvp)*mix(.12,1.0,cvq))*((2.0*cvm)-1.0);float cvv=(1.0-smoothstep(.16,1.0,cvs))*((cvo>.0)?cvu:.0);float cvw=(1.0-smoothstep(.1,1.28,cvs))*((cvo<.0)?cvu:.0);vec2 cvx=vec2(dot(_dis.ak.xy,cuj),_dis.ak.z)/cty;vec2 cvy=cvx/vec2(max(length(cvx),1e-5));float cvz=mix(1.42,-.94,smoothstep(.18,.56,cvs));float cwa=smoothstep(.2,.55,-(cur)-(.28*cup));float cwb=((((1.0+(.4*cur))+(.12*cup))+(.15*_din))+(.18*cut))-(.47*cwa);vec3 _djj=cwh[1];vec3 _djk=cwh[0];vec3 cwc=mix(_djj,_djk,cvm)*cwb;vec3 cwd=mix(cwc,vec3(.86,.75,.58)*cwb,.28*cvv);vec3 cwe=mix(cub,cwd,_dij);float cwf=(_dii*(1.0-cvn))*(1.0-(.85*cvv));return Bcor(mix(csx,clamp(cwe,vec3(.0),vec3(1.0)),ctr),cwf,((cvy*cvz)*_dii)*cvv,(.86*_dii)*cvw,_dii,ctq);`,
-[581,646],
-`float _djl=b_yg();float _djm=u.cos_[1].w;float _djn=u.ba.w;float _djo=b_cpv(zv*_djl,_djm,_djn);zx=_djo;`,
-[646,649],
-`vec2 b_cwz(float cwk,float cwl,float cwm,float cwn){bool cwy=false;if(!(cwm<=.0)){cwy=cwm>=1.0;}else{cwy=true;}
-bool _djp=cwy;if(_djp){return vec2(mix(cwk,cwl,cwm),cwm);}
-float cws=6.2831855*cwn;float cwt=((.55*sin(3.0*cws))+(.33*sin((7.0*cws)+1.3)))+(.12*sin((16.0*cws)+4.1));float cwu=cwm+(((1.1*cwt)*cwm)*(1.0-cwm));float cwv=max(cwk,cwu*cwu);float cww=max(cwl,(1.0-cwu)*(1.0-cwu));float cwx=smoothstep(-.05,.05,cwv-cww);float _djq=bark_shuts;return mix(vec2(mix(cwk,cwl,cwm),cwm),vec2(mix(cwv,cww,cwx),cwx),_djq);}
-vec2 b_aah(float zz,float aaa,float aab,float aac){float _djr=bark_shuts;if(_djr>.0){vec2 _djs=b_cwz(zz,aaa,aab,aac);return _djs;}
-return vec2(mix(zz,aaa,aab),aab);`,
-[650,670],
-[698,699],
-`while(true){if(!loop_init_4){int _bqo=abl;abl=_bqo+1;`,
-[701,703],
-[675,698],
-[832,833],
-`while(true){if(!loop_init_5){int _bqw=acf;acf=_bqw+1;`,
-[835,837],
-[703,832],
-[841,842],
-`while(true){if(!loop_init_6){int _bsa=ahr;ahr=_bsa+1;`,
-[844,846],
-[837,841],
-[855,856],
-`while(true){if(!loop_init_7){int _bsc=ahs;ahs=_bsc+1;`,
-[858,860],
-[846,855],
-[967,968],
-`while(true){if(!loop_init_8){int _bsg=aht;aht=_bsg+1;`,
-[970,972],
-[860,910],
-`if(true){float _bsw=u.az.z;`,
-[911,967],
-`bool loop_init_9=true;while(true){if(!loop_init_9){uint _btr=alf;alf=_btr+1u;}
+float cvk=length(_dix.ak)/max(length(_dix.ak/cua.xxy),1e-5);float cvl=_dix.ag*cvk;float cvm=max(csy.x,csy.y);float cvn=max(.014*cuk,cvm*1.08);float cvo=.5+(.5*smoothstep(.0,cvn,cvl));float _djj=cwi.y;float _djk=cwi.x;float cvp=mix(cue,mix(_djj,_djk,cvo),_dio);float _djl=cwi.x;float _djm=cwi.y;float cvq=_djl-_djm;float cvr=smoothstep(.0,.29,abs(cvq));float cvs=smoothstep(-.27,.25,(_dis+(.58*cur))+(.36*cuv));float cvt=clamp(.21*cuk,.0033,.011)*mix(.32,1.15,cvs);float cvu=cvl/max(cvt,cvm);float _djn=b_ep((.58*cvm)/cvt);float cvv=_dio*_djn;float cvw=(((ctd.z*cvv)*cvr)*mix(.12,1.0,cvs))*((2.0*cvo)-1.0);float cvx=(1.0-smoothstep(.16,1.0,cvu))*((cvq>.0)?cvw:.0);float cvy=(1.0-smoothstep(.1,1.28,cvu))*((cvq<.0)?cvw:.0);vec2 cvz=vec2(dot(_dix.ak.xy,cul),_dix.ak.z)/cua;vec2 cwa=cvz/vec2(max(length(cvz),1e-5));float cwb=mix(1.42,-.94,smoothstep(.18,.56,cvu));float cwc=smoothstep(.2,.55,-(cut)-(.28*cur));float cwd=((((1.0+(.4*cut))+(.12*cur))+(.15*_dis))+(.18*cuv))-(.47*cwc);vec3 _djo=cwj[1];vec3 _djp=cwj[0];vec3 cwe=mix(_djo,_djp,cvo)*cwd;vec3 cwf=mix(cwe,vec3(.86,.75,.58)*cwd,.28*cvx);vec3 cwg=mix(cud,cwf,_dio);float cwh=(_din*(1.0-cvp))*(1.0-(.85*cvx));return Bcot(mix(csz,clamp(cwg,vec3(.0),vec3(1.0)),ctt),cwh,((cwa*cwb)*_din)*cvx,(.86*_din)*cvy,_din,cts);`,
+[584,630],
+[648,649],
+`float _djq=b_yh();float _djr=u.cou[1].w;float _djs=u.ba.w;float _djt=b_cpx(zw*_djq,_djr,_djs);zy=_djt;`,
+[649,652],
+`float b_zn(float zj,float zk){float _dju=b_zz(zk);bark_shuts=_dju;float _bpw=u.an.x;`,
+[631,648],
+`vec2 b_cxb(float cwm,float cwn,float cwo,float cwp){bool cxa=false;if(!(cwo<=.0)){cxa=cwo>=1.0;}else{cxa=true;}
+bool _djv=cxa;if(_djv){return vec2(mix(cwm,cwn,cwo),cwo);}
+float cwu=6.2831855*cwp;float cwv=((.55*sin(3.0*cwu))+(.33*sin((7.0*cwu)+1.3)))+(.12*sin((16.0*cwu)+4.1));float cww=cwo+(((1.1*cwv)*cwo)*(1.0-cwo));float cwx=max(cwm,cww*cww);float cwy=max(cwn,(1.0-cww)*(1.0-cww));float cwz=smoothstep(-.05,.05,cwx-cwy);float _djw=bark_shuts;return mix(vec2(mix(cwm,cwn,cwo),cwo),vec2(mix(cwx,cwy,cwz),cwz),_djw);}
+vec2 b_aai(float aaa,float aab,float aac,float aad){float _djx=bark_shuts;if(_djx>.0){vec2 _djy=b_cxb(aaa,aab,aac,aad);return _djy;}
+return vec2(mix(aaa,aab,aac),aac);`,
+[653,673],
+[701,702],
+`while(true){if(!loop_init_4){int _bqq=abm;abm=_bqq+1;`,
+[704,706],
+[678,701],
+[835,836],
+`while(true){if(!loop_init_5){int _bqy=acg;acg=_bqy+1;`,
+[838,840],
+[706,835],
+[844,845],
+`while(true){if(!loop_init_6){int _bsc=ahs;ahs=_bsc+1;`,
+[847,849],
+[840,844],
+[858,859],
+`while(true){if(!loop_init_7){int _bse=aht;aht=_bse+1;`,
+[861,863],
+[849,858],
+[970,971],
+`while(true){if(!loop_init_8){int _bsi=ahu;ahu=_bsi+1;`,
+[973,975],
+[863,913],
+`if(true){float _bsy=u.az.z;`,
+[914,970],
+`bool loop_init_9=true;while(true){if(!loop_init_9){uint _btt=alg;alg=_btt+1u;}
 loop_init_9=false;`,
-[972,1187],
-`float _djt=bark_shuts;float aqt=(((((1.0-smoothstep(1.4,2.35,aqs))*(1.0-smoothstep(.0007,.0016,apk)))*smoothstep(.18,.55,aqj))*apo)*apy)*(1.0-_djt);`,
-[1188,1366],
-`if(true){ayb=axg.z<=.0;`,
-[1367,1379],
-`Bcor b_cxf(Bcor cxa,float cxb){float cxe=1.0-cxb;return Bcor(cxa.col,cxa.com*cxe,cxa.con*cxe,cxa.coo,cxa.cop*cxe,cxa.coq);`,
-[1663,1673],
-`vec3 b_cxt(Bch cxg,vec2 cxh,vec3 cxi,vec3 cxj,vec2 cxk){vec2 cxq=vec2(-(cxh.y),cxh.x);vec2 cxr=vec2(dot(cxq,cxg.cb),cxg.bz.x);vec2 cxs=vec2(dot(cxq,cxg.cc),cxg.ca.x);vec3 _dju=b_bey(cxj,cxi,cxg.bx,cxg.by,dot(cxk,cxr),dot(cxk,cxs));return _dju;}
-vec2 b_cyd(vec2 cxu){uvec4 cyc=uvec4(0u);ivec2 cxw=ivec2(floor(cxu));vec2 cxx=fract(cxu);vec2 cxy=(cxx*cxx)*(vec2(3.0)-(2.0*cxx));uvec4 cxz=uvec4(ivec4(cxw.x)+ivec4(0,1,0,1));uvec4 cya=uvec4(ivec4(cxw.y)+ivec4(0,0,1,1));cyc=((cxz*2654435769u)+(cya*2246822507u))+uvec4(1757159915u);uvec4 _djv=cyc;uvec4 _djw=cyc;cyc=(_djv^(_djw>>uvec4(16u)))*2146121005u;uvec4 _djx=cyc;uvec4 _djy=cyc;cyc=(_djx^(_djy>>uvec4(15u)))*2221713035u;uvec4 _djz=cyc;uvec4 _dka=cyc;cyc=_djz^(_dka>>uvec4(16u));vec4 cyb=vec4((1.0-cxy.x)*(1.0-cxy.y),cxy.x*(1.0-cxy.y),(1.0-cxy.x)*cxy.y,cxy.x*cxy.y);uvec4 _dkb=cyc;uvec4 _dkc=cyc;return(vec2(dot(vec4(_dkb&uvec4(4095u)),cyb),dot(vec4(_dkc>>uvec4(20u)),cyb))/vec2(4096.0))-vec2(.5);}
-vec2 b_cyo(vec3 cye,vec2 cyf,vec2 cyg,vec2 cyh){float _dkd=b_ep(max(cyh.x*cyf.x,cyh.y*cyf.y));if(_dkd<=.0){return vec2(.0);}
-vec3 cyn=cye*cyf.xxy;vec2 _dke=b_cyd(cyn.xz);vec2 _dkf=b_cyd(-(cyn.yz));return(1.4*_dkd)*((cyg.x*_dke)+(cyg.y*_dkf));}
-Bcpc b_daa(float cyp,vec2 cyq,vec3 cyr,vec2 cys,vec2 cyt,vec2 cyu,float cyv){Bcpc czx=Bcpc(vec2(.0),.0,.0,1.0,.0);float czy=.0;int czz=0;float czd=max(cyt.x,cyt.y);float cze=length(cyq);float czf=max(cze,60.0);vec2 czg=cyq/vec2(czf);float czh=max(floor(cyp)-2.0,.0);float czi=max(.0011,2.0*czd);czy=czh;if(czh>.0){czx.cpa=.0;}
-czx.coy=smoothstep(3.0,7.0,cyp)*(1.0-smoothstep(100.0,500.0,cze));bool loop_init_10=true;while(true){if(!loop_init_10){int _dkg=czz;czz=_dkg+1;}
-loop_init_10=false;int _dkh=czz;if(_dkh<5){}else{break;}
-{int _dki=czz;float czj=czh+float(_dki);if((cyp-czj)<-1.9){break;}
-vec3 czk=cyr+((czj+cyv)*vec3(1.31,2.17,.73));vec2 _dkj=b_cyo(czk,vec2(48.0,9.0),cys,cyt);vec2 _dkk=b_cyo(czk,vec2(150.0,38.0),cys,cyt);float czl=(1.9*_dkj.x)+dot(_dkk,vec2(1.0,.45));float czm=((czj==.0)?.35:1.0)*smoothstep(.0,160.0,cze);float czn=(((cyp-czj)-.5)-(czm*czl))/length(vec2(czf,150.0*czm));float czo=clamp((czn/czd)+.5,.0,1.0);if(czn>.0){float _dkl=czy;czy=max(_dkl,czj+1.0);}
-if(czj==.0){czx.cpa=1.0-czo;}
-if(czn<=.0){float czp=clamp(-(czn)/czi,.0,1.0);vec2 _dkm=czx.cox;czx.cox=_dkm-((((czg*b_cpm)*1.5)*(1.0-(czp*czp)))/vec2(czi));}else{float czq=max(-.002*dot(cyu,czg),.0006);float czr=max(czq,2.2*czd);float czs=clamp(czn/czr,.0,1.0);float _dkn=czx.coy;czx.coy=max(_dkn,((1.0-(czs*czs))*czq)/czr);}
+[975,1190],
+`float _djz=bark_shuts;float aqu=(((((1.0-smoothstep(1.4,2.35,aqt))*(1.0-smoothstep(.0007,.0016,apl)))*smoothstep(.18,.55,aqk))*app)*apz)*(1.0-_djz);`,
+[1191,1369],
+`if(true){ayc=axh.z<=.0;`,
+[1370,1382],
+`Bcot b_cxh(Bcot cxc,float cxd){float cxg=1.0-cxd;return Bcot(cxc.con,cxc.coo*cxg,cxc.cop*cxg,cxc.coq,cxc.cor*cxg,cxc.cos_);`,
+[1666,1676],
+`vec3 b_cxv(Bch cxi,vec2 cxj,vec3 cxk,vec3 cxl,vec2 cxm){vec2 cxs=vec2(-(cxj.y),cxj.x);vec2 cxt=vec2(dot(cxs,cxi.cb),cxi.bz.x);vec2 cxu=vec2(dot(cxs,cxi.cc),cxi.ca.x);vec3 _dka=b_bez(cxl,cxk,cxi.bx,cxi.by,dot(cxm,cxt),dot(cxm,cxu));return _dka;}
+vec2 b_cyf(vec2 cxw){uvec4 cye=uvec4(0u);ivec2 cxy=ivec2(floor(cxw));vec2 cxz=fract(cxw);vec2 cya=(cxz*cxz)*(vec2(3.0)-(2.0*cxz));uvec4 cyb=uvec4(ivec4(cxy.x)+ivec4(0,1,0,1));uvec4 cyc=uvec4(ivec4(cxy.y)+ivec4(0,0,1,1));cye=((cyb*2654435769u)+(cyc*2246822507u))+uvec4(1757159915u);uvec4 _dkb=cye;uvec4 _dkc=cye;cye=(_dkb^(_dkc>>uvec4(16u)))*2146121005u;uvec4 _dkd=cye;uvec4 _dke=cye;cye=(_dkd^(_dke>>uvec4(15u)))*2221713035u;uvec4 _dkf=cye;uvec4 _dkg=cye;cye=_dkf^(_dkg>>uvec4(16u));vec4 cyd=vec4((1.0-cya.x)*(1.0-cya.y),cya.x*(1.0-cya.y),(1.0-cya.x)*cya.y,cya.x*cya.y);uvec4 _dkh=cye;uvec4 _dki=cye;return(vec2(dot(vec4(_dkh&uvec4(4095u)),cyd),dot(vec4(_dki>>uvec4(20u)),cyd))/vec2(4096.0))-vec2(.5);}
+vec2 b_cyq(vec3 cyg,vec2 cyh,vec2 cyi,vec2 cyj){float _dkj=b_ep(max(cyj.x*cyh.x,cyj.y*cyh.y));if(_dkj<=.0){return vec2(.0);}
+vec3 cyp=cyg*cyh.xxy;vec2 _dkk=b_cyf(cyp.xz);vec2 _dkl=b_cyf(-(cyp.yz));return(1.4*_dkj)*((cyi.x*_dkk)+(cyi.y*_dkl));}
+Bcpe b_dac(float cyr,vec2 cys,vec3 cyt,vec2 cyu,vec2 cyv,vec2 cyw,float cyx){Bcpe czz=Bcpe(vec2(.0),.0,.0,1.0,.0);float daa=.0;int dab=0;float czf=max(cyv.x,cyv.y);float czg=length(cys);float czh=max(czg,60.0);vec2 czi=cys/vec2(czh);float czj=max(floor(cyr)-2.0,.0);float czk=max(.0011,2.0*czf);daa=czj;if(czj>.0){czz.cpc=.0;}
+czz.cpa=smoothstep(3.0,7.0,cyr)*(1.0-smoothstep(100.0,500.0,czg));bool loop_init_10=true;while(true){if(!loop_init_10){int _dkm=dab;dab=_dkm+1;}
+loop_init_10=false;int _dkn=dab;if(_dkn<5){}else{break;}
+{int _dko=dab;float czl=czj+float(_dko);if((cyr-czl)<-1.9){break;}
+vec3 czm=cyt+((czl+cyx)*vec3(1.31,2.17,.73));vec2 _dkp=b_cyq(czm,vec2(48.0,9.0),cyu,cyv);vec2 _dkq=b_cyq(czm,vec2(150.0,38.0),cyu,cyv);float czn=(1.9*_dkp.x)+dot(_dkq,vec2(1.0,.45));float czo=((czl==.0)?.35:1.0)*smoothstep(.0,160.0,czg);float czp=(((cyr-czl)-.5)-(czo*czn))/length(vec2(czh,150.0*czo));float czq=clamp((czp/czf)+.5,.0,1.0);if(czp>.0){float _dkr=daa;daa=max(_dkr,czl+1.0);}
+if(czl==.0){czz.cpc=1.0-czq;}
+if(czp<=.0){float czr=clamp(-(czp)/czk,.0,1.0);vec2 _dks=czz.coz;czz.coz=_dks-((((czi*b_cpo)*1.5)*(1.0-(czr*czr)))/vec2(czk));}else{float czs=max(-.002*dot(cyw,czi),.0006);float czt=max(czs,2.2*czf);float czu=clamp(czp/czt,.0,1.0);float _dkt=czz.cpa;czz.cpa=max(_dkt,((1.0-(czu*czu))*czs)/czt);}
 }
 }
-float _dko=czy;vec3 czt=cyr+((_dko+cyv)*vec3(1.31,2.17,.73));float _dkp=czy;czx.cpb=_dkp;float _dkq=czx.cpa;float czu=(1.0-_dkq)*smoothstep(.0,250.0,cze);vec2 _dkr=b_cyo(czt,vec2(420.0,60.0),cys,cyt);vec2 _dks=b_cyo(czt,vec2(170.0,26.0),cys,cyt);vec2 _dkt=czx.cox;czx.cox=_dkt+(czu*vec2((.75*_dkr.x)+(.45*_dks.x),.3*_dkr.y));float _dku=czy;vec2 _dkv=b_ws(vec3(_dku,cyv*4096.0,3.0));vec2 _dkw=b_cyo(czt,vec2(30.0,7.0),cys,cyt);czx.coz=((1.2*(_dkv.x-.5))+(1.6*_dkw.x))+((.8*czu)*_dkr.x);Bcpc _dkx=czx;return _dkx;}
-vec2 b_dae(vec2 dab){vec2 dad=((dab*dab)*dab)*dab;return dad/vec2(dad.x+dad.y);}
-vec2 b_dan(vec3 daf,vec2 dag,vec2 dah){float _dky=b_ep(max(dah.x*dag.x,dah.y*dag.y));if(_dky<=.0){return vec2(.0);}
-vec3 dam=daf*dag.xxy;vec2 _dkz=b_cyd(dam.xz);vec2 _dla=b_cyd(-(dam.yz));return(.72*_dky)*(_dkz+_dla);}
-vec3 b_dav(vec2 dao){vec4 _dlb=b_cqc(dao);vec2 dar=fract(dao);vec2 das=(dar*dar)*(vec2(3.0)-(2.0*dar));vec2 dat=(6.0*dar)*(vec2(1.0)-dar);vec2 dau=mix(_dlb.xz,_dlb.yw,das.x);return vec3(mix(dau.x,dau.y,das.y)-.5,dat.x*mix(_dlb.y-_dlb.x,_dlb.w-_dlb.z,das.y),dat.y*(dau.y-dau.x));}
-vec3 b_dbi(vec3 daw,vec2 dax,vec2 day,vec2 daz){float _dlc=b_ep(max(daz.x*560.0,daz.y*470.0));if(_dlc<=.0){return vec3(.0);}
-vec3 dbf=daw*vec3(560.0,560.0,470.0);vec3 _dld=b_dav(dbf.xz);vec3 dbg=dax.x*_dld;vec3 _dle=b_dav(-(dbf.yz));vec3 dbh=dax.y*_dle;return _dlc*vec3(.55*(dbg.x+dbh.x),vec2(.2352,.1974)*vec2((day.x*dbg.y)-(day.y*dbh.y),dbg.z-dbh.z));}
-float b_dbt(vec3 dbj,float dbk,float dbl,float dbm){float _dlf=b_cqs(dbj,vec2(8.0,5.0),vec2(.0));float _dlg=b_cqs(dbj,vec2(19.0,13.0),vec2(.0));float dbr=_dlf+(.4*_dlg);float dbs=mix(.35,.02,smoothstep(.1,.8,dbm));return smoothstep(dbs,dbs+.24,(dbr+(.4*(.5-dbk)))+(.12*dbl));}
-Bcph b_ddx(vec3 dbu,vec2 dbv,vec2 dbw,vec3 dbx,vec4 dby[4]){float ddn=-1.0;vec2 ddo=vec2(.5);vec3 ddp=vec3(.0);Bcph ddq=Bcph(vec3(.0),vec2(.0),.0,.0);float ddr=.0;vec3 dds=vec3(.0);vec4 ddt=vec4(-1.0);vec4 ddu=vec4(.0);int ddv=0;float ddw=.0;float dce=dby[1].w;float dcf=dby[3].x;vec3 dcg=dcf*vec3(1.0,1.0,1.0+(.5*dby[3].y));float dch=max(dbw.x,dbw.y);float _dlh=b_ep(dch/(.25*dcf));ddp=dbu;ddq=Bcph(dbx,vec2(.0),.0,.0);if(_dlh>.0){vec2 dcj=dbw/vec2(dcf);vec3 dck=dbu/dcg;vec2 _dli=b_dan(dck,vec2(1.7),dcj);vec2 _dlj=b_dan(dck,vec2(3.4),dcj);vec2 _dlk=b_dan(dck,vec2(7.0),dcj);vec2 dcm=((.8*_dli)+(.2*_dlj))+(.07*_dlk);vec3 dcn=dck+vec3(dbv*dcm.x,dcm.y);ivec3 dco=ivec3(floor(dcn));float dcp=max(.0055,dch)/dcf;ddu=vec4(dcp);ddp=dcn;bool loop_init_11=true;while(true){if(!loop_init_11){int _dll=ddv;ddv=_dll+1;}
-loop_init_11=false;int _dlm=ddv;if(_dlm<27){}else{break;}
-{int _dln=ddv;int _dlo=ddv;int _dlp=ddv;vec3 dcq=vec3((dco+ivec3(_dln%3,(_dlo/3)%3,_dlp/9))-ivec3(1));vec2 _dlq=b_ws(dcq);float _dlr=b_wv(_dlq);if(_dlr<dce){continue;}
-vec2 _dls=b_ws(dcq+vec3(101.0,57.0,211.0));vec3 dcu=dcq+vec3(_dlq,_dls.x);float dcv=mix(.45,.98,_dls.y);vec3 dcw=dcn-dcu;float dcx=length(dcw);if(dcx>=(dcv+dcp)){continue;}
-if(dcx>=dcv){vec4 _dlt=ddt;ddt=vec4(_dlr,_dlt.xyz);vec4 _dlu=ddu;ddu=vec4(dcx-dcv,_dlu.xyz);}else{float _dlv=ddn;if(_dlr>_dlv){ddn=_dlr;ddr=dcv-dcx;dds=dcw/vec3(max(dcx,.0001));ddo=_dlq;ddp=dcu;}
+float _dku=daa;vec3 czv=cyt+((_dku+cyx)*vec3(1.31,2.17,.73));float _dkv=daa;czz.cpd=_dkv;float _dkw=czz.cpc;float czw=(1.0-_dkw)*smoothstep(.0,250.0,czg);vec2 _dkx=b_cyq(czv,vec2(420.0,60.0),cyu,cyv);vec2 _dky=b_cyq(czv,vec2(170.0,26.0),cyu,cyv);vec2 _dkz=czz.coz;czz.coz=_dkz+(czw*vec2((.75*_dkx.x)+(.45*_dky.x),.3*_dkx.y));float _dla=daa;vec2 _dlb=b_wt(vec3(_dla,cyx*4096.0,3.0));vec2 _dlc=b_cyq(czv,vec2(30.0,7.0),cyu,cyv);czz.cpb=((1.2*(_dlb.x-.5))+(1.6*_dlc.x))+((.8*czw)*_dkx.x);Bcpe _dld=czz;return _dld;}
+vec2 b_dag(vec2 dad){vec2 daf=((dad*dad)*dad)*dad;return daf/vec2(daf.x+daf.y);}
+vec2 b_dap(vec3 dah,vec2 dai,vec2 daj){float _dle=b_ep(max(daj.x*dai.x,daj.y*dai.y));if(_dle<=.0){return vec2(.0);}
+vec3 dao=dah*dai.xxy;vec2 _dlf=b_cyf(dao.xz);vec2 _dlg=b_cyf(-(dao.yz));return(.72*_dle)*(_dlf+_dlg);}
+vec3 b_dax(vec2 daq){vec4 _dlh=b_cqe(daq);vec2 dat=fract(daq);vec2 dau=(dat*dat)*(vec2(3.0)-(2.0*dat));vec2 dav=(6.0*dat)*(vec2(1.0)-dat);vec2 daw=mix(_dlh.xz,_dlh.yw,dau.x);return vec3(mix(daw.x,daw.y,dau.y)-.5,dav.x*mix(_dlh.y-_dlh.x,_dlh.w-_dlh.z,dau.y),dav.y*(daw.y-daw.x));}
+vec3 b_dbk(vec3 day,vec2 daz,vec2 dba,vec2 dbb){float _dli=b_ep(max(dbb.x*560.0,dbb.y*470.0));if(_dli<=.0){return vec3(.0);}
+vec3 dbh=day*vec3(560.0,560.0,470.0);vec3 _dlj=b_dax(dbh.xz);vec3 dbi=daz.x*_dlj;vec3 _dlk=b_dax(-(dbh.yz));vec3 dbj=daz.y*_dlk;return _dli*vec3(.55*(dbi.x+dbj.x),vec2(.2352,.1974)*vec2((dba.x*dbi.y)-(dba.y*dbj.y),dbi.z-dbj.z));}
+float b_dbv(vec3 dbl,float dbm,float dbn,float dbo){float _dll=b_cqu(dbl,vec2(8.0,5.0),vec2(.0));float _dlm=b_cqu(dbl,vec2(19.0,13.0),vec2(.0));float dbt=_dll+(.4*_dlm);float dbu=mix(.35,.02,smoothstep(.1,.8,dbo));return smoothstep(dbu,dbu+.24,(dbt+(.4*(.5-dbm)))+(.12*dbn));}
+Bcpj b_ddz(vec3 dbw,vec2 dbx,vec2 dby,vec3 dbz,vec4 dca[4]){float ddp=-1.0;vec2 ddq=vec2(.5);vec3 ddr=vec3(.0);Bcpj dds=Bcpj(vec3(.0),vec2(.0),.0,.0);float ddt=.0;vec3 ddu=vec3(.0);vec4 ddv=vec4(-1.0);vec4 ddw=vec4(.0);int ddx=0;float ddy=.0;float dcg=dca[1].w;float dch=dca[3].x;vec3 dci=dch*vec3(1.0,1.0,1.0+(.5*dca[3].y));float dcj=max(dby.x,dby.y);float _dln=b_ep(dcj/(.25*dch));ddr=dbw;dds=Bcpj(dbz,vec2(.0),.0,.0);if(_dln>.0){vec2 dcl=dby/vec2(dch);vec3 dcm=dbw/dci;vec2 _dlo=b_dap(dcm,vec2(1.7),dcl);vec2 _dlp=b_dap(dcm,vec2(3.4),dcl);vec2 _dlq=b_dap(dcm,vec2(7.0),dcl);vec2 dco=((.8*_dlo)+(.2*_dlp))+(.07*_dlq);vec3 dcp=dcm+vec3(dbx*dco.x,dco.y);ivec3 dcq=ivec3(floor(dcp));float dcr=max(.0055,dcj)/dch;ddw=vec4(dcr);ddr=dcp;bool loop_init_11=true;while(true){if(!loop_init_11){int _dlr=ddx;ddx=_dlr+1;}
+loop_init_11=false;int _dls=ddx;if(_dls<27){}else{break;}
+{int _dlt=ddx;int _dlu=ddx;int _dlv=ddx;vec3 dcs=vec3((dcq+ivec3(_dlt%3,(_dlu/3)%3,_dlv/9))-ivec3(1));vec2 _dlw=b_wt(dcs);float _dlx=b_ww(_dlw);if(_dlx<dcg){continue;}
+vec2 _dly=b_wt(dcs+vec3(101.0,57.0,211.0));vec3 dcw=dcs+vec3(_dlw,_dly.x);float dcx=mix(.45,.98,_dly.y);vec3 dcy=dcp-dcw;float dcz=length(dcy);if(dcz>=(dcx+dcr)){continue;}
+if(dcz>=dcx){vec4 _dlz=ddv;ddv=vec4(_dlx,_dlz.xyz);vec4 _dma=ddw;ddw=vec4(dcz-dcx,_dma.xyz);}else{float _dmb=ddp;if(_dlx>_dmb){ddp=_dlx;ddt=dcx-dcz;ddu=dcy/vec3(max(dcz,.0001));ddq=_dlw;ddr=dcw;}
 }
 }
 }
-vec3 _dlw=ddp;ddp=_dlw*dcg;vec4 _dlx=ddu;vec4 _dly=ddt;float _dlz=ddn;vec4 dcy=mix(vec4(dcp),_dlx,greaterThan(_dly,vec4(_dlz)));float dcz=min(min(dcy.x,dcy.y),min(dcy.z,dcy.w));vec2 _dma=b_dan(dck,vec2(1.1),dcj);float ddb=smoothstep(-.3,.22,_dma.x);float _dmb=ddn;float ddc=(_dmb>=.0)?1.0:.0;float ddd=max(.0014,2.0*dch);float _dmc=ddr;float dde=clamp((_dmc*dcf)/ddd,.0,1.0);vec3 _dmd=dds;float _dme=dds.z;vec2 ddf=vec2(dot(_dmd.xy,dbv),_dme);ddq.cpf=((.85*mix(.18,1.0,ddb))*pow(1.0-(dcz/dcp),1.6))*min(1.0,.0055/dch);vec2 _dmf=b_dae(dbv);vec3 _dmg=b_dbi(dbu,_dmf,dbv,dbw);vec2 _dmh=ddo;float _dmi=ddo.y;ddq.cpe=_dmg.yz+(ddc*((.22*(_dmh-vec2(.5)))-(((((ddf*ddb)*mix(.5,1.3,_dmi))*b_cpm)*(1.0-(dde*dde)))/vec2(ddd))));vec2 _dmj=b_cyo(dbu+vec3(.035*_dli.y),vec2(38.0,11.0),_dmf,dbw);float ddi=_dmj.x;float _dmk=b_ep(dch*900.0);float ddj=(smoothstep(.05,.25,_dli.x)*_dmk)*(1.0-smoothstep(.0,.035,abs(ddi)));float _dml=ddo.y;vec2 _dmm=b_cyo(dbu,vec2(75.0,48.0),_dmf,dbw);ddq.cpg=(((1.5*(_dml-.5))+(1.7*_dmm.x))+_dmg.x)-(1.8*ddj);}
-float ddk=1.0-dce;if(_dlh>.0){float _dmn=ddn;float _dmo=ddn;float ddl=(_dmo>=.0)?clamp((_dmn-dce)/max(ddk,.0001),.0,1.0):.0;float _dmp=ddw;vec3 _dmq=ddp;float _dmr=ddo.x;float _dms=b_dbt(_dmq,ddl,_dmr-.5,dce);ddw=_dmp+(_dlh*((.34*(1.0-ddl))+(.72*_dms)));}
-if(_dlh<1.0){float ddm=b_cpn*(1.0-(dce*dce));float _dmt=ddw;float _dmu=b_dbt(dbu,ddm,.0,dce);ddw=_dmt+((1.0-_dlh)*((.34*(1.0-ddm))+(.72*_dmu)));}
-float _dmv=ddw;vec3 _dmw=b_crg(clamp(1.0-_dmv,.0,1.0),dby[0].xyz,dby[1].xyz,dby[2].xyz,dbx);ddq.cpd=_dmw;vec2 _dmx=ddq.cpe;ddq.cpe=_dmx*_dlh;float _dmy=ddq.cpg;ddq.cpg=_dmy*_dlh;float _dmz=ddq.cpf;ddq.cpf=mix(b_cpo*ddk,_dmz,_dlh);Bcph _dna=ddq;return _dna;}
-Bcow b_dgl(Bcm ddy,vec3 ddz,float dea,vec4 deb,vec2 dec,int ded,Bch dee,vec3 def,vec3 deg,vec3 deh,vec3 dei,vec2 dej,float dek,vec3 del,vec3 dem,vec4 den[4]){Bcpc dgf=Bcpc(vec2(.0),.0,.0,.0,.0);bool dgg=false;vec2 dgh=vec2(.0);int dgi=0;Bcph dgj=Bcph(vec3(.0),vec2(.0),.0,.0);Bcow dgk=Bcow(Bcm(vec3(.0),.0,.0,vec4(.0)),vec3(.0),.0);vec2 dfe=normalize(ddz.yz);vec2 dff=dfe*dea;vec2 dfg=vec2(-(dfe.y),dfe.x);vec3 dfh=vec3(dff,ddz.x)+fract(den[2].w*vec3(1.0,7.0,13.0));float _dnb=b_ez(dfe);float dfj=float(uvec2(textureSize(bark_atlas_a,0).xy).x);float dfk=log2(max(1.0,max(dej.x/dec.x,dej.y/dec.y)*dfj));float _dnc=b_aat(deb,_dnb,ded,dfk);float dfm=clamp(dek/b_cpi,.0,1.0);float dfn=((dfm*b_cpj)*(.05-_dnc))-(1.1*(1.0-dfm));dgf=Bcpc(vec2(.0),(b_cpk*smoothstep(.0,2.0,dfn))*mix(.8,1.2,smoothstep(3.0,7.0,dfn)),.0,1.0-smoothstep(.0,1.0,dfn),max(dfn,.0));float _dnd=b_ep(max(dej.x,dej.y)/.007);if(dfn>-.35){dgg=_dnd>.0;}else{dgg=false;}
-bool _dne=dgg;if(_dne){bool loop_init_12=true;while(true){if(!loop_init_12){int _dnf=dgi;dgi=_dnf+1;}
-loop_init_12=false;int _dng=dgi;if(_dng<4){}else{break;}
-{int _dnh=dgi;int _dni=dgi;int _dnj=dgi;vec2 dfq=vec2(float(_dnh&1),float((_dni+1)&1))*float(1-(_dnj&2));vec4 dfr=deb+(.0015*vec4((dfg.x*dfq.x)/dec.x,dfq.y/dec.y,(dfg.y*dfq.x)/dec.x,dfq.y/dec.y));vec2 _dnk=dgh;float _dnl=b_aat(dfr,_dnb,ded,dfk);dgh=_dnk-((((dfq*_dnl)*dfm)*b_cpj)/vec2(2.0*.0015));}
+vec3 _dmc=ddr;ddr=_dmc*dci;vec4 _dmd=ddw;vec4 _dme=ddv;float _dmf=ddp;vec4 dda=mix(vec4(dcr),_dmd,greaterThan(_dme,vec4(_dmf)));float ddb=min(min(dda.x,dda.y),min(dda.z,dda.w));vec2 _dmg=b_dap(dcm,vec2(1.1),dcl);float ddd=smoothstep(-.3,.22,_dmg.x);float _dmh=ddp;float dde=(_dmh>=.0)?1.0:.0;float ddf=max(.0014,2.0*dcj);float _dmi=ddt;float ddg=clamp((_dmi*dch)/ddf,.0,1.0);vec3 _dmj=ddu;float _dmk=ddu.z;vec2 ddh=vec2(dot(_dmj.xy,dbx),_dmk);dds.cph=((.85*mix(.18,1.0,ddd))*pow(1.0-(ddb/dcr),1.6))*min(1.0,.0055/dcj);vec2 _dml=b_dag(dbx);vec3 _dmm=b_dbk(dbw,_dml,dbx,dby);vec2 _dmn=ddq;float _dmo=ddq.y;dds.cpg=_dmm.yz+(dde*((.22*(_dmn-vec2(.5)))-(((((ddh*ddd)*mix(.5,1.3,_dmo))*b_cpo)*(1.0-(ddg*ddg)))/vec2(ddf))));vec2 _dmp=b_cyq(dbw+vec3(.035*_dlo.y),vec2(38.0,11.0),_dml,dby);float ddk=_dmp.x;float _dmq=b_ep(dcj*900.0);float ddl=(smoothstep(.05,.25,_dlo.x)*_dmq)*(1.0-smoothstep(.0,.035,abs(ddk)));float _dmr=ddq.y;vec2 _dms=b_cyq(dbw,vec2(75.0,48.0),_dml,dby);dds.cpi=(((1.5*(_dmr-.5))+(1.7*_dms.x))+_dmm.x)-(1.8*ddl);}
+float ddm=1.0-dcg;if(_dln>.0){float _dmt=ddp;float _dmu=ddp;float ddn=(_dmu>=.0)?clamp((_dmt-dcg)/max(ddm,.0001),.0,1.0):.0;float _dmv=ddy;vec3 _dmw=ddr;float _dmx=ddq.x;float _dmy=b_dbv(_dmw,ddn,_dmx-.5,dcg);ddy=_dmv+(_dln*((.34*(1.0-ddn))+(.72*_dmy)));}
+if(_dln<1.0){float ddo=b_cpp*(1.0-(dcg*dcg));float _dmz=ddy;float _dna=b_dbv(dbw,ddo,.0,dcg);ddy=_dmz+((1.0-_dln)*((.34*(1.0-ddo))+(.72*_dna)));}
+float _dnb=ddy;vec3 _dnc=b_cri(clamp(1.0-_dnb,.0,1.0),dca[0].xyz,dca[1].xyz,dca[2].xyz,dbz);dds.cpf=_dnc;vec2 _dnd=dds.cpg;dds.cpg=_dnd*_dln;float _dne=dds.cpi;dds.cpi=_dne*_dln;float _dnf=dds.cph;dds.cph=mix(b_cpq*ddm,_dnf,_dln);Bcpj _dng=dds;return _dng;}
+Bcoy b_dgn(Bcm dea,vec3 deb,float dec,vec4 ded,vec2 dee,int def,Bch deg,vec3 deh,vec3 dei,vec3 dej,vec3 dek,vec2 del,float dem,vec3 den,vec3 deo,vec4 dep[4]){Bcpe dgh=Bcpe(vec2(.0),.0,.0,.0,.0);bool dgi=false;vec2 dgj=vec2(.0);int dgk=0;Bcpj dgl=Bcpj(vec3(.0),vec2(.0),.0,.0);Bcoy dgm=Bcoy(Bcm(vec3(.0),.0,.0,vec4(.0)),vec3(.0),.0);vec2 dfg=normalize(deb.yz);vec2 dfh=dfg*dec;vec2 dfi=vec2(-(dfg.y),dfg.x);vec3 dfj=vec3(dfh,deb.x)+fract(dep[2].w*vec3(1.0,7.0,13.0));float _dnh=b_ez(dfg);float dfl=float(uvec2(textureSize(bark_atlas_a,0).xy).x);float dfm=log2(max(1.0,max(del.x/dee.x,del.y/dee.y)*dfl));float _dni=b_aau(ded,_dnh,def,dfm);float dfo=clamp(dem/b_cpk,.0,1.0);float dfp=((dfo*b_cpl)*(.05-_dni))-(1.1*(1.0-dfo));dgh=Bcpe(vec2(.0),(b_cpm*smoothstep(.0,2.0,dfp))*mix(.8,1.2,smoothstep(3.0,7.0,dfp)),.0,1.0-smoothstep(.0,1.0,dfp),max(dfp,.0));float _dnj=b_ep(max(del.x,del.y)/.007);if(dfp>-.35){dgi=_dnj>.0;}else{dgi=false;}
+bool _dnk=dgi;if(_dnk){bool loop_init_12=true;while(true){if(!loop_init_12){int _dnl=dgk;dgk=_dnl+1;}
+loop_init_12=false;int _dnm=dgk;if(_dnm<4){}else{break;}
+{int _dnn=dgk;int _dno=dgk;int _dnp=dgk;vec2 dfs=vec2(float(_dnn&1),float((_dno+1)&1))*float(1-(_dnp&2));vec4 dft=ded+(.0015*vec4((dfi.x*dfs.x)/dee.x,dfs.y/dee.y,(dfi.y*dfs.x)/dee.x,dfs.y/dee.y));vec2 _dnq=dgj;float _dnr=b_aau(dft,_dnh,def,dfm);dgj=_dnq-((((dfs*_dnr)*dfo)*b_cpl)/vec2(2.0*.0015));}
 }
-vec3 dfs=normalize(vec3(.0,1.0,.0)-(def*def.y));vec3 dft=cross(dfs,def);float dfu=sign((dot(dee.bx,dft)*dot(dfg,dee.cb))+(dot(dee.by,dft)*dot(dfg,dee.cc)));vec2 dfv=vec2(dfu*dot(dei,dft),dot(dei,dfs))/vec2(max(dot(dei,def),.15));vec2 dfw=vec2(dfu*dot(deh,dft),dot(deh,dfs))/vec2(max(dot(deh,def),.15*length(deh)));vec2 _dnm=dgh;float dfx=clamp(1.0+((dot(_dnm,dfw)*dek)/(dfm*b_cpj)),.25,2.0);vec2 _dnn=dgh;vec2 _dno=dgh;vec2 dfy=dej/mix(vec2(1.0),vec2(dfx),abs(_dnn)/vec2(max(length(_dno),1.0)));vec2 _dnp=dgh;float _dnq=b_ep(b_cpl*dot(abs(_dnp),dfy));float dfz=_dnd*_dnq;if(dfz>.0){vec2 _dnr=dgh;vec2 _dns=b_dae(dfg);Bcpc _dnt=b_daa(dfn,_dnr,vec3(dff,ddz.x),_dns,dfy,dfv,den[2].w);float _dnu=dgf.coy;float _dnv=dgf.cpa;float _dnw=dgf.cpb;dgf=Bcpc(dfz*_dnt.cox,mix(_dnu,_dnt.coy,dfz),dfz*_dnt.coz,mix(_dnv,_dnt.cpa,dfz),mix(_dnw,_dnt.cpb,dfz));}
+vec3 dfu=normalize(vec3(.0,1.0,.0)-(deh*deh.y));vec3 dfv=cross(dfu,deh);float dfw=sign((dot(deg.bx,dfv)*dot(dfi,deg.cb))+(dot(deg.by,dfv)*dot(dfi,deg.cc)));vec2 dfx=vec2(dfw*dot(dek,dfv),dot(dek,dfu))/vec2(max(dot(dek,deh),.15));vec2 dfy=vec2(dfw*dot(dej,dfv),dot(dej,dfu))/vec2(max(dot(dej,deh),.15*length(dej)));vec2 _dns=dgj;float dfz=clamp(1.0+((dot(_dns,dfy)*dem)/(dfo*b_cpl)),.25,2.0);vec2 _dnt=dgj;vec2 _dnu=dgj;vec2 dga=del/mix(vec2(1.0),vec2(dfz),abs(_dnt)/vec2(max(length(_dnu),1.0)));vec2 _dnv=dgj;float _dnw=b_ep(b_cpn*dot(abs(_dnv),dga));float dgb=_dnj*_dnw;if(dgb>.0){vec2 _dnx=dgj;vec2 _dny=b_dag(dfi);Bcpe _dnz=b_dac(dfp,_dnx,vec3(dfh,deb.x),_dny,dga,dfx,dep[2].w);float _doa=dgh.cpa;float _dob=dgh.cpc;float _doc=dgh.cpd;dgh=Bcpe(dgb*_dnz.coz,mix(_doa,_dnz.cpa,dgb),dgb*_dnz.cpb,mix(_dob,_dnz.cpc,dgb),mix(_doc,_dnz.cpd,dgb));}
 }
-dgj=Bcph(dem,vec2(.0),.0,.0);float _dnx=dgf.cpa;if(_dnx>.0){Bcph _dny=b_ddx(dfh,dfg,dej,dem,den);dgj=_dny;}
-vec3 _dnz=dgj.cpd;vec3 dgb=clamp((_dnz+del)-dem,vec3(.0),vec3(1.0));dgk=Bcow(ddy,del,.0);float _doa=dgf.cpa;dgk.cot.ci=normalize(mix(ddy.ci,def,mix(.55,.85,_doa)));vec3 _dob=dgk.cot.ci;float _doc=dgf.cpa;vec2 _dod=dgj.cpe;vec2 _doe=dgf.cox;vec3 _dof=b_cxt(dee,dff,deg,_dob,(_doc*_dod)+_doe);dgk.cot.ci=_dof;float _dog=dgk.cot.cl.z;dgk.cot.cl.z=_dog*.25;float _doh=dgf.cpb;float dgc=clamp(_doh/5.0,.0,1.0);vec3 dgd=mix(del,vec3(dot(del,vec3(.2126,.7152,.0722))),.12+(.38*dgc))*mix(1.0,.74,dgc);float dge=mix(1.0,.45,smoothstep(5.5,10.3,dfn));float _doi=dgf.coz;float _doj=dgj.cpg;float _dok=dgf.cpa;dgk.cou=mix((dgd*dge)*(1.0+(.3*_doi)),dgb*(1.0+(.27*_doj)),_dok);float _dol=dgf.cpa;float _dom=dgj.cpf;float _don=dgf.coy;dgk.cov=max((.8*_dol)*_dom,.62*_don);Bcow _doo=dgk;return _doo;}
-Bcm b_dgs(Bcm dgm,Bcm dgn,float dgo){if(dgo>=1.0){return dgn;}
-return Bcm(normalize(mix(dgm.ci,dgn.ci,dgo)),dgm.cj,dgm.ck,mix(dgm.cl,dgn.cl,dgo));}
-Bcor b_dgz(Bcor dgt,Bcow dgu,float dgv){return Bcor(mix(dgt.col,dgu.cou,dgv),dgt.com,dgt.con,mix(dgt.coo,dgu.cov,dgv),mix(dgt.cop,1.0,dgv),mix(dgt.coq,1.0,dgv));`,
-[1378,1412],
-`Bcor dhf=Bcor(vec3(.0),.0,vec2(.0),.0,.0,.0);bool bdq=false;float bdo=.0;vec3 dhg=vec3(.5,.0,.0);bool bdr=false;`,
-[1413,1414],
-`bool dhh=false;bool dhi=false;bool dhj=false;`,
-[1416,1451],
-`float _dop=u.aw.x;vec4 _e94[4]=u.cos_;float _doq=b_csk(bav,_dop,_e94);`,
-[1451,1452],
-`float bbj=max(_doq,_cam);`,
-[1452,1460],
-`float bbn=bbj*_cat;`,
-[1461,1470],
-`bark_shuts=_cay;`,
-[1470,1480],
-`if(b_dv){bdj=bbj>.0;`,
-[1481,1520],
-`Bcm _dor=b_arl(bam.bt,_cbw,bav,ban,bau,bbj*_cbx,mix(.32,_cao,bbj),int(_cby),_cbz.xy,bam.bs,mix(1.0,bbr,bbj),_cas,bbn,_cca,_ccb);bdm=_dor;if(bbj<1.0){Bcm _ccd=bdm;`,
-[1523,1528],
-`if(bbj<=.0){Bcz _cci=bdn;`,
-[1529,1537],
-`float _dos=u.cos_[1].w;if(_dos>.0){bdq=_cay<1.0;`,
-[1551,1554],
-`if(_ccx){vec4 dha[4]=u.cos_;float _dot=u.aw.x;Bcor _dou=b_cwj(bax,bam.bt.x,bav,_dot,bao,bbi,dha[0],dha[1],dha[2],dha[3]);dhf=_dou;}
-float _dov=u.cos_[1].w;bdo=_dov;`,
-[1537,1544],
-`float _dow=dhf.coq;if(!(max(_dow,_cay)<1.0)){float _cdx=u.ao.x;bdr=_cdx!=.0;}else{bdr=true;}
-bool _ccz=bdr;if(_ccz){float _ccr=bdi.x;`,
-[1545,1549],
-`dhg=_ccv;}
-vec3 dhb=dhg;`,
-[1549,1550],
-`dhh=_ccw>.0;}else{dhh=false;}
-bool _dox=dhh;if(_dox){float _ccy=u.az.y;dhi=_ccy>.0;}else{dhi=false;}
-bool _doy=dhi;if(_doy){float _cda=u.az.z;`,
-[1560,1568],
-`Bcor _doz=dhf;Bcor _dpa=b_cxf(_doz,_cay);dhf=_dpa;float _dpb=dhf.cop;if(_dpb>.0){float _dpc=dhf.com;float _dpd=b_crj(_dpc);`,
-[1619,1620],
-`bdm.ci=normalize(mix(bau,_cel,_dpd));vec3 _dpe=bdm.ci;vec2 _dpf=dhf.con;vec3 _dpg=b_cxt(ban,bax,bam.bs,_dpe,_dpf);bdm.ci=_dpg;`,
-[1610,1611],
-`float _dph=dhf.cop;float _dpi=b_crq(_ceg,_dpd,_dph);bdm.cl.z=_dpi;`,
+dgl=Bcpj(deo,vec2(.0),.0,.0);float _dod=dgh.cpc;if(_dod>.0){Bcpj _doe=b_ddz(dfj,dfi,del,deo,dep);dgl=_doe;}
+vec3 _dof=dgl.cpf;vec3 dgd=clamp((_dof+den)-deo,vec3(.0),vec3(1.0));dgm=Bcoy(dea,den,.0);float _dog=dgh.cpc;dgm.cov.ci=normalize(mix(dea.ci,deh,mix(.55,.85,_dog)));vec3 _doh=dgm.cov.ci;float _doi=dgh.cpc;vec2 _doj=dgl.cpg;vec2 _dok=dgh.coz;vec3 _dol=b_cxv(deg,dfh,dei,_doh,(_doi*_doj)+_dok);dgm.cov.ci=_dol;float _dom=dgm.cov.cl.z;dgm.cov.cl.z=_dom*.25;float _don=dgh.cpd;float dge=clamp(_don/5.0,.0,1.0);vec3 dgf=mix(den,vec3(dot(den,vec3(.2126,.7152,.0722))),.12+(.38*dge))*mix(1.0,.74,dge);float dgg=mix(1.0,.45,smoothstep(5.5,10.3,dfp));float _doo=dgh.cpb;float _dop=dgl.cpi;float _doq=dgh.cpc;dgm.cow=mix((dgf*dgg)*(1.0+(.3*_doo)),dgd*(1.0+(.27*_dop)),_doq);float _dor=dgh.cpc;float _dos=dgl.cph;float _dot=dgh.cpa;dgm.cox=max((.8*_dor)*_dos,.62*_dot);Bcoy _dou=dgm;return _dou;}
+Bcm b_dgu(Bcm dgo,Bcm dgp,float dgq){if(dgq>=1.0){return dgp;}
+return Bcm(normalize(mix(dgo.ci,dgp.ci,dgq)),dgo.cj,dgo.ck,mix(dgo.cl,dgp.cl,dgq));}
+Bcot b_dhb(Bcot dgv,Bcoy dgw,float dgx){return Bcot(mix(dgv.con,dgw.cow,dgx),dgv.coo,dgv.cop,mix(dgv.coq,dgw.cox,dgx),mix(dgv.cor,1.0,dgx),mix(dgv.cos_,1.0,dgx));`,
+[1381,1415],
+`Bcot dhh=Bcot(vec3(.0),.0,vec2(.0),.0,.0,.0);bool bdr=false;float bdp=.0;vec3 dhi=vec3(.5,.0,.0);bool bds=false;`,
+[1416,1417],
+`bool dhj=false;bool dhk=false;bool dhl=false;`,
+[1419,1454],
+`float _dov=u.aw.x;vec4 _e94[4]=u.cou;float _dow=b_csm(baw,_dov,_e94);`,
+[1454,1455],
+`float bbk=max(_dow,_cao);`,
+[1455,1463],
+`float bbo=bbk*_cav;`,
+[1464,1483],
+`if(b_dv){bdk=bbk>.0;`,
+[1484,1523],
+`Bcm _dox=b_arm(ban.bt,_cby,baw,bao,bav,bbk*_cbz,mix(.32,_caq,bbk),int(_cca),_ccb.xy,ban.bs,mix(1.0,bbs,bbk),_cau,bbo,_ccc,_ccd);bdn=_dox;if(bbk<1.0){Bcm _ccf=bdn;`,
+[1526,1531],
+`if(bbk<=.0){Bcz _cck=bdo;`,
+[1532,1540],
+`float _doy=u.cou[1].w;if(_doy>.0){bdr=_cba<1.0;`,
+[1554,1557],
+`if(_ccz){vec4 dhc[4]=u.cou;float _doz=u.aw.x;Bcot _dpa=b_cwl(bay,ban.bt.x,baw,_doz,bap,bbj,dhc[0],dhc[1],dhc[2],dhc[3]);dhh=_dpa;}
+float _dpb=u.cou[1].w;bdp=_dpb;`,
+[1540,1547],
+`float _dpc=dhh.cos_;if(!(max(_dpc,_cba)<1.0)){float _cdz=u.ao.x;bds=_cdz!=.0;}else{bds=true;}
+bool _cdb=bds;if(_cdb){float _cct=bdj.x;`,
+[1548,1552],
+`dhi=_ccx;}
+vec3 dhd=dhi;`,
+[1552,1553],
+`dhj=_ccy>.0;}else{dhj=false;}
+bool _dpd=dhj;if(_dpd){float _cda=u.az.y;dhk=_cda>.0;}else{dhk=false;}
+bool _dpe=dhk;if(_dpe){float _cdc=u.az.z;`,
+[1563,1571],
+`Bcot _dpf=dhh;Bcot _dpg=b_cxh(_dpf,_cba);dhh=_dpg;float _dph=dhh.cor;if(_dph>.0){float _dpi=dhh.coo;float _dpj=b_crl(_dpi);`,
+[1622,1623],
+`bdn.ci=normalize(mix(bav,_cen,_dpj));vec3 _dpk=bdn.ci;vec2 _dpl=dhh.cop;vec3 _dpm=b_cxv(bao,bay,ban.bs,_dpk,_dpl);bdn.ci=_dpm;`,
+[1613,1614],
+`float _dpn=dhh.cor;float _dpo=b_crs(_cei,_dpj,_dpn);bdn.cl.z=_dpo;`,
+[1574,1575],
+`bdn.cj=_cdk*_dpj;`,
+[1608,1609],
+`bdn.ck=mix(1.0,_cee,_dpj);vec2 _dpp=bdq;bdq=_dpp*_dpj;`,
+[1652,1653],
+`bdi.dc=mix(1.0,_cfi,_dpj);}
+if(_cba>.0){Bcm _cev=bdn;`,
+[1653,1654],
+[1645,1646],
+`float _dpq=u.bc.y;vec2 _dpr=b_he(_cfc,_dpq);uint _dps=u.bi.x;vec4 _dpt=u.bg;vec4 _cdp=u.bh;vec4 _dpu=u.am;vec4 _dpv=u.av;float _dpw=u.aw.x;if(!(_dpw>.0)){float _dpx=u.aw.z;dhl=_dpx>.0;}else{dhl=true;}
+bool _dpy=dhl;vec4 _e580[4]=u.cou;Bcoy _dpz=b_dgn(_cev,ban.bt,baw,_cfj,_dpr,int(_dps),bao,bav,ban.bs,_dpt.xyz-ban.bs,_cdp.xyz,bap,bbo,bbj,_dpy?_dpv.xyz:_dpu.xyz,_e580);Bcm _cff=bdn;Bcm _dqa=b_dgu(_cff,_dpz.cov,_cba);bdn=_dqa;Bcot _dqb=dhh;Bcot _dqc=b_dhb(_dqb,_dpz,_cba);dhh=_dqc;}
+`,
 [1571,1572],
-`bdm.cj=_cdi*_dpd;`,
-[1605,1606],
-`bdm.ck=mix(1.0,_cec,_dpd);vec2 _dpj=bdp;bdp=_dpj*_dpd;`,
-[1649,1650],
-`bdh.dc=mix(1.0,_cfg,_dpd);}
-if(_cay>.0){Bcm _cet=bdm;`,
-[1650,1651],
-[1642,1643],
-`float _dpk=u.bc.y;vec2 _dpl=b_he(_cfa,_dpk);uint _dpm=u.bi.x;vec4 _dpn=u.bg;vec4 _cdn=u.bh;vec4 _dpo=u.am;vec4 _dpp=u.av;float _dpq=u.aw.x;if(!(_dpq>.0)){float _dpr=u.aw.z;dhj=_dpr>.0;}else{dhj=true;}
-bool _dps=dhj;vec4 _e581[4]=u.cos_;Bcow _dpt=b_dgl(_cet,bam.bt,bav,_cfh,_dpl,int(_dpm),ban,bau,bam.bs,_dpn.xyz-bam.bs,_cdn.xyz,bao,bbn,bbi,_dps?_dpp.xyz:_dpo.xyz,_e581);Bcm _cfd=bdm;Bcm _dpu=b_dgs(_cfd,_dpt.cot,_cay);bdm=_dpu;Bcor _dpv=dhf;Bcor _dpw=b_dgz(_dpv,_dpt,_cay);dhf=_dpw;}
+`vec3 _dqd=b_ayk(bbj,vec3(bci,_cdi,dhd.y));bdt=_dqd;float _dqe=dhh.cor;if(_dqe>.0){vec3 _dqf=dhh.con;float _dqg=bdq.x;vec3 _dqh=b_ayk(_dqf,vec3(bci,_dqg,.0));vec3 _cdm=bdt;float _dqi=dhh.cos_;bdt=mix(_cdm,_dqh,_dqi);}
 `,
-[1568,1569],
-`vec3 _dpx=b_ayj(bbi,vec3(bch,_cdg,dhb.y));bds=_dpx;float _dpy=dhf.cop;if(_dpy>.0){vec3 _dpz=dhf.col;float _dqa=bdp.x;vec3 _dqb=b_ayj(_dpz,vec3(bch,_dqa,.0));vec3 _cdk=bds;float _dqc=dhf.coq;bds=mix(_cdk,_dqb,_dqc);}
-`,
-[1573,1574],
-`float bci=max(_cdj,.0);`,
-[1596,1597],
-`float bcj=max(-(_cdy),.0);vec3 _cdl=bds;float bck=dot(_cdl,vec3(.2126,.7152,.0722));vec3 _cdp=bds;vec4 _cdm=u.as;vec3 bcl=(vec3(bck)-_cdp)+_cdm.xyz;vec4 _cdo=u.bh;float bcm=smoothstep(-.45,.65,-(dot(bau,_cdo.xyz)));vec4 _dqd=u.bh;float bcn=clamp(.5-(.5*dot(bau,_dqd.xyz)),.0,1.0);`,
-[1584,1585],
-`vec3 _dqe=bds;`,
-[1586,1593],
-`vec3 bcp=((_dqe+((_cdq.xyz*_cdr)*bcj))+(((_cds.xyz*_cdt)+(bcl*_cdu))*bci))+((_cdv.xyz*_cdw)*bco);float _dqf=u.ao.x;bdt=_dqf*((2.0*dhb.x)-1.0);float _cea=bdt;float _dqg=dhf.com;float _dqh=b_crj(_dqg);bdt=_cea*_dqh;float _dqi=bdm.cj;float bcq=smoothstep(-.18,.14,_dqi);`,
-[1598,1599],
-`bdu=dhb.z;float _cdz=bdu;float _dqj=dhf.coq;bdu=_cdz*(1.0-_dqj);float _ceq=bdu;float _dqk=bdt;vec3 bcs=vec3(1.0+((.1*bbl)*_ceq))+(((_dqk*mix(.28,.62,bcq))*mix(1.0,.45,bcr))*vec3(.32,.27,.19));`,
-[1603,1605],
-[1623,1624],
+[1576,1577],
+`float bcj=max(_cdl,.0);`,
+[1599,1600],
+`float bck=max(-(_cea),.0);vec3 _cdn=bdt;float bcl=dot(_cdn,vec3(.2126,.7152,.0722));vec3 _cdr=bdt;vec4 _cdo=u.as;vec3 bcm=(vec3(bcl)-_cdr)+_cdo.xyz;vec4 _cdq=u.bh;float bcn=smoothstep(-.45,.65,-(dot(bav,_cdq.xyz)));vec4 _dqj=u.bh;float bco=clamp(.5-(.5*dot(bav,_dqj.xyz)),.0,1.0);`,
+[1587,1588],
+`vec3 _dqk=bdt;`,
+[1589,1596],
+`vec3 bcq=((_dqk+((_cds.xyz*_cdt)*bck))+(((_cdu.xyz*_cdv)+(bcm*_cdw))*bcj))+((_cdx.xyz*_cdy)*bcp);float _dql=u.ao.x;bdu=_dql*((2.0*dhd.x)-1.0);float _cec=bdu;float _dqm=dhh.coo;float _dqn=b_crl(_dqm);bdu=_cec*_dqn;float _dqo=bdn.cj;float bcr=smoothstep(-.18,.14,_dqo);`,
+[1601,1602],
+`bdv=dhd.z;float _ceb=bdv;float _dqp=dhh.cos_;bdv=_ceb*(1.0-_dqp);float _ces=bdv;float _dqq=bdu;vec3 bct=vec3(1.0+((.1*bbm)*_ces))+(((_dqq*mix(.28,.62,bcr))*mix(1.0,.45,bcs))*vec3(.32,.27,.19));`,
 [1606,1608],
-`Baf _dql=b_azo(bbo,bav,bau,_ceb,bcj,_cem,bbp,_ced,bch,bam.bv.x,bax,bam.bt.x,bao,_cee);float bcv=_dql.ad;float _dqm=bdm.cl.z;`,
-[1611,1614],
-`float bcw=(1.0+_dqm)+(((.6*_ceh)*smoothstep(.0,.02,_cei))*_cej);float _cek=bdf;vec3 bcx=clamp((((bcp*bcs)*_cek)*bcw)*_dql.aa,vec3(.0),vec3(1.0))*(1.0-(.28*bcv));vec3 bcy=mix(bcx,_dql.ab,_dql.ac);if(_dql.ac>.001){vec3 bcz=normalize(bau+vec3(.0,.48,.0));vec3 _dqn=bdm.ci;bdm.ci=normalize(mix(_dqn,bcz,.52*_dql.ac));`,
-[1621,1623],
-`float _dqo=bdm.ck;`,
-[1624,1625],
-`bdv=_dqo*(1.0-(_cen*bda));`,
-[1626,1628],
-`float _dqp=bdu;float bdb=((.018*_ceo)*_cep)*_dqp;`,
-[1630,1633],
-`Bcm _dqq=bdm;`,
-[1634,1636],
-`float _dqr=b_bad(_dqq,_ceu,_cev,_cag,_caf,bch,bcv);bdw=_dqr;float _cex=bdw;bdw=mix(_cex,.95,.85*_dql.ac);float _dqs=dhf.cop;if(_dqs>.0){float _cfe=bdw;float _dqt=dhf.com;bdw=clamp(_cfe-(.19*_dqt),.0,1.0);float _cff=bdv;float _dqu=dhf.coo;bdv=_cff*(1.0-_dqu);}
+[1626,1627],
+[1609,1611],
+`Baf _dqr=b_azp(bbp,baw,bav,_ced,bck,_ceo,bbq,_cef,bci,ban.bv.x,bay,ban.bt.x,bap,_ceg);float bcw=_dqr.ad;float _dqs=bdn.cl.z;`,
+[1614,1617],
+`float bcx=(1.0+_dqs)+(((.6*_cej)*smoothstep(.0,.02,_cek))*_cel);float _cem=bdg;vec3 bcy=clamp((((bcq*bct)*_cem)*bcx)*_dqr.aa,vec3(.0),vec3(1.0))*(1.0-(.28*bcw));vec3 bcz=mix(bcy,_dqr.ab,_dqr.ac);if(_dqr.ac>.001){vec3 bda=normalize(bav+vec3(.0,.48,.0));vec3 _dqt=bdn.ci;bdn.ci=normalize(mix(_dqt,bda,.52*_dqr.ac));`,
+[1624,1626],
+`float _dqu=bdn.ck;`,
+[1627,1628],
+`bdw=_dqu*(1.0-(_cep*bdb));`,
+[1629,1631],
+`float _dqv=bdv;float bdc=((.018*_ceq)*_cer)*_dqv;`,
+[1633,1636],
+`Bcm _dqw=bdn;`,
+[1637,1639],
+`float _dqx=b_bae(_dqw,_cew,_cex,_cai,_cah,bci,bcw);bdx=_dqx;float _cez=bdx;bdx=mix(_cez,.95,.85*_dqr.ac);float _dqy=dhh.cor;if(_dqy>.0){float _cfg=bdx;float _dqz=dhh.coo;bdx=clamp(_cfg-(.19*_dqz),.0,1.0);float _cfh=bdw;float _dra=dhh.coq;bdw=_cfh*(1.0-_dra);}
 `,
-[1640,1642],
-[1644,1645],
-`float _dqv=b_ff(_cez,_cfc);float _dqw=u.an.x;float bdd=(_dqv*smoothstep(.015,.032,_dqw))*(1.0-smoothstep(.08,.35,bbr));Bcm _dqx=bdm;float _dqy=bdw;float _dqz=bdv;float _dra=bdh.dc;vec4 _drb=bdh.db;`,
-[1651,1652],
-`Bcz bde=Bcz(_dqx,bcy,_dqy,bch,_dqz,bdc,_dra,bdd,_drb,_cfi,abs(ban.ce)+abs(ban.cf),_dql.ac);if(bbj<1.0){Bcz _cfj=bdn;Bcz _drc=b_bal(_cfj,bde,bbj);return _drc;`,
-[1656,1664],
-[1673,1806],
-`mat4x4 tree_bark(vec3 bip,vec4 biq,vec3 bir,vec3 bis,vec3 bit,mat4x4 biu,mat4x4 biv,mat4x4 biw,mat4x4 bix,mat4x4 biy,mat4x4 dhk){vec3 bjx=vec3(.0);`,
-[1807,1810],
-`u=Bbq(biu[0],biu[1],biu[2],biu[3],biv[0],biv[1],biv[2],biv[3],biw[0],biw[1],biw[2],biw[3],bix[0],bix[1],bix[2],bix[3],biy[0],biy[1],biy[2],biy[3],vec4(bis,1.0),vec4(bit,.0),uvec4(0u),bjj,bjj,bjj,bjj,bjj,bjj,bjj,vec4[4](dhk[0],dhk[1],dhk[2],dhk[3]));`,
-[1811,1873]];
+[1643,1645],
+[1647,1648],
+`float _drb=b_ff(_cfb,_cfe);float _drc=u.an.x;float bde=(_drb*smoothstep(.015,.032,_drc))*(1.0-smoothstep(.08,.35,bbs));Bcm _drd=bdn;float _dre=bdx;float _drf=bdw;float _drg=bdi.dc;vec4 _drh=bdi.db;`,
+[1654,1655],
+`Bcz bdf=Bcz(_drd,bcz,_dre,bci,_drf,bdd,_drg,bde,_drh,_cfk,abs(bao.ce)+abs(bao.cf),_dqr.ac);if(bbk<1.0){Bcz _cfl=bdo;Bcz _dri=b_bam(_cfl,bdf,bbk);return _dri;`,
+[1659,1667],
+[1676,1809],
+`mat4x4 tree_bark(vec3 biq,vec4 bir,vec3 bis,vec3 bit,vec3 biu,mat4x4 biv,mat4x4 biw,mat4x4 bix,mat4x4 biy,mat4x4 biz,mat4x4 dhm){vec3 bjy=vec3(.0);`,
+[1810,1813],
+`u=Bbq(biv[0],biv[1],biv[2],biv[3],biw[0],biw[1],biw[2],biw[3],bix[0],bix[1],bix[2],bix[3],biy[0],biy[1],biy[2],biy[3],biz[0],biz[1],biz[2],biz[3],vec4(bit,1.0),vec4(biu,.0),uvec4(0u),bjk,bjk,bjk,bjk,bjk,bjk,bjk,vec4[4](dhm[0],dhm[1],dhm[2],dhm[3]));`,
+[1814,1876]];

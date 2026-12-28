@@ -129,10 +129,10 @@ fn chart_lift(chart: vec3f, height: f32, spacing: f32, skirt: f32, mat: ForestMa
     let age = bark_age_eval(chart.z, max(height, 0.0), mat.bark_mature.w, mat.bark_detail.x,
         mat.bark_height.x, mat.bark_height.y);
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
+    bark_shuts = forest_layered(furrow * tree.bark_relief_b.z, mat); // LAYER
     let taken = bark_mesh_share(chart.z, ridge, furrow * tree.bark_relief_b.z)
         * bark_relief_metres(bark_tearing(chart.z, mat.bark_tissue.x), ridge, furrow, mat.bark_extra.w);
     let flow = bark_relief(chart.z, ridge) * bark_flow(ridge, mat.bark_tissue.x);
-    bark_shuts = forest_layered(furrow * tree.bark_relief_b.z, mat); // LAYER
     return bark_mesh_lift(chart, ridge, mat.shedding[3].y, taken, flow, i32(mat.atlas_layers.x), spacing, skirt);
 }
 
@@ -342,10 +342,10 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         * smoothstep(1.8, 3.5, above / max(radius, 1e-6));
     let furrow = mix(mat.bark_detail.w, mat.bark_profile.z, age);
     // The same radius/height transition drives colour and the depth of old furrows.
-    let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
-    let metres = grown * bark_relief_metres(bark_tearing(radius, mat.bark_tissue.x), mat.bark_profile.x, furrow, mat.bark_extra.w);
     let layered = forest_layered(furrow * in.relief.w, mat);
     bark_shuts = layered; // LAYER
+    let furrowed = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w);
+    let metres = grown * bark_relief_metres(bark_tearing(radius, mat.bark_tissue.x), mat.bark_profile.x, furrow, mat.bark_extra.w);
     var hit = bark_trace(in.surface, radius, in.world, n, footprint, metres,
         furrow * in.relief.w, in.relief.z, mat.bark_profile.x, i32(mat.atlas_layers.x), mat.bark_tint.w, frame);
     let papery_f = 1.0 - smoothstep(0.12, 0.28, furrow);
@@ -510,6 +510,7 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
     let sample = bark.sample;
     let recess = max(-sample.height, 0.0);
     let cavity = sample.cavity;
+    bark_shuts = forest_layered(furrow * in.relief.w, mat); // LAYER
     let carried = bark_mesh_share(radius, mat.bark_profile.x, furrow * in.relief.w) * (1.0 - in.relief.z);
     let ambient_seen = bark_probe(ss.x, bark.visibility, carried);
     let sun_seen = min(map_shadow, bark_probe(ss.y, bark.shade, carried));

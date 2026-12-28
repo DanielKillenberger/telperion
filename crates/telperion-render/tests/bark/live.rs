@@ -8,7 +8,13 @@ use crate::{
 use telperion_core::{material::MaterialParams, presets::Preset};
 
 fn heights(material: MaterialParams, count: u32, body: &str) -> Option<Vec<[f32; 4]>> {
-    let wood = shaders::wood(true)
+    // Bark that sheds is drawn by the shader that holds the layers too.
+    let wood = if material.bark_shedding > 0.0 {
+        shaders::layered_wood(false)
+    } else {
+        shaders::wood(true)
+    };
+    let wood = wood
         .replace(
             "@group(0) @binding(0) var<uniform> u: Uniforms;",
             "var<private> u: Uniforms;",
@@ -576,12 +582,17 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     var lift = vec3f(0.0);
     let furrows = vec3f(0.16, {:?}, {:?});
     for (var i = 0; i < 3; i += 1) {{
+        bark_shuts = bark_layer_share(furrows[i], {:?}, {:?});
         let taken = bark_mesh_share(0.22, ridge, furrows[i]) * bark_relief_metres(0.22, ridge, furrows[i], {:?});
         lift[i] = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, u.plate.y, taken, 0.0, 0, 0.004, 0.0));
     }}
     result[id.x] = vec4f(lift, 0.0);
 "#,
-            pine.furrow_strength, pine.mature_furrow_strength, pine.depth_strength
+            pine.furrow_strength,
+            pine.mature_furrow_strength,
+            pine.bark_shedding,
+            pine.peel_curl,
+            pine.depth_strength
         ),
     );
     if let Some(pine_rows) = pine_rows {

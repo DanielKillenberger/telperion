@@ -2,195 +2,198 @@
  * the reference renderer's own maths (`crates/telperion-materials/src/shaders/three_bark.wgsl`):
  * change that, never this. */
 export const MARKS: readonly (string | [number, number])[] = [[0,12],
-`struct Bcor{col:vec3f,
-com:f32,
-con:vec2f,
+`struct Bcot{con:vec3f,
 coo:f32,
-cop:f32,
+cop:vec2f,
 coq:f32,
+cor:f32,
+cos:f32,
 `,
 [11,42],
-`cos:array<vec4f,4>,
+`cou:array<vec4f,4>,
 `,
 [42,88],
-`struct Bcow{cot:Bcm,
-cou:vec3f,
-cov:f32,
+`struct Bcoy{cov:Bcm,
+cow:vec3f,
+cox:f32,
 }
-struct Bcpc{cox:vec2f,
-coy:f32,
-coz:f32,
+struct Bcpe{coz:vec2f,
 cpa:f32,
 cpb:f32,
+cpc:f32,
+cpd:f32,
 }
-struct Bcph{cpd:vec3f,
-cpe:vec2f,
-cpf:f32,
-cpg:f32,
+struct Bcpj{cpf:vec3f,
+cpg:vec2f,
+cph:f32,
+cpi:f32,
 `,
 [87,99],
 `const b_dv:bool=true;`,
 [100,102],
-`const b_cpi:f32=.036f;const b_cpj:f32=22f;const b_cpk:f32=.75f;const b_cpl:f32=3f;const b_cpm:f32=.002f;const b_cpn:f32=.453f;const b_cpo:f32=.11f;var<private>bark_shuts:f32=0f;`,
+`const b_cpk:f32=.036f;const b_cpl:f32=22f;const b_cpm:f32=.75f;const b_cpn:f32=3f;const b_cpo:f32=.002f;const b_cpp:f32=.453f;const b_cpq:f32=.11f;var<private>bark_shuts:f32=0f;`,
 [102,144],
-`let _dhm=bark_shuts;if(_dhm>0f){let _dhn=bark_shuts;return mix(ey,saturate(((ew.x*ew.x)-.27f)/.46f),_dhn);}
+`let _dho=bark_shuts;if(_dho>0f){let _dhp=bark_shuts;return mix(ey,saturate(((ew.x*ew.x)-.27f)/.46f),_dhp);}
 `,
 [144,453],
-`fn b_cpv(cpp:f32,cpq:f32,cpr:f32)->f32{let _dho=b_tw(cpp);return(_dho*smoothstep(0f,.1f,cpq))*(1f-smoothstep(0f,.08f,cpr));`,
-[452,492],
-`fn b_cqc(cpw:vec2f)->vec4f{var cqb:vec4<u32>;let cpy=vec2<i32>(floor(cpw));let cpz=bitcast<vec4<u32>>(vec4(cpy.x)+vec4<i32>(0i,1i,0i,1i));let cqa=bitcast<vec4<u32>>(vec4(cpy.y)+vec4<i32>(0i,0i,1i,1i));cqb=((cpz*2654435769u)+(cqa*2246822507u))+vec4(1757159915u);let _dhp=cqb;let _dhq=cqb;cqb=(_dhp^(_dhq>>vec4(16u)))*2146121005u;let _dhr=cqb;let _dhs=cqb;cqb=(_dhr^(_dhs>>vec4(15u)))*2221713035u;let _dht=cqb;let _dhu=cqb;cqb=_dht^(_dhu>>vec4(16u));let _dhv=cqb;return vec4f(_dhv&vec4(4095u))/vec4(4096f);}
-fn b_cqj(cqd:vec2f)->f32{let _dhw=b_cqc(cqd);let cqg=fract(cqd);let cqh=(cqg*cqg)*(vec2(3f)-(2f*cqg));let cqi=mix(_dhw.xz,_dhw.yw,cqh.x);return mix(cqi.x,cqi.y,cqh.y)-.5f;}
-fn b_cqs(cqk:vec3f,cql:vec2f,cqm:vec2f)->f32{let _dhx=b_ep(max(cqm.x*cql.x,cqm.y*cql.y));if(_dhx<=0f){return 0f;}
-let cqr=cqk*cql.xxy;let _dhy=b_cqj(cqr.xz);let _dhz=b_cqj(-(cqr.yz));return(.72f*_dhx)*(_dhy+_dhz);`,
-[491,580],
-`fn b_crg(cqt:f32,cqu:vec3f,cqv:vec3f,cqw:vec3f,cqx:vec3f)->vec3f{let crd=cqt*3f;let cre=mix(cqu,cqv,smoothstep(0f,1f,crd));let crf=mix(cre,cqw,smoothstep(1f,2f,crd));return mix(crf,cqx,smoothstep(2f,3f,crd));}
-fn b_crj(crh:f32)->f32{return 1f-(.96f*smoothstep(.08f,.74f,crh));}
-fn b_crq(crk:f32,crl:f32,crm:f32)->f32{return(crk*crl)*(1f-((.8f*crm)*smoothstep(.1f,.57f,-(crk))));}
-fn b_csc(crr:f32,crs:f32,crt:f32,cru:vec4f)->f32{var csa:vec2f=vec2f(.006f,.022f);var csb:bool;if(crs>0f){csb=crs<.022f;}else{csb=false;}
-let _dia=csb;if _dia{let crz=max(.003f,crs);csa=vec2f(max(.0015f,crz*.27272728f),crz);}
-let _dib=csa.x;let _dic=csa.y;return(crt*smoothstep(_dib,_dic,crr))*smoothstep(0f,.002f,min(cru.x,cru.w));}
-fn b_csk(csd:f32,cse:f32,csf:array<vec4f,4>)->f32{var csj:bool;if!(cse<=0f){csj=cse>=.022f;}else{csj=true;}
-let _did=csj;if _did{return 0f;}
-let _die=b_csc(csd,cse,csf[1].w,csf[3]);return _die*(1f-smoothstep(.012f,.022f,cse));}
-fn b_csr(csl:vec3f,csm:f32)->f32{let _drd=b_cqs(csl,vec2f(.23f,.17f),vec2(0f));let _dig=b_ws(csl);let _dih=b_wv(_dig);let csq=_dih/max(csm*(1f+(1.4f*_drd)),.0001f);return select(1f,floor(3f*sqrt(csq))/3f,csq<1f);}
-fn b_cwj(css:vec2f,cst:f32,csu:f32,csv:f32,csw:vec2f,csx:vec3f,csy:vec4f,csz:vec4f,cta:vec4f,ctb:vec4f)->Bcor{var cwg:vec2f=vec2(0f);var cwh:array<vec3f,2>;var cwi:i32=0i;let ctm=smoothstep(0f,.08f,csy.w);let ctn=mix(smoothstep(0f,.05f,csz.w),csz.w,ctm);let _dii=b_csc(csu,csv,ctn,ctb);if(_dii<=0f){return Bcor(csx,0f,vec2(0f),0f,0f,0f);}
-let ctp=mix(ctn,min(1f,csz.w/max(csy.w,.0001f)),ctm);let ctq=(_dii*ctp)/ctn;let ctr=ctn/ctp;let cts=csu/ctb.w;let ctt=mix(.5f,1f,smoothstep(.006f,.036f,csu));let ctu=ctb.x*(.3f+(.7f*smoothstep(2.5f,20f,cts)));let ctv=smoothstep(4f,16f,ctb.y);let ctw=ctm*(1f-smoothstep(0f,1.1f,ctb.y));let ctx=ctu*vec2f((1f+(3f*csy.w))*(1f-(.53f*ctv)),1f+ctb.y);let cty=vec2f(ctx.x*ctt,ctx.y);let ctz=max(csw.x,csw.y)/min(cty.x,cty.y);let _dij=b_ep(ctz);let cub=mix(mix(csx,((csy.xyz+(3f*csz.xyz))+(5f*cta.xyz))/vec3(9f),csz.w),((csy.xyz+(2f*(csz.xyz+cta.xyz)))+csx)/vec3(6f),ctm);let cuc=mix(1f-(.5185185f*csz.w),.5f,ctm);if(_dij<=0f){return Bcor(mix(csx,cub,ctr),(1f-cuc)*_dii,vec2(0f),0f,_dii,ctq);}
-let cud=fract(cta.w*vec3f(1f,7f,13f));let cue=vec3f(css,cst)+cud;let _dre=b_cqs(cue,vec2f(9f,5.5f-(2.5f*ctv)),csw);let _drf=b_cqs(cue,vec2f(17f,12f),csw);let cuh=vec3f((css/vec2(ctt))+cud.xy,cue.z)/ctx.xxy;let cui=min(cty.x,cty.y);let cuj=vec2f(-(css.y),css.x)/vec2(csu);let _drg=b_cqs(cuh,vec2f(1.6f,1.2f),csw/cty);let _drh=b_cqs(cuh,vec2f(4.3f,3.1f),csw/cty);let cum=mix(vec2f(1f,.21f),vec2f(.22f,1f),ctw);let cun=cty.x/cty.y;let _dri=b_cqs(cuh,mix(vec2f(2.6f,2.6f/cun),10f*cum,ctm),csw/cty);let cup=ctm*_dri;let _drj=b_cqs(cue,285f*cum,csw);let cuq=ctm*_drj;let _drk=b_cqs(cue,vec2f(560f,29f),csw);let cur=ctm*_drk;let _drl=b_cqs(cue,mix(vec2(3.7f/cty.x),vec2f(174f,144f),ctm),csw);let cut=ctm*_drl;let cuu=(.62f*(1f-ctm))*vec2f(_dri,cun*_drl);let cuv=smoothstep(-.19f,.19f,cuq+(.45f*cur))-.5f;let cuw=((.22f*cup)+(.065f*cuv))+(.09f*cuq);let cux=((.075f*cut)+(.085f*cur))*(1f-(.6f*ctv));let cuy=(((.55f*_drg)+(.24f*_drh))+(mix(.35f,1f,ctw)*cuw))+cux;let cuz=(((.39f*_drh)-(.36f*_drg))+(mix(1f,.29f,ctw)*cuw))-cux;let cva=ctw*((.83f*_drf)+(.44f*_drh));let cvb=cuh+vec3f(cuj*(cuy+cuu.x),(cuz+cva)+cuu.y);let _drm=b_xu(cvb,vec3(1f),true);let cvd=(((.33f*_drg)+(.2f*_drh))+(.095f*cup))+(.06f*cur);let cve=(_dre+(.42f*_drf))+(.16f*_drh);loop{let _dit=cwi;if(_dit<2i){}else{break;}
-{let _diu=cwi;let cvf=floor((cvb+_drm.aj)+(f32(1i-_diu)*_drm.ak));let _diw=b_ws(cvf);let _dix=b_wv(_diw);let cvh=smoothstep(-.14f,.04f,cve+(.22f*(.5f-_dix)));let _div=cwi;let _diz=b_csr(cvf,csz.w);cwg[_div]=mix(_diz,mix(1f,saturate(_dix+cvd),cvh),ctm);let _diy=cwi;let _dja=cwi;let _drn=cwg[_dja];let _dro=b_crg(_drn,csy.xyz,csz.xyz,cta.xyz,csx);cwh[_diy]=_dro;}
-continuing{let _djb=cwi;cwi=_djb+1i;}
+`fn b_cpx(cpr:f32,cps:f32,cpt:f32)->f32{let _dhq=b_tw(cpr);return(_dhq*smoothstep(0f,.1f,cps))*(1f-smoothstep(0f,.08f,cpt));`,
+[452,457],
+`let _dhr=bark_shuts;let _dhs=ud;ud=_bnj-(_dhr*(1f-_dhs));let _dht=ud;return(_dht*smoothstep(.025f,.065f,tx))*smoothstep(.005f,.01f,ty);`,
+[458,495],
+`fn b_cqe(cpy:vec2f)->vec4f{var cqd:vec4<u32>;let cqa=vec2<i32>(floor(cpy));let cqb=bitcast<vec4<u32>>(vec4(cqa.x)+vec4<i32>(0i,1i,0i,1i));let cqc=bitcast<vec4<u32>>(vec4(cqa.y)+vec4<i32>(0i,0i,1i,1i));cqd=((cqb*2654435769u)+(cqc*2246822507u))+vec4(1757159915u);let _dhu=cqd;let _dhv=cqd;cqd=(_dhu^(_dhv>>vec4(16u)))*2146121005u;let _dhw=cqd;let _dhx=cqd;cqd=(_dhw^(_dhx>>vec4(15u)))*2221713035u;let _dhy=cqd;let _dhz=cqd;cqd=_dhy^(_dhz>>vec4(16u));let _dia=cqd;return vec4f(_dia&vec4(4095u))/vec4(4096f);}
+fn b_cql(cqf:vec2f)->f32{let _dib=b_cqe(cqf);let cqi=fract(cqf);let cqj=(cqi*cqi)*(vec2(3f)-(2f*cqi));let cqk=mix(_dib.xz,_dib.yw,cqj.x);return mix(cqk.x,cqk.y,cqj.y)-.5f;}
+fn b_cqu(cqm:vec3f,cqn:vec2f,cqo:vec2f)->f32{let _dic=b_ep(max(cqo.x*cqn.x,cqo.y*cqn.y));if(_dic<=0f){return 0f;}
+let cqt=cqm*cqn.xxy;let _did=b_cql(cqt.xz);let _die=b_cql(-(cqt.yz));return(.72f*_dic)*(_did+_die);`,
+[494,583],
+`fn b_cri(cqv:f32,cqw:vec3f,cqx:vec3f,cqy:vec3f,cqz:vec3f)->vec3f{let crf=cqv*3f;let crg=mix(cqw,cqx,smoothstep(0f,1f,crf));let crh=mix(crg,cqy,smoothstep(1f,2f,crf));return mix(crh,cqz,smoothstep(2f,3f,crf));}
+fn b_crl(crj:f32)->f32{return 1f-(.96f*smoothstep(.08f,.74f,crj));}
+fn b_crs(crm:f32,crn:f32,cro:f32)->f32{return(crm*crn)*(1f-((.8f*cro)*smoothstep(.1f,.57f,-(crm))));}
+fn b_cse(crt:f32,cru:f32,crv:f32,crw:vec4f)->f32{var csc:vec2f=vec2f(.006f,.022f);var csd:bool;if(cru>0f){csd=cru<.022f;}else{csd=false;}
+let _dif=csd;if _dif{let csb=max(.003f,cru);csc=vec2f(max(.0015f,csb*.27272728f),csb);}
+let _dig=csc.x;let _dih=csc.y;return(crv*smoothstep(_dig,_dih,crt))*smoothstep(0f,.002f,min(crw.x,crw.w));}
+fn b_csm(csf:f32,csg:f32,csh:array<vec4f,4>)->f32{var csl:bool;if!(csg<=0f){csl=csg>=.022f;}else{csl=true;}
+let _dii=csl;if _dii{return 0f;}
+let _dij=b_cse(csf,csg,csh[1].w,csh[3]);return _dij*(1f-smoothstep(.012f,.022f,csg));}
+fn b_cst(csn:vec3f,cso:f32)->f32{let _drj=b_cqu(csn,vec2f(.23f,.17f),vec2(0f));let _dil=b_wt(csn);let _dim=b_ww(_dil);let css=_dim/max(cso*(1f+(1.4f*_drj)),.0001f);return select(1f,floor(3f*sqrt(css))/3f,css<1f);}
+fn b_cwl(csu:vec2f,csv:f32,csw:f32,csx:f32,csy:vec2f,csz:vec3f,cta:vec4f,ctb:vec4f,ctc:vec4f,ctd:vec4f)->Bcot{var cwi:vec2f=vec2(0f);var cwj:array<vec3f,2>;var cwk:i32=0i;let cto=smoothstep(0f,.08f,cta.w);let ctp=mix(smoothstep(0f,.05f,ctb.w),ctb.w,cto);let _din=b_cse(csw,csx,ctp,ctd);if(_din<=0f){return Bcot(csz,0f,vec2(0f),0f,0f,0f);}
+let ctr=mix(ctp,min(1f,ctb.w/max(cta.w,.0001f)),cto);let cts=(_din*ctr)/ctp;let ctt=ctp/ctr;let ctu=csw/ctd.w;let ctv=mix(.5f,1f,smoothstep(.006f,.036f,csw));let ctw=ctd.x*(.3f+(.7f*smoothstep(2.5f,20f,ctu)));let ctx=smoothstep(4f,16f,ctd.y);let cty=cto*(1f-smoothstep(0f,1.1f,ctd.y));let ctz=ctw*vec2f((1f+(3f*cta.w))*(1f-(.53f*ctx)),1f+ctd.y);let cua=vec2f(ctz.x*ctv,ctz.y);let cub=max(csy.x,csy.y)/min(cua.x,cua.y);let _dio=b_ep(cub);let cud=mix(mix(csz,((cta.xyz+(3f*ctb.xyz))+(5f*ctc.xyz))/vec3(9f),ctb.w),((cta.xyz+(2f*(ctb.xyz+ctc.xyz)))+csz)/vec3(6f),cto);let cue=mix(1f-(.5185185f*ctb.w),.5f,cto);if(_dio<=0f){return Bcot(mix(csz,cud,ctt),(1f-cue)*_din,vec2(0f),0f,_din,cts);}
+let cuf=fract(ctc.w*vec3f(1f,7f,13f));let cug=vec3f(csu,csv)+cuf;let _drk=b_cqu(cug,vec2f(9f,5.5f-(2.5f*ctx)),csy);let _drl=b_cqu(cug,vec2f(17f,12f),csy);let cuj=vec3f((csu/vec2(ctv))+cuf.xy,cug.z)/ctz.xxy;let cuk=min(cua.x,cua.y);let cul=vec2f(-(csu.y),csu.x)/vec2(csw);let _drm=b_cqu(cuj,vec2f(1.6f,1.2f),csy/cua);let _drn=b_cqu(cuj,vec2f(4.3f,3.1f),csy/cua);let cuo=mix(vec2f(1f,.21f),vec2f(.22f,1f),cty);let cup=cua.x/cua.y;let _dro=b_cqu(cuj,mix(vec2f(2.6f,2.6f/cup),10f*cuo,cto),csy/cua);let cur=cto*_dro;let _drp=b_cqu(cug,285f*cuo,csy);let cus=cto*_drp;let _drq=b_cqu(cug,vec2f(560f,29f),csy);let cut=cto*_drq;let _drr=b_cqu(cug,mix(vec2(3.7f/cua.x),vec2f(174f,144f),cto),csy);let cuv=cto*_drr;let cuw=(.62f*(1f-cto))*vec2f(_dro,cup*_drr);let cux=smoothstep(-.19f,.19f,cus+(.45f*cut))-.5f;let cuy=((.22f*cur)+(.065f*cux))+(.09f*cus);let cuz=((.075f*cuv)+(.085f*cut))*(1f-(.6f*ctx));let cva=(((.55f*_drm)+(.24f*_drn))+(mix(.35f,1f,cty)*cuy))+cuz;let cvb=(((.39f*_drn)-(.36f*_drm))+(mix(1f,.29f,cty)*cuy))-cuz;let cvc=cty*((.83f*_drl)+(.44f*_drn));let cvd=cuj+vec3f(cul*(cva+cuw.x),(cvb+cvc)+cuw.y);let _drs=b_xv(cvd,vec3(1f),true);let cvf=(((.33f*_drm)+(.2f*_drn))+(.095f*cur))+(.06f*cut);let cvg=(_drk+(.42f*_drl))+(.16f*_drn);loop{let _diy=cwk;if(_diy<2i){}else{break;}
+{let _diz=cwk;let cvh=floor((cvd+_drs.aj)+(f32(1i-_diz)*_drs.ak));let _djb=b_wt(cvh);let _djc=b_ww(_djb);let cvj=smoothstep(-.14f,.04f,cvg+(.22f*(.5f-_djc)));let _dja=cwk;let _dje=b_cst(cvh,ctb.w);cwi[_dja]=mix(_dje,mix(1f,saturate(_djc+cvf),cvj),cto);let _djd=cwk;let _djf=cwk;let _drt=cwi[_djf];let _dru=b_cri(_drt,cta.xyz,ctb.xyz,ctc.xyz,csz);cwj[_djd]=_dru;}
+continuing{let _djg=cwk;cwk=_djg+1i;}
 }
-let cvi=length(_drm.ak)/max(length(_drm.ak/cty.xxy),.00001f);let cvj=_drm.ag*cvi;let cvk=max(csw.x,csw.y);let cvl=max(.014f*cui,cvk*1.08f);let cvm=.5f+(.5f*smoothstep(0f,cvl,cvj));let _dje=cwg.y;let _djf=cwg.x;let cvn=mix(cuc,mix(_dje,_djf,cvm),_dij);let _djg=cwg.x;let _djh=cwg.y;let cvo=_djg-_djh;let cvp=smoothstep(0f,.29f,abs(cvo));let cvq=smoothstep(-.27f,.25f,(_drh+(.58f*cup))+(.36f*cut));let cvr=clamp(.21f*cui,.0033f,.011f)*mix(.32f,1.15f,cvq);let cvs=cvj/max(cvr,cvk);let _drp=b_ep((.58f*cvk)/cvr);let cvt=_dij*_drp;let cvu=(((ctb.z*cvt)*cvp)*mix(.12f,1f,cvq))*((2f*cvm)-1f);let cvv=(1f-smoothstep(.16f,1f,cvs))*select(0f,cvu,cvo>0f);let cvw=(1f-smoothstep(.1f,1.28f,cvs))*select(0f,cvu,cvo<0f);let cvx=vec2f(dot(_drm.ak.xy,cuj),_drm.ak.z)/cty;let cvy=cvx/vec2(max(length(cvx),.00001f));let cvz=mix(1.42f,-.94f,smoothstep(.18f,.56f,cvs));let cwa=smoothstep(.2f,.55f,-(cur)-(.28f*cup));let cwb=((((1f+(.4f*cur))+(.12f*cup))+(.15f*_drh))+(.18f*cut))-(.47f*cwa);let _djj=cwh[1];let _djk=cwh[0];let cwc=mix(_djj,_djk,cvm)*cwb;let cwd=mix(cwc,vec3f(.86f,.75f,.58f)*cwb,.28f*cvv);let cwe=mix(cub,cwd,_dij);let cwf=(_dii*(1f-cvn))*(1f-(.85f*cvv));return Bcor(mix(csx,saturate(cwe),ctr),cwf,((cvy*cvz)*_dii)*cvv,(.86f*_dii)*cvw,_dii,ctq);`,
-[579,644],
-`let _djl=b_yg();let _drq=u.cos[1].w;let _djn=u.ba.w;let _drr=b_cpv(zv*_djl,_drq,_djn);zx=_drr;`,
-[644,647],
-`fn b_cwz(cwk:f32,cwl:f32,cwm:f32,cwn:f32)->vec2f{var cwy:bool;if!(cwm<=0f){cwy=cwm>=1f;}else{cwy=true;}
-let _djp=cwy;if _djp{return vec2f(mix(cwk,cwl,cwm),cwm);}
-let cws=6.2831855f*cwn;let cwt=((.55f*sin(3f*cws))+(.33f*sin((7f*cws)+1.3f)))+(.12f*sin((16f*cws)+4.1f));let cwu=cwm+(((1.1f*cwt)*cwm)*(1f-cwm));let cwv=max(cwk,cwu*cwu);let cww=max(cwl,(1f-cwu)*(1f-cwu));let cwx=smoothstep(-.05f,.05f,cwv-cww);let _djq=bark_shuts;return mix(vec2f(mix(cwk,cwl,cwm),cwm),vec2f(mix(cwv,cww,cwx),cwx),_djq);}
-fn b_aah(zz:f32,aaa:f32,aab:f32,aac:f32)->vec2f{let _djr=bark_shuts;if(_djr>0f){let _djs=b_cwz(zz,aaa,aab,aac);return _djs;}
-return vec2f(mix(zz,aaa,aab),aab);`,
-[648,899],
-`if true{let _bsw=u.az.z;`,
-[900,1177],
-`let _djt=bark_shuts;let aqt=(((((1f-smoothstep(1.4f,2.35f,aqs))*(1f-smoothstep(.0007f,.0016f,apk)))*smoothstep(.18f,.55f,aqj))*apo)*apy)*(1f-_djt);`,
-[1178,1356],
-`if true{ayb=axg.z<=0f;`,
-[1357,1369],
-`fn b_cxf(cxa:Bcor,cxb:f32)->Bcor{let cxe=1f-cxb;return Bcor(cxa.col,cxa.com*cxe,cxa.con*cxe,cxa.coo,cxa.cop*cxe,cxa.coq);`,
-[1653,1663],
-`fn b_cxt(cxg:Bch,cxh:vec2f,cxi:vec3f,cxj:vec3f,cxk:vec2f)->vec3f{let cxq=vec2f(-(cxh.y),cxh.x);let cxr=vec2f(dot(cxq,cxg.cb),cxg.bz.x);let cxs=vec2f(dot(cxq,cxg.cc),cxg.ca.x);let _dju=b_bey(cxj,cxi,cxg.bx,cxg.by,dot(cxk,cxr),dot(cxk,cxs));return _dju;}
-fn b_cyd(cxu:vec2f)->vec2f{var cyc:vec4<u32>;let cxw=vec2<i32>(floor(cxu));let cxx=fract(cxu);let cxy=(cxx*cxx)*(vec2(3f)-(2f*cxx));let cxz=bitcast<vec4<u32>>(vec4(cxw.x)+vec4<i32>(0i,1i,0i,1i));let cya=bitcast<vec4<u32>>(vec4(cxw.y)+vec4<i32>(0i,0i,1i,1i));cyc=((cxz*2654435769u)+(cya*2246822507u))+vec4(1757159915u);let _djv=cyc;let _djw=cyc;cyc=(_djv^(_djw>>vec4(16u)))*2146121005u;let _djx=cyc;let _djy=cyc;cyc=(_djx^(_djy>>vec4(15u)))*2221713035u;let _djz=cyc;let _dka=cyc;cyc=_djz^(_dka>>vec4(16u));let cyb=vec4f((1f-cxy.x)*(1f-cxy.y),cxy.x*(1f-cxy.y),(1f-cxy.x)*cxy.y,cxy.x*cxy.y);let _dkb=cyc;let _dkc=cyc;return(vec2f(dot(vec4f(_dkb&vec4(4095u)),cyb),dot(vec4f(_dkc>>vec4(20u)),cyb))/vec2(4096f))-vec2(.5f);}
-fn b_cyo(cye:vec3f,cyf:vec2f,cyg:vec2f,cyh:vec2f)->vec2f{let _dkd=b_ep(max(cyh.x*cyf.x,cyh.y*cyf.y));if(_dkd<=0f){return vec2(0f);}
-let cyn=cye*cyf.xxy;let _dke=b_cyd(cyn.xz);let _dkf=b_cyd(-(cyn.yz));return(1.4f*_dkd)*((cyg.x*_dke)+(cyg.y*_dkf));}
-fn b_daa(cyp:f32,cyq:vec2f,cyr:vec3f,cys:vec2f,cyt:vec2f,cyu:vec2f,cyv:f32)->Bcpc{var czx:Bcpc=Bcpc(vec2(0f),0f,0f,1f,0f);var czy:f32;var czz:i32=0i;let czd=max(cyt.x,cyt.y);let cze=length(cyq);let czf=max(cze,60f);let czg=cyq/vec2(czf);let czh=max(floor(cyp)-2f,0f);let czi=max(.0011f,2f*czd);czy=czh;if(czh>0f){czx.cpa=0f;}
-czx.coy=smoothstep(3f,7f,cyp)*(1f-smoothstep(100f,500f,cze));loop{let _dkg=czz;if(_dkg<5i){}else{break;}
-{let _dkh=czz;let czj=czh+f32(_dkh);if((cyp-czj)<-1.9f){break;}
-let czk=cyr+((czj+cyv)*vec3f(1.31f,2.17f,.73f));let _drs=b_cyo(czk,vec2f(48f,9f),cys,cyt);let _drt=b_cyo(czk,vec2f(150f,38f),cys,cyt);let czl=(1.9f*_drs.x)+dot(_drt,vec2f(1f,.45f));let czm=select(1f,.35f,czj==0f)*smoothstep(0f,160f,cze);let czn=(((cyp-czj)-.5f)-(czm*czl))/length(vec2f(czf,150f*czm));let czo=saturate((czn/czd)+.5f);if(czn>0f){let _dkl=czy;czy=max(_dkl,czj+1f);}
-if(czj==0f){czx.cpa=1f-czo;}
-if(czn<=0f){let czp=saturate(-(czn)/czi);let _dkm=czx.cox;czx.cox=_dkm-((((czg*b_cpm)*1.5f)*(1f-(czp*czp)))/vec2(czi));}else{let czq=max(-.002f*dot(cyu,czg),.0006f);let czr=max(czq,2.2f*czd);let czs=saturate(czn/czr);let _dkn=czx.coy;czx.coy=max(_dkn,((1f-(czs*czs))*czq)/czr);}
+let cvk=length(_drs.ak)/max(length(_drs.ak/cua.xxy),.00001f);let cvl=_drs.ag*cvk;let cvm=max(csy.x,csy.y);let cvn=max(.014f*cuk,cvm*1.08f);let cvo=.5f+(.5f*smoothstep(0f,cvn,cvl));let _djj=cwi.y;let _djk=cwi.x;let cvp=mix(cue,mix(_djj,_djk,cvo),_dio);let _djl=cwi.x;let _djm=cwi.y;let cvq=_djl-_djm;let cvr=smoothstep(0f,.29f,abs(cvq));let cvs=smoothstep(-.27f,.25f,(_drn+(.58f*cur))+(.36f*cuv));let cvt=clamp(.21f*cuk,.0033f,.011f)*mix(.32f,1.15f,cvs);let cvu=cvl/max(cvt,cvm);let _drv=b_ep((.58f*cvm)/cvt);let cvv=_dio*_drv;let cvw=(((ctd.z*cvv)*cvr)*mix(.12f,1f,cvs))*((2f*cvo)-1f);let cvx=(1f-smoothstep(.16f,1f,cvu))*select(0f,cvw,cvq>0f);let cvy=(1f-smoothstep(.1f,1.28f,cvu))*select(0f,cvw,cvq<0f);let cvz=vec2f(dot(_drs.ak.xy,cul),_drs.ak.z)/cua;let cwa=cvz/vec2(max(length(cvz),.00001f));let cwb=mix(1.42f,-.94f,smoothstep(.18f,.56f,cvu));let cwc=smoothstep(.2f,.55f,-(cut)-(.28f*cur));let cwd=((((1f+(.4f*cut))+(.12f*cur))+(.15f*_drn))+(.18f*cuv))-(.47f*cwc);let _djo=cwj[1];let _djp=cwj[0];let cwe=mix(_djo,_djp,cvo)*cwd;let cwf=mix(cwe,vec3f(.86f,.75f,.58f)*cwd,.28f*cvx);let cwg=mix(cud,cwf,_dio);let cwh=(_din*(1f-cvp))*(1f-(.85f*cvx));return Bcot(mix(csz,saturate(cwg),ctt),cwh,((cwa*cwb)*_din)*cvx,(.86f*_din)*cvy,_din,cts);`,
+[582,628],
+[646,647],
+`let _djq=b_yh();let _djr=u.cou[1].w;let _djs=u.ba.w;let _djt=b_cpx(zw*_djq,_djr,_djs);zy=_djt;`,
+[647,650],
+`fn b_zn(zj:f32,zk:f32)->f32{let _dju=b_zz(zk);bark_shuts=_dju;let _bpw=u.an.x;`,
+[629,646],
+`fn b_cxb(cwm:f32,cwn:f32,cwo:f32,cwp:f32)->vec2f{var cxa:bool;if!(cwo<=0f){cxa=cwo>=1f;}else{cxa=true;}
+let _djv=cxa;if _djv{return vec2f(mix(cwm,cwn,cwo),cwo);}
+let cwu=6.2831855f*cwp;let cwv=((.55f*sin(3f*cwu))+(.33f*sin((7f*cwu)+1.3f)))+(.12f*sin((16f*cwu)+4.1f));let cww=cwo+(((1.1f*cwv)*cwo)*(1f-cwo));let cwx=max(cwm,cww*cww);let cwy=max(cwn,(1f-cww)*(1f-cww));let cwz=smoothstep(-.05f,.05f,cwx-cwy);let _djw=bark_shuts;return mix(vec2f(mix(cwm,cwn,cwo),cwo),vec2f(mix(cwx,cwy,cwz),cwz),_djw);}
+fn b_aai(aaa:f32,aab:f32,aac:f32,aad:f32)->vec2f{let _djx=bark_shuts;if(_djx>0f){let _djy=b_cxb(aaa,aab,aac,aad);return _djy;}
+return vec2f(mix(aaa,aab,aac),aac);`,
+[651,902],
+`if true{let _bsy=u.az.z;`,
+[903,1180],
+`let _djz=bark_shuts;let aqu=(((((1f-smoothstep(1.4f,2.35f,aqt))*(1f-smoothstep(.0007f,.0016f,apl)))*smoothstep(.18f,.55f,aqk))*app)*apz)*(1f-_djz);`,
+[1181,1359],
+`if true{ayc=axh.z<=0f;`,
+[1360,1372],
+`fn b_cxh(cxc:Bcot,cxd:f32)->Bcot{let cxg=1f-cxd;return Bcot(cxc.con,cxc.coo*cxg,cxc.cop*cxg,cxc.coq,cxc.cor*cxg,cxc.cos);`,
+[1656,1666],
+`fn b_cxv(cxi:Bch,cxj:vec2f,cxk:vec3f,cxl:vec3f,cxm:vec2f)->vec3f{let cxs=vec2f(-(cxj.y),cxj.x);let cxt=vec2f(dot(cxs,cxi.cb),cxi.bz.x);let cxu=vec2f(dot(cxs,cxi.cc),cxi.ca.x);let _dka=b_bez(cxl,cxk,cxi.bx,cxi.by,dot(cxm,cxt),dot(cxm,cxu));return _dka;}
+fn b_cyf(cxw:vec2f)->vec2f{var cye:vec4<u32>;let cxy=vec2<i32>(floor(cxw));let cxz=fract(cxw);let cya=(cxz*cxz)*(vec2(3f)-(2f*cxz));let cyb=bitcast<vec4<u32>>(vec4(cxy.x)+vec4<i32>(0i,1i,0i,1i));let cyc=bitcast<vec4<u32>>(vec4(cxy.y)+vec4<i32>(0i,0i,1i,1i));cye=((cyb*2654435769u)+(cyc*2246822507u))+vec4(1757159915u);let _dkb=cye;let _dkc=cye;cye=(_dkb^(_dkc>>vec4(16u)))*2146121005u;let _dkd=cye;let _dke=cye;cye=(_dkd^(_dke>>vec4(15u)))*2221713035u;let _dkf=cye;let _dkg=cye;cye=_dkf^(_dkg>>vec4(16u));let cyd=vec4f((1f-cya.x)*(1f-cya.y),cya.x*(1f-cya.y),(1f-cya.x)*cya.y,cya.x*cya.y);let _dkh=cye;let _dki=cye;return(vec2f(dot(vec4f(_dkh&vec4(4095u)),cyd),dot(vec4f(_dki>>vec4(20u)),cyd))/vec2(4096f))-vec2(.5f);}
+fn b_cyq(cyg:vec3f,cyh:vec2f,cyi:vec2f,cyj:vec2f)->vec2f{let _dkj=b_ep(max(cyj.x*cyh.x,cyj.y*cyh.y));if(_dkj<=0f){return vec2(0f);}
+let cyp=cyg*cyh.xxy;let _dkk=b_cyf(cyp.xz);let _dkl=b_cyf(-(cyp.yz));return(1.4f*_dkj)*((cyi.x*_dkk)+(cyi.y*_dkl));}
+fn b_dac(cyr:f32,cys:vec2f,cyt:vec3f,cyu:vec2f,cyv:vec2f,cyw:vec2f,cyx:f32)->Bcpe{var czz:Bcpe=Bcpe(vec2(0f),0f,0f,1f,0f);var daa:f32;var dab:i32=0i;let czf=max(cyv.x,cyv.y);let czg=length(cys);let czh=max(czg,60f);let czi=cys/vec2(czh);let czj=max(floor(cyr)-2f,0f);let czk=max(.0011f,2f*czf);daa=czj;if(czj>0f){czz.cpc=0f;}
+czz.cpa=smoothstep(3f,7f,cyr)*(1f-smoothstep(100f,500f,czg));loop{let _dkm=dab;if(_dkm<5i){}else{break;}
+{let _dkn=dab;let czl=czj+f32(_dkn);if((cyr-czl)<-1.9f){break;}
+let czm=cyt+((czl+cyx)*vec3f(1.31f,2.17f,.73f));let _drw=b_cyq(czm,vec2f(48f,9f),cyu,cyv);let _drx=b_cyq(czm,vec2f(150f,38f),cyu,cyv);let czn=(1.9f*_drw.x)+dot(_drx,vec2f(1f,.45f));let czo=select(1f,.35f,czl==0f)*smoothstep(0f,160f,czg);let czp=(((cyr-czl)-.5f)-(czo*czn))/length(vec2f(czh,150f*czo));let czq=saturate((czp/czf)+.5f);if(czp>0f){let _dkr=daa;daa=max(_dkr,czl+1f);}
+if(czl==0f){czz.cpc=1f-czq;}
+if(czp<=0f){let czr=saturate(-(czp)/czk);let _dks=czz.coz;czz.coz=_dks-((((czi*b_cpo)*1.5f)*(1f-(czr*czr)))/vec2(czk));}else{let czs=max(-.002f*dot(cyw,czi),.0006f);let czt=max(czs,2.2f*czf);let czu=saturate(czp/czt);let _dkt=czz.cpa;czz.cpa=max(_dkt,((1f-(czu*czu))*czs)/czt);}
 }
-continuing{let _dki=czz;czz=_dki+1i;}
+continuing{let _dko=dab;dab=_dko+1i;}
 }
-let _dko=czy;let czt=cyr+((_dko+cyv)*vec3f(1.31f,2.17f,.73f));let _dkp=czy;czx.cpb=_dkp;let _dkq=czx.cpa;let czu=(1f-_dkq)*smoothstep(0f,250f,cze);let _dru=b_cyo(czt,vec2f(420f,60f),cys,cyt);let _drv=b_cyo(czt,vec2f(170f,26f),cys,cyt);let _dkt=czx.cox;czx.cox=_dkt+(czu*vec2f((.75f*_dru.x)+(.45f*_drv.x),.3f*_dru.y));let _dku=czy;let _drw=b_ws(vec3f(_dku,cyv*4096f,3f));let _drx=b_cyo(czt,vec2f(30f,7f),cys,cyt);czx.coz=((1.2f*(_drw.x-.5f))+(1.6f*_drx.x))+((.8f*czu)*_dru.x);let _dkx=czx;return _dkx;}
-fn b_dae(dab:vec2f)->vec2f{let dad=((dab*dab)*dab)*dab;return dad/vec2(dad.x+dad.y);}
-fn b_dan(daf:vec3f,dag:vec2f,dah:vec2f)->vec2f{let _dky=b_ep(max(dah.x*dag.x,dah.y*dag.y));if(_dky<=0f){return vec2(0f);}
-let dam=daf*dag.xxy;let _dkz=b_cyd(dam.xz);let _dla=b_cyd(-(dam.yz));return(.72f*_dky)*(_dkz+_dla);}
-fn b_dav(dao:vec2f)->vec3f{let _dlb=b_cqc(dao);let dar=fract(dao);let das=(dar*dar)*(vec2(3f)-(2f*dar));let dat=(6f*dar)*(vec2(1f)-dar);let dau=mix(_dlb.xz,_dlb.yw,das.x);return vec3f(mix(dau.x,dau.y,das.y)-.5f,dat.x*mix(_dlb.y-_dlb.x,_dlb.w-_dlb.z,das.y),dat.y*(dau.y-dau.x));}
-fn b_dbi(daw:vec3f,dax:vec2f,day:vec2f,daz:vec2f)->vec3f{let _dry=b_ep(max(daz.x*560f,daz.y*470f));if(_dry<=0f){return vec3(0f);}
-let dbf=daw*vec3f(560f,560f,470f);let _dld=b_dav(dbf.xz);let dbg=dax.x*_dld;let _dle=b_dav(-(dbf.yz));let dbh=dax.y*_dle;return _dry*vec3f(.55f*(dbg.x+dbh.x),vec2f(.2352f,.1974f)*vec2f((day.x*dbg.y)-(day.y*dbh.y),dbg.z-dbh.z));}
-fn b_dbt(dbj:vec3f,dbk:f32,dbl:f32,dbm:f32)->f32{let _drz=b_cqs(dbj,vec2f(8f,5f),vec2(0f));let _dsa=b_cqs(dbj,vec2f(19f,13f),vec2(0f));let dbr=_drz+(.4f*_dsa);let dbs=mix(.35f,.02f,smoothstep(.1f,.8f,dbm));return smoothstep(dbs,dbs+.24f,(dbr+(.4f*(.5f-dbk)))+(.12f*dbl));}
-fn b_ddx(dbu:vec3f,dbv:vec2f,dbw:vec2f,dbx:vec3f,dby:array<vec4f,4>)->Bcph{var ddn:f32=-1f;var ddo:vec2f=vec2(.5f);var ddp:vec3f;var ddq:Bcph;var ddr:f32=0f;var dds:vec3f=vec3(0f);var ddt:vec4f=vec4(-1f);var ddu:vec4f;var ddv:i32=0i;var ddw:f32=0f;let dce=dby[1].w;let dcf=dby[3].x;let dcg=dcf*vec3f(1f,1f,1f+(.5f*dby[3].y));let dch=max(dbw.x,dbw.y);let _dsb=b_ep(dch/(.25f*dcf));ddp=dbu;ddq=Bcph(dbx,vec2(0f),0f,0f);if(_dsb>0f){let dcj=dbw/vec2(dcf);let dck=dbu/dcg;let _dsc=b_dan(dck,vec2(1.7f),dcj);let _dsd=b_dan(dck,vec2(3.4f),dcj);let _dse=b_dan(dck,vec2(7f),dcj);let dcm=((.8f*_dsc)+(.2f*_dsd))+(.07f*_dse);let dcn=dck+vec3f(dbv*dcm.x,dcm.y);let dco=vec3<i32>(floor(dcn));let dcp=max(.0055f,dch)/dcf;ddu=vec4(dcp);ddp=dcn;loop{let _dll=ddv;if(_dll<27i){}else{break;}
-{let _dlm=ddv;let _dln=ddv;let _dlo=ddv;let dcq=vec3f((dco+vec3<i32>(_dlm%3i,(_dln/3i)%3i,_dlo/9i))-vec3(1i));let _dlq=b_ws(dcq);let _dlr=b_wv(_dlq);if(_dlr<dce){continue;}
-let _dsf=b_ws(dcq+vec3f(101f,57f,211f));let dcu=dcq+vec3f(_dlq,_dsf.x);let dcv=mix(.45f,.98f,_dsf.y);let dcw=dcn-dcu;let dcx=length(dcw);if(dcx>=(dcv+dcp)){continue;}
-if(dcx>=dcv){let _dlt=ddt;ddt=vec4f(_dlr,_dlt.xyz);let _dlu=ddu;ddu=vec4f(dcx-dcv,_dlu.xyz);}else{let _dlv=ddn;if(_dlr>_dlv){ddn=_dlr;ddr=dcv-dcx;dds=dcw/vec3(max(dcx,.0001f));ddo=_dlq;ddp=dcu;}
+let _dku=daa;let czv=cyt+((_dku+cyx)*vec3f(1.31f,2.17f,.73f));let _dkv=daa;czz.cpd=_dkv;let _dkw=czz.cpc;let czw=(1f-_dkw)*smoothstep(0f,250f,czg);let _dry=b_cyq(czv,vec2f(420f,60f),cyu,cyv);let _drz=b_cyq(czv,vec2f(170f,26f),cyu,cyv);let _dkz=czz.coz;czz.coz=_dkz+(czw*vec2f((.75f*_dry.x)+(.45f*_drz.x),.3f*_dry.y));let _dla=daa;let _dsa=b_wt(vec3f(_dla,cyx*4096f,3f));let _dsb=b_cyq(czv,vec2f(30f,7f),cyu,cyv);czz.cpb=((1.2f*(_dsa.x-.5f))+(1.6f*_dsb.x))+((.8f*czw)*_dry.x);let _dld=czz;return _dld;}
+fn b_dag(dad:vec2f)->vec2f{let daf=((dad*dad)*dad)*dad;return daf/vec2(daf.x+daf.y);}
+fn b_dap(dah:vec3f,dai:vec2f,daj:vec2f)->vec2f{let _dle=b_ep(max(daj.x*dai.x,daj.y*dai.y));if(_dle<=0f){return vec2(0f);}
+let dao=dah*dai.xxy;let _dlf=b_cyf(dao.xz);let _dlg=b_cyf(-(dao.yz));return(.72f*_dle)*(_dlf+_dlg);}
+fn b_dax(daq:vec2f)->vec3f{let _dlh=b_cqe(daq);let dat=fract(daq);let dau=(dat*dat)*(vec2(3f)-(2f*dat));let dav=(6f*dat)*(vec2(1f)-dat);let daw=mix(_dlh.xz,_dlh.yw,dau.x);return vec3f(mix(daw.x,daw.y,dau.y)-.5f,dav.x*mix(_dlh.y-_dlh.x,_dlh.w-_dlh.z,dau.y),dav.y*(daw.y-daw.x));}
+fn b_dbk(day:vec3f,daz:vec2f,dba:vec2f,dbb:vec2f)->vec3f{let _dsc=b_ep(max(dbb.x*560f,dbb.y*470f));if(_dsc<=0f){return vec3(0f);}
+let dbh=day*vec3f(560f,560f,470f);let _dlj=b_dax(dbh.xz);let dbi=daz.x*_dlj;let _dlk=b_dax(-(dbh.yz));let dbj=daz.y*_dlk;return _dsc*vec3f(.55f*(dbi.x+dbj.x),vec2f(.2352f,.1974f)*vec2f((dba.x*dbi.y)-(dba.y*dbj.y),dbi.z-dbj.z));}
+fn b_dbv(dbl:vec3f,dbm:f32,dbn:f32,dbo:f32)->f32{let _dsd=b_cqu(dbl,vec2f(8f,5f),vec2(0f));let _dse=b_cqu(dbl,vec2f(19f,13f),vec2(0f));let dbt=_dsd+(.4f*_dse);let dbu=mix(.35f,.02f,smoothstep(.1f,.8f,dbo));return smoothstep(dbu,dbu+.24f,(dbt+(.4f*(.5f-dbm)))+(.12f*dbn));}
+fn b_ddz(dbw:vec3f,dbx:vec2f,dby:vec2f,dbz:vec3f,dca:array<vec4f,4>)->Bcpj{var ddp:f32=-1f;var ddq:vec2f=vec2(.5f);var ddr:vec3f;var dds:Bcpj;var ddt:f32=0f;var ddu:vec3f=vec3(0f);var ddv:vec4f=vec4(-1f);var ddw:vec4f;var ddx:i32=0i;var ddy:f32=0f;let dcg=dca[1].w;let dch=dca[3].x;let dci=dch*vec3f(1f,1f,1f+(.5f*dca[3].y));let dcj=max(dby.x,dby.y);let _dsf=b_ep(dcj/(.25f*dch));ddr=dbw;dds=Bcpj(dbz,vec2(0f),0f,0f);if(_dsf>0f){let dcl=dby/vec2(dch);let dcm=dbw/dci;let _dsg=b_dap(dcm,vec2(1.7f),dcl);let _dsh=b_dap(dcm,vec2(3.4f),dcl);let _dsi=b_dap(dcm,vec2(7f),dcl);let dco=((.8f*_dsg)+(.2f*_dsh))+(.07f*_dsi);let dcp=dcm+vec3f(dbx*dco.x,dco.y);let dcq=vec3<i32>(floor(dcp));let dcr=max(.0055f,dcj)/dch;ddw=vec4(dcr);ddr=dcp;loop{let _dlr=ddx;if(_dlr<27i){}else{break;}
+{let _dls=ddx;let _dlt=ddx;let _dlu=ddx;let dcs=vec3f((dcq+vec3<i32>(_dls%3i,(_dlt/3i)%3i,_dlu/9i))-vec3(1i));let _dlw=b_wt(dcs);let _dlx=b_ww(_dlw);if(_dlx<dcg){continue;}
+let _dsj=b_wt(dcs+vec3f(101f,57f,211f));let dcw=dcs+vec3f(_dlw,_dsj.x);let dcx=mix(.45f,.98f,_dsj.y);let dcy=dcp-dcw;let dcz=length(dcy);if(dcz>=(dcx+dcr)){continue;}
+if(dcz>=dcx){let _dlz=ddv;ddv=vec4f(_dlx,_dlz.xyz);let _dma=ddw;ddw=vec4f(dcz-dcx,_dma.xyz);}else{let _dmb=ddp;if(_dlx>_dmb){ddp=_dlx;ddt=dcx-dcz;ddu=dcy/vec3(max(dcz,.0001f));ddq=_dlw;ddr=dcw;}
 }
 }
-continuing{let _dlp=ddv;ddv=_dlp+1i;}
+continuing{let _dlv=ddx;ddx=_dlv+1i;}
 }
-let _dlw=ddp;ddp=_dlw*dcg;let _dlx=ddu;let _dly=ddt;let _dlz=ddn;let dcy=select(vec4(dcp),_dlx,_dly>vec4(_dlz));let dcz=min(min(dcy.x,dcy.y),min(dcy.z,dcy.w));let _dsg=b_dan(dck,vec2(1.1f),dcj);let ddb=smoothstep(-.3f,.22f,_dsg.x);let _dmb=ddn;let ddc=select(0f,1f,_dmb>=0f);let ddd=max(.0014f,2f*dch);let _dmc=ddr;let dde=saturate((_dmc*dcf)/ddd);let _dmd=dds;let _dme=dds.z;let ddf=vec2f(dot(_dmd.xy,dbv),_dme);ddq.cpf=((.85f*mix(.18f,1f,ddb))*pow(1f-(dcz/dcp),1.6f))*min(1f,.0055f/dch);let _dmf=b_dae(dbv);let _dmg=b_dbi(dbu,_dmf,dbv,dbw);let _dmh=ddo;let _dmi=ddo.y;ddq.cpe=_dmg.yz+(ddc*((.22f*(_dmh-vec2(.5f)))-(((((ddf*ddb)*mix(.5f,1.3f,_dmi))*b_cpm)*(1f-(dde*dde)))/vec2(ddd))));let _dsh=b_cyo(dbu+vec3(.035f*_dsc.y),vec2f(38f,11f),_dmf,dbw);let ddi=_dsh.x;let _dsi=b_ep(dch*900f);let ddj=(smoothstep(.05f,.25f,_dsc.x)*_dsi)*(1f-smoothstep(0f,.035f,abs(ddi)));let _dml=ddo.y;let _dsj=b_cyo(dbu,vec2f(75f,48f),_dmf,dbw);ddq.cpg=(((1.5f*(_dml-.5f))+(1.7f*_dsj.x))+_dmg.x)-(1.8f*ddj);}
-let ddk=1f-dce;if(_dsb>0f){let _dmn=ddn;let _dmo=ddn;let ddl=select(0f,saturate((_dmn-dce)/max(ddk,.0001f)),_dmo>=0f);let _dmp=ddw;let _dmq=ddp;let _dmr=ddo.x;let _dsk=b_dbt(_dmq,ddl,_dmr-.5f,dce);ddw=_dmp+(_dsb*((.34f*(1f-ddl))+(.72f*_dsk)));}
-if(_dsb<1f){let ddm=b_cpn*(1f-(dce*dce));let _dmt=ddw;let _dsl=b_dbt(dbu,ddm,0f,dce);ddw=_dmt+((1f-_dsb)*((.34f*(1f-ddm))+(.72f*_dsl)));}
-let _dmv=ddw;let _dsm=b_crg(saturate(1f-_dmv),dby[0].xyz,dby[1].xyz,dby[2].xyz,dbx);ddq.cpd=_dsm;let _dmx=ddq.cpe;ddq.cpe=_dmx*_dsb;let _dmy=ddq.cpg;ddq.cpg=_dmy*_dsb;let _dmz=ddq.cpf;ddq.cpf=mix(b_cpo*ddk,_dmz,_dsb);let _dna=ddq;return _dna;}
-fn b_dgl(ddy:Bcm,ddz:vec3f,dea:f32,deb:vec4f,dec:vec2f,ded:i32,dee:Bch,def:vec3f,deg:vec3f,deh:vec3f,dei:vec3f,dej:vec2f,dek:f32,del:vec3f,dem:vec3f,den:array<vec4f,4>)->Bcow{var dgf:Bcpc;var dgg:bool;var dgh:vec2f=vec2(0f);var dgi:i32=0i;var dgj:Bcph;var dgk:Bcow;let dfe=normalize(ddz.yz);let dff=dfe*dea;let dfg=vec2f(-(dfe.y),dfe.x);let dfh=vec3f(dff,ddz.x)+fract(den[2].w*vec3f(1f,7f,13f));let _dnb=b_ez(dfe);let _dsn=textureDimensions(bark_atlas_a,0i);let dfj=f32(_dsn.x);let dfk=log2(max(1f,max(dej.x/dec.x,dej.y/dec.y)*dfj));let _dnc=b_aat(deb,_dnb,ded,dfk);let dfm=saturate(dek/b_cpi);let dfn=((dfm*b_cpj)*(.05f-_dnc))-(1.1f*(1f-dfm));dgf=Bcpc(vec2(0f),(b_cpk*smoothstep(0f,2f,dfn))*mix(.8f,1.2f,smoothstep(3f,7f,dfn)),0f,1f-smoothstep(0f,1f,dfn),max(dfn,0f));let _dso=b_ep(max(dej.x,dej.y)/.007f);if(dfn>-.35f){dgg=_dso>0f;}else{dgg=false;}
-let _dne=dgg;if _dne{loop{let _dnf=dgi;if(_dnf<4i){}else{break;}
-{let _dng=dgi;let _dnh=dgi;let _dni=dgi;let dfq=vec2f(f32(_dng&1i),f32((_dnh+1i)&1i))*f32(1i-(_dni&2i));let dfr=deb+(.0015f*vec4f((dfg.x*dfq.x)/dec.x,dfq.y/dec.y,(dfg.y*dfq.x)/dec.x,dfq.y/dec.y));let _dnk=dgh;let _dnl=b_aat(dfr,_dnb,ded,dfk);dgh=_dnk-((((dfq*_dnl)*dfm)*b_cpj)/vec2(2f*.0015f));}
-continuing{let _dnj=dgi;dgi=_dnj+1i;}
+let _dmc=ddr;ddr=_dmc*dci;let _dmd=ddw;let _dme=ddv;let _dmf=ddp;let dda=select(vec4(dcr),_dmd,_dme>vec4(_dmf));let ddb=min(min(dda.x,dda.y),min(dda.z,dda.w));let _dsk=b_dap(dcm,vec2(1.1f),dcl);let ddd=smoothstep(-.3f,.22f,_dsk.x);let _dmh=ddp;let dde=select(0f,1f,_dmh>=0f);let ddf=max(.0014f,2f*dcj);let _dmi=ddt;let ddg=saturate((_dmi*dch)/ddf);let _dmj=ddu;let _dmk=ddu.z;let ddh=vec2f(dot(_dmj.xy,dbx),_dmk);dds.cph=((.85f*mix(.18f,1f,ddd))*pow(1f-(ddb/dcr),1.6f))*min(1f,.0055f/dcj);let _dml=b_dag(dbx);let _dmm=b_dbk(dbw,_dml,dbx,dby);let _dmn=ddq;let _dmo=ddq.y;dds.cpg=_dmm.yz+(dde*((.22f*(_dmn-vec2(.5f)))-(((((ddh*ddd)*mix(.5f,1.3f,_dmo))*b_cpo)*(1f-(ddg*ddg)))/vec2(ddf))));let _dsl=b_cyq(dbw+vec3(.035f*_dsg.y),vec2f(38f,11f),_dml,dby);let ddk=_dsl.x;let _dsm=b_ep(dcj*900f);let ddl=(smoothstep(.05f,.25f,_dsg.x)*_dsm)*(1f-smoothstep(0f,.035f,abs(ddk)));let _dmr=ddq.y;let _dsn=b_cyq(dbw,vec2f(75f,48f),_dml,dby);dds.cpi=(((1.5f*(_dmr-.5f))+(1.7f*_dsn.x))+_dmm.x)-(1.8f*ddl);}
+let ddm=1f-dcg;if(_dsf>0f){let _dmt=ddp;let _dmu=ddp;let ddn=select(0f,saturate((_dmt-dcg)/max(ddm,.0001f)),_dmu>=0f);let _dmv=ddy;let _dmw=ddr;let _dmx=ddq.x;let _dso=b_dbv(_dmw,ddn,_dmx-.5f,dcg);ddy=_dmv+(_dsf*((.34f*(1f-ddn))+(.72f*_dso)));}
+if(_dsf<1f){let ddo=b_cpp*(1f-(dcg*dcg));let _dmz=ddy;let _dsp=b_dbv(dbw,ddo,0f,dcg);ddy=_dmz+((1f-_dsf)*((.34f*(1f-ddo))+(.72f*_dsp)));}
+let _dnb=ddy;let _dsq=b_cri(saturate(1f-_dnb),dca[0].xyz,dca[1].xyz,dca[2].xyz,dbz);dds.cpf=_dsq;let _dnd=dds.cpg;dds.cpg=_dnd*_dsf;let _dne=dds.cpi;dds.cpi=_dne*_dsf;let _dnf=dds.cph;dds.cph=mix(b_cpq*ddm,_dnf,_dsf);let _dng=dds;return _dng;}
+fn b_dgn(dea:Bcm,deb:vec3f,dec:f32,ded:vec4f,dee:vec2f,def:i32,deg:Bch,deh:vec3f,dei:vec3f,dej:vec3f,dek:vec3f,del:vec2f,dem:f32,den:vec3f,deo:vec3f,dep:array<vec4f,4>)->Bcoy{var dgh:Bcpe;var dgi:bool;var dgj:vec2f=vec2(0f);var dgk:i32=0i;var dgl:Bcpj;var dgm:Bcoy;let dfg=normalize(deb.yz);let dfh=dfg*dec;let dfi=vec2f(-(dfg.y),dfg.x);let dfj=vec3f(dfh,deb.x)+fract(dep[2].w*vec3f(1f,7f,13f));let _dnh=b_ez(dfg);let _dsr=textureDimensions(bark_atlas_a,0i);let dfl=f32(_dsr.x);let dfm=log2(max(1f,max(del.x/dee.x,del.y/dee.y)*dfl));let _dni=b_aau(ded,_dnh,def,dfm);let dfo=saturate(dem/b_cpk);let dfp=((dfo*b_cpl)*(.05f-_dni))-(1.1f*(1f-dfo));dgh=Bcpe(vec2(0f),(b_cpm*smoothstep(0f,2f,dfp))*mix(.8f,1.2f,smoothstep(3f,7f,dfp)),0f,1f-smoothstep(0f,1f,dfp),max(dfp,0f));let _dss=b_ep(max(del.x,del.y)/.007f);if(dfp>-.35f){dgi=_dss>0f;}else{dgi=false;}
+let _dnk=dgi;if _dnk{loop{let _dnl=dgk;if(_dnl<4i){}else{break;}
+{let _dnm=dgk;let _dnn=dgk;let _dno=dgk;let dfs=vec2f(f32(_dnm&1i),f32((_dnn+1i)&1i))*f32(1i-(_dno&2i));let dft=ded+(.0015f*vec4f((dfi.x*dfs.x)/dee.x,dfs.y/dee.y,(dfi.y*dfs.x)/dee.x,dfs.y/dee.y));let _dnq=dgj;let _dnr=b_aau(dft,_dnh,def,dfm);dgj=_dnq-((((dfs*_dnr)*dfo)*b_cpl)/vec2(2f*.0015f));}
+continuing{let _dnp=dgk;dgk=_dnp+1i;}
 }
-let dfs=normalize(vec3f(0f,1f,0f)-(def*def.y));let dft=cross(dfs,def);let dfu=sign((dot(dee.bx,dft)*dot(dfg,dee.cb))+(dot(dee.by,dft)*dot(dfg,dee.cc)));let dfv=vec2f(dfu*dot(dei,dft),dot(dei,dfs))/vec2(max(dot(dei,def),.15f));let dfw=vec2f(dfu*dot(deh,dft),dot(deh,dfs))/vec2(max(dot(deh,def),.15f*length(deh)));let _dnm=dgh;let dfx=clamp(1f+((dot(_dnm,dfw)*dek)/(dfm*b_cpj)),.25f,2f);let _dnn=dgh;let _dno=dgh;let dfy=dej/mix(vec2(1f),vec2(dfx),abs(_dnn)/vec2(max(length(_dno),1f)));let _dnp=dgh;let _dnq=b_ep(b_cpl*dot(abs(_dnp),dfy));let dfz=_dso*_dnq;if(dfz>0f){let _dnr=dgh;let _dns=b_dae(dfg);let _dsp=b_daa(dfn,_dnr,vec3f(dff,ddz.x),_dns,dfy,dfv,den[2].w);let _dnu=dgf.coy;let _dnv=dgf.cpa;let _dnw=dgf.cpb;dgf=Bcpc(dfz*_dsp.cox,mix(_dnu,_dsp.coy,dfz),dfz*_dsp.coz,mix(_dnv,_dsp.cpa,dfz),mix(_dnw,_dsp.cpb,dfz));}
+let dfu=normalize(vec3f(0f,1f,0f)-(deh*deh.y));let dfv=cross(dfu,deh);let dfw=sign((dot(deg.bx,dfv)*dot(dfi,deg.cb))+(dot(deg.by,dfv)*dot(dfi,deg.cc)));let dfx=vec2f(dfw*dot(dek,dfv),dot(dek,dfu))/vec2(max(dot(dek,deh),.15f));let dfy=vec2f(dfw*dot(dej,dfv),dot(dej,dfu))/vec2(max(dot(dej,deh),.15f*length(dej)));let _dns=dgj;let dfz=clamp(1f+((dot(_dns,dfy)*dem)/(dfo*b_cpl)),.25f,2f);let _dnt=dgj;let _dnu=dgj;let dga=del/mix(vec2(1f),vec2(dfz),abs(_dnt)/vec2(max(length(_dnu),1f)));let _dnv=dgj;let _dnw=b_ep(b_cpn*dot(abs(_dnv),dga));let dgb=_dss*_dnw;if(dgb>0f){let _dnx=dgj;let _dny=b_dag(dfi);let _dst=b_dac(dfp,_dnx,vec3f(dfh,deb.x),_dny,dga,dfx,dep[2].w);let _doa=dgh.cpa;let _dob=dgh.cpc;let _doc=dgh.cpd;dgh=Bcpe(dgb*_dst.coz,mix(_doa,_dst.cpa,dgb),dgb*_dst.cpb,mix(_dob,_dst.cpc,dgb),mix(_doc,_dst.cpd,dgb));}
 }
-dgj=Bcph(dem,vec2(0f),0f,0f);let _dnx=dgf.cpa;if(_dnx>0f){let _dny=b_ddx(dfh,dfg,dej,dem,den);dgj=_dny;}
-let _dnz=dgj.cpd;let dgb=saturate((_dnz+del)-dem);dgk=Bcow(ddy,del,0f);let _doa=dgf.cpa;dgk.cot.ci=normalize(mix(ddy.ci,def,mix(.55f,.85f,_doa)));let _dob=dgk.cot.ci;let _doc=dgf.cpa;let _dod=dgj.cpe;let _doe=dgf.cox;let _dof=b_cxt(dee,dff,deg,_dob,(_doc*_dod)+_doe);dgk.cot.ci=_dof;let _dog=dgk.cot.cl.z;dgk.cot.cl.z=_dog*.25f;let _doh=dgf.cpb;let dgc=saturate(_doh/5f);let dgd=mix(del,vec3(dot(del,vec3f(.2126f,.7152f,.0722f))),.12f+(.38f*dgc))*mix(1f,.74f,dgc);let dge=mix(1f,.45f,smoothstep(5.5f,10.3f,dfn));let _doi=dgf.coz;let _doj=dgj.cpg;let _dok=dgf.cpa;dgk.cou=mix((dgd*dge)*(1f+(.3f*_doi)),dgb*(1f+(.27f*_doj)),_dok);let _dol=dgf.cpa;let _dom=dgj.cpf;let _don=dgf.coy;dgk.cov=max((.8f*_dol)*_dom,.62f*_don);let _doo=dgk;return _doo;}
-fn b_dgs(dgm:Bcm,dgn:Bcm,dgo:f32)->Bcm{if(dgo>=1f){return dgn;}
-return Bcm(normalize(mix(dgm.ci,dgn.ci,dgo)),dgm.cj,dgm.ck,mix(dgm.cl,dgn.cl,dgo));}
-fn b_dgz(dgt:Bcor,dgu:Bcow,dgv:f32)->Bcor{return Bcor(mix(dgt.col,dgu.cou,dgv),dgt.com,dgt.con,mix(dgt.coo,dgu.cov,dgv),mix(dgt.cop,1f,dgv),mix(dgt.coq,1f,dgv));`,
-[1368,1402],
-`var dhf:Bcor;var bdq:bool;var bdo:f32=0f;var dhg:vec3f=vec3f(.5f,0f,0f);var bdr:bool;`,
-[1403,1404],
-`var dhh:bool;var dhi:bool;var dhj:bool;`,
-[1406,1441],
-`let _dop=u.aw.x;let _dsq=u.cos;let _dsr=b_csk(bav,_dop,_dsq);`,
-[1441,1442],
-`let bbj=max(_dsr,_cam);`,
-[1442,1450],
-`let bbn=bbj*_cnk;`,
-[1451,1460],
-`bark_shuts=_cnl;`,
-[1460,1470],
-`if b_dv{bdj=bbj>0f;`,
-[1471,1510],
-`let _dss=b_arl(bam.bt,_cbw,bav,ban,bau,bbj*_cbx,mix(.32f,_cni,bbj),i32(_cby),_cbz.xy,bam.bs,mix(1f,bbr,bbj),_cnj,bbn,_cca,_ccb);bdm=_dss;if(bbj<1f){let _ccd=bdm;`,
-[1513,1518],
-`if(bbj<=0f){let _cci=bdn;`,
-[1519,1527],
-`let _dst=u.cos[1].w;if(_dst>0f){bdq=_cnl<1f;`,
-[1541,1544],
-`if _ccx{let dha=u.cos;let _dot=u.aw.x;let _dou=b_cwj(bax,bam.bt.x,bav,_dot,bao,bbi,dha[0],dha[1],dha[2],dha[3]);dhf=_dou;}
-let _dsu=u.cos[1].w;bdo=_dsu;`,
-[1527,1534],
-`let _dow=dhf.coq;if!(max(_dow,_cnl)<1f){let _cdx=u.ao.x;bdr=_cdx!=0f;}else{bdr=true;}
-let _ccz=bdr;if _ccz{let _ccr=bdi.x;`,
-[1535,1539],
-`dhg=_cnr;}
-let dhb=dhg;`,
-[1539,1540],
-`dhh=_ccw>0f;}else{dhh=false;}
-let _dox=dhh;if _dox{let _ccy=u.az.y;dhi=_ccy>0f;}else{dhi=false;}
-let _doy=dhi;if _doy{let _cda=u.az.z;`,
-[1550,1558],
-`let _doz=dhf;let _dsv=b_cxf(_doz,_cnl);dhf=_dsv;let _dpb=dhf.cop;if(_dpb>0f){let _dpc=dhf.com;let _dpd=b_crj(_dpc);let _cel=bdm.ci;bdm.ci=normalize(mix(bau,_cel,_dpd));let _dpe=bdm.ci;let _dpf=dhf.con;let _dpg=b_cxt(ban,bax,bam.bs,_dpe,_dpf);bdm.ci=_dpg;`,
-[1600,1601],
-`let _dph=dhf.cop;let _dpi=b_crq(_ceg,_dpd,_dph);bdm.cl.z=_dpi;let _cdi=bdm.cj;bdm.cj=_cdi*_dpd;let _cec=bdm.ck;bdm.ck=mix(1f,_cec,_dpd);let _dpj=bdp;bdp=_dpj*_dpd;let _cfg=bdh.dc;bdh.dc=mix(1f,_cfg,_dpd);}
-if(_cnl>0f){let _cet=bdm;let _cfh=bdh.db;let _cfa=u.an.x;let _dpk=u.bc.y;let _dpl=b_he(_cfa,_dpk);let _dpm=u.bi.x;let _dpn=u.bg;let _cdn=u.bh;let _dpo=u.am;let _dpp=u.av;let _dpq=u.aw.x;if!(_dpq>0f){let _dpr=u.aw.z;dhj=_dpr>0f;}else{dhj=true;}
-let _dps=dhj;let _dsw=u.cos;let _dsx=b_dgl(_cet,bam.bt,bav,_cfh,_dpl,i32(_dpm),ban,bau,bam.bs,_dpn.xyz-bam.bs,_cdn.xyz,bao,bbn,bbi,select(_dpo.xyz,_dpp.xyz,_dps),_dsw);let _cfd=bdm;let _dsy=b_dgs(_cfd,_dsx.cot,_cnl);bdm=_dsy;let _dpv=dhf;let _dsz=b_dgz(_dpv,_dsx,_cnl);dhf=_dsz;}
-let _cdg=bdp.x;let _dta=b_ayj(bbi,vec3f(bch,_cdg,dhb.y));bds=_dta;let _dpy=dhf.cop;if(_dpy>0f){let _dpz=dhf.col;let _dqa=bdp.x;let _dtb=b_ayj(_dpz,vec3f(bch,_dqa,0f));let _cdk=bds;let _dqc=dhf.coq;bds=mix(_cdk,_dtb,_dqc);}
-let _cdj=bdm.cj;let bci=max(_cdj,0f);let _cdy=bdm.cj;let bcj=max(-(_cdy),0f);let _cdl=bds;let bck=dot(_cdl,vec3f(.2126f,.7152f,.0722f));let _cdp=bds;let _cnt=u.as_;let bcl=(vec3(bck)-_cdp)+_cnt.xyz;let _cdo=u.bh;let bcm=smoothstep(-.45f,.65f,-(dot(bau,_cdo.xyz)));let _dqd=u.bh;let bcn=saturate(.5f-(.5f*dot(bau,_dqd.xyz)));`,
-[1574,1575],
-`let _dqe=bds;`,
-[1576,1583],
-`let bcp=((_dqe+((_cdq.xyz*_cdr)*bcj))+(((_cds.xyz*_cdt)+(bcl*_cnu))*bci))+((_cdv.xyz*_cdw)*bco);let _dqf=u.ao.x;bdt=_dqf*((2f*dhb.x)-1f);let _cea=bdt;let _dqg=dhf.com;let _dqh=b_crj(_dqg);bdt=_cea*_dqh;let _dqi=bdm.cj;let bcq=smoothstep(-.18f,.14f,_dqi);`,
-[1588,1589],
-`bdu=dhb.z;let _cdz=bdu;let _dqj=dhf.coq;bdu=_cdz*(1f-_dqj);let _ceq=bdu;let _dqk=bdt;let bcs=vec3(1f+((.1f*bbl)*_ceq))+(((_dqk*mix(.28f,.62f,bcq))*mix(1f,.45f,bcr))*vec3f(.32f,.27f,.19f));`,
-[1593,1595],
-`let _cem=bdm.ck;`,
+dgl=Bcpj(deo,vec2(0f),0f,0f);let _dod=dgh.cpc;if(_dod>0f){let _doe=b_ddz(dfj,dfi,del,deo,dep);dgl=_doe;}
+let _dof=dgl.cpf;let dgd=saturate((_dof+den)-deo);dgm=Bcoy(dea,den,0f);let _dog=dgh.cpc;dgm.cov.ci=normalize(mix(dea.ci,deh,mix(.55f,.85f,_dog)));let _doh=dgm.cov.ci;let _doi=dgh.cpc;let _doj=dgl.cpg;let _dok=dgh.coz;let _dol=b_cxv(deg,dfh,dei,_doh,(_doi*_doj)+_dok);dgm.cov.ci=_dol;let _dom=dgm.cov.cl.z;dgm.cov.cl.z=_dom*.25f;let _don=dgh.cpd;let dge=saturate(_don/5f);let dgf=mix(den,vec3(dot(den,vec3f(.2126f,.7152f,.0722f))),.12f+(.38f*dge))*mix(1f,.74f,dge);let dgg=mix(1f,.45f,smoothstep(5.5f,10.3f,dfp));let _doo=dgh.cpb;let _dop=dgl.cpi;let _doq=dgh.cpc;dgm.cow=mix((dgf*dgg)*(1f+(.3f*_doo)),dgd*(1f+(.27f*_dop)),_doq);let _dor=dgh.cpc;let _dos=dgl.cph;let _dot=dgh.cpa;dgm.cox=max((.8f*_dor)*_dos,.62f*_dot);let _dou=dgm;return _dou;}
+fn b_dgu(dgo:Bcm,dgp:Bcm,dgq:f32)->Bcm{if(dgq>=1f){return dgp;}
+return Bcm(normalize(mix(dgo.ci,dgp.ci,dgq)),dgo.cj,dgo.ck,mix(dgo.cl,dgp.cl,dgq));}
+fn b_dhb(dgv:Bcot,dgw:Bcoy,dgx:f32)->Bcot{return Bcot(mix(dgv.con,dgw.cow,dgx),dgv.coo,dgv.cop,mix(dgv.coq,dgw.cox,dgx),mix(dgv.cor,1f,dgx),mix(dgv.cos,1f,dgx));`,
+[1371,1405],
+`var dhh:Bcot;var bdr:bool;var bdp:f32=0f;var dhi:vec3f=vec3f(.5f,0f,0f);var bds:bool;`,
+[1406,1407],
+`var dhj:bool;var dhk:bool;var dhl:bool;`,
+[1409,1444],
+`let _dov=u.aw.x;let _dsu=u.cou;let _dsv=b_csm(baw,_dov,_dsu);`,
+[1444,1445],
+`let bbk=max(_dsv,_cao);`,
+[1445,1453],
+`let bbo=bbk*_cnm;`,
+[1454,1473],
+`if b_dv{bdk=bbk>0f;`,
+[1474,1513],
+`let _dsw=b_arm(ban.bt,_cby,baw,bao,bav,bbk*_cbz,mix(.32f,_cnk,bbk),i32(_cca),_ccb.xy,ban.bs,mix(1f,bbs,bbk),_cnl,bbo,_ccc,_ccd);bdn=_dsw;if(bbk<1f){let _ccf=bdn;`,
+[1516,1521],
+`if(bbk<=0f){let _cck=bdo;`,
+[1522,1530],
+`let _doy=u.cou[1].w;if(_doy>0f){bdr=_cnn<1f;`,
+[1544,1547],
+`if _ccz{let dhc=u.cou;let _doz=u.aw.x;let _dpa=b_cwl(bay,ban.bt.x,baw,_doz,bap,bbj,dhc[0],dhc[1],dhc[2],dhc[3]);dhh=_dpa;}
+let _dpb=u.cou[1].w;bdp=_dpb;`,
+[1530,1537],
+`let _dsx=dhh.cos;if!(max(_dsx,_cnn)<1f){let _cdz=u.ao.x;bds=_cdz!=0f;}else{bds=true;}
+let _cdb=bds;if _cdb{let _cct=bdj.x;`,
+[1538,1542],
+`dhi=_cnt;}
+let dhd=dhi;`,
+[1542,1543],
+`dhj=_ccy>0f;}else{dhj=false;}
+let _dpd=dhj;if _dpd{let _cda=u.az.y;dhk=_cda>0f;}else{dhk=false;}
+let _dpe=dhk;if _dpe{let _cdc=u.az.z;`,
+[1553,1561],
+`let _dpf=dhh;let _dsy=b_cxh(_dpf,_cnn);dhh=_dsy;let _dph=dhh.cor;if(_dph>0f){let _dpi=dhh.coo;let _dpj=b_crl(_dpi);let _cen=bdn.ci;bdn.ci=normalize(mix(bav,_cen,_dpj));let _dpk=bdn.ci;let _dpl=dhh.cop;let _dpm=b_cxv(bao,bay,ban.bs,_dpk,_dpl);bdn.ci=_dpm;`,
+[1603,1604],
+`let _dpn=dhh.cor;let _dpo=b_crs(_cei,_dpj,_dpn);bdn.cl.z=_dpo;let _cdk=bdn.cj;bdn.cj=_cdk*_dpj;let _cee=bdn.ck;bdn.ck=mix(1f,_cee,_dpj);let _dpp=bdq;bdq=_dpp*_dpj;let _cfi=bdi.dc;bdi.dc=mix(1f,_cfi,_dpj);}
+if(_cnn>0f){let _cev=bdn;let _cfj=bdi.db;let _cfc=u.an.x;let _dpq=u.bc.y;let _dpr=b_he(_cfc,_dpq);let _dps=u.bi.x;let _dpt=u.bg;let _cdp=u.bh;let _dpu=u.am;let _dpv=u.av;let _dpw=u.aw.x;if!(_dpw>0f){let _dpx=u.aw.z;dhl=_dpx>0f;}else{dhl=true;}
+let _dpy=dhl;let _dsz=u.cou;let _dta=b_dgn(_cev,ban.bt,baw,_cfj,_dpr,i32(_dps),bao,bav,ban.bs,_dpt.xyz-ban.bs,_cdp.xyz,bap,bbo,bbj,select(_dpu.xyz,_dpv.xyz,_dpy),_dsz);let _cff=bdn;let _dtb=b_dgu(_cff,_dta.cov,_cnn);bdn=_dtb;let _dqb=dhh;let _dtc=b_dhb(_dqb,_dta,_cnn);dhh=_dtc;}
+let _cdi=bdq.x;let _dtd=b_ayk(bbj,vec3f(bci,_cdi,dhd.y));bdt=_dtd;let _dqe=dhh.cor;if(_dqe>0f){let _dqf=dhh.con;let _dqg=bdq.x;let _dte=b_ayk(_dqf,vec3f(bci,_dqg,0f));let _cdm=bdt;let _dtf=dhh.cos;bdt=mix(_cdm,_dte,_dtf);}
+let _cdl=bdn.cj;let bcj=max(_cdl,0f);let _cea=bdn.cj;let bck=max(-(_cea),0f);let _cdn=bdt;let bcl=dot(_cdn,vec3f(.2126f,.7152f,.0722f));let _cdr=bdt;let _cnv=u.as_;let bcm=(vec3(bcl)-_cdr)+_cnv.xyz;let _cdq=u.bh;let bcn=smoothstep(-.45f,.65f,-(dot(bav,_cdq.xyz)));let _dqj=u.bh;let bco=saturate(.5f-(.5f*dot(bav,_dqj.xyz)));`,
+[1577,1578],
+`let _dqk=bdt;`,
+[1579,1586],
+`let bcq=((_dqk+((_cds.xyz*_cdt)*bck))+(((_cdu.xyz*_cdv)+(bcm*_cnw))*bcj))+((_cdx.xyz*_cdy)*bcp);let _dql=u.ao.x;bdu=_dql*((2f*dhd.x)-1f);let _cec=bdu;let _dqm=dhh.coo;let _dqn=b_crl(_dqm);bdu=_cec*_dqn;let _dqo=bdn.cj;let bcr=smoothstep(-.18f,.14f,_dqo);`,
+[1591,1592],
+`bdv=dhd.z;let _ceb=bdv;let _dtg=dhh.cos;bdv=_ceb*(1f-_dtg);let _ces=bdv;let _dqq=bdu;let bct=vec3(1f+((.1f*bbm)*_ces))+(((_dqq*mix(.28f,.62f,bcr))*mix(1f,.45f,bcs))*vec3f(.32f,.27f,.19f));`,
 [1596,1598],
-`let _dql=b_azo(bbo,bav,bau,_ceb,bcj,_cem,bbp,_ced,bch,bam.bv.x,bax,bam.bt.x,bao,_cee);let bcv=_dql.ad;let _dqm=bdm.cl.z;`,
-[1601,1604],
-`let bcw=(1f+_dqm)+(((.6f*_ceh)*smoothstep(0f,.02f,_cei))*_cej);let _cek=bdf;let bcx=saturate((((bcp*bcs)*_cek)*bcw)*_dql.aa)*(1f-(.28f*bcv));let bcy=mix(bcx,_dql.ab,_dql.ac);if(_dql.ac>.001f){let bcz=normalize(bau+vec3f(0f,.48f,0f));let _dqn=bdm.ci;bdm.ci=normalize(mix(_dqn,bcz,.52f*_dql.ac));`,
-[1611,1613],
-`let _dqo=bdm.ck;let _cen=u.ap.z;bdv=_dqo*(1f-(_cen*bda));`,
-[1616,1618],
-`let _dqp=bdu;let bdb=((.018f*_ceo)*_cep)*_dqp;`,
-[1620,1623],
-`let _dqq=bdm;`,
-[1624,1626],
-`let _dtc=b_bad(_dqq,_ceu,_cev,_cnh,_cng,bch,bcv);bdw=_dtc;let _cex=bdw;bdw=mix(_cex,.95f,.85f*_dql.ac);let _dqs=dhf.cop;if(_dqs>0f){let _cfe=bdw;let _dqt=dhf.com;bdw=saturate(_cfe-(.19f*_dqt));let _cff=bdv;let _dqu=dhf.coo;bdv=_cff*(1f-_dqu);}
+`let _ceo=bdn.ck;`,
+[1599,1601],
+`let _dqr=b_azp(bbp,baw,bav,_ced,bck,_ceo,bbq,_cef,bci,ban.bv.x,bay,ban.bt.x,bap,_ceg);let bcw=_dqr.ad;let _dqs=bdn.cl.z;`,
+[1604,1607],
+`let bcx=(1f+_dqs)+(((.6f*_cej)*smoothstep(0f,.02f,_cek))*_cel);let _cem=bdg;let bcy=saturate((((bcq*bct)*_cem)*bcx)*_dqr.aa)*(1f-(.28f*bcw));let bcz=mix(bcy,_dqr.ab,_dqr.ac);if(_dqr.ac>.001f){let bda=normalize(bav+vec3f(0f,.48f,0f));let _dqt=bdn.ci;bdn.ci=normalize(mix(_dqt,bda,.52f*_dqr.ac));`,
+[1614,1616],
+`let _dqu=bdn.ck;let _cep=u.ap.z;bdw=_dqu*(1f-(_cep*bdb));`,
+[1619,1621],
+`let _dqv=bdv;let bdc=((.018f*_ceq)*_cer)*_dqv;`,
+[1623,1626],
+`let _dqw=bdn;`,
+[1627,1629],
+`let _dth=b_bae(_dqw,_cew,_cex,_cnj,_cni,bci,bcw);bdx=_dth;let _cez=bdx;bdx=mix(_cez,.95f,.85f*_dqr.ac);let _dqy=dhh.cor;if(_dqy>0f){let _cfg=bdx;let _dqz=dhh.coo;bdx=saturate(_cfg-(.19f*_dqz));let _cfh=bdw;let _dra=dhh.coq;bdw=_cfh*(1f-_dra);}
 `,
-[1630,1632],
-`let _cfc=u.an.x;let _dqv=b_ff(_cez,_cfc);let _dqw=u.an.x;let bdd=(_dqv*smoothstep(.015f,.032f,_dqw))*(1f-smoothstep(.08f,.35f,bbr));let _dqx=bdm;let _dqy=bdw;let _dqz=bdv;let _dra=bdh.dc;let _drb=bdh.db;`,
-[1641,1642],
-`let bde=Bcz(_dqx,bcy,_dqy,bch,_dqz,bdc,_dra,bdd,_drb,_cfi,abs(ban.ce)+abs(ban.cf),_dql.ac);if(bbj<1f){let _cfj=bdn;let _drc=b_bal(_cfj,bde,bbj);return _drc;`,
-[1646,1654],
-[1663,1796],
-`fn tree_bark(bip:vec3f,biq:vec4f,bir:vec3f,bis:vec3f,bit:vec3f,biu:mat4x4f,biv:mat4x4f,biw:mat4x4f,bix:mat4x4f,biy:mat4x4f,dhk:mat4x4f)->mat4x4f{var bjx:vec3f;`,
-[1797,1800],
-`u=Bbq(biu[0],biu[1],biu[2],biu[3],biv[0],biv[1],biv[2],biv[3],biw[0],biw[1],biw[2],biw[3],bix[0],bix[1],bix[2],bix[3],biy[0],biy[1],biy[2],biy[3],vec4f(bis,1f),vec4f(bit,0f),vec4(0u),bjj,bjj,bjj,bjj,bjj,bjj,bjj,array<vec4f,4>(dhk[0],dhk[1],dhk[2],dhk[3]));`,
-[1801,1863]];
+[1633,1635],
+`let _cfe=u.an.x;let _drb=b_ff(_cfb,_cfe);let _drc=u.an.x;let bde=(_drb*smoothstep(.015f,.032f,_drc))*(1f-smoothstep(.08f,.35f,bbs));let _drd=bdn;let _dre=bdx;let _drf=bdw;let _drg=bdi.dc;let _drh=bdi.db;`,
+[1644,1645],
+`let bdf=Bcz(_drd,bcz,_dre,bci,_drf,bdd,_drg,bde,_drh,_cfk,abs(bao.ce)+abs(bao.cf),_dqr.ac);if(bbk<1f){let _cfl=bdo;let _dri=b_bam(_cfl,bdf,bbk);return _dri;`,
+[1649,1657],
+[1666,1799],
+`fn tree_bark(biq:vec3f,bir:vec4f,bis:vec3f,bit:vec3f,biu:vec3f,biv:mat4x4f,biw:mat4x4f,bix:mat4x4f,biy:mat4x4f,biz:mat4x4f,dhm:mat4x4f)->mat4x4f{var bjy:vec3f;`,
+[1800,1803],
+`u=Bbq(biv[0],biv[1],biv[2],biv[3],biw[0],biw[1],biw[2],biw[3],bix[0],bix[1],bix[2],bix[3],biy[0],biy[1],biy[2],biy[3],biz[0],biz[1],biz[2],biz[3],vec4f(bit,1f),vec4f(biu,0f),vec4(0u),bjk,bjk,bjk,bjk,bjk,bjk,bjk,array<vec4f,4>(dhm[0],dhm[1],dhm[2],dhm[3]));`,
+[1804,1866]];

@@ -593,8 +593,16 @@ float bark_layer_share(float furrow_5, float shedding, float curl)
 
 float bark_mesh_share(float radius_9, float ridge_5, float furrow_6)
 {
+    float carried = (float)0;
+
     const float _e3 = bark_furrowed(furrow_6);
-    return ((_e3 * smoothstep(0.025, 0.065, radius_9)) * smoothstep(0.005, 0.01, ridge_5));
+    carried = _e3;
+    float _e5 = carried;
+    float _e7 = bark_shuts;
+    float _e8 = carried;
+    carried = (_e5 - (_e7 * (1.0 - _e8)));
+    float _e13 = carried;
+    return ((_e13 * smoothstep(0.025, 0.065, radius_9)) * smoothstep(0.005, 0.01, ridge_5));
 }
 
 float bark_mesh_spacing(float pixel_1)
