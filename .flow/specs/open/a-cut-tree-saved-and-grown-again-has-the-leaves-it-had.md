@@ -23,7 +23,7 @@ Silver birch of 20 years, seed 7, cut level by a chainsaw at half its height (3.
 | parted, stiff wood | 17,467 |
 | built again, stiff wood | 18,785 (7.5 % more) |
 
-- With stiff wood no limb springs, and the difference stays. So the spring is not its cause.
+- With stiff wood limbs spring far less, and the difference stays. So the spring does not explain it; how much it adds was not measured.
 - No leaf of the rebuilt tree stands more than 5 cm over the cut. The surplus is below it.
 - In the parted tree 1,663 leaves that hang below the cut fall, because the twig or limb that bore them was severed.
 - Cut at 1.3 m the same birch keeps 98 leaves parted and 315 built again. The whole tree had only 190 below that height, so the rebuilt one bears some it never had there.
