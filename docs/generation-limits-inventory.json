@@ -2796,6 +2796,12 @@
     "reason": "The sine of an arm's lean kept above zero before it divides; it caps nothing."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": ". min ( d_unbent [ 2 ] / s . length )",
+    "classification": "algorithm",
+    "reason": "In a cut the ground keeps wood from sinking below the pitch it had, and lifts it no further; it caps no growth."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
