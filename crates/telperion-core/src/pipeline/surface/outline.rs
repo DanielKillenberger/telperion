@@ -14,6 +14,9 @@ pub(crate) fn outline(
     extra: SurfaceExtra,
     places: &[CutPlace],
 ) -> Result<Vec<(Vec3, f64)>> {
+    if places.is_empty() {
+        return Ok(Vec::new());
+    }
     let paths = shoulders::paths_with(tree, true)?;
     let distance = rings::distances(tree)?;
     let mut line = Vec::new();

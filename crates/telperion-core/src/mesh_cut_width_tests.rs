@@ -126,13 +126,21 @@ fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Saw)> {
         // its own left: its face is part of the limb's.
         Some((was, *is?))
     };
-    before.filter_map(pair).collect()
+    // One that begins over the cut, inside the wood that bears it, keeps a
+    // hair of its length there and shows nothing.
+    let shows = |(_, was): &(u32, Saw)| was.centre.y < height + 1e-6;
+    before.filter(shows).filter_map(pair).collect()
 }
 
 /// A limb freed of its load springs up, and may meet the saw again: wood as
 /// stiff and as light as may be keeps that small.
 fn stiff(id: &str, age: Option<f64>, seed: u32) -> Family {
-    let mut family = presets::by_identity(id).unwrap();
+    let mut family = if id == "english-oak" {
+        let values = include_str!("../tests/bark_folds/english-oak.json");
+        crate::params::overlay(&Family::default(), &serde_json::from_str(values).unwrap()).unwrap()
+    } else {
+        presets::by_identity(id).unwrap()
+    };
     family.age = age.unwrap_or(family.age);
     family.skeleton.seed = seed;
     (family.traits.wood.moe_gpa, family.traits.wood.rho_green) = (40.0, 100.0);
@@ -171,6 +179,8 @@ fn a_cut_limb_ends_as_wide_as_it_was_drawn() {
         ("oregon-white-oak", Some(60.0), 3, [4.0, 8.0]),
         ("laurelin", None, 3, [4.0, 12.0]),
         ("telperion", None, 7, [2.0, 12.1]),
+        ("oregon-white-oak", None, 3, [2.0, 3.0]),
+        ("scots-pine", None, 3, [2.0, 4.0]),
         ("yoshino-cherry", None, 1, [1.0, 2.5]),
         ("date-palm", None, 1, [2.0, 4.0]),
     ] {
@@ -187,4 +197,10 @@ fn a_cut_limb_that_stores_water_ends_as_wide_as_it_was_drawn() {
     family.traits.wood.storage_parenchyma = 1.2;
     holds("a store", &family, 0.7);
     holds("a store", &family, 1.5);
+}
+
+/// Its trunk parts into several stems near the ground.
+#[test]
+fn every_stem_of_a_forked_oak_ends_as_wide_as_it_was_drawn() {
+    holds("english-oak", &stiff("english-oak", None, 4), 3.0);
 }
