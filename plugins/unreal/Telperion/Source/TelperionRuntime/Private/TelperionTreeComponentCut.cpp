@@ -108,9 +108,8 @@ FTelperionStrikeOutcome UTelperionTreeComponent::Strike(
         return Out;
     }
 
-    const FTransform WorldToLocal = GetComponentTransform().Inverse();
-    const FVector LocalUEPt = WorldToLocal.TransformPosition(WorldPoint);
-    const FVector LocalUEDir = WorldToLocal.TransformVectorNoScale(WorldDir).GetSafeNormal();
+    const FVector LocalUEPt = GetComponentTransform().InverseTransformPosition(WorldPoint);
+    const FVector LocalUEDir = GetComponentTransform().InverseTransformVector(WorldDir).GetSafeNormal();
 
     float PtT[3], DirT[3];
     TelperionCoords::PositionToTelperion(LocalUEPt, PtT);

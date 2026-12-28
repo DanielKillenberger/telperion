@@ -76,7 +76,7 @@ pub fn taper(curve: &Curve, saw: &Saw) -> f32 {
 }
 
 /// Numbers of a face's row before its years (`three_cut.wgsl`).
-const ROW: usize = 36;
+pub const ROW: usize = 36;
 
 /// Writes down what the shaders read of the face `saw` left of a limb of
 /// `limbs`: its row in `table`, which starts with the wood's `look`, and its

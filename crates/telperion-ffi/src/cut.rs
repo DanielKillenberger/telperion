@@ -89,10 +89,19 @@ impl TelperionCutTool {
     }
 }
 
+/// An error that names `pointer` where it is null. What it points to is not
+/// looked at: a caller's place for an answer may hold nothing yet.
+fn set<T>(pointer: *const T, name: &str) -> FfiResult<()> {
+    if pointer.is_null() {
+        return Err((TelperionStatus::ErrNullPtr, format!("{name} is null")));
+    }
+    Ok(())
+}
+
 /// What `pointer` holds, or an error that names it.
 unsafe fn given<'a, T>(pointer: *const T, name: &str) -> FfiResult<&'a T> {
-    let missing = || (TelperionStatus::ErrNullPtr, format!("{name} is null"));
-    unsafe { pointer.as_ref() }.ok_or_else(missing)
+    set(pointer, name)?;
+    Ok(unsafe { &*pointer })
 }
 
 /// The tool a caller names; a chainsaw where it names none.
@@ -110,7 +119,7 @@ pub unsafe extern "C" fn telperion_cut_tool(
     out_tool: *mut TelperionCutTool,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        unsafe { given(out_tool, "out_tool") }?;
+        set(out_tool, "out_tool")?;
         let tool = match kind {
             TELPERION_CUT_TOOL_CHAINSAW => CutTool::CHAINSAW,
             TELPERION_CUT_TOOL_HANDSAW => CutTool::HANDSAW,
@@ -138,17 +147,18 @@ pub unsafe extern "C" fn telperion_session_cut(
 ) -> TelperionStatus {
     ffi_guard(|| {
         let region = unsafe { given(cut, "cut") }?.to_solid()?;
-        unsafe { given(session, "session") }?;
+        set(session, "session")?;
         let (session, tool) = unsafe { (&mut *session, tool_or_saw(tool)) };
         let cut = session.inner.cut_with(&region, &tool);
         let outcome = cut.map_err(map_core_error)?;
-        if let Some(out) = unsafe { out_outcome.as_mut() } {
-            *out = TelperionCutOutcome {
+        if !out_outcome.is_null() {
+            let outcome = TelperionCutOutcome {
                 severed: outcome.severed,
                 removed_segments: outcome.removed_segments,
                 removed_carbon: outcome.removed_carbon,
                 removed_reserve: outcome.removed_reserve,
             };
+            unsafe { out_outcome.write(outcome) };
         }
         Ok(())
     })
@@ -172,8 +182,8 @@ pub unsafe extern "C" fn telperion_mesh_cut(
     out_piece: *mut *mut TelperionMesh,
 ) -> TelperionStatus {
     ffi_guard(|| {
-        unsafe { given(out_standing, "out_standing") }?;
-        unsafe { given(out_piece, "out_piece") }?;
+        set(out_standing, "out_standing")?;
+        set(out_piece, "out_piece")?;
         unsafe {
             out_standing.write(std::ptr::null_mut());
             out_piece.write(std::ptr::null_mut());
@@ -210,7 +220,7 @@ pub unsafe extern "C" fn telperion_mesh_cut_faces(
 ) -> TelperionStatus {
     ffi_guard(|| {
         let mesh = unsafe { given(mesh, "mesh") }?;
-        unsafe { given(out_faces, "out_faces") }?;
+        set(out_faces, "out_faces")?;
         let levels = 1 + mesh.wood_levels.len();
         if level as usize >= levels {
             let message = format!("no wood level {level}: the mesh has {levels}");
@@ -250,7 +260,7 @@ pub unsafe extern "C" fn telperion_mesh_mass(
 ) -> TelperionStatus {
     ffi_guard(|| {
         let mesh = unsafe { given(mesh, "mesh") }?;
-        unsafe { given(out_mass, "out_mass") }?;
+        set(out_mass, "out_mass")?;
         let whole = |_| [f64::NEG_INFINITY, f64::INFINITY];
         let cut = mesh.cut.as_ref().map(|cut| cut.bulk);
         let wood = cut.unwrap_or_else(|| bulk(&mesh.curve, whole));

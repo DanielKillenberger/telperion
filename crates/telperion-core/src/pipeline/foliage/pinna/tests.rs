@@ -574,3 +574,99 @@ fn fern_axis_has_width_from_petiole_through_terminal_pair() {
         }
     }
 }
+
+/// A closed leaflet whose blades divide again by `lobed`.
+fn lobed(lobed: f64) -> (Element, CanopyParams) {
+    let (leaf, mut p) = sample();
+    p.rosette_fronds = 1.;
+    p.leaflet_join = 0.1;
+    p.pinna_continuation = 1. + lobed;
+    let raw = executor::element(leaf).unwrap();
+    (divide(raw, &leaf, &p, 1).unwrap(), p)
+}
+
+#[test]
+fn a_leaflet_that_divides_twice_has_a_step_that_keeps_its_lobes() {
+    let (whole, _) = lobed(0.);
+    let (e, _) = lobed(1.);
+    e.validate().unwrap();
+    assert_eq!(e.levels.len(), whole.levels.len() + 1);
+    let steps: Vec<_> = (e.levels.iter())
+        .map(|l| (l.indices.len(), l.deviation))
+        .collect();
+    let falls = |w: &[(usize, f64)]| w[0].0 < w[1].0 && w[0].1 > w[1].1;
+    assert!(steps.windows(2).all(falls), "{steps:?}");
+    // The lobes halve the finest and stray far less than the blades without.
+    let [.., plain, lobes, finest] = steps[..] else {
+        panic!("{steps:?}")
+    };
+    assert!(2 * lobes.0 < finest.0 + finest.0 / 10, "{steps:?}");
+    assert!(3. * lobes.1 < plain.1, "{steps:?}");
+}
+
+#[test]
+fn every_blade_of_a_step_ends_at_its_own_tip() {
+    // By that corner the renderer knows which leaf a step's blades are of.
+    let (e, _) = lobed(1.);
+    let count = e.levels.len();
+    let shared: std::collections::BTreeSet<_> = e.indices.iter().collect();
+    for level in &e.levels[count - 4..count - 1] {
+        let range = level.indices.start as usize..level.indices.end as usize;
+        let mut groups: Vec<std::collections::BTreeSet<u32>> = Vec::new();
+        for t in e.level_indices[range].chunks_exact(3) {
+            let mut joined: std::collections::BTreeSet<u32> = t.iter().copied().collect();
+            groups.retain(|g| {
+                let apart = g.is_disjoint(&joined);
+                if !apart {
+                    joined.extend(g);
+                }
+                apart
+            });
+            groups.push(joined);
+        }
+        assert!(groups.iter().all(|g| g.iter().any(|i| shared.contains(i))));
+    }
+}
+
+#[test]
+fn a_leaflet_bears_more_blades_by_degree() {
+    let (leaf, mut p) = sample();
+    let raw = executor::element(leaf).unwrap();
+    assert_eq!(raw.anatomy.as_ref().unwrap().blades, 1.);
+    let mut last = 1.;
+    for step in 1..=64 {
+        p.pinna_continuation = step as f64 / 64.;
+        let e = divide(raw.clone(), &leaf, &p, 1).unwrap();
+        let blades = e.anatomy.unwrap().blades;
+        assert!(blades > last && blades < last + 0.5, "{step}: {blades}");
+        last = blades;
+    }
+}
+
+#[test]
+fn a_blades_own_corners_lie_with_it() {
+    // `telperion/three` numbers the blades by the corners the finest step
+    // draws: a new one begins where a triangle lies past all before it.
+    let ((leaf, _), (_, mut p)) = (sample(), lobed(1.));
+    p.leaflet_join = 0.;
+    let e = divide(executor::element(leaf).unwrap(), &leaf, &p, 1).unwrap();
+    let (mut starts, mut last) = (vec![0], None);
+    for t in e.indices.chunks_exact(3) {
+        let low = *t.iter().min().unwrap();
+        if let Some(last) = last.filter(|&last| low > last) {
+            starts.push(last + 1);
+        }
+        last = last.max(t.iter().copied().max());
+    }
+    assert!(starts.len() > 20, "{}", starts.len());
+    let blade = |v: &u32| starts.partition_point(|s| s <= v);
+    let mixed = |indices: &[u32]| {
+        let parted = |t: &&[u32]| t.iter().any(|v| blade(v) != blade(&t[0]));
+        indices.chunks_exact(3).filter(parted).count()
+    };
+    let finest = mixed(&e.indices);
+    for level in &e.levels[..e.levels.len() - 1] {
+        let range = level.indices.start as usize..level.indices.end as usize;
+        assert!(mixed(&e.level_indices[range]) <= finest);
+    }
+}

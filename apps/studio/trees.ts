@@ -36,16 +36,29 @@ export function recipe(params: GrowerParams, fallback?: string): string {
   return "?" + query;
 }
 
+/** The curl from which bark is shed as paper, as `params/saved.rs` has it. */
+const PAPERY = 0.08;
+
 /** A link's or a Saved Look's rows under today's names. `plateElongation` shaped
  * only bark that peels, so any other tree goes without it, as `params/saved.rs`
- * opens one. A value it never took goes on to the new row, which refuses it. Both
- * names at once are refused, there as here. */
-export function currentNames({ "/material/plateElongation": old, ...stated }: Record<string, string>, family: Family) {
-  if (old === undefined) return stated;
-  if ("/material/plateStretch" in stated) throw Error(retiredRow("/material/plateElongation"));
-  const peels = Number(stated["/material/exfoliation"] ?? readRow(family, "/material/exfoliation")) > 0;
-  const taken = old.trim() !== "" && Number(old) >= 0 && Number(old) <= 16;
-  return taken && !peels ? stated : { "/material/plateStretch": old, ...stated };
+ * opens one. `exfoliation` showed
+ * only the share its curl let through, and is read so. A value a
+ * row never took goes on to the new one, which refuses it. Both names of a row
+ * at once are refused, there as here. */
+export function currentNames(rows: Record<string, string>, family: Family) {
+  const { "/material/plateElongation": plates, "/material/exfoliation": sheds, ...stated } = rows;
+  const shares = (raw: string | undefined, most: number) => !!raw?.trim() && Number(raw) >= 0 && Number(raw) <= most;
+  if (plates !== undefined) {
+    if ("/material/plateStretch" in stated) throw Error(retiredRow("/material/plateElongation"));
+    const peels = Number(sheds ?? stated["/material/barkShedding"] ?? readRow(family, "/material/barkShedding")) > 0;
+    if (peels || !shares(plates, 16)) stated["/material/plateStretch"] = plates;
+  }
+  if (sheds !== undefined) {
+    if ("/material/barkShedding" in stated) throw Error(retiredRow("/material/exfoliation"));
+    const curl = Number(stated["/material/peelCurl"] ?? readRow(family, "/material/peelCurl"));
+    stated["/material/barkShedding"] = shares(sheds, 1) ? String(curl < PAPERY ? 0 : Number(sheds) * curl) : sheds;
+  }
+  return stated;
 }
 
 export function fromRecipe(search: string): GrowerParams {

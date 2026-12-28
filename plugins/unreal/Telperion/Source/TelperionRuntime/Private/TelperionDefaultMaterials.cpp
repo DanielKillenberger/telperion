@@ -63,9 +63,9 @@ namespace
     const TCHAR* CutWoodUsh = TEXT("/Plugin/Telperion/Private/TelperionCutWood.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.9f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 6.0f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
-    constexpr float CurrentCutWoodMaterialGraphVersion = 1.0f;
+    constexpr float CurrentCutWoodMaterialGraphVersion = 2.0f;
 
 #if WITH_EDITOR
     // The core drops a leaf when its senescence reaches 1 (foliage_pack.rs), and
@@ -918,7 +918,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float pomSteps = lerp(4.0, nearSteps, closePom);\n"
         "    float stride = 1.0 / pomSteps;\n"
         "    float crest = 127.0 / 255.0;\n"
-        "    float4 startUV = uv0 + crest * ray;\n"
+        "    float4 startUV = bark_lay(uv0 + crest * ray);\n"
         "    float h0 = 0.0;\n"
         "    if (blend < 1.0) { h0 = BarkAtlasA.SampleLevel(BarkAtlasASampler, startUV.xy, lod).z; }\n"
         "    if (blend > 0.0) { h0 = lerp(h0, BarkAtlasA.SampleLevel(BarkAtlasASampler, startUV.zw, lod).z, blend); }\n"
@@ -926,7 +926,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float travel = (pomFade > 0.0) ? 0.0 : gap;\n"
         "    [loop] for (int i = 1; i <= 12 && travel < 1.0 && pomFade > 0.0; ++i) {\n"
         "        float nextT = min(1.0, (float)i * stride);\n"
-        "        float4 qUV = startUV - nextT * ray;\n"
+        "        float4 qUV = bark_lay(uv0 + (crest - nextT) * ray);\n"
         "        float hq = 0.0;\n"
         "        if (blend < 1.0) { hq = BarkAtlasA.SampleLevel(BarkAtlasASampler, qUV.xy, lod).z; }\n"
         "        if (blend > 0.0) { hq = lerp(hq, BarkAtlasA.SampleLevel(BarkAtlasASampler, qUV.zw, lod).z, blend); }\n"
@@ -947,7 +947,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "        float hor = 0.0;\n"
         "        [unroll] for (int k = 1; k <= 3; ++k) {\n"
         "            float reach = 0.075 * (float)(k * k);\n"
-        "            float4 lUV = hitUV + reach * lightRay;\n"
+        "            float4 lUV = bark_lay(hitUV + reach * lightRay);\n"
         "            float bh = 0.0;\n"
         "            if (blend < 1.0) { bh = BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.xy, lod).z; }\n"
         "            if (blend > 0.0) { bh = lerp(bh, BarkAtlasA.SampleLevel(BarkAtlasASampler, lUV.zw, lod).z, blend); }\n"
@@ -958,16 +958,19 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "}\n"
         "\n"
         "// Dual-chart filtered atlas sample (with explicit gradients).\n"
+        "float4 atUV = bark_lay(hitUV);\n"
+        "float4 atX = bark_lay(dux);\n"
+        "float4 atY = bark_lay(duy);\n"
         "float4 sampA = (float4)0;\n"
         "float4 sampB = (float4)0;\n"
         "float4 detail = (float4)0;\n"
         "if (blend < 1.0) {\n"
-        "    sampA = BarkAtlasA.SampleGrad(BarkAtlasASampler, hitUV.xy, dux.xy, duy.xy);\n"
-        "    detail = BarkAtlasB.SampleGrad(BarkAtlasBSampler, hitUV.xy, dux.xy, duy.xy);\n"
+        "    sampA = BarkAtlasA.SampleGrad(BarkAtlasASampler, atUV.xy, atX.xy, atY.xy);\n"
+        "    detail = BarkAtlasB.SampleGrad(BarkAtlasBSampler, atUV.xy, atX.xy, atY.xy);\n"
         "}\n"
         "if (blend > 0.0) {\n"
-        "    sampB = BarkAtlasA.SampleGrad(BarkAtlasASampler, hitUV.zw, dux.zw, duy.zw);\n"
-        "    detail = lerp(detail, BarkAtlasB.SampleGrad(BarkAtlasBSampler, hitUV.zw, dux.zw, duy.zw), blend);\n"
+        "    sampB = BarkAtlasA.SampleGrad(BarkAtlasASampler, atUV.zw, atX.zw, atY.zw);\n"
+        "    detail = lerp(detail, BarkAtlasB.SampleGrad(BarkAtlasBSampler, atUV.zw, atX.zw, atY.zw), blend);\n"
         "}\n"
         "float centre = 128.0 / 255.0;\n"
         "float4 packed = lerp(sampA, sampB, blend);\n"
@@ -996,7 +999,7 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "    float pCircleLen = length(UV4);\n"
         "    float2 pCircle = (pCircleLen > 1e-4) ? (UV4 / pCircleLen) : float2(1.0, 0.0);\n"
         "    float pFlow = bark_relief(pRadiusM, ridgeM) * smoothstep(0.012, 0.032, ridgeM) * (1.0 - smoothstep(0.08, 0.35, papery));\n"
-        "    float4 pUv = bark_coords_collar(pCircle, pAlong, pRadiusM, tileM, pFlow);\n"
+        "    float4 pUv = bark_lay(bark_coords_collar(pCircle, pAlong, pRadiusM, tileM, pFlow));\n"
         "    float pBlend = bark_blend(pCircle);\n"
         "    float pLod = clamp(log2(max(1.0, 2.5 * distM)), 0.0, 6.0);\n"
         "    float4 pSampA = (float4)0;\n"
@@ -1050,11 +1053,11 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float lipShadow = 0.0;\n"
         "[branch] if (PeelEarly.w > 0.0) {\n"
         "    PeelResponse tissue = peel_response(circle * UV2.x, alongM, UV2.x, BarkMaturityParams.x, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
-        "    exposed = lerp(exposed, tissue.pigment, tissue.amount);\n"
+        "    exposed = lerp(exposed, tissue.pigment, tissue.replaced);\n"
         "    float outer = peel_outer(tissue.fresh);\n"
         "    tsNormal = normalize(lerp(float3(0, 0, 1), tsNormal, outer));\n"
         "    tsNormal = normalize(tsNormal - smoothstep(0.0, 0.6, viewFacing) * float3(tissue.slope.yx, 0.0));\n"
-        "    detailZ = peel_grain(detailZ, outer, tissue.amount * PeelFresh.w);\n"
+        "    detailZ = peel_grain(detailZ, outer, tissue.amount);\n"
         "    slope *= outer;\n"
         "    horizonShade = lerp(1.0, horizonShade, outer);\n"
         "    freshShare = tissue.fresh;\n"
@@ -1795,60 +1798,61 @@ void FTelperionDefaultMaterials::PopulateDefaultCutWoodMaterial(UMaterial* Mat, 
     Rest->Input.Connect(0, LocalPos);
     auto* CutRows = AddLinearTexParam(Mat, TEXT("CutRows"), IdentityPoseTex);
 
-    auto* Wood = AddExpr<UMaterialExpressionCustom>(Mat);
-    Wood->Description = TEXT("TelperionCutWood");
-    Wood->OutputType = CMOT_Float3;
-    Wood->IncludeFilePaths.Add(CutWoodUsh);
-    Wood->Code = TEXT(
-        "float side = UV3.x < 0.0 ? -1.0 : 1.0;\n"
-        "float3 rest = float3(-RestCm.y, RestCm.z, RestCm.x) * 0.01;\n"
-        "float3 form = side * float3(-NormalLS.y, NormalLS.z, NormalLS.x);\n"
-        "float4x4 look = tree_cut(CutRows, float3(UV0, UV1.x), rest, form, ddx(rest), ddy(rest), VertexColor.rgb);\n"
-        "float3 looks = side * look[1].xyz;\n"
-        "OutNormalLS = float3(looks.z, -looks.x, looks.y);\n"
-        "OutRoughness = look[0].w;\n"
-        "return saturate(look[0].xyz + 0.0 * GraphVersion);");
-    Wood->Inputs.Reset();
-    AddCustomIn(Wood, TEXT("CutRows"), CutRows, 0);
-    AddCustomIn(Wood, TEXT("UV0"), UV0, 0);
-    AddCustomIn(Wood, TEXT("UV1"), UV1, 0);
-    AddCustomIn(Wood, TEXT("UV3"), UV3, 0);
-    AddCustomIn(Wood, TEXT("RestCm"), Rest, 0);
-    AddCustomIn(Wood, TEXT("NormalLS"), AddTurn(VertNormalWS, TRANSFORMSOURCE_World, TRANSFORM_Local), 0);
-    AddCustomIn(Wood, TEXT("VertexColor"), VertColor, 0);
-    AddCustomIn(Wood, TEXT("GraphVersion"),
-        AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentCutWoodMaterialGraphVersion), 0);
-    Wood->AdditionalOutputs.Reset();
-    FCustomOutput OutN;
-    OutN.OutputName = TEXT("OutNormalLS");
-    OutN.OutputType = CMOT_Float3;
-    Wood->AdditionalOutputs.Add(OutN);
-    FCustomOutput OutR;
-    OutR.OutputName = TEXT("OutRoughness");
-    OutR.OutputType = CMOT_Float1;
-    Wood->AdditionalOutputs.Add(OutR);
-    Wood->RebuildOutputs();
+    auto* NormalIn = AddTurn(VertNormalWS, TRANSFORMSOURCE_World, TRANSFORM_Local);
+    auto* GraphVersion = AddScalarParam(Mat, MaterialGraphVersionParamName, CurrentCutWoodMaterialGraphVersion);
+    // The pixel's two sides on the wood come from its neighbours. A ray has none: its hit is 3 mm square on the face.
+    auto AddWood = [&](const TCHAR* Name, const TCHAR* Pixel)
+    {
+        auto* Wood = AddExpr<UMaterialExpressionCustom>(Mat);
+        Wood->Description = Name;
+        Wood->OutputType = CMOT_Float3;
+        Wood->IncludeFilePaths.Add(CutWoodUsh);
+        Wood->Code = FString::Printf(TEXT(
+            "float side = UV3.x < 0.0 ? -1.0 : 1.0;\n"
+            "float3 rest = float3(-RestCm.y, RestCm.z, RestCm.x) * 0.01;\n"
+            "float3 form = side * float3(-NormalLS.y, NormalLS.z, NormalLS.x);\n"
+            "%s"
+            "float4x4 look = tree_cut(CutRows, float3(UV0, UV1.x), rest, form, dx, dy, VertexColor.rgb);\n"
+            "float3 looks = side * look[1].xyz;\n"
+            "OutNormalLS = float3(looks.z, -looks.x, looks.y);\n"
+            "OutRoughness = look[0].w;\n"
+            "return saturate(look[0].xyz + 0.0 * GraphVersion);"), Pixel);
+        Wood->Inputs.Reset();
+        AddCustomIn(Wood, TEXT("CutRows"), CutRows, 0);
+        AddCustomIn(Wood, TEXT("UV0"), UV0, 0);
+        AddCustomIn(Wood, TEXT("UV1"), UV1, 0);
+        AddCustomIn(Wood, TEXT("UV3"), UV3, 0);
+        AddCustomIn(Wood, TEXT("RestCm"), Rest, 0);
+        AddCustomIn(Wood, TEXT("NormalLS"), NormalIn, 0);
+        AddCustomIn(Wood, TEXT("VertexColor"), VertColor, 0);
+        AddCustomIn(Wood, TEXT("GraphVersion"), GraphVersion, 0);
+        Wood->AdditionalOutputs.Reset();
+        FCustomOutput OutN;
+        OutN.OutputName = TEXT("OutNormalLS");
+        OutN.OutputType = CMOT_Float3;
+        Wood->AdditionalOutputs.Add(OutN);
+        FCustomOutput OutR;
+        OutR.OutputName = TEXT("OutRoughness");
+        OutR.OutputType = CMOT_Float1;
+        Wood->AdditionalOutputs.Add(OutR);
+        Wood->RebuildOutputs();
+        return Wood;
+    };
+    auto* Wood = AddWood(TEXT("TelperionCutWood"), TEXT("float3 dx = ddx(rest), dy = ddy(rest);\n"));
+    auto* RtWood = AddWood(TEXT("TelperionCutWoodRayTraced"), TEXT(
+        "float3 dx = 0.003 * normalize(cross(form, abs(form.y) < 0.9 ? float3(0.0, 1.0, 0.0) : float3(1.0, 0.0, 0.0)));\n"
+        "float3 dy = cross(normalize(form), dx);\n"));
+    auto AddRtSwitch = [&](int32 Output)
+    {
+        auto* Switch = AddExpr<UMaterialExpressionRayTracingQualitySwitch>(Mat);
+        Switch->Normal.Connect(Output, Wood);
+        Switch->RayTraced.Connect(Output, RtWood);
+        return Switch;
+    };
     auto* NormalLS = AddExpr<UMaterialExpressionComponentMask>(Mat);
     NormalLS->R = NormalLS->G = NormalLS->B = true;
     NormalLS->A = false;
-    NormalLS->Input.Connect(1, Wood);
-
-    // A bounced ray sees the sapwood's colour, the first texel, on the bare face.
-    auto* RtWood = AddExpr<UMaterialExpressionCustom>(Mat);
-    RtWood->Description = TEXT("TelperionCutWoodRayTraced");
-    RtWood->OutputType = CMOT_Float3;
-    RtWood->Code = TEXT("return CutRows.Load(int3(0, 0, 0)).rgb;");
-    RtWood->Inputs.Reset();
-    AddCustomIn(RtWood, TEXT("CutRows"), CutRows, 0);
-    auto* RtRough = AddExpr<UMaterialExpressionConstant>(Mat);
-    RtRough->R = 0.82f;
-    auto AddRtSwitch = [Mat](UMaterialExpression* Normal, int32 Index, UMaterialExpression* RayTraced)
-    {
-        auto* Switch = AddExpr<UMaterialExpressionRayTracingQualitySwitch>(Mat);
-        Switch->Normal.Connect(Index, Normal);
-        Switch->RayTraced.Connect(0, RayTraced);
-        return Switch;
-    };
+    NormalLS->Input.Connect(0, AddRtSwitch(1));
 
     UMaterialExpressionCustom* Wind = BuildLimbPoseWPO(
         Mat, IdentityPoseTex, AddMask(UV1, true), 0, nullptr, nullptr, nullptr, UV2);
@@ -1868,10 +1872,9 @@ void FTelperionDefaultMaterials::PopulateDefaultCutWoodMaterial(UMaterial* Mat, 
     AddCustomIn(Nearer, TEXT("Years"), AddMask(UV3, true), 0);
 
     UMaterialEditorOnlyData* EditorData = Mat->GetEditorOnlyData();
-    EditorData->BaseColor.Connect(0, AddRtSwitch(Wood, 0, RtWood));
-    EditorData->Normal.Connect(
-        0, AddRtSwitch(AddTurn(NormalLS, TRANSFORMSOURCE_Local, TRANSFORM_World), 0, VertNormalWS));
-    EditorData->Roughness.Connect(0, AddRtSwitch(Wood, 2, RtRough));
+    EditorData->BaseColor.Connect(0, AddRtSwitch(0));
+    EditorData->Normal.Connect(0, AddTurn(NormalLS, TRANSFORMSOURCE_Local, TRANSFORM_World));
+    EditorData->Roughness.Connect(0, AddRtSwitch(2));
     EditorData->AmbientOcclusion.Connect(0, AddMask(UV2, true));
     EditorData->WorldPositionOffset.Connect(0, Nearer);
 
@@ -2072,7 +2075,7 @@ bool FTelperionDefaultMaterials::EnsureEngineCompatiblePluginAssets()
     }
 
     RegisterCookedDefaults(IdentityTex, BarkMat, FolMat, FolRtMat, CutMat);
-    return IdentityTex != nullptr && BarkMat != nullptr && FolMat != nullptr;
+    return IdentityTex != nullptr && BarkMat != nullptr && FolMat != nullptr && CutMat != nullptr;
 }
 
 void FTelperionDefaultMaterials::EnsureCookableDefaultsForOuter(

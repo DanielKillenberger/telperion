@@ -18,7 +18,6 @@ use crate::reply::{refuse, Stop};
 use crate::sheet::{look, Image, Tile};
 
 /// A month, as a share of the year.
-const MONTH: f64 = 1.0 / 12.0;
 /// The most times colours are corrected for one look.
 const TINTS: usize = 2;
 
@@ -164,24 +163,13 @@ impl<H: Hands> Maker<'_, H> {
         let (mut fruit, mut short) = (None, Vec::new());
         if fruits {
             let ripe;
-            (ripe, short) = starts::fruiting(&mut family, &args["fruit"])?;
+            (ripe, short) = starts::fruiting(&mut family, &args["fruit"], flowers)?;
             fruit = Some(ripe);
         } else {
             starts::flowering(&mut family, flowers);
         }
         if bloom.is_object() {
-            let ripened = family.bloom.opens;
-            starts::flowering(&mut family, flowers);
             starts::petals(&mut family, text(bloom, "colour")?)?;
-            // Fruit takes the engine's time from the flower on.
-            let late = (family.bloom.opens - ripened + 0.5).rem_euclid(1.0) - 0.5;
-            fruit = fruit.map(|ripe| (ripe + late).rem_euclid(1.0));
-            if fruits && late.abs() > MONTH {
-                short.push(format!(
-                    "it ripens {:.0} months off, after these flowers",
-                    12.0 * late
-                ));
-            }
         }
         Ok(Dressed {
             family,
@@ -224,6 +212,14 @@ impl<H: Hands> Maker<'_, H> {
         if !dressed.short.is_empty() {
             let short = dressed.short.join("; ");
             look.text += &format!("The fruit is not as told, a gap: {short}.\n");
+        }
+        if dressed.fruit.is_some()
+            && dressed
+                .flowers
+                .or(args["fruit"]["flowers"].as_f64())
+                .is_none()
+        {
+            look.text += "When it flowers is a guess, set back from the harvest: say `flowers` of the fruit where you know it.\n";
         }
         Ok(look)
     }

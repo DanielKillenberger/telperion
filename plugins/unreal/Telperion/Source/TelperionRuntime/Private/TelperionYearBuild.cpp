@@ -66,6 +66,17 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         {
             continue; // No wood was there.
         }
+        // The cut counts only once its piece is ready: until then the tree stands whole.
+        FTelperionPiece Piece;
+        Piece.Mesh = Fallen;
+        Piece.Settings = Own;
+        Piece.ThrowCmPerS = Asked.ThrowCmPerS;
+        if (!MakeSolver(Fallen, Piece.Solver) || telperion_mesh_mass(Fallen.Get(), &Piece.Mass) != TELPERION_OK ||
+            !Piece.Draft.Fill(Fallen.Get(), Own, nullptr, 0u))
+        {
+            Failed(TEXT("Marshalling the piece"));
+            continue;
+        }
         if (telperion_session_cut(Session, &Asked.Region, &Tool, &Outcome) != TELPERION_OK)
         {
             Failed(TEXT("telperion_session_cut"));
@@ -73,19 +84,7 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         }
         Mesh = Standing;
         Cuts.Add_GetRef(Asked).Age = Age;
-        FTelperionPiece Piece;
-        Piece.Mesh = Fallen;
-        Piece.Settings = Own;
-        Piece.ThrowCmPerS = Asked.ThrowCmPerS;
-        if (MakeSolver(Fallen, Piece.Solver) && telperion_mesh_mass(Fallen.Get(), &Piece.Mass) == TELPERION_OK &&
-            Piece.Draft.Fill(Fallen.Get(), Own, nullptr, 0u))
-        {
-            Pieces.Add(MoveTemp(Piece));
-        }
-        else
-        {
-            Failed(TEXT("Marshalling the piece"));
-        }
+        Pieces.Add(MoveTemp(Piece));
     }
     return Cuts.Num() > 0;
 }
