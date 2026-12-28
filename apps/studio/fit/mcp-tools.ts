@@ -19,11 +19,14 @@ import { floweringStatus } from "./flowering";
 import { addResearch, checkCitations, draftFor, fields, missing, removeResearch, setMetadata, type Draft } from "./draft";
 import { make, MAKES, type Easel } from "./maker-tools";
 import type { TreeMaker } from "../maker/maker";
+import type { Reins } from "./reins";
 import { searchParameters } from "./parameter-search";
 import { applyPatch, changes, execute, FILTER_MAX, getParameters, groupCounts, type Patch, type Step, type Tools } from "./tools";
 
 export interface Host {
   tools: Tools;
+  /** Whether the AI or the person shapes the tree. */
+  reins?: Reins;
   /** Makes the tree of a named species, and shows its looks. */
   maker?: { tree: TreeMaker; easel: Easel };
   /** A restricted host can refuse tools or narrow their input before dispatch. */
@@ -280,8 +283,15 @@ function bench({ check }: Host): Bench {
   return check;
 }
 
+interface Done { result: object; image?: boolean; picture?: Image }
+
 /** One tool call: its result, and whether a screenshot goes with it, or the picture it made itself. */
-export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<{ result: object; image?: boolean; picture?: Image }> {
+export async function run(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<Done> {
+  const work = () => dispatch(host, tool, args);
+  return host.reins ? host.reins.run(tool, work) : work();
+}
+
+async function dispatch(host: Host, tool: LiveTool, args: Record<string, unknown>): Promise<Done> {
   if (host.prepare) args = host.prepare(tool, args);
   const { tools } = host;
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
@@ -293,7 +303,7 @@ export async function run(host: Host, tool: LiveTool, args: Record<string, unkno
   const step = () => ({ step: tools.head(), metrics: metrics(host) });
   if (MAKES.includes(tool)) {
     if (!host.maker) throw Error("unavailable · This page has no tree maker");
-    return make(host.maker.tree, host.maker.easel, tool, args);
+    return make(host as Host & { maker: object }, tool, args);
   }
   switch (tool) {
     case "get_studio_state": return { result: state(host) };

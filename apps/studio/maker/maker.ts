@@ -1,29 +1,42 @@
 /* The tree maker as the page holds it: nothing of it is loaded, and no worker
  * runs, until a connected AI asks for a tree. */
+import type { Look, Measure, State } from "./state";
 import type { Answer, Ask, Making, Step, Told } from "./wire";
 
-/** Where the making stands, for the page to draw from. */
-export interface State {
-  species: string;
-  /** What is happening now; `resting` between two steps, while the AI thinks. */
-  doing: "starting" | "improving" | "drawing" | "finishing" | "resting" | "finished";
-  /** Trees grown in this step. */
-  trees: number;
-  look: number;
-  /** How many of the measures asked for the last look meets. */
-  met: number;
-  asked: number;
-  /** What the AI said last of why it does this. */
-  said: string;
-  belief?: string;
+export type { State } from "./state";
+
+const PHONE = "unable · Making a tree of a named species needs a computer: a phone has too little memory for it. The rest of the Studio works here.";
+const NO_CARD = "unable · This browser cannot draw trees off the screen, so it cannot make one of a named species. It needs WebGPU: a current Chrome, Edge or Safari on a computer.";
+
+/** Why this device cannot make a tree, in words for the person; nothing where it can. */
+export async function unable(at: { navigator: Navigator; phone: boolean } = {
+  navigator, phone: matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 600,
+}): Promise<string | null> {
+  if (at.phone) return PHONE;
+  const gpu = (at.navigator as { gpu?: { requestAdapter(): Promise<unknown> } }).gpu;
+  const adapter = await gpu?.requestAdapter().catch(() => null);
+  return adapter && typeof OffscreenCanvas !== "undefined" ? null : NO_CARD;
 }
-const NOTHING: State = { species: "", doing: "resting", trees: 0, look: 0, met: 0, asked: 0, said: "" };
-const DOING = { start: "starting", improve: "improving", finish: "finishing" } as const;
 
 /** The threads a maker takes: all but what the page and its canvas need. */
 export function threads(cores = navigator.hardwareConcurrency || 4) {
   return Math.max(1, cores - Math.max(2, Math.ceil(cores / 8)));
 }
+
+const EMPTY: State = { species: "", scientific: "", doing: "thinking", said: "", trees: 0, facts: [], looks: [] };
+const WORKS: readonly Step[] = ["start", "improve", "finish"];
+
+function begun(args: Record<string, unknown>): State {
+  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: number; high?: number; source?: string }>);
+  const from = Object.keys((args.from ?? {}) as object).map(id => id.replaceAll("-", " "));
+  return { ...EMPTY, species: String(args.species ?? ""), scientific: String(args.scientific_name ?? ""),
+    said: from.length ? `It starts from the known trees nearest in build: ${from.join(" and ")}.` : "",
+    facts: sizes.map(([name, { low, high, source = "" }]) => ({ name, low, high, source })) };
+}
+
+const params = (answer: Answer): Look["tree"] => ({ family: answer.tree!, seed: 1, preset: answer.from ?? answer.tree! });
+const measures = (told: Answer["measures"] = {}): Measure[] =>
+  Object.entries(told).map(([name, { is, range: [low, high], met }]) => ({ name, low, high, is, met }));
 
 export class TreeMaker {
   private worker: Worker | null = null;
@@ -31,19 +44,23 @@ export class TreeMaker {
   private id = 0;
   state: State | null = null;
 
-  constructor(private readonly changed: (state: State | null) => void = () => {}) {}
+  constructor(private readonly changed: (state: State | null) => void = () => {}, private readonly make = () =>
+    new Worker(new URL("./make-worker.ts", import.meta.url), { type: "module" })) {}
 
   private set(patch: Partial<State>) {
-    this.state = { ...(this.state ?? NOTHING), ...patch };
+    if (!this.state) return;
+    this.state = { ...this.state, ...patch };
     this.changed(this.state);
   }
 
   private open() {
     if (this.worker) return this.worker;
-    const worker = new Worker(new URL("./make-worker.ts", import.meta.url), { type: "module" });
+    const worker = this.make();
     worker.onmessage = ({ data }: MessageEvent<Told>) => {
       if (data.type === "progress") {
-        this.set({ trees: data.trees, ...(data.drawing && { doing: "drawing" as const }) });
+        // A tree that ends after the step was dropped says nothing any more.
+        if (this.state?.doing === "growing" || this.state?.doing === "drawing")
+          this.set({ trees: data.trees, ...(data.drawing && { doing: "drawing" as const }) });
         return;
       }
       const ask = this.asks.get(data.id);
@@ -56,19 +73,39 @@ export class TreeMaker {
   }
 
   async step(step: Step, args: Record<string, unknown>): Promise<Answer | Making> {
-    const worker = this.open();
-    if (step === "start") this.state = { ...NOTHING, species: String(args.species ?? "") };
-    if (step in DOING) this.set({ doing: DOING[step as keyof typeof DOING], trees: 0, ...(typeof args.why === "string" && { said: args.why }) });
+    const worker = this.open(), works = WORKS.includes(step), before = this.state;
+    if (step === "start") this.state = begun(args);
+    if (works) this.set({ doing: "growing", trees: 0, ...(typeof args.why === "string" && { said: args.why }) });
     const id = ++this.id;
-    const answer = await new Promise<Answer | Making>((resolve, reject) => {
-      this.asks.set(id, { resolve, reject });
-      worker.postMessage({ type: "step", id, step, args } satisfies Ask);
-    });
-    if (!("status" in answer) && step !== "causes" && step !== "starts") {
-      const { look, met, asked, belief } = answer;
-      this.set({ doing: belief ? "finished" : "resting", ...(look && { look }), ...(asked && { met, asked }), belief });
+    let answer: Answer | Making;
+    try {
+      answer = await new Promise<Answer | Making>((resolve, reject) => {
+        this.asks.set(id, { resolve, reject });
+        worker.postMessage({ type: "step", id, step, args } satisfies Ask);
+      });
+    } catch (error) {
+      // A step refused before it made anything leaves what stood.
+      if (this.state && this.state.doing !== "taken") {
+        if (works && before) this.state = before;
+        this.set({ doing: this.state.finish ? "finished" : "thinking" });
+      }
+      throw error;
     }
+    if (!("status" in answer) && answer.tree) this.made(answer);
     return answer;
+  }
+
+  private made(answer: Answer) {
+    const { looks, said } = this.state ?? EMPTY, all = measures(answer.measures), tree = params(answer);
+    if (answer.belief) {
+      const { look = 1, belief, stands = {}, gaps = [], left = [] } = answer;
+      this.set({ doing: "finished", finish: { look, belief, stands, gaps, left, tree } });
+      return;
+    }
+    const picture = answer.picture ? `data:${answer.picture.mimeType};base64,${answer.picture.data}` : "";
+    const look: Look = { n: answer.look ?? looks.length + 1, picture, said, measures: all,
+      met: all.filter(m => m.met).length, asked: all.length, season: answer.season ?? "leaf", tree };
+    this.set({ doing: "thinking", looks: [...looks, look], finish: undefined });
   }
 
   /** The known trees a species can start from. */
@@ -76,6 +113,17 @@ export class TreeMaker {
     const answer = await this.step("starts", {});
     return "starts" in answer ? answer.starts : [];
   }
+
+  /** Drops the step being made. What was made before it stays. */
+  halt(why: Error) {
+    this.worker?.postMessage({ type: "halt" } satisfies Ask);
+    for (const { reject } of this.asks.values()) reject(why);
+    this.asks.clear();
+    this.set({ doing: "taken" });
+  }
+
+  /** The person hands the tree back. */
+  resume() { this.set({ doing: this.state?.finish ? "finished" : "thinking" }); }
 
   /** Ends the making and gives back all it held. */
   end(why = Error("The live session has ended")) {

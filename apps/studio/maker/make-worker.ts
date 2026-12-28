@@ -14,6 +14,9 @@ const accepted = import.meta.glob<string>("./starts/*.tree.json", { query: "?url
 const readings = import.meta.glob<string>("./starts/*.reading.json", { query: "?url", import: "default", eager: true });
 
 let maker: Promise<WebMaker> | undefined;
+let crew: Crew | undefined;
+/** Settles once a dropped step has let go of the tree. */
+let dropped: Promise<unknown> = Promise.resolve();
 let job: { work: Promise<Answer>; step: Step; at: number } | null = null;
 let trees = 0;
 
@@ -31,7 +34,7 @@ async function open(workers: number) {
     const url = readings[`./starts/${id}.reading.json`];
     return url ? text(url) : null;
   };
-  const crew = new Crew(workers, module, reading, ({ grown, drawing }) => {
+  crew = new Crew(workers, module, reading, ({ grown, drawing }) => {
     if (grown) trees++;
     scope.postMessage({ type: "progress", trees, drawing: !!drawing });
   });
@@ -90,16 +93,27 @@ async function taken(step: Step, args: object): Promise<Answer | Making> {
     if (!job) throw Error("no-look · Nothing is being made; call start_tree or improve_tree");
     return patiently();
   }
+  await dropped;
   if (job) throw Error("making · The step before is not looked at yet; call look_at_tree");
   if (step === "causes") return JSON.parse((await maker!).causes(JSON.stringify(args)));
   trees = 0;
-  const work = carried(step, args);
+  const work = carried(step, args).finally(() => { if (step === "finish") crew?.rest(); });
   work.catch(() => {});
   job = { work, step, at: performance.now() };
   return patiently();
 }
 
+/** Drops the step being made; the looks before it stay. */
+function halt() {
+  if (!job || !crew) return;
+  crew.halt();
+  const hands = crew;
+  dropped = job.work.catch(() => {}).then(() => hands.free());
+  job = null;
+}
+
 scope.onmessage = ({ data }) => {
+  if (data.type === "halt") { halt(); return; }
   if (data.type === "open") {
     maker = open(data.workers);
     maker.catch(() => {});

@@ -16,6 +16,8 @@ export class Crew {
   private painter?: Worker;
   private pictures = new Map<number, (drawn: Drawn) => void>();
   private ids = 0;
+  private growing = new Map<Worker, () => void>();
+  private halted = false;
 
   constructor(
     private readonly workers: number,
@@ -28,7 +30,26 @@ export class Crew {
 
   fits(nodes: number) { return Math.max(1, Math.min(this.workers, Math.floor(NODES / nodes))); }
 
+  /** Drops all that is being grown or drawn, and refuses more until `free`. */
+  halt() {
+    this.halted = true;
+    for (const { done } of this.waiting.splice(0)) done(null);
+    for (const drop of [...this.growing.values()]) drop();
+    this.rest("the step was dropped");
+  }
+  free() { this.halted = false; }
+
+  /** Gives back the workers, and what they hold, until the next step. */
+  rest(why = "the drawing worker was let go") {
+    for (const worker of this.idle.splice(0)) worker.terminate();
+    this.painter?.terminate();
+    this.painter = undefined;
+    for (const [id, told] of this.pictures) told({ id, error: why });
+    this.pictures.clear();
+  }
+
   grown(nodes: number, trees: string[], sparing: boolean, until: number): Promise<(string | null)[]> {
+    if (this.halted) return Promise.resolve(trees.map(() => null));
     this.most = this.fits(nodes);
     const all = trees.map(tree => new Promise<string | null>(done => this.waiting.push({ tree, sparing, until, done })));
     this.next();
@@ -43,6 +64,7 @@ export class Crew {
       this.busy++;
       const over = (measures: string | null, whole: boolean) => {
         worker.onmessage = worker.onerror = null;
+        this.growing.delete(worker);
         if (whole) this.idle.push(worker); else worker.terminate();
         this.busy--;
         this.told({ grown: true });
@@ -51,6 +73,7 @@ export class Crew {
       };
       worker.onmessage = ({ data }: MessageEvent<Grown>) => over(data.measures, true);
       worker.onerror = () => over(null, false);
+      this.growing.set(worker, () => over(null, false));
       worker.postMessage({ id: ++this.ids, tree: task.tree, sparing: task.sparing } satisfies Grow);
     }
   }
@@ -73,6 +96,7 @@ export class Crew {
   }
 
   private async drawn(ask: Ask<Draw>) {
+    if (this.halted) throw Error("the step was dropped");
     if (!this.painter) {
       this.painter = new Worker(new URL("./look-worker.ts", import.meta.url), { type: "module" });
       this.painter.onmessage = ({ data }: MessageEvent<Drawn>) => {
@@ -80,10 +104,7 @@ export class Crew {
         this.pictures.delete(data.id);
       };
       this.painter.onerror = event => {
-        this.painter?.terminate();
-        this.painter = undefined;
-        for (const [id, told] of this.pictures) told({ id, error: event.message || "the drawing worker stopped" });
-        this.pictures.clear();
+        this.rest(event.message || "the drawing worker stopped");
       };
     }
     const id = ++this.ids, painter = this.painter;

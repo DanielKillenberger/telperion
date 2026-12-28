@@ -1,6 +1,6 @@
 //! One tree being made in a page, and one tree measured for it.
 use serde_json::{json, Value};
-use telperion_core::{params, params::saved};
+use telperion_core::{params, params::saved, Family};
 use telperion_maker::reply::Stop;
 use telperion_maker::starts::{self, Start};
 use telperion_maker::{aims, encoded, measure, seeded, sweep, Answer, Maker, Making, Shelf, SEEDS};
@@ -116,10 +116,8 @@ impl WebMaker {
         let finished = maker.finish(making, &args, true, "to the Studio");
         let finished = finished.await.map_err(said)?;
         let record = &finished.record;
-        // It stands in summer leaf, or in flower where flowers were asked for.
         let at = record["look"].as_u64().unwrap_or(1) as usize - 1;
-        let tree = seeded(&making.steps[at].family, SEEDS[0]);
-        let tree = reopened(encoded(starts::shown(&tree, making.set.flowers)))?;
+        let tree = canvas(making, &making.steps[at].family)?;
         Ok(
             json!({"text": finished.answer, "tree": saved::stated(&tree),
             "belief": record["belief"], "look": record["look"], "measures": record["aims"],
@@ -137,20 +135,28 @@ impl WebMaker {
         let making = self.making.as_ref().ok_or_else(none)?;
         let step = making.steps.last().ok_or_else(none)?;
         self.picture = answer.pictures.into_iter().next().unwrap_or_default();
-        let tree = reopened(encoded(seeded(&step.family, SEEDS[0])))?;
+        let tree = canvas(making, &step.family)?;
         let first = starts::first(&making.set.from);
         let base = starts::named(&self.shelf.starts, first).map_err(said)?;
         let measures = aims::record(&making.aims, &step.metrics);
         Ok(
             json!({"text": answer.text, "look": making.steps.len(), "tree": saved::stated(&tree),
             "from": saved::stated(&base.family), "started": first,
+            "season": if making.set.flowers.is_some() { "flower" } else { "leaf" },
             "measures": measures})
             .to_string(),
         )
     }
 }
 
-fn reopened(recipe: Value) -> Result<telperion_core::Family, JsError> {
+/// `family` as it stands on the page's canvas: in summer leaf, or in flower
+/// where flowers were asked for.
+fn canvas(making: &Making, family: &Family) -> Result<Family, JsError> {
+    let tree = starts::shown(&seeded(family, SEEDS[0]), making.set.flowers);
+    reopened(encoded(tree))
+}
+
+fn reopened(recipe: Value) -> Result<Family, JsError> {
     params::parse(&recipe).map_err(|e| JsError::new(&e.to_string()))
 }
 

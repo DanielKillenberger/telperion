@@ -11,7 +11,9 @@ import { contactSheet, createChecks, type Meter } from "./check";
 import { ask, connect, mcpUrl, prompt, startSession, type Host, type Open, type Status } from "./mcp-client";
 import { READS } from "./mcp-tools";
 import { Easel } from "./maker-tools";
-import { TreeMaker, type State as MakerState } from "../maker/maker";
+import { TreeMaker, unable, type State as MakerState } from "../maker/maker";
+import { Reins } from "./reins";
+import { Progress } from "./Progress";
 import type { FitSession } from "./session";
 
 export function pill(status: Status) {
@@ -127,22 +129,26 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const props = useRef({ fit, studio });
   props.current = { fit, studio };
   const [making, setMaking] = useState<MakerState | null>(null);
+  const [taken, setTaken] = useState(false);
+  const [without, setWithout] = useState<string | null>(null);
   const [host] = useState<Host>(() => {
     const stage = () => props.current.studio.stage();
     const visible = () => document.visibilityState !== "hidden";
+    const reins = new Reins(setTaken), studio = () => props.current.studio;
     return {
-      maker: { tree: new TreeMaker(setMaking), easel: new Easel(() => props.current.fit.tools, visible) },
-      get tools() { return props.current.fit.tools; },
+      reins,
+      maker: { tree: new TreeMaker(setMaking), easel: new Easel(() => reins.held(props.current.fit.tools), visible) },
+      get tools() { return reins.held(props.current.fit.tools); },
       live: () => props.current.fit.live(),
       view: () => props.current.studio.view,
-      setView: view => props.current.studio.setView(view),
+      setView: reins.guard(view => studio().setView(view)),
       camera: () => stage()?.orbit() ?? null,
-      look: orbit => stage()?.look(orbit),
-      frame: () => stage()?.frame(),
+      look: reins.guard(orbit => stage()?.look(orbit)),
+      frame: reins.guard(() => stage()?.frame()),
       reframe: reason => { if (reason !== "basics") stage()?.frameNext(); },
       settle: frames,
       scene: () => props.current.studio.scene(),
-      setScene: patch => props.current.studio.setScene(patch),
+      setScene: reins.guard(patch => studio().setScene(patch)),
       async open(id) {
         const { params } = await libraryTree("?tree=" + id, new AbortController().signal);
         props.current.studio.choose(params);
@@ -150,9 +156,9 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       },
       community,
       draft: () => props.current.studio.draft.current(),
-      setDraft: draft => props.current.studio.draft.set(draft),
+      setDraft: reins.guard(draft => studio().draft.set(draft)),
       get human() { return props.current.studio.human; },
-      openPublish: () => props.current.studio.openPublish(),
+      openPublish: reins.guard(() => studio().openPublish()),
       send: fields => lifecycle.current!.run(signal =>
         publish(props.current.fit.tools.params(), fields, "", signal),
       ),
@@ -172,7 +178,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       },
     };
   });
-  const { live } = studio, session = !!created;
+  const reins = host.reins!, { live } = studio, session = !!created;
   useEffect(() => live(session), [live, session]);
   useEffect(() => {
     const seen = () => void host.maker?.easel.turn();
@@ -193,6 +199,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
       setStatus(next);
       if (next.kind === "connected" || next.kind === "applied") setJoined(true);
       if (next.kind === "offline") setJoined(false);
+      // A dropped line may come back and go on; an ended session does not.
+      if (next.kind === "offline" && next.reason !== "disconnected") host.maker?.tree.end();
     });
   };
   const start = async () => {
@@ -200,6 +208,8 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     setError("");
     try {
       const session = await startSession(url);
+      reins.give(false);
+      setWithout(await unable());
       host.check?.checks.stop();
       setCreated(session);
       open(session);
@@ -218,21 +228,32 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     setJoined(false);
     setCreated(null);
   };
+  /** The person shapes the tree from here; what the AI has under way is dropped. */
+  const take = () => {
+    reins.take();
+    const why = Error("taken-over");
+    host.maker?.easel.clear();
+    host.maker?.tree.halt(why);
+    host.check?.checks.stop();
+    lifecycle.current?.cancel();
+  };
+  const give = () => { reins.give(); host.maker?.tree.resume(); };
   const offline = status.kind === "offline";
   const showSetup = !joined && !offline;
   return <section className="fit-card" aria-labelledby="fit-live">
     <h3 id="fit-live">Connect Claude / ChatGPT / agent</h3>
     <p>Use your Claude Pro, ChatGPT Plus, or coding agent — no API key needed.</p>
-    {created && <p>Keep this tab visible beside your AI chat: browsers pause drawing in background tabs.</p>}
+    {created && <p>Keep this tab open while the AI works. It can make a tree of a named species while you look elsewhere; to change this tree by hand it needs the tab in view.</p>}
     {!created ? <button className="accent" disabled={busy} onClick={start}>{busy ? "Starting…" : "Start live session"}</button> : <>
       <div className="line">
         <span className="fit-pill" data-kind={status.kind} role="status">{pill(status)}</span>
         {offline && <button className="accent" onClick={() => status.reason === "expired" ? start() : open(created)}>
           {status.reason === "expired" ? "Start new session" : "Reconnect"}</button>}
       </div>
-      {making && <p className="fit-making" role="status">{making.species}: {making.doing}
-        {making.look > 0 && `, look ${making.look}, ${making.met} of ${making.asked} measures met`}
-        {making.said && ` — “${making.said}”`}</p>}
+      {without && <p>{without.replace("unable · ", "")}</p>}
+      {making && <Progress state={making} restore={look => void fit.tools.apply(look.tree, {}, `Back to look ${look.n}`).catch(e => setError(String(e)))}/>}
+      {joined && <button onClick={taken ? give : take}>{taken ? "Let the AI go on" : "Stop the AI and take over"}</button>}
+      {taken && <p role="status">You have the tree. The AI can look, but nothing it sends changes it.</p>}
       {showSetup && <>
         <div className="fit-code">
           <span>Session code</span>

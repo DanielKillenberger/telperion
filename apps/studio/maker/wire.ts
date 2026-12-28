@@ -1,9 +1,12 @@
 /* What the page says to the worker that makes a tree, and what it hears. */
 import type { Family } from "telperion";
+import type { Finish, Look } from "./state";
 
 export type Step = "start" | "improve" | "look" | "causes" | "finish" | "starts";
 /** The page asks for a step, or for the best use of `workers` threads. */
-export type Ask = { type: "open"; workers: number } | { type: "step"; id: number; step: Step; args: object };
+export type Ask = { type: "open"; workers: number } | { type: "step"; id: number; step: Step; args: object }
+  /** Drop the step being made; the looks so far stay. */
+  | { type: "halt" };
 
 export interface Answer {
   text: string;
@@ -13,10 +16,13 @@ export interface Answer {
   /** The known tree it started from. */
   from?: Family;
   started?: string;
-  /** How many of the measures asked for the tree meets. */
-  met?: number;
-  asked?: number;
+  season?: Look["season"];
+  /** Every number asked of the tree, by name. */
+  measures?: Record<string, { is: number | null; range: [number, number]; met: boolean }>;
   belief?: string;
+  stands?: Finish["stands"];
+  gaps?: string[];
+  left?: string[];
   starts?: { id: string; flowers: string | null }[];
   picture?: { mimeType: string; data: string };
 }

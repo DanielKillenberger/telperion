@@ -118,6 +118,7 @@ const HINTS: Record<string, string> = {
   "unchanged": "Change its parameters with apply_patch, then publish again.",
   "not-a-find": "Ask the user which of the two they want.",
   "not-grown": "The Studio could not grow the next tree this time; call the tool again.",
+  "taken-over": "The user has taken over and shapes the tree by hand; nothing you send changes it now. Tell them so in one sentence and wait. They hand it back with the button Let the AI go on in the AI Fit tab.",
   "not-ready": "Set the missing names with set_tree_metadata and cite guarded rows with add_research, then publish again.",
 };
 

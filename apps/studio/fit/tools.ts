@@ -120,7 +120,8 @@ export type Tool =
 export interface Tools {
   head(): number;
   params(): GrowerParams;
-  apply(params: GrowerParams, rows: Citations, note?: string): Promise<void>;
+  /** Puts a tree on the canvas and, once it is grown, on the timeline; dropped again if `signal` ends it before. */
+  apply(params: GrowerParams, rows: Citations, note?: string, signal?: AbortSignal): Promise<void>;
   revert(step: number): Promise<void>;
   /** Shows each tree in turn for `look`, then the tree being fitted again; no step is added.
    *  Ends with an error once the person puts anything else on the canvas. `restore` hears whether they left it alone. */
