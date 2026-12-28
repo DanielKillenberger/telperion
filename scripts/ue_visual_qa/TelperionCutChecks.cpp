@@ -528,6 +528,56 @@ namespace
             Stage.Check(CmPerS < 5.0, FString::Printf(TEXT("  and is at rest, at %.1f cm/s"), CmPerS));
         }
 
+        /** A cut finished in the call that asks for it: nothing is thrown up. Gravity alone moves what is let go. */
+        void AtOnce() const
+        {
+            for (const double Cm : { 130.0, 670.0 })
+            {
+                UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+                Fallen.AddToRoot();
+                UTelperionTreeComponent& Tree = Plant({ TEXT("oregon-white-oak"), 37, 60 }, Fallen);
+                for (int32 i = 0; i < 20; ++i)
+                {
+                    Stage.Frame();
+                }
+                TArray<FVector> Stood;
+                for (const UCapsuleComponent* Cap : Tree.GetLimbCapsules())
+                {
+                    Stood.Add(Cap->GetComponentLocation());
+                }
+                Tree.CutTree(FVector(0.0, 0.0, Cm), FVector::DownVector);
+                Tree.CommitGrowthBuild(true);
+                // The stump's colliders are the whole tree's, set to new places while the piece is there already.
+                double JumpCm = 0.0;
+                for (int32 i = 0; i < FMath::Min(Stood.Num(), Tree.GetLimbCapsules().Num()); ++i)
+                {
+                    JumpCm = FMath::Max(JumpCm, FVector::Dist(Stood[i], Tree.GetLimbCapsules()[i]->GetComponentLocation()));
+                }
+                double Up = 0.0, Kg = 0.0;
+                int32 When = 0;
+                for (int32 i = 1; i <= 30; ++i)
+                {
+                    Stage.Frame();
+                    for (const ATelperionTreeActor* Piece : Fallen.Pieces)
+                    {
+                        const double Now = Piece->PhysicsRoot->GetPhysicsLinearVelocity().Z;
+                        if (Now > Up)
+                        {
+                            Up = Now;
+                            Kg = Piece->PhysicsRoot->GetMass();
+                            When = i;
+                        }
+                    }
+                }
+                UE_LOG(LogTelperionChecks, Display, TEXT("  AT ONCE at %.1f m: a collider of the stump was moved by up to %.0f cm"), 0.01 * Cm, JumpCm);
+                Stage.Check(Fallen.Pieces.Num() > 0 && Up < 50.0, FString::Printf(
+                    TEXT("oak 37 cut at %.1f m in one call: %d pieces, none faster upward than %.0f cm/s (%.0f kg, frame %d)"),
+                    0.01 * Cm, Fallen.Pieces.Num(), Up, Kg, When));
+                Fallen.RemoveFromRoot();
+                Stage.Clear();
+            }
+        }
+
         /** Through the boughs of the demo's oak, for what a dozen pieces cost beside the one of a cut through the trunk. */
         void Boughs() const
         {
@@ -554,4 +604,5 @@ void CheckCuts(FTelperionCheckStage& Stage)
     Checks.Large();
     Checks.Boughs();
     Checks.Lie();
+    Checks.AtOnce();
 }
