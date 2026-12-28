@@ -8838,6 +8838,24 @@
     "reason": "The three corners of a triangle."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting/foot.rs",
+    "site": "const HALVINGS : usize = 10 ;",
+    "classification": "numeric",
+    "reason": "Bisection halvings of a triangle's side to where a limb comes out of its bearer's face, a fifth of a millimetre."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting/foot.rs",
+    "site": "for _ in 0 . . HALVINGS {",
+    "classification": "numeric",
+    "reason": "That bisection, HALVINGS steps; it limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting/foot.rs",
+    "site": "if off > 0 . 0 {",
+    "classification": "algorithm",
+    "reason": "Past the point where a limb is clear of its bearer's wood nothing is looked at; it limits no population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",

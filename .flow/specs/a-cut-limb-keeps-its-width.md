@@ -41,6 +41,7 @@ After this, a cut limb ends as wide and where it was when the saw met it, and it
 - Builder: a cut with several sides gives a face the side the drawn limb goes in by, which just over a fork may be another than its wood's.
 - Builder: all that can fail in a pass is done before any wood goes, so a cut refused halfway leaves the tree as it was.
 - Builder: what a blade leaves stands as high off the saw's plane on every limb it went through (`Saw::rise`). Until now it lay as far along each limb, so on one that leaned it sank less, and stood up to 0.7 mm over its stem. With a limb's end at its true place, 2 cm further out, its bark then showed in the wood of a forty-year birch: 658 pixels, and 20 now, all of a drying crack. The thickest limb's face is the one it was. Splinters of a break still follow each limb's own grain.
+- Builder: a limb the cut leaves whole is drawn from some way inside its bearer. What of that foot stands in the bearer's wood across the face now goes with neither side (`curve/parting/foot.rs`). It stood out of the fallen piece's face as a knob of bark: on 12 of 72 level cuts through 24 birches, by up to 44 mm. Now one of the 72 shows 0.2 mm and the rest nothing. A cut of 165 ends on the oak of 60 years takes 2.5 ms longer for it.
 - Tried and taken back: a cut end put on the straight line between two rings. The cause it was made for did not exist.
 
 ## Result
@@ -67,6 +68,9 @@ Trees of stiff wood, parted and built again, the base (27f1c9e20) against this c
 
 What still differs, by its cause:
 
+- **Sawn twigs have no face on the rebuilt tree.** Twigs up to about 7 mm are ended by the crown's own trim, which gives none; the parted tree shows about 35 on a birch of 20 years cut at half its height. All faces together are 195 cm² parted and 189 rebuilt, 3 % apart; with stiff wood 215 and 206, 4 %.
+- **The rebuilt tree has more leaves.** The same birch keeps 19,113 parted and 20,175 rebuilt, 5.6 % more. None of these stands more than 5 cm over the cut. The parted tree drops the 1,663 leaves that hang below the cut from twigs it severed; the rebuilt one lays its shoots anew on what is left. This is not the faces' cause and is not mended here.
+- **A twig in front of a face.** A twig of a neighbouring limb may hang down before a slanted face. It is no knob, and stays.
 - **A freed limb springs.** The parted tree does not move and the rebuilt one does. With wood half as stiff the thin limbs' steps to the side double and their widths stay, so it is the spring. Where a limb springs into the saw again it is cut a little lower.
 - **A shoot under 5 cm that leaves its limb in the cut itself** has no wood of its own left. Its face is part of the limb's.
 - **A limb that begins over the cut, inside the wood that bears it,** keeps a millimetre there in the parted tree, where nobody sees it.

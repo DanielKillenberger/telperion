@@ -5,6 +5,8 @@ use super::{Curve, CurvePoint, CutShape, Saw, SurfaceMesh, Vec3};
 use crate::tree::{CutFace, SawPlane};
 use crate::Solid;
 
+mod foot;
+
 /// Where a cut ends one limb.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LimbEnd {
@@ -197,11 +199,12 @@ fn between(a: &CurvePoint, b: &CurvePoint, share: f64) -> CurvePoint {
 }
 
 impl Parting {
-    /// The mesh's triangles by where they go, a chunk at a time, and for each
-    /// of `ends` the edge it leaves on what stays, piece by piece. The mesh
-    /// keeps what stays, with what the cut divided in chunks of its own.
+    /// The triangles of `curve`'s mesh by where they go, a chunk at a time, and
+    /// for each of `ends` the edge it leaves on what stays, piece by piece. The
+    /// mesh keeps what stays, with what the cut divided in chunks of its own.
     pub fn wood(
         &self,
+        curve: &Curve,
         mesh: &mut SurfaceMesh,
         ends: &[CutEnd],
     ) -> (Vec<PartedChunk>, Vec<BarkEdge>) {
@@ -224,6 +227,10 @@ impl Parting {
                 if let Some(p) = out.divided[0].get(halves) {
                     edges[end].seat = (piece.chunk, p.from);
                 }
+                divided.add(piece, chunk, &out.divided[0][halves..]);
+            } else if let Some(foot) = self.foot(curve, piece.run, ends, mesh.along) {
+                let halves = out.divided[0].len();
+                foot.part(chunk, indices, out);
                 divided.add(piece, chunk, &out.divided[0][halves..]);
             } else {
                 out.indices[usize::from(kept == f64::NEG_INFINITY)].extend(indices);
