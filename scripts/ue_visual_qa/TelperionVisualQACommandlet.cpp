@@ -502,6 +502,10 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
             UE_LOG(LogTelperionVisualQA, Error, TEXT("%s has no FMaterialResource for GMaxRHIShaderPlatform"), Name);
             return false;
         }
+        // The editor compiles a shader when it is first drawn, so ask for all of them here.
+        Res->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+        Res->SubmitCompileJobs_GameThread(EShaderCompileJobPriority::High);
+        GShaderCompilingManager->FinishAllCompilation();
         if (Res->GetCompileErrors().Num() > 0)
         {
             for (const FString& Err : Res->GetCompileErrors())
