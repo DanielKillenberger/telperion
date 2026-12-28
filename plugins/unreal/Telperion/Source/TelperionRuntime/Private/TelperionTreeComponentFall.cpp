@@ -159,10 +159,6 @@ void UTelperionTreeComponent::ComeFrom(
     {
         UE_LOG(LogTelperion, Warning, TEXT("A piece starts from rest, not from how the wind held it: %s"), *FTelperionSession::LastError());
     }
-    else
-    {
-        UE_LOG(LogTelperion, Warning, TEXT("A piece starts from rest, not from how the wind held it: %s"), *FTelperionSession::LastError());
-    }
     // The tree may have been moved meanwhile.
     GetOwner()->SetActorTransform(Held * Tree->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
     // It has not flown here: without this, motion blur would draw it so for one frame.
