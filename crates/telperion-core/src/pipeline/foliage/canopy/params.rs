@@ -542,6 +542,7 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 11, "leaf base weathering"),
             growth: Growth::Ignored,
             applies: "no leaf base",
+            note: "Stops where the base's flat faces would run under the round trunk.",
             dial: bounded("leaf_base_weathering", "how far the lowest and oldest base is worn \
                 back against the newest; at zero none is worn", [0.05, 0.2]),
         },
@@ -559,6 +560,8 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 12, "leaf base width"),
             growth: Growth::Ignored,
             applies: "no leaf base",
+            note: "Drawn narrower where `leafBaseLength` is too short for flat faces that broad \
+                to clear the round trunk.",
             dial: bounded("leaf_base_width", "how broad a retained base is across the trunk as a \
                 share of the cell the crown's spiral gives it: 1 meets its neighbours edge to \
                 edge; at zero the base is a round peg, which turns into its cell as this \

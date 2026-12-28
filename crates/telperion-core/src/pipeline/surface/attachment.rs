@@ -152,7 +152,7 @@ impl AttachmentSurface<'static> {
             let sides = sides(rings::widest(&samples), segments);
             let angular = rounds.of(sides);
             let base = rings.len() / 3;
-            let shape = section::of(tree, &paths, path);
+            let shape = section::standing(tree, height, params, &paths, path);
             // Contact queries and the drawn mesh must use identical facets.
             emit_run(
                 &samples,
@@ -166,7 +166,7 @@ impl AttachmentSurface<'static> {
                     sites: super::CambialSite::on(&paths.relief, id as u32),
                 },
                 (
-                    shape,
+                    shape.as_ref(),
                     path.trunk,
                     false,
                     false,

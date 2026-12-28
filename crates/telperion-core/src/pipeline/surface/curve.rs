@@ -305,7 +305,7 @@ pub(crate) fn traced_with_extra(
     for (path_id, largest_radius) in ordered {
         order.push(path_id);
         let section = at.section(path_id).map(|shape| {
-            out.sections.push(*shape);
+            out.sections.push(shape);
             out.sections.len() as u32 - 1
         });
         let (samples, frame) = scratch.sweep(at, path_id);
