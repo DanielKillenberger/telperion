@@ -149,8 +149,10 @@ namespace
             if (Fallen.Pieces.Num() == 1)
             {
                 UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
-                Stage.Check(HasCutWood(Tree) && HasCutWood(Piece), TEXT("  both halves show their cut wood"));
-                SameFace(Tree, Piece, Point, FVector::DownVector);
+                if (Stage.Check(HasCutWood(Tree) && HasCutWood(Piece), TEXT("  both halves show their cut wood")))
+                {
+                    SameFace(Tree, Piece, Point, FVector::DownVector);
+                }
                 const int32 Kept = Tree.GetLeafInstancesComponent()->GetInstanceCount(), Lost = Piece.GetLeafInstancesComponent()->GetInstanceCount();
                 Stage.Check(Kept > 0 && Lost > 0 && Kept + Lost == Leaves, FString::Printf(
                     TEXT("  %d leaves stay and %d fall, of %d"), Kept, Lost, Leaves));
