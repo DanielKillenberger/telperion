@@ -73,9 +73,9 @@ use chunks::{Layout, Piece};
 pub(crate) use curve::{curve, curve_with_extra, traced_with, traced_with_extra};
 #[cfg(feature = "geometry")]
 pub use curve::{
-    Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, Demand, Fillet, PackedPoint,
-    Tessellation, Viewer, CLUSTER, CLUSTER_WORDS, LEVELS, POINT_WORDS, RIBBON, SCALES,
-    SECTION_FLOATS, STROKE,
+    Budget, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun, CutShape, Demand, FaceMaker,
+    FaceMesh, FaceVertex, Fillet, PackedPoint, Saw, Tessellation, Viewer, CLUSTER, CLUSTER_WORDS,
+    FACE_SPACING, LEVELS, POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
 };
 #[cfg(feature = "geometry")]
 pub(crate) use fluting::SurfaceExtra;
@@ -409,6 +409,8 @@ mod fluting_dormancy_tests;
 mod fluting_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod fork_tests;
+#[cfg(all(test, feature = "geometry"))]
+mod section_tests;
 #[cfg(all(test, feature = "geometry"))]
 mod shoulder_tests;
 #[cfg(all(test, feature = "geometry"))]

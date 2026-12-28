@@ -339,7 +339,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub petiole_share: f64 = "petioleShare" "share"
             Bounds::closed(0.0, 0.9) => [Plan, Expand] {
-            wire: 492,
+            wire: 494,
             check: input(Site::Rosette, 45, "petiole share"),
             applies: "no leaflet grouping (`leafletCount` one or `rachisLength` zero)",
             dial: bounded("petiole_share", "how much of a frond's stalk is bare below its first \
@@ -559,6 +559,7 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 11, "leaf base weathering"),
             growth: Growth::Ignored,
             applies: "no leaf base",
+            note: "Stops where the base's flat faces would run under the round trunk.",
             dial: bounded("leaf_base_weathering", "how far the lowest and oldest base is worn \
                 back against the newest; at zero none is worn", [0.05, 0.2]),
         },
@@ -569,7 +570,7 @@ crate::catalogue::rows! {
         /// stem sheds all it makes, as a coconut palm does.
         #[cfg_attr(feature = "json", serde(default))]
         pub stem_fibre: f64 = "stemFibre" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 489,
+            wire: 491,
             check: input(Site::Rosette, 42, "stem fibre"),
             growth: Growth::Ignored,
             applies: "`stemFibreLength` zero, or `rosetteFronds` zero",
@@ -580,7 +581,7 @@ crate::catalogue::rows! {
         /// own weight, a short one lies at the angle it was woven or grew at.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_stem_fibre_length"))]
         pub stem_fibre_length: f64 = "stemFibreLength" "m" Bounds::closed(0.0, 3.0) => [Grow] {
-            wire: 490,
+            wire: 492,
             check: input(Site::Rosette, 43, "stem fibre length"),
             growth: Growth::Ignored,
             applies: "`stemFibre` zero, or `rosetteFronds` zero",
@@ -592,7 +593,7 @@ crate::catalogue::rows! {
         /// sheath rots and falls.
         #[cfg_attr(feature = "json", serde(default))]
         pub stem_fibre_wear: f64 = "stemFibreWear" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 491,
+            wire: 493,
             check: input(Site::Rosette, 44, "stem fibre wear"),
             growth: Growth::Ignored,
             applies: "`stemFibre` zero, or `stemFibreLength` zero, or `rosetteFronds` zero",
@@ -613,6 +614,8 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 12, "leaf base width"),
             growth: Growth::Ignored,
             applies: "no leaf base",
+            note: "Drawn narrower where `leafBaseLength` is too short for flat faces that broad \
+                to clear the round trunk.",
             dial: bounded("leaf_base_width", "how broad a retained base is across the trunk as a \
                 share of the cell the crown's spiral gives it: 1 meets its neighbours edge to \
                 edge; at zero the base is a round peg, which turns into its cell as this \

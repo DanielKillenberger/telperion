@@ -93,7 +93,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 13;
+const VERSION: u32 = 14;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -527,6 +527,7 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
             w.f64(corner[1]);
         }
         w.f64(sec.flatness);
+        w.f64(sec.packed);
         for ring in &sec.rings {
             w.f64(ring.reach);
             w.f64(ring.rise);
@@ -704,7 +705,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
         });
     }
 
-    let n_sections = r.count(212)?;
+    let n_sections = r.count(220)?;
     let mut sections = Vec::with_capacity(n_sections);
     for _ in 0..n_sections {
         let node = r.u32()?;
@@ -714,6 +715,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
         let across = r.vec3()?;
         let corners = [[r.f64()?, r.f64()?], [r.f64()?, r.f64()?]];
         let flatness = r.f64()?;
+        let packed = r.f64()?;
         let rings = [
             SectionRing {
                 reach: r.f64()?,
@@ -739,6 +741,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
             across,
             corners,
             flatness,
+            packed,
             rings,
         });
     }
@@ -819,6 +822,9 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     let curve = Curve {
         fillets,
         sites,
+        // A forest draws a cut end as it always has: no wire row carries one.
+        faces: Vec::new(),
+        saws: Vec::new(),
         points,
         runs,
         clusters,
@@ -1074,6 +1080,16 @@ mod tests {
             rows
         };
         assert_eq!(patches(&active.curve), patches(&built.curve));
+    }
+
+    #[test]
+    fn tree_mesh_wire_round_trips_a_palms_leaf_bases() {
+        let mut family = telperion_core::presets::Preset::DatePalm.parameters();
+        family.age = 12.;
+        let built = mesh::drawn(&family).unwrap();
+        assert!(!built.curve.sections.is_empty());
+        let (decoded, _) = decode_tree_mesh(&encode_tree_mesh(&built).unwrap()).unwrap();
+        assert_eq!(decoded.curve.sections, built.curve.sections);
     }
 
     #[test]

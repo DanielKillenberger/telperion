@@ -686,6 +686,8 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
     // Build a synthetic curve with one fluted trunk run (r=0.35 m) and one
     // fine twig run (r=0.005 m < WOOD_CURVE_MIN_RADIUS) on limb 3.
     let mut curve = Curve {
+        faces: Vec::new(),
+        saws: Vec::new(),
         fillets: Vec::new(),
         unclustered: None,
         sites: vec![telperion_core::surface::CambialSite {

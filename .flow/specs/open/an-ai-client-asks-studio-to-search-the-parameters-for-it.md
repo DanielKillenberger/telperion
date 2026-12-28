@@ -1,38 +1,41 @@
 ---
 id: an-ai-client-asks-studio-to-search-the-parameters-for-it
 title: An AI client asks Studio to search the parameters for it
-after: [code-searches-the-parameters-and-a-model-only-picks, qa-brings-a-species-as-close-as-its-parameters-reach]
 ---
 
 ## Goal
 
-Somebody who fits a tree through the MCP server gets there in a few calls instead of dozens: their AI states targets once, their own Studio tab searches the parameters, and the AI picks from one sheet of candidates.
+Somebody connects their own AI to the website, says "make me a hemlock", and watches the tree take shape in the page within one to five minutes, as good as the repository's own tree maker makes it. Then they name it and put it in the library.
 
-Owner, 24 Dec 2026, on the cheaper way of fitting: "what about the mcp server? can it apply there too?"
+The tree maker (`docs/tree-maker.md`, #469) does this today for the repository only: five tools of `tune serve`, a solver that fits every number at once, and an agent that only looks and names causes. The website's MCP server (`docs/remote-mcp-deploy.md`) has none of it: its AI moves parameters by hand, with `try_parameters` trying one row at four values.
 
-Checked on master: the visitor's tab already grows trees off the page and measures them with the repository's own function (`try_parameters` in `workers/mcp/src/tools.ts`, `species_metrics` compiled into the render module, `docs/remote-mcp-deploy.md`). `try_parameters` moves one row at a time, at four values. Nothing searches several rows towards targets.
+Owner, 24 Dec 2026: "what about the mcp server? can it apply there too?" Owner, 28 Dec 2026: "is the mcp updated? i want the video to be with the website ui and the agent connected to it adding species".
 
 ## Acceptance Criteria
 
-- **R1** One new tool takes targets (metric to range), rows with optional ranges, and the open faults in words. It searches in the tab with the same search code as `tune`, not a second copy, and adds no timeline step.
-- **R2** It answers like the other long tools: `running` with how far it is, then the best few candidates that differ from each other, each with its values, its distance from every target and, on one picture, how it looks beside the tree as it is. The picture keeps to the relay's size limit and is still large enough to choose by.
-- **R3** Picking a candidate is one call and one timeline step that can be reverted. Rows under `/traits/wood/` are never searched.
-- **R4** The page stays usable while it searches, the person can stop it, and it stops by a time limit it states. An old or large tree gets fewer tries, and the answer says how many.
-- **R5** The tool's text and the server's instructions tell the client the cheap order: photographs to targets once, search, pick, and only then single changes. A target needs a photograph or source, or for an imaginary tree the person's words.
-- **R6** The record of a search counts as tries for `file_engine_gap`, so a gap needs no second round of growing.
-- **R7** One real species and one imaginary tree are fitted through a live session both ways, by the old tools alone and with the search. Calls, pictures and tokens are compared, and a blind comparison says which result is closer.
+- **R1:** The five steps of the tree maker (begin, start, causes, improve, finish) are tools of the website's MCP server, and work on the tree in the visitor's own tab. They run the maker's own code (`crates/telperion-tune/src/make/`), compiled for the page where it can be, not a second copy.
+- **R2:** A species needs no target sheet in the repository: the AI gives the numbers it read (height, trunk, crown, leaf, season) with a source each, and its photographs stay with the AI. A species that has a sheet starts from it. An imaginary tree starts from the person's words.
+- **R3:** It is fast in a browser: on the owner's desk a named species in at most five minutes and at most 60,000 new tokens of the AI, median of ten species the server has not seen. Measured first, before anything else is built: how long one solving step takes in the tab, in as many workers as the page may use. If that alone rules out five minutes, the builder stops and says so.
+- **R4:** The person sees it happen. The large tree in the Studio changes with each step, one line in plain words says what the AI is doing and why ("The branches hang too little"), and every step stands in the timeline and can be undone. The page stays usable, and the person can stop the AI or take over at any moment.
+- **R5:** A look comes back as one picture that keeps to the relay's size limit and is large enough to judge by.
+- **R6:** `finish` says what it believes (ready, second look, not reached because of a named part), and the person decides. The tree goes on to the library by the existing way: name, maker, the visitor's own human check. Nothing is published by the AI alone.
+- **R7:** Three species and one imaginary tree are made through a live session from an empty start, recorded, and compared blind with the same species from `tune serve`. No systematic loss against it.
+- **R8:** The connect panel and the site's texts say what a visitor can now ask for, and how, in two sentences. README and landing page follow.
+- **R9:** The existing tools go on working. Those that the new ones replace are named, and the instructions tell an AI the short way first.
 
 ## Boundaries
 
-- Nothing is grown or drawn on the server.
-- The search does not call a model and does not judge.
-- `check_tree` without its verdict is R8 of `qa-brings-a-species-as-close-as-its-parameters-reach`, not this.
+- Nothing is grown or drawn on the server, and no model is called by it for this.
+- Rows under `/traits/wood/` are never fitted.
+- No copy of a stage, no species branch, no cap on growth. A phone may be told that this needs a computer.
+- Sessions, codes, limits and the human check keep their protection.
 
 ## Decision Context
 
-- Unknown: how many tries a browser manages in a minute on an ordinary laptop and on a phone. That is measured first; it decides R4's limits.
-- It waits for the search to prove itself on four species. If that fails its comparison, this is not built.
+- Host, 28 Dec 2026: rewritten. The first version waited for `tune search`, which #469 removed because the maker's solver replaced it. The owner wants this in the film of 1.0, so it comes before other work on the website's agent.
+- For the film the session runs against the local rehearsal library (`docs/public-library-deploy.md`, "Rehearse and film a live MCP session"), so filming publishes nothing.
+- Known from #469: a solving call takes 8 to 16 s natively, more for a heavy tree, and each tried tree grows in a process of its own. In the page that means workers with their own memory.
 
 ## Open Questions
 
-None.
+- How much of the maker compiles for the page as it stands is unknown: the crate depends on the renderer and reads files. R3's first measurement answers it.

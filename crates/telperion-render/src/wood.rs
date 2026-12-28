@@ -33,6 +33,8 @@ pub(crate) enum Finish {
 /// it is drawn through, with smooth bark's terms and without them.
 pub struct Wood {
     finish: Finish,
+    /// What the wood looks like where a saw went through it.
+    cut: crate::curve::faces::Look,
     /// A measurement's override: the viewport the wood is surfaced for, in
     /// place of the frame's, so two frames share one tessellation.
     pinned: Option<(u32, u32)>,
@@ -52,6 +54,7 @@ impl Wood {
     ) -> Self {
         Self {
             finish: Finish::Plain,
+            cut: Default::default(),
             pinned: None,
             curve: None,
             draw: Self::compile(gpu, layout, shadow, wind, surface, output, false),
@@ -91,14 +94,20 @@ impl Wood {
                 crate::shaders::module(&gpu, label, crate::shaders::inspection(source(), inspect))
             })
         };
-        use crate::shaders::{peeling_wood, wood_variant};
-        let modules = [("wood", false), ("burls", true)].map(|(label, burls)| {
+        use crate::shaders::{cut_wood, peeling_wood, wood_variant};
+        let whole = [("wood", false), ("burls", true)].map(|(label, burls)| {
             [
                 module(label, Box::new(move || wood_variant(false, burls))),
                 module(label, Box::new(move || wood_variant(true, burls))),
                 module(label, Box::new(move || peeling_wood(burls))),
             ]
         });
+        let cut = [("cut wood", false), ("cut burls", true)].map(|(label, burls)| {
+            [(false, false), (true, false), (true, true)].map(|(smooth, peeling)| {
+                module(label, Box::new(move || cut_wood(smooth, burls, peeling)))
+            })
+        });
+        let modules = [whole, cut];
         crate::curve::CurveDraw::new(gpu, layout, shadow, wind, surface, output, modules)
     }
 
@@ -112,6 +121,9 @@ impl Wood {
         } else {
             self.curve = Some(crate::curve::CurveGpu::new(gpu, curve, run_to_limb));
         }
+        if let Some(held) = &mut self.curve {
+            held.faces = crate::curve::faces::Faces::of(gpu, curve, &self.cut);
+        }
     }
 
     /// Surfaces the wood for `viewport` whatever the frame's size, or for the
@@ -122,8 +134,12 @@ impl Wood {
     }
 
     /// Choose the plain, smooth or exfoliating finish for this material.
-    pub fn set_material(&mut self, material: &MaterialParams) {
+    pub fn set_material(&mut self, gpu: &Gpu, material: &MaterialParams) {
         self.finish = finish_of(material);
+        self.cut = crate::curve::faces::look(material);
+        if let Some(faces) = self.curve.as_mut().and_then(|c| c.faces.as_mut()) {
+            faces.look(gpu, &self.cut);
+        }
     }
 
     pub(crate) fn carve_band(&mut self, band: [f32; 4]) {
@@ -187,6 +203,22 @@ impl Wood {
         self.curve
             .as_mut()
             .is_some_and(crate::curve::CurveGpu::camera_grew)
+    }
+
+    /// Whether the next frame has more of the cut faces to show.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn making_faces(&self) -> bool {
+        let curve = self.curve.as_ref();
+        curve.is_some_and(crate::curve::CurveGpu::making_faces)
+    }
+
+    /// Whether each frame has its cut faces whole: a still does, and a frame
+    /// among others shows coarse ones until the fine are made.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn whole_faces(&mut self, whole: bool) {
+        if let Some(curve) = &mut self.curve {
+            curve.whole_faces(whole);
+        }
     }
 
     /// The curve's view targets let go, to be made again at the next frame.
@@ -255,7 +287,7 @@ impl Wood {
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn needs<'a>(&'a self, view: crate::View, needs: &mut crate::later::Needs<'a>) {
         if let (Some(curve), false) = (&self.curve, view == crate::View::Leaf) {
-            self.draw.needs(curve.burls, self.finish, view, needs);
+            self.draw.needs(curve.form(), self.finish, view, needs);
         }
     }
 
@@ -267,7 +299,8 @@ impl Wood {
         needs: &mut crate::later::Needs<'a>,
     ) {
         let finish = finish_of(material);
-        self.draw.needs(false, finish, crate::View::Whole, needs);
+        self.draw
+            .needs((false, false), finish, crate::View::Whole, needs);
     }
 
     /// The wood into the sun's map.

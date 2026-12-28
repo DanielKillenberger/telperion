@@ -15,10 +15,13 @@ use telperion_core::{
     },
 };
 
+pub(crate) mod cuts;
 mod draw;
+pub(crate) mod faces;
 mod feedback;
 mod static_wood;
 mod target;
+use cuts::Cuts;
 pub(crate) use draw::CurveDraw;
 use feedback::Feedback;
 pub use target::{Budget, CurveReport};
@@ -53,15 +56,20 @@ const PASSES: [(&str, &[u32]); 11] = [
     ("draws", &[0, 8, 15]),
 ];
 
+/// The surfacing programs' variants: no sites, sites, sites with burls, and
+/// the same three for a tree a saw has been at.
+pub(crate) const VARIANTS: usize = 6;
+
 /// The passes' programs: made once per variant per device, on its first curve or when
 /// the page's renderer is created, and shared by every tree's curve
 /// (fn-243). In a browser they compile in the background.
-pub(crate) fn passes(gpu: &Gpu, sites: bool, burls: bool) -> &[Program] {
-    gpu.curve[usize::from(sites) + usize::from(burls)].get_or_init(|| {
+pub(crate) fn passes(gpu: &Gpu, variant: usize) -> &[Program] {
+    gpu.curve[variant].get_or_init(|| {
+        let (sites, burls, cut) = (variant % 3 > 0, variant % 3 > 1, variant >= 3);
         let module = {
             let gpu = gpu.clone();
             crate::later::Module::from(move || {
-                crate::shaders::module(&gpu, "curve", crate::shaders::curve(sites, burls))
+                crate::shaders::module(&gpu, "curve", crate::shaders::curve(sites, burls, cut))
             })
         };
         PASSES
@@ -69,6 +77,23 @@ pub(crate) fn passes(gpu: &Gpu, sites: bool, burls: bool) -> &[Program] {
             .map(|(entry, _)| Program::make(gpu, &module, entry))
             .collect()
     })
+}
+
+/// The clusters with the limb each sways with and, above the count of a sawn
+/// one's points, one more than the place of its saw among pairs of `sections`.
+fn pack_clusters(curve: &Curve, run_to_limb: &[u32], cuts: &Cuts) -> Vec<[u32; GPU_CLUSTER_WORDS]> {
+    let packed = curve.packed_clusters().into_iter().zip(&curve.clusters);
+    packed
+        .map(|(core, c)| {
+            let mut words = [0u32; GPU_CLUSTER_WORDS];
+            words[..CLUSTER_WORDS].copy_from_slice(&core);
+            words[CLUSTER_WORDS] = run_to_limb.get(c.run as usize).copied().unwrap_or(0);
+            if let Ok(saw) = curve.saws.binary_search_by_key(&c.run, |saw| saw.run) {
+                words[1] |= (cuts.first + saw as u32 + 1) << 6;
+            }
+            words
+        })
+        .collect()
 }
 
 fn has_burls(curve: &Curve) -> bool {
@@ -87,6 +112,9 @@ pub(crate) struct CurveGpu {
     point_bytes: u64,
     clusters: Owned,
     sections: Owned,
+    /// None on a tree never cut.
+    pub(crate) faces: Option<faces::Faces>,
+    cuts: Cuts,
     pub(crate) sites: bool,
     count: u32,
     /// What the most any view could ask of this tree rests on.
@@ -148,19 +176,6 @@ fn write_points(gpu: &Gpu, buffer: &wgpu::Buffer, curve: &Curve) {
     }
 }
 
-/// The clusters as the passes read them, each with the limb it rides.
-fn pack_clusters(curve: &Curve, run_to_limb: &[u32]) -> Vec<[u32; GPU_CLUSTER_WORDS]> {
-    let limb = |run: u32| run_to_limb.get(run as usize).copied().unwrap_or(0);
-    let packed = curve.packed_clusters().into_iter().zip(&curve.clusters);
-    packed
-        .map(|(core, c)| {
-            let mut words = [limb(c.run); GPU_CLUSTER_WORDS];
-            words[..CLUSTER_WORDS].copy_from_slice(&core);
-            words
-        })
-        .collect()
-}
-
 /// Has `slot` hold `bytes`, in the buffer it has where that fits.
 fn reuse(gpu: &Gpu, slot: &mut Owned, label: &str, bytes: u64, whole_binding: bool) {
     let needed = bytes.max(256).div_ceil(256) * 256;
@@ -191,7 +206,7 @@ fn write_reused(gpu: &Gpu, slot: &mut Owned, label: &str, data: &[u8], whole_bin
     }
 }
 
-fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
+fn pack_sections(curve: &Curve, cuts: &mut Cuts) -> Vec<[f32; SECTION_FLOATS]> {
     let mut sections: Vec<[f32; SECTION_FLOATS]> = curve.packed_sections();
     for run in curve.sites.chunk_by(|a, b| a.first == b.first) {
         // A ring searches once for its overlapping interval. Prefix maxima
@@ -226,16 +241,11 @@ fn pack_sections(curve: &Curve) -> Vec<[f32; SECTION_FLOATS]> {
                 f32::from_bits(0x80000000 | ((curve.sections.len() + offset) as u32));
         }
     }
+    cuts.pack(curve, &mut sections);
     if sections.is_empty() {
         sections.push([0.0; SECTION_FLOATS]);
     }
     sections
-}
-
-/// `curve`'s sections packed on the device, one of none where it has none.
-pub(crate) fn sections(gpu: &Gpu, curve: &Curve) -> Owned {
-    let sections = pack_sections(curve);
-    filled(gpu, "curve sections", bytemuck::cast_slice(&sections))
 }
 
 impl CurveGpu {
@@ -252,10 +262,24 @@ impl CurveGpu {
             .any(|(&new, old)| new > old)
     }
 
+    /// Whether the next frame has more of its cut faces to show.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn making_faces(&self) -> bool {
+        self.cuts.making
+    }
+
+    /// Whether each frame has its cut faces whole, however long they take.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn whole_faces(&mut self, whole: bool) {
+        self.cuts.at_once = whole;
+    }
+
     /// Uploads `curve` and builds its passes; each view's budget is made at
     /// its first frame, from its pixels.
     pub(crate) fn new(gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) -> Self {
-        let clusters = pack_clusters(curve, run_to_limb);
+        let mut cuts = Cuts::of(curve, run_to_limb);
+        let sections = pack_sections(curve, &mut cuts);
+        let clusters = pack_clusters(curve, run_to_limb, &cuts);
         let points = room(gpu, "curve points", point_bytes(curve));
         write_points(gpu, &points, curve);
         // A slice of whole points, on a 256-byte boundary.
@@ -266,7 +290,9 @@ impl CurveGpu {
             point_slice: per_slice.min(words),
             point_bytes: words * 4,
             clusters: filled(gpu, "curve clusters", bytemuck::cast_slice(&clusters)),
-            sections: sections(gpu, curve),
+            sections: filled(gpu, "curve sections", bytemuck::cast_slice(&sections)),
+            faces: None,
+            cuts,
             burls: has_burls(curve),
             sites: !curve.sites.is_empty() || !curve.fillets.is_empty(),
             count: curve.clusters.len() as u32,
@@ -297,8 +323,9 @@ impl CurveGpu {
     /// Replaces the uploaded curve in place, reusing GPU storage buffers
     /// (`points`, `clusters`, `sections`, and `Shared`) whenever capacity allows.
     pub(crate) fn update(&mut self, gpu: &Gpu, curve: &Curve, run_to_limb: &[u32]) {
-        let clusters = pack_clusters(curve, run_to_limb);
-        let sections = pack_sections(curve);
+        let mut cuts = Cuts::of(curve, run_to_limb);
+        let sections = pack_sections(curve, &mut cuts);
+        let clusters = pack_clusters(curve, run_to_limb, &cuts);
         reuse(
             gpu,
             &mut self.points,
@@ -326,6 +353,8 @@ impl CurveGpu {
         self.point_slice = per_slice.min(words);
         self.point_bytes = words * 4;
         self.count = clusters.len() as u32;
+        cuts.keep(std::mem::take(&mut self.cuts));
+        self.cuts = cuts;
         self.burls = has_burls(curve);
         self.sites = !curve.sites.is_empty() || !curve.fillets.is_empty();
         self.demand = curve.demand();
@@ -358,7 +387,24 @@ impl CurveGpu {
             .sum::<u64>();
         let shared = self.shared.as_ref().map_or(0, Shared::bytes);
         let feedback = self.feedback.iter().map(Feedback::bytes).sum::<u64>();
-        self.points.size() + self.clusters.size() + self.sections.size() + shared + views + feedback
+        self.points.size()
+            + self.clusters.size()
+            + self.sections.size()
+            + self.faces.as_ref().map_or(0, faces::Faces::bytes)
+            + self.cuts.bytes()
+            + shared
+            + views
+            + feedback
+    }
+
+    /// Whether a saw has been at the tree, and whether it carries burls.
+    pub(crate) fn form(&self) -> (bool, bool) {
+        (self.faces.is_some(), self.burls)
+    }
+
+    /// The surfacing programs it is made by (`VARIANTS`).
+    pub(crate) fn variant(&self) -> usize {
+        usize::from(self.sites) + usize::from(self.burls) + 3 * usize::from(self.faces.is_some())
     }
 
     /// The views' buffers let go, to be made again at the next frame.
@@ -420,7 +466,8 @@ impl CurveGpu {
     /// larger asks. `None` until the passes can run: until the browser has
     /// compiled them the wood is not surfaced, and a frame draws none
     /// (fn-243). Otherwise whether the sun's view was made again, and so
-    /// holds nothing until it is surfaced again with its map.
+    /// holds nothing until it is surfaced again with its map, or the cut faces
+    /// in that map are other meshes now.
     pub(crate) fn fit(
         &mut self,
         gpu: &Gpu,
@@ -443,7 +490,7 @@ impl CurveGpu {
         light: &crate::shadow::Light,
         need_sun: bool,
     ) -> Option<bool> {
-        let Some(pipelines) = compiled(gpu, self.sites, self.burls) else {
+        let Some(pipelines) = compiled(gpu, self.variant()) else {
             self.views = None;
             return None;
         };
@@ -456,6 +503,11 @@ impl CurveGpu {
         // tree could ask of a view that sees none of it nearer than its own
         // nearest pixels a metre (host decision 23).
         let camera_view = viewer(camera, viewport);
+        let blocks = [&self.sections, &self.clusters];
+        let faces = self.cuts.fit(gpu, blocks, &camera_view);
+        if faces {
+            self.surfaced_camera = None;
+        }
         let nearest = [
             camera_view.pixels_per_metre / camera_view.near.max(1e-6),
             1.0 / light.texel_size,
@@ -529,7 +581,7 @@ impl CurveGpu {
             planes: Some(wide(crate::select::frame::planes(&light.view_projection))),
         };
         self.views = Some([camera_view, sun_view]);
-        Some(remade)
+        Some(remade || faces)
     }
 
     /// Writes surfacing config and clears totals before opening a shared compute
@@ -540,7 +592,7 @@ impl CurveGpu {
         encoder: &mut wgpu::CommandEncoder,
         side: Side,
     ) -> bool {
-        let (Some(_), Some(views)) = (compiled(gpu, self.sites, self.burls), &self.views) else {
+        let (Some(_), Some(views)) = (compiled(gpu, self.variant()), &self.views) else {
             return false;
         };
         let (target, view) = match side {
@@ -563,8 +615,7 @@ impl CurveGpu {
         pass: &mut wgpu::ComputePass<'_>,
         side: Side,
     ) {
-        let (Some(pipelines), Some(_)) = (compiled(gpu, self.sites, self.burls), &self.views)
-        else {
+        let (Some(pipelines), Some(_)) = (compiled(gpu, self.variant()), &self.views) else {
             return;
         };
         let target = match side {
@@ -693,11 +744,8 @@ impl CurveGpu {
 }
 
 /// The passes' pipelines, where every one has compiled.
-fn compiled(gpu: &Gpu, sites: bool, burls: bool) -> Option<Vec<&wgpu::ComputePipeline>> {
-    passes(gpu, sites, burls)
-        .iter()
-        .map(Program::compiled)
-        .collect()
+fn compiled(gpu: &Gpu, variant: usize) -> Option<Vec<&wgpu::ComputePipeline>> {
+    passes(gpu, variant).iter().map(Program::compiled).collect()
 }
 
 /// The camera's view as the passes and the CPU reference both read it: its

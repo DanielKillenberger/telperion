@@ -350,6 +350,153 @@ fn a_stored_trees_bases_get_their_outlines_back() {
     }
 }
 
+/// A tree an earlier release stored ends its bases elsewhere: they are brought
+/// to where they end now, and no second set is hung.
+#[test]
+fn an_older_trees_bases_are_moved_and_not_doubled() {
+    let (f, tree) = boots(0.805, 77., 0.1);
+    let mut stored = tree.clone();
+    stored.sections.clear();
+    for (_, tip) in hung(&tree) {
+        stored.nodes[tip].position = stored.nodes[tip].position + Vec3::Y * 0.004;
+    }
+    branching::clothe(&mut stored, &f.canopy, 1., &|_| 1.).unwrap();
+    assert_eq!(stored.nodes, tree.nodes);
+    assert_eq!(stored.sections, tree.sections);
+}
+
+/// A peg is no cell of the trunk's: a stub too short for a flat face to clear
+/// the bark keeps the breadth its row gives it.
+#[test]
+fn a_short_peg_keeps_its_breadth() {
+    let (_, tree) = boots(0., 90., 0.0002);
+    for ring in tree.sections.iter().flat_map(|s| s.rings) {
+        assert_eq!(ring.scale, 1.);
+    }
+}
+
+/// The trunk is round and a base's faces are flat, so a face that narrows or
+/// spans too far for the little it stands out runs under the bark, and the
+/// trunk shows through it as a hard-edged patch. No line of a flank or of the
+/// outer end does, on the shipped palm, at any wear, width and length, and on
+/// a few bases whose cells go far round the stem. None is drawn longer than
+/// its row to manage it, but by what the trunk swings out under it.
+#[test]
+fn no_face_of_a_base_runs_under_the_bark() {
+    let shipped = Preset::from_id("date-palm").unwrap().parameters();
+    let mut asked = vec![shipped.canopy.clone()];
+    for (wear, width, length) in [
+        (0., 1., 0.002),
+        (0.5, 1., 0.02),
+        (1., 0.8, 0.05),
+        (1., 0.4, 0.01),
+    ] {
+        let mut canopy = shipped.canopy.clone();
+        canopy.leaf_base_weathering = wear;
+        canopy.leaf_base_width = width;
+        canopy.leaf_base_length = length;
+        asked.push(canopy);
+    }
+    let mut few = shipped.canopy.clone();
+    few.leaf_bases = 24.;
+    asked.push(few);
+    // One straight column of cells, each asked to go twice round the stem.
+    let mut round = shipped.canopy.clone();
+    (round.rosette_divergence, round.leaf_base_width) = (0., 2.);
+    (round.leaf_base_flatness, round.leaf_base_length) = (1., 0.02);
+    asked.push(round);
+    let mut tree = grow_clothed(&shipped);
+    let bare = tree.clothing.expect("the palm is clothed");
+    tree.nodes.truncate(bare);
+    for canopy in asked {
+        let mut clothed = tree.clone();
+        (clothed.clothing, clothed.sections) = (None, Vec::new());
+        branching::clothe(&mut clothed, &canopy, 1., &|_| 1.).unwrap();
+        let table = branching::leaf_bases(&clothed, &canopy);
+        assert_eq!(table.len(), clothed.sections.len());
+        let mut under = (0, 0_f64);
+        for (row, base) in table.iter().zip(&clothed.sections) {
+            let [_, bark, end] = &base.rings;
+            // How far a point stands from the axis its cell is wrapped about.
+            let out = |p: Vec3| {
+                let v = p - base.origin;
+                (v - base.axis * v.dot(base.axis)).length()
+            };
+            let mut deepest = 0_f64;
+            for k in 0..64 {
+                let (sin, cos) = (f64::from(k) * std::f64::consts::TAU / 64.).sin_cos();
+                let rim = base.vertex(end, cos, sin);
+                for from in [base.vertex(bark, cos, sin), base.centre(end)] {
+                    for i in 0..=16 {
+                        let p = from + (rim - from) * (f64::from(i) / 16.);
+                        deepest = deepest.max(bark.reach - out(p));
+                    }
+                }
+            }
+            let proud = end.reach - bark.reach;
+            assert!(
+                proud < canopy.leaf_base_length + row.swing + 1e-9,
+                "a base stands {proud} m out"
+            );
+            under.0 += usize::from(deepest > 1e-6);
+            under.1 = under.1.max(deepest);
+        }
+        assert!(
+            under.0 == 0,
+            "{} of {} bases run under the bark, by up to {:.1} mm, at weathering {}, width {} and length {}",
+            under.0,
+            clothed.sections.len(),
+            1000. * under.1,
+            canopy.leaf_base_weathering,
+            canopy.leaf_base_width,
+            canopy.leaf_base_length
+        );
+    }
+}
+
+/// The surface widens the trunk toward the ground, and the lowest bases stand
+/// on the trunk as it is drawn: no point of their outer ends is under it.
+#[test]
+fn the_lowest_bases_stand_on_the_flared_trunk() {
+    let f = Preset::from_id("date-palm").unwrap().parameters();
+    let request = telperion_core::pipeline::Request {
+        curve: true,
+        ..Default::default()
+    };
+    let built = telperion_core::pipeline::build(&f, request).unwrap();
+    let curve = built.outputs.curve.expect("the wood's curves");
+    let trunk = curve.runs.iter().find(|r| r.trunk).unwrap();
+    let points = &curve.points[trunk.first as usize..][..trunk.count as usize];
+    // How far under the drawn trunk a point is.
+    let under = |p: Vec3| {
+        let k = points.partition_point(|q| q.centre.y <= p.y);
+        let (a, b) = (&points[k - 1], &points[k]);
+        let t = (p.y - a.centre.y) / (b.centre.y - a.centre.y);
+        let centre = a.centre + (b.centre - a.centre) * t;
+        a.radius + (b.radius - a.radius) * t - (p - centre).length()
+    };
+    let mut lost = (0, 0_f64);
+    for base in &curve.sections {
+        let end = &base.rings[2];
+        let mut deepest = 0_f64;
+        for k in 0..32 {
+            let (sin, cos) = (f64::from(k) * std::f64::consts::TAU / 32.).sin_cos();
+            let (centre, rim) = (base.centre(end), base.vertex(end, cos, sin));
+            for i in 0..=8 {
+                deepest = deepest.max(under(centre + (rim - centre) * (f64::from(i) / 8.)));
+            }
+        }
+        // Half a millimetre: the trunk's own rings are read straight between.
+        lost.0 += usize::from(deepest > 5e-4);
+        lost.1 = lost.1.max(deepest);
+    }
+    let (many, deep) = (lost.0, 1000. * lost.1);
+    assert!(
+        many == 0,
+        "{many} bases end under the trunk, by up to {deep:.1} mm"
+    );
+}
+
 /// The stems a table stands on: one for a single-stemmed palm.
 fn stems(_f: &telperion_core::presets::Family) -> usize {
     1
