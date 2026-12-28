@@ -258,9 +258,15 @@ fn a_first_hint_of_roundness_leaves_the_size_alone() {
 fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
     let limbs: [&[f64]; 6] = [&[0.625], &[1.], &[0.5], &[1.3], &[0.75, 1.25], &[0.2, 0.3]];
     for lengths in limbs {
-        for (leaf, flat) in [(1, 0.), (4, 0.), (2, 1.)] {
-            let (_, sites) = specimen(1., lengths, leaf, 1., flat, None, false);
-            let told = format!("{leaf} shoots' leaf on {lengths:?}, flat {flat}");
+        for (round, leaf, flat) in [
+            (1., 1, 0.),
+            (1., 4, 0.),
+            (1., 2, 1.),
+            (0.5, 2, 1.),
+            (0., 2, 1.),
+        ] {
+            let (_, sites) = specimen(round, lengths, leaf, 1., flat, None, false);
+            let told = format!("{leaf} shoots' leaf on {lengths:?}, round {round}, flat {flat}");
             let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
             let drawn: f64 = scales.clone().map(|s| s * s).sum();
             assert!((drawn / leaf as f64 - 1.).abs() < 0.005, "{told}: {drawn}");

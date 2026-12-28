@@ -338,16 +338,17 @@ pub fn place_carried_sprays(
             // How far a shoot is turned about the twig from the one before
             // it: by degree as they come to stand on the same stretch. In a
             // flat spray they fan out within the angle its shoots bank by.
-            let (mut turn, mut bank) = (0., 1.);
+            let (mut turn, mut bank) = (0., round);
             // A spray's support is the distance from its first to last peg.
             let (p, mut sc, sky_vis) = if axis_length > 0.0 {
                 let full = sized(piece.shade);
                 let (nth, slots) = (slot.saturating_sub(piece.first), piece.last - piece.first);
                 let rows = slots as f64 * full * axis_length / span_world;
-                let crowd = round * (rows - 1.).clamp(0., 1.);
+                let crowd = (rows - 1.).clamp(0., 1.);
                 let about = nth as f64 * TURN;
-                turn = about * crowd * (1. - spray_flatten);
-                bank -= crowd * (about / std::f64::consts::TAU).fract();
+                turn = about * crowd * round * (1. - spray_flatten);
+                let fan = (about / std::f64::consts::TAU).fract();
+                bank += crowd * (1. - fan - round);
                 let sc = full * expansion;
                 // The final slot ends at the last peg.
                 let along = match slots {
@@ -461,8 +462,8 @@ pub fn place_carried_sprays(
             let z_base = x_base.cross(tangent);
             let damp = (1.0 - round) * (1.0 - 0.5 * spray_flatten);
             let organic_roll = (unit_f64(key_mix(k, 41, 43, 47)) - 0.5) * 2.0 * scatter_rad * damp;
-            // Shoots of a flattened conifer bank alternately, as shingles do.
-            let bank_theta = 0.32 * bank * spray_flatten * round * side_sgn;
+            // Round shoots of a flat spray bank alternately, as shingles do.
+            let bank_theta = 0.32 * bank * spray_flatten * side_sgn;
             let (sb, cb) = (organic_roll + bank_theta + turn).sin_cos_fixed();
             let (x_ax, z_ax) = (x_base * cb + z_base * sb, z_base * cb - x_base * sb);
             if let Some(buds) = &mut placed.axils {
