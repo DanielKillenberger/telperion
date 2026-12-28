@@ -7,6 +7,7 @@ use super::arena::{try_mark_main_stem, Arena, Segment, FLAG_SEVERED, FLAG_STOOL}
 use super::engine::{GrownTree, GrowthSession};
 use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
+use super::rings::Taper;
 use super::rng::V3;
 use super::sag::SaggedPose;
 use super::setting::{writhe, writhes, Setting};
@@ -429,6 +430,27 @@ pub(super) struct LimbWood {
     basal_radius: f64,
 }
 
+impl LimbWood {
+    /// How segment `i` narrows, `s` as it is drawn here.
+    pub fn taper(&self, i: usize, s: &Segment) -> Taper {
+        let Some(span) = &self.spans[i] else {
+            return Taper::default();
+        };
+        let [first, tip] = [self.first[i], self.tip[i]].map(|n| &self.tree.nodes[n as usize]);
+        let [foot, end] = [span.p0, span.p1].map(to_yup);
+        let share = first.position.distance(foot) / end.distance(foot).max(SLIVER_M);
+        Taper {
+            reach: share * span.end * s.length,
+            lost: (1.0 - tip.radius / drawn_radius(s)).max(0.0) / span.end,
+        }
+    }
+}
+
+/// The radius a full-grown segment is drawn with where it has come down to it.
+fn drawn_radius(s: &Segment) -> f64 {
+    (s.section / std::f64::consts::PI).sqrt().max(0.0015)
+}
+
 /// Lays the limbs of `arena` where `pose` holds them. `owners` takes the arena
 /// segment each node was emitted for (`u32::MAX` for the root) and how far along
 /// that segment's span it stands, where a caller maps drawn wood back to the
@@ -620,7 +642,8 @@ pub(super) fn limb_wood(
         }
     }
     let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
-    let sawn: std::collections::BTreeSet<u32> = arena.sawn.iter().map(|face| face.seg).collect();
+    let sawn = arena.sawn.iter().map(|face| (face.seg, face.taper));
+    let sawn: std::collections::BTreeMap<u32, Taper> = sawn.collect();
     for i in 0..n {
         if !segs[i].alive() {
             continue;
@@ -798,7 +821,7 @@ pub(super) fn limb_wood(
         if ordinary {
             p0 = nodes[par_node as usize].position;
         }
-        let r_base = (s.section / std::f64::consts::PI).sqrt().max(0.0015);
+        let r_base = drawn_radius(s);
         let r = if elong < 1.0 {
             let scaled = r_base * (0.45 + 0.55 * elong);
             if scaled > 0.0005 {
@@ -810,8 +833,11 @@ pub(super) fn limb_wood(
             r_base
         };
         let par_r = nodes[par_node as usize].radius;
-        // Wood narrows to the tip it grew, not to the end a saw gave it.
-        let grown_tip = best_child[i] == u32::MAX && !sawn.contains(&(i as u32));
+        // Wood narrows to the tip it grew, not to the end a saw gave it: a cut
+        // piece keeps the taper it had.
+        let taper = sawn.get(&(i as u32));
+        let grown_tip = best_child[i] == u32::MAX && taper.is_none();
+        let foot_r = if is_lateral { r } else { par_r.max(r) };
         let tip_r = if grown_tip {
             let floored = (r * 0.72).max(0.001);
             if floored < r {
@@ -999,6 +1025,8 @@ pub(super) fn limb_wood(
                 let r_clamped = r_pipe.max(r_floor).min(r_lin).min(prev_r_st);
                 prev_r_st = r_clamped;
                 r_clamped
+            } else if let Some(taper) = taper {
+                taper.radius(r, foot_r, s.length, f)
             } else {
                 r + (tip_r - r) * f
             };

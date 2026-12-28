@@ -1,7 +1,8 @@
 //! A cut: the wood inside a region goes, with everything it carried, and the
 //! wood left behind remembers the wound (fn-16).
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
-use super::rings::{radius, Sawn};
+use super::convert::LimbWood;
+use super::rings::{radius, Sawn, Taper};
 use super::rng::{dot, sub};
 use super::setting::Placed;
 use super::solid::Solid;
@@ -264,10 +265,17 @@ fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
     mix32(node_key(key, year as usize) ^ node_key(place, 0))
 }
 
-/// The face a cut in `year` leaves on segment `end` along `plane`.
+/// How segment `i` narrows: as it is drawn, or as it was before an earlier cut.
+fn taper(arena: &Arena, limbs: &LimbWood, i: usize) -> Taper {
+    let before = arena.sawn.iter().find(|face| face.seg == i as u32);
+    before.map_or_else(|| limbs.taper(i, &arena.segs[i]), |face| face.taper)
+}
+
+/// The face a cut in `year` leaves on segment `end`, narrowing by `taper`, along `plane`.
 pub(super) fn sawn(
     arena: &Arena,
     end: usize,
+    taper: Taper,
     plane: ([f64; 3], f64),
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> Sawn {
@@ -277,6 +285,7 @@ pub(super) fn sawn(
         seg: end as u32,
         year,
         heartwood: radius(heartwood.max(0.0)),
+        taper,
         plane,
         tool: *tool,
         seed: cut_seed(s.key, year, &plane),
@@ -284,13 +293,13 @@ pub(super) fn sawn(
     }
 }
 
-/// One pass of a cut against the limbs as they are `drawn`. `None` where the
+/// One pass of a cut against the `limbs` as they are drawn. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
 /// by the sapwood that survives, and `ended` holds the ends the cut has left.
 pub(super) fn sever(
     arena: &mut Arena,
-    (drawn, placed): (&[Option<SegSpan>], &Placed),
+    (limbs, placed): (&LimbWood, &Placed),
     region: &Solid,
     reserve: &mut f64,
     traits: &Traits,
@@ -298,6 +307,7 @@ pub(super) fn sever(
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
+    let drawn = &limbs.spans;
     let keep = kept(arena, drawn, placed, region);
     if keep.first().is_some_and(|&k| k == 0.0) {
         return Err(crate::Error::InvalidInput("the cut leaves no tree"));
@@ -310,14 +320,16 @@ pub(super) fn sever(
         severed: fresh(&arena.segs, &keep, &ended.ends),
         ..CutOutcome::default()
     };
-    // The wood each cut face is on, and of those the ends of an axis.
-    let (mut faces, mut ends) = (Vec::new(), Vec::new());
+    // The wood each cut face is on, and of those the ends of an axis, with
+    // how each narrows.
+    let (mut faces, mut ends, mut tapers) = (Vec::new(), Vec::new(), Vec::new());
     for i in 0..n {
         if !arena.segs[i].alive() || keep[i] == 1.0 {
             continue;
         }
         let before = carbon(arena, i, traits);
         if keep[i] > 0.0 {
+            tapers.push(taper(arena, limbs, i).cut(keep[i]));
             truncate(arena, i, keep[i]);
             out.removed_carbon += before - carbon(arena, i, traits);
             faces.push(i);
@@ -336,6 +348,7 @@ pub(super) fn sever(
                 faces.push(p);
             }
             if s.order == arena.segs[p].order && !ends.contains(&p) {
+                tapers.push(taper(arena, limbs, p));
                 ends.push(p);
             }
         }
@@ -353,10 +366,10 @@ pub(super) fn sever(
         .map(|&i| region.nearest_face(ends_at(i)))
         .collect();
     ended.ends.extend(ends.iter().map(|&i| arena.segs[i].key));
-    for (&end, plane) in ends.iter().zip(planes) {
+    for ((&end, taper), plane) in ends.iter().zip(tapers).zip(planes) {
         // Wood sawn again shows the new face.
         arena.sawn.retain(|face| face.seg != end as u32);
-        let sawn = sawn(arena, end, plane, (year, tool, grain));
+        let sawn = sawn(arena, end, taper, plane, (year, tool, grain));
         arena.sawn.push(sawn);
     }
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));

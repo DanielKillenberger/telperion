@@ -13,6 +13,7 @@ use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapsh
 use super::pass2::{
     collect_light_deposits, run_pass2a_summer_walled, run_pass2b_turnover, SummerAssimilate,
 };
+use super::rings::Taper;
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
@@ -413,7 +414,7 @@ impl GrowthSession {
             let mut held = weigh(&self.arena, &self.traits, &self.borne, &mut scratch)?;
             let mut pass = sever(
                 &mut self.arena,
-                (&limbs.spans, &placed),
+                (&limbs, &placed),
                 region,
                 &mut self.c_res,
                 &self.traits,
@@ -476,7 +477,7 @@ impl GrowthSession {
         let n = plane.normal;
         let plane = ([n.x, -n.z, n.y], plane.offset);
         let made = (self.age, tool, grain);
-        let sawn = super::damage::sawn(&self.arena, segment as usize, plane, made);
+        let sawn = super::damage::sawn(&self.arena, segment as usize, Taper::default(), plane, made);
         super::rings::face_of(&self.arena, &sawn, 0)
     }
 

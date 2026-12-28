@@ -154,6 +154,47 @@ fn a_standing_tree_shows_the_years_a_cut_one_does() {
     }
 }
 
+/// Limb by limb, by the wood each saw went through: the tree grown again with
+/// its cut ends every limb as wide as the standing one showed it.
+#[test]
+fn a_limb_ends_as_wide_grown_again_as_it_was_drawn() {
+    for (id, age) in [
+        ("silver-birch", 20.0),
+        ("scots-pine", 30.0),
+        ("oregon-white-oak", 30.0),
+    ] {
+        let mut family = family(id);
+        family.age = age;
+        if std::env::var("STIFF").is_ok() { family.traits.wood.moe_gpa = 40.0; family.traits.wood.rho_green = 100.0; }
+        if std::env::var("PLAIN").is_ok() { family.surface.fork_swell = 1.0; }
+        for height in [2.0, 4.0, 6.0] {
+            let mut tree = StandingTree::grow(family.clone()).unwrap();
+            let tool = CutTool::CHAINSAW;
+            let cut = tree.cut(&above(height), &tool).unwrap().unwrap();
+            let session = &mut tree.session;
+            session.cut_with(&above(height), &tool).unwrap();
+            let detail = pipeline::Detail::FULL;
+            let real = session.mesh_with_detail(age, detail, None).unwrap().0;
+            // A twig's face names the limb that bears it: the widest is the limb's.
+            let wide = |curve: &Curve| {
+                let mut out = BTreeMap::<u32, f64>::new();
+                for saw in curve.saws.iter().filter(|saw| saw.years > 0) {
+                    let face = curve.faces.iter().find(|face| face.at == saw.run);
+                    let widest = out.entry(face.unwrap().wood).or_default();
+                    *widest = widest.max(saw.radius);
+                }
+                out
+            };
+            let [before, after] = [&cut.limbs, &real.curve].map(wide);
+            let mut off: Vec<f64> = before.iter().filter_map(|(w, was)| Some(100.0 * ((after.get(w)? / was).powi(2) - 1.0))).collect();
+            off.sort_by(f64::total_cmp);
+            let near = off.iter().filter(|o| o.abs() <= 2.0).count();
+            let sum = |m: &BTreeMap<u32, f64>| m.iter().filter(|(w, _)| before.contains_key(w) && after.contains_key(w)).map(|(_, r)| r * r).sum::<f64>();
+            println!("{id} {height}: {near} of {} within 2 %, {:+.0} to {:+.0} %, all {:+.1} %", off.len(), off[0], off[off.len() - 1], 100.0 * (sum(&after) / sum(&before) - 1.0));
+        }
+    }
+}
+
 /// Where limbs grew into each other the outline can step or fold: the search for
 /// points to follow it never ended.
 #[test]

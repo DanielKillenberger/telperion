@@ -6,7 +6,7 @@ use super::competition::{CrownSummary, ExternalCanopy};
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rest::{take, Small};
-use super::rings::{Rings, Sawn};
+use super::rings::{Rings, Sawn, Taper};
 use super::storage::Scar;
 use super::trim::{Trim, TwigEnd};
 use super::wood::Wood;
@@ -77,7 +77,8 @@ plain! {
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run }
-    Sawn { seg, year, heartwood, plane, tool, seed, grain }
+    Taper { reach, lost }
+    Sawn { seg, year, heartwood, taper, plane, tool, seed, grain }
     CutTool {
         stroke, stroke_spacing, stroke_radius, step, hinge, chip, chip_lean, roof, splinter,
         splinter_width, torn_bark
