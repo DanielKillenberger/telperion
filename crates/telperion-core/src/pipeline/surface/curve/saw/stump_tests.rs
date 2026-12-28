@@ -144,10 +144,24 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
             assert!(top < height + 0.08, "a boot stands to {top} m");
         }
     }
-    // Nor does a strand's own rise inside the wood come out of the face.
-    let rooted = stump.fibre.clone().step_by(2);
-    for y in rooted.map(|k| stump.nodes[k as usize].position.y) {
-        assert!(y < height - 0.03, "a strand is rooted at {y} m");
+    // Nor does a strand's own rise inside the wood come out of the face. On the
+    // upper side of a leaning stem it stands higher by its share of the lean.
+    let stem = |y: f64| {
+        let nodes = stump.nodes.iter().filter(|n| n.stem);
+        nodes
+            .map(|n| n.position)
+            .min_by(|a, b| (a.y - y).abs().total_cmp(&(b.y - y).abs()))
+            .unwrap()
+    };
+    let way = (stem(height) - stem(height - 0.5)).normalized();
+    let lift = |k: u32| {
+        let from = stump.nodes[k as usize].position - stem(height);
+        (from.x * way.x + from.z * way.z).abs()
+    };
+    for k in stump.fibre.clone().step_by(2) {
+        let y = stump.nodes[k as usize].position.y;
+        let most = height - 0.03 + lift(k);
+        assert!(y < most, "a strand is rooted at {y} m of {most}");
     }
     let boots = |tree: &Tree| tree.sections.iter().map(|s| s.origin).collect::<Vec<_>>();
     let strands = |tree: &Tree| {
