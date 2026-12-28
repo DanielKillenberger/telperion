@@ -16,36 +16,34 @@ use super::{
 };
 use crate::{math::Vec3, memory::reserve, Result};
 
-/// The whole leaflets a grown shoot's own leaf is drawn as, the plan's count
-/// and the element's alike, and what each one's length is taken by where the
-/// canopy's count lies between two whole ones (`joined::whole`): one where it
-/// groups none, and none where the twigs bear no shoot (`by_shoot`).
-pub(crate) fn hand(p: &CanopyParams) -> Option<(usize, f64)> {
+/// A grown shoot's own leaf, which its drawing and its plan read alike: the
+/// rows with the whole leaflets it groups, one where it groups none, and the
+/// blade each is built as. Between two whole counts that blade is longer or
+/// shorter (`joined::whole`), and is built so, that its area is read from its
+/// own outline. None where the twigs bear no shoot (`by_shoot`).
+pub(crate) fn hand(
+    p: &CanopyParams,
+    leaf: &ElementParams,
+) -> Option<(CanopyParams, ElementParams)> {
     let shoots = by_shoot(p);
     let grouped = p.leaflet_count > 1. && p.rachis_length > 0.;
-    let leaflet_count = match grouped {
+    let rows = |leaflet_count| CanopyParams {
+        leaflet_count,
+        ..*p
+    };
+    let meant = match grouped {
         true => 1. + (p.leaflet_count - 1.) * shoots,
         false => 1.,
     };
     (shoots > 0.).then(|| {
-        joined::whole(&CanopyParams {
-            leaflet_count,
-            ..*p
-        })
+        let (count, by) = joined::whole(&rows(meant), true);
+        let blade = ElementParams {
+            length: leaf.length * by,
+            width: leaf.width * by,
+            ..*leaf
+        };
+        (rows(count as f64), blade)
     })
-}
-
-/// `leaf` with its blade `by` times as long and as wide, on its own connector.
-pub(crate) fn sized(mut leaf: Element, by: f64) -> Element {
-    let blade = leaf.anatomy.as_ref().map(|a| a.vertices.clone());
-    let blade = blade.unwrap_or(0..leaf.positions.len());
-    let seat = Vec3::Y * leaf.positions.get(blade.start).map_or(0., |v| v.y);
-    if by != 1. {
-        for v in &mut leaf.positions[blade] {
-            *v = seat + (*v - seat) * by;
-        }
-    }
-    leaf
 }
 
 /// `base`, the element `leaf` builds, with its blade drawn once for each

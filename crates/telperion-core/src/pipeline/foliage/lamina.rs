@@ -226,7 +226,10 @@ impl Lamina {
 
     /// Stations close together at both ends, where a blade widens fastest.
     fn fine(&self) -> impl Iterator<Item = f64> + use<> {
-        let last = FINE.max(8 * self.p.lobe_count);
+        let last = match self.p.lobe_depth > 0. {
+            true => FINE.max(8 * self.p.lobe_count),
+            false => FINE,
+        };
         let turn = std::f64::consts::PI / f64::from(last);
         (0..=last).map(move |i| match i == last {
             true => 1.,

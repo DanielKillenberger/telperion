@@ -110,6 +110,16 @@ fn a_tree_carries_as_many_leaves_whatever_their_mesh() {
             assert_eq!(leaves(&f), count, "{preset:?} at {axial} by {cross}");
         }
     }
+    // Needles between one a bundle and two are longer on the same stalk.
+    let mut f = Preset::ScotsPine.parameters();
+    (f.age, f.canopy.leaflet_count) = (15., 1.3);
+    f.element.connector_length *= 20.;
+    let own = f.element;
+    let count = leaves(&f);
+    for (axial, cross) in [(2, 2), (9, 6), (20, 16)] {
+        f.element = meshed(own, axial, cross);
+        assert_eq!(leaves(&f), count, "needles at {axial} by {cross}");
+    }
 }
 
 /// A compound leaf is as much leaf whatever mesh draws its blades, apart or
@@ -199,4 +209,44 @@ fn a_leaf_of_many_lobes_is_as_much_leaf_on_few_sections() {
         let off = (blade + stalk) / area - 1.;
         assert!(off.abs() < 0.012, "{lobe_count} by {lobe_depth}: {off:+.4}");
     }
+}
+
+/// Where half the stems end in a frond and the twigs bear shoots, the one
+/// element is a shoot, and a frond of it holds as much leaf as one of blades.
+#[test]
+fn a_frond_among_shoots_holds_its_own_leaf() {
+    let birch = |seed: u32, fronds: f64| {
+        let mut family = Preset::SilverBirch.parameters();
+        (family.age, family.skeleton.seed) = (4., seed);
+        let c = &mut family.canopy;
+        (c.rosette_fronds, c.leaflet_count, c.rachis_length) = (fronds, 40., 0.2);
+        family
+    };
+    let drawn = |family: &Family| {
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        let built = pipeline::build(family, request).unwrap().outputs;
+        let (e, placed) = (built.element.unwrap(), built.leaves.unwrap().instances);
+        let sizes = placed.leaves.iter().map(|l| placed.reference.scale(*l));
+        sizes.map(|size| size * size).sum::<f64>() * e.leaf_area()
+    };
+    let mut stood = 0;
+    for seed in 0..12 {
+        let mixed = birch(seed, 0.5);
+        let tree = pipeline::executor::grow(&mixed).unwrap();
+        let shoots = tree.expansion().unwrap().leaf_area().unwrap().unwrap();
+        let held = drawn(&mixed) - shoots.drawn;
+        // Half the trees draw no frond.
+        if held < 0.01 * shoots.drawn {
+            continue;
+        }
+        let mut alone = birch(seed, 1.);
+        alone.canopy.cauline = 0.;
+        let off = held / drawn(&alone) - 1.;
+        assert!(off.abs() < 0.05, "{seed}: {off:+.3}");
+        stood += 1;
+    }
+    assert!((3..12).contains(&stood), "{stood} trees stand a frond");
 }

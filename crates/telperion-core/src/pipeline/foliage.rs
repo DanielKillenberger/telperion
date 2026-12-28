@@ -66,7 +66,7 @@ pub use bloom_params::BloomParams;
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};
 #[cfg(feature = "geometry")]
-pub(crate) use compound::{compound, hand, sized};
+pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
 pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
 pub use lamina::LeafShare;

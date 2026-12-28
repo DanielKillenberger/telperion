@@ -506,7 +506,7 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
     let traits = Preset::YoshinoCherry.parameters().traits.to_traits();
     let (mut leaf, mut p) = sample();
     p.leaflet_count = 2.;
-    let (count, _) = super::super::hand(&p).unwrap();
+    let count = super::super::hand(&p, &leaf).unwrap().0.leaflet_count as usize;
     for width in [0.008, 0.023] {
         leaf.width = width;
         let raw = executor::element(leaf).unwrap();

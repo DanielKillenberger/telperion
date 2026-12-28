@@ -560,7 +560,8 @@ fn scale_appress_walk_keeps_stable_grouping_across_scots_pine_and_threshold_blad
     let base_raw = build_element(pine.element).unwrap();
     // Count complete fascicles. A rounded-up single-blade stride also
     // picked up proxy vertices that follow the optional scale sheath.
-    let (count, _) = super::hand(&pine.canopy).unwrap();
+    let hand = super::hand(&pine.canopy, &pine.element).unwrap();
+    let count = hand.0.leaflet_count as usize;
     let unit = super::compound(base_raw, &pine.element, &pine.canopy, count).unwrap();
     let stride = unit.positions.len();
     let fine_scale_verts = 1 + *base_elem.indices.iter().max().unwrap() as usize;

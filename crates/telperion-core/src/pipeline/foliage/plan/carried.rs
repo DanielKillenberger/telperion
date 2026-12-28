@@ -117,9 +117,14 @@ pub fn plan_carried(
 
     let system = clumping::systems(tree, limb_order.unwrap_or(p.clump_system_order));
     let sc = carried.scale;
-    let count = hand(&p).map_or(1, |(count, _)| count);
+    let single = CanopyParams {
+        leaflet_count: 1.,
+        ..p
+    };
+    let (rows, element) = hand(&p, &element).unwrap_or((single, element));
+    let count = rows.leaflet_count as usize;
     let (unit_area, spray_reach, leaves) = plan_spray_metrics(element, count, p.rachis_length);
-    let spray_reach = if count > 1 && super::super::pinna::active(&p, &element) {
+    let spray_reach = if count > 1 && super::super::pinna::active(&rows, &element) {
         // Extra reach grows with the sag and the length of the pinnules.
         // Include the spray copy's scale and the blade's bend and cup.
         let extra = (element.curl.abs() + 0.12) * element.length + 1.5 * element.width;

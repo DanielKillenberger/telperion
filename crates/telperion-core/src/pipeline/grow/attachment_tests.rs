@@ -100,7 +100,11 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
         },
         ..Request::drawn()
     };
-    let built = pipeline::build(f, request).unwrap();
+    measure_built(f, preset, floor, pipeline::build(f, request).unwrap())
+}
+
+/// `measure_bases` of a tree already built with every leaf at `floor`.
+fn measure_built(f: &crate::Family, preset: Preset, floor: f64, built: pipeline::Built) -> f64 {
     let tree = &built.skeleton.tree;
     for (i, n) in tree.nodes.iter().enumerate().skip(1) {
         if n.kind == crate::tree::NodeKind::Twig || n.branch as usize != i {
@@ -119,8 +123,11 @@ pub(super) fn measure_bases(f: &crate::Family, preset: Preset, floor: f64) -> f6
     let elem = built.outputs.element.unwrap();
     let base = build_element(f.element).unwrap();
     let peg_offset = base.positions.len() - 2;
-    let base = match crate::pipeline::foliage::hand(&f.canopy) {
-        Some((n, _)) => crate::pipeline::foliage::compound(base, &f.element, &f.canopy, n).unwrap(),
+    let base = match crate::pipeline::foliage::hand(&f.canopy, &f.element) {
+        Some((rows, _)) => {
+            let n = rows.leaflet_count as usize;
+            crate::pipeline::foliage::compound(base, &f.element, &f.canopy, n).unwrap()
+        }
         None => base,
     };
     // The first copy always has the full blade and connector. Its
@@ -364,15 +371,31 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
                     min_wood_radius: floor,
                     foliage_prefix: prefix,
                 };
-                crate::mesh::drawn_with_detail(&f, detail)
-                    .unwrap()
-                    .foliage
-                    .instances
+                let request = Request {
+                    detail,
+                    ..Request::drawn()
+                };
+                pipeline::build(&f, request).unwrap()
             };
-            let full = draw(0., 1.).len() as f64;
-            let coarse = draw(0.014, 1.).len() as f64;
-            let thinned = draw(0.014, 0.3);
-            let implied = thinned.len() as f64 / f64::from(thinned.source_prefix);
+            let leaves = |built: &pipeline::Built| {
+                let leaves = &built.outputs.leaves.as_ref().unwrap().instances;
+                (leaves.len() as f64, f64::from(leaves.source_prefix))
+            };
+            let measured = |floor| {
+                let built = draw(floor, 1.);
+                let count = leaves(&built).0;
+                if reach == 0.05 {
+                    let gap = measure_built(&f, preset, floor, built);
+                    assert!(
+                        gap < 0.0005,
+                        "fork {fork} age {age} floor {floor}: gap {gap} m"
+                    );
+                }
+                count
+            };
+            let (full, coarse) = (measured(0.), measured(0.014));
+            let (kept, prefix) = leaves(&draw(0.014, 0.3));
+            let implied = kept / prefix;
             // The prefix is an `f32`: its rounding moves the count it
             // implies by up to a part in 2^23, past 0.01 from 84,000 on.
             let rounding = coarse * f64::from(f32::EPSILON);
@@ -384,15 +407,6 @@ fn reduced_spruce_keeps_the_crown_density_before_prefix_thinning() {
                 (implied / full - 1.).abs() < 0.25,
                 "reach {reach} fork {fork} age {age}: {implied} vs {full}"
             );
-            if reach == 0.05 {
-                for floor in [0., 0.014] {
-                    let gap = measure_bases(&f, preset, floor);
-                    assert!(
-                        gap < 0.0005,
-                        "fork {fork} age {age} floor {floor}: gap {gap} m"
-                    );
-                }
-            }
         }
     }
 }

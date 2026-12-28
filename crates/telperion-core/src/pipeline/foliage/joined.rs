@@ -87,7 +87,7 @@ impl Segment {
 /// shares the element, so a count between two whole numbers draws the one
 /// (`whole`).
 pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Result<Element> {
-    let (count, grown) = whole(p);
+    let (count, grown) = whole(p, false);
     let (lift, _) = frame(Vec3::X);
     let rows: Vec<_> = leaflets(Vec3::ZERO, Vec3::X, (*p, None), count, None).collect();
     let end = rows[count - 1];
@@ -122,9 +122,13 @@ pub(crate) fn frond(raw: Element, leaf: &ElementParams, p: &CanopyParams) -> Res
 
 /// The whole number of segments a frond of `p`'s count draws, and what each
 /// one's length is taken by so that they cover the area fronds of either
-/// number would between them: of the two, the one that needs less of it.
-pub(super) fn whole(p: &CanopyParams) -> (usize, f64) {
+/// number would between them: of the two, the one that needs less of it. One
+/// alone is no leaflet but the `plain` blade where nothing joins it.
+pub(super) fn whole(p: &CanopyParams, plain: bool) -> (usize, f64) {
     let area = |n: usize| -> f64 {
+        if plain && n == 1 {
+            return 1.;
+        }
         let all = leaflets(Vec3::ZERO, Vec3::X, (*p, None), n, None);
         all.map(|l| l.share.unwrap_or(1.).powi(2)).sum()
     };

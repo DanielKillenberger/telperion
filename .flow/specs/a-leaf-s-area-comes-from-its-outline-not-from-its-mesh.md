@@ -71,7 +71,7 @@ To the eye only the maple changes: its crown is fuller at 8, 20 and 48 years, it
 - `a_step_that_lost_a_part_goes_past_a_bar` asks 14 of 16 birches to pass the bar of 1.0 and their mean to pass 1.1, where it asked all 16 (host). Of 96 birches narrowed by 5 % 2 stay silent, at 0.977 and 0.998, none before with the least at 1.019; the mean is 1.19 both times.
 - `a_cut_tree_is_drawn_with_the_leaf_it_grew` is red on this branch alone (host: not changed). An oak's leaves now stand two to a shoot, not one, and a short stub's shoot does not hold all its leaf: 1.3 % is missing where 1 % may be. The rule that lets the leaf set how many shoots there are has to cure it, and both land together.
 
-- The tree, packed and detail wires go up to versions 17, 17 and 6: a leaf carries two numbers more (review, round 1).
+- The tree, packed and detail wires go up to versions 18, 18 and 6: a leaf carries two numbers more (review, round 1).
 - A saved spruce keeps its 2.8 mm needle and now shows it that wide; the migration note says what to set. Saved trees are not rewritten.
 
 ## Parked idea

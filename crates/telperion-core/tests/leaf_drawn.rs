@@ -101,6 +101,32 @@ fn a_first_step_moves_neither_the_leaf_nor_its_shoots() {
     }
 }
 
+/// A bundle of one needle that becomes two, the first of them a spine, is as
+/// much leaf at every count between: the same leaf stands on as many shoots.
+#[test]
+fn a_leaflet_that_begins_adds_its_own_leaf_and_no_more() {
+    let placed = |leaflets: f64| {
+        let mut family = presets::by_identity("scots-pine").unwrap();
+        family.age = 12.;
+        family.canopy.leaflet_count = leaflets;
+        (
+            family.canopy.acanthophylls,
+            family.canopy.acanthophyll_length,
+        ) = (1., 0.1);
+        let tree = executor::grow(&family).unwrap().expansion().unwrap();
+        let leaf = tree.leaf_area().unwrap().unwrap();
+        let share = leaf.drawn / (leaf.carried * leaf.share);
+        assert!((LEAST..=MOST).contains(&share), "{leaflets}: {share:.3}");
+        leaf.placed as f64
+    };
+    let told = [1., 1.02, 1.09, 1.091, 1.4, 1.99, 2.].map(|n| (n, placed(n)));
+    println!("{told:?}");
+    for pair in told.windows(2) {
+        let moved = pair[1].1 / pair[0].1 - 1.;
+        assert!(moved.abs() < 0.05, "{pair:?} moves by {moved:.3}");
+    }
+}
+
 /// The field reads where a tree's leaves are and not how many: its plan
 /// reckons with a leaf of nominal size, so its total is from a sixth less than
 /// what is placed to ten times that. What a cell holds of all the leaves is
@@ -131,6 +157,7 @@ fn the_field_holds_each_cells_share_of_the_leaves() {
             held[x + N as usize * (y + N as usize * z)] += 1. / placed.len() as f64;
         }
         let planned: f64 = field.cells.iter().map(|c| c.leaves).sum();
+        assert!(planned > 0., "{id}: the field plans no leaf");
         let off = held.iter().zip(&field.cells);
         off.map(|(own, c)| (own - c.leaves / planned).abs())
             .sum::<f64>()
@@ -141,7 +168,7 @@ fn the_field_holds_each_cells_share_of_the_leaves() {
         .map(|r| (r.1, apart(r.1)))
         .collect();
     println!("{told:.3?}");
-    let strayed: Vec<_> = told.iter().filter(|(_, off)| *off > 0.15).collect();
+    let strayed: Vec<_> = told.iter().filter(|(_, off)| !(*off <= 0.15)).collect();
     assert!(
         strayed.is_empty(),
         "the field misplaces leaves: {strayed:.3?}"

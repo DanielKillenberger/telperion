@@ -345,4 +345,4 @@ count three extra blades per retained station. Each uses the station's
 distal motion owner and ground contact solver. Carried crowns count each leaf
 of a broad shoot, and a needle shoot as one. They allocate sites from the original element and draw a seeded fan within
 the shared leaf geometry, so the entire tuft moves with its primary. The
-parameter stays dormant on crowns with rosette fronds and defaults to zero.
+flush fades as `rosetteFronds` rises to one, and defaults to zero.
