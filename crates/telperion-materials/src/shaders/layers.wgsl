@@ -310,7 +310,7 @@ fn layered_bark(skin: BarkSample, surface: vec3f, radius: f32, uv: vec4f, tile: 
     // The oldest wood of all is grey, and dark where the crack is deep.
     let deep = saturate(wall.under / 5.0);
     let greyed = mix(old, vec3f(dot(old, vec3f(0.2126, 0.7152, 0.0722))), 0.12 + 0.38 * deep) * mix(1.0, 0.74, deep);
-    let floor_dark = mix(1.0, 0.30, smoothstep(5.5, 10.3, depth));
+    let floor_dark = mix(1.0, 0.45, smoothstep(5.5, 10.3, depth));
     out.pigment = mix(greyed * floor_dark * (1.0 + 0.30 * wall.tone), scale * (1.0 + 0.27 * flakes.tone), wall.face);
     out.shadow = max(0.80 * wall.face * flakes.line, 0.62 * wall.shade);
     return out;

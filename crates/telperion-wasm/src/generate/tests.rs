@@ -272,12 +272,12 @@ fn the_barks_marks_cross_only_where_it_has_them() {
         let request = json!({"family": family, "outputs": {"surface": true}});
         generate(request).unwrap().1["maps"]["marks"].clone()
     };
-    assert_eq!(marks("scots-pine", 0.0), Value::Null);
+    assert_eq!(marks("norway-spruce", 0.0), Value::Null);
     assert_eq!(
         marks("silver-birch", 0.0).as_array().map(Vec::len),
         Some(16)
     );
-    let shed = marks("scots-pine", 0.7);
+    let shed = marks("norway-spruce", 0.7);
     assert!((shed[7].as_f64().unwrap() - 0.7).abs() < 1e-6, "{shed}");
 }
 

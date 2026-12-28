@@ -32,11 +32,14 @@ Other programs kept the machine busy during these runs. An earlier pair on the s
 ## Checks
 
 - London plane, dawn redwood, silver birch and European beech draw the same bytes as before at 0.9 m and 2.5 m, and so does a pine that states its old rows.
-- Close bark shows at most 45.5 lone pixels in 10,000 in the Studio and 48.0 in a forest; the limit is 50.
+- Close bark shows at most 34 lone pixels in 10,000 in the Studio and in a forest; the limit is 50. Black pixels at the trunk's foot, where the deepest fissures lie, are 186 in 10,000; the limit is 200.
 - `bark_plates`, `bark_marks`, `bark_relief` and `height_bark` pass.
+- three.js, headless Chromium, WebGL and WebGPU, seed 42: the first look showed rows of pale beads in the fissures. The map held a false crest along every fissure's floor, which the Studio drew as a thin pale line. It is gone in all of them, and `no_crest_runs_along_a_fissures_floor` holds it.
+- `dist/three-marks.js` is 48,355 bytes, 36,814 before the layers. It would be 65,452 had text told twice not been taken out.
 
 ## Weaknesses left
 
 - A trunk at a furrow of 0.19, the middle between smooth and layered, shows pale level bands where shallow fissure floors lie. It reads as bark, though less so than the pine. No shipped species stands there.
 - The mean wall that far trunks show is a fixed shade, not one that follows the sun.
+- three.js draws from a map of 512 texels a side unless told otherwise, half the Studio's. Close up some fissures' lips show fine teeth. `maps: 1024` halves the texel.
 - One layered tree in a forest puts the layered shader on all of that forest's wood, so other trees there cost more.
