@@ -128,11 +128,11 @@ impl WoodPickSnapshot {
 /// One drawn piece of a segment: its ends, its drawn radius, and the shares
 /// of its segment it spans.
 #[cfg_attr(test, derive(Clone))]
-struct Piece {
-    a: Vec3,
-    b: Vec3,
-    radius: f64,
-    segment: u32,
+pub(super) struct Piece {
+    pub(super) a: Vec3,
+    pub(super) b: Vec3,
+    pub(super) radius: f64,
+    pub(super) segment: u32,
     from: f64,
     to: f64,
 }
@@ -165,23 +165,7 @@ impl Wood {
             session.inner.traits(),
             &input,
         )?;
-        let mut pieces = Vec::new();
-        for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
-            let drawn = &tree.nodes[node];
-            let Some(parent) = drawn.parent else { continue };
-            // A segment's joints follow one another, from its foot on.
-            let (before, reached) = owners[node - 1];
-            pieces.push(Piece {
-                a: tree
-                    .cane_foot(node)
-                    .unwrap_or(tree.nodes[parent as usize].position),
-                b: drawn.position,
-                radius: drawn.radius,
-                segment,
-                from: if before == segment { reached } else { 0.0 },
-                to,
-            });
-        }
+        let pieces = pieces(&tree, &owners);
         Ok(Self { pieces, held })
     }
 
@@ -190,6 +174,28 @@ impl Wood {
         let span = self.held[i].expect("a drawn piece has its segment's span");
         (span.p0, span.p1)
     }
+}
+
+/// The drawn pieces of `tree`, whose nodes `owners` names the segments of.
+pub(super) fn pieces(tree: &crate::tree::Tree, owners: &[(u32, f64)]) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    for (node, &(segment, to)) in owners.iter().enumerate().skip(1) {
+        let drawn = &tree.nodes[node];
+        let Some(parent) = drawn.parent else { continue };
+        // A segment's joints follow one another, from its foot on.
+        let (before, reached) = owners[node - 1];
+        pieces.push(Piece {
+            a: tree
+                .cane_foot(node)
+                .unwrap_or(tree.nodes[parent as usize].position),
+            b: drawn.position,
+            radius: drawn.radius,
+            segment,
+            from: if before == segment { reached } else { 0.0 },
+            to,
+        });
+    }
+    pieces
 }
 
 /// Where the ray `o + t d`, `t >= 0`, passes nearest the piece `a..b`: the

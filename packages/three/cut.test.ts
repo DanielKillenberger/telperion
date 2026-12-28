@@ -1,0 +1,179 @@
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { InstancedMesh, Mesh, ShaderLib, type BufferGeometry, type IUniform, type Material, type WebGLProgramParametersWithUniforms, type WebGLRenderer } from "three";
+import { PRESETS, TreeEngine, type CutAnswer, type CutRequest, type Family, type TreeOutput } from "telperion";
+import type { CutPiece } from "./cut";
+import { buildThreeTree, type TelperionThreeTree } from "./three";
+
+/* A tree cut in its own meshes, with the worker's own code on this thread. The
+ * pictures and the time are the browser's to show. Each answer is a task of its
+ * own, as a worker's is. */
+const running: { stopped?: boolean }[] = [];
+class SameThread {
+  onmessage?: (event: { data: CutAnswer }) => void;
+  stopped?: boolean;
+  private readonly scope = { postMessage: (data: CutAnswer) => void setTimeout(() => this.stopped || this.onmessage?.({ data })) } as { postMessage(data: CutAnswer): void; onmessage(event: { data: CutRequest }): Promise<void> };
+  private readonly started: Promise<unknown>;
+  constructor(readonly url: URL) {
+    running.push(this);
+    vi.resetModules();
+    vi.stubGlobal("self", this.scope);
+    this.started = import("../../src/browser/cut");
+  }
+  postMessage(data: CutRequest) { void this.started.then(() => this.scope.onmessage({ data })); }
+  terminate() { this.stopped = true; }
+}
+const family = (id: string, age: number): Family => ({ ...PRESETS.find(p => p.id === id)!, age });
+const birch = family("silver-birch", 12), cherry = family("yoshino-cherry", 8);
+const outputs = new Map<Family, TreeOutput>();
+let engine: TreeEngine;
+afterAll(() => engine.dispose());
+beforeAll(async () => {
+  engine = await TreeEngine.create();
+  outputs.set(cherry, engine.build(cherry, { surface: true, foliage: true }));
+  // The last one built: a tree sways only until its engine builds again.
+  outputs.set(birch, engine.build(birch, { surface: true, foliage: true, motion: true }));
+});
+beforeEach(() => {
+  running.length = 0;
+  vi.stubGlobal("Worker", SameThread);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const grown = (of: Family) => buildThreeTree(outputs.get(of)!, of, { maps: false });
+const above = (y: number) => [{ point: [0, y, 0], normal: [0, -1, 0] }] as const;
+const meshes = (of: TelperionThreeTree | CutPiece) => of.children.filter(child => child instanceof Mesh);
+const area = (geometry: BufferGeometry) => {
+  const at = geometry.getAttribute("position").array, index = geometry.index?.array, count = index?.length ?? at.length / 3;
+  let sum = 0;
+  for (let k = 0; k < count; k += 3) {
+    const [a, b, c] = [k, k + 1, k + 2].map(n => 3 * (index ? index[n] : n));
+    const u = [0, 1, 2].map(d => at[b + d] - at[a + d]), v = [0, 1, 2].map(d => at[c + d] - at[a + d]);
+    sum += Math.hypot(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]) / 2;
+  }
+  return sum;
+};
+const wood = (of: TelperionThreeTree | CutPiece) => meshes(of).filter(m => m.name.startsWith("wood")).reduce((n, m) => n + area(m.geometry), 0);
+/** Every placement drawn, as what tells it from the others. */
+const placed = (of: TelperionThreeTree | CutPiece, name: string) => meshes(of).filter(m => m.name === name).flatMap(mesh => {
+  const { count, instanceMatrix, geometry } = mesh as InstancedMesh, shade = geometry.getAttribute("aShade").array, limbs = geometry.getAttribute("aLimbId")?.array;
+  return Array.from({ length: count }, (_, k) => [...instanceMatrix.array.subarray(16 * k, 16 * k + 16), ...shade.subarray(4 * k, 4 * k + 4), limbs?.[k]].join());
+});
+
+it("parts the wood and the leaves between the tree and the piece, and loses none", async () => {
+  for (const [of, names] of [[birch, ["foliage"]], [cherry, ["foliage", "flowers"]]] as const) {
+    const tree = grown(of), before = wood(tree), all = names.map(name => placed(tree, name).sort());
+    const pieces: CutPiece[] = [];
+    // The second goes through chunks the first one made, and leaves less than it takes.
+    for (const y of [2.5, 1]) {
+      const piece = await tree.cut(above(y));
+      expect(piece!.parent).toBe(tree);
+      pieces.push(piece!);
+      expect(meshes(tree).filter(m => m.name === "cut" && m.geometry.getAttribute("position").count > 3).length).toBe(1);
+    }
+    expect(Math.abs(wood(tree) + wood(pieces[0]) + wood(pieces[1]) - before)).toBeLessThan(1e-3 * before);
+    expect(wood(tree)).toBeLessThan(0.5 * before);
+    names.forEach((name, k) => {
+      const now = [tree, ...pieces].flatMap(part => placed(part, name)).sort();
+      expect(now.length).toBe(all[k].length);
+      expect(now.every((row, n) => row === all[k][n]), name).toBe(true);
+    });
+    expect(await tree.cut(above(900))).toBeNull();
+    for (const piece of pieces) piece.dispose();
+    tree.dispose();
+  }
+});
+
+it("draws both parts from the tree's own vertices, freed with the last of them", async () => {
+  const tree = grown(birch), whole = meshes(tree)[0].geometry, vertices = whole.getAttribute("position");
+  const listed: boolean[] = [];
+  const watch = (geometry: BufferGeometry) => geometry.addEventListener("dispose", () => listed.push(geometry.getAttribute("position") === vertices));
+  watch(whole);
+  const piece = (await tree.cut(above(1)))!;
+  // Its own triangles went, and it listed no vertices then.
+  expect(listed).toEqual([false]);
+  const users = [...meshes(tree), ...meshes(piece)].filter(m => m.geometry.getAttribute("position") === vertices);
+  expect(users.length).toBe(2);
+  users.forEach(m => watch(m.geometry));
+  piece.dispose();
+  tree.dispose();
+  expect(listed).toEqual([false, false, true]);
+  expect(piece.children.length).toBe(0);
+});
+
+it("takes the faces of an earlier cut along with the limbs they end", async () => {
+  const tree = grown(birch), faces = (of: TelperionThreeTree | CutPiece) => meshes(of).filter(m => m.name === "cut" && m.geometry.index!.count > 3);
+  const drawn = (of: TelperionThreeTree | CutPiece) => faces(of).reduce((n, m) => n + m.geometry.index!.count, 0);
+  const highest = (mesh: Mesh) => { const at = mesh.geometry.getAttribute("position"); return Math.max(...Array.from(mesh.geometry.index!.array, v => at.getY(v))); };
+  // A side of the crown, a bit of the top, and then the trunk below them.
+  const side = (await tree.cut([{ point: [0.25, 0, 0], normal: [-1, 0, 0] }]))!, before = drawn(tree);
+  expect(before).toBeGreaterThan(3);
+  const top = (await tree.cut(above(2)))!;
+  expect(drawn(tree) + drawn(top)).toBeGreaterThan(before);
+  const log = (await tree.cut(above(0.6)))!;
+  // The stump's own, and those of the roots the first cut went through.
+  expect(faces(tree).length).toBe(2);
+  for (const face of faces(tree)) expect(highest(face)).toBeLessThan(0.7);
+  expect(drawn(log)).toBeGreaterThan(faces(log)[0].geometry.index!.count);
+  for (const piece of [side, top, log]) piece.dispose();
+  tree.dispose();
+});
+
+it("leaves the tree output as it is", async () => {
+  const { foliage } = outputs.get(birch)!, limbs = foliage!.limbIds!.slice(), tree = grown(birch);
+  await tree.cut(above(1));
+  expect(foliage!.limbIds).toEqual(limbs);
+  tree.dispose();
+});
+
+it("holds the piece in the pose it fell in, while the tree sways on", async () => {
+  const tree = grown(birch), piece = (await tree.cut(above(1)))!;
+  const [own, theirs] = [piece, tree].map(part => meshes(part).find(m => m.name.startsWith("wood"))!.material as Material);
+  expect(own).not.toBe(theirs);
+  // The same program with uniforms of its own.
+  expect(own.customProgramCacheKey()).toBe(theirs.customProgramCacheKey());
+  const poses = (material: Material) => {
+    const shader = { ...ShaderLib.physical, uniforms: {} as Record<string, IUniform> };
+    material.onBeforeCompile(shader as unknown as WebGLProgramParametersWithUniforms, {} as WebGLRenderer);
+    return shader.uniforms.telperionPoses.value.image.data as Float32Array;
+  };
+  expect(poses(own)).toEqual(poses(theirs));
+  tree.setWind(1);
+  for (let t = 0; t < 30; t++) tree.updateMotion(t / 10);
+  expect(poses(own)).not.toEqual(poses(theirs));
+  piece.dispose();
+  tree.dispose();
+});
+
+it("draws the piece with the tree's own materials where every tree is at rest", async () => {
+  const tree = buildThreeTree(outputs.get(birch)!, birch, { maps: false, tsl: await import("three/tsl") }), piece = (await tree.cut(above(1)))!;
+  const leaves = (of: TelperionThreeTree | CutPiece) => [tree, piece].flatMap(part => meshes(part)).filter(m => m.name === "foliage" && m.parent === of).map(m => m.material);
+  expect(new Set([...leaves(tree), ...leaves(piece)]).size).toBe(1);
+  piece.dispose();
+  tree.dispose();
+});
+
+it("cuts the same after the held tree was let go, and holds it once", async () => {
+  const tree = grown(birch);
+  await Promise.all([tree.prepareCut(), tree.prepareCut()]);
+  expect(running.length).toBe(1);
+  await tree.cut(above(3));
+  await tree.releaseCut();
+  expect(running[0].stopped).toBe(true);
+  const before = wood(tree), piece = (await tree.cut(above(1)))!;
+  expect(running.length).toBe(2);
+  expect(Math.abs(wood(tree) + wood(piece) - before)).toBeLessThan(1e-3 * before);
+  tree.dispose();
+});
+
+it("refuses by name what it cannot cut", async () => {
+  const tree = grown(birch), clone = tree.clone();
+  await expect(clone.cut(above(1))).rejects.toThrow("clone");
+  await expect(tree.cut(above(1))).rejects.toThrow("clone");
+  const other = buildThreeTree(outputs.get(birch)!, { ...birch, age: 6 }, { maps: false });
+  await expect(other.cut(above(1))).rejects.toThrow("not the whole tree");
+  const own = grown(birch);
+  await expect(own.cut(above(1), "spoon" as "axe")).rejects.toThrow("a tool is");
+  await expect(own.cut([])).rejects.toThrow("Cutting a tree failed");
+  expect(await own.cut(above(1), "break")).not.toBeNull();
+  for (const one of [clone, tree, other, own]) one.dispose();
+});

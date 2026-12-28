@@ -9,7 +9,7 @@ import { presetById } from "./src/browser/presets";
 import { alias } from "./vite.workspace";
 
 const pages = ["apps/studio/index.html", "apps/landscape/landscape.html", "apps/gift/gift.html", "apps/use/use.html", "apps/about/about.html"];
-const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html";
+const probe = "apps/field-probe/field-probe.html", threeForest = "apps/three-forest/three-forest.html", threeCut = "apps/three-cut/three-cut.html";
 
 /** The release and the commit of this build, for a report of a tree. */
 const commit = spawnSync("git", ["rev-parse", "--short=9", "HEAD"], { encoding: "utf8" }).stdout?.trim();
@@ -48,6 +48,7 @@ function rewriteSitePath(pathname: string, probeOnly: boolean, built: boolean): 
     return "/" + probe;
   }
   if (!built && !probeOnly && clean === "/three-forest.html") return "/" + threeForest;
+  if (!built && !probeOnly && clean === "/three-cut.html") return "/" + threeCut;
   if (!probeOnly && SPA_ROUTE.test(clean) && !ASSET_EXT.test(clean)) {
     return built ? "/index.html" : "/apps/studio/index.html";
   }

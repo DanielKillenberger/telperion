@@ -72,10 +72,11 @@ pub mod surface {
     pub use crate::pipeline::surface::*;
     #[cfg(feature = "geometry")]
     pub use crate::pipeline::surface::{
-        BarkAges, Budget, CambialSite, CoarseWood, Curve, CurveCluster, CurvePoint, CurveRun,
-        CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet, PackedPoint, Saw, Tessellation,
-        TrunkCollar, Viewer, CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS,
-        POINT_WORDS, RIBBON, SCALES, SECTION_FLOATS, STROKE,
+        BarkAges, BarkEdge, Between, Budget, CambialSite, CoarseWood, Curve, CurveCluster,
+        CurvePoint, CurveRun, CutEnd, CutShape, Demand, FaceMaker, FaceMesh, FaceVertex, Fillet,
+        LimbEnd, PackedPoint, PartedChunk, Parting, Saw, Tessellation, TrunkCollar, Viewer,
+        CLUSTER, CLUSTER_WORDS, FACE_SPACING, LEVELS, MAX_TRUNK_COLLARS, POINT_WORDS, RIBBON,
+        SCALES, SECTION_FLOATS, STROKE,
     };
     pub use crate::pipeline::surface::{
         Bounds, FlatWood, SurfaceChunk, SurfaceMesh, SurfaceParams, SurfaceRun, WoodExtent,

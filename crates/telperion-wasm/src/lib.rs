@@ -1,4 +1,5 @@
 //! One owned engine per Wasm instance. No caller pointers enter native code.
+mod cut;
 mod generate;
 #[cfg(any(target_arch = "wasm32", test))]
 mod live;
@@ -41,6 +42,8 @@ struct Engine {
     /// The two maps last baked (`bake`).
     maps: [Vec<u8>; 2],
     revision: u32,
+    /// A tree held to be cut (`cut_hold`).
+    held: Option<cut::Held>,
 }
 thread_local! { static ENGINE: RefCell<Engine> = RefCell::new(Engine::default()); }
 fn status(e: &mut Engine, result: Result<Value>) -> u32 {
@@ -180,6 +183,7 @@ pub extern "C" fn release() {
     ENGINE.with(|e| {
         let mut e = e.borrow_mut();
         e.output = Output::default();
+        e.held = None;
         e.input.clear();
         e.revision = e.revision.wrapping_add(1);
     });

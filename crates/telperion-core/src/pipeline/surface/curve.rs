@@ -14,6 +14,8 @@ pub use face::{CutShape, FaceMaker, FaceMesh, FaceVertex, FACE_SPACING};
 mod fillet;
 pub use fillet::Fillet;
 mod pack;
+mod parting;
+pub use parting::{BarkEdge, Between, CutEnd, LimbEnd, PartedChunk, Parting};
 mod saw;
 pub use saw::Saw;
 mod tessellate;

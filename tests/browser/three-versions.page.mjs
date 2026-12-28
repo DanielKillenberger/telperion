@@ -8,8 +8,9 @@ import { buildThreeTree } from '../../packages/three/three.ts';
 
 /* The page half of three-versions.mjs: under the sun, a young oak beside a
  * sky and a level light and a young cherry, with pores in its bark and flowers
- * on stalks, beside an environment alone, drawn by
- * WebGLRenderer and by WebGPURenderer with this page's three. */
+ * on stalks, beside an environment alone, and there a birch beside the cherry and
+ * the cherry cut twice, drawn by WebGLRenderer and by WebGPURenderer with this
+ * page's three. */
 const SIDE = 384;
 
 /** Blue above, brown below, and a bright patch at one side. */
@@ -42,10 +43,35 @@ function stage(tree, lit) {
   return scene;
 }
 
+/** Cuts `tree` twice and brings the camera's way the stump, by its face, and
+ * the first piece, which is smaller beside it. The second face has years of its
+ * own, and the piece the tree's own flowers. */
+async function cut(tree, scene) {
+  const above = y => [{ point: [0, y, 0], normal: [-0.5, -0.7, -0.5] }];
+  const [piece, log] = [await tree.cut(above(1.2)), await tree.cut(above(0.6), 'break')];
+  log.dispose();
+  scene.attach(piece);
+  piece.position.set(-2, 0.5, 2);
+  tree.scale.setScalar(16);
+  tree.position.set(1.2, 2.2 - 16 * 0.6, -1.2);
+}
+
+/** Puts a birch beside the cherry. Three.js calls the two trees' materials one
+ * program, and each keeps the bark and the colours that are its own. */
+async function pair(tree, scene, built) {
+  const birch = built(BIRCH);
+  await birch.ready;
+  tree.position.set(1.5, 0, -1.5);
+  birch.position.set(-1.5, 0, 1.5);
+  // Whether it takes a shadow is part of what tells two programs apart.
+  birch.traverse(mesh => { mesh.castShadow = mesh.receiveShadow = true; });
+  scene.add(birch);
+}
+
 /** What is drawn: a stage without its tree under each light, and a tree in
  * each, one of them without the crown's light too. */
-const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry', PLAIN = { crownLight: false };
-const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['plain, sky', OAK, PLAIN], ['flowers, environment', CHERRY]];
+const OAK = 'oregon-white-oak', CHERRY = 'yoshino-cherry', BIRCH = 'silver-birch', PLAIN = { crownLight: false };
+const PARTS = [['no tree, sky'], ['no tree, environment'], ['crown, sky', OAK], ['plain, sky', OAK, PLAIN], ['flowers, environment', CHERRY], ['pair, environment', CHERRY, {}, pair], ['cut, environment', CHERRY, {}, cut]];
 
 /** Every picture as bytes, by renderer and part. `gpu` asks for WebGPU
  * itself in place of the WebGL 2 that WebGPURenderer falls back to. */
@@ -54,7 +80,7 @@ export async function run(gpu) {
   camera.position.set(6.5, 3, 6.5);
   camera.lookAt(0, 2.8, 0);
   const engine = await TreeEngine.create();
-  const grown = Object.fromEntries([OAK, CHERRY].map(id => {
+  const grown = Object.fromEntries([OAK, CHERRY, BIRCH].map(id => {
     const family = { ...presetById(id), age: 12 };
     return [id, { family, output: engine.build(family, { surface: true, foliage: true }) }];
   }));
@@ -66,11 +92,17 @@ export async function run(gpu) {
     if (gpu && name === 'WebGPURenderer' && !renderer.backend.isWebGPUBackend) return null;
     if (renderer.debug) renderer.debug.onShaderError = (gl, program, vertex, fragment) => errors.push([gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)].join(' '));
     renderer.shadowMap.enabled = true;
-    for (const [part, id, options] of PARTS) {
-      const { family, output } = grown[id] ?? {}, tree = id && buildThreeTree(output, family, name === 'WebGPURenderer' ? { ...options, tsl } : options);
+    for (const [part, id, options, then] of PARTS) {
+      const built = id => {
+        const { family, output } = grown[id], tree = buildThreeTree(output, family, name === 'WebGPURenderer' ? { ...options, tsl } : options);
+        tree.scale.multiplyScalar(5.6 / output.surface.bounds.max[1]);
+        return tree;
+      };
+      const tree = id && built(id);
       await tree?.ready;
-      tree?.scale.multiplyScalar(5.6 / output.surface.bounds.max[1]);
-      const scene = stage(tree, part.split(', ')[1]), shown = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE });
+      const scene = stage(tree, part.split(', ')[1]);
+      await then?.(tree, scene, built);
+      const shown = Object.assign(document.createElement('canvas'), { width: SIDE, height: SIDE });
       // The first frame may still be compiling its shaders or its environment.
       for (let i = 0; i < 3; i++) { renderer.render(scene, camera); await new Promise(requestAnimationFrame); }
       renderer.render(scene, camera);
