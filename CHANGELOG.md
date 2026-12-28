@@ -6,6 +6,19 @@ The npm package.
 
 **A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
+### A leaf counts for what its outline covers
+
+- **How finely a leaf is drawn no longer changes how many leaves a tree carries.** A leaf's area comes from its outline, with its lobes and teeth cut away, and not from its mesh. `axialSegments` and `crossSegments` now set detail alone.
+- **Every tree but the date palm carries another number of leaves**, and none another skeleton. The Japanese maple has 80 % more and a fuller crown; the birch 11 % and the oak 9 % more. That is before the next entry, which draws the leaf that was missing.
+
+### Every leaf a tree grows is drawn
+
+You change no code, and **trees look different, many conifers much fuller**. The wood barely changes.
+
+- **No leaf goes missing.** A tree's leaves shaded it and cost it sugar, yet those that found no room on a twig were not drawn. A dawn redwood of 30 years showed a tenth of its needles, a Japanese larch a sixth, a weeping willow two thirds. Every tree now shows its leaf, all but what its parameters leave out on purpose.
+- **Norway spruce and Scots pine have finer needles**, 1.5 mm wide as on a real tree. A saved family keeps its own; set `/element/width` to 0.0015 if a saved spruce looks thin.
+- **Far steps cost about the same.** A tree drawn whole, leaf by leaf, has more shoots: a Norway spruce of 40 years half as many again.
+
 ### Bark breaks into plates and flakes, never into level bands
 
 - **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay.
@@ -16,6 +29,10 @@ The npm package.
 
 - **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
 - **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
+
+### A trunk's bark no longer folds at a bend
+
+- **No level edge crosses a stout trunk or limb.** A young shoot grows small jogs, and the thick wood round it was drawn with every one of them, so the bark folded over itself, on an English oak by up to 12 cm. Such bends are now spread as the wood thickens; shoots under 35 mm in radius keep theirs. A trunk stands up to 23 cm from where it stood and a limb up to 26, most a few centimetres or not at all.
 
 ### A fruit ripens in its species' own time
 
@@ -30,6 +47,12 @@ New, and nothing changes until you call it. A tree you never cut draws as before
 - **`await tree.cut(planes, tool)`** parts a tree from `buildThreeTree` and hands back the piece that falls, as a `Group`. Both ends show wood, with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. It works with both renderers, on Three.js 0.187 and 0.188. [How to](packages/three/README.md#cutting-a-tree).
 - **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
 - Trees of a `ThreeForest`, clones and fallen pieces cannot be cut.
+
+### A cut limb keeps its width
+
+You change no code, and a tree never cut stays as it is.
+
+- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood. A limb the cut frees of its load still springs up a little, and more so in soft wood.
 
 ### Thin shoots no longer stand as dark dots
 
@@ -90,6 +113,8 @@ A trunk is bare where neighbours once took the light from the side and its low l
 You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
 
 - **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+- **`skirtWilt` lets dead fronds sink.** A dead frond's stalk loses its stiffness with time and comes to hang beside the trunk, the longest dead lowest. At 0, the default, dead fronds hang as they did.
+- **A leaf can have up to 64 lobes a side, where it stopped at 8.** `lobeCount` no longer asks for more `axialSegments`, so a finely cut leaflet costs no more triangles than a plain one. A leaf that has lobes and also `sectionRoundness` or `scaleAppress` above 0 can look a little different: its lobes now fade as it rolls shut, and from a roundness of 0.5 it has none. No shipped tree has such a leaf.
 
 ### A model for a forest needs less memory while it is made
 

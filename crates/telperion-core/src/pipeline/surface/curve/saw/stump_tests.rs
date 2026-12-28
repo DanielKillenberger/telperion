@@ -332,7 +332,9 @@ fn a_stump_grows_on_from_below_its_face() {
         (Preset::OregonWhiteOak, 20.0, 3.0),
     ] {
         let mut family = preset.parameters();
-        (family.age, family.skeleton.seed) = (age + 3.0, 7);
+        // Stumps that keep their face. The oak of seed 7 loses its own
+        // (`a_stem_that_does_not_pay_falls_back_to_a_closed_end`).
+        (family.age, family.skeleton.seed) = (age + 3.0, 1);
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut(&level(height)).unwrap();
@@ -359,6 +361,74 @@ fn a_stump_grows_on_from_below_its_face() {
     }
 }
 
+/// This oak stood on two stems at the cut. A shoot on the thinner one becomes
+/// the tree's highest, so the thicker is no longer its main stem and owes for
+/// its wood as any limb does. Its top half metre bears one shoot, does not pay
+/// for two years and falls, and the stem ends blunt at the joint below, over a
+/// living shoot. The other stem keeps its face.
+#[test]
+fn a_stem_that_does_not_pay_falls_back_to_a_closed_end() {
+    let mut family = Preset::OregonWhiteOak.parameters();
+    (family.age, family.skeleton.seed) = (23.0, 7);
+    let mut session = GrowthSession::begin(family).unwrap();
+    session.grow_to(20.0).unwrap();
+    session.cut(&level(3.0)).unwrap();
+    // The two stems by the number their wood is drawn from.
+    let faces = |curve: &Curve| curve.faces.iter().map(|f| f.wood).collect::<Vec<_>>();
+    let curve = drawn(&session).1;
+    let stem_of = |run: u32| {
+        let face = curve.faces.iter().find(|f| f.at == run).unwrap();
+        let saw = curve.saws.iter().find(|s| s.run == run).unwrap();
+        (face.wood, saw.centre, saw.radius)
+    };
+    let [(thick, sawn, wide), (thin, _, narrow)] = [0, 1].map(stem_of);
+    assert!(wide > 2.0 * narrow && narrow > 0.03);
+    session.grow_to(21.0).unwrap();
+    let stand = faces(&drawn(&session).1);
+    assert!(stand.contains(&thick) && stand.contains(&thin));
+    for age in [22.0, 23.0] {
+        session.grow_to(age).unwrap();
+        let curve = drawn(&session).1;
+        let stand = faces(&curve);
+        assert!(!stand.contains(&thick) && stand.contains(&thin), "{age}");
+
+        // The thick stem ends half a metre under where it was sawn.
+        let line = curve.run_points(&curve.runs[0]);
+        let [.., below, end] = line else {
+            unreachable!("a stem has two points")
+        };
+        let aside = (end.centre.x - sawn.x).hypot(end.centre.z - sawn.z);
+        assert!(curve.runs[0].cut && aside < 0.2, "{aside} m aside");
+        assert!((2.4..2.6).contains(&end.centre.y), "{} m", end.centre.y);
+        let way = (end.centre - below.centre).normalized();
+        let under = |run: &crate::surface::CurveRun| {
+            let down = (end.centre - curve.run_points(run)[0].centre).dot(way);
+            run.parent == 0 && !run.dead && !run.cut && (0.1..0.3).contains(&down)
+        };
+        assert!(curve.runs.iter().any(under), "no shoot below the end");
+
+        // Its own triangles reach past the end and leave no edge open.
+        let wood = curve.coarse_prefix(0.09, 0.001).unwrap();
+        let of_stem = |i: &&u32| wood.vertex_runs[**i as usize] == 0;
+        let drawn = wood.mesh.indices.iter().filter(of_stem);
+        let top = drawn.map(|&i| wood.mesh.positions[3 * i as usize + 1]);
+        let top = f64::from(top.fold(f32::MIN, f32::max)) - end.centre.y;
+        assert!((0.0..end.radius).contains(&top), "{top} m past the end");
+        assert_eq!(open_edges(&wood.mesh.indices), 0);
+    }
+}
+
+/// The edges of a mesh that are not between two triangles.
+fn open_edges(indices: &[u32]) -> usize {
+    let mut sides = std::collections::HashMap::new();
+    for t in indices.chunks_exact(3) {
+        for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            *sides.entry((a.min(b), a.max(b))).or_insert(0) += 1;
+        }
+    }
+    sides.values().filter(|&&n| n != 2).count()
+}
+
 /// Limbs clipped by the plane, and their leaves, make a stump no taller; what
 /// grows over it does.
 #[test]
@@ -366,10 +436,10 @@ fn a_cut_tree_says_how_tall_it_stands() {
     let mut session = grown(Preset::JapaneseMaple, 48.0);
     let whole = session.drawn(48.0).unwrap();
     assert_eq!(whole.height(), whole.bounds.max.y);
-    session.cut(&level(2.1)).unwrap();
+    session.cut(&level(2.4)).unwrap();
     let cut = session.drawn(48.0).unwrap();
-    assert!(cut.curve.saws.len() > 5 && cut.bounds.max.y > 2.15);
-    assert!((cut.height() - 2.1).abs() < 0.001, "{} m", cut.height());
+    assert!(cut.curve.saws.len() > 5 && cut.bounds.max.y > 2.45);
+    assert!((cut.height() - 2.4).abs() < 0.001, "{} m", cut.height());
 
     let mut family = Preset::SilverBirch.parameters();
     // A seed whose stump sprouts again.
@@ -381,6 +451,33 @@ fn a_cut_tree_says_how_tall_it_stands() {
     let grown = session.drawn(9.0).unwrap();
     assert!(grown.height() > 2.0, "{} m", grown.height());
     assert_eq!(grown.height(), grown.bounds.max.y);
+}
+
+/// A limb's foot follows its bearer, over the plane too. The face holds it
+/// down as it is drawn, so the stump stands no taller for it, cut level or
+/// steeply.
+#[test]
+fn a_foot_held_under_the_face_does_not_raise_the_stump() {
+    let (sin, cos) = 80f64.to_radians().sin_cos();
+    let steep = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
+    for (preset, seed, age, cut, stands) in [
+        (Preset::Laurelin, 42, 60.0, level(0.8), 0.8),
+        (Preset::SilverBirch, 7, 40.0, steep, 1.46),
+    ] {
+        let mut family = preset.parameters();
+        (family.age, family.skeleton.seed) = (age, seed);
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        session.cut(&cut).unwrap();
+        let mut mesh = session.drawn(age).unwrap();
+        let tall = mesh.height();
+        assert!((tall - stands).abs() < 0.01, "{preset:?}: {tall} m");
+        let held = mesh.curve.saws.iter().find(|saw| saw.years == 0);
+        let saw = *held.expect("a root held under the face");
+        let foot = mesh.curve.runs[saw.run as usize].first as usize;
+        mesh.curve.points[foot].centre = saw.centre + saw.plane.normal * 0.007;
+        assert_eq!(mesh.height(), tall, "{preset:?}");
+    }
 }
 
 /// A slanting cut ends far above its middle, and the tree with it. It goes in
@@ -414,6 +511,29 @@ fn a_slanting_cut_is_as_tall_as_its_high_edge() {
         mesh.height(),
         mesh.bounds.max.y
     );
+}
+
+/// The steepest cut the Studio makes lies flatter to the trunk than a face can,
+/// and its high edge still tells how tall the stump is.
+#[test]
+fn a_steep_cut_through_the_trunk_counts_its_high_edge() {
+    let mut session = grown(Preset::SilverBirch, 40.0);
+    let (sin, cos) = 80f64.to_radians().sin_cos();
+    let steep = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
+    session.cut(&steep).unwrap();
+    let mesh = session.drawn(40.0).unwrap();
+    let saws = mesh.curve.saws.iter();
+    let trunk = saws.filter(|saw| mesh.curve.runs[saw.run as usize].trunk);
+    let stem = trunk.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+    let mut maker = mesh.curve.cut_shape(stem).unwrap().maker(0).unwrap();
+    let face = maker.advance(&mut usize::MAX.clone()).unwrap();
+    let high = face.vertices.iter().map(|v| f64::from(v.position[1]));
+    let high = high.fold(f64::MIN, f64::max);
+    assert!(high > stem.centre.y + 2.0 * stem.radius);
+    let top = mesh.curve.cut_top(stem);
+    let told = [mesh.height(), top];
+    let right = told.iter().all(|tall| (tall - high).abs() < 0.05);
+    assert!(right, "{told:?} m of {high}");
 }
 
 /// A saw tears no spikes out of a stem as thin as a thumb.

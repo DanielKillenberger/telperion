@@ -1,4 +1,4 @@
-use super::{levels, outline, range, Level};
+use super::{lamina::Lamina, levels, outline, range, LeafShare, Level};
 use crate::catalogue::{bounded, input, tuned, Blend, Bounds, Dial, Site};
 use crate::{math::Vec3, Error, Result};
 
@@ -19,6 +19,8 @@ pub struct AnatomyGeometry {
     pub indices: std::ops::Range<usize>,
     /// Vertex ranges at successive transverse sections, base to tip.
     pub sections: Vec<std::ops::Range<usize>>,
+    /// How much leaf the mesh stands for.
+    pub share: LeafShare,
     /// How many blades one placement bears: 1, and by degree the small ones a
     /// leaflet divides into.
     pub blades: f32,
@@ -48,8 +50,9 @@ crate::catalogue::rows! {
             dial: bounded("leaf_length", "the blade's length in metres, excluding its stalk",
                 [0.025, 0.05]).span([0.0001, 0.171]),
         },
-        /// The blade's greatest width in metres, across the midrib. Raising it
-        /// makes every leaf broader.
+        /// The greatest width of the blade's outline in metres, across the
+        /// midrib. A coarse mesh is drawn a little wider, so that it covers what
+        /// the outline does. Raising it makes every leaf broader.
         pub width: f64 = "width" "m" Bounds::closed(1e-4, 1e3) => [Plan] {
             wire: 63,
             check: input(Site::Leaf, 1, "leaf width"),
@@ -109,8 +112,9 @@ crate::catalogue::rows! {
             applies: "`card`",
             dial: bounded("leaf_curl", "how far the blade bends along its length", [0.5, 1.0]),
         },
-        /// Lobes along each margin; 0 is an entire margin.
-        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 8.0) => [Plan, Draw] {
+        /// Lobes along each margin; 0 is an entire margin. The most is
+        /// what the mask still draws: 16 texels a lobe.
+        pub lobe_count: u32 = "lobeCount" "lobes" Bounds::closed(0.0, 64.0) => [Plan, Draw] {
             wire: 71,
             check: input(Site::LeafCounts, 0, "leaf lobe count"),
             applies: "`lobeDepth` zero",
@@ -180,8 +184,9 @@ crate::catalogue::rows! {
             wire: 69,
             check: input(Site::LeafCounts, 1, "leaf segments"),
             applies: "`card`",
-            note: "A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in \
-                `build_element`).",
+            note: "The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, \
+                with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises \
+                to a half.",
             blend: Blend::Up,
             dial: bounded("leaf_axial_segments", "sections the blade is built from along its \
                 length", [8.0, 16.0]).span([2.0, 58.0]),
@@ -226,7 +231,9 @@ impl ElementParams {
         if ratio <= 7.5 {
             return false;
         }
-        if self.section_roundness > 0. || self.active_appression() > 0. {
+        // The broad needles of a monkey puzzle, a Norfolk Island pine and a kauri
+        // are 0.15 round; a lesser trace leaves a small blade a blade.
+        if self.section_roundness >= 0.1 || self.active_appression() >= 0.1 {
             return true;
         }
         // A rolled margin is widest at its vertical tangent, or at the
@@ -294,12 +301,57 @@ pub struct Element {
     pub stalk: f64,
 }
 impl Element {
+    /// The surface its finest triangles draw, in square metres.
+    pub(crate) fn surface(&self) -> f64 {
+        self.surface_of(&self.indices)
+    }
+
+    /// The surface `triangles` draw, in square metres.
+    pub(super) fn surface_of(&self, triangles: &[u32]) -> f64 {
+        let each = triangles.as_chunks::<3>().0.iter();
+        let each = each.map(|t| {
+            let [a, b, c] = t.map(|i| self.positions[i as usize]);
+            0.5 * (b - a).cross(c - a).length()
+        });
+        each.sum()
+    }
+
+    /// One side of the leaves it draws, in square metres. A card, or an
+    /// element built by hand, is as much leaf as it draws.
+    pub(crate) fn leaf_area(&self) -> f64 {
+        let share = self.anatomy.as_ref().map(|a| a.share);
+        self.surface() * share.map_or(1., |s| s.side * s.within)
+    }
+
+    /// One side of its blade before and after the margin is cut, and its
+    /// stalk's outline, in square metres. None for a card.
+    pub(super) fn parts(&self) -> Option<[f64; 3]> {
+        let a = self.anatomy.as_ref()?;
+        let peg = &self.positions[a.vertices.end..];
+        let stalk = 2. * peg[0].x * peg[9].y;
+        let all = self.surface() * a.share.side;
+        Some([all - stalk, all * a.share.within - stalk, stalk])
+    }
+
     /// The corners the finest level draws, by which a leaf is placed: a
     /// simpler one's own say only how it looks from afar.
     pub(crate) fn finest(&self) -> &[Vec3] {
         let last = self.indices.iter().max().map(|&i| i as usize + 1);
         let last = last.unwrap_or(self.positions.len());
         &self.positions[..last.min(self.positions.len())]
+    }
+
+    /// How far up its axis the element reaches, in metres: to the highest tip
+    /// of its leaves, which stand where they do however wide the mesh is.
+    pub(crate) fn reach(&self) -> f64 {
+        let corners = self.finest();
+        let on = self.coords.as_chunks::<2>().0;
+        let tips = corners.iter().zip(on).filter(|(_, at)| at[0] == 1.);
+        let highest = |y: f64, p: &Vec3| y.max(p.y);
+        match tips.map(|(p, _)| p).fold(0., highest) {
+            0. => corners.iter().fold(0., highest),
+            tip => tip,
+        }
     }
 
     /// The corners some level draws, which say how large the element is.
@@ -374,13 +426,6 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         "foliage connector length",
     )?;
     crate::catalogue::check(ElementParams::CHECKS, &p, Site::LeafCounts)?;
-    // Keep the section budget valid through blends, including shallow
-    // lobes where the strip itself still follows the sinuses.
-    if p.lobe_depth > 0. && p.axial_segments as usize + 1 < 2 * p.lobe_count as usize + 2 {
-        return Err(Error::InvalidInput(
-            "leaf axial segments too few for the lobe count",
-        ));
-    }
     if p.card {
         if p.lobe_count > 0 || p.section_roundness > 0. {
             return Err(Error::InvalidInput(
@@ -389,15 +434,9 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         }
         return card(p);
     }
-    let authored = p.cross_segments + p.cross_segments % 2;
-    // Four intervals per margin resolve a half-turn even on a two-column blade.
-    let columns = if outline::roll(&p) != 0. {
-        authored * 16_u32.div_ceil(authored)
-    } else {
-        authored
-    };
+    let lamina = Lamina::new(p);
+    let (columns, y_base) = (lamina.columns, lamina.base);
     let rows = p.axial_segments - 1;
-    let cover = outline::carrier(&p);
     let mut e = Element {
         section_roundness: p.section_roundness,
         positions: Vec::with_capacity((2 + rows * (columns + 1)) as usize),
@@ -405,77 +444,19 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         indices: Vec::with_capacity((6 * columns * rows) as usize),
         ..Element::default()
     };
-    // The blade stands on its connector at scale_appress 0, and slides
-    // continuously down onto the attachment origin as scale_appress approaches
-    // 1 so a clasping imbricate scale leaves zero bare petiole gap.
     let s = p.scale_appress;
-    let y_base = if s == 0.0 {
-        p.connector_length
-    } else {
-        p.connector_length * (1.0 - s)
-    };
     e.positions.push(Vec3::new(0., y_base, 0.));
     e.coords.extend([0., 0.]);
     let mut sections = Vec::with_capacity(p.axial_segments as usize + 1);
     sections.push(0..1);
     for row in 1..=rows {
-        let t = row as f64 / p.axial_segments as f64;
-        // Resolve the rounded end within the existing section budget.
-        let t = if p.tip_sharpness < 0.2 {
-            let blunt = (0.2 - p.tip_sharpness) / 0.18;
-            t + blunt * t * t * (1. - t)
-        } else {
-            t
-        };
-        // Narrow the terminal fans so a rounded lobe can turn inside
-        // the mesh right up to the petiole and tip.
-        let t = t + cover * (t * (1. - t) * (2. * t - 1.));
-        let half = outline::half_width(&p, t, cover);
         let start = e.positions.len();
-        let z_bend = if s == 0.0 {
-            p.curl * p.length * t * t
-        } else {
-            // Damp free-blade curl as appression rises, gently arching the
-            // scale body so its base seats cleanly into the shoot core and its
-            // tip lies flush against the overlapping neighbor above.
-            p.curl * (1.0 - 0.85 * s) * p.length * t * t
-                + 0.03 * s * p.length * (4.0 * t * (1.0 - t) - 1.2 * t * t)
-        };
-        let eff_width = outline::effective_width(&p);
-        for col in 0..=columns {
-            let u = 2. * col as f64 / columns as f64 - 1.;
-            let (x, z) = outline::section(&p, half, u);
-            // Extra samples start on the authored chords, so a tiny roll
-            // cannot suddenly turn a two-segment V into a parabola.
-            let (x, z) = if columns != authored {
-                let base = ElementParams {
-                    margin_roll: 0.,
-                    ..p
-                };
-                let step = 2. / authored as f64;
-                let slot = col as f64 * authored as f64 / columns as f64;
-                let left = slot.floor() * step - 1.;
-                let a = outline::section(&base, half, left);
-                let b = outline::section(&base, half, left + step);
-                let t = slot - slot.floor();
-                let fade = (1. - outline::roll(&p).abs()).powi(16);
-                let straight = outline::section(&base, half, u);
-                (
-                    x + fade * (a.0 + t * (b.0 - a.0) - straight.0),
-                    z + fade * (a.1 + t * (b.1 - a.1) - straight.1),
-                )
-            } else {
-                (x, z)
-            };
-            e.positions
-                .push(Vec3::new(x, y_base + t * p.length, z + z_bend));
+        let t = lamina.station(row);
+        for (at, side) in lamina.row(t) {
+            e.positions.push(at);
             // Keep the side in blade space. A rotated spray's local x
             // can have the same sign on both sides of the midrib.
-            e.coords.extend([
-                t as f32,
-                ((2. * col as f64 / columns as f64 - 1.)
-                    * (1. + cover * (2. * half / eff_width - 1.))) as f32,
-            ]);
+            e.coords.extend([t as f32, side as f32]);
         }
         sections.push(start..e.positions.len());
     }
@@ -511,26 +492,15 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         } else {
             FoliageUnit::Leaf
         },
-        // Continuously attenuate blade margin cuts (lobes, palmate rays, teeth)
-        // as `scale_appress` approaches 1 so Path B leaf coverage and optical
-        // area stay in sync with the entire-margined conifer scale geometry.
-        outline: {
-            let keep_margin = if s == 0.0 { 1.0 } else { 1.0 - s };
-            [
-                p.widest_at,
-                p.base_fullness,
-                p.tip_sharpness,
-                p.lobe_count as f64,
-                p.lobe_depth * keep_margin,
-                p.palmate * keep_margin,
-                p.serration_depth * keep_margin,
-                p.serration_count,
-            ]
-            .map(|v| v as f32)
-        },
+        outline: outline::cut(&p),
         vertices: 0..e.positions.len(),
         indices: 0..e.indices.len(),
         sections,
+        // Known once the whole leaf is laid.
+        share: LeafShare {
+            side: 1.,
+            within: 1.,
+        },
         blades: 1.,
     });
     // A flat blade hangs on a petiole and a shaft sits on a woody peg: one
@@ -552,6 +522,8 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
     for v in &mut e.positions {
         *v = Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64);
     }
+    let share = lamina.share(e.surface(), (conn_len, conn_rad));
+    e.anatomy.as_mut().expect("anatomy just recorded").share = share;
     let (buffer, list) = {
         let a = e.anatomy.as_ref().expect("anatomy just recorded");
         levels::build(&e.positions, &e.indices, &a.sections)

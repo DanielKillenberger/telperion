@@ -43,20 +43,27 @@ pub(super) fn leaf_element(
     }
     // The plan has read the segments one by one, as light does; only the
     // drawing joins them.
-    if input.canopy.rosette_fronds > 0. && foliage::joined::sheeted(&input.canopy) > 0. {
+    let mixed = foliage::by_shoot(&input.canopy) > 0.;
+    if input.canopy.rosette_fronds > 0. && !mixed && foliage::joined::sheeted(&input.canopy) > 0. {
         foliage::canopy_rows(input.canopy, None)?;
-        let sheet = foliage::joined::frond(raw, &input.canopy)?;
+        let sheet = foliage::joined::frond(raw, &input.element, &input.canopy)?;
         return Ok((sheet, SprayAxis::default(), None));
     }
     #[cfg(feature = "geometry")]
-    if let Some(carried) = tree.carried.as_ref() {
+    if tree.carried.is_some() {
         use super::grow::{build_composite_spray, SHOOTLET_TARGET_AREA};
         // The rows on their rails before any is read: a build that asks
         // for the leaves alone meets them here first.
         foliage::canopy_rows(input.canopy, None)?;
         // A mixed crown shares one blade with its rosettes. It still
         // needs the petiole at every resolution, but no grouping.
-        let count = foliage::hand(&input.canopy, carried.traits.rosette_leaf_cap);
+        let hand = foliage::hand(&input.canopy, &input.element);
+        let count = hand.map(|(rows, _)| rows.leaflet_count as usize);
+        let (canopy, leaf) = hand.unwrap_or((input.canopy, input.element));
+        let raw = match leaf.length == input.element.length {
+            true => raw,
+            false => foliage::build_element(leaf)?,
+        };
         let target_area = if count.is_some() {
             SHOOTLET_TARGET_AREA
         } else {
@@ -65,18 +72,18 @@ pub(super) fn leaf_element(
         // A shoot's own leaf is compound where the canopy groups leaflets:
         // the blade drawn once a leaflet, by the law a frond's are.
         let grouped = |leaf: Element, rows: &foliage::ElementParams| match count {
-            Some(count) => foliage::compound(leaf, rows, &input.canopy, count),
+            Some(count) => foliage::compound(leaf, rows, &canopy, count),
             None => Ok(leaf),
         };
         // Cards declare `scaleAppress` dormant; keep it zero through composite
         // assembly too. For non-cards with nonzero `scaleAppress`, derive the
         // grouping ratio from the zero-appression element so fixed-seed walks
         // keep stable shootlet grouping and needle identities across 0 -> 1.
-        let scale_appress = input.element.active_appression();
+        let scale_appress = leaf.active_appression();
         let grouping_area = if scale_appress > 0.0 {
             let rows = foliage::ElementParams {
                 scale_appress: 0.0,
-                ..input.element
+                ..leaf
             };
             let free = foliage::build_element(rows).ok();
             let free = free.map(|e| grouped(e, &rows)).transpose()?;
@@ -90,43 +97,43 @@ pub(super) fn leaf_element(
                 base,
                 target_area,
                 &input.traits,
-                &input.element,
-                &input.canopy,
+                &leaf,
+                &canopy,
                 Some(area),
             )?;
             let axis = SprayAxis::new(
                 shoot,
                 target_area / area,
-                input.canopy.opposite_leaves,
-                &input.element,
+                canopy.opposite_leaves,
+                &leaf,
                 &input.traits,
             );
             Ok((drawn, axis))
         };
-        let flush = foliage::flush(&input.canopy);
+        let flush = foliage::flush(&canopy);
         let expand = flush > 0.;
-        let divided = count.filter(|&n| n > 1 && pinna::active(&input.canopy, &input.element));
+        let divided = count.filter(|&n| n > 1 && pinna::active(&canopy, &leaf));
         if expand || divided.is_some() {
             // Both the grouping decision and the site allocator read the
             // undivided leaf, including its original reach along a twig.
-            let whole = grouped(raw.clone(), &input.element)?;
+            let whole = grouped(raw.clone(), &leaf)?;
             let area =
                 grouping_area.unwrap_or_else(|| super::grow::spray::element_optical_area(&whole));
             let (reference, _) = spray(whole.clone(), Some(area))?;
-            let mut leaf = match divided {
-                Some(n) => pinna::divide(raw, &input.element, &input.canopy, n)?,
+            let mut drawn = match divided {
+                Some(n) => pinna::divide(raw, &leaf, &canopy, n)?,
                 None => whole,
             };
             if expand {
                 // Use a canonical species seed for the shared spray element so
                 // trees of the same species share one `ElementBucket` across seeds;
                 // per-spray orientation diversity comes from each shoot's 3D frame.
-                leaf = super::grow::spray::fascicle(leaf, flush, 0)?;
+                drawn = super::grow::spray::fascicle(drawn, flush, 0)?;
             }
-            let (drawn, axis) = spray(leaf, Some(area))?;
+            let (drawn, axis) = spray(drawn, Some(area))?;
             return Ok((drawn, axis, Some(reference)));
         }
-        let (drawn, axis) = spray(grouped(raw, &input.element)?, grouping_area)?;
+        let (drawn, axis) = spray(grouped(raw, &leaf)?, grouping_area)?;
         return Ok((drawn, axis, None));
     }
     #[cfg(not(feature = "geometry"))]

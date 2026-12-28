@@ -37,7 +37,35 @@ pub(super) fn carrier(p: &ElementParams) -> f64 {
         0.
     };
     let fan = p.palmate * keep;
-    (10. * teeth.max(lobes).max(fan)).min(1.) * (1. - 2. * p.section_roundness).max(0.)
+    (10. * teeth.max(lobes).max(fan)).min(1.) * open(p)
+}
+
+/// How flat the blade still is: 1 for a strip, 0 from half round on, where a
+/// margin is no longer cut.
+pub(super) fn open(p: &ElementParams) -> f64 {
+    (1. - 2. * p.section_roundness).max(0.)
+}
+
+/// The rows that say where the margin is cut (`AnatomyGeometry::outline`).
+/// Lobes, rays and teeth fade as `scale_appress` rises: an appressed scale
+/// has an entire margin.
+pub(super) fn cut(p: &ElementParams) -> [f32; 8] {
+    let keep = if p.scale_appress == 0.0 {
+        1.
+    } else {
+        1. - p.scale_appress
+    };
+    [
+        p.widest_at,
+        p.base_fullness,
+        p.tip_sharpness,
+        p.lobe_count as f64,
+        p.lobe_depth * keep,
+        p.palmate * keep,
+        p.serration_depth * keep,
+        p.serration_count,
+    ]
+    .map(|v| v as f32)
 }
 
 /// Effective peak width in metres: authored `p.width` at `scale_appress == 0`,
@@ -74,8 +102,10 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
         // A cut margin needs support out to the analytic power envelope.
         taper + (0.2 - p.tip_sharpness) / 0.18 * (1. - cover) * (rounded - taper)
     } else {
+        // At the very tip the cosine's own error can fall below zero.
         (FRAC_PI_2 * (t - p.widest_at) / (1. - p.widest_at))
             .cos_fixed()
+            .max(0.)
             .powf_fixed(p.tip_sharpness)
     };
     // No lobes, no sinuses: an entire margin, whatever the depth says.
@@ -104,7 +134,7 @@ pub(super) fn half_width(p: &ElementParams, t: f64, cover: f64) -> f64 {
         (FRAC_PI_2 * t / SCALE_WIDEST).sin_fixed().powf_fixed(0.42)
     } else {
         let u = (t - SCALE_WIDEST) / (1.0 - SCALE_WIDEST);
-        (FRAC_PI_2 * u).cos_fixed().powf_fixed(0.88)
+        (FRAC_PI_2 * u).cos_fixed().max(0.).powf_fixed(0.88)
     };
     let scale_hw = 0.5 * scale_width * scale_env;
     base_hw + s * (scale_hw - base_hw)

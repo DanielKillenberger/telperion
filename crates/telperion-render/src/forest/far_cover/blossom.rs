@@ -11,7 +11,9 @@ use crate::over_seeds::{over_seeds, worst_of};
 use std::sync::Arc;
 use telperion_core::{math::Vec3, mesh::TreeMesh, params, presets::Preset, Family};
 
-/// The Sargent cherry of Studio, as its page saves it.
+/// The Sargent cherry of Studio, as its page saves it. Shade alone would let it
+/// carry four times the wood and flowers at 12 years, so five of its rows are set
+/// to the size and the bloom it had by its clear trunk (28 Dec 2026).
 fn sargent() -> Family {
     let saved = include_str!("sargent-cherry.family.json");
     params::parse(&serde_json::from_str(saved).unwrap()).unwrap()
@@ -255,6 +257,14 @@ fn a_cherry_whose_flowers_glide_in_stays_as_full() {
 /// hides what the same tree hides without a place, and since that one is
 /// streamed too, about what the full tree does.
 ///
+/// A tree without a place is drawn as coarsely as the forest's detail factor
+/// says, or less so the fewer flowers it has, a near one grown this large on
+/// screen as at a factor of 1, and `detail_blend` carries the one into the
+/// other. This one is nearly all the way
+/// in, so at either factor it is held to the tree without a place at 1. Until
+/// 28 Dec 2026 that one was drawn at the forest's: at x2 three of 16 cherries
+/// covered more than 1.02 of it, being finer.
+///
 /// While its groups stood for its twigs too, which were in already, it covered
 /// 1.08 on average, its bar: of 24 trees 13 passed it before the trunk lost
 /// its hidden rules, by up to 1.107, and 11 since. Read as shares of the bar,
@@ -297,7 +307,7 @@ fn waiting(subject: &Subject) -> [f64; 2] {
     });
     let (bare, whole) = subject.bounds(scene, 30.0);
     [1.0, COARSER].map(|coarser| {
-        (waiting.coarser, placeless.coarser) = (coarser, coarser);
+        (waiting.coarser, placeless.coarser) = (coarser, 1.0);
         waiting.trees[0].detail_blend = 0.94;
         let [seen, meant] = [&mut waiting, &mut placeless]
             .map(|forest| Shown::of(&bare, &drawn(forest, subject, 30.0)));

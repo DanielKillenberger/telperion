@@ -377,6 +377,46 @@ fn a_third_division_comes_by_degree_and_fills_its_leaflet() {
     }
 }
 
+/// A small leaflet that divides again fills the room beside it, but for one
+/// laid before its axis had its strength: that is as slim as it is short.
+#[test]
+fn a_small_leaflet_laid_early_is_as_slim_as_it_is_short() {
+    // Each blade's length and mean breadth.
+    let blades = |taper: f64| {
+        let (mut leaf, mut p) = fern(0.);
+        leaf.serration_depth = 0.;
+        (p.leaflet_establishment, p.leaflet_taper) = (0.5, taper);
+        p.pinna_continuation = 2.;
+        let raw = executor::element(leaf).unwrap();
+        let first = raw.anatomy.as_ref().unwrap().vertices.end as u32;
+        let e = divide(raw, &leaf, &p, 1).unwrap();
+        // Its first and last vertex are its foot and its tip.
+        let mut all: Vec<(u32, u32, f64)> = Vec::new();
+        for t in e.indices.chunks_exact(3).filter(|t| t[0] >= first) {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
+            let area = 0.5 * (b - a).cross(c - a).length();
+            let (low, high) = (*t.iter().min().unwrap(), *t.iter().max().unwrap());
+            match all.last_mut().filter(|blade| low <= blade.1) {
+                Some(blade) => *blade = (blade.0.min(low), blade.1.max(high), blade.2 + area),
+                None => all.push((low, high, area)),
+            }
+        }
+        let shape = |(foot, tip, area): (u32, u32, f64)| {
+            let length = e.positions[foot as usize].distance(e.positions[tip as usize]);
+            (length, area / length)
+        };
+        all.into_iter().map(shape).collect::<Vec<_>>()
+    };
+    let (even, tapered) = (blades(0.), blades(0.7));
+    assert_eq!(even.len(), tapered.len());
+    let share = |k: usize| (tapered[k].0 / even[k].0, tapered[k].1 / even[k].1);
+    assert!(share(0).0 < 0.45, "{:?}", share(0));
+    for k in 0..even.len() {
+        let (length, breadth) = share(k);
+        assert!((length - breadth).abs() < 0.01, "{k}: {length} {breadth}");
+    }
+}
+
 /// However short the join, the webs close: over the joined share two
 /// neighbours have one margin, drawn once, at every step near the eye. Such a
 /// rank is one sheet whose tips read one reach, which the renderer keeps in
@@ -465,9 +505,8 @@ fn pinna_filter_conserves_projected_area_across_spray_grouping() {
 
     let traits = Preset::YoshinoCherry.parameters().traits.to_traits();
     let (mut leaf, mut p) = sample();
-    p.leaflet_count = 2.75;
-    let count = super::super::hand(&p, 0.).unwrap();
-    assert_eq!(count, 2);
+    p.leaflet_count = 2.;
+    let count = super::super::hand(&p, &leaf).unwrap().0.leaflet_count as usize;
     for width in [0.008, 0.023] {
         leaf.width = width;
         let raw = executor::element(leaf).unwrap();
@@ -668,5 +707,76 @@ fn a_blades_own_corners_lie_with_it() {
     for level in &e.levels[..e.levels.len() - 1] {
         let range = level.indices.start as usize..level.indices.end as usize;
         assert!(mixed(&e.level_indices[range]) <= finest);
+    }
+}
+
+/// A compound leaf whose leaflets divide again is as much leaf as they are,
+/// the web a join draws between their small blades with them.
+#[test]
+fn a_divided_compound_leaf_counts_what_its_leaflets_became() {
+    let (leaf, mut p) = sample();
+    let raw = executor::element(leaf).unwrap();
+    let peg = &raw.positions[raw.anatomy.as_ref().unwrap().vertices.end..];
+    let thick = 2. * peg[0].x;
+    let mut areas = [0., 0.5].map(|join| {
+        p.leaflet_join = join;
+        let one = divide(raw.clone(), &leaf, &p, 1).unwrap().leaf_area();
+        let two = divide(raw.clone(), &leaf, &p, 2).unwrap().leaf_area();
+        let stalks = thick * (p.rachis_length - peg[9].y);
+        let off = two / (2. * one + stalks) - 1.;
+        assert!(off.abs() < 0.01, "joined {join}: {off:+.4}");
+        one
+    });
+    areas[1] /= areas[0];
+    assert!(areas[1] > 1.02, "the web is leaf: {}", areas[1]);
+}
+
+/// A leaflet that divides again is as much leaf whatever mesh draws it, flat,
+/// deeply folded or round, alone or two to a leaf.
+#[test]
+fn a_divided_leaflet_keeps_its_area_whatever_its_leafs_mesh() {
+    let (own, mut p) = sample();
+    for (cup, section_roundness) in [(own.cup, 0.), (2., 0.), (0., 1.)] {
+        for (d, count) in [(0.5, 1), (1., 1), (1., 2)] {
+            p.pinna_continuation = d;
+            let area = |(axial_segments, cross_segments)| {
+                let leaf = ElementParams {
+                    cup,
+                    section_roundness,
+                    axial_segments,
+                    cross_segments,
+                    ..own
+                };
+                let raw = executor::element(leaf).unwrap();
+                divide(raw, &leaf, &p, count).unwrap().leaf_area()
+            };
+            let fine = area((64, 16));
+            for mesh in [(2, 2), (10, 2), (10, 4), (64, 2)] {
+                let off = area(mesh) / fine - 1.;
+                assert!(off.abs() < 1e-9, "{cup}, {d}, {mesh:?}: {off:+e}");
+            }
+        }
+    }
+}
+
+/// A divided leaflet's stalk counts by its outline: a longer one adds that
+/// and nothing else.
+#[test]
+fn a_divided_leaflet_counts_its_stalk_by_its_outline() {
+    let (own, mut p) = sample();
+    for d in [0.01, 0.5, 1., 2.] {
+        p.pinna_continuation = d;
+        let of = |connector_length| {
+            let leaf = ElementParams {
+                connector_length,
+                ..own
+            };
+            let raw = executor::element(leaf).unwrap();
+            let radius = raw.positions[raw.anatomy.as_ref().unwrap().vertices.end].x;
+            (divide(raw, &leaf, &p, 1).unwrap().leaf_area(), radius)
+        };
+        let ((short, radius), (long, _)) = (of(0.01), of(0.02));
+        let off = (long - short) / (2. * radius * 0.01) - 1.;
+        assert!(off.abs() < 1e-3, "{d}: {off:+e}");
     }
 }

@@ -224,10 +224,10 @@ fn past_its_bar(
 }
 
 /// A crown of few leaves has none to spare: each is seen by itself. This one has
-/// 1,620, and at 5 years 4,470 (28 Dec 2026).
+/// 1,035, and at 3 years 2,075 (28 Dec 2026).
 #[test]
 fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
-    let Some(subject) = Subject::grown(Preset::SilverBirch, 3.0) else {
+    let Some(subject) = Subject::grown(Preset::SilverBirch, 2.0) else {
         return;
     };
     let mut forest = subject.stood(0.0, TierPolicy::default(), under(SUNS[0]));
@@ -247,7 +247,10 @@ fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
 
 #[test]
 fn a_far_european_beech_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.99..=1.04, 0.9..=1.1]);
+    // 0.9896 at 50 m on the shipped seed. Eight seeds lie from 0.992 to 1.017
+    // and average 1.004, where they averaged 1.007 before every limb drew the
+    // leaf it grew: a change within chance.
+    a_far_preset_is_as_full(Preset::EuropeanBeech, 40.0, [0.985..=1.04, 0.9..=1.1]);
 }
 
 #[test]

@@ -690,6 +690,7 @@ consumers use `Preset::OregonWhiteOak.parameters()` or
 presets disable the separate supernatural group; Telperion and Laurelin enable
 it explicitly. Botanical lean and gravitropism remain independent.
 
+Every leaf a tree grows is drawn, on the limb that grew it ([how](https://github.com/DanielKillenberger/telperion/blob/master/docs/pipeline.md#every-leaf-grown-is-drawn)).
 Leaf and needle placement is a stage of the pipeline and private to it; a
 native consumer takes the placed leaves from `pipeline::build`'s `leaves`
 output ([docs/native-entry.md](https://github.com/DanielKillenberger/telperion/blob/master/docs/native-entry.md)).

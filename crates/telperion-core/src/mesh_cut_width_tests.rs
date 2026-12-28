@@ -1,0 +1,444 @@
+//! A cut leaves a limb as wide as it was.
+use super::*;
+use crate::math::Vec3;
+use crate::pipeline::grow::arena::Segment;
+use crate::pipeline::grow::rings::Sawn;
+use crate::presets::{self, Family};
+use crate::surface::{Curve, Saw};
+use crate::tree::node_key;
+use std::collections::BTreeMap;
+
+const TREES: [(&str, f64); 3] = [
+    ("silver-birch", 20.0),
+    ("scots-pine", 30.0),
+    ("oregon-white-oak", 30.0),
+];
+
+fn standing(id: &str, age: f64) -> StandingTree {
+    let mut family = presets::by_identity(id).unwrap();
+    family.age = age;
+    StandingTree::grow(family).unwrap()
+}
+
+/// All that lies above `y`.
+fn above(y: f64) -> Solid {
+    Solid::from_world([0.0; 3], 0.0, &[([0.0, y, 0.0], [0.0, -1.0, 0.0])])
+}
+
+fn drawn(session: &GrowthSession, age: f64) -> Curve {
+    let detail = pipeline::Detail::FULL;
+    session.mesh_with_detail(age, detail, None).unwrap().0.curve
+}
+
+/// The radius each sawn limb ends with, by the wood the saw went through. A
+/// twig's face names the limb that bears it: the widest is the limb's.
+fn widths(curve: &Curve) -> BTreeMap<u32, f64> {
+    let mut out = BTreeMap::<u32, f64>::new();
+    for saw in curve.saws.iter().filter(|saw| saw.years > 0) {
+        let face = curve.faces.iter().find(|face| face.at == saw.run);
+        let widest = out.entry(face.unwrap().wood).or_default();
+        *widest = widest.max(saw.radius);
+    }
+    out
+}
+
+#[test]
+fn a_cut_where_one_was_changes_nothing() {
+    for (id, age) in TREES {
+        let mut session = standing(id, age).session;
+        let tool = CutTool::CHAINSAW;
+        session.cut_with(&above(4.0), &tool).unwrap();
+        let once = drawn(&session, age);
+        let again = session.cut_with(&above(4.0), &tool).unwrap();
+        let twice = drawn(&session, age);
+        assert_eq!(again.removed_segments, 0, "{id}");
+        assert!(widths(&once).len() > 1, "{id}");
+        assert_eq!(widths(&once), widths(&twice), "{id}");
+        let mut replayed = standing(id, age).session;
+        replayed.cut_with(&above(4.0), &tool).unwrap();
+        assert_eq!(drawn(&replayed, age).faces, once.faces, "{id}");
+    }
+}
+
+/// How wide the rings of each sawn limb and of the wood below it make its end,
+/// by the wood. A piece comes down from the width of the wood it carries on to
+/// its own, and a short one is cut before it is there: a year widens its end by
+/// the two rings, each by its share.
+fn made(session: &GrowthSession) -> BTreeMap<u32, f64> {
+    let arena = session.inner.arena();
+    let radius = |i: u32| (arena.segs[i as usize].section / std::f64::consts::PI).sqrt();
+    let of = |face: &Sawn| {
+        let (own, piece) = (radius(face.seg), &arena.segs[face.seg as usize]);
+        let beside = |s: &Segment| s.alive() && s.parent == piece.parent;
+        let leads = !arena
+            .segs
+            .iter()
+            .any(|s| beside(s) && s.section > piece.section);
+        let below = if leads && piece.parent != u32::MAX {
+            radius(piece.parent).max(own)
+        } else {
+            own
+        };
+        let share = (1.0 - piece.length / face.taper.reach.max(piece.length)).max(0.0);
+        let wide = share * below + (1.0 - share - face.taper.lost) * own;
+        (node_key(piece.key, 0), wide * face.drawn.girth)
+    };
+    arena.sawn.iter().map(of).collect()
+}
+
+/// A cut end widens by what its wood lays, no more and no less, however much
+/// that is: a stub whose buds wake grows by a sixth in a year.
+#[test]
+fn a_cut_limb_grows_on_from_the_width_it_had() {
+    const HAIR: f64 = 0.00005;
+    let mut asked = 0;
+    for (id, age) in TREES {
+        let mut family = presets::by_identity(id).unwrap();
+        family.age = age + 3.0;
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        session.cut_with(&above(4.0), &CutTool::CHAINSAW).unwrap();
+        let mut before = (widths(&drawn(&session, age)), made(&session));
+        for year in 1..=3 {
+            let age = age + f64::from(year);
+            session.grow_to(age).unwrap();
+            let after = (widths(&drawn(&session, age)), made(&session));
+            for (wood, was) in &before.0 {
+                // A stub without a leaf dies in a few years, face and all.
+                let Some(is) = after.0.get(wood) else {
+                    continue;
+                };
+                let (wider, laid) = (is - was, after.1[wood] - before.1[wood]);
+                assert!(
+                    (wider - laid).abs() < HAIR,
+                    "{id}, year {year}: {was} m, {wider} m wider for {laid} m laid"
+                );
+                asked += 1;
+            }
+            before = after;
+        }
+    }
+    assert!(asked > 50, "{asked} ends");
+}
+
+/// The radius from which a limb is a stem, held to 2 % of its width.
+const STEM: f64 = 0.025;
+
+/// The radius under which a shoot may not be found again where it was.
+const TWIG: f64 = 0.003;
+
+/// The sawn ends, each with the wood it is on.
+fn sawn(curve: &Curve) -> impl Iterator<Item = (u32, Saw)> + '_ {
+    let saws = curve.saws.iter().filter(|saw| saw.years > 0);
+    saws.map(|saw| {
+        let face = curve.faces.iter().find(|face| face.at == saw.run);
+        (face.unwrap().wood, *saw)
+    })
+}
+
+/// The widest sawn end on each wood, by the wood.
+fn ends(curve: &Curve) -> BTreeMap<u32, Saw> {
+    let mut out = BTreeMap::<u32, Saw>::new();
+    for (wood, saw) in sawn(curve) {
+        let widest = out.entry(wood).or_insert(saw);
+        if saw.radius > widest.radius {
+            *widest = saw;
+        }
+    }
+    out
+}
+
+/// A tree's cut ends, each as the standing tree was drawn there and as the
+/// tree without the rest is drawn.
+fn both_ways(family: &Family, height: f64) -> Vec<(Saw, Saw)> {
+    let mut tree = StandingTree::grow(family.clone()).unwrap();
+    let tool = CutTool::CHAINSAW;
+    let cut = tree.cut(&above(height), &tool).unwrap().unwrap();
+    tree.session.cut_with(&above(height), &tool).unwrap();
+    let after = drawn(&tree.session, family.age);
+    let after: Vec<_> = sawn(&after).collect();
+    let before = ends(&cut.limbs).into_iter();
+    let pair = |(wood, was): (u32, Saw)| {
+        // Twigs that grew on one limb share its number: the nearest is meant.
+        let apart = |is: &Saw| was.centre.distance(is.centre);
+        let own = after
+            .iter()
+            .filter(|(on, _)| *on == wood)
+            .map(|(_, is)| *is);
+        let own = own.min_by(|a, b| apart(a).total_cmp(&apart(b)));
+        let own = own.filter(|is| apart(is) < 2.0 * was.radius);
+        // Over a fork a limb that springs into the saw again may lose the stub
+        // it had, and a thin one leaves its limb in the cut itself: the wood
+        // below then shows its face.
+        let below = || {
+            let others = after.iter().filter(|(on, _)| *on != wood);
+            let there = others.map(|(_, is)| *is);
+            let there = there.filter(|is| apart(is) < was.radius + is.radius);
+            there.max_by(|a, b| a.radius.total_cmp(&b.radius))
+        };
+        // A twig springs further than its own width.
+        let is = own.or_else(below);
+        assert!(is.is_some() || was.radius < TWIG, "{was:?} is gone");
+        let is = is?;
+        assert!(is.radius > 0.95 * was.radius, "{was:?}, {is:?}");
+        // What another limb's face took in has no width left to compare.
+        (own.is_some() || was.radius > STEM).then_some((was, is))
+    };
+    // One that begins over the cut, inside the wood that bears it, keeps a
+    // hair of its length there and shows nothing.
+    let shows = |(_, was): &(u32, Saw)| was.centre.y < height + 1e-6;
+    before.filter(shows).filter_map(pair).collect()
+}
+
+/// A limb freed of its load springs up, and may meet the saw again: wood as
+/// stiff and as light as may be keeps that small.
+fn stiff(id: &str, age: Option<f64>, seed: u32) -> Family {
+    let mut family = if id == "english-oak" {
+        let values = include_str!("../tests/bark_folds/english-oak.json");
+        crate::params::overlay(&Family::default(), &serde_json::from_str(values).unwrap()).unwrap()
+    } else {
+        presets::by_identity(id).unwrap()
+    };
+    family.age = age.unwrap_or(family.age);
+    family.skeleton.seed = seed;
+    (family.traits.wood.moe_gpa, family.traits.wood.rho_green) = (40.0, 100.0);
+    family
+}
+
+/// Every stem within 2 % of its width and every thinner limb within 5 %, and
+/// the stoutest where they stood.
+fn holds(of: &str, family: &Family, height: f64) {
+    let pairs = both_ways(family, height);
+    let widest = pairs.iter().map(|(was, _)| was.radius).fold(0.0, f64::max);
+    for (was, is) in pairs {
+        let r = was.radius;
+        // Its last piece still runs the way the whole limb ran there.
+        let runs = was.axis.dot(is.axis);
+        assert!(runs > 0.7, "{of} at {height} m: {r} m turns by {runs}");
+        let off = is.radius / r - 1.0;
+        let most = if r > STEM { 0.02 } else { 0.05 };
+        assert!(
+            off.abs() < most,
+            "{of} at {height} m: {r} m, {} m",
+            is.radius
+        );
+        let across = (is.centre - was.centre).cross(was.axis.normalized());
+        let aside = across.length() / r;
+        assert!(
+            r < 0.5 * widest || aside < 0.05,
+            "{of} at {height} m: {aside} of {r} m"
+        );
+    }
+}
+
+#[test]
+fn a_cut_limb_ends_as_wide_as_it_was_drawn() {
+    for (id, age, seed, heights) in [
+        ("silver-birch", Some(20.0), 1, [2.0, 4.0]),
+        ("scots-pine", Some(30.0), 1, [0.3, 4.0]),
+        ("oregon-white-oak", Some(30.0), 1, [2.0, 6.0]),
+        ("oregon-white-oak", Some(60.0), 3, [4.0, 8.0]),
+        ("laurelin", None, 3, [4.0, 12.0]),
+        ("telperion", None, 7, [2.0, 12.1]),
+        ("oregon-white-oak", None, 3, [2.0, 3.0]),
+        ("scots-pine", None, 3, [2.0, 4.0]),
+        ("yoshino-cherry", None, 1, [1.0, 2.5]),
+        ("date-palm", None, 1, [2.0, 4.0]),
+    ] {
+        let family = stiff(id, age, seed);
+        for height in heights {
+            holds(id, &family, height);
+        }
+    }
+}
+
+#[test]
+fn a_cut_limb_that_stores_water_ends_as_wide_as_it_was_drawn() {
+    let mut family = stiff("yoshino-cherry", None, 1);
+    family.traits.wood.storage_parenchyma = 1.2;
+    holds("a store", &family, 0.7);
+    holds("a store", &family, 1.5);
+}
+
+/// Its trunk parts into several stems near the ground.
+#[test]
+fn every_stem_of_a_forked_oak_ends_as_wide_as_it_was_drawn() {
+    holds("english-oak", &stiff("english-oak", None, 4), 3.0);
+}
+
+/// Over a fork a limb is drawn beside its wood, so a corner that lies between
+/// the two is met by the one through one face and by the other through the other.
+#[test]
+fn a_face_lies_in_the_plane_the_drawn_limb_met() {
+    let family = stiff("oregon-white-oak", Some(20.0), 3);
+    let grown = StandingTree::grow(family.clone()).unwrap();
+    let whole = drawn(&grown.session, family.age);
+    let lines = whole.runs.iter().filter(|run| !run.root && !run.trunk);
+    let lines = lines.map(|run| whole.run_points(run));
+    let stout = lines.filter(|line| line.len() > 4 && line[2].radius > 0.01);
+    let mut met = 0;
+    for line in stout.take(12) {
+        let (at, along) = (line[2], (line[3].centre - line[2].centre).normalized());
+        let side = along.cross(Vec3::new(0.3, 0.5, 0.8)).normalized();
+        for side in [
+            side,
+            side * -1.0,
+            along.cross(side),
+            along.cross(side) * -1.0,
+        ] {
+            let corner = at.centre + side * 2e-4;
+            let faces = [side, side * -1.0].map(|side| {
+                let out = side - along;
+                ([corner.x, corner.y, corner.z], [out.x, out.y, out.z])
+            });
+            let region = Solid::from_world([0.0; 3], 0.0, &faces);
+            let mut tree = StandingTree::grow(family.clone()).unwrap();
+            let tool = CutTool::CHAINSAW;
+            let cut = tree.cut(&region, &tool).unwrap().unwrap();
+            tree.session.cut_with(&region, &tool).unwrap();
+            let near = |curve: &Curve| {
+                let apart = |saw: &Saw| saw.centre.distance(at.centre);
+                let there = sawn(curve).map(|(_, saw)| saw);
+                let there = there.filter(|saw| apart(saw) < 3e-3);
+                there.min_by(|a, b| apart(a).total_cmp(&apart(b)))
+            };
+            let after = drawn(&tree.session, family.age);
+            if let (Some(was), Some(is)) = (near(&cut.limbs), near(&after)) {
+                let turned = is.plane.normal.dot(was.plane.normal);
+                assert!(turned > 0.9, "{was:?}, {is:?}");
+                met += 1;
+            }
+        }
+    }
+    assert!(met > 20, "{met} faces");
+}
+
+/// How far the feet of the side limbs on cut limbs stand out of the wood they
+/// are drawn on, in its radii, by the way each foot is from its bearer's end.
+fn feet(curve: &Curve) -> Vec<f64> {
+    let on_cut = |run: &&crate::surface::CurveRun| {
+        !run.trunk && curve.runs.get(run.parent as usize).is_some_and(|on| on.cut)
+    };
+    let out = |run: &crate::surface::CurveRun| {
+        let foot = curve.run_points(run)[0].centre;
+        let bearer = curve.run_points(&curve.runs[run.parent as usize]);
+        let from = bearer.windows(2).map(|pair| {
+            let way = pair[1].centre - pair[0].centre;
+            let share = (foot - pair[0].centre).dot(way) / way.dot(way);
+            let share = share.clamp(0.0, 1.0);
+            let radius = pair[0].radius + (pair[1].radius - pair[0].radius) * share;
+            foot.distance(pair[0].centre + way * share) / radius
+        });
+        from.fold(f64::INFINITY, f64::min)
+    };
+    curve.runs.iter().filter(on_cut).map(out).collect()
+}
+
+/// Where a cut end stands beside its wood, the side limbs near it come along.
+#[test]
+fn a_side_limb_stands_on_its_cut_bearer_as_it_is_drawn() {
+    for (id, age, seed, height) in [
+        ("telperion", None, 7, 12.1),
+        ("english-oak", None, 4, 1.0),
+        ("english-oak", None, 4, 3.0),
+        ("oregon-white-oak", Some(60.0), 3, 4.0),
+        ("oregon-white-oak", Some(60.0), 3, 8.0),
+        ("laurelin", None, 3, 12.0),
+    ] {
+        let family = stiff(id, age, seed);
+        let mut session = StandingTree::grow(family.clone()).unwrap().session;
+        session
+            .cut_with(&above(height), &CutTool::CHAINSAW)
+            .unwrap();
+        let mut out = feet(&drawn(&session, family.age));
+        out.sort_by(f64::total_cmp);
+        let worst = out.last().copied().unwrap_or(0.0);
+        println!("FEET {id} {height}: {} limbs, worst {worst:.3}", out.len());
+        assert!(worst < 1.0, "{id} at {height} m: {worst} radii");
+    }
+}
+
+/// Its canes stand on feet of their own, and it is drawn at twice its size.
+#[test]
+fn a_spreading_stool_s_canes_end_as_wide_as_they_were_drawn() {
+    let mut family = stiff("european-beech", Some(15.0), 7);
+    let form = &mut family.traits.form;
+    form.height_scale = 9.0;
+    form.shoot_max_m = 0.55;
+    form.apical_control = 0.34;
+    form.branch_readiness = 3.2;
+    form.sympodial_abort = 0.25;
+    form.neighbour_closeness = 0.0;
+    form.basitony = 1.0;
+    form.basal_stool_spread = 1.0;
+    family.supernatural.enabled = true;
+    family.supernatural.scale = 2.0;
+    let mut canes = 0;
+    for height in [0.1, 0.2] {
+        holds("a stool", &family, height);
+        // Every cane stands where it did, the thin ones too.
+        for (was, is) in both_ways(&family, height) {
+            let across = (is.centre - was.centre).cross(was.axis.normalized());
+            let aside = across.length() / was.radius;
+            assert!(was.radius < 0.01 || aside < 0.05, "{height} m: {aside}");
+            canes += 1;
+        }
+    }
+    assert!(canes > 5, "{canes} canes");
+}
+
+/// All beyond the middle of a short limb, and nothing of what stands beside it.
+fn beyond_the_middle(line: &[crate::surface::CurvePoint]) -> (Vec3, Solid) {
+    let [foot, tip] = [line[0].centre, line[line.len() - 1].centre];
+    let (middle, along) = (foot.lerp(tip, 0.6), (tip - foot).normalized());
+    let side = along.cross(Vec3::new(0.3, 0.5, 0.8)).normalized();
+    let other = along.cross(side);
+    let away = 4.0 * line[0].radius;
+    let faces = [along * -1.0, side, side * -1.0, other, other * -1.0].map(|out| {
+        let at = middle + out * if out.dot(along) < -0.5 { 0.0 } else { away };
+        ([at.x, at.y, at.z], [out.x, out.y, out.z])
+    });
+    (middle, Solid::from_world([0.0; 3], 0.0, &faces))
+}
+
+#[test]
+fn a_narrowing_side_shoot_cut_past_its_middle_keeps_its_width() {
+    let mut asked = 0;
+    let id = "yoshino-cherry";
+    for seed in 1..=6 {
+        let family = stiff(id, Some(12.0), seed);
+        let grown = StandingTree::grow(family.clone()).unwrap();
+        let whole = drawn(&grown.session, family.age);
+        let lines = whole.runs.iter().filter(|run| !run.root && !run.trunk);
+        let lines = lines.map(|run| whole.run_points(run));
+        let short = lines.filter(|line| {
+            let long = line[line.len() - 1].along - line[0].along;
+            line.len() == 2
+                && long < 0.25
+                && line[1].radius < 0.9 * line[0].radius
+                && line[0].radius < 0.004
+        });
+        for line in short.take(8) {
+            let (middle, region) = beyond_the_middle(line);
+            let mut tree = StandingTree::grow(family.clone()).unwrap();
+            let tool = CutTool::CHAINSAW;
+            let Some(cut) = tree.cut(&region, &tool).unwrap() else {
+                continue;
+            };
+            tree.session.cut_with(&region, &tool).unwrap();
+            let near = |curve: &Curve| {
+                let apart = |saw: &Saw| saw.centre.distance(middle);
+                let there = sawn(curve).map(|(_, saw)| saw);
+                let nearest = there.min_by(|a, b| apart(a).total_cmp(&apart(b)))?;
+                (apart(&nearest) < 1.5e-3).then_some(nearest.radius)
+            };
+            // A twig laid along its bearer is no limb of its own.
+            let after = drawn(&tree.session, family.age);
+            if let (Some(was), Some(is)) = (near(&cut.limbs), near(&after)) {
+                assert!((is / was - 1.0).abs() < 0.05, "{id}: {was} m, {is} m");
+                asked += 1;
+            }
+        }
+    }
+    assert!(asked > 5, "{asked} shoots");
+}

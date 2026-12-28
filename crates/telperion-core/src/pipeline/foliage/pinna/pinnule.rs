@@ -11,7 +11,7 @@ use super::{
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::foliage::{
-        leaflet::{laid, room, spaced, strength},
+        leaflet::{gained, laid, room, spaced, strength},
         outline, CanopyParams, Element, ElementParams,
     },
 };
@@ -318,10 +318,10 @@ fn rank(
         let grown = divided(p) * born;
         let vigour = vigour(p, t);
         // A blade that divides in its turn lays its lobes into the room beside
-        // it, however short it is: its breadth follows its place, no longer
-        // its length.
+        // it: its breadth follows its place, no longer its length. One laid
+        // before the axis had its strength is as slim as it is short.
         let parted = lobed(p);
-        let breadth = vigour * (1. - parted) + room(t, p) * parted;
+        let breadth = vigour * (1. - parted) + room(t, p) * gained(p, (1. - t, 1.)) * parted;
         let (sin, cos) = ((60. + p.leaflet_pitch / 4.) * (1. - 0.2 * t))
             .to_radians()
             .sin_cos_fixed();

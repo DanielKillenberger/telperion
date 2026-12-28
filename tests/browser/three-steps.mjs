@@ -30,11 +30,11 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   // turns by 0.01 radian (28 Dec 2026): 2.3 here.
   'silver-birch at 8, groups of 0.40 m': { ...YOUNG, outline: 2.5 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
-  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
-  // The owner's word, 28 Dec 2026: "Yes, merge with the two limits written down". Seeds 2, 3 and 4 of a crown
-  // grown denser are 0.849, 0.869 and 0.915 here, and 0.869, 0.905 and 0.942 on a card, which keeps 0.89.
-  // `a-step-s-needles-are-as-bright-as-the-tree-s-from-both` takes it back.
-  'norway-spruce at 9, groups of 0.28 m, software': { against: [0.87, 1.1] },
+  // Every needle of it is drawn, and seeds 44, 45 and 46 are 0.829, 0.869 and 0.872 on a card, 0.801, 0.828 and
+  // 0.840 in software. The owner's word, 28 Dec 2026: "Yes, allow it until the cure is built". The cure,
+  // `a-step-s-needles-are-as-bright-as-the-tree-s-from-both`, first puts them back, 0.85 to 0.89 and 0.82 to 0.87.
+  'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.85, 1.1] },
+  'norway-spruce at 9, groups of 0.28 m, software': { against: [0.82, 1.1] },
   // On a card two of ten trees fall below 0.90 here, four before the trees of
   // 27 Dec 2026, and 0.94 on average, 0.91 before. This seed is one of the two, 0.885 in software.
   'norway-spruce at 9, groups of 0.40 m': { ...YOUNG, against: [0.88, 1.1] },

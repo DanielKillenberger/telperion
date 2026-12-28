@@ -478,13 +478,13 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 
 ### `/canopy/leafletCount`
 
-Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part, and a frond whose leaflets stay joined (`leaflet_join`), one element too, one of the two whole numbers at the fraction's own area.
+Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277). A grown shoot's leaf, one element shared by every spray, takes one of the two whole numbers at the fraction's own area, and so does a frond whose leaflets stay joined (`leaflet_join`), one element too.
 
 - real, leaflets, [1, 256], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
-- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part, and a frond whose segments stay joined (`leafletJoin`) one of the two whole numbers, sized to the count's area.
+- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf, and a frond whose segments stay joined (`leafletJoin`), take one of the two whole numbers, sized to the count's area.
 - blend: linear on the logarithm; tuning: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
@@ -604,7 +604,7 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - real, ratio, [0, 2], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
-- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond still establishing
+- dormant: a card, or `leafletCount` one, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a frond still establishing
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletJoin`
@@ -775,7 +775,7 @@ Dead fronds a rosette keeps below its living crown, continuing the crown's own s
 
 ### `/canopy/skirtPitch`
 
-Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed straight down against the stem.
+Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed straight down against the stem. Where its stalk gives way (`skirtWilt`) it leaves the stem at this angle and hangs lower.
 
 - real, degrees, [0, 180], default 140
 - read by plan, expand; removed growth path: as the direct build
@@ -792,6 +792,16 @@ A dead frond's length as a share of a living one's, rachis and leaflets alike. A
 - checked: Rosette site, rank 17, as invalid input `skirt length`
 - dormant: `skirtFronds` zero, or `rosetteFronds` zero
 - blend: linear; tuning: `skirt_length` (a dead frond's length as a share of a living one's; at zero no dead frond is drawn), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/skirtWilt`
+
+How fast a dead frond's stalk loses its stiffness: the times it falls to a third or so (1/e) in one life of a living frond. The stalk then bends under what it carries (`frondSag`) more and more, from its tip down to its foot, until it hangs beside the stem. So each dead frond hangs as low as the time since it died has let it. At zero a dead stalk stays as stiff as it was.
+
+- real, per life, [0, 100], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 46, as invalid input `skirt wilt`
+- dormant: no dead frond, or `frondSag` zero, or a stalk without a course: no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `skirt_wilt` (how fast a dead frond's stalk loses its stiffness and sinks against the stem; at zero it never does), window its bounds (validated bound), steps 3 and 10
 
 ### `/canopy/frondLife`
 
@@ -987,7 +997,7 @@ Blade/needle longitudinal extent, excluding connector, in metres.
 
 ### `/element/width`
 
-The blade's greatest width in metres, across the midrib. Raising it makes every leaf broader.
+The greatest width of the blade's outline in metres, across the midrib. A coarse mesh is drawn a little wider, so that it covers what the outline does. Raising it makes every leaf broader.
 
 - real, m, [0.0001, 1000], default 0.06
 - read by plan; removed growth path: as the direct build
@@ -1056,9 +1066,9 @@ How far the blade bends along its length, as a share of its length at the tip. R
 
 ### `/element/lobeCount`
 
-Lobes along each margin; 0 is an entire margin.
+Lobes along each margin; 0 is an entire margin. The most is what the mask still draws: 16 texels a lobe.
 
-- count (u32), lobes, [0, 8], default 0
+- count (u32), lobes, [0, 64], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: LeafCounts site, rank 0, as invalid input `leaf lobe count`
 - dormant: `lobeDepth` zero
@@ -1133,7 +1143,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 - read by plan; removed growth path: as the direct build
 - checked: LeafCounts site, rank 1, as invalid input `leaf segments`
 - dormant: `card`
-- note: A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in `build_element`).
+- note: The leaf's mask cuts the lobes. The mesh follows them too, a tenth deep at most, with more than twice `lobeCount` sections. They fade as `sectionRoundness` rises to a half.
 - blend: rounded up; tuning: `leaf_axial_segments` (sections the blade is built from along its length), window its bounds (validated bound), steps 8 and 16, presets span [2, 58]
 
 ### `/element/crossSegments`

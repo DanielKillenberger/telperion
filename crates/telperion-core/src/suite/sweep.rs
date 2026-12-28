@@ -129,6 +129,7 @@ const HELD: &[&str] = &[
     "/canopy/stemFibreLength",
     "/canopy/stemFibreWear",
     "/canopy/petioleShare",
+    "/canopy/skirtWilt",
     "/canopy/leafletJoin",
     "/canopy/pinnaContinuation",
     "/canopy/rachisArch",

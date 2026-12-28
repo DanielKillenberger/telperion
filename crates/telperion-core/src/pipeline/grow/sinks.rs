@@ -2,6 +2,7 @@
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use super::arena::{Arena, Segment, FLAG_SEVERED};
+use super::damage::{margin, released};
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{whole_shoots, ModelConstants, Traits};
@@ -11,6 +12,7 @@ const TAG_LAT_DRAW: u64 = 0x4C41_5444;
 const TAG_BEARER_DRAW: u64 = 0x4245_4152;
 const TAG_OPEN_DRAW: u64 = 0x4F50_454E;
 const TAG_WAKE_DRAW: u64 = 0x5741_4B45;
+const TAG_BUD_DRAW: u64 = 0x4255_4453;
 const TAG_ABORT_DRAW: u64 = 0x4142_4F52;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -280,24 +282,35 @@ pub fn build_sink_candidates(
         // subdivision-invariant rate + Barthélémy & Caraglio 2007 peripheral
         // pauperization; basitony wakes juvenile proximal collar buds without
         // wounding and reiterates trunk identity smoothly by degree).
-        if s.dormant_buds >= 1.0 && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
+        let stocked = s.dormant_buds >= 1.0;
+        if (stocked || s.wound > 0) && p_mid > c_be_mid && s.peak_distal_leaf > 0.0 {
             let delta_loss =
                 (1.0 - summer.a_above_summer[i] / s.peak_distal_leaf.max(1e-3)).clamp(0.0, 1.0);
             let light_gate = l_mid / (l_mid + traits.light_half);
-            // A wound releases the buds beside it whatever leaf the wood
-            // has lost; the term is exactly zero where there is no wound.
-            let p_epi = traits.branch_activity()
-                * mc.r_wake
-                * s.length
-                * (delta_loss * delta_loss)
-                * light_gate
-                * g_mid
-                + traits.branch_activity()
-                    * mc.r_release
-                    * (f64::from(s.wound) / 255.0)
+            let unhurt = if stocked {
+                traits.branch_activity()
+                    * mc.r_wake
                     * s.length
+                    * (delta_loss * delta_loss)
                     * light_gate
-                    * g_mid;
+                    * g_mid
+            } else {
+                0.0
+            };
+            // Living leaf holds buds asleep, so a wound releases those
+            // beside it by the share of leaf their wood has lost; the term
+            // is exactly zero where there is no wound. Whether the part of a
+            // bud a piece holds is there is settled once, by its key, and not
+            // anew each year.
+            let rate = traits.branch_activity()
+                * mc.r_release
+                * (f64::from(s.wound) / 255.0)
+                * delta_loss
+                * light_gate
+                * g_mid;
+            let there = unit_f64(key_mix(s.key, 0, TAG_BUD_DRAW, 0)) < s.dormant_buds;
+            let by_wound = released(rate, s.length, s.dormant_buds, there);
+            let p_epi = unhurt + by_wound;
             let (p_basal, reit) = if traits.basitony > 0.0 && s.order == 0 {
                 let base_path = (s.path_len - s.length).max(0.0);
                 // Higher basitony concentrates basal release continuously closer to the
@@ -330,7 +343,12 @@ pub fn build_sink_candidates(
                 } else {
                     0.
                 };
-                (p_b + spread * (crown - p_b), traits.basitony * prox_r)
+                let p_basal = if stocked {
+                    p_b + spread * (crown - p_b)
+                } else {
+                    0.0
+                };
+                (p_basal, traits.basitony * prox_r)
             } else if s.flags & FLAG_SEVERED != 0 {
                 (0.0, arena.seg_reiter(i))
             } else {
@@ -363,7 +381,11 @@ pub fn build_sink_candidates(
                 } else {
                     mc.r_wake
                 };
-                let share = super::trait_curves::smoothstep(0.0, wake_ramp, p_wake - u_wake);
+                let share = super::trait_curves::smoothstep(
+                    0.0,
+                    wake_ramp,
+                    margin(p_wake, (by_wound, rate * traits.shoot_max_m), u_wake),
+                );
                 let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
                 let l_cap_epi = traits.shoot_max_m
                     * v_epi
