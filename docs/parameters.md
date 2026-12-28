@@ -775,7 +775,7 @@ Dead fronds a rosette keeps below its living crown, continuing the crown's own s
 
 ### `/canopy/skirtPitch`
 
-Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed straight down against the stem.
+Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180 collapsed straight down against the stem. Where its stalk gives way (`skirtWilt`) it leaves the stem at this angle and hangs lower.
 
 - real, degrees, [0, 180], default 140
 - read by plan, expand; removed growth path: as the direct build
@@ -792,6 +792,16 @@ A dead frond's length as a share of a living one's, rachis and leaflets alike. A
 - checked: Rosette site, rank 17, as invalid input `skirt length`
 - dormant: `skirtFronds` zero, or `rosetteFronds` zero
 - blend: linear; tuning: `skirt_length` (a dead frond's length as a share of a living one's; at zero no dead frond is drawn), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/skirtWilt`
+
+How fast a dead frond's stalk loses its stiffness: the times it falls to a third or so (1/e) in one life of a living frond. The stalk then bends under what it carries (`frondSag`) more and more, from its tip down to its foot, until it hangs beside the stem. So each dead frond hangs as low as the time since it died has let it. At zero a dead stalk stays as stiff as it was.
+
+- real, per life, [0, 100], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 46, as invalid input `skirt wilt`
+- dormant: no dead frond, or `frondSag` zero, or a stalk without a course: no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `skirt_wilt` (how fast a dead frond's stalk loses its stiffness and sinks against the stem; at zero it never does), window its bounds (validated bound), steps 3 and 10
 
 ### `/canopy/frondLife`
 

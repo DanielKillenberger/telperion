@@ -374,6 +374,7 @@ fn frozen_parameters_resolve_without_default_substitution() {
             ("stemFibreLength", 0.3),
             ("stemFibreWear", 0.0),
             ("petioleShare", 0.0),
+            ("skirtWilt", 0.0),
             ("leafletJoin", 0.0),
             ("pinnaContinuation", 0.0),
             ("oppositeLeaves", 0.0),

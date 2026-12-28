@@ -312,10 +312,15 @@ fn graded(leaf: usize, count: usize, p: &CanopyParams) -> Option<f64> {
 /// `t`, at its end. The longest blade stands where the gain and the loss
 /// balance. `lost` is what an axis loses beside. The frond and each leaflet
 /// that divides again (`pinna`) follow it alike.
-pub(super) fn strength(p: &CanopyParams, (left, all): (f64, f64), lost: f64, t: f64) -> f64 {
+pub(super) fn strength(p: &CanopyParams, from: (f64, f64), lost: f64, t: f64) -> f64 {
+    gained(p, from) * (1. - lost - p.leaflet_decline * t * t)
+}
+
+/// What an axis's tip has gained of its strength (`strength`).
+pub(super) fn gained(p: &CanopyParams, (left, all): (f64, f64)) -> f64 {
     let e = p.leaflet_establishment;
     let young = ((left - (1. - e) * all) / e).max(0.);
-    (1. - p.leaflet_taper * young / all) * (1. - lost - p.leaflet_decline * t * t)
+    1. - p.leaflet_taper * young / all
 }
 
 /// A leaflet's share of its size under both what it is borne as and the
