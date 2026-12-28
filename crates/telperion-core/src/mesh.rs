@@ -57,7 +57,8 @@ impl TreeMesh {
     }
     /// How tall the tree stands, in metres. The box leaves room over a cut for
     /// what its tool tore, and leaves beside it reach past it: where no wood
-    /// has grown higher, the tree is as tall as it was cut.
+    /// has grown higher, the tree is as tall as it was cut. Wood counts by its
+    /// middle: a bough lying beside the cut can stand over it by its flank.
     #[cfg(feature = "geometry")]
     pub fn height(&self) -> f64 {
         /// A cut limb's own end lies this close to its plane.
@@ -69,7 +70,8 @@ impl TreeMesh {
         let cut = ended
             .map(|saw| self.curve.cut_top(saw))
             .fold(f64::MIN, f64::max);
-        if self.curve.stands_over(cut + SAME) {
+        let mut middles = self.curve.points.iter().map(|p| p.centre.y);
+        if middles.any(|high| high > cut + SAME) {
             return self.bounds.max.y;
         }
         self.bounds.max.y.min(cut)

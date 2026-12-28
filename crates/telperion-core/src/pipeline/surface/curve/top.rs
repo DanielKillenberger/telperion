@@ -12,32 +12,4 @@ impl Curve {
             .map(|at| onto(at, saw.plane.normal, saw.plane.offset, saw.axis).y);
         high.fold(f64::MIN, f64::max)
     }
-
-    /// Whether wood stands higher than `height`: each ring no saw met by its
-    /// highest point as it is drawn. A limb a saw met is taken by its middle,
-    /// for `cut_top` answers for its end.
-    pub(crate) fn stands_over(&self, height: f64) -> bool {
-        /// No ring reaches this many of its radii above its middle.
-        const FAR: f64 = 3.0;
-        let mut met = vec![false; self.runs.len()];
-        for saw in &self.saws {
-            met[saw.run as usize] = true;
-        }
-        self.runs
-            .iter()
-            .zip(met)
-            .enumerate()
-            .any(|(index, (run, met))| {
-                (0..run.count).any(|k| {
-                    let p = &self.points[(run.first + k) as usize];
-                    let near = !met && p.centre.y + FAR * p.radius > height;
-                    p.centre.y > height
-                        || near
-                            && self
-                                .ring_at(index as u32, k, 48)
-                                .iter()
-                                .any(|at| at.y > height)
-                })
-            })
-    }
 }
