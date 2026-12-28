@@ -276,6 +276,50 @@ fn a_face_lies_in_the_plane_the_drawn_limb_met() {
     assert!(met > 20, "{met} faces");
 }
 
+/// How far the feet of the side limbs on cut limbs stand out of the wood they
+/// are drawn on, in its radii, by the way each foot is from its bearer's end.
+fn feet(curve: &Curve) -> Vec<f64> {
+    let on_cut = |run: &&crate::surface::CurveRun| {
+        !run.trunk && curve.runs.get(run.parent as usize).is_some_and(|on| on.cut)
+    };
+    let out = |run: &crate::surface::CurveRun| {
+        let foot = curve.run_points(run)[0].centre;
+        let bearer = curve.run_points(&curve.runs[run.parent as usize]);
+        let from = bearer.windows(2).map(|pair| {
+            let way = pair[1].centre - pair[0].centre;
+            let share = (foot - pair[0].centre).dot(way) / way.dot(way);
+            let on = pair[0].centre + way * share.clamp(0.0, 1.0);
+            foot.distance(on) / pair[0].radius.max(pair[1].radius)
+        });
+        from.fold(f64::INFINITY, f64::min)
+    };
+    curve.runs.iter().filter(on_cut).map(out).collect()
+}
+
+/// Where a cut end stands beside its wood, the side limbs near it come along.
+#[test]
+fn a_side_limb_stands_on_its_cut_bearer_as_it_is_drawn() {
+    for (id, age, seed, height) in [
+        ("telperion", None, 7, 12.1),
+        ("english-oak", None, 4, 1.0),
+        ("english-oak", None, 4, 3.0),
+        ("oregon-white-oak", Some(60.0), 3, 4.0),
+        ("oregon-white-oak", Some(60.0), 3, 8.0),
+        ("laurelin", None, 3, 12.0),
+    ] {
+        let family = stiff(id, age, seed);
+        let mut session = StandingTree::grow(family.clone()).unwrap().session;
+        session
+            .cut_with(&above(height), &CutTool::CHAINSAW)
+            .unwrap();
+        let mut out = feet(&drawn(&session, family.age));
+        out.sort_by(f64::total_cmp);
+        let worst = out.last().copied().unwrap_or(0.0);
+        println!("FEET {id} {height}: {} limbs, worst {worst:.3}", out.len());
+        assert!(worst < 1.0, "{id} at {height} m: {worst} radii");
+    }
+}
+
 /// Its canes stand on feet of their own, and it is drawn at twice its size.
 #[test]
 fn a_spreading_stool_s_canes_end_as_wide_as_they_were_drawn() {

@@ -45,21 +45,24 @@ pub(super) fn sample_path(
     end_as_drawn(tree, on.nodes(run), samples);
 }
 
+/// The middle and the radius the whole limb was drawn with where a cut ended
+/// the run through `path`.
+pub(super) fn drawn_end(tree: &Tree, path: &[usize]) -> Option<(Vec3, f64)> {
+    let &end = path.last().filter(|&&end| tree.nodes[end].cut)?;
+    let at = tree.faces.binary_search_by_key(&(end as u32), |f| f.at);
+    let (node, drawn) = (&tree.nodes[end], tree.faces[at.ok()?].drawn);
+    let [x, y, z] = drawn.aside;
+    let middle = node.position + Vec3::new(x, y, z);
+    (drawn.girth > 0.0).then_some((middle, node.radius * drawn.girth))
+}
+
 /// A cut run ends where and as wide as the whole limb was drawn there. What
 /// thickens a limb and moves its middle is read from the wood on both sides,
 /// and one side is gone.
 pub(super) fn end_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
-    let end = path.last().filter(|&&end| tree.nodes[end].cut);
-    let face = end.and_then(|&end| {
-        let at = tree.faces.binary_search_by_key(&(end as u32), |f| f.at);
-        at.ok().map(|at| (&tree.nodes[end], tree.faces[at].drawn))
-    });
-    let Some((node, drawn)) = face.filter(|(_, drawn)| drawn.girth > 0.0) else {
+    let Some((middle, radius)) = drawn_end(tree, path) else {
         return;
     };
-    let [x, y, z] = drawn.aside;
-    let middle = node.position + Vec3::new(x, y, z);
-    let radius = node.radius * drawn.girth;
     let (first, last) = (samples[0].d, samples[samples.len() - 1]);
     let (by, wider) = (middle - last.p, radius - last.r);
     // The rings before it come along, over thrice the way: a last ring moved
@@ -326,8 +329,9 @@ fn branch_run(
         };
         if nodes[end].cut {
             // The bearer's wood stops at its cut face, and the foot with it.
-            let end = nodes[end].position;
-            let out = (end - nodes[below].position).normalized();
+            let grown = nodes[end].position;
+            let out = (grown - nodes[below].position).normalized();
+            let end = drawn_end(tree, parent_nodes).map_or(grown, |(middle, _)| middle);
             let back = -away.dot(out);
             // From the foot at the joint to the face, less the foot's rim.
             let room =
