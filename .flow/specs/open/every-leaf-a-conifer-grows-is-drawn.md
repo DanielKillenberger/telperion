@@ -57,5 +57,4 @@ Measured by the builder of `a-norway-spruce-is-as-full-as-a-healthy-one-in-the-o
 
 ## Open Questions
 
-- The giant sequoia, the coast redwood, the sugi, the western red cedar and the hinoki of the library drew a quarter to a half too much leaf and show more twig now. Their leaf rows want fitting again.
-- The grower still shades and pays for the leaf those four rows leave out. Whether it should is a change to the growth law, not to the drawing, and is left open here.
+- The grower still shades and pays for the leaf that `apicalTuft`, `cauline`, `basalShedding` and short twigs leave out. Whether it should is a change to the growth law, not to the drawing, and is left open here.
