@@ -12,8 +12,15 @@ const family = engine.open(JSON.parse(text));
 const tree = buildThreeTree(engine.build(family, outputs), family); // the opened family in both places
 ```
 
-- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: five of its names are gone. `open` puts the new ones in their place ([all five](#if-your-code-sets-parameters)). Bark keeps its look; a clear trunk is usually a little shorter.
-- A tree saved with a clear trunk opens at a somewhat different size and fullness, mostly with between half and twice its leaves; a young cherry of the Sargent kind can have about five times as many.
+- **Without `open`, `build` refuses a whole family saved with 0.6.x.** Five of its names are gone, and the error speaks of the first one it meets:
+
+  ```text
+  Tree core: /material/exfoliation is now /material/barkShedding, which sheds bark that does not curl too: state its value times /material/peelCurl, and 0 where that curl is below 0.08
+  ```
+
+  For a saved tree the answer is `open`, not a change by hand. It puts the new names in place of [all five](#if-your-code-sets-parameters). Bark keeps its look; a clear trunk is usually a little shorter.
+- `open` returns the parameters alone. The `id`, `name` and `note` that `presetById` puts beside them are not in it: read those from your own file.
+- A saved tree opens at a somewhat different size and fullness, mostly with between half and two and a half times its leaves; a young cherry of the Sargent kind can have about five times as many.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.
@@ -34,14 +41,14 @@ Five names are gone, in JavaScript, C and Unreal. Setting one is refused by name
 - `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes. Below a curl of 0.08 a tree you saved loses a tint of at most 8 %, and the raised edges of its plates (`plateDome`, `plateEdgeLift`), which `exfoliation` hid, show again; from there on it keeps its look. A Studio link to a Library tree that sheds bark, and that changes `peelCurl` but not the shedding, shows the Library tree's shedding at the new curl; set `barkShedding` once and copy the link again.
 - `neighbourCloseness`: `open` turns a clear trunk into frac² × (0.6 + 0.07 × strength), 1 at most, which is a good start for your own code too. A wood also makes the crown narrower and the trunk thinner.
 
-The parameters new in 0.7.0 rest at their default, so you can ignore them.
+The parameters new in 0.7.0 rest at their default, so you can ignore them. One case is worth a look: a conifer you saved opens with the limbs of a broadleaf. Set its `traits.wood.limbMoeShare` to 0.28 and `traits.wood.creepRatio` to 0.7, as the shipped spruce and pine have them.
 
 ## What looks different
 
 - **The same seed grows a different tree**, more so than after 0.6.1 and 0.6.2: limbs hang by their weight and go once they no longer earn their keep. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
-- **Eleven species from `presetById` were set anew by photographs**, all but the date palm. Beech, birch, oak and the ordinary tree are 1 to 7 m lower at 80 years, and bare trunks are mostly shorter. A tree you saved keeps its own values.
-- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own values, and its needles change, as the next point says.
-- **A leaf counts for what its outline covers**, so a tree you saved carries another number of leaves on the same wood: a Japanese maple 80 % more, most others up to 12 % more or fewer. Needles are drawn as wide as their `width` says, where the mesh used to cut them 15 to 20 % narrower. Every leaf a tree grows is now drawn, so many conifers look much fuller. The shipped Norway spruce and Scots pine have needles 1.5 mm wide: set a saved one's `/element/width` to 0.0015, or its fewer, wider needles look thin.
+- **Eleven species from `presetById` were set anew by photographs**, all but the date palm. At 80 years the birch is about 7 m lower, the ordinary tree 5 m lower and the Scots pine 3 m higher; beech and oak are about as tall as before. Bare trunks are mostly shorter. A tree you saved keeps its own values.
+- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold about 40 % more with `finest: 0.07` and 20 to 30 % more with 0.2. A spruce you saved keeps its own values, and its needles change, as the next point says.
+- **A leaf counts for what its outline covers**, so a tree you saved carries another number of leaves: from this alone a Japanese maple 80 % more, most others up to 12 % more or fewer. Needles are drawn as wide as their `width` says, where the mesh used to cut them 15 to 20 % narrower. Every leaf a tree grows is now drawn, so many conifers look much fuller, and a weeping willow too. The shipped Norway spruce and Scots pine have needles 1.5 mm wide: set a saved one's `/element/width` to 0.0015, or its fewer, wider needles look thin.
 - **Each trunk has its own bark marks**, and young stems are smooth.
 - **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
@@ -50,8 +57,9 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
 - `output.steps.mask` is `null` more often, for a birch for one. Those steps have no `uv` and need no texture. The type said so before.
 - Your own bark material: without `const [turn, rise] = output.diagnostics.barkPlace` all trees of a species keep the same marks. The metres along the wood are `aBark.x * aBark.w * 1024 + rise`, the turn round it is `aBark.y + turn`.
+- `output.maps.bark` holds 16 numbers, where it held 12. `bakeMaps` and `engine.bake` still take 12 you kept.
 - Coming from 0.6.0 or 0.6.1, do not pick a step of `buildThreeSteps` by its place in the list. 0.6.2 put 3 or 4 coarser ones in front. Pick by `error`, as [the loop](../packages/three/README.md#your-own-instancing) does.
-- `surface: "limbs"`, beside `steps`, builds only the wood a forest draws close by and saves up to half the memory while `ThreeForest` is made. `surface: true` works as before. A tree drawn alone needs `true`.
+- `surface: "limbs"`, beside `steps`, builds only the wood a forest draws close by and saves up to half the memory while `ThreeForest` is made. `surface: true` works as before. A tree drawn alone needs `true`, and without `steps` it is refused.
 
 No function, class, type or import of the npm package was removed or renamed. Three.js stays at 0.187 or 0.188.
 
@@ -60,7 +68,7 @@ No function, class, type or import of the npm package was removed or renamed. Th
 **A cut goes where the tree is drawn.** This changes something only for trees whose picture is moved after they grow: the date palm and other plants with one crown of fronds, Telperion, Laurelin, and a family with `supernatural.enabled` and a scale or `writheAmplitude`. In 0.6.2 a 30-year-old date palm cut at 1.5 m kept 0.13 m.
 
 - If you corrected for that yourself, by the tree's scale or by moving the plane, take the correction out. Hand over the place you see, in the tree's own space.
-- Cuts you stored for such a tree now land elsewhere. Every other tree is cut where it was.
+- Cuts you stored for such a tree now land elsewhere. Every other tree is cut at the same place as before, though the tree that stands there has changed.
 - A stump keeps the foot and roots of the tree that stood there. It used to get those of a tree as short as itself.
 - In Rust, `GrowthSession::pick_wood` answers in the same space. `WoodHit` has lost `structural`: its other fields now say it.
 
@@ -101,10 +109,11 @@ Build the library and the plugin together, then compile your project. A Blueprin
 | `BlendPresetParams` | `BlendFamilies`, which takes two families |
 | `InitializeEmptySessionFromParams` | `InitializeEmptySessionFromJson` |
 
+- Copy the plugin's `Content` folder too. It holds a new material for the wood a cut lays bare, `M_TelperionDefaultCutWood`.
 - Trees you placed by preset or by a whole JSON file with a whole age need no change. A JSON file that states only some parameters is refused: use `ChangeParameters`.
 - The wind blows as before.
 - `PruneAtPoint` and `ApplyAxeStrike` return before the piece exists. Take it from the new event `OnPieceFell`, which is called for each piece where one cut lets go of several. A component that does not tick calls `CommitGrowthBuild` for it.
-- A piece weighs what its wood does, no longer 350 or 35 kg. An impulse you give it moves it by its own weight.
+- A piece weighs what its wood does, no longer 350 kg for a trunk and 35 for a branch. An impulse you give it moves it by its own weight.
 - Twigs under 1 kg that a cut lets go of come in one actor of their own, without a body, by the event `OnTwigsFell`. The heaviest stem of a cut always comes by `OnPieceFell`, a single pruned twig too. If you clear away what fell, clear that too.
 - `InitializeDetachedPiece` and `GetActiveWoodLocalBounds` are gone.
 - A material of your own that reads `UV0` of the wood: its metres no longer begin at 0 at the foot.
