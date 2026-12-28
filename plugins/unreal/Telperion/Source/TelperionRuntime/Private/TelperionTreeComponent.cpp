@@ -764,6 +764,10 @@ void UTelperionTreeComponent::TickComponent(
     Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
     CommitGrowthBuild(false);
+    if (bToFall && FallFrame != GFrameCounter)
+    {
+        Fall();
+    }
     if (!Solver.IsValid() || DeltaTime <= KINDA_SMALL_NUMBER)
     {
         return;

@@ -135,16 +135,28 @@ namespace
             const double Launched = FPlatformTime::Seconds();
             int32 Frames = 0;
             bool bStood = true;
-            while (Tree.IsGrowthBuildRunning() && Frames < 10000)
+            while ((Tree.IsGrowthBuildRunning() || Fallen.Pieces.IsEmpty()) && Frames < 10000)
             {
-                bStood &= Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() &&
-                    Tree.GetLeafInstancesComponent()->GetInstanceCount() == Leaves;
+                bStood &= !Tree.IsGrowthBuildRunning() ||
+                    (Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() &&
+                        Tree.GetLeafInstancesComponent()->GetInstanceCount() == Leaves);
                 const FTelperionFrameTime Frame = Stage.Frame();
                 Longest = Frame.Whole() > Longest.Whole() ? Frame : Longest;
                 ++Frames;
+                if (Frame.Whole() > 1.0 / 60.0)
+                {
+                    UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: frame %d took %.2f ms: %.2f tick, %.2f sending, %.2f renderer"), Name,
+                        Frames, 1000.0 * Frame.Whole(), 1000.0 * Frame.Tick, 1000.0 * Frame.Updates, 1000.0 * Frame.Render);
+                }
             }
             Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() == 1, FString::Printf(
                 TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
+            if (Fallen.Pieces.Num() == 1)
+            {
+                const double OffCm = FVector::Dist(
+                    Fallen.Pieces[0]->TreeComponent->GetComponentLocation(), Tree.GetComponentLocation());
+                Stage.Check(OffCm < 5.0, FString::Printf(TEXT("  from its place on the tree, %.2f cm off"), OffCm));
+            }
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: of the longest frame %.2f ms tick, %.2f sending, %.2f waiting for the renderer"),

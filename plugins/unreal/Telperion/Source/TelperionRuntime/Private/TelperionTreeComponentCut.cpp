@@ -3,7 +3,6 @@
 #include "TelperionTreeComponent.h"
 
 #include "Engine/World.h"
-#include "Kismet/GameplayStatics.h"
 #include "TelperionCoords.h"
 #include "TelperionCuts.h"
 #include "TelperionRuntimeModule.h"
@@ -264,102 +263,13 @@ void UTelperionTreeComponent::StartCuts()
     LaunchBuild(Session, MoveTemp(Request));
 }
 
-void UTelperionTreeComponent::CommitCuts(FTelperionYear& Year)
+void UTelperionTreeComponent::CommitCuts(FTelperionYear& Year, bool bNow)
 {
     for (const FTelperionCut& Cut : Year.Cuts)
     {
         CutRecords.Add(TelperionCuts::RecordOf(Cut.Region, Cut.Tool, Cut.Age));
     }
-    for (FTelperionPiece& Piece : Year.Pieces)
-    {
-        DropPiece(MoveTemp(Piece));
-    }
-}
-
-void UTelperionTreeComponent::DropPiece(FTelperionPiece&& Piece)
-{
-    UWorld* World = GetWorld();
-    if (!World || !DetachedPieceClass)
-    {
-        return;
-    }
-    const FTransform Place = GetComponentTransform();
-    ATelperionTreeActor* Actor = World->SpawnActorDeferred<ATelperionTreeActor>(
-        DetachedPieceClass, Place, GetOwner(), nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
-    if (!Actor)
-    {
-        return;
-    }
-    UTelperionTreeComponent* Tree = Actor->TreeComponent;
-    if (Tree)
-    {
-        Tree->bAutoGenerateOnBeginPlay = false;
-        Tree->bIsDetachedPiece = true;
-        Tree->Seed = Seed;
-        Tree->BarkMaterial = BarkMaterial;
-        Tree->LeafMaterial = LeafMaterial;
-        Tree->FlowerMaterial = FlowerMaterial;
-        Tree->CutWoodMaterial = CutWoodMaterial;
-        Tree->LeafStaticMeshOverride = LeafStaticMeshOverride;
-        Tree->FlowerStaticMeshOverride = FlowerStaticMeshOverride;
-        Tree->BuiltInIdentityPoseTexture = BuiltInIdentityPoseTexture;
-        Tree->BuiltInBarkMaterial = BuiltInBarkMaterial;
-        Tree->BuiltInFoliageMaterial = BuiltInFoliageMaterial;
-        Tree->BuiltInFoliageRtMaterial = BuiltInFoliageRtMaterial;
-        Tree->BuiltInCutWoodMaterial = BuiltInCutWoodMaterial;
-        Tree->bUseCpuPoseFallback = bUseCpuPoseFallback;
-        Tree->bUseStaticMeshWood = bUseStaticMeshWood;
-        Tree->bEnableMultiLodWood = bEnableMultiLodWood;
-        Tree->bUseMergedFoliageRayTracingProxy = bUseMergedFoliageRayTracingProxy;
-        Tree->bEvaluateWpoInRayTracing = bEvaluateWpoInRayTracing;
-        Tree->WindWpoDisableDistanceCm = WindWpoDisableDistanceCm;
-        Tree->FoliageLodPixelError = FoliageLodPixelError;
-        Tree->MinWoodRadiusMeters = MinWoodRadiusMeters;
-        Tree->WoodRadialSegmentsCap = WoodRadialSegmentsCap;
-        Tree->SeasonFraction = SeasonFraction;
-        Tree->CachedSeasonState = CachedSeasonState;
-        Tree->bHasCachedSeasonState = bHasCachedSeasonState;
-    }
-    UGameplayStatics::FinishSpawningActor(Actor, Place);
-    if (Tree)
-    {
-        Tree->TakePiece(MoveTemp(Piece));
-    }
-    OnPieceFell.Broadcast(Actor);
-}
-
-void UTelperionTreeComponent::TakePiece(FTelperionPiece&& Piece)
-{
-    Mesh = MoveTemp(Piece.Mesh);
-    Solver = MoveTemp(Piece.Solver);
-    if (DraftSettings(false).Fits(Piece.Settings))
-    {
-        CommitDraft(MoveTemp(Piece.Draft), false, false);
-    }
-    else
-    {
-        // The tree was set to draw another way while the piece was made.
-        RedrawMesh();
-    }
-
-    if (ATelperionTreeActor* Actor = Cast<ATelperionTreeActor>(GetOwner()))
-    {
-        const FTransform& ToWorld = GetComponentTransform();
-        const float Centre[3] = {
-            static_cast<float>(Piece.Mass.center[0]),
-            static_cast<float>(Piece.Mass.center[1]),
-            static_cast<float>(Piece.Mass.center[2])
-        };
-        FVector BoundsCentre = FVector::ZeroVector;
-        float AnchorRadiusCm = 12.0f;
-        GetActiveWoodLocalBounds(BoundsCentre, AnchorRadiusCm);
-        const double MassKg = Piece.Mass.mass_kg * FMath::Abs(ToWorld.GetScale3D().X * ToWorld.GetScale3D().Y * ToWorld.GetScale3D().Z);
-        Actor->EnableDynamicRigidBody(
-            ToWorld.TransformVectorNoScale(Piece.ThrowCmPerS) * MassKg,
-            static_cast<float>(MassKg),
-            TelperionCoords::PositionToUE(Centre),
-            AnchorRadiusCm);
-    }
+    DropPieces(Year.Pieces, bNow);
 }
 
 void UTelperionTreeComponent::HealSolver()

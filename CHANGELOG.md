@@ -32,7 +32,7 @@ New, and nothing changes until you call it. A tree you never cut draws as before
 This changes how pruning and felling behave in Unreal. A tree you never cut is drawn as before.
 
 - **`CutTree(WorldPoint, WorldNormal, Tool)`**, in C++ and Blueprint, parts a tree along a plane. Stump and piece show wood with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. [How to](docs/unreal-plugin.md#cut-a-tree-in-your-game).
-- **The piece no longer exists when `PruneAtPoint` or `ApplyAxeStrike` returns.** Both still say at once whether the limb broke. The halves are made on a worker while the whole tree stays drawn, and the new event `OnPieceFell` hands the piece over when it falls. If you looked for the piece right after the call, move that code into the event. The game no longer stands still for two builds of the whole tree.
+- **The piece no longer exists when `PruneAtPoint` or `ApplyAxeStrike` returns.** Both still say at once whether the limb broke. The halves are made on a worker while the whole tree stays drawn, and the new event `OnPieceFell` hands the piece over when it falls. The piece comes into the scene over a few frames, so that no single one carries all of it. If you looked for the piece right after the call, move that code into the event. The game no longer stands still for two builds of the whole tree.
 - **A piece has its real weight and centre of mass.** Every trunk weighed 350 kg and every branch 35.
 - **The colliders of stump and piece stop at the cut**, so the piece starts free of its stump. They end round, so a ray at the very rim, within one radius of the cut, can miss.
 - **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.

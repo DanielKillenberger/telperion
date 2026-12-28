@@ -269,7 +269,8 @@ public:
     /**
      * Cuts the tree along a plane through WorldPoint. WorldNormal is the way out of what falls: straight down
      * fells the tree or takes its top. The cut is made on a worker. The whole tree stays drawn until both halves
-     * are ready; then OnPieceFell hands over the piece, a body with its real weight. Where no wood is behind the
+     * are ready and in the scene, which takes the piece a few frames more. A frame after it is shown, OnPieceFell
+     * hands it over, a body with its real weight. Until then its actor is not to be touched. Where no wood is behind the
      * plane nothing happens. The tree grows on from the cut. False on a fallen piece, which is not cut again,
      * and before the first tree.
      */
@@ -330,7 +331,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "Telperion|Growth")
     bool IsGrowthBuildRunning() const { return !YearBuilds.IsEmpty(); }
 
-    /** Shows the tree StepGrowthYearAsync or a cut built, if it is ready, or once it is when bWait is set. True when one was shown. */
+    /** Shows the tree StepGrowthYearAsync or a cut built, if it is ready, or once it is when bWait is set. True when one was shown.
+     *  Without bWait each call brings one part of a cut's piece into the scene, and the one after the last shows both halves. */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool CommitGrowthBuild(bool bWait = false);
 
@@ -434,9 +436,8 @@ private:
     void BreakAgain(const FTelperionCut& Cut);
     /** Begins the cuts asked for, once no build holds the session. */
     void StartCuts();
-    void CommitCuts(FTelperionYear& Year);
-    void DropPiece(FTelperionPiece&& Piece);
-    void TakePiece(FTelperionPiece&& Piece);
+    /** `bNow` lets the pieces fall in this call instead of a frame later. */
+    void CommitCuts(FTelperionYear& Year, bool bNow);
     /** A solver whose broken limbs are whole again, after cuts that met no wood. */
     void HealSolver();
     /** Asked for and not begun. */
@@ -444,16 +445,42 @@ private:
     TArray<FTelperionCutRecord> CutRecords;
     bool bIsDetachedPiece = false;
 
+    // What a cut took off, on its way into the scene (TelperionTreeComponentFall.cpp).
+    /** An empty piece of this tree, waiting far below it. */
+    ATelperionTreeActor* SpawnPiece();
+    /** Brings one more part of the first build's pieces into the scene. True once none is missing. */
+    bool PreparePieces();
+    /** On a piece: takes its next part, for the renderer needs too long for all of them in one frame. False once it has all. */
+    bool TakePart(FTelperionPiece& Piece);
+    void DropPieces(TArray<FTelperionPiece>& Pieces, bool bNow);
+    /** On a piece: goes to its place on `Tree`, and falls a frame later, or `bNow`. */
+    void ComeFrom(UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, bool bNow);
+    void Fall();
+    /** The pieces of the first build that wait. */
+    TArray<TWeakObjectPtr<ATelperionTreeActor>> Falling;
+    TWeakObjectPtr<UTelperionTreeComponent> CutFrom;
+    int32 PartsTaken = 0;
+    double FallMassKg = 0.0;
+    FVector FallCentre = FVector::ZeroVector;
+    FVector FallCmPerS = FVector::ZeroVector;
+    uint64 FallFrame = 0u;
+    bool bToFall = false;
+
     // Putting a drafted tree on screen (TelperionTreeComponentCommit.cpp).
     FTelperionDraftSettings DraftSettings(bool bFastGrowthStep) const;
     void RedrawMesh();
     void CommitDraft(FTelperionTreeDraft&& Draft, bool bFastGrowthStep, bool bAnimated);
+    /** One of the parts CommitDraft is made of, from 0. False once there is none left. */
+    bool CommitDraftPart(FTelperionTreeDraft& Draft, int32 Part, bool bFastGrowthStep, bool bAnimated);
+    /** The components, materials and wood, with everything the parts after it are drawn by. */
+    bool CommitFrame(FTelperionTreeDraft& Draft, bool bAnimated);
+    void CommitPoses(FTelperionTreeDraft& Draft);
     bool ReadMeshMaterials(FTelperionTreeDraft& Draft);
     void CommitWood(FTelperionTreeDraft& Draft);
     void CommitCutWood(const FTelperionTreeDraft& Draft);
     void CommitElements(FTelperionTreeDraft& Draft);
     void CommitFoliage(FTelperionTreeDraft& Draft);
-    void CommitShadowPieces(FTelperionTreeDraft& Draft);
+    void MakeShadowPieces(const FTelperionTreeDraft& Draft);
     void ApplyShadowPieceVisibility();
     /** The tree on screen: its rest geometry, and the keys of the element meshes it is drawn with. */
     TSharedPtr<FTelperionTreeDraft> Drawn;

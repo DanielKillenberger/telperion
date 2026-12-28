@@ -215,8 +215,11 @@ void Timber(ATelperionTreeActor* Piece) { Piece->PhysicsRoot->AddImpulse(...); }
 
 - **The piece comes some frames later.** Both halves are made on a worker, a young tree's in tens
   of milliseconds, a large one's in up to a few seconds. The whole tree stays drawn, sways and
-  can be hit until then. In one tick the stump replaces it and `OnPieceFell` hands over the piece. A
-  component that does not tick calls `CommitGrowthBuild` itself, as for a year.
+  can be hit until then. The piece comes into the scene in parts, one a frame, 100 km below its tree, so no
+  frame carries all of it. Then stump and piece replace the tree in one tick, and a frame later the piece
+  falls and `OnPieceFell` hands it over. A class of your own in `DetachedPieceClass` begins play before
+  that: use the event for what belongs to the fall, and leave the actor alone until then. A component that
+  does not tick calls `CommitGrowthBuild` itself until it returns `true`.
 - **Both ends show wood** with the tree's own rings and the marks of the tool: `Chainsaw`,
   `Handsaw`, `Axe` or `Break`. `CutWoodMaterial` replaces the material.
 - **The piece is a body** with the weight of its green wood and its true middle, on the limb capsules. How it

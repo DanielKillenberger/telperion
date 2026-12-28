@@ -5,6 +5,7 @@
 #include "TelperionCuts.h"
 #include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
+#include "TelperionTreeActor.h"
 #include "TelperionYearBuild.h"
 
 namespace
@@ -210,6 +211,10 @@ bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
     {
         return false;
     }
+    if (!bWait && !PreparePieces())
+    {
+        return false;
+    }
     // Only the newest build has the session a year is built again from, when the component was set to
     // draw another way meanwhile. The years before it are then left out.
     const FTelperionYearRequest& First = YearBuilds[0]->Request;
@@ -265,7 +270,7 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     {
         HealSolver();
     }
-    CommitCuts(Fallen);
+    CommitCuts(Fallen, bWait);
     StartCuts();
     FreeLater(MoveTemp(Build->Year));
     FreeLater(MoveTemp(Build->Request));
@@ -279,6 +284,14 @@ void UTelperionTreeComponent::AbandonGrowthBuild()
         Build->Abandon();
     }
     YearBuilds.Empty();
+    for (const TWeakObjectPtr<ATelperionTreeActor>& Piece : Falling)
+    {
+        if (Piece.IsValid())
+        {
+            Piece->Destroy();
+        }
+    }
+    Falling.Empty();
     WaitingCuts.Empty();
     HeldObstacles.Reset();
 }
