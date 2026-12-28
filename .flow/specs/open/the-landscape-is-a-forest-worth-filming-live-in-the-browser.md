@@ -21,6 +21,7 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 - **R6 It stays within its means.** On the RTX 3080 at 2560 x 1440: 16.7 ms a frame on the path and at eye height, at most 1.5 GB in the browser and 1.5 GB on the card. A phone gets a smaller wood with the same look, or the film alone, and never crashes. Without WebGPU the page shows the film and says so in a sentence.
 - **R7 The page.** The scene has the screen. Few controls, which step back while one looks. Walk by keys, mouse and touch. The menu, type and panels are the site's.
 - **R8 Judged by pictures.** Six fixed views of the path and four at eye height, before and after, beside photographs of real woods, looked at by someone who did not build them.
+- **R9 Calm in motion.** While the camera moves, blades, reeds, needles, leaves, shadows and far hillsides do not speckle or crawl. Frame-to-frame change is measured on uncompressed frames of a fixed slow move, with and without wind, against the same move rendered at twice the size and scaled down, before and after the change. A clip in motion is looked at; a still is no proof.
 
 ## Boundaries
 
@@ -33,8 +34,10 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 
 - Asked for by the owner on 28 Dec 2026, after the site's overhaul had set the landscape's own treatment aside for later.
 - The bars in R4 and R6 are the owner's for 1,000 unique trees; the composition, the views and R5 are the host's.
+- R9 follows the owner's word on a first film of today's valley, 28 Dec 2026: "the video is very noisy and the scene doesn't look AAA." In its raw frames, grass, reeds and small leaves are thinner than a pixel; the film's low bitrate added to it.
 - The growth changes of 28 Dec 2026 alter most trees, so the stand is composed so that it can be drawn again after them, and the film is recorded after them.
 
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
+- How much of the flicker each part causes (ground plants, near leaves, far trees, shadows) is not measured yet.
