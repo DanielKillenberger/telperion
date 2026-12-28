@@ -94,18 +94,20 @@ impl<'a> Shoots<'a> {
     }
 
     /// The last stretch of the longest of a box's twigs, and how long it is
-    /// there. In the box of the tree's highest it is that one, or a longer
+    /// there. In the box of the tree's highest it is of that one, or a longer
     /// side twig would take the leader's place and lower the tree.
     fn longest(&self, group: &[u32]) -> (u32, f64) {
         let at = |i: u32| &self.twigs[i as usize];
         let mut most = (group[0], 0.0);
         for run in group.chunk_by(|&a, &b| at(a).run == at(b).run) {
             let long = run.iter().map(|&i| at(i).length()).sum();
+            // One that droops past its highest point keeps its tip.
+            let last = run[run.len() - 1];
             if run.contains(&self.top) {
-                return (self.top, long);
+                return (last, long);
             }
             if long > most.1 {
-                most = (run[run.len() - 1], long);
+                most = (last, long);
             }
         }
         most

@@ -54,6 +54,11 @@ pub(crate) struct TwigSpan {
 impl Eq for TwigSpan {}
 
 impl TwigSpan {
+    /// The span as it came by the wire, refused if a job cannot name them all.
+    pub(crate) fn named(self) -> Result<Self> {
+        nameable(self.twigs()).map(|()| self)
+    }
+
     /// How many points they take.
     pub(crate) fn rows(&self) -> usize {
         match self.twigs() {
@@ -251,7 +256,6 @@ pub(crate) fn valid(span: &TwigSpan, points: &[CurvePointGpu]) -> Result<()> {
             && head[6] == span.size.to_bits()
             && head[..6].iter().all(|&v| f32::from_bits(v).is_finite())
     };
-    nameable(span.twigs())?;
     let head = points.get(span.first as usize);
     let sound = span.closes(points.len()) && (span.rows() == 0 || head.is_some_and(head_is_sound));
     let refused = || RenderError::InvalidInput("invalid packed twigs".into());
@@ -393,7 +397,7 @@ mod tests {
             counts,
             ..TwigSpan::default()
         };
-        let said = valid(&many, &[]).unwrap_err().to_string();
+        let said = many.named().unwrap_err().to_string();
         assert!(said.contains("536870913 gathered twigs"), "{said}");
     }
 }

@@ -250,6 +250,44 @@ mod tests {
         assert_eq!(finest.sticks.iter().filter(long).count(), 24);
     }
 
+    /// The highest twig of a tree rises a little and then hangs down.
+    #[test]
+    fn a_twig_that_droops_from_the_top_keeps_its_tip() {
+        let mut curve = Curve::default();
+        let tip = Vec3::new(0.06, 3.91, 0.0);
+        let bent = [Vec3::new(0.0, 4.0, 0.0), Vec3::new(0.01, 4.03, 0.0), tip];
+        for (centres, radius) in [(&[Vec3::ZERO, bent[0]][..], 0.03), (&bent[..], 0.004)] {
+            let first = curve.points.len() as u32;
+            curve
+                .points
+                .extend(centres.iter().map(|&centre| CurvePoint {
+                    centre,
+                    radius,
+                    along: centre.y,
+                    normal: Vec3::X,
+                    binormal: Vec3::Z,
+                    sky_visibility: 1.0,
+                }));
+            curve.runs.push(CurveRun {
+                first,
+                count: centres.len() as u32,
+                trunk: first == 0,
+                aerial: false,
+                root: false,
+                cut: false,
+                dead: false,
+                fibre: false,
+                parent: 0,
+                section: None,
+                largest_radius: radius,
+            });
+        }
+        for level in twig_levels(&curve, UNDER, 1.0, false) {
+            let hangs = level.sticks.iter().any(|s| s.ends[1] == tip);
+            assert!(hangs, "boxes of {} m", level.size);
+        }
+    }
+
     #[test]
     fn a_share_of_a_crown_has_the_leaf_area_of_all() {
         let mut f = Preset::SilverBirch.parameters();

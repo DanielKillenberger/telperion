@@ -233,12 +233,14 @@ pub(super) fn read_twigs(r: &mut Reader<'_>) -> Result<TwigSpan> {
     for count in &mut counts {
         *count = r.u32()?;
     }
-    Ok(TwigSpan {
+    let (size, reach) = (r.f32()?, r.f32()?);
+    TwigSpan {
         first,
         counts,
-        size: r.f32()?,
-        reach: r.f32()?,
-    })
+        size,
+        reach,
+    }
+    .named()
 }
 
 fn write_blossoms(w: &mut Writer, blossoms: &[PackedBlossom]) -> Result<()> {

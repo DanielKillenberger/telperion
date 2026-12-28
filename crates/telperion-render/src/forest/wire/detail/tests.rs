@@ -106,11 +106,16 @@ fn a_packet_cut_short_or_miscounted_is_refused() {
     // Twigs behind the arrays' eight counts: where they begin, as many as wrap
     // a 32-bit sum to none, and boxes of no size.
     let twigs = PREFACE + 4 * ARRAYS.len();
-    for (at, with) in [(0, 1), (4, u32::MAX), (20, f32::NAN.to_bits())] {
+    let size = 4 * (1 + telperion_core::steps::TWIG_LEVELS);
+    for (at, with) in [(0, 1), (4, u32::MAX), (size, f32::NAN.to_bits())] {
         let mut wrong = whole.clone();
         wrong[twigs + at..][..4].copy_from_slice(&with.to_le_bytes());
         assert!(read(wrong).is_err(), "{with:x} at {at}");
     }
+    let mut many = whole.clone();
+    many[twigs + 4..][..4].copy_from_slice(&(1u32 << 30).to_le_bytes());
+    let said = read(many).err().unwrap().to_string();
+    assert!(said.contains("gathered twigs and a job can name"), "{said}");
     let mut before = whole.clone();
     before[4..8].copy_from_slice(&(VERSION - 1).to_le_bytes());
     assert!(read(before).is_err());

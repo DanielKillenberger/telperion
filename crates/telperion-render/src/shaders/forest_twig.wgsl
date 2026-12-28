@@ -91,8 +91,8 @@ fn own_twig(radius: f32, view: TwigView) -> f32 {
 // tree's twigs are drawn wider than they are, so by then these are too. A twig
 // alone in its box is the same one in both sizes, so of the full width the wider
 // size draws the one side and the finer the other: the second lane is how far
-// aside, in half widths.
-fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec2f {
+// aside, in half widths. The third is that full width.
+fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec3f {
     let pixels = view.pixels;
     let head = (job.first_point & ~TWIG_JOB) * POINT_WORDS;
     let level = job.first_seg >> TWIG_LEVEL_SHIFT;
@@ -108,14 +108,15 @@ fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec2f {
     let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, widest));
     let most = twig.radius * max(1.0, TWIG_MOST / (twig.half * pixels));
     let left = clamp(whole - own_twig(twig.radius * blend, view), 0.0, most);
-    return vec2f((1.0 - finer) * (1.0 - wider), finer - wider) * left / twig.radius;
+    return vec3f((1.0 - finer) * (1.0 - wider), finer - wider, 1.0) * left / twig.radius;
 }
 
 // How far aside one drawn so wide is in metres: past the tree's own twig in its
-// place, which while it comes in is as far to the other side (`emit_curve`).
-fn twig_aside(drawn: vec2f, twig: Twig, view: TwigView, blend: f32) -> f32 {
+// place, which while it comes in is as far to the other side (`emit_curve`). Two
+// sizes that share the twig's width go as far as one with all of it.
+fn twig_aside(drawn: vec3f, twig: Twig, view: TwigView, blend: f32) -> f32 {
     let own = own_twig(twig.radius * blend, view);
-    let more = drawn.x * (1.0 - twig.radius / max(twig.half, twig.radius));
+    let more = drawn.z * (1.0 - twig.radius / max(twig.half, twig.radius));
     return drawn.y + own + min(more, own);
 }
 
