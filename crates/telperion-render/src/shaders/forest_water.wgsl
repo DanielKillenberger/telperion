@@ -145,7 +145,14 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let riffle = smoothstep(0.34, 0.68, run + 0.15 * (channel - 0.5));
     let current = riffle * (0.64 + 0.36 * channel);
     let wave = terrain_ripple(world.xz, time, texel, current);
-    let slope = wave.xy;
+    // Short waves break up the reflected disc even in sheltered pools.
+    // Retire the band before a ripple is too small to resolve.
+    let wrinkles = terrain_pass(2.5 * texel / 0.115);
+    var slope = wave.xy;
+    if (wrinkles > 0.0) {
+        let small = creek_field((world.xz + vec2f(0.043, 0.16) * time) / 0.115);
+        slope += small.xy * (0.016 * wrinkles);
+    }
     let n = normalize(vec3<f32>(-slope.x, 1.0, -slope.y));
     let grazing = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);
     let g2 = grazing * grazing;
@@ -154,7 +161,7 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     mirrored.y = abs(mirrored.y);
     let range_m = length(u.eye.xyz - world);
     let far = smoothstep(25.0, 160.0, range_m);
-    let calm = smoothstep(0.1, 1.2, -from_water) * (1.0 - 0.7 * far);
+    let calm = (0.46 + 0.54 * smoothstep(0.1, 1.2, -from_water)) * (1.0 - 0.7 * far);
     let blur = smoothstep(14.0, 48.0, range_m) * smoothstep(0.45, 0.9, grazing);
     let mirror = terrain_mirror(clip, slope, mirrored, shade, calm, blur);
 
@@ -175,10 +182,15 @@ fn terrain_water(world: vec3<f32>, clip: vec2<f32>, from_water: f32, sun_seen: f
     let refracted = bed_lit * through + body * (vec3<f32>(1.0) - through);
 
     let to_sun = max(dot(mirrored, u.sun_direction.xyz), 1e-4);
-    let tight = mix(2300.0, 320.0, smoothstep(0.018, 0.18, texel));
-    let glint = pow(to_sun, tight) * (tight * 0.011) + pow(to_sun, 90.0) * 0.1;
+    // The mirror already contains the sun. Roll off its hottest texels as
+    // one colour and leave headroom for isolated, shadowed glints.
+    let reflected = mirror * fresnel;
+    let peak = max(reflected.r, max(reflected.g, reflected.b));
+    let held = reflected / (1.0 + max(peak - 0.8, 0.0) * 0.32);
+    let tight = mix(5200.0, 320.0, smoothstep(0.01, 0.16, texel));
+    let glint = pow(to_sun, tight) * (tight * 0.000135) + pow(to_sun, 110.0) * 0.045;
     let gold = vec3<f32>(1.0, 0.9, 0.68);
-    let surface = mix(refracted, mirror, fresnel) + u.sun.rgb * gold * (glint * sun_seen);
+    let surface = refracted * (1.0 - fresnel) + held + u.sun.rgb * gold * (glint * sun_seen);
 
     // Froth only where an eddy gathers at the edge, never a line along it.
     let bank = -from_water;

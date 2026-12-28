@@ -25,6 +25,8 @@ export interface LandscapeTreeSpec {
   readonly age: number;
   readonly stand: StandId;
   readonly safeRootReachM?: number;
+  /** Keep this tree's individual twigs even outside the near mesh pool. */
+  readonly fullWood?: boolean;
 }
 
 /** Smoothly retracts surface roots on sloped valley sites so none float > 3 cm above terrain. */

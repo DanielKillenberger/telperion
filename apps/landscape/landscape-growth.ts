@@ -49,6 +49,8 @@ export function packInterval(pxPerMetre: number): number {
 }
 
 export interface GrowingTree {
+  /** A foreground silhouette can keep every twig in its base packet. */
+  readonly fullWood?: boolean;
   /** The tree's family as wire JSON; its `age` is the horizon. */
   readonly family: string;
   readonly placement: Placement;
@@ -292,7 +294,7 @@ export class ForestGrowth {
     }
     this.packedAge[id] = year;
     return {
-      fullWood: year <= FULL_DETAIL_YEARS && year < horizon,
+      fullWood: this.trees[id].fullWood || (year <= FULL_DETAIL_YEARS && year < horizon),
       passing: year < this.goal(id), hero,
     };
   }
@@ -464,7 +466,10 @@ export async function growValley(
     family.skeleton.seed = spec.seed;
     family.age = spec.age;
     applySlopeRootRetraction(family, spec);
-    return { family: wire(family), placement: [spec.x, spec.y, spec.z, spec.yaw], horizon: spec.age };
+    return {
+      family: wire(family), placement: [spec.x, spec.y, spec.z, spec.yaw],
+      horizon: spec.age, fullWood: spec.fullWood,
+    };
   });
   // Gift trees grow after the natives, from their own family, under their crowns.
   const planted = placeGifts(await gifts);

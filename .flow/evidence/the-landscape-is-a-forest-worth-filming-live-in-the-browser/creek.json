@@ -55,6 +55,22 @@
     83120,
     83121
   ],
+  "pathFields": ["x", "z", "headingDegrees", "targetRiseAt12m"],
+  "path": [[30.6561, 57, 210, 0.31], [29.12, 55.29, 208.8, 0.05], [28.32, 53.35, 204.8, 0.09]],
+  "portraitTurnRightDegrees": [4.8, 3.65, 2.2],
+  "fullWoodSeeds": [83035],
+  "swordFernMaterial": {
+    "leafFrontRed": 0.004,
+    "leafFrontGreen": 0.018,
+    "leafFrontBlue": 0.005,
+    "leafBackRed": 0.008,
+    "leafBackGreen": 0.031,
+    "leafBackBlue": 0.008,
+    "transmissionRed": 0.068,
+    "transmissionGreen": 0.27,
+    "transmissionBlue": 0.028,
+    "transmissionStrength": 0.125
+  },
   "swordFernFirstSeed": 85209,
   "swordFernXZ": [
     [

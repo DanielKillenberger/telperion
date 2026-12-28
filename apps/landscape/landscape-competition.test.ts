@@ -176,6 +176,21 @@ test("a far tree is shown every fourth year and a near one every year, on the sa
   expect(mixed.metrics.treesMature).toBe(3);
 });
 
+test("a foreground tree keeps its wood at maturity without requesting a Hero mesh", async () => {
+  const pool = fakePool();
+  const metrics = growthMetrics();
+  const trees = row([43, 43]);
+  trees[1] = { ...trees[1], fullWood: true };
+  const growth = new ForestGrowth(pool, trees, [[1], [0]], metrics, new Map());
+  growth.attach(fakeForest([0, 0]).renderer);
+  growth.growTo(43, "jump");
+  await present(growth, metrics, () => metrics.treesMature === 2);
+  for (const id of [0, 1]) {
+    expect(pool.log.find(step => step.id === id && step.age === 43)?.pack)
+      .toEqual({ fullWood: id === 1, passing: false, hero: false });
+  }
+});
+
 test("workers that outrun the screen leave years unpacked, never unsimulated", async () => {
   const pool = fakePool();
   const metrics = growthMetrics();
@@ -356,6 +371,7 @@ test("felling a dominant tree gives its neighbour more leaf and a crown leaning 
 }, 120_000);
 
 test("a skipped draw cannot hide a shown year, even for the last tree", async () => {
+  await loadModule();
   const tree = { stand: "glade", age: 2, seed: 7, x: 0, y: 0, z: 0, yaw: 0 };
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify([tree]));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[]]");
@@ -419,6 +435,7 @@ test("the retained worker refines the current year, including before maturity", 
 });
 
 test("resident updates wait for their year's Hero to be on the card, and retire sapling packing at maturity", async () => {
+  await loadModule();
   const specs = [12, 13].map((age, seed) => ({ stand: "glade", age, seed, x: seed, y: 0, z: 0, yaw: 0 }));
   vi.spyOn(WebForestRenderer, "landscapeSpecsJson").mockReturnValue(JSON.stringify(specs));
   vi.spyOn(WebForestRenderer, "landscapeNeighborsJson").mockReturnValue("[[],[]]");

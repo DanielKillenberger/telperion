@@ -301,15 +301,16 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     // twigs. Share the tree floor's scatter, at twice the fragment size.
     var tilt = vec2f(0);
     let woods = smoothstep(0.06, 0.42, gathered) * (1.0 - rocky) * (1.0 - deep_wood)
-        * (1.0 - trodden) * smoothstep(0.3, 1.5, from_water);
+        * (1.0 - trodden) * smoothstep(0.06, 0.84, from_water);
     if (woods > 0.0) {
         let pores = terrain_band(place, 0.018, texel, vec2f(3.9, 1.7));
         let crumbs = terrain_band(place, 0.047, texel, vec2f(-8.5, 4.1));
-        let damp = smoothstep(0.35, 0.69, fine * 0.42 + mid * 0.28 + grit * 0.18 + crumbs * 0.12);
-        let earth = mix(SOIL, HUMUS, grit) * (0.35 + 0.68 * fine + 0.28 * crumbs);
-        let moss = mix(MOSS_DEEP, GRASS_LUSH, crumbs) * (0.45 + 0.36 * fine + 0.43 * grit);
+        let hollow = terrain_band(place, 1.1, texel, vec2f(-3.1, 8.4));
+        let damp = smoothstep(0.35, 0.61, hollow * 0.56 + fine * 0.26 + grit * 0.18);
+        let earth = mix(SOIL, HUMUS, grit) * (0.29 + 0.55 * fine + 0.23 * crumbs);
+        let moss = mix(vec3f(0.018, 0.026, 0.012), MOSS_DEEP, smoothstep(0.28, 0.71, crumbs));
         albedo = mix(albedo, mix(earth, moss, damp), woods);
-        let gather = woods * (0.37 + 0.72 * patches) * (1.0 - 0.59 * damp);
+        let gather = woods * (0.37 + 0.72 * patches) * (1.0 - 0.83 * damp);
         let drift = vec2f(tufts, fine - 0.5) * 0.08;
         let bed = fallen_litter((place + drift) * 0.5, texel * 0.5, gather, grit, fine,
             ROOT_LITTER * 0.65, vec3f(0.21, 0.112, 0.048), SOIL * 0.48, 0.48);
@@ -318,18 +319,17 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
         tilt = bed.tilt + woods * 0.32 * (vec2f(crumbs, grit) - 0.5);
     }
 
-    // The wet shore: the bank's own ground darkened by water to 0.46-0.76
-    // of itself, pebbles showing through it and drying pale over the 1.4 m
-    // above the waterline. Strictly zero when cover.x == 0.0.
-    let up_shore = from_water + 0.3 * (fine - 0.5);
-    let shore = select(1.0 - smoothstep(0.6, 1.4, up_shore), 0.0, cover.x <= 0.0);
-    let dry = smoothstep(0.1, 1.2, up_shore) * smoothstep(0.55, 0.78, fine);
+    // The gravel runs out in tongues of wet sand between patches of litter.
+    let up_shore = from_water + 0.57 * (fine - 0.5) + 0.32 * (grit - 0.5);
+    let shore = select(1.0 - smoothstep(0.10, 1.28, up_shore), 0.0, cover.x <= 0.0);
+    var film = 0.0;
     if (shore > 0.0) {
-        // Continue the actual bed stones up the bank through the wet line.
-        let damp = albedo * (0.46 + 0.18 * fine + 0.12 * dry);
-        let cobbles = creek_bed(place, texel) * (0.63 + 0.37 * dry);
-        let exposed = smoothstep(0.23, 0.72, fine + 0.28 * grit);
-        albedo = mix(albedo, mix(damp, cobbles, exposed), shore);
+        let grain = terrain_band(place, 0.038, texel, vec2f(5.2, -1.3));
+        let gravel = creek_bed(place, texel);
+        let sand = mix(SOIL, gravel, smoothstep(0.28, 0.74, grit + 0.22 * grain));
+        albedo = mix(albedo, sand * (0.19 + 0.33 * grain + 0.18 * fine), shore);
+        tilt += shore * 0.38 * (vec2f(grain, grit) - 0.5);
+        film = shore * smoothstep(0.36, 0.74, fine * 0.55 + grain * 0.45);
     }
 
     let surface = terrain_bumped(n_geo, place, texel, rocky, trodden * (1.0 - shore));
@@ -352,11 +352,11 @@ fn terrain_shade(clip: vec2<f32>, normal: vec3<f32>, world: vec3<f32>,
     let glow = u.sun.rgb * (behind * behind * behind * 0.06 * grassy * sun_seen);
     let half_way = normalize(towards + to_eye);
     let facing = max(dot(n, half_way), 0.0);
-    let gloss = pow(facing, 24.0) * 0.04 * rocky + pow(facing, 60.0) * 0.10 * shore;
+    let gloss = pow(facing, 24.0) * 0.04 * rocky + pow(facing, 60.0) * 0.034 * film;
     let rim = 1.0 - clamp(dot(n, to_eye), 0.0, 1.0);
     var seen_sky = reflect(-to_eye, n);
     seen_sky.y = abs(seen_sky.y);
-    let sheen = sky_radiance(seen_sky) * (shore * (0.02 + 0.25 * rim * rim * rim * rim * rim));
+    let sheen = sky_radiance(seen_sky) * (film * (0.007 + 0.065 * rim * rim * rim * rim * rim));
     var radiance = albedo * (sky_light + direct) + glow * albedo * 6.0 + sheen
         + u.sun.rgb * (gloss * sun_seen * terminator);
 

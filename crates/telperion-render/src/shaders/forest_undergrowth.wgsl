@@ -292,15 +292,19 @@ fn stone_fragment(in: GrowthVarying) -> @location(0) vec4<f32> {
         let n = normalize(in.normal);
         let ss = screen_occlusion(in.clip.xy, in.world);
         let light = min(floor_sunlight(in.world, n), ss.y);
-        let earth = vec3f(0.066, 0.044, 0.023);
-        let ochre = vec3f(0.310, 0.171, 0.067);
+        // The same hollows as the moss under the litter. Each blade has
+        // one age tone across its folds, from dark chestnut to faded tan.
+        let hollow = value_noise(in.world.xz / 1.1 + vec2f(-3.1, 8.4));
+        let wet = smoothstep(0.32, 0.68, hollow);
+        let chestnut = mix(vec3f(0.039, 0.027, 0.019), vec3f(0.14, 0.057, 0.028), in.rise);
+        let blade = mix(chestnut, vec3f(0.29, 0.20, 0.105), smoothstep(0.56, 1.0, in.rise));
         let fleck = value_noise(in.world.xz * 110.0);
-        let dry = mix(earth, ochre, in.rise * in.rise) * in.hint * (0.79 + 0.42 * fleck);
+        let litter = blade * (1.0 - 0.58 * wet) * in.hint * (0.79 + 0.42 * fleck);
         // Both sides take diffuse bounce from the bank under the leaf.
         let bounce = u.sun.rgb * vec3f(1.0, 0.82, 0.6) * 0.012;
         let sky = (ambient(n) * (0.75 + 0.20 * n.y) + bounce) * ss.x;
         let sun = u.sun.rgb * light * max(dot(n, u.sun_direction.xyz), 0.0);
-        return vec4f(tone(aerial_haze(in.world, dry * (sky + sun))), 1.0);
+        return vec4f(tone(aerial_haze(in.world, litter * (sky + sun))), 1.0);
     }
     return vec4<f32>(tone(stone_shade(in)), 1.0);
 }

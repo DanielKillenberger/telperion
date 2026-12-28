@@ -50,6 +50,8 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 
 - The host asked to check the same stand after the twig, pine and fern changes. The [matched creek views](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#matched-creek-views) compare desktop and portrait at three fixed points.
 
+- On 29 Dec the host kept the light and desktop framing and asked for the hanging birch's own wood, greener shaded ferns, rippled highlights, a wet bank, damp patches among the fallen leaves and the creek bend in portrait. [The foreground birch and wet bank](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#the-foreground-birch-and-wet-bank) checks the cause and the resulting views. Keep the sixteen places for near meshes. Grass and distant foliage stay as they are in this step.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
