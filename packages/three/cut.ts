@@ -128,6 +128,7 @@ export class Cutter {
     };
     worker.onerror = ({ message }) => this.refuse(message || "its worker did not start");
     const { held } = await this.ask({ hold: this.of.skin.family }) as { held: CutHeld };
+    // Its shape is compared, not its colours: the wood inside was not seen until now, and shows the family's as it is.
     const placed = [held.leaves, held.flowers].map((count, k) => this.crowns[k].length ? count : undefined);
     if (String([...held.chunks, ...placed]) !== this.whole) throw Error("Cutting a tree failed: its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
     for (const cut of this.made) await (await this.told(cut)).fine;
