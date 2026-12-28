@@ -45,7 +45,7 @@ export const currentNames = (stated: Record<string, string>, base: GrowerParams)
 const PAPERY = 0.08;
 
 /** `plateElongation` shaped only bark that peels, so any other tree goes without
- * it. `exfoliation` showed only the share its curl let through, and is read so. A
+ * it, and so does one that now sheds without a curl, which none did by the old name. `exfoliation` showed only the share its curl let through, and is read so. A
  * value a row never took goes on to the new one, which refuses it. Both names of
  * a row at once are refused. */
 function barkNames(rows: Record<string, string>, family: Family) {
@@ -53,7 +53,8 @@ function barkNames(rows: Record<string, string>, family: Family) {
   const shares = (raw: string | undefined, most: number) => !!raw?.trim() && Number(raw) >= 0 && Number(raw) <= most;
   if (plates !== undefined) {
     if ("/material/plateStretch" in stated) throw Error(retiredRow("/material/plateElongation"));
-    const peels = Number(sheds ?? stated["/material/barkShedding"] ?? readRow(family, "/material/barkShedding")) > 0;
+    const curls = Number(readRow(family, "/material/peelCurl")) >= PAPERY;
+    const peels = Number(sheds ?? stated["/material/barkShedding"] ?? (curls ? readRow(family, "/material/barkShedding") : 0)) > 0;
     if (peels || !shares(plates, 16)) stated["/material/plateStretch"] = plates;
   }
   if (sheds !== undefined) {

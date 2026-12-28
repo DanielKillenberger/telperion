@@ -611,7 +611,7 @@ impl GrowthSession {
 #[path = "mesh_cut.rs"]
 mod cut;
 #[cfg(feature = "geometry")]
-pub use cut::{Severed, StandingTree};
+pub use cut::{LimbCut, Severed, StandingTree};
 
 #[path = "mesh_pick.rs"]
 mod pick;

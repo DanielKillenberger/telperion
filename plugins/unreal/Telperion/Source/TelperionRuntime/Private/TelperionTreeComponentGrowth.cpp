@@ -2,8 +2,10 @@
 #include "TelperionTreeComponent.h"
 
 #include "TelperionCoords.h"
+#include "TelperionCuts.h"
 #include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
+#include "TelperionTreeActor.h"
 #include "TelperionYearBuild.h"
 
 namespace
@@ -32,7 +34,7 @@ namespace
     }
 }
 
-bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 TargetAge)
+bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 TargetAge, const TArray<FTelperionCutRecord>& Cuts)
 {
     // The new tree replaces the current one, and a year still being built for it, only once it stands.
     FString Kept;
@@ -41,11 +43,15 @@ bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 Target
         return false;
     }
     FTelperionSession NewSession = MakeSession(Kept, Seed, FMath::Max(MaxAgeYears, TargetAge));
-    FTelperionYearRequest Request = YearRequest(FMath::Max(TargetAge, 1), false);
+    if (!NewSession.IsValid() || !TelperionCuts::Grow(NewSession.Get(), Cuts, FMath::Max(TargetAge, 1)))
+    {
+        return false;
+    }
+    const int32 Grown = static_cast<int32>(telperion_session_age(NewSession.Get()));
+    FTelperionYearRequest Request = YearRequest(FMath::Max(TargetAge, 1) - Grown, false);
     Request.Shown.Reset();
-    Request.Draft.Filter = FTelperionCutFilter();
     FTelperionYear Year;
-    if (!NewSession.IsValid() || !Year.Build(NewSession.Get(), Request))
+    if (!Year.Build(NewSession.Get(), Request))
     {
         return false;
     }
@@ -53,9 +59,8 @@ bool UTelperionTreeComponent::RebuildSession(const FString& Family, int32 Target
     Session = MoveTemp(NewSession);
     SeedlingSession.Reset();
     CurrentFamily = MoveTemp(Kept);
-    IncludedLimbs.Empty();
+    CutRecords = Cuts;
     bIsDetachedPiece = false;
-    bHasCutPartition = false;
     CommitYear(MoveTemp(Year), false, false);
     return true;
 }
@@ -81,9 +86,8 @@ bool UTelperionTreeComponent::StartEmptySession(const FString& Family, int32 InS
     MaxAgeYears = FMath::Max(InMaxAgeYears, 1);
     Mesh.Reset();
     Solver.Reset();
-    IncludedLimbs.Empty();
+    CutRecords.Empty();
     bIsDetachedPiece = false;
-    bHasCutPartition = false;
     return true;
 }
 
@@ -96,8 +100,7 @@ FTelperionYearRequest UTelperionTreeComponent::YearRequest(int32 Years, bool bFa
     Out.WoodRadialCap = static_cast<uint32>(FMath::Max(WoodRadialSegmentsCap, 0));
     Out.bFastGrowthStep = bFastGrowthStep;
     Out.Draft = DraftSettings(bFastGrowthStep);
-    const bool bWhole = !bIsDetachedPiece && !bHasCutPartition && IncludedLimbs.IsEmpty();
-    Out.bGlides = bEnableIntraYearGrowthTransition && bWhole && Out.Draft.bStaticWood;
+    Out.bGlides = bEnableIntraYearGrowthTransition && !bIsDetachedPiece && Out.Draft.bStaticWood;
     if (Out.bGlides)
     {
         Out.Shown = Mesh;
@@ -118,10 +121,21 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowth
     return true;
 }
 
-void UTelperionTreeComponent::CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep)
+void UTelperionTreeComponent::CommitYear(
+    FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep, FTelperionWindSolver* OutWhole)
 {
     const TArray<FSavedLimbDamage> Damage = bPreserveDamage ? SnapshotIntactDamage() : TArray<FSavedLimbDamage>();
     Mesh = MoveTemp(Year.Mesh);
+    if (OutWhole)
+    {
+        *OutWhole = MoveTemp(Solver);
+        if (OutWhole->IsValid() && Year.Solver.IsValid() &&
+            telperion_wind_go_on_from(Year.Solver.Get(), OutWhole->Get(), nullptr, nullptr) != TELPERION_OK)
+        {
+            // The year was grown again and has other limbs: it starts from rest, as every year, and so does what fell.
+            OutWhole->Reset();
+        }
+    }
     Solver = MoveTemp(Year.Solver);
     MeshAge = Year.Age;
     RestoreSavedDamage(Damage);
@@ -163,7 +177,7 @@ bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthS
 {
     // The newest build hands its session on once its year is grown, so the years are built one after the other.
     const TSharedPtr<FTelperionYearBuild> Newest = YearBuilds.IsEmpty() ? nullptr : YearBuilds.Last();
-    if (Years < 0 || YearBuilds.Num() >= FMath::Max(GrowthYearsAhead, 1) ||
+    if (Years < 0 || !WaitingCuts.IsEmpty() || YearBuilds.Num() >= FMath::Max(GrowthYearsAhead, 1) ||
         (Newest && !(Newest->IsDone() && Newest->bBuilt)))
     {
         return false;
@@ -185,6 +199,12 @@ bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthS
             Request.ShownAge = Newest->Year.Age;
         }
     }
+    LaunchBuild(From, MoveTemp(Request));
+    return true;
+}
+
+void UTelperionTreeComponent::LaunchBuild(FTelperionSession& From, FTelperionYearRequest&& Request)
+{
     TOptional<TelperionCrownSummary> Before;
     TelperionCrownSummary Crown{};
     if (ReadCrown(From, Crown))
@@ -194,12 +214,15 @@ bool UTelperionTreeComponent::StepGrowthYearAsync(int32 Years, bool bFastGrowthS
     const TSharedRef<FTelperionYearBuild> Build = FTelperionYearBuild::Launch(MoveTemp(From), MoveTemp(Request));
     Build->CrownBefore = Before;
     YearBuilds.Add(Build);
-    return true;
 }
 
 bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
 {
     if (YearBuilds.IsEmpty() || (!bWait && !YearBuilds[0]->IsDone()))
+    {
+        return false;
+    }
+    if (!bWait && !PreparePieces())
     {
         return false;
     }
@@ -209,9 +232,13 @@ bool UTelperionTreeComponent::CommitGrowthBuild(bool bWait)
     return CommitGrowthBuilds(YearRequest(0, First.bFastGrowthStep).Fits(First) ? 1 : YearBuilds.Num(), bWait);
 }
 
-bool UTelperionTreeComponent::CommitNewestGrowthBuild()
+void UTelperionTreeComponent::CommitNewestGrowthBuild()
 {
-    return CommitGrowthBuilds(YearBuilds.Num(), true);
+    // A cut asked for while a year was built begins once that year is shown.
+    while (!YearBuilds.IsEmpty())
+    {
+        CommitGrowthBuilds(YearBuilds.Num(), true);
+    }
 }
 
 bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
@@ -225,6 +252,12 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     {
         YearBuilds[i]->Take();
     }
+    // A cut is only ever begun before the years that wait behind it.
+    FTelperionYear Fallen;
+    const bool bBroke = YearBuilds[0]->Request.Cuts.ContainsByPredicate(
+        [](const FTelperionCut& Cut) { return Cut.Break.IsSet(); });
+    Fallen.Cuts = MoveTemp(YearBuilds[0]->Year.Cuts);
+    Fallen.Pieces = MoveTemp(YearBuilds[0]->Year.Pieces);
     // A newest year that failed leaves the session at the one before it, which is then the year to show.
     const bool bLost = Count > 1 && !Build->bBuilt;
     const bool bFast = YearBuilds[bLost ? Count - 2 : Count - 1]->Request.bFastGrowthStep;
@@ -234,16 +267,25 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         Session = MoveTemp(Build->Session);
         PlaceHeldObstacles(Session);
         const FTelperionYearRequest Now = YearRequest(0, bFast);
-        if (bLost || (Build->bBuilt && !Now.Fits(Build->Request)))
+        if (bLost || (!Build->bBuilt && Fallen.Cuts.Num() > 0) || (Build->bBuilt && !Now.Fits(Build->Request)))
         {
             Build->Year = FTelperionYear();
             Build->bBuilt = Build->Year.Build(Session.Get(), Now);
         }
     }
+    FTelperionWindSolver Whole;
     if (Build->bBuilt)
     {
-        CommitYear(MoveTemp(Build->Year), true, bFast);
+        CommitYear(MoveTemp(Build->Year), true, bFast, Fallen.Cuts.IsEmpty() ? nullptr : &Whole);
     }
+    else if (bBroke)
+    {
+        HealSolver();
+    }
+    CommitCuts(Fallen, Whole, bWait);
+    StartCuts();
+    FreeLater(MoveTemp(Build->Year));
+    FreeLater(MoveTemp(Build->Request));
     return Build->bBuilt;
 }
 
@@ -254,6 +296,15 @@ void UTelperionTreeComponent::AbandonGrowthBuild()
         Build->Abandon();
     }
     YearBuilds.Empty();
+    for (const TWeakObjectPtr<ATelperionTreeActor>& Piece : Falling)
+    {
+        if (Piece.IsValid())
+        {
+            Piece->Destroy();
+        }
+    }
+    Falling.Empty();
+    WaitingCuts.Empty();
     HeldObstacles.Reset();
 }
 

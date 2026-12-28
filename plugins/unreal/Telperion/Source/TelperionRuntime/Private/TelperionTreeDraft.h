@@ -16,26 +16,9 @@ struct FTelperionLeafCard
     static TSharedPtr<const FTelperionLeafCard, ESPMode::ThreadSafe> FromMesh(const UStaticMesh* Mesh);
 };
 
-/** The limbs and the side of the cut a detached piece keeps; everything when unset. */
-struct FTelperionCutFilter
-{
-    TSet<uint32> Limbs;
-    bool bCut = false;
-    uint32 CutLimb = 0u;
-    FVector PointT = FVector::ZeroVector;
-    FVector NormalT = FVector::UpVector;
-
-    bool Passes(uint32 Limb, const float PosT[3]) const
-    {
-        return (Limbs.IsEmpty() || Limbs.Contains(Limb)) && (!bCut || Limb != CutLimb ||
-            FVector::DotProduct(FVector(PosT[0], PosT[1], PosT[2]) - PointT, NormalT) >= -0.02);
-    }
-};
-
 /** Everything a draft reads of the component, copied so a worker never reads the component. */
 struct FTelperionDraftSettings
 {
-    FTelperionCutFilter Filter;
     int32 Seed = 0;
     float LodPixelError = 1.0f;
     bool bStaticWood = true;
@@ -44,6 +27,8 @@ struct FTelperionDraftSettings
     /** Rays cast the shadows, so the wood they meet has to be the wood that is drawn. A year grown before a switch still fits. */
     bool bRayTracedShadows = false;
     bool bCpuPose = false;
+    /** Its limbs are twigs that fall to the ground, each by itself. */
+    bool bTwigs = false;
     /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
     const UStaticMesh* OwnLeafMesh = nullptr;
     const UStaticMesh* OwnFlowerMesh = nullptr;
@@ -57,12 +42,23 @@ struct FTelperionDraftSettings
 
     /** The component will hold the meshes of `Before` once that draft is committed. */
     void HoldMeshesOf(const struct FTelperionTreeDraft& Before);
+    /** The draft is for a component that has none yet. */
+    void HoldNoMeshes();
+
+    /** The same for a mesh of twigs that fall. Merged shadows would stay where those hung. */
+    FTelperionDraftSettings ForTwigs() const
+    {
+        FTelperionDraftSettings Out = *this;
+        Out.bTwigs = true;
+        Out.bShadowPieces = false;
+        return Out;
+    }
 
     /** Whether a draft made for `Other` still fits a component that now asks for these. */
     bool Fits(const FTelperionDraftSettings& Other) const
     {
         return bStaticWood == Other.bStaticWood && bCoarseWood == Other.bCoarseWood &&
-            bShadowPieces == Other.bShadowPieces && bCpuPose == Other.bCpuPose &&
+            bShadowPieces == Other.bShadowPieces && bCpuPose == Other.bCpuPose && bTwigs == Other.bTwigs &&
             LodPixelError == Other.LodPixelError &&
             OwnLeafMesh == Other.OwnLeafMesh && OwnFlowerMesh == Other.OwnFlowerMesh &&
             LeafKey == Other.LeafKey && FlowerKey == Other.FlowerKey && RachisKey == Other.RachisKey;
@@ -89,7 +85,7 @@ struct FTelperionFoliageItem
     bool bIsFlower = false;
 };
 
-/** The wood as the procedural mesh component takes it. */
+/** The wood, or the cut wood, as the procedural mesh component takes it. */
 struct FTelperionProceduralWood
 {
     TArray<FVector> Positions;
@@ -97,6 +93,8 @@ struct FTelperionProceduralWood
     TArray<FVector2D> UV0;
     TArray<FVector2D> UV1;
     TArray<FVector2D> UV2;
+    /** Cut wood only. */
+    TArray<FVector2D> UV3;
     TArray<FLinearColor> Colors;
     TArray<FProcMeshTangent> Tangents;
     TArray<int32> Indices;
@@ -149,7 +147,13 @@ struct FTelperionTreeDraft
     FTelperionMeshDraft Wood;
     FTelperionProceduralWood ProceduralWood;
     TArray<FTelperionWoodVertex> RestWood;
+    /** The wood cuts laid bare: what their material reads of it, empty on a tree never cut. */
+    TArray<FLinearColor> CutRows;
+    FTelperionProceduralWood ProceduralCuts;
+    TArray<FTelperionWoodVertex> RestCuts;
     FBox WoodBounds = FBox(ForceInit);
+    /** How far a twig may fall from where it was built: the card culls by bounds that hold it all the way. */
+    float FallRoomCm = 0.0f;
 
     FTelperionElementDraft LeafElement;
     FTelperionElementDraft FlowerElement;
@@ -168,6 +172,8 @@ struct FTelperionTreeDraft
     /** Fills the draft on the calling thread. False when the mesh lacks a view it needs. */
     bool Fill(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings,
         FTelperionGrowthTransition* Transition, uint32 LimbCount);
+    /** Sends what is large of it to the card, from the worker that filled it. */
+    void Upload();
 
 private:
     void FillWood(const TelperionMesh* Mesh, const FTelperionDraftSettings& Settings, bool bGrowth);

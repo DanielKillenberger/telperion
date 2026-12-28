@@ -30,6 +30,24 @@ fn mean(line: &[f64], reach: usize) -> Vec<f64> {
         .collect()
 }
 
+/// `layers.wgsl::bark_join`: the height where two charts meet, each filling up
+/// as it runs out. The heights are signed about the map's middle.
+fn joined(a: f32, b: f32, blend: f32, along: f32) -> f32 {
+    if blend <= 0. || blend >= 1. {
+        return a + (b - a) * blend;
+    }
+    let turn = std::f32::consts::TAU * along;
+    let waver =
+        0.55 * (3. * turn).sin() + 0.33 * (7. * turn + 1.3).sin() + 0.12 * (16. * turn + 4.1).sin();
+    let way = blend + 1.1 * waver * blend * (1. - blend);
+    let middle = 128. / 255.;
+    let first = (a + middle).max(way * way);
+    let second = (b + middle).max((1. - way) * (1. - way));
+    let t = ((first - second + 0.05) / 0.1).clamp(0., 1.);
+    let w = t * t * (3. - 2. * t);
+    first + (second - first) * w - middle
+}
+
 /// The correlation of the bark's height along the stem between lines around it:
 /// the mean over lines one and a half to four plates apart, and the most at any
 /// one separation up to twelve. What is slower than the map is high, and each
@@ -49,8 +67,15 @@ fn agreement(material: &MaterialParams) -> [f64; 2] {
             let height = |y: usize| {
                 let along = y as f32 / ALONG as f32 * long;
                 let uv = bark_coords_collar_cpu([cos, sin], along, RADIUS, tile, 0.);
-                let blend = bark_blend_cpu([cos, sin]);
-                f64::from(sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend))
+                let read = |blend| sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend);
+                // Layered bark's charts meet by `bark_join`, over a longer way.
+                let layered = inputs.values[14];
+                let short = bark_blend_cpu([cos, sin]);
+                let long = ((cos * cos - 0.27) / 0.46).clamp(0., 1.);
+                let blend = short + layered * (long - short);
+                let blended = read(blend);
+                let joined = joined(read(0.), read(1.), blend, uv[1]);
+                f64::from(blended + layered * (joined - blended))
             };
             let line: Vec<f64> = (0..PLATES * ALONG).map(height).collect();
             let (fine, slow) = (mean(&line, 1), mean(&line, 2 * ALONG));
@@ -175,5 +200,31 @@ fn no_ring_of_plates_is_pressed_short() {
         println!("{tile:?}: a ring {ring:.2?}, a place {place:.2?}");
         assert!(ring[0] > 0.75 && ring[1] < 1.3, "{tile:?}: {ring:?}");
         assert!(place[0] > 0.4 && place[1] < 1.7, "{tile:?}: {place:?}");
+    }
+}
+
+/// A fissure's floor lies level across: a crest two texels wide along it once
+/// drew a pale line down every fissure, and beads on a coarser map.
+#[test]
+fn no_crest_runs_along_a_fissures_floor() {
+    let material = Preset::from_id("scots-pine").unwrap().parameters().material;
+    for edge in [1024usize, 512] {
+        let maps = bake_bark_maps(
+            &BarkBakeInputs::from_material(&material),
+            edge as u32,
+            false,
+        );
+        let at = |x: usize, y: usize| maps.atlas_a[4 * (y * edge + x % edge) + 2];
+        let crest = |x: usize, y: usize| {
+            let low = |from: usize| (from..from + 3).map(|x| at(x, y)).min().unwrap();
+            at(x + 3, y).saturating_sub(low(x).max(low(x + 4)))
+        };
+        let crests = (0..edge * edge).filter(|k| crest(k % edge, k / edge) > 30);
+        // A few stand where a fissure turns level or two meet.
+        let along = crests.count() as f64 / edge as f64;
+        assert!(
+            along < 0.1,
+            "{edge}: crests {along:.2} times as long as the map"
+        );
     }
 }

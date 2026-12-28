@@ -32,6 +32,11 @@ You change no code, and no tree grows differently. This is for `buildThreeSteps`
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
+### Scots pine bark is a stack of layers
+
+- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
+- **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `furrowStrength` above about 0.14 (or `matureFurrowStrength`, where the bark ages) and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
+
 ### A trunk's bark no longer folds at a bend
 
 - **No level edge crosses a stout trunk or limb.** A young shoot grows small jogs, and the thick wood round it was drawn with every one of them, so the bark folded over itself, on an English oak by up to 12 cm. Such bends are now spread as the wood thickens; shoots under 35 mm in radius keep theirs. A trunk stands up to 23 cm from where it stood and a limb up to 26, most a few centimetres or not at all.
@@ -49,6 +54,22 @@ New, and nothing changes until you call it. A tree you never cut draws as before
 - **`await tree.cut(planes, tool)`** parts a tree from `buildThreeTree` and hands back the piece that falls, as a `Group`. Both ends show wood, with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. It works with both renderers, on Three.js 0.187 and 0.188. [How to](packages/three/README.md#cutting-a-tree).
 - **`tree.prepareCut()`**, called when the player takes out the saw, makes the first cut quick: a felled tree falls within 0.1 s, a crown cut takes 0.3 to 0.5 s and a large spruce's up to 2 s. It holds 25 to 290 MB until `tree.releaseCut()`.
 - Trees of a `ThreeForest`, clones and fallen pieces cannot be cut.
+- **No gap opens between bark and wood.** On a coarse or furrowed bark, as a Scots pine's, the wood stood out over the bark in places and left dark openings at the rim. The wood now stays inside the bark. In Unreal and C the bark also breaks and splits where the tool went; it used to end in straight lines from corner to corner.
+
+### A tree in Unreal can be cut, and its piece falls some frames later
+
+This changes how pruning and felling behave in Unreal. A tree you never cut is drawn as before.
+
+- **`CutTree(WorldPoint, WorldNormal, Tool)`**, in C++ and Blueprint, parts a tree along a plane. Stump and piece show wood with the tree's own rings and the marks of a chainsaw, a handsaw, an axe or a break. [How to](docs/unreal-plugin.md#cut-a-tree-in-your-game).
+- **The piece no longer exists when `PruneAtPoint` or `ApplyAxeStrike` returns.** Both still say at once whether the limb broke. The halves are made on a worker while the whole tree stays drawn, and the new event `OnPieceFell` hands the piece over when it falls. The piece comes into the scene over a few frames, so that no single one carries all of it. If you looked for the piece right after the call, move that code into the event. The game no longer stands still for two builds of the whole tree.
+- **A cut lets go of every stem on its own.** A plane through a tree also goes through the limbs beside the trunk. Each stem of 1 kg or more is a piece, and `OnPieceFell` is called for each. `SmallestPieceKg` changes that weight. Lighter stems share one actor without a body, in which each falls to the ground by itself; the event `OnTwigsFell` hands it over.
+- **A tree built on the worker brings its buffers to the card there too.** That goes for `StepGrowthYearAsync` and for stump and piece; the render thread stood still for the wood of a large tree. The wood also takes about a sixth less memory on the card: its triangles were stored twice.
+- **A piece has its real weight and centre of mass.** Every trunk weighed 350 kg and every branch 35.
+- **A felled trunk lies straight.** The ground pressed any limb of a fallen tree up to 82 degrees round, a thick trunk as well. It now bends only what hangs on the piece's own stem, and a thick bough less than a thin one. The stem itself no longer leans on the foot it lost: the hit bent a sixty-year oak's by 14 degrees, now by one.
+- **The colliders of stump and piece stop at the cut**, so the piece starts free of its stump. They end round, so a ray at the very rim, within one radius of the cut, can miss.
+- **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.
+- **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`. The C++ function `InitializeDetachedPiece` is gone.
+- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_stems` parts what fell into its stems, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
 
 ### A cut limb keeps its width
 
@@ -115,6 +136,7 @@ A trunk is bare where neighbours once took the light from the side and its low l
 You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
 
 - **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+- **`frondTwist` turns a frond about its own stalk.** One frond then shows its upper side, its edge and its underside. `frondWander` twists a stalk too, but bends it as much. Every frond turns its own way and by its own amount. At 0, the default, it adds no twist of its own.
 - **`skirtWilt` lets dead fronds sink.** A dead frond's stalk loses its stiffness with time and comes to hang beside the trunk, the longest dead lowest. At 0, the default, dead fronds hang as they did.
 - **A leaf can have up to 64 lobes a side, where it stopped at 8.** `lobeCount` no longer asks for more `axialSegments`, so a finely cut leaflet costs no more triangles than a plain one. A leaf that has lobes and also `sectionRoundness` or `scaleAppress` above 0 can look a little different: its lobes now fade as it rolls shut, and from a roundness of 0.5 it has none. No shipped tree has such a leaf.
 
@@ -193,7 +215,7 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 ### Not in the npm package
 
-- **A sawn limb or stem shows its rings.** This is our own renderer, showing a single tree as Tree Studio does; for Three.js, which is in the package, see [above](#a-tree-in-threejs-can-be-cut). The end of a cut is now wood, with one ring for each year that part of the tree has lived, as wide as it grew that year. A cut through a fork leaves one flat face with each limb's own rings. The face carries the marks of the saw: soft bands, a line where the second cut met the first, a few torn fibres and a ragged bark edge. No two cuts look alike, and the same cut looks the same each time. The forest view and Unreal still show the old end. A tree you never cut is the same to the last byte.
+- **A sawn limb or stem shows its rings.** This is our own renderer, showing a single tree as Tree Studio does; for Three.js, which is in the package, see [above](#a-tree-in-threejs-can-be-cut). The end of a cut is now wood, with one ring for each year that part of the tree has lived, as wide as it grew that year. A cut through a fork leaves one flat face with each limb's own rings. The face carries the marks of the saw: soft bands, a line where the second cut met the first, a few torn fibres and a ragged bark edge. No two cuts look alike, and the same cut looks the same each time. Unreal shows it too, see [above](#a-tree-in-unreal-can-be-cut-and-its-piece-falls-some-frames-later). The forest view still shows the old end. A tree you never cut is the same to the last byte.
 - **A stump is what stood below the cut.** It keeps the flare and the roots of the whole tree, and a sawn palm or tree fern keeps its leaf bases and fibre. It used to be given the foot of a tree as short as itself.
 - **A cut goes where the tree is drawn.** On palms, Telperion, Laurelin and other scaled or twisted trees it landed too low or too high: a date palm cut at 1.5 m kept 0.13 m. If you corrected for that, [take the correction out](docs/migration-0.7.0.md#if-you-cut-trees-c-unreal-rust).
 - **In Rust, a cut can also be an axe's or a break.** `GrowthSession::cut_with` takes a `CutTool`: `CHAINSAW`, `HANDSAW`, `AXE`, `BREAK` or your own numbers. Numbers that make no sense are refused by name. It changes how the cut looks and nothing the tree does after.

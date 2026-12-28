@@ -297,7 +297,7 @@ void UTelperionTreeComponent::BindPoseCounts()
         {
             continue;
         }
-        for (UMaterialInstanceDynamic* MID : { BarkMID.Get(), LeafMID.Get(), FlowerMID.Get() })
+        for (UMaterialInstanceDynamic* MID : { BarkMID.Get(), LeafMID.Get(), FlowerMID.Get(), CutWoodMID.Get() })
         {
             if (MID)
             {
@@ -319,7 +319,7 @@ void UTelperionTreeComponent::BindLimbPoseParameters()
         : FTelperionDefaultMaterials::GetIdentityPoseTexture();
     UTexture2D* Now = bLive ? LimbPoseTexture.Get() : Identity;
     UTexture2D* Before = bLive ? LimbPoseTexturePrev.Get() : Identity;
-    for (UMaterialInstanceDynamic* MID : { BarkMID.Get(), LeafMID.Get(), FlowerMID.Get() })
+    for (UMaterialInstanceDynamic* MID : { BarkMID.Get(), LeafMID.Get(), FlowerMID.Get(), CutWoodMID.Get() })
     {
         if (MID && Now)
         {

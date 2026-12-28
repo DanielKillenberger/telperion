@@ -654,7 +654,16 @@ fn seam_direct(@builtin(global_invocation_id) id: vec3u) {
         torn.ridge_scale = 0.06;
         let mut half_papery = torn;
         half_papery.peel_curl = 0.04;
-        for material in [oak, torn, half_papery] {
+        let mut layered = oak;
+        layered.bark_shedding = 0.27;
+        layered.plate_cell_scale = 0.04;
+        layered.mature_furrow_strength = 0.6;
+        let mut half_layered = layered;
+        half_layered.furrow_strength = 0.19;
+        half_layered.mature_furrow_strength = 0.19;
+        let share = telperion_materials::BarkBakeInputs::from_material(&half_layered).values[14];
+        assert!((0.4..0.6).contains(&share), "half layered: {share}");
+        for material in [oak, torn, half_papery, layered, half_layered] {
             cpu_matches_gpu(&gpu, &material);
         }
     }

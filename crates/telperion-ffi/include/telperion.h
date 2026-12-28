@@ -43,6 +43,14 @@ typedef enum TelperionCutRegionKind {
     TELPERION_CUT_PLANES = 2
 } TelperionCutRegionKind;
 
+/* A named tool (telperion_cut_tool). */
+typedef enum TelperionCutToolKind {
+    TELPERION_CUT_TOOL_CHAINSAW = 0,
+    TELPERION_CUT_TOOL_HANDSAW = 1,
+    TELPERION_CUT_TOOL_AXE = 2,
+    TELPERION_CUT_TOOL_BREAK = 3 /* wind, snow or a fall: no blade at all */
+} TelperionCutToolKind;
+
 typedef enum TelperionFractureKind {
     TELPERION_FRACTURE_BRANCH_SEVER = 0,
     TELPERION_FRACTURE_TRUNK_FELL = 1
@@ -79,6 +87,23 @@ typedef struct TelperionCutRegion {
     float plane_points[TELPERION_CUT_MAX_PLANES][3];    /* World Y-up m point on each bounding plane */
     float plane_normals[TELPERION_CUT_MAX_PLANES][3];   /* Outward normal for each bounding plane */
 } TelperionCutRegion;
+
+/* The shape a tool leaves on wood, in metres unless it says otherwise. A number at zero
+ * leaves no mark, so all zeros are a knife's cut. Fill it with telperion_cut_tool and
+ * change what you like. */
+typedef struct TelperionCutTool {
+    double stroke;          /* depth of a saw's strokes, ... */
+    double stroke_spacing;  /* how far apart they lie ... */
+    double stroke_radius;   /* and the radius they bend along */
+    double step;            /* step where the cut from the other side met the first */
+    double hinge;           /* height of the fibres that tore between the two */
+    double chip;            /* breadth of a chip an axe took ... */
+    double chip_lean;       /* and the slope of its floor */
+    double roof;            /* slope of the two sides an axe works down from the middle */
+    double splinter;        /* length of a break's splinters, in radii of the limb ... */
+    double splinter_width;  /* and the width of the narrowest */
+    double torn_bark;       /* how far the bark is torn back from the edge */
+} TelperionCutTool;
 
 /* A cut that takes twigs and leaves alone severs no axis and removes no segment: its carbon tells it. */
 typedef struct TelperionCutOutcome {
@@ -491,6 +516,15 @@ TelperionStatus telperion_session_add_cut(
     const TelperionCutRegion* cut,
     TelperionCutOutcome* out_outcome
 );
+TelperionStatus telperion_cut_tool(uint32_t kind, TelperionCutTool* out_tool);
+/* telperion_session_add_cut with a tool; NULL is a chainsaw. The tool changes how the cut
+ * looks and nothing the tree does after. */
+TelperionStatus telperion_session_cut(
+    TelperionSession* session,
+    const TelperionCutRegion* cut,
+    const TelperionCutTool* tool,
+    TelperionCutOutcome* out_outcome
+);
 TelperionStatus telperion_session_crown_summary(
     const TelperionSession* session,
     TelperionCrownSummary* out_summary
@@ -538,6 +572,76 @@ TelperionStatus telperion_mesh_wood_growth(const TelperionMesh* mesh, TelperionW
 /* ---- Mesh, foliage & collider buffer views ---- */
 void telperion_mesh_free(TelperionMesh* mesh);
 TelperionStatus telperion_mesh_wood(const TelperionMesh* mesh, TelperionWoodView* out_wood);
+/*
+ * Cuts a mesh that is drawn already: nothing grows and nothing left standing moves.
+ * *out_standing keeps what stays, *out_piece gets what falls, both meshes of their own with
+ * the limb ids of the old one, to be freed like it. Both are NULL where the cut meets no
+ * wood. `session` is the one the mesh was built from, at the same year; it is only read.
+ * Cut it too (telperion_session_cut), after this, for the years to come. Both arguments
+ * may be read by other threads meanwhile. `tool` NULL is a chainsaw. A standing mesh can be
+ * cut again, a piece cannot. A solver made of either half swings only the limbs it has.
+ */
+TelperionStatus telperion_mesh_cut(
+    const TelperionMesh* mesh,
+    const TelperionSession* session,
+    const TelperionCutRegion* cut,
+    const TelperionCutTool* tool,
+    TelperionMesh** out_standing,
+    TelperionMesh** out_piece
+);
+/*
+ * Parts what one cut took off into the stems nothing joins any more: a plane through a tree lets
+ * go of every limb beside the trunk that it goes through. Limbs whose wood touches at the cut are
+ * one stem. Each of `least_kg` or more is a mesh of its own, the heaviest first and always one; 0
+ * parts all. Lighter ones share a last mesh, and *out_loose gets how many it holds, 0 where there
+ * is none. Each of those is a limb by itself and touches no other: `telperion_wind_create` makes of
+ * that mesh a solver that lets them fall as it steps, each onto the ground plane of its own place in
+ * the row, and `telperion_wind_lies` says when all lie. *out_count gets the number of meshes. Where
+ * `out_stems` has room for that many it gets them, to be freed like any other, and else none: ask
+ * with NULL first. `piece` stays as it is. A stem behaves as a piece does, but is not parted again.
+ * One with a thin foot has capsules down to thinner wood than the piece, so that it can lie on them:
+ * part a piece of one stem too before it falls.
+ */
+TelperionStatus telperion_mesh_stems(
+    const TelperionMesh* piece,
+    double least_kg,
+    TelperionMesh** out_stems,
+    uint32_t capacity,
+    uint32_t* out_count,
+    uint32_t* out_loose
+);
+/* The cut wood a mesh shows, borrowed for its lifetime. `places` has four floats a vertex:
+ * where its face's row starts in `table`, the share of the way from the limb's middle to its
+ * edge, which of two cuts it belongs to, and 1 on a stump or -1 on the end of a piece.
+ * `table` is what the material reads of all faces, four floats to a texel. */
+typedef struct TelperionCutFacesView {
+    uint32_t vertex_count;
+    uint32_t index_count;
+    const float* positions;      /* xyz metres */
+    const float* normals;
+    const float* sky_visibility; /* one a vertex */
+    const float* places;
+    const float* colors;         /* linear rgba of the bark at the face's edge */
+    const uint32_t* limb_ids;
+    const uint32_t* indices;
+    uint32_t table_count;
+    const float* table;
+} TelperionCutFacesView;
+/* The faces that go with a level of the wood: 0 with telperion_mesh_wood, k with
+ * telperion_mesh_wood_level k - 1. Also those of cuts made in earlier years. All counts are
+ * 0 on a tree never cut. */
+TelperionStatus telperion_mesh_cut_faces(
+    const TelperionMesh* mesh,
+    uint32_t level,
+    TelperionCutFacesView* out_faces
+);
+/* Green wood, its roots with it, and without its leaves. */
+typedef struct TelperionMeshMass {
+    double volume_m3;
+    double mass_kg;
+    double center[3]; /* metres, in the mesh's own space */
+} TelperionMeshMass;
+TelperionStatus telperion_mesh_mass(const TelperionMesh* mesh, TelperionMeshMass* out_mass);
 /* Four floats per shared template vertex, borrowed for the mesh lifetime. */
 const float* telperion_mesh_leaf_frames(const TelperionMesh* mesh);
 /* Four floats per shared template vertex (petiole pivot xyz in m, along-spray fraction), borrowed for the mesh lifetime. */
@@ -697,6 +801,10 @@ TelperionStatus telperion_wind_set_contacts(
     const TelperionContact* contacts,
     uint32_t count
 );
+/*
+ * The ground bends what hangs on the tree's own stem, or on the stem of a piece that fell. The stem
+ * itself lies as telperion_wind_set_body_motion says: keep it out of the ground yourself.
+ */
 TelperionStatus telperion_wind_apply_ground_planes(
     TelperionWindSolver* solver,
     const TelperionGroundPlane* planes,
@@ -712,6 +820,18 @@ TelperionStatus telperion_wind_apply_strike(
     TelperionStrikeResult* out_result
 );
 /*
+ * After telperion_mesh_cut: `solver`, made of one of the halves, goes on from how `whole` stands
+ * and moves, the solver of the mesh that was cut. Step it on by the same clock. Draw a piece that
+ * fell turned by out_turn (x, y, z, w) and then moved by out_shift, in metres: there the wood below
+ * the cut held it. What still stands gets no turn and no shift. Refuses another tree's solver.
+ */
+TelperionStatus telperion_wind_go_on_from(
+    TelperionWindSolver* solver,
+    const TelperionWindSolver* whole,
+    float out_shift[3],
+    float out_turn[4]
+);
+/*
  * Moves the tree to `seconds`, a clock that runs on. The wind blows toward
  * direction_degrees: 0 is +X and 90 is +Z, as in npm. That is the world's X and Z where
  * telperion_wind_set_body_motion says how the tree is turned, and the tree's own before.
@@ -724,6 +844,8 @@ TelperionStatus telperion_wind_step(
     float direction_degrees,
     float gust
 );
+/* 1 once every twig of a mesh of loose ones lies still, and for any other solver. */
+uint32_t telperion_wind_lies(const TelperionWindSolver* solver);
 TelperionStatus telperion_wind_limb_poses(
     const TelperionWindSolver* solver,
     const TelperionLimbPose** out_poses,

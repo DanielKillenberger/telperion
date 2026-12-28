@@ -63,19 +63,23 @@ fn lit(stages: &str) -> String {
 // The batched Forest only needs the plate network with an active peel.
 // Hero also uses it for legacy plates. Strip the field call sites before
 // module creation so dormant wood never even compiles those expressions.
-fn wood_lit(stages: &str, hero: bool, peeling: bool) -> String {
-    let math = if hero || peeling {
+fn wood_lit(stages: &str, hero: bool, bark: Bark) -> String {
+    let math = if hero || bark != Bark::Kept {
         telperion_materials::wgsl::MATERIAL_MATH
     } else {
         MATERIAL_MATH
     };
-    let mut source = format!("{math}\n{CROWN_LIGHT}\n{PRELUDE}\n{WIND}\n{CANOPY}\n");
-    source.extend(
-        stages
-            .split_inclusive('\n')
-            .filter(|line| peeling || !line.trim_end().ends_with("// PEEL")),
-    );
-    source
+    let layers = match bark {
+        Bark::Layered => telperion_materials::wgsl::LAYERS,
+        _ => "",
+    };
+    let source = format!("{math}\n{CROWN_LIGHT}\n{PRELUDE}\n{WIND}\n{CANOPY}\n{layers}\n{stages}");
+    let kept = source.split_inclusive('\n').filter(|line| {
+        let line = line.trim_end();
+        (bark != Bark::Kept || !line.ends_with("// PEEL"))
+            && (bark == Bark::Layered || !line.ends_with("// LAYER"))
+    });
+    kept.collect()
 }
 
 pub(crate) fn bark_bake() -> String {
@@ -157,34 +161,52 @@ pub(crate) fn wood(smooth: bool) -> String {
 
 /// The wood's stages, with smooth bark's terms or without them.
 pub(crate) fn wood_variant(smooth: bool, burls: bool) -> String {
-    wood_finish(smooth, burls, false, false)
+    wood_finish(smooth, burls, Bark::Kept, false)
 }
 
 pub(crate) fn peeling_wood(burls: bool) -> String {
-    wood_finish(true, burls, true, false)
+    wood_finish(true, burls, Bark::Shed, false)
+}
+
+pub(crate) fn layered_wood(burls: bool) -> String {
+    wood_finish(true, burls, Bark::Layered, false)
+}
+
+/// What a wood's shader holds of the bark it loses: nothing, its shedding, or
+/// that and the layers its furrows cut through (`layers.wgsl`).
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Bark {
+    Kept,
+    Shed,
+    Layered,
 }
 
 /// The table of a tree's cut faces, read into the wood and the tool.
 pub(crate) const CUT_TABLE: &str = wgsl!("shaders/cut_table.wgsl");
 
-/// The same three finishes for a tree a saw has been at (`cut_face.wgsl`).
-pub(crate) fn cut_wood(smooth: bool, burls: bool, peeling: bool) -> String {
-    wood_finish(smooth, burls, peeling, true)
+/// The same finishes for a tree a saw has been at (`cut_face.wgsl`).
+pub(crate) fn cut_wood(smooth: bool, burls: bool, bark: Bark) -> String {
+    wood_finish(smooth, burls, bark, true)
 }
 
-fn wood_finish(smooth: bool, burls: bool, peeling: bool, cut: bool) -> String {
-    let wood = wgsl!("shaders/wood.wgsl");
+fn wood_finish(smooth: bool, burls: bool, bark: Bark, cut: bool) -> String {
+    // How the skins of a limb and its bearer meet, in the fragment's own body.
+    let limb = match bark {
+        Bark::Layered => wgsl!("shaders/limb_layered.wgsl"),
+        _ if cut => wgsl!("shaders/limb_cut.wgsl"),
+        _ => wgsl!("shaders/limb_whole.wgsl"),
+    };
+    let wood = wgsl!("shaders/wood.wgsl").replace("    LIMB_AND_BEARER;\n", limb);
     let wood = if cut {
-        let wood = without(wood, "// WHOLE");
+        let wood = without(&wood, "// WHOLE");
         let face = wgsl!("shaders/cut_face.wgsl");
         format!("{CUT_TOOL}\n{TIMBER}\n{CUT_LOOK}\n{CUT_TABLE}\n{face}\n{wood}")
     } else {
-        without(wood, "// CUT")
+        without(&wood, "// CUT")
     };
     let stages = format!(
-        "{LIMBS}\n{CHART}\n{LENTICEL}\n{BARK}\n{}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{}",
+        "{LIMBS}\n{CHART}\n{LENTICEL}\n{BARK}\n{}\n{PLATES}\n{SMOOTH}\n{SKIN}\n{wood}",
         wgsl!("shaders/carving_geometry.wgsl", "shaders/carving.wgsl"),
-        wood
     );
     assert!(
         stages.contains(SMOOTH_ON),
@@ -201,9 +223,9 @@ fn wood_finish(smooth: bool, burls: bool, peeling: bool, cut: bool) -> String {
         specialize(stages, false)
     };
     if smooth {
-        wood_lit(&stages, true, peeling)
+        wood_lit(&stages, true, bark)
     } else {
-        wood_lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF), true, peeling)
+        wood_lit(&stages.replace(SMOOTH_ON, SMOOTH_OFF), true, bark)
     }
 }
 
@@ -275,10 +297,10 @@ pub(crate) fn forest_foliage_select() -> String {
 }
 
 pub(crate) fn forest_wood() -> String {
-    forest_finish(false)
+    forest_finish(Bark::Kept)
 }
 
-pub(crate) fn forest_finish(peeling: bool) -> String {
+pub(crate) fn forest_finish(bark: Bark) -> String {
     wood_lit(
         &format!(
             "{}\n{CHART}\n{LENTICEL}\n{BARK}\n{}",
@@ -294,7 +316,7 @@ pub(crate) fn forest_finish(peeling: bool) -> String {
             )
         ),
         false,
-        peeling,
+        bark,
     )
 }
 
@@ -434,18 +456,33 @@ pub(crate) fn all() -> Vec<(&'static str, String)> {
         ("developing_organ", foliage_variant(true)),
         ("wood", wood(false)),
         ("smooth wood", wood(true)),
-        ("cut wood", cut_wood(false, false, false)),
-        ("smooth cut wood", cut_wood(true, false, false)),
-        ("exfoliating cut wood", cut_wood(true, false, true)),
-        ("cut wood with burls", cut_wood(false, true, false)),
-        ("smooth cut wood with burls", cut_wood(true, true, false)),
+        ("cut wood", cut_wood(false, false, Bark::Kept)),
+        ("smooth cut wood", cut_wood(true, false, Bark::Kept)),
+        ("exfoliating cut wood", cut_wood(true, false, Bark::Shed)),
+        ("cut wood with burls", cut_wood(false, true, Bark::Kept)),
+        (
+            "smooth cut wood with burls",
+            cut_wood(true, true, Bark::Kept),
+        ),
         (
             "exfoliating cut wood with burls",
-            cut_wood(true, true, true),
+            cut_wood(true, true, Bark::Shed),
         ),
         ("exfoliating wood", peeling_wood(false)),
         ("exfoliating wood with burls", peeling_wood(true)),
-        ("exfoliating forest", forest_finish(true)),
+        ("layered wood", layered_wood(false)),
+        ("layered wood with burls", layered_wood(true)),
+        (
+            "inspect layered burls",
+            inspection(layered_wood(true), true),
+        ),
+        ("layered cut wood", cut_wood(true, false, Bark::Layered)),
+        (
+            "layered cut wood with burls",
+            cut_wood(true, true, Bark::Layered),
+        ),
+        ("exfoliating forest", forest_finish(Bark::Shed)),
+        ("layered forest", forest_finish(Bark::Layered)),
         ("shadow", shadow()),
         ("select", select()),
         ("curve", curve(false, false, false)),

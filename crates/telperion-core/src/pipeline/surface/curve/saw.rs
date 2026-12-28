@@ -146,6 +146,12 @@ impl Curve {
         (end, (end - self.points[last - 1].centre).normalized())
     }
 
+    /// The face `saw` left, if it ended its limb there.
+    pub fn face_of(&self, saw: &Saw) -> Option<&CutFace> {
+        let k = self.faces.binary_search_by_key(&saw.run, |face| face.at);
+        self.faces.get(k.ok()?).filter(|_| saw.years > 0)
+    }
+
     fn twist(&self, face: usize, radius: f64) -> f64 {
         use crate::pipeline::surface::fluting::MAX_SPIRAL_TURNS;
         let face = &self.faces[face];

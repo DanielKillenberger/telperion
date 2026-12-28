@@ -535,22 +535,26 @@ fn isolate_limbs_detaches_subtree_from_hidden_ancestors() {
     let mut isolated = solver_for(&built);
     let mut full = solver_for(&built);
 
-    // Sever primary bough 1 to get its exact detached subtree.
-    let sec = isolated.limb_section(1, 0.25).unwrap();
+    // Sever the longest bough to get its exact detached subtree.
+    let boughs = (1..full.own).filter(|&i| full.limbs[i].parent == 0);
+    let long = |i: &usize| 1.0 / full.limbs[*i].inv_len;
+    let bough = boughs.max_by(|a, b| long(a).total_cmp(&long(b))).unwrap();
+    let id = bough as u32;
+    let sec = isolated.limb_section(id, 0.25).unwrap();
     isolated
-        .apply_strike(1, 0.25, [0.0, -1.0, 0.0], 20.0, sec.radius * 3.0)
+        .apply_strike(id, 0.25, [0.0, -1.0, 0.0], 20.0, sec.radius * 3.0)
         .unwrap();
     let evs = isolated.take_fractures();
     assert_eq!(evs.len(), 1);
     let detached = &evs[0].severed_limbs;
-    assert!(detached.contains(&1));
+    assert!(detached.contains(&id));
 
     // Create a clean solver isolated to the detached subtree and advance under strong wind.
     let mut piece = solver_for(&built);
     piece
-        .isolate_limbs(detached, Some((1, 0.25)))
+        .isolate_limbs(detached, Some((id, 0.25)))
         .expect("isolate_limbs");
-    assert_eq!(piece.limb_info(1).unwrap().parent, u32::MAX);
+    assert_eq!(piece.limb_info(id).unwrap().parent, u32::MAX);
 
     for step in 1..=90 {
         let t = step as f32 / 60.0;
@@ -559,11 +563,11 @@ fn isolate_limbs_detaches_subtree_from_hidden_ancestors() {
     }
 
     // Hidden trunk (0) stays completely frozen at rest on the detached piece,
-    // while the detached root (1) stays anchored at its cut pivot (no ancestor drift)
+    // while the detached root stays anchored at its cut pivot (no ancestor drift)
     // and still sways physically on its own!
     assert_eq!(bend_angle_deg(&piece.poses()[0]), 0.0);
     assert!(bend_angle_deg(&full.poses()[0]) > 0.01);
-    let root_pose = piece.poses()[1];
+    let root_pose = piece.poses()[bough];
     assert_eq!(root_pose.base_world[0], root_pose.base_rest[0]);
     assert_eq!(root_pose.base_world[1], root_pose.base_rest[1]);
     assert_eq!(root_pose.base_world[2], root_pose.base_rest[2]);
