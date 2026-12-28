@@ -1479,7 +1479,7 @@ export function GrowerDev() {
       className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/></div>
     <Screens tools={!paired && !exploring && !giftId ? tools : null} closeMenu={() => phone.open(null)} panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
-      height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
+      height={stats?.height ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
       mix={mixThis} pair={(a,b) => startMix(ingredient(a.params,a), ingredient(b.params,b), a.params.seed)}
       show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
@@ -1492,7 +1492,7 @@ export function GrowerDev() {
 
       <div className="workspace-title" data-covers>
         <div><h2>{draftName || giftId ? displayTreeName : tree}</h2>
-          <span role="status">{doing ?? sizeOf(displayedAge, stats?.bounds.max[1])}</span>
+          <span role="status">{doing ?? sizeOf(displayedAge, stats?.height)}</span>
         </div>
         {!exploring && params.blend && <details className="mix-source">
           <summary>Mixed from {params.blend.replace(/^Blended from /, "").replace(/ [\d.]+%/g, "").replaceAll(" & ", " and ")}</summary>
