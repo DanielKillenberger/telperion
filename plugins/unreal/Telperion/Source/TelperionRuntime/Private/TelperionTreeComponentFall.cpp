@@ -149,7 +149,8 @@ void UTelperionTreeComponent::ComeFrom(
         Held = FTransform(TelperionCoords::QuatToUE(Turn), TelperionCoords::PositionToUE(Shift));
         SimElapsedSeconds = Tree->SimElapsedSeconds;
         ForgetPoses();
-        UpdateGpuPosesNow();
+        // The texture, and also the capsules that are to fall and the wood where the CPU bends it.
+        ApplyLimbPosesToGeometry();
     }
     else
     {
