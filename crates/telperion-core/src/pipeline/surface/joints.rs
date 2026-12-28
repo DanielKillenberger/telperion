@@ -13,18 +13,16 @@ impl Standing<'_> {
     pub(super) fn shift(self, run: &Run) -> Vec3 {
         if run.trunk {
             Vec3::ZERO
-        } else if stool::parenchyma_swell_weight(self.tree) > 0.0 {
+        } else {
             let shifts = self.paths.shifts.get_or_init(|| self.shifts());
             shifts[self.paths.runs.partition_point(|r| r.start < run.start)]
-        } else {
-            self.solved(run)
         }
     }
 
-    /// The same of every run of a tree that stores water, whose bearers are
-    /// smoothed: only a sampled bearer tells where its joints are drawn. Paths
-    /// are parent-first and the branches of one stand together, so each bearer
-    /// is sampled once, after it has been placed itself.
+    /// The same of every run. Stout wood's sharp bends are spread, so only a
+    /// sampled bearer tells where its joints are drawn. Paths are parent-first
+    /// and the branches of one stand together, so each bearer is sampled once,
+    /// after it has been placed itself.
     fn shifts(self) -> Vec<Vec3> {
         let runs = &self.paths.runs;
         let mut shifts = Vec::with_capacity(runs.len());
@@ -56,8 +54,8 @@ impl Standing<'_> {
         shifts
     }
 
-    /// Whether a run of a tree that stores water is thick enough anywhere for
-    /// its centreline to be smoothed.
+    /// Whether a run is thick enough anywhere for its centreline to be
+    /// smoothed.
     fn smooths(self, run: &Run) -> bool {
         let nodes = self.nodes(run);
         let rings = nodes.len() + usize::from(run.trunk && self.burial() > 0.0);
@@ -70,7 +68,7 @@ impl Standing<'_> {
             self.params.fork_swell.max(1.0) + 2.0 * (1.0 - pw)
         };
         let flare = self.flare();
-        rings >= 4
+        rings >= 3
             && (!self.tree.basal_reiters.is_empty()
                 || nodes.iter().any(|&n| {
                     let node = &self.tree.nodes[n];

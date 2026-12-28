@@ -7027,9 +7027,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": "for _ in 0 . . 12 {",
+    "site": "if axis . y < = 0 . {",
     "classification": "algorithm",
-    "reason": "Relaxation sweeps distribute tight bends across the existing stations."
+    "reason": "A first piece that does not rise has no line to continue below grade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if h . min ( k ) < 1e - 6 * reach {",
+    "classification": "numeric",
+    "reason": "Pieces this short hold no direction a float can tell."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if rings . iter ( ) . all ( | s | s . r < = 0 . 035 ) {",
+    "classification": "algorithm",
+    "reason": "Thin wood keeps its line: no bend there is spread."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",

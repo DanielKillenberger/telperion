@@ -2,8 +2,18 @@
 use super::face::onto;
 use super::saw::FLATTEST;
 use super::{Curve, Saw};
+use crate::math::Vec3;
 
 impl Curve {
+    /// The middle of every ring, where it is drawn: a face holds some down.
+    pub(crate) fn middles(&self) -> impl Iterator<Item = Vec3> + '_ {
+        self.runs.iter().enumerate().flat_map(|(run, limb)| {
+            let holder = self.holder(run as u32);
+            let points = self.run_points(limb).iter();
+            points.map(move |p| holder.map_or(p.centre, |saw| saw.hold(p.centre)))
+        })
+    }
+
     /// The height of a face's highest edge: a slanting one's is far above its
     /// middle, and a fluted limb's further than a round one's. A limb lying
     /// along the saw ends askew to it (`FLATTEST`), and its flank stood over
