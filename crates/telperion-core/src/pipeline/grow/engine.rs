@@ -13,7 +13,7 @@ use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapsh
 use super::pass2::{
     collect_light_deposits, run_pass2a_summer_walled, run_pass2b_turnover, SummerAssimilate,
 };
-use super::rings::{Outline, Taper};
+use super::rings::Outline;
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
@@ -403,7 +403,7 @@ impl GrowthSession {
         tool.validate()?;
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
-        let (mut ended, mut whole) = (Ended::default(), None);
+        let mut ended = Ended::default();
         let canopy = setting.canopy;
         let known = &self.arena.stood;
         let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
@@ -420,8 +420,7 @@ impl GrowthSession {
             let mut held = weigh(&self.arena, &self.traits, &self.borne, &mut scratch)?;
             let mut pass = sever(
                 &mut self.arena,
-                (&limbs, &placed, before),
-                (&mut whole, outline),
+                (&limbs, &placed, before, outline),
                 region,
                 &mut self.c_res,
                 &self.traits,
@@ -484,8 +483,13 @@ impl GrowthSession {
         let n = plane.normal;
         let plane = ([n.x, -n.z, n.y], plane.offset);
         let made = (self.age, tool, grain);
-        let sawn =
-            super::damage::sawn(&self.arena, segment as usize, Taper::default(), plane, made);
+        let sawn = super::damage::sawn(
+            &self.arena,
+            segment as usize,
+            Default::default(),
+            plane,
+            made,
+        );
         super::rings::face_of(&self.arena, &sawn, 0)
     }
 

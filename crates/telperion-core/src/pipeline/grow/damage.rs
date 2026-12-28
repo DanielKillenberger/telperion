@@ -189,7 +189,9 @@ fn fresh(segs: &[Segment], keep: &[f64], ended: &BTreeSet<u64>) -> u32 {
 /// The axes a cut has ended so far, by the keys of the wood they end on, and
 /// the apices they were handed to.
 #[derive(Default)]
-pub(super) struct Ended {
+pub(super) struct Ended<'a> {
+    /// The tree before the first pass that took wood.
+    whole: Option<Whole<'a>>,
     ends: BTreeSet<u64>,
     heirs: BTreeSet<u64>,
 }
@@ -299,15 +301,13 @@ pub(super) fn sawn(
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
 /// by the sapwood that survives, and `ended` holds the ends the cut has left.
-/// `whole` is the tree before the first pass that took wood.
 pub(super) fn sever<'a>(
     arena: &mut Arena,
-    (limbs, placed, stood): (&LimbWood, &Placed<'a>, &Before),
-    (whole, outline): (&mut Option<Whole<'a>>, Outline),
+    (limbs, placed, stood, outline): (&LimbWood, &Placed<'a>, &Before, Outline),
     region: &Solid,
     reserve: &mut f64,
     traits: &Traits,
-    ended: &mut Ended,
+    ended: &mut Ended<'a>,
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
@@ -320,10 +320,10 @@ pub(super) fn sever<'a>(
         return Ok(None);
     }
     let sapwood_before = sapwood(arena);
-    if whole.is_none() {
-        *whole = Some(Whole::of(arena, limbs, placed, stood, (year, traits))?);
+    if ended.whole.is_none() {
+        ended.whole = Some(Whole::of(arena, limbs, placed, stood, (year, traits))?);
     }
-    let whole = whole.as_ref().expect("read above");
+    let whole = ended.whole.as_ref().expect("read above");
     let mut out = CutOutcome {
         severed: fresh(&arena.segs, &keep, &ended.ends),
         ..CutOutcome::default()
@@ -335,19 +335,13 @@ pub(super) fn sever<'a>(
         if !arena.segs[i].alive() || keep[i] == 1.0 {
             continue;
         }
-        let before = carbon(arena, i, traits);
         if keep[i] > 0.0 {
             tapers.push(taper(arena, limbs, i).cut(keep[i]));
-            truncate(arena, i, keep[i]);
-            out.removed_carbon += before - carbon(arena, i, traits);
             faces.push(i);
             ends.push(i);
             continue;
         }
-        out.removed_carbon += before;
-        out.removed_segments += 1;
         let s = arena.segs[i];
-        arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
         // A branch cut flush wounds the whole wood it stood on, and a
         // continuation cut at its joint ends that wood's axis.
         let p = s.parent as usize;
@@ -381,6 +375,21 @@ pub(super) fn sever<'a>(
     });
     let new: Vec<_> = new.collect();
     let shown = whole.shown(&new, outline)?;
+    // Nothing below here fails: the wood goes.
+    for (i, &keep) in keep.iter().enumerate() {
+        if !arena.segs[i].alive() || keep == 1.0 {
+            continue;
+        }
+        let before = carbon(arena, i, traits);
+        if keep > 0.0 {
+            truncate(arena, i, keep);
+            out.removed_carbon += before - carbon(arena, i, traits);
+        } else {
+            out.removed_carbon += before;
+            out.removed_segments += 1;
+            arena.segs[i].flags &= !(FLAG_ALIVE | FLAG_TERMINAL_ALIVE);
+        }
+    }
     for (k, ((&end, taper), plane)) in ends.iter().zip(tapers).zip(planes).enumerate() {
         // Wood sawn again shows the new face.
         let mut faces = arena.sawn.iter();
