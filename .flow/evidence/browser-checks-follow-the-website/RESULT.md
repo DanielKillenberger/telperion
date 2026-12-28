@@ -57,7 +57,11 @@ Timing results on this shared machine are checks of those limits only.
   at 1280 × 900 and 390 × 664. At 480 × 320, measuring the individual
   shares caught a clipped first percentage and a third over Light. Both
   mixes now pass at all three sizes by wrapping the shares as a group.
-  The controls and inputs stay as they were.
+  At 480 × 320 the fixed Light sheet then covered the new row. The
+  regression check failed before the sheet was anchored above the bar
+  and passed for both mixes with Light, Wind and View open. Inspected
+  each scrolled sheet and verified all nine tool buttons can be brought
+  fully into view. The controls and inputs stay as they were.
 - Six labels were present but clipped under refusals on a 390 px sheet.
   The added clipping check caught the missing ages and sibling labels.
   Leave room below each refusal as for a picture. Verified the same

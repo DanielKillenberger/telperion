@@ -110,6 +110,7 @@ const cases = {
       const phone = width < 960;
       const { page, close } = await studio(two, phone);
       await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       for (const path of [two, three]) {
         if (path === three) await page.goto(site + path);
         if (phone) await page.getByRole('button', { name: 'Close Shape' }).click();
@@ -118,14 +119,22 @@ const cases = {
         const shares = await weights.locator('span').all();
         assert.equal(shares.length, path === two ? 2 : 3);
         const bar = await page.locator('.phone-bar').boundingBox();
-        for (const share of [weights, ...shares]) {
-          const box = await share.boundingBox();
+        const boxes = await Promise.all([weights, ...shares].map(share => share.boundingBox()));
+        for (const box of boxes) {
           assert(box.x >= bar.x && box.x + box.width <= bar.x + bar.width, `${width}: ${path} shares fit in the bar`);
-          for (const name of ['Light', 'Wind', 'View']) {
-            const b = await page.getByRole('button', { name, exact: true }).boundingBox();
+        }
+        for (const name of ['Light', 'Wind', 'View']) {
+          const tool = page.getByRole('button', { name, exact: true });
+          const b = await tool.boundingBox();
+          for (const box of boxes) {
             assert(b.x >= box.x + box.width || box.x >= b.x + b.width || b.y >= box.y + box.height || box.y >= b.y + b.height,
               `${width}: ${path} shares overlap ${name}`);
           }
+          await tool.click();
+          const sheet = await page.locator('#phone-sheet').boundingBox();
+          const visible = await weights.boundingBox();
+          assert(sheet.y + sheet.height <= visible.y, `${width}: ${name} sheet covers the shares`);
+          await tool.click();
         }
       }
       await close();
