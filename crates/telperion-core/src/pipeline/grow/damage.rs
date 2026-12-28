@@ -335,11 +335,10 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, Option<u8>)], heirs: &mut BTree
             }
             let below = segs[p as usize].order;
             let on_branch = segs[at].order > order;
-            // A leader that lives keeps its lead, whatever was cut beside it.
+            // An axis with a living tip above its foot is not ended, whatever
+            // was cut beside it.
             let tip = segs.get(apex[at] as usize);
-            let lives = tip.is_some_and(|tip| {
-                tip.order <= order && (tip.order == 0 || heirs.contains(&tip.key))
-            });
+            let lives = tip.is_some_and(|tip| tip.order <= order);
             let past_foot = on_branch || (top == u32::MAX && !lives && leads(segs, at, heirs));
             if below < order || (below > order && !past_foot) {
                 break;
@@ -453,7 +452,7 @@ pub(super) fn sever<'a>(
             }
             let on = &arena.segs[p];
             let led = leads(&arena.segs, i, &ended.heirs);
-            if s.order == on.order {
+            if s.order == on.order && !handed.contains(&(p, None)) {
                 handed.push((p, None));
             }
             if led || lead[i] < s.order {
@@ -638,6 +637,16 @@ mod tests {
         hand_on(&mut segs, &[(2, None), (3, None)], &mut BTreeSet::new());
         assert_eq!(segs[3].order, 0);
         assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
+        // So does a branch's leader years later, when nothing else is cut.
+        (segs[1].order, segs[3].order) = (2, 1);
+        segs.push(Segment {
+            key: continuation_key(segs[3].key, segs[3].birth_year),
+            parent: 3,
+            ..segs[3]
+        });
+        segs[3].flags = FLAG_ALIVE;
+        hand_on(&mut segs, &[(3, None)], &mut BTreeSet::new());
+        assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
     }
 
     #[test]
