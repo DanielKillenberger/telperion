@@ -169,9 +169,12 @@ fn stems_start_beside_each_other_and_the_stump() {
     };
     for (species, age, height) in [("silver-birch", 20, 1.3), ("oregon-white-oak", 60, 6.7)] {
         let grown = Grown::new(species, &[], age);
-        let whole = grown.seasonal();
+        let mut whole = grown.seasonal();
+        // Capsules know no levels, and a cut holds the mesh and both halves.
+        whole.wood_levels = Vec::new();
         let plane = saw([0., height, 0.], DOWN);
         let [stump, piece] = cut(&whole, &grown, &plane).unwrap();
+        drop(whole);
         let mut others = vec![stump];
         for stem in parted(&piece, 1.0).into_iter().next().unwrap() {
             for other in &others {

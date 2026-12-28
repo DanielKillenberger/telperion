@@ -1,7 +1,7 @@
 //! `telperion_mesh_cut`: the two halves are the mesh that was cut, no more and
 //! no less, each with the wood it bared.
 use super::*;
-use crate::season_tests::Grown;
+use crate::{cut_wood::sorted, season_tests::Grown};
 use std::{ptr, slice};
 use telperion_core::math::Vec3;
 
@@ -487,8 +487,33 @@ fn a_named_tool_is_its_eleven_numbers() {
 #[test]
 fn a_step_in_a_limbs_outline_ends() {
     let grown = Grown::seeded("telperion", &[], 60, 42);
-    let whole = grown.seasonal();
-    let region = saw([0.6, 0., 0.], [-1., 0., 0.]);
+    let mut whole = grown.seasonal();
+    let at = 0.6;
+    // Only the limbs the plane goes through, and only their finest wood: a cut
+    // holds the mesh and both halves at once.
+    let crossed = |run: u32| {
+        let run = &whole.curve.runs[run as usize];
+        let reaches = |way: f64| {
+            let mut points = whole.curve.run_points(run).iter();
+            points.any(|p| way * (p.centre.x - at) > -p.radius)
+        };
+        reaches(1.0) && reaches(-1.0)
+    };
+    let mut wood = std::mem::take(&mut whole.wood);
+    let stops = wood.runs.iter().skip(1).map(|run| run[1]);
+    let stops = stops.chain([wood.indices.len() as u32]);
+    let (mut runs, mut indices) = (Vec::new(), Vec::new());
+    for (&[run, first], stop) in wood.runs.iter().zip(stops) {
+        if crossed(run) {
+            runs.push([run, indices.len() as u32]);
+            indices.extend(&wood.indices[first as usize..stop as usize]);
+        }
+    }
+    (wood.runs, wood.indices) = (runs, indices);
+    whole.wood_levels = Vec::new();
+    whole.wood = sorted(&wood, |_| 0, 1).remove(0);
+    drop(wood);
+    let region = saw([at as f32, 0., 0.], [-1., 0., 0.]);
     for kind in [TELPERION_CUT_TOOL_CHAINSAW, TELPERION_CUT_TOOL_BREAK] {
         let mut tool = unsafe { std::mem::zeroed() };
         let named = unsafe { telperion_cut_tool(kind, &mut tool) };
