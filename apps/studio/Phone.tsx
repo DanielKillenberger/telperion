@@ -92,7 +92,9 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
     if (!panel) return sheet ? undefined : opener(root.current, "edit");
     setSheet(null);
     setHidden(false);
-    root.current?.querySelector<HTMLElement>("#drawer")?.focus({ preventScroll: true });
+    const drawer = root.current?.querySelector<HTMLElement>("#drawer");
+    drawer?.focus({ preventScroll: true });
+    if (on) drawer?.querySelector(".env-inspector:has(.env-actions)")?.scrollIntoView({ block: "end" });
   }, [on, panel, sheet]);
   useEffect(() => { if (!on) { setSheet(null); setHidden(false); } }, [on]);
   useEffect(() => setSheet(null), [subject]);

@@ -1479,7 +1479,7 @@ export function GrowerDev() {
       className={refused ? "gd-canvas gd-refused" : poke.enabled ? "gd-canvas pushing" : "gd-canvas"} ref={canvasRef}
       aria-label={`Tree preview. Drag to ${poke.enabled ? "push branches" : "orbit"}, shift-drag to pan, scroll to zoom.`}/></div>
     <Screens tools={!paired && !exploring && !giftId ? tools : null} closeMenu={() => phone.open(null)} panel={open} failed={!!buildError || refused} explore={explore} phone={mobile} params={params} standing={!!stats && params === drawn && !refused} doing={doing}
-      height={stats?.bounds.max[1] ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
+      height={stats?.height ?? null} buildMs={stats?.buildMs ?? 0} stage={() => stageRef.current} canvas={() => canvasRef.current}
       mix={mixThis} pair={(a,b) => startMix(ingredient(a.params,a), ingredient(b.params,b), a.params.seed)}
       show={(next, beside, at) => showFind(next, at, beside)} toSheet={toSheet} going={going}
       adopt={next => { markNav("push"); applyLook(next); }} browse={() => setLibrary("found")}
@@ -1490,20 +1490,22 @@ export function GrowerDev() {
       {!buildError && (poster ? <Opening src={poster} gone={!!drawn}/>
         : !drawn && <div className="starting" role="status"><Icon name="grow"/>Growing your tree…</div>)}
 
-      <div className="workspace-title" data-covers>
-        <div><h2>{draftName || giftId ? displayTreeName : tree}</h2>
-          <span role="status">{doing ?? sizeOf(displayedAge, stats?.bounds.max[1])}</span>
+      <div className="studio-top" data-covers>
+        <div className="workspace-title" data-covers>
+          <div><h2>{draftName || giftId ? displayTreeName : tree}</h2>
+            <span role="status">{doing ?? sizeOf(displayedAge, stats?.height)}</span>
+          </div>
+          {!exploring && params.blend && <details className="mix-source">
+            <summary>Mixed from {params.blend.replace(/^Blended from /, "").replace(/ [\d.]+%/g, "").replaceAll(" & ", " and ")}</summary>
+            <p>{params.blend}</p>
+          </details>}
+          {exploring ? <button className="glass leave-mix" onClick={leaveMix}><Icon name="back"/>Leave mix</button>
+            : <>{carvingChip}{chip}
+              <button className="glass mix-open" disabled={params !== drawn || refused} onClick={mixThis}><Icon name="mix"/>Mix</button></>}
+          {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()} aria-label="More like this"><Icon name="like"/>{mobile ? "Similar" : "More like this"}</button>}
         </div>
-        {!exploring && params.blend && <details className="mix-source">
-          <summary>Mixed from {params.blend.replace(/^Blended from /, "").replace(/ [\d.]+%/g, "").replaceAll(" & ", " and ")}</summary>
-          <p>{params.blend}</p>
-        </details>}
-        {exploring ? <button className="glass leave-mix" onClick={leaveMix}><Icon name="back"/>Leave mix</button>
-          : <>{carvingChip}{chip}
-            <button className="glass mix-open" disabled={params !== drawn || refused} onClick={mixThis}><Icon name="mix"/>Mix</button></>}
-        {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()} aria-label="More like this"><Icon name="like"/>{mobile ? "Similar" : "More like this"}</button>}
+        {environmentBar}
       </div>
-      {environmentBar}
     </>}
     {paired && (mobile ? <PairTop phone={phone} two={two} frozen={inspection.frozen} onLeave={() => { phone.open(null); leaveTwoTrees(); }}/>
       : <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/>)}

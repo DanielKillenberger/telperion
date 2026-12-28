@@ -281,7 +281,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
         const at = packet.byteLength === 8 ? new Float64Array(packet.buffer)[0] : new Uint32Array(packet.buffer)[0];
         submittedAges.push(at);
         log.push(`gpu:submit ${at}`);
-        return { foliageInstances: at, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+        return { foliageInstances: at, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 };
       },
       shown: async () => { log.push("gpu:shown"); },
     };
@@ -418,7 +418,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       expect: () => {},
       submitStudio: (family) => {
         uploaded.push(family.age === OAK.age ? "oak" : "spruce");
-        return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+        return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 };
       },
       shown: async () => {},
     };
@@ -531,7 +531,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       const held: Held = { growth: null, family: null, scene: null };
       const stage: WorkerSubmitStage = {
         expect: () => {},
-        submitStudio: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+        submitStudio: () => ({ foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 }),
         shown: async () => {},
       };
       await expect(drawWithWorker(stage, held, "grow", aged(2), {
@@ -571,7 +571,7 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       frame: () => { throw new Error("unexpected frame"); },
       orbit: () => null,
       expect: () => {},
-      submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } }),
+      submitStudio: () => ({ foliageInstances: 10, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 }),
       shown: async () => {},
     };
     const run = stageRun(stage, held, (p) => ({ ...OAK, age: p.family.age }), {

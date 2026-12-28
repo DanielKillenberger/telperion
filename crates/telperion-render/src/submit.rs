@@ -20,6 +20,8 @@ pub struct Submitted {
     pub foliage_instances: usize,
     pub floret_instances: usize,
     pub bounds: Bounds,
+    /// How tall it stands (`TreeMesh::height`).
+    pub height: f64,
 }
 
 /// The ellipsoid the crown's placements fill, which is what a leaf's depth
