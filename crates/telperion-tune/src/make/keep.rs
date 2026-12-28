@@ -1,17 +1,14 @@
 //! A making as it stands after its last look, kept beside its sheets: an agent
 //! whose connection drops loses no look, and the next one goes on from there.
-use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
-use telperion_core::params;
+use serde_json::Value;
+use telperion_maker::{record, Making};
 
-use super::refit::aims_in;
-use super::tint::Wanted;
-use super::work::texts;
-use super::{aims, record, views, Making, Setting, Step};
+use super::hands::now;
+use super::{views, Held};
 use crate::measure::GENERATOR;
 use crate::reply::{refuse, Stop};
 use crate::session::{read_json, write_json};
@@ -112,112 +109,70 @@ pub fn told(folder: &Path, asked: &Value) -> Option<String> {
     all.max_by_key(|(done, _)| *done).map(|(_, answer)| answer)
 }
 
-impl Setting {
-    fn wire(&self) -> Value {
-        json!({"from": self.from, "flowers": self.flowers, "fruit": self.fruit,
-            "bark": self.wanted.bark, "leaves": self.wanted.leaves, "age": self.age,
-            "heavy": self.heavy, "barren": self.barren, "bare": self.bare})
+/// The folder a new making of the species writes into: `made/<n>`.
+pub fn fresh(folder: &Path) -> Result<Place, Stop> {
+    let made = folder.join("made");
+    let io = |e: std::io::Error| refuse("io", format!("{}: {e}", made.display()));
+    std::fs::create_dir_all(&made).map_err(io)?;
+    for n in 1.. {
+        let at = made.join(n.to_string());
+        match std::fs::create_dir(&at) {
+            Ok(()) => {
+                // Whoever looks for a tree left behind may have it this moment.
+                if let Some(place) = take(&at, true)? {
+                    return Ok(place);
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(io(e)),
+        }
     }
-
-    fn unwire(told: &Value) -> Option<Self> {
-        let held = |name: &str| serde_json::from_value(told[name].clone()).ok();
-        Some(Self {
-            from: serde_json::from_value(told["from"].clone()).ok()?,
-            flowers: told["flowers"].as_f64(),
-            fruit: told["fruit"].as_f64(),
-            wanted: Wanted {
-                bark: held("bark"),
-                leaves: held("leaves"),
-            },
-            age: told["age"].as_f64()?,
-            heavy: told["heavy"] == true,
-            barren: told["barren"] == true,
-            bare: told["bare"] == true,
-        })
-    }
+    unreachable!("a free number")
 }
 
-impl Step {
-    fn wire(&self) -> Value {
-        json!({"family": crate::fit::encoded(self.family.clone()), "metrics": self.metrics,
-            "held": self.held, "kept": aims::wire(&self.kept), "said": self.said,
-            "set": self.set.wire()})
-    }
-
-    fn unwire(told: &Value) -> Option<Self> {
-        let family = params::saved::read(told["family"].to_string().as_bytes()).ok()?;
-        Some(Self {
-            family: crate::fit::unlimited(family),
-            metrics: serde_json::from_value(told["metrics"].clone()).ok()?,
-            held: texts(told, "held").into_iter().collect(),
-            kept: aims_in(&told["kept"]),
-            said: told["said"].clone(),
-            set: Setting::unwire(&told["set"])?,
-        })
-    }
-}
-
-/// Keeps `making`, whole or not at all.
-pub fn write(making: &Making) -> Result<(), Stop> {
-    let steps: Vec<Value> = making.steps.iter().map(Step::wire).collect();
-    let state = json!({"generator": GENERATOR, "aims": aims::wire(&making.aims),
-        "steps": steps, "spent": making.spent,
-        "seconds": making.begun.elapsed().as_secs_f64()});
-    let at = making.place.at.join(STATE);
+/// Keeps `held`, whole or not at all.
+pub fn write(held: &Held) -> Result<(), Stop> {
+    let at = held.place.at.join(STATE);
     let new = at.with_extension("new");
-    write_json(&new, &state)?;
+    write_json(&new, &held.making.wire(now()))?;
     let moved = std::fs::rename(&new, &at);
     moved.map_err(|e| refuse("io", format!("{}: {e}", at.display())))
 }
 
 /// The making of `slug` kept in `place`, as it stood after its last look.
-pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Making, Stop> {
-    let told = read_json(&place.at.join(STATE))?;
-    let bad = || refuse("bad-state", format!("{}", place.at.join(STATE).display()));
-    let steps = told["steps"].as_array().into_iter().flatten();
-    let steps: Option<Vec<Step>> = steps.map(Step::unwire).collect();
-    let steps = steps.filter(|s| !s.is_empty()).ok_or_else(bad)?;
-    let spent: BTreeMap<String, f64> =
-        serde_json::from_value(told["spent"].clone()).map_err(|_| bad())?;
-    let before = told["seconds"].as_f64().filter(|s| *s >= 0.0);
-    let before = Duration::from_secs_f64(before.ok_or_else(bad)?);
+pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Held, Stop> {
+    let at = place.at.join(STATE);
+    let told = read_json(&at)?;
     record::plain(slug)?;
     let target = read_json(&folder.join("target.json"))?;
-    Ok(Making {
-        slug: slug.to_string(),
-        photographs: views::photographs(folder, &target),
-        target,
-        aims: aims_in(&told["aims"]),
-        set: steps[steps.len() - 1].set.clone(),
-        // Its bark was fitted to the trunk at the first look.
-        girth: None,
-        steps,
-        // Another agent has not read what `causes` told the first.
-        told: BTreeSet::new(),
-        begun: Instant::now().checked_sub(before).ok_or_else(bad)?,
-        spent,
-        place,
-    })
+    let photographs = views::photographs(folder, &target);
+    let making = Making::unwire(&told, slug, target, photographs, now());
+    let making = making.ok_or_else(|| refuse("bad-state", at.display().to_string()))?;
+    Ok(Held { making, place })
 }
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+    use std::collections::{BTreeMap, BTreeSet};
+    use telperion_core::params;
+    use telperion_maker::{seeded, tint::Wanted, Setting, Step, SEEDS};
+
     use super::super::mcp::Tools;
-    use super::super::{card::Card, room::Room, starts, sweep, Maker, Shop, SEEDS};
+    use super::super::{card::Card, hands::Shop, room::Room, shelf, Client};
     use super::*;
-    use crate::pictures::seeded;
 
     fn step(age: f64) -> Step {
         let mut family = params::by_identity("silver-birch").unwrap();
         family.age = age;
-        let metrics = sweep::grown(&seeded(&family, SEEDS[0]), false).unwrap();
-        let mut aim = super::super::alike::aim();
-        aim.weight = 0.4;
+        let metrics = crate::measure::tree(&seeded(&family, SEEDS[0]), false).unwrap();
         Step {
             family,
             metrics,
             held: BTreeSet::from(["/canopy/leafLength".to_string()]),
-            kept: vec![aim],
+            kept: telperion_maker::aims::unwire(
+                &json!({"seeds_apart": {"range": [1.0, 9.0], "weight": 0.4}}),
+            ),
             said: json!({"why": "a nudge"}),
             set: Setting {
                 from: vec![("silver-birch".into(), 1.0)],
@@ -245,35 +200,31 @@ mod tests {
             species: species.clone(),
             room: Room::new(2),
             card: Card::new(),
-            starts: starts::all(&species),
-            rows: Vec::new(),
+            // It moves nothing, so no start is read for it.
+            shelf: telperion_maker::Shelf {
+                starts: shelf::of(&species).starts,
+                rows: Vec::new(),
+            },
         };
-        let agent = || Maker {
+        let agent = || Client {
             shop: &shop,
-            makings: Maker::nothing(),
+            makings: Client::nothing(),
         };
-        let making = Making {
-            slug: "elm".into(),
-            place: record::fresh(&folder).unwrap(),
-            target: Value::Null,
-            photographs: Vec::new(),
-            aims: Vec::new(),
-            set: step(5.0).set,
-            girth: None,
-            steps: vec![step(5.0), step(6.0)],
-            told: BTreeSet::new(),
-            begun: Instant::now() - Duration::from_secs(70),
-            spent: BTreeMap::from([("solve".to_string(), 20.5)]),
-        };
-        write(&making).unwrap();
-        let at = making.place.at.clone();
+        let mut making = Making::new("elm", Value::Null, Vec::new(), now() - 70.0);
+        making.steps = vec![step(5.0), step(6.0)];
+        making.spent = BTreeMap::from([("solve".to_string(), 20.5)]);
+        let state = |making: &Making| making.wire(0.0)["steps"].clone();
+        let was = state(&making);
+        let place = fresh(&folder).unwrap();
+        let held = Held { making, place };
+        write(&held).unwrap();
+        let at = held.place.at.clone();
         let args = json!({"species": "elm", "gaps": [], "left": []});
         // While the first agent works on it, nobody else does.
         assert!(take(&at, false).unwrap().is_none());
         assert!(agent().making(&args, None).is_err());
-        let was: Vec<Value> = making.steps.iter().map(Step::wire).collect();
         let first = agent();
-        first.hold(making);
+        first.hold(held);
         // Begun again over the same connection, it is shown as it stands.
         for look in ["look-1.jpg", "look-2.jpg"] {
             std::fs::write(at.join(look), look).unwrap();
@@ -285,7 +236,7 @@ mod tests {
         // A newer tree somebody finished does not hide it, nor an empty one, and
         // of two asked alike the last answer counts.
         for n in 1..3 {
-            let newer = record::fresh(&folder).unwrap().at;
+            let newer = fresh(&folder).unwrap().at;
             let other = json!({"asked": args, "answer": "another"});
             if n == 1 {
                 write_json(&newer.join(RECORD), &other).unwrap();
@@ -298,13 +249,13 @@ mod tests {
         assert_ne!(agent().finishing(&args, None).map(|a| a.text).ok(), None);
         let making = second.taken_up("elm", found).unwrap();
         {
-            let mut making = making.lock().unwrap();
-            let is: Vec<Value> = making.steps.iter().map(Step::wire).collect();
-            assert_eq!(is, was);
+            let mut held = making.lock().unwrap();
+            let making = &held.making;
+            assert_eq!(state(making), was);
             assert_eq!(making.spent["solve"], 20.5);
-            assert!((70.0..75.0).contains(&making.begun.elapsed().as_secs_f64()));
+            assert!((70.0..75.0).contains(&(now() - making.begun)));
             assert!(!finished(&at));
-            let said = record::finish(&mut making, &args, false, &shop.room).unwrap();
+            let said = held.finish(&shop, &args, false).unwrap();
             assert_eq!(answered(&at, &args), Some(said));
         }
         // The answer was lost on the way, so it is asked for again.
@@ -321,7 +272,7 @@ mod tests {
         assert!(third.finishing(&other, None).is_err());
         assert!(left(&folder).unwrap().is_none());
         // A tree somebody has open since is not judged by words about another.
-        let newer = record::fresh(&folder).unwrap();
+        let newer = fresh(&folder).unwrap();
         write_json(&newer.at.join(STATE), &json!({"generator": GENERATOR})).unwrap();
         assert!(third.finishing(&args, None).is_err());
         assert_eq!(files(), before);
@@ -337,9 +288,9 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("tune-look-{}", std::process::id()));
         let state = json!({"generator": GENERATOR});
         // An older one lies open, but this is the one somebody works on.
-        let older = record::fresh(&folder).unwrap().at;
+        let older = fresh(&folder).unwrap().at;
         write_json(&older.join(STATE), &state).unwrap();
-        let place = record::fresh(&folder).unwrap();
+        let place = fresh(&folder).unwrap();
         let at = place.at.clone();
         std::thread::scope(|scope| {
             scope.spawn(move || {

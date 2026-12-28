@@ -266,6 +266,23 @@ pub fn record(aims: &[Aim], metrics: &Flat) -> Value {
     json!(told)
 }
 
+fn aim(name: &str, held: &Value) -> Option<Aim> {
+    Some(Aim {
+        name: name.to_string(),
+        low: held["range"][0].as_f64()?,
+        high: held["range"][1].as_f64()?,
+        weight: held["weight"].as_f64().unwrap_or(1.0),
+        from: held["from"].as_str().unwrap_or_default().to_string(),
+        estimate: held["estimate"] == true,
+    })
+}
+
+/// The aims `wire` or `record` told.
+pub fn unwire(held: &Value) -> Vec<Aim> {
+    let each = held.as_object().into_iter().flatten();
+    each.filter_map(|(name, held)| aim(name, held)).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::numbers::of_sheet;
@@ -318,5 +335,25 @@ mod tests {
         let told = of_sheet(&json!({"numbers": {
             "trunk_diameter_m": {"low": 0.4, "high": 0.6, "unit": "m", "at_age": true}}}));
         assert!(kept(&start, &told).is_empty());
+    }
+
+    #[test]
+    fn an_aim_comes_back_from_the_record_as_it_was() {
+        let kept = vec![Aim {
+            name: "branches".into(),
+            low: 3.0,
+            high: 4.6,
+            weight: 0.15,
+            from: "the start".into(),
+            estimate: false,
+        }];
+        let mut told = kept.clone();
+        told[0].from = "the sheet".into();
+        for (was, held) in [
+            (&kept, wire(&kept)),
+            (&told, record(&told, &Default::default())),
+        ] {
+            assert_eq!(format!("{:?}", unwire(&held)), format!("{was:?}"));
+        }
     }
 }

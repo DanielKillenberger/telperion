@@ -16,7 +16,7 @@ bash scripts/tree-maker.sh --refit all            # then: fit every finished tre
 
 The agent is `.claude/agents/tree-maker.md`: give it a slug and nothing else.
 Any MCP client can stand in for it, because `begin` tells the steps
-(`crates/telperion-tune/src/make/instructions.md`).
+(`crates/telperion-maker/src/instructions.md`).
 
 ## The five tools
 

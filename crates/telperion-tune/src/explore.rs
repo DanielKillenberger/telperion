@@ -17,6 +17,7 @@ use crate::measure::{self, GENERATOR};
 use crate::pictures;
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows::{self, Change};
+use crate::seeds;
 use crate::session::Session;
 use crate::stage::Stage;
 
@@ -164,7 +165,7 @@ pub fn sweep(root: &Path, args: &Args) -> Done {
         .collect();
     let measured = each(&points, |(value, point)| {
         let seeds = point.as_ref().map_err(|r| r.message.clone());
-        match seeds.and_then(|p| measure::seeds(p, &s.brief.seeds)) {
+        match seeds.and_then(|p| seeds::measured(p, &s.brief.seeds)) {
             Ok(seeds) => {
                 let m = measure::measured(&seeds, family.age, &s.brief.targets);
                 json!({"value": value, "metrics": m["mean"], "targets": m["targets"],
@@ -193,7 +194,7 @@ pub fn sweep(root: &Path, args: &Args) -> Done {
                 .join("sweep")
                 .join(format!("{}.png", path[1..].replace('/', "-")));
             let image = pictures::row(pictures::lineup(stage, &trees)?);
-            image.write(&file).map_err(|why| refuse("io", why))?;
+            crate::sheet::write(&image, &file).map_err(|why| refuse("io", why))?;
             reply["image"] = json!(file.display().to_string());
         }
     }
