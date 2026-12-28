@@ -24,8 +24,8 @@ use telperion_core::{
 
 mod blossom;
 mod glide;
+mod kinds;
 mod lent;
-mod pines;
 mod shown;
 mod subject;
 mod twigs;
@@ -229,11 +229,6 @@ fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
 #[test]
 fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
     a_far_preset_is_as_full(Preset::NorwaySpruce, 30.0, [0.965..=1.03, 0.8..=1.1]);
-}
-
-#[test]
-fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::SilverBirch, 40.0, [0.985..=1.055, 0.9..=1.22]);
 }
 
 #[test]
