@@ -630,7 +630,7 @@ impl Renderer {
     /// beside the tree rather than carried by the mesh: a mesh is geometry,
     /// and no vertex of it changes when the bark does.
     pub fn set_material(&mut self, material: MaterialParams) {
-        self.wood.set_material(&material);
+        self.wood.set_material(&self.gpu, &material);
         self.atlas.hero(&self.gpu, &material, self.blade);
         let old = &self.scene.material;
         if old.leaf_form_variation != material.leaf_form_variation

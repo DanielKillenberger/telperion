@@ -94,8 +94,17 @@ fn every_release_saved_a_tree_that_opens() {
     // The rows the release did not have.
     assert_eq!(family.material.plate_stretch, 3.44);
     assert_eq!(family.material.bark_fibre, 0.0);
-    let since = ["/material/plateStretch", "/material/barkFibre"];
-    for entry in catalogue::entries().filter(|e| !since.contains(&e.path())) {
+    let since = "plateStretch barkFibre sapwoodRed sapwoodGreen sapwoodBlue heartwoodRed heartwoodGreen \
+        heartwoodBlue latewoodDarkness latewoodShare ringPores woodRays pithRadius bastRed bastGreen \
+        bastBlue cutBarkShare";
+    let since: Vec<_> = since
+        .split_whitespace()
+        .map(|row| format!("/material/{row}"))
+        .collect();
+    let sawn = Family::default().material;
+    assert_eq!(family.material.sapwood_red, sawn.sapwood_red);
+    assert_eq!(family.material.cut_bark_share, sawn.cut_bark_share);
+    for entry in catalogue::entries().filter(|e| !since.iter().any(|row| *row == e.path())) {
         let saved = document["family"].pointer(entry.path());
         // A row younger than the release opens at the answer `YOUNGER` gives it.
         let answer = YOUNGER.iter().find(|(path, _)| *path == entry.path());
@@ -174,7 +183,11 @@ fn an_older_bark_keeps_the_plates_it_was_drawn_with() {
     }
     let peels = put(older, "/material/exfoliation", json!(1.0));
     let both = put(peels, "/material/plateStretch", json!(2.0));
-    assert!(refusal(&both).contains("/material/plateElongation is now"));
+    let why = refusal(&both);
+    assert!(
+        why.contains("/material/plateElongation is now") && why.contains("engine.open"),
+        "{why}"
+    );
     let new = put(today(), "/material/plateStretch", json!(2.0));
     assert_eq!(opened(&new), new);
 }

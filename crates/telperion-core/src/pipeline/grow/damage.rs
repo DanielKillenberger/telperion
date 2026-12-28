@@ -1,12 +1,14 @@
 //! A cut: the wood inside a region goes, with everything it carried, and the
 //! wood left behind remembers the wound (fn-16).
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
+use super::rings::{radius, Sawn};
 use super::rng::{dot, sub};
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use super::twigs::SegSpan;
 use crate::math::Transcendental;
 use crate::pipeline::SLIVER_M;
+use crate::tree::{mix32, node_key, CutTool, Grain};
 use std::collections::BTreeSet;
 
 /// Path length toward the root over which a wound's release halves.
@@ -252,6 +254,15 @@ fn hand_on(segs: &mut [Segment], ends: &[usize], heirs: &mut BTreeSet<u64>) {
     }
 }
 
+/// The number a cut's unevenness is drawn from: the wood it went through, the
+/// year, and where, so that a second cut on the same wood is another cut.
+fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
+    let place = normal.iter().chain([offset]).fold(0u64, |sum, v| {
+        sum.rotate_left(17).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ v.to_bits()
+    });
+    mix32(node_key(key, year as usize) ^ node_key(place, 0))
+}
+
 /// One pass of a cut against the limbs as they are `drawn`. `None` where the
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
@@ -263,6 +274,7 @@ pub(super) fn sever(
     reserve: &mut f64,
     traits: &Traits,
     ended: &mut Ended,
+    (year, tool, grain): (u32, &CutTool, Grain),
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
     let keep = kept(arena, drawn, region);
@@ -307,7 +319,33 @@ pub(super) fn sever(
             }
         }
     }
+    let stands = |i: usize| {
+        let span = drawn[i].as_ref();
+        let share = |s: &SegSpan| if keep[i] < 1.0 { keep[i] / s.end } else { 1.0 };
+        span.map_or(arena.segs[i].tip_v3(), |s| {
+            std::array::from_fn(|k| s.p0[k] + (s.p1[k] - s.p0[k]) * share(s))
+        })
+    };
+    let planes: Vec<_> = ends
+        .iter()
+        .map(|&i| region.nearest_face(stands(i)))
+        .collect();
     ended.ends.extend(ends.iter().map(|&i| arena.segs[i].key));
+    for (&end, plane) in ends.iter().zip(planes) {
+        // Wood sawn again shows the new face.
+        arena.sawn.retain(|face| face.seg != end as u32);
+        let s = &arena.segs[end];
+        let heartwood = s.section - s.sapwood - arena.seg_storage(end);
+        arena.sawn.push(Sawn {
+            seg: end as u32,
+            year,
+            heartwood: radius(heartwood.max(0.0)),
+            plane,
+            tool: *tool,
+            seed: cut_seed(s.key, year, &plane),
+            grain,
+        });
+    }
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
     hand_on(&mut arena.segs, &ends, &mut ended.heirs);
     out.removed_reserve = drain(arena, sapwood_before, reserve);

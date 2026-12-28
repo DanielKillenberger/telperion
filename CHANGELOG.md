@@ -111,6 +111,9 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 ### Not in the npm package
 
+- **A sawn limb or stem shows its rings.** When our renderer shows a single tree, as Tree Studio does, the end of a cut is now wood, with one ring for each year that part of the tree has lived, as wide as it grew that year. A cut through a fork leaves one flat face with each limb's own rings. The face carries the marks of the saw: soft bands, a line where the second cut met the first, a few torn fibres and a ragged bark edge. No two cuts look alike, and the same cut looks the same each time. The forest view, Three.js and Unreal still show the old end. A tree you never cut is the same to the last byte.
+- **In Rust, a cut can also be an axe's or a break.** `GrowthSession::cut_with` takes a `CutTool`: `CHAINSAW`, `HANDSAW`, `AXE`, `BREAK` or your own numbers. Numbers that make no sense are refused by name. It changes how the cut looks and nothing the tree does after.
+
 Tree Studio.
 
 - **Maple and oak leaves keep their points from ten metres.** A leaf of 10 to 25 pixels lost its lobes and looked like an oval, and an oak's leaves had small white holes. A frame takes at most 1 % longer on an RTX 3080, and with a maple it is faster.

@@ -6,8 +6,10 @@ use super::competition::{CrownSummary, ExternalCanopy};
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::rest::{take, Small};
+use super::rings::{Rings, Sawn};
 use super::storage::Scar;
 use super::trim::{Trim, TwigEnd};
+use crate::tree::{CutTool, Grain};
 use crate::{Error, Result};
 
 /// A value written as its own bits.
@@ -73,6 +75,12 @@ plain! {
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run }
+    Sawn { seg, year, heartwood, plane, tool, seed, grain }
+    CutTool {
+        stroke, stroke_spacing, stroke_radius, step, hinge, chip, chip_lean, roof, splinter,
+        splinter_width, torn_bark
+    }
+    Grain { rays, bark, spiral }
 }
 
 impl Plain for bool {
@@ -93,6 +101,19 @@ impl Plain for usize {
     }
     fn get(from: &mut &[u8]) -> Self {
         u64::get(from) as usize
+    }
+}
+
+impl<A: Plain, B: Plain> Plain for (A, B) {
+    fn bytes(&self) -> usize {
+        self.0.bytes() + self.1.bytes()
+    }
+    fn put(&self, out: &mut Vec<u8>) {
+        self.0.put(out);
+        self.1.put(out);
+    }
+    fn get(from: &mut &[u8]) -> Self {
+        (A::get(from), B::get(from))
     }
 }
 
@@ -143,6 +164,18 @@ fn get_all<T: Plain>(from: &mut &[u8]) -> Result<Vec<T>> {
     Ok(all)
 }
 
+fn get_rings(from: &mut &[u8]) -> Result<Rings> {
+    let count = usize::get(from);
+    let mut years = Vec::new();
+    years
+        .try_reserve_exact(count)
+        .map_err(|_| no_room(count * size_of::<Vec<u8>>()))?;
+    for _ in 0..count {
+        years.push(get_all(from)?);
+    }
+    Ok(Rings::from_years(years))
+}
+
 /// `session` and its `small` part as bytes. A tree among occluders is refused,
 /// and so is one whose last year ran out of memory before its end.
 pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
@@ -185,6 +218,8 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         root_frames,
         trims,
         twig_ends,
+        rings,
+        sawn,
     } = arena;
     let LightField {
         low,
@@ -224,6 +259,11 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, root_frames)?;
     put_all(&mut out, trims)?;
     put_all(&mut out, twig_ends)?;
+    put_one(&mut out, &rings.years().len())?;
+    for year in rings.years() {
+        put_all(&mut out, year)?;
+    }
+    put_all(&mut out, sawn)?;
     put_all(&mut out, strain)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
@@ -260,6 +300,8 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         root_frames: get_all(from)?,
         trims: get_all(from)?,
         twig_ends: get_all(from)?,
+        rings: get_rings(from)?,
+        sawn: get_all(from)?,
     };
     s.strain = get_all(from)?;
     s.external = get_all(from)?;

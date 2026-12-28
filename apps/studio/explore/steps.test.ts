@@ -169,6 +169,11 @@ describe("moods and ages", () => {
     for (const mood of MOODS) {
       const early = await ofMood(mood, 1).soon!();
       expect(early.length).toBeLessThanOrEqual(6);
+      // Use the whole prepared set before waiting on a phone to grow a rare match.
+      if (mood.id === "umbrellas") {
+        const wide = finds.filter(f => mood.grown(f.glance)).slice(0, 6);
+        expect(early.map(tile => tile.key)).toEqual(wide.map(f => f.key));
+      }
       for (const { key } of early) expect(mood.rows((await findOf(key)).params.family), `${mood.id} ${key}`).toBe(true);
     }
     vi.unstubAllGlobals();

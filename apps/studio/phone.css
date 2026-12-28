@@ -250,8 +250,11 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 /* A finger is on the tree: the controls stand back until it lifts. */
 .phone[data-moving]:not(.clear) :is(.explore-here,.phone-top > *,.phone-foot,aside) { opacity:.18 }
 .phone[data-moving].clear .phone-hide { opacity:.3 }
-/* The keyboard is up: what is typed into stands on it, and nothing else. */
-.phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar { display:none }
+/* The keyboard is up: what is typed into stands on it, and nothing else.
+   The title already reports loading above the keyboard. */
+.phone[data-typing] .starting:not(:has(img)) { visibility:hidden }
+.phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar,
+.phone[data-typing] .sheet-body:has(#gd-seed:focus) > :is(.growth,.years) { display:none }
 .phone[data-typing] .phone-foot:has(.phone-bar input:focus) .sheet { display:none }
 .phone[data-typing] .sheet { max-height:calc(var(--page) - var(--keyboard) - var(--above) - 64px) }
 
@@ -262,7 +265,8 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   .phone .years { grid-template-columns:repeat(4,1fr) }
   .phone-foot .sheet-body :is(.growth,.specimen-view) svg { display:none }
   .sheet-head { padding-top:4px }
-  .sheet-body { gap:6px;padding:0 10px 8px }
+  .sheet-body { gap:6px;padding:4px 10px 8px }
+  .gd.phone[data-typing] .workspace-title > .more-like { display:none }
   .phone .growth button { font-size:13px }
   .phone .phone-hide { padding:0 13px 0 10px }
   .phone .phone-top > .phone-name { max-width:calc(100% - 144px);padding-inline:14px }
@@ -278,6 +282,18 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 @media (max-height:500px) and (orientation:landscape) {
   .phone-bar { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:10px;padding:2px 8px }
   .phone-foot { max-width:none }
+  /* Keep the bar centered, but measure the sheet from the canvas edge. */
+  .phone .phone-foot:has(.weights) {
+    inset-inline:0;max-width:none;padding-inline:var(--before) var(--after);
+    pointer-events:none;
+  }
+  .phone-foot:has(.weights) > :is(.phone-bar,.sheet) { pointer-events:auto }
+  .phone-bar:has(.weights) {
+    width:100%;max-width:680px;justify-self:center;
+    display:flex;flex-wrap:wrap;justify-content:center;row-gap:0;
+  }
+  .phone-bar .weights { flex:auto }
+  .phone-bar .weights + .phone-buttons { flex:1 1 340px;max-width:340px }
   .phone .phone-buttons button { min-height:46px }
   .phone .sheet,.gd.phone aside:not([hidden]) {
     --covers:right;
@@ -288,6 +304,13 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   }
   .phone:not([data-typing]) .sheet { max-height:calc(var(--page) - var(--above) - var(--under) - 116px) }
   .phone .sheet { height:fit-content;margin-top:auto }
+  /* Blend can wrap. Anchor the tools to the actual top of its bar. */
+  .phone .phone-foot:has(.weights) .sheet {
+    position:absolute;inset:auto var(--after) calc(100% + 6px) auto;
+    max-height:calc(var(--page) - var(--above) - var(--under) - 100% - 62px);
+  }
+  /* On a short screen the controls need the whole sheet to scroll. */
+  .phone-foot:has(.weights) .sheet-body { overflow:visible }
   .phone[data-typing] .sheet { bottom:calc(var(--keyboard) + 4px) }
   .phone[data-typing] .sheet-head { display:none }
   .phone.pair .sheet { bottom:calc(var(--under) + 78px);max-height:calc(var(--page) - var(--above) - var(--under) - 134px) }

@@ -212,6 +212,91 @@ fn tube_vertex(p: Point, angle: f32, slope: f32, is_trunk: bool, is_root: bool, 
     return array(pos, normalize(normal));
 }
 
+// How far the bark's end stands off the plane at `angle`, by the tool: the // CUT
+// core's own surface, from the list its row names. // CUT
+fn rim_up(row: u32, angle: f32) -> f32 { // CUT
+    let start = row + u32(sections[row + 18u]); // CUT
+    let count = u32(sections[row + 19u]); // CUT
+    let at = fract(angle / TAU) * f32(count); // CUT
+    let k = u32(at); // CUT
+    return mix(sections[start + k % count], sections[start + (k + 1u) % count], at - f32(k)); // CUT
+} // CUT
+
+// A vertex of a limb a saw met. The end's own ring comes onto the plane along // CUT
+// the limb, and bark past the plane goes back to it too. Their normals turn // CUT
+// into the plane, so that relief along them stays there. // CUT
+fn sawn(at: array<vec3f, 2>, saw: u32, rim: bool, angle: f32) -> array<vec3f, 2> { // CUT
+    let b = (saw - 1u) * SECTION_FLOATS; // CUT
+    let n = section_vec(saw - 1u, 0u); // CUT
+    let axis = section_vec(saw - 1u, 4u); // CUT
+    var up = 0.0; // CUT
+    if (sections[b + 7u] > 0.0) { up = dot(axis, n) * rim_up(b, angle); } // CUT
+    let past = dot(n, at[0]) - sections[b + 3u] - up; // CUT
+    let along = axis / dot(axis, n); // CUT
+    if (sections[b + 7u] == 0.0) { // CUT
+        // A limb that leaves the sawn one below keeps under its face, relief // CUT
+        // and all, and comes out at the outline as it grew. // CUT
+        let radius = sections[b + 11u]; // CUT
+        let out = length(cross(at[0] - section_vec(saw - 1u, 8u), axis)) / radius; // CUT
+        let under = 1.0 - smoothstep(0.75, 1.0, out); // CUT
+        ring_hold = max(ring_hold, under); // CUT
+        return array(at[0] - n * max(past + 0.1 * radius, 0.0) * under, at[1]); // CUT
+    } // CUT
+    // What faces up under the plane leaves room for the ridges relief lifts. // CUT
+    let room = select(0.35 * sections[b + 11u] * max(1.5 * dot(n, at[1]) - 0.5, 0.0), 0.0, rim); // CUT
+    if (!rim && past + room <= 0.0) { return at; } // CUT
+    var on = at[0] - along * (past + room); // CUT
+    // What stands high turns with its grain and leans out, as the face does. // CUT
+    let high = max(dot(n, on) - sections[b + 3u], 0.0) / dot(axis, n); // CUT
+    let start = on - section_vec(saw - 1u, 12u); // CUT
+    let aside = start - axis * dot(start, axis); // CUT
+    let turn = sections[b + 16u] * high; // CUT
+    let spun = aside * cos(turn) + cross(axis, aside) * sin(turn); // CUT
+    on += spun * (1.0 + sections[b + 17u] * high * high) - aside; // CUT
+    return array(on, normalize(at[1] - along * dot(at[1], n) * f32(past > 0.0 || rim))); // CUT
+} // CUT
+
+// One more than the section row of the saw a ring's flags name. // CUT
+fn saw_of(flags: u32) -> u32 { // CUT
+    let pair = flags >> SAW_SHIFT; // CUT
+    return select(0u, 2u * pair - 1u, pair != 0u); // CUT
+} // CUT
+
+// The strip from the bark's end to the edge of the core's own mesh, whose // CUT
+// points stand behind the saw's row as they are drawn. A limb too far off to // CUT
+// have one ends in its middle, the only point there. Every triangle starts from // CUT
+// a point of the face (`cut_face.wgsl`, `mark_cut`). // CUT
+fn put_face(lane: u32, saw: u32, run: u32, at: u32, t: u32, rim: u32, sides: u32) { // CUT
+    let b = (saw - 1u) * SECTION_FLOATS; // CUT
+    let start = b + u32(sections[b + 20u]); // CUT
+    let ring = face_ring(run); // CUT
+    for (var k = lane; k < ring; k += LANES) { // CUT
+        for (var i = 0u; i < VERTEX_FLOATS / 2u; i++) { // CUT
+            let word = start + k * VERTEX_FLOATS + 2u * i; // CUT
+            put_pair((at + k) * (VERTEX_FLOATS / 2u) + i, vec2f(sections[word], sections[word + 1u])); // CUT
+        } // CUT
+    } // CUT
+    if (ring == 1u) { // CUT
+        for (var i = lane; i < sides; i += LANES) { triangle(t + 3u * i, at, rim + i, rim + (i + 1u) % sides); } // CUT
+        return; // CUT
+    } // CUT
+    // As `zipper` ranks them. // CUT
+    for (var i = lane; i < sides; i += LANES) { // CUT
+        let j = ((i + 1u) * ring - 1u) / sides; // CUT
+        triangle(t + 3u * (i + j), at + j % ring, rim + i, rim + (i + 1u) % sides); // CUT
+    } // CUT
+    for (var j = lane; j < ring; j += LANES) { // CUT
+        let i = (j + 1u) * sides / ring; // CUT
+        triangle(t + 3u * (i + j), at + j, rim + i % sides, at + (j + 1u) % ring); // CUT
+    } // CUT
+} // CUT
+
+// The rim's angle says its limb's years too: `cut_face.wgsl`, `cut_rim`. They // CUT
+// only settle which of two merged limbs lies on top, so a hundred thousand do. // CUT
+fn rim_angle(angle: f32, saw: u32) -> f32 { // CUT
+    return 64.0 + angle - TAU * floor(angle / TAU) + 8.0 * min(sections[(saw - 1u) * SECTION_FLOATS + 7u], 131000.0); // CUT
+} // CUT
+
 fn triangle(at: u32, a: u32, b: u32, c: u32) {
     put_index(at, a);
     put_index(at + 1u, b);
@@ -336,6 +421,18 @@ fn emit_ring(r: u32,lane:u32) {
                 let rate=TAU*MAX_SPIRAL_TURNS*cfg.spiral_grain/max(cfg.height,1e-6);
                 at=socket_weld(socket,p,at[0],at[1],rate,cfg.flute_extra.x,cfg.cambial_fluting,&chart);
             }
+            let rim = (flags & (FACE | CAP_END)) == (FACE | CAP_END); // CUT
+            let saw = saw_of(flags); // CUT
+            if (saw != 0u) { // CUT
+                let whole = at[0]; // CUT
+                at = sawn(at, saw, rim, angle); // CUT
+                // The bark keeps its place on the limb: what slides along it // CUT
+                // says so, unless a contact has packed its chart. // CUT
+                if (chart.z < 8589934592.0) { // CUT
+                    chart.x += dot(at[0] - whole, section_vec(saw - 1u, 4u)); // CUT
+                    if (rim) { chart.y = rim_angle(chart.y, saw); } // CUT
+                } // CUT
+            } // CUT
             put(v + k, at[0], at[1], chart.x, chart.y, chart.z);
         }
         v += sides;
@@ -380,7 +477,13 @@ fn emit_ring(r: u32,lane:u32) {
     if ((flags & CAP_END) != 0u) {
         p.centre+=tangent(p)*pole;
         p.along+=pole;
+        if ((flags & FACE) != 0u && (flags >> SAW_SHIFT) != 0u) { put_face(lane, saw_of(flags), d.tail.z, v, t, polygon, sides); return; } // CUT
         cap(lane,t, v, p, polygon, sides, 1.0);
+        if ((flags & FACE) != 0u && lane == 0u) {
+            // A cut face's middle names its run by its first point, split so
+            // that floats hold it, and says so by an angle past any turn.
+            put(v, p.centre, tangent(p), f32(q >> 12u), 1048576.0 + f32(q & 4095u), p.radius);
+        }
     }
 }
 

@@ -32,6 +32,13 @@ impl Still {
 /// Bring back a settled still, allowing the camera's wood to grow after
 /// a jump in demand. Reuse the same target and keep the final draw's stats.
 pub fn render(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Result<Still> {
+    renderer.wood.whole_faces(true);
+    let still = settled(renderer, camera, width, height);
+    renderer.wood.whole_faces(false);
+    still
+}
+
+fn settled(renderer: &mut Renderer, camera: &Camera, width: u32, height: u32) -> Result<Still> {
     let frame = Frame::new(renderer, "still", (width, height));
     let mut draw = || {
         let mut stats = renderer.draw(camera, (width, height), frame.target());
@@ -179,7 +186,12 @@ pub fn render_pair(
     }
     let delta = Vec3::new(offset[0], 0.0, offset[1]);
     let frame = Frame::new(first, "pair", size);
-    let mut stats = crate::pair::draw(first, second, delta, camera, size, frame.target())?;
+    first.wood.whole_faces(true);
+    second.wood.whole_faces(true);
+    let drawn = crate::pair::draw(first, second, delta, camera, size, frame.target());
+    first.wood.whole_faces(false);
+    second.wood.whole_faces(false);
+    let mut stats = drawn?;
     for tree in [&*first, &*second] {
         if let Some(detail) = tree.frame_error() {
             return Err(tree.gpu().lost().unwrap_or(RenderError::DeviceRefused {
