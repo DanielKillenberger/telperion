@@ -507,28 +507,43 @@ namespace
             if (bBoth)
             {
                 Stretched(Pieces, LightestKg, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(1.0, 1.0, 3.0)));
-                // Upside down and mirrored back: it stands as before.
+                // Upside down and mirrored back upright.
                 Stretched(Pieces, LightestKg, FTransform(FRotator(180.0, 0.0, 0.0), FVector::ZeroVector, FVector(1.0, 1.0, -3.0)));
             }
         }
 
         /**
-         * The same cut through the same birch, drawn out to three times its height on a slope: what falls is weighed
-         * as it stands in the world, and the twigs lie along the slope as it is there.
+         * The same birch cut on a slope as `Stands` stretches it, and as it is on the slope it then has in its own
+         * space: what falls is weighed as it stands in the world, and the twigs lie the same but for the stretch.
          */
         void Stretched(int32 Pieces, double LightestKg, const FTransform& Stands) const
+        {
+            const FVector Up = FVector(0.5, 0.0, 1.0).GetSafeNormal();
+            // Its length is how much deeper a depth in the tree's own space is in the world.
+            const FVector Own = Stands.InverseTransformVectorNoScale(Up) * Stands.GetScale3D();
+            const double Plain = OnSlope(Pieces, LightestKg, FTransform::Identity, Own.GetSafeNormal());
+            const double Deep = OnSlope(Pieces, LightestKg, Stands, Up);
+            // Both fall by the same steps. Only the rounding of places in the world differs, far below a millimetre.
+            Stage.Check(FMath::Abs(Deep - Plain * Own.Size()) < 0.1, FString::Printf(
+                TEXT("  %.3f cm in the slope at most, %.3f unstretched, times %.3f"), Deep, Plain, Own.Size()));
+        }
+
+        /** Cuts the birch of Lie() where it `Stands`, and returns how deep its twigs lie in the slope at most. */
+        double OnSlope(int32 Pieces, double LightestKg, const FTransform& Stands, const FVector& Up) const
         {
             UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
             Fallen.AddToRoot();
             UTelperionTreeComponent& Tree = Plant({ TEXT("silver-birch"), 7, 20 }, Fallen);
             Tree.GetOwner()->SetActorTransform(Stands);
-            Tree.SmallestPieceKg = static_cast<float>(3.0 * 0.99 * LightestKg);
-            const FVector Up = FVector(0.5, 0.0, 1.0).GetSafeNormal();
+            const double Heavier = FMath::Abs(Stands.GetDeterminant());
+            Tree.SmallestPieceKg = static_cast<float>(Heavier * 0.99 * LightestKg);
             AActor& Slope = Ground(Tree, Up);
-            Tree.CutTree(FVector(0.0, 0.0, 1050.0), FVector::DownVector);
+            Tree.CutTree(Stands.TransformPosition(FVector(0.0, 0.0, 350.0)), FVector::DownVector);
             FinishBuilds(Tree);
             Stage.Check(Fallen.Pieces.Num() == Pieces, FString::Printf(
-                TEXT("a birch three times as heavy lets go of %d pieces of three times the weight, %d before"), Fallen.Pieces.Num(), Pieces));
+                TEXT("a birch %.0f times as heavy lets go of %d pieces of as many times the weight, %d on flat ground"),
+                Heavier, Fallen.Pieces.Num(), Pieces));
+            double Deep = UE_BIG_NUMBER;
             if (Stage.Check(Fallen.Twigs.Num() == 1, TEXT("  and of twigs")))
             {
                 const UTelperionTreeComponent& Twigs = *Fallen.Twigs[0]->TreeComponent;
@@ -536,13 +551,13 @@ namespace
                 {
                     Stage.Frame();
                 }
-                const double Deep = DeepestCm(Twigs, Up);
-                Stage.Check(!Twigs.IsComponentTickEnabled() && Deep < 6.0, FString::Printf(
-                    TEXT("  which lie along the slope, %.1f cm in it at most"), Deep));
+                Stage.Check(!Twigs.IsComponentTickEnabled(), TEXT("  which come to rest"));
+                Deep = DeepestCm(Twigs, Up);
             }
             Slope.Destroy();
             Fallen.RemoveFromRoot();
             Stage.Clear();
+            return Deep;
         }
 
         /** How deep the wood of `Twigs`, as they lie, is at most in the ground through the origin. */

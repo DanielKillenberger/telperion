@@ -482,8 +482,9 @@ fn a_named_tool_is_its_eleven_numbers() {
     }
 }
 
-/// Limbs of this tree have steps of 8 and 19 mm in their outlines, and folds.
-/// The search for points to follow either with never ended.
+/// Limbs of this tree have steps of 8 and 19 mm in their outlines. The search
+/// for points to follow one with never ended. An outline that folds has a stop
+/// of its own, the deepest edge of a face's mesh, which this tree does not need.
 #[test]
 fn a_step_in_a_limbs_outline_ends() {
     let grown = Grown::seeded("telperion", &[], 60, 42);
