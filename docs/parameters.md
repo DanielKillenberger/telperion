@@ -2479,6 +2479,156 @@ How far that grain varies the blade's colour and tilts its normal.
 - dormant: `bladeGrainScale` zero
 - blend: linear; tuning: `material_blade_grain_strength` (how far that grain varies the blade's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
 
+### `/material/sapwoodRed`
+
+The living outer wood where a saw went through it, freshly cut.
+
+- real, reflectance, [0, 1], default 0.64
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 140, as invalid input `sapwood red`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/sapwoodGreen`
+
+The green channel of `sapwood_red`.
+
+- real, reflectance, [0, 1], default 0.43
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 141, as invalid input `sapwood green`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/sapwoodBlue`
+
+The blue channel of `sapwood_red`.
+
+- real, reflectance, [0, 1], default 0.265
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 142, as invalid input `sapwood blue`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/heartwoodRed`
+
+The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here.
+
+- real, reflectance, [0, 1], default 0.64
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 143, as invalid input `heartwood red`
+- dormant: no cut, or all of it sapwood
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/heartwoodGreen`
+
+The green channel of `heartwood_red`.
+
+- real, reflectance, [0, 1], default 0.43
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 144, as invalid input `heartwood green`
+- dormant: no cut, or all of it sapwood
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/heartwoodBlue`
+
+The blue channel of `heartwood_red`.
+
+- real, reflectance, [0, 1], default 0.265
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 145, as invalid input `heartwood blue`
+- dormant: no cut, or all of it sapwood
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/latewoodDarkness`
+
+How much darker the wood a year ends with is than the rest of its ring. At zero the rings do not show.
+
+- real, -, [0, 1], default 0.3
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 146, as invalid input `latewood darkness`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/latewoodShare`
+
+The share of each ring that is latewood.
+
+- real, share, [0, 1], default 0.2
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 147, as invalid input `latewood share`
+- dormant: no cut, or `latewoodDarkness` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/ringPores`
+
+How far the wide vessels stand together where each ring begins: 0 in diffuse-porous wood and conifers, 1 in ring-porous wood.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 148, as invalid input `ring pores`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/woodRays`
+
+How plainly the rays show as pale lines from pith to bark.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 149, as invalid input `wood rays`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/pithRadius`
+
+The pith's radius.
+
+- real, m, [0, 0.05], default 0.002
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 150, as invalid input `pith radius`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/bastRed`
+
+The living inner bark, which rings the wood on a fresh cut.
+
+- real, reflectance, [0, 1], default 0.15
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 151, as invalid input `bast red`
+- dormant: no cut, or `cutBarkShare` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/bastGreen`
+
+The green channel of `bast_red`.
+
+- real, reflectance, [0, 1], default 0.065
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 152, as invalid input `bast green`
+- dormant: no cut, or `cutBarkShare` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/bastBlue`
+
+The blue channel of `bast_red`.
+
+- real, reflectance, [0, 1], default 0.03
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 153, as invalid input `bast blue`
+- dormant: no cut, or `cutBarkShare` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/cutBarkShare`
+
+The bark's share of the radius on a cut.
+
+- real, share, [0, 0.5], default 0.05
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 154, as invalid input `cut bark share`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
 ## `/bloom`
 
 ### `/bloom/flowering`

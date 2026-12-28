@@ -298,8 +298,24 @@ impl GrowthSession {
     /// stays a stub. The years that follow answer
     /// the wound by the family's own traits.
     pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
+        self.cut_with(region, &crate::tree::CutTool::default())
+    }
+
+    /// The same with the tool that leaves its marks on the wood. It changes
+    /// how the cut looks and nothing the tree does after.
+    pub fn cut_with(
+        &mut self,
+        region: &crate::Solid,
+        tool: &crate::tree::CutTool,
+    ) -> Result<crate::CutOutcome> {
         self.wood = None;
-        self.inner.cut(region, &self.family.canopy)
+        let grain = crate::tree::Grain {
+            rays: self.family.material.wood_rays,
+            bark: self.family.material.cut_bark_share,
+            spiral: self.family.surface.spiral_grain,
+        };
+        self.inner
+            .cut_with(region, &self.family.canopy, (tool, grain))
     }
 
     /// Whole years simulated so far.
@@ -375,7 +391,7 @@ impl GrowthSession {
         Ok(pose.colouring - (1. - pose.leaf_scale))
     }
 
-    fn tree_at_season(
+    pub(crate) fn tree_at_season(
         &self,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,

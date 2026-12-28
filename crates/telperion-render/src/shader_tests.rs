@@ -8,6 +8,8 @@
 use std::path::Path;
 use telperion_materials::shipped::remark;
 
+mod brackets;
+
 /// What naga may accept: the capabilities wgpu grants a device asking for
 /// the features `device.rs` asks for, on a WebGPU-compliant adapter.
 fn capabilities() -> naga::valid::Capabilities {
@@ -20,6 +22,7 @@ fn capabilities() -> naga::valid::Capabilities {
 pub(crate) fn check(name: &str, source: &str) -> Result<(), String> {
     let module = naga::front::wgsl::parse_str(source)
         .map_err(|e| format!("{name}: {}", e.emit_to_string(source)))?;
+    brackets::check(source).map_err(|e| format!("{name}: {e}"))?;
     let flags = naga::valid::ValidationFlags::all();
     naga::valid::Validator::new(flags, capabilities())
         .validate(&module)
@@ -52,7 +55,7 @@ fn no_shader_ships_its_comments() {
 }
 
 /// No WGSL file under `src` escapes the check: each is part of a source
-/// it validates.
+/// it validates, both as a cut tree reads it and as any other does.
 #[test]
 fn every_shader_file_is_checked() {
     let all: Vec<String> = crate::shaders::all().into_iter().map(|s| s.1).collect();
@@ -73,7 +76,10 @@ fn every_shader_file_is_checked() {
             let text = std::fs::read_to_string(f).expect("readable");
             let lines = text.split_inclusive('\n');
             let text: String = lines.filter(|l| !remark(l.as_bytes())).collect();
-            !all.iter().any(|s| s.contains(&text))
+            let forms = ["// CUT", "// WHOLE"].map(|mark| crate::shaders::without(&text, mark));
+            !forms
+                .iter()
+                .all(|form| all.iter().any(|s| s.contains(form)))
         })
         .map(|f| f.display().to_string())
         .collect();
@@ -107,6 +113,11 @@ fn a_faulty_fixture_fails_the_check() {
             "a local shadowing `length`",
             "fn f(v: vec3f) -> f32 { var length = 1.0; return length(v) * length; }",
             "fn f(v: vec3f) -> f32 { var scale = 1.0; return length(v) * scale; }",
+        ),
+        (
+            "or beside shift",
+            "fn f(a: u32, b: u32) -> u32 { return a | b << 16u; }",
+            "fn f(a: u32, b: u32) -> u32 { return a | (b << 16u); }",
         ),
     ] {
         let refused = check(fault, faulty).expect_err(fault);
@@ -266,9 +277,9 @@ fn dormant_hero_has_no_maturity_transport_or_bark_calls() {
         assert!(!dormant.contains("@location(7) maturity"));
         assert!(active.contains("in.maturity"));
         for sites in [false, true] {
-            assert!(!crate::shaders::curve(sites, false).contains("ring_maturity"));
+            assert!(!crate::shaders::curve(sites, false, false).contains("ring_maturity"));
         }
-        assert!(crate::shaders::curve(true, true).contains("pack_maturity(normal.x"));
+        assert!(crate::shaders::curve(true, true, false).contains("pack_maturity(normal.x"));
     }
 }
 

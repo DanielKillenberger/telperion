@@ -376,3 +376,23 @@
 /material/leafChromaVariation = 0.63
 
 /bloom/anthocyanin = 0.08
+
+# A SAWN FACE
+# Sapwood nearly white, heartwood a light reddish brown and hardly set apart,
+# almost no contrast between rings (https://www.wood-database.com/silver-birch/).
+# Bark's share measured on photographs of cuts. The colour is that of a cut end
+# beside its own white bark in a photograph; planed boards are measured paler
+# (https://silvafennica.fi/pdf/190).
+# Colours, latewood and pith are fitted by eye beside photographs of fresh cuts.
+/material/sapwoodRed = 0.63
+/material/sapwoodGreen = 0.28
+/material/sapwoodBlue = 0.12
+/material/heartwoodRed = 0.57
+/material/heartwoodGreen = 0.215
+/material/heartwoodBlue = 0.088
+/material/bastRed = 0.16
+/material/bastGreen = 0.06
+/material/latewoodDarkness = 0.42
+/material/latewoodShare = 0.15
+/material/woodRays = 0.1
+/material/cutBarkShare = 0.06

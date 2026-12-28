@@ -490,6 +490,12 @@ pub const FLOWERS: Dial = Dial::Excluded(
      flowers (fn-216).",
 );
 
+/// What a saw lays open is judged on a cut face, which tuning never draws.
+pub const CUT: Dial = Dial::Excluded(
+    "Shows only where a limb was cut; fitted beside photographs of real cuts, not by a \
+     tuning still.",
+);
+
 /// A dial that steps across the row's own bounds.
 pub const fn bounded(id: &'static str, ask: &'static str, steps: [f64; 2]) -> Dial {
     Dial::Tuned(Tuning {

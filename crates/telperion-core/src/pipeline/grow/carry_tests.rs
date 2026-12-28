@@ -84,12 +84,21 @@ fn a_cut_tree_is_handed_over_with_its_wounds() {
             tree
         };
         let (mut stays, mut goes) = (cut(), cut());
+        assert!(!goes.arena().sawn.is_empty(), "{preset:?}: no face");
         for year in 21..=26 {
             goes = handed_over(goes, &family);
             assert!(stays.state() == goes.state(), "{preset:?} {year}");
             stays.grow_to(year);
             goes.grow_to(year);
         }
+        // The faces keep the years they show.
+        let rings = |tree: &GrowthSession| {
+            let all = tree.arena();
+            let of = |face: &Sawn| all.rings.of(face.seg as usize).collect::<Vec<_>>();
+            all.sawn.iter().map(of).collect::<Vec<_>>()
+        };
+        assert_eq!(rings(&stays), rings(&goes));
+        assert!(rings(&goes).iter().any(|of| of.iter().sum::<f64>() > 0.01));
     }
 }
 

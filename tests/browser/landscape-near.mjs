@@ -120,8 +120,8 @@ try {
   });
   await page.goto(`${BROWSER_URL}/landscape.html?density=${DENSITY}&bench=1`);
   if (!await page.evaluate(async () => !!await navigator.gpu?.requestAdapter())) throw Error('INCONCLUSIVE: no WebGPU adapter');
-  await page.waitForFunction(() => document.querySelector('.ls-error') || window.__landscapeBench?.frames.length > 10, null, { timeout: 150_000 });
-  const stopped = await page.locator('.ls-error').textContent({ timeout: 100 }).catch(() => null);
+  await page.waitForFunction(() => document.querySelector('.ls-error-body, .restart, [data-no-webgpu]') || window.__landscapeBench?.frames.length > 10, null, { timeout: 150_000 });
+  const stopped = await page.evaluate(() => document.querySelector('.ls-error-body, .restart, [data-no-webgpu]')?.textContent);
   if (stopped) throw Error(`the page stopped: ${stopped}`);
   const drawn = await page.evaluate(() => window.__landscapeBench.density);
   if (drawn !== +DENSITY) throw Error(`the page has no density ${DENSITY}; it drew ${drawn}`);
@@ -145,7 +145,7 @@ try {
     }
     if (OUT) await page.screenshot({ path: OUT.replace(/\.json$/, `-${name}.png`) });
   }
-  const fatal = await page.locator('.ls-error').textContent({ timeout: 100 }).catch(() => null);
+  const fatal = await page.evaluate(() => document.querySelector('.ls-error-body, .restart, [data-no-webgpu]')?.textContent);
   if (fatal) errors.push(fatal);
 } finally {
   await browser.close();
