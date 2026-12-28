@@ -196,12 +196,20 @@ fn shed_flakes(rest: vec3f, tangent: vec2f, foot: vec2f, old: vec3f, rows: array
     }
     // One age for a whole scale, and where they are too small to tell, one of
     // their middle age.
-    let rank = mix(0.42, select(0.0, saturate((top - share) / (1.0 - share)), top >= 0.0), keep);
-    let fresh = flake_fresh(site, rank, keep * (own.x - 0.5), share);
-    out.pigment = peel_pigment(saturate(1.0 - 0.34 * (1.0 - rank) - 0.72 * fresh), rows[0].rgb, rows[1].rgb, rows[2].rgb, old);
+    let left = 1.0 - share;
+    var shows = 0.0;
+    if (keep > 0.0) {
+        let rank = select(0.0, saturate((top - share) / max(left, 1e-4)), top >= 0.0);
+        shows += keep * (0.34 * (1.0 - rank) + 0.72 * flake_fresh(site, rank, own.x - 0.5, share));
+    }
+    if (keep < 1.0) {
+        let rank = FLAKE_RANK * (1.0 - share * share);
+        shows += (1.0 - keep) * (0.34 * (1.0 - rank) + 0.72 * flake_fresh(rest, rank, 0.0, share));
+    }
+    out.pigment = peel_pigment(saturate(1.0 - shows), rows[0].rgb, rows[1].rgb, rows[2].rgb, old);
     out.slope *= keep;
     out.tone *= keep;
-    out.line = mix(FLAKE_LINE, out.line, keep);
+    out.line = mix(FLAKE_LINE * left, out.line, keep);
     return out;
 }
 
@@ -229,8 +237,10 @@ fn peel_rise(p: vec2f) -> vec3f {
         slope.x * mix(corner.y - corner.x, corner.w - corner.z, w.y), slope.y * (along.y - along.x));
 }
 
-// The line of shade scales leave on a face, averaged over it.
-const FLAKE_LINE: f32 = 0.08;
+// The line of shade scales leave on a face and how far up the pile it lies,
+// averaged over it where none has gone. Both run out as the last scale goes.
+const FLAKE_LINE: f32 = 0.11;
+const FLAKE_RANK: f32 = 0.453;
 
 // The shade layers throw on one another, averaged over a wall.
 const WALL_SHADE: f32 = 0.75;
@@ -306,10 +316,21 @@ fn layered_bark(skin: BarkSample, surface: vec3f, radius: f32, uv: vec4f, tile: 
     return out;
 }
 
+// Shedding that lays its patches over the furrows gives way to the layers.
+fn peel_yields(peel: PeelResponse, share: f32) -> PeelResponse {
+    let left = 1.0 - share;
+    return PeelResponse(peel.pigment, peel.fresh * left, peel.slope * left, peel.shadow, peel.amount * left, peel.replaced);
+}
+
+// Whether a pixel shows a limb or its bearer, the bark of each layered. Mixed,
+// their layers would ghost: they meet along an edge that wanders as a flake's.
+fn limb_turn(w: f32, rest: vec3f, pixel: vec2f) -> f32 {
+    return step(clamp(0.5 + 0.5 * peel_strands(rest, vec2f(31.0, 23.0), pixel), 0.05, 0.95), w);
+}
+
 // `peel` and `skin` with their share of the layers.
 fn layer_peel(peel: PeelResponse, layers: LayeredBark, share: f32) -> PeelResponse {
-    return PeelResponse(mix(peel.pigment, layers.pigment, share), peel.fresh * (1.0 - share),
-        peel.slope * (1.0 - share), mix(peel.shadow, layers.shadow, share), mix(peel.amount, 1.0, share),
+    return PeelResponse(mix(peel.pigment, layers.pigment, share), peel.fresh, peel.slope, mix(peel.shadow, layers.shadow, share), mix(peel.amount, 1.0, share),
         mix(peel.replaced, 1.0, share));
 }
 

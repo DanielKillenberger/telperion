@@ -14,8 +14,9 @@ pub(crate) fn bark_papery(peel: f32, pores: f32) -> f32 {
     1.0 - (1.0 - smoothstep(0.0, 0.08, peel)) * (1.0 - smoothstep(0.0, 0.35, pores))
 }
 
-/// `material_math.wgsl::bark_layer_share` of old bark: how far the map holds
-/// fissures alone, for the layers they cut to be drawn over it.
+/// `material_math.wgsl::bark_layer_share` where the tree's bark is furrowed the
+/// most: how far the map holds fissures alone, for the layers they cut to be
+/// drawn over it.
 fn bark_layer_share(m: &MaterialParams) -> f32 {
     use telperion_core::foliage::margin::smoothstep;
     if [m.bark_shedding, m.plate_cell_scale, m.ridge_scale]
@@ -24,8 +25,11 @@ fn bark_layer_share(m: &MaterialParams) -> f32 {
     {
         return 0.0;
     }
+    // Bark that never ages never takes the furrows of old bark.
+    let ages = m.mature_radius > 0.0 || m.upper_bark_height > 0.0;
+    let old = if ages { m.mature_furrow_strength } else { 0.0 };
     let [furrow, shed, curl] =
-        [m.mature_furrow_strength, m.bark_shedding, m.peel_curl].map(|x| x as f32);
+        [m.furrow_strength.max(old), m.bark_shedding, m.peel_curl].map(|x| x as f32);
     smoothstep(0.14, 0.24, furrow)
         * smoothstep(0.0, 0.1, shed)
         * (1.0 - smoothstep(0.0, 0.08, curl))
@@ -202,11 +206,7 @@ fn fnv1a_f32_slice(values: &[f32], seed: u64) -> u64 {
 /// Whether some of the tree's bark is a stack of layers that its furrows cut
 /// through, at some age.
 pub fn bark_layered(m: &MaterialParams) -> bool {
-    let young = MaterialParams {
-        mature_furrow_strength: m.furrow_strength,
-        ..*m
-    };
-    bark_layer_share(m) > 0.0 || bark_layer_share(&young) > 0.0
+    bark_layer_share(m) > 0.0
 }
 
 /// Whether a bark carries marks of its own over its relief: pores, curling
@@ -218,7 +218,7 @@ pub fn bark_marks(m: &MaterialParams) -> bool {
 }
 
 /// Draw-only pigment and fracture vectors shared by both renderers and the C ABI.
-/// The atlas remains independent of these overrides.
+/// Of these the atlas reads the shedding alone, where furrows cut layered bark.
 pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
     if [m.bark_shedding, m.plate_cell_scale, m.ridge_scale]
         .into_iter()

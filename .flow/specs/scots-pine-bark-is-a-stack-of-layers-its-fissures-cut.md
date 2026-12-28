@@ -26,12 +26,12 @@ Dead bark is a stack of thin layers. Flakes fall from its faces, each in a year 
 
 - No image textures, no species branch, no new row.
 - The way furrows narrow shut where the map's two sides meet acts on layered bark alone. Whether other barks take it is decided bark by bark.
-- Unreal draws the pine's old shedding over the new map until its materials are baked again for 0.7.0.
+- Unreal draws the pine's old shedding over the new map until its materials are baked again for 0.7.0. The sampler on the CPU that lifts its mesh joins the charts as that material does, so it learns the new join then too.
 
 ## Decision Context
 
 - **Two causes of depth (host, 28 Dec 2026).** On a face the flakes say which lies on top; on a wall the fissure's depth cuts through the same stack.
 - **The map holds fissures alone** for layered bark, and the shader draws layers and flakes over it. In between, the map is the mix of both.
-- **A pipeline of its own.** Carrying the layers made the plane's shader slower though it drew none of them, so only layered bark compiles them.
+- **A pipeline of its own.** Carrying the layers made the plane's shader slower though it drew none of them, so in the Studio only layered bark compiles them. A forest draws all its wood by the layered shader as soon as one tree in it sheds, as it did with the shedding one: one more variant would add a compile for a cost nobody has measured.
 - **One skin a pixel where limbs meet.** Two copies of the layered skin passed the limit on inlined shader size and added about four seconds to a first start. Each pixel now shows the limb or its bearer, and they meet along a wandering edge. Mixed, their layers would ghost.
 - **How rare the ochre is follows `barkShedding`**: the more a bark sheds, the more of it is fresh.

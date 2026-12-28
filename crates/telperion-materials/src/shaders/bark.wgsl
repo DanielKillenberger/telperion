@@ -156,9 +156,12 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
         a = textureSampleGrad(bark_atlas_a, bark_repeat, at.xy, layer, gx.xy, gy.xy);
         detail = textureSampleGrad(bark_atlas_b, bark_repeat, at.xy, layer, gx.xy, gy.xy);
     }
+    var joined = a.z;
     if (w > 0.0) {
         b = textureSampleGrad(bark_atlas_a, bark_repeat, at.zw, layer, gx.zw, gy.zw);
-        w = bark_turned(a.z, b.z, w, uv.y);
+        let met = bark_met(a.z, b.z, w, uv.y);
+        w = met.y;
+        joined = met.x;
         detail = mix(detail, textureSampleGrad(bark_atlas_b, bark_repeat, at.zw, layer, gx.zw, gy.zw), w);
     }
     if (kept < 1.0) {
@@ -172,7 +175,7 @@ fn bark_surface(surface: vec3f, hit: BarkHit, radius: f32, frame: BarkFrame, n: 
     let skin = mix(0.45 * kept * (1.0-blur), 1.0, mature);
     let relief = kept * mature * bark_relief(bark_tearing(radius, fibre), whole_ridge);
     // Linear un-squashed signed height from BarkAtlasA.z (no double compression).
-    let depth = packed.z - centre;
+    let depth = joined - centre;
     let xy = vec2f(mix(-circle.y * (a.x - centre), circle.x * (b.x - centre), w),
         packed.y - centre) * (255.0 / 127.0);
 
@@ -351,14 +354,9 @@ fn bark_weathering(
 }
 
 // The height where the charts meet, and how far it is the second chart's.
-fn bark_met(a: f32, b: f32, blend: f32, along: f32) -> f32 {
-    if (bark_shuts > 0.0) { return bark_join(a, b, blend, along).x; } // LAYER
-    return mix(a, b, blend);
-}
-
-fn bark_turned(a: f32, b: f32, blend: f32, along: f32) -> f32 {
-    if (bark_shuts > 0.0) { return bark_join(a, b, blend, along).y; } // LAYER
-    return blend;
+fn bark_met(a: f32, b: f32, blend: f32, along: f32) -> vec2f {
+    if (bark_shuts > 0.0) { return bark_join(a, b, blend, along); } // LAYER
+    return vec2f(mix(a, b, blend), blend);
 }
 
 fn bark_ray_height(at: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
@@ -369,7 +367,7 @@ fn bark_ray_height(at: vec4f, blend: f32, layer: i32, lod: f32) -> f32 {
     }
     if (blend > 0.0) {
         let other = textureSampleLevel(bark_atlas_a, bark_repeat, uv.zw, layer, lod).z;
-        h = bark_met(h, other, blend, at.y);
+        h = bark_met(h, other, blend, at.y).x;
     }
     return h - 128.0 / 255.0;
 }

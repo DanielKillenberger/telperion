@@ -367,6 +367,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
         let rows = mat.shedding; // PEEL
         peel = peel_response(arc, in.surface.x, radius, mat.bark_mature.w, footprint, // PEEL
             base_bark, rows[0], rows[1], rows[2], rows[3]); // PEEL
+        peel = peel_yields(peel, layered); // LAYER
         if (peel.amount > 0.0) { // PEEL
             let outer = peel_outer(peel.fresh); // PEEL
             sample.normal = normalize(mix(n, sample.normal, outer)); // PEEL
@@ -495,12 +496,14 @@ fn shade_forest_wood(in: Varying) -> vec4<f32> {
 
     let contact = socket_contact(in.surface.x, parent.surface.x, radius, parent.radius, w);
     var bark = forest_skin(in, mat, frame, footprint, contact, pigment);
-    if (w > 0.001) {
+    var turn = w;
+    if (bark_shuts > 0.0) { turn = mix(w, limb_turn(w, vec3f(arc, in.surface.x), footprint), bark_shuts); } // LAYER
+    if (turn > 0.001) {
         var bearer = in;
         bearer.surface = parent.surface;
         bearer.radius_depth_height.x = parent.radius;
         let tint = bark_pigment(mat, above, parent.surface, parent.radius, parent.footprint);
-        bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, contact, tint), w);
+        bark = mix_skin(bark, forest_skin(bearer, mat, parent.frame, parent.footprint, contact, tint), turn);
     }
     bark = apply_cambium(bark, relief, in.world, frame);
     if (carve.amount > 0.0) { bark = carve_skin(bark, carve, n); }

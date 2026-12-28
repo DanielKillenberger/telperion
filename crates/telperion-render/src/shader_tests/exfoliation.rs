@@ -335,11 +335,11 @@ fn flakes(id:u32, foot:f32, own:bool) -> Flakes {
     let up = 0.4 + f32((id / 32u) % 32u) * 0.061;
     let tangent = vec2f(-sin(turn), cos(turn));
     let rest = vec3f(0.2 * cos(turn), 0.2 * sin(turn), up) + fract(seed * vec3f(1.0, 7.0, 13.0));
-    var rows = array(vec4f(1,0,0,0), vec4f(1,0,0,0.27), vec4f(0,0,0,seed), vec4f(0.04,1.5,0,0.085));
+    var rows = array(vec4f(1,0,0,0), vec4f(1,0,0,SHARE), vec4f(0,0,0,seed), vec4f(0.04,1.5,0,0.085));
     var old = vec3f(0.0);
     if (own) {
         rows[0] = vec4f(0.33, 0.205, 0.12, 0.0);
-        rows[1] = vec4f(0.265, 0.175, 0.115, 0.27);
+        rows[1] = vec4f(0.265, 0.175, 0.115, SHARE);
         rows[2] = vec4f(0.205, 0.152, 0.115, seed);
         old = vec3f(0.165, 0.125, 0.1);
     }
@@ -350,35 +350,45 @@ fn probe(@builtin(global_invocation_id) id:vec3u) {
     let near = flakes(id.x, 0.0004, true);
     let far = flakes(id.x, 0.1, true);
     result[id.x] = vec4f(near.pigment.r, far.pigment.r, near.pigment.b, flakes(id.x, 0.0004, false).pigment.r);
-    result[id.x + 16384u] = vec4f(far.pigment.b, 0.0, 0.0, 0.0);
+    result[id.x + 16384u] = vec4f(far.pigment.b, flakes(id.x, 0.00999, true).pigment.r,
+        flakes(id.x, 0.01001, true).pigment.r, 0.0);
     result[id.x + 8192u] = vec4f(near.line, far.line, length(near.slope), length(far.slope));
 }
 "#;
-    let source = [
-        telperion_materials::wgsl::MATERIAL_MATH,
-        telperion_materials::wgsl::LAYERS,
-        probe,
-    ]
-    .join("\n");
-    let raw = super::compute_probe(&gpu, crate::shaders::handed(source), 128, 24576);
-    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
-    let (colour, rest) = rows.split_at(8192);
-    let (shade, blue) = rest.split_at(8192);
-    let mean = |r: &[[f32; 4]], k: usize| r.iter().map(|v| v[k]).sum::<f32>() / r.len() as f32;
-    let fresh = |r: &[[f32; 4]]| r.iter().filter(|v| v[3] > 0.5).count() as f32 / r.len() as f32;
-    let seeds: Vec<f32> = colour.chunks(1024).map(fresh).collect();
-    eprintln!("fresh by seed {seeds:?}");
-    for (near, far) in [
-        (mean(colour, 0), mean(colour, 1)),
-        (mean(colour, 2), mean(blue, 0)),
-    ] {
-        eprintln!("colour: near {near} far {far}");
-        assert!((near / far - 1.0).abs() < 0.03, "{near} near, {far} far");
+    for share in ["0.27", "0.6", "1.0"] {
+        let source = [
+            telperion_materials::wgsl::MATERIAL_MATH,
+            telperion_materials::wgsl::LAYERS,
+            &probe.replace("SHARE", share),
+        ]
+        .join("\n");
+        let raw = super::compute_probe(&gpu, crate::shaders::handed(source), 128, 24576);
+        let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+        let (colour, rest) = rows.split_at(8192);
+        let (shade, blue) = rest.split_at(8192);
+        let mean = |r: &[[f32; 4]], k: usize| r.iter().map(|v| v[k]).sum::<f32>() / r.len() as f32;
+        let fresh =
+            |r: &[[f32; 4]]| r.iter().filter(|v| v[3] > 0.5).count() as f32 / r.len() as f32;
+        let seeds: Vec<f32> = colour.chunks(1024).map(fresh).collect();
+        eprintln!("{share}: fresh by seed {seeds:?}");
+        for (near, far) in [
+            (mean(colour, 0), mean(colour, 1)),
+            (mean(colour, 2), mean(blue, 0)),
+        ] {
+            eprintln!("colour: near {near} far {far}");
+            assert!((near / far - 1.0).abs() < 0.03, "{near} near, {far} far");
+        }
+        let (near, far) = (mean(shade, 0), mean(shade, 1));
+        assert!((near - far).abs() < 0.02, "line: {near} near, {far} far");
+        assert!(mean(shade, 2) > 0.05 && mean(shade, 3) == 0.0);
+        // Where the scales are lost no colour steps.
+        let step = blue.iter().map(|v| (v[1] - v[2]).abs()).fold(0.0, f32::max);
+        assert!(step < 0.003, "{share}: a step of {step}");
+        if share != "0.27" {
+            continue;
+        }
+        let all = seeds.iter().sum::<f32>() / seeds.len() as f32;
+        assert!((0.05..0.16).contains(&all), "{all} of the faces are fresh");
+        assert!(seeds.iter().all(|&s| s < 0.25), "{seeds:?}");
     }
-    let (near, far) = (mean(shade, 0), mean(shade, 1));
-    assert!((near - far).abs() < 0.02, "line: {near} near, {far} far");
-    assert!(mean(shade, 2) > 0.05 && mean(shade, 3) == 0.0);
-    let all = seeds.iter().sum::<f32>() / seeds.len() as f32;
-    assert!((0.05..0.16).contains(&all), "{all} of the faces are fresh");
-    assert!(seeds.iter().all(|&s| s < 0.25), "{seeds:?}");
 }

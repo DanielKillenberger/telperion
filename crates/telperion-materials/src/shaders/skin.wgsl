@@ -224,6 +224,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
             u.lenticel, LENTICEL_REACH_CELLS);
     }
     let cover = sample.detail.y * u.lichen.w;
+    peel = peel_yields(peel, layered); // LAYER
     if (peel.amount > 0.0) { // PEEL
         let outer = peel_outer(peel.fresh); // PEEL
         sample.normal = normalize(mix(base_normal, sample.normal, outer)); // PEEL
