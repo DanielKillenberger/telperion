@@ -30,9 +30,9 @@ Today, read in the code on 28 Dec 2026:
 
 ## Decision Context
 
-- Written by the host from the owner's question. Parked: whether it comes before or after 1.0 is the owner's call. The host advises after the current Unreal cut work.
+- Written by the host from the owner's question.
+- After 1.0. The owner, 28 Dec 2026: "crack seems lower prio for after 1.0". The mend of the bending trunk is not part of this and goes on now.
 
 ## Open Questions
 
-- When should this be built? (owner)
 - Which published strengths of green wood are used for hinge and boughs?
