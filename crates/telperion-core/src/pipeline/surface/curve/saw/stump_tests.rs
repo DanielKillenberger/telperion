@@ -372,7 +372,8 @@ fn a_cut_tree_says_how_tall_it_stands() {
     assert!((cut.height() - 2.1).abs() < 0.001, "{} m", cut.height());
 
     let mut family = Preset::SilverBirch.parameters();
-    (family.age, family.skeleton.seed) = (9.0, 7);
+    // A seed whose stump sprouts again.
+    (family.age, family.skeleton.seed) = (9.0, 3);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(6.0).unwrap();
     session.cut(&level(1.0)).unwrap();
@@ -382,12 +383,13 @@ fn a_cut_tree_says_how_tall_it_stands() {
     assert_eq!(grown.height(), grown.bounds.max.y);
 }
 
-/// A slanting cut ends far above its middle, and the tree with it.
+/// A slanting cut ends far above its middle, and the tree with it. It goes in
+/// below the lowest bough, which would else stay and stand over it.
 #[test]
 fn a_slanting_cut_is_as_tall_as_its_high_edge() {
     let mut session = grown(Preset::SilverBirch, 40.0);
     let (sin, cos) = 60f64.to_radians().sin_cos();
-    let slant = Solid::from_world([0.0; 3], 0.0, &[([0.0, 1.0, 0.0], [sin, -cos, 0.0])]);
+    let slant = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
     session.cut(&slant).unwrap();
     let mesh = session.drawn(40.0).unwrap();
     let mut tallest = f64::MIN;
