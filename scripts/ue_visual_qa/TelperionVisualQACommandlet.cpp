@@ -1178,9 +1178,15 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             if (Kind == 0)
             {
                 // The whole crown and the stump, from the side the fall was seen from.
-                const UTelperionTreeComponent& Fell = *Piece->TreeComponent;
-                const FBox All = Fell.GetWoodStaticMeshComponent()->Bounds.GetBox() + Fell.GetLeafInstancesComponent()->Bounds.GetBox() +
-                    TreeComp->GetWoodStaticMeshComponent()->Bounds.GetBox();
+                // By the leaves themselves: their component's box leaves room for the wind.
+                FBox All = TreeActor->PhysicsRoot->Bounds.GetBox() + Piece->PhysicsRoot->Bounds.GetBox();
+                const UInstancedStaticMeshComponent& Leaves = *Piece->TreeComponent->GetLeafInstancesComponent();
+                for (int32 i = 0; i < Leaves.GetInstanceCount(); ++i)
+                {
+                    FTransform Leaf;
+                    Leaves.GetInstanceTransform(i, Leaf, true);
+                    All += Leaf.GetLocation();
+                }
                 const double Wide = All.GetExtent().Size2D(), High = All.GetExtent().Z + 0.35 * Wide;
                 const double Tan = FMath::Tan(FMath::DegreesToRadians(25.0));
                 const double Away = Wide + 1.05 * FMath::Max(Wide / Tan, High * Width / (Height * Tan));
