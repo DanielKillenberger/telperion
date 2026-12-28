@@ -18,12 +18,12 @@ impl Live {
     /// Whether every program the next frame draws through is there; asks for
     /// the ones that are not.
     pub(super) fn programs_ready(&mut self) -> Result<bool, JsError> {
-        let mut surfacing = [false; 3];
+        let mut surfacing = [false; crate::curve::VARIANTS];
         for curve in self.trees().filter_map(|tree| tree.wood.curve()) {
-            surfacing[usize::from(curve.sites) + usize::from(curve.burls)] = true;
+            surfacing[curve.variant()] = true;
         }
         let mut ready = true;
-        for variant in (0..3).filter(|&variant| surfacing[variant]) {
+        for variant in (0..surfacing.len()).filter(|&variant| surfacing[variant]) {
             ready &= self.surfacing_ready(variant)?;
         }
         let mut asks = vec![(&self.renderer, Place::Solo)];
@@ -53,7 +53,7 @@ impl Live {
             let cell = Rc::new(OnceCell::new());
             let pending = cell.clone();
             wasm_bindgen_futures::spawn_local(async move {
-                let _ = pending.set(compile_programs(&gpu, variant > 0, variant > 1).await);
+                let _ = pending.set(compile_programs(&gpu, variant).await);
             });
             cell
         });
