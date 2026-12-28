@@ -95,10 +95,13 @@ impl StandingTree {
             })
         };
         let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
-        let ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let mut ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
         let missing = Error::InvalidInput("a tree to cut needs its wood");
         let wood = self.mesh.wood.as_mut().ok_or(missing)?;
         let (wood, edges) = parting.wood(wood, &ends);
+        for (end, edge) in ends.iter_mut().zip(&edges) {
+            end.shape.fit(&edge.pieces);
+        }
         let leaves = fallen(
             &mut self.leaves,
             &self.mesh.foliage.instances,

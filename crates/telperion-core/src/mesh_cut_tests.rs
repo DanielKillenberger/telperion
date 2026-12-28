@@ -172,6 +172,26 @@ fn a_cut_across_an_uneven_outline_ends() {
     }
 }
 
+/// A palm's old leaf bases lie almost along a level cut. Their faces stood out
+/// of the stem like spikes.
+#[test]
+fn a_face_stays_within_its_bark() {
+    for id in ["date-palm", "silver-birch"] {
+        let mut tree = standing(id);
+        let cut = tree.cut(&above(1.2), &CutTool::CHAINSAW).unwrap().unwrap();
+        for (end, edge) in cut.ends.iter().zip(&cut.edges) {
+            let far = |at: Vec3| at.distance(end.saw.centre);
+            let bark = edge.pieces.iter().map(|p| far(p[0])).fold(0.0, f64::max);
+            let maker = end.shape.maker(0);
+            let face = maker.and_then(|mut maker| maker.advance(&mut usize::MAX.clone()));
+            for vertex in face.into_iter().flat_map(|face| face.vertices) {
+                let [x, y, z] = vertex.position.map(f64::from);
+                assert!(far(Vec3::new(x, y, z)) < 1.02 * bark, "{id}: {bark}");
+            }
+        }
+    }
+}
+
 /// The faces a cut left go with the limbs they end, and are named once.
 #[test]
 fn a_cut_names_the_ends_of_earlier_ones_it_takes() {
