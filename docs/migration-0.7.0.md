@@ -13,6 +13,7 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 ```
 
 - **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: five of its names are gone. `open` puts the new ones in their place ([all five](#if-your-code-sets-parameters)). Bark keeps its look; a clear trunk is usually a little shorter.
+- A tree saved with a clear trunk opens at a somewhat different size and fullness, mostly with between half and twice its leaves; a young cherry of the Sargent kind can have about five times as many.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.
@@ -39,7 +40,7 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
 - **The same seed grows a different tree**, more so than after 0.6.1 and 0.6.2: limbs hang by their weight and go once they no longer earn their keep. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
 - **Eleven species from `presetById` were set anew by photographs**, all but the date palm. Beech, birch, oak and the ordinary tree are 1 to 7 m lower at 80 years, and bare trunks are mostly shorter. A tree you saved keeps its own values.
-- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own shape.
+- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own values.
 - **Each trunk has its own bark marks**, and young stems are smooth.
 - **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.

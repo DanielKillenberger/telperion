@@ -332,7 +332,9 @@ fn a_stump_grows_on_from_below_its_face() {
         (Preset::OregonWhiteOak, 20.0, 3.0),
     ] {
         let mut family = preset.parameters();
-        (family.age, family.skeleton.seed) = (age + 3.0, 7);
+        // A stump that keeps its face: some shed their dead top, down to the
+        // highest living shoot.
+        (family.age, family.skeleton.seed) = (age + 3.0, 1);
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut(&level(height)).unwrap();
