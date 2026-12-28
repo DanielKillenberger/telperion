@@ -881,7 +881,10 @@ void UTelperionTreeComponent::UpdateBodyMotion(float DeltaTime)
     PrevWorldQuat = WorldQuat;
 
     TelperionBodyMotion Motion{};
-    TelperionCoords::QuatToTelperion(WorldToLocal, Motion.world_to_local_quat);
+    // Of this the twigs that fall take only which way is down, and that goes through the scale, a mirrored one too.
+    const FVector Down = WorldXform.InverseTransformVector(FVector::DownVector).GetSafeNormal();
+    TelperionCoords::QuatToTelperion(
+        bTwigs ? FQuat::FindBetweenNormals(FVector::DownVector, Down) : WorldToLocal, Motion.world_to_local_quat);
     TelperionCoords::AccelToTelperion(LinearAccelLocalUE, Motion.linear_accel_local);
     TelperionCoords::AxialToTelperion(AngVelLocalUE, Motion.angular_vel_local);
     TelperionCoords::AxialToTelperion(AngAccelLocalUE, Motion.angular_accel_local);

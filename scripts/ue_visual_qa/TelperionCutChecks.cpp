@@ -506,7 +506,9 @@ namespace
             Stage.Clear();
             if (bBoth)
             {
-                Stretched(Pieces, LightestKg);
+                Stretched(Pieces, LightestKg, FTransform(FQuat::Identity, FVector::ZeroVector, FVector(1.0, 1.0, 3.0)));
+                // Upside down and mirrored back: it stands as before.
+                Stretched(Pieces, LightestKg, FTransform(FRotator(180.0, 0.0, 0.0), FVector::ZeroVector, FVector(1.0, 1.0, -3.0)));
             }
         }
 
@@ -514,12 +516,12 @@ namespace
          * The same cut through the same birch, drawn out to three times its height on a slope: what falls is weighed
          * as it stands in the world, and the twigs lie along the slope as it is there.
          */
-        void Stretched(int32 Pieces, double LightestKg) const
+        void Stretched(int32 Pieces, double LightestKg, const FTransform& Stands) const
         {
             UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
             Fallen.AddToRoot();
             UTelperionTreeComponent& Tree = Plant({ TEXT("silver-birch"), 7, 20 }, Fallen);
-            Tree.GetOwner()->SetActorScale3D(FVector(1.0, 1.0, 3.0));
+            Tree.GetOwner()->SetActorTransform(Stands);
             Tree.SmallestPieceKg = static_cast<float>(3.0 * 0.99 * LightestKg);
             const FVector Up = FVector(0.5, 0.0, 1.0).GetSafeNormal();
             AActor& Slope = Ground(Tree, Up);
