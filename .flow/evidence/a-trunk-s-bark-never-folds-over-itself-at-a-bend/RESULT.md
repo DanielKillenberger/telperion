@@ -62,7 +62,7 @@ The two kept tests: of 24 high-focus scaffolds 19 keep the bar (12 before) and t
 
 ## Cost (R6)
 
-Growing and surfacing the twelve presets, seed 1, least processor time of five turns: 5,174 ms before, 5,217 ms after, +0.8 %; the most on one tree is +2.9 % (beech). The step works on the rings every surface is made from, so the steps of a growing tree, the processor's mesh, the card's curve, Unreal and three.js take the same trunk.
+Growing and surfacing the twelve presets, seed 1, least processor time of five turns, the two versions by turns: 5,722 ms before and 5,727 after, +0.1 %; an earlier run on the first version gave +0.8 %. Single trees lie between -4.6 and +2.2 %, which is the measure's own noise (a tree that is the same to the bit moves by 1.8 %). The step works on the rings every surface is made from, so the steps of a growing tree, the processor's mesh, the card's curve, Unreal and three.js take the same trunk. That is read from the code; Unreal and three.js were not drawn for it.
 
 ## Known limit: a cut
 
