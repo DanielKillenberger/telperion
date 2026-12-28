@@ -1,6 +1,6 @@
 //! Last year's litter on a short stretch of woodland floor. Fixed world
 //! positions and a feathered edge keep the bed still as the eye moves.
-use super::ground::{fbm, mesh_height, smoothstep, unit, water};
+use super::ground::{creek_x, fbm, mesh_height, smoothstep, unit, water, BED_HALF_WIDTH};
 use crate::{
     device::{RenderError, Result},
     forest::{
@@ -17,12 +17,14 @@ impl ForestRenderer {
     /// canopy's element rows, independent of the current year's season.
     pub fn set_woodland_floor(
         &mut self,
-        data: &UndergrowthData,
+        mut data: UndergrowthData,
         centre: [f64; 2],
         blade: ElementParams,
     ) -> Result<()> {
-        let pieces = bed(centre, blade)?;
-        self.set_floor_layers(Some(data), Some(&pieces))
+        let leaves = dried(blade)?;
+        let mut pieces = bed(centre, &leaves)?;
+        drift(centre, &leaves, &mut pieces, &mut data);
+        self.set_floor_layers(Some(&data), Some(&pieces))
     }
 }
 
@@ -207,11 +209,10 @@ fn stick(mesh: &mut GrowthMesh, at: Vec3, yaw: f64, len: f64, r: f64, tone: f32)
     }
 }
 
-fn bed([cx, cz]: [f64; 2], blade: ElementParams) -> Result<GrowthMesh> {
+fn bed([cx, cz]: [f64; 2], leaves: &[Blade]) -> Result<GrowthMesh> {
     if !cx.is_finite() || !cz.is_finite() || cx.hypot(cz) > super::EXTENT_M / 2. - 10. {
         return Err(RenderError::Scene("litter bed outside the valley".into()));
     }
-    let leaves = dried(blade)?;
     let mut mesh = GrowthMesh::default();
     for i in 0..39000 {
         let draw = |n| unit(i, n);
@@ -258,6 +259,58 @@ fn bed([cx, cz]: [f64; 2], blade: ElementParams) -> Result<GrowthMesh> {
     Ok(mesh)
 }
 
+// Sparse drifts along the bank beyond the dense bed. At a grazing angle
+// the raised edges still show when a whole flat leaf fits in a pixel.
+fn drift([cx, cz]: [f64; 2], leaves: &[Blade], mesh: &mut GrowthMesh, data: &mut UndergrowthData) {
+    let side = (cx - creek_x(cz)).signum();
+    for i in 0..14000 {
+        let draw = |n: u64| unit(i, n + 601);
+        let z = cz + 54. * (draw(0) - 0.5);
+        let bank = 6. * draw(1);
+        let x = creek_x(z) + side * (BED_HALF_WIDTH + 0.6 + bank);
+        let distance = (x - cx).hypot(z - cz);
+        if distance >= 27. || z.abs().max(x.abs()) >= super::EXTENT_M / 2. - 1. {
+            continue;
+        }
+        let edge = (1. - smoothstep(16., 27., distance)) * (1. - smoothstep(4., 6., bank));
+        let patch = smoothstep(0.32, 0.65, fbm(x / 0.49, z / 0.79, 3, 517));
+        let gravel = 1. - smoothstep(0.28, 1.78, bank);
+        let yaw = TAU * draw(2);
+        if draw(3) < gravel * edge * (0.12 + 0.51 * patch) {
+            let size = 0.018 + 0.055 * draw(4).powi(3);
+            let turn = [yaw, 0.49 + 0.27 * draw(5), 0.32, draw(6)];
+            data.stones
+                .push(super::floor::stone(x, z, size, 0.34, turn));
+            continue;
+        }
+        let beyond = smoothstep(4., 9., distance).max(gravel);
+        let density = edge * beyond * smoothstep(0.25, 1.2, bank) * (0.08 + 0.79 * patch);
+        if draw(7) >= density {
+            continue;
+        }
+        let at = Vec3::new(x, mesh_height(x, z), z);
+        let tone = draw(8) as f32;
+        if draw(9) < 0.13 {
+            stick(
+                mesh,
+                at,
+                yaw,
+                0.14 + 0.31 * draw(10),
+                0.005 + 0.009 * draw(11),
+                tone * 0.24,
+            );
+        } else {
+            leaves[(draw(10) * leaves.len() as f64) as usize].lay(
+                mesh,
+                at,
+                yaw,
+                0.86 + 0.62 * draw(11),
+                0.16 + 0.81 * tone,
+            );
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,7 +318,7 @@ mod tests {
     #[test]
     fn litter_has_thickness_and_thins_out_on_the_bank() {
         let blade = Preset::EuropeanBeech.parameters().element;
-        let parts = bed([29., 54.], blade).unwrap();
+        let parts = bed([29., 54.], &dried(blade).unwrap()).unwrap();
         let mut rings = [0; 3];
         for v in &parts.vertices {
             let [x, y, z] = v.pos.map(f64::from);
@@ -288,5 +341,29 @@ mod tests {
             .chunks_exact(2)
             .all(|pair| (pair[0].y - pair[1].y) > 0.0008));
         assert!(leaf.points.iter().any(|p| p.y > 0.003));
+    }
+
+    #[test]
+    fn bank_drift_reaches_the_bend_with_sunk_pebbles_and_raised_edges() {
+        let leaves = dried(Preset::EuropeanBeech.parameters().element).unwrap();
+        let mut mesh = GrowthMesh::default();
+        let mut data = UndergrowthData::default();
+        drift([29.12, 54.], &leaves, &mut mesh, &mut data);
+        data.validate().unwrap();
+        let bend = |z: f32| (34.0..44.0).contains(&z);
+        assert!(data.stones.iter().any(|s| bend(s.pos_scale[2])));
+        for s in &data.stones {
+            let [x, y, z, size] = s.pos_scale.map(f64::from);
+            assert!(y < mesh_height(x, z) - 0.25 * size);
+            assert!((0.35..=0.5).contains(&water(x, z)));
+        }
+        let mut raised = [0; 2];
+        for v in &mesh.vertices {
+            let [x, y, z] = v.pos.map(f64::from);
+            if bend(v.pos[2]) && y - mesh_height(x, z) > 0.01 {
+                raised[usize::from(v.height_frac > 0.24)] += 1;
+            }
+        }
+        assert!(raised.iter().all(|&n| n > 100));
     }
 }

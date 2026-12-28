@@ -202,7 +202,7 @@ fn reeds(floor: &Floor<'_>) -> Vec<UndergrowthInstance> {
 
 /// Sink each stone by a share of its scale below the lowest ground at its
 /// middle and four points round its rim, so it never floats on a slope.
-fn stone(x: f64, z: f64, scale: f64, sink: f64, turn: [f64; 4]) -> UndergrowthInstance {
+pub(super) fn stone(x: f64, z: f64, scale: f64, sink: f64, turn: [f64; 4]) -> UndergrowthInstance {
     let rim = 0.75 * scale;
     let low = [(0.0, 0.0), (rim, 0.0), (-rim, 0.0), (0.0, rim), (0.0, -rim)]
         .iter()

@@ -52,6 +52,8 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 
 - On 29 Dec the host kept the light and desktop framing and asked for the hanging birch's own wood, greener shaded ferns, rippled highlights, a wet bank, damp patches among the fallen leaves and the creek bend in portrait. [The foreground birch and wet bank](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#the-foreground-birch-and-wet-bank) checks the cause and the resulting views. Keep the sixteen places for near meshes. Grass and distant foliage stay as they are in this step.
 
+- The next comparison keeps that birch, reflection and portrait framing. Check the ground at a grazing angle, extend real litter down the bank, give the moss and wet edge more definition, and mute the ferns with some yellow-brown wear on older tips. Compare the desktop opening and both end views. [Grain on the bank](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#grain-on-the-bank) records the diagnosis and the limits of the available frond colours.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
