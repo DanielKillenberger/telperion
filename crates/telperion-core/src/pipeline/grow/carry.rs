@@ -9,7 +9,7 @@ use super::rest::{take, Small};
 use super::rings::{Rings, Sawn};
 use super::storage::Scar;
 use super::trim::{Trim, TwigEnd};
-use crate::tree::{CutTool, Grain};
+use crate::tree::{Coat, CutTool, Grain, Stood};
 use crate::{Error, Result};
 
 /// A value written as its own bits.
@@ -81,6 +81,7 @@ plain! {
         splinter_width, torn_bark
     }
     Grain { rays, bark, spiral }
+    Coat { stem, run, girth, axis }
 }
 
 impl Plain for bool {
@@ -176,6 +177,16 @@ fn get_rings(from: &mut &[u8]) -> Result<Rings> {
     Ok(Rings::from_years(years))
 }
 
+fn get_stood(from: &mut &[u8]) -> Result<Stood> {
+    let [height, stem, volume] = Plain::get(from);
+    Ok(Stood {
+        height,
+        stem,
+        volume,
+        coats: get_all(from)?,
+    })
+}
+
 /// `session` and its `small` part as bytes. A tree among occluders is refused,
 /// and so is one whose last year ran out of memory before its end.
 pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
@@ -220,6 +231,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         twig_ends,
         rings,
         sawn,
+        stood,
     } = arena;
     let LightField {
         low,
@@ -264,6 +276,8 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         put_all(&mut out, year)?;
     }
     put_all(&mut out, sawn)?;
+    put_one(&mut out, &[stood.height, stood.stem, stood.volume])?;
+    put_all(&mut out, &stood.coats)?;
     put_all(&mut out, strain)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
@@ -302,6 +316,7 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         twig_ends: get_all(from)?,
         rings: get_rings(from)?,
         sawn: get_all(from)?,
+        stood: get_stood(from)?,
     };
     s.strain = get_all(from)?;
     s.external = get_all(from)?;

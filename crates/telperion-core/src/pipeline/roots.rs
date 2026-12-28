@@ -120,6 +120,11 @@ pub(crate) fn shoot_volume(tree: &Tree) -> f64 {
     vol
 }
 
+/// The shoot volume a tree's roots were paid from: a cut takes none back.
+fn rooted_volume(tree: &Tree) -> f64 {
+    shoot_volume(tree).max(tree.stood.volume)
+}
+
 /// Drawn root volume in cubic metres, using the exact root-emitter ellipse area `π · a · b`.
 pub(crate) fn roots_volume(runs: &[RootRun], ground_y: &impl Fn(f64, f64) -> f64) -> f64 {
     let mut vol = 0.0_f64;
@@ -810,7 +815,7 @@ pub(crate) fn layout_roots_on_ground(
     if !r0.is_finite() || r0 <= 0.0 {
         return Ok(Vec::new());
     }
-    let v_cap = coarse_root_ratio * shoot_volume(tree) * collar.volume;
+    let v_cap = coarse_root_ratio * rooted_volume(tree) * collar.volume;
     let r_wood = r0 * collar.wood_radius;
     if !v_cap.is_finite() || v_cap <= 0.0 {
         return Ok(Vec::new());
@@ -819,7 +824,7 @@ pub(crate) fn layout_roots_on_ground(
         .nodes
         .iter()
         .map(|n| n.position.y - origin.y)
-        .fold(0.0_f64, f64::max)
+        .fold(tree.stood.height - origin.y, f64::max)
         .max(r0);
     let r_section = if collar.wood_radius == 1.0 {
         r0

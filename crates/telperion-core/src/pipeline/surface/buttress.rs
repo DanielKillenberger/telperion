@@ -104,7 +104,7 @@ pub(crate) fn trunk_collars(tree: &Tree, height: f64, params: &SurfaceParams) ->
         .nodes
         .iter()
         .map(|n| n.position.y - root.position.y)
-        .fold(0.0_f64, f64::max)
+        .fold(tree.stood.height - root.position.y, f64::max)
         .max(r0);
 
     let r_ref = if tree.root_wood_radius > 0.0 {

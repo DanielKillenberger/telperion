@@ -63,7 +63,6 @@ impl WebGrowth {
                 "segment": hit.segment,
                 "fraction": hit.fraction,
                 "drawn": hit.drawn,
-                "structural": hit.structural,
                 "axis": hit.axis,
                 "radius": hit.radius,
                 "distance": hit.distance,

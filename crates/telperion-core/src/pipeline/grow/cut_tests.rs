@@ -1,12 +1,13 @@
 //! Cuts on a growing tree, and how the survivor answers them (fn-16).
 use super::arena::{compute_arena_stocks, mark_main_stem, Arena, Segment, FLAG_SEVERED};
+use super::convert::established_position;
 use super::environment_tests::{
     above, beyond, bits, canopy_of, height, new_leader, session, sprouts, traits_of,
 };
 use super::rng::{norm, sub};
 use super::traits::Traits;
 use super::{CutOutcome, GrowthSession, Occluder, Solid};
-use crate::{mesh, presets::Preset, Error};
+use crate::{math::Vec3, mesh, presets::Preset, Error};
 use std::collections::HashMap;
 
 /// What R7 says a whole survivor keeps, but for its cohorts.
@@ -169,7 +170,9 @@ fn cut_response_follows_the_traits() {
         drawn.grow_to(year).unwrap();
         let stump = drawn.drawn(year).unwrap();
         assert!(stump.foliage.instances.leaves.is_empty());
-        assert!(stump.bounds.max.y < cut + 0.05, "{}", stump.bounds.max.y);
+        let points = stump.curve.points.iter().map(|p| p.centre.y);
+        let top = points.fold(0., f64::max);
+        assert!(top < cut + 0.05, "{year}: {top} over {cut}");
     }
 
     // Whorled laterals and old wood without buds: a lateral takes the lead.
@@ -340,7 +343,14 @@ fn cut_refusals_misses_and_repeats_change_nothing() {
     assert!(!palm.snapshot().alive);
     let snag = palm.cut(&above(2.), &canopy_of(Preset::DatePalm)).unwrap();
     assert!(snag.removed_carbon > 0. && snag.removed_reserve == 0.);
-    assert!((height(&palm) - 2.).abs() < 1e-3);
+    // It stands 2 m tall as it is drawn, its stem lowered as it established.
+    let (rise, years) = {
+        let canopy = canopy_of(Preset::DatePalm);
+        (palm.traits().shoot_max_m, canopy.frond_establishment)
+    };
+    let top = Vec3::new(0., height(&palm), 0.);
+    let drawn = established_position(top, Vec3::ZERO, rise, years);
+    assert!((drawn.y - 2.).abs() < 1e-3, "{drawn:?}");
     palm.grow_to(42);
     assert!(palm.snapshot().max_eps_stock < 1e-9);
 }

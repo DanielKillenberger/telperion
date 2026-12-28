@@ -234,14 +234,24 @@ impl Inputs {
         let min_sides = crate::pipeline::surface::fluting::GROWN_MIN_SIDES;
         #[cfg(not(feature = "geometry"))]
         let min_sides = 0;
-        Self::with_surface(
+        let inputs = Self::with_surface(
             family,
             grown_envelope(tree),
             surface,
             furrow_depth,
             bark_relief,
             min_sides,
-        )
+        );
+        #[cfg(feature = "geometry")]
+        let inputs = Self {
+            surface: SurfaceInput {
+                // A stump keeps the flare of the tree that stood on it.
+                height: inputs.surface.height.max(tree.stood.height),
+                ..inputs.surface
+            },
+            ..inputs
+        };
+        inputs
     }
 
     fn with_surface(

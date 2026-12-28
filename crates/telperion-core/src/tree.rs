@@ -20,6 +20,7 @@ mod leafing;
 mod roots;
 mod section;
 mod shoot;
+mod stood;
 mod tool;
 pub use tool::CutTool;
 
@@ -31,6 +32,7 @@ pub use leafing::{keeps, kept_share, retention, Leafing, Unfolded, FALL, KEEP, L
 pub use roots::{RootBearer, RootCollar, RootRun, RootSample};
 pub use section::{Section, SectionRing};
 pub use shoot::{BudFate, ShootState};
+pub use stood::{Coat, Stood};
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
@@ -281,6 +283,9 @@ pub struct Tree {
     /// never stored, as `leafing` is.
     #[cfg_attr(feature = "json", serde(skip))]
     pub faces: Vec<CutFace>,
+    /// The tree it was before a cut took wood from it, stored as little.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub stood: Stood,
 }
 
 /// The face a saw left at the end of a limb: the wood as the years laid it.

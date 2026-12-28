@@ -134,7 +134,7 @@ export function useEnvironment(deps: Deps, initial?: Environment) {
      cut being placed or looked at. Restated only when it changes, so a
      still editor asks for no frame. */
   const cuts = useMemo<CutRegion[]>(() => {
-    if (draft) return draft.shown ? [draft.shown] : draft.region ? [draft.region] : [];
+    if (draft) return draft.region ? [draft.region] : [];
     return at && !hidden ? environment.cuts.filter((cut) => cut.year === at.at).map((cut) => cut.region) : [];
   }, [draft, at, environment, hidden]);
   const shown = useMemo(() => ({

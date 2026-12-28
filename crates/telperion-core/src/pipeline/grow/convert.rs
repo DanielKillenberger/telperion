@@ -9,14 +9,15 @@ use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
 use super::rng::V3;
 use super::sag::SaggedPose;
+use super::setting::{writhe, Setting};
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
-use crate::math::{smoothstep, sort_by, Transcendental, Vec3};
+use crate::math::{smoothstep, sort_by, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
-use crate::pipeline::foliage::{establishment, waited, CanopyParams};
+use crate::pipeline::foliage::{burial, establishment, waited, CanopyParams};
 use crate::pipeline::{GrowInput, SLIVER_M};
-use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Tree, Year};
+use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year};
 use crate::{Error, Result};
 use std::sync::Arc;
 
@@ -24,12 +25,12 @@ const FORK_FROM: f64 = 0.4;
 const FORK_AT: f64 = 0.7;
 
 #[inline]
-fn to_yup(p: V3) -> Vec3 {
+pub(super) fn to_yup(p: V3) -> Vec3 {
     Vec3::new(p[0], p[2], -p[1])
 }
 
 #[inline]
-fn to_zup(v: Vec3) -> V3 {
+pub(super) fn to_zup(v: Vec3) -> V3 {
     [v.x, -v.z, v.y]
 }
 
@@ -44,7 +45,7 @@ fn codominance(radius: f64, parent: f64) -> Option<f64> {
 /// Effective wood/crown scale from `/supernatural`: uses explicit `scale` when set,
 /// or derives the coarse internode enlargement ratio (e.g. Telperion/Laurelin 2.6x) when
 /// `/supernatural/enabled` is true and `/supernatural/internode/age2` overrides natural wood.
-fn effective_scale(input: &GrowInput<'_>) -> f64 {
+pub(super) fn effective_scale(input: &GrowInput<'_>) -> f64 {
     let explicit = input.supernatural.scale();
     if !input.supernatural.enabled || (explicit - 1.0).abs() > 1e-9 {
         return explicit;
@@ -74,28 +75,27 @@ fn flowering_share(input: &GrowInput<'_>) -> f64 {
 
 /// Apply smooth `/skeleton/bias/supernatural` writhe and spiral displacement (dormant when off).
 fn apply_writhe_bias(tree: &mut Tree, bias: SupernaturalParams, seed: u32) {
-    if !bias.enabled || bias.writhe_amplitude <= 0.0 {
+    let Some(bend) = writhe(bias, seed, top(tree).max(tree.stood.height)) else {
         return;
-    }
-    let height = tree
-        .nodes
-        .iter()
-        .map(|n| n.position.y)
-        .fold(0.0_f64, f64::max)
-        .max(1.0);
-    let amp = (bias.writhe_amplitude * height).min(bias.max_writhe_magnitude * height * 0.25);
-    let wl = (bias.writhe_wavelength * height).max(0.5);
-    let spiral = bias.spiral_rate;
-    let phase0 = (seed as f64) * 1.618_033_988_75;
+    };
     for n in tree.nodes.iter_mut().skip(1) {
-        let y = n.position.y.max(0.0);
-        let hf = (y / height).clamp(0.0, 1.0);
-        let env = hf * hf * (3.0 - 2.0 * hf);
-        let phase = std::f64::consts::TAU * (y / wl + spiral * hf) + phase0;
-        let dx = amp * env * phase.sin_fixed();
-        let dz = amp * env * phase.cos_fixed();
-        n.position = Vec3::new(n.position.x + dx, n.position.y, n.position.z + dz);
+        n.position = bend(n.position);
     }
+}
+
+/// The highest wood of a tree.
+fn top(tree: &Tree) -> f64 {
+    let ys = tree.nodes.iter().map(|n| n.position.y);
+    ys.fold(0.0_f64, f64::max)
+}
+
+/// The top of its stem where an establishing rosette stands on it, else 0.
+fn stem_top(tree: &Tree, canopy: &CanopyParams) -> f64 {
+    if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 {
+        return 0.0;
+    }
+    let ys = tree.nodes.iter().filter(|n| n.stem).map(|n| n.position.y);
+    ys.fold(0.0_f64, f64::max)
 }
 
 /// Scale all wood positions, radii, and lengths by `scale` (dormant at 1.0).
@@ -118,7 +118,7 @@ fn apply_scale(tree: &mut Tree, scale: f64) {
 /// excursions of a fully extended shoot. Ease lean in with actual rise,
 /// tangent to the buried stem at the soil. The integral of the growth
 /// course reaches half the potential rise when establishment finishes.
-fn established_position(p: Vec3, foot: Vec3, rise: f64, years: f64) -> Vec3 {
+pub(super) fn established_position(p: Vec3, foot: Vec3, rise: f64, years: f64) -> Vec3 {
     let y = (p.y - rise * waited(years, p.y / rise)).max(0.);
     let lean = smoothstep(0., 0.5 * rise * years, y);
     Vec3::new(
@@ -129,14 +129,15 @@ fn established_position(p: Vec3, foot: Vec3, rise: f64, years: f64) -> Vec3 {
 }
 
 /// Lower and narrow an establishing apical-rosette stem (dormant when off).
-fn apply_rosette_establishment(
+/// How far each node moved; none where nothing did.
+pub(super) fn apply_rosette_establishment(
     tree: &mut Tree,
     canopy: &CanopyParams,
     traits: &Traits,
     stem_height: f64,
-) -> Result<()> {
+) -> Result<Vec<Vec3>> {
     if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 || tree.nodes.len() <= 1 {
-        return Ok(());
+        return Ok(Vec::new());
     }
     let (years, early) = (canopy.frond_establishment, canopy.frond_early_share);
     let rise = traits.shoot_max_m.max(1e-3);
@@ -174,7 +175,7 @@ fn apply_rosette_establishment(
         tree.nodes[0].radius = g0;
         tree.nodes[0].start_radius = g0;
     }
-    Ok(())
+    Ok(offsets)
 }
 
 /// Within-year botanical unfolding pose.
@@ -412,7 +413,6 @@ pub fn convert_to_tree_parts(
         None,
         None,
     )
-    .map(|(tree, _)| tree)
 }
 
 /// The limbs of a tree as they are drawn, before its twigs, in grower metres.
@@ -1190,7 +1190,7 @@ fn convert_parts(
     ground: Option<&(dyn Fn(f64, f64) -> f64 + Sync)>,
     owners: Option<&mut Vec<(u32, f64)>>,
     sky_env: Option<(&[ExternalCanopy], &Arc<[Occluder]>)>,
-) -> Result<(Tree, Vec<Option<SegSpan>>)> {
+) -> Result<Tree> {
     let segs = &arena.segs;
     let mc = ModelConstants::default();
     let LimbWood {
@@ -1293,28 +1293,16 @@ fn convert_parts(
     tree.sky_light = Some(sky_arc);
     tree.sky_scale = if scale > 1e-9 { scale } else { 1.0 };
 
-    let pre_rosette_max_y = if canopy.rosette_fronds > 0.0 && canopy.frond_establishment > 0.0 {
-        tree.nodes
-            .iter()
-            .filter(|n| n.stem)
-            .map(|n| n.position.y)
-            .fold(0.0_f64, f64::max)
-    } else {
-        0.0
-    };
-    apply_rosette_establishment(&mut tree, canopy, traits, pre_rosette_max_y)?;
+    tree.stood = arena.stood.clone();
+    let pre_rosette_max_y = stem_top(&tree, canopy);
+    let stem_height = pre_rosette_max_y.max(tree.stood.stem);
+    apply_rosette_establishment(&mut tree, canopy, traits, stem_height)?;
     if pre_rosette_max_y > 0.0 {
-        let post_rosette_max_y = tree
-            .nodes
-            .iter()
-            .filter(|n| n.stem)
-            .map(|n| n.position.y)
-            .fold(0.0_f64, f64::max);
-        tree.sky_y_shift = (pre_rosette_max_y - post_rosette_max_y).max(0.0);
+        tree.sky_y_shift = (pre_rosette_max_y - stem_top(&tree, canopy)).max(0.0);
     }
     // The soil draws a rosette's stem down whole, after its light was read.
     // The row is metres of the finished tree, before its scale here.
-    let burial = crate::pipeline::foliage::burial(canopy) / tree.sky_scale;
+    let burial = burial(canopy) / tree.sky_scale;
     if burial > 0.0 {
         for node in &mut tree.nodes {
             node.position.y -= burial;
@@ -1418,7 +1406,7 @@ fn convert_parts(
             seed,
         )?
     };
-    Ok((tree, seg_spans))
+    Ok(tree)
 }
 
 /// Convert borrowed closed-loop session parts into a pipeline `Tree` at `season`
@@ -1455,7 +1443,6 @@ pub(crate) fn tree_from_parts(
         None,
         None,
     )
-    .map(|(tree, _)| tree)
 }
 
 /// Convert borrowed closed-loop session parts into a pipeline `Tree` at `season`
@@ -1496,12 +1483,10 @@ pub(crate) fn tree_from_parts_with_env(
         owners,
         Some((external, occluders)),
     )
-    .map(|(tree, _)| tree)
 }
 
 /// The summer tree `tree_from_parts` converts, with the arena segment each
-/// of its wood nodes was emitted for and its share of the way along it, and
-/// where each segment was drawn before the tree's scale and bias: the frame a cut acts in (`limb_wood`).
+/// of its wood nodes was emitted for and its share of the way along it.
 pub(crate) fn tree_with_owners(
     arena: &Arena,
     light: &LightField,
@@ -1509,11 +1494,11 @@ pub(crate) fn tree_with_owners(
     age: u32,
     traits: &Traits,
     input: &GrowInput<'_>,
-) -> Result<(Tree, Vec<(u32, f64)>, Vec<Option<SegSpan>>)> {
+) -> Result<(Tree, Vec<(u32, f64)>)> {
     let has_rosette_or_bases = input.canopy.rosette_fronds > 0.0
         || (input.canopy.leaf_bases > 0.0 && input.canopy.leaf_base_length > 0.0);
     let mut owners = Vec::new();
-    let (tree, spans) = convert_parts(
+    let tree = convert_parts(
         arena,
         light,
         pose,
@@ -1532,10 +1517,10 @@ pub(crate) fn tree_with_owners(
         Some(&mut owners),
         None,
     )?;
-    Ok((tree, owners, spans))
+    Ok((tree, owners))
 }
 
-/// The limbs of the committed summer tree, in the frame a cut acts in.
+/// The limbs of the committed summer tree in the grower's metres.
 pub(super) fn summer_limbs(
     arena: &Arena,
     pose: &SaggedPose,
@@ -1557,6 +1542,56 @@ pub(super) fn summer_limbs(
         season,
         None,
     )
+}
+
+/// The tree of the committed summer as far as the wood below a cut is laid out
+/// by it, and by what stood before its earlier cuts.
+pub(super) fn stood(
+    arena: &Arena,
+    light: &LightField,
+    pose: &SaggedPose,
+    age: u32,
+    traits: &Traits,
+    setting: Setting,
+) -> Result<Stood> {
+    let Setting { canopy, scale, .. } = setting;
+    let limbs = summer_limbs(arena, pose, age, traits, canopy)?;
+    let mut tree = limbs.tree;
+    if traits.cauline_frac > 0.0 {
+        append_carried_twigs(
+            arena,
+            pose,
+            &limbs.spans,
+            &limbs.tip,
+            light,
+            &limbs.first,
+            &limbs.faces,
+            age,
+            canopy.cauline_stem_share,
+            traits,
+            0.0,
+            scale,
+            0.0,
+            None,
+            &mut tree,
+        )?;
+    }
+    let stem = stem_top(&tree, canopy);
+    apply_rosette_establishment(&mut tree, canopy, traits, stem.max(arena.stood.stem))?;
+    for node in &mut tree.nodes {
+        node.position.y -= burial(canopy) / scale;
+    }
+    apply_scale(&mut tree, scale);
+    let height = top(&tree);
+    tree.stood.height = arena.stood.height;
+    apply_writhe_bias(&mut tree, setting.writhe, setting.seed);
+    let now = Stood {
+        height,
+        stem,
+        volume: crate::pipeline::roots::shoot_volume(&tree),
+        coats: crate::pipeline::branching::coats(&tree, canopy),
+    };
+    Ok(now.and(&arena.stood))
 }
 
 /// Stage 2 entry point: validate inputs, run closed-loop growth, and convert into `Tree`.
