@@ -64,9 +64,19 @@ Two uncut trees of each of the twelve presets, up to 30 years old, came out iden
 
 So the shipped spruce makes fewer than it did, and the tests' spruce more: its pieces were too short to hold a whole bud, as the birch's were. Before, seed 18 of the shipped spruce is not counted: the test's check of who takes the lead stopped on it. Built, it has five. Of the tests' 36, 34 get a new leader, as before.
 
-The shipped spruce "before" is the old rule switched on inside the new code, not a run of master. The sprouts carry 2.7 % of a shipped tree's needles in the median and 11.5 % at most; 1.7 and 9.7 % on the tests' trees. The limb wood they stand on had lost 84 % of the leaf beyond it in the median.
+The shipped spruce "before" is the old rule switched on inside the new code, not a run of master. The sprouts carry 2.7 % of a shipped tree's needles, counted as living leafy shoots, in the median and 11.5 % at most; 1.7 and 9.7 % on the tests' trees. The limb wood they stand on had lost 84 % of the leaf beyond it in the median.
 
-`a_topped_spruce_is_led_by_a_side_branch` allowed one woken bud. It now asks the tests' spruce for two things instead: where a side branch takes the lead it stands above every woken shoot (1.16 times as high at the least), and woken shoots carry at most a tenth of the needles (9.7 % at the most). "Yes, check the growth instead of the number" (owner, 28 Dec 2026, with pictures and counts of the shipped spruce from the build before the last mend, which made 12 at most). The shipped spruce keeps neither on every tree: on 6 of 36 a woken shoot is the tallest, and one tree reaches 11.5 %.
+`a_topped_spruce_is_led_by_a_side_branch` allowed one woken bud. It now asks the tests' spruce for two things instead: where a side branch takes the lead, that branch, followed from the tip that was promoted, stands above every woken shoot (1.16 times as high at the least on the 36, 1.13 on the named seed 1001), and woken shoots carry at most a tenth of the needles (9.7 % at the most). "Yes, check the growth instead of the number" (owner, 28 Dec 2026, with pictures and counts of the shipped spruce from the build before the last mend, which made 12 at most). The shipped spruce keeps neither on every tree: on 6 of 36 a woken shoot is the tallest, and one tree reaches 11.5 %.
+
+`a_stump_grows_on_from_below_its_face` moved from seed 7 to seed 1. A stump can shed its dead top down to the highest living shoot, and seed 7's oak now does. That is no commoner than it was. Stumps of seeds 1 to 16 that still have their sawn face three years after the cut:
+
+| | master (39765fc80) | built |
+|---|---|---|
+| birch of 6 years, cut at 1 m | 14 | 15 |
+| oak of 20 years, cut at 3 m | 9 | 11 |
+| oak of 20 years, cut at 1 m | 15 | 16 |
+| maple of 20 years, cut at 1 m | 10 | 10 |
+| birch of 20 years, cut at 1 m | 15 | 15 |
 
 **Left open.** Many stumps of 20-year-old trees do not stand 0.3 m above the cut eight years later: `a-stump-of-twenty-years-stays-low`.
 

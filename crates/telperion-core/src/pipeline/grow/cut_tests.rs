@@ -2,8 +2,8 @@
 use super::arena::{compute_arena_stocks, mark_main_stem, Arena, Segment, FLAG_SEVERED};
 use super::convert::established_position;
 use super::environment_tests::{
-    above, beyond, bits, canopy_of, height, new_leader, session, sprouts, traits_of,
-    woken_beside_rest,
+    above, axis_top, beyond, bits, canopy_of, height, new_leader, session, sprouts, traits_of,
+    woken_top_and_share,
 };
 use super::rng::{norm, sub};
 use super::traits::Traits;
@@ -231,8 +231,9 @@ fn cut_response_follows_the_traits() {
 }
 
 /// The spruce of `seed`, cut at 25 years at 0.6 of its height, at 40; the
-/// height of the cut and the order its new leader had before, if one took over.
-fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<u8>) {
+/// height of the cut, and the key of the branch tip that took the lead with the
+/// order it had before, if one did.
+fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
     let mut spruce = session(
         crate::controls::family(Preset::NorwaySpruce)
             .traits
@@ -282,9 +283,9 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<u8>) {
         .filter(|&i| segs[i].order == 0)
         .collect();
     assert!(heirs.is_empty() || heirs == [top.unwrap()]);
-    let order = heirs.first().map(|&i| order(i));
+    let heir = heirs.first().map(|&i| (segs[i].key, order(i)));
     spruce.grow_to(40);
-    (spruce, cut, order)
+    (spruce, cut, heir)
 }
 
 /// Whorled laterals and old wood with few buds: a lateral takes the lead, stands
@@ -293,9 +294,10 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<u8>) {
 /// Norway spruce does form shoots from buds that rested two seasons or more, in
 /// place of needles lost under stress (Polak et al. 2006, Forest Ecology and
 /// Management 225, 337-348). That says nothing of a tree that lost its top, so
-/// both limits are ours: of these 36 trees on 28 Dec 2026 the leader stood at
-/// least 1.16 times as high as any woken shoot, and those carried at most 9.7 %
-/// of the needles. The test once allowed one woken bud, which held only because
+/// both limits are ours: on 28 Dec 2026 the promoted branch stood at least 1.16
+/// times as high as any woken shoot on these 36 trees, 1.13 on seed 1001, and
+/// those shoots bore at most 9.7 % of the living leafy shoots, which is how the
+/// grower counts needles. The test once allowed one woken bud, which held only because
 /// a piece of wood with less than a whole bud never woke. These two promises
 /// replaced it: "Yes, check the growth instead of the number" (owner, 28 Dec
 /// 2026).
@@ -309,25 +311,28 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<u8>) {
 fn a_topped_spruce_is_led_by_a_side_branch() {
     let mut headless = 0;
     for seed in (1..=36).chain([1001, 42, 123]) {
-        let (spruce, cut, order) = topped_spruce(seed);
-        let (tall, leader) = (height(&spruce), new_leader(&spruce, 25));
+        let (spruce, cut, heir) = topped_spruce(seed);
+        let leader = heir.map_or(0., |(apex, _)| axis_top(&spruce, apex, 25));
+        let (sprout, share) = woken_top_and_share(&spruce, 25);
         let woken = sprouts(&spruce, 25);
-        println!("spruce {seed}: cut {cut:.2} m, {tall:.2} m, leader {leader:.2} m, {woken} woken");
-        let ([sprout, rest], needles) = woken_beside_rest(&spruce, 25);
-        assert!(needles <= 0.1, "seed {seed}: {needles:.3} of the needles");
-        if order.is_none() && seed <= 36 {
+        println!(
+            "spruce {seed}: cut {cut:.2} m, leader {leader:.2} m, {woken} woken to {sprout:.2} m \
+             with {share:.3} of the leafy shoots"
+        );
+        assert!(share <= 0.1, "seed {seed}: {share:.3} of the leafy shoots");
+        if heir.is_none() && seed <= 36 {
             headless += 1;
             continue;
         }
-        assert!(leader >= 1.4 * cut && tall >= 1.4 * cut, "seed {seed}");
+        assert!(leader >= 1.4 * cut, "seed {seed}");
         assert!(
-            rest > sprout,
+            leader > sprout,
             "seed {seed}: a woken shoot at {sprout:.2} m leads"
         );
         // The cut at seed 123 clips its whorl's highest branch tips, and a side
         // twig a few mm higher once took the lead and stalled at 5.59 m. The
         // whorl branch's own tip leads instead.
-        assert!(seed != 123 || order == Some(1));
+        assert!(seed != 123 || heir.map(|h| h.1) == Some(1));
     }
     assert!(headless <= 2, "{headless} of 36 spruces have no leader");
 }
