@@ -1,11 +1,13 @@
 //! The steps of a tree a few pixels tall, past those `build` makes: a hundred
 //! or two triangles each, still one leaf and one twig a group of this tree's
 //! own. So few are drawn plainer and chosen with more care than a finer step's.
-use super::{crown::balance, *};
+use super::*;
 
 /// The coarsest group is at most this share of the tree across, which is then
-/// some 15 pixels tall and more, and still has a shape.
+/// some 15 pixels and more, and still has a shape. A crown wider than it is tall
+/// would be lower than that: it keeps 13 pixels of height.
 const COARSEST: f64 = 0.4;
+const LOWEST: f64 = 6.0 / 13.0;
 /// How wide the boxes of leaves are, as a share of a finer step's, and how much
 /// wider leaves make those of the twigs they hide, against once in a finer step.
 /// Each species needs its own triangles: with smaller boxes of leaves a spruce
@@ -33,7 +35,7 @@ impl Tree<'_> {
         [self.bare, self.whole, self.seen] = [self.bare, self.whole, self.seen].map(|v| v / 4.0);
         let mut widths = Widths::new(widths, CLOSE);
         let mut steps = Vec::new();
-        while size(rung + 1) <= self.across * COARSEST {
+        while size(rung + 1) <= (self.across * COARSEST).min(self.tall * LOWEST) {
             rung += 1;
             steps.push(Step {
                 far: true,
@@ -57,15 +59,9 @@ impl Tree<'_> {
             });
             return self.drawn(size, &groups, widths.at);
         }
-        let choices = groups.leafy().map(|(crown, pieces)| crown.choices(pieces));
-        let choices: Vec<_> = choices.collect();
-        let faced = |groups: &mut Groups, up| {
-            for ((_, pieces), choices) in groups.crowns.iter_mut().flatten().zip(&choices) {
-                balance(pieces, choices, up);
-            }
-        };
+        let choices = groups.choices();
         let mut up = 1.0f64;
-        faced(&mut groups, up);
+        groups.face(&choices, up);
         self.solve(&groups, widths);
         let mut tubes = self.empty.above(cover::CLOSE);
         groups.wood.cover_tubes(&mut tubes);
@@ -80,10 +76,10 @@ impl Tree<'_> {
                     best = (short.abs(), up);
                 }
                 up = (up * short.exp_fixed()).clamp(0.2, 5.0);
-                faced(&mut groups, up);
+                groups.face(&choices, up);
             }
             up = best.1;
-            faced(&mut groups, up);
+            groups.face(&choices, up);
             self.solve(&groups, widths);
         }
         self.drawn(size, &groups, widths.at)

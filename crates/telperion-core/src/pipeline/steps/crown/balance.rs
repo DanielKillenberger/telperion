@@ -40,10 +40,7 @@ fn sides() -> [Vec3; SIDES] {
 impl Crown<'_> {
     /// Draws its leaves from here on with no vertex inside their outline.
     pub(in super::super) fn plain(&mut self) {
-        let (element, whole) = (self.element, self.meshes[0].len());
-        self.looks = self.meshes[0]
-            .faces(&self.piece([255, 255], whole))
-            .collect();
+        let element = self.element;
         let ripe = [false, true];
         let plainer = |(mesh, ripe): (&Mesh, bool)| mesh.plain(element, ripe);
         self.meshes = self.meshes.iter().zip(ripe).map(plainer).collect();
