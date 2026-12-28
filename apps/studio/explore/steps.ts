@@ -63,8 +63,8 @@ function moved({ family, seed, library, from }: GrowerParams, ways: readonly Way
     const size = p.high === Infinity && Math.min(x, a, b) > 0;
     at[i] = admit(p, size ? x * (b / a) ** far : x + far * (b - a)) ?? x;
   });
-  // What the generator asks of one leaf's rows together: enough sections for
-  // its lobes, and ranges that do not end before they begin.
+  // One leaf's rows together: enough sections for the mesh to follow its
+  // lobes, and ranges that do not end before they begin.
   if (ways.some(([part]) => part === "leaf")) {
     at[SECTIONS] = Math.max(at[SECTIONS], Math.min(PARAMETERS[SECTIONS].high, 2 * at[LOBES] + 1));
     for (const [low, high] of RANGES) at[low] = Math.min(at[low], at[high]);

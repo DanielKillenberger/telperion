@@ -949,12 +949,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
-    "site": "if p . lobe_depth > 0 . & & p . axial_segments as usize + 1 < 2 * p . lobe_count as usize + 2 {",
-    "classification": "algorithm",
-    "reason": "Element topology validation and contour construction follow the authored lobe/section anatomy."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
     "site": "if ratio < = 7 . 5 {",
     "classification": "algorithm",
     "reason": "The existing optical area boundary selects which geometry represents the shootlet."

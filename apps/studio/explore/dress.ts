@@ -73,7 +73,7 @@ function leaf(draw: Draw, dyes: Draw): boolean {
   const teeth = needle || lobes ? 0 : asleep(0.5, () => 6 + Math.floor(next() * 30));
   put("/element/serrationCount", teeth);
   put("/element/serrationDepth", teeth ? lin(0.1, 0.6) : 0);
-  // The generator asks for sections enough to draw the lobes and teeth.
+  // Sections enough for the mesh to follow the lobes and teeth.
   put("/element/axialSegments", Math.max(5, 2 * lobes + 2, teeth ? 10 : 0));
   put("/element/crossSegments", needle ? 4 : 2);
   put("/canopy/leafletCount", leaflets);

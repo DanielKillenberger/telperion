@@ -221,7 +221,7 @@ export interface Family {
     marginRoll: number;
     /** How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in. */
     curl: number;
-    /** Lobes along each margin; 0 is an entire margin. */
+    /** Lobes along each margin; 0 is an entire margin. The most is what the mask still draws: 16 texels a lobe. */
     lobeCount: number;
     /** How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses. */
     lobeDepth: number;
@@ -1186,7 +1186,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/element/cup", label: "cup", kind: "real", optional: false, meaning: "How far the blade's margins lift out of its own plane, as a share of the half-width there. Raising it dishes the leaf more deeply along the midrib.", unit: "share of the half-width", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
   { path: "/element/marginRoll", label: "margin roll", kind: "real", optional: false, meaning: "Outer margin curvature. Negative rolls under, positive turns inward above.", unit: "share", low: -1, high: 1, lowOpen: false, zero: false, applies: "`card` or shaft", reach: "mature", group: "leaves", dial: { window: [-1, 1], step: 0.15 } },
   { path: "/element/curl", label: "curl", kind: "real", optional: false, meaning: "How far the blade bends along its length, as a share of its length at the tip. Raising it curls the tip further out of the plane its base stands in.", unit: "share of the length", low: -2, high: 2, lowOpen: false, zero: false, applies: "`card`", reach: "mature", group: "leaves", dial: { window: [-2, 2], step: 0.5 } },
-  { path: "/element/lobeCount", label: "lobe count", kind: "count", optional: false, meaning: "Lobes along each margin; 0 is an entire margin.", unit: "lobes", low: 0, high: 8, lowOpen: false, zero: false, applies: "`lobeDepth` zero", reach: "mature", group: "leaves", drawn: true, dial: { window: [0, 8], step: 1 } },
+  { path: "/element/lobeCount", label: "lobe count", kind: "count", optional: false, meaning: "Lobes along each margin; 0 is an entire margin. The most is what the mask still draws: 16 texels a lobe.", unit: "lobes", low: 0, high: 64, lowOpen: false, zero: false, applies: "`lobeDepth` zero", reach: "mature", group: "leaves", drawn: true, dial: { window: [0, 64], step: 1 } },
   { path: "/element/lobeDepth", label: "lobe depth", kind: "real", optional: false, meaning: "How far each sinus cuts toward the midrib, 0 to 1. At zero the margin is entire whatever the lobe count says, and any rise starts cutting the sinuses.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`lobeCount` zero", reach: "mature", group: "leaves", drawn: true, dial: { window: [0, 1], step: 0.15 } },
   { path: "/element/palmate", label: "palmate", kind: "real", optional: false, meaning: "Radiation from an axial blade to seven pointed rays from the petiole.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card` or needle", reach: "mature", group: "leaves", drawn: true, dial: { window: [0, 1], step: 0.1 } },
   { path: "/element/serrationDepth", label: "serration depth", kind: "real", optional: false, meaning: "Tooth depth as a fraction of the local margin allowance.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "`card`, needle or zero `serrationCount`", reach: "mature", group: "leaves", drawn: true, dial: { window: [0, 1], step: 0.1 } },
@@ -1583,5 +1583,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "ac95f8591d219a19";
+export const PARAMETERS_REVISION = "74e689b5ead37f95";
 export const CORE_VERSION = "0.1.0";

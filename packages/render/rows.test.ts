@@ -66,7 +66,7 @@ describe("the control's arithmetic", () => {
 
   it("slides over the tuning window, widened to the value, at a notch that resolves it", () => {
     expect(slider(contact, 0.4)).toEqual({ ends: [0, 1], notch: 0.001 });
-    expect(slider(row("/element/lobeCount"), 6)).toEqual({ ends: [0, 8], notch: 1 });
+    expect(slider(row("/element/lobeCount"), 6)).toEqual({ ends: [0, 64], notch: 1 });
     expect(slider(stations, 1)?.notch).toBe(1);
     const unbounded = { ...PARAMETERS.find(p => p.high === Infinity)!, dial: undefined };
     expect(slider(unbounded, 1)).toBeNull();

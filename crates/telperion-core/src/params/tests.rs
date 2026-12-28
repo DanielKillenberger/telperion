@@ -194,14 +194,9 @@ fn catalogue_roundtrips_all_controls_and_identities() {
         );
     }
     for (trait_name, bad, message) in [
-        ("lobeCount", json!(9), "leaf lobe count"),
+        ("lobeCount", json!(65), "leaf lobe count"),
         ("lobeDepth", json!(1.5), "leaf lobe depth"),
         ("sectionRoundness", json!(-0.5), "leaf section roundness"),
-        (
-            "lobeDepth",
-            json!(0.5),
-            "leaf axial segments too few for the lobe count",
-        ),
     ] {
         let mut value = metadata(&preset(0).unwrap());
         value["element"]["lobeCount"] = json!(5);

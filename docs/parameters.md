@@ -1066,9 +1066,9 @@ How far the blade bends along its length, as a share of its length at the tip. R
 
 ### `/element/lobeCount`
 
-Lobes along each margin; 0 is an entire margin.
+Lobes along each margin; 0 is an entire margin. The most is what the mask still draws: 16 texels a lobe.
 
-- count (u32), lobes, [0, 8], default 0
+- count (u32), lobes, [0, 64], default 0
 - read by plan, draw; removed growth path: as the direct build
 - checked: LeafCounts site, rank 0, as invalid input `leaf lobe count`
 - dormant: `lobeDepth` zero
@@ -1143,7 +1143,7 @@ Sections along the blade. More sections smooth the carrier's curvature and incre
 - read by plan; removed growth path: as the direct build
 - checked: LeafCounts site, rank 1, as invalid input `leaf segments`
 - dormant: `card`
-- note: A lobed margin needs `axialSegments + 1 >= 2·lobeCount + 2` (named check in `build_element`).
+- note: The mesh follows the lobes only with more than twice `lobeCount` sections; with fewer it keeps the whole blade's outline and the leaf's mask alone cuts them. Either way they fade as `sectionRoundness` rises to a half.
 - blend: rounded up; tuning: `leaf_axial_segments` (sections the blade is built from along its length), window its bounds (validated bound), steps 8 and 16, presets span [2, 58]
 
 ### `/element/crossSegments`
