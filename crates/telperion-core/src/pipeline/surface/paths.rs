@@ -185,10 +185,6 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
         if leaders[at] == usize::MAX {
             leaders[at] = widest[at];
         }
-        if std::env::var("FORK").is_ok() && (3.5..4.0).contains(&nodes[at].position.y) && nodes[at].radius > 0.08 {
-            let kids: Vec<_> = (1..n).filter(|&i| nodes[i].parent == Some(at as u32) && nodes[i].radius > 0.03).map(|i| (i, nodes[i].radius, nodes[i].start_radius, nodes[i].codominant, bears[i], nodes[i].shoot.bud_fate, nodes[i].stem)).collect();
-            eprintln!("FORK at {at} y {:.2} r {:.3} leader {} on {} kids {kids:?}", nodes[at].position.y, nodes[at].radius, leaders[at], onward[at] as isize);
-        }
         // Nor does a limb stop at a dead tip while a side shoot at least half
         // as stout goes on from the same joint. A stem never becomes a limb.
         let (leader, on) = (leaders[at], onward[at]);

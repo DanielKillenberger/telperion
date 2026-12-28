@@ -185,29 +185,9 @@ fn a_limb_ends_as_wide_grown_again_as_it_was_drawn() {
                 }
                 out
             };
-            if std::env::var("FORK").is_ok() { eprintln!("==== {id} {height} done"); }
             let [before, after] = [&cut.limbs, &real.curve].map(wide);
             let mut off: Vec<f64> = before.iter().filter_map(|(w, was)| Some(100.0 * ((after.get(w)? / was).powi(2) - 1.0))).collect();
             off.sort_by(f64::total_cmp);
-            if std::env::var("PLAIN").is_ok() {
-                for (wood, was) in &before {
-                    let Some(is) = after.get(wood) else { continue };
-                    if ((is / was).powi(2) - 1.0).abs() < 0.02 { continue; }
-                    println!("OFF {id} {height} wood {wood} {:.2} {:.2}", was * 1e3, is * 1e3);
-                    for (name, faces, curve) in [("drawn", &cut.limbs, &tree.mesh.curve), ("again", &real.curve, &real.curve)] {
-                        for saw in faces.saws.iter().filter(|s| s.years > 0) {
-                            let face = faces.faces.iter().find(|f| f.at == saw.run).unwrap();
-                            if face.wood != *wood { continue; }
-                            let ring = |p: &crate::surface::CurvePoint| format!("{:.0}:{:.2}", 1e3 * p.centre.distance(saw.centre), 1e3 * p.radius);
-                            let run = if name == "drawn" { cut.ends.iter().min_by(|a, b| a.saw.centre.distance(saw.centre).total_cmp(&b.saw.centre.distance(saw.centre))).unwrap().run } else { saw.run };
-                            let run = &curve.runs[run as usize];
-                            let p = &curve.points[run.first as usize..][..run.count as usize];
-                            let near: Vec<_> = p.iter().filter(|p| p.centre.distance(saw.centre) < 0.3).map(ring).collect();
-                            println!("   {name} r {:.2} years {} at {:.3?} rings {}", saw.radius * 1e3, face.sawn, saw.centre, near.join(" "));
-                        }
-                    }
-                }
-            }
             let near = off.iter().filter(|o| o.abs() <= 2.0).count();
             let sum = |m: &BTreeMap<u32, f64>| m.iter().filter(|(w, _)| before.contains_key(w) && after.contains_key(w)).map(|(_, r)| r * r).sum::<f64>();
             println!("{id} {height}: {near} of {} within 2 %, {:+.0} to {:+.0} %, all {:+.1} %", off.len(), off[0], off[off.len() - 1], 100.0 * (sum(&after) / sum(&before) - 1.0));
