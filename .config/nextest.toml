@@ -4,7 +4,7 @@ filter = '''
     test(=pipeline::grow::cut_twig_tests::a_cut_leaves_nothing_drawn_inside_it) |
     test(=pipeline::grow::tests::old_tree::spruce_stands) |
     test(/^pipeline::grow::tests::grow_in_and_full_year_playback::/) |
-    test(=pipeline::steps::tests::a_tree_a_few_pixels_tall_is_a_few_hundred_triangles) |
+    test(/^pipeline::steps::tests::a_[a-z]+_a_few_pixels_tall_is_a_few_hundred_triangles/) |
     test(=wind::push_tests::what_a_cut_leaves_bends_and_stays_on) |
     test(=stalks_stand_where_studio_lays_them)
 '''

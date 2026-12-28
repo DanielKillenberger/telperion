@@ -1,0 +1,287 @@
+//! A leaf is as much leaf whatever mesh draws it, and so is its tree.
+use super::*;
+use crate::{
+    pipeline::{
+        self,
+        foliage::{build_element, compound, CanopyParams, Element},
+        Request,
+    },
+    presets::{Preset, CATALOGUE},
+    Family,
+};
+
+fn meshed(p: ElementParams, axial_segments: u32, cross_segments: u32) -> ElementParams {
+    ElementParams {
+        axial_segments,
+        cross_segments,
+        ..p
+    }
+}
+
+/// What the mesh of a blade draws inside its cut margin, and its stalk's
+/// outline: taken triangle by triangle, apart from `Lamina::area`.
+fn drawn(e: &Element) -> (f64, f64) {
+    const PLACES: u32 = 24;
+    let a = e.anatomy.as_ref().unwrap();
+    let leaf = margin::outline(e.section_roundness, a.outline);
+    let whole = margin::cuts(&leaf)[3] == 0.;
+    let on = e.coords.as_chunks::<2>().0;
+    let at = |i: u32| (f64::from(i) + 1. / 3.) / f64::from(PLACES);
+    let mut blade = 0.;
+    for t in e.indices[a.indices.clone()].as_chunks::<3>().0 {
+        let [p, q, r] = t.map(|i| e.positions[i as usize]);
+        let on = t.map(|i| on[i as usize]);
+        let places = (0..PLACES).flat_map(|i| (0..PLACES - i).map(move |j| (at(i), at(j))));
+        let inside = places.clone().filter(|(u, v)| {
+            let [s, side] = margin::between(&on, [1. - u - v, *u, *v]).map(|v| v as f32);
+            whole || margin::margin(s, side, margin::ray_frame(s, side), &leaf)[1] >= 0.
+        });
+        let share = inside.count() as f64 / places.count() as f64;
+        blade += 0.5 * (q - p).cross(r - p).length() * share;
+    }
+    let peg = &e.positions[a.vertices.end..];
+    (blade, 2. * peg[0].x * peg[4].y)
+}
+
+/// Every flat leaf the presets have covers the area it is counted for, on
+/// their own few sections as on many.
+#[test]
+fn a_leaf_covers_the_area_it_is_counted_for() {
+    for &(_, name, _, _) in CATALOGUE {
+        let p = Preset::from_id(name).unwrap().parameters().element;
+        if p.section_roundness > 0. {
+            continue;
+        }
+        for p in [p, meshed(p, p.axial_segments, 16), meshed(p, 40, 16)] {
+            let e = build_element(p).unwrap();
+            let (blade, stalk) = drawn(&e);
+            let off = (blade + stalk) / e.leaf_area() - 1.;
+            // Two columns cut a cupped blade short, the cherry's by 2.05 %.
+            let most = if p.cross_segments == 2 { 0.022 } else { 0.012 };
+            assert!(off.abs() < most, "{name}: {off:+.4} off");
+        }
+    }
+}
+
+/// A needle counts as the outline it shows on a scanner: its width at every
+/// station, taken here from the outline alone.
+#[test]
+fn a_needle_counts_as_its_outline() {
+    for preset in [Preset::NorwaySpruce, Preset::ScotsPine] {
+        let p = preset.parameters().element;
+        let e = build_element(p).unwrap();
+        const STATIONS: u32 = 100_000;
+        let at = |i: u32| (f64::from(i) + 0.5) / f64::from(STATIONS);
+        let width = |i| 2. * outline::half_width(&p, at(i), 0.);
+        let blade = (0..STATIONS).map(width).sum::<f64>() / f64::from(STATIONS) * p.length;
+        let off = (blade + drawn(&e).1) / e.leaf_area() - 1.;
+        assert!(off.abs() < 0.003, "{preset:?}: {off:+.4} off");
+    }
+}
+
+fn leaves(f: &Family) -> usize {
+    let request = Request {
+        leaves: true,
+        ..Request::default()
+    };
+    let built = pipeline::build(f, request).unwrap();
+    built.outputs.leaves.map_or(0, |l| l.retained)
+}
+
+/// How finely a leaf is drawn does not change how many a tree carries: over
+/// the range of both mesh rows a tree of each kind of leaf keeps its count.
+#[test]
+fn a_tree_carries_as_many_leaves_whatever_their_mesh() {
+    for preset in [
+        Preset::NorwaySpruce,
+        Preset::ScotsPine,
+        Preset::JapaneseMaple,
+        Preset::YoshinoCherry,
+        Preset::EuropeanBeech,
+        Preset::DatePalm,
+    ] {
+        let mut f = preset.parameters();
+        f.age = f.age.min(15.);
+        let own = f.element;
+        let count = leaves(&f);
+        assert!(count > 0, "{preset:?}");
+        for (axial, cross) in [(2, 2), (3, 4), (9, 6), (20, 2), (20, 16), (64, 2)] {
+            f.element = meshed(own, axial, cross);
+            assert_eq!(leaves(&f), count, "{preset:?} at {axial} by {cross}");
+        }
+    }
+    // Needles between one a bundle and two are longer on the same stalk.
+    let mut f = Preset::ScotsPine.parameters();
+    (f.age, f.canopy.leaflet_count) = (15., 1.3);
+    f.element.connector_length *= 20.;
+    let own = f.element;
+    let count = leaves(&f);
+    for (axial, cross) in [(2, 2), (9, 6), (20, 16)] {
+        f.element = meshed(own, axial, cross);
+        assert_eq!(leaves(&f), count, "needles at {axial} by {cross}");
+    }
+}
+
+/// A compound leaf is as much leaf whatever mesh draws its blades, apart or
+/// joined, and a join that has only begun takes nothing away.
+#[test]
+fn a_compound_leaf_is_as_much_leaf_whatever_its_mesh() {
+    let own = Preset::YoshinoCherry.parameters().element;
+    let area = |p: ElementParams, join: f64| {
+        let canopy = CanopyParams {
+            leaflet_count: 7.,
+            leaflet_fan_arc: 250.,
+            size_variation: 0.,
+            leaflet_fan_spread: 1.,
+            rachis_length: 0.1,
+            leaflet_join: join,
+            ..CanopyParams::default()
+        };
+        let e = compound(build_element(p).unwrap(), &p, &canopy, 7).unwrap();
+        e.leaf_area()
+    };
+    for join in [0., 0.05, 0.5] {
+        let count = area(own, join);
+        for (axial, cross) in [(2, 2), (9, 6), (64, 16)] {
+            let off = area(meshed(own, axial, cross), join) / count - 1.;
+            assert!(off.abs() < 1e-9, "{join} at {axial} by {cross}: {off:+e}");
+        }
+    }
+    let begun = area(own, 1e-6) / area(own, 0.) - 1.;
+    assert!(begun.abs() < 0.01, "{begun:+.4}");
+}
+
+/// A leaflet's stalk that stands out of a narrow base is leaf too: the area
+/// is that of the blade and the stalk laid over each other, taken here strip
+/// by strip from what is drawn of the stalk.
+#[test]
+fn a_compound_leaf_counts_the_stalks_that_stand_out() {
+    let f = Preset::ScotsPine.parameters();
+    let (canopy, own) = (f.canopy, f.element);
+    for (widest_at, base_fullness, tip_sharpness) in [(0.95, 8., own.tip_sharpness), (0.5, 8., 8.)]
+    {
+        let p = ElementParams {
+            widest_at,
+            base_fullness,
+            tip_sharpness,
+            curl: 0.,
+            cup: 0.,
+            ..own
+        };
+        let raw = build_element(p).unwrap();
+        let e = compound(raw.clone(), &p, &canopy, 2).unwrap();
+        let peg = &raw.positions[raw.anatomy.as_ref().unwrap().vertices.end..];
+        let rod = &e.positions[e.positions.len() - peg.len()..];
+        let (thick, long) = (2. * peg[0].x, (rod[9] - rod[8]).length());
+        const STRIPS: u32 = 20_000;
+        let each = (0..STRIPS).map(|i| {
+            let t = (f64::from(i) + 0.5) / f64::from(STRIPS);
+            let blade = 2. * outline::half_width(&p, t, 0.);
+            blade.max(if t * p.length < long { thick } else { 0. })
+        });
+        let blade = each.sum::<f64>() / f64::from(STRIPS) * p.length;
+        let all = 2. * blade + thick * (peg[9].y + canopy.rachis_length);
+        let off = e.leaf_area() / all - 1.;
+        assert!(off.abs() < 0.006, "widest at {widest_at}: {off:+.4}");
+    }
+}
+
+/// A leaf of many lobes covers what it is counted for, whether its few
+/// sections leave the lobes to the mask or its many follow them.
+#[test]
+fn a_leaf_of_many_lobes_is_as_much_leaf_on_few_sections() {
+    let own = Preset::OregonWhiteOak.parameters().element;
+    for (lobe_count, lobe_depth) in [(5, 0.05), (19, 0.05), (19, 0.8), (64, 0.8)] {
+        let leaf = |sections| {
+            let lobed = ElementParams {
+                lobe_count,
+                lobe_depth,
+                ..own
+            };
+            build_element(meshed(lobed, sections, 16)).unwrap()
+        };
+        let area = leaf(3).leaf_area();
+        for sections in [12, 40, 64] {
+            let off = leaf(sections).leaf_area() / area - 1.;
+            assert!(off.abs() < 1e-9, "{lobe_count} on {sections}: {off:+e}");
+        }
+        let (blade, stalk) = drawn(&leaf(64));
+        let off = (blade + stalk) / area - 1.;
+        assert!(off.abs() < 0.012, "{lobe_count} by {lobe_depth}: {off:+.4}");
+    }
+}
+
+/// Fronds on a tree whose twigs bear nothing are drawn with their own blades,
+/// joined or apart, however few of its apices stand one.
+#[test]
+fn a_frond_on_bare_twigs_keeps_its_own_element() {
+    let drawn = |fronds: f64, join: f64| {
+        let mut family = Preset::SilverBirch.parameters();
+        family.age = 4.;
+        let c = &mut family.canopy;
+        (c.cauline, c.rosette_fronds) = (0., fronds);
+        (c.leaflet_count, c.rachis_length, c.leaflet_join) = (5., 0.2, join);
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        let (mut most, mut area) = (0., 0.);
+        for seed in 0..6 {
+            family.skeleton.seed = seed;
+            let built = pipeline::build(&family, request).unwrap().outputs;
+            let (e, placed) = (built.element.unwrap(), built.leaves.unwrap().instances);
+            let sizes = placed.leaves.iter().map(|l| placed.reference.scale(*l));
+            most = sizes.fold(most, f64::max);
+            area = e.leaf_area();
+        }
+        (most, area)
+    };
+    for join in [0., 0.5] {
+        let (few, whole) = (drawn(0.5, join), drawn(1., join));
+        assert_eq!(few.1, whole.1, "{join}: another element");
+        assert!(
+            (few.0 / whole.0 - 1.).abs() < 0.3,
+            "{join}: {few:?} for {whole:?}"
+        );
+    }
+}
+
+/// Where half the stems end in a frond and the twigs bear shoots, the one
+/// element is a shoot, and a frond of it holds as much leaf as one of blades.
+#[test]
+fn a_frond_among_shoots_holds_its_own_leaf() {
+    let birch = |seed: u32, fronds: f64| {
+        let mut family = Preset::SilverBirch.parameters();
+        (family.age, family.skeleton.seed) = (4., seed);
+        let c = &mut family.canopy;
+        (c.rosette_fronds, c.leaflet_count, c.rachis_length) = (fronds, 40., 0.2);
+        family
+    };
+    let drawn = |family: &Family| {
+        let request = Request {
+            leaves: true,
+            ..Request::default()
+        };
+        let built = pipeline::build(family, request).unwrap().outputs;
+        let (e, placed) = (built.element.unwrap(), built.leaves.unwrap().instances);
+        let sizes = placed.leaves.iter().map(|l| placed.reference.scale(*l));
+        sizes.map(|size| size * size).sum::<f64>() * e.leaf_area()
+    };
+    let mut stood = 0;
+    for seed in 0..12 {
+        let mixed = birch(seed, 0.5);
+        let tree = pipeline::executor::grow(&mixed).unwrap();
+        let shoots = tree.expansion().unwrap().leaf_area().unwrap().unwrap();
+        let held = drawn(&mixed) - shoots.drawn;
+        // Half the trees draw no frond.
+        if held < 0.01 * shoots.drawn {
+            continue;
+        }
+        let mut alone = birch(seed, 1.);
+        alone.canopy.cauline = 0.;
+        let off = held / drawn(&alone) - 1.;
+        assert!(off.abs() < 0.05, "{seed}: {off:+.3}");
+        stood += 1;
+    }
+    assert!((3..12).contains(&stood), "{stood} trees stand a frond");
+}

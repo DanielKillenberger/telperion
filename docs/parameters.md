@@ -478,13 +478,13 @@ Metres below the apex the frond insertions are spread down the axis. At zero eve
 
 ### `/canopy/leafletCount`
 
-Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277); a grown shoot's leaf, one element shared by every spray, takes the whole part, and a frond whose leaflets stay joined (`leaflet_join`), one element too, one of the two whole numbers at the fraction's own area.
+Leaflets one placement carries along its rachis. One is the single blade every family drew. A fraction is split by a keyed draw at each placement (fn-277). A grown shoot's leaf, one element shared by every spray, takes one of the two whole numbers at the fraction's own area, and so does a frond whose leaflets stay joined (`leaflet_join`), one element too.
 
 - real, leaflets, [1, 256], default 1
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 20, as invalid input `leaflet count`
 - dormant: `rachisLength` zero
-- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf takes the count's whole part, and a frond whose segments stay joined (`leafletJoin`) one of the two whole numbers, sized to the count's area.
+- note: Leaflets group only above one and with `rachisLength` above zero. A grown shoot's leaf, and a frond whose segments stay joined (`leafletJoin`), take one of the two whole numbers, sized to the count's area.
 - blend: linear on the logarithm; tuning: `leaflet_count` (leaflets along one frond's rachis), window its bounds (validated bound), steps 2 and 8
 
 ### `/canopy/rachisLength`
@@ -604,7 +604,7 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 - real, ratio, [0, 2], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
-- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond still establishing
+- dormant: a card, or `leafletCount` one, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a frond still establishing
 - blend: linear; tuning: `pinna_continuation` (how strongly each leaflet continues as a secondary rachis bearing pinnules), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafletJoin`
@@ -997,7 +997,7 @@ Blade/needle longitudinal extent, excluding connector, in metres.
 
 ### `/element/width`
 
-The blade's greatest width in metres, across the midrib. Raising it makes every leaf broader.
+The greatest width of the blade's outline in metres, across the midrib. A coarse mesh is drawn a little wider, so that it covers what the outline does. Raising it makes every leaf broader.
 
 - real, m, [0.0001, 1000], default 0.06
 - read by plan; removed growth path: as the direct build

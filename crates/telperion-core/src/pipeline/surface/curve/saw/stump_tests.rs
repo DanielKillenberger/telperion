@@ -436,10 +436,10 @@ fn a_cut_tree_says_how_tall_it_stands() {
     let mut session = grown(Preset::JapaneseMaple, 48.0);
     let whole = session.drawn(48.0).unwrap();
     assert_eq!(whole.height(), whole.bounds.max.y);
-    session.cut(&level(2.1)).unwrap();
+    session.cut(&level(2.4)).unwrap();
     let cut = session.drawn(48.0).unwrap();
-    assert!(cut.curve.saws.len() > 5 && cut.bounds.max.y > 2.15);
-    assert!((cut.height() - 2.1).abs() < 0.001, "{} m", cut.height());
+    assert!(cut.curve.saws.len() > 5 && cut.bounds.max.y > 2.45);
+    assert!((cut.height() - 2.4).abs() < 0.001, "{} m", cut.height());
 
     let mut family = Preset::SilverBirch.parameters();
     // A seed whose stump sprouts again.

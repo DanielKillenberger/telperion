@@ -55,7 +55,9 @@ fn one_routine_builds_a_lobed_margin_and_a_four_sided_shaft() {
                 .map(|v| (v.x - centre.x).abs() + (v.z - centre.z).abs())
                 .collect();
             assert_eq!(reach.len(), 4, "{name}: four sides");
-            let half = params.width / 2.;
+            // Wider than its row by what the chords cut off its two ends.
+            let half = widths[1] / 2.;
+            assert!((1. ..1.3).contains(&(widths[1] / params.width)));
             for r in &reach {
                 assert!(
                     (r - half).abs() < half * 0.02,
@@ -100,7 +102,8 @@ fn a_round_needle_of_two_columns_stays_open() {
         );
         assert!(left.z - keel.z > 0.9 * half, "roundness {roundness}: flat");
         if roundness == 1. {
-            assert!((right.x - left.x - 2. * half).abs() < 0.02 * half);
+            let deep = left.z - keel.z;
+            assert!((right.x - left.x - 2. * deep).abs() < 0.02 * half);
         }
         // One sheet, its front the blade's own upper face.
         for t in e.indices[a.indices.clone()].as_chunks::<3>().0 {

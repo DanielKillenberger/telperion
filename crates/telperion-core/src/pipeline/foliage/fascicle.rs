@@ -17,16 +17,15 @@ pub(crate) fn blades(flush: f64, rng: &mut Rng) -> [(Vec3, f64); 3] {
 #[test]
 fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
     use crate::{mesh, presets::Preset};
-    for (preset, opp, cap) in [
-        (Preset::EuropeanBeech, 1., 0.001),
-        (Preset::NorwaySpruce, 0., 0.),
-        (Preset::EuropeanBeech, 0.4, 0.),
+    for (preset, opp) in [
+        (Preset::EuropeanBeech, 1.),
+        (Preset::NorwaySpruce, 0.),
+        (Preset::EuropeanBeech, 0.4),
     ] {
         let mut f = preset.parameters();
         f.canopy.axillary_flush = 0.;
         f.age = 8.;
         f.canopy.opposite_leaves = opp;
-        f.traits.form.rosette_leaf_cap = cap;
         let base = mesh::drawn(&f).unwrap().foliage;
         assert!(!base.instances.leaves.is_empty());
         // The grower's own levels: a fuller shoot may get a step more, and a
@@ -42,7 +41,7 @@ fn carried_axillary_flush_preserves_spray_allocation_and_levels() {
             assert!(tuft.element.indices.len() > base.element.indices.len());
             let full = own(&f);
             assert_eq!(full.levels.len(), bare.levels.len());
-            if cap > 0. {
+            if opp > 0. {
                 let n = bare.positions.len();
                 assert_eq!(full.positions[..n], bare.positions);
                 for level in &full.levels {
