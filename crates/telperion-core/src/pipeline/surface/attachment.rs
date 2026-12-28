@@ -101,7 +101,8 @@ impl AttachmentSurface<'static> {
         tree.validate_solved()?;
         params.validate()?;
         crate::pipeline::surface::height(height)?;
-        let height = height.max(1e-6);
+        // Leaves sit on the wood as it is drawn, a stump's by what stood on it.
+        let height = height.max(1e-6).max(tree.stood.height);
         let mut paths = paths(tree)?;
         let segments = segments_with_extra(params, extra);
         let rounds = angular::Rounds::new(segments)?;

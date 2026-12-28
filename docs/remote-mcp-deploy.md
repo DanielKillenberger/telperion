@@ -64,10 +64,10 @@ session, row table and library validation as the page's own controls.
   them as trees, and nothing tells a visitor they are accepted species. A
   reading names the engine it was made with. Another engine still makes trees
   from it, less surely, and the release check asks for new ones.
-- **Taking over.** *Stop the AI and take over* in the AI Fit tab ends what the AI
-  has under way and refuses every later edit until the visitor chooses *Let
-  the AI go on*. The rule is in the page (`apps/studio/fit/reins.ts`), not in the
-  relay: the AI may still read the tree, and is told why it cannot change it.
+- **Taking over.** *Take over* in AI Fit stops the current AI edit and opens
+  Sculpt. The page refuses further AI edits until the visitor chooses *Let
+  the AI go on*. The page enforces this in `apps/studio/fit/reins.ts`.
+  The AI can still read the tree and learns why it cannot change it.
 - **The explorer's tools** (`apps/studio/fit/explore-tools.ts`) follow the Explore page's own
   rules: the same candidates and moods, the same small and large steps, the same
   parts to keep and the same word on what is a tree. Each makes one timeline

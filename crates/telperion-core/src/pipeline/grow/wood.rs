@@ -42,21 +42,28 @@ impl Wood {
         })
     }
 
-    /// The optical depth from `p` out along the sky ray `ray`.
+    /// The optical depth from `p` out along the sky ray `ray`: what of its way
+    /// through the wood's leaves is not in the gap.
     fn depth(&self, p: V3, ray: V3) -> f64 {
+        let at = |height: f64| ((height - p[2]) / ray[2]).max(0.0);
+        let (enters, leaves) = (at(self.base), at(self.top));
         let level = ray[0] * ray[0] + ray[1] * ray[1];
+        let along = p[0] * ray[0] + p[1] * ray[1];
         let outside = p[0] * p[0] + p[1] * p[1] - self.gap * self.gap;
-        let way = if outside >= 0.0 {
-            0.0
-        } else if level > 0.0 {
-            let along = p[0] * ray[0] + p[1] * ray[1];
-            ((along * along - level * outside).sqrt() - along) / level
+        let reach = along * along - level * outside;
+        let open = if level == 0.0 {
+            if outside < 0.0 {
+                leaves - enters
+            } else {
+                0.0
+            }
+        } else if reach > 0.0 {
+            let [from, to] = [-reach.sqrt(), reach.sqrt()].map(|r| (r - along) / level);
+            (to.min(leaves) - from.max(enters)).max(0.0)
         } else {
-            return 0.0;
+            0.0
         };
-        let enters = (p[2] + way * ray[2]).max(self.base);
-        let above = ((self.top - enters) / (self.top - self.base)).max(0.0);
-        self.depth * above / ray[2]
+        self.depth * (leaves - enters - open) / (self.top - self.base)
     }
 
     /// Darkens a level slice of the light lattice, `nx` wide from `origin`,
@@ -104,10 +111,28 @@ mod tests {
         assert!((wood.depth([0.0; 3], at(45.0)) - 2.5 * slant).abs() < 1e-12);
         // From 5.5 m it leaves at 7.5 m, halfway up the leaves.
         assert!((wood.depth([0.0, 0.0, 5.5], at(45.0)) - 1.25 * slant).abs() < 1e-12);
-        assert_eq!(wood.depth([0.0, 0.0, 8.0], at(45.0)), 0.0, "over the wood");
+        assert!(
+            wood.depth([0.0, 0.0, 8.0], at(45.0)) < 1e-12,
+            "over the wood"
+        );
         // From the gap's near edge it leaves at once, from the far one late.
         assert!(wood.depth([1.9, 0.0, 8.0], at(45.0)) > 0.0);
         assert_eq!(wood.depth([-1.9, 0.0, 8.0], at(45.0)), 0.0);
+    }
+
+    #[test]
+    fn a_limb_that_reached_into_the_wood_sees_the_sky_over_the_gap() {
+        let wood = Wood::around(20.0, 1.0, 0.5).unwrap();
+        // Back over the trunk it is in the gap from below the leaves to above.
+        assert_eq!(wood.depth([-2.25, 0.25, 4.0], at(60.0)), 0.0);
+        // Outward it is not, and to the side it passes the gap by.
+        let whole = 2.5 / 60_f64.to_radians().sin();
+        for p in [[2.25, 0.25, 4.0], [-2.25, 2.25, 4.0]] {
+            assert!((wood.depth(p, at(60.0)) - whole).abs() < 1e-12);
+        }
+        // The gap's edge is no step.
+        let beside = |x: f64| wood.depth([x, 0.0, 6.0], at(60.0));
+        assert!((beside(-2.0 - 1e-9) - beside(-2.0 + 1e-9)).abs() < 1e-6);
     }
 
     #[test]

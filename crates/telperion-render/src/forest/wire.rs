@@ -93,7 +93,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 14;
+const VERSION: u32 = 15;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -242,6 +242,7 @@ fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()
         indices,
         sections,
         share,
+        blades,
     } = anatomy;
     w.u8(match unit {
         FoliageUnit::Leaf => 1,
@@ -254,6 +255,7 @@ fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()
     w.span(indices)?;
     w.f64(share.side);
     w.f64(share.within);
+    w.f32(*blades);
     w.len(sections.len())?;
     sections.iter().try_for_each(|section| w.span(section))
 }
@@ -279,6 +281,12 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
         side: r.f64()?,
         within: r.f64()?,
     };
+    let blades = r.f32()?;
+    if !(blades.is_finite() && blades >= 1.) {
+        return Err(RenderError::InvalidInput(
+            "element of less than one blade".into(),
+        ));
+    }
     let sections = (0..r.count(8)?)
         .map(|_| r.span(element.positions.len()))
         .collect::<Result<_>>()?;
@@ -289,6 +297,7 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
         indices,
         sections,
         share,
+        blades,
     }))
 }
 
@@ -1032,6 +1041,18 @@ mod tests {
             let mut bare = Writer::new(0);
             write_element(&mut bare, &without).unwrap();
             println!("{name}: {} bytes of anatomy", w.out.len() - bare.out.len());
+        }
+    }
+
+    #[test]
+    fn a_leaf_of_less_than_one_blade_is_refused() {
+        let mut element = mesh::drawn(&Family::default()).unwrap().foliage.element;
+        for (blades, taken) in [(1., true), (137.5, true), (0.9, false), (f32::NAN, false)] {
+            element.anatomy.as_mut().unwrap().blades = blades;
+            let mut w = Writer::new(0);
+            write_element(&mut w, &element).unwrap();
+            let read = read_element(&mut Reader::new(&w.out));
+            assert_eq!(read.is_ok_and(|e| e == element), taken, "{blades}");
         }
     }
 

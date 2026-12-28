@@ -125,7 +125,7 @@ crate::catalogue::rows! {
         },
         /// How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
         pub neighbour_closeness: f64 = "neighbourCloseness" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 496, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
+            wire: 498, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
@@ -268,7 +268,7 @@ crate::catalogue::rows! {
         /// How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_twig_slenderness"))]
         pub twig_slenderness: f64 = "twigSlenderness" "length/diameter" Bounds::at_least(36.0) => [Grow] {
-            wire: 495, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
+            wire: 497, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }

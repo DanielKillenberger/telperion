@@ -127,31 +127,37 @@ fn palm_stands() {
 
 #[test]
 fn broadleaf_and_synthetic_crowns() {
-    // Height and highest leafy primary at seed 42 age 80.
+    // Height and highest leafy primary at age 80, the mean of seeds 1 to 8.
     // Measured again once trees bent by their load: at the mean of 16 seeds a
     // birch is then 2 % taller, an oak 13 %, a beech 3 % lower, Laurelin 10 % and
     // Telperion 9 % taller. And once more when they grew among their neighbours,
     // each species fitted anew by its photographs.
     for (preset, base, crown) in [
-        (Preset::SilverBirch, 19.673, 18.262),
-        (Preset::OregonWhiteOak, 12.783, 9.810),
-        (Preset::EuropeanBeech, 15.076, 13.188),
-        (Preset::Ordinary, 13.445, 11.527),
-        (Preset::Telperion, 10.456, 5.848),
-        (Preset::Laurelin, 10.211, 6.539),
+        (Preset::SilverBirch, 22.082, 20.435),
+        (Preset::OregonWhiteOak, 15.652, 13.540),
+        (Preset::EuropeanBeech, 15.049, 13.709),
+        (Preset::Ordinary, 15.633, 13.644),
+        (Preset::Telperion, 12.227, 9.745),
+        (Preset::Laurelin, 12.329, 10.056),
     ] {
-        let mut g = session(preset, 42);
-        g.grow_to(80);
-        let metrics = measure(&g);
-        eprintln!("{preset:?} 80: {metrics:.3?}");
-        assert!((metrics.0 / base - 1.).abs() < 0.1);
-        assert!((metrics.1 / crown - 1.).abs() < 0.2 && metrics.4 > 0);
-        if matches!(preset, Preset::EuropeanBeech) {
-            g.grow_to(250);
-            let old = measure(&g);
-            eprintln!("{preset:?} 250: {old:.3?}");
-            assert!(old.0 > metrics.0 && old.4 > 0);
+        let (mut high, mut top) = (0., 0.);
+        for seed in 1..=8 {
+            let mut g = session(preset, seed);
+            g.grow_to(80);
+            let metrics = measure(&g);
+            assert!(metrics.4 > 0);
+            high += metrics.0 / 8.;
+            top += metrics.1 / 8.;
+            if seed == 1 && matches!(preset, Preset::EuropeanBeech) {
+                g.grow_to(250);
+                let old = measure(&g);
+                eprintln!("{preset:?} 250: {old:.3?}");
+                assert!(old.0 > metrics.0 && old.4 > 0);
+            }
         }
+        eprintln!("{preset:?} 80: {high:.3} {top:.3}");
+        assert!((high / base - 1.).abs() < 0.1);
+        assert!((top / crown - 1.).abs() < 0.2);
     }
 }
 

@@ -30,7 +30,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TPK1";
-const VERSION: u32 = 14;
+const VERSION: u32 = 15;
 const LIMB_BYTES: usize = 48;
 const FULL_WOOD: u8 = 1;
 const HAS_CROWN: u8 = 2;
@@ -289,6 +289,7 @@ pub(super) fn write_crown_head(w: &mut Writer, foliage: &PackedFoliage) {
     w.vec3(foliage.reference.extent);
     w.u32(foliage.total_count);
     w.f32(foliage.max_leaf_scale);
+    w.f32(foliage.worth);
     w.f32(foliage.overlap);
     for count in foliage.clusters.counts {
         w.u32(count);
@@ -321,6 +322,7 @@ pub(super) fn read_crown_head(r: &mut Reader<'_>) -> Result<PackedFoliage> {
         },
         total_count: r.u32()?,
         max_leaf_scale: r.f32()?,
+        worth: r.f32()?,
         overlap: r.f32()?,
         clusters: ClusterSpan {
             base: 0,
@@ -330,6 +332,11 @@ pub(super) fn read_crown_head(r: &mut Reader<'_>) -> Result<PackedFoliage> {
         },
         ..PackedFoliage::default()
     };
+    if !(crown.worth.is_finite() && crown.worth >= 0.0) {
+        return Err(invalid(
+            "packed tree leaf worth must be finite and non-negative",
+        ));
+    }
     if !(0.0..=1.0).contains(&crown.overlap) {
         return Err(invalid("packed tree leaf overlap outside 0 to 1"));
     }
@@ -586,7 +593,10 @@ fn validate_foliage(
 mod tests {
     use super::*;
     use crate::material_atlas::anatomy;
-    use telperion_core::{mesh, Detail, Family};
+    use telperion_core::{
+        mesh::{self, Foliage},
+        Detail, Family,
+    };
 
     fn packed(age: f64, detail: Detail, full_wood: bool) -> (PackedTree, Element) {
         let mut family = Family::default();
@@ -693,6 +703,32 @@ mod tests {
             let again = encode_packed_tree(&wire.tree, &element).expect("encode");
             assert_eq!(again, bytes);
         }
+    }
+
+    /// A frond keeps its rows while a leaflet is broader than about a pixel, on
+    /// the page a browser packs it for as well.
+    #[test]
+    fn a_packed_frond_opens_its_groups_at_three_leaflets_length() {
+        let mut family = telperion_core::presets::Preset::DatePalm.parameters();
+        let size = |family: &Family| {
+            let built = mesh::drawn(family).unwrap();
+            let Foliage { element, instances } = &built.foliage;
+            let blade = anatomy(element).unwrap();
+            let tree = PackedTree::of(&built, blade, false).unwrap();
+            let bytes = encode_packed_tree(&tree, element).unwrap();
+            let length = element.positions.iter().fold(0., |l: f64, p| p.y.max(l));
+            let scales = (0..instances.len()).map(|i| {
+                let m = instances.matrix(i);
+                f64::from(m[4].hypot(m[5]).hypot(m[6]))
+            });
+            let mean = length * scales.sum::<f64>() / instances.len() as f64;
+            let read = decode_packed_tree(&bytes).unwrap().tree.foliage;
+            f64::from(read.clusters.size) / mean
+        };
+        assert!(size(&family) < 2., "{}", size(&family));
+        family.canopy.acanthophylls = 0.;
+        family.canopy.pinna_continuation = 1.;
+        assert!((size(&family) - 3.).abs() < 0.05, "{}", size(&family));
     }
 
     /// A palm's old leaf bases are dead, and with fibre on its trunk some

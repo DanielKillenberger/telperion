@@ -780,6 +780,7 @@ export function GrowerDev() {
   const [reporting, setReporting] = useState(false);
   const closeReport = useCallback(() => setReporting(false), []);
   const [publishAsk, setPublishAsk] = useState(0);
+  const [handBack, setHandBack] = useState<HTMLDivElement | null>(null);
   const [live, setLive] = useState(false);
   const fitting = live || !!fit.session;
 
@@ -1535,6 +1536,7 @@ export function GrowerDev() {
     <aside className="glass" id="drawer" hidden={!open || paired || !studio} aria-label="Tree tools" tabIndex={-1}
       data-covers data-pulls>
       <SheetHead title="Shape" onClose={() => setOpen(false)}/>
+      <div ref={setHandBack} className="hand-back"/>
       <select className="task" aria-label="What to edit" value={tab} title={tabCues[tab]}
         onChange={e => e.target.value === "Blend" ? mixThis() : selectTab(e.target.value as StudioTab)}>
         <optgroup label="Shape this tree">
@@ -1549,7 +1551,7 @@ export function GrowerDev() {
         </optgroup>
       </select>
       <div className="scroll" hidden={tab !== "AI Fit"}><Fit fit={fit} studio={{
-        view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
+        handBack, selectTab, view, setView, stage: () => stageRef.current, scene: () => stageRef.current?.scene() ?? null, setScene: applyScene,
         draft, human: humanCheck, occupied: two.asked !== null || !studio,
         choose: tree => { chosen.add(tree); }, live: setLive,
         // The AI's tree is the one to add, so a blend makes room for it.

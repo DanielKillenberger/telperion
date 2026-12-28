@@ -41,7 +41,7 @@ function bark(draw: Draw, dyes: Draw) {
   put("/surface/flareRadius", lin(1.2, 3));
   put("/surface/flareFalloff", log(0.012, 0.06));
   const peel = asleep(0.7, () => lin(0.2, 1));
-  put("/material/exfoliation", peel);
+  put("/material/barkShedding", peel);
   barkColours(dyes, peel);
 }
 

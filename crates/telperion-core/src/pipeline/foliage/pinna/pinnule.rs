@@ -3,7 +3,11 @@
 //! into them, and held to its neighbours on the rank as far as
 //! `leafletJoin` says. Every blade of a leaflet has the same rows, so each
 //! coarser step names a few of the finest one's vertices.
-use super::{collapsed, divided, gap, lobed, station};
+use super::{
+    collapsed, divided, gap, lobed,
+    lobes::{off_outline, Lobes},
+    station,
+};
 use crate::{
     math::{Transcendental, Vec3},
     pipeline::foliage::{
@@ -39,6 +43,10 @@ pub(super) struct Rows {
     at: Vec<(f64, f64)>,
     /// The two rows the plain step keeps.
     plain: [usize; 2],
+    /// The lobes the step before it draws, where the blade has any.
+    pub(super) lobes: Option<Lobes>,
+    /// How far the blade divides in its turn.
+    parted: f64,
     /// The row a web shorter than those ends at.
     web: Option<usize>,
     /// The row at a third, which the clear gap is measured on.
@@ -53,13 +61,18 @@ pub(super) struct Rows {
 }
 
 /// The coarser steps' triangles, each a choice of the finest's vertices.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct Steps {
+    pub(super) lobed: Vec<u32>,
     pub(super) plain: Vec<u32>,
     pub(super) coarse: Vec<u32>,
     /// How far each strays from the finest, in metres.
+    pub(super) lobed_error: f64,
     pub(super) plain_error: f64,
     pub(super) coarse_error: f64,
+    /// The corners of the lobed, the plain and the coarse step's own, each with the
+    /// place on its rib it stands out from.
+    pub(super) own: [Vec<(u32, Vec3)>; 3],
     /// Half the clear space between two blades (`gap`).
     pub(super) gap: f64,
 }
@@ -186,19 +199,27 @@ impl Rows {
             2. / 3. + blunt * (1. / 3. - 0.5 * cap),
             foot + 1..kept.len(),
         );
+        let at: Vec<_> = (kept.iter())
+            .map(|&u| match u < own_first {
+                true => (u, half(own_first) * u / own_first),
+                false => (u, half(u)),
+            })
+            .collect();
+        // Between lobes no row is as wide as the blade is on average, so the
+        // plain step's are the two, free of the web, that keep its area.
         // A web shorter than the first of them ends at a row of its own.
         let end = kept.iter().position(|u| *u == 2. * join);
         let web = end.filter(|&k| join > 0. && k < foot);
+        let lobes = Some(&at).filter(|_| parted > 0.);
+        let lobes =
+            lobes.and_then(|at| Lobes::of(at, at.iter().take_while(|row| row.0 <= join).count()));
         Self {
             plain: [foot, far],
+            lobes,
+            parted,
             web,
             third: near(1. / 3.),
-            at: (kept.iter())
-                .map(|&u| match u < own_first {
-                    true => (u, half(own_first) * u / own_first),
-                    false => (u, half(u)),
-                })
-                .collect(),
+            at,
             join,
             apart,
             rib,
@@ -206,14 +227,31 @@ impl Rows {
         }
     }
 
-    /// Vertices one blade stores: its foot, its rows and its tip.
+    /// Vertices one blade stores: its foot, its rows, its tip and the
+    /// corners of its coarser steps' own.
     pub(super) fn stride(&self) -> usize {
-        2 * self.at.len() + 2
+        let own = self.lobes.as_ref().map_or(0, |l| l.own(self.plain).count());
+        2 * (self.at.len() + own) + 2
     }
 
     /// The most indices one blade draws at its finest.
     pub(super) fn indices(&self) -> usize {
         6 * self.at.len()
+    }
+
+    /// The indices one blade draws in the coarse step.
+    pub(super) fn coarse_indices(&self) -> usize {
+        if self.lobes.is_some() {
+            9
+        } else {
+            6
+        }
+    }
+
+    /// The most indices one blade draws with its lobes simplified.
+    pub(super) fn lobed_indices(&self) -> usize {
+        let of = |l: &Lobes| 6 * (l.core.len() + l.points.len());
+        self.lobes.as_ref().map_or(0, of)
     }
 
     /// Whether the finest blade has more rows than the plain step keeps.
@@ -235,7 +273,7 @@ fn held(join: f64, u: f64) -> f64 {
 /// The triangles over the rows `kept`, foot to tip, wound to face +Z. The
 /// diagonals mirror with the rank: the renderer sums the adjacent faces at
 /// each vertex before it applies the sheet's curl.
-fn strip(kept: &[usize], tip: usize, footed: bool, mirrored: bool) -> Vec<[u32; 3]> {
+pub(super) fn strip(kept: &[usize], tip: usize, footed: bool, mirrored: bool) -> Vec<[u32; 3]> {
     let pair = |k: usize| [1 + 2 * k as u32, 2 + 2 * k as u32];
     let mut out = Vec::new();
     if !footed {
@@ -316,7 +354,8 @@ fn rank(
     all
 }
 
-/// Blade `k`'s vertices, foot, rows left then right, and tip, each with its
+/// Blade `k`'s vertices, foot, rows left then right, tip and the corners of
+/// its coarser steps' own, each with its
 /// surface coordinates. leaf_surface_curl works in metres (68 mm axial, 30 mm
 /// transverse), so its displacement vanishes with the blade.
 fn vertices(blades: &[Blade], k: usize, rows: &Rows, cup: f64, sign: f64) -> Vec<(Vec3, [f32; 2])> {
@@ -371,12 +410,27 @@ fn vertices(blades: &[Blade], k: usize, rows: &Rows, cup: f64, sign: f64) -> Vec
         }
     }
     out.push((b.rib(1.), [reach, 0.]));
+    if let Some(lobes) = &rows.lobes {
+        for (k, by) in lobes.own(rows.plain) {
+            let rib = b.rib(rows.at[k].0);
+            // The coarse step's corners read as the plain step's rows, which
+            // move onto them.
+            let read = match lobes.ends.iter().position(|end| by == 2 && *end == k) {
+                Some(end) => rows.plain[end],
+                None => k,
+            };
+            for hand in [1, 2] {
+                let (at, coord) = (out[2 * k + hand].0, out[2 * read + hand].1);
+                out.push((rib + (at - rib) * lobes.out[by], coord));
+            }
+        }
+    }
     out
 }
 
 /// The two triangles that keep most of a blade's own area: a kite over one
 /// row, or the oblong between two.
-fn coarse(points: &[Vec3], rows: &Rows, footed: bool) -> [[u32; 3]; 2] {
+fn coarse(points: &[Vec3], rows: &Rows, footed: bool) -> Vec<[u32; 3]> {
     let tip = points.len() - 1;
     let area = |list: &[[u32; 3]]| -> f64 {
         let each = list.iter().map(|t| {
@@ -403,6 +457,7 @@ fn coarse(points: &[Vec3], rows: &Rows, footed: bool) -> [[u32; 3]; 2] {
         .chain(oblongs)
         .min_by(|a, b| off(a).total_cmp(&off(b)))
         .unwrap()
+        .to_vec()
 }
 
 /// Draw both ranks onto `e`, blade by blade from the base, and the coarser
@@ -417,22 +472,32 @@ pub(super) fn draw(
 ) {
     let ranks = [-1., 1.].map(|sign| rank(leaf, p, (line, q, rows), sign));
     let footed = rows.at[0].0 == 0.;
-    let (all, tip) = ((0..rows.at.len()).collect::<Vec<_>>(), rows.stride() - 1);
+    let (all, tip) = (
+        (0..rows.at.len()).collect::<Vec<_>>(),
+        2 * rows.at.len() + 1,
+    );
     let foot = footed.then_some(0).into_iter().chain(rows.web);
     let plain: Vec<_> = foot.chain(rows.plain).collect();
     // The rows a closed web holds whole, and each rank's last blade.
     let seam = rows.at.iter().filter(|_| rows.closed.is_some());
     let seam = seam.take_while(|row| row.0 <= rows.join).count();
+    // The rows below its free margin.
+    let free = rows.at.iter().take_while(|row| row.0 < 2. * rows.join);
+    let free = free.count();
     let mut before: [Option<Vec<u32>>; 2] = [None, None];
     // The coarsest step is chosen on a blade halfway up: the first is weak, and
     // a web is wide beside it.
     let middle = vertices(&ranks[0], (ranks[0].len() - 1) / 2, rows, leaf.cup, -1.);
-    let middle: Vec<Vec3> = middle.iter().map(|v| v.0).collect();
-    let two = coarse(&middle, rows, footed);
+    let middle: Vec<Vec3> = middle[..=tip].iter().map(|v| v.0).collect();
+    let two = match &rows.lobes {
+        Some(lobes) => lobes.oblong(tip),
+        None => coarse(&middle, rows, footed),
+    };
     let mut below = None;
     let (mut clear, mut weight) = (0., 0.);
     for k in 0..ranks[0].len() - 1 {
         for ((blades, sign), before) in ranks.iter().zip([-1., 1.]).zip(&mut before) {
+            let blade = &blades[k];
             let drawn = vertices(blades, k, rows, leaf.cup, sign);
             let mut points: Vec<Vec3> = drawn.iter().map(|v| v.0).collect();
             let mut known = vec![None; points.len()];
@@ -447,17 +512,24 @@ pub(super) fn draw(
             }
             // A birth can be smaller than one stored coordinate.
             let whole = |t: &[u32; 3]| !collapsed(&points, t);
-            let lists = [&all, &plain].map(|kept| strip(kept, tip, footed, sign < 0.));
+            let mut lists = [&all, &plain].map(|kept| strip(kept, tip, footed, sign < 0.));
+            let mut lobed = Vec::new();
+            if let Some(lobes) = &rows.lobes {
+                lobed = lobes.triangles(tip, footed, sign < 0.);
+                lobes.slimmed(&mut lists[1], rows.plain, tip);
+            }
             let hexagon = strip(&rows.plain, tip, false, sign < 0.);
             if !hexagon.iter().chain(&two).all(whole) {
                 continue;
             }
-            let mut at = Vec::with_capacity(points.len());
-            for ((point, coord), known) in points.iter().zip(&drawn).zip(known) {
-                at.push(known.unwrap_or(e.positions.len() as u32));
-                if known.is_none() {
-                    e.positions.push(*point);
-                    e.coords.extend(coord.1);
+            // The corners only a coarser step draws come first: a reader that
+            // parts the blades by the finest step then finds them on their own.
+            let mut at = vec![0; points.len()];
+            for i in (tip + 1..points.len()).chain(0..=tip) {
+                at[i] = known[i].unwrap_or(e.positions.len() as u32);
+                if known[i].is_none() {
+                    e.positions.push(points[i]);
+                    e.coords.extend(drawn[i].1);
                 }
             }
             let push = |out: &mut Vec<u32>, list: &[[u32; 3]]| {
@@ -469,11 +541,25 @@ pub(super) fn draw(
                 );
             };
             push(&mut e.indices, &lists[0]);
+            push(&mut steps.lobed, &lobed);
             push(&mut steps.plain, &lists[1]);
             push(&mut steps.coarse, &two);
+            for (k, (row, by)) in rows
+                .lobes
+                .iter()
+                .flat_map(|l| l.own(rows.plain))
+                .enumerate()
+            {
+                let rib = blade.rib(rows.at[row].0);
+                steps.own[by].extend([1, 2].map(|hand| (at[tip + 2 * k + hand], rib)));
+            }
             *before = rows.closed.map(|_| at);
             let strayed = |list: &[[u32; 3]]| super::deviation(&points[1..tip], &points, list);
             steps.plain_error = steps.plain_error.max(strayed(&lists[1]));
+            if !lobed.is_empty() {
+                let off = off_outline(&points[1 + 2 * free..tip], &points, &lobed);
+                steps.lobed_error = steps.lobed_error.max(off);
+            }
             steps.coarse_error = steps.coarse_error.max(strayed(&two));
             if sign < 0. {
                 let row = 1 + 2 * rows.third;
@@ -489,4 +575,8 @@ pub(super) fn draw(
     if weight > 0. {
         steps.gap = 0.5 * divided(p) * clear / weight;
     }
+    // Lobes reach across the clear space, and the ribbon that stands for the
+    // leaflet loses each blade with them.
+    let blades = 0.5 * rows.apart * divided(p) * rows.parted;
+    steps.gap = steps.gap.max(blades);
 }

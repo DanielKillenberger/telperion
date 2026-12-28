@@ -114,8 +114,6 @@ function CutForm({ env, age, busy }: { env: EnvironmentSession; age: number; bus
         return fine;
       }}/>
     </>}
-    {draft.offset > 0.05 && <p className="env-hint">This tree is drawn scaled or bent: the cut goes on the wood the
-      grower holds, {draft.offset.toFixed(2)} m from where it shows.</p>}
     <button aria-pressed={env.bare} onClick={env.toggleBare}>Bare view</button>
     {outcome && <p className="env-outcome" role="status">{took(outcome)}.</p>}
     <div className="line env-actions">

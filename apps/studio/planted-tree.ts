@@ -7,6 +7,7 @@ import type { Stage } from "@telperion/render/rust-stage";
 import { decodeMap } from "../gift/face";
 import type { Carving } from "../gift/gift-api";
 import type { StudioRoute } from "./router";
+import { clearedOf } from "./trees";
 
 interface PlantedTree {
   id: string;
@@ -49,7 +50,7 @@ export async function plantedTree(id: string, signal: AbortSignal): Promise<Remo
   const map = await decodeMap(tree.faceUrl);
   signal.throwIfAborted();
   const name = tree.recipientName ? `${tree.recipientName}’s tree` : "Gift tree";
-  return { params: { ...base, family, seed: tree.seed }, gift: { id, name, map, carving: tree.carving } };
+  return { params: { ...base, family, seed: tree.seed, ...clearedOf(tree.familyJson) }, gift: { id, name, map, carving: tree.carving } };
 }
 
 export function portraitFor(route: StudioRoute, gift?: Gift) {

@@ -14,7 +14,7 @@ Thirty tree ferns take 20 to 37 ms a frame, and our bar is 16.7 ms (host, 28 Dec
 - **R2** [host] Thirty tree ferns with the usual thinning draw in 16.7 ms or less at both camera heights of `fern_cost.rs`, measured on a quiet machine beside the version before. The card is named.
 - **R3** [host] **Dead fronds hang close to the trunk,** each at its own angle, as in the photograph from Lane Cove River. Today they make an even tent, all at one angle.
 - **R4** [host] **Small leaflets are slim at their foot.** Close by they read as leaflets, no longer as a wavy ribbon.
-- **R5** [host] The sword fern, the male fern and the date palm look as before, and the 12 shipped trees are byte for byte as they were.
+- **R5** [host] The sword fern and the date palm look as before. The male fern looks as before up to 8 m, and like a fern beyond. The 12 shipped trees are byte for byte as they were.
 - **R6** [inferred] No step pops in motion: a walk from 3 m to 100 m is looked at in the live page.
 
 ## Boundaries
@@ -43,6 +43,17 @@ Read in the code:
 - `skirtPitch` is one angle for every dead frond. A draw of its own for each was tried in the trunk's build and taken out: it swung the accepted sword fern's one dead frond to the other side. The cause to build on is time: a stalk withers, loses its stiffness and comes to rest against the trunk.
 - With a third division a small leaflet is as broad as the room beside it (`rank` in `pinnule.rs`). Near a leaflet's foot, where it is short, that makes it nearly round.
 
-## Open Questions
+## Decisions
 
-- Is a step between the first and the second, with fewer lobes, cheaper than a second that keeps shallow ones? *(owner: builder)* Not tried.
+- 28 Dec 2026 [host]: a leaf that divides is never merged into a plain one, whatever the number; 2,048 stays for simple leaves. Built: its leaflets are all kept, and groups take their place only where a whole leaflet is a few pixels long.
+- 28 Dec 2026 [host]: R2 stays at 16.7 ms. The builder reports where the rest of the time goes before building for it.
+- 28 Dec 2026 [host]: R3 and R4 follow in a change of their own; the trunk's memory is `a-tree-fern-s-trunk-takes-a-quarter-of-its-memory`.
+- 28 Dec 2026 [builder]: a divided leaf counts toward a full crown by its area in leaves of 25 cm², up to its blades. Counted by its blades alone, a male fern of 1 m² of leaf lost its accepted look at 5 to 8 m.
+
+- 28 Dec 2026 [host]: the male fern keeps its new look beyond 8 m, decided after seeing both. R5 said "as before" at every distance.
+- 28 Dec 2026 [host]: R2 is recorded as not met, and nothing more is built for it here. Tree ferns by the hundred are no condition for 1.0. What each idea would save is in `thirty-tree-ferns-draw-in-one-frame` (parked).
+- 28 Dec 2026 [host]: a wood of 300 is slower, 57 to 67 ms at eye height, since every leaflet is kept. Accepted.
+
+## Status
+
+R1 and R5 are met (`.flow/evidence/a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do/RESULT.md`). R2 is not met: thirty take 30.8 ms at eye height and 20.4 ms from above. R3 and R4 come in a change of their own once this one has landed. R6 waits for the live page.

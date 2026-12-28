@@ -21,6 +21,9 @@ pub struct AnatomyGeometry {
     pub sections: Vec<std::ops::Range<usize>>,
     /// How much leaf the mesh stands for.
     pub share: LeafShare,
+    /// How many blades one placement bears: 1, and by degree the small ones a
+    /// leaflet divides into.
+    pub blades: f32,
 }
 
 crate::catalogue::rows! {
@@ -487,6 +490,7 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
             side: 1.,
             within: 1.,
         },
+        blades: 1.,
     });
     // A flat blade hangs on a petiole and a shaft sits on a woody peg: one
     // radius, read from the same roundness the section is built from. As

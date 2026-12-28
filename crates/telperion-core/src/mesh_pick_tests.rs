@@ -45,10 +45,6 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
         .map_or(0.0, |p| p.centre.z);
     let hit = tree.pick_wood([6.0, aim, aim_z], [-1.0, 0.0, 0.0], 0.0);
     let hit = hit.unwrap().expect("the trunk stands on the ray");
-    // An unscaled, unbent tree is drawn where it is held.
-    for k in 0..3 {
-        assert!((hit.drawn[k] - hit.structural[k]).abs() < 0.02, "{hit:?}");
-    }
     assert!((hit.drawn[1] - aim).abs() < 0.05 && hit.drawn[0].abs() < 0.3);
     assert!((0.0..=1.0).contains(&hit.fraction) && hit.radius > 0.0);
     assert!(hit.axis[1] > 0.7, "a trunk runs up: {:?}", hit.axis);
@@ -56,9 +52,7 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
     // The second pick reads the wood the first one converted.
     let again = tree.pick_wood([6.0, aim, aim_z], [-2.0, 0.0, 0.0], 0.0);
     assert_eq!(again.unwrap(), Some(hit));
-    let out = tree
-        .cut(&cube(hit.structural, hit.radius.max(0.02)))
-        .unwrap();
+    let out = tree.cut(&cube(hit.drawn, hit.radius.max(0.02))).unwrap();
     assert!(out.severed >= 1 && out.removed_segments > 0, "{out:?}");
     // Limbs from below the cut still rise past it; the leader is gone.
     assert!(top(&tree) < 0.75 * height, "{} of {height}", top(&tree));
@@ -71,7 +65,6 @@ fn a_ray_at_the_trunk_meets_it_where_a_cut_there_severs_it() {
 fn a_second_cut_on_a_cut_limb_lands_where_it_is_picked() {
     let mut tree = grown(|_| {});
     let mut aim = 0.28 * top(&tree);
-    let mut hit = None;
     for _ in 0..2 {
         // Down from the aim until a level ray meets the trunk.
         let trunk = (0..40).find_map(|step| {
@@ -80,15 +73,9 @@ fn a_second_cut_on_a_cut_limb_lands_where_it_is_picked() {
             hit.unwrap().filter(|h| h.radius > 0.01 && h.axis[1] > 0.7)
         });
         let trunk = trunk.expect("the trunk stands on a ray");
-        let saw = cube(trunk.structural, trunk.radius.max(0.02));
+        let saw = cube(trunk.drawn, trunk.radius.max(0.02));
         assert!(tree.cut(&saw).unwrap().severed >= 1);
         aim -= 3.0 * trunk.radius;
-        hit = Some(trunk);
-    }
-    // An unscaled, unbent tree is held where it is drawn.
-    let hit = hit.unwrap();
-    for k in 0..3 {
-        assert!((hit.drawn[k] - hit.structural[k]).abs() < 1e-6, "{hit:?}");
     }
 }
 
@@ -99,7 +86,7 @@ fn bending_the_drawn_tree_moves_no_joint_along_its_segment() {
             family.skeleton.bias.supernatural.enabled = true;
             family.skeleton.bias.supernatural.writhe_amplitude = amplitude;
         });
-        let pieces = super::Wood::of(&tree).unwrap().pieces;
+        let pieces = super::WoodPickSnapshot::of(&tree).unwrap().pieces;
         pieces.iter().map(|p| (p.from, p.to)).collect::<Vec<_>>()
     };
     let straight = shares(0.0);
@@ -128,7 +115,7 @@ fn a_ray_beside_the_tree_meets_nothing_and_a_wide_one_reaches_it() {
 }
 
 #[test]
-fn a_scaled_and_bent_tree_is_cut_where_it_is_held_not_where_it_is_drawn() {
+fn a_scaled_and_bent_tree_is_cut_where_it_is_drawn() {
     let change = |family: &mut Family| {
         family.supernatural.enabled = true;
         family.supernatural.scale = 2.0;
@@ -149,19 +136,7 @@ fn a_scaled_and_bent_tree_is_cut_where_it_is_held_not_where_it_is_drawn() {
     let hit = tree.pick_wood(eye, ray, 0.1).unwrap();
     let hit = hit.expect("drawn wood stands near the ray");
     assert!((hit.drawn[1] - aim).abs() < 1.0, "{hit:?}");
-    // The grower holds that wood at half the drawn height.
-    assert!(
-        (hit.structural[1] - hit.drawn[1] / 2.0).abs() < 0.05,
-        "{hit:?}"
-    );
-    // A cut placed where the wood is drawn meets no wood at all.
-    let mut misplaced = grown(change);
-    let none = misplaced.cut(&cube(hit.drawn, 0.05)).unwrap();
-    assert_eq!((none.severed, none.removed_segments), (0, 0));
-    // The cut placed where the wood is held severs the axis picked.
-    let out = tree
-        .cut(&cube(hit.structural, hit.radius.max(0.02)))
-        .unwrap();
+    let out = tree.cut(&cube(hit.drawn, hit.radius.max(0.02))).unwrap();
     assert!(out.severed >= 1, "{out:?}");
     let left = tree.pick_wood(eye, ray, 0.1).unwrap();
     assert!(left.is_none_or(|l| l.drawn != hit.drawn), "{left:?}");

@@ -361,7 +361,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
             let outer = peel_outer(peel.fresh); // PEEL
             sample.normal = normalize(mix(n, sample.normal, outer)); // PEEL
             sample.normal = peel_normal(frame, arc, in.world, sample.normal, peel.slope); // PEEL
-            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount * rows[0].w); // PEEL
+            sample.detail.z = peel_grain(sample.detail.z, outer, peel.amount); // PEEL
             sample.height *= outer; // PEEL
             sample.cavity = mix(1.0, sample.cavity, outer); // PEEL
             hit.shade = mix(1.0, hit.shade, outer); // PEEL
@@ -375,7 +375,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let grain = 1.0 + sample.detail.z
         + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;
     var exposed = base_bark;
-    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.amount); } // PEEL
+    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.replaced); } // PEEL
     var visibility = contact*cavity;
     let wood = exposed * mottle * grain + mat.bark_tint.rgb * sample.height;
     let patch_cover = cover * mat.lichen.w;

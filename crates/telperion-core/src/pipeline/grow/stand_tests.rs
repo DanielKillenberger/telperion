@@ -168,13 +168,16 @@ fn a_seedling_lives_in_the_closest_wood() {
             let mut tree = session(traits, seed);
             tree.grow_to(15);
             let tall = height(&tree);
-            assert!(tall > 1., "{id} {seed} is {tall:.2} m tall at 15 years");
+            let leaf = (0..tree.arena().segs.len()).any(|i| tree.arena().seg_leaf_area(i) > 0.);
+            assert!(
+                leaf && tall > 1.,
+                "{id} {seed}: {tall:.2} m at 15 years, in leaf: {leaf}"
+            );
         }
     }
 }
 
-/// The longest stretch of trunk below 0.6 of the height that bears no leafy
-/// limb while under a tenth of the leaf hangs below it, as a share of the height:
+/// The longest stretch of trunk that bears no leafy limb while under a tenth of the leaf hangs below it, as a share of the height:
 /// what makes a low tuft stand alone.
 fn bare_above_a_tuft(tree: &GrowthSession) -> f64 {
     let (arena, tall) = (tree.arena(), height(tree));
@@ -204,7 +207,7 @@ fn bare_above_a_tuft(tree: &GrowthSession) -> f64 {
     let (mut below, mut longest) = (0., 0f64);
     for pair in limbs.windows(2) {
         below += pair[0].1;
-        if below < few && pair[1].0 < 0.6 {
+        if below < few {
             longest = longest.max(pair[1].0 - pair[0].0);
         }
     }
@@ -213,8 +216,8 @@ fn bare_above_a_tuft(tree: &GrowthSession) -> f64 {
 
 /// In a wood nearly as tall as the tree every common limb below its top starved,
 /// and one from the first years, that had climbed to the light, was left alone at
-/// the foot: on 7 of 16 of these cherries, 9 of 16 of these Telperions. In a wood
-/// half as tall as the tree, as here, it was 3 of 24 and 4 of 24. A false red in 25.
+/// the foot of nearly every other cherry and Telperion. In a wood half as tall as
+/// the tree, as here, it is so on 7 of 48 and 11 of 48. A false red in 25.
 #[test]
 fn no_tuft_is_left_alone_at_the_foot_of_a_clear_trunk() {
     for (preset, years, worst) in [

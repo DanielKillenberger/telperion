@@ -1,9 +1,8 @@
-//! Which leaf's face each piece takes where a hundred pieces show the whole
-//! crown. In a finer step the largest leaf of a group lends its own, and what
-//! one piece shows too much of to a side, another of thousands makes up. So few
-//! make up for nothing by chance: each takes the face, from among its own
-//! leaves', that keeps what all of them so far show closest to what their
-//! leaves would, to every side and to the sky.
+//! Which leaf's face each piece takes. The largest leaf's would show too much to
+//! a side where a hundred pieces are the whole crown, and hanging leaves, alike
+//! by the thousand, too little to the sky. So each takes the face, from among
+//! its own leaves', that keeps what all of them so far show closest to what
+//! their leaves would, to every side and to the sky.
 use super::*;
 use crate::math::Transcendental;
 use std::f64::consts::{FRAC_PI_4, PI};

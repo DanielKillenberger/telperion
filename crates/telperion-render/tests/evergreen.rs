@@ -18,10 +18,22 @@ fn rosemary() -> Family {
     f
 }
 
+/// A tip thins only where leaves hide it, which is chance: 7 of 12 of these
+/// shrubs have one. The rest is asked of every one.
 #[test]
 fn evergreen_renewal() {
-    let f = rosemary();
-    let old = mesh::drawn(&f).unwrap();
+    let mut tapered = 0;
+    for seed in 1..=12 {
+        let mut f = rosemary();
+        f.skeleton.seed = seed;
+        tapered += thinned_tips(&f);
+    }
+    assert!(tapered > 0);
+}
+
+/// How many shoot tips of `f` end thin once it renews its leaves.
+fn thinned_tips(f: &Family) -> usize {
+    let old = mesh::drawn(f).unwrap();
     let inst = &old.foliage.instances;
     let lowest = inst
         .leaves
@@ -30,7 +42,7 @@ fn evergreen_renewal() {
         .fold(f64::INFINITY, f64::min);
     eprintln!("{} sprays, lowest seat {lowest:.5} m", inst.len());
     let new = overlay(
-        &f,
+        f,
         &serde_json::json!({"canopy":{"apicalTuft":1.0,"basalShedding":0.35}}),
     )
     .unwrap();
@@ -42,24 +54,19 @@ fn evergreen_renewal() {
         .iter()
         .all(|&l| now.reference.position(l).y > lowest + 0.02));
     assert_eq!(m.curve.runs.len(), old.curve.runs.len());
-    let mut tapered = 0;
-    for (run, link) in old.curve.runs.iter().zip(old.curve.shoot_links()) {
-        if link >> 31 == 0 {
-            continue;
-        }
-        let tip = old.curve.run_points(run).last().unwrap();
-        let after = m
-            .curve
-            .runs
-            .iter()
-            .map(|r| m.curve.run_points(r).last().unwrap())
-            .find(|p| p.centre == tip.centre)
-            .unwrap();
-        if after.radius < 0.1 * tip.radius {
-            tapered += 1;
-        }
-    }
-    assert!(tapered > 0);
+    let ends = old.curve.runs.iter().zip(old.curve.shoot_links());
+    ends.filter(|(_, link)| link >> 31 != 0)
+        .filter(|(run, _)| {
+            let tip = old.curve.run_points(run).last().unwrap();
+            let mut tips = m
+                .curve
+                .runs
+                .iter()
+                .map(|r| m.curve.run_points(r).last().unwrap());
+            let after = tips.find(|p| p.centre == tip.centre).unwrap();
+            after.radius < 0.1 * tip.radius
+        })
+        .count()
 }
 
 #[test]

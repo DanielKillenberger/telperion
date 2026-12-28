@@ -53,7 +53,7 @@ fn studio_keeps_curve_and_leaf_counts_while_the_projection_moves() {
         assert!(image.rgba != original.rgba, "{mode:?}");
         if mode == DiagnosticMode::LodTier {
             let mut peeling = family.drawn_material();
-            peeling.exfoliation = 1.0;
+            peeling.bark_shedding = 1.0;
             peeling.peel_curl = 0.5;
             assert!(telperion_materials::inputs::peel_inputs(&peeling, 0)[1][3] > 0.0);
             r.set_material(peeling);

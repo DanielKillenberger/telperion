@@ -151,11 +151,13 @@ fn apical_relax_height_centroid(shares: &[(&Family, f64)]) -> f64 {
         .iter()
         .any(|&(p, s)| s > 0.0 && p.traits.form.apical_relax_height_m > 0.0);
     if any_active {
-        shares
-            .iter()
-            .filter(|&&(_, s)| s > 0.0)
-            .map(|&(p, s)| s * effective_apical_relax_height(p))
-            .sum()
+        let given = shares.iter().filter(|&&(_, s)| s > 0.0);
+        let (sum, most) = given.fold((0.0, 0.0f64), |(sum, most), &(p, s)| {
+            let height = effective_apical_relax_height(p);
+            (sum + s * height, most.max(height))
+        });
+        // A sum of shares can round to a hair over all it was made of.
+        sum.min(most)
     } else {
         0.0
     }
@@ -386,6 +388,10 @@ mod tests {
                 out.traits.form.apical_relax_height_m
             );
         }
+        // At the row's end a mix rounds to no more than what it is made of.
+        let end = make(20.0, 200.0);
+        let mixed = centroid(&[(&end, 2.0), (&end, 9.0)]).unwrap();
+        assert_eq!(mixed.traits.form.apical_relax_height_m, 200.0);
         // All-dormant positive weights stay dormant even with a zero-weight active point.
         let dormant = centroid(&[(&a, 1.0), (&b, 1.0), (&c, 0.0)]).unwrap();
         assert_eq!(dormant.traits.form.apical_relax_height_m, 0.0);

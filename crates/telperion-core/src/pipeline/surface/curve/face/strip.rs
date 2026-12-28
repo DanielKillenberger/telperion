@@ -31,7 +31,68 @@ fn place(v: &FaceVertex) -> Vec3 {
     Vec3::new(x, y, z)
 }
 
+/// `round`, turned as the rings of a limb along `axis` are.
+fn turned(mut round: Vec<Vec3>, axis: Vec3) -> Vec<Vec3> {
+    let start = round[0];
+    let turns = round.windows(2);
+    let turns = turns.map(|p| (p[0] - start).cross(p[1] - start).dot(axis));
+    if turns.sum::<f64>() < 0.0 {
+        round.reverse();
+    }
+    round
+}
+
+/// The way round `round`, back to its start.
+fn sides(round: &[Vec3]) -> impl Iterator<Item = [Vec3; 2]> + '_ {
+    let next = round.iter().cycle().skip(1);
+    round.iter().zip(next).map(|(&a, &b)| [a, b])
+}
+
+fn length(round: &[Vec3]) -> f64 {
+    sides(round).map(|[a, b]| a.distance(b)).sum()
+}
+
 impl CutShape {
+    /// Keeps the face within the bark whose end is `edge`. A limb that lies
+    /// almost along the plane is over long before its last ring, moved along
+    /// it, comes to the plane: a palm's old leaf bases under a level cut.
+    pub fn fit(&mut self, edge: &[[Vec3; 2]]) {
+        /// Bark goes a longer way round than the outline, which lacks its relief.
+        const LONGER: f64 = 1.1;
+        /// The outline lies this much inside the bark's end.
+        const INSIDE: f64 = 0.97;
+        let round = rounds(edge).into_iter().find(|round| round.len() > 2);
+        // The bark's end has the tool's relief, which the face adds to its outline.
+        let round = round.map(|mut round| {
+            round.iter_mut().for_each(|at| *at = self.level(*at));
+            round.dedup_by(|a, b| a.distance(*b) < SAME);
+            round
+        });
+        let round = round.filter(|r| r.len() > 2);
+        let Some(round) = round.filter(|r| length(&self.outline) > LONGER * length(r)) else {
+            return;
+        };
+        let round = turned(round, self.axis);
+        let whole = length(&round);
+        let middles = sides(&round).map(|[a, b]| (a + b) * (0.5 * a.distance(b)));
+        self.centre = middles.fold(Vec3::ZERO, |sum, at| sum + at) / whole;
+        let count = self.outline.len();
+        let mut sides = sides(&round);
+        let ([mut a, mut b], mut gone) = (sides.next().unwrap_or_default(), 0.0);
+        for (k, out) in self.outline.iter_mut().enumerate() {
+            let at = whole * k as f64 / count as f64;
+            while at > gone + a.distance(b) {
+                let Some(next) = sides.next() else { break };
+                gone += a.distance(b);
+                [a, b] = next;
+            }
+            let share = (at - gone) / a.distance(b);
+            let on = a + (b - a) * share;
+            *out = self.centre + (on - self.centre) * INSIDE;
+        }
+        self.around = self.longest(count) * count as f64;
+    }
+
     /// The face's `mesh` with the strip between its edge and the bark's, whose
     /// end is `edge`: pieces of the way round, in any order, each turned as its
     /// triangle is.
@@ -62,17 +123,7 @@ impl CutShape {
     /// Triangles between the points `inner` of `out`, which go round the limb
     /// as its rings do, and `round`.
     fn fill(&self, out: &mut FaceMesh, inner: &[u32], mut round: Vec<Vec3>) {
-        let turns = (0..round.len()).map(|k| {
-            let [a, b] = [round[k], round[(k + 1) % round.len()]];
-            (a - round[0]).cross(b - round[0])
-        });
-        if turns
-            .fold(Vec3::ZERO, |sum, turn| sum + turn)
-            .dot(self.axis)
-            < 0.0
-        {
-            round.reverse();
-        }
+        round = turned(round, self.axis);
         let from = place(&out.vertices[inner[0] as usize]);
         let nearest = (0..round.len())
             .min_by(|&a, &b| round[a].distance(from).total_cmp(&round[b].distance(from)));

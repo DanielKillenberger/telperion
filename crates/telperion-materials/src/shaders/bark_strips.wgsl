@@ -6,7 +6,7 @@
 // clefts open where the strain gathers. `fibre` is the share of such tissue:
 // the more of it, the more strips hold together, the wider and longer.
 //
-// Follows `bark_bake.wgsl`, whose `site` and `band` it reads; every term comes
+// Follows `bark_bake.wgsl`, whose `site`, `band` and `laid` it reads; every term comes
 // round at the map's edge.
 
 // Sheets from the innermost out: strips around and along the map, the height
@@ -49,7 +49,7 @@ fn torn_strips(uv: vec2f, pixel: vec2f, fibre: f32, stretch: f32) -> vec4f {
     for (var k = 0; k < 4; k++) {
         let sheet = SHEETS[k];
         let cells = along_grain(sheet.xy, stretch);
-        let p = q * cells + vec2f(0.37, 0.61) * f32(k);
+        let p = laid(q, cells) + vec2f(0.37, 0.61) * f32(k);
         let base = floor(p);
         let under = height;
         for (var y = -1; y <= 1; y++) {
@@ -58,7 +58,7 @@ fn torn_strips(uv: vec2f, pixel: vec2f, fibre: f32, stretch: f32) -> vec4f {
                 let own = id + 7.0 * f32(k);
                 let centre = id + 0.5 + 0.5 * vec2f(site(own + vec2f(3.0, 11.0), cells), site(own + vec2f(17.0, 5.0), cells));
                 // Whole patches have shed a sheet that others still wear.
-                let worn = band(centre / cells + vec2f(0.21, 0.47) * f32(k), along_grain(vec2f(4.0, 2.2), stretch), pixel);
+                let worn = band(unlaid(centre, cells) + vec2f(0.21, 0.47) * f32(k), along_grain(vec2f(4.0, 2.2), stretch), pixel);
                 let held = fibre * (sheet.w + 0.55 * worn) - site01(own + vec2f(29.0, 2.0), cells);
                 if (held <= 0.0) { continue; }
                 let size = site01(own + vec2f(41.0, 23.0), cells);

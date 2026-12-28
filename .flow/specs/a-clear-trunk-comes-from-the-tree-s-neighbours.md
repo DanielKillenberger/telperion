@@ -21,6 +21,29 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 - **R10:** A seedling lives in the closest wood, in every shipped species.
 - **R8:** The session that dispatched this judges all twelve species: today and new at the same seed, age, camera and light, 40 and 80 years (the pine also 20, the spruce also 250), summer and, for those that lose their leaves, winter, two seeds each, in large pictures. It lands only if every one is at least as good as today's. The owner sees the same page afterwards, and what they dislike goes back (owner, 28 Dec 2026, about 02:00: the twelve no longer wait for the owner's eye). So that one species can go back without the law, each one's old values stand in `.flow/evidence/a-clear-trunk-comes-from-the-tree-s-neighbours/species-values-before.md`.
 
+**R8, the verdict (28 Dec 2026).** The host judged all twelve that morning. Clearly better: weeping willow, ordinary tree, silver birch, Scots pine, Telperion, Laurelin, the beech at 80 years, the cherry's tree 1. As good: Norway spruce, oak, the beech at 40 years, the cherry's tree 2, date palm. The Japanese maple went back for one round on its own rows and passed with less leaf on each twig (`fineShootLeafM2` 0.011, not 0.022): tree 1 is better than today at both ages, tree 2 at 80 years is right, and the bent bare stretch on one low limb of tree 2 at 40 years reads as a natural limb and gets no further round. The owner looked at the twelve the same morning and agrees with the host's verdict; the rows of the other eleven are final.
+
+**R9, the result (28 Dec 2026): not met; accepted by the host.** At the criterion's own tenth of the height a tuft stands alone on 37 of 352 trees before and 42 now, five more and within chance. Over longer stretches it is even or better, but not for the oak and the willow. Counted anew on both sides, 16 trees at 40 and 16 at 80 years, because the first count left out bare stretches that end in the upper crown. Trees with a tuft alone, before / now, by how long the bare stretch is as a share of the height:
+
+| Species | over .1, at 40 | over .1, at 80 | over .2, both ages | longest |
+|---|---|---|---|---|
+| Ordinary | 0 / 6 | 0 / 2 | 0 / 0 | .07 / .19 |
+| Oregon white oak | 1 / 5 | 0 / 1 | 0 / 3 | .14 / .25 |
+| European beech | 1 / 6 | 1 / 2 | 0 / 0 | .11 / .14 |
+| Weeping willow | 0 / 0 | 0 / 5 | 0 / 1 | .06 / .22 |
+| Telperion | 0 / 2 | 1 / 3 | 0 / 0 | .12 / .16 |
+| Silver birch | 0 / 0 | 0 / 0 | 0 / 0 | .09 / .09 |
+| Scots pine | 2 / 1 | 2 / 0 | 0 / 0 | .11 / .14 |
+| Japanese maple | 2 / 0 | 2 / 1 | 0 / 0 | .17 / .14 |
+| Yoshino cherry | 5 / 1 | 9 / 1 | 2 / 0 | .29 / .11 |
+| Laurelin | 3 / 2 | 8 / 2 | 2 / 0 | .25 / .19 |
+| Norway spruce | 0 / 2 | 0 / 0 | 0 / 0 | .07 / .13 |
+| All eleven | 14 / 25 | 23 / 17 | 4 / 4 | .29 / .25 |
+
+The date palm has no limbs and is not counted.
+
+Over .15 it is 14 trees before and 11 now. Oak and willow are worse where it can be seen; the ordinary tree, the beech and Telperion only by short stretches. The host looked at the worst oak and the worst willow, drawn on the final rows, and passed both: the oak's low limb reads as a sprout beside the trunk, as real oaks have.
+
 ## Boundaries
 
 - The spruce's wall and the crown ceiling stay (owner).
@@ -30,7 +53,7 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 
 ## Decision Context
 
-**The wood.** The tree stands in the middle of a round gap in a level wood. The gap's radius is 0.1 × the tree's height ÷ closeness. The wood is half as tall as the tree, because the tree we draw is the one that got ahead of its neighbours; its leaves fill the upper half of that evenly, five layers deep, and take light as the tree's own do. For each of the nine sky directions a ray leaves the gap at some height and pays for the leaf above it along its slant.
+**The wood.** The tree stands in the middle of a round gap in a level wood. The gap's radius is 0.1 × the tree's height ÷ closeness. The wood is half as tall as the tree, because the tree we draw is the one that got ahead of its neighbours; its leaves fill the upper half of that evenly, five layers deep, and take light as the tree's own do. For each of the nine sky directions a ray pays for the leaf it passes, along its slant: its way through the leafy layer less its way through the open gap. Until 28 Dec 2026 a ray that started outside the gap paid for the whole layer, also where it crossed the gap (review). Over twelve species with eight trees each at 80 years that moved the means by 1.5 % at most and no tree's height by more than 1.3 %.
 
 A wood lower than a cell of the light lattice (0.5 m) shades the share of the cell it fills. Without that a seedling of 6 to 10 cm stood wholly in the shade of a wood 4 cm tall, and every Scots pine died of it at a closeness of 0.3 or more.
 
@@ -38,7 +61,7 @@ A wood lower than a cell of the light lattice (0.5 m) shades the share of the ce
 
 **The tuft alone at the foot.** With a wood 0.7 as tall as the tree, cherry, beech, Laurelin and Telperion often kept one limb near the ground under a long bare stretch. The cause, measured on 27 Dec 2026 on the law that lets limbs hang by their load: such a wood keeps the trunk equally dark up to 0.6 of the height, so every common limb there starves. A limb of the first two or three years is no common limb. Its foot is low, but it climbed with the tree and its leaves stand in light: on one cherry of 40 years the lowest limb, born in year 2, gets 0.26 of the light and earns 0.32 against a cost of 0.27, while the next one, 2.6 m higher, gets 0.11 and loses. In a wood half as tall the light begins lower, the limbs between live, and no stretch opens.
 
-Trees with a tuft alone, of 16 in each case, at 40 and at 80 years:
+Trees with a tuft alone, of 16 in each case, at 40 and at 80 years, on the first count (R9 has the last one):
 
 | Species | Before the change | Wood of 0.7 at closeness 0.7 | Wood of 0.5 at 0.35 | Wood of 0.5 at 0.7 |
 |---|---|---|---|---|
@@ -112,7 +135,7 @@ Both are built. The spruce's wall starts above an `apicalControl` of 0.55, so it
 
 So a species' closeness is not set to repeat its old bare trunk. It is set where the whole figure, bare trunk, crown and trunk thickness, comes nearest to its reference photographs (host). Saved trees follow the fitted curve instead.
 
-**The species' own values**, set anew on 28 Dec 2026 once the limb law was final, by the whole figure against photographs, 40 and 80 years, summer and winter. Every row that moved, with its old value, is in `species-values-before.md`. Means of trees 1 and 2 at 80 years, today / new:
+**The species' own values**, set anew on 28 Dec 2026 once the limb law was final, by the whole figure against photographs, 40 and 80 years, summer and winter. Every row that moved, with its old value, is in `species-values-before.md`. Means of trees 1 and 2 at 80 years, today / new, all but the maple from before the wood's shade was corrected ("The wood"):
 
 | Species | Closeness | Height, m | Bare share | Crown radius, m | Trunk, m |
 |---|---|---|---|---|---|
@@ -123,7 +146,7 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 | Silver birch | 0.38 | 29.9 / 22.5 | .24 / .20 | 7.2 / 6.2 | .74 / .79 |
 | Norway spruce | 0.25 | 31.7 / 32.5 | .04 / .01 | 4.7 / 4.8 | 1.04 / 1.02 |
 | Scots pine | 1 | 13.6 / 16.3 | .55 / .46 | 5.2 / 7.2 | .45 / .62 |
-| Japanese maple | 0.3 | 7.3 / 7.7 | .31 / .41 | 4.5 / 5.1 | .45 / .39 |
+| Japanese maple | 0.3 | 7.3 / 7.8 | .31 / .39 | 4.5 / 5.2 | .45 / .38 |
 | Weeping willow | 0.85 | 13.8 / 13.7 | .35 / .39 | 5.5 / 6.8 | .59 / .66 |
 | Yoshino cherry | 0.7 | 10.2 / 10.7 | .58 / .42 | 4.1 / 4.0 | .52 / .54 |
 | Telperion | 0.35 | 35.2 / 35.2 | .44 / .45 | 17.2 / 17.0 | 2.00 / 2.11 |
@@ -133,7 +156,7 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 
 **The oak and the beech, last (28 Dec 2026).** Beside today's trees the oak of 40 years was thin and narrow and the beech squat. A looser wood (0.4, not 0.8) and longer limb shoots (1.7 m, twigs as short as before) fill and widen the oak; longer shoots and a later rounding (`crownArrest` 0.6, not 0.8) raise the beech. The oak stays about a tenth narrower than before.
 
-**Saved trees.** An old pair becomes the closeness `bare² × (0.6 + 0.07 × strength)`, fitted on the joined code over eleven species to bare trunk, crown width and trunk thickness alike. Fitted to bare trunk alone, crowns shrank to about two thirds of their width. Over the eleven library trees that state the pair, on the final law, bare trunk moves by .09 of the height in the median and by .26 at most: the oak from .44 to .18, the maple from .43 to .22, the pine from .57 to .44. Height goes to 1.06, width to .88 and trunk to 1.00 of what it was, in the median. Pictures of these three: `saved-trees.jpg` beside this spec's evidence.
+**Saved trees.** An old pair becomes the closeness `bare² × (0.6 + 0.07 × strength)`, fitted on the joined code over eleven species to bare trunk, crown width and trunk thickness alike. Fitted to bare trunk alone, crowns shrank to about two thirds of their width. Over the eleven library trees that state the pair, on the final limb law and before the wood's shade was corrected, bare trunk moves by .09 of the height in the median and by .26 at most: the oak from .44 to .18, the maple from .43 to .22, the pine from .57 to .44. Height goes to 1.06, width to .88 and trunk to 1.00 of what it was, in the median. Pictures of these three: `saved-trees.jpg` beside this spec's evidence.
 
 **Forks.** The old rule also raised the height at which an axis may fork. That term went with it. Over 20 seeds the cherry forks in 17 instead of 16, at 3.0 m instead of 4.5 m in the median, which is right for a planted one; the beech in 9 instead of 14; willow, oak and the ordinary tree hardly change; pine and birch do not fork.
 
@@ -164,3 +187,13 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 | Birch twigs no thinner than | 1.9 mm at the median, 1.25 at the least | 1.7 and 1.6; measured 1.81 and 1.71 | it hangs because its shoots are thin |
 | Line of sight past a birch of half size, 0.6 m | 88 % agree | 80 %; 86 % over six seeds, 87 % with twelve rays | a grid takes curtains for leaves spread evenly. Eight rays replace five at the same cost |
 | Line of sight past an oak of half size, 0.6 m | 90 % agree, mean of three trees | 86 %, mean of twelve; 88 % measured, 92 % before the oak's last values | its crown is fuller and lower. The mean error stays, 0.075 from 0.072. A grown oak agrees in 96 % |
+| Wood of the maple at 40 years: points, vertices, triangles, coarse points | at most 70,000, 259,000, 305,000, 16,400 | has 95,034, 318,320, 345,024, 27,170; at most a tenth more | half the leaf on a twig and far more twigs; accepted by the host |
+| A maple shoot's base over its thinnest twig | 1.35 | 1.3; measured 1.33 | the same |
+| A maple 16 pixels tall, triangles | 250 | 330; measured 298 | the same |
+| A leaf in the sun is smaller than one in the shade | mean size of each | each leaf against itself without that rule | the maple's weak inner shoots bear small leaves anyway |
+| Height and highest leafy limb at 80 years, six species | seed 42 | mean of eight, set anew | one oak's lost a limb |
+| Leaf on the ground under a young spruce, share of what is allowed | at most .5 on any of 24 | .6; measured .51 | one tree; all 24 stay under 1 |
+| The far step of a willow stands | 13 to 24 pixels tall | 12.5 to 24 | the rule counts roots and leaves, the test the wood alone |
+| Rosemary shoots end thin under their leaves | one shrub | any of twelve; seven have one | chance |
+| Near and far tree are sawn at one height | the last span is the same | the cut is the same, from 0.1 m up | below that a seedling of two years can keep its stem in one of the two pictures; nobody saws there |
+| Points in the mesh of a torn cut face | no more than estimated | estimate raised from .5 to .9 of the area | the estimate reserves memory and was too low: up to 1.26 times on a spruce trunk, on thin limbs too. Not caused here; the new oak showed it |

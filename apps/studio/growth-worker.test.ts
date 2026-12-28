@@ -289,7 +289,6 @@ describe("drawWithWorker pipelining, cancellation, and environment cuts", () => 
       segment: 7,
       fraction: 0.5,
       drawn: [0, 1, 0],
-      structural: [0, 1, 0],
       axis: [0, 1, 0],
       radius: 0.1,
       distance: 2,

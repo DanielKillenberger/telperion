@@ -27,6 +27,7 @@ pub const REVISION: u64 = 1;
 const STEPS: &[(u64, fn(&mut Value))] = &[
     (1, drop_retired),
     (REVISION, name_plate_stretch),
+    (REVISION, name_bark_shedding),
     // Before the dates below: they are judged by the whole tree.
     (REVISION, stand_in_a_wood),
     (1, answer_younger),
@@ -251,12 +252,17 @@ fn stand_in_a_wood(tree: &mut Value) {
     }
 }
 
+/// The curl from which bark is shed as paper (`exfoliation.wgsl::peel_response`).
+const PAPERY: f64 = 0.08;
+
 /// `plateElongation` shaped only bark that peels, so there it carries over. Any
 /// other bark drew plates of one shape, whatever the row said. A value the old
 /// row never took carries over too, so the new row refuses it. A tree that
 /// states both names is refused by the old one.
 fn name_plate_stretch(tree: &mut Value) {
-    let peels = number(tree, "/material/exfoliation").is_some_and(|share| share > 0.0);
+    let peels = ["/material/exfoliation", "/material/barkShedding"]
+        .iter()
+        .any(|path| number(tree, path).is_some_and(|share| share > 0.0));
     let Some(material) = group(tree, "/material") else {
         return;
     };
@@ -267,6 +273,26 @@ fn name_plate_stretch(tree: &mut Value) {
         let taken = stated.as_f64().is_some_and(|v| (0.0..=16.0).contains(&v));
         let stretch = if peels || !taken { stated } else { json!(3.44) };
         material.insert("plateStretch".into(), stretch);
+    }
+}
+
+/// `exfoliation` showed only the share of what it shed that `peelCurl` let
+/// through, so that product carries over. Under the curl of paper it was a tint
+/// of a few hundredths, where the new row sheds whole flakes: there nothing is
+/// shed, and the plates' raised edges it hid show again. A value it never took carries over, so the new row refuses it.
+fn name_bark_shedding(tree: &mut Value) {
+    let curl = number(tree, "/material/peelCurl").unwrap_or(0.0);
+    let Some(material) = group(tree, "/material") else {
+        return;
+    };
+    if material.contains_key("barkShedding") {
+        return;
+    }
+    if let Some(stated) = material.remove("exfoliation") {
+        let share = stated.as_f64().filter(|v| (0.0..=1.0).contains(v));
+        let shown = if curl < PAPERY { 0.0 } else { curl };
+        let shed = share.map_or(stated, |v| json!(v * shown));
+        material.insert("barkShedding".into(), shed);
     }
 }
 

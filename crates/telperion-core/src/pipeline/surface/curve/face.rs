@@ -1,7 +1,8 @@
 //! The surface of a cut as geometry: a mesh of its own from the limb's middle
 //! to just inside its bark, as fine as asked where the tool tore the wood and
-//! as coarse as the wood allows where it is smooth. Every renderer draws this
-//! one; what is finer than its triangles is shading (`cut_tool.wgsl`).
+//! as coarse as the wood allows where it is smooth. Every renderer that shows
+//! a cut's wood draws this one; what is finer than its triangles is shading
+//! (`cut_tool.wgsl`).
 use super::{CambialSite, Curve, Saw, Vec3};
 use crate::math::Transcendental;
 use crate::tree::CutFace;
@@ -143,7 +144,18 @@ impl Curve {
         while shape.outline.len() < shape.ring_of(FACE_SPACING) {
             let ring = self.end_ring(saw.run, shape.ring_of(FACE_SPACING));
             shape.outline = ring.into_iter().map(|at| shape.level(at)).collect();
-            shape.around = shape.longest(shape.outline.len()) * shape.outline.len() as f64;
+            let count = shape.outline.len();
+            shape.around = shape.longest(count) * count as f64;
+            // Limbs that grew into each other can leave a step in the outline,
+            // as long however many points go round. It runs straight from one of
+            // these to the next. The most stretched outline without one is
+            // under twice as long this way as it is.
+            let edges = (0..count).map(|k| [k, (k + 1) % count].map(|k| shape.outline[k]));
+            let most = 3.0 * edges.map(|[a, b]| a.distance(b)).sum::<f64>();
+            if shape.around > most {
+                shape.around = most;
+                break;
+            }
         }
         Some(shape)
     }
@@ -235,13 +247,13 @@ impl CutShape {
     }
 
     /// The `level`th mesh has no more points than this: six for each of
-    /// its edge, where tufts stand thickest, and half of what would lie on it `spacing` apart, for a tool tears the
-    /// wood in places only and the points of what it tears all over stand
-    /// further apart.
+    /// its edge, where tufts stand thickest, and nine tenths of what would lie on
+    /// it `spacing` apart. A trunk torn all over has up to two thirds of those, a
+    /// thin limb an axe went through at a slant up to eight tenths.
     pub fn most_points(&self, level: usize) -> Option<usize> {
         let apart = self.spacing(level)?;
         let area = 0.5 * self.radius * self.around;
-        Some(100 + 6 * self.ring_of(apart) + (0.5 * area / (apart * apart)) as usize)
+        Some(100 + 6 * self.ring_of(apart) + (0.9 * area / (apart * apart)) as usize)
     }
 
     /// How far apart the points of torn wood stand in the `level`th mesh.

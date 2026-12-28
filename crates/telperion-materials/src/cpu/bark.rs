@@ -18,12 +18,36 @@ use crate::inputs::{bark_papery, BarkBakeInputs};
 
 const TAU: f32 = 6.28318530718;
 
+/// `bark_bake.wgsl::COURSE`: the share of the map's height each repeat around
+/// the stem starts above the one before, as bricks are laid.
+const COURSE: f32 = 0.38;
+
+/// The whole rows a layer of `rows` climbs from one repeat to the next.
+#[inline]
+fn climb(rows: f32) -> f32 {
+    (COURSE * rows + 0.5).floor()
+}
+
+/// A point of the map in a layer's own cells, upright on the wood to within
+/// half a row.
+#[inline]
+pub(super) fn laid(ux: f32, uy: f32, cx: f32, cy: f32) -> [f32; 2] {
+    [ux * cx, uy * cy - climb(cy) * ux]
+}
+
+/// `laid`, back.
+#[inline]
+pub(super) fn unlaid(px: f32, py: f32, cx: f32, cy: f32) -> [f32; 2] {
+    let x = px / cx;
+    [x, (py + climb(cy) * x) / cy]
+}
+
 #[inline]
 pub(super) fn site(cx: f32, cy: f32, px: f32, py: f32) -> f32 {
-    let ci_x = cx.round() as i32;
-    let ci_y = cy.round() as i32;
     let pi_x = px.round() as i32;
     let pi_y = py.round() as i32;
+    let ci_x = cx.round() as i32;
+    let ci_y = cy.round() as i32 + ci_x.div_euclid(pi_x) * climb(py) as i32;
     let qx = (((ci_x % pi_x) + pi_x) % pi_x) as u32;
     let qy = (((ci_y % pi_y) + pi_y) % pi_y) as u32;
     let mut h = qx
@@ -51,8 +75,7 @@ pub(super) fn band(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 
     if keep <= 0.0 {
         return 0.0;
     }
-    let qx = ux * cx;
-    let qy = uy * cy;
+    let [qx, qy] = laid(ux, uy, cx, cy);
     let ix = qx.floor();
     let iy = qy.floor();
     let fx = qx - ix;
@@ -66,12 +89,37 @@ pub(super) fn band(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 
     keep * mix(mix(a, b, tx), mix(c, d, tx), ty)
 }
 
+/// `bark_bake.wgsl::start`: the height a column starts at, in rows.
+#[inline]
+fn start(column: f32, columns: f32, salt: f32) -> f32 {
+    let own = column - columns * (column / columns).floor();
+    fract(0.618034 * own + 0.15 * site(own + salt, 0.0, columns, 1.0))
+}
+
+/// `bark_bake.wgsl::swell`: a slow swell whose columns share no rows.
+#[inline]
+fn swell(ux: f32, uy: f32, cx: f32, cy: f32, px: f32, py: f32) -> f32 {
+    let keep = retained((px * cx).max(py * cy));
+    if keep <= 0.0 {
+        return 0.0;
+    }
+    let [qx, qy] = laid(ux, uy, cx, cy);
+    let column = qx.floor();
+    let ease = |t: f32| t * t * (3.0 - 2.0 * t);
+    let [a, b] = [column, column + 1.0].map(|c| {
+        let y = qy - start(c, cx, 61.0 + cy);
+        let row = y.floor();
+        let (low, high) = (site(c, row, cx, cy), site(c, row + 1.0, cx, cy));
+        mix(low, high, ease(y - row))
+    });
+    keep * mix(a, b, ease(qx - column))
+}
+
 #[inline]
 fn stress_knot_warp(ux: f32, uy: f32) -> [f32; 3] {
     let cx = 2.0f32;
     let cy = 2.0f32;
-    let px = ux * cx;
-    let py = uy * cy;
+    let [px, py] = laid(ux, uy, cx, cy);
     let bx = px.floor();
     let by = py.floor();
     let mut wx = 0.0f32;
@@ -128,12 +176,13 @@ pub(crate) fn anastomosing_ridge_field(
     aniso: f32,
     seed_off: f32,
 ) -> [f32; 4] {
-    let px = qx * cx;
-    let py = qy * cy;
-    let bx = px.floor();
-    let by = py.floor();
-    let fx = px - bx;
-    let fy = py - by;
+    let [px, py] = laid(qx, qy, cx, cy);
+    // Each column's own cell and the place in it, left to right.
+    let columns = [-1.0f32, 0.0, 1.0].map(|x| {
+        let bx = px.floor() + x;
+        let y = py - start(bx, cx, seed_off + 43.0);
+        (bx, y.floor(), px - bx, y - y.floor())
+    });
 
     let mut best_d2 = 1e9f32;
     let mut best_rx = 0.0f32;
@@ -142,14 +191,12 @@ pub(crate) fn anastomosing_ridge_field(
     let mut best_iy = 0.0f32;
 
     for y in -2..=2 {
-        for x in -1..=1 {
-            let ox = x as f32;
+        for (ix, by, fx, fy) in columns {
             let oy = y as f32;
-            let ix = bx + ox;
             let iy = by + oy;
             let jx = 0.38 * site(ix + seed_off + 3.0, iy + 11.0, cx, cy);
             let jy = 0.38 * site(ix + 17.0, iy + seed_off + 29.0, cx, cy);
-            let rx = ox + 0.5 + jx - fx;
+            let rx = 0.5 + jx - fx;
             let ry = oy + 0.5 + jy - fy;
             let rmx = rx;
             let rmy = ry * aniso;
@@ -168,10 +215,8 @@ pub(crate) fn anastomosing_ridge_field(
     let mrx = best_rx;
     let mry = best_ry * aniso;
     for y in -2..=2 {
-        for x in -1..=1 {
-            let ox = x as f32;
+        for (ix, by, fx, fy) in columns {
             let oy = y as f32;
-            let ix = bx + ox;
             let iy = by + oy;
             let dx_id = ix - best_ix;
             let dy_id = iy - best_iy;
@@ -180,7 +225,7 @@ pub(crate) fn anastomosing_ridge_field(
             }
             let jx = 0.38 * site(ix + seed_off + 3.0, iy + 11.0, cx, cy);
             let jy = 0.38 * site(ix + 17.0, iy + seed_off + 29.0, cx, cy);
-            let rx = ox + 0.5 + jx - fx;
+            let rx = 0.5 + jx - fx;
             let ry = oy + 0.5 + jy - fy;
             let rmx = rx;
             let rmy = ry * aniso;
@@ -266,8 +311,9 @@ fn torn_lenticels(
 
     {
         let (rx, ry) = (5.0f32, 31.0f32);
-        let p_x = ux * rx + 0.025 * med;
-        let p_y = uy * ry + 0.045 * chips + 0.035 * splinters;
+        let [p_x, p_y] = laid(ux, uy, rx, ry);
+        let p_x = p_x + 0.025 * med;
+        let p_y = p_y + 0.045 * chips + 0.035 * splinters;
         let bx = p_x.floor();
         let by = p_y.floor();
         let fx = p_x - bx;
@@ -292,8 +338,9 @@ fn torn_lenticels(
 
     {
         let (rx, ry) = (9.0f32, 67.0f32);
-        let p_x = ux * rx + 0.02 * chips;
-        let p_y = uy * ry + 0.04 * splinters + 0.03 * grit;
+        let [p_x, p_y] = laid(ux, uy, rx, ry);
+        let p_x = p_x + 0.02 * chips;
+        let p_y = p_y + 0.04 * splinters + 0.03 * grit;
         let bx = p_x.floor();
         let by = p_y.floor();
         let fx = p_x - bx;
@@ -326,8 +373,7 @@ fn torn_lenticels(
 
 #[inline]
 fn rosette_field(ux: f32, uy: f32, cx: f32, cy: f32, micro_warp: f32) -> f32 {
-    let px = ux * cx;
-    let py = uy * cy;
+    let [px, py] = laid(ux, uy, cx, cy);
     let bx = px.floor();
     let by = py.floor();
     let mut best = 0.0f32;
@@ -382,25 +428,24 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     let loose = bark_papery(pz_w, px_z);
     let skin = loose * long_plate * smoothstep(0.0, 0.002, px_x);
 
-    let coarse = band(ux, uy, 5.0, 3.0, px, py);
-    let med = band(ux, uy, 17.0, 11.0, px, py);
+    let coarse = swell(ux, uy, 5.0, 3.0, px, py);
+    let med = swell(ux, uy, 17.0, 11.0, px, py);
     let chips = band(ux, uy, 47.0, 41.0, px, py);
     let splinters = band(ux, uy, 127.0, 59.0, px, py);
     let grit = band(ux, uy, 223.0, 197.0, px, py);
     let oblique = band(ux + uy, 2.0 * uy, 11.0, 4.0, px, py);
     let knot = stress_knot_warp(ux, uy);
 
-    let helix =
-        0.026 * (TAU * uy + 1.15 * coarse).sin() + 0.012 * (2.0 * TAU * uy - 0.85 * oblique).cos();
+    let weave = 0.040 * swell(ux + 0.37, uy, 5.0, 2.0, px, py);
     let sway = v[12].min(1.0);
     let drift_x = sway
-        * (helix * (1.0 - 0.65 * loose)
+        * (weave * (1.0 - 0.65 * loose)
             + 0.022 * coarse
             + 0.013 * med
             + 0.009 * oblique
             + knot[0] * (1.0 - 0.65 * loose));
     let drift_y =
-        0.026 * band(ux, uy, 6.0, 4.0, px, py) + 0.007 * med + knot[1] * (1.0 - 0.65 * loose);
+        0.026 * swell(ux, uy, 6.0, 4.0, px, py) + 0.007 * med + knot[1] * (1.0 - 0.65 * loose);
     let qx = ux + drift_x;
     let qy = uy + drift_y;
 
@@ -409,11 +454,11 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     let primary = anastomosing_ridge_field(qx, qy, 10.0, 3.0, aniso_pri, 0.0);
     let secondary = anastomosing_ridge_field(qx + 0.17, qy + 0.31, 16.0, 7.0, aniso_sec, 53.0);
 
-    let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * band(qx, qy, 7.0, 5.0, px, py));
+    let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * swell(qx, qy, 7.0, 5.0, px, py));
     let sec_open = mix(
         0.76,
         1.24,
-        0.5 + 0.5 * band(qx + 0.31, qy + 0.13, 11.0, 7.0, px, py),
+        0.5 + 0.5 * swell(qx + 0.31, qy + 0.13, 11.0, 7.0, px, py),
     );
 
     let edge_tear = 0.020 * med + 0.012 * oblique;
@@ -421,7 +466,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     let sec_edge = (secondary[0] / sec_open + 0.016 * med).max(0.0);
 
     let sec_gate = smoothstep(0.08, 0.26, primary[0])
-        * smoothstep(-0.42, 0.34, band(qx, qy, 9.0, 5.0, px, py) + 0.22 * med);
+        * smoothstep(-0.42, 0.34, swell(qx, qy, 9.0, 5.0, px, py) + 0.22 * med);
 
     let cross_warp_pri = 0.16 * oblique + 0.11 * med + 0.05 * chips;
     let cross_warp_sub = 0.14 * oblique + 0.10 * med + 0.04 * chips;
@@ -467,12 +512,12 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
         * smoothstep(-0.06, 0.16, cross_sub[1])
         * cross_sub[2]
         * sec_gate;
-    let ridge_undul = band(qx, qy, 9.0, 4.0, px, py);
+    let ridge_undul = swell(qx, qy, 9.0, 4.0, px, py);
     let plate_proud = (0.06 * ridge_seed + 0.10 * ridge_undul + 0.07 * oblique)
         * smoothstep(0.025, 0.12, pri_edge);
 
-    let spine = band(qx, qy, 10.0, 3.0, px, py);
-    let forks_meso = band(qx, qy, 19.0, 7.0, px, py);
+    let spine = swell(qx, qy, 10.0, 3.0, px, py);
+    let forks_meso = swell(qx, qy, 19.0, 7.0, px, py);
     let forks = band(qx, qy, 47.0, 13.0, px, py);
     let oblique_crack = band(qx + qy, 2.0 * qy, 10.0, 3.0, px, py);
 
@@ -555,8 +600,8 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     );
     let rx = ux + 0.012 * coarse;
     let ry = uy + 0.004 * chips;
-    let bundles = band(rx, ry, 48.0, 12.0, px, py);
-    let folds = band(rx, ry, 18.0, 6.0, px, py);
+    let bundles = swell(rx, ry, 48.0, 12.0, px, py);
+    let folds = swell(rx, ry, 18.0, 6.0, px, py);
     let creases = band(rx, ry, 7.0, 38.0, px, py);
     let strand = band(rx + 0.0012 * forks, ry, 383.0, 71.0, px, py);
     let amount = grain_on * (1.0 - 0.50 * wide);
@@ -590,7 +635,7 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
     let mut plate_tone = ridged
         * (1.0 - loose)
         * (0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
-            + 0.09 * band(qx, qy, 9.0, 5.0, px, py)
+            + 0.09 * swell(qx, qy, 9.0, 5.0, px, py)
             + 0.06 * med);
 
     let share = v[13] * ridged * (1.0 - loose);
@@ -803,13 +848,13 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
                 let fr = height_buf[wrap_idx(xi + 1, yi, ei)][1];
                 let ft = height_buf[wrap_idx(xi, yi - 1, ei)][1];
                 let fb = height_buf[wrap_idx(xi, yi + 1, ei)][1];
-                let fgx = 0.070 * (fr - fl);
-                let fgy = 0.070 * (fb - ft);
+                let up = gy + 0.070 * (fb - ft);
+                let across = gx + 0.070 * (fr - fl) + COURSE * up;
 
                 let tile = bake_tile_size(v[0], v[12]);
                 let relief_depth = 0.0066f32.max(0.45 * v[0]);
-                let nx_raw = -relief_depth * (gx + fgx) / (footprint * tile[0]);
-                let ny_raw = -relief_depth * (gy + fgy) / (footprint * tile[1]);
+                let nx_raw = -relief_depth * across / (footprint * tile[0]);
+                let ny_raw = -relief_depth * up / (footprint * tile[1]);
                 let inv_len = 1.0 / (nx_raw * nx_raw + ny_raw * ny_raw + 1.0).sqrt();
                 let nx = nx_raw * inv_len;
                 let ny = ny_raw * inv_len;
@@ -840,7 +885,7 @@ pub fn bake_bark_maps(inputs: &BarkBakeInputs, edge: u32, include_mips: bool) ->
                             + 0.38 * convex_wear);
                 let rough = clamp01(mix(base_rough, 0.95, 0.65 * lichen));
 
-                let broad_var = 0.28 * band(ux, uy, 5.0, 6.0, footprint, footprint);
+                let broad_var = 0.28 * swell(ux, uy, 5.0, 6.0, footprint, footprint);
                 let detail_z = h_rec[1] + h_rec[2] + 0.30 * convex_wear - 0.14 * fissure_mask;
                 let detail_w = 0.85 * h_rec[3] + broad_var + 0.42 * (curv * 4.5).clamp(-0.38, 0.55);
 
@@ -1021,17 +1066,21 @@ pub fn bark_coords_collar_cpu(
     tile: [f32; 2],
     flow: f32,
 ) -> [f32; 4] {
+    // `bark_askew` of `material_math.wgsl`.
+    let askew = |x: f32, y: f32| bark_noise2_cpu(0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y);
     let arc_x = circle[0] * radius;
     let arc_y = circle[1] * radius;
     let macro_gate = smoothstep(0.08, 0.28, radius);
-    let macro_u = bark_noise2_cpu(arc_x * 0.62 - arc_y * 0.48, along * 0.58 + 11.3) - 0.5;
-    let macro_v = bark_noise2_cpu(-arc_x * 0.44 + arc_y * 0.66 + 7.1, along * 0.52) - 0.5;
+    let macro_u = askew(arc_x * 0.62 - arc_y * 0.48, along * 0.58 + 11.3) - 0.5;
+    let macro_v = askew(-arc_x * 0.44 + arc_y * 0.66 + 7.1, along * 0.52) - 0.5;
     let macro_wx = 0.24 * macro_u * macro_gate;
     let macro_wy = 0.22 * macro_v * macro_gate;
-    let drift = bark_noise2_cpu(arc_x * 5.1 + arc_y * 3.7, along * 2.3) - 0.5;
+    let drift = askew(arc_x * 5.1 + arc_y * 3.7, along * 2.3) - 0.5;
     let around_x = arc_x / tile[0] + 0.114 * drift + macro_wx;
     let around_y = arc_y / tile[0] + 0.114 * drift + macro_wx;
-    let run = along / tile[1] + 0.19 * drift + macro_wy;
+    // `bark_slip` of `material_math.wgsl`.
+    let slip = (0.48 / tile[1]).min(1.0);
+    let run = along / tile[1] + (0.19 * drift + macro_wy) * slip;
     let skew = 0.32 * (0.36 / tile[0]);
     let mut uv = bark_bend_cpu([
         around_x,
@@ -1045,7 +1094,7 @@ pub fn bark_coords_collar_cpu(
         let phase_b = arc_x * 2.1 + arc_y * 3.1 - along * 1.35;
         let site_w = smoothstep(0.28, 0.92, phase_b.sin() * (phase_a * 0.65 + 1.1).sin());
         let deflect = 0.105 * warp * site_w * phase_a.cos();
-        let compress = -0.072 * warp * site_w * phase_b.sin();
+        let compress = -0.072 * slip * warp * site_w * phase_b.sin();
         let phase_c = -arc_x * 2.8 + arc_y * 3.6 + along * 1.15;
         let eye = smoothstep(
             0.42,
@@ -1104,14 +1153,15 @@ pub fn bark_mesh_lod_cpu(spacing: f32, tile: [f32; 2], edge: u32) -> f32 {
         .log2()
 }
 
-/// Bilinearly samples signed height (`z - 128/255`) from a periodic RGBA8 `BarkAtlasA` mip.
+/// Bilinearly samples signed height (`z - 128/255`) from a periodic RGBA8 `BarkAtlasA` mip
+/// at a place on the chart, as `material_math.wgsl::bark_lay` lays the map there.
 #[inline]
 pub fn sample_bark_height_bilinear(atlas_a_mip: &[u8], edge: u32, uv: [f32; 4], blend: f32) -> f32 {
     let e = edge as i32;
     let ef = edge as f32;
     let sample_one = |u: f32, v: f32| -> f32 {
         let px = fract(u) * ef - 0.5;
-        let py = fract(v) * ef - 0.5;
+        let py = fract(v + COURSE * u) * ef - 0.5;
         let x0 = px.floor() as i32;
         let y0 = py.floor() as i32;
         let tx = px - x0 as f32;
