@@ -62,11 +62,14 @@ impl TreeMesh {
     pub fn height(&self) -> f64 {
         /// A cut limb's own end lies this close to its plane.
         const SAME: f64 = 0.005;
+        if self.curve.saws.is_empty() {
+            return self.bounds.max.y;
+        }
         let ended = self.curve.saws.iter().filter(|saw| saw.years > 0);
         let cut = ended
             .map(|saw| self.curve.cut_top(saw))
             .fold(f64::MIN, f64::max);
-        if self.curve.top_beside_cuts() > cut + SAME {
+        if self.curve.stands_over(cut + SAME) {
             return self.bounds.max.y;
         }
         self.bounds.max.y.min(cut)
