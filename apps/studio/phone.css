@@ -250,7 +250,9 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 /* A finger is on the tree: the controls stand back until it lifts. */
 .phone[data-moving]:not(.clear) :is(.explore-here,.phone-top > *,.phone-foot,aside) { opacity:.18 }
 .phone[data-moving].clear .phone-hide { opacity:.3 }
-/* The keyboard is up: what is typed into stands on it, and nothing else. */
+/* The keyboard is up: what is typed into stands on it, and nothing else.
+   The title already reports loading above the keyboard. */
+.phone[data-typing] .starting:not(:has(img)) { visibility:hidden }
 .phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar,
 .phone[data-typing] .sheet-body:has(#gd-seed:focus) > :is(.growth,.years) { display:none }
 .phone[data-typing] .phone-foot:has(.phone-bar input:focus) .sheet { display:none }

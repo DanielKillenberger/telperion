@@ -107,7 +107,8 @@ async function inStudio(browser, url, mobile) {
     await page.waitForURL('**/tree/silver-birch*');
     await focus.waitFor({ state: 'detached' });
     assert.equal(await page.locator('meta[name=robots][content*="noindex"]').count(), 0);
-    await page.waitForTimeout(1800);
+    // Studio enables this only after the replacement has been presented.
+    await page.getByRole('button', { name: 'More like this', exact: true }).click({ trial: true });
     await shot(page, prefix + '-studio-switched');
   }
   await page.close();
