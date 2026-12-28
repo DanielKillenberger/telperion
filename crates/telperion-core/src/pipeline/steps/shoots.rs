@@ -71,7 +71,8 @@ impl<'a> Shoots<'a> {
         // Half as wide as each stretch is then, by the point it ends in.
         let mut half = vec![0.0; self.curve.points.len()];
         for (group, wide) in &boxes {
-            let drawn = |&&i: &&u32| self.twigs[i as usize].point <= kept[self.twigs[i as usize].run];
+            let drawn =
+                |&&i: &&u32| self.twigs[i as usize].point <= kept[self.twigs[i as usize].run];
             let here: Vec<u32> = group.iter().filter(drawn).copied().collect();
             let share = self.area(group) / self.area(&here).max(1e-12);
             for i in here {

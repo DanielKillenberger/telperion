@@ -22,7 +22,10 @@ fn off(p: Vec3, [a, b]: [Vec3; 2]) -> f64 {
 }
 
 fn nearest(p: Vec3, lines: impl IntoIterator<Item = [Vec3; 2]>) -> f64 {
-    lines.into_iter().map(|l| off(p, l)).fold(f64::MAX, f64::min)
+    lines
+        .into_iter()
+        .map(|l| off(p, l))
+        .fold(f64::MAX, f64::min)
 }
 
 /// The centres of a run of `curve`, stretch by stretch.
@@ -94,9 +97,17 @@ fn no_twig_hangs_loose_or_strays_a_pixel_at_any_size() {
         for (k, level) in levels.iter().enumerate() {
             let [loose, bent] = astray(&curve, level, FIRST_DRAWN[k.min(1)]);
             let count = level.sticks.len();
-            println!("{preset:?} size {k}: {count} parts, {loose:.2} px loose, {bent:.2} px astray");
-            assert!(loose <= 1.0, "{preset:?} size {k}: a foot is {loose:.2} px loose");
-            assert!(bent <= 1.0, "{preset:?} size {k}: a twig strays {bent:.2} px");
+            println!(
+                "{preset:?} size {k}: {count} parts, {loose:.2} px loose, {bent:.2} px astray"
+            );
+            assert!(
+                loose <= 1.0,
+                "{preset:?} size {k}: a foot is {loose:.2} px loose"
+            );
+            assert!(
+                bent <= 1.0,
+                "{preset:?} size {k}: a twig strays {bent:.2} px"
+            );
         }
     }
 }
