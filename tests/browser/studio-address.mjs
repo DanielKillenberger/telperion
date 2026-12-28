@@ -103,6 +103,57 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Blend shares stay inside the bar and clear of Light, Wind and View'() {
+    const two = '/blend?a=japanese-maple&b=scots-pine&w=0.5,0.5';
+    const three = '/blend?a=japanese-maple&b=scots-pine&c=silver-birch&w=0.334,0.333,0.333';
+    for (const [width, height] of [[1280, 900], [390, 664], [844, 390], [480, 320]]) {
+      const phone = width < 960;
+      const { page, close } = await studio(two, phone);
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      for (const path of [two, three]) {
+        if (path === three) await page.goto(site + path);
+        if (phone) await page.getByRole('button', { name: 'Close Shape' }).click();
+        const weights = page.locator('.phone-bar .weights');
+        await weights.waitFor();
+        const shares = await weights.locator('span').all();
+        assert.equal(shares.length, path === two ? 2 : 3);
+        const bar = await page.locator('.phone-bar').boundingBox();
+        if (width === 844) {
+          const sides = await page.evaluate(y => [40, innerWidth - 40].map(x =>
+            document.elementFromPoint(x, y)?.matches('.gd-canvas')), bar.y + bar.height / 2);
+          assert.deepEqual(sides, [true, true], 'a drag beside the bar reaches the tree');
+        }
+        const boxes = await Promise.all([weights, ...shares].map(share => share.boundingBox()));
+        for (const box of boxes) {
+          assert(box.x >= bar.x && box.x + box.width <= bar.x + bar.width, `${width}: ${path} shares fit in the bar`);
+        }
+        for (const name of ['Light', 'Wind', 'View']) {
+          const tool = page.getByRole('button', { name, exact: true });
+          const b = await tool.boundingBox();
+          for (const box of boxes) {
+            assert(b.x >= box.x + box.width || box.x >= b.x + b.width || b.y >= box.y + box.height || box.y >= b.y + b.height,
+              `${width}: ${path} shares overlap ${name}`);
+          }
+          await tool.click();
+          const panel = page.locator('#phone-sheet');
+          const sheet = await panel.boundingBox();
+          const visible = await weights.boundingBox();
+          assert(sheet.y + sheet.height <= visible.y, `${width}: ${name} sheet covers the shares`);
+          if (phone && width > height) {
+            const left = await page.evaluate(async () => {
+              const { covered } = await import('/apps/studio/Phone.tsx');
+              const root = document.querySelector('main');
+              return root.getBoundingClientRect().right - covered(root).right;
+            });
+            assert(Math.abs(left - sheet.x) <= 1, `${width}: frame ends at ${left} but ${name} starts at ${sheet.x}`);
+          }
+          await panel.getByRole('button', { name: /^Close / }).click();
+        }
+      }
+      await close();
+    }
+  },
   async 'Phone opens the prepared sheet without a stage and recovers from device loss'() {
     const { page, close } = await studio('/', true);
     const card = page.locator('[data-find=o01]');
