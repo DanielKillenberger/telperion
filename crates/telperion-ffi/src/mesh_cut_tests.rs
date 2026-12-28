@@ -356,3 +356,70 @@ fn a_tree_cut_before_is_built_with_its_faces() {
         }
     }
 }
+
+/// Bark is meshed more coarsely than the wood a cut bares, the more so from
+/// far off, and is furrowed. Where it ran inside the face's edge that stood out
+/// over it, and what joins the two was turned over and gaped.
+#[test]
+fn no_wood_stands_out_over_the_bark() {
+    let grown = Grown::new("scots-pine", &[], 30);
+    let whole = grown.seasonal();
+    let region = saw([0., 1.2, 0.], [0., -1., 0.]);
+    let mut tool = unsafe { std::mem::zeroed() };
+    let named = unsafe { telperion_cut_tool(TELPERION_CUT_TOOL_AXE, &mut tool) };
+    assert_eq!(named, TelperionStatus::Ok);
+    let [stump, _] = cut_with(&whole, &grown, &region, &tool).unwrap();
+    for level in 0..=whole.wood_levels.len() as u32 {
+        let view = faces(&stump, level);
+        let (indices, places) = unsafe {
+            (
+                slice::from_raw_parts(view.indices, view.index_count as usize),
+                slice::from_raw_parts(view.places, 4 * view.vertex_count as usize),
+            )
+        };
+        let corners = unsafe { triangles(view.positions, view.indices, view.index_count) };
+        let (mut joins, mut over) = (0.0, 0.0);
+        for (t, [a, b, c]) in indices.as_chunks::<3>().0.iter().zip(&corners) {
+            // The trunk's alone: a limb beside it is cut almost along its bark.
+            let trunk = a[0].hypot(a[2]) < 0.15;
+            if trunk && t.iter().any(|&v| places[4 * v as usize + 1] == 1.0) {
+                let up = cross(sub(*b, *a), sub(*c, *a))[1];
+                joins += up.abs();
+                over += (-up).max(0.0);
+            }
+        }
+        println!("level {level}: {:.2} % of {joins:.6}", 100.0 * over / joins);
+        assert!(over < 0.01 * joins, "level {level}: {over} of {joins} m2");
+    }
+}
+
+/// The bark ends where the tool went, not in straight lines from corner to
+/// corner of its rings, which stand a hand apart on a trunk.
+#[test]
+fn the_bark_ends_where_the_tool_went() {
+    let grown = Grown::new("scots-pine", &[], 40);
+    let whole = grown.seasonal();
+    let region = saw([0., 1.2, 0.], [0., -1., 0.]);
+    let mut tool = unsafe { std::mem::zeroed() };
+    let named = unsafe { telperion_cut_tool(TELPERION_CUT_TOOL_BREAK, &mut tool) };
+    assert_eq!(named, TelperionStatus::Ok);
+    let [stump, _] = cut_with(&whole, &grown, &region, &tool).unwrap();
+    let place = |p: [f64; 3]| p.map(|c| (c * 1e6).round() as i64);
+    // A side with one triangle only is where the bark ends.
+    let mut sides = std::collections::HashMap::new();
+    for corners in wood_triangles(&stump, 0) {
+        for k in 0..3 {
+            let [a, b] = [corners[k], corners[(k + 1) % 3]].map(place);
+            *sides.entry([a.min(b), a.max(b)]).or_insert(0) += 1;
+        }
+    }
+    let high = |a: &[i64; 3]| a[1] > 900_000 && a[0].abs().max(a[2].abs()) < 200_000;
+    let ends = sides.iter().filter(|(s, &n)| n == 1 && high(&s[0]));
+    let long = ends.map(|([a, b], _)| (0..3).map(|c| (a[c] - b[c]).pow(2)).sum::<i64>());
+    let longest = 1e-6 * (long.max().unwrap() as f64).sqrt();
+    println!(
+        "the longest side of the bark's end: {:.1} mm",
+        1e3 * longest
+    );
+    assert!(longest < 0.01, "{longest} m");
+}

@@ -267,6 +267,8 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     }
     CommitCuts(Fallen);
     StartCuts();
+    FreeLater(MoveTemp(Build->Year));
+    FreeLater(MoveTemp(Build->Request));
     return Build->bBuilt;
 }
 

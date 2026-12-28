@@ -315,7 +315,14 @@ fn wood(
     let coarser = coarser.iter().map(|level| (&level.wood, level.error_m));
     let woods: Vec<_> = [(finest, 0.0)].into_iter().chain(coarser).collect();
     let errors: Vec<_> = woods.iter().map(|&(_, off)| f64::from(off)).collect();
-    let part = |&(wood, _): &(&OwnedWoodBuffers, f32)| cut_wood::part(wood, kept, ends, rise);
+    let part = |&(wood, off): &(&OwnedWoodBuffers, f32)| {
+        // Nearly as close as the points of the face beside it.
+        let apart = |end: &CutEnd| {
+            let level = coarseness(end, off.into());
+            level.map_or(f64::INFINITY, |level| 2.0 * end.shape.finest(level))
+        };
+        cut_wood::part(wood, kept, ends, apart, rise)
+    };
     // The largest face and the finest wood each take as long as all the rest.
     let (mut faces, parts) = rayon::join(
         || (ends.par_iter().map(|end| beside(end, &errors))).collect::<Vec<_>>(),

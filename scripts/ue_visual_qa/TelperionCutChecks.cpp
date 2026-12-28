@@ -122,12 +122,11 @@ namespace
         /** The frames until a cut is shown: the whole tree stands in each of them. */
         void Waits(UTelperionTreeComponent& Tree, const UTelperionPieceCounter& Fallen, const FVector& Point, const TCHAR* Name) const
         {
-            double Usual = 0.0, Longest = 0.0;
+            double Usual = 0.0;
+            FTelperionFrameTime Longest;
             for (int32 i = 0; i < 20; ++i)
             {
-                const double From = FPlatformTime::Seconds();
-                Stage.Frame();
-                Usual = FMath::Max(i > 4 ? Usual : 0.0, FPlatformTime::Seconds() - From);
+                Usual = FMath::Max(i > 4 ? Usual : 0.0, Stage.Frame().Whole());
             }
             const UStaticMesh* Whole = Tree.GetWoodStaticMeshComponent()->GetStaticMesh();
             const int32 Leaves = Tree.GetLeafInstancesComponent()->GetInstanceCount();
@@ -140,17 +139,18 @@ namespace
             {
                 bStood &= Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() &&
                     Tree.GetLeafInstancesComponent()->GetInstanceCount() == Leaves;
-                const double From = FPlatformTime::Seconds();
-                Stage.Frame();
-                Longest = FMath::Max(Longest, FPlatformTime::Seconds() - From);
+                const FTelperionFrameTime Frame = Stage.Frame();
+                Longest = Frame.Whole() > Longest.Whole() ? Frame : Longest;
                 ++Frames;
             }
             Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() == 1, FString::Printf(
                 TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
-                Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest, 1000.0 * Usual);
+                Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
+            UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: of the longest frame %.2f ms tick, %.2f sending, %.2f waiting for the renderer"),
+                Name, 1000.0 * Longest.Tick, 1000.0 * Longest.Updates, 1000.0 * Longest.Render);
             // The bar is 33 ms, read from the line above. On a shared machine only a stall fails.
-            Stage.Check(Longest < 0.1 && Launched - Started < 0.1, FString::Printf(TEXT("%s: no frame of the cut stalls"), Name));
+            Stage.Check(Longest.Whole() < 0.1 && Launched - Started < 0.1, FString::Printf(TEXT("%s: no frame of the cut stalls"), Name));
         }
 
         void Halves() const
