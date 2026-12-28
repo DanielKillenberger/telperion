@@ -48,6 +48,8 @@ After this, a visitor sees a deep, old, believable wood with light falling throu
 
 - In the short walk the host accepted the recorder's grain, light, water, reeds and ferns. The [one-tree study](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#broken-birch-twigs) traces disconnected birch twigs to grouped wood and their excess width to screen coverage. The [pass measurements](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#gpu-pass-measurements) separate distant leaf costs from the new floor pieces. Both engine decisions remain with the host.
 
+- The host asked to check the same stand after the twig, pine and fern changes. The [matched creek views](../../evidence/the-landscape-is-a-forest-worth-filming-live-in-the-browser/RESULT.md#matched-creek-views) compare desktop and portrait at three fixed points.
+
 ## Open Questions
 
 - Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.

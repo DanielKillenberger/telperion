@@ -67,3 +67,9 @@
 28 Dec 2026. The shell split a scope wrapper at a semicolon before the build. Stopped the small rebuild during compilation, after about 12 seconds, and restarted with the entire command in the scoped shell. Put compound commands inside the quoted shell.
 
 28 Dec 2026. A twig probe held an obsolete vertex buffer after switching detail. A separate bypass probe then tried to edit the shader in the buffer hook. The 19-second and 32-second checks needed a clean readback. Collect only the last dispatch and scope any code replacement to shader modules.
+
+28 Dec 2026. The last stills preceded the bed of litter and the closed bank, so a matched comparison needed the earlier browser build again (90 seconds) and a second run of its 153-tree stand (76 seconds). Keeping the three uncompressed views at both aspect ratios from each accepted stand would save the extra run. The first new draw waited more than a minute for the shared card. The drawing tests take priority. Growing the stand in workers before acquiring the lock keeps that time out of the card turn.
+
+28 Dec 2026. Switching the two scratch builds with shell variables in the move command was refused. Checking and naming the literal directories cost 10 seconds. The first lock wait for the older desktop view ended after about 45 seconds without entering the draw script or writing a picture. The cause is unknown. Check for the three saved poses before switching builds and keep the lock wait outside the draw timeout.
+
+28 Dec 2026. Restoring the renderer without the study bindings stopped after 25 seconds with status 143 and no compiler error. The scope peaked at 935 MB. The signal source is unknown. Check that the build finished and that the generated bindings no longer expose the study hooks before leaving the checkout.
