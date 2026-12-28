@@ -253,3 +253,16 @@ Sizes against master, bytes: `telperion.wasm` 1,693,644 to 1,734,147 (+2.4 %, 53
 to 549,391 as Brotli), `presets.js` 136,491 to 141,320 (+3.5 %), the renderer's module
 4,795,107 to 4,966,980 (+3.6 %, 1,163,962 to 1,207,726 as Brotli). Measured on
 677dcf985 against fcd436e76.
+
+## Joined with master c999eb632 (28 Dec 2026, on 430aeeffb)
+
+Master brought a growing tree that rests small and goes to another worker as bytes, points that reach the card in pieces, and the ferns. The yearly rings and the cut faces rest with the tree and go with it. Two rows of what a saw lays open moved from wire 480 and 481 to 489 and 490, since the ferns have those.
+
+| Checked | Result |
+|---|---|
+| Cut and uncut trees handed over every year, by `state()`, rings and faces in it | the tree that stayed |
+| Uncut: `artifact_digest`, 12 presets, seeds 1 and 42, against c999eb632 | 24 of 24 identical |
+| Uncut pictures, 12 presets | 11 identical; Telperion one step of 255 on 0.0005 % of the pixels, its digest the same |
+| The nine accepted cuts | identical to the pixel |
+
+One review, one finding: this spec's neighbour still named the old numbers. Corrected; a change of `.flow/` alone is not reviewed again.
