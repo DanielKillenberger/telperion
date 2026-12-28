@@ -19,6 +19,7 @@
 @media(max-width:374px) { .gd .slot .undo { padding:0 6px;font-size:14px } }
 .gd .tile.large { aspect-ratio:1 }
 .gd .tile { border-radius:6px;min-height:0 }
+.gd .slot picture { display:block;aspect-ratio:1;overflow:clip }
 .gd .slot img,.gd .slot video {
   border-radius:6px;animation:none;
   filter:url("#clearing-sky");pointer-events:none;
@@ -94,14 +95,14 @@
 .gd:not(.phone) .phone-age { flex:1;min-width:0 }
 .gd:not(.phone) .phone-buttons { grid-auto-columns:66px }
 .gd:not(.phone) .phone-buttons button { flex-direction:column;gap:4px;background:none;border:none;font-size:13px }
-.gd .phone-buttons:has([data-opens=edit]) { grid-template-columns:repeat(4,minmax(0,1fr)) 122px }
-.gd .phone-buttons:has([data-opens=edit]):not(:has([data-opens=grow])) { grid-template-columns:repeat(3,minmax(0,1fr)) 122px }
+.gd .phone-buttons:has([data-opens=edit]) { grid-template-columns:repeat(4,minmax(0,1fr)) var(--shape-width,122px) }
+.gd .phone-buttons:has([data-opens=edit]):not(:has([data-opens=grow])) { grid-template-columns:repeat(3,minmax(0,1fr)) var(--shape-width,122px) }
 .gd:not(.phone) .phone-buttons:has([data-opens=edit]) { width:412px }
 .gd .phone-buttons button[data-opens=edit],
 .gd .phone-buttons button[data-opens=edit][aria-expanded] { background:var(--bud);color:var(--ink);font-weight:650;white-space:nowrap }
 .gd .phone-buttons button[data-opens=edit]:hover { background:#e2fbc0;color:var(--ink) }
 @media(max-width:374px) {
-  .gd.phone .phone-buttons:has([data-opens=edit]) { grid-template-columns:repeat(4,minmax(0,1fr)) 96px }
+  .gd.phone .phone-buttons { --shape-width:100px;gap:2px }
   .gd.phone .phone-buttons button[data-opens=edit] { white-space:normal;line-height:1.1 }
   .gd.phone .phone-buttons button[data-opens=edit] .phone-icon { display:none }
 }
