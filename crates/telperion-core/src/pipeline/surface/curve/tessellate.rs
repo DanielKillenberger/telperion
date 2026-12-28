@@ -473,7 +473,7 @@ impl Curve {
 
     /// A shaped run's ring point at `angle`: the cell's own, facing out from
     /// the ring's centre.
-    fn cell_vertex(
+    pub(super) fn cell_vertex(
         &self,
         (section, index, count): (u32, usize, usize),
         angle: f64,

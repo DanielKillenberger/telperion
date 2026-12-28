@@ -95,12 +95,17 @@ fn every_release_saved_a_tree_that_opens() {
     assert_eq!(family.material.plate_stretch, 3.44);
     assert_eq!(family.material.bark_fibre, 0.0);
     assert_eq!(family.material.bark_shedding, 0.0);
-    let since = [
-        "/material/plateStretch",
-        "/material/barkFibre",
-        "/material/barkShedding",
-    ];
-    for entry in catalogue::entries().filter(|e| !since.contains(&e.path())) {
+    let since = "plateStretch barkFibre barkShedding sapwoodRed sapwoodGreen sapwoodBlue heartwoodRed heartwoodGreen \
+        heartwoodBlue latewoodDarkness latewoodShare ringPores woodRays pithRadius bastRed bastGreen \
+        bastBlue cutBarkShare";
+    let since: Vec<_> = since
+        .split_whitespace()
+        .map(|row| format!("/material/{row}"))
+        .collect();
+    let sawn = Family::default().material;
+    assert_eq!(family.material.sapwood_red, sawn.sapwood_red);
+    assert_eq!(family.material.cut_bark_share, sawn.cut_bark_share);
+    for entry in catalogue::entries().filter(|e| !since.iter().any(|row| *row == e.path())) {
         let saved = document["family"].pointer(entry.path());
         // A row younger than the release opens at the answer `YOUNGER` gives it.
         let answer = YOUNGER.iter().find(|(path, _)| *path == entry.path());

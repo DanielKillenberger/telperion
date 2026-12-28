@@ -204,7 +204,7 @@ impl WebForestRenderer {
     pub fn create(canvas: HtmlCanvasElement) -> js_sys::Promise {
         future_to_promise(async move {
             let live = LiveForest::new(canvas).await.map_err(js_error)?;
-            compile_programs(live.forest.gpu(), false, false)
+            compile_programs(live.forest.gpu(), 0)
                 .await
                 .map_err(js_error)?;
             Ok(JsValue::from(Self {

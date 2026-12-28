@@ -738,9 +738,9 @@ float2 highlight(float3 n_1, float3 to_sun, float3 to_eye_1, float f0_2, float r
     float3 half_way = normalize((to_sun + to_eye_1));
     float alpha_1 = max((roughness * roughness), 0.01);
     float exponent = ((2.0 / (alpha_1 * alpha_1)) - 2.0);
-    float spread_1 = (((exponent + 2.0) / 8.0) * pow(max(dot(n_1, half_way), 1e-6), exponent));
+    float spread = (((exponent + 2.0) / 8.0) * pow(max(dot(n_1, half_way), 1e-6), exponent));
     const float _e36 = sheen(half_way, to_eye_1, f0_2);
-    return float2(_e36, spread_1);
+    return float2(_e36, spread);
 }
 
 float2 leaf_detail_fields(float4 surface)
@@ -1764,7 +1764,7 @@ float ZeroValuefloat() {
     return (float)0;
 }
 
-BarkCell bark_network(float3 p_12, float3 stretch, bool shedding, float spread)
+BarkCell bark_network(float3 p_12, float3 stretch, bool shedding)
 {
     float first = 4096.0;
     float second = 4096.0;
@@ -1785,12 +1785,12 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding, float spread)
         if (all(loop_bound_2 == uint2(0u, 0u))) { break; }
         loop_bound_2 -= uint2(loop_bound_2.y == 0u, 1u);
         if (!loop_init_2) {
-            int _e139 = z;
-            z = asint(asuint(_e139) + asuint(int(1)));
+            int _e136 = z;
+            z = asint(asuint(_e136) + asuint(int(1)));
         }
         loop_init_2 = false;
-        int _e20 = z;
-        if ((_e20 <= int(1))) {
+        int _e19 = z;
+        if ((_e19 <= int(1))) {
         } else {
             break;
         }
@@ -1802,12 +1802,12 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding, float spread)
                 if (all(loop_bound_3 == uint2(0u, 0u))) { break; }
                 loop_bound_3 -= uint2(loop_bound_3.y == 0u, 1u);
                 if (!loop_init_3) {
-                    int _e136 = y;
-                    y = asint(asuint(_e136) + asuint(int(1)));
+                    int _e133 = y;
+                    y = asint(asuint(_e133) + asuint(int(1)));
                 }
                 loop_init_3 = false;
-                int _e25 = y;
-                if ((_e25 <= int(1))) {
+                int _e24 = y;
+                if ((_e24 <= int(1))) {
                 } else {
                     break;
                 }
@@ -1819,54 +1819,54 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding, float spread)
                         if (all(loop_bound_4 == uint2(0u, 0u))) { break; }
                         loop_bound_4 -= uint2(loop_bound_4.y == 0u, 1u);
                         if (!loop_init_4) {
-                            int _e133 = x;
-                            x = asint(asuint(_e133) + asuint(int(1)));
+                            int _e130 = x;
+                            x = asint(asuint(_e130) + asuint(int(1)));
                         }
                         loop_init_4 = false;
-                        int _e30 = x;
-                        if ((_e30 <= int(1))) {
+                        int _e29 = x;
+                        if ((_e29 <= int(1))) {
                         } else {
                             break;
                         }
                         {
-                            int _e33 = x;
-                            int _e34 = y;
-                            int _e35 = z;
-                            float3 id_4 = float3(asint(asuint(base_1) + asuint(int3(_e33, _e34, _e35))));
+                            int _e32 = x;
+                            int _e33 = y;
+                            int _e34 = z;
+                            float3 id_4 = float3(asint(asuint(base_1) + asuint(int3(_e32, _e33, _e34))));
                             jitter = ZeroValuefloat3();
                             weight = ZeroValuefloat();
                             age_2 = ZeroValuefloat();
                             if (shedding) {
-                                const float2 _e45 = peel_key(id_4);
-                                jitter = float3(_e45, frac(((_e45.x * 43.6875) + (_e45.y * 71.3125))));
-                                weight = lerp((1.0 - spread), (1.0 + spread), frac(((_e45.x * 17.3125) + (_e45.y * 31.125))));
-                                const float _e68 = peel_age(_e45);
-                                age_2 = _e68;
+                                const float2 _e44 = peel_key(id_4);
+                                jitter = float3(_e44, frac(((_e44.x * 43.6875) + (_e44.y * 71.3125))));
+                                weight = lerp(0.72, 1.28, frac(((_e44.x * 17.3125) + (_e44.y * 31.125))));
+                                const float _e65 = peel_age(_e44);
+                                age_2 = _e65;
                             } else {
-                                const float _e76 = bark_hash((id_4.xy + (float2(37.0, 17.0) * id_4.z)));
-                                const float _e88 = bark_hash(((id_4.xy + (float2(11.0, 29.0) * id_4.z)) + float2(53.1, 91.7)));
-                                jitter = float3(_e76, _e88, frac(((_e76 * 43.7) + (_e88 * 71.3))));
-                                weight = lerp(0.72, 1.28, frac(((_e76 * 17.3) + (_e88 * 31.1))));
-                                age_2 = frac(((_e76 * 91.7) + (_e88 * 13.9)));
+                                const float _e73 = bark_hash((id_4.xy + (float2(37.0, 17.0) * id_4.z)));
+                                const float _e85 = bark_hash(((id_4.xy + (float2(11.0, 29.0) * id_4.z)) + float2(53.1, 91.7)));
+                                jitter = float3(_e73, _e85, frac(((_e73 * 43.7) + (_e85 * 71.3))));
+                                weight = lerp(0.72, 1.28, frac(((_e73 * 17.3) + (_e85 * 31.1))));
+                                age_2 = frac(((_e73 * 91.7) + (_e85 * 13.9)));
                             }
-                            float3 _e114 = jitter;
-                            float3 offset_1 = ((((id_4 + (0.15).xxx) + (0.7 * _e114)) - p_12) * stretch);
-                            float _e121 = weight;
-                            float _e122 = weight;
-                            float distance_ = (dot(offset_1, offset_1) / (_e121 * _e122));
-                            float _e125 = first;
-                            if ((distance_ < _e125)) {
-                                float _e127 = first;
-                                second = _e127;
-                                float3 _e128 = nearest;
-                                next = _e128;
+                            float3 _e111 = jitter;
+                            float3 offset_1 = ((((id_4 + (0.15).xxx) + (0.7 * _e111)) - p_12) * stretch);
+                            float _e118 = weight;
+                            float _e119 = weight;
+                            float distance_ = (dot(offset_1, offset_1) / (_e118 * _e119));
+                            float _e122 = first;
+                            if ((distance_ < _e122)) {
+                                float _e124 = first;
+                                second = _e124;
+                                float3 _e125 = nearest;
+                                next = _e125;
                                 first = distance_;
                                 nearest = offset_1;
-                                float _e129 = age_2;
-                                seed_11 = _e129;
+                                float _e126 = age_2;
+                                seed_11 = _e126;
                             } else {
-                                float _e130 = second;
-                                if ((distance_ < _e130)) {
+                                float _e127 = second;
+                                if ((distance_ < _e127)) {
                                     second = distance_;
                                     next = offset_1;
                                 }
@@ -1877,16 +1877,16 @@ BarkCell bark_network(float3 p_12, float3 stretch, bool shedding, float spread)
             }
         }
     }
-    float _e141 = second;
-    float _e143 = first;
-    float3 _e148 = next;
-    float3 _e149 = nearest;
-    float _e155 = seed_11;
-    float _e157 = nearest.z;
-    float3 _e162 = next;
-    float3 _e163 = nearest;
-    float3 _e164 = next;
-    const BarkCell barkcell = ConstructBarkCell(((0.5 * (sqrt(_e141) - sqrt(_e143))) / max(length((_e148 - _e149)), 0.001)), _e155, (_e157 / max(stretch.z, 0.001)), _e162, (_e163 - _e164));
+    float _e138 = second;
+    float _e140 = first;
+    float3 _e145 = next;
+    float3 _e146 = nearest;
+    float _e152 = seed_11;
+    float _e154 = nearest.z;
+    float3 _e159 = next;
+    float3 _e160 = nearest;
+    float3 _e161 = next;
+    const BarkCell barkcell = ConstructBarkCell(((0.5 * (sqrt(_e138) - sqrt(_e140))) / max(length((_e145 - _e146)), 0.001)), _e152, (_e154 / max(stretch.z, 0.001)), _e159, (_e160 - _e161));
     return barkcell;
 }
 
@@ -2018,7 +2018,7 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float end_warp = ((((0.39 * _e164) - (0.36 * _e159)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
     float spacing_2 = (transverse * ((0.83 * _e137) + (0.44 * _e164)));
     float3 q_6 = (p_16 + float3((tangent * (across_warp + lobes_1.x)), ((end_warp + spacing_2) + lobes_1.y)));
-    const BarkCell _e279 = bark_network(q_6, (1.0).xxx, true, lerp(0.6, 0.28, paper));
+    const BarkCell _e276 = bark_network(q_6, (1.0).xxx, true);
     float oxidation = ((((0.33 * _e159) + (0.2 * _e164)) + (0.095 * bundles)) + (0.06 * fibres));
     float climate = ((_e133 + (0.42 * _e137)) + (0.16 * _e164));
     uint2 loop_bound_5 = uint2(4294967295u, 4294967295u);
@@ -2027,59 +2027,59 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
         if (all(loop_bound_5 == uint2(0u, 0u))) { break; }
         loop_bound_5 -= uint2(loop_bound_5.y == 0u, 1u);
         if (!loop_init_5) {
-            int _e345 = k;
-            k = asint(asuint(_e345) + asuint(int(1)));
+            int _e342 = k;
+            k = asint(asuint(_e342) + asuint(int(1)));
         }
         loop_init_5 = false;
-        int _e303 = k;
-        if ((_e303 < int(2))) {
+        int _e300 = k;
+        if ((_e300 < int(2))) {
         } else {
             break;
         }
         {
-            int _e308 = k;
-            float3 plate = floor(((q_6 + _e279.next) + (float(asint(asuint(int(1)) - asuint(_e308))) * _e279.inward)));
-            const float2 _e316 = peel_key(plate);
-            const float _e317 = peel_age(_e316);
-            float released = smoothstep(-0.14, 0.04, (climate + (0.22 * (0.5 - _e317))));
-            int _e326 = k;
-            const float _e329 = peel_season(plate, early_1.w);
-            ages[min(uint(_e326), 1u)] = lerp(_e329, lerp(1.0, saturate((_e317 + oxidation)), released), paper);
-            int _e335 = k;
-            int _e337 = k;
-            float _e339 = ages[min(uint(_e337), 1u)];
-            const float3 _e343 = peel_pigment(_e339, inner.xyz, early_1.xyz, late_1.xyz, old_1);
-            faces[min(uint(_e335), 1u)] = _e343;
+            int _e305 = k;
+            float3 plate = floor(((q_6 + _e276.next) + (float(asint(asuint(int(1)) - asuint(_e305))) * _e276.inward)));
+            const float2 _e313 = peel_key(plate);
+            const float _e314 = peel_age(_e313);
+            float released = smoothstep(-0.14, 0.04, (climate + (0.22 * (0.5 - _e314))));
+            int _e323 = k;
+            const float _e326 = peel_season(plate, early_1.w);
+            ages[min(uint(_e323), 1u)] = lerp(_e326, lerp(1.0, saturate((_e314 + oxidation)), released), paper);
+            int _e332 = k;
+            int _e334 = k;
+            float _e336 = ages[min(uint(_e334), 1u)];
+            const float3 _e340 = peel_pigment(_e336, inner.xyz, early_1.xyz, late_1.xyz, old_1);
+            faces[min(uint(_e332), 1u)] = _e340;
         }
     }
-    float across_2 = (length(_e279.inward) / max(length((_e279.inward / span_6.xxy)), 1e-5));
-    float distance_m = (_e279.edge * across_2);
+    float across_2 = (length(_e276.inward) / max(length((_e276.inward / span_6.xxy)), 1e-5));
+    float distance_m = (_e276.edge * across_2);
     float px = max(foot.x, foot.y);
     float width_9 = max((0.014 * unit), (px * 1.08));
     float side_3 = (0.5 + (0.5 * smoothstep(0.0, width_9, distance_m)));
-    float _e373 = ages.y;
-    float _e375 = ages.x;
-    float age_5 = lerp(0.5, lerp(_e373, _e375, side_3), _e83);
-    float _e380 = ages.x;
-    float _e382 = ages.y;
-    float gap = (_e380 - _e382);
+    float _e370 = ages.y;
+    float _e372 = ages.x;
+    float age_5 = lerp(0.5, lerp(_e370, _e372, side_3), _e83);
+    float _e377 = ages.x;
+    float _e379 = ages.y;
+    float gap = (_e377 - _e379);
     float contrast = smoothstep(0.0, 0.29, abs(gap));
     float detached = smoothstep(-0.27, 0.25, ((_e164 + (0.58 * bundles)) + (0.36 * chips)));
     float radius_m = (clamp((0.21 * unit), 0.0033, 0.011) * lerp(0.32, 1.15, detached));
     float d_3 = (distance_m / max(radius_m, px));
-    const float _e411 = bark_pass(((0.58 * px) / radius_m));
-    float resolved_2 = (_e83 * _e411);
+    const float _e408 = bark_pass(((0.58 * px) / radius_m));
+    float resolved_2 = (_e83 * _e408);
     float edge_3 = ((((zones_1.z * resolved_2) * contrast) * lerp(0.12, 1.0, detached)) * ((2.0 * side_3) - 1.0));
     float crest_1 = ((1.0 - smoothstep(0.16, 1.0, d_3)) * ((gap > 0.0) ? edge_3 : 0.0));
     float shade_3 = ((1.0 - smoothstep(0.1, 1.28, d_3)) * ((gap < 0.0) ? edge_3 : 0.0));
-    float2 direction_1 = (float2(dot(_e279.inward.xy, tangent), _e279.inward.z) / span_6);
+    float2 direction_1 = (float2(dot(_e276.inward.xy, tangent), _e276.inward.z) / span_6);
     float2 inward = (direction_1 / (max(length(direction_1), 1e-5)).xx);
     float roll = lerp(1.42, -0.94, smoothstep(0.18, 0.56, d_3));
     float crack = smoothstep(0.2, 0.55, (-(fibres) - (0.28 * bundles)));
     float grain_3 = (((((1.0 + (0.4 * fibres)) + (0.12 * bundles)) + (0.15 * _e164)) + (0.18 * chips)) - (0.47 * crack));
-    float3 _e487 = faces[1];
-    float3 _e489 = faces[0];
-    float3 face_3 = (lerp(_e487, _e489, side_3) * grain_3);
+    float3 _e484 = faces[1];
+    float3 _e486 = faces[0];
+    float3 face_3 = (lerp(_e484, _e486, side_3) * grain_3);
     float3 dry = lerp(face_3, (float3(0.86, 0.75, 0.58) * grain_3), (0.28 * crest_1));
     float3 colour_2 = lerp(mean_2, dry, _e83);
     float fresh_2 = ((_e20 * (1.0 - age_5)) * (1.0 - (0.85 * crest_1)));

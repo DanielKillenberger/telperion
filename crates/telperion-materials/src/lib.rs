@@ -40,6 +40,10 @@ pub mod wgsl {
     pub const LENTICEL: &str = wgsl!("shaders/lenticel.wgsl");
     /// The plate network.
     pub const PLATES: &str = wgsl!("shaders/plates.wgsl");
+    /// The surface a tool leaves on wood.
+    pub const CUT_TOOL: &str = wgsl!("shaders/cut_tool.wgsl");
+    /// The wood at any point inside a limb; reads `CUT_TOOL`'s axes.
+    pub const TIMBER: &str = wgsl!("shaders/timber.wgsl");
     /// The colour of smooth bark.
     pub const SMOOTH: &str = wgsl!("shaders/smooth.wgsl");
     /// The axis of an inflorescence's rachis.

@@ -23,6 +23,7 @@ mod propose;
 mod rest;
 #[allow(unused_imports)]
 pub(crate) use rest::Small;
+pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
 mod shoot;
@@ -103,6 +104,8 @@ mod limb_account_tests;
 mod opposite_attachment_tests;
 #[cfg(test)]
 mod parenchyma_tests;
+#[cfg(test)]
+mod rings_tests;
 #[cfg(test)]
 mod side_light_tests;
 #[cfg(all(test, feature = "geometry"))]
