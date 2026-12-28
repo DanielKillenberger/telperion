@@ -70,7 +70,32 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone-chips > * { pointer-events:auto }
 .gd.phone .add-pill { border-radius:22px;padding:0 18px 0 14px;gap:7px;box-shadow:0 6px 20px #0c191533 }
 .gd.phone .env-chip { background:#14211eed;border-radius:22px;padding-inline:16px }
-.phone .env-bar { position:static;transform:none;margin-inline:auto;max-width:100% }
+/* Year and comparison follow the title, even when its text wraps. */
+.phone .studio-top {
+  position:absolute;inset:var(--above) var(--after) auto var(--before);
+  --covers:top;pointer-events:none;
+}
+.phone .workspace-title { position:static }
+/* Give the year or comparison the disclosure's space until Done. */
+.phone .workspace-title:has(+ .env-bar:not([data-placing])) .mix-source { display:none }
+.phone .workspace-title h2 {
+  line-height:1.25;overflow-wrap:normal;overflow:hidden;text-overflow:ellipsis;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+}
+/* Put the scene count below Mix and Similar, leaving the name both rows. */
+@media (max-width:600px) and (orientation:portrait) {
+  .phone .workspace-title:has(.env-chip) { display:grid;grid-template-columns:minmax(0,1fr) auto auto }
+  .phone .workspace-title > div { grid-row:1 / 3;max-width:100% }
+  .phone .workspace-title .env-chip { order:1;grid-column:2 / -1;justify-self:end }
+  .phone .workspace-title .mix-source { order:2;grid-column:1 / -1 }
+}
+.phone .env-bar {
+  position:static;transform:none;margin:6px auto 0;width:fit-content;max-width:100%;pointer-events:auto;
+}
+/* Placement takes the title's place without moving the camera. */
+.phone .workspace-title:has(+ .env-bar[data-placing]),.phone.clear .env-bar { visibility:hidden }
+.phone .env-bar[data-placing] { position:absolute;inset:0 0 auto;margin-top:0 }
+.phone .env-bar[data-placing] button { flex:none }
 
 /* Bottom */
 .phone-foot {
@@ -88,6 +113,8 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone-age label { position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden }
 .phone-age > span { color:var(--muted);font-size:14px;margin-left:-3px }
 .phone-age .age-track { flex:1;margin-left:6px }
+/* The marker is already 44px tall. Extend its tap target only sideways. */
+.phone .age-mark::before { inset-block:0 }
 .gd.phone #years {
   width:calc(var(--digits) * 1ch + 20px);min-width:44px;padding:0 5px 0 0;margin-left:-8px;text-align:right;
   font-weight:650;color:var(--accent);background:none;border-color:transparent;
@@ -178,10 +205,12 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   --covers:bottom;
   inset:auto var(--after) max(var(--under),calc(var(--keyboard) + 6px)) var(--before);
   width:auto;max-width:620px;margin-inline:auto;
-  height:min(58dvh,var(--page) - var(--keyboard) - var(--above) - 70px);
+  height:min(var(--panel-height,58dvh),var(--page) - var(--keyboard) - var(--above) - 70px);
   outline:none;z-index:1;
   animation:sheet-in .22s ease-out;
 }
+/* Room for the instructions, the three cut fields and the buttons together. */
+.phone #drawer:has(.env-inspector .env-actions) { --panel-height:65dvh }
 .phone .tabs { padding:0 8px 6px;gap:2px;overflow-x:auto;scrollbar-width:none }
 .phone .tabs button { padding:0 6px;font-size:13.5px;flex:1 0 auto }
 .phone .tab-cue { display:none }
@@ -268,6 +297,13 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 /* On its side a phone has width to spare and no height: the bar is one row,
    and what opens stands at the right. */
 @media (max-height:500px) and (orientation:landscape) {
+  .phone .workspace-title > div { padding-block:6px }
+  /* Keep Done in the row above the side drawer. */
+  .phone .studio-top:has(.env-bar:not([data-placing])) {
+    display:flex;flex-direction:row-reverse;align-items:start;gap:6px;
+  }
+  .phone .workspace-title:has(+ .env-bar:not([data-placing])) > div { display:none }
+  .phone .env-bar:not([data-placing]) { margin:0 auto 0 0 }
   .phone-bar { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:10px;padding:2px 8px }
   .phone-foot { max-width:none }
   /* Keep the bar centered, but measure the sheet from the canvas edge. */
