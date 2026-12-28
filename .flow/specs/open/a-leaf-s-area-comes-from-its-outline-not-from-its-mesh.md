@@ -56,7 +56,7 @@ One leaf's area is the area inside its own outline, with its lobes, rays and tee
 | telperion | 133,903 | 130,562 | -2.5 % |
 | laurelin | 193,492 | 187,068 | -3.3 % |
 
-To the eye only the maple changes: its crown is fuller at 8, 20 and 48 years, its form and clear trunk the same. Its leaf had been counted with the gaps between its rays. The spruce's needle is 2.4 mm wide in place of 1.7, so its mesh stays as wide as it was.
+To the eye only the maple changes: its crown is fuller at 8, 20 and 48 years, its form and clear trunk the same. Its leaf had been counted with the gaps between its rays. The spruce's needle is set 2.4 mm wide in place of 2.8, for its mesh used to draw it that much narrower than set: it looks as it did, on 12 % fewer shoots.
 
 | Lobed leaf | Pixels, mm2 | Rule, mm2 | Off |
 |---|--:|--:|--:|

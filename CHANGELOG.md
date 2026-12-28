@@ -10,7 +10,7 @@ The npm package.
 
 - **How finely a leaf is drawn no longer changes how many leaves a tree carries.** A leaf's area comes from its outline, with its lobes and teeth cut away, and not from its mesh. `axialSegments` and `crossSegments` now set detail alone.
 - **Every tree but the date palm carries another number of leaves**, and none another skeleton. The Japanese maple has 80 % more and a fuller crown; the birch 11 % and the oak 9 % more; the spruce has 12 % and the pine 10 % fewer shoots. The others move by less than 7 %.
-- **The Norway spruce's needle is 2.4 mm wide**, 1.7 before, and looks as it did.
+- **The Norway spruce's needle is set 2.4 mm wide**, 2.8 before, and looks as it did: its mesh used to cut it that much narrower.
 
 ### Bark breaks into plates and flakes, never into level bands
 
