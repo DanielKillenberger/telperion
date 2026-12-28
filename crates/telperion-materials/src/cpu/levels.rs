@@ -14,8 +14,11 @@ const ALONG: usize = 48;
 const RADIUS: f32 = 0.5;
 const PLATES: usize = 12;
 /// Photographs of western hemlock, English oak, Douglas fir and ponderosa pine
-/// read 0.02 at most by this measure.
+/// read 0.02 at most by this measure, between lines a few plates apart.
 const MOST: f64 = 0.03;
+/// And no one separation stands out: the map comes back around the stem, and
+/// did so at its own height. The photographs reach 0.12, on few lines each.
+const AGAIN: f64 = 0.09;
 
 /// One line's mean about each sample, `reach` samples either way.
 fn mean(line: &[f64], reach: usize) -> Vec<f64> {
@@ -27,10 +30,11 @@ fn mean(line: &[f64], reach: usize) -> Vec<f64> {
         .collect()
 }
 
-/// The mean correlation of the bark's height along the stem between lines one
-/// and a half to four plates apart around it. What is slower than a plate is
-/// long, and each line's own level, are taken out: they are not cracks.
-fn agreement(material: &MaterialParams) -> f64 {
+/// The correlation of the bark's height along the stem between lines around it:
+/// the mean over lines one and a half to four plates apart, and the most at any
+/// one separation up to twelve. What is slower than the map is high, and each
+/// line's own level, are taken out: they are no bands.
+fn agreement(material: &MaterialParams) -> [f64; 2] {
     let inputs = BarkBakeInputs::from_material(material);
     let edge = 512;
     let maps = bake_bark_maps(&inputs, edge, false);
@@ -49,25 +53,57 @@ fn agreement(material: &MaterialParams) -> f64 {
                 f64::from(sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend))
             };
             let line: Vec<f64> = (0..PLATES * ALONG).map(height).collect();
-            let (fine, slow) = (mean(&line, 1), mean(&line, ALONG));
+            let (fine, slow) = (mean(&line, 1), mean(&line, 2 * ALONG));
             let cracks: Vec<f64> = fine.iter().zip(slow).map(|(a, b)| a - b).collect();
             let level = cracks.iter().sum::<f64>() / cracks.len() as f64;
-            let spread = cracks.iter().map(|v| (v - level).powi(2)).sum::<f64>().sqrt();
+            let spread = cracks
+                .iter()
+                .map(|v| (v - level).powi(2))
+                .sum::<f64>()
+                .sqrt();
             cracks.iter().map(|v| (v - level) / spread).collect()
         })
         .collect();
-    let apart = 3 * ACROSS / 2..=4 * ACROSS;
-    let pairs = (0..lines).flat_map(|x| apart.clone().map(move |k| (x, (x + k) % lines)));
-    let all: Vec<f64> = pairs
-        .map(|(a, b)| read[a].iter().zip(&read[b]).map(|(a, b)| a * b).sum())
-        .collect();
-    all.iter().sum::<f64>() / all.len() as f64
+    let apart = |k: usize| {
+        let pair = |x: usize| read[x].iter().zip(&read[(x + k) % lines]);
+        let agree = |x: usize| pair(x).map(|(a, b)| a * b).sum::<f64>();
+        (0..lines).map(agree).sum::<f64>() / lines as f64
+    };
+    let all: Vec<f64> = (3 * ACROSS / 2..=12 * ACROSS).map(apart).collect();
+    let near = &all[..=5 * ACROSS / 2];
+    let mean = near.iter().sum::<f64>() / near.len() as f64;
+    [mean, all.iter().fold(0., |a: f64, b| a.max(*b))]
 }
 
-/// Plates that started at shared heights lined their ends up around the stem,
-/// and a hemlock's trunk looked wrapped in rings.
+/// The map comes round without a seam, though each repeat stands higher.
 #[test]
-fn cracks_never_line_up_around_a_stem() {
+fn the_map_joins_itself_around_the_stem() {
+    let edge = 256;
+    for (id, bark_fibre) in [
+        ("norway-spruce", 0.),
+        ("norway-spruce", 1.),
+        ("silver-birch", 0.),
+    ] {
+        let material = MaterialParams {
+            bark_fibre,
+            ..Preset::from_id(id).unwrap().parameters().material
+        };
+        let maps = bake_bark_maps(&BarkBakeInputs::from_material(&material), edge, false);
+        let step = |x: usize| {
+            let at = |x: usize, y: usize| f64::from(maps.atlas_a[4 * (y * 256 + x % 256) + 2]);
+            (0..256)
+                .map(|y| (at(x, y) - at(x + 1, y)).abs())
+                .sum::<f64>()
+        };
+        let usual = (0..255).map(step).fold(0., f64::max);
+        assert!(step(255) <= usual, "{id}: {} against {usual}", step(255));
+    }
+}
+
+/// Plates and swells that started at shared heights lined up around the stem,
+/// the map's repeats beside them, and a hemlock looked wrapped in rings.
+#[test]
+fn bark_never_lines_up_around_a_stem() {
     let preset = |id: &str| Preset::from_id(id).unwrap().parameters().material;
     let hemlock = MaterialParams {
         ridge_scale: 0.0179,
@@ -92,5 +128,6 @@ fn cracks_never_line_up_around_a_stem() {
     ];
     let read = barks.map(|(name, bark)| (name, agreement(&bark)));
     println!("{read:.3?}");
-    assert!(read.iter().all(|(_, v)| *v <= MOST), "{read:.3?}");
+    let bare = |[mean, most]: [f64; 2]| mean <= MOST && most <= AGAIN;
+    assert!(read.iter().all(|(_, v)| bare(*v)), "{read:.3?}");
 }

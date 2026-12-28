@@ -23,9 +23,32 @@
 
 const TAU: f32 = 6.28318530718;
 
+// The map is laid like bricks: `material_math.wgsl::bark_lay` starts each
+// repeat around the stem this share of the map's height above the one before,
+// so that no plate comes back at its own height. The map is drawn with the
+// same lean taken out, and nothing on the wood leans.
+const COURSE: f32 = 0.38;
+
+// The whole rows a layer of `rows` climbs from one repeat to the next.
+fn climb(rows: f32) -> f32 {
+    return floor(COURSE * rows + 0.5);
+}
+
+// A point of the map in a layer's own cells, upright on the wood to within
+// half a row, and back.
+fn laid(uv: vec2f, cells: vec2f) -> vec2f {
+    return vec2f(uv.x * cells.x, uv.y * cells.y - climb(cells.y) * uv.x);
+}
+
+fn unlaid(p: vec2f, cells: vec2f) -> vec2f {
+    let x = p.x / cells.x;
+    return vec2f(x, (p.y + climb(cells.y) * x) / cells.y);
+}
+
 fn site(cell: vec2f, periods: vec2f) -> f32 {
-    let ci = vec2i(round(cell));
     let pi = vec2i(round(periods));
+    var ci = vec2i(round(cell));
+    ci.y += i32(floor(f32(ci.x) / f32(pi.x))) * i32(climb(periods.y));
     let q = vec2u(((ci % pi) + pi) % pi);
     var h = q.x * 0x9e3779b9u + q.y * 0x85ebca6bu + 0x68bc21ebu;
     h = (h ^ (h >> 16u)) * 0x7feb352du;
@@ -43,7 +66,7 @@ fn retained(pixel: f32) -> f32 {
 
 fn band(uv: vec2f, cells: vec2f, pixel: vec2f) -> f32 {
     let keep = retained(max(pixel.x * cells.x, pixel.y * cells.y));
-    let p = uv * cells;
+    let p = laid(uv, cells);
     let c = floor(p);
     let f = fract(p);
     let t = f * f * (3.0 - 2.0 * f);
@@ -54,11 +77,37 @@ fn band(uv: vec2f, cells: vec2f, pixel: vec2f) -> f32 {
     );
 }
 
+// The height a column starts at, in rows. Rows shared around the stem line up
+// into level bands, plates' ends and slow swells alike. A crack relieves the
+// bark beside it, which breaks elsewhere: each column starts the golden share
+// of a row off its neighbour, give or take a little.
+fn start(column: f32, columns: f32, salt: f32) -> f32 {
+    let own = column - columns * floor(column / columns);
+    return fract(0.618034 * own + 0.15 * site(vec2f(own + salt, 0.0), vec2f(columns, 1.0)));
+}
+
+// A slow swell whose columns share no rows.
+fn swell(uv: vec2f, cells: vec2f, pixel: vec2f) -> f32 {
+    let keep = retained(max(pixel.x * cells.x, pixel.y * cells.y));
+    let p = laid(uv, cells);
+    let column = floor(p.x);
+    var ends: array<f32, 2>;
+    for (var k = 0; k < 2; k++) {
+        let c = column + f32(k);
+        let y = p.y - start(c, cells.x, 61.0 + cells.y);
+        let f = fract(y);
+        let own = vec2f(c, floor(y));
+        ends[k] = mix(site(own, cells), site(own + vec2f(0.0, 1.0), cells), f * f * (3.0 - 2.0 * f));
+    }
+    let f = p.x - column;
+    return keep * mix(ends[0], ends[1], f * f * (3.0 - 2.0 * f));
+}
+
 // Periodic branch-history knot / dormant-bud scar flow-field deflection & concentric
 // healing callus rings on the [0, 1)^2 torus.
 fn stress_knot_warp(uv: vec2f) -> vec3f {
     let cells = vec2f(2.0, 2.0);
-    let p = uv * cells;
+    let p = laid(uv, cells);
     let base = floor(p);
     var warp = vec2f(0.0);
     var callus = 0.0;
@@ -92,12 +141,6 @@ fn bake_tile_size(ridge: f32, stretch: f32) -> vec2f {
     return vec2f(tile_x, tile_x * (4.0 / 3.0) * stretch);
 }
 
-// Every column of plates starts at a height of its own: rows shared around the
-// stem would line the plates' ends up into level bands.
-fn plate_start(column: f32, cells: vec2f, seed_off: f32) -> f32 {
-    return site01(vec2f(column + seed_off + 43.0, 5.0), cells);
-}
-
 // 2D-periodic anisotropic Voronoi ridge-skeleton network on [0, 1)^2.
 // Primary fissures naturally fork, weave diagonally, and merge into irregular
 // braided spindle ridges with exact Euclidean distance to every Voronoi bisector.
@@ -105,14 +148,14 @@ fn plate_start(column: f32, cells: vec2f, seed_off: f32) -> f32 {
 // every fissure wall and triple-junction; `y in -2..=2` prevents boundary misses.
 // Returns vec4f(edge_dist, cell_u, cell_v, cell_seed).
 fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -> vec4f {
-    let p = q * cells;
+    let p = laid(q, cells);
     let column = floor(p.x);
     // Each column's own cell and the place in it, left to right.
     var base: array<vec2f, 3>;
     var f: array<vec2f, 3>;
     for (var x = 0; x < 3; x++) {
         let cx = column + f32(x - 1);
-        let y = p.y - plate_start(cx, cells, seed_off);
+        let y = p.y - start(cx, cells.x, seed_off + 43.0);
         base[x] = vec2f(cx, floor(y));
         f[x] = vec2f(p.x - cx, y - floor(y));
     }
@@ -223,7 +266,7 @@ fn torn_lenticels(uv: vec2f, med: f32, chips: f32, splinters: f32, grit: f32, pi
 
     // Layer A: longer ragged torn horizontal lenticel strips (crisp dark charcoal contrast).
     {
-        let p = vec2f(uv.x * rows_a.x + 0.025 * med, uv.y * rows_a.y + 0.045 * chips + 0.035 * splinters);
+        let p = laid(uv, rows_a) + vec2f(0.025 * med, 0.045 * chips + 0.035 * splinters);
         let base = floor(p);
         let fy = fract(p.y);
         let fx = fract(p.x);
@@ -247,7 +290,7 @@ fn torn_lenticels(uv: vec2f, med: f32, chips: f32, splinters: f32, grit: f32, pi
 
     // Layer B: finer jagged horizontal micro-lenticels & splinter tears.
     {
-        let p = vec2f(uv.x * rows_b.x + 0.02 * chips, uv.y * rows_b.y + 0.04 * splinters + 0.03 * grit);
+        let p = laid(uv, rows_b) + vec2f(0.02 * chips, 0.04 * splinters + 0.03 * grit);
         let base = floor(p);
         let fy = fract(p.y);
         let fx = fract(p.x);
@@ -273,7 +316,7 @@ fn torn_lenticels(uv: vec2f, med: f32, chips: f32, splinters: f32, grit: f32, pi
 
 // Radial scalloped crustose lichen rosette field on the periodic torus.
 fn rosette_field(uv: vec2f, cells: vec2f, micro_warp: f32) -> f32 {
-    let point = uv * cells;
+    let point = laid(uv, cells);
     let base = floor(point);
     var best = 0.0;
     for (var y = -1; y <= 1; y++) {
@@ -309,22 +352,22 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
 
     // Multi-scale periodic domain warp: restrained macro meander + crisp angular
     // meso/chip fracture jitter + branch-history knot flow deflection.
-    let coarse = band(uv, vec2f(5.0, 3.0), pixel);
-    let med = band(uv, vec2f(17.0, 11.0), pixel);
+    let coarse = swell(uv, vec2f(5.0, 3.0), pixel);
+    let med = swell(uv, vec2f(17.0, 11.0), pixel);
     let chips = band(uv, vec2f(47.0, 41.0), pixel);
     let splinters = band(uv, vec2f(127.0, 59.0), pixel);
     let grit = band(uv, vec2f(223.0, 197.0), pixel);
     let oblique = band(vec2f(uv.x + uv.y, 2.0 * uv.y), vec2f(11.0, 4.0), pixel);
     let knot = stress_knot_warp(uv);
 
-    // Periodic helical tension weave + angular meso fracture jitter + branch-knot deflection.
-    let helix = 0.026 * sin(TAU * uv.y + 1.15 * coarse) + 0.012 * cos(2.0 * TAU * uv.y - 0.85 * oblique);
+    // The furrows wander from side to side, none of them at its neighbour's height.
+    let weave = 0.040 * swell(uv + vec2f(0.37, 0.0), vec2f(5.0, 2.0), pixel);
     // A map drawn shorter on the wood leans its furrows further over, so their
     // sway shrinks with it and they keep the slant they have at full height.
     let sway = min(p.w.x, 1.0);
-    let drift_x = sway * (helix * (1.0 - 0.65 * loose) + 0.022 * coarse + 0.013 * med + 0.009 * oblique
+    let drift_x = sway * (weave * (1.0 - 0.65 * loose) + 0.022 * coarse + 0.013 * med + 0.009 * oblique
         + knot.x * (1.0 - 0.65 * loose));
-    let drift_y = 0.026 * band(uv, vec2f(6.0, 4.0), pixel)
+    let drift_y = 0.026 * swell(uv, vec2f(6.0, 4.0), pixel)
         + 0.007 * med + knot.y * (1.0 - 0.65 * loose);
     let q = uv + vec2f(drift_x, drift_y);
 
@@ -337,8 +380,8 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let secondary = anastomosing_ridge_field(q + vec2f(0.17, 0.31), vec2f(16.0, 7.0), aniso_sec, 53.0);
 
     // Smooth C1-continuous fissure-width modulation across every ridge and Y-junction.
-    let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * band(q, vec2f(7.0, 5.0), pixel));
-    let sec_open = mix(0.76, 1.24, 0.5 + 0.5 * band(q + vec2f(0.31, 0.13), vec2f(11.0, 7.0), pixel));
+    let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * swell(q, vec2f(7.0, 5.0), pixel));
+    let sec_open = mix(0.76, 1.24, 0.5 + 0.5 * swell(q + vec2f(0.31, 0.13), vec2f(11.0, 7.0), pixel));
 
     // Band-limited angular fracture tearing along every fissure rim.
     let edge_tear = 0.020 * med + 0.012 * oblique;
@@ -346,7 +389,7 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     let sec_edge = max(secondary.x / sec_open + 0.016 * med, 0.0);
 
     let sec_gate = smoothstep(0.08, 0.26, primary.x)
-        * smoothstep(-0.42, 0.34, band(q, vec2f(9.0, 5.0), pixel) + 0.22 * med);
+        * smoothstep(-0.42, 0.34, swell(q, vec2f(9.0, 5.0), pixel) + 0.22 * med);
 
     // 2. Irregular diagonal & horizontal cross-checks inside each braided spindle island.
     let cross_warp_pri = 0.16 * oblique + 0.11 * med + 0.05 * chips;
@@ -383,12 +426,12 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         * smoothstep(-0.06, 0.16, cross_pri.y) * cross_pri.z;
     let sub_shingle = (smoothstep(0.014, 0.070, sub_cross_edge) - smoothstep(0.070, 0.19, sub_cross_edge))
         * smoothstep(-0.06, 0.16, cross_sub.y) * cross_sub.z * sec_gate;
-    let ridge_undul = band(q, vec2f(9.0, 4.0), pixel);
+    let ridge_undul = swell(q, vec2f(9.0, 4.0), pixel);
     let plate_proud = (0.06 * ridge_seed + 0.10 * ridge_undul + 0.07 * oblique) * smoothstep(0.025, 0.12, pri_edge);
 
     // Craggy rough-hewn cork surface breakup on plate tops + torn wood-strand bridges.
-    let spine = band(q, vec2f(10.0, 3.0), pixel);
-    let forks_meso = band(q, vec2f(19.0, 7.0), pixel);
+    let spine = swell(q, vec2f(10.0, 3.0), pixel);
+    let forks_meso = swell(q, vec2f(19.0, 7.0), pixel);
     let forks = band(q, vec2f(47.0, 13.0), pixel);
     let oblique_crack = band(vec2f(q.x + q.y, 2.0 * q.y), vec2f(10.0, 3.0), pixel);
 
@@ -460,8 +503,8 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
         p.y.w / (0.005 + p.y.w),
     );
     let run = uv + vec2f(0.012 * coarse, 0.004 * chips);
-    let bundles = band(run, vec2f(48.0, 12.0), pixel);
-    let folds = band(run, vec2f(18.0, 6.0), pixel);
+    let bundles = swell(run, vec2f(48.0, 12.0), pixel);
+    let folds = swell(run, vec2f(18.0, 6.0), pixel);
     let creases = band(run, vec2f(7.0, 38.0), pixel);
     let strand = band(run + vec2f(0.0012 * forks, 0.0), vec2f(383.0, 71.0), pixel);
     let amount = grain_on * (1.0 - 0.50 * wide);
@@ -492,7 +535,7 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     // across transverse cell boundaries so zero horizontal shingle tone bands appear).
     var plate_tone = ridged * (1.0 - loose) * (
         0.06 * ridge_seed * smoothstep(0.02, 0.12, pri_edge)
-        + 0.09 * band(q, vec2f(9.0, 5.0), pixel)
+        + 0.09 * swell(q, vec2f(9.0, 5.0), pixel)
         + 0.06 * med
     );
 
@@ -663,10 +706,13 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     let ft = load_wrap(height_in, p + vec2i( 0, -1), extent).y;
     let fb = load_wrap(height_in, p + vec2i( 0,  1), extent).y;
     let fg = 0.070 * vec2f(fr - fl, fb - ft);
+    // Around the wood is not along the map's rows: it leans by the course.
+    let slope = vec2f(gx, gy) + fg;
+    let level = vec2f(slope.x + COURSE * slope.y, slope.y);
 
     let tile = bake_tile_size(params.x.x, params.w.x);
     let relief_depth = max(0.0066, 0.45 * params.x.x);
-    let normal = normalize(vec3f(-relief_depth * (vec2f(gx, gy) + fg) / (footprint * tile), 1.0));
+    let normal = normalize(vec3f(-relief_depth * level / (footprint * tile), 1.0));
 
     let coverage = params.z.z * params.z.y / (0.008 + params.z.y);
     let ridge_bias = 0.24 * clamp(curv * 4.5, -0.35, 0.55) + 0.14 * clamp(eroded, -0.35, 0.35);
@@ -691,7 +737,7 @@ fn bake_surface(@builtin(global_invocation_id) id: vec3u) {
     );
     let rough = saturate(mix(base_rough, 0.95, 0.65 * lichen));
 
-    let broad_var = 0.28 * band(uv, vec2f(5.0, 6.0), footprint);
+    let broad_var = 0.28 * swell(uv, vec2f(5.0, 6.0), footprint);
     let detail_z = h_rec.y + h_rec.z + 0.30 * convex_wear - 0.14 * fissure_mask;
     let detail_w = 0.85 * h_rec.w + broad_var + 0.42 * clamp(curv * 4.5, -0.38, 0.55);
 

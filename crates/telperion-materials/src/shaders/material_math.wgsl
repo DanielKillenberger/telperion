@@ -138,6 +138,14 @@ fn bark_tile_size(ridge: f32, elongation: f32) -> vec2f {
     return vec2f(tile_x, tile_x * (4.0 / 3.0) * ((1.0 + elongation) / 4.44));
 }
 
+// Where the map is read for a place on the chart, and for a step along it. The
+// map is laid like bricks: each repeat around the stem starts 0.38 of its height
+// above the one before, so no plate comes back at its own height. The map is
+// baked with that lean taken out (`bark_bake.wgsl::COURSE`).
+fn bark_lay(uv: vec4f) -> vec4f {
+    return uv + 0.38 * vec4f(0.0, uv.x, 0.0, uv.z);
+}
+
 // A slow bend of the whole chart, three quarters of a tile long. The map comes
 // round every tile and the bend does not, so where a tree's seed starts it
 // (`inputs::bark_place`) also shapes its marks. It reads the chart alone: a mark

@@ -182,10 +182,6 @@ mod tests {
                     ..m
                 },
                 MaterialParams {
-                    peel_curl: small,
-                    ..m
-                },
-                MaterialParams {
                     plate_cell_scale: small,
                     ..m
                 },
@@ -215,6 +211,7 @@ mod tests {
             "peel_response",
             "bark_tile_size",
             "bark_coords_collar",
+            "bark_lay",
             "bark_micro_fibre",
             "bark_relief_metres",
             "bark_furrowed",
