@@ -17,9 +17,8 @@ struct Varying {
 
 /// Half the breadth of the crown the ground lies under, or zero where no tree
 /// is up. A stump keeps the ground of the crown that stood over it.
-fn stood_crown() -> f32 { return bitcast<f32>(u.atlas_layers.z); }
 fn floor_crown() -> f32 {
-    return max(max(u.crown_radii.x, u.crown_radii.z) * step(0.5, u.crown_centre.w), stood_crown());
+    return max(max(u.crown_radii.x, u.crown_radii.z) * step(0.5, u.crown_centre.w), bitcast<f32>(u.atlas_layers.z));
 }
 
 /// Subtle organic root-collar soil mounding around the trunk base (`r < ~3.8 m`).
@@ -83,7 +82,7 @@ fn floor_band(place: vec2<f32>, scale: f32, texel: f32, offset: vec2<f32>) -> f3
 /// Procedural fallen leaf/needle/twig litter scattered mathematically around
 /// the root flare and crown drip line. Zero bitmaps, zero species branches;
 /// dormant when `u.crown_radii.w < 0.5` (bare/empty) and no crown was cut off,
-/// or `groundVariation == 0`.
+/// in bare view, or when `groundVariation == 0`.
 struct LitterSample {
     albedo: vec3<f32>,
     coverage: f32,
@@ -91,8 +90,9 @@ struct LitterSample {
 };
 
 fn floor_litter(place: vec2<f32>, texel: f32, base_humus: vec3<f32>) -> LitterSample {
-    let crown_r = max(max(u.crown_radii.x, u.crown_radii.z), stood_crown());
-    if ((u.crown_radii.w < 0.5 && stood_crown() <= 0.0) || crown_r < 0.4 || u.ground_dry.w <= 0.0) {
+    let stood = bitcast<f32>(u.atlas_layers.w);
+    let crown_r = max(max(u.crown_radii.x, u.crown_radii.z), stood);
+    if ((u.crown_radii.w < 0.5 && stood <= 0.0) || crown_r < 0.4 || u.ground_dry.w <= 0.0) {
         return LitterSample(vec3<f32>(0.0), 0.0, vec2<f32>(0.0));
     }
     let dist = length(place);

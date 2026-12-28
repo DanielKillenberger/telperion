@@ -3,10 +3,8 @@
 
 @group(3) @binding(0) var<storage, read> cuts: array<u32>;
 
-// `Look` in words, the count, for how many a year counts, then a row a face,
-// then their years.
+// `Look` in words, the count, then a row a face, then their years.
 const CUT_COUNT: u32 = 20u;
-const CUT_YEAR: u32 = 21u;
 const CUT_ROWS: u32 = 24u;
 const CUT_ROW_WORDS: u32 = 36u;
 
@@ -30,6 +28,13 @@ fn cut_row(run: u32) -> u32 {
 }
 
 fn cut_plane(row: u32) -> vec4f { return cut_vec(CUT_ROWS + CUT_ROW_WORDS * (row - 1u) + 8u); }
+
+// The years of a face as they count against another's on its plane: a young
+// limb's for more than one each (`curve/faces.rs`, `apart`).
+fn cut_years(row: u32) -> f32 {
+    let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u);
+    return min(f32(cuts[b + 6u]) * timber_edge(b + 7u), 131000.0);
+}
 
 fn cut_timber(row: u32) -> Timber {
     let b = CUT_ROWS + CUT_ROW_WORDS * (row - 1u);

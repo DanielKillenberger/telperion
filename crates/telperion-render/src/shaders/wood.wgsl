@@ -102,7 +102,7 @@ fn vertex(
     // Bark is none of the wood's years, nor is its height at the rim: it lies // CUT
     // as far behind as its limb is old, or a knot's would show through. // CUT
     var years = -cut_rim(raw_coord.y) * (1.0 + lift / max(radius, 1e-4)); // CUT
-    if (middle && out.row > 0u) { years = out.face * min(f32(cut_timber(out.row).count), 131000.0); } // CUT
+    if (middle && out.row > 0u) { years = out.face * cut_years(out.row); } // CUT
     if (years != 0.0) { out.clip.z = cut_first(years, pos, out.clip); } // CUT
     out.rest = vec4f(position, offset);
     out.relief = vec3f(unpack_low(normal.z), lift, held); // WHOLE

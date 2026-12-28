@@ -547,7 +547,12 @@ fn build_uniforms(
             } else {
                 0
             },
-            0,
+            // Its dead leaves lie only where leaves are drawn.
+            if view == View::Whole {
+                input.stood_crown.to_bits()
+            } else {
+                0
+            },
         ],
         contact: [
             f32::from(u8::from(input.contact_posed)),
@@ -852,10 +857,12 @@ mod tests {
         assert_eq!(bare.crown_radii, [2.0, 3.0, 2.0, 0.0]);
         assert_eq!(dormant.crown_radii, [0.0; 4]);
         // A stump's soil lies as it did under the crown the cut took.
-        assert_eq!(dormant.atlas_layers[2], 2.5_f32.to_bits());
-        assert_eq!(whole.atlas_layers[2], 0);
+        assert_eq!(dormant.atlas_layers[2..], [2.5_f32.to_bits(); 2]);
+        let stump = pack(&MaterialParams::default(), None, View::Bare);
+        assert_eq!(stump.atlas_layers[2..], [2.5_f32.to_bits(), 0]);
+        assert_eq!(whole.atlas_layers[2..], [0; 2]);
         let leaf = pack(&MaterialParams::default(), None, View::Leaf);
-        assert_eq!(leaf.atlas_layers[2], 0);
+        assert_eq!(leaf.atlas_layers[2..], [0; 2]);
 
         let module = naga::front::wgsl::parse_str(&crate::shaders::wood(false)).unwrap();
         let (_, ty) = module

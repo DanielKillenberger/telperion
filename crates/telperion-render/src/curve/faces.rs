@@ -47,11 +47,18 @@ fn tool(saw: &Saw) -> [u32; 12] {
 }
 
 /// For how many a year of the wood counts where two limbs' faces lie on one
-/// plane (`cut_face.wgsl`, `cut_first`). Meshes of one cut stand up to a
-/// millimetre or two apart, and a young tree has too few years to outdo that.
-fn apart(oldest: usize) -> f32 {
+/// plane (`cut_face.wgsl`, `cut_first`), by the `lead` of the saws there.
+/// Meshes of one cut stand up to a millimetre or two apart, and young wood has
+/// too few years to outdo that.
+pub(super) fn apart(curve: &Curve) -> Vec<f32> {
     const ENOUGH: f32 = 150.0;
-    (ENOUGH / oldest as f32).max(1.0)
+    let mut oldest = vec![1; curve.saws.len()];
+    for saw in &curve.saws {
+        let most = &mut oldest[saw.lead as usize];
+        *most = saw.years.max(*most);
+    }
+    let year = |&oldest: &u32| (ENOUGH / oldest as f32).max(1.0);
+    oldest.iter().map(year).collect()
 }
 
 fn table(curve: &Curve) -> Vec<u32> {
@@ -60,9 +67,8 @@ fn table(curve: &Curve) -> Vec<u32> {
         .map(|f| (curve.runs[f.at as usize].first, f))
         .collect();
     rows.sort_unstable_by_key(|row| row.0);
-    let oldest = rows.iter().map(|(_, face)| face.rings.len()).max();
-    let year = apart(oldest.unwrap_or(1)).to_bits();
-    let mut out = vec![rows.len() as u32, year, 0, 0];
+    let mut out = vec![rows.len() as u32, 0, 0, 0];
+    let apart = apart(curve);
     let mut at = ROWS + ROW * rows.len();
     for (first, face) in &rows {
         let years = face.rings.len() as u32;
@@ -71,7 +77,8 @@ fn table(curve: &Curve) -> Vec<u32> {
         let taper = cut::taper(curve, saw).to_bits();
         let sawn = face.sawn as u32;
         out.extend([*first, at as u32, sawn, face.heartwood.to_bits()]);
-        out.extend([taper, face.wood, years, 0]);
+        let year = apart[saw.lead as usize].to_bits();
+        out.extend([taper, face.wood, years, year]);
         out.extend(cut::place(saw).map(f32::to_bits));
         out.extend(tool(saw));
         at += face.rings.len();

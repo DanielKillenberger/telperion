@@ -274,22 +274,27 @@ fn a_limb_in_a_young_trunk_shows_no_bark() {
     assert!(bark < 60, "{bark} pixels are not wood");
 }
 
-/// The dark soil and the dead leaves under a crown stay when it is cut off.
+/// The dark soil and the dead leaves under a crown stay when it is cut off,
+/// and bare wood stands on the soil without the leaves, as before the cut.
 #[test]
 fn a_stump_keeps_the_ground_of_its_crown() {
     let Some(gpu) = common::gpu() else { return };
     let (mut renderer, tree) = birch(gpu);
-    let mut brown = |aside: f64| {
+    let brown = |renderer: &mut Renderer, aside: f64| {
         let end = CurvePoint {
             centre: Vec3::ZERO,
             ..tree.curve.points[0]
         };
-        let still = render(&mut renderer, &above(&end, 2.0, aside), 200, 200).unwrap();
+        let still = render(renderer, &above(&end, 2.0, aside), 200, 200).unwrap();
         let sum = |c: usize| still.rgba.iter().skip(c).step_by(4).map(|&v| f64::from(v));
         sum(0).sum::<f64>() / sum(1).sum::<f64>()
     };
-    let (near, far) = (brown(1.4), brown(12.0));
-    assert!(near > far + 0.03, "{near:.3} at its foot, {far:.3} far off");
+    let (whole, far) = (brown(&mut renderer, 1.0), brown(&mut renderer, 12.0));
+    renderer.set_view(View::Bare);
+    let bare = brown(&mut renderer, 1.0);
+    let said = format!("{whole:.3} at its foot, {bare:.3} in bare view, {far:.3} far off");
+    // Most of the brown is the leaves'; the soil alone adds a hundredth.
+    assert!(whole > bare + 0.02 && bare > far + 0.005, "{said}");
 }
 
 /// Small: how fine a face gets is asked here, not how it looks.
