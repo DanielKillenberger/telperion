@@ -370,7 +370,7 @@ namespace
             if (Fallen.Pieces.Num() == 1)
             {
                 int32 Count = 0;
-                const double Deep = OverlapCm(*Fallen.Pieces[0]->TreeComponent, Tree, Count);
+                const double Deep = OverlapCm(*Fallen.Pieces[0], Tree, Count);
                 UE_LOG(LogTelperionChecks, Display, TEXT("  OVERLAP %d of the piece's capsules reach into the stump's, %.1f cm at most"), Count, Deep);
                 Stage.Frame(); // Chaos takes up the push with its next step.
                 const FVector Speed = Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity();
