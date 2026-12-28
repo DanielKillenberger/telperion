@@ -143,7 +143,18 @@ impl Curve {
         while shape.outline.len() < shape.ring_of(FACE_SPACING) {
             let ring = self.end_ring(saw.run, shape.ring_of(FACE_SPACING));
             shape.outline = ring.into_iter().map(|at| shape.level(at)).collect();
-            shape.around = shape.longest(shape.outline.len()) * shape.outline.len() as f64;
+            let count = shape.outline.len();
+            shape.around = shape.longest(count) * count as f64;
+            // Limbs that grew into each other can leave a step in the outline,
+            // as long however many points go round. It runs straight from one of
+            // these to the next. The most stretched outline without one is
+            // under twice as long this way as it is.
+            let edges = (0..count).map(|k| [k, (k + 1) % count].map(|k| shape.outline[k]));
+            let most = 3.0 * edges.map(|[a, b]| a.distance(b)).sum::<f64>();
+            if shape.around > most {
+                shape.around = most;
+                break;
+            }
         }
         Some(shape)
     }

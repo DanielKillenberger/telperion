@@ -24,6 +24,8 @@ struct Edge {
     halves: [u32; 2],
     /// How often an edge of the outline is still to be halved.
     outer: Option<u32>,
+    /// How often the wood it goes through was halved before.
+    depth: u32,
 }
 
 #[derive(Clone, Copy)]
@@ -43,6 +45,9 @@ pub struct FaceMaker {
     /// No shorter edge is halved. The outline's stay whole at the end, and
     /// halving what leads to a longer one of them would never be done.
     shortest: f64,
+    /// How often its wood may be halved: until a triangle is a hundredth of
+    /// the least square worth a point.
+    deepest: u32,
     points: Vec<Point>,
     edges: Vec<Edge>,
     triangles: Vec<Triangle>,
@@ -95,6 +100,7 @@ impl CutShape {
             finest,
             pixel: 0.6 * finest,
             shortest: (1.45 * finest).max(0.75 * self.longest(ring)),
+            deepest: (100.0 * (self.around / finest).powi(2)).log2() as u32,
             points: Vec::new(),
             edges: Vec::new(),
             triangles: Vec::new(),
@@ -151,7 +157,7 @@ impl FaceMaker {
         self.points.len() as u32 - 1
     }
 
-    fn edge(&mut self, a: u32, b: u32, outer: Option<u32>) -> u32 {
+    fn edge(&mut self, a: u32, b: u32, outer: Option<u32>, depth: u32) -> u32 {
         let [p, q] = [a, b].map(|k| self.points[k as usize].place);
         self.edges.push(Edge {
             ends: [a, b],
@@ -159,6 +165,7 @@ impl FaceMaker {
             middle: NONE,
             halves: [NONE; 2],
             outer,
+            depth,
         });
         self.edges.len() as u32 - 1
     }
@@ -172,10 +179,13 @@ impl FaceMaker {
             [cos * FACE_EDGE, sin * FACE_EDGE]
         };
         let outer: Vec<u32> = (0..6).map(|k| self.add(corner(k))).collect();
-        let spokes: Vec<u32> = outer.iter().map(|&k| self.edge(middle, k, None)).collect();
+        let spokes: Vec<u32> = outer
+            .iter()
+            .map(|&k| self.edge(middle, k, None, 0))
+            .collect();
         for k in 0..6 {
             let next = (k + 1) % 6;
-            let rim = self.edge(outer[k], outer[next], Some(halvings));
+            let rim = self.edge(outer[k], outer[next], Some(halvings), 0);
             self.triangles.push(Triangle {
                 points: [middle, outer[k], outer[next]],
                 edges: [spokes[k], rim, spokes[next]],
@@ -198,6 +208,11 @@ impl FaceMaker {
             let out = FACE_EDGE / disc[0].hypot_fixed(disc[1]);
             disc = disc.map(|v| v * out);
             return (left > 0).then(|| self.point(disc));
+        }
+        // Where the outline folds, half of an edge can be longer than all of
+        // it: the same few points then halve what lies between them for ever.
+        if edge.depth > self.deepest {
+            return None;
         }
         let ended = |point: &Point| point.disc[0].hypot_fixed(point.disc[1]) > FACE_EDGE - 1e-9;
         let least = if ended(a) || ended(b) { 1.0 } else { 0.5 };
@@ -225,9 +240,11 @@ impl FaceMaker {
     fn halve(&mut self, edge: u32, middle: Point) {
         let at = self.points.len() as u32;
         self.points.push(middle);
-        let Edge { ends, outer, .. } = self.edges[edge as usize];
+        let Edge {
+            ends, outer, depth, ..
+        } = self.edges[edge as usize];
         let outer = outer.map(|left| left.saturating_sub(1));
-        let halves = ends.map(|end| self.edge(end, at, outer));
+        let halves = ends.map(|end| self.edge(end, at, outer, depth + 1));
         let whole = &mut self.edges[edge as usize];
         (whole.middle, whole.halves) = (at, halves);
     }
@@ -310,11 +327,18 @@ impl FaceMaker {
             let [a, b, c] = [0, 1, 2].map(|k| triangle.points[turned(k)]);
             let [ab, bc, ca] = [0, 1, 2].map(|k| triangle.edges[turned(k)]);
             let middle = self.edges[ab as usize].middle;
-            let down = self.edge(middle, c, None);
+            let down = self.across(middle, c, triangle.edges);
             self.part([c, a, middle], [ca, self.half(ab, a), down]);
             self.part([b, c, middle], [bc, down, self.half(ab, b)]);
         }
         any
+    }
+
+    /// The edge from `middle` across a triangle with the sides `edges`.
+    fn across(&mut self, middle: u32, to: u32, edges: [u32; 3]) -> u32 {
+        let depth = edges.map(|k| self.edges[k as usize].depth);
+        let deepest = depth.into_iter().max().unwrap_or(0);
+        self.edge(middle, to, None, deepest + 1)
     }
 
     /// The half of an edge that ends at `end`.
@@ -331,7 +355,7 @@ impl FaceMaker {
             self.triangles.push(Triangle { points, edges });
             return;
         }
-        let down = self.edge(middle, c, None);
+        let down = self.across(middle, c, edges);
         let halves = [self.half(ab, a), self.half(ab, b)];
         self.triangles.push(Triangle {
             points: [a, middle, c],
