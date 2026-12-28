@@ -8382,12 +8382,6 @@
     "reason": "Wood already under a face stays where it is when its box is taken, as it does when it is drawn; it limits no population."
   },
   {
-    "path": "crates/telperion-core/src/mesh.rs",
-    "site": ". max ( 0 . 0 )",
-    "classification": "numeric",
-    "reason": "Keeps the sine of a cut's tilt real where rounding lifts its cosine past one."
-  },
-  {
     "path": "crates/telperion-core/src/tree/tool.rs",
     "site": ". min ( 1 . 0 )",
     "classification": "algorithm",

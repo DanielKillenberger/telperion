@@ -81,6 +81,11 @@ fn axes(normal: Vec3) -> [Vec3; 2] {
     [x, normal.cross(x)]
 }
 
+/// `at`, moved along `axis` onto a plane.
+fn onto(at: Vec3, normal: Vec3, offset: f64, axis: Vec3) -> Vec3 {
+    at - axis * ((at.dot(normal) - offset) / axis.dot(normal))
+}
+
 /// The shares of the radius at which a face's wood parts along a year. It parts
 /// where its growth changed from one year to the next, and the harder it
 /// changed the sooner. Only the years it had when it broke count, and each
@@ -158,6 +163,16 @@ impl Curve {
             }
         }
         Some(shape)
+    }
+
+    /// The height of a face's highest edge: a slanting one's is far above its
+    /// middle, and a fluted limb's further than a round one's.
+    pub(crate) fn cut_top(&self, saw: &Saw) -> f64 {
+        let ring = self.end_ring(saw.run, 96);
+        let high = ring
+            .into_iter()
+            .map(|at| onto(at, saw.plane.normal, saw.plane.offset, saw.axis).y);
+        high.fold(f64::MIN, f64::max)
     }
 
     /// The last ring of a limb, `points` places round it: its own form without
@@ -278,8 +293,7 @@ impl CutShape {
 
     /// `at`, moved along the limb onto the plane.
     fn level(&self, at: Vec3) -> Vec3 {
-        let off = (at.dot(self.normal) - self.offset) / self.axis.dot(self.normal);
-        at - self.axis * off
+        onto(at, self.normal, self.offset, self.axis)
     }
 
     /// How far `at`, a point of the limb's bark, stands beyond the bark's end,

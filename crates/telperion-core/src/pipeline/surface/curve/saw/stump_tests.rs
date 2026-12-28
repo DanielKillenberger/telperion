@@ -326,6 +326,38 @@ fn a_cut_tree_says_how_tall_it_stands() {
     assert_eq!(grown.height(), grown.bounds.max.y);
 }
 
+/// A slanting cut ends far above its middle, and the tree with it.
+#[test]
+fn a_slanting_cut_is_as_tall_as_its_high_edge() {
+    let mut session = grown(Preset::SilverBirch, 40.0);
+    let (sin, cos) = 60f64.to_radians().sin_cos();
+    let slant = Solid::from_world([0.0; 3], 0.0, &[([0.0, 1.0, 0.0], [sin, -cos, 0.0])]);
+    session.cut(&slant).unwrap();
+    let mesh = session.drawn(40.0).unwrap();
+    let mut tallest = f64::MIN;
+    let ended = mesh.curve.saws.iter().filter(|saw| saw.years > 0);
+    for saw in ended.clone() {
+        let top = mesh.curve.cut_top(saw);
+        tallest = tallest.max(top);
+        let Some(mut maker) = mesh.curve.cut_shape(saw).unwrap().maker(0) else {
+            continue;
+        };
+        let face = maker.advance(&mut usize::MAX.clone()).unwrap();
+        let high = face.vertices.iter().map(|v| f64::from(v.position[1]));
+        let high = high.fold(f64::MIN, f64::max);
+        // The tool bites a little into the thin high edge.
+        assert!((top - high).abs() < 0.02, "{top} m of {high}");
+    }
+    let stem = ended.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+    assert!(mesh.curve.cut_top(stem) > stem.centre.y + 1.5 * stem.radius);
+    assert!(
+        (mesh.height() - tallest).abs() < 1e-9,
+        "{} m of {tallest}, box {}",
+        mesh.height(),
+        mesh.bounds.max.y
+    );
+}
+
 /// A saw tears no spikes out of a stem as thin as a thumb.
 #[test]
 fn a_thin_stem_tears_short() {

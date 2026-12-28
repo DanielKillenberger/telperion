@@ -63,11 +63,9 @@ impl TreeMesh {
         /// A cut limb's own end lies this close to its plane.
         const SAME: f64 = 0.005;
         let ended = self.curve.saws.iter().filter(|saw| saw.years > 0);
-        let edge = |saw: &crate::surface::Saw| {
-            let level = saw.plane.normal.y;
-            saw.centre.y + saw.radius * (1.0 - level * level).max(0.0).sqrt()
-        };
-        let cut = ended.map(edge).fold(f64::MIN, f64::max);
+        let cut = ended
+            .map(|saw| self.curve.cut_top(saw))
+            .fold(f64::MIN, f64::max);
         let grown = self.curve.points.iter().map(|p| p.centre.y);
         if grown.fold(f64::MIN, f64::max) > cut + SAME {
             return self.bounds.max.y;
