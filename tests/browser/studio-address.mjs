@@ -103,6 +103,47 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Year and comparison controls are reachable above a phone tree'() {
+    const { page, close } = await studio('/tree/silver-birch', true);
+    const tap = name => page.getByRole('button', { name, exact: true }).tap();
+    const bar = page.locator('.env-bar');
+    const done = async () => {
+      const button = bar.getByRole('button', { name: 'Done' });
+      await button.waitFor();
+      assert(await button.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }), `${page.viewportSize().width}: Done is covered`);
+      await button.tap();
+      await bar.waitFor({ state: 'hidden' });
+    };
+    for (const [width, height] of [[375, 812], [390, 844], [768, 1024]]) {
+      await page.setViewportSize({ width, height });
+      await tap('Shape this tree');
+      await page.locator('.task').selectOption('Scene');
+      await tap('Obstacles & Pruning');
+      await page.locator('.env-scenes button', { hasText: 'Topped Trunk' }).tap();
+      await page.locator('.env-face button', { hasText: 'Pruning' }).tap();
+      await page.locator('.env-list li > button').tap();
+      await tap('Before');
+      await done();
+      await tap('After');
+      await tap('Close Shape');
+      await done();
+      const tool = width === 768 ? 'Light' : 'Wind';
+      assert(await page.getByRole('button', { name: tool, exact: true }).evaluate(el => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + 3));
+      }), `${width}: cut marker covers ${tool}`);
+      await tap('Shape this tree');
+      await tap('Obstacles');
+      await page.locator('.env-scenes button', { hasText: 'Side Wall' }).tap();
+      await tap('Compare open sky');
+      await done();
+      await page.goto(site + '/tree/silver-birch');
+    }
+    await close();
+  },
   async 'Blend shares stay inside the bar and clear of Light, Wind and View'() {
     const two = '/blend?a=japanese-maple&b=scots-pine&w=0.5,0.5';
     const three = '/blend?a=japanese-maple&b=scots-pine&c=silver-birch&w=0.334,0.333,0.333';
