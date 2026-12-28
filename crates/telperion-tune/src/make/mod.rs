@@ -78,9 +78,11 @@ impl Held {
     fn finish(&mut self, shop: &Shop, args: &Value, looked: bool) -> Result<String, Stop> {
         let recipe = self.place.at.join("family.json");
         let written = recipe.display().to_string();
-        let maker = shop.maker();
+        let (maker, before) = (shop.maker(), self.making.spent.clone());
         let done = maker.finish(&mut self.making, args, looked, &written);
-        let done = block_on(done)?;
+        let done = block_on(done);
+        self.log(&before);
+        let done = done?;
         write_json(&recipe, &done.recipe)?;
         write_json(&self.place.at.join(keep::RECORD), &done.record)?;
         Ok(done.answer)

@@ -8,7 +8,8 @@ use telperion_maker::measure::GENERATOR;
 use telperion_maker::starts::{self, Start};
 use telperion_maker::{readings, sweep};
 
-const RENEW: &str = "take and ship them again: bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts";
+const RENEW: &str =
+    "take and ship them again: bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts";
 
 fn folder() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/studio/maker/starts")

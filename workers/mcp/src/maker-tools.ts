@@ -48,7 +48,7 @@ export const makerTools = (tool: Tool, read: object) => [
         at: number("When they stand open, a share of the year (May 0.38)"), colour: colour("The petals"), like: text("The start whose cluster is nearest") } },
       fruit: { type: "object", additionalProperties: false, description: "Fruit or cones, asked of every tree: at, long_m, wide_m, colour and together; or none alone, with season or unseen", properties: {
         at: number("When it hangs ripe, a share of the year"), long_m: number("Metres"), wide_m: number("Metres"), colour: colour("The fruit"),
-        together: number("How many hang in one bunch"), none: { enum: ["season", "unseen"] } } } },
+        together: { type: "number", minimum: 1, description: "How many hang in one bunch; a single cone 1" }, none: { enum: ["season", "unseen"] } } } },
     ["species", "from", "seen", "fruit"]),
   tool("look_at_tree", "Wait for the look",
     "Waits for the look that start_tree, improve_tree or finish_tree is still making. Call it again while it answers making.", {}, [], read),
