@@ -1102,7 +1102,8 @@ crate::catalogue::rows! {
         /// How readily the outer bark lets go where the stem has stretched it and it
         /// has aged. It comes off in whole flakes, each in a year of its own, and the
         /// older a bare patch is, the darker it is. A skin that curls (`peel_curl`)
-        /// is shed as paper.
+        /// is shed as paper. Where furrows cut bark that sheds and does not curl, their
+        /// walls show the thin layers the flakes come from.
         pub bark_shedding: f64 = "barkShedding" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 417,
             check: input(Site::Material, 119, "bark shedding"),

@@ -12,6 +12,11 @@ The npm package.
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
+### Scots pine bark is a stack of layers
+
+- **The pine's bark flakes and is cut by fissures.** Its faces are grey-brown scales with curved edges, some fallen lately and ochre, and a fissure cuts through the stack, so its walls show the layers' edges. The Studio, a forest and Three.js draw it from the same rows.
+- **Any bark that both sheds and furrows takes the look**, by degree: `barkShedding` above 0, `matureFurrowStrength` above about 0.14 and `peelCurl` under 0.08. No other shipped tree does. A trunk that fills the screen costs more to draw than the old pine's.
+
 ### A fruit ripens in its species' own time
 
 New, and no tree changes until you use it. Every fruit took about half a year to ripen, so an apple that flowers in late April hung ripe in the middle of November.
