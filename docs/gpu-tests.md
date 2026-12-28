@@ -126,6 +126,16 @@ GPU process can take WebGPU away until a reboot (fn-235).
   while a file differs from the commit, on another three.js, or from a server or
   Wasm this run did not make. To read a tree again on the same commit, remove
   `.flow/tmp/steps/`.
+  Seconds a spruce holds an RTX 3080, tree 0 with every step and the others with
+  the coarser ones (28 Dec 2026, other work on the machine; WebGL at 25 years is
+  all ten trees, the rest two or three):
+
+  | Age | Renderer | Tree 0 | Trees 1 to 9 |
+  |---|---|---|---|
+  | 25 | WebGL | 59 | 16 to 41 |
+  | 25 | WebGPU | 72 | 28 and 33 |
+  | 40 | WebGL | 152 | 58 |
+  | 40 | WebGPU | 188 | 83 |
 - **A page that draws with `WebGPURenderer` in a loop is white in a headless
   screenshot**, with a tree or without one (28 Dec 2026). Read the canvas with
   `toDataURL` right after a drawing instead.
