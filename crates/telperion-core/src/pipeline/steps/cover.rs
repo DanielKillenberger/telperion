@@ -37,6 +37,11 @@ pub(super) const CLOSE: Look = Look {
     views: VIEWS,
     bare: true,
 };
+/// As finely, for wood that no leaf stands before.
+pub(super) const OPEN: Look = Look {
+    bare: false,
+    ..CLOSE
+};
 /// An eighth of the samples, whose area strays from the close look's by about
 /// a percent.
 pub(super) const QUICK: Look = Look {

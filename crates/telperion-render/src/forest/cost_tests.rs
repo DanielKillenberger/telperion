@@ -45,20 +45,29 @@ struct Pose {
 /// the lit pass at the finest, which has 62 % more vertices and takes 4.3 ms of
 /// an RTX 3080 where it took 3.6. As a forest begins it takes 2.4 ms for 2.2, and
 /// from high 0.8 and 0.7 as before.
+///
+/// Later that day a branch too fine for its distance came to stay joined to its
+/// tree, drawn as fine twigs where it was a few thick sticks. No twig is drawn
+/// twice; there are more of them, so the wood's rows that went over were counted
+/// afresh. From high the wide shadow went from 188.0 thousand vertices and 103.8
+/// thousand triangles to 194.3 and 110.0, the depth from 79.6 and 45.4 to 88.1
+/// and 49.6; from the ground the depth went from 365.2 and 235.9 to 393.7 and
+/// 253.3. The lit pass draws the same wood: the coarser one from high went from
+/// 140.2 and 76.9 to 148.7 and 81.1. Every leaf row counts what it did.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
         eye: [0.0, 30.0, 45.0],
         target: [0.0, 3.0, 0.0],
         ceilings: &[
-            ("wide shadow", 198, 109),
-            ("depth", 84, 48),
+            ("wide shadow", 205, 116),
+            ("depth", 93, 53),
             ("leaf depth", 64, 34),
-            ("lit", 148, 81),
+            ("lit", 157, 86),
         ],
         finest: &[
-            ("wide shadow", 198, 109),
-            ("depth", 84, 48),
+            ("wide shadow", 205, 116),
+            ("depth", 93, 53),
             ("leaf depth", 141, 73),
             ("lit", 225, 120),
         ],
@@ -69,13 +78,13 @@ const POSES: [Pose; 2] = [
         target: [-1.0, 4.0, -10.0],
         ceilings: &[
             ("wide shadow", 774, 441),
-            ("depth", 384, 248),
+            ("depth", 414, 267),
             ("leaf depth", 2_412, 1_954),
             ("lit", 2_796, 2_201),
         ],
         finest: &[
             ("wide shadow", 774, 441),
-            ("depth", 384, 248),
+            ("depth", 414, 267),
             ("leaf depth", 3_595, 3_196),
             ("lit", 11_270, 8_652),
         ],

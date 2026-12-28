@@ -24,6 +24,7 @@ mod fit;
 mod levels;
 mod parts;
 mod raster;
+mod shoots;
 mod solid;
 mod solve;
 mod spread;
@@ -36,7 +37,7 @@ use crown::{balance, Choice, Crown, Pieces};
 pub use facing::blade_normals;
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use solve::{solved, Widths};
-pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick};
+pub use twigs::{leaf_area, twig_levels, TwigLevel, TwigStick, LEVELS as TWIG_LEVELS};
 use wood::{Gather, Wood};
 
 /// The finest groups wanted, in metres; zero for all the steps there are.

@@ -52,7 +52,7 @@ So the criterion is not met to the letter: the largest jump of a tree in any vie
 
 - Positions and indices are the same, so cover, outline and triangles are. `steps/tests.rs` and `three-steps.mjs` hold them.
 - Making the steps, least of four, before and after: spruce 12 259 and 372 ms, spruce 30 1,408 and 1,726, pine 40 421 and 549, birch 40 1,881 and 1,933, oak 40 464 and 526.
-- `dist/three.js` 19,987 bytes before, 20,511 after. `dist/telperion.wasm` 1,975,208 bytes joined with master 9ef3c0e1a: the change adds 10.7 kB, and four sorts of the cut code through the core's `sort_by` took 33 kB off.
+- `dist/three.js` 19,987 bytes before, 20,511 after. `dist/telperion.wasm` 1,971,776 bytes joined with master f462cafa2: the change adds 10.7 kB, and four sorts of the cut code through the core's `sort_by` took 33 kB off.
 - Frame time: @FRAME@
 - A conifer's step carries `aAlong`, 12 bytes a vertex, which it did not before.
 

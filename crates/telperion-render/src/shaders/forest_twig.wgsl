@@ -1,15 +1,19 @@
 // A far tree's thin twigs, gathered into fewer and wider ones
 // (`curve_arena/twigs.rs`). A job of them is one size of one tree: its
 // `first_point` names the row with their box and bit 31, its `first_seg` the
-// first twig and, in its top two bits, the size.
+// first twig and, in its top three bits, the size.
 const TWIG_JOB: u32 = 0x80000000u;
-const TWIG_LEVEL_SHIFT: u32 = 30u;
+const TWIG_LEVEL_SHIFT: u32 = 29u;
 // The width of a box in pixels at which its twigs begin to give way to those
 // of the boxes half as wide, and at which they have.
-const TWIG_SPLIT: vec2f = vec2f(8.0, 11.0);
-// The same width of the finest boxes, a thirty-second of the tree: between the
-// two its twigs come to be drawn as wide as a near tree's.
-const TWIG_NEAR: vec2f = vec2f(2.0, 5.0);
+const TWIG_SPLIT: vec2f = vec2f(11.0, 15.0);
+// The same width of the widest boxes, a quarter of the tree: between the two
+// its twigs come to be drawn as wide as a near tree's.
+const TWIG_NEAR: vec2f = vec2f(16.0, 40.0);
+// How many sizes a near tree has. A far one goes without the finest, which so
+// comes in by degree as the tree's own twigs begin to.
+const TWIG_SIZES: u32 = 5u;
+const TWIG_FINEST_IN: f32 = 0.25;
 // Half the width in pixels past which none is drawn wider than what it stands
 // for: a few thick bars are no crown of fine twigs, however much they hide.
 const TWIG_MOST: f32 = 1.5;
@@ -87,21 +91,33 @@ fn own_twig(radius: f32, view: TwigView) -> f32 {
 // tree's twigs are drawn wider than they are, so by then these are too. A twig
 // alone in its box is the same one in both sizes, so of the full width the wider
 // size draws the one side and the finer the other: the second lane is how far
-// aside, in half widths.
-fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec2f {
+// aside, in half widths. The third is that full width.
+fn twig_share(job: CurveJob, twig: Twig, view: TwigView, blend: f32) -> vec3f {
     let pixels = view.pixels;
     let head = (job.first_point & ~TWIG_JOB) * POINT_WORDS;
     let level = job.first_seg >> TWIG_LEVEL_SHIFT;
-    let finest = bitcast<f32>(points[head + 6u]) * pixels;
-    let own = finest * exp2(f32(level));
-    let finer = select(smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, own), 0.0, level == 0u);
-    let wider = select(1.0 - smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, 2.0 * own), 0.0,
-        level + 1u == (points[head + 7u] & 0xFFu));
+    let sizes = points[head + 7u] & 0xFFu;
+    let own = bitcast<f32>(points[head + 6u]) * pixels * exp2(f32(level));
+    let near_by = select(1.0, smoothstep(0.0, TWIG_FINEST_IN, blend), sizes == TWIG_SIZES);
+    let finer = select(smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, own), 0.0, level == 0u)
+        * select(1.0, near_by, level == 1u);
+    let wider = select(1.0 - smoothstep(TWIG_SPLIT.x, TWIG_SPLIT.y, 2.0 * own)
+        * select(1.0, near_by, level == 0u), 0.0, level + 1u == sizes);
+    let widest = own * exp2(f32(sizes - 1u - level));
     let near = max(twig.radius, own_twig(twig.radius, view));
-    let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, finest));
+    let whole = mix(twig.radius, near, smoothstep(TWIG_NEAR.x, TWIG_NEAR.y, widest));
     let most = twig.radius * max(1.0, TWIG_MOST / (twig.half * pixels));
     let left = clamp(whole - own_twig(twig.radius * blend, view), 0.0, most);
-    return vec2f((1.0 - finer) * (1.0 - wider), finer - wider) * left / twig.radius;
+    return vec3f((1.0 - finer) * (1.0 - wider), finer - wider, 1.0) * left / twig.radius;
+}
+
+// How far aside one drawn so wide is in metres: past the tree's own twig in its
+// place, which while it comes in is as far to the other side (`emit_curve`). Two
+// sizes that share the twig's width go as far as one with all of it.
+fn twig_aside(drawn: vec3f, twig: Twig, view: TwigView, blend: f32) -> f32 {
+    let own = own_twig(twig.radius * blend, view);
+    let more = drawn.z * (1.0 - twig.radius / max(twig.half, twig.radius));
+    return drawn.y + own + min(more, own);
 }
 
 // Where a point of a twig is drawn as seen from `eye`: further off along the
@@ -154,14 +170,17 @@ fn emit_twig(job: CurveJob, i: u32, tree: ForestTreeGpu, v_dst: u32, i_dst: u32)
     p.normal = normalize(cross(up, tg));
     p.binormal = cross(tg, p.normal);
     p.sky_vis = twig.sky;
-    let drawn = twig.half * behind.w * twig_share(job, twig, twig_view(ends), saturate(tree.wind_meta.w));
+    let blend = saturate(tree.wind_meta.w);
+    let view = twig_view(ends);
+    let drawn = twig.half * behind.w * twig_share(job, twig, view, blend);
+    let aside = twig_aside(drawn, twig, view, blend);
     let faced = ribbon_facing(p, tg, eye);
     for (var k = 0u; k < 2u; k++) {
         let edge = 2.0 * f32(k) - 1.0;
         let out = faced.side * edge;
         let n = normalize(faced.crest * 0.25 + out);
         let angle = atan2(dot(n, p.binormal), dot(n, p.normal));
-        write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + drawn.y), n, p.along, angle,
+        write_vertex(v_dst + 2u * emit_lane + k, p.centre + faced.side * (edge * drawn.x + aside), n, p.along, angle,
             twig.radius, true, job.tree_id, twig.limb, p.sky_vis);
     }
     if (emit_lane != 0u) { return; }
