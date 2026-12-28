@@ -1,6 +1,8 @@
 #include "TelperionVisualQACommandlet.h"
 
 #include "AssetCompilingManager.h"
+#include "Components/BoxComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -16,6 +18,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
@@ -476,6 +479,12 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
         TEXT("/Telperion/Materials/M_TelperionDefaultFoliageRt"), TEXT("M_TelperionDefaultFoliageRt"), FolRtPkg);
     FTelperionDefaultMaterials::PopulateDefaultFoliageRtMaterial(FolRtMat);
 
+    // 5. The wood a cut lays bare.
+    UPackage* CutPkg = nullptr;
+    UMaterial* CutMat = ObtainFreshMaterial(
+        TEXT("/Telperion/Materials/M_TelperionDefaultCutWood"), TEXT("M_TelperionDefaultCutWood"), CutPkg);
+    FTelperionDefaultMaterials::PopulateDefaultCutWoodMaterial(CutMat, IdentityTex);
+
     if (GShaderCompilingManager)
     {
         GShaderCompilingManager->FinishAllCompilation();
@@ -495,6 +504,10 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
             UE_LOG(LogTelperionVisualQA, Error, TEXT("%s has no FMaterialResource for GMaxRHIShaderPlatform"), Name);
             return false;
         }
+        // The editor compiles a shader when it is first drawn, so ask for all of them here.
+        Res->CacheShaders(EMaterialShaderPrecompileMode::Synchronous);
+        Res->SubmitCompileJobs_GameThread(EShaderCompileJobPriority::High);
+        GShaderCompilingManager->FinishAllCompilation();
         if (Res->GetCompileErrors().Num() > 0)
         {
             for (const FString& Err : Res->GetCompileErrors())
@@ -513,7 +526,8 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
 
     if (!VerifyMaterialCompiled(BarkMat, TEXT("M_TelperionDefaultBark")) ||
         !VerifyMaterialCompiled(FolMat, TEXT("M_TelperionDefaultFoliage")) ||
-        !VerifyMaterialCompiled(FolRtMat, TEXT("M_TelperionDefaultFoliageRt")))
+        !VerifyMaterialCompiled(FolRtMat, TEXT("M_TelperionDefaultFoliageRt")) ||
+        !VerifyMaterialCompiled(CutMat, TEXT("M_TelperionDefaultCutWood")))
     {
         return 2;
     }
@@ -521,15 +535,17 @@ int32 UTelperionVisualQACommandlet::RunRecookDefaults(const FString& TargetDir)
     const FString BarkFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultBark.uasset"));
     const FString FolFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultFoliage.uasset"));
     const FString FolRtFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultFoliageRt.uasset"));
+    const FString CutFile = FPaths::Combine(TargetDir, TEXT("M_TelperionDefaultCutWood.uasset"));
     if (!SaveAsset(BarkPkg, BarkMat, BarkFile) ||
         !SaveAsset(FolPkg, FolMat, FolFile) ||
-        !SaveAsset(FolRtPkg, FolRtMat, FolRtFile))
+        !SaveAsset(FolRtPkg, FolRtMat, FolRtFile) ||
+        !SaveAsset(CutPkg, CutMat, CutFile))
     {
         UE_LOG(LogTelperionVisualQA, Error, TEXT("Failed to save material uassets into %s"), *TargetDir);
         return 3;
     }
 
-    UE_LOG(LogTelperionVisualQA, Display, TEXT("Successfully re-cooked all 3 Path B default .uasset files into %s"), *TargetDir);
+    UE_LOG(LogTelperionVisualQA, Display, TEXT("Successfully re-cooked all 4 default materials and the pose texture into %s"), *TargetDir);
     return 0;
 }
 
@@ -586,6 +602,16 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
         GroundComp->SetCollisionProfileName(TEXT("BlockAll"));
         GroundActor->FinishSpawning(FTransform(FRotator::ZeroRotator, FVector::ZeroVector, FVector(6500.0f, 6500.0f, 1.0f)));
         GroundComp->MarkRenderStateDirty();
+        if (FParse::Param(FCommandLine::Get(), TEXT("Cuts")))
+        {
+            // What falls fast may pass a sheet: 50 m of ground under it.
+            GroundComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            UBoxComponent* Earth = NewObject<UBoxComponent>(GroundActor);
+            Earth->SetBoxExtent(FVector(300000.0, 300000.0, 2500.0));
+            Earth->SetCollisionProfileName(TEXT("BlockAll"));
+            Earth->SetWorldLocation(FVector(0.0, 0.0, -2500.0));
+            Earth->RegisterComponent();
+        }
     }
 
     // 2. Calibrated sunlit atmosphere: Movable DirectionalLight at 30 deg elevation + SkyLight + SkyAtmosphere.
@@ -1094,6 +1120,112 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             UE_LOG(LogTelperionVisualQA, Display, TEXT("DISTANCE %d m: %.3f ms a frame, longest %.1f, wood level %d of %d, %d triangles, wood %.1f MiB"),
                 Metres, Times[Frames / 2], Times.Last(), Level, Wood->LODResources.Num(), Wood->LODResources[Level].GetNumTriangles(),
                 TreeComp->GetWoodStaticMeshComponent()->GetStaticMesh()->GetResourceSizeBytes(EResourceSizeMode::Exclusive) / 1048576.0);
+        }
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
+
+    // The trunk cut through at knee height with each tool: the stump, and the end of what fell.
+    if (FParse::Param(FCommandLine::Get(), TEXT("Cuts")))
+    {
+        bool bSaved = true;
+        for (const TCHAR* Tool : { TEXT("chainsaw"), TEXT("handsaw"), TEXT("axe"), TEXT("break") })
+        {
+            const int64 Kind = StaticEnum<ETelperionCutTool>()->GetValueByNameString(Tool);
+            TreeActor->SetActorHiddenInGame(false);
+            if (Kind == INDEX_NONE || !TreeComp->SetPreset(PresetId) ||
+                !TreeComp->CutTree(Shot3Target, FVector::DownVector, static_cast<ETelperionCutTool>(Kind)) ||
+                !TreeComp->CommitGrowthBuild(true))
+            {
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("--cuts: the %s did not cut %s"), Tool, *PresetId);
+                TeardownWorld();
+                return 3;
+            }
+            // The trunk is the heaviest of what fell.
+            TArray<ATelperionTreeActor*> Pieces;
+            ATelperionTreeActor* Piece = nullptr;
+            for (TActorIterator<ATelperionTreeActor> It(World); It; ++It)
+            {
+                if (*It != TreeActor && IsValid(*It))
+                {
+                    Pieces.Add(*It);
+                    Piece = !Piece || It->PhysicsRoot->GetMass() > Piece->PhysicsRoot->GetMass() ? *It : Piece;
+                }
+            }
+            const auto Hide = [&Pieces](bool bHidden)
+            {
+                for (ATelperionTreeActor* Fell : Pieces)
+                {
+                    Fell->SetActorHiddenInGame(bHidden);
+                }
+            };
+            if (!Piece)
+            {
+                UE_LOG(LogTelperionVisualQA, Error, TEXT("--cuts: nothing fell"));
+                TeardownWorld();
+                return 3;
+            }
+            // Its materials are asked for by the first picture, which draws a stand-in for them.
+            CapComp->CaptureScene();
+            FlushRenderingCommands();
+            if (GShaderCompilingManager)
+            {
+                GShaderCompilingManager->FinishAllCompilation();
+            }
+            FAssetCompilingManager::Get().FinishAllCompilation();
+            const FTransform Stood = Piece->TreeComponent->GetComponentTransform();
+            const FVector Foot = Stood.InverseTransformPosition(Shot3Target);
+            const double Reach = TrunkRadiusCm + 45.0;
+            Hide(true);
+            bSaved &= CaptureShot(Shot3Target + Shot3Dir * Reach + FVector(0.0, 0.0, 0.9 * Reach), Shot3Target, 50.0f,
+                FString::Printf(TEXT("cut_%s_stump.png"), Tool), false);
+            Hide(false);
+            for (int32 Tick = 0; Tick < 600; ++Tick)
+            {
+                AdvanceWorldTick(1.0f / 60.0f);
+                if (Tick == 90 && Kind == 0)
+                {
+                    bSaved &= CaptureShot(Shot1Loc, Shot1Target, 50.0f, TEXT("cut_falling.png"), false);
+                }
+            }
+            if (Kind == 0)
+            {
+                // The whole crown and the stump, from the side the fall was seen from.
+                // By the leaves themselves: their component's box leaves room for the wind.
+                FBox All = TreeActor->PhysicsRoot->Bounds.GetBox() + Piece->PhysicsRoot->Bounds.GetBox();
+                const UInstancedStaticMeshComponent& Leaves = *Piece->TreeComponent->GetLeafInstancesComponent();
+                for (int32 i = 0; i < Leaves.GetInstanceCount(); ++i)
+                {
+                    FTransform Leaf;
+                    Leaves.GetInstanceTransform(i, Leaf, true);
+                    All += Leaf.GetLocation();
+                }
+                const double Wide = All.GetExtent().Size2D(), High = All.GetExtent().Z + 0.35 * Wide;
+                const double Tan = FMath::Tan(FMath::DegreesToRadians(25.0));
+                const double Away = Wide + 1.05 * FMath::Max(Wide / Tan, High * Width / (Height * Tan));
+                bSaved &= CaptureShot(All.GetCenter() + Shot1Dir * Away + FVector(0.0, 0.0, 0.35 * Away), All.GetCenter(),
+                    50.0f, TEXT("cut_fallen.png"), false);
+            }
+            const FTransform Lies = Piece->TreeComponent->GetComponentTransform();
+            const FVector End = Lies.TransformPosition(Foot);
+            const FVector Along = Lies.TransformVectorNoScale(FVector::UpVector);
+            TreeActor->SetActorHiddenInGame(true);
+            double Lowest = UE_BIG_NUMBER;
+            for (const UCapsuleComponent* Cap : Piece->TreeComponent->GetLimbCapsules())
+            {
+                Lowest = FMath::Min(Lowest, Cap->GetComponentLocation().Z - Cap->GetScaledCapsuleRadius() -
+                    FMath::Abs(Cap->GetUpVector().Z) * Cap->GetScaledCapsuleHalfHeight_WithoutHemisphere());
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("LIES %s: the middle of its end %.1f cm over the ground, its lowest capsule %.1f"),
+                Tool, End.Z, Lowest);
+            FVector Eye = End - Along * (2.2 * Reach);
+            Eye.Z = FMath::Max(Eye.Z, 0.0) + 0.5 * Reach;
+            bSaved &= CaptureShot(Eye, End, 50.0f,
+                FString::Printf(TEXT("cut_%s_piece.png"), Tool), false);
+            for (ATelperionTreeActor* Fell : Pieces)
+            {
+                Fell->Destroy();
+            }
         }
         TeardownWorld();
         return bSaved ? 0 : 4;

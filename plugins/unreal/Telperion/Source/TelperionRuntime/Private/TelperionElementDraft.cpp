@@ -330,7 +330,7 @@ uint64 FTelperionElementSource::Key() const
     Out = HashArray(Out, Frames, 4u * View.vertex_count);
     Out = HashArray(Out, Pivots, 4u * View.vertex_count);
     Out = HashCombine64(Out, bSheathed ? 1u : 0u);
-    for (float Value : { LodPixelError, AlphaCoverage, PedicelCm, StalkReachCm })
+    for (float Value : { LodPixelError, AlphaCoverage, PedicelCm, StalkReachCm, FallRoomCm })
     {
         Out = HashFloat(Out, Value);
     }
@@ -433,6 +433,7 @@ FTelperionMeshDraft DraftElement(const FTelperionElementSource& Source, const TA
             Options.PadScale = static_cast<float>(
                 (Extent + FVector(Options.BoundsPadCm)).Size() / (Extent + FVector(OpenCm)).Size());
         }
+        Options.LeaveRoom(Extent, Source.FallRoomCm);
     }
     return FTelperionMeshDraft(Lods, Options);
 }
@@ -477,5 +478,6 @@ FTelperionMeshDraft DraftRachis(
     FTelperionMeshOptions Options;
     Options.SlotName = FName(TEXT("TelperionOrganSlot0"));
     Options.UnfoldedRadiusCm = LengthM * TelperionCoords::MetersToCm;
+    Options.LeaveRoom(FVector::ZeroVector, Organ.FallRoomCm);
     return FTelperionMeshDraft(Lods, Options);
 }

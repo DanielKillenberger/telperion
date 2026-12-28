@@ -2,9 +2,9 @@
 //! crown summary, and single-pipeline mesh construction.
 
 use crate::{
-    ffi_guard, ffi_value, map_core_error, mesh::TelperionMesh, FfiResult, TelperionStatus,
-    TELPERION_CUT_HALF_SPACE, TELPERION_CUT_MAX_PLANES, TELPERION_CUT_ORIENTED_BOX,
-    TELPERION_CUT_PLANES,
+    cut::telperion_session_cut, ffi_guard, ffi_value, map_core_error, mesh::TelperionMesh,
+    FfiResult, TelperionStatus, TELPERION_CUT_HALF_SPACE, TELPERION_CUT_MAX_PLANES,
+    TELPERION_CUT_ORIENTED_BOX, TELPERION_CUT_PLANES,
 };
 use std::ffi::c_char;
 use telperion_core::{
@@ -14,7 +14,7 @@ use telperion_core::{
 };
 
 pub struct TelperionSession {
-    inner: GrowthSession,
+    pub(crate) inner: GrowthSession,
 }
 
 #[repr(C)]
@@ -354,25 +354,7 @@ pub unsafe extern "C" fn telperion_session_add_cut(
     cut: *const TelperionCutRegion,
     out_outcome: *mut TelperionCutOutcome,
 ) -> TelperionStatus {
-    ffi_guard(|| {
-        if session.is_null() || cut.is_null() {
-            return Err((TelperionStatus::ErrNullPtr, "session or cut is null".into()));
-        }
-        let s = unsafe { &mut *session };
-        let region = unsafe { *cut }.to_solid()?;
-        let outcome = s.inner.cut(&region).map_err(map_core_error)?;
-        if !out_outcome.is_null() {
-            unsafe {
-                *out_outcome = TelperionCutOutcome {
-                    severed: outcome.severed,
-                    removed_segments: outcome.removed_segments,
-                    removed_carbon: outcome.removed_carbon,
-                    removed_reserve: outcome.removed_reserve,
-                };
-            }
-        }
-        Ok(())
-    })
+    unsafe { telperion_session_cut(session, cut, std::ptr::null(), out_outcome) }
 }
 
 /// # Safety
@@ -456,7 +438,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             applied.element.connector_length,
             applied.element.length,
         );
-        let mesh = TelperionMesh::build(
+        let mut mesh = TelperionMesh::build(
             built,
             hierarchy,
             &s.inner.family().material,
@@ -467,6 +449,7 @@ pub unsafe extern "C" fn telperion_session_build_mesh(
             &[],
             None,
         )?;
+        crate::cut_mesh::show(&mut mesh, s.inner.family());
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));
         }
@@ -611,7 +594,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             applied.element.connector_length,
             applied.element.length,
         );
-        let mesh = TelperionMesh::build(
+        let mut mesh = TelperionMesh::build(
             built,
             hierarchy,
             &s.inner.family().material,
@@ -622,6 +605,7 @@ pub unsafe extern "C" fn telperion_session_build_seasonal_mesh(
             &opening_draws,
             Some(growth),
         )?;
+        crate::cut_mesh::show(&mut mesh, s.inner.family());
         unsafe {
             *out_mesh = Box::into_raw(Box::new(mesh));
         }
