@@ -1,21 +1,35 @@
 //! One continued leaflet, shared by frond placements and compound sprays.
 //! Its connector stays last until the primary rachis has copied the blade.
-use super::{outline, CanopyParams, Crown, Element, ElementParams, Level};
-use crate::{
-    math::{Transcendental, Vec3},
-    memory::reserve,
-    tree::Tree,
-    Error, Result,
-};
+use super::{CanopyParams, Crown, Element, ElementParams, Level};
+use crate::{math::Vec3, memory::reserve, tree::Tree, Error, Result};
+
+mod pinnule;
 
 const STORE: &str = "secondary rachis";
+/// How many blades more a leaflet bears to its length over its width when
+/// they are wholly divided in turn, beside the three of undivided ones.
+const SLIMMER: f64 = 1.5;
 
 pub(crate) fn active(p: &CanopyParams, leaf: &ElementParams) -> bool {
+    !leaf.card && divides(p)
+}
+
+/// Whether the canopy's own rows divide the leaflets, on any leaf but a card.
+pub(crate) fn divides(p: &CanopyParams) -> bool {
     p.pinna_continuation > 0.
-        && !leaf.card
         && p.leaflet_count >= 2.
         && p.rachis_length > 0.
         && !(p.acanthophylls > 0. && p.acanthophyll_length > 0.)
+}
+
+/// How far each leaflet has become an axis with blades of its own.
+fn divided(p: &CanopyParams) -> f64 {
+    p.pinna_continuation.min(1.)
+}
+
+/// How far those blades divide in their turn: what the row says past one.
+fn lobed(p: &CanopyParams) -> f64 {
+    (p.pinna_continuation - 1.).max(0.)
 }
 
 /// A single stream cannot distinguish the blades of a mixed crown or
@@ -41,42 +55,43 @@ fn projected(e: &Element, end: usize) -> f64 {
 
 /// Largest distance of a removed vertex from the retained triangles, in
 /// metres before the primary leaflet and spray scales are applied.
-fn deviation(points: &[Vec3], positions: &[Vec3], indices: &[u32]) -> f64 {
-    points
+fn deviation(points: &[Vec3], positions: &[Vec3], triangles: &[[u32; 3]]) -> f64 {
+    let kept: Vec<_> = triangles
         .iter()
-        .map(|&p| {
-            indices
-                .chunks_exact(3)
-                .map(|tri| {
-                    let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| positions[i as usize]);
-                    super::levels::distance_to_triangle(p, a, b, c)
-                })
-                .fold(f64::INFINITY, f64::min)
-        })
-        .fold(0., f64::max)
+        .filter(|t| !collapsed(positions, t))
+        .map(|t| t.map(|i| positions[i as usize]))
+        .collect();
+    let off = |p: &Vec3| {
+        let each = kept
+            .iter()
+            .map(|&[a, b, c]| super::levels::distance_to_triangle(*p, a, b, c));
+        each.fold(f64::INFINITY, f64::min)
+    };
+    points.iter().map(off).fold(0., f64::max)
+}
+
+/// Whether a triangle has no area at the precision its corners are stored at.
+fn collapsed(positions: &[Vec3], triangle: &[u32; 3]) -> bool {
+    let [a, b, c] = triangle.map(|i| {
+        let v = positions[i as usize];
+        Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64)
+    });
+    (b - a).cross(c - a).length_squared() == 0.
 }
 
 /// The pinna's strip carries its projected area. What it loses is the
 /// space between neighbouring blades, not the full reach of their tips.
-/// Measure the clear half-gap along the rank at each first transverse
-/// section. Weight by the smaller of the two visible lengths so the
-/// birth of a pair at the tip contributes continuously from zero.
-fn gap(vertices: &[Vec3], d: f64) -> f64 {
-    let (mut sum, mut weight) = (0., 0.);
-    for pair in vertices.windows(18).step_by(12) {
-        let delta = pair[12] - pair[0];
-        let tangent = delta.normalized();
-        let along = |i: usize| (pair[i] - pair[0]).dot(tangent);
-        let clear = (along(13).min(along(14)) - along(1).max(along(2))).max(0.);
-        let length = pair[17].distance(pair[12]).min(pair[5].distance(pair[0]));
-        sum += clear * length;
-        weight += length;
-    }
-    if weight > 0. {
-        0.5 * d * sum / weight
-    } else {
-        0.
-    }
+/// Measure the clear gap along the rank between two blades, each its foot,
+/// a row's left and right and its tip, and weigh it by the smaller of the
+/// two visible lengths so the birth of a pair at the tip contributes
+/// continuously from zero.
+fn gap(lower: [Vec3; 4], upper: [Vec3; 4]) -> (f64, f64) {
+    let tangent = (upper[0] - lower[0]).normalized();
+    let along = |v: Vec3| (v - lower[0]).dot(tangent);
+    let near = along(upper[1]).min(along(upper[2]));
+    let clear = near - along(lower[1]).max(along(lower[2]));
+    let length = |b: [Vec3; 4]| b[3].distance(b[0]);
+    (clear.max(0.), length(upper).min(length(lower)))
 }
 
 /// The existing sections become the pinna. Their middle column belongs
@@ -121,6 +136,30 @@ fn axis(
         .collect()
 }
 
+/// Give the strip that stands for the pinna its outline, as wide at each
+/// station as the small blades there are long, and the steps of that outline.
+fn narrow(strip: &mut Element, leaf: &ElementParams, p: &CanopyParams) {
+    let d = divided(p);
+    for r in &strip.anatomy.as_ref().unwrap().sections {
+        let row = &mut strip.positions[r.clone()];
+        let half = row.iter().fold(0., |most: f64, v| most.max(v.x.abs()));
+        if half > 0. {
+            let own = 0.5
+                * leaf.width
+                * pinnule::vigour(
+                    p,
+                    super::leaflet::number(strip.coords[2 * r.start].into(), p),
+                );
+            for v in row {
+                v.x *= 1. - d + d * own / half;
+            }
+        }
+    }
+    let sections = &strip.anatomy.as_ref().unwrap().sections;
+    (strip.level_indices, strip.levels) =
+        super::levels::build(&strip.positions, &strip.indices, sections);
+}
+
 /// Widen the two point fans to meet the first and last transverse sections.
 /// Their centre vertices still belong to the original axial line.
 fn ends(e: &mut Element, radius: f64) {
@@ -159,86 +198,12 @@ fn station(axis: &[(f64, Vec3)], t: f64) -> (Vec3, Vec3) {
     )
 }
 
-const FINE: [u32; 12] = [0, 2, 1, 1, 2, 4, 1, 4, 3, 3, 4, 5];
-// Reflect the diagonal as well as the margins. The renderer sums the
-// adjacent faces at each vertex before applying the sheet's curl.
-const REFLECTED: [u32; 12] = [0, 2, 1, 1, 2, 3, 3, 2, 4, 3, 4, 5];
-const MID: [u32; 6] = [0, 2, 1, 1, 2, 5];
-
-fn pinnules(
-    e: &mut Element,
-    leaf: &ElementParams,
-    p: &CanopyParams,
-    line: &[(f64, Vec3)],
-    q: f64,
-    middle: &mut Vec<u32>,
-) {
-    let h = leaf.length / q;
-    let cover = outline::carrier(leaf);
-    let margins = [1. / 3., 2. / 3.]
-        .map(|u| outline::half_width(leaf, u, cover) / outline::effective_width(leaf));
-    for j in 1..q.ceil() as usize {
-        let t = j as f64 / q;
-        let (at, run) = station(line, t);
-        let n = Vec3::X.cross(run).normalized();
-        let birth = (q - j as f64).min(1.);
-        let vigour = p.pinna_continuation
-            * birth
-            * birth
-            * (3. - 2. * birth)
-            * (1. - 0.55 * t)
-            * (1. - p.leaflet_taper * (1. - t));
-        let (length, width) = (0.62 * leaf.width * vigour, 0.84 * h * vigour);
-        let (sin, cos) = ((60. + p.leaflet_pitch / 4.) * (1. - 0.2 * t))
-            .to_radians()
-            .sin_cos_fixed();
-        for sign in [-1., 1.] {
-            let direction = run * cos + Vec3::X * (sign * sin);
-            let side = direction.cross(n);
-            let mut vertices = [at; 6];
-            for (k, v) in vertices.iter_mut().enumerate().skip(1) {
-                let u = k.div_ceil(2) as f64 / 3.;
-                *v = at + (direction * u - n * (0.10 * u * u)) * length;
-                if k < 5 {
-                    let half = margins[(k - 1) / 2] * width;
-                    let x = if k % 2 == 1 { -half } else { half };
-                    *v = *v + side * x + n * (leaf.cup * half);
-                }
-            }
-            // A birth can be smaller than one stored coordinate.
-            let stored = vertices
-                .map(|v| Vec3::new(v.x as f32 as f64, v.y as f32 as f64, v.z as f32 as f64));
-            let collapsed = |tri: &[u32]| {
-                let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| stored[i as usize]);
-                (b - a).cross(c - a).length_squared() == 0.
-            };
-            let fine = if sign < 0. { REFLECTED } else { FINE };
-            if fine.chunks_exact(3).any(collapsed) || MID.chunks_exact(3).any(collapsed) {
-                continue;
-            }
-            let offset = e.positions.len() as u32;
-            e.positions.extend(vertices);
-            // leaf_surface_curl works in metres (68 mm axial, 30 mm
-            // transverse). Its displacement must vanish with the blade.
-            let reach = (length / (length + 0.068)) as f32;
-            let margin = (sign * width / (width + 0.030)) as f32;
-            e.coords.extend([0., 0.]);
-            for u in [reach / 3., 2. * reach / 3.] {
-                e.coords.extend([u, -margin, u, margin]);
-            }
-            e.coords.extend([reach, 0.]);
-            e.indices.extend(fine.map(|i| offset + i));
-            middle.extend(MID.map(|i| offset + i));
-        }
-    }
-}
-
 /// Level ranges address the joined list, including both sides of the
 /// disjoint transition. Count its storage before expanding a long rank.
 fn check_indices(
     e: &Element,
     face: usize,
-    pairs: usize,
+    (pairs, rows): (usize, &pinnule::Rows),
     count: usize,
     corners: usize,
 ) -> Result<()> {
@@ -250,9 +215,12 @@ fn check_indices(
             + stalks * (e.indices.len() - face) as u64
     };
     let slots = e.levels.len();
-    let mut total = detail(24);
+    let mut total = detail(2 * rows.indices() as u64);
     if slots >= 3 {
         total += detail(12);
+    }
+    if rows.detailed() {
+        total += detail(42);
     }
     let proxies = slots.saturating_sub(if slots >= 3 { 2 } else { 1 });
     for level in &e.levels[..proxies] {
@@ -275,8 +243,9 @@ pub(crate) fn divide(
     p: &CanopyParams,
     count: usize,
 ) -> Result<Element> {
-    let d = p.pinna_continuation;
-    let q = 1. + 3. * leaf.length / leaf.width;
+    let d = divided(p);
+    // Blades that divide in turn are slimmer, so more of them find room.
+    let q = 1. + (3. + SLIMMER * lobed(p)) * leaf.length / leaf.width;
     let pairs = q.ceil() as usize - 1;
     let a = e.anatomy.as_ref().unwrap();
     let (blade, face) = (a.vertices.end, a.indices.end);
@@ -285,31 +254,32 @@ pub(crate) fn divide(
         .then_some(d * e.positions[blade].x)
         .filter(|&radius| (0.5 * radius) as f32 > 0.);
     let corners = if peg.is_some() { 4 } else { 0 };
-    check_indices(&e, face, pairs, count, corners)?;
+    let rows = pinnule::Rows::new(leaf, p, (q, peg.unwrap_or(0.)));
+    check_indices(&e, face, (pairs, &rows), count, corners)?;
+    // The leaf's own ladder says how many steps there are to share out.
+    let slots = e.levels.len();
     let mut strip = e.clone();
     let line = axis(&mut e, leaf, d, false, peg);
     e.positions.truncate(blade);
     e.coords.truncate(2 * blade);
     e.indices.truncate(face);
-    let vertices = strip.positions.len() + corners + 12 * pairs;
+    let vertices = strip.positions.len() + corners + 2 * rows.stride() * pairs;
     let indices = strip.indices.len() + 3 * corners;
     reserve(&mut e.positions, vertices, STORE)?;
     reserve(&mut e.coords, 2 * vertices, STORE)?;
-    reserve(&mut e.indices, indices + 24 * pairs, STORE)?;
+    reserve(&mut e.indices, indices + 2 * rows.indices() * pairs, STORE)?;
     if let Some(radius) = peg {
         ends(&mut e, radius);
     }
-    let first = e.positions.len();
-    let mut middle = Vec::new();
-    reserve(&mut middle, indices + 12 * pairs, STORE)?;
-    middle.extend_from_slice(&e.indices);
-    pinnules(&mut e, leaf, p, &line, q, &mut middle);
+    let mut steps = pinnule::Steps::default();
+    for (list, each) in [(&mut steps.coarse, 12), (&mut steps.plain, 42)] {
+        reserve(list, indices + each * pairs, STORE)?;
+        list.extend_from_slice(&e.indices);
+    }
+    pinnule::draw(&mut e, leaf, p, &line, (q, &rows), &mut steps);
+    narrow(&mut strip, leaf, p);
     let projected_area = projected(&strip, face);
     let near_area = projected(&e, e.indices.len());
-    let mid_error = e.positions[first..]
-        .chunks_exact(6)
-        .map(|v| deviation(&v[3..5], v, &MID))
-        .fold(0., f64::max);
     axis(&mut strip, leaf, d, true, None);
     // The last nonzero UV marks the end of the shadow-casting tissue.
     // Keep the strip tip distinguishable from its peg even at zero flex.
@@ -321,7 +291,6 @@ pub(crate) fn divide(
             v.x = v.x / projected_area * near_area;
         }
     }
-    let strip_error = gap(&e.positions[first..], d);
     let extra = (e.positions.len() - blade) as u32;
     let full = e.anatomy.as_mut().unwrap();
     // Margin cuts belong to the original lamina. At full division each
@@ -334,23 +303,31 @@ pub(crate) fn divide(
     e.positions.extend_from_slice(&strip.positions[blade..]);
     e.coords.extend_from_slice(&strip.coords[2 * blade..]);
     let connector = strip.indices[face..].iter().map(|i| i + extra);
-    e.indices.extend(connector.clone());
-    middle.extend(connector);
+    for list in [&mut e.indices, &mut steps.plain, &mut steps.coarse] {
+        list.extend(connector.clone());
+    }
 
-    let slots = strip.levels.len();
     let mut levels = Vec::new();
     let mut buffer = Vec::new();
-    reserve(
-        &mut buffer,
-        middle.len().saturating_add(e.indices.len()),
-        STORE,
-    )?;
-    if slots >= 3 && mid_error > 0. {
-        buffer.extend(middle);
+    let stored = steps.coarse.len() + steps.plain.len();
+    reserve(&mut buffer, stored.saturating_add(e.indices.len()), STORE)?;
+    // Coarsest first: two triangles a blade, then its plain outline where
+    // the finest has rows beyond it.
+    let finer = rows.detailed() && steps.plain_error > 0.;
+    let coarse = slots >= 3 && steps.coarse_error > if finer { steps.plain_error } else { 0. };
+    let coarser = [
+        (coarse, steps.coarse, steps.coarse_error),
+        (finer, steps.plain, steps.plain_error),
+    ];
+    let mut near_error: f64 = 0.;
+    for (_, list, deviation) in coarser.into_iter().filter(|step| step.0) {
+        let start = buffer.len() as u32;
+        buffer.extend(list);
         levels.push(Level {
-            indices: 0..buffer.len() as u32,
-            deviation: mid_error,
+            indices: start..buffer.len() as u32,
+            deviation,
         });
+        near_error = near_error.max(deviation);
     }
     let start = buffer.len() as u32;
     buffer.extend_from_slice(&e.indices);
@@ -372,7 +349,9 @@ pub(crate) fn divide(
         // A full disjoint copy, stalks included, for Forest's partner morph.
         // Match the summed area seen along the local face of the pinna.
         let mut far = assemble(strip)?;
-        far.levels.truncate(slots - near.levels.len());
+        // The plain step stands beside the leaf's own ladder, not in it.
+        far.levels
+            .truncate(slots + usize::from(finer) - near.levels.len());
         let offset = near.positions.len() as u32;
         let vertices = near.positions.len() + far.positions.len();
         reserve(&mut near.positions, vertices, STORE)?;
@@ -385,7 +364,7 @@ pub(crate) fn divide(
             far.level_indices.len() + near.level_indices.len(),
             STORE,
         )?;
-        let mut floor = strip_error.max((mid_error as f32).next_up() as f64);
+        let mut floor = steps.gap.max((near_error as f32).next_up() as f64);
         for level in far.levels.iter_mut().rev() {
             level.deviation = level.deviation.max(floor);
             floor = level.deviation * 2.;

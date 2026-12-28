@@ -22,7 +22,7 @@ const browser = await chromium.launch({ headless: true, args: ["--enable-unsafe-
 /** Waits until the tree stands. Without an adapter nothing is proven. */
 async function stands(page) {
   await page.waitForFunction(() => document.querySelector(".gpu-help")
-    || /year|foliage/.test(document.querySelector(".phone-name span, .summary .gd-note")?.textContent ?? ""), null, { timeout: 90_000 });
+    || document.querySelector(".gd-canvas[data-built=true]"), null, { timeout: 90_000 });
   if (await page.locator(".gpu-help").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
 }
 
@@ -52,7 +52,13 @@ async function open(kind) {
     if (shots) await page.screenshot({ path: `${shots}/${kind}-${String(++n).padStart(2, "0")}-${name}.png` });
     if (dialogOpen) assert.deepEqual(await page.evaluate(audit, kind === "phone"), [], `${kind} ${name}`);
   };
-  return { context, page, errors, dialog, shot, click: name => page.getByRole("button", { name, exact: true }).click() };
+  return { context, page, errors, dialog, shot, async click(name) {
+    if (name === "Add to library" || name === "Browse Library") {
+      await page.locator('[data-opens="menu"]').click();
+      return page.locator("#phone-sheet").getByRole("button", { name, exact: true }).click();
+    }
+    return page.getByRole("button", { name, exact: true }).click();
+  } };
 }
 
 async function walk(kind) {
@@ -66,8 +72,10 @@ async function walk(kind) {
   const post = answer => page.route("**/api/trees", route => route.request().method() === "POST" ? route.fulfill(answer) : route.fallback());
   const reshape = async () => {
     await click("Change its shape");
-    assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
-    await page.locator("aside input[type=range]").nth(1).fill("0.9");
+    assert.equal(await page.locator(".task").inputValue(), "Sculpt");
+    const angle = page.getByLabel("Branch angle slider");
+    assert.notEqual(await angle.inputValue(), "0.9");
+    await angle.fill("0.9");
   };
   await page.goto(url.href + "tree/european-beech");
   await stands(page);
@@ -75,7 +83,6 @@ async function walk(kind) {
   // A built-in tree is ours; the form says so and leads to changing it.
   if (phone) {
     assert.equal(await page.locator(".add-pill").count(), 0, "an untouched tree offers nothing");
-    await click("Menu");
   }
   await shot("untouched", false);
   await click("Add to library");
@@ -85,15 +92,16 @@ async function walk(kind) {
   await reshape();
   await page.waitForTimeout(600);
   await stands(page);
-  await page.getByText(phone ? /changed · 40 years/ : "European beech, changed").first().waitFor();
-  if (phone) await click("Close Edit");
+  await page.locator(".workspace-title").filter({ hasText: /European beech.*40 years/ }).waitFor();
+  assert.equal(await page.getByLabel("Branch angle slider").inputValue(), "0.9");
+  if (phone) await click("Close Shape");
   await shot("changed", false);
   if (!phone) for (const width of [1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.waitForTimeout(400);
     if (width === 1024) await shot("changed-1024", false);
     assert.deepEqual(await page.evaluate(() => {
-      const parts = [...document.querySelectorAll("header .summary, header > nav > *, header .credit")].filter(el => el.checkVisibility());
+      const parts = [...document.querySelectorAll("header .brand, header > nav > *, header .site-actions > *")].filter(el => el.checkVisibility());
       const boxes = parts.map(el => [el.textContent, el.getBoundingClientRect()]);
       return boxes.flatMap(([a, r], i) => [
         ...(r.right > innerWidth || r.left < 0 ? [a + " runs off"] : []),
@@ -104,7 +112,7 @@ async function walk(kind) {
 
   // The library keeps the tree alone, so one grown beside a wall is not passed off as it.
   if (!phone) {
-    await page.locator(".tabs").getByRole("button", { name: "Scene", exact: true }).click();
+    await page.locator(".task").selectOption("Scene");
     await click("Obstacles & Pruning");
     await click("Wall");
     await click("Place beside the tree");
@@ -126,15 +134,18 @@ async function walk(kind) {
     await field("Name of your tree").waitFor();
     await click("Close");
     // The end of a blend is one of its trees as it comes.
-    await page.locator(".tabs").getByRole("button", { name: "Blend", exact: true }).click();
-    await click("Snap to A");
+    await page.locator(".task").selectOption("Blend");
+    await dialog.getByRole("button", { name: "Silver birch", exact: true }).click();
+    await page.locator(".ingredients input").fill("0");
+    await stands(page);
     await click("Add to library");
     await dialog.getByText(/This blend is all .+ so far/).waitFor();
     assert.equal(await dialog.locator("form").count(), 0);
     await click("Close");
     // Taken into the editor it is named by its blend, not by the tree it is counted from.
-    await click("Snap to B");
-    await click("Edit in Studio →");
+    await page.locator(".ingredients input").fill("1");
+    await stands(page);
+    await click("Keep this tree");
     await stands(page);
     await click("Add to library");
     await dialog.getByText("More about this tree").click();
@@ -227,7 +238,7 @@ async function walk(kind) {
   await shot("yours-is-next");
   await last.getByRole("button", { name: "Make a tree", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  assert.equal(await page.locator(".tabs").getByRole("button", { name: "Sculpt" }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator(".task").inputValue(), "Sculpt");
   await stands(page);
   await shot("kept", false);
 
@@ -241,17 +252,16 @@ async function walk(kind) {
   // The next tree starts with its maker, and no name.
   await page.goto(url.href + "tree/european-beech");
   await stands(page);
-  if (phone) await click("Menu");
   await click("Add to library");
   await reshape();
-  if (phone) await click("Close Edit");
+  if (phone) await click("Close Shape");
   await click("Add to library");
   assert.deepEqual([await field("Your name").inputValue(), await field("Name of your tree").inputValue()], ["Mira", ""]);
   await click("Close");
 
   // The library with nothing in it, and out of reach.
-  if (phone) await click("Edit");
-  await page.locator(".tabs").getByRole("button", { name: "Trees", exact: true }).click();
+  if (!await page.locator(".task").isVisible()) await click("Shape this tree");
+  await page.locator(".task").selectOption("Trees");
   await page.route("**/api/trees?*", route => route.fulfill({ json: { cards: [], cursor: null } }));
   await page.route("**/api/trees/summary", route => route.fulfill({ json: { total: 0, latestCreatedAt: null, revision: "0:" } }));
   await click("Browse Library");
@@ -274,14 +284,17 @@ async function walk(kind) {
   await dialog.getByLabel("Search trees").fill(name);
   await dialog.locator(".shelf button").filter({ hasText: name }).click();
   await dialog.waitFor({ state: "hidden" });
-  if (phone) await click("Edit");
+  if (!await page.locator(".task").isVisible()) await click("Shape this tree");
+  await page.locator(".task").selectOption("Trees");
   await page.getByText(name + " · Mira · CC0 1.0").click();
   await page.getByText("Started from European beech.").waitFor();
   const api = url.origin + "/api/trees/" + new URL(link).searchParams.get("tree");
   const original = await (await page.request.get(api)).json();
   await page.route(api, route => route.fulfill({ json: { ...original, family_json: { ...original.family_json, age: -1 } } }));
   await page.goto(link);
-  await page.getByRole("alert").filter({ hasText: /Stale tree .*age/i }).waitFor();
+  const stale = page.getByRole("alert").filter({ hasText: /Stale tree .*age/i });
+  await stale.waitFor();
+  assert.match(await stale.innerText(), /Showing the default tree/);
   assert.deepEqual(errors, []);
   await context.close();
   console.log(`PASS ${kind}: changed, added, refused in words, seen, copied, opened elsewhere.`);
@@ -292,7 +305,8 @@ async function talk() {
   const { context, page, errors, dialog, shot, click } = await open("computer");
   await page.goto(url.href + "tree/european-beech");
   await stands(page);
-  await page.locator(".tabs").getByRole("button", { name: "AI Fit", exact: true }).click();
+  await click("Shape this tree");
+  await page.locator(".task").selectOption("AI Fit");
   await click("Start live session");
   const code = (await page.locator(".fit-code strong").textContent()).trim();
   const call = async (name, args = {}) => {
@@ -310,7 +324,9 @@ async function talk() {
   const { payload } = await call("get_publish_payload");
   assert.equal(payload.scientific_name, "Fagus sylvatica");
   // A blend on the canvas makes room: the form holds the AI's tree, never the blend under its name.
-  await page.locator(".tabs").getByRole("button", { name: "Blend", exact: true }).click();
+  await page.locator(".task").selectOption("Blend");
+  await dialog.getByRole("button", { name: "Silver birch", exact: true }).click();
+  await stands(page);
   const reply = await call("publish_to_library", { confirm: true });
   console.log("AI reads:", reply.message);
   assert.equal(reply.status, "awaiting_user_confirmation", "this build has no human check");

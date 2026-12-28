@@ -1,14 +1,22 @@
 import { InspectLod, useInspection } from "@telperion/render/inspect";
-import type { CSSProperties } from "react";
 
 import type { BuildProgress, HudMetrics } from "@telperion/render/metrics";
 
-export type LandscapeDensity = 64 | 256 | 512 | 1024;
+export type LandscapeDensity = 8 | 64 | 256 | 512 | 1024;
 export const LANDSCAPE_DENSITIES: readonly LandscapeDensity[] = [64, 256, 512, 1024];
+
+// The first eight trees stand along the flight path. The other counts add woodland.
+const PHONE_DENSITIES = [8, ...LANDSCAPE_DENSITIES] as const;
+
+export function forestStart(requested: number, phone: boolean) {
+  const choices = phone ? PHONE_DENSITIES : LANDSCAPE_DENSITIES;
+  const density = choices.find(count => count === requested) ?? (phone ? PHONE_DENSITIES[0] : 256);
+  return { density, workers: phone ? 2 : undefined };
+}
 
 export type LandscapeMood = "golden" | "mist" | "noon";
 export const LANDSCAPE_MOODS: readonly { id: LandscapeMood; label: string; shortLabel: string }[] = [
-  { id: "golden", label: "Golden Hour", shortLabel: "Golden" },
+  { id: "golden", label: "Warm sun", shortLabel: "Warm sun" },
   { id: "mist", label: "Morning Mist", shortLabel: "Mist" },
   { id: "noon", label: "Clear Noon", shortLabel: "Noon" },
 ];
@@ -20,7 +28,7 @@ export interface TourChapter {
 }
 
 export const TOUR_CHAPTERS: readonly TourChapter[] = [
-  { id: "aerial", label: "Wide Aerial", timeS: 0 },
+  { id: "aerial", label: "Valley View", timeS: 0 },
   { id: "descent", label: "Ridge Descent", timeS: 8 },
   { id: "creek", label: "Creekside", timeS: 16 },
   { id: "finale", label: "Crane Finale", timeS: 24 },
@@ -33,8 +41,11 @@ export interface LandscapeProgress extends BuildProgress {
 interface LandscapeHudProps {
   inspection: ReturnType<typeof useInspection>;
   hud: HudMetrics;
+  debug?: boolean;
   progress: LandscapeProgress | null;
+  presented?: boolean;
   density: LandscapeDensity;
+  phone?: boolean;
   mood: LandscapeMood;
   windField: boolean;
   onToggleWindField: () => void;
@@ -80,7 +91,7 @@ function PauseIcon() {
 export function LandscapeHud(props: LandscapeHudProps) {
   const {
     hud,
-    progress,
+    progress, presented = true,
     density,
     mood,
     windField,
@@ -116,24 +127,10 @@ export function LandscapeHud(props: LandscapeHudProps) {
   }
 
   const chapter = activeChapterId(tourTime);
-  const pct = duration > 0 ? Math.min(100, Math.max(0, (tourTime / duration) * 100)) : 0;
-  const scrubberStyle = { "--ls-pct": `${pct.toFixed(2)}%` } as CSSProperties;
 
   return (
     <>
-      <header className="ls-top-bar">
-        <nav className="ls-glass ls-breadcrumbs" aria-label="Breadcrumb">
-          <a className="ls-crumb-link" href="/">
-            Studio
-          </a>
-          <span className="ls-crumb-sep" aria-hidden="true">
-            ›
-          </span>
-          <span className="ls-crumb-current" aria-current="page">
-            Landscape
-          </span>
-        </nav>
-
+      {props.debug && <header className="ls-top-bar">
         <div className="ls-glass ls-telemetry" aria-label="Live renderer telemetry">
           <span className="ls-metric">
             <span className="ls-metric-strong">{Math.round(hud.fps)} FPS</span>
@@ -175,12 +172,6 @@ export function LandscapeHud(props: LandscapeHudProps) {
         </div>
 
         <nav className="ls-glass ls-actions" aria-label="Views and display">
-          <a className="ls-link" href="/grove">
-            Grove
-          </a>
-          <a className="ls-link" href="/">
-            Hero
-          </a>
           <button
             type="button"
             className="ls-btn ls-hide-btn"
@@ -191,9 +182,12 @@ export function LandscapeHud(props: LandscapeHudProps) {
             <kbd className="ls-kbd ls-desktop-only">H</kbd>
           </button>
         </nav>
-      </header>
+      </header>}
 
-      {progress && (
+      <div className="valley-wait" role="status" aria-hidden={presented}>
+        <div><h1>Telperion Valley</h1><p>{!presented && (progress?.label || "Preparing the valley…")}</p></div>
+      </div>
+      {progress && progress.current > 0 && (
         <div
           className={`ls-glass ls-status${progress.current === progress.total ? " ls-status-done" : ""}`}
           role="status"
@@ -220,7 +214,7 @@ export function LandscapeHud(props: LandscapeHudProps) {
         </div>
       )}
 
-      <section className="ls-dock-shell" aria-label="Landscape controls">
+      <section inert={progress?.current === 0} className="ls-dock-shell" aria-label="Landscape controls">
         <div className="ls-glass ls-dock">
           <div className="ls-transport">
             <button
@@ -230,11 +224,41 @@ export function LandscapeHud(props: LandscapeHudProps) {
               aria-pressed={tourPlaying}
             >
               {tourPlaying ? <PauseIcon /> : <PlayIcon />}
-              <span>{tourPlaying ? "Pause" : "Play Tour"}</span>
-              <kbd className="ls-kbd ls-desktop-only">Space</kbd>
+              <span>{tourPlaying ? "Free look" : "Play tour"}</span>
+
             </button>
 
-            <div className="ls-scrubber-col">
+          </div>
+          <select className="ls-light" aria-label="Light" value={mood} onChange={e => onSelectMood(e.target.value as LandscapeMood)}>
+            {LANDSCAPE_MOODS.map(m => <option value={m.id} key={m.id}>{m.label}</option>)}
+          </select>
+
+          <div className="ls-controls-row ls-wind">
+            <label className="ls-slider">
+              <span className="ls-slider-label">Wind</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={windStrength}
+                onChange={(e) => onWindChange(Number(e.target.value))}
+              />
+              <span className="ls-slider-val">{Math.round(windStrength * 100)}%</span>
+            </label>
+            {props.debug && <><button type="button" className={windField ? "ls-btn ls-btn-active" : "ls-btn"}
+              aria-pressed={windField} onClick={onToggleWindField}>Wind field</button>
+            <button type="button" className="ls-btn" onClick={onGust}>Send gust</button></>}
+          </div>
+
+          <button className="ls-btn ls-options" popoverTarget="valley-options">More</button>
+          <div id="valley-options" className="ls-glass" popover="auto">
+            <label className="ls-small-wind ls-slider">Wind
+              <input type="range" min={0} max={1} step={0.01} value={windStrength}
+                onChange={e => onWindChange(Number(e.target.value))}/>
+              {Math.round(windStrength * 100)}%
+            </label>
+            <strong>Tour stops</strong>
               <div className="ls-scrubber-track">
                 <input
                   type="range"
@@ -244,7 +268,6 @@ export function LandscapeHud(props: LandscapeHudProps) {
                   max={duration}
                   step={0.05}
                   value={tourTime}
-                  style={scrubberStyle}
                   onChange={(e) => onSeekTour(Number(e.target.value))}
                 />
               </div>
@@ -262,28 +285,11 @@ export function LandscapeHud(props: LandscapeHudProps) {
                   </button>
                 ))}
               </div>
-            </div>
-          </div>
-
-          <div className="ls-controls-row">
-            <div className="ls-group" role="group" aria-label="Atmosphere mood">
-              <span className="ls-group-label ls-desktop-only">Mood</span>
-              {LANDSCAPE_MOODS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  className={`ls-btn ${mood === m.id ? "ls-btn-active" : ""}`}
-                  onClick={() => onSelectMood(m.id)}
-                >
-                  <span className="ls-desktop-only">{m.label}</span>
-                  <span className="ls-mobile-only">{m.shortLabel}</span>
-                </button>
-              ))}
-            </div>
-
+            {props.phone && <p className="ls-memory">More trees need more memory.</p>}
+            <div className="ls-controls-row">
             <div className="ls-group" role="group" aria-label="Forest density">
               <span className="ls-group-label">Trees</span>
-              {LANDSCAPE_DENSITIES.map((count) => (
+              {(props.phone ? PHONE_DENSITIES : LANDSCAPE_DENSITIES).map((count) => (
                 <button
                   key={count}
                   type="button"
@@ -298,33 +304,15 @@ export function LandscapeHud(props: LandscapeHudProps) {
             <button type="button" className="ls-btn ls-regrow" onClick={() => onSelectDensity(density)}>
               Regrow
             </button>
+            </div>
           </div>
-
-          <div className="ls-controls-row ls-wind">
-            <label className="ls-slider">
-              <span className="ls-slider-label">Wind</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.01}
-                value={windStrength}
-                onChange={(e) => onWindChange(Number(e.target.value))}
-              />
-              <span className="ls-slider-val">{windStrength.toFixed(2)}</span>
-            </label>
-            <button type="button" className={windField ? "ls-btn ls-btn-active" : "ls-btn"}
-              aria-pressed={windField} onClick={onToggleWindField}>Wind field</button>
-            <button type="button" className="ls-btn" onClick={onGust}>Send gust</button>
-          </div>
-
-          <InspectLod {...props.inspection}/>
-          <div className="ls-hint ls-desktop-only">
+          {props.debug && <InspectLod {...props.inspection}/>}
+          {props.debug && <div className="ls-hint ls-desktop-only">
             <span className={`ls-mode-dot ${tourPlaying ? "ls-mode-tour" : "ls-mode-free"}`} />
             {tourPlaying
               ? "Cinematic Tour · Drag, scroll, or press WASD to take free-fly control"
               : "Free-Fly · Drag look · Right-drag or Shift+drag pan · Scroll dolly · WASD + QE fly"}
-          </div>
+          </div>}
         </div>
       </section>
     </>

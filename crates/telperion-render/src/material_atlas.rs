@@ -13,7 +13,7 @@ use pair::Pair;
 use telperion_core::material::MaterialParams;
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
-fn test_gpu() -> Option<Gpu> {
+pub(crate) fn test_gpu() -> Option<Gpu> {
     match pollster::block_on(Gpu::request(None)) {
         Ok(gpu) => Some(gpu),
         Err(error @ (RenderError::WebGpuUnavailable(_) | RenderError::FallbackOnly { .. })) => {

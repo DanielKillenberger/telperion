@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 import type { Stage } from "@telperion/render/rust-stage";
+import { margin } from "./explore/picture";
 import { Icon } from "./Dock";
 
 /* ------------------------------------------------------------------ *
@@ -33,7 +34,7 @@ const MOVING = 8;
 const KEYBOARD = 120;
 
 const opener = (root: HTMLElement | null, name: string) =>
-  root?.querySelector<HTMLElement>(`[data-opens="${name}"]`)?.focus({ preventScroll: true });
+  root?.parentElement?.querySelector<HTMLElement>(`[data-opens="${name}"]`)?.focus({ preventScroll: true });
 
 /** How far the marked controls reach in from each edge. Read from the
  *  layout, so a sheet still sliding in or lifted over a keyboard counts
@@ -42,12 +43,22 @@ const opener = (root: HTMLElement | null, name: string) =>
 export function covered(root: HTMLElement) {
   const insets = { top: 0, right: 0, bottom: 0, left: 0 };
   for (const part of root.querySelectorAll<HTMLElement>("[data-covers]")) {
+    if (!part.getClientRects().length) continue;
     const edge = getComputedStyle(part).getPropertyValue("--covers").trim();
     if (edge === "top") insets.top = Math.max(insets.top, part.offsetTop + part.offsetHeight);
     if (edge === "bottom") insets.bottom = Math.max(insets.bottom, root.clientHeight - part.offsetTop);
     if (edge === "right") insets.right = Math.max(insets.right, root.clientWidth - part.offsetLeft);
   }
   return insets;
+}
+
+/** The gallery card and live tree share the same square, with space for the figure. */
+export function frame(root: HTMLElement, free: ReturnType<typeof covered>) {
+  const w = root.clientWidth, h = root.clientHeight;
+  const side = Math.max(1, Math.min((w - free.left - free.right) * 0.83, h - free.top - free.bottom));
+  const x = (w - side + free.left - free.right) / 2;
+  const y = (h - side + free.top - free.bottom) / 2;
+  return { left: x, right: w - side - x, top: y, bottom: h - side - y };
 }
 
 /** `panel` is whether the editing panel stands on screen, and `setPanel` opens it;
@@ -64,13 +75,13 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
 
   const open = useCallback((next: SheetName | null) => {
     setSheet(next);
-    if (next) setPanel(false);
-  }, [setPanel]);
+    if (on && next) setPanel(false);
+  }, [on, setPanel]);
   const close = useCallback(() => {
     if (sheet) requestAnimationFrame(() => opener(root.current, sheet));
     setSheet(null);
-    setPanel(false);
-  }, [sheet, setPanel]);
+    if (!sheet || on) setPanel(false);
+  }, [sheet, on, setPanel]);
 
   /* The panel takes the sheet's place, from wherever it was opened, and the
      focus with it; closed, the focus goes back to Edit. */
@@ -78,7 +89,6 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
   useEffect(() => {
     if (was.current === panel) return;
     was.current = panel;
-    if (!on) return;
     if (!panel) return sheet ? undefined : opener(root.current, "edit");
     setSheet(null);
     setHidden(false);
@@ -93,14 +103,20 @@ export function usePhone(stage: RefObject<Stage | null>, { on, covers = false, r
     if (!on && !covers) { live.setFree(null); return; }
     const glide = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const say = () => {
-      if (!typing.current) live.setFree(hidden ? { top: 0, right: 0, bottom: 0, left: 0 } : covered(main), glide);
+      if (typing.current || stage.current !== live) return;
+      const free = covered(main);
+      const find = main.classList.contains("finding");
+      // On a wide stage a spreading mix can fill the space above the bar.
+      // Only the gallery needs the square crop of its cards.
+      const area = !on && subject === "blend" ? free : margin(frame(main, free), main.clientWidth);
+      live.setFree(hidden ? null : area, glide && !find);
     };
     say();
     const watch = new ResizeObserver(say);
     watch.observe(main);
     main.querySelectorAll("[data-covers]").forEach(part => watch.observe(part));
     return () => watch.disconnect();
-  }, [stage, on, covers, ready, hidden, sheet, panel, layout]);
+  }, [stage, on, covers, ready, hidden, sheet, panel, layout, subject]);
 
   /* The keyboard covers the bottom of the page without resizing it: the
      controls are lifted over it, and the tree is left where it is. */

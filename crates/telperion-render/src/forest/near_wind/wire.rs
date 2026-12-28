@@ -20,7 +20,7 @@ pub(super) fn refused(what: &str) -> RenderError {
 
 /// A request being written: its serial and clock, then each tree.
 pub(super) struct Request {
-    w: Writer,
+    w: Writer<'static>,
 }
 
 impl Request {
@@ -194,7 +194,7 @@ pub(super) fn read_answer(answer: &[u8]) -> Result<(u32, Vec<Answered<'_>>)> {
             generation,
             time,
             flags,
-            limbs: r.take(count * size_of::<Moved>())?,
+            limbs: r.lent(count * size_of::<Moved>())?,
         });
     }
     Ok((serial, trees))

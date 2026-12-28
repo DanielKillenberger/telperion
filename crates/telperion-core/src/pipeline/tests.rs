@@ -104,6 +104,29 @@ fn one_sweep_and_one_element_serve_a_request() {
     assert_eq!((t.sweeps, t.elements), (1, 1));
 }
 
+/// The curves have a time of their own, whether the tree is drawn from them
+/// alone or its wood is too; without them there is none.
+#[test]
+fn the_curves_are_timed_beside_the_other_stages() {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static TICKS: AtomicU32 = AtomicU32::new(0);
+    let family = ordinary();
+    let tree = &grow_tree(&family);
+    let timed = |wood, curve| {
+        let asked = Request {
+            curve,
+            schedule: Schedule::Serial,
+            clock: || f64::from(TICKS.fetch_add(1, Ordering::Relaxed)),
+            ..request(wood, false, false)
+        };
+        let s = tallied(tree, &family, asked).0.stages;
+        [s.curve_ms, s.rings_ms, s.wood_ms].map(|ms| ms > 0.0)
+    };
+    assert_eq!(timed(false, true), [true, false, false]);
+    assert_eq!(timed(true, true), [true, true, true]);
+    assert_eq!(timed(true, false), [false, true, true]);
+}
+
 /// Asking for the bark's ages adds them and the wood's radius to each vertex
 /// and moves nothing else: thin wood is young and the foot is old.
 #[test]
@@ -340,6 +363,29 @@ fn every_shipped_preset_builds_every_artifact_through_the_pipeline() {
             };
             assert!(built, "preset {id}: {kind}: nothing built");
         }
+        let leaves = |leaves_drawn| {
+            let request = Request {
+                leaves: true,
+                leaves_drawn,
+                ..Request::default()
+            };
+            outputs(&tree, &inputs, request).unwrap()
+        };
+        let (drawn, measured) = (leaves(true), leaves(false));
+        let blade = |o: &Outputs| {
+            let e = o.element.as_ref().unwrap();
+            e.indices
+                .iter()
+                .map(|i| e.positions[*i as usize])
+                .collect::<Vec<_>>()
+        };
+        assert!(measured.organ.is_none());
+        assert!(
+            blade(&drawn) == blade(&measured),
+            "preset {id}: another leaf"
+        );
+        let [a, b] = [&drawn, &measured].map(|o| &o.leaves.as_ref().unwrap().instances.leaves);
+        assert!(a == b, "preset {id}: leaves elsewhere");
     }
 }
 

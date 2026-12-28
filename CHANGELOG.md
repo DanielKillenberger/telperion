@@ -4,6 +4,8 @@
 
 The npm package.
 
+**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old name of one bark parameter. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+
 ### Thin shoots no longer stand as dark dots
 
 You change no code, and no tree grows differently.
@@ -19,6 +21,12 @@ You change no code, but **every tree grows differently**, a saved one too: the s
 - **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
 - **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
 - **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
+### A tree that stores water is ready sooner
+
+You change no code, and every tree is the same to the byte.
+
+- **A thick stem with many branches no longer waits for its limbs.** Where `storageParenchyma` is above 0, the limbs of a tree of 250,000 nodes took 14 s after 1.3 s of growing. They now take 0.3 s.
+- **`diagnostics.timings.curveMs` says how long the limbs took.** A tree drawn from its limbs reported no time for them.
 
 ### Trees grow by fewer hidden rules
 
@@ -43,6 +51,16 @@ A trunk is bare where neighbours once took the light from the side and its low l
 - **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
 - **Every tree with limbs grows differently from the same seed.** The date palm stays as it was.
 - **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown. Bare trunks are shorter than before. All moved rows are in `/traits/form`; start from a preset again to get them, a saved family keeps its own.
+
+### Fronds can bend, wind and unroll
+
+You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
+
+- **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+
+### A model for a forest needs less memory while it is made
+
+- **`surface: "limbs"`, beside `steps`, builds only the wood that `ThreeForest` draws close by.** With `surface: true` the outputs take up to twice the memory until you let go of them, and the forest looks the same. A tree drawn alone needs `true`.
 
 ### Bark can tear into strips
 
@@ -114,12 +132,15 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 
 ### Not in the npm package
 
+- **A sawn limb or stem shows its rings.** When our renderer shows a single tree, as Tree Studio does, the end of a cut is now wood, with one ring for each year that part of the tree has lived, as wide as it grew that year. A cut through a fork leaves one flat face with each limb's own rings. The face carries the marks of the saw: soft bands, a line where the second cut met the first, a few torn fibres and a ragged bark edge. No two cuts look alike, and the same cut looks the same each time. The forest view, Three.js and Unreal still show the old end. A tree you never cut is the same to the last byte.
+- **In Rust, a cut can also be an axe's or a break.** `GrowthSession::cut_with` takes a `CutTool`: `CHAINSAW`, `HANDSAW`, `AXE`, `BREAK` or your own numbers. Numbers that make no sense are refused by name. It changes how the cut looks and nothing the tree does after.
+
 Tree Studio.
 
 - **Maple and oak leaves keep their points from ten metres.** A leaf of 10 to 25 pixels lost its lobes and looked like an oval, and an oak's leaves had small white holes. A frame takes at most 1 % longer on an RTX 3080, and with a maple it is faster.
-- **Studio opens on trees nobody has named.** Ask for twelve others and they grow on your own machine, without end and without showing a tree twice in a visit. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known trees**, and every link to one still opens it.
+- **Studio opens on trees nobody has named.** Ask for twelve others as often as you like. A phone first shows two more sheets of prepared pictures, then grows new trees locally. Open one to see it at any age and from any seed, then choose **Claim this tree** to name it. It stands in the library on a shelf of its own, as a find and not a species, and a link opens it again. **Keep it** holds a tree on your device. The species are under **Known species** in Explore, and every link to one still opens it.
 - **The explorer shows trees unlike any species.** A crown there used to stand between two known ones. Each new tree now has a shape of its own, drawn from what makes a tree grow as it does, with its own leaves, bark and flowers. Links made before open the same trees as ever.
-- **Twelve others come sooner.** Each tree is grown once instead of twice, and one that takes long waits for a later sheet.
+- **Twelve others come sooner.** Each tree is grown once instead of twice. On desktop a slow tree waits for a later sheet. A phone moves on to another candidate.
 - **Go on from any tree.** **More like this** shows small steps around the open tree, and its crown, leaves, bark or flowers can stay while the rest changes. **Further out** goes on in one direction past the known species, and says so when it can go no further. **Ages and siblings** shows one tree at six ages, and six more of its kind from other seeds. It works from a species too: choose **Explore from here**. The sheet can also be narrowed to trees in blossom, umbrellas, red and gold or small trees. Every one of these has a link.
 - **Your AI can explore as well.** Four new tools, `find_new_tree`, `more_like_this`, `go_further_out` and `claim_tree`, take the same steps in your open Studio. The claim stays yours to finish.
 - **Safari can claim a tree and add one to the library.** It writes no WebP, so the library now takes a JPEG as well.
@@ -131,12 +152,13 @@ Tree Studio.
 C and the Unreal plugin.
 
 - **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
+- **The C calls that took floats are gone or take text.** `telperion_params_from_json`, `_default`, `_blend` and `_validate`, `telperion_param_count` and both `telperion_preset_params` calls made room for `telperion_family_open`, `_change` and `_blend` and `telperion_preset_family`, and `telperion_session_create` takes a family. `telperion_session_grow_to` made room for `telperion_session_step_year`, which counts years and not to an age. `telperion_mesh_material_params_v2` lost its `_v2`, and `telperion_wind_reset` is gone. [What to call instead](docs/migration-0.7.0.md#c).
 - **C takes the wind's direction in degrees**, not radians, and a crown's centre has Y up. Unreal's wind is unchanged: 0 degrees blows every tree toward the world's -Y and 90 toward +X, however it is turned.
 - **A game with the Unreal plugin can be packaged again.** Cooking stopped because the plugin preferred a default leaf material older than its own code.
 
 The landscape page.
 
-- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs about 3.6 GB, where it took 9.9, and flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs at most about 2.4 GB on a Mac, where it took 8.2, and planting takes about 5 s longer. On a desktop computer, flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
 
 ## 0.6.2
 

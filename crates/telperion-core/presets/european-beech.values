@@ -273,3 +273,22 @@
 /material/leafChromaVariation = 0.54
 
 /bloom/anthocyanin = 0.48
+
+# A SAWN FACE
+# Pale, sapwood and mature wood close (CIELAB 82/8/19 and
+# 79/8/19, https://www.mdpi.com/1999-4907/14/6/1103), bark 2 to 6 %
+# of the stem (https://www.mdpi.com/1999-4907/15/12/2264).
+# Colours, latewood and pith are fitted by eye beside photographs of fresh cuts.
+/material/sapwoodRed = 0.656
+/material/sapwoodGreen = 0.41
+/material/sapwoodBlue = 0.257
+/material/heartwoodRed = 0.588
+/material/heartwoodGreen = 0.368
+/material/heartwoodBlue = 0.227
+/material/bastRed = 0.17
+/material/bastGreen = 0.064
+/material/bastBlue = 0.032
+/material/latewoodDarkness = 0.2
+/material/latewoodShare = 0.12
+/material/woodRays = 0.5
+/material/cutBarkShare = 0.03

@@ -12,7 +12,7 @@ use telperion_core::{
 
 use crate::{
     device::{RenderError, Result},
-    forest::wire::{decode_tree_mesh, encode_tree_mesh},
+    forest::wire::{read_tree_mesh, stream_tree_mesh, tree_mesh_bytes, Reader, Take},
     mass,
     material_atlas::Anatomy,
     submit::crown_of,
@@ -35,75 +35,16 @@ pub(crate) struct StudioPacket {
     pub(crate) organ_limbs: Option<Vec<u32>>,
 }
 
-struct Reader<'a> {
-    bytes: &'a [u8],
-    pos: usize,
+/// Three finite numbers.
+fn finite_vec3(r: &mut Reader<'_>) -> Result<[f64; 3]> {
+    Ok([finite_f64(r)?, finite_f64(r)?, finite_f64(r)?])
 }
 
-impl<'a> Reader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, pos: 0 }
-    }
-
-    fn remaining(&self) -> usize {
-        self.bytes.len().saturating_sub(self.pos)
-    }
-
-    fn take(&mut self, n: usize) -> Result<&'a [u8]> {
-        let end = self
-            .pos
-            .checked_add(n)
-            .ok_or_else(|| RenderError::InvalidInput("studio wire offset overflow".into()))?;
-        if end > self.bytes.len() {
-            return Err(RenderError::InvalidInput(
-                "truncated studio wire payload".into(),
-            ));
-        }
-        let slice = &self.bytes[self.pos..end];
-        self.pos = end;
-        Ok(slice)
-    }
-
-    fn u8(&mut self) -> Result<u8> {
-        Ok(self.take(1)?[0])
-    }
-
-    fn u32(&mut self) -> Result<u32> {
-        let b: [u8; 4] = self.take(4)?.try_into().expect("4 bytes");
-        Ok(u32::from_le_bytes(b))
-    }
-
-    fn f64(&mut self) -> Result<f64> {
-        let b: [u8; 8] = self.take(8)?.try_into().expect("8 bytes");
-        Ok(f64::from_le_bytes(b))
-    }
-
-    fn finite_f64(&mut self) -> Result<f64> {
-        let v = self.f64()?;
-        if !v.is_finite() {
-            return Err(RenderError::InvalidInput(
-                "non-finite value in studio wire payload".into(),
-            ));
-        }
-        Ok(v)
-    }
-
-    fn vec3(&mut self) -> Result<[f64; 3]> {
-        Ok([self.finite_f64()?, self.finite_f64()?, self.finite_f64()?])
-    }
-
-    fn count(&mut self, item_bytes: usize) -> Result<usize> {
-        let n = self.u32()? as usize;
-        let needed = n
-            .checked_mul(item_bytes)
-            .ok_or_else(|| RenderError::InvalidInput("studio wire count overflow".into()))?;
-        if needed > self.remaining() {
-            return Err(RenderError::InvalidInput(
-                "studio wire count exceeds payload".into(),
-            ));
-        }
-        Ok(n)
-    }
+fn finite_f64(r: &mut Reader<'_>) -> Result<f64> {
+    let v = r.f64()?;
+    v.is_finite()
+        .then_some(v)
+        .ok_or_else(|| RenderError::InvalidInput("non-finite value in studio wire payload".into()))
 }
 
 fn write_u32(out: &mut Vec<u8>, v: u32) {
@@ -127,27 +68,13 @@ fn write_len(out: &mut Vec<u8>, n: usize) -> Result<()> {
     Ok(())
 }
 
-fn write_opt_f32s(out: &mut Vec<u8>, data: Option<&[f32]>) -> Result<()> {
-    match data {
-        None => out.push(0),
-        Some(slice) => {
-            out.push(1);
-            write_len(out, slice.len())?;
-            out.extend_from_slice(bytemuck::cast_slice(slice));
-        }
+fn write_opt<T: bytemuck::NoUninit>(take: &mut Take<'_>, data: Option<&[T]>) -> Result<()> {
+    let mut head = vec![u8::from(data.is_some())];
+    if let Some(items) = data {
+        write_len(&mut head, items.len())?;
     }
-    Ok(())
-}
-
-fn write_opt_u32s(out: &mut Vec<u8>, data: Option<&[u32]>) -> Result<()> {
-    match data {
-        None => out.push(0),
-        Some(slice) => {
-            out.push(1);
-            write_len(out, slice.len())?;
-            out.extend_from_slice(bytemuck::cast_slice(slice));
-        }
-    }
+    take(&head);
+    data.map(|items| take(bytemuck::cast_slice(items)));
     Ok(())
 }
 
@@ -163,16 +90,11 @@ fn read_opt_masses(r: &mut Reader<'_>) -> Result<Option<Vec<f32>>> {
                     "studio wire mass grid length out of range".into(),
                 ));
             }
-            let bytes = r.take(n * 4)?;
-            let mut vals = Vec::with_capacity(n);
-            for chunk in bytes.chunks_exact(4) {
-                let v = f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-                if !v.is_finite() {
-                    return Err(RenderError::InvalidInput(
-                        "non-finite value in studio wire mass grid".into(),
-                    ));
-                }
-                vals.push(v);
+            let vals: Vec<f32> = r.items(n)?;
+            if !vals.iter().all(|v| v.is_finite()) {
+                return Err(RenderError::InvalidInput(
+                    "non-finite value in studio wire mass grid".into(),
+                ));
             }
             let cells = n - mass::HEADER;
             let edge = vals[3];
@@ -394,12 +316,7 @@ fn read_opt_limbs(r: &mut Reader<'_>, expected_len: usize) -> Result<Option<Vec<
                     "studio wire limb map length mismatch".into(),
                 ));
             }
-            let bytes = r.take(n * 4)?;
-            let mut vals = Vec::with_capacity(n);
-            for chunk in bytes.chunks_exact(4) {
-                vals.push(u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
-            }
-            Ok(Some(vals))
+            Ok(Some(r.items(n)?))
         }
         flag => Err(RenderError::InvalidInput(format!(
             "invalid studio wire limb flag {flag}"
@@ -407,60 +324,102 @@ fn read_opt_limbs(r: &mut Reader<'_>, expected_len: usize) -> Result<Option<Vec<
     }
 }
 
-/// Encodes a grown `TreeMesh` plus off-thread precomputed mass grids and
-/// (when `include_wind_maps` is true) wind leaf-to-limb maps.
+/// A grown `TreeMesh` as a packet, with its mass grids and (when
+/// `include_wind_maps` is true) wind leaf-to-limb maps worked out. The tree's
+/// own bytes are made as they are taken: beside a large tree there is no room
+/// for them.
+pub(crate) struct Packer<'m> {
+    mesh: &'m TreeMesh,
+    mesh_bytes: usize,
+    colouring: f64,
+    masses: [Option<Vec<f32>>; 2],
+    limbs: [Option<Vec<u32>>; 2],
+}
+
+impl<'m> Packer<'m> {
+    pub(crate) fn new(mesh: &'m TreeMesh, colouring: f64, include_wind_maps: bool) -> Result<Self> {
+        if !colouring.is_finite() || !(-1.0..=1.0).contains(&colouring) {
+            return Err(RenderError::InvalidInput(
+                "studio packet colouring must be finite in -1..=1".into(),
+            ));
+        }
+        let masses = [Some(&mesh.foliage), mesh.organ.as_ref()].map(|crown| {
+            crown
+                .filter(|f| !f.instances.is_empty() && !f.element.levels.is_empty())
+                .map(|f| mass::grid(&f.instances, crown_of(f)))
+        });
+        let limbs = if include_wind_maps {
+            let mut solver = WindSolver::waking();
+            solver.set_tree(
+                &mesh.curve,
+                mesh.motion,
+                mesh.bounds,
+                Some(&mesh.foliage.instances),
+                mesh.organ.as_ref().map(|o| &o.instances),
+            );
+            solver.take_lazy_maps().into()
+        } else {
+            [None, None]
+        };
+        Ok(Self {
+            mesh,
+            mesh_bytes: tree_mesh_bytes(mesh)?,
+            colouring,
+            masses,
+            limbs,
+        })
+    }
+
+    /// How many bytes `write` hands out.
+    pub(crate) fn bytes(&self) -> usize {
+        let masses = self.masses.iter().flatten().map(Vec::len);
+        let limbs = self.limbs.iter().flatten().map(Vec::len);
+        let arrays: usize = masses.chain(limbs).map(|n| 4 + 4 * n).sum();
+        20 + self.mesh_bytes + 4 + arrays
+    }
+
+    /// Hands the packet to `take`, the tree in pieces.
+    pub(crate) fn write(&self, take: &mut Take<'_>) -> Result<()> {
+        let mut head = STUDIO_MAGIC.to_vec();
+        write_u32(&mut head, STUDIO_VERSION);
+        write_f64(&mut head, self.colouring);
+        write_len(&mut head, self.mesh_bytes)?;
+        take(&head);
+        stream_tree_mesh(self.mesh, take)?;
+        for grid in &self.masses {
+            write_opt(take, grid.as_deref())?;
+        }
+        for map in &self.limbs {
+            write_opt(take, map.as_deref())?;
+        }
+        Ok(())
+    }
+}
+
+/// The whole packet in this memory, for a test to read.
+#[cfg(test)]
 pub(crate) fn encode_studio_packet(
     mesh: &TreeMesh,
     colouring: f64,
     include_wind_maps: bool,
 ) -> Result<Vec<u8>> {
-    if !colouring.is_finite() || !(-1.0..=1.0).contains(&colouring) {
-        return Err(RenderError::InvalidInput(
-            "studio packet colouring must be finite in -1..=1".into(),
-        ));
-    }
-    let mesh_bytes = encode_tree_mesh(mesh)?;
-    let foliage_masses = (!mesh.foliage.instances.is_empty()
-        && !mesh.foliage.element.levels.is_empty())
-    .then(|| mass::grid(&mesh.foliage.instances, crown_of(&mesh.foliage)));
-    let organ_masses = mesh.organ.as_ref().and_then(|o| {
-        (!o.instances.is_empty() && !o.element.levels.is_empty())
-            .then(|| mass::grid(&o.instances, crown_of(o)))
-    });
-    let (foliage_limbs, organ_limbs) = if include_wind_maps {
-        let mut solver = WindSolver::waking();
-        solver.set_tree(
-            &mesh.curve,
-            mesh.motion,
-            mesh.bounds,
-            Some(&mesh.foliage.instances),
-            mesh.organ.as_ref().map(|o| &o.instances),
-        );
-        solver.take_lazy_maps()
-    } else {
-        (None, None)
-    };
-
-    let extra = foliage_masses.as_ref().map_or(0, |v| v.len() * 4)
-        + organ_masses.as_ref().map_or(0, |v| v.len() * 4)
-        + foliage_limbs.as_ref().map_or(0, |v| v.len() * 4)
-        + organ_limbs.as_ref().map_or(0, |v| v.len() * 4);
-    let mut out = Vec::with_capacity(32 + mesh_bytes.len() + extra);
-    out.extend_from_slice(STUDIO_MAGIC);
-    write_u32(&mut out, STUDIO_VERSION);
-    write_f64(&mut out, colouring);
-    write_len(&mut out, mesh_bytes.len())?;
-    out.extend_from_slice(&mesh_bytes);
-    write_opt_f32s(&mut out, foliage_masses.as_deref())?;
-    write_opt_f32s(&mut out, organ_masses.as_deref())?;
-    write_opt_u32s(&mut out, foliage_limbs.as_deref())?;
-    write_opt_u32s(&mut out, organ_limbs.as_deref())?;
+    let packer = Packer::new(mesh, colouring, include_wind_maps)?;
+    let mut out = Vec::new();
+    packer.write(&mut |piece| {
+        assert!(piece.len() <= crate::forest::wire::PIECE || out.len() >= packer.mesh_bytes);
+        out.extend_from_slice(piece);
+    })?;
+    assert_eq!(out.len(), packer.bytes());
     Ok(out)
 }
 
-/// Decodes and validates a `StudioPacket` produced by `encode_studio_packet`.
+#[cfg(test)]
 pub(crate) fn decode_studio_packet(bytes: &[u8]) -> Result<StudioPacket> {
-    let mut r = Reader::new(bytes);
+    read_studio_packet(&mut Reader::new(bytes))
+}
+
+/// Reads and validates the packet a `Packer` wrote.
+pub(crate) fn read_studio_packet(r: &mut Reader<'_>) -> Result<StudioPacket> {
     if r.take(4)? != STUDIO_MAGIC {
         return Err(RenderError::InvalidInput(
             "studio packet wire header mismatch".into(),
@@ -479,20 +438,19 @@ pub(crate) fn decode_studio_packet(bytes: &[u8]) -> Result<StudioPacket> {
         ));
     }
     let mesh_len = r.count(1)?;
-    let mesh_slice = r.take(mesh_len)?;
-    let (mesh, blade) = decode_tree_mesh(mesh_slice)?;
+    let (mesh, blade) = r.part(mesh_len, read_tree_mesh)?;
     validate_decoded_mesh(&mesh, &blade)?;
 
-    let foliage_masses = read_opt_masses(&mut r)?;
-    let organ_masses = read_opt_masses(&mut r)?;
+    let foliage_masses = read_opt_masses(r)?;
+    let organ_masses = read_opt_masses(r)?;
     if organ_masses.is_some() && mesh.organ.is_none() {
         return Err(RenderError::InvalidInput(
             "studio packet has organ masses without organ foliage".into(),
         ));
     }
-    let foliage_limbs = read_opt_limbs(&mut r, mesh.foliage.instances.len())?;
+    let foliage_limbs = read_opt_limbs(r, mesh.foliage.instances.len())?;
     let organ_len = mesh.organ.as_ref().map_or(0, |o| o.instances.len());
-    let organ_limbs = read_opt_limbs(&mut r, organ_len)?;
+    let organ_limbs = read_opt_limbs(r, organ_len)?;
     if organ_limbs.is_some() && mesh.organ.is_none() {
         return Err(RenderError::InvalidInput(
             "studio packet has organ limb map without organ foliage".into(),
@@ -553,16 +511,16 @@ pub(crate) fn decode_wood_pick(bytes: &[u8]) -> Result<WoodPickSnapshot> {
     let count = r.count(PICK_PIECE_BYTES)?;
     let mut pieces = Vec::with_capacity(count);
     for _ in 0..count {
-        let a = r.vec3()?;
-        let b = r.vec3()?;
-        let radius = r.finite_f64()?;
+        let a = finite_vec3(&mut r)?;
+        let b = finite_vec3(&mut r)?;
+        let radius = finite_f64(&mut r)?;
         let segment = r.u32()?;
-        let from = r.finite_f64()?;
-        let to = r.finite_f64()?;
-        let pose_base = r.vec3()?;
-        let pose_tip = r.vec3()?;
-        let rest_axis = r.vec3()?;
-        let structural_radius = r.finite_f64()?;
+        let from = finite_f64(&mut r)?;
+        let to = finite_f64(&mut r)?;
+        let pose_base = finite_vec3(&mut r)?;
+        let pose_tip = finite_vec3(&mut r)?;
+        let rest_axis = finite_vec3(&mut r)?;
+        let structural_radius = finite_f64(&mut r)?;
         if radius < 0.0 || structural_radius < 0.0 || from < 0.0 || to > 1.0 || from > to {
             return Err(RenderError::InvalidInput(
                 "wood pick piece bounds out of range".into(),
@@ -592,7 +550,30 @@ pub(crate) fn decode_wood_pick(bytes: &[u8]) -> Result<WoodPickSnapshot> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::forest::wire::{encode_tree_mesh, PacketBytes};
     use telperion_core::{mesh, mesh::GrowthSession, Family};
+
+    #[test]
+    fn a_packet_outside_this_memory_reads_the_same_by_the_piece() {
+        let mut family = Family::default();
+        family.age = 8.0;
+        let built = mesh::drawn(&family).expect("tree drawn");
+        let bytes = encode_studio_packet(&built, 0.5, true).expect("encode");
+        let whole = decode_studio_packet(&bytes).expect("decode");
+        let short = PacketBytes::Here(bytes[..bytes.len() - 1].into());
+        let packet = PacketBytes::Here(bytes.into());
+
+        for piece in [1, 4096] {
+            let read = read_studio_packet(&mut Reader::pieces(&packet, piece)).expect("read");
+            assert_eq!(
+                encode_tree_mesh(&read.mesh).unwrap(),
+                encode_tree_mesh(&whole.mesh).unwrap()
+            );
+            assert_eq!(read.foliage_masses, whole.foliage_masses);
+            assert_eq!(read.foliage_limbs, whole.foliage_limbs);
+            assert!(read_studio_packet(&mut Reader::pieces(&short, piece)).is_err());
+        }
+    }
 
     #[test]
     fn studio_packet_round_trips_with_and_without_wind_maps() {

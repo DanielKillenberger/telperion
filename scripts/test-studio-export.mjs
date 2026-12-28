@@ -287,7 +287,7 @@ try {
 
   const webGpuStatus = await page.evaluate(async () => {
     const hasCard = document.querySelector('.gpu-help') !== null;
-    const hasHeader = document.querySelector('.gd header') !== null;
+    const hasHeader = document.querySelector('header.site') !== null;
     let adapterInfo = 'none';
     if ('gpu' in navigator && navigator.gpu) {
       try {
@@ -487,7 +487,7 @@ try {
   const prodRequests = [];
   prodPage.on('request', (req) => prodRequests.push(req.url()));
   await prodPage.goto(staticServer.url + '/?preset=european-beech', { waitUntil: 'networkidle' });
-  await prodPage.getByRole('button', { name: 'Known trees' }).waitFor();
+  await prodPage.locator('header.site [aria-current=page]').waitFor();
   await prodPage.waitForTimeout(500);
   const prodInitialExport = prodRequests.filter((u) => /studio-export|export-worker/i.test(u));
   if (prodInitialExport.length > 0) {
@@ -550,15 +550,15 @@ try {
     if (uiErrors.length > 0) {
       throw Error(`${vp.name}: Studio startup failed: ${uiErrors.join('; ')}`);
     }
-    // On a phone a control stands in a sheet; this opens the sheet that holds it.
+    // Reach each control through its sheet on either viewport.
     const reach = async (sheet, selector) => {
-      if (vp.name === 'mobile' && !(await uiPage.isVisible(selector))) {
-        await uiPage.click(sheet === 'Menu' ? 'button[aria-label="Menu"]' : `.phone-buttons button:has-text("${sheet}")`);
+      if (!(await uiPage.isVisible(selector))) {
+        await uiPage.click(sheet === 'Menu' ? 'button[aria-label="Tree actions"]' : `.phone-buttons button:has-text("${sheet}")`);
       }
       await uiPage.waitForSelector(`${selector}:not([disabled])`);
       await uiPage.evaluate(() => Promise.all((document.querySelector('.sheet')?.getAnimations() ?? []).map((a) => a.finished)));
     };
-    await uiPage.waitForSelector(vp.name === 'mobile' ? '.phone-bar' : '.dock');
+    await uiPage.waitForSelector('.phone-bar');
 
     // Verify dormant before clicking either control
     const beforeDiag = await uiPage.evaluate(() => window.telperionExportDiagnostics);
@@ -577,18 +577,18 @@ try {
       };
       const overlaps = (a, b) =>
         Boolean(a && b && a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y);
-      const header = rect('.gd header, .phone-top');
-      const exportBtn = rect('button.export-open');
+      const header = rect('header.site');
+      const exportBtn = rect('.sheet button.export-open');
       const twoTreesBtn = rect('button.pair-open');
       const navOverflow = Boolean(
         header &&
-          Array.from(document.querySelectorAll('.gd header nav > *')).some(
+          Array.from(document.querySelectorAll('header.site nav > *, header.site .site-actions > *')).some(
             (el) => el.getBoundingClientRect().right > header.right - 2,
           ),
       );
       const pokeModes = rect('.poke-modes');
       const collidersBtn = rect('button.colliders-pill');
-      const dock = rect('.dock, .phone-bar');
+      const dock = rect('.phone-bar');
       return {
         overflowX,
         navOverflow,
@@ -605,7 +605,7 @@ try {
         collidersInsideViewport: Boolean(collidersBtn && collidersBtn.right <= window.innerWidth && collidersBtn.x >= 0),
       };
     });
-    await reach('Menu', 'button.export-open');
+    await reach('Menu', '.sheet button.export-open');
     const menuLayout = await measure();
     await reach('View', 'button.colliders-pill');
     const viewLayout = await measure();
@@ -631,12 +631,12 @@ try {
 
     // On mobile, verify Push branches hint (initial + reframe) stays strictly below the header
     if (vp.name === 'mobile') {
-      await reach('Motion', '.poke-modes button:nth-of-type(2)');
+      await reach('Wind', '.poke-modes button:nth-of-type(2)');
       await uiPage.click('.poke-modes button:nth-of-type(2)');
       await uiPage.waitForSelector('.poke-hint');
       const checkPokeHint = async (expectedLabel) => {
         const check = await uiPage.evaluate(() => {
-          const header = document.querySelector('.phone-top')?.getBoundingClientRect();
+          const header = document.querySelector('.workspace-title')?.getBoundingClientRect();
           const hint = document.querySelector('.poke-hint')?.getBoundingClientRect();
           const text = document.querySelector('.poke-hint')?.textContent ?? '';
           return {
@@ -666,7 +666,7 @@ try {
         );
         await checkPokeHint('Reframe the tree');
       }
-      await reach('Motion', '.poke-modes button:nth-of-type(1)');
+      await reach('Wind', '.poke-modes button:nth-of-type(1)');
       await uiPage.click('.poke-modes button:nth-of-type(1)');
     }
 
@@ -678,8 +678,8 @@ try {
     await uiPage.screenshot({ path: join(outDir, `${vp.name}-colliders.png`) });
 
     // Open Export .glb dialog -> wait for real Wasm preparation summary
-    await reach('Menu', 'button.export-open');
-    await uiPage.click('button.export-open');
+    await reach('Menu', '.sheet button.export-open');
+    await uiPage.click('.sheet button.export-open');
     await uiPage.waitForSelector('dialog.export-dialog[open]');
     await uiPage.waitForSelector('.export-summary');
     const dialogLayout = await uiPage.evaluate(() => {

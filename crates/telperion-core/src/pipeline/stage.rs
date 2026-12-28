@@ -43,7 +43,7 @@ pub(super) fn leaf_element(
     }
     // The plan has read the segments one by one, as light does; only the
     // drawing joins them.
-    if input.canopy.rosette_fronds > 0. && input.canopy.leaflet_join > 0. {
+    if input.canopy.rosette_fronds > 0. && foliage::joined::sheeted(&input.canopy) > 0. {
         foliage::canopy_rows(input.canopy, None)?;
         let sheet = foliage::joined::frond(raw, &input.canopy)?;
         return Ok((sheet, SprayAxis::default(), None));

@@ -1,6 +1,10 @@
+import { phoneScreen, usePageActive, watchDevice } from "../site/page-active";
+import { Header } from "../site/Header";
 import { useInspection } from "@telperion/render/inspect";
-import { plainError, WebGpuCard, webGpuIssue } from "@telperion/render/webgpu";
+import { Recovery, SafeStart, useHeavyVisit } from "../site/Recovery";
+import { deviceLost, webGpuIssue } from "@telperion/render/webgpu";
 import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 
 import { growValley, growthMetrics } from "./landscape-growth";
@@ -20,7 +24,7 @@ import {
   type HudMetrics,
 } from "@telperion/render/metrics";
 import {
-  LandscapeHud,
+  forestStart, LandscapeHud,
   type LandscapeDensity,
   type LandscapeMood,
   type LandscapeProgress,
@@ -42,23 +46,19 @@ import { fetchGifts, type ValleyGift } from "./landscape-gifts";
 import { GiftFinder } from "./landscape-finder";
 import "./landscape.css";
 
-const DEFAULT_DENSITY: LandscapeDensity = 256;
 const DEFAULT_MOOD: LandscapeMood = "golden";
 const DEFAULT_DURATION_S = 26.0;
 const MAX_PIXEL_RATIO = 1.25;
 const MAX_CANVAS_PIXELS = 1920 * 1080;
 
-function parseInitialParams(): { density: LandscapeDensity; bench: boolean; gift: string | null } {
+function parseInitialParams() {
   const params = new URLSearchParams(window.location.search);
-  const rawDensity = Number(params.get("density"));
-  const density: LandscapeDensity =
-    rawDensity === 64 || rawDensity === 256 || rawDensity === 512 || rawDensity === 1024
-      ? rawDensity
-      : DEFAULT_DENSITY;
+  const phone = phoneScreen();
+  const forest = forestStart(Number(params.get("density")), phone);
   const bench = params.get("bench") === "1";
   const raw = params.get("gift");
   const gift = raw && /^[0-9a-f-]{36}$/.test(raw) ? raw : null;
-  return { density, bench, gift };
+  return { ...forest, bench, gift, phone };
 }
 
 interface BenchFrameSample {
@@ -90,11 +90,22 @@ interface BenchFrameSample {
 }
 
 function LandscapeViewer() {
+  const pageActive = usePageActive();
+  const initialRef = useRef<ReturnType<typeof parseInitialParams> | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = parseInitialParams();
+  }
+  const { density: initialDensity, workers, phone } = initialRef.current;
+  const smallest = phone ? 8 : 64;
+  const benchEnabled = initialRef.current.bench;
+  const finderGift = initialRef.current.gift;
+  // Begin beside the showcase trees. From above, the small stand is almost invisible.
+  const opening = phone && !benchEnabled ? 12.5 : 0;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const rendererRef = useRef<WebForestRenderer | null>(null);
   const readyRef = useRef<boolean>(false);
   const [rendererReady, setRendererReady] = useState(false);
-  const inspection = useInspection(rendererRef, rendererReady);
+
   const rafIdRef = useRef<number>(0);
   const observerRef = useRef<ResizeObserver | null>(null);
   const cameraRef = useRef<GroveCamera>(
@@ -108,8 +119,8 @@ function LandscapeViewer() {
   const buildTokenRef = useRef<number>(0);
   const growthRef = useRef(growthMetrics());
   const loadingRef = useRef<boolean>(true);
-  const tourPlayingRef = useRef<boolean>(true);
-  const tourTimeRef = useRef<number>(0);
+  const tourPlayingRef = useRef(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const tourTimeRef = useRef(opening);
   const durationRef = useRef<number>(DEFAULT_DURATION_S);
   const resumeBlendRef = useRef<ResumeBlend | null>(null);
   const specIdsRef = useRef<PlacedTrees>(new Map());
@@ -119,13 +130,6 @@ function LandscapeViewer() {
   const poolRef = useRef<LandscapeWorkerPool | null>(null);
   const nearWindRef = useRef<NearWind | null>(null);
 
-  const initialRef = useRef<ReturnType<typeof parseInitialParams> | null>(null);
-  if (initialRef.current === null) {
-    initialRef.current = parseInitialParams();
-  }
-  const initialDensity = initialRef.current.density;
-  const benchEnabled = initialRef.current.bench;
-  const finderGift = initialRef.current.gift;
   // Planted gift trees, fetched once; a valley that cannot reach them grows without.
   const giftsRef = useRef<Promise<readonly ValleyGift[]> | null>(null);
   giftsRef.current ??= fetchGifts(AbortSignal.timeout(4000), finderGift !== null);
@@ -135,14 +139,17 @@ function LandscapeViewer() {
   const [mood, setMood] = useState<LandscapeMood>(DEFAULT_MOOD);
   const [windField, setWindField] = useState(true);
   const [windStrength, setWindStrength] = useState<number>(0.44);
-  const [tourPlaying, setTourPlaying] = useState<boolean>(true);
-  const [tourTime, setTourTime] = useState<number>(0);
+  const [tourPlaying, setTourPlaying] = useState(tourPlayingRef.current);
+  const [debug, setDebug] = useState(new URLSearchParams(location.search).get("debug") === "1");
+  const inspection = useInspection(rendererRef, rendererReady && debug);
+  const [tourTime, setTourTime] = useState(opening);
   const [duration, setDuration] = useState<number>(DEFAULT_DURATION_S);
   const [hudHidden, setHudHidden] = useState<boolean>(false);
+  const [presented, setPresented] = useState(false);
   const [progress, setProgress] = useState<LandscapeProgress | null>({
     current: 0,
     total: initialDensity,
-    label: "Initializing WebGPU valley…",
+    label: "Preparing the valley…",
   });
   const [hud, setHud] = useState<HudMetrics>({
     fps: 0,
@@ -285,8 +292,9 @@ function LandscapeViewer() {
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !pageActive || error) return;
     let disposed = false;
+    let stopWatching: (() => void) | undefined;
 
     const resizeCanvas = () => {
       const ratio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO);
@@ -313,11 +321,11 @@ function LandscapeViewer() {
         durationRef.current = len;
         setDuration(len);
 
-        poolRef.current = new LandscapeWorkerPool();
+        poolRef.current = new LandscapeWorkerPool(workers);
         resizeCanvas();
         const creating = WebForestRenderer.create(canvas) as Promise<WebForestRenderer>;
         // Start the floor and first saplings while WebGPU compiles pipelines.
-        if (!benchEnabled) void populateValley(initialDensity, creating);
+        if (!benchEnabled) void populateValley(density, creating);
         const created = await creating;
         if (disposed || !poolRef.current) {
           created.dispose();
@@ -325,6 +333,7 @@ function LandscapeViewer() {
           return;
         }
         rendererRef.current = created;
+        stopWatching = watchDevice(canvas, () => failFatal("the GPU device was lost"));
         const nearWind = new NearWind(created, (err) => failFatal(err.message));
         nearWindRef.current = nearWind;
         readyRef.current = true;
@@ -332,11 +341,16 @@ function LandscapeViewer() {
         // Request at 110 normalized px, start the detail glide at 121, full at 275.
         created.setTierPolicy(16, 220, 150, 0.3, 0.08);
         created.enableSmoothTransitions();
-        applyMood(DEFAULT_MOOD);
-
-        const initialPose = sampleSplinePose(0);
-        cameraRef.current = cameraFromPose(initialPose);
-        applyPose(created, initialPose);
+        if (Object.keys(sceneRowRef.current).length) {
+          created.setScene(JSON.stringify(sceneRowRef.current));
+          created.setWindField(windField);
+          syncCamera(cameraRef.current);
+        } else {
+          applyMood(DEFAULT_MOOD);
+          const initialPose = sampleSplinePose(opening);
+          cameraRef.current = cameraFromPose(initialPose);
+          applyPose(created, initialPose);
+        }
 
         const observer = new ResizeObserver(resizeCanvas);
         observerRef.current = observer;
@@ -345,7 +359,7 @@ function LandscapeViewer() {
         let loadDurationMs = 0;
         let loadRecorded = false;
         const benchFrames: BenchFrameSample[] = [];
-        if (benchEnabled) void populateValley(initialDensity);
+        if (benchEnabled) void populateValley(density);
 
         let lastMs = performance.now();
         let lastPresentedMs = lastMs;
@@ -380,7 +394,7 @@ function LandscapeViewer() {
               pauseForFreeFly();
               const moved = flyStep(cameraRef.current, keysRef.current, dtSec, "look");
               if (moved !== cameraRef.current) syncCamera(moved);
-            } else if (tourPlayingRef.current && (!benchEnabled || !loadingRef.current)) {
+            } else if (tourPlayingRef.current && (!(benchEnabled || phone) || !loadingRef.current)) {
               tourTimeRef.current = (tourTimeRef.current + dtSec) % durationRef.current;
               const targetPose = sampleSplinePose(tourTimeRef.current);
               let activePose = targetPose;
@@ -542,6 +556,8 @@ function LandscapeViewer() {
             if (stats.skipped) {
               skippedFrames += 1;
             } else {
+              // Growing can report progress before WebGPU has drawn even the ground.
+              if (totalFrames - skippedFrames === 1) setPresented(true);
               askedWind = false;
               growthRef.current.growthStepsPresented = growthRef.current.growthStepsApplied;
               presentedDtMs = Math.max(0.1, now - lastPresentedMs);
@@ -633,8 +649,10 @@ function LandscapeViewer() {
     return () => {
       disposed = true;
       teardown();
+      stopWatching?.();
+      setPresented(false);
     };
-  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown]);
+  }, [applyMood, failFatal, pauseForFreeFly, populateValley, syncCamera, teardown, workers, phone, pageActive, error]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -656,6 +674,13 @@ function LandscapeViewer() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.code === "Backquote" && !e.repeat) {
+        inspection.setFrozen(false);
+        inspection.setMode("off");
+        rendererRef.current?.setLodFrozen(false);
+        rendererRef.current?.setDiagnosticMode("off");
+        setDebug(on => !on);
+      }
       if (e.code === "KeyH" && tag !== "INPUT" && tag !== "TEXTAREA" && tag !== "SELECT") {
         e.preventDefault();
         setHudHidden((prev) => !prev);
@@ -674,7 +699,7 @@ function LandscapeViewer() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleTour]);
+  }, [toggleTour, inspection.setFrozen, inspection.setMode]);
 
   const selectDensity = (next: LandscapeDensity) => {
     if (!readyRef.current || !rendererRef.current) return;
@@ -694,19 +719,26 @@ function LandscapeViewer() {
   };
 
   const eyeNow = useCallback(() => eyeOfCamera(cameraRef.current), []);
+  useHeavyVisit("valley", pageActive && !error);
+  if (error && deviceLost(error)) return <Recovery place="valley" lost start={() => location.reload()}/>;
   const issue = webGpuIssue(error);
-  if (issue) return <WebGpuCard issue={issue} diagnosticClassName="landscape-error"/>;
+  if (issue) return <><Header current="Landscape"/>
+    <main className="ls-root"><div className="valley-wait" data-no-webgpu role="status">
+      <div><h1>Telperion Valley</h1><p>This is a still view. Walking through the valley needs WebGPU.</p></div>
+    </div></main></>;
 
   return (
-    <div className="ls-root">
+    <><Header current="Landscape">
+      {finderGift && <a href={"/tree/gift/" + encodeURIComponent(finderGift)}>Gift tree</a>}
+    </Header><div className="ls-root">
       <canvas ref={canvasRef} className="ls-canvas" />
 
       {!error && (
         <LandscapeHud
-          inspection={inspection}
+          debug={debug} inspection={inspection}
           hud={hud}
-          progress={progress}
-          density={density}
+          progress={progress} presented={presented}
+          density={density} phone={phone}
           mood={mood}
           windStrength={windStrength}
           tourPlaying={tourPlaying}
@@ -752,17 +784,19 @@ function LandscapeViewer() {
       {error && (
         <div className="ls-error-backdrop" role="alert">
           <div className="ls-glass ls-error-card">
-            <h1 className="ls-error-title">Unable to start WebGPU Valley Landscape</h1>
-            <p className="ls-error-body">{plainError(error)}</p>
+            <h1 className="ls-error-title">The valley could not open</h1>
+            <p className="ls-error-body">{phone
+              ? "Try growing the valley again." : "Try a smaller forest or reload the page."}</p>
+            <a href={`/landscape?density=${smallest}`}>Grow {smallest} trees</a>
           </div>
         </div>
       )}
-    </div>
+    </div></>
   );
 }
 
-createRoot(document.getElementById("root")!).render(
+flushSync(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <LandscapeViewer />
+    <SafeStart place="valley"><LandscapeViewer /></SafeStart>
   </StrictMode>,
-);
+));

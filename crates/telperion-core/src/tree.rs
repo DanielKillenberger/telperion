@@ -20,6 +20,9 @@ mod leafing;
 mod roots;
 mod section;
 mod shoot;
+mod tool;
+pub use tool::CutTool;
+
 use crate::{math::Vec3, Error, Result};
 pub use bloom::Bloom;
 pub use cluster::{cluster_key, Cluster};
@@ -146,6 +149,15 @@ pub struct Tree {
     /// always were.
     #[cfg_attr(feature = "json", serde(skip))]
     pub sections: Vec<Section>,
+    /// The nodes of wood that is no living shoot however thin it is, a dead
+    /// frond's stalk or a loose root: ranges in node order. Its bark never
+    /// shows a young shoot's colour. Never stored, as `sections`.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub dead: Vec<std::ops::Range<u32>>,
+    /// The nodes of loose fibre, among the dead ones: strands no eye asks to
+    /// be round. Never stored, as `sections`.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub fibre: std::ops::Range<u32>,
     /// Each node's wood's frame as the engine laid it, its heading and the
     /// side its first bud faces (y up), where the engine grew the tree:
     /// what a run seeds its frame from at its socket (fn-212, host
@@ -265,6 +277,54 @@ pub struct Tree {
     pub(crate) tissue: Vec<f32>,
     #[cfg_attr(feature = "json", serde(skip))]
     pub(crate) callus: Vec<Callus>,
+    /// The faces cuts left, in node order. Empty on a tree never cut, and
+    /// never stored, as `leafing` is.
+    #[cfg_attr(feature = "json", serde(skip))]
+    pub faces: Vec<CutFace>,
+}
+
+/// The face a saw left at the end of a limb: the wood as the years laid it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct CutFace {
+    /// The node it ends: in a `Curve`, the run.
+    pub at: u32,
+    /// The outer radius of each yearly ring, pith to bark, in metres: one for
+    /// each year this part of the limb has lived. Equal edges are a year that
+    /// laid no wood.
+    pub rings: Vec<f32>,
+    /// How many of them the saw went through. The rest grew since.
+    pub sawn: usize,
+    /// The radius of the heartwood when it was cut, in metres.
+    pub heartwood: f32,
+    /// The plane it lies on. In a `Curve`, where that stands on the wood.
+    pub plane: SawPlane,
+    /// What made it, and the number its own unevenness is drawn from.
+    pub tool: CutTool,
+    pub seed: u32,
+    /// The number the wood itself is drawn from: its limb's own, whatever cuts
+    /// it, where and when.
+    pub wood: u32,
+    pub grain: Grain,
+}
+
+/// How a tree's wood holds together, which a break follows: its family's own
+/// rows (`/material/woodRays`, `/material/cutBarkShare`, `/surface/spiralGrain`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Grain {
+    /// How broad its rays are: wood parts along them.
+    pub rays: f64,
+    /// The bark's share of the radius.
+    pub bark: f64,
+    /// How far its grain winds round the stem.
+    pub spiral: f64,
+}
+
+/// The plane a saw went along. The wood it took lay where
+/// `normal · p > offset`; the face looks the same way.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SawPlane {
+    pub normal: Vec3,
+    pub offset: f64,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a
@@ -566,6 +626,11 @@ impl Tree {
             return Err(Error::InvalidInput("root runs"));
         }
         Ok(())
+    }
+    /// Whether `node` is of dead wood (`dead`).
+    pub fn is_dead(&self, node: usize) -> bool {
+        let at = self.dead.partition_point(|r| r.end as usize <= node);
+        self.dead.get(at).is_some_and(|r| r.start as usize <= node)
     }
     /// The section the run ending at `node` is drawn as, if it is shaped.
     pub fn section(&self, node: usize) -> Option<&Section> {

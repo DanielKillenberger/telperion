@@ -7,6 +7,8 @@ use telperion_core::{
     params, Family,
 };
 
+use telperion_maker::{encoded, unlimited};
+
 use crate::args::Args;
 use crate::brief::Brief;
 use crate::reply::{refuse, Done, Refusal, Stop};
@@ -14,13 +16,7 @@ use crate::session::{self, Session};
 use crate::{measure, pictures, sheet};
 
 pub fn wire(s: &Session, family: &Family) -> Value {
-    let mut specimen = pictures::seeded(family, s.brief.seeds[0]);
-    // The unlimited budget is usize::MAX on both targets. The native
-    // sentinel rounds in JavaScript and cannot be decoded by wasm32.
-    if specimen.canopy.max_instances == usize::MAX {
-        specimen.canopy.max_instances = u32::MAX as usize;
-    }
-    params::metadata(&specimen)
+    encoded(pictures::seeded(family, s.brief.seeds[0]))
 }
 
 /// The family in the wire file at `path`, as `wire` writes it. A row the
@@ -39,9 +35,7 @@ pub fn unwire(path: &Path) -> Result<Family, Refusal> {
         let why = format!("states no {first}, one of {} rows missing", unstated.len());
         return Err(bad(why).admits(json!({"rows": unstated})));
     }
-    if family.canopy.max_instances == u32::MAX as usize {
-        family.canopy.max_instances = usize::MAX;
-    }
+    family = unlimited(family);
     // A specimen's seed is not its species': the brief states the seeds.
     family.skeleton.seed = Family::default().skeleton.seed;
     Ok(family)
@@ -128,7 +122,7 @@ pub fn amend(root: &Path, args: &Args) -> Done {
     }
     fs::create_dir_all(dir.join("refs")).map_err(io)?;
     for (to, image) in images {
-        image.write(&dir.join(to)).map_err(|e| refuse("io", e))?;
+        sheet::write(&image, &dir.join(to)).map_err(|e| refuse("io", e))?;
     }
     if let Some(text) = note {
         let to = format!("refs/note-{}.txt", s.ledger()?.len());

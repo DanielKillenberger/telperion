@@ -1,5 +1,6 @@
 import { loadModule } from "@telperion/render/module";
-import { WebStudioWorker } from "@telperion/render/bindings";
+import { phonePreview } from "./explore/phone-memory";
+import init, { WebStudioWorker } from "@telperion/render/bindings";
 import type { CutOutcome } from "@telperion/render/environment";
 import {
   validateGrowthRequest,
@@ -16,6 +17,7 @@ import {
  * ------------------------------------------------------------------ */
 
 interface WorkerScope {
+  name: string;
   onmessage: ((ev: MessageEvent<unknown>) => void) | null;
   postMessage(message: GrowthWorkerResponse, transfer?: Transferable[]): void;
 }
@@ -25,8 +27,15 @@ const scope = globalThis as unknown as WorkerScope;
 let workerPromise: Promise<WebStudioWorker> | null = null;
 let chain: Promise<void> = Promise.resolve();
 
+async function start() {
+  if (scope.name !== "phone-preview") return loadModule();
+  const response = await fetch(new URL("../../packages/render/telperion-render.wasm", import.meta.url));
+  if (!response.ok) throw Error("Could not load the phone preview module");
+  await init({ module_or_path: phonePreview(new Uint8Array(await response.arrayBuffer())) });
+}
+
 function ensureWorker(): Promise<WebStudioWorker> {
-  workerPromise ??= loadModule().then(
+  workerPromise ??= start().then(
     () => new WebStudioWorker(),
     (error) => {
       workerPromise = null;

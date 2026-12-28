@@ -133,15 +133,15 @@ pub fn quantize_sky_visibility(v: f64) -> u8 {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct LightField {
-    low: [i32; 3],
-    size: [usize; 3],
-    light: Vec<f32>,
-    density: Vec<f32>,
+    pub(super) low: [i32; 3],
+    pub(super) size: [usize; 3],
+    pub(super) light: Vec<f32>,
+    pub(super) density: Vec<f32>,
     pub node_count: usize,
-    external: Vec<ExternalCanopy>,
-    occluders: Arc<[Occluder]>,
-    wood: Option<Wood>,
-    rays13: bool,
+    pub(super) external: Vec<ExternalCanopy>,
+    pub(super) occluders: Arc<[Occluder]>,
+    pub(super) wood: Option<Wood>,
+    pub(super) rays13: bool,
 }
 
 impl LightField {

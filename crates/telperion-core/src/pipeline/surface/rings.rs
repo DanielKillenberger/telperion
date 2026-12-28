@@ -248,7 +248,7 @@ pub(super) fn rings_mode(
     } else {
         widths(at, &mut scratch)?
     };
-    let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o.1)));
+    let rings = ordered.iter().map(|o| (at.rings(o.0), at.sides(o)));
     out.layout = Layout::new(rings, sweep.drawn, limit)?;
     let coords = match (sweep.drawn, sweep.distances) {
         (false, _) => Coords::None,
@@ -339,13 +339,15 @@ pub(super) fn written(
         };
         let sides = run[0].sides;
         let ring = samples.len() * sides;
+        let section = at.section(path_id);
         let shape = (
-            at.section(path_id),
+            section.as_ref(),
             at.is_trunk(path_id),
             at.is_root(path_id),
             at.bearer(path_id).is_some(),
             at.is_grounded(path_id),
         );
+        let dead = at.is_dead(path_id);
         let mut v = 0;
         emit_run(
             samples,
@@ -396,7 +398,9 @@ pub(super) fn written(
                                     // the run's first ring and its last.
                                     let own = if v == ring { 0 } else { v / sides };
                                     let radius = samples[own.min(samples.len() - 1)].r;
-                                    chunk.ages.extend(ages.codes(radius, f64::from(xyz[1])));
+                                    chunk
+                                        .ages
+                                        .extend(ages.codes(radius, f64::from(xyz[1]), dead));
                                     chunk.girths.push(encode::girth(radius, along));
                                 }
                             }
@@ -460,7 +464,7 @@ impl Scratch {
             }
         }
         if let Some(shape) = at.section(path_id) {
-            section::square(shape, &mut self.frame);
+            section::square(&shape, &mut self.frame);
         }
         (&self.samples, &self.frame)
     }
@@ -609,16 +613,35 @@ impl Swept<'_> {
     }
 
     /// The cell a path's run is drawn as, if the tree shapes it.
-    pub(super) fn section(&self, path_id: usize) -> Option<&Section> {
+    pub(super) fn section(&self, path_id: usize) -> Option<Section> {
         if self.is_root(path_id) {
             return None;
         }
-        section::of(self.tree, self.paths, &self.paths.runs[path_id])
+        let run = &self.paths.runs[path_id];
+        section::standing(self.tree, self.height, self.params, self.paths, run)
     }
 
-    /// The sides of a run whose widest ring is `radius` (`build::sides`).
-    pub(super) fn sides(&self, radius: f64) -> usize {
-        sides(radius, self.rounds.cap())
+    /// Whether a path's run is dead wood.
+    pub(super) fn is_dead(&self, path_id: usize) -> bool {
+        !self.is_root(path_id) && {
+            let run = &self.paths.runs[path_id];
+            self.tree.is_dead(self.paths.nodes[run.end - 1])
+        }
+    }
+
+    /// Whether a path's run is a strand of loose fibre.
+    pub(super) fn is_fibre(&self, path_id: usize) -> bool {
+        !self.is_root(path_id) && {
+            let run = &self.paths.runs[path_id];
+            let last = self.paths.nodes[run.end - 1] as u32;
+            self.tree.fibre.contains(&last)
+        }
+    }
+
+    /// The sides of a path's run whose widest ring is `radius`
+    /// (`build::sides`).
+    pub(super) fn sides(&self, &(path_id, radius): &(usize, f64)) -> usize {
+        sides(radius, self.is_fibre(path_id), self.rounds.cap())
     }
 
     /// Records every node's contact rings over the layout of `ordered`.

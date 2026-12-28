@@ -1,4 +1,6 @@
-import type { CrownSummary, PackRequest, TreeHistory, WorkerRequest, WorkerResponse } from "./landscape-worker";
+import { compileModule } from "@telperion/render/module";
+import { WorkerSlot, type Job, type Reply, type ReplyTo } from "./landscape-slot";
+import type { CrownSummary, PackRequest, TreeHistory } from "./landscape-worker";
 
 export type Placement = [x: number, y: number, z: number, yaw: number];
 /** A tree's own placement, then each neighbour's placement and latest crown. */
@@ -17,19 +19,8 @@ export interface PackedYear {
   readonly hero?: Uint8Array;
 }
 
-type Job<T = WorkerRequest> = T extends { jobId: number } ? Omit<T, "jobId"> : never;
-
 export type HeroMesh = { bytes: Uint8Array; age: number };
 export type PlacedTrees = Map<number, { id: number; age: number }>;
-
-type Reply = Exclude<WorkerResponse, { type: "error" }>;
-type ReplyTo<K extends Reply["type"]> = Extract<Reply, { type: K }>;
-
-interface PendingJob {
-  request: Exclude<WorkerRequest, { type: "clear" }>;
-  resolve: (reply: Reply) => void;
-  reject: (err: Error) => void;
-}
 
 /** What a tree grew from, kept to grow it again once no worker holds it. */
 interface Kept {
@@ -42,26 +33,16 @@ interface Kept {
   packed: number;
 }
 
-/** A place for a worker: it runs while there is work or a session to hold. */
-interface Slot {
-  worker?: Worker;
-  readonly queue: PendingJob[];
-  /** Trees whose session it holds. */
-  readonly holds: Set<number>;
-  /** Its worker grew a share of the forest: its memory is that large. */
-  spent: boolean;
-  /** The most memory a tree grown again in its worker needed. */
-  mark: number;
-  idle?: ReturnType<typeof setTimeout>;
-}
-
 /** Most workers a pool starts. Each is a whole Wasm instance holding its
  * trees' sessions, and the render thread shows what all of them pack. */
 const MAX_WORKERS = 12;
-/** Milliseconds an idle worker that grew one tree at a time waits for more.
- * One that held a share of the forest ends as soon as it holds none: Wasm
- * memory never shrinks, so only its end gives the memory back. */
-const IDLE_MS = 1000;
+/** Bytes the workers that can be replaced may be larger than the trees they
+ * hold, all together. Past that, what large trees' packs once took, the
+ * worker with the most is replaced. */
+const SPARE = 800 * 1024 * 1024;
+/** Workers replaced at a time, each holding its trees twice for a moment. A
+ * swollen one works on until its turn, so waiting takes no time. */
+const MOVES = 2;
 /** Memory a worker takes to grow a tree again for its full mesh, for each
  * byte of the tree's far pack: 27 to 57 over four species and five ages. The
  * pack has held gathered twigs since, 3 to 37 % more, so this errs high. */
@@ -77,14 +58,13 @@ const NEAR_ROOM = 750 * 1024 * 1024;
  * held by none; asked for again, it is grown again through the same years.
  */
 export class LandscapeWorkerPool {
-  private readonly slots: Slot[];
+  private readonly slots: WorkerSlot[];
   private readonly trees = new Map<number, Kept>();
   /** The worker each dealt tree lives on (`assign`). */
   private readonly owner = new Map<number, number>();
   /** Standing trees to be refined that did not fit when they were asked for
    * (`refineNow`), the first asked first. */
   private readonly turns: { specId: number; go: () => void; reject: (err: Error) => void }[] = [];
-  private nextJobId = 1;
   private disposed = false;
   /** A growing forest answers for the Hero meshes of its unsettled trees,
    * whose sessions run ahead of the year on screen (`ForestGrowth`). */
@@ -96,52 +76,24 @@ export class LandscapeWorkerPool {
         ? navigator.hardwareConcurrency
         : 4;
     const count = workerCount ?? Math.min(MAX_WORKERS, Math.max(2, cores - 1));
-    this.slots = Array.from({ length: count }, () => ({ queue: [], holds: new Set<number>(), spent: false, mark: 0 }));
-    for (const slot of this.slots) this.start(slot);
+    const compiled = compileModule().catch(() => undefined);
+    this.slots = Array.from({ length: count }, () => new WorkerSlot(compiled, () => this.replied()));
+    for (const slot of this.slots) slot.crashed = err => this.cancel(err);
   }
 
-  private start(slot: Slot): Worker {
-    const { queue } = slot;
-    const worker = new Worker(new URL("./landscape-worker.ts", import.meta.url), {
-      type: "module",
-    });
-    worker.onmessage = (ev: MessageEvent<WorkerResponse>) => {
-      const msg = ev.data;
-      const job = queue[0];
-      if (job?.request.jobId !== msg.jobId) return; // reply from a cleared valley
-      queue.shift();
-      if (queue.length) this.send(slot);
-      else this.idle(slot);
-      while (this.turns.length && this.fits(this.turns[0].specId)) this.turns.shift()!.go();
-      if (msg.type === "error") job.reject(new Error(msg.message));
-      else job.resolve(msg);
-    };
-    worker.onerror = (ev: ErrorEvent) => {
-      const err = new Error(ev.message || "Tree worker crashed");
-      this.cancel(err);
-    };
-    slot.worker = worker;
-    return worker;
+  /** What a reply made room for. */
+  private replied(): void {
+    this.relieve();
+    while (this.turns.length && this.fits(this.turns[0].specId)) this.turns.shift()!.go();
   }
 
-  /** Hands the job at the head of the queue to its worker. */
-  private send(slot: Slot): void {
-    clearTimeout(slot.idle);
-    (slot.worker ?? this.start(slot)).postMessage(slot.queue[0].request);
-  }
-
-  /** Ends a worker that nothing needs, unless work comes first. */
-  private idle(slot: Slot): void {
-    clearTimeout(slot.idle);
-    if (slot.holds.size) return;
-    const end = () => {
-      slot.worker?.terminate();
-      slot.worker = undefined;
-      slot.spent = false;
-      slot.mark = 0;
-    };
-    if (slot.spent) end();
-    else slot.idle = setTimeout(end, IDLE_MS);
+  /** Replaces the worker with the most spare memory once those that can be
+   * replaced have too much: the others give nothing back. */
+  private relieve(): void {
+    if (this.slots.filter(slot => slot.replacing).length >= MOVES) return;
+    const movable = this.slots.filter(slot => slot.movable);
+    if (movable.reduce((sum, { spare }) => sum + spare, 0) <= SPARE) return;
+    void movable.sort((a, b) => b.spare - a.spare)[0].replace();
   }
 
   get size(): number {
@@ -149,10 +101,7 @@ export class LandscapeWorkerPool {
   }
 
   private cancel(err: Error): void {
-    for (const { queue } of this.slots) {
-      for (const job of queue) job.reject(err);
-      queue.length = 0;
-    }
+    for (const slot of this.slots) slot.cancel(err);
     for (const { reject } of this.turns.splice(0)) reject(err);
   }
 
@@ -257,10 +206,9 @@ export class LandscapeWorkerPool {
    * there anyway, and lets a full mesh pass the growth it has waiting. */
   private fits(specId: number): boolean {
     if (!this.trees.get(specId)?.standing) return true;
-    const grows = ({ holds, queue }: Slot) => holds.size > 0 || queue.some(({ request }) => request.type === "grow");
     const slot = this.freest();
-    if (grows(slot)) return true;
-    const near = this.slots.filter((other) => other.worker && !grows(other));
+    if (slot.grows) return true;
+    const near = this.slots.filter(({ running, grows }) => running && !grows);
     if (near.every(({ queue }) => !queue.length)) return true;
     const beside = near.reduce((sum, other) => sum + (other === slot ? 0 : other.mark), 0);
     return !slot.queue.length && beside + Math.max(slot.mark, this.need(specId)) <= NEAR_ROOM;
@@ -302,43 +250,38 @@ export class LandscapeWorkerPool {
 
   private request<K extends Reply["type"]>(job: Job): Promise<ReplyTo<K>> {
     if (this.disposed) return Promise.reject(new Error("Worker pool disposed"));
-    const jobId = this.nextJobId++;
-    return new Promise<Reply>((resolve, reject) => {
-      const id = job.type === "floor" ? 0 : job.specId;
-      const again = job.type !== "step" && "again" in job && job.again;
-      const slot = again ? this.freest() : this.slotOf(id);
-      const { queue, holds } = slot;
-      if (again) slot.mark = Math.max(slot.mark, this.need(id));
-      if (job.type === "release") holds.delete(id);
-      else if (job.type === "step") {
-        holds.add(id);
-        slot.spent = true;
+    const id = job.type === "floor" ? 0 : job.specId;
+    const again = job.type !== "step" && "again" in job && job.again;
+    const slot = again ? this.freest() : this.slotOf(id);
+    const { queue, holds } = slot;
+    if (again) slot.mark = Math.max(slot.mark, this.need(id));
+    if (job.type === "release") holds.delete(id);
+    else if (job.type === "step") {
+      holds.add(id);
+      slot.spent = true;
+    }
+    // Only the head has crossed the worker boundary. Pass waiting years
+    // of other trees, keeping same-session dependencies and Hero order.
+    let at = queue.length;
+    if (job.type === "refine") {
+      while (at > 1) {
+        const before = queue[at - 1].request;
+        const passes = before.type !== "floor" && before.type !== "refine";
+        if (!passes || before.specId === id) break;
+        at--;
       }
-      // Only the head has crossed the worker boundary. Pass waiting years
-      // of other trees, keeping same-session dependencies and Hero order.
-      let at = queue.length;
-      if (job.type === "refine") {
-        while (at > 1) {
-          const before = queue[at - 1].request;
-          const passes = before.type !== "floor" && before.type !== "refine";
-          if (!passes || before.specId === id) break;
-          at--;
-        }
-      }
-      queue.splice(at, 0, { request: { ...job, jobId }, resolve, reject });
-      if (at === 0) this.send(slot);
-    }) as Promise<ReplyTo<K>>;
+    }
+    return slot.ask(job, at) as Promise<ReplyTo<K>>;
   }
 
-  private slotOf(specId: number): Slot {
+  private slotOf(specId: number): WorkerSlot {
     return this.slots[this.owner.get(specId) ?? specId % this.size];
   }
 
   /** The slot with the least work, one whose worker runs before another, and
    * of those the one that already took the most memory. */
-  private freest(): Slot {
-    const work = ({ worker, queue }: Slot) => queue.length + (worker ? 0 : 0.5);
-    return this.slots.reduce((best, slot) => (work(slot) - work(best) || best.mark - slot.mark) < 0 ? slot : best);
+  private freest(): WorkerSlot {
+    return this.slots.reduce((best, slot) => (slot.work - best.work || best.mark - slot.mark) < 0 ? slot : best);
   }
 
   clear(): void {
@@ -347,23 +290,14 @@ export class LandscapeWorkerPool {
     this.trees.clear();
     this.owner.clear();
     this.heroSource = null;
-    const req: WorkerRequest = { type: "clear" };
-    for (const slot of this.slots) {
-      slot.holds.clear();
-      slot.worker?.postMessage(req);
-      slot.spent = false; // the next valley grows in it
-      this.idle(slot);
-    }
+    for (const slot of this.slots) slot.clear();
   }
 
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
     this.cancel(new Error("Worker pool disposed"));
-    for (const { worker, idle } of this.slots) {
-      clearTimeout(idle);
-      worker?.terminate();
-    }
+    for (const slot of this.slots) slot.end();
   }
 }
 

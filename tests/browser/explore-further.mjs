@@ -35,7 +35,13 @@ const audit = touch => {
     if (touch && el.type !== "range" && box.height < 43.5) wrong.push(`${name} is ${Math.round(box.height)} px high`);
     if (el.matches("button") && el.scrollWidth > el.clientWidth + 1) wrong.push(`${name} is cut off`);
   }
-  const way = document.querySelector(".explore-here")?.getBoundingClientRect();
+  for (const label of document.querySelectorAll(".finds .tile .label")) {
+    const tile = label.closest(".tile");
+    if (getComputedStyle(tile).overflowY !== "visible" && label.getBoundingClientRect().bottom > tile.getBoundingClientRect().bottom + 1) {
+      wrong.push(`${label.textContent} is clipped by its tile`);
+    }
+  }
+  const way = document.querySelector(".more-like")?.getBoundingClientRect();
   for (const el of way ? document.querySelectorAll("header,.lighting-rigs,.dock,.phone-bar") : []) {
     const box = el.getBoundingClientRect();
     if (box.width && box.left < way.right && way.left < box.right && box.top < way.bottom && way.top < box.bottom) wrong.push(`the way into the explorer covers ${el.className}`);
@@ -65,7 +71,7 @@ async function open(kind) {
     grown: count => page.waitForFunction(count => document.querySelectorAll(".finds [data-find]").length >= count, count, { timeout: 60_000 }),
     async stands() {
       await page.waitForFunction(() => document.querySelector(".find-still")
-        || document.querySelector(".find-on button:enabled, .trail-acts button:enabled"), null, { timeout: 60_000 });
+        || document.querySelector(".walk > button:first-child:enabled, .trail-acts button:enabled"), null, { timeout: 60_000 });
       if (await page.locator(".find-still").count()) throw Error("INCONCLUSIVE: no WebGPU adapter");
     },
   };
@@ -84,42 +90,44 @@ async function walk(kind) {
   // A mood narrows the sheet and has an address.
   await page.goto(url.href);
   for (const [name, mood] of [["In blossom", "blossom"], ["Red and gold", "red-and-gold"], ["Small trees", "small"], ["Umbrellas", "umbrellas"]]) {
-    await button(name).click();
+    await page.getByLabel("What kind of tree").selectOption({ label: name });
     await at("/?mood=" + mood);
     await grown(kind === "computer" ? 8 : 4);
     await shot(mood);
   }
-  await button("Anywhere").click();
+  await page.getByLabel("What kind of tree").selectOption("");
   await at("/");
-  assert.equal(await tiles.first().getAttribute("data-find"), "o25");
+  assert.equal(await tiles.first().getAttribute("data-find"), "o01");
 
   // Small steps, the bark kept; the tree itself stands first among them.
-  await page.locator("[data-find=o31]").click();
+  await page.locator("[data-find=o28]").click();
   await stands();
   await shot("tree");
   await button("More like this").click();
   await button("You are here").waitFor();
   await button("Keep the bark").click();
-  await at("/find/o31/like?keep=bark");
+  await at("/find/o28/like?keep=bark");
   await page.evaluate(() => { window.stillest = 0; });
   await grown(kind === "computer" ? 12 : 6);
   console.log(`${kind}: the page stood still for ${Math.round(await page.evaluate(() => window.stillest))} ms at most while the sheet grew`);
   await shot("like");
   await button("You are here").click();
-  await at("/find/o31");
+  await at("/find/o28");
   await stands();
+  await button("Tree actions").click();
   await button("Further out").click();
   assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept at the tree itself");
   await button("Done").click();
   await button("More like this").click();
-  await at("/find/o31/like?keep=bark");
+  await at("/find/o28/like?keep=bark");
   await tiles.nth(1).click();
-  await at(/^\/find\/o31~\w{4}~n4/);
+  await at(/^\/find\/o28~\w{4}~n4/);
   await stands();
   const near = await path();
   await shot("near");
 
   // Further out, on, and off in another direction; the way leads back too.
+  await button("Tree actions").click();
   await button("Further out").click();
   assert.equal(await button("Keep the bark").getAttribute("aria-pressed"), "true", "what was kept stays kept");
   for (let step = 1; step <= 3; step++) {
@@ -128,8 +136,9 @@ async function walk(kind) {
     await page.waitForFunction(() => /^Growing/.test(document.querySelector(".trail > p")?.textContent ?? "") === false, null, { timeout: 60_000 });
     await stands();
   }
-  await at(/^\/find\/o31~\w{4}~n4\w+~f4/);
-  await page.waitForTimeout(900);
+  await at(/^\/find\/o28~\w{4}~n4\w+~f4/);
+  // The trail can report the end of a direction before its last tree is drawn.
+  await page.locator(".trail-head span").filter({ hasText: /[\d.]+ m tall/ }).waitFor();
   await shot("further");
   const out = await path(), height = await page.locator(".trail-head span").textContent();
   await page.getByRole("slider", { name: "How far from the tree you left" }).press("Home");
@@ -144,27 +153,51 @@ async function walk(kind) {
   const tall = /[\d.]+ m tall/.exec(height)[0];
   await page.locator(".find-name").filter({ hasText: tall }).waitFor();
 
-  // Six ages and six more of its kind, each in its place, and one of them opened.
-  await button("Ages and siblings").click();
-  await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
-  await shot("beside");
-  assert.equal(await page.locator(".finds .label").count(), 12);
-  await button("12 years").click();
-  await stands();
-  assert.match(await page.locator(".find-name").textContent(), /12 years old/);
-  await page.goBack();
-  await page.getByRole("heading", { name: "Side by side" }).waitFor();
+  // The walk is random. Its mature tree can have no viable crown at twelve.
+  // Check that exact refusal, and still open a real 12-year-old from the sheet.
+  const beside = async name => {
+    await button("Tree actions").click();
+    await button("Ages and siblings").click();
+    await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
+    await shot(name);
+    assert.equal(await page.locator(".finds .label").count(), 12);
+  };
+  const openAge = async label => {
+    const sheet = await path();
+    await button(label).click();
+    await stands();
+    const age = label.split(",")[0];
+    await page.locator(".find-name").filter({ hasText: age + " old" }).waitFor();
+    await page.goBack();
+    await at(sheet);
+    await page.getByRole("heading", { name: "Side by side" }).waitFor();
+  };
+  await beside("beside");
+  if (!await button("12 years").count()) {
+    const missing = page.locator(".finds .none").filter({ has: page.getByText("12 years", { exact: true }) });
+    assert.equal(await missing.locator("p").innerText(), "What grows here is no tree yet.");
+    // Open another age of the walked tree before leaving its own sheet.
+    const other = page.getByRole("button", { name: /^\d+ years$/ }).first();
+    const current = page.getByRole("button", { name: /^\d+ years, this one$/ });
+    const available = await other.count() ? other : current;
+    await openAge(await available.getAttribute("aria-label"));
+    await page.goto(url.origin + "/find/t_european-beech");
+    await stands();
+    await beside("beside-beech");
+  }
+  await openAge("12 years");
 
   // A known tree goes on from where it stands, and keeps its name until it changes.
   await page.goto(url.origin + "/tree/european-beech");
-  await page.locator(".explore-here").waitFor({ timeout: 60_000 });
+  await page.locator(".more-like").waitFor({ timeout: 60_000 });
   await page.waitForTimeout(2500);
   await shot("known");
   if (kind === "computer") {
     await page.keyboard.press("h");
     await shot("known-alone");
   }
-  await page.locator(".explore-here").click();
+  await page.locator(".more-like").click();
+  await button("You are here").click();
   await stands();
   const known = await path();
   assert.match(known, /^\/find\/t_european-beech(~\w{4}~s\w+)?$/);
@@ -175,8 +208,8 @@ async function walk(kind) {
   await button("You are here").click();
   await stands();
   assert.equal(await path(), known);
-  await button("Shape it further").click();
-  await page.locator(kind === "computer" ? ".summary" : ".phone-name").first().waitFor();
+  await button("Shape this tree").click();
+  await page.locator("#drawer").first().waitFor();
   await context.close();
   console.log(`${kind}: moods, small steps, further out, ages and siblings`);
 }
@@ -185,8 +218,9 @@ async function walk(kind) {
 async function ask() {
   const { context, page, shot } = await open("ai");
   await page.goto(url.origin + "/tree/european-beech");
-  await page.locator(".summary").first().waitFor();
-  await page.getByRole("button", { name: "AI Fit", exact: true }).click();
+  await page.locator(".workspace-title").first().waitFor();
+  await page.locator("[data-opens=edit]").click();
+  await page.locator(".task").selectOption("AI Fit");
   await page.getByRole("button", { name: "Start live session" }).click();
   const code = (await page.locator(".fit-code strong").textContent()).trim();
   const call = async (name, args = {}) => {

@@ -18,6 +18,7 @@ struct Cluster {
     grounded: bool,
     relief: bool,
     cut: bool,
+    dead: bool,
     run_first: u32,
     run_count: u32,
     flags: u32,
@@ -25,6 +26,7 @@ struct Cluster {
     reach: f32,
     largest: f32,
     run: u32,
+    saw: u32, // CUT
 };
 
 fn snorm23(w: u32) -> f32 {
@@ -74,7 +76,8 @@ fn cluster(i: u32) -> Cluster {
     let b = i * CLUSTER_WORDS;
     var c: Cluster;
     c.first = clusters[b];
-    c.count = clusters[b + 1u] & 0x1fffffffu;
+    c.count = clusters[b + 1u] & 0x0fffffffu;
+    c.dead = (clusters[b + 1u] & 0x10000000u) != 0u;
     c.cut = (clusters[b + 1u] & 0x20000000u) != 0u;
     c.relief = (clusters[b + 1u] & 0x40000000u) != 0u;
     c.grounded = (clusters[b + 1u] & 0x80000000u) != 0u;
@@ -85,6 +88,8 @@ fn cluster(i: u32) -> Cluster {
     c.reach = bitcast<f32>(clusters[b + 8u]);
     c.largest = bitcast<f32>(clusters[b + 9u]);
     c.run = clusters[b + 16u];
+    c.saw = c.count >> 6u; // CUT
+    c.count &= 63u; // CUT
     return c;
 }
 
@@ -391,6 +396,8 @@ struct Walk {
     aerial: bool,
     root: bool,          // the cluster is a surface root run's
     run: u32,
+    dead: u32,           // DEAD where the cluster's wood is
+    face: u32,           // the run's first point, which its cut face is known by
 };
 
 // Record flags: the ring's polygon, the strip to the previous polygon, the
@@ -407,12 +414,24 @@ const TRUNK: u32 = 64u;
 const ROOT: u32 = 128u;
 const GROUNDED: u32 = 512u;
 const RELIEF_ELIGIBLE: u32 = 1024u;
+// The cap at a cut run's end is the face the saw left.
+const FACE: u32 = 2048u;
+// Above the flags, one more than the saw's place among pairs of section rows.
+const SAW_SHIFT: u32 = 12u; // CUT
+// Beside a ring's number of sides, whose word has room: its wood is dead.
+const DEAD: u32 = 0x80000000u;
 
-fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
+// Points round the edge of the mesh a sawn limb ends in this frame, above the // CUT
+// number of its sway: six doubled that often, or its middle alone. // CUT
+fn face_ring(run: u32) -> u32 { // CUT
+    return select(6u << (run >> 24u), 1u, (run >> 24u) == 0u); // CUT
+} // CUT
+
+fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32, dead: u32) {
     let p = ring.p;
     set_record(at, RingRecord(
         vec4f(p.centre, p.radius), vec4f(p.along, p.normal), vec4f(p.binormal, ring.slope),
-        vec4u(ring.sides, flags, ring.section, ring.index | (ring.samples << 16u)),
+        vec4u(ring.sides | dead, flags, ring.section, ring.index | (ring.samples << 16u)),
         vec4u(starts, previous.x), vec4u(previous.yz, run, bitcast<u32>(p.sky_vis))));
 }
 
@@ -432,7 +451,9 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     var flags = (*w).run_flags;
     let v = base.y + (*w).counts.y;
     let t = base.z + (*w).counts.z;
-    let r = base.w + (*w).counts.w;
+    var r = base.w + (*w).counts.w;
+    // A run's end has no ribbon after it, so its first ribbon index is free.
+    if ((flags & FACE) != 0u && before) { r = (*w).face; }
     var tube_start = 0u;
     if (polygon) {
         flags |= POLYGON;
@@ -456,10 +477,16 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     if (polygon) {
         if (!before) { flags |= CAP_START; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
         if (!after) { flags |= CAP_END; (*w).counts.y += 1u; (*w).counts.z += 3u * ring.sides; }
+        if (!after && (flags >> SAW_SHIFT) != 0u && (flags & FACE) != 0u) { // CUT
+            // From the bark's end to the face's own edge, or to one point. // CUT
+            let edge = face_ring((*w).run); // CUT
+            (*w).counts.y += edge - 1u; // CUT
+            (*w).counts.z += select(3u * edge, 0u, edge == 1u); // CUT
+        } // CUT
     }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
-        put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
+        put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run, (*w).dead);
     }
     (*w).counts.x += 1u;
     (*w).tube_start = tube_start;
@@ -557,7 +584,9 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.run_flags = select(0u, TRUNK, w.trunk) | select(0u, ROOT, w.root)
                 | select(0u, 256u, w.aerial) | select(0u, GROUNDED, c.grounded)
                 | select(0u, RELIEF_ELIGIBLE, c.relief);
+    w.dead = select(0u, DEAD, c.dead);
     w.run = c.run;
+    w.run_flags |= c.saw << SAW_SHIFT; // CUT
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
         w.site = select(0x80000000u, 0xc0000000u, (c.flags & 128u) != 0u) | (c.flags >> 8u);
     }
@@ -640,7 +669,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                         var bearer:Ring;
                         bearer.p=socket.parent;
                         bearer.slope=socket.weight;
-                        put_record(base.x,bearer,0u,vec3u(0u),vec3u(0u),0u);
+                        put_record(base.x,bearer,0u,vec3u(0u),vec3u(0u),0u,0u);
                     }
                     w.counts.x=1u;
                 }
@@ -683,7 +712,12 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                 held=true;
             }
             if(kb==last){
-                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief);
+                let endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // WHOLE
+                var endpoint=ring_at(b,sb,error,false,w.trunk,w.root,w.aerial,c.relief); // CUT
+                if (c.saw!=0u && (c.flags&2u)!=0u && !shoot) { // CUT
+                    let spacing=5.0*max(error,1.0)/pixels_at(b.centre); // CUT
+                    endpoint.sides=max(endpoint.sides,relief_steps(TAU*b.radius,spacing,8.0,256u)); // CUT
+                } // CUT
                 if (abs(len)>=1e-8 && w.pending.tube) {
                     let bands=tip_bands(rho1,len);
                     // All the bands share the endpoint polygon. Count the
@@ -706,11 +740,23 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                         }
                         push(&w,r,true,write,base);
                     }
-                } else {push(&w,endpoint,held,write,base);}
+                } else {
+                    // A ring close behind a sawn end, so the bark turns to
+                    // the saw's plane over that little and no further.
+                    let back=1.0-0.08*b.radius/max(span,1e-9); // CUT
+                    if (c.saw!=0u && (c.flags&2u)!=0u && !shoot && back>1.0-0.5/f32(n)) { // CUT
+                        push(&w,ring_at(hermite(a,b,back),sb,error,false,w.trunk,w.root,w.aerial,c.relief),held,write,base); // CUT
+                    } // CUT
+                    push(&w,endpoint,held,write,base);
+                }
             }
             ka = kb;
         }
         held = true;
+    }
+    if (c.cut && (c.flags & 2u) != 0u) {
+        w.run_flags |= FACE;
+        w.face = c.run_first;
     }
     if (held) { settle(&w, false, false, write, base); }
     return w.counts;

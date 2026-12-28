@@ -4,6 +4,10 @@
 //! Helpers the tests share are one module each.
 #[path = "suite/establish.rs"]
 mod establish;
+#[path = "suite/fern_frond_tests.rs"]
+mod fern_frond_tests;
+#[path = "suite/fern_habit_tests.rs"]
+mod fern_habit_tests;
 #[path = "suite/field.rs"]
 mod field;
 #[path = "suite/field_fronds.rs"]
@@ -50,6 +54,8 @@ mod skirt;
 mod species;
 #[path = "suite/species_metrics.rs"]
 mod species_metrics;
+#[path = "suite/stem_fibre_tests.rs"]
+mod stem_fibre_tests;
 #[path = "suite/surface.rs"]
 mod surface;
 #[path = "suite/surface_attachments.rs"]

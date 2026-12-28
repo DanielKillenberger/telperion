@@ -299,7 +299,8 @@ const RETIRED: &[(&str, &str)] = &[
     (
         "/material/plateElongation",
         "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep \
-         its value where /material/exfoliation is above 0, and state 3.44 where it is 0",
+         its value where /material/exfoliation is above 0, and state 3.44 where it is 0; \
+         engine.open does so for a tree saved by 0.6.0 to 0.6.2",
     ),
 ];
 
@@ -502,6 +503,12 @@ pub struct Tuning {
 pub const FLOWERS: Dial = Dial::Excluded(
     "Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its \
      flowers (fn-216).",
+);
+
+/// What a saw lays open is judged on a cut face, which tuning never draws.
+pub const CUT: Dial = Dial::Excluded(
+    "Shows only where a limb was cut; fitted beside photographs of real cuts, not by a \
+     tuning still.",
 );
 
 /// A dial that steps across the row's own bounds.

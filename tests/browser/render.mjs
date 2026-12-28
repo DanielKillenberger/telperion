@@ -82,10 +82,10 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE
 const check = (ok, message) => { if (!ok) throw Error(message); };
 const skip = (reason) => { console.log(`SKIP: ${reason}`); process.exit(0); };
 const save = (name, value) => writeFile(`${evidence}/${name}`, JSON.stringify(value, null, 2) + '\n');
-const counts = (text) => {
-  const found = /([\d,]+) foliage instances/.exec(text);
-  check(found !== null, `panel reported no counts: ${text}`);
-  return [Number(found[1].replaceAll(',', ''))];
+const counts = async canvas => {
+  const value = await canvas.getAttribute('data-foliage');
+  check(/^\d+$/.test(value), 'tree reported no foliage count');
+  return [Number(value)];
 };
 const drawn = (text) => {
   const found = /([\d,]+) scene draws, ([\d,]+) tris drawn, ([\d,]+) instances drawn/.exec(text);
@@ -116,14 +116,7 @@ function readCanvas() {
     }
     return { colours: colours.size, hash: (hash >>> 0).toString(16) };
   };
-  /* Every rebuild the panel does, counted where it shows: the note that
-     carries the build's own milliseconds. The soak's claim is that
-     nothing rebuilds while nobody is touching anything, and only a
-     counter that was running the whole time can say so. The document
-     has no element yet at this point, so the observer waits for one -
-     which is still before the page's own module has run. */
-  window.rebuilds = 0;
-  /* And every event that could have caused one. The test drives the
+  /* Record every event that could have triggered a rebuild. The test drives the
      page with input of its own, so these are read only across a window
      the test spends idle, where anything at all came from outside. */
   window.input = [];
@@ -131,13 +124,6 @@ function readCanvas() {
     addEventListener(type, event => window.input.push(
       { at: Math.round(performance.now()), type, on: event.target?.id || event.target?.nodeName }), true);
   }
-  addEventListener('DOMContentLoaded', () => {
-    new MutationObserver(records => {
-      for (const record of records) {
-        if (/foliage instances/.test(record.target.textContent ?? '')) window.rebuilds++;
-      }
-    }).observe(document.body, { subtree: true, characterData: true, childList: true });
-  });
 }
 
 async function open(browser, width = 1280, height = 800) {
@@ -148,15 +134,30 @@ async function open(browser, width = 1280, height = 800) {
   return page;
 }
 
-/** Waits for the renderer to have drawn its first tree, or for the panel
- *  to say why it never will - in the renderer's own words, which is what
- *  both the skip and the no-GPU assertion are read from. */
+/** Wait for Studio's own build or error, then open the species picker. */
 async function start(page) {
   await page.goto(url + '/tree/european-beech');
-  const stats = page.locator('.gd-note').filter({ hasText: /foliage instances/ });
+  const stats = page.locator('.gd-canvas[data-built=true][data-revision]');
   const alert = page.getByRole('alert');
   await Promise.race([stats.waitFor(), alert.waitFor()]);
-  return await alert.count() ? { failed: await alert.textContent() } : { stats };
+  if (await alert.count()) return { failed: await alert.textContent() };
+  await page.getByRole('button', { name: 'Shape this tree' }).click();
+  await page.getByLabel('What to edit').selectOption('Trees');
+  return { stats };
+}
+
+/** The revision advances even if the foliage count and build time stay the same. */
+async function rebuild(page, stats, edit) {
+  const before = await stats.getAttribute('data-revision');
+  await edit();
+  await page.waitForFunction(previous => {
+    const canvas = document.querySelector('.gd-canvas[data-built=true][data-revision]');
+    return canvas && Number(canvas.dataset.revision) > Number(previous);
+  }, before);
+  // Submission can precede the first frame by more than a second. Mix
+  // becomes available when the new tree itself stands on the canvas.
+  await page.locator('.mix-open:enabled').waitFor();
+  await page.getByText('Preparing the picture…', { exact: true }).first().waitFor({ state: 'hidden' });
 }
 
 /** One species, timed on a canvas that draws nothing else. A turning
@@ -230,8 +231,7 @@ async function soakOnce(browser, flags) {
   try {
     const { failed, stats } = await start(page);
     check(failed === undefined, `soak could not start: ${failed}`);
-    await page.getByRole('button', { name: 'oregon white oak', exact: true }).click();
-    await page.waitForFunction(() => window.rebuilds > 0);
+    await rebuild(page, stats, () => page.getByRole('button', { name: 'oregon white oak', exact: true }).click());
     await page.waitForTimeout(2000);
     /* From here the test sends nothing until the drag at the end, so
        the page's own counters are what the five minutes are made of.
@@ -241,7 +241,7 @@ async function soakOnce(browser, flags) {
     await page.evaluate(() => {
       document.activeElement?.blur();
       window.soakCanvas = document.querySelector('canvas');
-      window.soakFrom = window.rebuilds;
+      window.soakFrom = Number(window.soakCanvas.dataset.revision);
       window.input.length = 0;
     });
     const started = Date.now();
@@ -253,7 +253,7 @@ async function soakOnce(browser, flags) {
         devices: window.telperionLiveDevices,
         canvases: document.querySelectorAll('canvas').length,
         sameCanvas: document.querySelector('canvas') === window.soakCanvas,
-        rebuilds: window.rebuilds - window.soakFrom,
+        rebuilds: Number(window.soakCanvas.dataset.revision) - window.soakFrom,
         input: window.input,
         picture: await window.readCanvas(),
       }));
@@ -285,7 +285,7 @@ async function soakOnce(browser, flags) {
     check(before.hash !== after.hash, 'the orbit did not move after the soak');
     const stray = samples.reduce((total, sample) => total + sample.stray, 0);
     const record = { minutes: SOAK_MINUTES, poll_seconds: SOAK_POLL_MS / 1000, preset: 'oregon-white-oak',
-      tree: counts(await stats.textContent()), browser: browser.version(), flags, samples,
+      tree: await counts(stats), browser: browser.version(), flags, samples,
       /* This run shares a display with a person, so what arrived from
          outside is part of the record rather than swept out of it. */
       stray_input: stray, orbit: { before, after, responded: true },
@@ -330,13 +330,11 @@ try {
   const frame = page.locator('.gd-note').filter({ hasText: /scene draws/ });
   const pictures = new Map();
   for (const preset of presets) {
-    const before = await stats.textContent();
-    await page.getByRole('button', { name: preset.name.toLowerCase(), exact: true }).click();
-    await page.waitForFunction(text => [...document.querySelectorAll('.gd-note')]
-      .some(node => /foliage instances/.test(node.textContent) && node.textContent !== text), before);
+    await rebuild(page, stats, () =>
+      page.getByRole('button', { name: preset.name.toLowerCase(), exact: true }).click());
     await page.waitForTimeout(1000);
     check(await page.getByRole('alert').count() === 0, `${preset.name} raised an alert`);
-    const [instances] = counts(await stats.textContent());
+    const [instances] = await counts(stats);
     const [draws, tris] = drawn(await frame.textContent());
     check(draws > 0 && tris > 0, `${preset.name} drew no geometry`);
     const picture = await page.evaluate(() => window.readCanvas());
@@ -346,20 +344,20 @@ try {
   }
   check(new Set(pictures.values()).size === pictures.size, 'two presets drew the same picture');
 
-  const before = await stats.textContent();
   const beforeFrame = drawn(await frame.textContent());
-  await page.locator('#gd-age').focus();
-  for (let notch = 0; notch < 8; notch++) await page.keyboard.press('ArrowLeft');
-  await page.waitForFunction(text => [...document.querySelectorAll('.gd-note')]
-    .some(node => /foliage instances/.test(node.textContent) && node.textContent !== text), before);
+  await rebuild(page, stats, async () => {
+    await page.locator('#gd-age').focus();
+    for (let notch = 0; notch < 8; notch++) await page.keyboard.press('ArrowLeft');
+  });
   await page.waitForTimeout(600);
   check(drawn(await frame.textContent()).join() !== beforeFrame.join(), 'the age dial changed no drawn counts');
   console.log('age dial:', beforeFrame.join('/'), '->', drawn(await frame.textContent()).join('/'));
 
   const whole = drawn(await frame.textContent());
   const views = { whole };
+  await page.getByRole('button', { name: 'View', exact: true }).click();
   for (const view of ['bare', 'leaf']) {
-    await page.getByLabel('view', { exact: true }).selectOption(view);
+    await page.getByRole('group', { name: 'Tree view' }).getByRole('button', { name: view }).click();
     await page.waitForTimeout(1000);
     check(await page.getByRole('alert').count() === 0, `the ${view} view raised an alert`);
     views[view] = drawn(await frame.textContent());

@@ -127,3 +127,21 @@
 /material/leafChromaVariation = 0.46
 
 /bloom/anthocyanin = 1.0
+
+# A SAWN FACE
+# After sycamore maple, the nearest with a described cut
+# (https://www.wood-database.com/sycamore-maple/); its dark heart is fitted by eye.
+# Colours, latewood and pith are fitted by eye beside photographs of fresh cuts.
+/material/sapwoodRed = 0.631
+/material/sapwoodGreen = 0.444
+/material/sapwoodBlue = 0.284
+/material/heartwoodRed = 0.395
+/material/heartwoodGreen = 0.189
+/material/heartwoodBlue = 0.103
+/material/bastRed = 0.17
+/material/bastGreen = 0.064
+/material/bastBlue = 0.032
+/material/latewoodDarkness = 0.2
+/material/latewoodShare = 0.1
+/material/woodRays = 0.3
+/material/cutBarkShare = 0.03

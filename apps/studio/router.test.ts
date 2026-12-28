@@ -680,3 +680,18 @@ describe("Breadcrumbs and document titles", () => {
     expect(shareHtml).toContain('aria-label="Share link"');
   });
 });
+
+it("opens the catalogue within Explore without taking over existing tree links", () => {
+  const opened = decodeRoute("/", "?known").route;
+  expect(opened).toMatchObject({ mode: "explore", catalogue: "known" });
+  expect(encodeRoute(opened)).toBe("/?known");
+  expect(encodeRoute(decodeRoute("/", "?claimed").route)).toBe("/?claimed");
+  for (const scope of ["known", "new"]) {
+    const address = "/?" + scope + "&mood=umbrellas";
+    expect(encodeRoute(decodeRoute("/", address.slice(1)).route)).toBe(address);
+  }
+  expect(decodeRoute("/", "?known&species=silver-birch").route).toMatchObject({ mode: "tree", presetId: "silver-birch" });
+  for (const path of ["/find/o44", "/find/t_silver-birch", "/find/o44/like", "/find/o44/side-by-side"]) {
+    expect(encodeRoute(decodeRoute(path, "").route)).toBe(path);
+  }
+});

@@ -18,7 +18,7 @@ const server = await createServer({ configFile: "vite.site.config.ts", server: {
 await server.listen();
 const browser = await chromium.launch({
   channel: "chromium",
-  args: ["--no-sandbox", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface"],
+  args: ["--headless=new", "--no-sandbox", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-features=Vulkan", "--use-angle=vulkan", "--disable-vulkan-surface"],
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1280 } });
@@ -29,11 +29,14 @@ try {
     const info = (await navigator.gpu?.requestAdapter())?.info;
     return info && !info.isFallbackAdapter && !/swiftshader|llvmpipe/i.test(`${info.architecture} ${info.description}`);
   }, null, { timeout: 15_000, polling: 250 });
-  const { opening, unlike, pictures } = await page.evaluate(async recipes =>
+  const { opening, unlike, pictures, wind } = await page.evaluate(async recipes =>
     (await import("/apps/studio/explore/bake.ts")).bake(recipes), finds.map(find => find.recipe));
+  if (!wind?.data) throw Error("The opening tree has no wind recording.");
+  await writeFile(at(wind.key + ".webm"), Buffer.from(wind.data.split(",")[1], "base64"));
   let bytes = 0;
   const other = opening.finds.filter((find, i) => find.shape !== finds[i].shape).map(find => find.key);
-  for (const [i, { key }] of opening.finds.entries()) {
+  const gallery = [...opening.finds, ...opening.known.map(tree => ({ key: "t_" + tree.id }))];
+  for (const [i, { key }] of gallery.entries()) {
     const picture = Buffer.from(pictures[i].split(",")[1], "base64");
     bytes += picture.length;
     await writeFile(at(key + ".webp"), picture);

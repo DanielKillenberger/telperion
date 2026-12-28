@@ -11,15 +11,13 @@ mod fit;
 mod history;
 mod iterate;
 mod look;
-mod measure;
-mod pick;
+mod make;
 mod pictures;
 mod probe;
 mod promote;
 mod reply;
-mod rows;
 mod schema;
-mod search;
+mod seeds;
 mod session;
 mod sheet;
 mod stage;
@@ -28,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use telperion_core::{params, Family};
+use telperion_maker::{measure, rows};
 
 use args::Args;
 use reply::{Done, Stop};
@@ -37,7 +36,7 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   schema
   dials [--group G] [--session S]
   check --set PATH=V... [--session S] [--source S]
-  init <session> [--brief FILE] [--family FILE] [--metrics-only] [--short]
+  init <session> [--brief FILE] [--family FILE] [--metrics-only]
   brief <session> [--brief FILE] [--note T] [--reply T]
   export <session> [--iter N]
   patch <session> --set PATH=V... [--from N] [--note T] [--source S] [--metrics-only]
@@ -47,10 +46,9 @@ pub const USAGE: &str = "tune [--root DIR] <command>
   diff <session> A B [--metrics-only]
   probe <session> [--rows GLOB]
   sweep <session> --row PATH --steps K [--range LOW:HIGH] [--source S] [--metrics-only]
-  search <session> --row PATH[=LOW:HIGH]... [--fault T] [--view V] [--shot JSON] [--photo PNG] [--aim] [--gap] [--tries N] [--show K | --offer N,N...] [--seed N] [--metrics-only]
-  pick <session> CANDIDATE [--search K] [--note T] [--metrics-only]
   look <session>
-  promote <session> [--dry-run]";
+  promote <session> [--dry-run]
+  serve --species DIR [--threads N] [--learn]";
 
 /// The point a command reads rows at: a session's HEAD, or the baseline
 /// preset where it names no session.
@@ -132,10 +130,9 @@ fn run(words: impl Iterator<Item = String>) -> Done {
         "diff" => history::diff(&root, &args),
         "probe" => probe::probe(&root, &args),
         "sweep" => explore::sweep(&root, &args),
-        "search" => search::search(&root, &args),
-        "pick" => pick::pick(&root, &args),
         "look" => look::look(&root, &args),
         "promote" => promote::promote(&root, &args),
+        "serve" => make::serve(&args),
         unknown => Err(Stop::Usage(format!("there is no command {unknown}"))),
     }
 }
@@ -145,6 +142,10 @@ fn main() {
         let why = "tune stopped on a fault of its own; stderr carries it";
         Err(reply::refuse("internal", why))
     });
+    // A server has spoken its own protocol, and its client is gone.
+    if matches!(done, Ok(Value::Null)) {
+        return;
+    }
     let (reply, code) = reply::answer(done);
     println!("{reply}");
     std::process::exit(code);

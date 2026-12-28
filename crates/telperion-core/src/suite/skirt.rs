@@ -14,7 +14,7 @@ fn palm() -> Family {
 }
 
 /// The crown one family places on its own grown skeleton, before any cull.
-fn placed(f: &Family) -> (Tree, foliage::Instances) {
+pub(super) fn placed(f: &Family) -> (Tree, foliage::Instances) {
     let x = telperion_core::pipeline::executor::grow(f)
         .expect("the skeleton grows")
         .expansion()

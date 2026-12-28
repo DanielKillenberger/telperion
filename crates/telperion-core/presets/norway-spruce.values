@@ -194,3 +194,19 @@
 # Ray and Bret-Harte 2019, Frontiers in Plant Science 10:59). No measure over
 # years was found: the doubling is by eye.
 /traits/wood/creepRatio = 0.7
+
+# A SAWN FACE
+# Creamy white with a hint of yellow or red, no heart set apart
+# (https://www.wood-database.com/norway-spruce/). Bark's share within the 4 to 20 %
+# measured on spruce stems (https://www.mdpi.com/1999-4907/15/12/2264).
+# Colours, latewood and pith are fitted by eye beside photographs of fresh cuts.
+/material/sapwoodRed = 0.67
+/material/sapwoodGreen = 0.44
+/material/sapwoodBlue = 0.225
+/material/heartwoodRed = 0.65
+/material/heartwoodGreen = 0.41
+/material/heartwoodBlue = 0.2
+/material/bastGreen = 0.06
+/material/bastBlue = 0.028
+/material/latewoodDarkness = 0.9
+/material/latewoodShare = 0.35

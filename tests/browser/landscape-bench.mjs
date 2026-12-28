@@ -81,13 +81,13 @@ try {
   await page.waitForFunction(
     () => {
       const m = window.__landscapeMetrics;
-      const err = document.querySelector('.ls-error');
+      const err = document.querySelector('.ls-error-body, .restart, [data-no-webgpu]');
       return Boolean(err || (m && m.ready && !m.loading && m.totalFrames >= 10));
     },
     null,
     { timeout: 180_000 },
   );
-  const fatal = await page.locator('.ls-error').textContent().catch(() => null);
+  const fatal = await page.evaluate(() => document.querySelector('.ls-error-body, .restart, [data-no-webgpu]')?.textContent);
   if (fatal) {
     console.error(`FAIL: landscape error during load: ${fatal.trim()}`);
     process.exitCode = 1;
@@ -97,8 +97,11 @@ try {
   const loadWallS = +((Date.now() - loadStart) / 1000).toFixed(2);
   console.log(`Loaded ${DENSITY} trees in ${loadWallS} s; recording full 26 s fly-through...`);
 
-  // Reset to t = 0 (Wide Aerial) and clear bench buffer for a clean [0 .. 26.0s] pass.
-  await page.getByRole('button', { name: /Wide Aerial/ }).click();
+  // Reset to t = 0 (Valley View) and clear bench buffer for a clean [0 .. 26.0s] pass.
+  await page.getByRole('button', { name: 'More', exact: true }).click();
+  await page.getByRole('button', { name: /Valley View/ }).click();
+  await page.keyboard.press('Escape');
+  await page.locator('#valley-options').waitFor({ state: 'hidden' });
   await page.waitForTimeout(100);
   await page.evaluate(() => {
     const b = window.__landscapeBench;
@@ -179,7 +182,7 @@ try {
   }
 
   const chapters = [
-    { name: 'Wide Aerial (0-8s)', lo: 0, hi: 8 },
+    { name: 'Valley View (0-8s)', lo: 0, hi: 8 },
     { name: 'Ridge Descent (8-16s)', lo: 8, hi: 16 },
     { name: 'Creekside (16-24s)', lo: 16, hi: 24 },
     { name: 'Crane Finale (24-26s)', lo: 24, hi: 27 },

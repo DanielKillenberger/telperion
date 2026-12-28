@@ -22,11 +22,11 @@ try {
   const age = page.locator('#years');
   const poses = () => page.evaluate(() => window.poses);
   const ready = async () => {
-    await page.waitForFunction(() => document.querySelector('.gd-note')?.innerText.includes('foliage')
+    await page.waitForFunction(() => document.querySelector('.gd-canvas[data-built=true]')
       && !document.querySelector('.progress'));
     await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   };
-  await page.goto((process.env.BROWSER_URL ?? 'http://localhost:5173') + '/?age=8&seed=7');
+  await page.goto((process.env.BROWSER_URL ?? 'http://localhost:5173') + '/tree/european-beech?age=8&seed=7');
   await ready();
   assert.equal((await poses()).length, 1);
   await page.mouse.move(430, 330);
@@ -39,6 +39,7 @@ try {
     assert.deepEqual(await poses(), zoom);
   };
 
+  await button('Grow').click();
   await button('10y').click();
   await check(10);
   await button('−1y').click();
@@ -71,26 +72,32 @@ try {
   await page.locator('#gd-seed').fill('12');
   await page.locator('#gd-seed').press('Enter');
   await check(4);
-  await page.getByText('Sculpt', { exact: true }).first().click();
+  await button('Shape this tree').click();
+  const task = page.getByLabel('What to edit');
+  await task.selectOption('Sculpt');
   const slider = page.locator('aside .dial input[type=range]:visible').first();
   const before = await slider.inputValue();
   await slider.press('ArrowRight');
   assert.notEqual(await slider.inputValue(), before);
   await check(4);
+  await button('View').click();
   await button('Reframe').click();
   assert.notDeepEqual((await poses()).at(-1), zoom.at(-1));
   // An accepted selection with no change must not leave a deferred frame.
-  await page.getByText('Trees', { exact: true }).first().click();
+  await button('Close View').click();
+  await task.selectOption('Trees');
   await button('european beech').click();
   await ready();
   await button('european beech').click();
   await ready();
   const selected = await poses();
+  await button('Grow').click();
   await button('+1y').click();
   await ready();
   assert.deepEqual(await poses(), selected);
 
-  await page.getByText('Scene', { exact: true }).first().click();
+  await button('Close Grow').click();
+  await task.selectOption('Scene');
   await button('Obstacles & Pruning').click();
   await page.locator('.env-scenes button').filter({ hasText: /topped/i }).click();
   await page.waitForFunction(count => document.querySelector('.progress') && window.poses.length > count, selected.length);
@@ -108,6 +115,7 @@ try {
   await button('Cut at year 25').click();
   await ready();
   assert.equal(await age.inputValue(), '25');
+  await button('Grow').click();
   await button('Grow from here').click();
   await page.waitForFunction(() => document.querySelector('#years').value === '27');
   await button('Pause').click();

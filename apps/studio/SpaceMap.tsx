@@ -54,15 +54,15 @@ const Field = memo(function Field({ dots }: { dots: Dot[] }) {
   </g>;
 });
 
-export function SpaceMap({ dots, spot, ids, weights, place }: {
-  dots: Dot[]; spot: Spot; ids: string[]; weights: number[]; place(at: Spot, id?: string): void;
+export function SpaceMap({ dots, spot, ids, corners, weights, place }: {
+  dots: Dot[]; spot: Spot; ids: string[]; corners: (Spot | undefined)[]; weights: number[]; place(at: Spot, id?: string): void;
 }) {
   const [hover, point] = useState(-1);
   const at = (event: PointerEvent<SVGSVGElement>) =>
     new DOMPoint(event.clientX, event.clientY).matrixTransform(event.currentTarget.getScreenCTM()!.inverse());
   const free = (p: Spot) => ({ x: clamp((p.x - INNER.left) / INNER.width), y: clamp(1 - (p.y - INNER.top) / INNER.height) });
   const marker = px(spot);
-  const parts = ids.map((id, i) => ({ dot: dots.find(dot => dot.id === id), weight: weights[i], color: colors[i] }))
+  const parts = corners.map((dot, i) => ({ dot, weight: weights[i], color: colors[i] }))
     .filter(part => part.dot && part.weight > .0005);
   const shown = hover >= 0 ? dots[hover] : undefined;
   const twins = shown ? dots.filter(dot => dot.x === shown.x && dot.y === shown.y).length - 1 : 0;

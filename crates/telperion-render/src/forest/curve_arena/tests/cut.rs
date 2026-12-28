@@ -34,6 +34,8 @@ fn trunk(centres: &[Vec3]) -> Curve {
             trunk: true,
             aerial: false,
             cut: false,
+            dead: false,
+            fibre: false,
             root: false,
             parent: u32::MAX,
             section: None,

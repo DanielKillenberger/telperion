@@ -49,7 +49,7 @@ fn main() {
                 "woodBytes": mesh.map_or(0, |m| m.vertices()*24+m.triangles()*6),
                 "matrixBytes": kept*std::mem::size_of::<foliage::Leaf>(),
                 "planned": o.plan.as_ref().map_or(0, |p| p.total),
-                "growthMs": s.skeleton_ms, "surfaceMs": s.rings_ms + s.wood_ms, "planMs": s.plan_ms,
+                "growthMs": s.skeleton_ms, "surfaceMs": s.curve_ms + s.rings_ms + s.wood_ms, "planMs": s.plan_ms,
                 "placementMs": s.placement_ms, "cullMs": s.cull_ms, "fieldMs": s.field_ms,
                 "buildMs": s.total_ms, "occupied": occupied,
                 "fieldBytes": o.field.as_ref().map_or(0, |g| g.cells.len() * std::mem::size_of::<Occupancy>())

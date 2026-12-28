@@ -158,3 +158,21 @@
 # Ray and Bret-Harte 2019, Frontiers in Plant Science 10:59). No measure over
 # years was found: the doubling is by eye.
 /traits/wood/creepRatio = 0.7
+
+# A SAWN FACE
+# Light reddish-brown heartwood, pale yellow sapwood, abrupt dark latewood
+# (https://www.wood-database.com/scots-pine/).
+# Colours, latewood and pith are fitted by eye beside photographs of fresh cuts.
+/material/sapwoodRed = 0.632
+/material/sapwoodGreen = 0.413
+/material/sapwoodBlue = 0.223
+/material/heartwoodRed = 0.478
+/material/heartwoodGreen = 0.228
+/material/heartwoodBlue = 0.11
+/material/bastRed = 0.188
+/material/bastGreen = 0.07
+/material/bastBlue = 0.026
+/material/latewoodDarkness = 0.55
+/material/latewoodShare = 0.3
+/material/pithRadius = 0.003
+/material/cutBarkShare = 0.06

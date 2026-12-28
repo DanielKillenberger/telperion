@@ -22,6 +22,8 @@ export interface Find {
   picture?: string;
   /** The known trees have changed since this address was made, and its number means another tree now. */
   moved?: boolean;
+  /** Opened from this device. Its saved recipe takes precedence over its number. */
+  kept?: boolean;
 }
 
 /** What `finds:build` writes beside the pictures. `shape` is the digest of the
@@ -83,7 +85,8 @@ async function originOf(key: string): Promise<Find> {
   if (number) return { key, params: (number.between ? candidate : newTree)(number.n), moved: number.era !== ERA };
   if (key.startsWith("t_")) {
     const id = key.slice(2), known = PRESETS.find(tree => tree.id === id);
-    return { key, params: known ? presetToParams(known) : (await libraryTree("?tree=" + id, new AbortController().signal)).params };
+    if (known) return { key, params: presetToParams(known), picture: openingPicture(key) };
+    return { key, params: (await libraryTree("?tree=" + id, new AbortController().signal)).params };
   }
   if (key.startsWith("r_")) {
     try { return { key, params: asFound(fromRecipe(byHand(key))) }; }

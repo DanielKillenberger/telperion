@@ -198,14 +198,18 @@ fn a_physiology_row_moves_only_with_a_source() {
 
 /// The source files under `dir`, each with its text.
 fn sources(dir: &std::path::Path) -> Vec<(String, String)> {
-    std::fs::read_dir(dir)
-        .expect("the source folder")
-        .map(|entry| entry.expect("a readable entry").path())
-        .map(|path| {
+    let entries = std::fs::read_dir(dir).expect("the source folder");
+    let paths = entries.map(|entry| entry.expect("a readable entry").path());
+    let read = |path: std::path::PathBuf| match path.is_dir() {
+        true => sources(&path),
+        false => {
             let text = std::fs::read_to_string(&path).expect("a source file");
-            (path.display().to_string(), text)
-        })
-        .collect()
+            // A module's own tests may grow a species by name.
+            let own = text.split("#[cfg(test)]").next().unwrap_or_default();
+            vec![(path.display().to_string(), own.to_string())]
+        }
+    };
+    paths.flat_map(read).collect()
 }
 
 /// Whether `text` holds `id` as a word of its own, not as part of a longer
@@ -222,18 +226,34 @@ fn names(text: &str, id: &str) -> bool {
 #[test]
 fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
     let here = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut all = sources(&here.join("src"));
+    all.extend(sources(&here.join("../telperion-maker/src")));
     let ids = params::CATALOGUE.iter().chain(params::IN_WORK).map(|p| p.1);
     for id in ids {
-        for (file, text) in sources(&here.join("src")) {
-            assert!(!names(&text, id), "{file} names the preset {id}");
+        for (file, text) in &all {
+            assert!(!names(text, id), "{file} names the preset {id}");
         }
     }
-    for (file, text) in sources(&here.join("src")) {
-        for reach in ["std::process::Command", "std::net", "TcpStream"] {
+    // The one process it may start is itself, as the server its agents share.
+    // Its trees grow each in a process of its own, of the very same build.
+    let itself = [
+        "Command::new(std::env::current_exe()?)",
+        "Command::new(\"/proc/self/exe\")",
+    ];
+    for (file, text) in &all {
+        let text = itself
+            .iter()
+            .fold(text.clone(), |t, own| t.replace(own, ""));
+        for reach in ["Command::new", "TcpStream", "TcpListener", "UdpSocket"] {
             assert!(!text.contains(reach), "{file} reaches outside with {reach}");
         }
     }
-    for below in ["telperion-core", "telperion-render", "telperion-wasm"] {
+    for below in [
+        "telperion-core",
+        "telperion-maker",
+        "telperion-render",
+        "telperion-wasm",
+    ] {
         let manifest = here.join("..").join(below).join("Cargo.toml");
         let text = std::fs::read_to_string(manifest).expect("a manifest");
         assert!(
@@ -241,22 +261,42 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
             "{below} depends on the harness"
         );
     }
-    let manifest = std::fs::read_to_string(here.join("Cargo.toml")).expect("the manifest");
-    let dependencies = manifest
-        .split("[dependencies]")
-        .nth(1)
-        .expect("the dependencies");
-    let named: Vec<&str> = dependencies
-        .lines()
-        .filter(|line| !line.starts_with('#'))
-        .filter_map(|line| line.split_once('=').map(|(name, _)| name.trim()))
-        .collect();
+    let dependencies = |of: &str| -> Vec<String> {
+        let manifest = std::fs::read_to_string(here.join(of).join("Cargo.toml")).expect(of);
+        let after = manifest
+            .split("[dependencies]")
+            .nth(1)
+            .expect("dependencies");
+        let own = after
+            .split(
+                "
+[",
+            )
+            .next()
+            .unwrap_or_default()
+            .lines();
+        own.filter(|line| !line.starts_with('#'))
+            .filter_map(|line| line.split_once('=').map(|(name, _)| name.trim().to_owned()))
+            .collect()
+    };
     let allowed = [
         "telperion-core",
+        "telperion-maker",
         "telperion-render",
         "serde_json",
         "pollster",
         "png",
+        // Photographs are read as JPEG.
+        "zune-jpeg",
     ];
-    assert_eq!(named, allowed);
+    assert_eq!(dependencies("."), allowed);
+    // The maker has no card, no files and no threads: it is given hands.
+    let maker = ["telperion-core", "serde_json", "jpeg-encoder"];
+    assert_eq!(dependencies("../telperion-maker"), maker);
+    for (file, text) in sources(&here.join("../telperion-maker/src")) {
+        let shipped = text.split("#[cfg(test)]").next().unwrap_or_default();
+        for own in ["std::thread", "std::fs", "std::process", "println!"] {
+            assert!(!shipped.contains(own), "{file} uses {own} by itself");
+        }
+    }
 }

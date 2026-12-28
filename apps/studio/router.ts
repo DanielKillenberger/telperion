@@ -98,6 +98,7 @@ export interface TwoTreesRoute {
  *  age or seed where the address says so, or a sheet around that find. */
 export interface ExploreRoute {
   mode: "explore";
+  catalogue?: "known" | "new" | "claimed";
   key: string | null;
   seed: number | null;
   age: number | null;
@@ -347,9 +348,10 @@ function decodeExplore(segments: string[], query: URLSearchParams): DecodedRoute
   const view = (["like", "beside"] as const).find(name => AROUND[name] === around) ?? null;
   const known = head === "find" && rest.length === 0 && (view || !around) && isFindKey(key ?? "") ? key : null;
   const keep = KEEPS.filter(name => view === "like" && query.get("keep")?.split(",").includes(name));
+  const catalogue = sheet && (["known", "claimed", "new"] as const).find(key => query.has(key));
   const seed = known && normalizeSeed(query.get("seed") ?? ""), age = known && normalizeAge(query.get("age") ?? "");
   return {
-    route: { mode: "explore", key: known, seed: seed || seed === 0 ? seed : null, age: age || null,
+    route: { mode: "explore", ...(catalogue && { catalogue }), key: known, seed: seed || seed === 0 ? seed : null, age: age || null,
       view: known ? view : null, keep: canStep(keep) ? keep : [], mood: sheet ? moodOf(query.get("mood"))?.id ?? null : null },
     params: OPENING_PARAMS,
     warning: sheet || known ? null : "There is no tree at this address",
@@ -398,12 +400,13 @@ export function decodeRoute(pathname: string, search: string): DecodedRoute {
     const rawA = query.get("a") ?? pathPreset;
     const rawB = query.get("b");
     const rawC = query.get("c");
-    const a = isSpeciesId(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
-    const b = isSpeciesId(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
-    const c = isSpeciesId(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
-    if (rawA && !isSpeciesId(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
-    if (rawB && !isSpeciesId(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
-    if (rawC && !isSpeciesId(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
+    const valid = (id: string | null): id is string => !!id?.startsWith("@") && isFindKey(id.slice(1)) || isSpeciesId(id);
+    const a = valid(rawA) ? rawA : DEFAULT_BLEND_IDS[0];
+    const b = valid(rawB) ? rawB : DEFAULT_BLEND_IDS[1];
+    const c = valid(rawC) ? rawC : DEFAULT_BLEND_IDS[2];
+    if (rawA && !valid(rawA)) warnings.push(`Unknown tree preset: ${rawA}`);
+    if (rawB && !valid(rawB)) warnings.push(`Unknown tree preset: ${rawB}`);
+    if (rawC && !valid(rawC)) warnings.push(`Unknown tree preset: ${rawC}`);
     const rawW = query.get("w");
     const weightParts = rawW ? rawW.split(",").length : 0;
     const isThree = rawC !== null || weightParts === 3;
@@ -539,6 +542,7 @@ export function encodeRoute(route: StudioRoute, baseline?: TreeBaseline): string
   const query = new URLSearchParams();
 
   if (route.mode === "explore") {
+    if (route.catalogue) return "/?" + route.catalogue + (route.mood ? "&mood=" + route.mood : "");
     if (route.key === null) return route.mood ? "/?mood=" + route.mood : "/";
     if (route.view) return `/find/${route.key}/${AROUND[route.view]}${route.keep.length ? "?keep=" + route.keep.join() : ""}`;
     if (route.seed !== null) query.set("seed", String(route.seed));
@@ -716,7 +720,7 @@ export function documentTitleForRoute(route: StudioRoute, treeName: string): str
   if (route.mode === "explore") return route.view === "like" ? "More like this · Telperion" : route.view ? "Side by side · Telperion"
     : route.key ? "A find · Telperion" : route.mood ? `${moodOf(route.mood)?.title} · Telperion` : "Telperion · Trees waiting to be found";
   if (route.mode === "two-trees") return "Two Trees · Telperion";
-  if (route.mode === "blend") return "Tree-Space Blend · Telperion";
+  if (route.mode === "blend") return "Mix trees · Telperion";
   if (route.tab === "Trees") return `${treeName} · Telperion Tree Studio`;
   return `${treeName} · ${route.tab} · Telperion`;
 }
@@ -731,15 +735,19 @@ export function commitHistory(
   currentUrl: string,
   targetUrl: string,
   mode: HistoryMode,
+  state?: unknown,
 ): boolean {
-  if (currentUrl === targetUrl) return false;
-  if (mode === "push") history.pushState(null, "", targetUrl);
-  else history.replaceState(null, "", targetUrl);
+  if (currentUrl === targetUrl) {
+    if (state !== undefined) history.replaceState(state, "", targetUrl);
+    return false;
+  }
+  if (mode === "push") history.pushState(state ?? null, "", targetUrl);
+  else history.replaceState(state ?? null, "", targetUrl);
   return true;
 }
 
 export interface HistorySync {
-  commit(targetUrl: string, mode: HistoryMode): void;
+  commit(targetUrl: string, mode: HistoryMode, state?: unknown): void;
   flush(): void;
   cancel(): void;
 }
@@ -751,6 +759,7 @@ export function createHistorySync(
 ): HistorySync {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let pendingUrl: string | null = null;
+  let pendingState: unknown;
 
   const cancel = () => {
     if (timer !== null) {
@@ -758,27 +767,29 @@ export function createHistorySync(
       timer = null;
     }
     pendingUrl = null;
+    pendingState = undefined;
   };
 
   const flush = () => {
     if (pendingUrl === null) return;
-    const url = pendingUrl;
+    const url = pendingUrl, state = pendingState;
     cancel();
-    commitHistory(history, getCurrentUrl(), url, "replace");
+    commitHistory(history, getCurrentUrl(), url, "replace", state);
   };
 
-  const commit = (targetUrl: string, mode: HistoryMode) => {
+  const commit = (targetUrl: string, mode: HistoryMode, state?: unknown) => {
     if (mode === "push") {
       flush();
-      commitHistory(history, getCurrentUrl(), targetUrl, "push");
+      commitHistory(history, getCurrentUrl(), targetUrl, "push", state);
       return;
     }
     if (debounceMs <= 0) {
       cancel();
-      commitHistory(history, getCurrentUrl(), targetUrl, "replace");
+      commitHistory(history, getCurrentUrl(), targetUrl, "replace", state);
       return;
     }
     pendingUrl = targetUrl;
+    pendingState = state;
     if (timer !== null) clearTimeout(timer);
     timer = setTimeout(() => {
       flush();

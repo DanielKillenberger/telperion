@@ -95,7 +95,7 @@ fn draw(
             tiles = drawn.tiles;
             drawn.sheet
         }
-        single => stage.view(&stage::grown(&first)?, &first, single)?.into(),
+        single => crate::sheet::image(stage.view(&stage::grown(&first)?, &first, single)?),
     };
     Ok((save(&image, &path)?, tiles))
 }

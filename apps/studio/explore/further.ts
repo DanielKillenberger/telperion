@@ -2,7 +2,8 @@
  * long as what grows is a tree. Odd and ugly trees are kept without a word;
  * the walk ends only where nothing can be grown or where it is no tree. */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { suspendJob } from "../../site/page-active";
 import { wire } from "telperion/internal/wire";
 import { toFamily } from "@telperion/render/family";
 import { randomSeed, type GrowerParams } from "@telperion/render/params";
@@ -47,8 +48,10 @@ export interface Trail { stops: readonly Stop[]; at: number }
 /** So many directions are tried before none is said to lead on. */
 const WAYS = 4;
 
-export function useFurther({ find, params, keep, show }: { find: Find | null; params: GrowerParams; keep: readonly Keep[]; show(find: Find): void }) {
-  const [trail, setTrail] = useState<Trail | null>(null);
+export function useFurther({ find, params, keep, show, trail: [trail, setTrail] }: {
+  find: Find | null; params: GrowerParams; keep: readonly Keep[]; show(find: Find): void;
+  trail: [Trail | null, Dispatch<SetStateAction<Trail | null>>];
+}) {
   const [busy, setBusy] = useState(false);
   const meter = useRef<GrowthWorkerClient | null>(null);
 
@@ -79,7 +82,14 @@ export function useFurther({ find, params, keep, show }: { find: Find | null; pa
     let way = from.way;
     for (let tried = 0; ; tried++) {
       const hand = meter.current = new GrowthWorkerClient();
+      let parked = false;
+      const unwatch = suspendJob(() => { parked = true; hand.dispose(); }, () => {
+        unwatch();
+        if (meter.current === hand) void go({ ...from, way }, before, other - tried);
+      });
       const tree = await outward(from.base.params, keep, way, from.quarters, grow(hand)).catch(() => null);
+      if (parked) return;
+      unwatch();
       hand.dispose();
       if (meter.current !== hand) return;
       if (!tree) { setTrail({ stops: [...before, { ...from, failed: true }], at: before.length }); break; }

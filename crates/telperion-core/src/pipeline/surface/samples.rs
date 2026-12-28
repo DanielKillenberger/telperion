@@ -13,6 +13,12 @@ use crate::{
     tree::Tree,
 };
 
+#[cfg(test)]
+thread_local! {
+    /// How many runs this thread has sampled.
+    pub(super) static SAMPLED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(super) fn sample_path(
     tree: &Tree,
@@ -24,132 +30,108 @@ pub(super) fn sample_path(
     distance: &[f64],
     samples: &mut Vec<Sample>,
 ) {
-    sample_unshaped(tree, height, params, extra, paths, run, distance, samples);
-    if let Some(section) = super::section::of(tree, paths, run) {
-        super::section::reshape(section, samples);
+    let on = Standing {
+        tree,
+        height,
+        params,
+        extra,
+        paths,
+        distance,
+    };
+    on.sample(run, on.shift(run), samples);
+    if let Some(section) = super::section::standing(tree, height, params, paths, run) {
+        super::section::reshape(&section, samples);
     }
 }
 
-#[allow(clippy::too_many_arguments)]
-fn sample_unshaped(
-    tree: &Tree,
-    height: f64,
-    params: &SurfaceParams,
-    extra: SurfaceExtra,
-    paths: &Paths,
-    run: &Run,
-    distance: &[f64],
-    samples: &mut Vec<Sample>,
-) {
-    samples.clear();
-    let path_nodes = &paths.nodes[run.start..run.end];
-    let burial = params.flare_depth * height;
-    let flare_radius = super::buttress::valley_flare_radius(tree, params);
-    let flare = |y: f64| {
-        1.0 + (flare_radius - 1.0) * (-y.max(0.0) / (params.flare_falloff * height)).exp_fixed()
-    };
-    let girths = girths(tree, (path_nodes, run.trunk), distance);
-    if run.trunk {
-        trunk_run(tree, path_nodes, girths, distance, burial, &flare, samples);
-        stool::smooth_thick_centerline(tree, path_nodes, true, &paths.pinned, samples);
-    } else {
-        let parent = &paths.runs[run.parent];
-        let bearer = &paths.nodes[parent.start..parent.end];
-        let socket_k = run.socket - parent.start;
-        let pw = stool::parenchyma_swell_weight(tree);
-        let parent_samples_len = bearer.len() + usize::from(parent.trunk && burial > 0.0);
-        // Conservative upper bound on any sample radius along `bearer` (`girth * swelling + relief`
-        // or compound-stool flare) so parent resampling never skips a swollen run that smooths.
-        let r_bound_scale = if parent.trunk {
-            1.0
-        } else {
-            params.fork_swell.max(1.0) + 2.0 * (1.0 - pw)
-        };
-        let parent_smoothed = pw > 0.0
-            && parent_samples_len >= 4
-            && socket_k > 0
-            && socket_k + 1 < bearer.len()
-            && (!tree.basal_reiters.is_empty()
-                || bearer.iter().any(|&n| {
-                    tree.nodes[n].radius * flare(tree.nodes[n].position.y) * r_bound_scale > 0.02
-                }));
-        let offset = if parent_smoothed {
-            let line = paths.line(run.parent, || {
-                let mut own = Vec::new();
-                sample_unshaped(
-                    tree, height, params, extra, paths, parent, distance, &mut own,
-                );
-                own.iter().map(|s| s.p).collect()
-            });
-            line[socket_k + line.len() - bearer.len()] - tree.nodes[bearer[socket_k]].position
-        } else if parent.trunk {
-            Vec3::ZERO
-        } else {
-            let mut off = relief(
-                tree,
-                &paths.pinned,
-                bearer,
-                distance,
-                params.fork_swell,
-                socket_k,
-            )
-            .0;
-            if !tree.basal_reiters.is_empty() && paths.runs[parent.parent].trunk {
-                let grand = &paths.runs[parent.parent];
-                let trunk_nodes = &paths.nodes[grand.start..grand.end];
-                let b_att = bearer[0];
-                let b_first = bearer[1];
-                let b_away =
-                    (tree.nodes[b_first].position - tree.nodes[b_att].position).normalized();
-                let col_w = stool::column_weight(
-                    tree,
-                    trunk_nodes,
-                    true,
-                    b_att,
-                    b_first,
-                    tree.nodes[b_att].position,
-                    b_away,
-                );
-                off = off * (1.0 - col_w);
-                if col_w > 0.0 {
-                    off += stool::bearer_shift_at(
-                        tree,
-                        height,
-                        params,
-                        extra,
-                        bearer,
-                        trunk_nodes,
-                        &flare,
-                        col_w,
-                        tree.nodes[path_nodes[0]].position.y,
-                    );
-                }
-            }
-            off
-        };
-        let stool_w = branch_run(
+/// How many times its own radius wood is drawn at a height over the ground.
+pub(super) fn flare(tree: &Tree, height: f64, params: &SurfaceParams) -> impl Fn(f64) -> f64 {
+    let radius = super::buttress::valley_flare_radius(tree, params);
+    let falloff = params.flare_falloff * height;
+    move |y: f64| super::buttress::flared(radius, falloff, y)
+}
+
+/// The share a stool's canes stand on their own feet, by how far it spreads.
+fn own_foot(tree: &Tree) -> f64 {
+    smoothstep(0., 0.5, tree.stool_spread)
+}
+
+/// The height of the ground under a run whose first own node is `first`.
+pub(super) fn grade(tree: &Tree, first: usize) -> f64 {
+    tree.cane_foot(first)
+        .map_or(0., |foot| foot.y * own_foot(tree))
+}
+
+/// What a run is sampled from, beside the runs it stands on.
+#[derive(Clone, Copy)]
+pub(super) struct Standing<'a> {
+    pub(super) tree: &'a Tree,
+    pub(super) height: f64,
+    pub(super) params: &'a SurfaceParams,
+    pub(super) extra: SurfaceExtra,
+    pub(super) paths: &'a Paths,
+    pub(super) distance: &'a [f64],
+}
+impl<'a> Standing<'a> {
+    pub(super) fn nodes(self, run: &Run) -> &'a [usize] {
+        &self.paths.nodes[run.start..run.end]
+    }
+
+    pub(super) fn burial(self) -> f64 {
+        self.params.flare_depth * self.height
+    }
+
+    pub(super) fn flare(self) -> impl Fn(f64) -> f64 {
+        flare(self.tree, self.height, self.params)
+    }
+
+    /// Samples `run`, whose first node is drawn `shift` from where it grew.
+    pub(super) fn sample(self, run: &Run, shift: Vec3, samples: &mut Vec<Sample>) {
+        #[cfg(test)]
+        SAMPLED.set(SAMPLED.get() + 1);
+        samples.clear();
+        let Self {
             tree,
+            height,
             params,
             extra,
-            path_nodes,
-            parent.trunk,
-            bearer,
-            girths,
+            paths,
             distance,
-            &flare,
-            samples,
-            offset,
-            &paths.pinned,
-        );
-        stool::smooth_thick_centerline(tree, path_nodes, false, &paths.pinned, samples);
-        if stool_w > 0.0 {
-            stool::ground_column(
-                tree, height, params, extra, path_nodes, bearer, &flare, stool_w, samples,
+        } = self;
+        let path_nodes = self.nodes(run);
+        let flare = self.flare();
+        let girths = girths(tree, (path_nodes, run.trunk), distance);
+        if run.trunk {
+            let burial = self.burial();
+            trunk_run(tree, path_nodes, girths, distance, burial, &flare, samples);
+            stool::smooth_thick_centerline(tree, path_nodes, true, &paths.pinned, samples);
+        } else {
+            let parent = &paths.runs[run.parent];
+            let bearer = self.nodes(parent);
+            let stool_w = branch_run(
+                tree,
+                params,
+                extra,
+                path_nodes,
+                parent.trunk,
+                bearer,
+                girths,
+                distance,
+                &flare,
+                samples,
+                shift,
+                &paths.pinned,
             );
+            stool::smooth_thick_centerline(tree, path_nodes, false, &paths.pinned, samples);
+            if stool_w > 0.0 {
+                stool::ground_column(
+                    tree, height, params, extra, path_nodes, bearer, &flare, stool_w, samples,
+                );
+            }
         }
-    }
-    if !tree.tissue.is_empty() {
-        super::shoulders::shape(tree, paths, run, samples);
+        if !tree.tissue.is_empty() {
+            super::shoulders::shape(tree, paths, run, samples);
+        }
     }
 }
 
@@ -289,13 +271,9 @@ fn branch_run(
     );
     let pw = stool::parenchyma_swell_weight(tree);
     let foot = tree.cane_foot(first);
-    let w = if foot.is_some() {
-        smoothstep(0., 0.5, tree.stool_spread)
-    } else {
-        0.
-    };
+    let w = foot.map_or(0., |_| own_foot(tree));
     let base_d = distance[attach] * (1. - w);
-    let grade = foot.map_or(0., |p| p.y * w);
+    let grade = grade(tree, first);
     let (p0, r0) = if is_basal_stem {
         let sink_down = (1.25 * pr).min(attach_pos.y.max(0.0));
         let p_sink = Vec3::new(attach_pos.x, attach_pos.y - sink_down, attach_pos.z);
@@ -366,7 +344,9 @@ fn branch_run(
 
 /// A bearer and every child socket read the same displacement at their
 /// shared node. Use solved radii so no socket needs to resweep its parent.
-fn relief(
+// Inlined: it is asked of every ring of every branch.
+#[inline(always)]
+pub(super) fn relief(
     tree: &Tree,
     pinned: &[bool],
     path: &[usize],

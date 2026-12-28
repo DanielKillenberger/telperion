@@ -13,10 +13,11 @@ use crate::measure;
 use crate::pictures::{self, Drawn};
 use crate::reply::{refuse, Done, Refusal, Stop};
 use crate::rows;
+use crate::seeds;
 use crate::session::{self, Session};
 use crate::sheet::{self, Image};
 use crate::stage::Stage;
-use crate::{brief, fit, search};
+use crate::{brief, fit};
 
 /// The device, asked for before any tree grows, unless nothing is drawn.
 pub fn device(metrics_only: bool) -> Result<Option<Stage>, Stop> {
@@ -27,7 +28,7 @@ pub fn device(metrics_only: bool) -> Result<Option<Stage>, Stop> {
 }
 
 pub fn save(image: &Image, path: &Path) -> Result<String, Stop> {
-    image.write(path).map_err(|why| refuse("io", why))?;
+    sheet::write(image, path).map_err(|why| refuse("io", why))?;
     Ok(path.display().to_string())
 }
 
@@ -120,14 +121,14 @@ pub fn measured(family: &Family, s: &Brief) -> Result<Value, Value> {
         s.seeds.len(),
         family.age
     );
-    match measure::seeds(family, &s.seeds) {
+    match seeds::measured(family, &s.seeds) {
         Ok(seeds) => Ok(measure::measured(&seeds, family.age, &s.targets)),
         Err(why) => Err(measure::refused(&why, family.age)),
     }
 }
 
 pub fn init(root: &Path, args: &Args) -> Done {
-    args.only(&["--brief", "--family", "--metrics-only", "--short"])?;
+    args.only(&["--brief", "--family", "--metrics-only"])?;
     let name = args.at(0, "<session>")?;
     let dir = session::place(root, name)?;
     let (from, file) = (args.value("--brief"), args.value("--family"));
@@ -205,10 +206,7 @@ pub fn init(root: &Path, args: &Args) -> Done {
     let patch = json!({"iter": 0, "parent": null, "set": {}, "note": note, "sources": {}});
     let reply = keep(&s, 0, &point, &patch, &metrics, drawn)?;
     s.set_head(0)?;
-    Ok(match args.has("--short") {
-        true => search::brief_of(&s, &reply),
-        false => reply,
-    })
+    Ok(reply)
 }
 
 /// The citation each physiology row among `changes` moves under.
@@ -245,21 +243,18 @@ pub fn patch(root: &Path, args: &Args) -> Done {
         args.value("--note"),
         source,
         &mut stage,
-        None,
     )
 }
 
 /// The iteration `changes` make of `parent`, measured, drawn on `stage` and
-/// made HEAD. `start` is the tree the sheet sets it against at every seed,
-/// in place of its parent at the first.
-pub fn step(
+/// made HEAD.
+fn step(
     s: &Session,
     parent: u64,
     changes: &[rows::Change],
     note: Option<&str>,
     source: Option<&str>,
     stage: &mut Option<Stage>,
-    start: Option<&Family>,
 ) -> Done {
     let from = s.built(parent)?;
     let family = rows::lay(&from, changes)?;
@@ -279,24 +274,15 @@ pub fn step(
                 return Err(unbuilt(&refused, n));
             }
         };
-        let drawn = match (stage, start) {
-            (Some(stage), Some(start)) => {
-                let trees = [(0, start), (n as usize, &family)];
-                let seeds = &s.brief.seeds;
-                Some(pictures::against(stage, &references(s)?, trees, seeds)?)
-            }
-            (Some(stage), None) => {
-                let (parent, seeds) = (Some(&from), &s.brief.seeds);
-                let references = references(s)?;
-                Some(pictures::contact(
-                    stage,
-                    &references,
-                    &family,
-                    parent,
-                    seeds,
-                )?)
-            }
-            (None, _) => None,
+        let drawn = match stage {
+            Some(stage) => Some(pictures::contact(
+                stage,
+                &references(s)?,
+                &family,
+                Some(&from),
+                &s.brief.seeds,
+            )?),
+            None => None,
         };
         let mut reply = keep(s, n, &point, &record, &metrics, drawn)?;
         s.set_head(n)?;
@@ -309,46 +295,4 @@ pub fn step(
         let _ = std::fs::remove_dir(s.iter(n));
     }
     made
-}
-
-/// Keeps a tree a search has measured as an iteration beside HEAD, drawn
-/// where a stage is given; its number.
-pub fn record(
-    s: &Session,
-    parent: u64,
-    from: &Family,
-    changes: &[rows::Change],
-    metrics: &Value,
-    stage: Option<&mut Stage>,
-) -> Result<u64, Stop> {
-    let set: serde_json::Map<String, Value> =
-        changes.iter().map(|c| (c.path.clone(), c.wire())).collect();
-    let patch = |n: u64| {
-        json!({"iter": n, "parent": parent, "set": set,
-            "note": "one row alone, by a search", "sources": {}})
-    };
-    let Ok(family) = rows::lay(from, changes) else {
-        // No family holds these values, so its refusal is all there is.
-        let n = s.claim()?;
-        let mut entry = patch(n);
-        session::write_json(&s.iter(n).join("patch.json"), &entry)?;
-        session::write_json(&s.iter(n).join("metrics.json"), metrics)?;
-        entry["event"] = json!("iter");
-        s.record(outcome(entry, metrics))?;
-        return Ok(n);
-    };
-    let point = session::point_text(&family)?;
-    let drawn = match stage.filter(|_| metrics["status"] == "ok") {
-        Some(stage) => Some(pictures::contact(
-            stage,
-            &references(s)?,
-            &family,
-            Some(from),
-            &s.brief.seeds,
-        )?),
-        None => None,
-    };
-    let n = s.claim()?;
-    keep(s, n, &point, &patch(n), metrics, drawn)?;
-    Ok(n)
 }

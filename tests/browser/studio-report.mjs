@@ -57,7 +57,7 @@ async function walk(kind, screen) {
       return !el.closest(".tags") && (r.left < box.left || r.right > box.right + 1 || r.height < 34 || innerWidth < 500 && r.height < 43.5);
     }).map(el => el.textContent || el.id).concat(at.scrollWidth > at.clientWidth + 1 ? ["scrolls sideways"] : []);
   }), []);
-  const stands = () => gpu && page.waitForFunction(() => /year|foliage/.test(document.querySelector(".phone-name span, .summary .gd-note")?.textContent ?? ""), null, { timeout: 120_000 });
+  const stands = () => gpu && page.waitForFunction(() => document.querySelector(".gd-canvas[data-built=true]"), null, { timeout: 120_000 });
   const follow = async () => {
     const [github] = await Promise.all([context.waitForEvent("page"), go.click()]);
     await github.waitForLoadState();
@@ -67,16 +67,26 @@ async function walk(kind, screen) {
 
   await page.goto(url + "/tree/european-beech");
   await stands();
-  if (phone) await button("Edit").click();
-  await button("Sculpt").click();
+  await button("Shape this tree").click();
+  await page.locator(".task").selectOption("Sculpt");
   await page.locator("aside input[type=range]").nth(1).fill("0.9");
   await stands();
   await shot("entry");
-  for (const tab of ["Trees", "Blend", "All Traits", "AI Fit", "Scene", "Sculpt"]) {
-    await button(tab).click();
+  for (const tab of ["Trees", "All Traits", "AI Fit", "Scene", "Sculpt"]) {
+    await page.locator(".task").selectOption(tab);
     const { y, height } = await stuck.boundingBox();
     assert(height >= 44 && y + height <= screen.viewport.height, `${tab}: the way out is in view`);
   }
+
+  // A mix has the same report in Tree actions once the shape panel closes.
+  await page.locator(".task").selectOption("Blend");
+  await dialog.getByRole("button", { name: "Silver birch", exact: true }).click();
+  await button("Tree actions").click();
+  const report = await stuck.boundingBox();
+  assert(report.height >= 44 && report.y + report.height <= screen.viewport.height, "Mix report is in view");
+  await button("Close Tree actions").click();
+  await button("Leave mix").click();
+  await page.locator(".task").waitFor();
 
   // Asked for what is missing, one box at a time, and nothing opens until both are answered.
   await stuck.click();
@@ -149,7 +159,7 @@ async function walk(kind, screen) {
   await button("Close").click();
 
   // The library's last tile leads there too.
-  await button("Trees").click();
+  await page.locator(".task").selectOption("Trees");
   await button("Browse Library").click();
   const tile = dialog.locator(".shelf .next");
   await tile.scrollIntoViewIfNeeded();
@@ -160,8 +170,8 @@ async function walk(kind, screen) {
   assert.equal(await dialog.count(), 1);
   await button("Close").click();
   if (phone) {
-    await button("Close Edit").click();
-    await button("Menu").click();
+    await button("Close Shape").click();
+    await button("Tree actions").click();
     await shot("menu");
     await stuck.click();
     await dialog.getByLabel("Which tree is it?").waitFor();

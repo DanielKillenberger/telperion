@@ -1,0 +1,219 @@
+//! `serve`: the tree of a named species made by an agent that only looks. The
+//! server holds the target sheet, solves everything a number answers for and
+//! draws; the agent reads photographs, names causes and says which rows to
+//! move by degree. `docs/tree-maker.md` is how it works.
+mod apart;
+mod begin;
+mod card;
+mod hands;
+mod host;
+mod keep;
+mod mcp;
+mod refit;
+mod room;
+mod shelf;
+mod views;
+
+use std::collections::BTreeMap;
+use std::io::BufReader;
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use pollster::block_on;
+use serde_json::{json, Value};
+use telperion_maker::starts::{self, Start};
+use telperion_maker::{sweep, tools, Answer, Maker, Making};
+
+use crate::args::Args;
+use crate::reply::{refuse, Done, Stop};
+use crate::session::write_json;
+use card::Card;
+use hands::Shop;
+use keep::Place;
+use room::Room;
+
+const INSTRUCTIONS: &str = "Makes the tree of a named species. Call begin; it tells the steps.";
+
+/// One species being made, and the folder it is written into.
+struct Held {
+    making: Making,
+    place: Place,
+}
+
+/// One client: agents that share a connection each make their own species.
+struct Client<'a> {
+    shop: &'a Shop,
+    makings: Mutex<Option<BTreeMap<String, Arc<Mutex<Held>>>>>,
+}
+
+impl Shop {
+    fn maker(&self) -> Maker<'_, Shop> {
+        Maker {
+            shelf: &self.shelf,
+            hands: self,
+        }
+    }
+}
+
+impl Held {
+    /// Logs the seconds each kind of work took since `before`.
+    fn log(&self, before: &BTreeMap<String, f64>) {
+        for (work, all) in &self.making.spent {
+            let took = all - before.get(work).unwrap_or(&0.0);
+            if took > 0.0 {
+                eprintln!("tune: {} {work} {took:.1} s", self.making.slug);
+            }
+        }
+    }
+
+    /// Writes the sheet of the last look.
+    fn drawn(&self, look: &Answer) -> Result<(), Stop> {
+        let name = format!("look-{}.jpg", self.making.steps.len());
+        let at = self.place.at.join(name);
+        let sheet = look.pictures.last().expect("a look is drawn");
+        std::fs::write(&at, sheet).map_err(|e| refuse("io", format!("{}: {e}", at.display())))
+    }
+
+    /// Writes the recipe and the record, and says what was found.
+    fn finish(&mut self, shop: &Shop, args: &Value, looked: bool) -> Result<String, Stop> {
+        let recipe = self.place.at.join("family.json");
+        let written = recipe.display().to_string();
+        let maker = shop.maker();
+        let done = maker.finish(&mut self.making, args, looked, &written);
+        let done = block_on(done)?;
+        write_json(&recipe, &done.recipe)?;
+        write_json(&self.place.at.join(keep::RECORD), &done.record)?;
+        Ok(done.answer)
+    }
+}
+
+impl mcp::Tools for Client<'_> {
+    fn list(&self) -> Value {
+        tools::list()
+    }
+
+    fn gone(&self) {
+        self.leave();
+    }
+
+    type Held = Arc<Mutex<Held>>;
+
+    fn held(&self, args: &Value) -> Option<Self::Held> {
+        self.held(args)
+    }
+
+    fn call(&self, name: &str, args: &Value, held: Option<Self::Held>) -> Result<Answer, Stop> {
+        if name == "begin" {
+            // It takes the tree up from where it is kept, once nobody holds it.
+            drop(held);
+            return self.begin(args);
+        }
+        if name == "finish" {
+            return self.finishing(args, held);
+        }
+        let held = self.making(args, held)?;
+        let held = &mut held.lock().unwrap_or_else(PoisonError::into_inner);
+        let (maker, before) = (self.shop.maker(), held.making.spent.clone());
+        let look = match name {
+            "start" => block_on(maker.start(&mut held.making, args)),
+            "improve" => block_on(maker.improve(&mut held.making, args)),
+            "causes" => return maker.causes(&mut held.making, args),
+            unknown => return Err(Stop::Usage(format!("there is no tool {unknown}"))),
+        };
+        held.log(&before);
+        let look = look?;
+        if let Err(why) = held.drawn(&look) {
+            // A look nobody can be shown is none.
+            held.making.steps.pop();
+            return Err(why);
+        }
+        keep::write(held)?;
+        Ok(look)
+    }
+}
+
+/// The threads a server grows on unless told otherwise.
+const THREADS: u64 = 8;
+
+/// `tune serve --species DIR [--threads N]`: joins the computer's one server
+/// for these species, which it starts where there is none, until the agent
+/// leaves. `--host` is that server; `--learn` only reads what each parameter
+/// does to every start, draws them all and ends; `--refit SLUG|all` fits finished trees to
+/// their measures again. `--tree` is one tree of a server's, in its own process.
+pub fn serve(args: &Args) -> Done {
+    if args.has("--tree") {
+        args.only(&["--tree", "--sparing"])?;
+        return apart::alone(args.has("--sparing"));
+    }
+    args.only(&["--species", "--threads", "--learn", "--host", "--refit"])?;
+    let io = |e: std::io::Error| refuse("io", e.to_string());
+    let species = args.value("--species").map(Path::new);
+    let species = species.ok_or_else(|| Stop::Usage("serve needs --species DIR".into()))?;
+    let species = species.canonicalize().map_err(io)?;
+    let threads = args.number("--threads")?.unwrap_or(THREADS).max(1);
+    // Another build of `tune` is another host.
+    let build = std::env::current_exe().and_then(|exe| exe.metadata()?.modified());
+    let key = format!("{:?} {}", build.map_err(io)?, species.display());
+    let socket = host::socket(&starts::digest(&key));
+    if !args.has("--host") && !args.has("--learn") && args.value("--refit").is_none() {
+        let species = species.display().to_string();
+        let all = ["serve", "--host", "--species", &species, "--threads"];
+        let mut all: Vec<String> = all.map(String::from).to_vec();
+        all.push(threads.to_string());
+        host::carry(&socket, &all).map_err(io)?;
+        return Ok(Value::Null);
+    }
+    let room = Room::new(threads as usize);
+    let shelf = shelf::of(&species);
+    if args.has("--learn") {
+        let (folder, starts) = (species.join(shelf::FOLDER), &shelf.starts);
+        // The small trees first, so most starts are known soon.
+        let size = |s: &Start| apart::grown(&s.family, true).map_or(0.0, |t| sweep::nodes(&t));
+        let mut by_size: Vec<(f64, &Start)> = starts.iter().map(|s| (size(s), s)).collect();
+        by_size.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, start) in &by_size {
+            shelf::learn(start, &shelf.rows, &folder, &room, true)?;
+        }
+        // Their picture would take the first agent half a minute and much memory.
+        let picture = shelf::gallery(&folder, starts);
+        if let Err(why) = views::kept(&Card::new(), starts, &picture, &room) {
+            eprintln!("tune: the starts are not drawn yet: {why:?}");
+        }
+        return Ok(json!({"learnt": starts.len()}));
+    }
+    let shop = Shop {
+        species,
+        room,
+        card: Card::new(),
+        shelf,
+    };
+    if let Some(name) = args.value("--refit") {
+        let (mut done, mut failed) = (BTreeMap::new(), BTreeMap::new());
+        for slug in refit::named(&shop.species, name) {
+            let told = refit::refit(&shop, &slug);
+            eprintln!("tune: {slug}: {told:?}");
+            match told {
+                Ok(told) => done.insert(slug, told),
+                Err(why) => failed.insert(slug, mcp::why(why)),
+            };
+        }
+        return match failed.is_empty() {
+            true => Ok(json!(done)),
+            false => Err(refuse("refit-refused", json!(failed).to_string())),
+        };
+    }
+    host::host(&socket, |stream| {
+        let client = Client {
+            shop: &shop,
+            makings: Client::nothing(),
+        };
+        let served = stream
+            .try_clone()
+            .and_then(|from| mcp::serve(&client, INSTRUCTIONS, BufReader::new(from), stream));
+        if let Err(why) = served {
+            eprintln!("tune: an agent left: {why}");
+        }
+    })
+    .map_err(io)?;
+    Ok(Value::Null)
+}

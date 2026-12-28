@@ -125,7 +125,7 @@ crate::catalogue::rows! {
         },
         /// How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
         pub neighbour_closeness: f64 = "neighbourCloseness" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 467, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
+            wire: 496, check: value(Site::Traits, 23, "neighbourCloseness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
         /// Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).
@@ -168,12 +168,18 @@ crate::catalogue::rows! {
             wire: 351, check: value(Site::Traits, 31, "fineShootLeafM2"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Signed self-weight response, halved at 40% of primary diameter, at low physiological age.
+        /// How far the shoots of vigorous axes hang under their own weight: raising it bends them
+        /// down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy`
+        /// works against it. Halved at 40%
+        /// of primary diameter; read at low physiological age.
         pub twig_droop_lo: f64 = "twigDroopLo" "-" Bounds::closed(-2.0, 5.0) => [Grow, Expand] {
             wire: 352, check: value(Site::Traits, 32, "twigDroopLo"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
-        /// Signed self-weight response, halved at 40% of primary diameter, at high physiological age.
+        /// How far the shoots of old, slow axes hang under their own weight: raising it bends them
+        /// down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy`
+        /// works against it. Halved at 40%
+        /// of primary diameter; read at high physiological age.
         pub twig_droop_hi: f64 = "twigDroopHi" "-" Bounds::closed(-2.0, 5.0) => [Grow, Expand] {
             wire: 353, check: value(Site::Traits, 33, "twigDroopHi"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,

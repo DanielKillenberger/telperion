@@ -527,6 +527,16 @@ Whether a single leaflet closes the rachis's end, blended 0 to 1: the last leafl
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `terminal_leaflet` (how far a leaflet closes the rachis's end), window its bounds (validated bound), steps 0.05 and 0.2
 
+### `/canopy/petioleShare`
+
+The share of a frond's stalk below its first leaflet. The stalk grows this stretch before it lays a leaflet, and the leaflets share what is left, each at its own angle: where a fan gathers them (`leafletFanSpread`) it turns them too. At zero they begin at the stalk's foot.
+
+- real, share, [0, 0.9], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 45, as invalid input `petiole share`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `petiole_share` (how much of a frond's stalk is bare below its first leaflet), window its bounds (validated bound), steps 0.05 and 0.15
+
 ### `/canopy/leafletFanSpread`
 
 How far a placement's leaflets are gathered from along its rachis to its end, the hastula: at zero the pinnate leaf, each leaflet at its own station; rising, the leaflet-bearing span shortens toward the rachis's end and each leaflet turns toward its place in the fan (`leafletFanArc`), through the costapalmate leaf; at one every leaflet leaves the one point, the palmate leaf, and what was rachis is all petiole.
@@ -557,11 +567,41 @@ The share of its size a compound leaf's basal pair of leaflets gives up: each pa
 - dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
 - blend: linear; tuning: `leaflet_taper` (how much smaller the basal leaflets are than the last; at zero every leaflet is the one size), window its bounds (validated bound), steps 0.05 and 0.2
 
-### `/canopy/pinnaContinuation`
+### `/canopy/leafletEstablishment`
 
-How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided.
+How much of its blades an axis's young tip needs to reach full strength, from the first on. `leaflet_taper` acts over that span only: at one the leaflets lengthen all the way to the leaf's tip, at a sixth over the lowest few pairs. The longest pair follows from this rise and `leaflet_decline`'s loss. Leaflets divided again (`pinna_continuation`) bear their own small blades by both.
+
+- real, share, [0.01, 1], default 1
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 33, as invalid input `leaflet establishment`
+- dormant: `leafletTaper` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `leaflet_establishment` (how much of a compound leaf's length its tip needs to reach full strength, over which the lowest leaflets lengthen), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/leafletDecline`
+
+How much of its strength an axis's tip has lost by its end, by the square of the way there, so the last leaflets are the smallest. A fern's frond runs to nearly nothing (0.95); a date palm's top leaflets keep about half the middle ones' length (0.54 to 0.68 over three cultivars). At zero the tip never tires.
 
 - real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 34, as invalid input `leaflet decline`
+- dormant: no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `leaflet_decline` (how much strength a compound leaf's tip has lost by its end, so its last leaflets are smaller), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/rachisDecline`
+
+How far an axis's own growth weakens with the blades it lays (`leafletDecline`), so that the stalk between two leaflets shortens toward the tip as the leaflets do and they stand as close there as below. A leaflet that divides again lays its small blades so too. At zero they stand evenly, however small they grow.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 40, as invalid input `rachis decline`
+- dormant: `leafletDecline` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero)
+- blend: linear; tuning: `rachis_decline` (how far a compound leaf's stalk shortens between its leaflets toward the tip as they do, so they stand as close there), window its bounds (validated bound), steps 0.2 and 0.5
+
+### `/canopy/pinnaContinuation`
+
+How strongly a compound leaflet continues to bear smaller blades along its midrib. At zero the leaflet remains undivided. The small blades are the element's own outline, blunt or pointed, with its teeth, and their number follows from its length over its width. A frond divides by one law again and again: past one the small blades are cut into lobes in their turn, and at two these all but reach the blade's own midrib.
+
+- real, ratio, [0, 2], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 31, as invalid input `pinna continuation`
 - dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or spines (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond still establishing
@@ -569,12 +609,12 @@ How strongly a compound leaflet continues to bear smaller blades along its midri
 
 ### `/canopy/leafletJoin`
 
-How far neighbouring segments of a divided leaf stay joined, as a share of their length from the base. A palm's blade grows as one folded sheet and comes apart along its folds from the margin inward; this is the share that never does, so the published depth of the split is one less it: a blade "split about half its length" is 0.5, one divided three quarters of the way 0.25. Fan palms run from nearly free segments (Trachycarpus fortunei, 0.25) through 0.5 (Washingtonia) to about 0.67 (the centre of an adult W. robusta blade; Prigge and Gibson, UCLA). At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed surface, folded at every rib and seam as deep as the segment's own section; its light is still read segment by segment, and its whole blade keeps its shape in every view. Between 0 and 0.1 the margin's teeth and lobes fade out, and a frond made while the crown establishes is the mature blade drawn smaller, a simplification.
+How far neighbouring segments of a divided leaf stay joined, as a share of their length from the base. A palm's blade grows as one folded sheet and comes apart along its folds from the margin inward; this is the share that never does, so the published depth of the split is one less it: a blade "split about half its length" is 0.5, one divided three quarters of the way 0.25. Fan palms run from nearly free segments (Trachycarpus fortunei, 0.25) through 0.5 (Washingtonia) to about 0.67 (the centre of an adult W. robusta blade; Prigge and Gibson, UCLA). At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed surface, folded at every rib and seam as deep as the segment's own section; its light is still read segment by segment, and its whole blade keeps its shape in every view. Between 0 and 0.1 the margin's teeth and lobes fade out, and a frond made while the crown establishes is the mature blade drawn smaller, a simplification. Where the leaflets divide again (`pinna_continuation`) it joins their small blades instead, one order down, and the leaflets stay free. Its web closes however short it is, and at full division a leaflet is one sheet that keeps its shape.
 
 - real, share, [0, 0.95], default 0
 - read by plan, expand; removed growth path: as the direct build
 - checked: Rosette site, rank 32, as invalid input `leaflet join`
-- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette beside `cauline` leaves, or `pinnaContinuation` dividing the leaflets
+- dormant: a card, or `leafletCount` below two, or `rachisLength` zero, or a rosette beside `cauline` leaves
 - blend: linear; tuning: `leaflet_join` (how far neighbouring segments of a divided leaf stay joined from the base; at zero each is its own blade), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/rachisWidth`
@@ -637,7 +677,38 @@ How far the lowest and oldest base is worn back against the newest, in both its 
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 11, as invalid input `leaf base weathering`
 - dormant: no leaf base
+- note: Stops where the base's flat faces would run under the round trunk.
 - blend: linear; tuning: `leaf_base_weathering` (how far the lowest and oldest base is worn back against the newest; at zero none is worn), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/stemFibre`
+
+The share of a stem below its crown that is under loose fibre. A tree fern's stem sends roots down its own outside, and a palm's dead leaf leaves the woven fibre of its sheath; either stands loose of the bark and breaks the trunk's outline. At zero the stem sheds all it makes, as a coconut palm does.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: not read
+- checked: Rosette site, rank 42, as invalid input `stem fibre`
+- dormant: `stemFibreLength` zero, or `rosetteFronds` zero
+- blend: linear; tuning: `stem_fibre` (how much of the trunk below the crown is under loose fibre; at zero none is kept), window its bounds (validated bound), steps 0.1 and 0.3
+
+### `/canopy/stemFibreLength`
+
+Metres one fibre grows to. A long one hangs straight down by its own weight, a short one lies at the angle it was woven or grew at.
+
+- real, m, [0, 3], default 0.3
+- read by grow; removed growth path: not read
+- checked: Rosette site, rank 43, as invalid input `stem fibre length`
+- dormant: `stemFibre` zero, or `rosetteFronds` zero
+- blend: linear; tuning: `stem_fibre_length` (metres the loose fibre on the trunk grows to: short is a woven mat, long hangs straight), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/stemFibreWear`
+
+The share of its fibre a stem has lost by its foot, where it has stood longest. Roots live on and none is lost; a dead leaf's sheath rots and falls.
+
+- real, share, [0, 1], default 0
+- read by grow; removed growth path: not read
+- checked: Rosette site, rank 44, as invalid input `stem fibre wear`
+- dormant: `stemFibre` zero, or `stemFibreLength` zero, or `rosetteFronds` zero
+- blend: linear; tuning: `stem_fibre_wear` (how much of the trunk's loose fibre is gone at its foot; at zero none is), window its bounds (validated bound), steps 0.1 and 0.3
 
 ### `/canopy/leafBaseWidth`
 
@@ -647,6 +718,7 @@ How broad a retained base is across the trunk, as a share of the cell the crown'
 - read by grow; removed growth path: not read
 - checked: Rosette site, rank 12, as invalid input `leaf base width`
 - dormant: no leaf base
+- note: Drawn narrower where `leafBaseLength` is too short for flat faces that broad to clear the round trunk.
 - blend: linear; tuning: `leaf_base_width` (how broad a retained base is across the trunk as a share of the cell the crown's spiral gives it: 1 meets its neighbours edge to edge; at zero the base is a round peg, which turns into its cell as this rises), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/leafBaseFlatness`
@@ -750,6 +822,66 @@ The share of a mature frond's size a crown's first frond is made at while it est
 - checked: Rosette site, rank 25, as invalid input `frond early share`
 - dormant: `frondEstablishment` zero
 - blend: linear; tuning: `frond_early_share` (the share of a mature frond's size a crown's first frond is made at, and of its stem's girth where first laid), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/frondVariation`
+
+How far the fronds of a crown differ in vigour, each by one draw from its own key: a strong one is that share longer in all its parts and stands that share steeper, a weak one is shorter and leans further out. At zero every frond is the crown's mean.
+
+- real, share, [0, 0.9], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 35, as invalid input `frond variation`
+- dormant: `rosetteFronds` zero
+- blend: linear; tuning: `frond_variation` (how far a crown's fronds differ in vigour, and so in length and in lean), window its bounds (validated bound), steps 0.05 and 0.2
+
+### `/canopy/stemBurial`
+
+How far into the soil a rosette's stem has been drawn, as the roots of a ground fern draw its rhizome: the stem stands that much lower than it grew. A frond of a crown below the soil starts upright and has turned to its lean by the time it is out, so each leaves the ground a little apart from the rest. At zero the stem stands where it grew.
+
+- real, m, [0, 2], default 0
+- read by grow, plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 36, as invalid input `stem burial`
+- dormant: `rosetteFronds` zero
+- blend: linear; tuning: `stem_burial` (how far into the soil a rosette's stem has been drawn), window its bounds (validated bound), steps 0.01 and 0.05
+
+### `/canopy/frondSag`
+
+How far the weight of a frond's blade bends its stalk: the weight times the length squared, over the stalk's stiffness at its foot. The stalk is stiffest there and thins to its tip, so it rises, arches over and hangs at the end, and a frond that leans far bends more than one that stands. It is the same for a large and a small frond of one build. A frond joined into one blade (`leafletJoin`) stays stiff. At zero the stalk holds its arch.
+
+- real, ratio, [0, 50], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 37, as invalid input `frond sag`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_sag` (how far a frond's own weight bends its stalk: it arches over and its tip hangs), window its bounds (validated bound), steps 0.5 and 2
+
+### `/canopy/frondWander`
+
+How unevenly a frond's stalk grows: the most any stretch of it turns to one side, up or down and about itself, in radians over a whole length. Each frond draws its own from its own key, so its stalk winds and its blade shows its top, its edge and its underside. A frond joined into one blade (`leafletJoin`) grows straight. At zero every stalk does.
+
+- real, rad, [0, 10], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 38, as invalid input `frond wander`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_wander` (how unevenly a frond's stalk grows, so that it winds and its blade turns), window its bounds (validated bound), steps 0.3 and 1
+
+### `/canopy/frondUnrolling`
+
+The share of its life a frond spends unrolling. A fern makes its frond rolled up, the tip inmost, and opens it from the foot: what is still rolled is short and its leaflets small, and both grow to their size as they open. So a crown has as many curled young fronds in its middle as it makes in that time. A frond joined into one blade (`leafletJoin`) is made open, and at zero every frond is.
+
+- real, share, [0, 1], default 0
+- read by plan, expand; removed growth path: as the direct build
+- checked: Rosette site, rank 41, as invalid input `frond unrolling`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `frond_unrolling` (how much of its life a young frond is still curled up in the crown's middle), window its bounds (validated bound), steps 0.05 and 0.15
+
+### `/canopy/leafletLoss`
+
+The share of its lowest leaflets a frond has lost by the end of its life. They die singly, the first grown first: a young frond has them all, an old one is brown and gapped toward its foot. Of those that died half still hang withered and half have fallen. A frond joined into one blade (`leafletJoin`) loses none. A dead frond goes on losing them, all alike and faster, until a bare stalk hangs (`skirtFronds`). At zero every leaflet lives as long as its frond and stays on it.
+
+- real, share, [0, 1], default 0
+- read by expand; removed growth path: as the direct build
+- checked: Rosette site, rank 39, as invalid input `leaflet loss`
+- dormant: `rosetteFronds` zero, or no leaflet grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor `cauline` leaves beside the fronds)
+- blend: linear; tuning: `leaflet_loss` (the share of its lowest leaflets an old frond has lost, half of them withered and half fallen), window its bounds (validated bound), steps 0.05 and 0.2
 
 ### `/canopy/sprayFlatten`
 
@@ -2386,6 +2518,156 @@ How far that grain varies the blade's colour and tilts its normal.
 - checked: Material site, rank 61, as invalid input `leaf blade grain strength`
 - dormant: `bladeGrainScale` zero
 - blend: linear; tuning: `material_blade_grain_strength` (how far that grain varies the blade's colour and tilts its normal), window its bounds (validated bound), steps 0.15 and 0.3
+
+### `/material/sapwoodRed`
+
+The living outer wood where a saw went through it, freshly cut.
+
+- real, reflectance, [0, 1], default 0.64
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 140, as invalid input `sapwood red`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/sapwoodGreen`
+
+The green channel of `sapwood_red`.
+
+- real, reflectance, [0, 1], default 0.43
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 141, as invalid input `sapwood green`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/sapwoodBlue`
+
+The blue channel of `sapwood_red`.
+
+- real, reflectance, [0, 1], default 0.265
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 142, as invalid input `sapwood blue`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/heartwoodRed`
+
+The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here.
+
+- real, reflectance, [0, 1], default 0.64
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 143, as invalid input `heartwood red`
+- dormant: no cut, or all of it sapwood
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/heartwoodGreen`
+
+The green channel of `heartwood_red`.
+
+- real, reflectance, [0, 1], default 0.43
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 144, as invalid input `heartwood green`
+- dormant: no cut, or all of it sapwood
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/heartwoodBlue`
+
+The blue channel of `heartwood_red`.
+
+- real, reflectance, [0, 1], default 0.265
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 145, as invalid input `heartwood blue`
+- dormant: no cut, or all of it sapwood
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/latewoodDarkness`
+
+How much darker the wood a year ends with is than the rest of its ring. At zero the rings do not show.
+
+- real, -, [0, 1], default 0.3
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 146, as invalid input `latewood darkness`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/latewoodShare`
+
+The share of each ring that is latewood.
+
+- real, share, [0, 1], default 0.2
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 147, as invalid input `latewood share`
+- dormant: no cut, or `latewoodDarkness` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/ringPores`
+
+How far the wide vessels stand together where each ring begins: 0 in diffuse-porous wood and conifers, 1 in ring-porous wood.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 148, as invalid input `ring pores`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/woodRays`
+
+How plainly the rays show as pale lines from pith to bark.
+
+- real, -, [0, 1], default 0
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 149, as invalid input `wood rays`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/pithRadius`
+
+The pith's radius.
+
+- real, m, [0, 0.05], default 0.002
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 150, as invalid input `pith radius`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/bastRed`
+
+The living inner bark, which rings the wood on a fresh cut.
+
+- real, reflectance, [0, 1], default 0.15
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 151, as invalid input `bast red`
+- dormant: no cut, or `cutBarkShare` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/bastGreen`
+
+The green channel of `bast_red`.
+
+- real, reflectance, [0, 1], default 0.065
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 152, as invalid input `bast green`
+- dormant: no cut, or `cutBarkShare` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/bastBlue`
+
+The blue channel of `bast_red`.
+
+- real, reflectance, [0, 1], default 0.03
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 153, as invalid input `bast blue`
+- dormant: no cut, or `cutBarkShare` zero
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
+
+### `/material/cutBarkShare`
+
+The bark's share of the radius on a cut.
+
+- real, share, [0, 0.5], default 0.05
+- read by draw; removed growth path: as the direct build
+- checked: Material site, rank 154, as invalid input `cut bark share`
+- dormant: no cut
+- blend: linear; tuning: none: Shows only where a limb was cut; fitted beside photographs of real cuts, not by a tuning still.
 
 ## `/bloom`
 
@@ -4364,7 +4646,7 @@ Leaf area carried by one fine shoot or rosette frond.
 
 ### `/traits/form/twigDroopLo`
 
-Signed self-weight response, halved at 40% of primary diameter, at low physiological age.
+How far the shoots of vigorous axes hang under their own weight: raising it bends them down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy` works against it. Halved at 40% of primary diameter; read at low physiological age.
 
 - real, -, [-2, 5], default 0.12
 - read by grow, expand; removed growth path: as the direct build
@@ -4373,7 +4655,7 @@ Signed self-weight response, halved at 40% of primary diameter, at low physiolog
 
 ### `/traits/form/twigDroopHi`
 
-Signed self-weight response, halved at 40% of primary diameter, at high physiological age.
+How far the shoots of old, slow axes hang under their own weight: raising it bends them down, 0.5 a droop, 3 a willow's long streamers, below zero they rise. `shootOrthotropy` works against it. Halved at 40% of primary diameter; read at high physiological age.
 
 - real, -, [-2, 5], default 0.32
 - read by grow, expand; removed growth path: as the direct build
@@ -4429,7 +4711,7 @@ Share of apical control a tree gives up toward lateral parity as its height near
 
 Tree height at which apical relaxation completes; at zero, eases over heightScale.
 
-- real, m, [0, 60], default 0
+- real, m, [0, 200], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 39, as invalid value `apicalRelaxHeightM`
 - blend: with the rows it is coupled to; tuning: none: Architectural species trait calibrated from botanical sources.
@@ -4504,6 +4786,15 @@ Tendency for upper lateral buds and extending shoots to turn toward the sky.
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
 - checked: Traits site, rank 47, as invalid value `shootOrthotropy`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigSlenderness`
+
+How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. No shoot is drawn under 2 mm thick, the girth of a living tip.
+
+- real, length/diameter, [36, ∞], default 146
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 48, as invalid value `twigSlenderness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

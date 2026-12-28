@@ -27,6 +27,7 @@ use super::wood::Wood;
 use super::{CrownSummary, ExternalCanopy, Occluder, Solid};
 use crate::math::Transcendental;
 use crate::pipeline::foliage::CanopyParams;
+use crate::tree::{CutTool, Grain};
 use std::sync::Arc;
 
 /// Fraction of the remaining distance to equilibrium taken in one year.
@@ -99,36 +100,38 @@ pub struct GrownTree {
 /// interactive `grow in` / `play the year` sessions (`WebGrowth`).
 #[cfg_attr(test, derive(Clone))]
 pub struct GrowthSession {
-    traits: Traits,
-    mc: ModelConstants,
-    arena: Arena,
-    stocks: ArenaStocks,
-    c_res: f64,
-    alive: bool,
-    age: u32,
-    max_eps_flow: f64,
-    max_eps_stock: f64,
-    deposits: Vec<(V3, f64)>,
-    external: Vec<ExternalCanopy>,
-    occluders: Arc<[Occluder]>,
-    committed_external: Vec<ExternalCanopy>,
-    committed_occluders: Arc<[Occluder]>,
-    light_scratch: LightScratch,
-    last_light: LightField,
+    pub(super) traits: Traits,
+    pub(super) mc: ModelConstants,
+    pub(super) arena: Arena,
+    pub(super) stocks: ArenaStocks,
+    pub(super) c_res: f64,
+    pub(super) alive: bool,
+    pub(super) age: u32,
+    pub(super) max_eps_flow: f64,
+    pub(super) max_eps_stock: f64,
+    pub(super) deposits: Vec<(V3, f64)>,
+    pub(super) external: Vec<ExternalCanopy>,
+    pub(super) occluders: Arc<[Occluder]>,
+    pub(super) committed_external: Vec<ExternalCanopy>,
+    pub(super) committed_occluders: Arc<[Occluder]>,
+    pub(super) light_scratch: LightScratch,
+    pub(super) last_light: LightField,
     /// The traits of a year whose stocks and arena are committed and whose creep
     /// is not: a retry after OOM resumes it before advancing or drawing.
-    pending_creep: Option<Traits>,
+    pub(super) pending_creep: Option<Traits>,
     /// Buffers the solver's probes and the annual creep reuse from year to year.
-    solver_scratch: SolverScratch,
-    sag_scratch: SagScratch,
+    pub(super) solver_scratch: SolverScratch,
+    pub(super) sag_scratch: SagScratch,
     // Delayed rotation of each section. Unlike scratch this survives a pause.
-    borne: Vec<Borne>,
+    pub(super) borne: Vec<Borne>,
+    /// The wood of one fine shoot by the year it was born in.
+    pub(super) shoot_wood: Vec<f64>,
     /// Seeded zero-sum microsite directional sky ray weights (sum == 1.0).
-    site_sky: [(V3, f64); 9],
+    pub(super) site_sky: [(V3, f64); 9],
     /// How near this seed's wall stands (`pass2::Wall`), apart from its height.
-    wall_nearness: f64,
+    pub(super) wall_nearness: f64,
     /// AR(1) inter-annual growing-season climate state (survives pause/resume).
-    climate_z: f64,
+    pub(super) climate_z: f64,
 }
 
 impl GrowthSession {
@@ -297,6 +300,8 @@ impl GrowthSession {
             reiter: Vec::new(),
             trims: Vec::new(),
             twig_ends: Vec::new(),
+            rings: Default::default(),
+            sawn: Vec::new(),
         };
 
         let init_snap = AnnualSnapshot::zero_aging(1);
@@ -338,6 +343,7 @@ impl GrowthSession {
             solver_scratch: SolverScratch::default(),
             sag_scratch: SagScratch::default(),
             borne: Vec::new(),
+            shoot_wood: vec![v_f_0],
             site_sky,
             wall_nearness,
             climate_z: 0.0,
@@ -366,13 +372,24 @@ impl GrowthSession {
         &self.committed_occluders
     }
 
+    #[cfg(test)]
+    pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
+        self.cut_with(region, canopy, (&CutTool::default(), Grain::default()))
+    }
+
     /// Removes every part of the tree inside `region`, tested against its
     /// limbs and then its twigs as `canopy` draws them in summer. Wood springs
     /// back as its load goes, so the passes repeat until nothing is left
     /// inside. The stocks are restated after each pass, and a failed pass
     /// leaves the passes before it whole.
-    pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
+    pub fn cut_with(
+        &mut self,
+        region: &Solid,
+        canopy: &CanopyParams,
+        (tool, grain): (&CutTool, Grain),
+    ) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
+        tool.validate()?;
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
         let mut ended = Ended::default();
@@ -392,6 +409,7 @@ impl GrowthSession {
                 &mut self.c_res,
                 &self.traits,
                 &mut ended,
+                (self.age, tool, grain),
             )?;
             if pass.is_none() {
                 pass = trim(
@@ -445,6 +463,20 @@ impl GrowthSession {
         self.pending_creep = Some(self.traits);
     }
 
+    /// All that is this tree and no buffer it works in, to compare.
+    #[cfg(test)]
+    pub(super) fn state(&self) -> String {
+        let given = (&self.traits, &self.mc, &self.site_sky, self.wall_nearness);
+        let scales = self.climate_z;
+        let stocks = (&self.stocks, self.c_res, self.alive, self.age);
+        let errors = (self.max_eps_flow, self.max_eps_stock);
+        let near = (&self.external, &self.occluders);
+        let committed = (&self.committed_external, &self.committed_occluders);
+        let wood = (&self.arena, &self.borne, &self.shoot_wood);
+        let light = (&self.last_light, &self.pending_creep);
+        format!("{given:?}{scales:?}{stocks:?}{errors:?}{near:?}{committed:?}{wood:?}{light:?}")
+    }
+
     #[cfg(test)]
     pub(crate) fn step_year_for_test(&mut self) -> crate::Result<()> {
         self.step_year()
@@ -463,6 +495,16 @@ impl GrowthSession {
         self.light_scratch = LightScratch::default();
         self.solver_scratch = SolverScratch::default();
         self.sag_scratch = SagScratch::default();
+    }
+
+    /// Bytes of what is the tree here, without the buffers a year works in.
+    pub(crate) fn held(&self) -> usize {
+        let a = &self.arena;
+        let wood = size_of_val(&*a.segs) + size_of_val(&*a.cohorts) + size_of_val(&*self.borne);
+        let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
+        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + size_of_val(&*a.sawn);
+        let light = size_of_val(&*self.last_light.light) + size_of_val(&*self.last_light.density);
+        wood + organs + cuts + light + a.rings.bytes() + size_of_val(&*a.root_frames)
     }
 
     /// Borrow the committed segment arena without cloning.
@@ -587,6 +629,7 @@ impl GrowthSession {
             Wood::around(h_tree, traits.neighbour_closeness, traits.extinction_k),
             &self.site_sky,
         )?;
+        let column = self.arena.rings.column(self.arena.segs.len())?;
         // Shade from the side strengthens the leader, and what stands there
         // keeps the wind off as well.
         let taken = light.taken_from_stem(h_tree);
@@ -599,6 +642,7 @@ impl GrowthSession {
         let n_sap = traits.n_sap(y, mc);
         let v_f = traits.fine_shoot_wood_vol(r_ls);
         let c_shoot = traits.fine_shoot_build_cost(r_ls);
+        self.shoot_wood.push(v_f);
 
         let summed = |arena: &mut Arena, light: &LightField| {
             run_pass2a_summer_walled(
@@ -836,6 +880,9 @@ impl GrowthSession {
         for s in &mut self.arena.segs {
             s.wound >>= 1;
         }
+        self.arena
+            .rings
+            .record(column, &self.arena.segs, &p2b.snapshot.t_prev);
         if p2b.detached_count > 0 {
             compact_dead(&mut self.arena, &mut self.borne);
         }

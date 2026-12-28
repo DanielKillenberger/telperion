@@ -87,7 +87,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             "node_capped":tree.diagnostics.node_capped,
             "placed":leaves.placed,"retained":instances.len(),"wood_vertices":wood.vertices(),
             "wood_triangles":wood.triangles(),"wood_dropped":wood.dropped,"foliage_bounds_present":bounds.is_some(),
-            "milliseconds":{"growth":t.skeleton_ms,"rings":t.rings_ms,"surface":t.wood_ms,
+            "milliseconds":{"growth":t.skeleton_ms,"curve":t.curve_ms,"rings":t.rings_ms,"surface":t.wood_ms,
                 "placement":t.placement_ms,"cull":t.cull_ms,"total":t.total_ms}})
         );
         if !tree.diagnostics.complete() {

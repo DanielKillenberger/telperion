@@ -108,7 +108,7 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone .progress { bottom:calc(100% + 8px);white-space:nowrap;font-size:14px }
 
 /* One sheet. Upright it stands inside the bottom part, which counts it. */
-.phone .sheet {
+.phone-foot .sheet {
   --covers:none;
   display:flex;flex-direction:column;
   max-height:45dvh;
@@ -130,28 +130,28 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .sheet-body { display:grid;grid-auto-rows:max-content;gap:8px;padding:4px 12px 12px;overflow:auto;overscroll-behavior:contain }
 .sheet-body > * { min-width:0 }
 .sheet-body input { scroll-margin:12px }
-.phone .sheet-body .line > button { flex:1 0 auto;padding-inline:8px }
-.phone .sheet-body #gd-seed { flex:3 1 0;width:0 }
-.phone .sheet-body .line > label { color:var(--muted) }
+.phone-foot .sheet-body .line > button { flex:1 0 auto;padding-inline:8px }
+.phone-foot .sheet-body #gd-seed { flex:3 1 0;width:0 }
+.phone-foot .sheet-body .line > label { color:var(--muted) }
 .years { display:grid;grid-template-columns:repeat(7,minmax(44px,1fr));gap:5px 3px }
 .phone .years button { padding-inline:0 }
 .sheet-body .growth { gap:6px }
-.phone .sheet-body .growth button { gap:5px;padding-inline:5px }
+.phone-foot .sheet-body .growth button { gap:5px;padding-inline:5px }
 .growth svg { width:16px }
 .sheet-body label.line { min-height:44px }
 .sheet-body label.line > span { min-width:40px;text-align:right }
-.phone .sheet-body .segment { flex:1 0 180px }
-.phone .sheet-body .segment button { flex:1 1 0 }
+.phone-foot .sheet-body .segment { flex:1 0 180px }
+.phone-foot .sheet-body .segment button { flex:1 1 0 }
 /* The rows the wide screen floats beside the tree lie flat in a sheet. */
-.phone .sheet-body :is(.lighting-rigs,.poke-modes) {
+.phone-foot .sheet-body :is(.lighting-rigs,.poke-modes) {
   position:static;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;
   padding:0;border:0;border-radius:0;background:none;box-shadow:none;
 }
-.gd.phone .sheet-body .lighting-rigs button { flex-direction:column;gap:6px;min-height:60px;padding:6px 0;border-radius:12px;background:#f2fffb0d }
-.gd.phone .sheet-body .lighting-rigs button[aria-pressed=true] { background:var(--accent) }
+.gd .phone-foot .sheet-body .lighting-rigs button { flex-direction:column;gap:6px;min-height:60px;padding:6px 0;border-radius:12px;background:#f2fffb0d }
+.gd .phone-foot .sheet-body .lighting-rigs button[aria-pressed=true] { background:var(--accent) }
 .phone .lighting-rigs .rig-dot { width:14px;height:14px }
-.gd.phone .sheet-body .poke-modes button { border-radius:12px;background:#f2fffb0d;min-height:48px }
-.gd.phone .sheet-body .poke-modes button[aria-pressed=true] { background:var(--accent);color:#172710 }
+.gd .phone-foot .sheet-body .poke-modes button { border-radius:12px;background:#f2fffb0d;min-height:48px }
+.gd .phone-foot .sheet-body .poke-modes button[aria-pressed=true] { background:var(--accent);color:#172710 }
 .phone .colliders-dot { display:none }
 .phone .colliders-wrap { flex-direction:column;align-items:stretch;gap:8px }
 .gd.phone .colliders-pill { border-radius:12px;justify-content:center;min-height:48px;box-shadow:none }
@@ -160,22 +160,18 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone .gd-canvas-tools { position:static }
 
 /* Menu */
-.phone .sheet-body > nav:not(.breadcrumbs) { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px }
-.phone .sheet-body > nav:not(.breadcrumbs) > * {
-  display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:0 6px;
-  border:var(--rim);border-radius:12px;background:#f2fffb0d;font-size:14px;font-weight:550;min-width:0;
+.phone-foot .sheet-body > nav:not(.breadcrumbs) {
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(min(145px,46%),1fr));gap:4px 8px
 }
-.phone .sheet-body > nav > :is(.pair-open,.export-open) { order:-1 }
-.phone .sheet-body > nav > .add-open { grid-column:1/-1;order:-2;background:var(--accent);color:#172710 }
-.phone .sheet-body .breadcrumbs { overflow:auto }
-.phone .sheet-body .breadcrumbs * { font-size:14px }
+.phone-foot .sheet-body > nav:not(.breadcrumbs) :is(button,a) {
+  display:flex;align-items:center;justify-content:start;gap:8px;min-height:48px;padding:0 10px;
+  border:0;border-radius:7px;background:none;color:var(--text);font-size:14px;font-weight:500;min-width:0;
+}
+.phone-foot .sheet-body > nav:not(.breadcrumbs) :is(button,a):hover { background:#ffffff12 }
+.phone-foot .sheet-body > nav:not(.breadcrumbs) button[aria-pressed=true] { color:var(--bud) }
+.phone-foot .sheet-body .breadcrumbs { overflow:auto }
+.phone-foot .sheet-body .breadcrumbs * { font-size:14px }
 .phone .credit { display:flex;align-items:center;justify-content:center;gap:4px;min-height:44px;margin-bottom:-6px }
-
-/* Blend */
-.phone .phone-bar .weights {
-  position:static;transform:none;display:flex;justify-content:center;gap:18px;
-  padding:10px 4px 6px;border:0;background:none;box-shadow:none;font-size:14px;
-}
 
 /* The editing panel */
 .gd.phone aside:not([hidden]) {
@@ -210,14 +206,9 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone .fit summary { min-height:44px;padding-top:12px }
 .phone .fit details { padding-block:0 }
 .phone .fit details[open] { padding-bottom:12px }
-.exploring.phone .scroll:not([hidden]) { display:block;padding:12px 14px 16px }
-.phone .explorer .inspector { overflow:visible;min-height:0 }
-.phone .modes button { flex:1 1 auto }
-.phone .three { grid-template-columns:72px minmax(0,1fr) }
 .phone .fit-input label { padding-block:14px }
 .phone .fit-check { min-height:44px;align-items:center }
 .gd.phone .fit input[type=password] { min-height:44px;font-size:16px }
-.phone .simplex { grid-area:auto;grid-column:1/-1;width:210px;justify-self:center }
 .gd.phone .space-map text { font-size:12.6px }
 /* The line under the map names both axes; their ends need the room. */
 .phone .space-map .axis.title { display:none }
@@ -236,11 +227,11 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .gd.phone .phases button:nth-child(3) { border-top-color:#e8c66a }
 .gd.phone .phases button[aria-current=true] { background:#ffffff24 }
 .phone .speed select { margin-left:auto;min-width:92px }
-.phone .sheet-body .zoom { display:flex;gap:8px }
-.phone .sheet-body .zoom button { width:52px;font-size:20px }
+.phone-foot .sheet-body .zoom { display:flex;gap:8px }
+.phone-foot .sheet-body .zoom button { width:52px;font-size:20px }
 .sheet-body > label:not(.line) { display:grid;gap:4px;font-size:13px;color:var(--muted) }
-.phone .sheet-body select { background-color:#24332f;width:100% }
-.phone .sheet-body .speed select { width:auto }
+.phone-foot .sheet-body select { background-color:#24332f;width:100% }
+.phone-foot .sheet-body .speed select { width:auto }
 
 /* Hidden: the tree, and one button. */
 .phone :is(.phone-top > *,.phone-foot,aside) { transition:opacity .2s,visibility .2s,translate .16s }
@@ -248,8 +239,11 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 /* A finger is on the tree: the controls stand back until it lifts. */
 .phone[data-moving]:not(.clear) :is(.explore-here,.phone-top > *,.phone-foot,aside) { opacity:.18 }
 .phone[data-moving].clear .phone-hide { opacity:.3 }
-/* The keyboard is up: what is typed into stands on it, and nothing else. */
-.phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar { display:none }
+/* The keyboard is up: what is typed into stands on it, and nothing else.
+   The title already reports loading above the keyboard. */
+.phone[data-typing] .starting:not(:has(img)) { visibility:hidden }
+.phone[data-typing] .phone-foot:has(.sheet input:focus) .phone-bar,
+.phone[data-typing] .sheet-body:has(#gd-seed:focus) > :is(.growth,.years) { display:none }
 .phone[data-typing] .phone-foot:has(.phone-bar input:focus) .sheet { display:none }
 .phone[data-typing] .sheet { max-height:calc(var(--page) - var(--keyboard) - var(--above) - 64px) }
 
@@ -258,16 +252,16 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 
 @media (max-width:374px) {
   .phone .years { grid-template-columns:repeat(4,1fr) }
-  .phone .sheet-body :is(.growth,.specimen-view) svg { display:none }
+  .phone-foot .sheet-body :is(.growth,.specimen-view) svg { display:none }
   .sheet-head { padding-top:4px }
-  .sheet-body { gap:6px;padding:0 10px 8px }
+  .sheet-body { gap:6px;padding:4px 10px 8px }
+  .gd.phone[data-typing] .workspace-title > .more-like { display:none }
   .phone .growth button { font-size:13px }
   .phone .phone-hide { padding:0 13px 0 10px }
   .phone .phone-top > .phone-name { max-width:calc(100% - 144px);padding-inline:14px }
   .phone .tabs { flex-wrap:nowrap }
   .gd.phone .space-map text { font-size:15px }
   .gd.phone .scene-switch button { font-size:13px;padding-inline:4px }
-  .gd.phone .modes button { font-size:12.5px;padding-inline:2px }
   .phone .scene-switch button:last-child { flex-grow:2 }
 }
 
@@ -276,6 +270,15 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 @media (max-height:500px) and (orientation:landscape) {
   .phone-bar { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);align-items:center;gap:10px;padding:2px 8px }
   .phone-foot { max-width:none }
+  /* Keep the bar centered, but measure the sheet from the canvas edge. */
+  .phone .phone-foot:has(.ingredients) {
+    inset-inline:0;max-width:none;padding-inline:var(--before) var(--after);
+    pointer-events:none;
+  }
+  .phone-foot:has(.ingredients) > :is(.phone-bar,.sheet) { pointer-events:auto }
+  .phone-bar:has(.ingredients) {
+    width:100%;max-width:680px;justify-self:center;
+  }
   .phone .phone-buttons button { min-height:46px }
   .phone .sheet,.gd.phone aside:not([hidden]) {
     --covers:right;
@@ -286,6 +289,13 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   }
   .phone:not([data-typing]) .sheet { max-height:calc(var(--page) - var(--above) - var(--under) - 116px) }
   .phone .sheet { height:fit-content;margin-top:auto }
+  /* Blend can wrap. Anchor the tools to the actual top of its bar. */
+  .phone .phone-foot:has(.ingredients) .sheet {
+    position:absolute;inset:auto var(--after) calc(100% + 6px) auto;
+    max-height:calc(var(--page) - var(--above) - var(--under) - 100% - 62px);
+  }
+  /* On a short screen the controls need the whole sheet to scroll. */
+  .phone-foot:has(.ingredients) .sheet-body { overflow:visible }
   .phone[data-typing] .sheet { bottom:calc(var(--keyboard) + 4px) }
   .phone[data-typing] .sheet-head { display:none }
   .phone.pair .sheet { bottom:calc(var(--under) + 78px);max-height:calc(var(--page) - var(--above) - var(--under) - 134px) }

@@ -4,10 +4,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadModule } from "@telperion/render/module";
 import { PRESETS } from "telperion";
 import { AgeDial, position, years } from "./Dock";
-import { Explorer } from "./Explorer";
+import { Compare, Explorer } from "./Explorer";
 import { placeTip } from "./SpaceMap";
 import { LibraryCard } from "./Library";
 import { BUILTINS } from "./library-space";
+import { MixChooser } from "./MixChooser";
+import { useExplorer } from "./use-mix";
 import { LIGHTING_RIGS, Lighting, LightingRigSwitcher, matchesLightingRig } from "./Lighting";
 import { TWILIGHT } from "./two-trees";
 import { LookControls, Trees } from "./LookControls";
@@ -75,24 +77,19 @@ describe("drawer", () => {
     expect(html.match(/aria-label="[a-z ]+" aria-pressed/g)).toHaveLength(11);
     expect(html).not.toContain('aria-label="ordinary"');
   });
-  it("labels Blend as Tree-Space Blend and routes transfer into Sculpt", () => {
-    const ids = ["oregon-white-oak", "norway-spruce", "silver-birch"];
-    const plane = space(ids.slice(0, 2));
-    const model = {
-      ids,
-      select: () => {},
-      weights: [0.5, 0.5],
-      move: () => {},
-      params: blend(plane, [0.5, 0.5], 1),
-      traits: plane.traits,
-      restore: () => {}, species: BUILTINS, names: ["Oregon white oak", "Norway spruce"],
-      status: "ready" as const, mapping: false, chart: () => {}, dots: [], spot: { x: 0, y: 0 }, place: () => {},
-    };
-    const html = render(createElement(Explorer, { model, take: () => {} }));
-    expect(html).toContain("Tree-Space Blend");
-    expect(html).toContain("Space Map");
-    expect(html).toContain("Edit in Studio →");
-    expect(html).not.toContain("Take into Dials");
+  it("shows the trees and shares, with the map and traits behind one button", () => {
+    const ids = ["oregon-white-oak", "norway-spruce"];
+    const plane = space(ids);
+    const start = () => createElement(Explorer, { ready: false, choose: () => {}, model: {
+      ...useExplorer(), ids, weights: [.5,.5], plane, params: blend(plane,[.5,.5],1),
+      names: ["Oregon white oak", "Norway spruce"], trees: ids.map(id => BUILTINS.find(t => t.id === id)),
+    } });
+    const html = render(createElement(start));
+    expect(html).toContain("Oregon white oak 50% &amp; Norway spruce 50%");
+    expect(html).toContain("Add a third tree");
+    expect(html).toContain("Compare in detail");
+    expect(html).not.toContain("differing traits");
+    expect(html.match(/<img/g)).toHaveLength(2);
   });
   it("keeps a blended value that leaves its corners' range on its track", () => {
     // Telperion's height of 0 is the tree's own, so halfway to the oak lies above both.
@@ -100,10 +97,10 @@ describe("drawer", () => {
     const params = blend(plane, [0.5, 0.5], 1), path = "/traits/form/apicalRelaxHeightM";
     expect(params.family.traits.form.apicalRelaxHeightM)
       .toBeGreaterThan(Math.max(...plane.traits.find(t => t.row.path === path)!.values.map(Number)));
-    const html = render(createElement(Explorer, { take: () => {}, model: {
-      ids: [...ids, ids[0]], select: () => {}, weights: [0.5, 0.5], move: () => {}, restore: () => {}, params, traits: plane.traits,
-      species: BUILTINS, names: ["Silver birch", "Oregon white oak"], status: "ready" as const, mapping: false, chart: () => {}, dots: [], spot: { x: 0, y: 0 }, place: () => {},
-    } }));
+    const comparison = () => createElement(Compare, { close: () => {}, model: {
+      ...useExplorer(), ids, weights: [.5,.5], params, plane, trees: ids.map(id => BUILTINS.find(t => t.id === id)), names: ["Silver birch","Oregon white oak"],
+    } });
+    const html = render(createElement(comparison));
     const lefts = [...html.matchAll(/left:([-\d.e]+)%/g)].map(m => Number(m[1]));
     expect(lefts.length).toBeGreaterThan(plane.traits.length);
     expect(lefts.filter(left => left < 0 || Math.round(left) > 100)).toEqual([]);
@@ -115,39 +112,25 @@ describe("drawer", () => {
     const near = nearest(dots, .4, .5);
     const ids = near.map(n => dots[n.index].id), weights = near.map(n => n.weight);
     const plane = spaceOf(near.map(n => species[n.index].family));
-    const model = {
-      ids, select: () => {}, weights, move: () => {}, restore: () => {}, params: blend(plane, weights, 1), traits: plane.traits,
-      species, names: near.map(n => species[n.index].name), status: "ready" as "ready" | "loading" | "missing", mapping: true, chart: () => {}, dots, spot: { x: .4, y: .5 }, place: () => {},
-    };
-    const map = render(createElement(Explorer, { model, take: () => {} }));
+    const compare = () => createElement(Compare, { close: () => {}, model: {
+      ...useExplorer(), ids, weights, params: blend(plane, weights, 1), plane,
+      trees: near.map(n => species[n.index]), species, names: near.map(n => species[n.index].name), dots, spot: { x: .4, y: .5 },
+    } });
+    const map = render(createElement(compare));
     expect(map).toContain(`Tree-space map of ${species.length} species`);
     expect(map).toContain("Crown habit");
     expect(map).toContain("Apical control");
     expect(map).toContain("1 from the Library");
     expect(map.match(/<circle class="dot/g)).toHaveLength(species.length);
-    expect(map).toContain(model.names[0]);
-    expect(map).toContain('aria-pressed="true">Space Map');
+    expect(map).toContain(species[near[0].index].name);
+    expect(map).toContain("<details>");
     expect(map).not.toContain("<select");
-    const picker = render(createElement(Explorer, { model: { ...model, mapping: false }, take: () => {} }));
-    expect(picker).toContain('<optgroup label="Library"><option value="' + elm.id + '">Wych elm</option>');
-    expect(picker.match(/<optgroup label="Built-in">/g)).toHaveLength(3);
-    // A corner whose Library tree has not arrived says so. Nothing is blended, so
-    // there is no tree to read, compare or take to an editor, only another to pick.
-    const absent = { ...model, ids: [elm.id, ids[1], ids[2]], mapping: false, species: BUILTINS, params: null, traits: [] };
-    const waiting = render(createElement(Explorer, { model: { ...absent, status: "loading" }, take: () => {} }));
-    expect(waiting).toContain("Library tree (loading)");
-    expect(waiting).toContain('role="status">Loading a tree from the Library');
-    expect(waiting).toContain("<select");
-    expect(waiting).not.toContain("Edit in Studio");
-    expect(waiting).not.toContain("differing");
-    // One the Library does not hold is named as missing, and no built-in is grown in its place.
-    const missing = render(createElement(Explorer, { model: { ...absent, status: "missing" }, take: () => {} }));
-    expect(missing).toContain("Unavailable Library tree");
-    expect(missing).toContain('role="alert">A tree in this blend is not in the Library, so nothing is blended');
-    expect(missing).not.toContain("Edit in Studio");
-    const lost = render(createElement(Explorer, { model: { ...absent, status: "missing", mapping: true }, take: () => {} }));
-    expect(lost).toContain("Tree-space map of");
-    expect(lost).not.toContain("Crown habit <b>");
+    const picker = render(createElement(MixChooser, { trees: species, close: () => {}, kept: [],
+      choice: { title: "Mix trees", family: elm.family, exclude: [], pick: () => {} } }));
+    expect(picker).toContain("Wych elm");
+    expect(picker.match(/data-find=/g)).toHaveLength(species.length);
+    expect(picker).toContain("Similar shape");
+    expect(picker).toContain("Very different");
   });
   it("offers exact edits as well as sliders for sun and wind", () => {
     const scene = { sunAzimuth: 34.5, sunElevation: 12.5, windStrength: 0.125 };
@@ -163,15 +146,16 @@ describe("drawer", () => {
       expect({ ...rig.patch, ...TWILIGHT }.volumetricFog).toBe(0);
     }
   });
-  it("provides the 4 calibrated lighting rigs without touching tree parameters", () => {
+  it("provides the 5 calibrated lighting rigs without touching tree parameters", () => {
     expect(LIGHTING_RIGS.map((r) => r.label)).toEqual([
       "Daylight",
       "Overcast",
       "Backlight",
       "Low sun",
+      "Dusk",
     ]);
     const daylight = LIGHTING_RIGS[0];
-    expect(LIGHTING_RIGS.map(rig => rig.patch.volumetricFog)).toEqual([0, 0, 0.82, 0.76]);
+    expect(LIGHTING_RIGS.map(rig => rig.patch.volumetricFog)).toEqual([0, 0, 0.82, 0.76, 0]);
     const controls = render(createElement(Lighting, { scene: daylight.patch, change: () => {} }));
     for (const text of ["Volumetric sunlight", "Fog density", "Fog height (m)", "Forward scattering"]) {
       expect(controls).toContain(text);
@@ -180,10 +164,10 @@ describe("drawer", () => {
     expect(daylight.patch.sunElevation).toBe(30);
     expect(daylight.patch.sunRed).toBeCloseTo(3.064, 3);
     expect(daylight.patch.skyGlow).toBeCloseTo(0.6, 3);
-    // Every rig patch touches only sun/sky/volume scene keys, never tree trait paths.
+    // Every rig patch touches only lighting and ground scene keys, never tree trait paths.
     for (const rig of LIGHTING_RIGS) {
       for (const key of Object.keys(rig.patch)) {
-        expect(key).toMatch(/^(sun|sky|volumetric)/);
+        expect(key).toMatch(/^(sun|sky|volumetric|ground|haze)/);
       }
       expect(matchesLightingRig(rig.patch, rig)).toBe(true);
       for (const other of LIGHTING_RIGS) {

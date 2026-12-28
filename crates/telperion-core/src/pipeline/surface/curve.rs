@@ -7,11 +7,15 @@
 //! Every tree's wood is this curve, whatever grew it: the sweep's own rings
 //! are drawn from it, so there is no second path to the surface.
 use super::{angular, build::Ring, paths::Paths, rings::Scratch, *};
-use crate::tree::Section;
+use crate::tree::{CutFace, Section};
 
+mod face;
+pub use face::{CutShape, FaceMaker, FaceMesh, FaceVertex, FACE_SPACING};
 mod fillet;
 pub use fillet::Fillet;
 mod pack;
+mod saw;
+pub use saw::Saw;
 mod tessellate;
 pub use pack::{PackedPoint, CLUSTER_WORDS, POINT_WORDS, SECTION_FLOATS};
 pub use tessellate::{Budget, CoarseWood, Demand, Tessellation, Viewer, RIBBON, SCALES, STROKE};
@@ -55,6 +59,11 @@ pub struct CurveRun {
     pub root: bool,
     /// A cut ended it: its end is a face, and no bud.
     pub cut: bool,
+    /// Wood that is no living shoot (`Tree::dead`): it shows the bark of old
+    /// wood however thin it is.
+    pub dead: bool,
+    /// A strand of loose fibre (`Tree::fibre`).
+    pub fibre: bool,
     /// Topological parent run index in `Curve::runs`, or `u32::MAX` for a root run.
     pub parent: u32,
     /// The cell this run is drawn as, an index into `Curve::sections`.
@@ -73,7 +82,7 @@ impl CurveRun {
     /// `most`: the fewest that keep its widest ring within the drawing's
     /// finest wood of its circle (fn-362).
     pub fn sides(&self, most: usize) -> usize {
-        sides(self.largest_radius, most)
+        sides(self.largest_radius, self.fibre, most)
     }
 }
 
@@ -118,6 +127,11 @@ pub struct Curve {
     /// Angular cambial relief sorted by run first point.
     pub sites: Vec<CambialSite>,
     pub fillets: Vec<Fillet>,
+    /// The faces cuts left, each `at` the run it ends, in run order. Empty on
+    /// a tree never cut.
+    pub faces: Vec<CutFace>,
+    /// Where saws meet the wood, in run order (`curve/saw.rs`).
+    pub saws: Vec<Saw>,
     /// Organic cambial fluting strength (`0..=1`), helical spiral grain
     /// (`-1..=1`), internal material bark-furrow depth, seed metadata,
     /// and tree height.
@@ -296,7 +310,7 @@ pub(crate) fn traced_with_extra(
     for (path_id, largest_radius) in ordered {
         order.push(path_id);
         let section = at.section(path_id).map(|shape| {
-            out.sections.push(*shape);
+            out.sections.push(shape);
             out.sections.len() as u32 - 1
         });
         let (samples, frame) = scratch.sweep(at, path_id);
@@ -345,14 +359,26 @@ pub(crate) fn traced_with_extra(
                 path_to_run[parent_path]
             }
         };
+        let end = (path_id < paths.runs.len())
+            .then(|| paths.nodes[paths.runs[path_id].end - 1])
+            .filter(|&node| tree.nodes[node].cut);
+        let face = end.and_then(|node| {
+            let k = tree.faces.binary_search_by_key(&(node as u32), |f| f.at);
+            k.ok().map(|k| &tree.faces[k])
+        });
+        out.faces.extend(face.map(|face| CutFace {
+            at: out.runs.len() as u32,
+            ..face.clone()
+        }));
         let run = CurveRun {
             first,
             count: samples.len() as u32,
             trunk: at.is_trunk(path_id),
             aerial: bearer.is_some(),
             root: is_root,
-            cut: path_id < paths.runs.len()
-                && tree.nodes[paths.nodes[paths.runs[path_id].end - 1]].cut,
+            cut: end.is_some(),
+            dead: at.is_dead(path_id),
+            fibre: at.is_fibre(path_id),
             parent,
             section,
             largest_radius,
@@ -423,6 +449,7 @@ pub(crate) fn traced_with_extra(
                 .unwrap_or_default();
         }
     }
+    out.seat_saws();
     let node_to_run = if track_nodes {
         let mut map = filled(paths.node_to_path.len(), 0)?;
         for (ni, &path_id) in paths.node_to_path.iter().enumerate() {
@@ -666,7 +693,9 @@ impl Curve {
             let points = self.run_points(run).iter();
             points.map(move |p| self.ring_box(run, sites, p))
         });
-        boxes.reduce(Bounds::with)
+        let ended = self.saws.iter().filter(|saw| saw.years > 0);
+        let faces = ended.map(|saw| self.face_box(saw).1);
+        boxes.chain(faces).reduce(Bounds::with)
     }
 
     /// The section's rows a ring reads, with every other row at its default.

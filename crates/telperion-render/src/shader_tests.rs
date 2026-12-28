@@ -8,6 +8,8 @@
 use std::path::Path;
 use telperion_materials::shipped::remark;
 
+mod brackets;
+
 /// What naga may accept: the capabilities wgpu grants a device asking for
 /// the features `device.rs` asks for, on a WebGPU-compliant adapter.
 fn capabilities() -> naga::valid::Capabilities {
@@ -20,6 +22,7 @@ fn capabilities() -> naga::valid::Capabilities {
 pub(crate) fn check(name: &str, source: &str) -> Result<(), String> {
     let module = naga::front::wgsl::parse_str(source)
         .map_err(|e| format!("{name}: {}", e.emit_to_string(source)))?;
+    brackets::check(source).map_err(|e| format!("{name}: {e}"))?;
     let flags = naga::valid::ValidationFlags::all();
     naga::valid::Validator::new(flags, capabilities())
         .validate(&module)
@@ -52,7 +55,7 @@ fn no_shader_ships_its_comments() {
 }
 
 /// No WGSL file under `src` escapes the check: each is part of a source
-/// it validates.
+/// it validates, both as a cut tree reads it and as any other does.
 #[test]
 fn every_shader_file_is_checked() {
     let all: Vec<String> = crate::shaders::all().into_iter().map(|s| s.1).collect();
@@ -73,7 +76,10 @@ fn every_shader_file_is_checked() {
             let text = std::fs::read_to_string(f).expect("readable");
             let lines = text.split_inclusive('\n');
             let text: String = lines.filter(|l| !remark(l.as_bytes())).collect();
-            !all.iter().any(|s| s.contains(&text))
+            let forms = ["// CUT", "// WHOLE"].map(|mark| crate::shaders::without(&text, mark));
+            !forms
+                .iter()
+                .all(|form| all.iter().any(|s| s.contains(form)))
         })
         .map(|f| f.display().to_string())
         .collect();
@@ -107,6 +113,11 @@ fn a_faulty_fixture_fails_the_check() {
             "a local shadowing `length`",
             "fn f(v: vec3f) -> f32 { var length = 1.0; return length(v) * length; }",
             "fn f(v: vec3f) -> f32 { var scale = 1.0; return length(v) * scale; }",
+        ),
+        (
+            "or beside shift",
+            "fn f(a: u32, b: u32) -> u32 { return a | b << 16u; }",
+            "fn f(a: u32, b: u32) -> u32 { return a | (b << 16u); }",
         ),
     ] {
         let refused = check(fault, faulty).expect_err(fault);
@@ -266,9 +277,9 @@ fn dormant_hero_has_no_maturity_transport_or_bark_calls() {
         assert!(!dormant.contains("@location(7) maturity"));
         assert!(active.contains("in.maturity"));
         for sites in [false, true] {
-            assert!(!crate::shaders::curve(sites, false).contains("ring_maturity"));
+            assert!(!crate::shaders::curve(sites, false, false).contains("ring_maturity"));
         }
-        assert!(crate::shaders::curve(true, true).contains("pack_maturity(normal.x"));
+        assert!(crate::shaders::curve(true, true, false).contains("pack_maturity(normal.x"));
     }
 }
 
@@ -326,6 +337,64 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
         }
     }
     assert!(rows.iter().any(|v| v[2] > 0.7));
+}
+
+/// The flags of a ring's record share a word with the number of its saw, so
+/// each has a bit of its own below it, and every saw a buffer of section rows
+/// holds has its number above them.
+#[test]
+fn a_rings_flags_have_a_bit_each_below_its_saw() {
+    let walk = include_str!("shaders/curve_walk.wgsl");
+    let flags = &walk[walk.find("// Record flags").unwrap()..walk.find("const SAW_SHIFT").unwrap()];
+    let value = |line: &str| line.split_once("u32 = ")?.1.split_once('u')?.0.parse().ok();
+    let flags: Vec<u32> = flags.lines().filter_map(value).collect();
+    let shift = walk.split_once("const SAW_SHIFT: u32 = ").unwrap().1;
+    let shift: u32 = shift.split_once('u').unwrap().0.parse().unwrap();
+    assert!(flags.len() > 8 && flags.iter().all(|f| f.is_power_of_two()));
+    // An aerial root's, 256, is written where it is set.
+    let all = flags.iter().sum::<u32>() + 256;
+    assert_eq!(all, (1 << shift) - 1, "{flags:?}");
+    // The rows of the 128 MiB every adapter binds, two to a saw.
+    let rows = (128 << 20) / (4 * telperion_core::surface::SECTION_FLOATS as u32);
+    assert!((rows / 2).leading_zeros() >= shift, "{rows} rows");
+}
+
+/// Dead wood is never read as a young shoot, whatever its girth and its
+/// family's, and keeps its own radius for its shadow. Living wood is read as
+/// it was.
+#[test]
+fn dead_wood_is_never_young() {
+    let gpu = match pollster::block_on(crate::Gpu::request(None)) {
+        Ok(gpu) => gpu,
+        Err(error) => return println!("skipped: {error}"),
+    };
+    let collar = include_str!("shaders/collar.wgsl");
+    let dead = &collar[collar.find("fn dead_wood(").unwrap()..];
+    let probe = r#"
+        @group(0) @binding(0) var<storage, read_write> out: array<vec4f>;
+        @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
+            let radius = 0.0002 * exp2(f32(id.x % 32u) * 0.5);
+            let shoot = array(0.0, 0.005, 0.03, 0.06, 0.2, 0.7, 1.3, 2.0)[(id.x / 32u) % 8u];
+            let word = dead_wood(radius);
+            let alive = bark_charts(vec2f(0.0), radius, shoot).child.z;
+            out[id.x] = vec4f(
+                bark_youth(bark_charts(vec2f(0.0), word, shoot).child.z, shoot),
+                wood_radius(word) - radius,
+                alive - radius,
+                bark_youth(alive, shoot));
+        }
+    "#;
+    let source = [
+        telperion_materials::wgsl::MATERIAL_MATH,
+        include_str!("shaders/chart.wgsl"),
+        dead,
+        probe,
+    ]
+    .join("\n");
+    let raw = compute_probe(&gpu, source, 4, 256);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    assert!(rows.iter().all(|r| r[..3] == [0.0; 3]), "{rows:?}");
+    assert!(rows.iter().any(|r| r[3] == 1.0));
 }
 
 /// Value noise reads each lattice corner from the cells on both sides of it. A

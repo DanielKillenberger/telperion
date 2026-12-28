@@ -49,7 +49,7 @@ pub struct Cohort {
     pub wood_vol: f64,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Segment {
     pub parent: u32, // u32::MAX for root collar
     pub key: u64,
@@ -292,6 +292,10 @@ pub struct Arena {
     /// empty on a tree never cut.
     pub trims: Vec<super::trim::Trim>,
     pub twig_ends: Vec<super::trim::TwigEnd>,
+    /// What each segment gained in each year.
+    pub rings: super::rings::Rings,
+    /// The faces cuts left; empty on a tree never cut.
+    pub sawn: Vec<super::rings::Sawn>,
 }
 
 impl Arena {
@@ -469,6 +473,11 @@ impl Arena {
             trim.seg = remap[trim.seg as usize];
             trim.seg != u32::MAX
         });
+        self.sawn.retain_mut(|face| {
+            face.seg = remap[face.seg as usize];
+            face.seg != u32::MAX
+        });
+        self.rings.retain(|i| remap[i] != u32::MAX);
         self.twig_ends.retain_mut(|end| {
             end.seg = remap[end.seg as usize];
             end.seg != u32::MAX

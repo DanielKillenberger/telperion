@@ -20,7 +20,7 @@ const PRESETS: [Preset; 12] = [
 #[test]
 fn every_wire_row_has_one_entry() {
     let paths: Vec<_> = entries().map(|e| e.path()).collect();
-    assert_eq!(paths.len(), 465);
+    assert_eq!(paths.len(), 492);
     let mut seen = std::collections::BTreeSet::new();
     for path in &paths {
         assert!(seen.insert(*path), "{path} is declared twice");
@@ -194,14 +194,15 @@ fn every_row_has_its_own_rank_on_the_wire() {
     // Side buds, stalk width and the two cluster variations append 452 through 455.
     // The flower stalk's and its cup's colours append 456 through 462.
     // The joined leaf's share appends 463, the bark's moss 464, the flower
-    // stalks' branching 465, the bark's long fibres 466, the closeness of a
-    // tree's neighbours 467; branch wood, creep and reaction strain 468 through
-    // 470. Retired `/canopy/divergence` vacated 24, the two rows of a trunk
-    // kept bare to a height 343 and 390, and `/traits/form/limbLift` 371. How
-    // slender a hanging shoot is appends 495.
-    let expected: Vec<u16> = (0..=470)
+    // stalks' branching 465, the bark's long fibres 466, what a saw lays open 467 through 479
+    // and 489 and 490, the rows of a fern's frond, its habit and its buried stem 480 through 488,
+    // a trunk's loose fibre and a stalk's bare foot 491 through 494. How slender a hanging shoot
+    // is appends 495, the closeness of a tree's neighbours 496, and branch wood, creep and
+    // reaction strain 497 through 499.
+    // Retired `/canopy/divergence` vacated 24, the two rows of a trunk kept bare to a height 343
+    // and 390, and `/traits/form/limbLift` 371.
+    let expected: Vec<u16> = (0..=499)
         .filter(|r| !(13..=15).contains(r) && ![24, 343, 371, 390].contains(r))
-        .chain([495])
         .collect();
     assert_eq!(ranks, expected);
     for (wire, path) in [
@@ -215,9 +216,9 @@ fn every_row_has_its_own_rank_on_the_wire() {
         (440, "/canopy/caulineStemShare"),
         (441, "/traits/form/shootOrthotropy"),
         (442, "/canopy/leafSplay"),
-        (468, "/traits/wood/limbMoeShare"),
-        (469, "/traits/wood/creepRatio"),
-        (470, "/traits/wood/reactionStrain"),
+        (497, "/traits/wood/limbMoeShare"),
+        (498, "/traits/wood/creepRatio"),
+        (499, "/traits/wood/reactionStrain"),
         (495, "/traits/form/twigSlenderness"),
     ] {
         assert_eq!(entry(path).unwrap().info().wire, wire, "{path}");

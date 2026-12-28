@@ -169,6 +169,86 @@ pub struct GrowthSession {
     wood: Option<pick::Wood>,
 }
 
+/// A session that waits between its years, as most of a growing forest does,
+/// and is held small until `wake`. It is the same session after, bit for bit.
+pub struct RestingSession {
+    session: GrowthSession,
+    small: Option<pipeline::grow::Small>,
+}
+
+impl RestingSession {
+    pub fn new(session: GrowthSession) -> Self {
+        let mut resting = Self {
+            session,
+            small: None,
+        };
+        resting.rest();
+        resting
+    }
+
+    /// The session itself, until `rest`.
+    pub fn wake(&mut self) -> Result<&mut GrowthSession> {
+        if let Some(small) = &self.small {
+            small.give(&mut self.session.inner)?;
+            self.small = None;
+        }
+        Ok(&mut self.session)
+    }
+
+    /// What `job` reads from the session. Reading changes nothing, so the
+    /// session is small again without being written anew.
+    pub fn read<T>(&mut self, job: impl FnOnce(&GrowthSession) -> T) -> Result<T> {
+        if let Some(small) = &self.small {
+            small.give(&mut self.session.inner)?;
+        }
+        let read = job(&self.session);
+        if self.small.is_some() {
+            pipeline::grow::Small::leave(&mut self.session.inner);
+        }
+        Ok(read)
+    }
+
+    /// Holds the session small again. Where there is no room to write it, it
+    /// waits as it is.
+    pub fn rest(&mut self) {
+        if self.small.is_none() {
+            self.session.wood = None;
+            self.small = pipeline::grow::Small::take(&mut self.session.inner).ok();
+        }
+    }
+
+    /// Whole years grown so far.
+    pub fn committed(&self) -> u32 {
+        self.session.committed()
+    }
+
+    /// Bytes the tree takes as it waits.
+    pub fn held(&self) -> usize {
+        self.session.inner.held() + self.small.as_ref().map_or(0, pipeline::grow::Small::held)
+    }
+
+    /// The whole tree as bytes, for `taken` to go on with elsewhere. It stays
+    /// here too, also where it is refused.
+    pub fn carried(&mut self) -> Result<Vec<u8>> {
+        self.rest();
+        let small = self.small.as_ref().ok_or(Error::Memory {
+            store: "carried tree",
+            needed: self.session.inner.held() as u64,
+        })?;
+        pipeline::grow::carry::write(&self.session.inner, small)
+    }
+
+    /// The tree of `family` that `carried` wrote.
+    pub fn taken(family: Family, state: &[u8]) -> Result<Self> {
+        let mut session = GrowthSession::begin(family)?;
+        let small = pipeline::grow::carry::read(&mut session.inner, state)?;
+        Ok(Self {
+            session,
+            small: Some(small),
+        })
+    }
+}
+
 impl GrowthSession {
     /// Start a validated incremental session at year 0 up to `family.age`.
     pub fn begin(family: Family) -> Result<Self> {
@@ -218,8 +298,24 @@ impl GrowthSession {
     /// stays a stub. The years that follow answer
     /// the wound by the family's own traits.
     pub fn cut(&mut self, region: &crate::Solid) -> Result<crate::CutOutcome> {
+        self.cut_with(region, &crate::tree::CutTool::default())
+    }
+
+    /// The same with the tool that leaves its marks on the wood. It changes
+    /// how the cut looks and nothing the tree does after.
+    pub fn cut_with(
+        &mut self,
+        region: &crate::Solid,
+        tool: &crate::tree::CutTool,
+    ) -> Result<crate::CutOutcome> {
         self.wood = None;
-        self.inner.cut(region, &self.family.canopy)
+        let grain = crate::tree::Grain {
+            rays: self.family.material.wood_rays,
+            bark: self.family.material.cut_bark_share,
+            spiral: self.family.surface.spiral_grain,
+        };
+        self.inner
+            .cut_with(region, &self.family.canopy, (tool, grain))
     }
 
     /// Whole years simulated so far.
@@ -295,7 +391,7 @@ impl GrowthSession {
         Ok(pose.colouring - (1. - pose.leaf_scale))
     }
 
-    fn tree_at_season(
+    pub(crate) fn tree_at_season(
         &self,
         season: pipeline::grow::SeasonPose,
         detail: pipeline::Detail,

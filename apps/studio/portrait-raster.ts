@@ -165,14 +165,21 @@ function broadside(leaves: NonNullable<TreeOutput["foliage"]>, length: number): 
 
 // Orthographic side view. The depth buffer lets twigs and leaves interleave
 // without sorting hundreds of thousands of tiny marks or creating GPU state.
-export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8ClampedArray<ArrayBuffer> {
+export function portrait(family: Family, tree: TreeOutput, size = SIZE, dusk = false): Uint8ClampedArray<ArrayBuffer> {
   if (!tree.structure || !tree.foliage) throw Error("A portrait needs structure and foliage");
   const { values: v, topology, roots } = tree.structure;
   const { stations: s, ends } = roots;
   const { bounds } = tree.foliage;
   const leaf = blade(tree.foliage, () => false);
-  const [cos, sin] = broadside(tree.foliage, leaf.length);
-  const turn = ([x, y, z]: Vector): Vector => [x * cos + z * sin, y, z * cos - x * sin];
+  // Match the clearing's camera (Shot::default in shot.rs). The small
+  // previews can omit perspective, but a turn changes the silhouette.
+  const yaw = -115 * Math.PI / 180, pitch = dusk ? 13.415 * Math.PI / 180 : 0;
+  const [cos, sin] = dusk ? [Math.cos(yaw), Math.sin(yaw)] : broadside(tree.foliage, leaf.length);
+  const up = Math.cos(pitch), rise = Math.sin(pitch);
+  const turn = ([x, y, z]: Vector): Vector => {
+    const depth = z * cos - x * sin;
+    return [x * cos + z * sin, y * up - depth * rise, y * rise + depth * up];
+  };
   const corners = bounds ? [bounds.min, bounds.max].flatMap(a =>
     [bounds.min, bounds.max].map(b => turn([a[0], 0, b[2]])[0])) : [0];
   let left = Math.min(...corners), right = Math.max(...corners);
@@ -180,10 +187,10 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
   const bottom = v[1];
   let top = bounds?.max[1] ?? 0;
   for (let i = 0; i < v.length; i += 6) {
-    const [x] = turn([v[i], 0, v[i + 2]]);
+    const [x, y] = turn([v[i], v[i + 1], v[i + 2]]);
     left = Math.min(left, x - v[i + 3]);
     right = Math.max(right, x + v[i + 3]);
-    top = Math.max(top, v[i + 1]);
+    top = Math.max(top, y);
   }
   for (let i = 0; i < s.length; i += 5) {
     if (s[i + 1] + s[i + 3] <= bottom) continue;
@@ -191,7 +198,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
     left = Math.min(left, x - s[i + 4]);
     right = Math.max(right, x + s[i + 4]);
   }
-  const scale = (size - 10) / Math.max(right - left, top - bottom, 0.001);
+  const scale = (dusk ? size * 0.90 : size - 10) / Math.max(right - left, top - bottom, 0.001);
   const cx = (size - (left + right) * scale) / 2;
   const cy = (size + (top + bottom) * scale) / 2;
   const ground = Math.min(size - 1, cy - bottom * scale);
@@ -203,14 +210,26 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
   const kept = Math.min(1, Math.max(0, family.traits.wood.leafYears - 1));
 
   // A lit disc, with sub-pixel twigs and leaves widened to survive downsampling.
-  function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number) {
+  function dab(x: number, y: number, z: number, r: number, rgb: number[], light: number, wood = false) {
     for (let j = Math.max(0, Math.ceil(y-r)); j <= y+r && j <= ground; j++) {
       for (let i = Math.max(0, Math.ceil(x-r)); i <= x+r && i < size; i++) {
         const index = j * size + i;
         const dx = i-x, dy = j-y;
         if (depth[index] >= z || dx*dx + dy*dy > r*r) continue;
         depth[index] = z;
+        // A low warm sun from the left and cool skylight in the shade.
+        // The old cards lift every leaf to stand out against black.
         const shade = light * (1 - 0.18 * (dx + dy) / r);
+        if (dusk) {
+          const sun = Math.max(0, .75 - i / size - .5 * j / size + z * scale / size);
+          const lit = shade * (wood ? .88 : .5 + .54 * sun);
+          const sky = (rgb[0] + rgb[1] + rgb[2]) * lit * .08;
+          pixels[4 * index] = rgb[0] * lit * .94 + sky + 12;
+          pixels[4 * index + 1] = rgb[1] * lit * .76 + sky + 17;
+          pixels[4 * index + 2] = rgb[2] * lit * .69 + sky + 19;
+          pixels[4 * index + 3] = 255;
+          continue;
+        }
         pixels[4 * index] = rgb[0] * shade;
         pixels[4 * index + 1] = rgb[1] * shade;
         pixels[4 * index + 2] = rgb[2] * shade;
@@ -231,7 +250,7 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       const radius = v[i + 4] * (1 - t) + v[i + 3] * t;
       const y = from[1] + t * dy;
       dab(cx + (from[0] + t * dx) * scale, cy - y * scale, from[2] + t * dz,
-        Math.max(0.57, radius * scale), palette.wood(radius, y - v[1]), 1.18);
+        Math.max(dusk ? .16 : .57, radius * scale), palette.wood(radius, y - v[1]), 1.18, true);
     }
   }
 
@@ -247,8 +266,8 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
         const discs = Math.ceil(stack * scale);
         for (let d = -discs; d <= discs; d++) {
           const height = y + (discs && stack * d / discs);
-          dab(cx + x * scale, cy - height * scale, z, Math.max(0.57, width * scale),
-            palette.wood(half, height - v[1]), 1.18);
+          dab(cx + x * scale, cy - height * scale, z, Math.max(dusk ? .16 : .57, width * scale),
+            palette.wood(half, height - v[1]), 1.18, true);
         }
       }
     }
@@ -272,14 +291,15 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       // in foliage. leafScale returns the magnitude for both.
       const marked = (words[2] & 0x80000000) !== 0;
       if (bloom && marked) continue;
-      const [x, y, z] = turn(leafPosition(words, batch.reference));
-      const [side, axis, face] = leafRotation(words).map(turn);
+      const position = leafPosition(words, batch.reference), axes = leafRotation(words);
+      const [x, y, z] = turn(position);
+      const [side, axis, face] = axes.map(turn);
       // Height stands in for the sky a leaf sees; the card has no shade to read.
       // The rule reads the leaf's own side, from before the portrait's turn.
-      const across = cos * side[0] - sin * side[2];
+      const across = dusk ? axes[0][0] : cos * side[0] - sin * side[2];
       const turning = clock > 0 && kept < 1 && (1 + across) / 2 >= kept;
       const tint = bloom ? palette.bloom : marked ? palette.withered
-        : turning ? palette.autumn(clock, (y - bottom) / (top - bottom || 1), across) : palette.leaf;
+        : turning ? palette.autumn(clock, (position[1] - bottom) / (top - bottom || 1), across) : palette.leaf;
       const light = 1.05 + 0.83 * (y - bottom) / (top - bottom || 1) + 0.42 * axis[1] - 0.35 * axis[0];
       if (state) {
         const growth = leafScale(words) * ((state[i] >>> 8) & 255) / 255;
@@ -306,10 +326,14 @@ export function portrait(family: Family, tree: TreeOutput, size = SIZE): Uint8Cl
       // Too narrow to show an outline: a mark along the leaf, widened to survive.
       const length = shape.length * growth;
       const steps = Math.ceil(length * scale);
+      // At dusk preserve gaps in the canopy: cover the projected blade area
+      // rather than widening each leaf to a fixed footprint.
+      const projected = shape.width * pixels * Math.abs(face[2]);
+      const radius = dusk ? Math.sqrt((.28 + .55 * projected) / Math.PI) : bloom ? 1.1 : 1.45;
       for (let k = 0; k < steps; k++) {
         const along = length * k / steps;
         dab(cx + (x + along * axis[0]) * scale, cy - (y + along * axis[1]) * scale, z + along * axis[2],
-          bloom ? 1.1 : 1.45, tint, light);
+          radius, tint, light);
       }
     }
   }

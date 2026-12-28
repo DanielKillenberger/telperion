@@ -229,3 +229,23 @@
 /material/leafChromaVariation = 0.64
 
 /bloom/anthocyanin = 0.33
+
+# A SAWN FACE
+# Brown heartwood set apart from pale sapwood, ring-porous, wide rays plain to
+# the naked eye (https://www.wood-database.com/oregon-white-oak/). Bark's share within
+# the 6 to 27 % measured on oak stems (https://www.mdpi.com/1999-4907/15/12/2264).
+# Colours, latewood and pith are fitted by eye beside photographs of fresh cuts.
+/material/sapwoodRed = 0.5
+/material/sapwoodGreen = 0.335
+/material/sapwoodBlue = 0.185
+/material/heartwoodRed = 0.32
+/material/heartwoodGreen = 0.18
+/material/heartwoodBlue = 0.09
+/material/bastRed = 0.085
+/material/bastGreen = 0.04
+/material/bastBlue = 0.022
+/material/latewoodDarkness = 0.45
+/material/latewoodShare = 0.35
+/material/ringPores = 0.7
+/material/woodRays = 0.8
+/material/cutBarkShare = 0.11

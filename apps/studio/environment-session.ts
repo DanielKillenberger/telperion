@@ -63,8 +63,9 @@ interface Deps {
   compact(): void;
 }
 
-export function useEnvironment(deps: Deps) {
-  const [history, setHistory] = useState<History>(START);
+export function useEnvironment(deps: Deps, initial?: Environment) {
+  const [history, setHistory] = useState<History>(() =>
+    initial ? { ...START, present: { environment: initial } } : START);
   const [mode, setMode] = useState<"lighting" | "environment">("lighting");
   const [face, setFace] = useState<"obstacles" | "pruning">("obstacles");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -393,6 +394,20 @@ export function useEnvironment(deps: Deps) {
     remove(id: string) {
       commit({ ...environment, obstacles: environment.obstacles.filter((o) => o.id !== id) });
       setSelected(null);
+    },
+    /** A different visit has its own cuts and obstacles, never an undo step on this tree. */
+    restore(scene?: Environment, year?: typeof seek) {
+      endCut();
+      playing.current = null;
+      setHistory(scene ? { ...START, present: { environment: scene } } : START);
+      setNotice(null);
+      setRefused(null);
+      setCompare(false);
+      setSelected(null);
+      setAdding(null);
+      setExpanded(null);
+      setSeek(year ?? null);
+      setHidden(false);
     },
     clear() {
       endCut();

@@ -57,6 +57,34 @@ fn points(p: &[f32]) -> Vec<Vec3> {
     p.as_chunks::<3>().0.iter().map(point).collect()
 }
 
+/// A stick that stands for dead twigs has no young bark, as the tubes of dead
+/// wood have none: of a tree all dead, no wood of any step does.
+#[test]
+fn dead_twigs_are_no_shoots_in_any_step() {
+    let mut family = Preset::SilverBirch.parameters();
+    family.age = 6.0;
+    let mut curve = mesh::drawn(&family).unwrap().curve;
+    let ages = BarkAges {
+        shoot_radius: 0.1,
+        ..BarkAges::default()
+    };
+    let mut young = |dead: bool| {
+        curve.runs.iter_mut().for_each(|r| r.dead = dead);
+        let tree = Tree::new(&curve, [None, None], ages).unwrap();
+        let (step, _) = tree.step(0.5, &mut [1.0; 2], &mut 1.0);
+        let shoot = |a: &&[u8; 2]| a[1] > 0;
+        step.wood
+            .bark_ages
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .filter(shoot)
+            .count()
+    };
+    assert!(young(false) > 0);
+    assert_eq!(young(true), 0);
+}
+
 /// The tree as it is drawn: each leaf inside its outline alone.
 fn drawn<'a>(curve: &'a Curve, mut crowns: [Option<Crown<'a>>; 2]) -> Tree<'a> {
     if let Some(leaves) = &mut crowns[0] {
@@ -312,8 +340,8 @@ fn every_step_of_a_young_birch_keeps_its_shape() {
 #[test]
 fn every_step_keeps_the_height_the_outline_and_the_cover() {
     use Preset::*;
-    // 8 of the 96 trees go past a bar, by up to 1.31 of it. Of twelve of a kind
-    // five may, a false red in thousands.
+    // Of twelve of a kind at least ten keep every bar. Seven must, a false red
+    // in thousands.
     for (name, preset, age) in [
         ("sapling", NorwaySpruce, Some(9.0)),
         ("young cherry", YoshinoCherry, Some(8.0)),

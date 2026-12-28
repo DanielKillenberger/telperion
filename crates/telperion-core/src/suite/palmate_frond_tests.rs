@@ -38,7 +38,7 @@ fn table(n: usize, spread: f64, arc: f64, arch: f64) -> CanopyParams {
 
 /// Where each leaflet of `p`'s leaf leaves it and the way it points.
 fn leaf(p: CanopyParams, n: usize) -> Vec<(Vec3, Vec3)> {
-    foliage::leaflets(POINT, HEADING, (p, Some(0.02)), n, None)
+    foliage::leaflets(POINT, HEADING, (p, Some(0.02.into())), n, None)
         .map(|l| (l.at, l.axis))
         .collect()
 }
@@ -722,7 +722,7 @@ fn a_resting_frond_fans_on_the_ground() {
         let (lift, _) = foliage::frame(heading);
         let (hastula, run) = foliage::rachis(from, heading, lift, &p, 0.02, 1.0);
         assert!(run.y == 0.0 && hastula.y <= 0.02, "the frond does not rest");
-        let fan = foliage::leaflets(from, heading, (p, Some(0.02)), 7, None)
+        let fan = foliage::leaflets(from, heading, (p, Some(0.02.into())), 7, None)
             .map(|l| {
                 assert!(l.axis.y.abs() < 1e-9, "a segment leaves the ground");
                 assert!((l.sky - Vec3::Y).length() < 1e-9, "a segment faces aside");
@@ -1146,7 +1146,7 @@ fn a_tapered_leafs_basal_leaflets_are_the_smaller() {
             leaflet_taper: taper,
             ..table(n, 1.0, 180.0, 0.0)
         };
-        foliage::leaflets(POINT, HEADING, (p, Some(0.02)), n, None)
+        foliage::leaflets(POINT, HEADING, (p, Some(0.02.into())), n, None)
             .map(|l| l.share)
             .collect()
     };
@@ -1185,7 +1185,7 @@ fn a_tapered_leafs_basal_leaflets_are_the_smaller() {
         leaflet_taper: 0.4,
         ..table(7, 0.0, 180.0, 0.0)
     };
-    let first = foliage::leaflets(POINT, HEADING, (pinnate, Some(0.02)), 7, None)
+    let first = foliage::leaflets(POINT, HEADING, (pinnate, Some(0.02.into())), 7, None)
         .next()
         .unwrap();
     assert!((first.share.unwrap() - 0.6).abs() < 1e-12);

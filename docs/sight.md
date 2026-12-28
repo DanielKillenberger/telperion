@@ -113,7 +113,7 @@ stand.each(guard, player, 0.4, tree => {
 
 For a 0.4 m target the answer and the truth agree on "at least half in view" for 95 to 99 % of lines, and the share in view is off by 0.01 to 0.05 on average. That holds for grown trees at their own size; [small ones](#small-trees-and-shrubs) are harder.
 
-The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about six cells where its cone leaves the crown is looked at along five rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
+The leaves are a grid of as many cells as a cube of 64 a side holds, laid over the crown's own box. A narrow target is looked at along one line through it. One wider than about three cells where its cone leaves the crown is looked at along five rays spread over it, in cells twice as large. Within a cell the leaves are taken as spread evenly, so a single narrow gap can be missed or invented.
 
 ### Small trees and shrubs
 

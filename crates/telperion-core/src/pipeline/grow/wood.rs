@@ -19,11 +19,11 @@ const LAYERS: f64 = 5.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Wood {
-    gap: f64,
-    base: f64,
-    top: f64,
+    pub(super) gap: f64,
+    pub(super) base: f64,
+    pub(super) top: f64,
     /// Optical depth straight down through all of its leaves.
-    depth: f64,
+    pub(super) depth: f64,
 }
 
 impl Wood {

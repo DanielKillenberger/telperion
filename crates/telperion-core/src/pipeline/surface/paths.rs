@@ -1,11 +1,8 @@
 use super::{filled, reserved};
 use crate::{
-    math::Vec3,
     tree::{BudFate, NodeKind, Tree},
     Error, Result,
 };
-use std::sync::OnceLock;
-
 pub(super) struct Run {
     pub start: usize,
     pub end: usize,
@@ -18,6 +15,11 @@ pub(super) struct Run {
 pub(super) struct Paths {
     #[cfg(feature = "geometry")]
     pub relief: Vec<super::CambialSite>,
+    /// How far from where it grew each run's joint is drawn, on a tree that
+    /// stores water (`samples::Standing::shift`). Read once the relief stands;
+    /// the strands added to it later move no joint.
+    #[cfg(feature = "geometry")]
+    pub shifts: std::sync::OnceLock<Vec<crate::math::Vec3>>,
     pub nodes: Vec<usize>,
     /// Endpoints of straight bearing edges. Bark relief may add girth at these
     /// joints but must not move their axes away from the packed leaves.
@@ -29,19 +31,8 @@ pub(super) struct Paths {
     /// Topological owning `Paths::runs` index for every `Tree` node when
     /// `track_nodes` is enabled; empty (zero allocation) otherwise.
     pub node_to_path: Vec<usize>,
-    /// Where each run that bears others is drawn, once one has asked.
-    lines: OnceLock<Vec<OnceLock<Vec<Vec3>>>>,
 }
 impl Paths {
-    /// Where run `id` is drawn, ring by ring, sampled by the first branch
-    /// that asks and read by all the others on it.
-    pub fn line(&self, id: usize, sampled: impl FnOnce() -> Vec<Vec3>) -> &[Vec3] {
-        let lines = self
-            .lines
-            .get_or_init(|| self.runs.iter().map(|_| OnceLock::new()).collect());
-        lines[id].get_or_init(sampled)
-    }
-
     /// Map sample indices to bearing edges once per run. A buried foot
     /// precedes the trunk's first node. Root runs have no path nodes.
     pub fn straight_edges(&self, id: usize, samples: usize) -> impl Fn(usize) -> bool + '_ {
@@ -66,6 +57,8 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
     let mut result = Paths {
         #[cfg(feature = "geometry")]
         relief: Vec::new(),
+        #[cfg(feature = "geometry")]
+        shifts: std::sync::OnceLock::new(),
         nodes: reserved(
             n.checked_mul(2)
                 .ok_or(Error::ResourceLimit("surface paths"))?,
@@ -78,7 +71,6 @@ pub(super) fn paths_with(tree: &Tree, track_nodes: bool) -> Result<Paths> {
         } else {
             Vec::new()
         },
-        lines: OnceLock::new(),
     };
     if n < 2 {
         return Ok(result);
@@ -384,6 +376,7 @@ fn runs_beside_a_boot(above: f64) -> Vec<Vec<usize>> {
         across: Vec3::Z,
         corners: [[0.1, 0.], [0., 0.1]],
         flatness: 1.,
+        packed: 1.,
         rings: [ring; 3],
     });
     let paths = paths_with(&tree, false).unwrap();

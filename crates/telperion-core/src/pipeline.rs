@@ -54,6 +54,10 @@ pub struct Request {
     /// motion are the same, and the build is shorter.
     pub curve_tables: bool,
     pub leaves: bool,
+    /// Whether those leaves are drawn: their simplified copies, and the
+    /// flowers among them. A measurement of the crown reads neither, and
+    /// without them a finely divided leaf costs a tenth of its build.
+    pub leaves_drawn: bool,
     /// The field read out to a grid (fn-257 R8).
     pub field: Option<FieldRequest>,
     pub structure: bool,
@@ -95,6 +99,7 @@ impl Default for Request {
             curve: false,
             curve_tables: true,
             leaves: false,
+            leaves_drawn: true,
             field: None,
             structure: false,
             motion: false,
@@ -242,6 +247,8 @@ pub struct Stages {
     pub skeleton_ms: f64,
     /// The leaf plan a field reads.
     pub plan_ms: f64,
+    /// The curves the wood is drawn from, or its rings where both are asked for.
+    pub curve_ms: f64,
     /// The rings the wood and seated leaves read, swept once.
     pub rings_ms: f64,
     /// The wood's mesh step around its rings.
@@ -320,7 +327,9 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Res
         true => foliage::blade(&foliage::build_element(inputs.plan.element)?),
         false => 0.0,
     };
-    branching::clothe(tree, p, blade)?;
+    // The stem is drawn wider toward its foot, and its fibre lies on that.
+    let drawn = inputs.plan.flare(tree);
+    branching::clothe(tree, p, blade, &drawn)?;
     // Even a structure-only request reads this row, before leaf planning.
     if p.apical_tuft != 0. {
         foliage::canopy_rows(*p, None)?;
@@ -456,6 +465,7 @@ pub(crate) fn from_tree_tracking(
 fn fitted(tree: &mut Tree) {
     tree.nodes.shrink_to_fit();
     tree.sections.shrink_to_fit();
+    tree.dead.shrink_to_fit();
     tree.frames.shrink_to_fit();
     tree.keys.shrink_to_fit();
     tree.grown.shrink_to_fit();

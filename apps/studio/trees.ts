@@ -1,3 +1,4 @@
+import { suspendJob } from "../site/page-active";
 import { PRESETS, presetById, type Family } from "telperion";
 import { PARAMETERS } from "telperion/internal/parameters";
 import { presetToParams } from "@telperion/render/family";
@@ -108,17 +109,26 @@ export function libraryJob(family: GrowerParams["family"], capture: boolean, sig
 export function libraryJob(family: GrowerParams["family"], capture: boolean, signal?: AbortSignal) {
   return new Promise<{ blob?: Blob; buildMs: number }>((resolve, reject) => {
     signal?.throwIfAborted();
-    const worker = new Worker(new URL("./library-worker.ts", import.meta.url), { type: "module" });
-    const stop = () => { worker.terminate(); reject(Error("Cancelled")); };
-    signal?.addEventListener("abort", stop, { once: true });
-    worker.onmessage = ({ data }) => {
+    let worker: Worker;
+    const stop = () => { finish(); reject(Error("Cancelled")); };
+    const finish = () => {
       worker.terminate();
+      unwatch();
       signal?.removeEventListener("abort", stop);
-      if (data.error) reject(Error(data.error));
-      else resolve(data);
     };
-    worker.onerror = event => { worker.terminate(); reject(Error(event.message || "Cannot open tree")); };
-    worker.postMessage({ family, capture });
+    const start = () => {
+      worker = new Worker(new URL("./library-worker.ts", import.meta.url), { type: "module" });
+      worker.onmessage = ({ data }) => {
+        finish();
+        if (data.error) reject(Error(data.error));
+        else resolve(data);
+      };
+      worker.onerror = event => { finish(); reject(Error(event.message || "Cannot open tree")); };
+      worker.postMessage({ family, capture });
+    };
+    const unwatch = suspendJob(() => worker.terminate(), start);
+    signal?.addEventListener("abort", stop, { once: true });
+    start();
   });
 }
 
