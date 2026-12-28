@@ -404,16 +404,22 @@ float sawn_timber_rays(Timber wood_3, float2 circle, float away, float along, fl
     return _e120;
 }
 
-typedef float3 ret_Constructarray6_float3_[6];
-ret_Constructarray6_float3_ Constructarray6_float3_(float3 arg0, float3 arg1, float3 arg2, float3 arg3, float3 arg4, float3 arg5) {
-    float3 ret[6] = { arg0, arg1, arg2, arg3, arg4, arg5 };
-    return ret;
+void Constructarray6_float3_(out float3 ret[6], float3 arg0, float3 arg1, float3 arg2, float3 arg3, float3 arg4, float3 arg5) {
+    ret[0] = arg0;
+    ret[1] = arg1;
+    ret[2] = arg2;
+    ret[3] = arg3;
+    ret[4] = arg4;
+    ret[5] = arg5;
 }
 
-typedef float ret_Constructarray6_float_[6];
-ret_Constructarray6_float_ Constructarray6_float_(float arg0, float arg1, float arg2, float arg3, float arg4, float arg5) {
-    float ret[6] = { arg0, arg1, arg2, arg3, arg4, arg5 };
-    return ret;
+void Constructarray6_float_(out float ret[6], float arg0, float arg1, float arg2, float arg3, float arg4, float arg5) {
+    ret[0] = arg0;
+    ret[1] = arg1;
+    ret[2] = arg2;
+    ret[3] = arg3;
+    ret[4] = arg4;
+    ret[5] = arg5;
 }
 
 float3 sawn_timber(Texture2D<float4> cut_rows, Timber wood_4, float3 at_6, float3 normal_2, float3 dx, float3 dy, float outline, float lift, float3 bark)
@@ -440,12 +446,12 @@ float3 sawn_timber(Texture2D<float4> cut_rows, Timber wood_4, float3 at_6, float
     float3 place_1 = float3((circle_1 * away_1), along_2);
     const float3 _e64 = sawn_tool_dice(float2(5.0, 9.0), wood_4.seed);
     float3 own = (700.0 * _e64);
-    asked = Constructarray6_float3_((place_1 * float3(1700.0, 1700.0, 70.0)), (place_1 * float3(420.0, 420.0, 11.0)), (float3((circle_1 * (2.1 + ((1.4 * away_1) / wood_4.radius))), (along_2 * 5.0)) + own), ((place_1 * float3(46.0, 46.0, 6.0)) - own), ((place_1 * float3(9.0, 9.0, 3.0)) + own.zxy), ((place_1 * float3(150.0, 150.0, 5.0)) + own.yzx));
+    Constructarray6_float3_(asked, (place_1 * float3(1700.0, 1700.0, 70.0)), (place_1 * float3(420.0, 420.0, 11.0)), (float3((circle_1 * (2.1 + ((1.4 * away_1) / wood_4.radius))), (along_2 * 5.0)) + own), ((place_1 * float3(46.0, 46.0, 6.0)) - own), ((place_1 * float3(9.0, 9.0, 3.0)) + own.zxy), ((place_1 * float3(150.0, 150.0, 5.0)) + own.yzx));
     const float _e116 = sawn_bark_pass(max((across_1 * 850.0), (span.z * 35.0)));
     const float _e123 = sawn_bark_pass(max((across_1 * 210.0), (span.z * 6.0)));
     const float _e126 = sawn_bark_pass((across_1 * 23.0));
     const float _e129 = sawn_bark_pass((across_1 * 75.0));
-    kept = Constructarray6_float_(_e116, _e123, 1.0, _e126, 1.0, _e129);
+    Constructarray6_float_(kept, _e116, _e123, 1.0, _e126, 1.0, _e129);
     uint2 loop_bound_3 = uint2(4294967295u, 4294967295u);
     bool loop_init_2 = true;
     while(true) {
