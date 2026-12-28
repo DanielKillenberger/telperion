@@ -14,6 +14,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 const screens = {
   390: { width: 390, height: 844 }, 375: { width: 375, height: 812 },
+  768: { width: 768, height: 1024 },
   320: { width: 320, height: 568 }, side: { width: 844, height: 390 },
   low: { width: 667, height: 375 }, short: { width: 320, height: 480 },
 };
@@ -185,6 +186,39 @@ try {
       for (const face of { Scene: ['Obstacles & Pruning'] }[name] ?? []) {
         await page.locator('aside').getByRole('button', { name: face, exact: true }).tap();
         await look(open + '-' + face.split(' ')[0].toLowerCase());
+      }
+    }
+    if (viewport.height > 800) {
+      const bar = page.locator('.env-bar');
+      for (const [tool, action] of [['Pruning', 'Cut above a plane'], ['Obstacles', 'Wall']]) {
+        await tap(tool);
+        await tap(action);
+        await bar.waitFor();
+        assert(await page.locator('.workspace-title').isHidden(), `${size}: tree controls cover ${action}`);
+        if (tool === 'Pruning') {
+          await bar.getByRole('button', { name: 'Edit' }).tap();
+          const height = page.locator('#env-cut-height');
+          await height.fill('1');
+          await height.press('Enter');
+          await look('edit-cut');
+          const scroll = await page.locator('#drawer .scroll:not([hidden])').boundingBox();
+          const hint = await page.locator('.env-inspector .env-hint').boundingBox();
+          assert(hint.y >= scroll.y, `${size}: cut instructions are clipped`);
+          const row = await page.locator('.env-inspector .env-actions').boundingBox();
+          const footer = await page.locator('#drawer .stuck').boundingBox();
+          assert(row.y + row.height <= footer.y, `${size}: cut actions run under Tell us`);
+          if (gpu) {
+            await tap('Apply cut');
+            await page.getByRole('button', { name: /^Back to \d+y$/ }).waitFor();
+            assert(await page.locator('.workspace-title').isVisible(), `${size}: tree controls return after Apply cut`);
+            await tap('Undo scene edit');
+            await rested();
+          } else await tap('Cancel');
+        } else {
+          await bar.getByRole('button', { name: 'Done' }).tap();
+          await tap('Shape this tree');
+        }
+        assert(await page.locator('.workspace-title').isVisible(), `${size}: tree controls return after ${action}`);
       }
     }
     await page.locator('.task').selectOption('Trees');

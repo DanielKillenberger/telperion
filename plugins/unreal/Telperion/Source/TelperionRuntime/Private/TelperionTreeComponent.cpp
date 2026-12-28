@@ -1047,7 +1047,13 @@ void UTelperionTreeComponent::GatherTerrainGroundPlanes()
     if (const UTelperionTreeComponent* Stump = CutFrom.Get())
     {
         // A trace onto the stump's top would lay a ground without end at that height.
-        Params.AddIgnoredActor(Stump->GetOwner());
+        for (UCapsuleComponent* Cap : Stump->GetLimbCapsules())
+        {
+            if (Cap)
+            {
+                Params.AddIgnoredComponent(Cap);
+            }
+        }
     }
 
     TArray<TelperionGroundPlane> Planes;

@@ -39,6 +39,17 @@ const took = ({ severed, removedSegments }: CutOutcome) =>
     ? "Removes twigs and leaves"
     : `Severs ${severed.toLocaleString()} ${severed === 1 ? "axis" : "axes"}, removes ${removedSegments.toLocaleString()} segment${removedSegments === 1 ? "" : "s"}`;
 
+const intoView = (note: HTMLElement | null) => note?.scrollIntoView({ block: "nearest" });
+
+/** What went wrong or found nothing: beside the cut's own buttons while one is
+ *  being made, else at the panel's head, and scrolled to in either place. */
+function NoticeLine({ env }: { env: EnvironmentSession }) {
+  if (!env.notice) return null;
+  const { tone, text } = env.notice;
+  return <p ref={intoView} role={tone === "error" ? "alert" : "status"} className={`env-notice ${tone}`}>
+    {text}<button onClick={env.dismiss}>Dismiss</button></p>;
+}
+
 function Field({ name, unit, value, change, invalid }: {
   name: string; unit: string; value: number; change(value: number): boolean; invalid?: string;
 }) {
@@ -123,6 +134,7 @@ function CutForm({ env, age, busy }: { env: EnvironmentSession; age: number; bus
         {trying && draft.apply ? "Cutting…" : "Apply cut"}</button>
       <button onClick={env.endCut}>Cancel</button>
     </div>
+    <NoticeLine env={env}/>
   </fieldset>;
 }
 
@@ -173,8 +185,7 @@ export function Environment({ env, age, busy }: { env: EnvironmentSession; age: 
       <button disabled={!env.redo} onClick={() => env.redo?.()} aria-label="Redo scene edit">Redo</button>
     </div>
     <p className="section-note env-note" title="Shoots turn away from an obstacle&apos;s shade; nothing stops wood growing through it.">Obstacles block light, not wood.</p>
-    {env.notice && <p role={env.notice.tone === "error" ? "alert" : "status"} className={`env-notice ${env.notice.tone}`}>
-      {env.notice.text}<button onClick={env.dismiss}>Dismiss</button></p>}
+    {!(pruning && env.draft) && <NoticeLine env={env}/>}
     <h3 className="panel-kicker">Try a scene</h3>
     <div className="cards env-scenes">{SCENARIOS.map((scenario) =>
       <button key={scenario.id} title={scenario.watch} aria-pressed={loaded === scenario} onClick={() => env.load(scenario)}>
@@ -211,9 +222,10 @@ export function EnvironmentBar({ env, age, expand }: { env: EnvironmentSession; 
   } else if (env.compare) [text, done] = ["Open sky comparison", () => env.setCompare(false)];
   else if (env.at) [text, done] = [`Year ${env.at.at}${env.at.before ? ", before its cut" : ""} of ${age}`, env.home];
   if (!text) return null;
-  return <div className="glass env-bar" role="status">
+  const placing = !!(env.adding || env.draft);
+  return <div className="glass env-bar" role="status" data-placing={placing || undefined}>
     <span>{text}</span>
-    {expand && (env.adding || env.draft) && <button onClick={expand}>Edit</button>}
+    {expand && placing && <button onClick={expand}>Edit</button>}
     {done && <button className="accent" onClick={done}>Done</button>}
   </div>;
 }

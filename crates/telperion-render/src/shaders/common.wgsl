@@ -133,7 +133,7 @@ struct Uniforms {
     sources: array<Emitter,2>,
     emission: vec4f,
     dew: vec4f, // seconds, fall speed, radius, effective count
-    atlas_layers: vec4<u32>, // bark, leaf, reserved, reserved
+    atlas_layers: vec4<u32>, // bark, leaf, `stood_crown` as its bits, and again where leaves are drawn
     /// A contact holds the limbs off rest with no wind to open their sway.
     contact: vec4<f32>, // posed, impulse slot count, forest limb base and count
     /// The contact impulses ringing in the twigs (`wind.wgsl`), a slot a

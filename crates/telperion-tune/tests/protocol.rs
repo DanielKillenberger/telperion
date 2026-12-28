@@ -238,7 +238,7 @@ fn the_harness_names_no_species_and_nothing_under_it_depends_on_it() {
     // Its trees grow each in a process of its own, of the very same build.
     let itself = [
         "Command::new(std::env::current_exe()?)",
-        "Command::new(\"/proc/self/exe\")",
+        "Command::new(this_build()?)",
     ];
     for (file, text) in &all {
         let text = itself

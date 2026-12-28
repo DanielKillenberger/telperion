@@ -55,6 +55,27 @@ impl TreeMesh {
     pub fn foliage_instances(&self) -> usize {
         self.foliage.instances.len()
     }
+    /// How tall the tree stands, in metres. The box leaves room over a cut for
+    /// what its tool tore, and leaves beside it reach past it: where no wood
+    /// has grown higher, the tree is as tall as it was cut. Wood counts by its
+    /// middle: a bough lying beside the cut can stand over it by its flank.
+    #[cfg(feature = "geometry")]
+    pub fn height(&self) -> f64 {
+        /// A cut limb's own end lies this close to its plane.
+        const SAME: f64 = 0.005;
+        if self.curve.saws.is_empty() {
+            return self.bounds.max.y;
+        }
+        let ended = self.curve.saws.iter().filter(|saw| saw.years > 0);
+        let cut = ended
+            .map(|saw| self.curve.cut_top(saw))
+            .fold(f64::MIN, f64::max);
+        let mut middles = self.curve.points.iter().map(|p| p.centre.y);
+        if middles.any(|high| high > cut + SAME) {
+            return self.bounds.max.y;
+        }
+        self.bounds.max.y.min(cut)
+    }
 }
 
 impl From<foliage::Bounds> for Bounds {

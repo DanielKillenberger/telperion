@@ -239,6 +239,7 @@ impl Cuts {
         self.first = (first / 2) as u32;
         let mut at = (first + 2 * curve.saws.len()) * SECTION_FLOATS;
         let mut lists = Vec::new();
+        let apart = super::faces::apart(curve);
         let mut faces = self.faces.iter_mut();
         for (k, saw) in curve.saws.iter().enumerate() {
             let own = (first + 2 * k) * SECTION_FLOATS;
@@ -252,6 +253,7 @@ impl Cuts {
                 row[18] = (at - own) as f32;
                 row[19] = heights as f32;
                 row[20] = (at - own + heights) as f32;
+                row[21] = apart[saw.lead as usize];
                 face.ring = at + heights;
                 let mut list = face.shape.rim(heights);
                 let middle = face.vertex(&face.shape.middle());

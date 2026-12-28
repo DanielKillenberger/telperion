@@ -72,12 +72,18 @@ impl WindSolver {
         Ok(stance)
     }
 
-    /// Whether every limb is one of `whole`, but for those a cut gave a new foot.
+    /// Whether every limb is one of `whole`: it ends where that one does, and
+    /// starts there too unless a cut gave it a new foot.
     fn is_part_of(&self, whole: &WindSolver) -> bool {
+        let same = |a: V3, b: V3| a.sub(b).len() < SAME;
         self.own == whole.own
             && self.order.iter().all(|&i| {
                 let (own, theirs) = (&self.limbs[i as usize], &whole.limbs[i as usize]);
-                own.parent == u32::MAX || own.pivot.sub(theirs.pivot).len() < SAME
+                let ends = match (own.profile.last(), theirs.profile.last()) {
+                    (Some(a), Some(b)) => same(a.pos, b.pos),
+                    (a, b) => a.is_none() && b.is_none(),
+                };
+                ends && (own.parent == u32::MAX || same(own.pivot, theirs.pivot))
             })
     }
 
@@ -296,5 +302,20 @@ mod tests {
         let before = birch.poses().to_vec();
         assert!(birch.go_on_from(&whole).is_err());
         assert_eq!(birch.poses(), before);
+    }
+
+    /// Two saplings of one limb each differ only in where that limb goes.
+    #[test]
+    fn another_tree_with_as_many_limbs_is_refused() {
+        let (whole, tree) = blown();
+        let mut piece = still(&tree);
+        let (_, along) = piece.pick_limb([0.0, 1.3, 0.0], Some(&[0])).unwrap();
+        piece.isolate_parted(&[0], &[(0, along)]).unwrap();
+        let mut other = still(&tree);
+        for sample in &mut other.limbs[0].profile {
+            sample.pos.0 *= 1.5;
+        }
+        assert!(piece.go_on_from(&other).is_err());
+        assert!(piece.go_on_from(&whole).is_ok());
     }
 }

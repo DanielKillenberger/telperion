@@ -79,7 +79,7 @@ export function fakeStudio({ image = "data:image/webp;base64," + "A".repeat(4000
       return {
         steps,
         head,
-        stats: { foliageInstances: 1200, floretInstances: computedFlorets, bounds: { min: [-3, 0, -3], max: [3, 12.5, 3] }, buildMs: 40 },
+        stats: { foliageInstances: 1200, floretInstances: computedFlorets, bounds: { min: [-3, 0, -3], max: [3, 12.5, 3] }, height: 12.5, buildMs: 40 },
         paired,
       };
     },

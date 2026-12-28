@@ -769,6 +769,7 @@ fn detail_curve_scales_fine_twigs_flutes_trunks_and_tapers_ribbons_smoothly() {
         furrow_depth: 0.0,
         bark_relief: [0.0; 7],
         flute_seed: 42,
+        stood_crown: 0.0,
         height: 4.0,
     };
     let (pts, segs) = pack_detail_tree_curve(&curve, &[0, 3]);

@@ -1073,23 +1073,29 @@ fn grow_shoot(
 }
 
 /// The joint a twig nearest to `joint` stands on: that one, or where a cut face
-/// ends the run within `BEHIND_FACE` of it, the first one down that is clear.
-fn behind_face(tree: &Tree, faces: &[u32], mut joint: u32) -> u32 {
+/// ends the run within `BEHIND_FACE` of it, the first one down that is clear. A
+/// stub too short for one hands it to its bearer; none where that one ends as
+/// near, in whose wood the twig would stand.
+fn behind_face(tree: &Tree, faces: &[u32], joint: u32) -> Option<u32> {
     let run = |n: u32| tree.nodes[n as usize].branch;
-    let Ok(at) = faces.binary_search_by_key(&run(joint), |&face| run(face)) else {
-        return joint;
+    let near = |n: u32| {
+        let own = faces
+            .binary_search_by_key(&run(n), |&face| run(face))
+            .ok()?;
+        let face = &tree.nodes[faces[own] as usize];
+        let node = &tree.nodes[n as usize];
+        // The joint laid at that distance is clear, whichever way it rounds.
+        let clear = BEHIND_FACE * face.radius * (1.0 - 1e-9);
+        (node.position.distance(face.position) < clear).then_some(node.parent)?
     };
-    let face = &tree.nodes[faces[at] as usize];
-    // The joint laid at that distance is clear, whichever way it rounds.
-    let clear = BEHIND_FACE * face.radius * (1.0 - 1e-9);
-    while run(joint) == face.branch {
-        let node = &tree.nodes[joint as usize];
-        match node.parent {
-            Some(down) if node.position.distance(face.position) < clear => joint = down,
-            _ => break,
+    let mut at = joint;
+    while let Some(down) = near(at) {
+        if run(at) != run(joint) {
+            return None;
         }
+        at = down;
     }
-    joint
+    Some(at)
 }
 
 fn bloom_tip(tree: &mut Tree, node: u32, share: f64) -> Result<()> {
@@ -1325,7 +1331,9 @@ pub(super) fn append_carried_twigs(
                     distance(a).total_cmp(&distance(b))
                 })
                 .unwrap();
-            let par_node = behind_face(tree, faces, par_node);
+            let Some(par_node) = behind_face(tree, faces, par_node) else {
+                continue;
+            };
             stops.foot = par_node;
             let pos = tree.nodes[par_node as usize].position;
             let p = [pos.x, -pos.z, pos.y];

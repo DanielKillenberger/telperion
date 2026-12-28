@@ -33,6 +33,7 @@ pub(crate) fn refine_hero(session: &GrowthSession) -> Result<Vec<u8>> {
     encode_detail(&HeroMesh::packed(Arc::new(full))?)
 }
 
+mod cuts;
 mod detail;
 mod reader;
 pub(crate) use detail::{encode_detail, DetailOrgan, DetailPacket, PacketBytes};
@@ -93,7 +94,7 @@ pub(crate) use packed::{decode_packed_tree, encode_packed_tree};
 pub(super) use packed::{read_array, write_array};
 
 const MAGIC: &[u8; 4] = b"TMW1";
-const VERSION: u32 = 15;
+const VERSION: u32 = 16;
 
 /// Takes a packet's bytes piece by piece, in their order.
 pub(crate) type Take<'a> = dyn FnMut(&[u8]) + 'a;
@@ -483,6 +484,7 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
     }
     w.u32(c.flute_seed);
     w.f64(c.height);
+    w.f64(c.stood_crown);
 
     w.len(c.points.len())?;
     for p in &c.points {
@@ -566,6 +568,7 @@ fn write_tree_mesh(w: &mut Writer, mesh: &TreeMesh) -> Result<()> {
             w.u32(word);
         }
     }
+    cuts::write(w, &c.faces, &c.saws)?;
     write_foliage(w, &mesh.foliage)?;
     match &mesh.organ {
         Some(organ) => {
@@ -646,6 +649,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
     }
     let flute_seed = r.u32()?;
     let height = r.f64()?;
+    let stood_crown = r.f64()?;
 
     let n_points = r.count(92)?;
     let mut points = Vec::with_capacity(n_points);
@@ -828,12 +832,12 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
         }
         fillets.push(f);
     }
+    let (faces, saws) = cuts::read(r, &runs, &points)?;
     let curve = Curve {
         fillets,
         sites,
-        // A forest draws a cut end as it always has: no wire row carries one.
-        faces: Vec::new(),
-        saws: Vec::new(),
+        faces,
+        saws,
         points,
         runs,
         clusters,
@@ -846,6 +850,7 @@ pub(crate) fn read_tree_mesh(r: &mut Reader<'_>) -> Result<(TreeMesh, Anatomy)> 
         bark_relief,
         flute_seed,
         height,
+        stood_crown,
     };
 
     let foliage = read_foliage(r)?;

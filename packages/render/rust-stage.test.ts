@@ -43,7 +43,7 @@ vi.mock("./render", () => ({
           state.figure = state.pairSavedFigure ?? true;
           state.pairSavedFigure = null;
         }
-        return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+        return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 };
       },
       setTrunkCarving: state.carve,
       clearTrunkCarving: state.clear,
@@ -54,7 +54,7 @@ vi.mock("./render", () => ({
         if (!state.paired) state.pairSavedFigure = state.figure;
         state.paired = true;
         state.figure = false;
-        const tree = { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } } as const;
+        const tree = { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 } as const;
         return { first: tree, second: tree };
       },
       setTime: (seconds: number) => {
@@ -76,7 +76,7 @@ vi.mock("./render", () => ({
         growTo: (age: number) => age,
         draw: () => {
           if (state.refuseDraw) throw new Error("the upload was refused");
-          return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] } };
+          return { foliageInstances: 1, floretInstances: 0, bounds: { min: [0, 0, 0], max: [1, 1, 1] }, height: 1 };
         },
         dispose: () => undefined,
       }),

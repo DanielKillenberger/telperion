@@ -1,0 +1,43 @@
+---
+id: the-landscape-is-a-forest-worth-filming-live-in-the-browser
+title: The landscape is a forest worth filming, live in the browser
+---
+
+## Goal
+
+The owner, 28 Dec 2026: "we need to make a real triple A scene that we make a video of showing our forest rendered in real time. And you can click to see it rendered in the browser. Lots of the triple A treatment we did for the ui and tree studio should be applied to the landscape page."
+
+Today the landscape opens on a thin young wood that is still growing. Seen on 28 Dec 2026 after 22 s on a busy RTX 3080: year 25 of 68, wide gaps between the trees, flat light, broad-leaved ground plants with few large facets, smooth hills. The controls already match the site; the scene does not.
+
+After this, a visitor sees a deep, old, believable wood with light falling through it, first as a film and, one click later, live and theirs to walk through.
+
+## Acceptance Criteria
+
+- **R1 One composed place.** An old mixed wood around the creek with a near, a middle and a far: large trunks close by, a closed canopy with openings, young trees below, ferns, moss, stones, dead wood and leaves on the ground. Every tree is grown by the engine, each from its own seed. No repeated tree, no flat stand-in.
+- **R2 Light that carries the picture.** Low sun through the canopy, shafts in the haze that follow the real shadows of the leaves, leaves lit from behind, shade that is dark but readable, wet stone and water that answer the sky. At least three moments: first light, a clear day, mist.
+- **R3 A ground that holds up at eye height.** From 1.6 m, standing and walking, plants, soil, stones and the feet of trunks hold up at 1440p. Ferns come from the engine's own fern.
+- **R4 One film, from the browser.** A camera path of 20 to 40 s that loops, recorded from the page itself with the same renderer, trees and settings a visitor gets. It may be called real time only if every frame of that path was measured live on the RTX 3080 at the film's size with 95 of 100 frames within 16.7 ms and none over 33.3 ms.
+- **R5 From film to live without a cut.** After the click the film keeps playing until the live wood stands, then the live picture takes over at the same place, light and camera, and the visitor can look and walk. It never opens on an empty or half-grown valley. The time from click to live is measured first, then lowered. Watching the wood grow stays as something one can ask for.
+- **R6 It stays within its means.** On the RTX 3080 at 2560 x 1440: 16.7 ms a frame on the path and at eye height, at most 1.5 GB in the browser and 1.5 GB on the card. A phone gets a smaller wood with the same look, or the film alone, and never crashes. Without WebGPU the page shows the film and says so in a sentence.
+- **R7 The page.** The scene has the screen. Few controls, which step back while one looks. Walk by keys, mouse and touch. The menu, type and panels are the site's.
+- **R8 Judged by pictures.** Six fixed views of the path and four at eye height, before and after, beside photographs of real woods, looked at by someone who did not build them.
+- **R9 Calm in motion.** While the camera moves, blades, reeds, needles, leaves, shadows and far hillsides do not speckle or crawl. Frame-to-frame change is measured on uncompressed frames of a fixed slow move, with and without wind, against the same move rendered at twice the size and scaled down, before and after the change. A clip in motion is looked at; a still is no proof.
+
+## Boundaries
+
+- No change to how trees grow. Presets and saved trees stay.
+- No planting by visitors (own parked spec).
+- Terrain, light, haze, ground plants and composition may change. Models or textures from others are not used.
+- The repository is public: no film plans, no names of other projects.
+
+## Decision Context
+
+- Asked for by the owner on 28 Dec 2026, after the site's overhaul had set the landscape's own treatment aside for later.
+- The bars in R4 and R6 are the owner's for 1,000 unique trees; the composition, the views and R5 are the host's.
+- R9 follows the owner's word on a first film of today's valley, 28 Dec 2026: "the video is very noisy and the scene doesn't look AAA." In its raw frames, grass, reeds and small leaves are thinner than a pixel; the film's low bitrate added to it.
+- The growth changes of 28 Dec 2026 alter most trees, so the stand is composed so that it can be drawn again after them, and the film is recorded after them.
+
+## Open Questions
+
+- Frame time at eye height in a closed wood, and the time from click to a standing wood, are unknown. Both are measured before the design is settled.
+- How much of the flicker each part causes (ground plants, near leaves, far trees, shadows) is not measured yet.

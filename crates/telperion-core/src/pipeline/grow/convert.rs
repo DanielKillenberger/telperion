@@ -91,6 +91,17 @@ fn top(tree: &Tree) -> f64 {
     ys.fold(0.0_f64, f64::max)
 }
 
+/// Half the breadth of a tree from above, the wider way: its wood's, and round
+/// that the fronds of a rosette, which are laid only when it is drawn.
+fn breadth(tree: &Tree, fronds: f64) -> f64 {
+    let along = |of: fn(&Vec3) -> f64| {
+        let at = tree.nodes.iter().map(|n| of(&n.position));
+        let ends = at.fold([f64::MAX, f64::MIN], |[a, b], v| [a.min(v), b.max(v)]);
+        0.5 * (ends[1] - ends[0])
+    };
+    along(|p| p.x).max(along(|p| p.z)) + fronds
+}
+
 /// The top of its stem where an establishing rosette stands on it, else 0.
 fn stem_top(tree: &Tree, canopy: &CanopyParams) -> f64 {
     if canopy.rosette_fronds <= 0.0 || canopy.frond_establishment <= 0.0 {
@@ -1595,6 +1606,7 @@ pub(super) fn stood(
         height,
         stem,
         volume: crate::pipeline::roots::shoot_volume(&tree),
+        crown: breadth(&tree, canopy.rachis_length * scale),
         coats: crate::pipeline::branching::coats(&tree, canopy),
         year: age,
     };

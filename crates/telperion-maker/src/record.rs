@@ -14,7 +14,16 @@ use crate::measure::{Flat, GENERATOR};
 use crate::reply::{refuse, Stop};
 use crate::sheet::Tile;
 
-/// Refuses a slug or a file name that would leave its folder.
+/// Refuses a species' name that is no folder's, or that holds a capital: a
+/// Mac's disk opens the same folder under another case, as another species.
+pub fn slug(name: &str) -> Result<(), Stop> {
+    match name.contains(|c: char| c.is_ascii_uppercase()) {
+        true => Err(refuse("bad-name", format!("{name:?}: in small letters"))),
+        false => plain(name),
+    }
+}
+
+/// Refuses a file name that would leave its folder.
 pub fn plain(name: &str) -> Result<(), Stop> {
     let part = |c: char| c.is_ascii_alphanumeric() || "-_.".contains(c);
     match !name.starts_with('.') && !name.is_empty() && name.chars().all(part) {
@@ -219,5 +228,17 @@ impl<H: Hands> Maker<'_, H> {
             record,
             answer,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{plain, slug};
+
+    #[test]
+    fn a_species_has_one_spelling_and_a_photograph_any() {
+        assert!(slug("english-yew").is_ok());
+        assert!(slug("English-Yew").is_err() && slug("../yew").is_err());
+        assert!(plain("Whole1.JPG").is_ok());
     }
 }

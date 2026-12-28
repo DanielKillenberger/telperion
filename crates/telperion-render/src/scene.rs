@@ -191,6 +191,8 @@ pub struct Scene {
     /// The ellipsoid the submitted crown's placements fill, which a leaf's
     /// depth into the crown is measured against. None before a tree is up.
     crown: Option<Bounds>,
+    /// `Curve::stood_crown` of the submitted tree.
+    stood_crown: f32,
     /// True when the submitted tree provides real 3D volumetric `sky_visibility`.
     volumetric_sky: bool,
     /// The box the submitted crown's leaf positions were quantised against.
@@ -465,6 +467,7 @@ impl Scene {
             leaf_overlap: 0.0,
             band_shares: BandShares::default(),
             crown: None,
+            stood_crown: 0.0,
             volumetric_sky: false,
             leaf_reference: telperion_core::foliage::Reference::default(),
             motion: telperion_core::motion::MotionRig::default(),
@@ -669,6 +672,11 @@ impl Scene {
 
     pub fn set_crown(&mut self, crown: Option<Bounds>) {
         self.crown = crown;
+    }
+
+    /// The crown the tree had before it was cut, which the soil still shows.
+    pub(crate) fn set_stood_crown(&mut self, half_breadth: f64) {
+        self.stood_crown = half_breadth as f32;
     }
 
     /// Enables or disables real 3D volumetric `sky_visibility` shading in Studio shaders.

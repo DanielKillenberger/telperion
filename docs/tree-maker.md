@@ -95,6 +95,9 @@ seen by somebody before it is published.
   between two may throw whips neither has.
 - **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
   limb angles: half of what leaves its trunk hangs too.
+- **Made new.** Here a species never starts from the build of its own earlier
+  tree, where one is among the starts; its bark, leaves or flowers may be taken.
+  The website lets it, for its visitors want the tree they know.
 - **A blade's length** is set before all else and no other measure may move it.
 - **Compound leaves.** `leaflets` sets count, axis, a leaflet's length and fan
   together at `start`: a count without an axis draws one blade, and a leaflet as
@@ -158,6 +161,10 @@ minutes after its last agent.
   making waited for other programs on it.
   `TREE_MAKER_CARD_LOCK` names the lock file where other programs share one. To keep every host off it for a while:
   `flock $XDG_RUNTIME_DIR/telperion-tree-maker.card COMMAND`.
+
+On a Mac the server runs the same, but for the memory limit, which needs systemd:
+there nothing stops a tree that outgrows the memory. Four trees at once took
+1.2 GB (28 Dec 2026).
 
 ## Many species in a row
 

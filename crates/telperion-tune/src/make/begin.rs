@@ -41,7 +41,7 @@ impl Client<'_> {
             return Ok(held);
         }
         // Its agent may have lost the server on the way.
-        record::plain(slug)?;
+        record::slug(slug)?;
         let last = keep::made(&self.shop.species.join(slug));
         let place = match last.first().filter(|at| keep::open(at)) {
             Some(at) => keep::take(at, false)?,
@@ -61,7 +61,7 @@ impl Client<'_> {
     /// and writes nothing; a client that holds no tree judges none.
     pub fn finishing(&self, args: &Value, held: Option<Arc<Mutex<Held>>>) -> Result<Answer, Stop> {
         let slug = text(args, "species")?;
-        record::plain(slug)?;
+        record::slug(slug)?;
         if let Some(held) = held {
             let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
             return match keep::answered(&held.place.at, args) {
@@ -143,7 +143,7 @@ impl Client<'_> {
     pub fn begin(&self, args: &Value) -> Result<Answer, Stop> {
         let begun = now();
         let slug = text(args, "species")?.to_string();
-        record::plain(&slug)?;
+        record::slug(&slug)?;
         if args["anew"] != true {
             if let Some(left) = self.left(&slug)? {
                 return Ok(left);
@@ -183,7 +183,10 @@ impl Client<'_> {
             &making.photographs,
             &self.shop.shelf.starts,
         );
-        let text = format!("{STEPS}\n{facts}");
+        let mut text = format!("{STEPS}\n{facts}");
+        if self.shop.shelf.starts.iter().any(|s| s.id == slug) {
+            text += &format!("{slug} is made new: take no build from the start of its name.\n");
+        }
         making.book("begin", now() - begun);
         making.waited(self.shop.card.waited() - waited);
         self.hold(Held { making, place });
