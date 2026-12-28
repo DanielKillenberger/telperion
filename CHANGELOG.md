@@ -85,6 +85,8 @@ A trunk is bare where neighbours once took the light from the side and its low l
 You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
 
 - **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+- **`skirtWilt` lets dead fronds sink.** A dead frond's stalk loses its stiffness with time and comes to hang beside the trunk, the longest dead lowest. At 0, the default, dead fronds hang as they did.
+- **A leaf can have up to 64 lobes a side, where it stopped at 8.** `lobeCount` no longer asks for more `axialSegments`, so a finely cut leaflet costs no more triangles than a plain one. A leaf that has lobes and also `sectionRoundness` or `scaleAppress` above 0 can look a little different: its lobes now fade as it rolls shut, and from a roundness of 0.5 it has none. No shipped tree has such a leaf.
 
 ### A model for a forest needs less memory while it is made
 

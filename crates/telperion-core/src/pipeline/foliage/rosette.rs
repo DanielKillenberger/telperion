@@ -25,8 +25,8 @@
 //! element, drawn once ([`joined`](super::joined)).
 //!
 //! Below the living crown a rosette may keep its dead: the skirt continues the
-//! same spiral down the stem, each dead frond hung at the skirt's own pitch
-//! and drawn at its share of a living frond's length, and every leaf of it is
+//! same spiral down the stem, each dead frond hung at the skirt's own pitch,
+//! lower the longer its stalk has lost its stiffness (`skirtWilt`), and drawn at its share of a living frond's length, and every leaf of it is
 //! marked withered so the crown draws it in the dead colour.
 //!
 //! The rows, their rails and the apices are read with the placement compiled
@@ -210,6 +210,10 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
 /// loses a fifth in its life has a tenth left half a life after it.
 const DEAD_LOSS: f64 = 24.;
 
+/// How often a dead stalk's stiffness falls to 1/e before it is a rope: at a
+/// twenty-thousandth of it nothing is left that could hold a blade up.
+const ROPE: f64 = 10.;
+
 /// One frond on a rosette's spiral: where it leaves the axis, the way its
 /// rachis heads, the radial it leans out along, the canopy it is drawn at (a
 /// dead frond at its share of a living one, an emerging one at its share of
@@ -313,11 +317,16 @@ fn fronds<'t>(
         let (a, b) = (living(k), dead(k.max(fronds)));
         let mix = |x: f64, y: f64| x + (y - x) * turned;
         let (pitch, depth, length) = (mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2));
+        // How long it has been dead, and how much less its stalk holds since.
+        let past = (k - oldest).max(0.) / oldest.max(1.);
+        let gives = if skirt(&p) > 0. { p.skirt_wilt } else { 0. };
+        let limp = (gives * past).min(ROPE).exp_fixed();
         let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale * vigour;
         let canopy = CanopyParams {
             size: p.size * length * share,
             rachis_length: p.rachis_length * length * share,
             spray_flatten: 0.0,
+            frond_sag: p.frond_sag * limp,
             ..p
         };
         let (canopy, split) = crown.segments(canopy, &p, serial as f64, blade);
@@ -343,7 +352,7 @@ fn fronds<'t>(
             split,
             dead: turned >= 0.5,
             age: k.min(oldest) / oldest.max(1.),
-            past: (k - oldest).max(0.) / oldest.max(1.),
+            past,
             emerged: (k + unfolded) / fronds,
         }
     })

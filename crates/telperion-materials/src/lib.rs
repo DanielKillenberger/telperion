@@ -392,6 +392,35 @@ mod tests {
         assert_eq!(papery, 0);
     }
 
+    /// The mask cuts every lobe the row can ask for: a fern's leaflet carries
+    /// twenty to thirty a side, each a blade of its own down to the midrib.
+    #[test]
+    fn the_mask_cuts_as_many_lobes_as_the_blade_asks_for() {
+        for lobes in [8, 20, 64] {
+            let mut f = Preset::DatePalm.parameters();
+            f.element = telperion_core::foliage::ElementParams {
+                lobe_count: lobes,
+                lobe_depth: 1.0,
+                axial_segments: 4,
+                length: 0.15,
+                width: 0.03,
+                ..Default::default()
+            };
+            let e = executor::element(f.element).unwrap();
+            let inputs = LeafBakeInputs::from_material_and_element(&f.material, &e).unwrap();
+            let maps = cpu::bake_leaf_maps(&inputs, 1024, true);
+            let texels = maps.mip_b(0).unwrap();
+            // Across the middle half of the blade, halfway out to its margin.
+            let row = 1024 * 3 / 4;
+            let leaf = |x: usize| texels[4 * (row * 1024 + x) + 2] > 127;
+            let begun = (257..768).filter(|&x| leaf(x) && !leaf(x - 1)).count();
+            assert!(
+                begun.abs_diff(lobes as usize / 2) <= 1,
+                "{begun} of {lobes} lobes in the middle half"
+            );
+        }
+    }
+
     #[test]
     fn cpu_leaf_bake_resolves_maple_7_rays_oak_5_lobes_and_opaque_spruce() {
         for (preset_id, expected_islands, sweep_mode) in [

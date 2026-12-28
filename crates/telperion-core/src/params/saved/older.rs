@@ -216,6 +216,7 @@ pub(super) const YOUNGER: &[(&str, f64)] = &[
     ("/canopy/stemFibreLength", 0.3),
     ("/canopy/stemFibreWear", 0.0),
     ("/canopy/petioleShare", 0.0),
+    ("/canopy/skirtWilt", 0.0),
     ("/canopy/sprayFlatten", 0.0),
     ("/supernatural/light/lustre", 0.0),
     ("/supernatural/light/throat", 0.0),

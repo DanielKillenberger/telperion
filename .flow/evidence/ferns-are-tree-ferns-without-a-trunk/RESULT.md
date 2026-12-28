@@ -48,6 +48,10 @@ Four new rows and one longer one, dormant at their defaults; the 12 shipped pres
 - Only `tree-fern.json` has all this; the lantern, twisted and Laurelin ferns keep their smooth trunk.
 - `leafletLoss` goes on after a frond's death. Seen on two seeds each, before and after: a male fern's dead fronds have gaps, its living ones and the whole sword fern look the same. The date palm looks the same too.
 
+**The dead fronds** ([picture](tree-fern-dead-fronds.jpg), 28 Dec 2026). They made an even tent, all at 160 degrees. Now each leaves the stem at 100 degrees and sinks as its stalk loses its stiffness, 25 times to 1/e in the life of a frond (`skirtWilt`), so the longest dead hangs beside the trunk and the newest still arches out. Of the stalks of four seeds only what leaves the stem lies inside the trunk, but for one frond that was fading out of the skirt. The rows are by eye from the Lane Cove River photograph; no source for the rate was looked for.
+
+**The small leaflets near a leaflet's foot** were as broad as their room and nearly round. They are now as slim as they are short. Thirty tree ferns take 30.2 ms for 31.1 at eye height and 21.0 for 20.7 from above (Apple M3 Max, 1080p, two rounds, load 7 to 8).
+
 **The crown** is fitted to sources: fronds [up to 4 m, middle leaflets 30 to 40 cm](https://vicflora.rbg.vic.gov.au/flora/taxon/9c9ecf70-9027-490a-b26e-add18d163bf7), [arching to 3 m](https://www.rhs.org.uk/plants/5794/i-dicksonia-antarctica-i/details), a canopy [up to 6 m across](https://anbg.gov.au/gnp/interns-2003/dicksonia-antarctica.html), and in a relative, *D. fibrosa*, [49 to 62 new fronds a year](https://bts.nzpcn.org.nz/site/assets/files/22096/well_1978_40__48-49.pdf). Ours has 36 of 3.2 m. No source gives the fronds' angle; it is by eye from the Lane Cove River photograph.
 
 | One tree fern | Smooth trunk | First fibre | Now |
@@ -148,9 +152,6 @@ Rebased onto `fcd436e76` and joined with `e2431ef2a` on 27 Dec 2026, and with `6
 | Lost leaflets do not reach fronds joined into one blade | missing | `leafletLoss`, `leafletJoin` |
 | Brown scales on the stalk, and the wool on a tree fern's young stalks | missing | proposal in the spec |
 | Root fibre hangs on the trunk and does not thicken it; `flareRadius` does that evenly | missing | `stemFibre` |
-| A tree fern's coarse leaf steps stray up to 33 mm, so they come in far away only | costly | its own spec, with the two rows below |
-| Small leaflets are nearly round at a leaflet's foot | wrong | `foliage/pinna/pinnule.rs` |
-| All dead fronds hang at one angle | missing | `skirtPitch` |
 | Frond number varies by one from plant to plant (12 or 13 living, 2 or 3 dead); a wider spread takes the sibling files | missing | `rosetteFronds`, `skirtFronds` |
 | The young fronds in a crown are all in different stages; ferns often send up one flush together. The crown's year is fixed | missing, wrong | `frondLife`, `grow/convert.rs` |
 | No creeping stem | not reached | |

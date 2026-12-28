@@ -688,7 +688,8 @@ crate::catalogue::rows! {
                 at zero none is kept", [2.0, 6.0]),
         },
         /// Degrees from the axis a dead frond hangs: 0 upright, 90 level, 180
-        /// collapsed straight down against the stem.
+        /// collapsed straight down against the stem. Where its stalk gives way
+        /// (`skirtWilt`) it leaves the stem at this angle and hangs lower.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_skirt_pitch"))]
         pub skirt_pitch: f64 = "skirtPitch" "degrees" Bounds::closed(0.0, 180.0) => [Plan, Expand] {
             wire: 59,
@@ -707,6 +708,24 @@ crate::catalogue::rows! {
             applies: "`skirtFronds` zero, or `rosetteFronds` zero",
             dial: bounded("skirt_length", "a dead frond's length as a share of a living one's; \
                 at zero no dead frond is drawn", [0.05, 0.15]),
+        },
+        /// How fast a dead frond's stalk loses its stiffness: the times it
+        /// falls to a third or so (1/e) in one life of a living frond. The
+        /// stalk then bends under what it carries (`frondSag`) more and more,
+        /// from its tip down to its foot, until it hangs beside the stem. So
+        /// each dead frond hangs as low as the time since it died has let it.
+        /// At zero a dead stalk stays as stiff as it was.
+        #[cfg_attr(feature = "json", serde(default))]
+        pub skirt_wilt: f64 = "skirtWilt" "per life"
+            Bounds::closed(0.0, 100.0) => [Plan, Expand] {
+            wire: 502,
+            check: input(Site::Rosette, 46, "skirt wilt"),
+            applies: "no dead frond, or `frondSag` zero, or a stalk without a course: no leaflet \
+                grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one \
+                blade (`leafletJoin` above zero, `pinnaContinuation` zero, neither a card nor \
+                `cauline` leaves beside the fronds)",
+            dial: bounded("skirt_wilt", "how fast a dead frond's stalk loses its stiffness and \
+                sinks against the stem; at zero it never does", [3.0, 10.0]),
         },
         /// The years a living frond lives (fn-270 R5b): a rosette makes its
         /// living crown's count over that many years, its fronds aged by
@@ -1004,6 +1023,8 @@ impl Default for CanopyParams {
             skirt_fronds: 0.0,
             skirt_pitch: crate::ranges::default_skirt_pitch(),
             skirt_length: crate::ranges::default_skirt_length(),
+            // Neutral: a dead stalk stays as stiff as it was.
+            skirt_wilt: 0.0,
             frond_life: 0.0,
             frond_establishment: 0.0,
             frond_early_share: 0.0,
