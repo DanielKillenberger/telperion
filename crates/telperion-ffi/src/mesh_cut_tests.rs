@@ -248,8 +248,43 @@ fn colliders_and_wind_go_with_their_half() {
     }
 }
 
+/// What a run was parted into does not overlap itself: a body that starts
+/// inside its stump would be pushed out of it.
+#[test]
+fn the_capsules_of_a_cut_run_stay_on_their_side() {
+    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    for (species, age) in [("silver-birch", 20), ("oregon-white-oak", 30)] {
+        let grown = Grown::new(species, &[], age);
+        let whole = grown.seasonal();
+        for step in 0..12 {
+            let y = 0.9 + 0.31 * step as f32;
+            for lean in [0.0, 0.5] {
+                let plane = saw([0., y, 0.], [lean, -1., 0.]);
+                let halves = cut(&whole, &grown, &plane).unwrap();
+                let trunk = |k: usize| halves[k].capsules.iter().filter(|c| c.run_id == 0);
+                assert!(trunk(0).count() > 0 && trunk(1).count() > 0);
+                let mut deepest = 0.0f64;
+                for a in trunk(0) {
+                    for b in trunk(1) {
+                        let reach = f64::from(a.radius + b.radius);
+                        for i in 0..=20 {
+                            let on = vec(a.a) + (vec(a.b) - vec(a.a)) * (f64::from(i) / 20.0);
+                            let way = vec(b.b) - vec(b.a);
+                            let share = (on - vec(b.a)).dot(way) / way.dot(way).max(1e-12);
+                            let near = vec(b.a) + way * share.clamp(0.0, 1.0);
+                            deepest = deepest.max(reach - on.distance(near));
+                        }
+                    }
+                }
+                assert!(deepest < 1e-3, "{species} at {y}, {lean}: {deepest} m");
+            }
+        }
+    }
+}
+
 /// Each half stands as the wind held the tree, the piece once it is put where
-/// it is told to, and another tree's solver is refused.
+/// it is told to with its cut face on the stump's, and another tree's solver is
+/// refused.
 #[test]
 fn the_halves_go_on_from_how_the_tree_stood() {
     let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
@@ -268,14 +303,19 @@ fn the_halves_go_on_from_how_the_tree_stood() {
     };
     let grown = Grown::new("silver-birch", &[], 20);
     let whole = grown.seasonal();
-    let halves = cut(&whole, &grown, &saw([0., 1.2, 0.], [0., -1., 0.])).unwrap();
+    // Low, and half way up, where the wind turns the wood under the cut too.
+    let cuts = [1.3f32, 4.195].map(|y| (y, saw([0., y, 0.], [0., -1., 0.])));
+    let cuts = cuts.map(|(y, plane)| (y, cut(&whole, &grown, &plane).unwrap()));
     let tree = made(&whole);
     for frame in 0..120 {
         let seconds = 3.0 + frame as f32 / 60.0;
         let step = unsafe { telperion_wind_step(tree, seconds, 0.5, 30.0, 0.5) };
         assert_eq!(step, TelperionStatus::Ok);
     }
-    for half in &halves {
+    let halves = cuts
+        .iter()
+        .flat_map(|(y, halves)| halves.iter().map(move |half| (*y, half)));
+    for (height, half) in halves {
         let solver = made(half);
         let (mut shift, mut turn) = ([0.0f32; 3], [0.0f32; 4]);
         let (to, by) = (shift.as_mut_ptr(), turn.as_mut_ptr());
@@ -283,12 +323,23 @@ fn the_halves_go_on_from_how_the_tree_stood() {
         assert_eq!(went, TelperionStatus::Ok);
         let [x, y, z, w] = turn.map(f64::from);
         let axis = Vec3::new(x, y, z);
+        let placed = |limb, rest| {
+            let own = at(solver, limb, rest);
+            own + (axis.cross(own) * w + axis.cross(axis.cross(own))) * 2.0 + vec(shift)
+        };
+        let trunk = half.capsules.iter().filter(|c| c.run_id == 0);
+        let off = |c: &&TelperionCapsule| (c.a[1] - height).abs();
+        let foot = trunk.min_by(|a, b| off(a).total_cmp(&off(b))).unwrap();
+        for (x, z) in [(1., 0.), (-1., 0.), (0., 1.), (0., -1.)] {
+            let [across, along] = [x, z].map(|way: f32| way * foot.radius);
+            let rim = [foot.a[0] + across, height, foot.a[2] + along];
+            let slid = placed(foot.limb_id, rim).distance(at(tree, foot.limb_id, rim));
+            assert!(slid < 0.002, "cut at {height}: the face is {slid} m off");
+        }
         let (mut jump, mut lean) = (0.0f64, 0.0f64);
         for capsule in &half.capsules {
             let held = at(tree, capsule.limb_id, capsule.a);
-            let own = at(solver, capsule.limb_id, capsule.a);
-            let turned = own + (axis.cross(own) * w + axis.cross(axis.cross(own))) * 2.0;
-            let now = turned + vec(shift);
+            let now = placed(capsule.limb_id, capsule.a);
             jump = jump.max(now.distance(held));
             lean = lean.max(held.distance(vec(capsule.a)));
         }
