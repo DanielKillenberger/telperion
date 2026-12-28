@@ -12,8 +12,12 @@ fn grown(preset: Preset, age: f64) -> GrowthSession {
     session(preset.parameters(), age)
 }
 
-fn session(mut family: Family, age: f64) -> GrowthSession {
-    (family.age, family.skeleton.seed) = (age, 7);
+fn session(family: Family, age: f64) -> GrowthSession {
+    seeded(family, age, 7)
+}
+
+fn seeded(mut family: Family, age: f64, seed: u32) -> GrowthSession {
+    (family.age, family.skeleton.seed) = (age, seed);
     let mut session = GrowthSession::begin(family).unwrap();
     session.grow_to(age).unwrap();
     session
@@ -179,8 +183,7 @@ fn no_fibre_stands_past_the_face_of_a_leaning_palm() {
         let mut family = Preset::DatePalm.parameters();
         let canopy = &mut family.canopy;
         (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
-        family.skeleton.seed = seed;
-        let mut session = session(family, 30.0);
+        let mut session = seeded(family, 30.0, seed);
         session.cut(&level(height)).unwrap();
         let (stump, curve) = drawn(&session);
         let stem = stump.nodes.iter().filter(|n| n.stem);
@@ -201,5 +204,26 @@ fn no_fibre_stands_past_the_face_of_a_leaning_palm() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn a_slanted_cut_leaves_no_fibre_over_its_face() {
+    let mut family = Preset::DatePalm.parameters();
+    let canopy = &mut family.canopy;
+    (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
+    let mut session = session(family, 30.0);
+    let (at, down) = ([0.0, 2.0, 0.0], [0.6, -0.8, 0.0]);
+    session
+        .cut(&Solid::from_world([0.0; 3], 0.0, &[(at, down)]))
+        .unwrap();
+    let (stump, curve) = drawn(&session);
+    let stem = curve.saws.iter().find(|saw| saw.years > 0).unwrap();
+    let rooted = stump.fibre.clone().step_by(2);
+    let roots: Vec<_> = rooted.map(|k| stump.nodes[k as usize].position).collect();
+    assert!(roots.len() > 20, "{} strands", roots.len());
+    for root in roots {
+        let under = stem.plane.offset - stem.plane.normal.dot(root);
+        assert!(under > 0.03, "a strand is rooted {under} m under the face");
     }
 }

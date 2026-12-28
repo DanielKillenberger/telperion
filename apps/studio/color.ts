@@ -275,11 +275,13 @@ export function groupColorControls(list: readonly Control[]): DialItem[] {
   return out;
 }
 
-/** Search filter supporting both individual `Control` rows and unified `ColorTriple` pickers. */
-export function matchesItem(item: DialItem, filter: string): boolean {
-  if (item.kind === "row") return matches(item, filter);
+/** Search filter supporting both individual `Control` rows and unified `ColorTriple` pickers.
+ * `shown` is what the Shape panel calls the item, where it has a name of its own there. */
+export function matchesItem(item: DialItem, filter: string, shown = ""): boolean {
+  if (item.kind === "row") return matches(item, filter, shown);
   const text = [
     item.label,
+    shown,
     "color colour",
     item.id,
     item.red.row.label,
