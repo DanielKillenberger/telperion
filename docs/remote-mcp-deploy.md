@@ -59,8 +59,8 @@ session, row table and library validation as the page's own controls.
   plain words. `finish_tree` publishes nothing.
 - **The starts** are nine shipped presets and ten accepted trees of the tree
   maker's folder, each with a reading of what every parameter does to it
-  (`apps/studio/maker/starts/`, written by `scripts/tree-maker.sh --ship`
-  after `--learn`). They are material for the solver: no list, page or library shows
+  (`apps/studio/maker/starts/`, written by `scripts/tree-maker.sh --learn --ship
+  apps/studio/maker/starts`). They are material for the solver: no list, page or library shows
   them as trees, and nothing tells a visitor they are accepted species. A
   reading names the engine it was made with. Another engine still makes trees
   from it, less surely, and the release check asks for new ones.

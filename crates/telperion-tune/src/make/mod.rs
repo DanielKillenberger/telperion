@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use pollster::block_on;
 use serde_json::{json, Value};
 use telperion_maker::starts::{self, Start};
-use telperion_maker::{sweep, tools, Answer, Maker, Making};
+use telperion_maker::{sweep, tools, Answer, Maker, Making, Shelf};
 
 use crate::args::Args;
 use crate::reply::{refuse, Done, Stop};
@@ -141,7 +141,8 @@ const THREADS: u64 = 8;
 /// for these species, which it starts where there is none, until the agent
 /// leaves. `--host` is that server; `--learn` only reads what each parameter
 /// does to every start, draws them all and ends; `--refit SLUG|all` fits finished trees to
-/// their measures again; `--ship DIR` writes the starts for the website to `DIR`.
+/// their measures again; `--ship DIR` writes the starts for the website to `DIR`,
+/// with `--learn` once they are read anew.
 /// `--tree` is one tree of a server's, in its own process.
 pub fn serve(args: &Args) -> Done {
     if args.has("--tree") {
@@ -160,10 +161,12 @@ pub fn serve(args: &Args) -> Done {
     let species = args.value("--species").map(Path::new);
     let species = species.ok_or_else(|| Stop::Usage("serve needs --species DIR".into()))?;
     let species = species.canonicalize().map_err(io)?;
-    if let Some(to) = args.value("--ship") {
-        let shelf = shelf::of(&species);
-        let shipped = shelf::ship(&shelf, &species.join(shelf::FOLDER), Path::new(to))?;
-        return Ok(json!({"shipped": shipped}));
+    let ship = |shelf: &Shelf| match args.value("--ship") {
+        Some(to) => shelf::ship(shelf, &species.join(shelf::FOLDER), Path::new(to)),
+        None => Ok(0),
+    };
+    if args.value("--ship").is_some() && !args.has("--learn") {
+        return Ok(json!({"shipped": ship(&shelf::of(&species))?}));
     }
     let threads = args.number("--threads")?.unwrap_or(THREADS).max(1);
     // Another build of `tune` is another host.
@@ -194,7 +197,7 @@ pub fn serve(args: &Args) -> Done {
         if let Err(why) = views::kept(&Card::new(), starts, &picture, &room) {
             eprintln!("tune: the starts are not drawn yet: {why:?}");
         }
-        return Ok(json!({"learnt": starts.len()}));
+        return Ok(json!({"learnt": starts.len(), "shipped": ship(&shelf)?}));
     }
     let shop = Shop {
         species,

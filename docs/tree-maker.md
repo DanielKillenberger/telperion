@@ -12,7 +12,7 @@ cargo build --profile ci -p telperion-tune        # target/ci/tune
 bash scripts/tree-maker.sh                        # the server for one agent, over stdio
 bash scripts/tree-maker.sh --learn                # after the engine changed: read every start again
 bash scripts/tree-maker.sh --refit all            # then: fit every finished tree again
-bash scripts/tree-maker.sh --ship apps/studio/maker/starts   # and give the page its starts
+bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts   # both that and the page's starts
 ```
 
 The agent is `.claude/agents/tree-maker.md`: give it a slug and nothing else.
