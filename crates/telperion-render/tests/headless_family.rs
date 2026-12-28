@@ -55,3 +55,15 @@ fn a_file_that_is_neither_is_refused_with_both_reasons() {
     let why = given("unknown", &json!({"canopy": {"nonsense": 1.0}})).unwrap_err();
     assert!(why.contains("/canopy/nonsense"), "{why}");
 }
+
+#[test]
+fn a_saved_tree_past_the_readers_limit_is_refused() {
+    let mut palm = older_palm();
+    palm["summary"] = json!("x".repeat(1 << 20));
+    let why = given("large", &palm).unwrap_err();
+    assert!(
+        why.contains(saved::TOO_LARGE),
+        "{}",
+        &why[..why.len().min(300)]
+    );
+}
