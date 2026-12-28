@@ -28,13 +28,6 @@ pub struct LeafShare {
     /// What lobes, rays and teeth leave of that.
     pub within: f64,
 }
-impl LeafShare {
-    /// The share of a leaf whose cut margin is `drawn` in the mesh itself.
-    pub(super) fn cut_in_mesh(&mut self, drawn: f64) {
-        self.within += drawn * (1. - self.within);
-    }
-}
-
 /// Twice the area of the two triangles of a quad.
 fn doubled([a, b, c, d]: [Vec3; 4]) -> f64 {
     (b - a).cross(c - a).length() + (c - a).cross(d - a).length()

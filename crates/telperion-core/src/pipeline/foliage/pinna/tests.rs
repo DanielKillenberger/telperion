@@ -719,3 +719,25 @@ fn a_divided_leaflet_keeps_its_area_whatever_its_leafs_mesh() {
         }
     }
 }
+
+/// A divided leaflet's stalk counts by its outline: a longer one adds that
+/// and nothing else.
+#[test]
+fn a_divided_leaflet_counts_its_stalk_by_its_outline() {
+    let (own, mut p) = sample();
+    for d in [0.01, 0.5, 1., 2.] {
+        p.pinna_continuation = d;
+        let of = |connector_length| {
+            let leaf = ElementParams {
+                connector_length,
+                ..own
+            };
+            let raw = executor::element(leaf).unwrap();
+            let radius = raw.positions[raw.anatomy.as_ref().unwrap().vertices.end].x;
+            (divide(raw, &leaf, &p, 1).unwrap().leaf_area(), radius)
+        };
+        let ((short, radius), (long, _)) = (of(0.01), of(0.02));
+        let off = (long - short) / (2. * radius * 0.01) - 1.;
+        assert!(off.abs() < 1e-3, "{d}: {off:+e}");
+    }
+}

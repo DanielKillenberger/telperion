@@ -45,7 +45,7 @@ pub(super) fn leaf_element(
     // drawing joins them.
     if input.canopy.rosette_fronds > 0. && foliage::joined::sheeted(&input.canopy) > 0. {
         foliage::canopy_rows(input.canopy, None)?;
-        let sheet = foliage::joined::frond(raw, &input.canopy)?;
+        let sheet = foliage::joined::frond(raw, &input.element, &input.canopy)?;
         return Ok((sheet, SprayAxis::default(), None));
     }
     #[cfg(feature = "geometry")]

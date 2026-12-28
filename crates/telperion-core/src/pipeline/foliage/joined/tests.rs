@@ -36,7 +36,7 @@ fn fan(join: f64, spread: f64, arc: f64) -> CanopyParams {
 }
 
 fn leaf(p: &CanopyParams) -> Element {
-    frond(build_element(blade()).unwrap(), p).unwrap()
+    frond(build_element(blade()).unwrap(), &blade(), p).unwrap()
 }
 
 fn area(e: &Element, indices: &[u32]) -> f64 {
@@ -189,7 +189,7 @@ fn a_shut_fan_still_has_a_surface() {
                 size_variation: 0.,
                 ..fan(0.5, 1., arc)
             };
-            let e = frond(build_element(flat).unwrap(), &p).unwrap();
+            let e = frond(build_element(flat).unwrap(), &flat, &p).unwrap();
             let drawn = |k: usize| {
                 let joined = |t: &&[u32; 3]| t.iter().all(|v| e.coords[2 * *v as usize] <= 0.5);
                 let part = level(&e, k).as_chunks::<3>().0.iter().filter(joined);
@@ -303,4 +303,41 @@ fn the_join_is_dormant_where_the_row_says() {
         ..p
     };
     assert_eq!((share(&divided, &blade()), sheeted(&divided)), (0.5, 0.));
+}
+
+/// A joined frond is as much leaf whatever mesh draws it, and one barely
+/// joined as much as its segments. It has no stalks of theirs to count.
+#[test]
+fn a_joined_frond_counts_the_same_whatever_its_mesh() {
+    for section_roundness in [0., 0.6] {
+        let own = ElementParams {
+            section_roundness,
+            ..blade()
+        };
+        let p = |join| CanopyParams {
+            size_variation: 0.,
+            ..fan(join, 1., 219.)
+        };
+        let of = |leaf: ElementParams, join: f64| {
+            let e = frond(build_element(leaf).unwrap(), &leaf, &p(join)).unwrap();
+            e.leaf_area()
+        };
+        for join in [0.01, 0.5] {
+            let fine = of(own, join);
+            for (axial_segments, cross_segments) in [(4, 2), (13, 4), (40, 16)] {
+                let leaf = ElementParams {
+                    axial_segments,
+                    cross_segments,
+                    ..own
+                };
+                let off = of(leaf, join) / fine - 1.;
+                assert!(off.abs() < 1e-9, "{join}, {axial_segments}: {off:+e}");
+            }
+        }
+        let rows = leaflets(Vec3::ZERO, Vec3::X, (p(0.01), None), 40, None);
+        let shares: f64 = rows.map(|l| l.share.unwrap_or(1.).powi(2)).sum();
+        let [blade, ..] = build_element(own).unwrap().parts().unwrap();
+        let off = of(own, 0.01) / (shares * blade) - 1.;
+        assert!(off.abs() < 0.01, "{off:+.4}");
+    }
 }

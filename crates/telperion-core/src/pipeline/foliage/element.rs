@@ -301,7 +301,12 @@ pub struct Element {
 impl Element {
     /// The surface its finest triangles draw, in square metres.
     pub(crate) fn surface(&self) -> f64 {
-        let each = self.indices.as_chunks::<3>().0.iter();
+        self.surface_of(&self.indices)
+    }
+
+    /// The surface `triangles` draw, in square metres.
+    pub(super) fn surface_of(&self, triangles: &[u32]) -> f64 {
+        let each = triangles.as_chunks::<3>().0.iter();
         let each = each.map(|t| {
             let [a, b, c] = t.map(|i| self.positions[i as usize]);
             0.5 * (b - a).cross(c - a).length()
@@ -314,6 +319,16 @@ impl Element {
     pub(crate) fn leaf_area(&self) -> f64 {
         let share = self.anatomy.as_ref().map(|a| a.share);
         self.surface() * share.map_or(1., |s| s.side * s.within)
+    }
+
+    /// One side of its blade before and after the margin is cut, and its
+    /// stalk's outline, in square metres. None for a card.
+    pub(super) fn parts(&self) -> Option<[f64; 3]> {
+        let a = self.anatomy.as_ref()?;
+        let peg = &self.positions[a.vertices.end..];
+        let stalk = 2. * peg[0].x * peg[9].y;
+        let all = self.surface() * a.share.side;
+        Some([all - stalk, all * a.share.within - stalk, stalk])
     }
 
     /// The corners the finest level draws, by which a leaf is placed: a

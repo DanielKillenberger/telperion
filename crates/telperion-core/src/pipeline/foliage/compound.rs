@@ -8,7 +8,6 @@
 //! leaflets strung along the rachis; at a whole one the palmate hand, every
 //! leaflet leaving the rachis's end and what was rachis all petiole.
 use super::{
-    build_element,
     joined::{self, Segment},
     lamina::LeafShare,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
@@ -233,14 +232,10 @@ fn counted(
     p: &CanopyParams,
     segments: &[Segment],
 ) -> Result<Element> {
-    let Some(a) = &base.anatomy else {
+    let (Some(a), Some([mut all, mut within, stalk])) = (&base.anatomy, base.parts()) else {
         return Ok(e);
     };
-    let peg = &base.positions[a.vertices.end..];
-    let (radius, petiole) = (peg[0].x, peg[9].y);
-    let whole = base.surface() * a.share.side;
-    let stalk = 2. * radius * petiole;
-    let (mut all, mut within) = (whole - stalk, whole * a.share.within - stalk);
+    let radius = base.positions[a.vertices.end].x;
     let fine = ElementParams {
         axial_segments: 64,
         cross_segments: 16,
@@ -249,13 +244,7 @@ fn counted(
     let join = joined::sheeted(p);
     let shares: f64 = segments.iter().map(|s| s.share * s.share).sum();
     if join > 0. {
-        let mut one = build_element(fine)?;
-        let (sheet, free) = joined::surface(&one, p, segments);
-        let end = one.anatomy.as_ref().map_or(0, |a| a.indices.end);
-        one.indices.truncate(end);
-        let kept = within / all;
-        all *= sheet / one.surface();
-        within = all * (1. - free * (1. - kept));
+        [all, within] = joined::area(base, leaf, p, segments)?;
     } else {
         all *= shares;
         within *= shares;

@@ -1,6 +1,6 @@
 //! One continued leaflet, shared by frond placements and compound sprays.
 //! Its connector stays last until the primary rachis has copied the blade.
-use super::{CanopyParams, Crown, Element, ElementParams, Level};
+use super::{CanopyParams, Crown, Element, ElementParams, LeafShare, Level};
 use crate::{math::Vec3, memory::reserve, tree::Tree, Error, Result};
 
 mod lobes;
@@ -248,16 +248,26 @@ pub(crate) fn divide(
     drawn(e, leaf, p, count, true)
 }
 
-/// One side of a leaflet of `leaf` that divides again, in square metres.
-fn area(leaf: &ElementParams, p: &CanopyParams) -> Result<f64> {
+/// One side of a leaflet of `leaf` that divides again, before and after its
+/// margin is cut, in square metres: what is left of its own blade counts as
+/// that did, its small blades as they are drawn, and its stalk by its outline.
+fn area(leaf: &ElementParams, p: &CanopyParams) -> Result<[f64; 2]> {
     let one = ElementParams {
         // As many as the most lobes a leaf may have need.
         axial_segments: 17,
         cross_segments: 4,
         ..*leaf
     };
-    let one = drawn(super::build_element(one)?, &one, p, 1, false)?;
-    Ok(one.leaf_area())
+    let whole = super::build_element(one)?;
+    let [all, within, stalk] = whole.parts().expect("a card divides no further");
+    let face = whole.anatomy.as_ref().map_or(0, |a| a.indices.end);
+    let own = whole.surface_of(&whole.indices[..face]);
+    let e = drawn(whole, &one, p, 1, false)?;
+    let end = e.anatomy.as_ref().map_or(face, |a| a.indices.end);
+    let left = e.surface_of(&e.indices[..face]) * all / own;
+    let small = e.surface_of(&e.indices[face..end]);
+    let cut = (1. - divided(p)) * (1. - within / all);
+    Ok([left, left * (1. - cut)].map(|blade| blade + small + stalk))
 }
 
 /// Divide only the blade. Keep connector indices and level addresses
@@ -360,9 +370,6 @@ fn drawn(
     for depth in &mut full.outline[4..7] {
         *depth *= (1. - d) as f32;
     }
-    full.share.cut_in_mesh(d);
-    // The small blades have a mesh of their own and are as much leaf as it.
-    full.share.side += d * (1. - full.share.side);
     let borne = 2. * (q - 1.) * count as f64;
     full.blades = (1. + d * (borne - 1.).max(0.)) as f32;
     full.vertices.end = e.positions.len();
@@ -411,10 +418,10 @@ fn drawn(
     });
     e.level_indices = buffer;
     e.levels = levels;
-    if let Some(area) = area {
-        let as_drawn = e.leaf_area();
-        let share = &mut e.anatomy.as_mut().unwrap().share;
-        share.side *= area / as_drawn;
+    if let Some([all, within]) = area {
+        let side = all / e.surface();
+        let within = within / all;
+        e.anatomy.as_mut().unwrap().share = LeafShare { side, within };
     }
     let assemble = |e| -> Result<Element> {
         #[cfg(feature = "geometry")]
