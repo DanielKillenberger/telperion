@@ -354,3 +354,23 @@ All three desktop visits retained 13,502,604 triangles at the first pose. The au
 The native drawing test passed with an edge exactly halfway across the output pixel. Black and white on either side gave sRGB code 188 within one code at the centre. It also checked both image boundaries. A separate fog repeatability test passed. Both Rust guards, the projection offset test, 21 focused TypeScript tests, the type check and release WebAssembly build passed.
 
 16:33 UTC. Visited the ordinary development page at phone density 8 in headless Chromium with a hardware adapter. The picture was visible while growth was still under way. All eight trees reached maturity through 391 annual steps. After resizing from 390 × 844 to 375 × 812, paused, walked and resumed. The page reported eight near-detail uploads in total and seven near trees in the last view. No filtered backing texture was made. No page or console errors. This is phone emulation on the desktop device, not a measurement of a handset.
+
+## Eye-height study of the wooded bend
+
+28 Dec 2026. Merged master `39765fc801` at `204f963c7`. A release browser study through the landscape worker pool, streaming uploads and normal asynchronous close detail. No change to the ordinary valley visit. The [planting and light inputs](creek.json) specify metres and radians. For each row, seat the root at the lowest terrain mesh support under the stand's root radius minus 45 mm and use that site's safe root reach. Compute the nearest eight neighbours within 25 m. Grow the stand preset, using Scots pine for the indicated seeds. The renderer uses the same positions for the terrain shade and for placing stones, tufts and reeds.
+
+The first 97-tree planting hid most of the bare slope but left a patch of boulders above the water through the last opening. Extended both banks behind the turn. The second planting contains 77 European beeches, 16 Norway spruces, 14 Scots pines, 13 silver birches and two Oregon white oaks, ages 14–89, all 122 seeds distinct. The page simulated all 7,044 years in five workers with graphics disabled, packing only the mature result of each tree. These packs were local inputs to the drawing check. This does not measure visitor startup.
+
+Replaced the angular rosettes with 34 individually grown plants from the [measured sword fern](../ferns-are-tree-ferns-without-a-trunk/sword-fern.json). The saved family has zero exfoliation and peel curl, hence zero bark shedding. Removed the retired crown clearance fraction, strength and limb lift. Set consecutive seeds from 85209, placed each 20 mm below the terrain mesh with yaw 2.4 radians times its zero-based index. The first plant returned 4,224 leaves. Kept the existing shore reeds and stones, used the unthinned tuft distribution within 85 m of (24, 43) at 47% scale. No new fern preset.
+
+Each still is a 2560 × 1440 readback at 1.60 m above the triangle underfoot. Sun at 13° elevation and 202° azimuth. Still air, two shadow maps, four quarter-pixel projections including the reflection and four hardware samples per draw, combined in linear display light. The poses are (x, z, bearing in degrees, rise over 12 m) in world coordinates.
+
+| View | x | z | Bearing | Rise |
+|---|---:|---:|---:|---:|
+| First | 30.6561 | 57.00 | 210.0 | 0.31 |
+| Middle | 29.12 | 55.29 | 208.8 | 0.05 |
+| Last | 28.32 | 53.35 | 204.8 | 0.09 |
+
+17:26:09–17:26:40 UTC. In each view all four normal draws agreed on triangles (29,910,941 / 31,417,991 / 30,966,847 respectively), foliage instances (1,099,761 / 1,121,367 / 1,177,465) and close trees (6 / 13 / 14). All used a settled shadow cache. Renderer counters were 1.253 / 1.284 / 1.308 GB. These exclude browser and driver costs and are not a quiet-machine performance test. Checked the three PNGs at 2560 × 1440, gallery links and layouts at 1280, 390 and 375 CSS pixels. Generation limits, compile size and shader validation passed with the study bindings and again after their removal.
+
+The bright water is legible between shaded trees and the far slope no longer breaks the bend. At full size the near pine is very dark, the reed beds too even, the orange strokes in the duff too regular and the shafts still show grain. This study predates #498 and #499. It does not establish stability in motion, a complete forest floor or the full-stand budgets. Only the study inputs and findings are retained here. No production route or camera changed at this checkpoint. Review of the combined change remains deferred at the host's request.

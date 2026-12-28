@@ -45,3 +45,11 @@
 28 Dec 2026. The 38 s first filter test kept reflection selection at display size but passed the same size to the shader that looks up a reflection from a screen pixel. Static errors in the water doubled. Keep display dimensions for mirror detail and texture size, use actual backing dimensions for the reciprocal pixel coordinates.
 
 28 Dec 2026. The new entry test waited 129 s for the shared card after compiling. Use the same lock and run the native edge and browser resize checks together in one short turn.
+
+28 Dec 2026. Preparing the bank study, the tested sword fern's older names failed four generator checks. About a minute to translate zero exfoliation to zero shedding, drop retired clear-trunk and limb-lift inputs and verify the packed tree. A current version of the measured family would remove this hand step.
+
+28 Dec 2026. The three creek stills waited more than a minute behind a drawing gate and two further users. All 5,480 tree years had already completed without the device. Keep browser drawing in its own short turn and use the wait for the guards and the page.
+
+28 Dec 2026. A second, 20-second still study showed the middle pose had just changed detailed trees with no more worker requests. The shadow cache mark differed between draws. Allow the transition to finish, freeze the settled selection for each four-draw still and compare the geometry counts across all four samples.
+
+28 Dec 2026. Freezing detail enables organ inspection and changes the first triangle counts even after the view has settled (31-second check). Removed the freeze from the still probe. Use only the page's normal settled draws and check all four triangle, near-tree and foliage counts for equality.
