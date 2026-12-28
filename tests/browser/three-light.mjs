@@ -37,9 +37,9 @@ try {
   // environment but no sky or level light, so this stage could not show it:
   // with its sky given as an environment 0.187 is 8.1% apart, 0.188 8.5%.
   const near = result.revision < 188 ? 0.08 : 0.1;
-  // The same mirrored sky parts the tree with its maps from the one without by
-  // one more hundredth of its blue. Eight oaks, by seed: 1.1 to 2.1% on 0.187,
-  // each 0.8 to 1.0 more on 0.188, 3.2% at most.
+  // The hundredth more on 0.188 is Three.js's own mirroring of the sky, not the
+  // tree: of eight oaks by seed, 1.1 to 2.1% apart on 0.187, each is 0.8 to 1.0
+  // more on 0.188 and none past 3.2%. 0.187 keeps its 3%.
   const bare = result.revision < 188 ? 0.03 : 0.04;
   const faults = [
     [result.errors.length || said.length, `the shaders did not compile cleanly: ${[...result.errors, ...said].join(' | ')}`],
