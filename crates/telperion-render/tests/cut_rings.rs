@@ -274,11 +274,14 @@ fn a_sawn_fork_is_wood_from_limb_to_limb() {
     );
 }
 
-/// A birch of forty years with a limb grown into its trunk where it is sawn.
+/// A birch of forty years with a limb grown into its trunk where it is sawn:
+/// 8 cm of limb in 19 cm of stem. Birch 1 no longer has one there. In this one
+/// 6,610 pixels are not wood without what holds the bark back, and 19 with it;
+/// others show no bark either way, or their own round the stem (28 Dec 2026).
 fn birch(gpu: Gpu) -> (Renderer, TreeMesh) {
     let mut family = Preset::SilverBirch.parameters();
-    (family.age, family.skeleton.seed) = (40.0, 1);
-    sawn(gpu, &family, 1.5, &CutTool::CHAINSAW)
+    (family.age, family.skeleton.seed) = (40.0, 3);
+    sawn(gpu, &family, 1.1, &CutTool::CHAINSAW)
 }
 
 /// A young tree has few years to say whose wood was there first: the bark of a
