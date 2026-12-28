@@ -593,7 +593,10 @@ fn validate_foliage(
 mod tests {
     use super::*;
     use crate::material_atlas::anatomy;
-    use telperion_core::{mesh, Detail, Family};
+    use telperion_core::{
+        mesh::{self, Foliage},
+        Detail, Family,
+    };
 
     fn packed(age: f64, detail: Detail, full_wood: bool) -> (PackedTree, Element) {
         let mut family = Family::default();
@@ -700,6 +703,32 @@ mod tests {
             let again = encode_packed_tree(&wire.tree, &element).expect("encode");
             assert_eq!(again, bytes);
         }
+    }
+
+    /// A frond keeps its rows while a leaflet is broader than about a pixel, on
+    /// the page a browser packs it for as well.
+    #[test]
+    fn a_packed_frond_opens_its_groups_at_three_leaflets_length() {
+        let mut family = telperion_core::presets::Preset::DatePalm.parameters();
+        let size = |family: &Family| {
+            let built = mesh::drawn(family).unwrap();
+            let Foliage { element, instances } = &built.foliage;
+            let blade = anatomy(element).unwrap();
+            let tree = PackedTree::of(&built, blade, false).unwrap();
+            let bytes = encode_packed_tree(&tree, element).unwrap();
+            let length = element.positions.iter().fold(0., |l: f64, p| p.y.max(l));
+            let scales = (0..instances.len()).map(|i| {
+                let m = instances.matrix(i);
+                f64::from(m[4].hypot(m[5]).hypot(m[6]))
+            });
+            let mean = length * scales.sum::<f64>() / instances.len() as f64;
+            let read = decode_packed_tree(&bytes).unwrap().tree.foliage;
+            f64::from(read.clusters.size) / mean
+        };
+        assert!(size(&family) < 2., "{}", size(&family));
+        family.canopy.acanthophylls = 0.;
+        family.canopy.pinna_continuation = 1.;
+        assert!((size(&family) - 3.).abs() < 0.05, "{}", size(&family));
     }
 
     /// A palm's old leaf bases are dead, and with fibre on its trunk some
