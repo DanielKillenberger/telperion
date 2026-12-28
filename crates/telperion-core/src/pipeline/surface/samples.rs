@@ -42,6 +42,25 @@ pub(super) fn sample_path(
     if let Some(section) = super::section::standing(tree, height, params, paths, run) {
         super::section::reshape(&section, samples);
     }
+    end_as_drawn(tree, on.nodes(run), samples);
+}
+
+/// A cut run ends where and as wide as the whole limb was drawn there. What
+/// thickens a limb and moves its middle is read from the wood on both sides,
+/// and one side is gone.
+pub(super) fn end_as_drawn(tree: &Tree, path: &[usize], samples: &mut [Sample]) {
+    let end = path.last().filter(|&&end| tree.nodes[end].cut);
+    let face = end.and_then(|&end| {
+        let at = tree.faces.binary_search_by_key(&(end as u32), |f| f.at);
+        at.ok().map(|at| (&tree.nodes[end], tree.faces[at].drawn))
+    });
+    let Some((node, drawn)) = face.filter(|(_, drawn)| drawn.girth > 0.0) else {
+        return;
+    };
+    let last = samples.last_mut().expect("a run has two rings");
+    let [x, y, z] = drawn.aside;
+    last.p = node.position + Vec3::new(x, y, z);
+    last.r = node.radius * drawn.girth;
 }
 
 /// How many times its own radius wood is drawn at a height over the ground.

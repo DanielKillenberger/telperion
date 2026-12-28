@@ -7,7 +7,7 @@ use super::arena::{Arena, Segment};
 use super::rng::V3;
 use crate::math::Vec3;
 use crate::memory::reserve;
-use crate::tree::{node_key, CutFace, CutTool, Grain, SawPlane};
+use crate::tree::{node_key, CutFace, CutTool, Drawn, Grain, SawPlane};
 
 /// A gain is kept to a sixteenth of an octave, which is 3 % of the ring at
 /// most, from 15 um to 0.9 m.
@@ -137,6 +137,10 @@ impl Taper {
     }
 }
 
+/// Tells how a tree is drawn where its limbs are cut: the middle and the radius.
+pub(crate) type Outline<'a> =
+    &'a dyn Fn(&crate::tree::Tree, &[crate::tree::CutPlace]) -> crate::Result<Vec<(Vec3, f64)>>;
+
 /// A face a cut left at the end of a segment.
 #[derive(Debug, Clone, Copy)]
 pub struct Sawn {
@@ -146,6 +150,7 @@ pub struct Sawn {
     /// The heartwood's radius when it was cut, in metres.
     pub heartwood: f64,
     pub taper: Taper,
+    pub drawn: Drawn,
     /// The unit normal of the saw's plane, into the wood it took, and the
     /// plane's distance along it, where the tree is drawn.
     pub plane: (V3, f64),
@@ -198,6 +203,7 @@ pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
         seed: face.seed,
         wood: node_key(arena.segs[i].key, 0),
         grain: face.grain,
+        drawn: face.drawn,
     }
 }
 

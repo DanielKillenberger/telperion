@@ -310,6 +310,17 @@ pub struct CutFace {
     /// it, where and when.
     pub wood: u32,
     pub grain: Grain,
+    /// How the whole limb was drawn where the saw met it.
+    pub drawn: Drawn,
+}
+
+/// How a limb was drawn where it was cut, beside the wood it has there.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Drawn {
+    /// The radius it was drawn with, over the wood's own.
+    pub girth: f64,
+    /// Metres from the wood's middle to the drawn one, where the tree is drawn.
+    pub aside: [f64; 3],
 }
 
 /// How a tree's wood holds together, which a break follows: its family's own
@@ -330,6 +341,16 @@ pub struct Grain {
 pub struct SawPlane {
     pub normal: Vec3,
     pub offset: f64,
+}
+
+/// Where a cut meets a limb's wood: the share `share` of the way to `node` from
+/// the node before, its middle at `wood` on `plane`.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct CutPlace {
+    pub node: u32,
+    pub share: f64,
+    pub wood: Vec3,
+    pub plane: SawPlane,
 }
 
 /// The year a tree is drawn in (fn-270 R5b): its age in years, whole or a

@@ -18,7 +18,7 @@ use crate::math::{smoothstep, sort_by, Vec3};
 use crate::pipeline::bias::SupernaturalParams;
 use crate::pipeline::foliage::{burial, establishment, waited, CanopyParams};
 use crate::pipeline::{GrowInput, SLIVER_M};
-use crate::tree::{BudFate, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year};
+use crate::tree::{Before, BudFate, Node, NodeIdentity, NodeKind, ShootState, Stood, Tree, Year};
 use crate::{Error, Result};
 use std::sync::Arc;
 
@@ -99,6 +99,48 @@ fn stem_top(tree: &Tree, canopy: &CanopyParams) -> f64 {
     }
     let ys = tree.nodes.iter().filter(|n| n.stem).map(|n| n.position.y);
     ys.fold(0.0_f64, f64::max)
+}
+
+/// The radius of the wood its roots stand on, where that is not the stem's own.
+fn root_wood(tree: &Tree, share: f64) -> f64 {
+    if share == 1.0 || tree.nodes.is_empty() {
+        0.0
+    } else {
+        tree.nodes[0].radius * share
+    }
+}
+
+/// Sets a tree from the grower's metres to where it is drawn: into the soil,
+/// to its scale and into its writhe. `nodes` are each segment's first and last,
+/// `basal` the widest basal stem's radius and the collar's wood over the stem's.
+/// The stem's foot, before its scale.
+fn settle(
+    tree: &mut Tree,
+    arena: &Arena,
+    (first, tip): (&[u32], &[u32]),
+    age: u32,
+    setting: Setting,
+    (basal, collar): (f64, f64),
+) -> Vec3 {
+    let Setting { canopy, scale, .. } = setting;
+    // The soil draws a rosette's stem down whole, after its light was read.
+    // The row is metres of the finished tree, before its scale here.
+    let burial = burial(canopy) / tree.sky_scale;
+    if burial > 0.0 {
+        for node in &mut tree.nodes {
+            node.position.y -= burial;
+        }
+        tree.sky_y_shift += burial;
+    }
+    if !tree.basal_reiters.is_empty() && !tree.nodes.is_empty() {
+        let r_ref = tree.nodes[0].radius * collar;
+        tree.basal_maturity = Some(smoothstep(0.04, 0.20, basal / r_ref.max(1e-6)));
+    }
+    let foot = tree.nodes[0].position;
+    apply_scale(tree, scale);
+    super::storage::tissue(arena, tree, first, tip, age, scale);
+    apply_writhe_bias(tree, setting.writhe, setting.seed);
+    foot
 }
 
 /// Scale all wood positions, radii, and lengths by `scale` (dormant at 1.0).
@@ -419,6 +461,7 @@ pub fn convert_to_tree_parts(
 }
 
 /// The limbs of a tree as they are drawn, before its twigs, in grower metres.
+#[derive(Clone)]
 pub(super) struct LimbWood {
     pub tree: Tree,
     /// Each segment's drawn chord, seated on the wood that bears it.
@@ -443,6 +486,51 @@ impl LimbWood {
             reach: share * span.end * s.length,
             lost: (1.0 - tip.radius / drawn_radius(s)).max(0.0) / span.end,
         }
+    }
+
+    /// These limbs where a tree of `setting` is drawn, `stood` before its cuts.
+    pub fn settled(
+        &self,
+        arena: &Arena,
+        (age, traits): (u32, &Traits),
+        setting: Setting,
+        stood: &Before,
+    ) -> Result<Tree> {
+        let mut tree = self.tree.clone();
+        tree.stood = stood.clone();
+        tree.sky_scale = setting.scale;
+        apply_rosette_establishment(&mut tree, setting.canopy, traits, stood.stem)?;
+        let collar = super::storage::collar_tissue(arena, traits);
+        let nodes = (&self.first[..], &self.tip[..]);
+        let basal = (self.basal_radius, collar.wood_radius);
+        settle(&mut tree, arena, nodes, age, setting, basal);
+        tree.root_wood_radius = root_wood(&tree, collar.wood_radius);
+        // The foot of the stem flares by the roots it stands on.
+        tree.roots = crate::pipeline::roots::layout_roots(
+            &tree,
+            &traits.roots,
+            traits.coarse_root_ratio,
+            &collar,
+            setting.seed,
+        )?;
+        Ok(tree)
+    }
+
+    /// The node at or above the share `t` of segment `i`'s drawn chord, and how
+    /// far on the way to it that is from the node before, which for a side
+    /// limb's first stands inside its bearer.
+    pub fn along(&self, i: usize, t: f64) -> Option<(u32, f64)> {
+        let span = self.spans[i].as_ref()?;
+        let [foot, end] = [span.p0, span.p1].map(to_yup);
+        let at = t * end.distance(foot);
+        let nodes = &self.tree.nodes;
+        let ring = |k: u32| nodes[k as usize].position.distance(foot);
+        let above = (self.first[i]..self.tip[i]).find(|&k| ring(k) >= at);
+        let above = above.unwrap_or(self.tip[i]);
+        let on = &nodes[above as usize];
+        let below = &nodes[on.parent? as usize];
+        let gap = on.position.distance(below.position).max(SLIVER_M);
+        Some((above, (1.0 - (ring(above) - at) / gap).clamp(0.0, 1.0)))
     }
 }
 
@@ -1330,24 +1418,16 @@ fn convert_parts(
     if pre_rosette_max_y > 0.0 {
         tree.sky_y_shift = (pre_rosette_max_y - stem_top(&tree, canopy)).max(0.0);
     }
-    // The soil draws a rosette's stem down whole, after its light was read.
-    // The row is metres of the finished tree, before its scale here.
-    let burial = burial(canopy) / tree.sky_scale;
-    if burial > 0.0 {
-        for node in &mut tree.nodes {
-            node.position.y -= burial;
-        }
-        tree.sky_y_shift += burial;
-    }
+    let setting = Setting {
+        canopy,
+        scale,
+        writhe: bias,
+        seed,
+    };
     let collar = super::storage::collar_tissue(arena, traits);
-    if !tree.basal_reiters.is_empty() && !tree.nodes.is_empty() {
-        let r_ref = tree.nodes[0].radius * collar.wood_radius;
-        tree.basal_maturity = Some(smoothstep(0.04, 0.20, max_basal_eff_r / r_ref.max(1e-6)));
-    }
-    let stem_foot = tree.nodes[0].position;
-    apply_scale(&mut tree, scale);
-    super::storage::tissue(arena, &mut tree, &seg_first_node, &seg_tip_node, age, scale);
-    apply_writhe_bias(&mut tree, bias, seed);
+    let nodes = (&seg_first_node[..], &seg_tip_node[..]);
+    let basal = (max_basal_eff_r, collar.wood_radius);
+    let stem_foot = settle(&mut tree, arena, nodes, age, setting, basal);
     // Move each rooted axis before placing its buds and aerial roots.
     let mut lifts = Vec::new();
     let ground = ground.filter(|_| !tree.basal_feet.is_empty());
@@ -1384,11 +1464,7 @@ fn convert_parts(
         };
         super::wood_buds::place(&mut tree, &stock, buds)?;
     }
-    tree.root_wood_radius = if collar.wood_radius == 1.0 || tree.nodes.is_empty() {
-        0.0
-    } else {
-        tree.nodes[0].radius * collar.wood_radius
-    };
+    tree.root_wood_radius = root_wood(&tree, collar.wood_radius);
     tree.roots = if traits.roots.adventitious_rooting > 0. && traits.coarse_root_ratio > 0. {
         use crate::pipeline::roots::aerial;
         let spans = segs.iter().enumerate().filter_map(|(i, s)| {

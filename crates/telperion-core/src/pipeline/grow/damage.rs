@@ -2,15 +2,16 @@
 //! wood left behind remembers the wound (fn-16).
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::convert::LimbWood;
-use super::rings::{radius, Sawn, Taper};
+use super::rings::{radius, Outline, Sawn, Taper};
 use super::rng::{dot, sub};
 use super::setting::Placed;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use super::twigs::SegSpan;
+use super::whole::Whole;
 use crate::math::Transcendental;
 use crate::pipeline::SLIVER_M;
-use crate::tree::{mix32, node_key, CutTool, Grain};
+use crate::tree::{mix32, node_key, Before, CutTool, Drawn, Grain};
 use std::collections::BTreeSet;
 
 /// Path length toward the root over which a wound's release halves.
@@ -286,6 +287,7 @@ pub(super) fn sawn(
         year,
         heartwood: radius(heartwood.max(0.0)),
         taper,
+        drawn: Drawn::default(),
         plane,
         tool: *tool,
         seed: cut_seed(s.key, year, &plane),
@@ -297,9 +299,11 @@ pub(super) fn sawn(
 /// region meets no living wood, which leaves the arena untouched. Else the
 /// wood inside is dead and left for the caller to compact, `reserve` scaled
 /// by the sapwood that survives, and `ended` holds the ends the cut has left.
-pub(super) fn sever(
+/// `whole` is the tree before the first pass that took wood.
+pub(super) fn sever<'a>(
     arena: &mut Arena,
-    (limbs, placed): (&LimbWood, &Placed),
+    (limbs, placed, stood): (&LimbWood, &Placed<'a>, &Before),
+    (whole, outline): (&mut Option<Whole<'a>>, Outline),
     region: &Solid,
     reserve: &mut f64,
     traits: &Traits,
@@ -316,6 +320,10 @@ pub(super) fn sever(
         return Ok(None);
     }
     let sapwood_before = sapwood(arena);
+    if whole.is_none() {
+        *whole = Some(Whole::of(arena, limbs, placed, stood, (year, traits))?);
+    }
+    let whole = whole.as_ref().expect("read above");
     let mut out = CutOutcome {
         severed: fresh(&arena.segs, &keep, &ended.ends),
         ..CutOutcome::default()
@@ -353,11 +361,11 @@ pub(super) fn sever(
             }
         }
     }
+    let share = |i: usize, s: &SegSpan| if keep[i] < 1.0 { keep[i] / s.end } else { 1.0 };
     let ends_at = |i: usize| {
         let span = drawn[i].as_ref();
-        let share = |s: &SegSpan| if keep[i] < 1.0 { keep[i] / s.end } else { 1.0 };
         let at = span.map_or(arena.segs[i].tip_v3(), |s| {
-            std::array::from_fn(|k| s.p0[k] + (s.p1[k] - s.p0[k]) * share(s))
+            std::array::from_fn(|k| s.p0[k] + (s.p1[k] - s.p0[k]) * share(i, s))
         });
         placed.place(i, at)
     };
@@ -365,12 +373,22 @@ pub(super) fn sever(
         .iter()
         .map(|&i| region.nearest_face(ends_at(i)))
         .collect();
-    ended.ends.extend(ends.iter().map(|&i| arena.segs[i].key));
-    for ((&end, taper), plane) in ends.iter().zip(tapers).zip(planes) {
+    // An end this cut has already made stays as it was drawn then.
+    let new = ends.iter().zip(&planes).map(|(&i, plane)| {
+        let share = drawn[i].as_ref().map_or(1.0, |s| share(i, s));
+        let key = arena.segs[i].key;
+        ended.ends.insert(key).then_some((key, share, plane.0))
+    });
+    let new: Vec<_> = new.collect();
+    let shown = whole.shown(&new, outline)?;
+    for (k, ((&end, taper), plane)) in ends.iter().zip(tapers).zip(planes).enumerate() {
         // Wood sawn again shows the new face.
+        let mut faces = arena.sawn.iter();
+        let first = faces.find(|face| new[k].is_none() && face.seg == end as u32);
+        let drawn = first.map_or(shown[k], |face| face.drawn);
         arena.sawn.retain(|face| face.seg != end as u32);
         let sawn = sawn(arena, end, taper, plane, (year, tool, grain));
-        arena.sawn.push(sawn);
+        arena.sawn.push(Sawn { drawn, ..sawn });
     }
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
     hand_on(&mut arena.segs, &ends, &mut ended.heirs);

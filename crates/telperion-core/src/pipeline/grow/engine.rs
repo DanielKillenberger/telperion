@@ -13,7 +13,7 @@ use super::mechanics::{solve_sections, solve_sections_with_scratch, AnnualSnapsh
 use super::pass2::{
     collect_light_deposits, run_pass2a_summer_walled, run_pass2b_turnover, SummerAssimilate,
 };
-use super::rings::Taper;
+use super::rings::{Outline, Taper};
 use super::rng::{key_mix, parallel_transport, unit_f64, V3};
 use super::sag::{
     bend_year, sag_tree, spring_back, try_sag_tree, try_sag_tree_at_load, weigh, Borne, SagScratch,
@@ -379,25 +379,31 @@ impl GrowthSession {
     #[cfg(test)]
     pub fn cut(&mut self, region: &Solid, canopy: &CanopyParams) -> crate::Result<CutOutcome> {
         let marks = (&CutTool::default(), Grain::default());
-        self.cut_with(region, Setting::plain(canopy), marks)
+        let bare = |tree: &crate::tree::Tree, places: &[crate::tree::CutPlace]| {
+            let nodes = places.iter().map(|p| &tree.nodes[p.node as usize]);
+            Ok(nodes.map(|n| (n.position, n.radius)).collect())
+        };
+        self.cut_with(region, Setting::plain(canopy), marks, &bare)
     }
 
     /// Removes every part of the tree inside `region`, tested against its
     /// limbs and then its twigs where `setting` draws them in summer. Wood springs
     /// back as its load goes, so the passes repeat until nothing is left
     /// inside. The stocks are restated after each pass, and a failed pass
-    /// leaves the passes before it whole.
+    /// leaves the passes before it whole. `outline` says how the limbs are
+    /// drawn where the cut meets them: their ends keep it.
     pub fn cut_with(
         &mut self,
         region: &Solid,
         setting: Setting,
         (tool, grain): (&CutTool, Grain),
+        outline: Outline,
     ) -> crate::Result<CutOutcome> {
         region.validate("cut region")?;
         tool.validate()?;
         let mut total = CutOutcome::default();
         let c_res_before = self.c_res;
-        let mut ended = Ended::default();
+        let (mut ended, mut whole) = (Ended::default(), None);
         let canopy = setting.canopy;
         let known = &self.arena.stood;
         let mut before = (known.year == self.age && self.age > 0).then(|| known.clone());
@@ -414,7 +420,8 @@ impl GrowthSession {
             let mut held = weigh(&self.arena, &self.traits, &self.borne, &mut scratch)?;
             let mut pass = sever(
                 &mut self.arena,
-                (&limbs, &placed),
+                (&limbs, &placed, before),
+                (&mut whole, outline),
                 region,
                 &mut self.c_res,
                 &self.traits,
@@ -477,7 +484,8 @@ impl GrowthSession {
         let n = plane.normal;
         let plane = ([n.x, -n.z, n.y], plane.offset);
         let made = (self.age, tool, grain);
-        let sawn = super::damage::sawn(&self.arena, segment as usize, Taper::default(), plane, made);
+        let sawn =
+            super::damage::sawn(&self.arena, segment as usize, Taper::default(), plane, made);
         super::rings::face_of(&self.arena, &sawn, 0)
     }
 

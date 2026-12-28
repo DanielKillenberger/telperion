@@ -530,3 +530,15 @@ mod stage;
 mod steps;
 #[cfg(all(test, feature = "geometry"))]
 mod tests;
+
+/// How `family`'s `tree` is drawn at each of `places`, a node and the share of
+/// the way to it from the one before: the middle and the radius.
+#[cfg(feature = "geometry")]
+pub(crate) fn outline(
+    family: &Family,
+    tree: &Tree,
+    places: &[crate::tree::CutPlace],
+) -> Result<Vec<(crate::math::Vec3, f64)>> {
+    let s = Inputs::grown(family, tree).surface;
+    surface::outline(tree, s.height, &s.params, s.extra, places)
+}

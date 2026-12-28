@@ -75,6 +75,7 @@ pub(super) fn writhe(
 }
 
 /// The limbs of one tree where they are drawn.
+#[derive(Clone)]
 pub(super) struct Placed<'a> {
     setting: Setting<'a>,
     /// The height the tree's writhe goes by.
@@ -113,6 +114,10 @@ impl<'a> Placed<'a> {
             tip: limbs.tip.clone(),
             moved,
         })
+    }
+
+    pub fn setting(&self) -> Setting<'a> {
+        self.setting
     }
 
     pub fn scale(&self) -> f64 {
