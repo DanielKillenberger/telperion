@@ -2,6 +2,7 @@ import { beforeAll, expect, it } from "vitest";
 import { loadModule } from "@telperion/render/module";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { presetById } from "telperion";
+import { fromKept } from "./explore/kept";
 import { recipe } from "./trees";
 import { fromWalk, heldIds, ingredient, keptIngredient, portion, suggestions } from "./mixing";
 import { BUILTINS } from "./library-space";
@@ -64,7 +65,12 @@ it("uses a picture only for the age and seed it shows", () => {
 });
 
 it("shares the saved recipe even if the opening sheet number now means another tree", async () => {
-  const tree = keptIngredient({ key: "o01", recipe: recipe(maple), seed: 17, age: 19, picture: "kept.webp", at: 0 });
+  const item = { key: "o01", recipe: recipe(maple), seed: 17, age: 19, picture: "kept.webp", at: 0 };
+  const opened = fromKept(item);
+  const first = ingredient(opened.params, opened);
+  expect(first.id).toMatch(/^@r_/);
+  expect((await fromWalk(first.id)).family).toEqual(opened.params.family);
+  const tree = keptIngredient(item);
   expect(tree.id).toMatch(/^@r_/);
   expect(tree.picture).toBe("kept.webp");
   expect((await fromWalk(tree.id)).family.age).toBe(19);

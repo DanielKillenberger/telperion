@@ -803,7 +803,7 @@ export function GrowerDev() {
 
   // Keep the unedited find as well as the actual parameters. A studio
   // route alone reconstructs overrides against a built-in preset.
-  const origin = studio && find ? { ...find, picture: undefined } : null;
+  const origin = find && (studio || place === "find" && find.kept) ? { ...find, picture: undefined } : null;
   const visit = useRef({});
   visit.current = {
     origin, shaped: studio && (origin || placed.blend) ? placed : undefined, search: explore.search,
@@ -1079,7 +1079,9 @@ export function GrowerDev() {
       if (decoded.route.mode === "explore") {
         setOpen(false);
         const { key, seed, age } = decoded.route;
-        if (find && key === find.key && !decoded.route.view && !params.library) showFind(find, { seed, age });
+        const saved = event.state?.origin;
+        if (saved?.kept && key === saved.key && !decoded.route.view) showFind(saved, { seed, age });
+        else if (find && key === find.key && !decoded.route.view && !params.library) showFind(find, { seed, age });
         else explore.request(decoded.route);
         return;
       }

@@ -14,7 +14,8 @@ export function ingredient(params: GrowerParams, find?: Find | null): Species {
   const entry = params.library && sameKind(params, { ...params, family: params.preset }) ? params.library : undefined;
   const origin = find && sameKind(params, find.params) ? find : null;
   const stock = known && known.age === params.family.age && known.skeleton.seed === params.seed;
-  const id = entry && params.preset.age === params.family.age ? entry.id
+  const id = find?.kept ? "@" + fromHand(recipe(params))
+    : entry && params.preset.age === params.family.age ? entry.id
     : stock ? known.id
     : "@" + standing(origin, params).key;
   const original = origin && origin.params.family.age === params.family.age && origin.params.seed === params.seed;
@@ -29,7 +30,7 @@ export function ingredient(params: GrowerParams, find?: Find | null): Species {
 export function keptIngredient(item: Kept): Species {
   const find = fromKept(item);
   const params = { ...find.params, seed: item.seed, family: { ...find.params.family, age: item.age } };
-  return { ...ingredient(params, find), id: "@" + fromHand(recipe(params)), picture: item.picture };
+  return { ...ingredient(params, find), picture: item.picture };
 }
 
 export async function fromWalk(id: string): Promise<Species> {

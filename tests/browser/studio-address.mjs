@@ -127,6 +127,32 @@ const cases = {
     }
     assert.deepEqual(overlaps, []);
   },
+  async 'A mix from Kept shares and returns to the saved recipe even if its number changed'() {
+    const { page, close } = await studio('/');
+    await page.evaluate(() => localStorage.setItem('telperion.finds.v1', JSON.stringify([{
+      key: 'o01', recipe: '?species=japanese-maple&seed=17&age=19', seed: 17, age: 19,
+      picture: '/finds/t_japanese-maple.webp', at: 1,
+    }])));
+    await page.reload();
+    const button = name => page.getByRole('button', { name, exact: true });
+    await button('Kept 1').click();
+    await button('Open kept tree 1').click();
+    await page.waitForURL('**/find/o01');
+    await button('Mix').click();
+    await page.getByRole('searchbox', { name: 'Search trees' }).fill('Betula');
+    await button('Silver birch').click();
+    await page.waitForURL('**/blend?*');
+    const id = new URL(page.url()).searchParams.get('a');
+    assert.match(id, /^@r_/);
+    await button('Leave mix').click();
+    await page.waitForURL('**/find/o01');
+    await button('Mix').click();
+    await page.getByRole('searchbox', { name: 'Search trees' }).fill('Betula');
+    await button('Silver birch').click();
+    await page.waitForURL('**/blend?*');
+    assert.equal(new URL(page.url()).searchParams.get('a'), id);
+    await close();
+  },
   async 'Back from Two Trees still finds the mix'() {
     const { page, close } = await studio('/blend?a=japanese-maple&b=scots-pine');
     const button = name => page.getByRole('button', { name, exact: true });
