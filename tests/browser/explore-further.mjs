@@ -146,12 +146,23 @@ async function walk(kind) {
   const tall = /[\d.]+ m tall/.exec(height)[0];
   await page.locator(".find-name").filter({ hasText: tall }).waitFor();
 
-  // Six ages and six more of its kind, each in its place, and one of them opened.
-  await button("Tree actions").click();
-  await button("Ages and siblings").click();
-  await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
-  await shot("beside");
-  assert.equal(await page.locator(".finds .label").count(), 12);
+  // The walk is random. Its mature tree can have no viable crown at twelve.
+  // Check that exact refusal, and still open a real 12-year-old from the sheet.
+  const beside = async name => {
+    await button("Tree actions").click();
+    await button("Ages and siblings").click();
+    await page.waitForFunction(() => document.querySelectorAll(".finds .even .tile:not(.growing)").length === 12, null, { timeout: 90_000 });
+    await shot(name);
+    assert.equal(await page.locator(".finds .label").count(), 12);
+  };
+  await beside("beside");
+  if (!await button("12 years").count()) {
+    const missing = page.locator(".finds .none").filter({ has: page.getByText("12 years", { exact: true }) });
+    assert.equal(await missing.locator("p").innerText(), "What grows here is no tree yet.");
+    await page.goto(url.origin + "/find/t_european-beech");
+    await stands();
+    await beside("beside-beech");
+  }
   await button("12 years").click();
   await stands();
   assert.match(await page.locator(".find-name").textContent(), /12 years old/);
