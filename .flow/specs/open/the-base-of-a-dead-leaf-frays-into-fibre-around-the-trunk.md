@@ -12,7 +12,7 @@ Found by the tree check on 24 Dec 2026. Parameters cannot reach it; the tries ar
 ## Acceptance Criteria
 
 - **R1:** On the windmill palm at 17 years, seeds 4, 104 and 204, the trunk between the stubs is covered by loose dark fibre and its outline is ragged, beside the photograph from Oregon (30 January 2015).
-- **R2:** `/canopy/leafBaseFibre` (share, 0 to 1) acts by degree on every tree. The share of a dead leaf's sheath that stays on the trunk as loose fibre around its stub. It covers the wood between the stubs, breaks the trunk's outline and wears off with the stub. At 0 every shipped preset's tree is as before.
+- **R2:** `/canopy/stemFibre` (share, 0 to 1), `/canopy/stemFibreLength` (metres) and `/canopy/stemFibreWear` (share lost toward the foot) act by degree on every tree with a crown of fronds. They cover the wood between the stubs and break the trunk's outline. At 0 every shipped preset's tree is as before. They replace `leafBaseFibre`, which this line named first (host, 27 Dec 2026): one organ serves palm and tree fern.
 - **R3:** The tree of the evidence is drawn again beside a photograph, and the fault is gone.
 
 ## Boundaries
@@ -37,6 +37,5 @@ Found by the tree check on 24 Dec 2026. Parameters cannot reach it; the tries ar
 | `/material/furrowStrength` | 0, 0.25, 0.75, 1 | the shape, no metric | shading on the bare wood |
 | `/material/barkGrainStrength` | 0, 0.25, 0.75, 1 | the shape, no metric | streaks painted on a smooth cylinder; the outline stays clean |
 
-## Open Questions
-
-None.
+- 28 Dec 2026: the organ exists, built with the tree fern's trunk. R1 was run on the library's windmill palm, seeds 4, 104 and 204: a share of 1, 0.35 m and no wear cover the trunk and make its outline ragged; a wear of 0.4 leaves bare wood in view. Pictures: `.flow/evidence/ferns-are-tree-ferns-without-a-trunk/tree-fern-trunk-before-after.jpg`. The Oregon photograph was not at hand, so R1 and R3 wait for the host's eye beside it. The host judged the fibre good on 28 Dec 2026. The library's own rows are not changed yet.
+- The amount of fibre does not yet follow from the leaves the stem has shed: the share is a property of the stem.

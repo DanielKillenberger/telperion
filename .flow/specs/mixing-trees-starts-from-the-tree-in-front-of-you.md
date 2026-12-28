@@ -37,6 +37,16 @@ After this, a person looking at any tree can say "mix this with another", choose
 - `fallback` in `apps/studio/Explorer.tsx` holds the three fixed trees.
 - Built by gpt-6.3-astra: the owner chose it for the overhaul of the website (27 Dec 2026).
 
+- On 28 Dec 2026 the owner saw the desktop and phone proposals and said "you can ship the new mixing looks good!" See the [desktop](../evidence/mixing-trees-starts-from-the-tree-in-front-of-you/desktop.jpg) and [phone](../evidence/mixing-trees-starts-from-the-tree-in-front-of-you/phone.jpg) sheets.
+- The host approved Mix beside More like this and the two-card choice in Explore. A chooser shows three known species nearest and three farthest by straight-line distance on the map’s crown habit and apical control axes. Catalogue order breaks ties. Other species, kept trees and the Library follow. Choosing uses the pictures already available.
+- The first tree supplies the seed for the whole mix. The steps are one quarter, one half and three quarters of the way to the second tree. With a third tree, moving one share preserves the ratio of the others and divides the remainder evenly when both were zero. The obsolete triangular control and the two tests of its coordinate projection retire together. The new checks cover the share rule including its endpoints. The map stays in Studio under Compare in detail.
+- The original address for equal parts oak and spruce was just `/blend`. Keep those addresses readable. Entering from a tree now always asks whom to mix it with. A visit occupies one history entry as the shares change. Keep this tree opens the ordinary editor, with Shape closed on a phone, and retains the names and shares.
+- The host clarified the memory boundary on 28 Dec 2026 for the cost of the step pictures. The same phone visit with them must add at most 50 MiB and stay below 750 MiB. Draw the pictures in series after the main tree stands. The [measurements](../evidence/mixing-trees-starts-from-the-tree-in-front-of-you/RESULT.md) include the two agreed pairs, the method and its limits.
+- On 28 Dec 2026 the host chose named steps for a pair too large for a second grower on a phone. The first settled mix supplies the measured foliage count. At 250,000 instances and above, the steps read “More oak”, “Half and half” and “More spruce” in the measured example. After reading back the stage added 45 MiB on that visit, the host decided on names alone. The stage itself can pass 750 MiB even with no pictures. This is outside the cost of adding previews. The threshold separates the two measurements and never limits growth. The desktop always draws the three steps.
+- In review the host asked for a larger three-tree view on desktop and for the step pictures to match the portraits. Use the width above the controls for a spreading crown. Turn the small portraits to the same side and show fine leaves in the clearing’s warmer, lower light.
+
+- On 28 Dec 2026 the host asked the render check to wait until the current tree is drawn. A submitted oak still showed the previous beech in the check. Keep the distinct-picture assertion and prove it catches a repeated tree.
+
 ## Open Questions
 
 None for the owner. The host judges the look; the owner can veto.

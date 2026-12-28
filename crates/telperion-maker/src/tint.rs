@@ -6,10 +6,9 @@ use telperion_core::Family;
 
 use super::moves::CHANNELS;
 use super::parts::{self, Part};
-use crate::pictures::Tile;
 use crate::reply::Stop;
 use crate::rows::{self, Change};
-use crate::sheet::Image;
+use crate::sheet::{Image, Tile};
 
 pub type Colour = [f64; 3];
 

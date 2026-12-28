@@ -54,6 +54,8 @@ mod skirt;
 mod species;
 #[path = "suite/species_metrics.rs"]
 mod species_metrics;
+#[path = "suite/stem_fibre_tests.rs"]
+mod stem_fibre_tests;
 #[path = "suite/surface.rs"]
 mod surface;
 #[path = "suite/surface_attachments.rs"]

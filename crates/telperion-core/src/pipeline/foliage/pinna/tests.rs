@@ -336,6 +336,47 @@ fn a_joined_leaflets_steps_still_look_like_it() {
     }
 }
 
+/// The third division comes by degree: the leaflet's area never jumps on the
+/// way, a blade fills the room beside it where a weak undivided one leaves it
+/// open, and every step still keeps the leaflet's area.
+#[test]
+fn a_third_division_comes_by_degree_and_fills_its_leaflet() {
+    let at = |division: f64| {
+        let (mut leaf, mut p) = fern(0.05);
+        leaf.serration_depth = 0.;
+        p.leaflet_establishment = 0.5;
+        p.pinna_continuation = division;
+        let e = divide(executor::element(leaf).unwrap(), &leaf, &p, 1).unwrap();
+        e.validate().unwrap();
+        e
+    };
+    let area = |e: &Element| projected(e, e.anatomy.as_ref().unwrap().indices.end);
+    let first = area(&at(1.));
+    let mut last = first;
+    for step in 1..=50 {
+        let next = area(&at(1. + step as f64 / 50.));
+        assert!((next / last - 1.).abs() < 0.06, "{step}: {last} to {next}");
+        last = next;
+    }
+    println!("area {first} to {last}");
+    let e = at(2.);
+    assert!(e.indices.len() > 2 * at(1.).indices.len());
+    for l in &e.levels {
+        let list = &e.level_indices[l.indices.start as usize..l.indices.end as usize];
+        let each = list.chunks_exact(3).map(|t| {
+            let [a, b, c] = [t[0], t[1], t[2]].map(|i| e.positions[i as usize]);
+            (b - a).cross(c - a).z.abs()
+        });
+        let share = each.sum::<f64>() / last;
+        println!(
+            "dev {:.5} tris {} share {share:.3}",
+            l.deviation,
+            list.len() / 3
+        );
+        assert!((0.7..1.15).contains(&share), "{share}");
+    }
+}
+
 /// However short the join, the webs close: over the joined share two
 /// neighbours have one margin, drawn once, at every step near the eye. Such a
 /// rank is one sheet whose tips read one reach, which the renderer keeps in

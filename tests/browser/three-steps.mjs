@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { alone, complains, keeper, seedsOf, unsound } from '../../scripts/steps-kept.mjs';
 
 /* A TREE'S STEPS OF DETAIL, IN PICTURES
  *
@@ -10,7 +12,10 @@ import { pathToFileURL } from 'node:url';
  * release a bare oak is drawn too, `STEPS_TREES=winter`, and the grown trees
  * are measured on a graphics card, by the same page, with each renderer,
  * `webgl` and `webgpu`, all seven in a run or the species named:
- * `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`. */
+ * `STEPS_TREES="webgl silver-birch" npm run test:three -- three-steps`.
+ * Each of them is ten trees, read one after another and kept for the commit, so
+ * a run goes on where one stopped, and reads only some of them with
+ * `STEPS_SEEDS=0-3` (docs/gpu-tests.md). */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 /* What a step may miss of the tree: pixels at its top, and a share of its light. */
 const BAR = { top: 2, outline: 2, cover: [0.95, 1.05], least: 0.9, above: [0.95, 1.05], with: [0.9, 1.1], against: [0.9, 1.1], overhead: [0.9, 1.1] };
@@ -75,11 +80,12 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
 const url = process.env.BROWSER_URL ?? 'http://127.0.0.1:5184';
 /** A needle is a few millimetres wide: only a sharper picture reads its light right. */
 /* In every step a forest asks for, down to groups of 7 cm. `STEPS_TREES` names
- * the renderer, and after it the trees where they are not all seven. */
+ * the renderer, and after it the trees where they are not all seven, one age of
+ * a species as `norway-spruce@40`. */
 const [api, ...only] = (process.env.STEPS_TREES ?? '').split(' '), grown = ['webgl', 'webgpu'].includes(api);
 const GROWN = [['norway-spruce', 25, 480], ['norway-spruce', 40, 480], ['scots-pine', 40, 480], ['oregon-white-oak', 40, 240], ['silver-birch', 40, 480], ['yoshino-cherry', 40, 480], ['japanese-maple', 40, 240]]
-  .filter(([presetId]) => !only.length || only.includes(presetId)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07 }));
-for (const name of grown ? only : []) if (!GROWN.some(tree => tree.presetId === name)) throw Error(`${name} is none of the grown trees`);
+  .filter(([presetId, age]) => !only.length || only.includes(presetId) || only.includes(`${presetId}@${age}`)).map(([presetId, age, dense]) => ({ presetId, age, dense, api, finest: 0.07, tile: 4096 }));
+for (const name of grown ? only : []) if (!GROWN.some(tree => name === tree.presetId || name === `${tree.presetId}@${tree.age}`)) throw Error(`${name} is none of the grown trees`);
 const ON_CARD = '--headless=new --ignore-gpu-blocklist --enable-features=Vulkan --use-angle=vulkan --disable-vulkan-surface --enable-unsafe-webgpu';
 // The shipped seed: three bare oaks in ten have a topmost twig that a step draws
 // four pixels off, seven before the trees of 27 Dec 2026, and the next seed is
@@ -127,31 +133,94 @@ function faults(tree, { bare, suns }, s) {
   return checks.filter(([ok]) => !ok).map(([, why]) => `${step}: ${why}`);
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true, args: ['--no-sandbox', ...args] });
-try {
-  const page = await browser.newPage(), said = [];
-  page.setDefaultTimeout(600000);
-  page.on('console', m => { if (/THREE\.|shader|GLSL/i.test(m.text())) said.push(m.text()); });
-  page.on('pageerror', error => said.push(String(error)));
-  await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
-  await page.goto(url + '/');
-  for (const tree of trees) {
-    const start = performance.now();
-    const measure = more => page.evaluate(async t => (await import('/tests/browser/three-steps.page.mjs')).measure(t), { ...tree, ...more });
-    const r = await measure(), reports = [r.report];
-    for (let k = 1; k < SEEDS && !tree.near; k++) reports.push((await measure({ seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity })).report);
-    const name = `${r.presetId} at ${r.age}${r.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
-    console.log(`${name}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
-    if (!r.report.length) said.push(`${name} has no step`);
-    // Every step that any of the trees has, each with all that have it.
-    const steps = new Map();
-    for (const s of reports.flat()) steps.set(`${s.error} ${s.far}`, [...steps.get(`${s.error} ${s.far}`) ?? [], s]);
-    for (const [s, ...more] of steps.values()) {
-      s.trees = [s, ...more];
-      console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.above ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
-      for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.above ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
-      said.push(...faults(name, tree, s));
-    }
+/* WHAT IS READ */
+const PAGE = '/tests/browser/three-steps.page.mjs';
+const nameOf = tree => `${tree.presetId} at ${tree.age}${tree.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
+const heard = [];
+let browser, page;
+
+/** The page's reading of one tree; the browser starts with the first. */
+async function measure(tree) {
+  if (!page) {
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true, args: ['--no-sandbox', ...args] });
+    page = await browser.newPage();
+    page.setDefaultTimeout(600000);
+    page.on('console', m => { if (complains(m.text())) heard.push(m.text()); });
+    page.on('pageerror', error => heard.push(String(error)));
+    await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
+    await page.goto(url + '/');
   }
-  if (said.length) throw Error(said.join('\n'));
-} finally { await browser.close(); }
+  return page.evaluate(async ([module, t]) => (await import(module)).measure(t), [PAGE, tree]);
+}
+
+const asked = seedsOf(grown ? process.env.STEPS_SEEDS : undefined, SEEDS), kept = keeper(process.env.STEPS_COMMIT ?? '');
+if (grown && !process.env.STEPS_COMMIT) {
+  const why = 'no tree is kept: a file differs from the commit, or this run did not build and serve the checkout itself on the installed three';
+  if (asked.length < SEEDS) throw Error(`${why}, so some of the trees are of no use`);
+  console.log(why);
+}
+/** The card and its driver, which a kept reading is from. */
+function card() {
+  try { return execFileSync('nvidia-smi', ['--query-gpu=name,driver_version', '--format=csv,noheader'], { encoding: 'utf8' }).trim(); } catch { return ''; }
+}
+
+/** Tree `k` of a grown species: the kept reading, else a new one if it is asked
+ * for, with the card held for it alone. An unsound one ends the run and is not kept. */
+async function readGrown(tree, k, settings) {
+  const under = { tree: settings, args, chromium: process.env.CHROMIUM_EXECUTABLE ?? '', card: card() }, found = kept.find(under);
+  if (found || !asked.includes(k)) return found;
+  let reading, start;
+  await alone(process.env.CARD_LOCK, async () => {
+    start = performance.now();
+    try { reading = await measure(settings); } catch (error) { heard.push(String(error)); }
+  });
+  const why = unsound(reading, heard);
+  if (why) throw Error(`inconclusive: ${nameOf(tree)}, tree ${k}, is not kept: ${why}. Run this again: it goes on from there.`);
+  const held = kept.keep(under, reading);
+  if (!held && process.env.STEPS_COMMIT) throw Error(`inconclusive: ${nameOf(tree)}, tree ${k}, is not kept: the checkout changed since the run started. Commit first and leave its files alone.`);
+  console.log(`${nameOf(tree)}, tree ${k}, ${((performance.now() - start) / 1000).toFixed(0)} s${held ? ', kept' : ''}`);
+  return reading;
+}
+
+/** The readings of a tree and its fellows of fixed seeds. */
+async function readAll(tree) {
+  const readings = [];
+  for (let k = 0; k < (tree.near ? 1 : SEEDS); k++) {
+    const settings = { ...tree, ...k && { seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity } };
+    readings.push(grown ? await readGrown(tree, k, settings) : await measure(settings));
+  }
+  return readings;
+}
+
+/** Says each step's figures, and gives what they miss. */
+function judge(tree, readings) {
+  const [r] = readings, name = nameOf({ ...tree, presetId: r.presetId, age: r.age }), missed = r.report.length ? [] : [`${name} has no step`];
+  // Every step that any of the trees has, each with all that have it.
+  const steps = new Map();
+  for (const s of readings.flatMap(r => r.report)) steps.set(`${s.error} ${s.far}`, [...steps.get(`${s.error} ${s.far}`) ?? [], s]);
+  for (const [s, ...more] of steps.values()) {
+    s.trees = [s, ...more];
+    console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.above ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
+    for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.above ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
+    missed.push(...faults(name, tree, s));
+  }
+  return missed;
+}
+
+try {
+  const missed = [];
+  for (const tree of trees) {
+    const start = performance.now(), readings = await readAll(tree), missing = readings.flatMap((r, k) => r ? [] : [k]);
+    if (missing.length) {
+      const still = `${nameOf(tree)} is not judged: tree ${missing.join(', ')} of 0 to ${SEEDS - 1} is not read yet`;
+      if (!asked.length) missed.push(`inconclusive: ${still}`);
+      console.log(still);
+      continue;
+    }
+    const [r] = readings;
+    console.log(`${nameOf({ ...tree, presetId: r.presetId, age: r.age })}, on ${r.adapter}, ${((performance.now() - start) / 1000).toFixed(0)} s`);
+    missed.push(...judge(tree, readings));
+  }
+  missed.unshift(...heard);
+  if (missed.length) throw Error(missed.join('\n'));
+} finally { await browser?.close(); }

@@ -48,7 +48,7 @@ pub(super) fn sample_path(
 pub(super) fn flare(tree: &Tree, height: f64, params: &SurfaceParams) -> impl Fn(f64) -> f64 {
     let radius = super::buttress::valley_flare_radius(tree, params);
     let falloff = params.flare_falloff * height;
-    move |y: f64| 1.0 + (radius - 1.0) * (-y.max(0.0) / falloff).exp_fixed()
+    move |y: f64| super::buttress::flared(radius, falloff, y)
 }
 
 /// The share a stool's canes stand on their own feet, by how far it spreads.

@@ -100,10 +100,14 @@ fn forest_haze(world: vec3<f32>, radiance: vec3<f32>) -> vec3<f32> {
     return aerial_haze(world, radiance);
 }
 
+fn tree_material(tree: ForestTreeGpu) -> ForestMaterialGpu {
+    return materials[min(u32(tree.sin_cos_mat_h.z + 0.5), arrayLength(&materials) - 1u)];
+}
+
 // How far the mesh stands off the smooth wood at `world`, in metres.
 fn mesh_lift(world: vec3f, position: vec3f, hold: f32, charts: BarkCharts, tree: ForestTreeGpu) -> f32 {
     if (is_clay() || hold >= 1.0 || max(tree.bark_relief_a.x, tree.bark_relief_a.y) <= 0.14 || charts.child.z <= 0.0) { return 0.0; }
-    let mat = materials[min(u32(tree.sin_cos_mat_h.z + 0.5), arrayLength(&materials) - 1u)];
+    let mat = tree_material(tree);
     let spacing = bark_mesh_spacing(bark_pixel(world));
     var lift = chart_lift(charts.child, position.y, spacing, 0.0, mat, tree);
     if (charts.share > 0.0) {
@@ -136,7 +140,7 @@ fn vertex(
 ) -> Varying {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let charts = bark_placed(bark_charts(raw_coord, raw_radius), bark_place(tree.wind_sway.z));
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius, tree_material(tree).bark_shoot.w), bark_place(tree.wind_sway.z));
     let coord = charts.child.xy;
     let radius = charts.child.z;
     var local_pos = position;
@@ -211,7 +215,7 @@ fn depth_vertex(
 ) -> DepthVarying {
     let tree_id = limb;
     let tree = trees[min(tree_id, arrayLength(&trees) - 1u)];
-    let charts = bark_placed(bark_charts(raw_coord, raw_radius), bark_place(tree.wind_sway.z));
+    let charts = bark_placed(bark_charts(raw_coord, raw_radius, tree_material(tree).bark_shoot.w), bark_place(tree.wind_sway.z));
     let radius = charts.child.z;
     var local_pos = position;
     var local_nrm = normal;

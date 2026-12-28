@@ -353,6 +353,8 @@ fn spiral_grain_validation_blend_and_organ_coexistence() {
             trunk: true,
             aerial: false,
             cut: false,
+            dead: false,
+            fibre: false,
             root: false,
             parent: u32::MAX,
             section: None,

@@ -24,7 +24,7 @@ Trials and counts: `.flow/evidence/an-agent-makes-a-tree-of-a-named-species-in-o
 
 - **R1** Three species the owner has accepted are made from nothing, at the age they were accepted at. A judge that does not know which is which finds the new tree no worse than the accepted one in at least two of three, and no new tree has a severe fault. A start of the same build stays among the starts where the accepted tree is the only one of it.
 - **R2** For ten species not made while the tool was changed, a separate judge finds no severe fault that a parameter could mend.
-- **R3** Where a sheet names fruit or cones for the season shown and the tree bears none, the maker's reply says so, and the belief is not `ready`.
+- **R3** Where a sheet names fruit or cones for the season shown and the tree bears none, the maker's reply says so, and the belief is not `ready`. Built on 28 Dec 2026 by `the-tree-maker-is-ready-for-a-series`; what is left here is to see it hold on the trees of R1 and R2.
 - **R4** The belief is held against those thirteen trees: none that the judge faults severely is `ready`.
 
 ## Boundaries

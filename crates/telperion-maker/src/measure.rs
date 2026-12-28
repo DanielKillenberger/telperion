@@ -81,7 +81,7 @@ pub fn specimen(family: &Family) -> Result<Value, String> {
 
 /// The same read off the grown tree without its mesh, for a search; the leaf
 /// area is the whole tree's though `detail` keeps a share of its leaves.
-pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
+fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
     let built = species_metrics::outline(family, detail)?;
     let whole = |name: &str| {
         let kept = built.metrics[name]["value"].as_f64();
@@ -97,6 +97,20 @@ pub fn outline(family: &Family, detail: Detail) -> Result<Flat, String> {
     read.insert("crown_shoot_share".into(), outline.map(|o| o.shoots));
     read.insert("crown_layers".into(), layers);
     Ok(read)
+}
+
+/// How a heavy tree is read: it grows in half the time and a quarter of the
+/// memory; a lime of 1.2 million nodes kept its measures within five
+/// hundredths, the width of its lowest tenth but for a fifth of the height.
+const SPARING: Detail = Detail {
+    min_wood_radius: 0.002,
+    foliage_prefix: 0.2,
+};
+
+/// What `family` measures for a search; a tree known to be heavy is read
+/// `sparing`.
+pub fn tree(family: &Family, sparing: bool) -> Result<Flat, String> {
+    outline(family, if sparing { SPARING } else { Detail::FULL })
 }
 
 fn profiled(built: species_metrics::Specimen) -> Value {
@@ -142,34 +156,6 @@ pub fn flat(metrics: &Value) -> Flat {
         }
     }
     out
-}
-
-/// `family` at each seed, built side by side: every seed's metrics, or the
-/// first seed's refusal in the generator's words.
-pub fn seeds(family: &Family, seeds: &[u32]) -> Result<BTreeMap<u32, Value>, String> {
-    let built: Vec<(u32, Result<Value, String>)> = std::thread::scope(|scope| {
-        let running: Vec<_> = seeds
-            .iter()
-            .map(|&seed| {
-                let mut specimen_family = family.clone();
-                specimen_family.skeleton.seed = seed;
-                (seed, scope.spawn(move || specimen(&specimen_family)))
-            })
-            .collect();
-        running
-            .into_iter()
-            .map(|(seed, run)| {
-                let outcome = run
-                    .join()
-                    .unwrap_or_else(|_| Err("the generator panicked".into()));
-                (seed, outcome)
-            })
-            .collect()
-    });
-    built
-        .into_iter()
-        .map(|(seed, outcome)| Ok((seed, outcome.map_err(|e| format!("seed {seed}: {e}"))?)))
-        .collect()
 }
 
 /// Each metric's mean over the seeds that measured it, and its lowest and

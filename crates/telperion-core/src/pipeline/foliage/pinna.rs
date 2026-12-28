@@ -6,6 +6,9 @@ use crate::{math::Vec3, memory::reserve, tree::Tree, Error, Result};
 mod pinnule;
 
 const STORE: &str = "secondary rachis";
+/// How many blades more a leaflet bears to its length over its width when
+/// they are wholly divided in turn, beside the three of undivided ones.
+const SLIMMER: f64 = 1.5;
 
 pub(crate) fn active(p: &CanopyParams, leaf: &ElementParams) -> bool {
     !leaf.card && divides(p)
@@ -17,6 +20,16 @@ pub(crate) fn divides(p: &CanopyParams) -> bool {
         && p.leaflet_count >= 2.
         && p.rachis_length > 0.
         && !(p.acanthophylls > 0. && p.acanthophyll_length > 0.)
+}
+
+/// How far each leaflet has become an axis with blades of its own.
+fn divided(p: &CanopyParams) -> f64 {
+    p.pinna_continuation.min(1.)
+}
+
+/// How far those blades divide in their turn: what the row says past one.
+fn lobed(p: &CanopyParams) -> f64 {
+    (p.pinna_continuation - 1.).max(0.)
 }
 
 /// A single stream cannot distinguish the blades of a mixed crown or
@@ -126,7 +139,7 @@ fn axis(
 /// Give the strip that stands for the pinna its outline, as wide at each
 /// station as the small blades there are long, and the steps of that outline.
 fn narrow(strip: &mut Element, leaf: &ElementParams, p: &CanopyParams) {
-    let d = p.pinna_continuation;
+    let d = divided(p);
     for r in &strip.anatomy.as_ref().unwrap().sections {
         let row = &mut strip.positions[r.clone()];
         let half = row.iter().fold(0., |most: f64, v| most.max(v.x.abs()));
@@ -230,8 +243,9 @@ pub(crate) fn divide(
     p: &CanopyParams,
     count: usize,
 ) -> Result<Element> {
-    let d = p.pinna_continuation;
-    let q = 1. + 3. * leaf.length / leaf.width;
+    let d = divided(p);
+    // Blades that divide in turn are slimmer, so more of them find room.
+    let q = 1. + (3. + SLIMMER * lobed(p)) * leaf.length / leaf.width;
     let pairs = q.ceil() as usize - 1;
     let a = e.anatomy.as_ref().unwrap();
     let (blade, face) = (a.vertices.end, a.indices.end);

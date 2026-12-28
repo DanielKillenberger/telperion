@@ -23,7 +23,7 @@ pub(crate) use morph::{
 pub(in crate::forest) use stream::settle;
 pub(crate) use stream::{fit, Slot, Stream};
 
-use telperion_core::surface::{CoarseWood, Curve};
+use telperion_core::surface::{CoarseWood, Curve, CurveRun};
 
 use crate::{
     buffer::{Owned, Region},
@@ -107,7 +107,7 @@ pub(crate) fn pack_far_wood(
         least = thin;
         coarse = curve.coarse_prefix(thin, WOOD_FAR_ERROR_M)?;
     }
-    let vertices = wood_vertices(&coarse, run_to_limb);
+    let vertices = wood_vertices(&coarse, &curve.runs, run_to_limb);
     Ok((vertices, coarse.mesh.indices, least))
 }
 
@@ -121,8 +121,19 @@ pub(crate) fn pack_low(x: f32, share: u32) -> u32 {
     safe.to_bits() & !127 | share
 }
 
-fn wood_vertices(coarse: &CoarseWood, run_to_limb: &[u32]) -> Vec<WoodVertex> {
+/// The radius wood carries to its bark, as `dead_wood` in `collar.wgsl` packs
+/// it: a dead run's times 2^24, by which its bark is never read as young.
+pub(crate) fn bark_radius(radius: f32, dead: bool) -> u32 {
+    match dead {
+        true => (radius.max(1e-4) * 16_777_216.0).to_bits(),
+        false => radius.to_bits(),
+    }
+}
+
+fn wood_vertices(coarse: &CoarseWood, runs: &[CurveRun], run_to_limb: &[u32]) -> Vec<WoodVertex> {
     let mesh = &coarse.mesh;
+    let run = |i: usize| coarse.vertex_runs[i] as usize;
+    let dead = |i: usize| runs.get(run(i)).is_some_and(|r| r.dead);
     (0..mesh.radii.len())
         .map(|i| {
             let p = &mesh.positions[i * 3..i * 3 + 3];
@@ -139,13 +150,9 @@ fn wood_vertices(coarse: &CoarseWood, run_to_limb: &[u32]) -> Vec<WoodVertex> {
                 pack_low(n[2], 0),
                 c[0].to_bits(),
                 c[1].to_bits(),
-                mesh.radii[i].to_bits(),
+                bark_radius(mesh.radii[i], dead(i)),
                 0,
-                (sky_u8 << 16)
-                    | run_to_limb
-                        .get(coarse.vertex_runs[i] as usize)
-                        .copied()
-                        .unwrap_or(0),
+                (sky_u8 << 16) | run_to_limb.get(run(i)).copied().unwrap_or(0),
             ]
         })
         .collect()
@@ -181,7 +188,7 @@ impl WoodArena {
         tree_id: u32,
         coarse: &CoarseWood,
     ) -> Result<Option<WoodSpan>> {
-        let mut vertices = wood_vertices(coarse, &[]);
+        let mut vertices = wood_vertices(coarse, &[], &[]);
         self.push_packed(gpu, tree_id, &mut vertices, &coarse.mesh.indices)
     }
 
@@ -421,7 +428,7 @@ mod tests {
         let mut arena = WoodArena::new(&limits);
         let coarse = synthetic_coarse(120, 40);
         let owners = [0, 2, 1, 2];
-        let vertices = wood_vertices(&coarse, &owners);
+        let vertices = wood_vertices(&coarse, &[], &owners);
         for (v, run) in vertices.iter().zip(&coarse.vertex_runs) {
             assert_eq!(v[10], (255 << 16) | owners[*run as usize]);
         }

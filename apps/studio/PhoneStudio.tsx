@@ -11,11 +11,12 @@ import { BarButtons, PhoneFoot, Sheet, type BarButton, type Phone } from "./Phon
 
 const titles = { grow: "Grow", light: "Light", motion: "Wind and push", view: "View", menu: "Tree actions", trees: "Trees" } as const;
 
-export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing, colliders, inspecting, menu, edit, closer }: {
+export function PhoneStudio({ editing, phone, stage, blend, keep, light, push, pushing, colliders, inspecting, menu, edit, closer }: {
   phone: Phone;
   stage: StageControls;
   /** The blend's weights while one is on the canvas. */
   blend: ReactNode | null;
+  keep: ReactNode;
   light: ReactNode;
   push: ReactNode;
   pushing: boolean;
@@ -57,9 +58,9 @@ export function PhoneStudio({ editing, phone, stage, blend, light, push, pushing
     {blend ?? <div className="phone-age"><AgeNumber age={stage.age} onChange={stage.setAge}/>
       <AgeSlider age={stage.age} onChange={stage.setAge} marks={stage.marks}/></div>}
     <BarButtons phone={phone} buttons={buttons}>
-      {!editing && <button data-opens="edit" aria-expanded={false} aria-controls="drawer" onClick={edit}>
+      {keep ?? (!editing && <button data-opens="edit" aria-expanded={false} aria-controls="drawer" onClick={edit}>
         <span className="phone-icon"><Icon name="edit"/></span>Shape this tree
-      </button>}
+      </button>)}
     </BarButtons>
   </PhoneFoot>;
 }

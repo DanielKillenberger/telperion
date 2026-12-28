@@ -12,9 +12,9 @@ const READ: [&str; 8] = [
     "examples/species_metrics",
     "build.rs",
     "Cargo.toml",
-    "../telperion-tune/src/measure.rs",
-    "../telperion-tune/src/sky.rs",
-    "../telperion-tune/src/layers.rs",
+    "../telperion-maker/src/measure.rs",
+    "../telperion-maker/src/sky.rs",
+    "../telperion-maker/src/layers.rs",
 ];
 
 fn main() {

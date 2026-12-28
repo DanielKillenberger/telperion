@@ -4,7 +4,7 @@ import { PRESETS, presetById } from "telperion";
 import { presetToParams, toFamily } from "@telperion/render/family";
 import { readRow } from "@telperion/render/rows";
 import { PARAMETERS } from "telperion/internal/parameters";
-import { AXES, blend, choose, differences, labels, LABEL_CHARS, locate, nearest, point, short, space, spaceOf, triangle, turn } from "./tree-space";
+import { AXES, blend, choose, differences, labels, LABEL_CHARS, locate, nearest, short, space, spaceOf, turn } from "./tree-space";
 import { synthetic } from "../../scripts/mcp-seed-library.mjs";
 import { fromRecipe, recipe } from "./trees";
 
@@ -12,27 +12,6 @@ import { fromRecipe, recipe } from "./trees";
 beforeAll(loadModule);
 
 const ids = ["oregon-white-oak", "norway-spruce", "silver-birch"];
-
-describe("simplex", () => {
-  it("projects outside points to the closest edge and recovers corners", () => {
-    expect(triangle(-2, 0)).toEqual([1,0,0]);
-    expect(triangle(2, 0)).toEqual([0,1,0]);
-    expect(triangle(.5, 2)).toEqual([0,0,1]);
-    expect(triangle(.2, -1)).toEqual([.8,.2,0]);
-    expect(triangle(0, .5)).toEqual([.625,0,.375]);
-    expect(triangle(1, .5)).toEqual([0,.625,.375]);
-  });
-
-  it("always sums to one and round trips the point", () => {
-    for (let i = -5; i <= 15; i++) for (let j = -5; j <= 15; j++) {
-      const weights = triangle(i / 10, j / 10);
-      expect(Math.min(...weights)).toBeGreaterThanOrEqual(0);
-      expect(weights.reduce((a,b) => a+b)).toBeCloseTo(1, 14);
-      const {x,y} = point(weights);
-      triangle(x,y).forEach((v,k) => expect(v).toBeCloseTo(weights[k], 14));
-    }
-  });
-});
 
 describe("tree space", () => {
   it.each(PRESETS)("recovers every row of $name at any vertex", tree => {

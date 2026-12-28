@@ -171,7 +171,7 @@ try {
       assert.equal(await page.getByRole('dialog').evaluate(el => el === document.activeElement), true, 'Menu keeps the focus as Edit closes');
       await tap('Shape this tree');
     }
-    for (const name of ['Trees', 'Sculpt', 'All Traits', 'AI Fit', 'Scene', 'Blend']) {
+    for (const name of ['Trees', 'Sculpt', 'All Traits', 'AI Fit', 'Scene']) {
       await page.locator('.task').selectOption(name);
       const open = 'edit-' + name.toLowerCase().replace(' ', '-');
       await look(open);
@@ -182,7 +182,7 @@ try {
         return folds.length;
       });
       if (folded) await look(open + '-unfolded');
-      for (const face of { Scene: ['Obstacles & Pruning'], Blend: ['3-Tree Triangle', 'Space Map'] }[name] ?? []) {
+      for (const face of { Scene: ['Obstacles & Pruning'] }[name] ?? []) {
         await page.locator('aside').getByRole('button', { name: face, exact: true }).tap();
         await look(open + '-' + face.split(' ')[0].toLowerCase());
       }
@@ -204,9 +204,15 @@ try {
       await tap('Shape this tree');
     }
     await page.locator('.task').selectOption('Blend');
-    await tap('Close Shape');
+    await look('mix-chooser');
+    await page.locator('.mix-dialog').getByRole('button', { name: 'Silver birch', exact: true }).tap();
     if (gpu) await rested();
     await look('blend');
+    await tap('+ Add a third tree');
+    await page.locator('.mix-dialog').getByRole('button', { name: 'Scots pine', exact: true }).tap();
+    await look('blend-three');
+    await tap('Compare in detail');
+    await look('space-map');
 
     // The keyboard: the page keeps its size and the visible part shrinks.
     await page.goto(url + '/tree/european-beech');

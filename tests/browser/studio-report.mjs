@@ -72,11 +72,21 @@ async function walk(kind, screen) {
   await page.locator("aside input[type=range]").nth(1).fill("0.9");
   await stands();
   await shot("entry");
-  for (const tab of ["Trees", "Blend", "All Traits", "AI Fit", "Scene", "Sculpt"]) {
+  for (const tab of ["Trees", "All Traits", "AI Fit", "Scene", "Sculpt"]) {
     await page.locator(".task").selectOption(tab);
     const { y, height } = await stuck.boundingBox();
     assert(height >= 44 && y + height <= screen.viewport.height, `${tab}: the way out is in view`);
   }
+
+  // A mix has the same report in Tree actions once the shape panel closes.
+  await page.locator(".task").selectOption("Blend");
+  await dialog.getByRole("button", { name: "Silver birch", exact: true }).click();
+  await button("Tree actions").click();
+  const report = await stuck.boundingBox();
+  assert(report.height >= 44 && report.y + report.height <= screen.viewport.height, "Mix report is in view");
+  await button("Close Tree actions").click();
+  await button("Leave mix").click();
+  await page.locator(".task").waitFor();
 
   // Asked for what is missing, one box at a time, and nothing opens until both are answered.
   await stuck.click();
