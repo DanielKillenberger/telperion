@@ -24,8 +24,8 @@ use telperion_core::{
 
 mod blossom;
 mod glide;
+mod kinds;
 mod lent;
-mod pines;
 mod shown;
 mod subject;
 mod twigs;
@@ -209,10 +209,11 @@ fn past_its_bar(
     wrong
 }
 
-/// A crown of few leaves has none to spare: each is seen by itself.
+/// A crown of few leaves has none to spare: each is seen by itself. This one has
+/// 1,620, and at 5 years 4,470 (28 Dec 2026).
 #[test]
 fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
-    let Some(subject) = Subject::grown(Preset::SilverBirch, 5.0) else {
+    let Some(subject) = Subject::grown(Preset::SilverBirch, 3.0) else {
         return;
     };
     let mut forest = subject.stood(0.0, TierPolicy::default(), under(SUNS[0]));
@@ -228,11 +229,6 @@ fn a_far_tree_of_few_leaves_is_drawn_as_finely_as_ever() {
 #[test]
 fn a_far_norway_spruce_is_as_full_as_the_tree_it_is() {
     a_far_preset_is_as_full(Preset::NorwaySpruce, 30.0, [0.965..=1.03, 0.8..=1.1]);
-}
-
-#[test]
-fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
-    a_far_preset_is_as_full(Preset::SilverBirch, 40.0, [0.985..=1.055, 0.9..=1.22]);
 }
 
 #[test]

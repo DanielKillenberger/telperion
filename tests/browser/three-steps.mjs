@@ -98,8 +98,9 @@ const SMALL = [
   // The step that shows best what was wrong on 25 Dec 2026, a spruce drawn too
   // dark: 81 % on b991dd371 and 94 % now. A younger tree does not show it. From
   // one side, since the whole tree takes long to draw; the core's own test and
-  // the birch hold the shape from eight.
-  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 1, suns: [-1], lit: 1 },
+  // the birch hold the shape from eight. One tree from one side strays by 0.03,
+  // so it is the mean of three (28 Dec 2026).
+  { presetId: 'norway-spruce', age: 9, seed: 2, dense: 480, near: 0.28, sides: 1, suns: [-1], lit: 1, seeds: 3 },
   // The shader language of WebGPURenderer, drawn on its WebGL backend.
   { presetId: 'silver-birch', age: 8, near: true, api: 'nodes' },
 ];
@@ -188,8 +189,8 @@ async function readGrown(tree, k, settings) {
 /** The readings of a tree and its fellows of fixed seeds. */
 async function readAll(tree) {
   const readings = [];
-  for (let k = 0; k < (tree.near ? 1 : SEEDS); k++) {
-    const settings = { ...tree, ...k && { seed: (tree.seed ?? 0) + k, chance: grown ? 0.4 : Infinity } };
+  for (let k = 0; k < (tree.near ? tree.seeds ?? 1 : SEEDS); k++) {
+    const settings = { ...tree, ...k && { seed: (tree.seed ?? 0) + k, ...!tree.near && { chance: grown ? 0.4 : Infinity } } };
     readings.push(grown ? await readGrown(tree, k, settings) : await measure(settings));
   }
   return readings;
