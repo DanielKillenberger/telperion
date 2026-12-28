@@ -734,7 +734,8 @@ void UTelperionTreeComponent::RebuildLimbCapsules()
         }
         Cap->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         Cap->SetCapsuleSize(RadiusCm, HalfHeight, false);
-        Cap->SetRelativeLocationAndRotation(Mid, Rot);
+        // Set there and not swept: a piece that falls this very step would be struck by it.
+        Cap->SetRelativeLocationAndRotation(Mid, Rot, false, nullptr, ETeleportType::TeleportPhysics);
         Cap->ComponentTags.Reset(1);
         Cap->ComponentTags.Add(FName(*FString::Printf(TEXT("TelperionLimb_%u"), Cand.LimbId)));
     }
@@ -746,6 +747,7 @@ void UTelperionTreeComponent::RebuildLimbCapsules()
         }
     }
     LimbCapsules.SetNum(Chosen.Num(), EAllowShrinking::No);
+    bCapsulesAtRest = true;
 }
 
 void UTelperionTreeComponent::TickComponent(
@@ -1637,6 +1639,9 @@ void UTelperionTreeComponent::ApplyLimbPosesCpuFallback(const TelperionLimbPose*
 void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses, uint32 PoseCount)
 {
     const int32 CapCount = FMath::Min(CapsuleRefs.Num(), LimbCapsules.Num());
+    // From where they were built to how the wind holds the wood is no motion either.
+    const ETeleportType Move = bCapsulesAtRest ? ETeleportType::TeleportPhysics : ETeleportType::None;
+    bCapsulesAtRest = false;
     for (int32 i = 0; i < CapCount; ++i)
     {
         UCapsuleComponent* Cap = LimbCapsules[i];
@@ -1666,7 +1671,7 @@ void UTelperionTreeComponent::UpdateLimbCapsules(const TelperionLimbPose* Poses,
             const FTransform At = Holder == this
                 ? FTransform(Rot, Mid)
                 : FTransform(Rot, Mid) * GetComponentTransform().GetRelativeTransform(Holder->GetComponentTransform());
-            Cap->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation());
+            Cap->SetRelativeLocationAndRotation(At.GetLocation(), At.GetRotation(), false, nullptr, Move);
             Ref.LastLocUE = Mid;
             Ref.LastRotUE = Rot;
         }

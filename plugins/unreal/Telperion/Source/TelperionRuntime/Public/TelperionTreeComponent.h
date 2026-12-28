@@ -683,6 +683,8 @@ private:
     TArray<FTransform> ScratchLeafTransforms;
     TArray<FTransform> ScratchFlowerTransforms;
     TArray<FCapsuleRef> CapsuleRefs;
+    /** They stand as the tree was built, not yet as the wind holds it. */
+    bool bCapsulesAtRest = false;
 
     bool bCpuFallbackActive = false;
 
