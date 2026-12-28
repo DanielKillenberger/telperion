@@ -2,36 +2,38 @@
 /age = 48
 
 # A short leader, low spreading limbs and planar sprays.
-/traits/form/heightScale = 15.0
-/traits/form/shootMaxM = 0.56
+/traits/form/heightScale = 11.0
+/traits/form/shootMaxM = 0.36
+# 0.36 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.36 grew one
+# into a second stem; a leader that holds it back is set by eye.
 /traits/form/apicalControl = 0.36
 /traits/form/apicalRelax = 0.85
-/traits/form/branchReadiness = 2.12
+/traits/form/branchReadiness = 1.2
 /traits/form/paStepBranch = 0.15
 /traits/form/paAgingRate = 0.007
-/traits/form/insertionRad = 0.49
+/traits/form/insertionRad = 1.0
 /traits/form/insertionPaSlope = 0.17
-/traits/form/lateralAngleTarget = 1.2
-/traits/form/lateralPitchHi = -0.36
+/traits/form/lateralAngleTarget = 0.1
+/traits/form/lateralPitchHi = 0.0
 /traits/form/tropism = 0.38
-/traits/form/tropismHi = 0.06
+/traits/form/tropismHi = 0.4
 /traits/form/wanderRadPerM = 1.9
 /traits/form/wanderHi = 0.55
-/traits/form/sympodialAbort = 0.36
+/traits/form/sympodialAbort = 0.15
 /traits/form/phyllotaxisRad = 1.5707963267948966
-/traits/form/lateralPlanarity = 0.81
-/traits/form/limbLift = 0.23
-/traits/form/crownClearFrac = 0.37
+/traits/form/lateralPlanarity = 1.0
+/traits/form/neighbourCloseness = 0.3
+/traits/form/acrotonyStart = 0.85
 /traits/form/basitony = 0.42
 /traits/form/basalDecumbency = 0.15
 /traits/form/oppositeBranching = 0.19
-/traits/form/crownClearStrength = 8
-/traits/form/apicalRelaxHeightM = 5.7
-/traits/form/crownArrest = 0.32
+/traits/form/apicalRelaxHeightM = 4.5
+/traits/form/crownArrest = 0.5
 /traits/form/fineShootLenM = 0.083
-/traits/form/fineShootLeafM2 = 0.022
-/traits/form/twigDroopLo = 0.29
-/traits/form/twigDroopHi = 0.68
+/traits/form/fineShootLeafM2 = 0.011
+/traits/form/twigDroopLo = 0.0
+/traits/form/twigDroopHi = 0.1
 
 /surface/flareRadius = 1.58
 /surface/flareFalloff = 0.016

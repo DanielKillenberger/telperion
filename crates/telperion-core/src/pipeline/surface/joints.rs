@@ -74,7 +74,7 @@ impl Standing<'_> {
             && (!self.tree.basal_reiters.is_empty()
                 || nodes.iter().any(|&n| {
                     let node = &self.tree.nodes[n];
-                    node.radius * flare(node.position.y) * r_bound_scale > 0.035
+                    node.radius * flare(node.position.y) * r_bound_scale > 0.02
                 }))
     }
 

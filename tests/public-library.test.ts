@@ -351,11 +351,9 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   const old = structuredClone(family);
   for (const path of ["lustre", "throat"]) Reflect.deleteProperty(old.supernatural.light, path);
   for (const path of [
-    "limbLift",
     "apicalRelax",
     "apicalRelaxHeightM",
     "sympodialOrderDecay",
-    "crownClearStrength",
     "oppositeBranching",
     "basitony",
     "basalStoolSpread",
@@ -381,6 +379,9 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   for (const path of ["cambialFluting", "spiralGrain"]) Reflect.deleteProperty(old.surface, path);
   // Simulate a frozen pre-retirement entry still carrying retired legacy rows.
   const legacy = old as unknown as Record<string, unknown>;
+  // It stated how high its trunk was bare, not how it grew among neighbours.
+  Reflect.deleteProperty(old.traits.form, "neighbourCloseness");
+  Object.assign(old.traits.form, { crownClearFrac: 0 });
   legacy.shellDepth = 1;
   (legacy.radii as Record<string, unknown>).forkExponent = 2.0;
   const sk = legacy.skeleton as Record<string, unknown>;
@@ -394,8 +395,10 @@ it("opens and round-trips trees published before the limb, relaxation, light and
   vi.stubGlobal("fetch", async () => Response.json({ ...data, family_json: old }));
   const check = vi.fn(async value => { validateFamily(value); return { blob: new Blob(), buildMs: 0 }; });
   const { params } = await libraryTree("?tree=legacy", new AbortController().signal, check);
-  expect(params.family).toEqual(family);
-  expect(fromRecipe(recipe(params)).family).toEqual(family);
+  const opened = structuredClone(family);
+  Object.assign(opened.traits.form, { neighbourCloseness: 0, apicalRelax: 0, apicalRelaxHeightM: 0, crownArrest: 0, sympodialOrderDecay: 0 });
+  expect(params.family).toEqual(opened);
+  expect(fromRecipe(recipe(params)).family).toEqual(opened);
 });
 
 it("opens an older ?tree=ordinary link offline as the unlisted baseline", async () => {

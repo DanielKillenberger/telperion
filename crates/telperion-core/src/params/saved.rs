@@ -28,6 +28,8 @@ const STEPS: &[(u64, fn(&mut Value))] = &[
     (1, drop_retired),
     (REVISION, name_plate_stretch),
     (REVISION, name_bark_shedding),
+    // Before the dates below: they are judged by the whole tree.
+    (REVISION, stand_in_a_wood),
     (1, answer_younger),
 ];
 
@@ -219,6 +221,34 @@ fn drop_retired(tree: &mut Value) {
                 skeleton.remove(name);
             }
         }
+    }
+}
+
+/// A tree once stated how high its trunk was bare and how hard that was
+/// kept, and now how closely it grew among neighbours: it takes the wood that
+/// draws it most alike. A value out of the old rows' range stays, and
+/// `open` refuses it by name.
+fn stand_in_a_wood(tree: &mut Value) {
+    const BARE: &str = "/traits/form/crownClearFrac";
+    const STRENGTH: &str = "/traits/form/crownClearStrength";
+    let (Some(bare), strength) = (number(tree, BARE), tree.pointer(STRENGTH)) else {
+        return;
+    };
+    // A tree from before the strength had none.
+    let strength = strength.map_or(Some(0.0), Value::as_f64);
+    let Some(strength) = strength.filter(|s| (0.0..=12.0).contains(s)) else {
+        return;
+    };
+    if !(0.0..=0.8).contains(&bare) {
+        return;
+    }
+    if let Some(form) = group(tree, "/traits/form") {
+        form.remove("crownClearFrac");
+        form.remove("crownClearStrength");
+    }
+    if tree.pointer("/traits/form/neighbourCloseness").is_none() {
+        let closeness = older::closeness(bare, strength);
+        answer(tree, "/traits/form/neighbourCloseness", closeness);
     }
 }
 

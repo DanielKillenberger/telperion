@@ -67,7 +67,7 @@ function shape({ next, put, lin, log, asleep }: Draw) {
   form("sympodialOrderDecay", asleep(0.4, next));
   form("apicalRelax", asleep(0.4, next));
   form("crownArrest", asleep(0.6, () => lin(0.25, 1)));
-  form("apicalRelaxHeightM", asleep(0.4, () => Math.min(60, tall * lin(0.06, 0.4))));
+  form("apicalRelaxHeightM", asleep(0.4, () => tall * lin(0.06, 0.4)));
   // When and how shoots fork.
   form("branchReadiness", log(0.7, 14));
   form("paStepBranch", lin(0.08, 0.5));
@@ -91,10 +91,11 @@ function shape({ next, put, lin, log, asleep }: Draw) {
   form("phototropism", next() ** 2 * 1.6);
   form("wanderRadPerM", log(0.08, 2.8));
   form("wanderHi", log(0.1, 3.2));
-  form("limbLift", asleep(0.35, () => lin(0, 0.25)));
+  put("/traits/wood/reactionStrain", asleep(0.35, () => lin(0, 3000)));
   form("shootOrthotropy", asleep(0.6, next));
   form("twigDroopLo", asleep(0.25, () => log(0.08, 5)));
   form("twigDroopHi", log(0.06, 5));
+  form("twigSlenderness", log(90, 600));
   form("twigRadialScale", asleep(0.5, () => lin(0, 1.2)));
 }
 
@@ -128,13 +129,12 @@ function wood({ next, at, put, lin, log }: Draw) {
 
 function foot({ next, at, put, lin, log, asleep }: Draw) {
   const form = (name: string, value: number) => put("/traits/form/" + name, value);
-  // Whether it stands on one stem or many, and how far up its stem is bare.
+  // Whether it stands on one stem or many, and how close its neighbours stood.
   form("basitony", asleep(0.7, () => lin(0.15, 1)));
   form("basalStoolSpread", asleep(0.8, next));
   form("basalBudRelease", asleep(0.8, next));
   form("basalDecumbency", asleep(0.85, () => lin(0, 0.5)));
-  form("crownClearFrac", lin(0, 0.75));
-  form("crownClearStrength", asleep(0.4, () => lin(1, 12)));
+  form("neighbourCloseness", asleep(0.2, () => (next() + next()) / 2));
   form("budStockPerM", log(4, 150));
   form("budDecayRate", log(0.015, 0.15));
   // A stem that stores water is thick, with few, stout shoots, and is shown
@@ -147,6 +147,9 @@ function foot({ next, at, put, lin, log, asleep }: Draw) {
     form("twigForkProb", 0.05 + 0.25 * next());
   }
   put("/traits/wood/storageFocus", next());
+  // How far a limb gives under its load: at once, and over the years.
+  put("/traits/wood/limbMoeShare", lin(0.25, 1));
+  put("/traits/wood/creepRatio", lin(0.3, 2.5));
 }
 
 /** The tree a number stands for. Needs the renderer's module (`loadModule`). */

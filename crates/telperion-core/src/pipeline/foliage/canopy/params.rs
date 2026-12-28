@@ -718,7 +718,7 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub skirt_wilt: f64 = "skirtWilt" "per life"
             Bounds::closed(0.0, 100.0) => [Plan, Expand] {
-            wire: 497,
+            wire: 502,
             check: input(Site::Rosette, 46, "skirt wilt"),
             applies: "no dead frond, or `frondSag` zero, or a stalk without a course: no leaflet \
                 grouping (`leafletCount` one or `rachisLength` zero), or leaflets joined into one \

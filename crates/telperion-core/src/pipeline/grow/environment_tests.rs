@@ -116,7 +116,7 @@ fn occluder_depth_is_exact_on_every_sky_ray_inside_and_outside_the_lattice() {
                 &mut scratch,
             );
             let expected = 1. - share * (1. - (-attenuation * chord).exp());
-            assert_eq!(lit.node_count, 8);
+            assert_eq!(lit.node_count, 2 * 2 * 4); // two cells down to the ground
             assert!((lit.sample(p) - expected).abs() < 1e-6, "{ray:?}");
             let outside = std::array::from_fn(|a| p[a] + 2. * ray[a]);
             assert!((lit.sample(outside) - expected).abs() < 1e-6, "{ray:?}");

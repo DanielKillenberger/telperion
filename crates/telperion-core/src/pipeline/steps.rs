@@ -31,7 +31,7 @@ mod wood;
 
 use cover::Cover;
 pub use crown::cuts_steps;
-use crown::{Crown, Pieces};
+use crown::{balance, Choice, Crown, Pieces};
 pub use facing::blade_normals;
 pub use levels::{crown_levels, CrownLevel, CrownLevels, CrownPiece, CrownRequest};
 use solve::{solved, Widths};
@@ -163,10 +163,15 @@ pub(super) fn build(
     let coarsest = rung;
     let mut steps = Vec::new();
     let mut fine = false;
-    let (mut widths, mut first) = ([1.0; 2], None);
+    let (mut widths, mut up, mut first) = ([1.0; 2], 1.0, None);
+    // What its faces show the sky is learned from the step before: the first
+    // has none, and is the cheapest to draw twice.
+    if tree.crowns.iter().any(Option::is_some) {
+        tree.step(size(rung), &mut widths, &mut up);
+    }
     while !fine && (steps.is_empty() || size(rung) >= request.finest) {
         let step;
-        (step, fine) = tree.step(size(rung), &mut widths);
+        (step, fine) = tree.step(size(rung), &mut widths, &mut up);
         first.get_or_insert(widths);
         steps.push(step);
         rung -= 1;
@@ -201,8 +206,9 @@ struct Tree<'a> {
     curve: &'a Curve,
     crowns: [Option<Crown<'a>>; 2],
     ages: BarkAges,
-    /// Its longest side in metres.
+    /// Its longest side in metres, and how tall it is.
     across: f64,
+    tall: f64,
     empty: Cover,
     /// The samples its wood alone covers, all of it covers, and those at
     /// which its wood is seen between the leaves.
@@ -230,7 +236,7 @@ impl<'a> Tree<'a> {
         let round = (sides.x * sides.x + sides.z * sides.z).sqrt();
         // Off the axes, in case the tree stands in rows along them.
         let empty = Cover::new(middle, 0.55 * round.max(sides.y), 0.25, cover::CLOSE);
-        let mut covers = [empty.clone(), empty.above(cover::QUICK)];
+        let mut covers = [empty.clone(), empty.above(cover::CLOSE)];
         wood::cover_whole(curve, &mut covers[0]);
         if crowns.iter().any(Option::is_some) {
             wood::cover_whole(curve, &mut covers[1]);
@@ -258,6 +264,7 @@ impl<'a> Tree<'a> {
             crowns,
             ages,
             across: sides.x.max(sides.y).max(sides.z),
+            tall: sides.y,
             empty,
             bare,
             whole,
@@ -286,12 +293,21 @@ impl<'a> Tree<'a> {
 
     /// The tree in groups of `size`, and whether a finer step would only draw
     /// it one by one. `widths` are those of the twigs and the leaves of the
-    /// step before, and become its own.
-    fn step(&self, size: f64, widths: &mut [f64; 2]) -> (Step, bool) {
-        let groups = self.groups(size, [1.0; 2], true);
+    /// step before, and become its own; `up` is how much more than their leaves
+    /// do the pieces' faces are to show the sky, learned the same way: hanging
+    /// leaves hide one another from above.
+    fn step(&self, size: f64, widths: &mut [f64; 2], up: &mut f64) -> (Step, bool) {
+        let mut groups = self.groups(size, [1.0; 2], true);
+        groups.face(&groups.choices(), *up);
         let mut tried = Widths::new(*widths, [4e-3, 2e-2]);
         self.solve(&groups, &mut tried);
         *widths = tried.at;
+        if groups.leafy().next().is_some() {
+            let mut cover = self.empty.above(cover::CLOSE);
+            groups.wood.cover_tubes(&mut cover);
+            groups.cover(*widths, &mut cover);
+            *up = (*up * self.above.max(1.0) / cover.area().max(1.0)).clamp(0.2, 5.0);
+        }
         let fine = match groups.leafy().next() {
             None => groups.wood.kept() * 2 >= self.curve.runs.len(),
             Some(_) => groups.leafy().all(|(c, p)| p.len() * 2 >= c.len()),
@@ -360,6 +376,19 @@ struct Groups<'a> {
 impl<'a> Groups<'a> {
     fn leafy(&self) -> impl Iterator<Item = &(&'a Crown<'a>, Pieces)> {
         self.crowns.iter().flatten()
+    }
+
+    /// What `face` chooses from.
+    fn choices(&self) -> Vec<Vec<Choice>> {
+        self.leafy().map(|(c, pieces)| c.choices(pieces)).collect()
+    }
+
+    /// Gives every piece the face, of its `choices`, with which all together
+    /// show the sky `up` times what their leaves do.
+    fn face(&mut self, choices: &[Vec<Choice>], up: f64) {
+        for ((_, pieces), choices) in self.crowns.iter_mut().flatten().zip(choices) {
+            balance(pieces, choices, up);
+        }
     }
 
     /// Covers all but the thicker wood, its twigs and its leaves this wide.

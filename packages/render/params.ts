@@ -33,6 +33,9 @@ export interface GrowerParams {
   /** The family as the preset or look states it: what a control is
    *  changed from, and what a reset returns it to. Never sent. */
   preset: Family;
+  /** How high and how hard a tree published while there were rows for it kept its
+   *  trunk bare, which an older link that changed one of the two left unsaid. Never sent. */
+  cleared?: readonly [string, string];
 }
 
 export const DEFAULT_PARAMS: GrowerParams = {

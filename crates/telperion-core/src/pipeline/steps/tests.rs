@@ -10,6 +10,9 @@ use crate::{
 };
 use rayon::prelude::*;
 
+/// Each row's first and last sample, seen from one side.
+type Rows = [Option<(usize, usize)>];
+
 struct Grown {
     curve: Curve,
     leaves: Option<(Element, crate::foliage::Instances)>,
@@ -40,6 +43,8 @@ fn grown(family: &Family) -> Grown {
 struct Strays {
     top: f64,
     outline: f64,
+    /// The tree's own outline, from a hair to the side.
+    chance: f64,
     least: f64,
     mean: f64,
     height: f64,
@@ -66,7 +71,7 @@ fn dead_twigs_are_no_shoots_in_any_step() {
     let mut young = |dead: bool| {
         curve.runs.iter_mut().for_each(|r| r.dead = dead);
         let tree = Tree::new(&curve, [None, None], ages).unwrap();
-        let (step, _) = tree.step(0.5, &mut [1.0; 2]);
+        let (step, _) = tree.step(0.5, &mut [1.0; 2], &mut 1.0);
         let shoot = |a: &&[u8; 2]| a[1] > 0;
         step.wood
             .bark_ages
@@ -103,6 +108,62 @@ fn foliage(tree: &Tree, step: &Step, cover: &mut Cover) {
 }
 
 /// Seen from eight sides, each off the ones the steps are solved on.
+/// The highest point of the tree, on its wood or a leaf. A lone shoot is a tenth
+/// of a sample thick, so no sample tells it.
+fn top(g: &Grown) -> f64 {
+    let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
+    let leaves = g.leaves.as_ref().map(|(e, i)| (e, i));
+    let placed = [leaves, flowers].into_iter().flatten().flat_map(|(e, i)| {
+        (0..i.len()).flat_map(move |k| {
+            let m = i.matrix(k);
+            let drawn = e.indices.iter().map(|&v| e.positions[v as usize]);
+            drawn.map(move |p| crate::foliage::transform_point(&m, p).y)
+        })
+    });
+    placed.fold(highest(&g.curve), f64::max)
+}
+
+/// The highest point a step draws.
+fn drawn_top(step: &Step) -> f64 {
+    let (foliage, wood) = (&step.foliage, &step.wood);
+    let of = [
+        (&foliage.positions, &foliage.indices),
+        (&wood.positions, &wood.indices),
+    ];
+    let of = of.into_iter();
+    let ys = of.flat_map(|(p, drawn)| drawn.iter().map(|&i| f64::from(p[3 * i as usize + 1])));
+    ys.fold(0.0, f64::max)
+}
+
+/// How far one side's outline lies from another's of the same tree, on average
+/// over its rows, in samples.
+fn apart(a: &Rows, b: &Rows) -> f64 {
+    let both = a.iter().zip(b).filter_map(|(a, b)| a.zip(*b));
+    let (sum, n) = both.fold((0, 0), |(sum, n), (a, b)| {
+        (sum + a.0.abs_diff(b.0) + a.1.abs_diff(b.1), n + 2)
+    });
+    sum as f64 / f64::from(n)
+}
+
+/// How far the outline of the tree itself, in metres, lies from its own from a
+/// hair to the side: where a row of samples first meets a lone hanging shoot is
+/// chance, and no drawing of the tree can be held closer than it holds itself.
+fn chance(tree: &Tree, curve: &Curve) -> f64 {
+    let outlines = |turn: f64| {
+        let mut full = tree.empty.turned(turn);
+        wood::cover_whole(curve, &mut full);
+        let crowns = tree.crowns.iter().flatten();
+        crowns.for_each(|c| c.cover(std::slice::from_mut(&mut full)));
+        full.outlines()
+    };
+    let turned = |turn: f64| {
+        let (beside, own) = (outlines(turn + 0.01), outlines(turn));
+        let sides = beside.iter().zip(&own);
+        worst_of(sides.map(|(a, b)| apart(&a.1, &b.1)))
+    };
+    worst_of([0.0, 0.5].map(turned)) * tree.empty.spacing()
+}
+
 fn strays(g: &Grown) -> Vec<Strays> {
     let flowers = g.organ.as_ref().map(|o| (&o.element, &o.instances));
     let leaves = g.leaves.as_ref().map(|(e, i)| (e, i));
@@ -118,9 +179,13 @@ fn strays(g: &Grown) -> Vec<Strays> {
         (empty, full.outlines(), full.bare() / full.area())
     });
     let spacing = tree.empty.spacing();
+    let chance = chance(&tree, &g.curve);
+    let tall = top(g);
     let stray = |step: &Step| {
         let mut out = Strays {
+            top: (drawn_top(step) - tall).abs(),
             least: f64::MAX,
+            chance,
             ..Strays::default()
         };
         for (empty, full, bare) in &sides {
@@ -129,16 +194,10 @@ fn strays(g: &Grown) -> Vec<Strays> {
             foliage(&tree, step, &mut cover);
             out.wood += cover.bare() / cover.area() / bare / 2.0;
             for ((area, rows), (all, own)) in cover.outlines().iter().zip(full) {
-                let top = |rows: &[Option<_>]| rows.iter().rposition(Option::is_some).unwrap();
-                let apart = |a: usize, b: usize| a.abs_diff(b) as f64 * spacing;
-                out.top = out.top.max(apart(top(rows), top(own)));
-                out.height =
-                    (top(own) - own.iter().position(Option::is_some).unwrap()) as f64 * spacing;
-                let both = rows.iter().zip(own).filter_map(|(a, b)| a.zip(*b));
-                let (sum, n) = both.fold((0.0, 0.0), |(sum, n), (a, b)| {
-                    (sum + apart(a.0, b.0) + apart(a.1, b.1), n + 2.0)
-                });
-                out.outline = out.outline.max(sum / n);
+                let last = own.iter().rposition(Option::is_some).unwrap();
+                let height = last - own.iter().position(Option::is_some).unwrap();
+                out.height = height as f64 * spacing;
+                out.outline = out.outline.max(apart(rows, own) * spacing);
                 out.least = out.least.min(area / all);
                 out.mean += area / all / 8.0;
             }
@@ -204,16 +263,17 @@ fn furthest(name: &str, g: &Grown) -> f64 {
             t.least,
             t.wood,
         );
+        // A crown of lone hanging shoots strays from itself by more than the
+        // bar when it is turned a hair, a young birch by up to 2.8 of it, and
+        // reading the edge past the outermost 2 % of a row's samples instead
+        // left 2.2 of that (28 Dec 2026). A firm crown keeps the bar.
         // Bare twigs are thinner than a sample, so where a row of samples
-        // first meets one is chance: their outline is printed, not held, and
-        // their height is read off the wood itself.
+        // first meets one is chance: their outline is printed, not held.
         let bare = s.foliage.indices.is_empty();
-        let ys = s.wood.positions.iter().skip(1).step_by(3);
-        let off = (ys.fold(0.0f64, |top, &y| top.max(y.into())) - highest(&g.curve)).abs();
-        let (top, bar) = if bare {
-            (off, pixel)
+        let bar = if bare {
+            pixel
         } else {
-            (t.top, pixel.max(0.015 * t.height))
+            pixel.max(0.015 * t.height)
         };
         let outline = if bare { 0.0 } else { t.outline };
         // Of a tree 15 pixels tall some eighty triangles are not as even: a
@@ -225,8 +285,8 @@ fn furthest(name: &str, g: &Grown) -> f64 {
         // Bark is far darker than needles: more of it darkens the whole crown.
         worst = worst_of([
             worst,
-            top / bar,
-            outline / (2.0 * pixel).max(0.025 * t.height),
+            t.top / bar,
+            outline / (2.0 * pixel).max(0.025 * t.height).max(1.5 * t.chance),
             (t.mean - 1.0).abs() / mean,
             (1.0 - t.least) / (1.0 - least),
             (t.wood - 1.0).abs() / wood,
@@ -267,30 +327,52 @@ fn each_seed(
     move |seed| all[seed as usize - 1]
 }
 
+/// 16 of 48 young birches keep every bar, the furthest from them at 1.31 of one,
+/// by the outline alone: their shoots hang in curtains, 10 to 13 cm past it on a
+/// tree of 4 m. Nine must, one in 100 by chance, and none may go past 2.6. Before
+/// 28 Dec 2026 this asked one birch.
 #[test]
-fn every_step_keeps_the_height_the_outline_and_the_cover() {
+fn every_step_of_a_young_birch_keeps_its_shape() {
+    let birch = |f| furthest_bare_too("young birch", &f);
+    let birch = each_seed((Preset::SilverBirch, Some(8.0)), 48, birch);
+    over_seeds("a young birch's steps", 48, 1.0, birch).holds(9, 2.6);
+}
+
+/// Of twelve of a kind at least ten keep every bar. Seven must, a false red in
+/// thousands.
+fn twelve_keep_their_shape(name: &str, preset: Preset, age: Option<f64>) {
+    let worst = each_seed((preset, age), 12, |f| furthest_bare_too(name, &f));
+    over_seeds(name, 12, 1.0, worst).holds(7, 2.7);
+}
+
+#[test]
+fn every_step_of_a_young_tree_keeps_its_height_outline_and_cover() {
     use Preset::*;
-    for (name, family) in [
-        ("sapling", aged(NorwaySpruce, Some(9.0), 2)),
-        ("young cherry", aged(YoshinoCherry, Some(8.0), 0)),
-        ("young birch", aged(SilverBirch, Some(8.0), 0)),
-        ("young oak", aged(OregonWhiteOak, Some(12.0), 0)),
-        ("spruce", aged(NorwaySpruce, None, 0)),
-        ("pine", aged(ScotsPine, None, 0)),
-        ("birch", aged(SilverBirch, None, 0)),
-        // Three of 30 grown oaks, the shipped seed among them, have a step up
-        // to 4 cm further off at the top than the bar.
-        ("oak", aged(OregonWhiteOak, None, 2)),
-    ] {
-        let worst = furthest_bare_too(name, &family);
-        assert!(worst <= 1.0, "{name}: a reading at {worst:.3} of its bar");
-    }
-    // Half the grown cherries go a little past a bar, 24 of 48 before the trunk
-    // lost its hidden rules, the furthest to 2.02 of it. Of eight, six may: a
-    // false red in 28.
+    twelve_keep_their_shape("sapling", NorwaySpruce, Some(9.0));
+    twelve_keep_their_shape("young cherry", YoshinoCherry, Some(8.0));
+    twelve_keep_their_shape("young oak", OregonWhiteOak, Some(12.0));
+}
+
+#[test]
+fn every_step_of_a_conifer_keeps_its_height_outline_and_cover() {
+    twelve_keep_their_shape("spruce", Preset::NorwaySpruce, None);
+    twelve_keep_their_shape("pine", Preset::ScotsPine, None);
+}
+
+#[test]
+fn every_step_of_a_birch_and_a_willow_keeps_its_height_outline_and_cover() {
+    twelve_keep_their_shape("birch", Preset::SilverBirch, None);
+    twelve_keep_their_shape("willow", Preset::WeepingWillow, Some(40.0));
+}
+
+#[test]
+fn every_step_of_an_oak_and_a_cherry_keeps_its_height_outline_and_cover() {
+    use Preset::*;
+    twelve_keep_their_shape("oak", OregonWhiteOak, None);
+    // All eight of the grown cherries keep every bar, the furthest at 0.94 of it.
     let cherry = |f| furthest_bare_too("cherry", &f);
     let cherry = each_seed((YoshinoCherry, None), 8, cherry);
-    over_seeds("a cherry's steps", 8, 1.0, cherry).holds(2, 4.0);
+    over_seeds("a cherry's steps", 8, 1.0, cherry).holds(5, 2.0);
 }
 
 /// A leaf hides what is inside its outline alone, and many small ones close
@@ -671,7 +753,8 @@ fn a_far_step_is_none_of_the_others() {
         let family = aged(Preset::NorwaySpruce, Some(age), 0);
         pipeline::build(&family, request).unwrap().outputs.steps
     };
-    let sapling = steps(1.0, 0.2);
+    // One of a year or two is wider than it is tall, and has none.
+    let sapling = steps(4.0, 0.2);
     assert!(sapling[0].far && !sapling.last().unwrap().far);
     let few = steps(12.0, 0.8);
     let (last, far) = few.split_last().unwrap();
@@ -691,9 +774,13 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         // lost its hidden rules 29 of 48 missed one, by up to 1.80. A false
         // red in 48.
         (WeepingWillow, 40.0, 270, Some((12, 10, 3.6))),
-        (NorwaySpruce, 30.0, 200, None),
+        // Its trees carry a fifth more leaf since limbs hang by their load, and
+        // the mean of twelve is 247 triangles, from 186. Three of them pass 260,
+        // by up to 1.54; five may, a false red in 18.
+        (NorwaySpruce, 30.0, 260, Some((12, 5, 3.1))),
+        // 298 since its twigs carry less leaf each and are far more; it was 250.
+        (JapaneseMaple, 40.0, 330, None),
         (SilverBirch, 40.0, 200, None),
-        (JapaneseMaple, 40.0, 250, None),
     ] {
         let name = format!("{preset:?} {age}");
         // What the few triangles of one tree show the sky is chance: the bar is
@@ -715,7 +802,9 @@ fn a_tree_a_few_pixels_tall_is_a_few_hundred_triangles() {
         }
         let far = |g: &Grown| {
             let (tall, triangles) = smallest(g);
-            assert!((14.0..24.0).contains(&tall), "{name}: {tall} pixels");
+            // At least 13 from its lowest leaf or root to its highest leaf; this
+            // is the wood above the ground alone.
+            assert!((12.5..24.0).contains(&tall), "{name}: {tall} pixels");
             furthest(&name, g).max(triangles as f64 / f64::from(most))
         };
         if let Some((count, may, worst)) = counted {
@@ -749,4 +838,62 @@ fn smallest(g: &Grown) -> (f64, usize) {
     let step = &g.steps[0];
     let triangles = step.foliage.indices.len() / 3 + step.wood.indices.len() / 3;
     (6.0 * highest(&g.curve) / step.error, triangles)
+}
+
+/// A dozen leaves show a whole birch 15 pixels tall, and each side of it needs
+/// its share of them. Turned with only two level sides in mind, and each but
+/// once, they left the side covered least at 0.928 on average.
+#[test]
+fn a_far_step_leaves_no_side_thin() {
+    let least = |seed: u32| {
+        let g = grown(&aged(Preset::SilverBirch, Some(8.0), seed));
+        let far = g.steps.iter().zip(strays(&g));
+        let mut far = far.filter(|(s, _)| (1.0..1.5).contains(&s.error));
+        far.next().unwrap().1.least
+    };
+    let least: Vec<f64> = (0..96).into_par_iter().map(least).collect();
+    let mean = least.iter().sum::<f64>() / least.len() as f64;
+    println!(
+        "least {mean:.3} on average, {:.3} at worst",
+        least.iter().fold(1.0f64, |a, &b| a.min(b))
+    );
+    assert!(mean > 0.94, "{mean}");
+}
+
+/// A step that lost its outer fifth, or 5 % of its width or its height, goes
+/// past a bar: how wide a crown of lone shoots reads is chance, and the bar that
+/// allows for it still tells such a loss.
+#[test]
+fn a_step_that_lost_a_part_goes_past_a_bar() {
+    let squeezed = |s: &mut Step, by: [f32; 3]| {
+        for p in [&mut s.foliage.positions, &mut s.wood.positions] {
+            let points = p.as_chunks_mut::<3>().0.iter_mut();
+            points.for_each(|p| (0..3).for_each(|k| p[k] *= by[k]));
+        }
+    };
+    let shorn = |s: &mut Step| {
+        let out = |p: &[f32], i: u32| p[3 * i as usize].hypot(p[3 * i as usize + 2]);
+        let far = s.foliage.indices.iter();
+        let most = 0.8 * far.fold(0.0f32, |m, &i| m.max(out(&s.foliage.positions, i)));
+        let kept = |p: &[f32], drawn: &[u32]| -> Vec<u32> {
+            let whole = drawn.as_chunks::<3>().0.iter();
+            let whole = whole.filter(|t| t.iter().all(|&i| out(p, i) < most));
+            whole.flatten().copied().collect()
+        };
+        s.foliage.indices = kept(&s.foliage.positions, &s.foliage.indices);
+        s.wood.indices = kept(&s.wood.positions, &s.wood.indices);
+    };
+    let harms: [(&str, &(dyn Fn(&mut Step) + Sync)); 3] = [
+        ("narrower", &|s| squeezed(s, [0.95, 1.0, 0.95])),
+        ("lower", &|s| squeezed(s, [1.0, 0.95, 1.0])),
+        ("shorn", &shorn),
+    ];
+    for (name, harm) in harms {
+        let past = each_seed((Preset::SilverBirch, Some(8.0)), 16, |f| {
+            let mut g = grown(&f);
+            g.steps.iter_mut().for_each(harm);
+            1.0 / furthest(name, &g)
+        });
+        over_seeds(name, 16, 1.0, past).holds(16, 1.0);
+    }
 }

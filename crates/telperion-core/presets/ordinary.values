@@ -24,3 +24,14 @@
 
 /material/leafFormVariation = 0.83
 /material/leafChromaVariation = 0.64
+/traits/form/neighbourCloseness = 0.3
+/traits/form/apicalRelax = 0.9
+/traits/form/apicalRelaxHeightM = 12.0
+/traits/form/crownArrest = 0.4
+/traits/form/heightScale = 120.0
+/traits/form/sympodialAbort = 0.35
+/traits/form/sympodialOrderDecay = 0.7
+/traits/form/apicalControl = 0.35
+/traits/form/lateralPlanarity = 0.1
+/traits/form/branchReadiness = 1.6
+/traits/form/shootMaxM = 0.8

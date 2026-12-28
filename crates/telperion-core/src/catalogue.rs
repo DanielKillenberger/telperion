@@ -30,6 +30,16 @@ pub use walk::{degrees, linear, walk, weighted};
 /// wire or value file that still names one is refused, never read silently.
 const RETIRED: &[(&str, &str)] = &[
     (
+        "/traits/form/crownClearFrac",
+        "/traits/form/crownClearFrac is retired: a trunk is bare where its neighbours took \
+         the light (/traits/form/neighbourCloseness)",
+    ),
+    (
+        "/traits/form/crownClearStrength",
+        "/traits/form/crownClearStrength is retired: a trunk is bare where its neighbours took \
+         the light (/traits/form/neighbourCloseness)",
+    ),
+    (
         "/growth",
         "/growth is retired: the growth path its rows tuned was removed (fn-181), \
          to be rewritten",
@@ -152,6 +162,11 @@ const RETIRED: &[(&str, &str)] = &[
     (
         "/skeleton/twigs/divergence",
         "/skeleton/twigs/divergence is retired: use /traits/form/phyllotaxisRad",
+    ),
+    (
+        "/traits/form/limbLift",
+        "/traits/form/limbLift is retired: a limb is lifted by the wood it adds; use \
+         /traits/wood/reactionStrain",
     ),
     (
         "/canopy/divergence",

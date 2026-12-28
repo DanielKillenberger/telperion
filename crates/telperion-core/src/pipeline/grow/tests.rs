@@ -575,7 +575,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
         );
 
         // Verify 1-to-1 rendered CurveRun identity: every qualifying interior-anchored
-        // lateral maps to its OWN distinct non-trunk CurveRun starting at `mid_pos`
+        // lateral maps to its OWN distinct non-trunk CurveRun through `mid_pos`
         // and reaching that lateral's `c_tip_pos` (no run reuse across laterals).
         let mut s_curve = GrowthSession::begin(spruce.clone()).unwrap();
         s_curve.grow_to(12.0).unwrap();
@@ -588,7 +588,12 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 }
                 let start = run.first as usize;
                 let end = start + run.count as usize;
-                let start_ok = (late_mesh.curve.points[start].centre - mid_pos).length() < 0.03;
+                // Its own line starts at the bud; where it is the stouter way
+                // on, its bearer's line runs through the bud and out along it.
+                let start_ok = (late_mesh.curve.points[start].centre - mid_pos).length() < 0.03
+                    || late_mesh.curve.points[start..end]
+                        .iter()
+                        .any(|pt| (pt.centre - mid_pos).length() < 1e-3);
                 let tip_ok = late_mesh.curve.points[start..end]
                     .iter()
                     .any(|pt| (pt.centre - tip_pos).length() < 0.015);
@@ -596,7 +601,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
             });
             let (ri, _) = found.unwrap_or_else(|| {
                 panic!(
-                    "expected a distinct rendered CurveRun starting at {mid_pos:?} and reaching {tip_pos:?}"
+                    "expected a distinct rendered CurveRun through {mid_pos:?} and reaching {tip_pos:?}"
                 )
             });
             used_runs.insert(ri);
@@ -1036,7 +1041,7 @@ fn competition_all_nine_sky_rays_reach_beyond_the_sapling_grid() {
             )
             .unwrap();
             let expected = 1. - share * (1. - (-(count as f64)).exp());
-            assert_eq!(field.node_count, 8);
+            assert_eq!(field.node_count, 2 * 2 * 4); // two cells down to the ground
             assert!((field.sample(p) - expected).abs() < 1e-6, "{ray:?}");
             let beyond = std::array::from_fn(|a| p[a] + 2. * ray[a]);
             assert!((field.sample(beyond) - expected).abs() < 1e-6);
@@ -1093,8 +1098,8 @@ fn branching_is_dormant_on_an_unbranched_axis() {
 
 #[test]
 fn relay_walk_keeps_the_leader_and_recruits_a_weak_sister_first() {
-    // Fully fund a first flush above the inhibition zone, then check that
-    // the sister stays weak in year two even at minimum apical control.
+    // Fully fund a flush above the inhibition zone, then check that the
+    // sister stays weak a year on even at minimum apical control.
     // The sister shares the leader's parent, unlike ordinary laterals.
     let mut traits = GrowthTraits::default().to_traits();
     traits.shoot_max_m = 4.5;
@@ -1108,19 +1113,21 @@ fn relay_walk_keeps_the_leader_and_recruits_a_weak_sister_first() {
     let mut intermediate = false;
     for tick in 0..=100 {
         traits.sympodial_abort = f64::from(tick) * 0.01;
-        let g = grow_closed_loop(&traits, &mc, 7, 2);
-        let mut fork = g
-            .arena
-            .segs
+        let g = grow_closed_loop(&traits, &mc, 7, 3);
+        let segs = &g.arena.segs;
+        let first = |s: &super::arena::Segment| s.parent == 0 && s.order == 0;
+        let trunk = segs.iter().position(first).unwrap();
+        let mut fork = segs
             .iter()
-            .filter(|s| s.parent == 0 && s.birth_year == 1);
+            .filter(|s| s.parent as usize == trunk && s.birth_year == 2);
         let primary = fork.next().unwrap();
         assert_eq!(*leader.get_or_insert(primary.key), primary.key);
         let mut fraction = 0.0;
         if let Some(sister) = fork.next() {
             fraction = sister.length / primary.length;
             if fraction < 0.5 {
-                assert_eq!(sister.pa, mc.relay_pa_frac * traits.pa_step_eff(&mc));
+                let step = mc.relay_pa_frac * traits.pa_step_eff(&mc);
+                assert!((sister.pa - segs[trunk].pa - step).abs() < 1e-12);
                 assert!((f64::from(sister.recruitment) - fraction).abs() < 1e-6);
                 assert!(sister.extension(&traits, &mc) <= 1.4 * fraction + 1e-6);
                 let idx = g
@@ -1201,12 +1208,17 @@ fn first_lateral_and_relay_begin_at_vanishing_length() {
             } else {
                 traits.branch_readiness = mid;
             }
-            let g = grow_closed_loop(&traits, &mc, 7, 1);
-            let bud = g
-                .arena
-                .segs
-                .iter()
-                .find(|s| s.birth_year == 1 && s.order > 0 && (s.parent == 0) == relay);
+            // The first shoot is too low to fork, the next one is not.
+            let year = if relay { 2 } else { 1 };
+            let g = grow_closed_loop(&traits, &mc, 7, year);
+            let segs = &g.arena.segs;
+            let bud = segs.iter().find(|s| {
+                let bearer = segs.get(s.parent as usize);
+                u32::from(s.birth_year) == year
+                    && bearer.is_some_and(|b| {
+                        s.order > b.order && (b.birth_year < s.birth_year) == relay
+                    })
+            });
             if let Some(s) = bud {
                 hi = mid;
                 first = Some((s.length, s.recruitment));

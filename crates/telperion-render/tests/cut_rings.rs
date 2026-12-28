@@ -93,9 +93,30 @@ fn cut(
     (renderer, tree)
 }
 
+/// Where the ruled spruce is sawn through: over its roots' shoulders. Its leader
+/// stands that high in its fourth year, and stood so in its first (28 Dec 2026).
+const HEIGHT: f64 = 0.3;
+
+/// The years the ruled spruce's leader has stood as high as the saw.
+fn years_there() -> usize {
+    let mut session = GrowthSession::begin(ruled()).unwrap();
+    let mut higher = |year: &u32| {
+        let year = f64::from(*year);
+        session.grow_to(year).unwrap();
+        let curve = session.drawn(year).unwrap().curve;
+        let trunk = curve.runs.iter().find(|run| run.trunk).unwrap();
+        curve.points[(trunk.first + trunk.count - 1) as usize]
+            .centre
+            .y
+            >= HEIGHT
+    };
+    let first = (1..=AGE).find(&mut higher).unwrap();
+    (AGE + 1 - first) as usize
+}
+
 /// The ruled spruce sawn through, with its stem's end.
 fn stump(gpu: Gpu, tool: &CutTool) -> (Renderer, CurvePoint, usize) {
-    let (renderer, tree) = sawn(gpu, &ruled(), 0.3, tool);
+    let (renderer, tree) = sawn(gpu, &ruled(), HEIGHT, tool);
     let face = &tree.curve.faces[0];
     let run = &tree.curve.runs[face.at as usize];
     let end = tree.curve.points[(run.first + run.count - 1) as usize];
@@ -123,14 +144,14 @@ fn a_picture_of_a_cut_stem_counts_its_years() {
     let counts: Vec<usize> = (0..24)
         .map(|k| turns(&ray(&still, f64::from(k) * 0.2618 + 0.1)))
         .collect();
-    assert_eq!(sawn, AGE as usize);
+    assert_eq!(sawn, years_there());
     // The pith stands beside the middle, so a ray towards it crosses the first
     // few years twice and one away from it passes them by. Together, two rays
     // that go opposite ways cross every year twice where they go through the
     // pith, less the last one, which ends at the bark, and none cross more. One
     // more or two fewer is the wood's own grain.
     let lines: Vec<usize> = (0..12).map(|k| counts[k] + counts[k + 12]).collect();
-    let most = 2 * (AGE as usize - 1);
+    let most = 2 * (sawn - 1);
     let through = *lines.iter().max().unwrap();
     assert!(
         (most - 2..=most + 1).contains(&through),

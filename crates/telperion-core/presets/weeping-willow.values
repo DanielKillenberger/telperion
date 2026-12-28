@@ -5,38 +5,42 @@
 # https://www.fs.usda.gov/nrs/pubs/gtr/gtr-nrs200-2023_appendixes/gtr_nrs200-2023_appendix11.pdf#page=23
 /traits/wood/rhoDry = 390.0
 
-# Spreading scaffold, distal axes curving down into pendulous shoots.
-/traits/form/heightScale = 29.0
+# Limbs that rise and spread, and long thin shoots that fall from them. A
+# shoot turns down under its own weight alone: it neither rights itself nor
+# seeks the light, does not fork, and runs some 2 to 4 m at the crown's edge.
+# Sprouts reach 3 m in a season (Orwa et al. 2009, Agroforestree Database,
+# Salix babylonica), and a hanging branchlet grows on for years.
+/traits/form/heightScale = 60.0
 /traits/form/shootMaxM = 1.25
-/traits/form/apicalControl = 0.47
+/traits/form/apicalControl = 0.3
 /traits/form/apicalRelax = 0.85
-/traits/form/branchReadiness = 4.65
+/traits/form/branchReadiness = 4.0
 /traits/form/paStepBranch = 0.17
 /traits/form/paAgingRate = 0.007
 /traits/form/insertionRad = 0.8
 /traits/form/insertionPaSlope = 0.17
-/traits/form/lateralAngleTarget = 0.95
-/traits/form/lateralPitchHi = 0.24
-/traits/form/tropism = 1.45
-/traits/form/tropismHi = 0.08
+/traits/form/lateralAngleTarget = 1.2
+/traits/form/lateralPitchHi = -1.5
+/traits/form/tropism = 0.3
+/traits/form/tropismHi = 0.3
 /traits/form/phototropism = 0.08
-/traits/form/wanderRadPerM = 0.16
-/traits/form/wanderHi = 0.12
-/traits/form/sympodialAbort = 0.19
+/traits/form/wanderRadPerM = 0.12
+/traits/form/wanderHi = 0.0
+/traits/form/sympodialAbort = 0.12
 /traits/form/acrotonyStart = 0.43
-/traits/form/boughUpturn = 0.28
-/traits/form/limbLift = 0.2
 /traits/form/twigRadialScale = 0.92
 /traits/form/primaryRadiusM = 0.016
-/traits/form/crownClearFrac = 0.48
-/traits/form/crownClearStrength = 8.0
-/traits/form/budStockPerM = 6.0
-/traits/form/fineShootLenM = 0.085
-/traits/form/fineShootLeafM2 = 0.034
-/traits/form/twigDroopLo = 2.6
+/traits/form/neighbourCloseness = 0.85
+/traits/form/budStockPerM = 3.0
+/traits/form/fineShootLenM = 0.1
+/traits/form/fineShootLeafM2 = 0.06
+/traits/form/twigDroopLo = 5.0
 /traits/form/twigDroopHi = 5.0
-/traits/form/twigReachM = 1.79
-/traits/form/twigForkProb = 0.08
+/traits/form/crownArrest = 0.4
+/traits/form/twigLightSeek = 0.0
+/traits/form/apicalRelaxHeightM = 7.0
+/traits/form/twigReachM = 2.6
+/traits/form/twigForkProb = 0.0
 
 # Narrow pointed blade, paler beneath. Default length 120 mm, width 17.5 mm.
 # https://plantnet.rbgsyd.nsw.gov.au/cgi-bin/NSWfl.pl?lvl=sp&name=Salix~babylonica&page=nswfl
@@ -79,10 +83,10 @@
 /material/leafDeadGreen = 0.095
 /material/leafDeadBlue = 0.025
 
-# Olive shoots over dark, deeply furrowed grey-brown wood.
-/material/shootRed = 0.092
-/material/shootGreen = 0.074
-/material/shootBlue = 0.028
+# Yellow-green shoots, set by eye, over dark, deeply furrowed grey-brown wood.
+/material/shootRed = 0.105
+/material/shootGreen = 0.12
+/material/shootBlue = 0.03
 /material/shootRadius = 0.015
 /material/barkRed = 0.09
 /material/barkGreen = 0.082

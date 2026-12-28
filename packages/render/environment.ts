@@ -60,13 +60,11 @@ export interface Ray {
 }
 
 /** Where a ray met the summer wood: `drawn` is the place on the canvas,
- *  `structural` the same place on the wood the grower holds, which is
- *  where a cut's region goes. They differ on a scaled or bent tree. */
+ *  which is where a cut's region goes. */
 export interface WoodHit {
   segment: number;
   fraction: number;
   drawn: Point;
-  structural: Point;
   axis: Point;
   radius: number;
   distance: number;

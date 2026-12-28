@@ -3,6 +3,7 @@
 use super::arena::{Arena, Segment, FLAG_ALIVE, FLAG_SEVERED, FLAG_TERMINAL_ALIVE};
 use super::rings::{radius, Sawn};
 use super::rng::{dot, sub};
+use super::setting::Placed;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, Traits};
 use super::twigs::SegSpan;
@@ -76,8 +77,8 @@ fn carried(segs: &[Segment], keep: &[f64], i: usize) -> bool {
 
 /// The share of each segment that stays: 1 whole, 0 removed, between the two
 /// severed there. A branch goes with the wood it stands on. The wood is
-/// tested where it is drawn, seated on its bearer.
-fn kept(arena: &Arena, drawn: &[Option<SegSpan>], region: &Solid) -> Vec<f64> {
+/// tested where it is drawn (`Placed`), seated on its bearer.
+fn kept(arena: &Arena, drawn: &[Option<SegSpan>], placed: &Placed, region: &Solid) -> Vec<f64> {
     let segs = &arena.segs;
     let mut keep = vec![1.0f64; segs.len()];
     for (i, s) in segs.iter().enumerate() {
@@ -88,7 +89,7 @@ fn kept(arena: &Arena, drawn: &[Option<SegSpan>], region: &Solid) -> Vec<f64> {
         let Some(span) = &drawn[i] else {
             continue;
         };
-        if let Some(t) = region.first_inside(span.p0, span.p1) {
+        if let Some(t) = placed.enters(i, span, region) {
             let t = t * span.end;
             if t * s.length < SLIVER_M {
                 keep[i] = 0.0;
@@ -289,7 +290,7 @@ pub(super) fn sawn(
 /// by the sapwood that survives, and `ended` holds the ends the cut has left.
 pub(super) fn sever(
     arena: &mut Arena,
-    drawn: &[Option<SegSpan>],
+    (drawn, placed): (&[Option<SegSpan>], &Placed),
     region: &Solid,
     reserve: &mut f64,
     traits: &Traits,
@@ -297,7 +298,7 @@ pub(super) fn sever(
     (year, tool, grain): (u32, &CutTool, Grain),
 ) -> crate::Result<Option<CutOutcome>> {
     let n = arena.segs.len();
-    let keep = kept(arena, drawn, region);
+    let keep = kept(arena, drawn, placed, region);
     if keep.first().is_some_and(|&k| k == 0.0) {
         return Err(crate::Error::InvalidInput("the cut leaves no tree"));
     }
@@ -339,16 +340,17 @@ pub(super) fn sever(
             }
         }
     }
-    let stands = |i: usize| {
+    let ends_at = |i: usize| {
         let span = drawn[i].as_ref();
         let share = |s: &SegSpan| if keep[i] < 1.0 { keep[i] / s.end } else { 1.0 };
-        span.map_or(arena.segs[i].tip_v3(), |s| {
+        let at = span.map_or(arena.segs[i].tip_v3(), |s| {
             std::array::from_fn(|k| s.p0[k] + (s.p1[k] - s.p0[k]) * share(s))
-        })
+        });
+        placed.place(i, at)
     };
     let planes: Vec<_> = ends
         .iter()
-        .map(|&i| region.nearest_face(stands(i)))
+        .map(|&i| region.nearest_face(ends_at(i)))
         .collect();
     ended.ends.extend(ends.iter().map(|&i| arena.segs[i].key));
     for (&end, plane) in ends.iter().zip(planes) {

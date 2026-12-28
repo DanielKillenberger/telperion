@@ -88,15 +88,20 @@ fn buried(curve: &Curve, own: usize, p: &CurvePoint) -> bool {
         })
 }
 
+/// How deep inside `region` each point of the run `own` lies past its own
+/// radius, but for those another run hides.
+fn shown<'a>(curve: &'a Curve, own: usize, region: &'a Solid) -> impl Iterator<Item = f64> + 'a {
+    let deep = |p: &CurvePoint| depth(region, p.centre) - p.radius;
+    let all = points(curve, &curve.runs[own]).iter();
+    all.filter(move |p| deep(p) <= STEP || !buried(curve, own, p))
+        .map(deep)
+}
+
 /// The deepest drawn wood that shows past its own radius, and the deepest foot
 /// of a leaf, a flower or a fruit, inside `region`. A flower is placed at its
 /// base, up to `stalk` from the foot of its stalk on the wood.
 fn overshoot(tree: &TreeMesh, region: &Solid, stalk: f64) -> (f64, f64) {
-    let runs = tree.curve.runs.iter().enumerate();
-    let wood = runs.flat_map(|(i, run)| points(&tree.curve, run).iter().map(move |p| (i, p)));
-    let wood = wood.map(|(i, p)| (i, p, depth(region, p.centre) - p.radius));
-    let wood = wood.filter(|(i, p, deep)| *deep <= STEP || !buried(&tree.curve, *i, p));
-    let wood = wood.map(|(.., deep)| deep);
+    let wood = (0..tree.curve.runs.len()).flat_map(|i| shown(&tree.curve, i, region));
     let feet = |f: &Foliage, reach: f64| {
         let place = |&leaf| f.instances.reference.position(leaf);
         let places = f.instances.leaves.iter().map(place);
@@ -112,12 +117,12 @@ fn points<'a>(curve: &'a Curve, run: &CurveRun) -> &'a [CurvePoint] {
     &curve.points[run.first as usize..][..run.count as usize]
 }
 
-/// The limbs and twigs that end in a cut face, each with the wood on it.
-fn faced(curve: &Curve) -> impl Iterator<Item = (&CurveRun, Vec<&[CurvePoint]>)> {
+/// The limbs and twigs that end in a cut face, each with the runs on it.
+fn faced(curve: &Curve) -> impl Iterator<Item = (&CurveRun, Vec<usize>)> {
     let mut borne = vec![Vec::new(); curve.runs.len()];
-    for run in &curve.runs {
+    for (i, run) in curve.runs.iter().enumerate() {
         if let Some(on) = borne.get_mut(run.parent as usize) {
-            on.push(points(curve, run));
+            on.push(i);
         }
     }
     let runs = curve.runs.iter().zip(borne);
@@ -125,7 +130,7 @@ fn faced(curve: &Curve) -> impl Iterator<Item = (&CurveRun, Vec<&[CurvePoint]>)>
 }
 
 /// The deepest anything drawn lies inside any of the six cuts of `tree`, and
-/// the deepest wood on a limb with a cut face does.
+/// the deepest wood that shows on a limb with a cut face does.
 fn deepest(tree: Specimen) -> (f64, f64) {
     let bloom = tree.0.parameters().bloom;
     let stalk = bloom.rachis + bloom.pedicel;
@@ -136,8 +141,9 @@ fn deepest(tree: Specimen) -> (f64, f64) {
         session.cut(&region).unwrap();
         let left = session.drawn_growth(tree.1).unwrap();
         let (wood, foot) = overshoot(&left, &region, stalk);
-        let on = faced(&left.curve).flat_map(|(_, on)| on).flatten();
-        let side = worst_of(on.map(|p| depth(&region, p.centre) - p.radius));
+        let on = faced(&left.curve).flat_map(|(_, on)| on);
+        let on = on.flat_map(|i| shown(&left.curve, i, &region));
+        let side = worst_of(on);
         println!("{tree:?} {name}: wood {wood:.4} m, feet {foot:.4} m, at a face {side:.4} m");
         (wood.max(foot), side)
     });
@@ -194,7 +200,8 @@ fn grown_over(tree: Specimen) -> f64 {
                 })
             };
             faces += 1;
-            over += usize::from(on.iter().any(|on| on.windows(2).any(crosses)));
+            let mut on = on.iter().map(|&i| points(&curve, &curve.runs[i]));
+            over += usize::from(on.any(|on| on.windows(2).any(crosses)));
         }
     }
     println!("{tree:?}: {over} of {faces} faces grown over");

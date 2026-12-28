@@ -141,15 +141,20 @@
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 76.0
 /traits/form/shootMaxM = 1.3
-/traits/form/apicalControl = 0.7
+# The leader holds its limbs back more while the tree is young, and has eased
+# to the grown tree's 0.70 at 16 m. By eye against photographs: without it the
+# first limbs outgrow the leader from the fourth year.
+/traits/form/apicalControl = 0.76
+/traits/form/apicalRelax = 0.0845
+/traits/form/apicalRelaxHeightM = 16.0
 /traits/form/basalBudRelease = 0.8
 /traits/form/branchReadiness = 13.0
 /traits/form/paStepBranch = 0.135
 /traits/form/paAgingRate = 0.003
-/traits/form/insertionRad = 0.74
+/traits/form/insertionRad = 1.1
 /traits/form/insertionPaSlope = 1.1
-/traits/form/lateralAngleTarget = -0.75
-/traits/form/lateralPitchHi = -1.5
+/traits/form/lateralAngleTarget = 0.1
+/traits/form/lateralPitchHi = 0.1
 /traits/form/tropism = 4.8
 /traits/form/tropismHi = 5.0
 /traits/form/phototropism = 0.02
@@ -160,13 +165,9 @@
 /traits/form/acrotonyStart = 0.66
 /traits/form/whorlStrength = 0.8
 /traits/form/lateralPlanarity = 0.6
-/traits/form/shootOrthotropy = 0.2
-/traits/form/boughUpturn = 1.1
 /traits/form/upturnHalfM = 2.0
 /traits/form/twigRadialScale = 0.6
 /traits/form/twigReachM = 0.42
-/traits/form/crownClearFrac = 0.08
-/traits/form/crownClearStrength = 6.0
 /traits/form/primaryRadiusM = 0.009
 /traits/form/budStockPerM = 45.0
 /traits/form/budDecayRate = 0.08
@@ -174,6 +175,7 @@
 /traits/form/fineShootLeafM2 = 0.0095
 /traits/form/twigDroopLo = 5.0
 /traits/form/twigDroopHi = 5.0
+/traits/form/neighbourCloseness = 0.25
 /surface/flareRadius = 1.72
 /traits/roots/plate = 0.76
 /traits/roots/count = 7.5
@@ -184,6 +186,14 @@
 
 /material/leafFormVariation = 0.69
 /material/leafChromaVariation = 0.54
+# Scots pine limbs measured 60 mm thick bent 2.12 GPa wet and 3.32 dry against
+# their stem's 11.71 (Gurau and others 2008, Wood and Fiber Science 40(4)). No
+# measure of a spruce limb was found, so the pine stands in.
+/traits/wood/limbMoeShare = 0.28
+# Twice what softwood shoots gave within the hours they were held bent (0.34,
+# Ray and Bret-Harte 2019, Frontiers in Plant Science 10:59). No measure over
+# years was found: the doubling is by eye.
+/traits/wood/creepRatio = 0.7
 
 # A SAWN FACE
 # Creamy white with a hint of yellow or red, no heart set apart

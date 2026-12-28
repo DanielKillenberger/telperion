@@ -217,7 +217,7 @@
 /traits/form/sympodialAbort = 0.0
 /traits/form/acrotonyStart = 0.95
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.0
+/traits/form/neighbourCloseness = 0
 /traits/form/primaryRadiusM = 0.297
 /traits/form/secondaryGrowth = 0.0
 /traits/form/caulineFrac = 0.0

@@ -29,14 +29,15 @@ describe("tree space", () => {
   });
 
   it("reads a height of zero as the tree's own, for two species and for three, in any order", () => {
-    const [oak, spruce, birch] = ids.map(id => presetById(id).traits.form);
-    expect([spruce.apicalRelaxHeightM, birch.apicalRelaxHeightM]).toEqual([0, 0]);
+    const ids = ["oregon-white-oak", "telperion", "laurelin"];
+    const [oak, silver, gold] = ids.map(id => presetById(id).traits.form);
+    expect([silver.apicalRelaxHeightM, gold.apicalRelaxHeightM]).toEqual([0, 0]);
     const relax = (mix: [id: string, weight: number][]) =>
       blend(space(mix.map(([id]) => id)), mix.map(([, weight]) => weight), 1).family.traits.form.apicalRelaxHeightM;
-    const own = (row: typeof oak) => row.apicalRelaxHeightM || Math.min(row.heightScale, 60);
-    expect(relax([[ids[2], 1 - 1e-6], [ids[0], 1e-6]])).toBeCloseTo(own(birch), 3);
+    const own = (row: typeof oak) => row.apicalRelaxHeightM || row.heightScale;
+    expect(relax([[ids[2], 1 - 1e-6], [ids[0], 1e-6]])).toBeCloseTo(own(gold), 3);
     const third = [[ids[0], .2], [ids[1], .3], [ids[2], .5]] as [string, number][];
-    const mean = .2 * own(oak) + .3 * own(spruce) + .5 * own(birch);
+    const mean = .2 * own(oak) + .3 * own(silver) + .5 * own(gold);
     for (const order of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]])
       expect(relax(order.map(i => third[i]))).toBeCloseTo(mean, 9);
     expect(relax([[ids[1], .5], [ids[2], .5]])).toBe(0);
@@ -112,9 +113,10 @@ describe("the map's plane", () => {
     const spruce = presetToParams(presetById("norway-spruce")).family;
     const willow = presetToParams(presetById("weeping-willow")).family;
     const maple = presetToParams(presetById("japanese-maple")).family;
+    const beech = presetToParams(presetById("european-beech")).family;
     expect(locate(spruce)).toEqual(locate(structuredClone(spruce)));
     // A single leader stands above a spreading crown; a weeping habit stands right of an upswept one.
-    expect(locate(spruce).y).toBeGreaterThan(locate(maple).y + .4);
+    expect(locate(spruce).y).toBeGreaterThan(locate(beech).y + .4);
     expect(locate(willow).x).toBeGreaterThan(locate(maple).x + .3);
     const moved = structuredClone(maple);
     moved.traits.form.apicalControl = .99;

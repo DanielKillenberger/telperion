@@ -346,7 +346,7 @@ mod tests {
 
     const MOVED: [&str; 3] = [
         "/traits/form/shootMaxM",
-        "/traits/form/limbLift",
+        "/traits/form/twigReachM",
         "/element/length",
     ];
 

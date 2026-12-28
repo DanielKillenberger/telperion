@@ -19,9 +19,8 @@
 /traits/form/sympodialAbort = 0.22
 /traits/form/acrotonyStart = 0.43
 /traits/form/boughUpturn = 0.28
-/traits/form/limbLift = 0.08
 /traits/form/twigRadialScale = 1.0
-/traits/form/crownClearFrac = 0.46
+/traits/form/neighbourCloseness = 0.095
 /traits/form/budStockPerM = 32.0
 /traits/form/fineShootLenM = 0.085
 /traits/form/twigDroopLo = 1.55

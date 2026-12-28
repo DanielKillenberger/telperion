@@ -5,7 +5,7 @@
  * things. What is small (leaves, flowers, fruit, thin wood) is a grid of how
  * much it hides a metre (./crown), and the light left along a line is
  * exp(-sum of density times length), read along the middle line or, where the
- * target is wide beside a cell, along five rays over it. Limbs of 5 cm radius
+ * target is wide beside a cell, along eight rays over it. Limbs of 5 cm radius
  * and up are segments in a hierarchy of spheres (./limbs), each compared with
  * the width of the cone the target fills from the eye; the one that covers
  * most of it counts, so the segments of one limb are not counted twice.

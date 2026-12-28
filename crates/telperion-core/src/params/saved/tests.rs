@@ -107,6 +107,9 @@ fn every_release_saved_a_tree_that_opens() {
     assert_eq!(family.material.cut_bark_share, sawn.cut_bark_share);
     for entry in catalogue::entries().filter(|e| !since.iter().any(|row| *row == e.path())) {
         let saved = document["family"].pointer(entry.path());
+        if entry.path() == CLOSENESS {
+            continue;
+        }
         // A row younger than the release opens at the answer `YOUNGER` gives it.
         let answer = YOUNGER.iter().find(|(path, _)| *path == entry.path());
         let saved = saved
@@ -132,6 +135,51 @@ fn a_tree_of_today_opens_as_it_stands() {
     assert_eq!(opened(&named), today());
 }
 
+const CLOSENESS: &str = "/traits/form/neighbourCloseness";
+
+/// A saved tree that states the height its trunk was bare up to, and how hard
+/// it was kept so.
+fn kept_bare(bare: f64, strength: Option<f64>) -> Value {
+    let tree = without(today(), &[CLOSENESS]);
+    let tree = put(tree, "/traits/form/crownClearFrac", json!(bare));
+    match strength {
+        Some(s) => put(tree, "/traits/form/crownClearStrength", json!(s)),
+        None => tree,
+    }
+}
+
+#[test]
+fn a_trunk_kept_bare_to_a_height_opens_among_neighbours() {
+    let closeness = |bare, strength| {
+        number(&opened(&kept_bare(bare, strength)), CLOSENESS).expect("a closeness")
+    };
+    assert_eq!(closeness(0.0, Some(11.0)), 0.0);
+    // From before the strength was a row of its own.
+    assert_eq!(closeness(0.3, None), closeness(0.3, Some(0.0)));
+    for strength in [0.0, 6.0, 12.0] {
+        let by_height = [0.1, 0.3, 0.5, 0.8].map(|bare| closeness(bare, Some(strength)));
+        assert!(by_height.is_sorted_by(|a, b| a <= b), "{by_height:?}");
+        assert!(by_height[0] > 0.0 && by_height[3] <= 1.0);
+    }
+    assert!(closeness(0.4, Some(12.0)) > closeness(0.4, Some(0.0)));
+    // A tree that already states its wood keeps it.
+    let both = put(kept_bare(0.8, Some(12.0)), CLOSENESS, json!(0.25));
+    assert_eq!(number(&opened(&both), CLOSENESS), Some(0.25));
+}
+
+#[test]
+fn a_bare_trunk_no_release_could_save_is_refused_by_name() {
+    for (bare, strength, name) in [
+        (0.81, 0.0, "crownClearFrac"),
+        (-0.1, 0.0, "crownClearFrac"),
+        (0.3, 12.5, "crownClear"),
+        (0.3, -1.0, "crownClear"),
+    ] {
+        let why = refusal(&kept_bare(bare, Some(strength)));
+        assert!(why.contains(name), "{why}");
+    }
+}
+
 #[test]
 fn rows_that_drew_nothing_are_dropped() {
     let mut tree = today();
@@ -145,7 +193,7 @@ fn rows_that_drew_nothing_are_dropped() {
             dropped += 1;
         }
     }
-    assert_eq!(dropped, 76);
+    assert_eq!(dropped, 77);
     assert_eq!(opened(&tree), today());
 }
 

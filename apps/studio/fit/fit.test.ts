@@ -200,7 +200,7 @@ describe("Parameter search",()=>{
   });
   it("matches get_parameters filters whatever the case, and several words together",()=>{
     const paths=(filter:string)=>getParameters(base,filter).map(r=>r.path);
-    expect(paths("/traits/wood/")).toHaveLength(28);
+    expect(paths("/traits/wood/")).toHaveLength(31);
     expect(paths("bark")).toHaveLength(143);
     expect(paths("bark")).toEqual(expect.arrayContaining(["/material/leafFormVariation","/material/leafChromaVariation","/material/leafBackPubescence"]));
     expect(paths("BARK")).toEqual(paths("bark"));

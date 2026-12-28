@@ -9,7 +9,8 @@ use super::rest::{take, Small};
 use super::rings::{Rings, Sawn};
 use super::storage::Scar;
 use super::trim::{Trim, TwigEnd};
-use crate::tree::{CutTool, Grain};
+use super::wood::Wood;
+use crate::tree::{Before, Coat, CutTool, Grain, Stood};
 use crate::{Error, Result};
 
 /// A value written as its own bits.
@@ -72,6 +73,7 @@ plain! {
     ArenaStocks { b_wood, b_fine, b_croot, b_leaf, b_froot, total }
     CrownSummary { center, radius, half_height, leaf_area, extinction_k }
     ExternalCanopy { 0 }
+    Wood { gap, base, top, depth }
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run }
@@ -81,6 +83,7 @@ plain! {
         splinter_width, torn_bark
     }
     Grain { rays, bark, spiral }
+    Coat { stem, run, girth, axis }
 }
 
 impl Plain for bool {
@@ -176,6 +179,31 @@ fn get_rings(from: &mut &[u8]) -> Result<Rings> {
     Ok(Rings::from_years(years))
 }
 
+/// Only a tree that was cut writes more than that it was not.
+fn put_stood(out: &mut Vec<u8>, stood: &Before) -> Result<()> {
+    let Some(stood) = stood.a_cut() else {
+        return put_all::<[f64; 4]>(out, &[]);
+    };
+    let year = f64::from(stood.year);
+    put_all(out, &[[stood.height, stood.stem, stood.volume, year]])?;
+    put_all(out, &stood.coats)
+}
+
+fn get_stood(from: &mut &[u8]) -> Result<Before> {
+    let known: Vec<[f64; 4]> = get_all(from)?;
+    let Some(&[height, stem, volume, year]) = known.first() else {
+        return Ok(Before::default());
+    };
+    let stood = Stood {
+        height,
+        stem,
+        volume,
+        coats: get_all(from)?,
+        year: year as u32,
+    };
+    Ok(stood.into())
+}
+
 /// `session` and its `small` part as bytes. A tree among occluders is refused,
 /// and so is one whose last year ran out of memory before its end.
 pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
@@ -186,7 +214,6 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         mc: _,
         site_sky: _,
         wall_nearness: _,
-        clear_extra: _,
         // What a year works in, and let go of at its end.
         deposits: _,
         light_scratch: _,
@@ -205,7 +232,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         committed_occluders,
         last_light,
         pending_creep,
-        strain,
+        borne,
         shoot_wood,
         climate_z,
     } = session;
@@ -220,6 +247,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         twig_ends,
         rings,
         sawn,
+        stood,
     } = arena;
     let LightField {
         low,
@@ -229,6 +257,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         node_count,
         external: lit_external,
         occluders: lit_occluders,
+        wood,
         rays13,
     } = last_light;
     if pending_creep.is_some() {
@@ -264,7 +293,8 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         put_all(&mut out, year)?;
     }
     put_all(&mut out, sawn)?;
-    put_all(&mut out, strain)?;
+    put_stood(&mut out, stood)?;
+    put_all(&mut out, borne)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
     put_one(&mut out, low)?;
@@ -274,6 +304,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
     put_all(&mut out, light)?;
     put_all(&mut out, density)?;
     put_all(&mut out, lit_external)?;
+    put_all(&mut out, wood.as_slice())?;
     Ok(out)
 }
 
@@ -302,8 +333,9 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         twig_ends: get_all(from)?,
         rings: get_rings(from)?,
         sawn: get_all(from)?,
+        stood: get_stood(from)?,
     };
-    s.strain = get_all(from)?;
+    s.borne = get_all(from)?;
     s.external = get_all(from)?;
     s.committed_external = get_all(from)?;
     s.last_light = LightField {
@@ -315,6 +347,7 @@ pub(crate) fn read(seedling: &mut GrowthSession, mut from: &[u8]) -> Result<Smal
         density: get_all(from)?,
         external: get_all(from)?,
         occluders: Default::default(),
+        wood: get_all(from)?.pop(),
     };
     Ok(small)
 }

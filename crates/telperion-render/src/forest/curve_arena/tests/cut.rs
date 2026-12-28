@@ -236,7 +236,7 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
     let mut snapped = 0;
     for &(_, id, _, _) in params::CATALOGUE {
         for age in [1.0, 2.0, 3.0, 4.0, 6.0, 9.0, 14.0, 25.0, 40.0] {
-            let mut tops = Vec::new();
+            let (mut trees, mut tall) = (Vec::new(), None);
             for (full, detail, collars) in [
                 (true, Detail::default(), true),
                 (false, coarse, true),
@@ -260,11 +260,8 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
                 let top = trunk_top(&points, &segments).expect("a trunk");
                 let last = *trunk.last().expect("a trunk");
                 assert_eq!(top, [y(last).min(y(last + 1)), y(last).max(y(last + 1))]);
-                // From the ground up, where a saw goes: a trunk of one span
-                // starts at its foot, which stands a few millimetres deeper on
-                // the coarse tree than on the whole one.
-                tops.push((collars, [top[0].max(0.0), top[1]]));
-                let height = built.bounds.max.y.max(0.5);
+                // The whole tree's height, at either detail.
+                let height: f64 = *tall.get_or_insert(built.bounds.max.y.max(0.5));
                 let shape = FellShape {
                     base: Vec3::ZERO,
                     height,
@@ -272,34 +269,47 @@ fn no_cut_crosses_a_grown_trunks_last_span() {
                     crown_radius: 0.2 * height,
                     trunk_top: Some(top.map(f64::from)),
                 };
-                // The default, a sweep up the tree, and the span itself.
-                let inside = f64::from(0.5 * (top[0] + top[1]));
-                let asked = (1..=60).map(|k| 0.005 * f64::from(k) * height);
-                for asked in asked.chain([0.6, inside]) {
-                    let fall = Fall::begin(shape, asked, [1.0, 0.0], &|_, _| 0.0);
-                    let cut = fall.cut_height() as f32;
-                    snapped += usize::from(fall.cut_height() > asked.min(0.25 * height).max(1e-3));
-                    for (k, &p) in trunk.iter().enumerate() {
-                        // `fell_segment`: the span's low end is stump, and
-                        // wood of it stands over the cut.
-                        if y(p).min(y(p + 1)) < cut && y(p + 1) > cut {
-                            assert_eq!(
-                                trunk.get(k + 1),
-                                Some(&(p + 1)),
-                                "{id} at {age}, full wood {full}, collars {collars}: a cut \
-                                 asked at {asked} m and made at {cut} m crosses the last of \
-                                 {} trunk spans",
-                                trunk.len()
-                            );
+                let spans: Vec<_> = trunk.iter().map(|&p| (p, y(p), y(p + 1))).collect();
+                trees.push((shape, 0.5 * (top[0] + top[1]), spans));
+            }
+            // Near and far the tree is sawn at one height, though its last span
+            // may begin at another point of the trunk. Under 0.1 m the coarse
+            // tree has fewer of the root collar's rings: a seedling of two years
+            // sawn at 2 cm may keep its stem in one picture and not in the other.
+            for pair in trees.chunks(2) {
+                // The default, a sweep up the tree, and the last spans themselves.
+                let height = pair[0].0.height;
+                let sweep = (1..=60).map(|k| 0.005 * f64::from(k) * height);
+                let inside = pair.iter().map(|tree| f64::from(tree.1));
+                for asked in sweep.chain([0.6]).chain(inside) {
+                    let reach = asked.min(0.25 * height);
+                    let [near, far] = [0, 1].map(|of| {
+                        let (shape, _, spans) = &pair[of];
+                        let fall = Fall::begin(*shape, asked, [1.0, 0.0], &|_, _| 0.0);
+                        let cut = fall.cut_height() as f32;
+                        snapped += usize::from(fall.cut_height() > reach.max(1e-3));
+                        for (k, &(p, low, high)) in spans.iter().enumerate() {
+                            // `fell_segment`: the span's low end is stump, and
+                            // wood of it stands over the cut.
+                            if low.min(high) < cut && high > cut {
+                                assert_eq!(
+                                    spans.get(k + 1).map(|s| s.0),
+                                    Some(p + 1),
+                                    "{id} at {age}, tree {of}: a cut asked at {asked} m and \
+                                     made at {cut} m crosses the last of {} trunk spans",
+                                    spans.len()
+                                );
+                            }
                         }
-                    }
+                        cut
+                    });
+                    let (asked, same) = (reach, (near - far).abs() < 1e-3);
+                    assert!(
+                        same || asked < 0.1,
+                        "{id} at {age}: {asked} m, {near} m, {far} m"
+                    );
                 }
             }
-            let same = |collars: bool| {
-                let mut of = tops.iter().filter(|t| t.0 == collars).map(|t| t.1);
-                of.next() == of.next()
-            };
-            assert!(same(true) && same(false), "{id} at {age}: {tops:?}");
         }
     }
     // Date palms' first years: the only trunks short enough to be asked.

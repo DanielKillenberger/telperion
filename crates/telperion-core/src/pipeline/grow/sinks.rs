@@ -93,7 +93,6 @@ pub fn build_sink_candidates(
     n_cap_by_seg: &[u32],
     shoots_after_p2: &[u32],
     light: &LightField,
-    h_tree: f64,
     r_ls: f64,
     n_sap: f64,
     year: u32,
@@ -108,24 +107,9 @@ pub fn build_sink_candidates(
     let c_path_unit = traits.path_unit_cost(n_sap);
     let inv_pipe = 1.0 / (r_ls * 1e4);
     let pa_step_eff = traits.pa_step_eff(mc);
-    let root_key = segs[0].key;
-    // Continuous low-bole sympodial onset modulated by clear-bole fraction, seed propensity,
-    // and continuous relaxation by `(1 - basitony)` so low-forking crowns are never blocked by
-    // a hardcoded metre floor (bit-identical when `basitony == 0.0`).
-    let fork_prop = unit_f64(key_mix(root_key, 0, TAG_ABORT_DRAW, 1));
-    let clear_lift = (2.0 + 0.15 * traits.crown_clear_strength) * traits.crown_clear_frac;
-    let (z_fork_lo, z_fork_hi) = if traits.basitony > 0.0 {
-        let bas_relax = 1.0 - traits.basitony;
-        (
-            (0.70 + clear_lift * (0.20 + 0.80 * fork_prop)) * bas_relax,
-            (mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop)) * bas_relax,
-        )
-    } else {
-        (
-            0.70 + clear_lift * (0.20 + 0.80 * fork_prop),
-            mc.abort_min_h + clear_lift * (0.35 + 0.65 * fork_prop),
-        )
-    };
+    // A tip forks once it stands clear of the ground, lower in a basitonic plant.
+    let low = 1.0 - traits.basitony.max(0.0);
+    let (z_fork_lo, z_fork_hi) = (0.70 * low, mc.abort_min_h * low);
     let mut cands = Vec::new();
 
     for (i, s) in segs.iter().enumerate() {
@@ -147,17 +131,8 @@ pub fn build_sink_candidates(
             let g_tip = summer.tip_g(i, arena, traits, mc);
             let g_lateral = g_tip * f64::from(s.recruitment);
             let p_tip = traits.gross_per_m2(l_tip, tip[2], s.path_len, mc);
-            let c_be_tip = traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap)
-                * summer.clear_mult_reiter_seg(
-                    i,
-                    tip[2],
-                    h_tree,
-                    summer.is_main[i],
-                    arena.stem_reiter(i),
-                    s.drive,
-                    traits,
-                )
-                - summer.shared_renewal[i];
+            let c_be_tip =
+                traits.break_even_c(summer.path_sap_tip[i], r_ls, n_sap) - summer.shared_renewal[i];
             let mut v_self = s.extension_with_reiter(reit, traits, mc);
             if s.order == 0 && traits.basal_stool_spread > 0. {
                 // A renewing crown divides apical vigour with its basal buds.
@@ -334,8 +309,8 @@ pub fn build_sink_candidates(
                 let diam_wood = 2.0 * (wood_sec / std::f64::consts::PI).sqrt();
                 let bark_gate = (-diam_wood / (1.5 * mc.d_bark_m)).exp_fixed();
                 // The initial flush retains its bud complement as internodes shorten.
-                let flush_units = if i == 0 && traits.basal_bud_release > 0. {
-                    s.length / (traits.shoot_max_m * traits.establishment(1.))
+                let flush_units = if i == 0 {
+                    s.length / traits.first_shoot_m(mc)
                 } else {
                     s.length / traits.shoot_max_m
                 };

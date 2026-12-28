@@ -27,7 +27,10 @@
 /radii/trunkRadius = 0.018
 /traits/form/heightScale = 32.0
 /traits/form/shootMaxM = 0.95
-/traits/form/apicalControl = 0.13
+# 0.13 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.13 grew one
+# into a second stem; a leader that holds it back is set by eye.
+/traits/form/apicalControl = 0.35
 /traits/form/branchReadiness = 3.6
 /traits/form/paStepBranch = 0.23
 /traits/form/paAgingRate = 0.0047
@@ -42,19 +45,17 @@
 /traits/form/sympodialAbort = 0.25
 /traits/form/phyllotaxisRad = 2.51327412
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.675
+/traits/form/neighbourCloseness = 0.7
 /traits/form/budStockPerM = 60.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.032
 /traits/form/twigDroopLo = 0.15
 /traits/form/twigDroopHi = 0.48
 /traits/form/twigReachM = 1.26
-/traits/form/limbLift = 0.24
 /traits/form/apicalRelax = 1.0
 /traits/form/sympodialOrderDecay = 0.53
 /traits/form/apicalRelaxHeightM = 6.5
 /traits/form/crownArrest = 0.28
-/traits/form/crownClearStrength = 12.0
 
 # The cited rows, and no other physiology row moved: the rest are the default
 # family's, because no measurement of this species was found for them.

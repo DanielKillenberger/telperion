@@ -350,7 +350,7 @@ mod tests {
 
     #[test]
     fn trees_grown_through_holes_settle_into_the_arenas_of_a_fresh_forest() {
-        const TREES: usize = 6;
+        const TREES: usize = 8;
         let families: Vec<Family> = (0..TREES)
             .map(|i| {
                 let mut family = Family::default();
@@ -367,7 +367,7 @@ mod tests {
         let mut grown = Stores::new(gpu.clone());
         let mut finals = Vec::new();
         let (mut reused, mut peak, mut largest) = (0, 0, 0);
-        for age in 1..=13 {
+        for age in 1..=15 {
             for (i, session) in sessions.iter_mut().enumerate() {
                 if age > session.horizon() {
                     continue;

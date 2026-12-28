@@ -9,6 +9,7 @@ use super::foliage_pack::CarriedBearer;
 use super::light::LightField;
 use super::rng::{key_mix, norm, sub, V3};
 use super::sag::SaggedPose;
+use super::setting::Placed;
 use super::solid::Solid;
 use super::traits::{round_half_up_u32, ModelConstants, Traits};
 use super::twig_steer::{leaf_persistence, node_spacing};
@@ -82,11 +83,22 @@ impl Arena {
 /// region, the twigs are laid as they stand.
 pub(super) struct Shears<'a> {
     pub region: Option<&'a Solid>,
+    pub placed: &'a Placed<'a>,
     /// By segment, the limbs whose twigs are laid at all.
     pub limbs: &'a [bool],
     pub found: &'a mut Vec<TwigEnd>,
     /// The chords it ends, by the key `chord_of` their twig's.
     pub chords: &'a mut Vec<TwigEnd>,
+}
+
+impl Shears<'_> {
+    /// The share of the way from `a` to `b`, on a twig standing on node `foot`,
+    /// at which it goes into the region as it is drawn; `spare` in the grower's metres.
+    fn enters(&self, foot: u32, ends: (V3, V3), spare: f64) -> Option<f64> {
+        let region = self.region?;
+        let [a, b] = [ends.0, ends.1].map(|p| self.placed.place_twig(foot, p));
+        region.first_entered(a, b, spare * self.placed.scale())
+    }
 }
 
 /// The key of the straight chord that stands for the twig `run` below the
@@ -100,6 +112,8 @@ pub(super) fn chord_of(run: u64) -> u64 {
 pub(super) struct Stops<'a, 's> {
     pub traits: &'a Traits,
     pub seg: u32,
+    /// The limb's node the twig being laid stands on.
+    pub foot: u32,
     pub held: &'a [TwigEnd],
     pub shears: Option<&'a mut Shears<'s>>,
 }
@@ -127,11 +141,11 @@ impl Stops<'_, '_> {
             b = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * stop / length);
             length = stop;
         }
-        let seg = self.seg;
+        let (seg, foot) = (self.seg, self.foot);
         let Some(shears) = self.shears.as_mut() else {
             return;
         };
-        let met = shears.region.and_then(|r| r.first_entered(a, b, SLIVER_M));
+        let met = shears.enters(foot, (a, b), SLIVER_M);
         if let Some(share) = met {
             shears.chords.push(TwigEnd {
                 seg,
@@ -154,7 +168,7 @@ impl Stops<'_, '_> {
     ) -> Option<f64> {
         let shears = self.shears.as_mut()?;
         let spare = if last { SLIVER_M } else { 0.0 };
-        let share = shears.region?.first_entered(a, b, spare)?;
+        let share = shears.enters(self.foot, (a, b), spare)?;
         let length = walked + share * step;
         shears.found.push(TwigEnd {
             seg: self.seg,
@@ -232,14 +246,22 @@ fn thin_twigs(arena: &mut Arena, i: usize, ratio: f64) -> f64 {
 /// The limbs whose twigs may reach `region`. A fork is three quarters as long
 /// as its bearer at most, or 0.2 m, and so is its spur; a twig is at most 1.2
 /// times its limb's reach, from the far side of the limb's wood.
-fn within_reach(arena: &Arena, limbs: &LimbWood, region: &Solid, traits: &Traits) -> Vec<bool> {
+fn within_reach(
+    arena: &Arena,
+    limbs: &LimbWood,
+    placed: &Placed,
+    region: &Solid,
+    traits: &Traits,
+) -> Vec<bool> {
     let near = |(i, s): (usize, &Segment)| {
         let Some(span) = &limbs.spans[i] else {
             return true;
         };
         let wood = 2.0 * (s.section / std::f64::consts::PI).sqrt();
         let twig = 1.2 * traits.terminal_reach(s.pa) * (1.0 + 0.75 + 0.75 * 0.75);
-        !region.clears(&[span.p0, span.pm, span.p1], wood + twig + 0.4)
+        let points = [span.p0, span.pm, span.p1].map(|p| placed.place(i, p));
+        let reach = (wood + twig + 0.4) * placed.scale() + placed.slack();
+        !region.clears(&points, reach)
     };
     arena.segs.iter().enumerate().map(near).collect()
 }
@@ -254,6 +276,7 @@ pub(super) fn trim(
     arena: &mut Arena,
     pose: &SaggedPose,
     limbs: LimbWood,
+    placed: &Placed,
     light: &LightField,
     age: u32,
     stem_share: f64,
@@ -261,7 +284,7 @@ pub(super) fn trim(
     reserve: &mut f64,
     traits: &Traits,
 ) -> Result<Option<CutOutcome>> {
-    let near = within_reach(arena, &limbs, region, traits);
+    let near = within_reach(arena, &limbs, placed, region, traits);
     let mut tree = limbs.tree;
     let bare = tree.nodes.len();
     let mut lay = |shears: Shears| -> Result<Vec<(u64, f64)>> {
@@ -294,6 +317,7 @@ pub(super) fn trim(
     let (mut found, mut chords) = (Vec::new(), Vec::new());
     let left = lay(Shears {
         region: Some(region),
+        placed,
         limbs: &near,
         found: &mut found,
         chords: &mut chords,
@@ -308,6 +332,7 @@ pub(super) fn trim(
     }
     let whole = lay(Shears {
         region: None,
+        placed,
         limbs: &met,
         found: &mut Vec::new(),
         chords: &mut Vec::new(),

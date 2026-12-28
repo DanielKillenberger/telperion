@@ -48,8 +48,7 @@ fn madagascar_baobab(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.55;
     f.traits.form.whorl_strength = 0.0;
     f.traits.form.lateral_planarity = 0.25;
-    f.traits.form.crown_clear_frac = 0.68;
-    f.traits.form.crown_clear_strength = 12.0;
+    f.traits.form.neighbour_closeness = 1.0;
     // Smooth warm reddish-grey Madagascar baobab bark (in-memory only).
     f.material.bark_red = 0.22;
     f.material.bark_green = 0.15;
@@ -83,8 +82,7 @@ fn umbrella_acacia(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.whorl_strength = 0.0;
     f.traits.form.lateral_planarity = 0.60;
-    f.traits.form.crown_clear_frac = 0.52;
-    f.traits.form.crown_clear_strength = 12.0;
+    f.traits.form.neighbour_closeness = 0.39;
     f.traits.form.twig_plagiotropy = 0.85;
     // Fine savanna olive-green foliage and dark fissured acacia bark (in-memory only).
     f.element.lobe_count = 0;
@@ -121,8 +119,7 @@ fn italian_stone_pine(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.45;
     f.traits.form.whorl_strength = 0.35;
     f.traits.form.lateral_planarity = 0.50;
-    f.traits.form.crown_clear_frac = 0.68;
-    f.traits.form.crown_clear_strength = 12.0;
+    f.traits.form.neighbour_closeness = 0.67;
     f
 }
 
@@ -147,8 +144,7 @@ fn cedar_of_lebanon(seed: u32, crown_arrest: f64) -> Family {
     f.traits.form.sympodial_order_decay = 0.50;
     f.traits.form.whorl_strength = 0.55;
     f.traits.form.lateral_planarity = 0.85;
-    f.traits.form.crown_clear_frac = 0.16;
-    f.traits.form.crown_clear_strength = 2.0;
+    f.traits.form.neighbour_closeness = 0.02;
     f.traits.form.twig_plagiotropy = 0.85;
     // Deep blue-green cedar needles and dark grey plated cedar bark (in-memory only).
     f.material.bark_red = 0.11;

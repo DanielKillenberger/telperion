@@ -30,7 +30,7 @@ fn begin(f: &Family, seed: u64) -> GrowthSession {
 fn summer(g: &GrownTree, f: &Family) -> (Tree, Vec<(u32, f64)>) {
     let input = GrowInput::of(f).unwrap();
     let traits = f.traits.to_traits();
-    let (tree, owners, _) =
+    let (tree, owners) =
         tree_with_owners(&g.arena, &g.light, &g.sagged, g.age, &traits, &input).unwrap();
     (tree, owners)
 }

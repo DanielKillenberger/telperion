@@ -92,8 +92,8 @@ describe("drawer", () => {
     expect(html.match(/<img/g)).toHaveLength(2);
   });
   it("keeps a blended value that leaves its corners' range on its track", () => {
-    // The birch's height of 0 is the tree's own, so halfway to the oak lies above both.
-    const ids = ["silver-birch", "oregon-white-oak"], plane = space(ids);
+    // Telperion's height of 0 is the tree's own, so halfway to the oak lies above both.
+    const ids = ["telperion", "oregon-white-oak"], plane = space(ids);
     const params = blend(plane, [0.5, 0.5], 1), path = "/traits/form/apicalRelaxHeightM";
     expect(params.family.traits.form.apicalRelaxHeightM)
       .toBeGreaterThan(Math.max(...plane.traits.find(t => t.row.path === path)!.values.map(Number)));

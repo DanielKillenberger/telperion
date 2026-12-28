@@ -27,6 +27,7 @@ use telperion_core::{
     presets::Preset,
     surface::{Curve, CurvePoint, Viewer},
     tree::{NodeKind, Tree},
+    Family,
 };
 
 const HERO_SPECIES: [Preset; 6] = [
@@ -526,6 +527,14 @@ fn measure_form(tree: &Tree) -> FormStats {
 fn organic_twig_curvature_and_smoothness_across_species() {
     check_form(false);
     check_form(true);
+    let bend = |seed| {
+        let mut f = controls::family(Preset::JapaneseMaple);
+        (f.age, f.skeleton.seed) = (40.0, seed);
+        let built = pipeline::build(&f, Request::drawn()).unwrap();
+        let curve = built.outputs.curve.as_ref().unwrap();
+        measure_twig_curvature(&built.skeleton.tree, curve).max_span_turn_deg / 33.0
+    };
+    over_seeds("the control maple's sharpest bend", 12, 1.0, bend).holds(11, 1.1);
     // The control maple has about a hundred long forks: 12 of 24 have as many,
     // with a joint in four of five.
     let short = |seed| {
@@ -594,12 +603,21 @@ fn check_form(control: bool) {
             // followed the exact course of their pull, when 15 of those 16
             // already missed the 0.100 it was held to.
             Preset::SilverBirch if control => (40.0, 0.090, 1.25, 1.60),
-            Preset::SilverBirch => (40.0, 0.100, 1.25, 1.60),
+            // 0.09997 since the birch keeps lower limbs.
+            Preset::SilverBirch => (40.0, 0.095, 1.25, 1.60),
+            // Its strands arch out and hang further than they did: 1.51 to 1.62
+            // over 16 trees, 1.57 in the mean.
+            Preset::WeepingWillow if !control => (50.0, 0.100, 1.25, 1.65),
             Preset::WeepingWillow => (50.0, 0.100, 1.25, 1.60),
-            _ => (32.0, 0.040, 1.10, 1.20),
+            // 2 of 32 maples and beeches turn by a little over 32 degrees, and 1
+            // did before trees bent by their load.
+            _ => (33.0, 0.040, 1.10, 1.20),
         };
+        // The sharpest of the control maple's thousands of bends is chance: 42
+        // turns by 33.4 degrees. It is counted over seeds.
+        let counted = control && preset == Preset::JapaneseMaple;
         assert!(
-            stats.max_span_turn_deg <= max_span,
+            counted || stats.max_span_turn_deg <= max_span,
             "{preset:?}: a shoot turns {:.1} deg within {SPAN} m, over {max_span}",
             stats.max_span_turn_deg
         );
@@ -637,15 +655,28 @@ fn check_form(control: bool) {
         // A broadleaf's forks of `LONG` or more are shoots of several
         // internodes, not single sticks: four in five of them (d834c2460:
         // a fifth on the maple and oak, a third on the beech). A shorter
-        // fork is a spur.
-        if preset != Preset::NorwaySpruce {
-            let few = control && preset == Preset::JapaneseMaple;
+        // fork is a spur. The weeping willow's strands do not fork.
+        if f.traits.form.twig_fork_prob == 0.0 {
+            assert_eq!(stats.secondary_twigs, 0, "{preset:?}: no shoot forks");
+        } else if preset != Preset::NorwaySpruce {
+            // A maple's shoots are short, and few of its forks reach `LONG`, so
+            // more of its trees are grown until a hundred are counted.
+            let (mut forks, mut jointed) = (stats.secondary_twigs, stats.secondary_curved);
+            for seed in (1..=12).take_while(|_| preset == Preset::JapaneseMaple) {
+                if forks >= 100 {
+                    break;
+                }
+                f.skeleton.seed = seed;
+                let more = pipeline::build(&f, Request::drawn()).unwrap();
+                let curve = more.outputs.curve.as_ref().unwrap();
+                let more = measure_twig_curvature(&more.skeleton.tree, curve);
+                println!("{preset:?} {seed}: {} long forks", more.secondary_twigs);
+                forks += more.secondary_twigs;
+                jointed += more.secondary_curved;
+            }
             assert!(
-                (few || stats.secondary_twigs >= 100)
-                    && stats.secondary_curved * 5 >= stats.secondary_twigs * 4,
-                "{preset:?}: {} of {} forks have a joint, under four in five",
-                stats.secondary_curved,
-                stats.secondary_twigs
+                forks >= 100 && jointed * 5 >= forks * 4,
+                "{preset:?}: {jointed} of {forks} forks have a joint, under four in five"
             );
         }
 
@@ -662,7 +693,8 @@ fn check_form(control: bool) {
         // spruce's shoots are all as thick as its tip, by its own rows.
         if preset != Preset::NorwaySpruce {
             // The retuned maple and willow finish in stout buds. Hold
-            // their minimum tip diameters as well as their taper.
+            // their minimum tip diameters as well as their taper. The maple's
+            // many light twigs are nearly as thick at the base: 1.33.
             let min_ratio =
                 if !control && matches!(preset, Preset::JapaneseMaple | Preset::WeepingWillow) {
                     assert!(
@@ -673,7 +705,11 @@ fn check_form(control: bool) {
                                 4.7
                             }
                     );
-                    1.35
+                    if preset == Preset::JapaneseMaple {
+                        1.3
+                    } else {
+                        1.35
+                    }
                 } else if preset == Preset::JapaneseMaple {
                     1.9
                 } else {
@@ -686,9 +722,13 @@ fn check_form(control: bool) {
             );
             // And no order of it is hairline: over every shoot, fork and
             // spur, half the nodes are 1.9 mm or more across and none is
-            // under 1.25 mm (measured: 2.1 to 3.5 mm, and 1.4 to 2.7).
+            // under 1.25 mm (measured: 2.1 to 3.5 mm, and 1.4 to 2.7). The
+            // birch hangs because its shoots are thin, by a row of its own: of
+            // all its nodes the thinnest is 1.71 mm across, the middle one 1.81.
+            let hangs = !control && preset == Preset::SilverBirch;
+            let least = if hangs { [1.7, 1.6] } else { [1.9, 1.25] };
             assert!(
-                form.node_mm[0] >= 1.9 && form.node_mm[1] >= 1.25,
+                form.node_mm[0] >= least[0] && form.node_mm[1] >= least[1],
                 "{preset:?}: the median twig node is {:.2} mm across, the thinnest {:.2}",
                 form.node_mm[0],
                 form.node_mm[1]
@@ -950,12 +990,12 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // 59,527 points from 55,361, 201,876 vertices from 189,461 and 259,476
     // triangles from 245,252. Its caps are 3.2% over that.
     let caps: [(Preset, usize, usize, usize, usize); 6] = [
-        (Preset::JapaneseMaple, 56_000, 232_500, 277_000, 9_700),
+        (Preset::JapaneseMaple, 56_000, 232_500, 277_000, 11_800),
         (Preset::OregonWhiteOak, 55_100, 178_000, 197_000, 6_300),
-        (Preset::SilverBirch, 98_100, 296_000, 326_000, 10_650),
+        (Preset::SilverBirch, 98_100, 296_000, 326_000, 12_400),
         (Preset::EuropeanBeech, 151_500, 476_000, 512_000, 16_600),
-        (Preset::WeepingWillow, 61_500, 208_400, 267_900, 9_900),
-        (Preset::NorwaySpruce, 137_500, 433_000, 393_000, 32_500),
+        (Preset::WeepingWillow, 101_800, 339_700, 435_900, 16_000),
+        (Preset::NorwaySpruce, 145_700, 450_600, 468_200, 32_500),
     ];
     // Retuned seed 42 at 40. Independent budgets track the denser
     // crowns, retaining the original inputs and ceilings above. Leaves
@@ -968,13 +1008,22 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
     // The willow grew again when the trunk lost its hidden rules: 51,301
     // points, 175,446 vertices, 222,552 triangles and 9,691 coarse points. Over
     // 25 seeds the points rose by 2.9%, from 48,097. Its caps are 3.2% over.
+    // Limbs that hang by their load, grow among neighbours and go once they no
+    // longer earn their keep moved them all: each shipped tree but the maple now
+    // stands under every cap it had before, and its caps are a tenth over what it
+    // has, but for the oak and the beech, set last: the beech keeps the caps it
+    // had. The maple carries less leaf on each twig, so that light reaches further
+    // in, and has far more twigs: caps of 70,000, 259,000, 305,000 and 16,400
+    // became a tenth over the 95,034, 318,320, 345,024 and 27,170 it has. The
+    // control trees keep their old rows, and the caps that their maple, birch,
+    // willow and spruce outgrew are 3.2% over what those have.
     let catalogue = [
-        (Preset::JapaneseMaple, 70_000, 259_000, 305_000, 16_400),
-        (Preset::OregonWhiteOak, 42_200, 148_000, 191_000, 4_750),
-        (Preset::SilverBirch, 77_800, 240_000, 267_000, 11_450),
-        (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 12_650),
-        (Preset::WeepingWillow, 52_950, 181_100, 229_700, 10_000),
-        (Preset::NorwaySpruce, 297_700, 921_200, 830_700, 91_350),
+        (Preset::JapaneseMaple, 104_600, 350_200, 379_600, 29_900),
+        (Preset::OregonWhiteOak, 36_800, 134_500, 177_500, 4_100),
+        (Preset::SilverBirch, 54_300, 182_300, 218_400, 6_500),
+        (Preset::EuropeanBeech, 138_500, 383_000, 446_000, 11_500),
+        (Preset::WeepingWillow, 48_200, 170_600, 229_700, 7_000),
+        (Preset::NorwaySpruce, 252_100, 781_100, 704_900, 74_000),
     ];
     let mut over = Vec::new();
     for (set, limits, source) in [
@@ -982,45 +1031,14 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         ("control", caps, controls::family),
     ] {
         for (preset, max_pts, max_whole_verts, max_whole_tris, max_coarse_pts) in limits {
-            let mut f = source(preset);
-            f.age = 40.0;
-            f.skeleton.seed = 42;
-            let full = pipeline::build(&f, Request::drawn()).unwrap();
-            let curve = full.outputs.curve.unwrap();
-            let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
-            let pixels = 360.0 / 0.344_327_613_289_665_3;
-            let middle = Vec3::new(0.0, 0.5 * top, 0.0);
-            let away = 1.15 * top * pixels / 720.0;
-            let viewer = Viewer {
-                eye: middle + Vec3::new(away * 0.906, 0.0, away * -0.423),
-                forward: Vec3::new(-0.906, 0.0, 0.423),
-                pixels_per_metre: pixels,
-                near: 0.1,
-                orthographic: false,
-                planes: None,
-            };
-            let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
-            let whole_verts = whole.positions.len() / 3;
-            let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
-
-            let coarse = pipeline::build(
-                &f,
-                Request {
-                    detail: Detail {
-                        min_wood_radius: 0.014,
-                        foliage_prefix: 1.0,
-                    },
-                    ..Request::drawn()
-                },
-            )
-            .unwrap();
-            let c_pts = coarse.outputs.curve.unwrap().points.len();
+            let sizes = wood_sizes(source(preset), 42);
             for (what, n, most) in [
-                ("full curve points", curve.points.len(), max_pts),
-                ("whole-tree wood verts", whole_verts, max_whole_verts),
-                ("whole-tree wood triangles", whole_tris, max_whole_tris),
-                ("coarse curve points", c_pts, max_coarse_pts),
+                ("full curve points", sizes[0], max_pts),
+                ("whole-tree wood verts", sizes[1], max_whole_verts),
+                ("whole-tree wood triangles", sizes[2], max_whole_tris),
+                ("coarse curve points", sizes[3], max_coarse_pts),
             ] {
+                println!("{set} {preset:?}: {what} {n} of {most}");
                 if n > most {
                     over.push(format!("{set} {preset:?}: {what} {n} > {most}"));
                 }
@@ -1028,6 +1046,44 @@ fn wood_geometry_footprint_stays_bounded_across_all_six_species() {
         }
     }
     assert!(over.is_empty(), "over their caps:\n{}", over.join("\n"));
+}
+
+/// Curve points, wood vertices and triangles of the whole-tree view, and coarse
+/// curve points of the tree of `seed` at 40.
+fn wood_sizes(mut f: Family, seed: u32) -> [usize; 4] {
+    f.age = 40.0;
+    f.skeleton.seed = seed;
+    let full = pipeline::build(&f, Request::drawn()).unwrap();
+    let curve = full.outputs.curve.unwrap();
+    let top = curve.points.iter().map(|p| p.centre.y).fold(0.0, f64::max);
+    let pixels = 360.0 / 0.344_327_613_289_665_3;
+    let middle = Vec3::new(0.0, 0.5 * top, 0.0);
+    let away = 1.15 * top * pixels / 720.0;
+    let viewer = Viewer {
+        eye: middle + Vec3::new(away * 0.906, 0.0, away * -0.423),
+        forward: Vec3::new(-0.906, 0.0, 0.423),
+        pixels_per_metre: pixels,
+        near: 0.1,
+        orthographic: false,
+        planes: None,
+    };
+    let whole = curve.tessellate(&viewer, 0.5, None).unwrap();
+    let whole_verts = whole.positions.len() / 3;
+    let whole_tris = (whole.indices.len() + whole.ribbons.len()) / 3;
+
+    let coarse = pipeline::build(
+        &f,
+        Request {
+            detail: Detail {
+                min_wood_radius: 0.014,
+                foliage_prefix: 1.0,
+            },
+            ..Request::drawn()
+        },
+    )
+    .unwrap();
+    let c_pts = coarse.outputs.curve.unwrap().points.len();
+    [curve.points.len(), whole_verts, whole_tris, c_pts]
 }
 
 #[test]

@@ -9,7 +9,7 @@
       "basitony": 0.87,
       "boughUpturn": -0.53,
       "branchReadiness": 3.81,
-      "crownClearFrac": 0,
+      "neighbourCloseness": 0.0,
       "fineShootLeafM2": 0.001,
       "fineShootLenM": 0.065,
       "heightScale": 2,

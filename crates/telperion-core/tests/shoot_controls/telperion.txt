@@ -175,7 +175,7 @@
 /traits/form/sympodialAbort = 0.31
 /traits/form/phyllotaxisRad = 2.4
 /traits/form/lateralPlanarity = 0.18
-/traits/form/crownClearFrac = 0.26
+/traits/form/neighbourCloseness = 0.03
 /traits/form/budStockPerM = 45.0
 /traits/form/budDecayRate = 0.03
 /traits/form/fineShootLenM = 0.075
@@ -187,7 +187,6 @@
 /traits/form/twigLightSeek = 0.62
 /traits/form/twigForkProb = 0.9
 /traits/form/boughUpturn = 0.14
-/traits/form/limbLift = 0.16
 /supernatural/light/red = 0.58
 /supernatural/light/green = 0.84
 /supernatural/light/blue = 1.0

@@ -100,17 +100,11 @@ export function moving(canvas: Canvas, find: (id: string) => Obstacle | undefine
 }
 
 /** Where a press chose a cut: the wood it met, and for a plane the height
- *  it was dragged to, as drawn and on the wood the grower holds. */
+ *  it was dragged to. */
 export interface Chosen {
   hit: WoodHit;
-  height?: { drawn: number; structural: number };
+  height?: number;
 }
-
-const apart = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-
-/** How far the canvas shows this wood from where the grower holds it: a
- *  scaled or bent tree's cut goes to the grower's place, not the drawn one. */
-export const displaced = (hit: WoodHit): number => apart(hit.drawn, hit.structural);
 
 /** A press on living wood chooses it. For a branch cut that is the whole
  *  gesture; for a plane the drag then carries the plane's height. A press
@@ -124,10 +118,7 @@ export function cutting(canvas: Canvas, plane: boolean, pick: (ray: Ray, reach: 
     const ray = canvas.ray(pointer);
     const flat = Math.hypot(ray.direction[0], ray.direction[2]);
     const to = flat > 1e-6 ? planePoint(ray, hit.drawn, [ray.direction[0] / flat, 0, ray.direction[2] / flat]) : null;
-    const drawn = Math.max(0.05, to ? to[1] : hit.drawn[1]);
-    // The drawn tree is the grower's, scaled: heights keep their ratio.
-    const scale = hit.drawn[1] > 0.01 ? hit.structural[1] / hit.drawn[1] : 1;
-    return { hit, height: { drawn: round(drawn), structural: round(drawn * scale) } };
+    return { hit, height: round(Math.max(0.05, to ? to[1] : hit.drawn[1])) };
   };
   return {
     down: (pointer) => {

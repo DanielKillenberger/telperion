@@ -150,24 +150,27 @@ mod tests {
     fn a_row_at_zero_moves_unless_its_first_step_makes_another_kind_of_tree() {
         let tree = params::by_identity("oregon-white-oak").unwrap();
         let mut family = tree.clone();
-        family.traits.form.crown_clear_frac = 0.0;
+        family.traits.form.neighbour_closeness = 0.0;
         let rows = rows_of(&[tree, family.clone()]);
         let row = |path: &str| rows.iter().find(|r| r.entry.path() == path).unwrap();
         let measured = |leaves: f64| {
             let all = [("dbh_m", 0.5), ("pre_cull_instances", leaves)];
             Flat::from(all.map(|(name, v)| (name.to_string(), Some(v))))
         };
-        let [clear, rosette] = ["/traits/form/crownClearFrac", "/traits/form/rosetteLeafCap"];
+        let [near, rosette] = [
+            "/traits/form/neighbourCloseness",
+            "/traits/form/rosetteLeafCap",
+        ];
         let opened = |leaves| [None, Some((0.15, measured(leaves)))];
         let sweep = Sweep {
             base: measured(1e4),
             heavy: false,
-            effects: [(clear, 1.1e4), (rosette, 4e6)]
+            effects: [(near, 1.1e4), (rosette, 4e6)]
                 .map(|(path, leaves)| (path.to_string(), opened(leaves)))
                 .into(),
         };
         let known = [(1.0, &sweep)];
-        assert!(!absent(row(clear), &family, &known));
+        assert!(!absent(row(near), &family, &known));
         assert!(absent(row(rosette), &family, &known));
         assert!(absent(row("/element/palmate"), &family, &known));
     }

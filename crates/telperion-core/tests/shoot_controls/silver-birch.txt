@@ -139,7 +139,7 @@
 /traits/form/phyllotaxisRad = 2.51327412
 /traits/form/acrotonyStart = 0.42
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.2
+/traits/form/neighbourCloseness = 0.018
 /traits/form/primaryRadiusM = 0.005
 /traits/form/budStockPerM = 20.0
 /traits/form/budDecayRate = 0.04

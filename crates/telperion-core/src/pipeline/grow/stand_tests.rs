@@ -1,7 +1,9 @@
 //! A spruce's trunk among its neighbours, held to what foresters call straight.
-use super::environment_tests::{session, traits_of};
+use super::crown_tests::crown_stats;
+use super::environment_tests::{height, session, traits_of};
 use super::rng::{add, dot, norm, scale, sub, unit_or, V3};
 use super::{ExternalCanopy, GrowthSession};
+use crate::over_seeds::over_seeds;
 use crate::presets::Preset;
 
 /// The most one 0.4 m piece of trunk turns from the last, and the most a
@@ -108,5 +110,127 @@ fn a_spruce_in_a_stand_keeps_a_straight_trunk() {
         );
         // A grown trunk is no ruled line either.
         assert!(*turn > 1., "seed {seed} is ruled: {measured:.1?}");
+    }
+}
+
+/// Nine trees in a planted wood `spacing` metres apart that never ends: the
+/// ninth's neighbour is the first again, so each of them stands in the middle.
+/// Their mean height, bare share of it and crown width.
+fn planted(preset: Preset, closeness: f64, spacing: f64, years: u32) -> [f64; 3] {
+    let mut traits = traits_of(preset);
+    traits.neighbour_closeness = closeness;
+    let mut wood: Vec<_> = (1..=9).map(|seed| session(traits, seed)).collect();
+    for year in 1..=years {
+        let crowns: Vec<_> = wood.iter().map(GrowthSession::crown_summary).collect();
+        for (i, tree) in wood.iter_mut().enumerate() {
+            let around = (0..9).filter(|&n| n != 4 && year > 1).map(|n| {
+                let (dx, dz) = (n % 3, n / 3);
+                let other = (i % 3 + dx + 2) % 3 + 3 * ((i / 3 + dz + 2) % 3);
+                let at = [spacing * (dx as f64 - 1.), 0., spacing * (dz as f64 - 1.)];
+                ExternalCanopy::from_world([0.; 3], 0., at, 0., crowns[other])
+            });
+            tree.set_external_canopies(around.collect());
+            tree.grow_to(year);
+        }
+    }
+    wood.iter().fold([0.; 3], |[h, b, w], tree| {
+        let ((bare, wide, _), tall) = (crown_stats(tree), height(tree));
+        [h + tall / 9., b + bare / tall / 9., w + wide / 9.]
+    })
+}
+
+/// Trees planted around it and the wood it grew up in never add up: each ray
+/// pays for the darker of the two. In a wood as close as its own a tree is
+/// hardly barer for having the parameter.
+#[test]
+fn a_planted_wood_and_the_parameters_wood_are_not_counted_twice() {
+    for (preset, closeness, spacing) in [
+        (Preset::ScotsPine, 0.33, 4.),
+        (Preset::SilverBirch, 0.23, 5.),
+        (Preset::YoshinoCherry, 0.2, 5.),
+    ] {
+        let without = planted(preset, 0., spacing, 40);
+        let with = planted(preset, closeness, spacing, 40);
+        eprintln!("{preset:?}: height, bare, width {without:.2?}, {with:.2?}");
+        assert!((with[1] - without[1]).abs() < 0.08, "{preset:?}");
+        assert!((with[0] / without[0] - 1.).abs() < 0.15, "{preset:?}");
+    }
+}
+
+/// A seedling is as small as a cell of the light: the wood it stands in must
+/// not bury it. Every species lives through the closest wood.
+#[test]
+fn a_seedling_lives_in_the_closest_wood() {
+    for (_, id, ..) in crate::presets::CATALOGUE {
+        let mut traits = traits_of(Preset::from_id(id).unwrap());
+        traits.neighbour_closeness = 1.;
+        for seed in 1..=8 {
+            let mut tree = session(traits, seed);
+            tree.grow_to(15);
+            let tall = height(&tree);
+            let leaf = (0..tree.arena().segs.len()).any(|i| tree.arena().seg_leaf_area(i) > 0.);
+            assert!(
+                leaf && tall > 1.,
+                "{id} {seed}: {tall:.2} m at 15 years, in leaf: {leaf}"
+            );
+        }
+    }
+}
+
+/// The longest stretch of trunk that bears no leafy limb while under a tenth of the leaf hangs below it, as a share of the height:
+/// what makes a low tuft stand alone.
+fn bare_above_a_tuft(tree: &GrowthSession) -> f64 {
+    let (arena, tall) = (tree.arena(), height(tree));
+    let segs = &arena.segs;
+    let living = (0..segs.len()).filter(|&i| segs[i].alive());
+    let mut leaf = vec![0.; segs.len()];
+    living.for_each(|i| leaf[i] = arena.seg_leaf_area(i));
+    let stem = (0..segs.len()).filter(|&i| segs[i].alive() && segs[i].order == 0);
+    let top = stem.max_by(|&a, &b| segs[a].tip[2].total_cmp(&segs[b].tip[2]));
+    let mut trunk = vec![false; segs.len()];
+    let mut at = top.unwrap() as u32;
+    while at != u32::MAX {
+        trunk[at as usize] = true;
+        at = segs[at as usize].parent;
+    }
+    let mut limbs = Vec::new();
+    for i in (1..segs.len()).rev().filter(|&i| !trunk[i]) {
+        let on = segs[i].parent as usize;
+        if !trunk[on] {
+            leaf[on] += leaf[i];
+        } else if leaf[i] > 0. {
+            limbs.push((f64::from(segs[i].base[2]) / tall, leaf[i]));
+        }
+    }
+    limbs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let few = 0.1 * limbs.iter().map(|limb| limb.1).sum::<f64>();
+    let (mut below, mut longest) = (0., 0f64);
+    for pair in limbs.windows(2) {
+        below += pair[0].1;
+        if below < few {
+            longest = longest.max(pair[1].0 - pair[0].0);
+        }
+    }
+    longest
+}
+
+/// In a wood nearly as tall as the tree every common limb below its top starved,
+/// and one from the first years, that had climbed to the light, was left alone at
+/// the foot of nearly every other cherry and Telperion. In a wood half as tall as
+/// the tree, as here, it is so on 7 of 48 and 11 of 48. A false red in 25.
+#[test]
+fn no_tuft_is_left_alone_at_the_foot_of_a_clear_trunk() {
+    for (preset, years, worst) in [
+        (Preset::YoshinoCherry, 40, 0.3),
+        (Preset::Telperion, 80, 0.3),
+    ] {
+        let gap = |seed: u32| {
+            let mut traits = traits_of(preset);
+            traits.neighbour_closeness = 0.7;
+            let mut tree = session(traits, u64::from(seed));
+            tree.grow_to(years);
+            bare_above_a_tuft(&tree)
+        };
+        over_seeds(&format!("{preset:?}'s lone tuft"), 48, 0.1, gap).holds(34, worst);
     }
 }

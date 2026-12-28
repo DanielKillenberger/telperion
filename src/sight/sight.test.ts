@@ -45,9 +45,14 @@ describe("the answer against true rays", () => {
   });
   // Over five other seeds and 0.6 m, read along the middle line alone as before
   // 27 Dec 2026, a halved birch gave 0.106 and 89 %, an oak 0.117 and 91 %; now
-  // 0.056 and 95 %, 0.064 and 95 %.
-  it.each([["silver-birch", 0.88], ["oregon-white-oak", 0.9]])("holds for a ball wider than a small %s's cells", (id, agree) => {
-    const half = at(0.5, 0.5, 0.5), all = [1, 2, 3].map(seed => {
+  // 0.056 and 95 %, 0.064 and 95 %. On 28 Dec 2026 the birch's shoots began to
+  // hang in curtains, which a grid takes for leaves spread evenly: over six
+  // seeds 0.074 and 86 %, and no more than 87 % with twelve rays.
+  // The oak, set anew that day, has a fuller crown, and it hangs lower: over 12
+  // seeds 0.075 and 88 %, where it had 0.072 and 92 %: more lines end where about
+  // half is in view and the answer turns. Twelve trees, so that the bar stands close.
+  it.each([["silver-birch", 0.8, 3], ["oregon-white-oak", 0.86, 12]])("holds for a ball wider than a small %s's cells", (id, agree, trees) => {
+    const half = at(0.5, 0.5, 0.5), all = Array.from({ length: trees }, (_, i) => i + 1).map(seed => {
       const tree = grow(id, undefined, seed), placed = new PlacedSight(createSight(tree), undefined, undefined, 0.5);
       return score(truth(tree, leaf, { lines: 300, rays: 96, radius: 0.6, scale: half }), (eye, target, radius) => placed.visible(eye, target, radius), 0.6);
     });
@@ -256,12 +261,12 @@ describe("placed trees", () => {
     expect(hidden).toBeGreaterThan(100);
   });
   it("hide nothing beside their grid from a wide ball", () => {
-    // Six cells a side, all dark. Of the five rays two pass the grid, one of them by less than a cell.
+    // Six cells a side, all dark. Of the eight rays four pass the grid.
     // The darker two let nothing through that a number between 0 and 1 can say.
     for (const most of [9, 34.39, 40]) {
       const dark: Crown = { cell: 1, origin: new Float64Array(3), side: Int32Array.of(6, 6, 6), bytes: new Uint8Array(216).fill(255), density: Float64Array.from({ length: 256 }, (_, i) => most * (i / 255) ** 2) };
       const bare = new Sight(dark, { nodes: new Float64Array(0), next: new Int32Array(0) });
-      expect(bare.visible(at(0.5, 3, -1000), at(0.5, 3, 7), 3.2)).toBeCloseTo(0.4, 6);
+      expect(bare.visible(at(0.5, 3, -1000), at(0.5, 3, 7), 3.2)).toBeCloseTo(0.5, 6);
     }
   });
   // The mean of five birches, the preset's own seed first: one tree on a few
