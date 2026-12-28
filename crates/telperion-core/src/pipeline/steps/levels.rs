@@ -74,26 +74,28 @@ impl Default for CrownLevels {
 const NEAR: f64 = 0.95;
 const TRIES: usize = 8;
 
-/// The mesh every piece is drawn with.
-pub(super) struct Stamp<'a> {
-    pub(super) own: Own,
+/// The corners of the mesh `indices` draw, each once.
+fn corners(element: &Element, indices: &[u32]) -> Vec<Vec3> {
+    let mut drawn = indices.to_vec();
+    sort_by(&mut drawn, u32::cmp);
+    drawn.dedup();
+    let at = |&v: &u32| element.positions[v as usize];
+    drawn.iter().map(at).collect()
+}
+
+/// The mesh the pieces of one size are drawn with, and the box round it.
+struct Worn<'a> {
+    mesh: &'a [u32],
     solid: Solid<'a>,
     held: (Vec3, Vec3),
 }
 
-impl<'a> Stamp<'a> {
-    fn new(element: &Element, indices: &[u32], cut: Option<Cutout<'a>>) -> Self {
-        let mut drawn = indices.to_vec();
-        sort_by(&mut drawn, u32::cmp);
-        drawn.dedup();
-        let points: Vec<Vec3> = drawn
-            .iter()
-            .map(|&v| element.positions[v as usize])
-            .collect();
+impl<'a> Worn<'a> {
+    fn new(element: &Element, mesh: &'a [u32], cut: Option<Cutout<'a>>) -> Self {
         Self {
-            solid: Solid::new(&element.positions, indices, cut),
-            held: extent(points.iter().copied()),
-            own: Own::square(points),
+            mesh,
+            solid: Solid::new(&element.positions, mesh, cut),
+            held: extent(corners(element, mesh).into_iter()),
         }
     }
 }
@@ -107,24 +109,31 @@ pub struct CrownRequest {
     pub levels: usize,
     /// Another year soon takes this one's place: a rougher look will do.
     pub passing: bool,
+    /// How many pixels wide a group gets before it splits.
+    pub split: f64,
+    /// How many pixels a metre takes where leaves take the finest groups' place.
+    pub near: f64,
 }
 
-/// The crown in groups, then in groups twice as wide each time. The pieces are
-/// drawn with the triangles `drawn` of `element`, and at each size as wide as
-/// makes them cover what the leaves do. Wood is no part of it: a leaf stands
-/// for leaves alone.
-pub fn crown_levels(
-    element: &Element,
-    drawn: &[u32],
-    instances: &Instances,
+/// The crown in groups, then in groups twice as wide each time, at each size as
+/// wide as makes them cover what the leaves do. `drawn` gives the triangles
+/// `element` is drawn with where a metre of it takes so many pixels. Stretched
+/// over a group a finer mesh covers more, so each size is asked with the finest
+/// its groups wear. Wood is no part of it: a leaf stands for leaves alone.
+pub fn crown_levels<'a>(
+    element: &'a Element,
+    drawn: impl Fn(f64) -> &'a [u32],
+    instances: &'a Instances,
     request: CrownRequest,
 ) -> CrownLevels {
-    let crown = Crown::new(element, instances, 0).filter(|_| !drawn.is_empty());
+    let crown = Crown::new(element, instances, 0).filter(|_| !drawn(0.0).is_empty());
     let Some(crown) = crown else {
         // No coarse mesh to stand for a group: every leaf by itself.
         return CrownLevels::alone(instances.len());
     };
-    let stamp = Stamp::new(element, drawn, crown.cutout());
+    let coarsest = drawn(0.0);
+    // Every piece is laid by its coarsest mesh, whichever it wears.
+    let own = Own::square(corners(element, coarsest));
     let at: Vec<Vec3> = crown.middles().collect();
     let (low, high) = extent(at.iter().copied());
     let (middle, sides) = (low.lerp(high, 0.5), high - low);
@@ -145,7 +154,7 @@ pub fn crown_levels(
     while sizes.len() < request.levels {
         let (one, finer) = (groups.len() == 1, sizes.last());
         let finer = finer.map_or(&[][..], |f| f);
-        sizes.push(crown.laid_groups(&boxes.order, groups, finer, &stamp));
+        sizes.push(crown.laid_groups(&boxes.order, groups, finer, &own));
         if one {
             break;
         }
@@ -153,14 +162,22 @@ pub fn crown_levels(
         groups = boxes.groups(wider);
     }
     let order = boxes.into_order();
-    crown.reached(&order, &mut sizes, &stamp);
+    crown.reached(&order, &mut sizes, &own);
+    let leaf = crown.leaf();
+    let mut near = request.near;
+    let mut worn = Worn::new(element, coarsest, crown.cutout());
     let (mut size, mut wide) = (size, 1.0);
     let mut levels = Vec::new();
     for groups in sizes {
-        let fits: Vec<_> = groups.iter().map(|g| crown.stood(&g.1, &stamp)).collect();
+        let fits: Vec<_> = groups.iter().map(|g| crown.stood(&g.1, &own)).collect();
+        let mesh = drawn(leaf * near.max(request.split / size));
+        near = 0.0;
+        if !std::ptr::eq(mesh, worn.mesh) {
+            worn = Worn::new(element, mesh, crown.cutout());
+        }
         wide = solved(whole, &empty, wide, &|wide, cover| {
             fits.iter()
-                .for_each(|fit| fit.widened(wide).cover(&stamp.solid, stamp.held, cover));
+                .for_each(|fit| fit.widened(wide).cover(&worn.solid, worn.held, cover));
         });
         let piece = |(group, fit): (&(Range<usize>, _), &Fit)| {
             crown.stamped(&order[group.0.clone()], group, &fit.widened(wide))
@@ -216,6 +233,8 @@ mod tests {
             most,
             levels,
             passing: false,
+            split: 5.5,
+            near: 0.0,
         }
     }
 
@@ -225,7 +244,7 @@ mod tests {
         let (element, leaves) = (&tree.foliage.element, &tree.foliage.instances);
         let drawn = coarsest(element);
         let most = leaves.len() / 4;
-        let crown = crown_levels(element, drawn, leaves, asked(most, 4));
+        let crown = crown_levels(element, |_| drawn, leaves, asked(most, 4));
         assert_eq!(crown.levels.len(), 4);
         let finest = crown.levels[0].pieces.len();
         assert!((most / 2..=most).contains(&finest), "{finest} of {most}");
@@ -254,7 +273,7 @@ mod tests {
         one.leaves.truncate(1);
         one.sky_visibility.truncate(1);
         let element = &tree.element;
-        let crown = crown_levels(element, coarsest(element), &one, asked(9, 4));
+        let crown = crown_levels(element, |_| coarsest(element), &one, asked(9, 4));
         let [level] = &crown.levels[..] else {
             panic!("{} levels", crown.levels.len())
         };

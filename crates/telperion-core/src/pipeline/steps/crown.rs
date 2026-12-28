@@ -7,7 +7,7 @@ use super::{
     cover::Cover,
     facing::{normals, Facing},
     fit::{Fit, Own},
-    levels::{CrownPiece, Stamp},
+    levels::CrownPiece,
     parts::{skin, Mesh},
     solid::Solid,
     spread::Spread,
@@ -159,6 +159,12 @@ impl<'a> Crown<'a> {
         let leaf = self.instances.leaves[i as usize];
         let scale = self.instances.reference.scale(leaf) * f64::from(self.grown);
         scale * scale
+    }
+
+    /// How large its mean leaf is, as a multiple of the element.
+    pub(super) fn leaf(&self) -> f64 {
+        let all: f64 = self.drawn.iter().map(|&i| self.amount(i)).sum();
+        (all / self.len() as f64).sqrt().max(1e-9)
     }
 
     /// Where the coarsest mesh lies on leaf `i`, before it is placed.
@@ -364,38 +370,33 @@ impl<'a> Crown<'a> {
         order: &[u32],
         groups: Vec<Range<usize>>,
         finer: &[(Range<usize>, Lie)],
-        stamp: &Stamp,
+        own: &Own,
     ) -> Vec<(Range<usize>, Lie)> {
         let mut finer = finer.iter().peekable();
         let of = |g: Range<usize>| {
             let held = std::iter::from_fn(|| finer.next_if(|f| f.0.start < g.end));
             let all = held.map(|f| f.1.sum).reduce(|a, b| self.both(a, b));
-            let sum = all.unwrap_or_else(|| self.sum(&order[g.clone()], stamp.own.axes[0]));
-            (g, self.laid(sum, &stamp.own))
+            let sum = all.unwrap_or_else(|| self.sum(&order[g.clone()], own.axes[0]));
+            (g, self.laid(sum, own))
         };
         groups.into_iter().map(of).collect()
     }
 
     /// Asks every leaf once how far the groups of all `sizes` it is in reach.
-    pub(super) fn reached(
-        &self,
-        order: &[u32],
-        sizes: &mut [Vec<(Range<usize>, Lie)>],
-        stamp: &Stamp,
-    ) {
+    pub(super) fn reached(&self, order: &[u32], sizes: &mut [Vec<(Range<usize>, Lie)>], own: &Own) {
         let mut at = vec![0; sizes.len()];
         for (k, &i) in order.iter().enumerate() {
             let one = self.spread(i, &self.matrix(i));
             for (groups, at) in sizes.iter_mut().zip(&mut at) {
                 *at += usize::from(groups[*at].0.end == k);
-                groups[*at].1.reach(&one, &stamp.own);
+                groups[*at].1.reach(&one, own);
             }
         }
     }
 
-    /// Where a piece drawn with `stamp` stands for the group that lies so.
-    pub(super) fn stood(&self, lie: &Lie, stamp: &Stamp) -> Fit {
-        self.fit(lie, &stamp.own, 1.0, 1.0)
+    /// Where a piece laid by its `own` shape stands for the group that lies so.
+    pub(super) fn stood(&self, lie: &Lie, own: &Own) -> Fit {
+        self.fit(lie, own, 1.0, 1.0)
     }
 
     /// The piece for `group`, which lies at `leaves` in the crown's order.

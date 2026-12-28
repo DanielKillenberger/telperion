@@ -22,12 +22,13 @@ use telperion_core::{
 use super::{
     build_morph_bundle, cluster, fit, reserve, settle, ClusterNodeGpu, ClusterSpan, CrownLeaf,
     MorphTarget, Slot, Stream, CLUSTER_LEVELS, CLUSTER_NODE_BYTES, CROWN_LEAF_BYTES,
-    DEFAULT_PAGE_BYTES,
+    DEFAULT_PAGE_BYTES, GEOMORPH_LO_PX,
 };
 use crate::{
     buffer::{self, Owned},
     device::{Gpu, RenderError, Result},
     foliage,
+    forest::{renderer::COARSER, TierPolicy},
     scene::BandShares,
 };
 
@@ -284,16 +285,26 @@ impl Groups {
         // large plain leaves.
         let few = held <= kept(total).max(FEW_LEAVES) || blades(&foliage.element) > 1.;
         let (levels, indices) = drawn_levels(&foliage.element)?;
-        let coarsest = levels[0].indices.start as usize..levels[0].indices.end as usize;
+        let worn = |pixels: f64| {
+            let fine =
+                |l: &&BucketLevel| f64::from(l.deviation) * pixels < f64::from(GEOMORPH_LO_PX);
+            let level = levels.iter().find(fine).or(levels.last());
+            let drawn = level.map_or(0..0, |l| l.indices.clone());
+            &indices[drawn.start as usize..drawn.end as usize]
+        };
+        // The least height a near tree has, which counts for less at first.
+        let near = TierPolicy::default().hero_px / f64::from(COARSER);
         let mut crown = crown_levels(
             &foliage.element,
-            &indices[coarsest],
+            worn,
             instances,
             CrownRequest {
                 most: kept(held).min(cluster::MOST_PARENTS),
                 // A far page draws the first in the place of leaves.
                 levels: CLUSTER_LEVELS + usize::from(!few),
                 passing,
+                split: cluster::CLUSTER_SPLIT_HI_PX.into(),
+                near: near / instances.reference.max().y.max(1e-3),
             },
         );
         // Groups of one leaf each are drawn better as those leaves.
