@@ -68,10 +68,12 @@ namespace
 
         void Lay()
         {
+            // The blade stands upright in its mesh and faces +X: turned to the camera, which would else see only its edge.
+            const FQuat Flat = FRotator(90.0, 0.0, 0.0).Quaternion();
             TArray<FTransform> Cells;
             for (int32 i = 0; i < Count; ++i)
             {
-                Cells.Add(FTransform(FQuat::Identity, Corner + CellCm * FVector(i / Side + 0.5, i % Side + 0.5, 0.0)));
+                Cells.Add(FTransform(Flat, Corner + CellCm * FVector(i / Side + 0.5, i % Side + 0.5, 0.0)));
             }
             Leaves.BatchUpdateInstancesTransforms(0, Cells, false, true, true);
         }
