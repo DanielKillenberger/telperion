@@ -14,3 +14,13 @@ For each pair, open the shared mix at half, wait for the three pictures and move
 | Oregon white oak and Norway spruce | 1 | 743 | 749 | 1,281 | 427, 815, 690 |
 
 The early comparison against master at `b35f7987f` for maple and birch was 663 MiB without pictures and 705 MiB with the serial worker. Each portrait took 524, 364 and 327 ms in order. The later comparison above isolates the pictures in the integrated design. Sampling fluctuates. The oak visit has only 1 MiB of headroom in this run.
+
+## Browser and editor
+
+With the local Vite site as `BROWSER_URL`, run `node tests/browser/mix-bar.mjs` and `node tests/browser/mix-trees.mjs`. The latter accepts a `SHOTS` directory. The session browser had no WebGPU adapter, so Chromium ran headless with Vulkan. The live Studio and Explore pages used their real grower. The Library fixture answers reads locally and rejects writes.
+
+- R1 passed all ten combinations of width and tree count. The shares cleared Light, Wind and View.
+- R2–R4 passed on the open 35-year-old maple at seed 17, a find, two Explore cards and a Library fixture. The edited Library tree came back unchanged. The shared edit reopened in a fresh page and an unavailable tree could be replaced. Searching by the Latin name found Silver birch.
+- R5–R7 passed with picture taps, a slider drag before release, keyboard Home, three shares including a 100% endpoint, Compare in detail, Keep this tree, Leave mix and browser Back and Forward.
+- R8 checked named targets and their 44 px boxes and inspected the pictures at 1280 × 900, 390 × 844 and 375 × 812. The retained sheets show the proposal the owner saw. The host gets the full-size live pictures separately for the landing decision.
+- TypeScript and the focused editor, history, Library, map and gallery suites passed. The drawing gate reads no changed input. No forest streaming path or growth rule changed.

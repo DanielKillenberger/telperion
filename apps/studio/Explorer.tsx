@@ -159,8 +159,8 @@ export function Explorer({ model, ready, choose }: Props) {
     {status === "missing" && <p className="unresolved" role="alert">A tree in this mix is unavailable. Choose a replacement above.</p>}
     <nav className="mix-actions">
       {three ? <button onClick={() => model.change(2)}>− Remove third tree</button> :
-        <button disabled={!params} onClick={() => choose({
-          title: "Add a third tree", family: params!.family, exclude: ids, pick: tree => model.change(2, tree),
+        <button disabled={!model.plane} onClick={() => choose({
+          title: "Add a third tree", family: params?.family ?? model.plane!.base, exclude: ids, pick: tree => model.change(2, tree),
         })}>+ Add a third tree</button>}
       <button onClick={() => more(true)}>Compare in detail</button>
     </nav>

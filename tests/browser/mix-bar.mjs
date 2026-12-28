@@ -15,7 +15,7 @@ try {
     for (const count of [2,3]) {
       await page.goto(site + "/blend?a=japanese-maple&b=silver-birch&panel=hidden" + (count === 3 ? "&c=norway-spruce" : ""));
       await page.locator(".gd-canvas[data-built=true]").waitFor();
-      const shares = page.locator(".weights span, .mix-share");
+      const shares = page.locator(".mix-share");
       await shares.first().waitFor();
       assert.equal(await shares.count(), count);
       for (const label of ["Light", "Wind", "View"]) {

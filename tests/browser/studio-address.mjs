@@ -111,10 +111,9 @@ const cases = {
       const { page, close } = await studio(two, phone);
       for (const path of [two, three]) {
         if (path === three) await page.goto(site + path);
-        if (phone) await page.getByRole('button', { name: 'Close Shape' }).click();
-        const weights = page.locator('.phone-bar .weights');
+        const weights = page.locator('.phone-bar .ingredients');
         await weights.waitFor();
-        assert.equal(await weights.locator('span').count(), path === two ? 2 : 3);
+        assert.equal(await weights.locator('.mix-share').count(), path === two ? 2 : 3);
         const box = await weights.boundingBox(), bar = await page.locator('.phone-bar').boundingBox();
         assert(box.x >= bar.x && box.x + box.width <= bar.x + bar.width, 'shares fit in the bar');
         for (const name of ['Light', 'Wind', 'View']) {
