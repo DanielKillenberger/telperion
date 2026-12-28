@@ -100,3 +100,22 @@ fn a_side_off_leaves_faces_of_whole_numbers_on_every_twig() {
         }
     }
 }
+
+/// A page moves a chunk that falls whole as it stands, so what the cut took
+/// off a limb's foot in it would come back.
+#[test]
+fn a_chunk_a_foot_was_taken_off_does_not_fall_whole() {
+    let mut chunk = telperion_core::surface::PartedChunk::default();
+    chunk.indices[1] = vec![0, 1, 2];
+    assert_eq!(way(&chunk), 1);
+    chunk.lost = true;
+    assert_eq!(way(&chunk), 2);
+    chunk.lost = false;
+    let corner = telperion_core::surface::Between {
+        from: 0,
+        to: 1,
+        share: 0.5,
+    };
+    chunk.divided[1] = vec![corner; 3];
+    assert_eq!(way(&chunk), 2);
+}

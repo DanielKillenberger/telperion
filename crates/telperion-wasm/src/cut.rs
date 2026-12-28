@@ -68,6 +68,18 @@ fn region(v: &Value) -> Result<Solid> {
     Ok(Solid::from_world([0.0; 3], 0.0, &planes))
 }
 
+/// Which way a chunk goes: 0 where all of it stays, 1 where all falls, 2 where
+/// it parts or a cut took something off it.
+fn way(chunk: &telperion_core::surface::PartedChunk) -> u8 {
+    let [stays, falls] = &chunk.indices;
+    let whole = !chunk.lost && chunk.divided.iter().all(Vec::is_empty);
+    match (whole, falls.is_empty(), stays.is_empty()) {
+        (true, true, _) => 0,
+        (true, _, true) => 1,
+        _ => 2,
+    }
+}
+
 impl Held {
     /// Grows the tree the request describes and keeps it. The reply says what
     /// it is made of, by which a page tells its own tree is the same.
@@ -102,15 +114,6 @@ impl Held {
         self.cut = self.tree.cut(&region(&request["region"])?, &tool)?;
         let Some(cut) = &self.cut else {
             return Ok(Value::Null);
-        };
-        let way = |c: &telperion_core::surface::PartedChunk| {
-            let [stays, falls] = &c.indices;
-            match (falls.is_empty(), stays.is_empty()) {
-                _ if !c.divided[0].is_empty() => 2,
-                (true, _) => 0,
-                (_, true) => 1,
-                _ => 2,
-            }
         };
         let wood = self.tree.mesh.wood.iter().flat_map(|wood| &wood.chunks);
         let added = wood.skip(cut.wood.len()).map(|c| c.indices.len());

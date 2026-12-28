@@ -303,19 +303,25 @@ impl CutShape {
         std::array::from_fn(|k| self.edge(k as f64 / N as f64) - self.centre)
     }
 
-    /// How far `at` stands outside `ring`, beside the limb's axis; less than
-    /// zero within it.
-    pub(super) fn outside(&self, ring: &[Vec3], at: Vec3) -> f64 {
-        let on = self.level(at) - self.centre;
+    /// How far `at` stands over the face, along the limb, and outside `ring`,
+    /// beside its axis; less than zero under the one and within the other.
+    pub(super) fn off(&self, ring: &[Vec3], at: Vec3) -> [f64; 2] {
+        let over = (at.dot(self.normal) - self.offset) / self.axis.dot(self.normal);
+        let on = at - self.axis * over;
+        let out = on - self.centre;
         let side = |a: Vec3, b: Vec3| a.cross(b).dot(self.normal);
         // The way out to `at` goes through one piece of it.
         let through = ring.iter().zip(ring.iter().cycle().skip(1));
         let through = through.filter_map(|(&a, &b)| {
-            let (from, to) = (side(a, on), side(on, b));
+            let (from, to) = (side(a, out), side(out, b));
             let met = from >= 0.0 && to >= 0.0 && from + to > 0.0;
             met.then(|| (a + (b - a) * (from / (from + to))).length())
         });
-        on.length() - through.fold(0.0, f64::max)
+        let (far, edge) = (out.length(), through.fold(0.0, f64::max));
+        let share = if far < edge { far / edge } else { 1.0 };
+        let pixel = 0.6 * self.marks.finest(FACE_SPACING);
+        let face = self.mark(self.place(on), share, pixel).up;
+        [over - face, far - edge]
     }
 
     /// How far the bark's end stands off the plane at `on`.
