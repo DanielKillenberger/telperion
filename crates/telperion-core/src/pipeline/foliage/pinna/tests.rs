@@ -642,3 +642,31 @@ fn a_leaflet_bears_more_blades_by_degree() {
         last = blades;
     }
 }
+
+#[test]
+fn a_blades_own_corners_lie_with_it() {
+    // `telperion/three` numbers the blades by the corners the finest step
+    // draws: a new one begins where a triangle lies past all before it.
+    let ((leaf, _), (_, mut p)) = (sample(), lobed(1.));
+    p.leaflet_join = 0.;
+    let e = divide(executor::element(leaf).unwrap(), &leaf, &p, 1).unwrap();
+    let (mut starts, mut last) = (vec![0], None);
+    for t in e.indices.chunks_exact(3) {
+        let low = *t.iter().min().unwrap();
+        if let Some(last) = last.filter(|&last| low > last) {
+            starts.push(last + 1);
+        }
+        last = last.max(t.iter().copied().max());
+    }
+    assert!(starts.len() > 20, "{}", starts.len());
+    let blade = |v: &u32| starts.partition_point(|s| s <= v);
+    let mixed = |indices: &[u32]| {
+        let parted = |t: &&[u32]| t.iter().any(|v| blade(v) != blade(&t[0]));
+        indices.chunks_exact(3).filter(parted).count()
+    };
+    let finest = mixed(&e.indices);
+    for level in &e.levels[..e.levels.len() - 1] {
+        let range = level.indices.start as usize..level.indices.end as usize;
+        assert!(mixed(&e.level_indices[range]) <= finest);
+    }
+}

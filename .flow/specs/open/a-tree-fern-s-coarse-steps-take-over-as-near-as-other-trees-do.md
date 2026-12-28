@@ -43,6 +43,18 @@ Read in the code:
 - `skirtPitch` is one angle for every dead frond. A draw of its own for each was tried in the trunk's build and taken out: it swung the accepted sword fern's one dead frond to the other side. The cause to build on is time: a stalk withers, loses its stiffness and comes to rest against the trunk.
 - With a third division a small leaflet is as broad as the room beside it (`rank` in `pinnule.rs`). Near a leaflet's foot, where it is short, that makes it nearly round.
 
+## Decisions
+
+- 28 Dec 2026 [host]: a leaf that divides is never merged into a plain one, whatever the number; 2,048 stays for simple leaves. Built: its leaflets are all kept, and groups take their place only where a whole leaflet is a few pixels long.
+- 28 Dec 2026 [host]: R2 stays at 16.7 ms. The builder reports where the rest of the time goes before building for it.
+- 28 Dec 2026 [host]: R3 and R4 follow in a change of their own; the trunk's memory is `a-tree-fern-s-trunk-takes-a-quarter-of-its-memory`.
+- 28 Dec 2026 [builder]: a divided leaf counts toward a full crown by its area in leaves of 25 cm², up to its blades. Counted by its blades alone, a male fern of 1 m² of leaf lost its accepted look at 5 to 8 m.
+
+## Status
+
+R1 is met, and R5 but for the male fern beyond 8 m (`.flow/evidence/a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do/RESULT.md`). R2 is not: 30.8 and 20.4 ms. R3 and R4 are not begun. R6 waits for the live page.
+
 ## Open Questions
 
-- Is a step between the first and the second, with fewer lobes, cheaper than a second that keeps shallow ones? *(owner: builder)* Not tried.
+- May the male fern change beyond 8 m, where its leaflets no longer merge into large shards? *(owner: host)* R5 says it looks as before; the rule on divided leaves changes it.
+- What brings thirty ferns at eye height to 16.7 ms? *(owner: host)* Hidden leaves are 5.4 of the 30.8 ms, so sparing them is not enough.

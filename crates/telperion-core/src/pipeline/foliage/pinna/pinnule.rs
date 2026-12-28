@@ -522,12 +522,14 @@ pub(super) fn draw(
             if !hexagon.iter().chain(&two).all(whole) {
                 continue;
             }
-            let mut at = Vec::with_capacity(points.len());
-            for ((point, coord), known) in points.iter().zip(&drawn).zip(known) {
-                at.push(known.unwrap_or(e.positions.len() as u32));
-                if known.is_none() {
-                    e.positions.push(*point);
-                    e.coords.extend(coord.1);
+            // The corners only a coarser step draws come first: a reader that
+            // parts the blades by the finest step then finds them on their own.
+            let mut at = vec![0; points.len()];
+            for i in (tip + 1..points.len()).chain(0..=tip) {
+                at[i] = known[i].unwrap_or(e.positions.len() as u32);
+                if known[i].is_none() {
+                    e.positions.push(points[i]);
+                    e.coords.extend(drawn[i].1);
                 }
             }
             let push = |out: &mut Vec<u32>, list: &[[u32; 3]]| {
