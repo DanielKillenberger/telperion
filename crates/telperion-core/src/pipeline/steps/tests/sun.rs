@@ -95,17 +95,27 @@ fn triangles(points: &[Vec3], indices: &[u32], on: Option<&[f32]>) -> Vec<Shown>
     indices.as_chunks::<3>().0.iter().map(shown).collect()
 }
 
+// One test a tree, so that each has a process and its memory to itself.
+#[test]
+fn the_sun_reaches_a_spruces_steps_as_the_spruce() {
+    as_much_sun_as(Preset::NorwaySpruce, 9.0);
+}
+
+#[test]
+fn the_sun_reaches_a_pines_steps_as_the_pine() {
+    as_much_sun_as(Preset::ScotsPine, 12.0);
+}
+
+#[test]
+fn the_sun_reaches_a_maples_steps_as_the_maple() {
+    as_much_sun_as(Preset::JapaneseMaple, 15.0);
+}
+
 /// Asked of the sun beyond the tree, where a step takes all of its share, and
 /// of the sun behind the eye. One step of a few hundred triangles from one side
 /// strays by chance, so a tree is held by the mean of its steps.
-#[test]
-fn the_sun_reaches_as_much_of_a_steps_leaves_as_of_the_trees() {
-    let trees = [
-        (Preset::NorwaySpruce, 9.0),
-        (Preset::ScotsPine, 12.0),
-        (Preset::JapaneseMaple, 15.0),
-    ];
-    let said: Vec<_> = trees.par_iter().flat_map(|&t| in_the_sun(t)).collect();
+fn as_much_sun_as(preset: Preset, age: f64) {
+    let said = in_the_sun(preset, age);
     for (name, shares) in &said {
         println!("{name}: {shares:.2?}");
     }
@@ -118,7 +128,7 @@ fn the_sun_reaches_as_much_of_a_steps_leaves_as_of_the_trees() {
 }
 
 /// What the sun reaches of each step's leaves, over what it does of the tree's.
-fn in_the_sun((preset, age): (Preset, f64)) -> [(String, Vec<f64>); 2] {
+fn in_the_sun(preset: Preset, age: f64) -> [(String, Vec<f64>); 2] {
     let g = grown(&aged(preset, Some(age), 0));
     let (element, leaves) = g.leaves.as_ref().unwrap();
     let cut = Cut::of(element);

@@ -213,7 +213,7 @@ The steps reach far enough for a map seen whole. The coarsest is for a tree some
 | Oregon white oak, 40 years | 3.2 m | 130 + 30 |
 | Scots pine, 40 years | 3.2 m | 68 + 18 |
 
-A Japanese maple of 40 years ends at 190 triangles, a weeping willow at 260, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.7 million triangles and take an RTX 3080 0.51 ms; in 0.6.0 they were 8.3 million and took 3.1 ms.
+A Japanese maple of 40 years ends at 190 triangles, a weeping willow at 260, and a bare tree at up to 300. 3,788 spruces of six models, all in one picture of 1920×1080 from 1,070 m, are 0.8 million triangles and take an RTX 3080 0.62 ms, their shadows aside; in 0.6.0 they were 8.3 million and took 3.1 ms.
 
 At that distance a step keeps the tree's height to 1.5 % or two pixels, its outline to 2.5 % or two pixels, and the area it covers from the side to 5 %. A tree without leaves keeps its cover as well, but its outline can be 3.5 pixels off, or 2.5 %, and its top 5 pixels, since the tips of its twigs are thinner than a pixel there.
 
