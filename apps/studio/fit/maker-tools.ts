@@ -17,7 +17,9 @@ export { unable };
 /** How long a look waits for an edit that still grows, in milliseconds. */
 const SOON = 500;
 
-export interface Shown { params: GrowerParams; note: string; names?: () => void }
+/** Puts the names of a tree into the draft. */
+type Rename = (draft: Draft) => Draft;
+export interface Shown { params: GrowerParams; note: string; names?: Rename }
 
 /** Puts every look on the canvas and the timeline, one after another, as soon
  *  as the page is seen. */
@@ -26,19 +28,20 @@ export class Easel {
   private showing = false;
   /** Why the last look is not on the canvas, and what is there in its place. */
   private failed?: { why: string; on: GrowerParams };
-  constructor(private readonly tools: () => Tools, private readonly visible: () => boolean) {}
+  constructor(private readonly tools: () => Tools, private readonly visible: () => boolean, private readonly rename: (names: Rename) => void) {}
 
   show(shown: Shown) {
     this.waiting.push(shown);
     void this.turn();
   }
 
-  /** Gives the draft the names of the tree begun last, once a look of it stands. */
-  private names?: () => void;
+  /** The names of the tree begun last, for the draft once a look of it stands. */
+  private names?: Rename;
 
-  /** A look of the tree begun last stands on the canvas, by the AI or the person. */
-  stands() {
-    this.names?.();
+  /** A look of the tree begun last stands on the canvas. Where the person put
+   *  it there, they `rename` it too, which the AI may not while they have it. */
+  stands(rename = this.rename) {
+    if (this.names) rename(this.names);
     this.names = undefined;
   }
 
@@ -96,8 +99,8 @@ export class Maker {
   readonly easel: Easel;
   readonly tree: TreeMaker;
   readonly make = make;
-  constructor(host: Pick<Host, "tools" | "visible">, changed?: (state: State | null) => void, tree = new TreeMaker(changed)) {
-    this.easel = new Easel(() => host.tools, () => host.visible());
+  constructor(host: Pick<Host, "tools" | "visible" | "draft" | "setDraft">, changed?: (state: State | null) => void, tree = new TreeMaker(changed)) {
+    this.easel = new Easel(() => host.tools, () => host.visible(), names => host.setDraft(names(host.draft())));
     this.tree = tree;
   }
 
@@ -145,7 +148,7 @@ async function make(host: Host, tool: LiveTool, args: Record<string, unknown>, s
   const shown = state.finish ?? state.looks.at(-1)!;
   const { said: why, season } = state.looks.at(-1)!;
   const note = belief ? `AI · ${state.species}, finished: ${belief}` : look === 1 ? `AI · ${state.species}, look 1` : `AI · look ${look}: ${why}`;
-  const names = look === 1 && !belief ? () => host.setDraft(standing(host.draft(), state)) : undefined;
+  const names = look === 1 && !belief ? (draft: Draft) => standing(draft, state) : undefined;
   easel.show({ params: shown.tree, note: note.slice(0, 200), names });
   return { result: { look, text: `${text}${SEASON[season]}` }, ...(picture && { picture }) };
 }

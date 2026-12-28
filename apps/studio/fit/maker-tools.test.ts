@@ -37,6 +37,9 @@ function crew() {
 function studio(options: Options = {}) {
   const made = fakeStudio(options), workers = crew(), reins = new Reins(), base = made.host.tools;
   let seen = true;
+  // As the page holds them: the AI's hand on the draft, and the person's.
+  const mine = made.host.setDraft.bind(made.host);
+  made.host.setDraft = reins.guard(mine);
   Object.defineProperty(made.host, "tools", { get: () => reins.held(base) });
   Object.assign(made.host, { reins, visible: () => seen });
   const maker = new Maker(made.host, undefined, workers.tree), { easel } = maker;
@@ -51,7 +54,7 @@ function studio(options: Options = {}) {
   };
   const end = () => { reins.end(); maker.end(); };
   const wait = async () => { await maker.easel.turn(); await new Promise(resolve => setTimeout(resolve)); };
-  return { ...made, ...workers, end, wait, maker: workers.tree, reins, easel, call, take, started, look: (on: boolean) => { seen = on; } };
+  return { ...made, ...workers, mine, end, wait, maker: workers.tree, reins, easel, call, take, started, look: (on: boolean) => { seen = on; } };
 }
 const notes = (steps: { note?: string }[]) => steps.map(step => step.note);
 
@@ -125,8 +128,9 @@ describe("a step that comes to nothing", () => {
     expect(await call("start_tree", START)).toMatchObject({ ok: false, error: expect.stringMatching(/^invalid-research/) });
     expect(asked).toEqual([]);
     host.setDraft({ ...host.draft(), notes: "" });
-    const odd = call("start_tree", { ...START, sizes: { height_m: null } });
+    const odd = call("start_tree", { ...START, sizes: { height_m: null, crown_width_m: { low: null, high: null, source: "a page" } } });
     await vi.waitFor(() => expect(asked.some(ask => ask.type === "step")).toBe(true));
+    expect(maker.state!.facts).toEqual([]);
     await refuse("unknown-start · nonsense");
     expect(await odd).toMatchObject({ ok: false });
     asked.length = 0;
@@ -196,14 +200,15 @@ describe("a finished tree the page has not drawn yet", () => {
   });
 
   it("takes its names where the person puts it back by hand after taking over", async () => {
-    const { host, started, take, look, wait, easel } = studio();
+    const { host, started, take, look, wait, easel, mine } = studio();
     host.setDraft({ ...host.draft(), common_name: "Old oak" });
     look(false);
     await started();
     take();
     look(true);
     await wait();
-    easel.stands();
+    expect(host.draft().common_name).toBe("Old oak");
+    easel.stands(names => mine(names(host.draft())));
     expect(host.draft().common_name).toBe("Paper birch");
   });
 

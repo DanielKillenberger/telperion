@@ -109,13 +109,24 @@ fn newest(folder: &Path, id: &str) -> Option<Value> {
 }
 
 /// Writes the accepted trees, this generator's reading of every start and the
-/// picture of them all to `to`, from where the website ships them.
+/// picture of them all to `to`, from where the website ships them. One that is
+/// no start any more leaves, for the picture numbers those that are.
 pub fn ship(shelf: &Shelf, folder: &Path, to: &Path) -> Result<usize, Stop> {
     let io = |e: std::io::Error| refuse("io", e.to_string());
-    std::fs::create_dir_all(to).map_err(io)?;
+    let mut read = Vec::new();
     for start in &shelf.starts {
-        let read = read_json(&place(start, &shelf.rows, folder)).unwrap_or_default();
-        readings::fitting(&read, start, &shelf.rows)?;
+        let told = read_json(&place(start, &shelf.rows, folder)).unwrap_or_default();
+        readings::fitting(&told, start, &shelf.rows)?;
+        read.push(told);
+    }
+    std::fs::create_dir_all(to).map_err(io)?;
+    for old in std::fs::read_dir(to).map_err(io)?.flatten() {
+        let name = old.file_name().to_string_lossy().into_owned();
+        if name.ends_with(".tree.json") || name.ends_with(".reading.json") {
+            std::fs::remove_file(old.path()).map_err(io)?;
+        }
+    }
+    for (start, read) in shelf.starts.iter().zip(read) {
         let reading = to.join(format!("{}.reading.json", start.id));
         std::fs::write(reading, read.to_string()).map_err(io)?;
         let accepted = folder.join(format!("{}{ENDING}", start.id));

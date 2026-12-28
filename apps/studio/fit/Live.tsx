@@ -262,7 +262,7 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   const restore = async (look: Look) => {
     try {
       await fit.tools.apply(look.tree, {}, `Back to look ${look.n}`);
-      host.maker?.easel.stands();
+      host.maker?.easel.stands(names => studio.draft.set(names(host.draft())));
     } catch (error) { setError(String(error)); }
   };
   const offline = status.kind === "offline";

@@ -28,12 +28,13 @@ const WORKS: readonly Step[] = ["start", "improve", "finish"];
 
 /** A making as the AI asks for it, before anything of it is made. */
 export function begun(args: Record<string, unknown>): State {
-  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: number; high?: number; source?: string } | null>)
-    .filter(([, size]) => size?.low !== undefined || size?.high !== undefined);
+  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: unknown; high?: unknown; source?: string } | null>);
+  const number = (v: unknown) => typeof v === "number" ? v : undefined;
   const from = Object.keys((args.from ?? {}) as object).map(id => id.replaceAll("-", " "));
   return { ...EMPTY, species: String(args.species ?? ""), scientific: String(args.scientific_name ?? ""),
     said: from.length ? `It starts from the known trees nearest in build: ${from.join(" and ")}.` : "",
-    facts: sizes.map(([name, size]) => ({ name, low: size?.low, high: size?.high, source: size?.source ?? "" })) };
+    facts: sizes.map(([name, size]) => ({ name, low: number(size?.low), high: number(size?.high), source: size?.source ?? "" }))
+      .filter(({ low, high }) => low !== undefined || high !== undefined) };
 }
 
 const params = (answer: Answer, last?: Look): Look["tree"] => ({ family: answer.tree!, seed: 1, preset: answer.from ?? last?.tree.preset ?? answer.tree! });
