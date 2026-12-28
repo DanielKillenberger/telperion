@@ -246,7 +246,6 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         &crown,
         &spray,
         support,
-        0.,
         (
             &CanopyParams {
                 spray_flatten: 0.,
@@ -266,10 +265,11 @@ fn paired_sprays_tile_a_long_span_and_short_terminal() {
         None,
     )
     .unwrap();
-    assert_eq!(owners, [1, 1, 1, 1, 1, 2]);
-    for i in 0..5 {
-        let expected = len * i as f64 / 5.;
-        assert!((sites.position(i).y - expected).abs() < 0.0001);
+    // Twelve shoots' leaf, two of them on a tip that holds a shorter one.
+    assert_eq!(owners, [[1; 11].as_slice(), &[2; 2]].concat());
+    for i in 0..11 {
+        let room = len - axis * f64::from(sites.matrix(i)[5]);
+        assert!((sites.position(i).y - room * i as f64 / 10.).abs() < 0.0001);
     }
     let mut covered = 0_f64;
     for i in 0..sites.len() {

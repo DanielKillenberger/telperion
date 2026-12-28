@@ -658,14 +658,6 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         f0.element.scale_appress = 0.0;
         f0.canopy.spray_flatten = 0.0;
         let built0 = pipeline::build(&f0, Request::drawn()).unwrap();
-        let base_count = built0
-            .outputs
-            .leaves
-            .as_ref()
-            .unwrap()
-            .instances
-            .leaves
-            .len();
 
         let mut f1 = f0.clone();
         f1.element.scale_appress = 1.0;
@@ -673,19 +665,18 @@ fn pinna_partition_roots_every_pinna_at_rachis_with_scale_relative_overlap() {
         let base = build_element(f1.element).unwrap();
         let built1 = pipeline::build(&f1, Request::drawn()).unwrap();
         let composite = built1.outputs.element.as_ref().unwrap();
-        let scaled_count = built1
-            .outputs
-            .leaves
-            .as_ref()
-            .unwrap()
-            .instances
-            .leaves
-            .len();
+        // A frond of scales has more leaf than a shoot of needles, so fewer
+        // of them carry what the tree grew: all of it, and no more.
+        for f in [&f0, &f1] {
+            let grown = pipeline::executor::grow(f).unwrap();
+            let leaf = grown.expansion().unwrap().leaf_area().unwrap().unwrap();
+            let share = leaf.drawn / (leaf.carried * leaf.share);
+            assert!(
+                (share - 1.).abs() < 0.03,
+                "len={len}: draws {share} of its leaf"
+            );
+        }
         assert_eq!(composite.validate(), Ok(()));
-        assert!(
-            scaled_count >= base_count,
-            "len={len}: imbricate scale spray thinned crown ({scaled_count} < baseline {base_count})"
-        );
 
         let (lo, hi) = aabb(composite);
         let span_x = hi.x - lo.x;
@@ -1212,7 +1203,6 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
                 shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
-            0.0,
             (
                 &CanopyParams {
                     spray_flatten: 0.0,
@@ -1240,7 +1230,6 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
                 shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
-            0.0,
             (
                 &CanopyParams {
                     spray_flatten: 1e-9,
@@ -1268,7 +1257,6 @@ fn upright_and_near_vertical_carried_shoots_bank_continuously_and_bounded() {
                 shoot: Shoot::mesh(axis_length),
                 ..Default::default()
             },
-            0.0,
             (
                 &CanopyParams {
                     spray_flatten: 1.0,

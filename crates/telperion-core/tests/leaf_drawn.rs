@@ -2,13 +2,15 @@
 //!
 //! The grower counts a tree's leaf, shades the crown with it and pays for it.
 //! Until 28 Dec 2026 the needles that found no twig were dropped in silence:
-//! a Scots pine drew 33 to 40 % of its own.
+//! a Scots pine of 12 years lost a quarter of its own.
 #![cfg(feature = "geometry")]
 use std::sync::atomic::{AtomicUsize, Ordering};
 use telperion_core::{pipeline::executor, presets};
 
-/// The least share of its leaf a tree draws.
+/// The least share of its leaf a tree draws, and the most: a leaf too many
+/// is as untrue as one too few.
 const LEAST: f64 = 0.98;
+const MOST: f64 = 1.02;
 const AGES: [f64; 5] = [100., 60., 30., 12., 5.];
 const THREADS: usize = 4;
 
@@ -46,10 +48,14 @@ fn every_shipped_species_draws_the_leaf_it_carries() {
         "only {} trees carry leafy shoots",
         told.len()
     );
-    let short: Vec<_> = told
+    let strayed: Vec<_> = told
         .iter()
-        .filter(|(.., share)| *share < LEAST)
+        .filter(|(.., share)| !(LEAST..=MOST).contains(share))
         .map(|(id, age, share)| format!("{id} at {age}: {share:.3}"))
         .collect();
-    assert!(short.is_empty(), "leaf left out:\n{}", short.join("\n"));
+    assert!(
+        strayed.is_empty(),
+        "leaf left out or added:\n{}",
+        strayed.join("\n")
+    );
 }

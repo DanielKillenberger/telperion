@@ -1432,7 +1432,6 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
             shoot: axis0,
             ..Default::default()
         },
-        0.0,
         (
             &CanopyParams {
                 spray_flatten: 0.0,
@@ -1460,7 +1459,6 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
             shoot: axis_eps,
             ..Default::default()
         },
-        0.0,
         (
             &CanopyParams {
                 spray_flatten: 0.0,
@@ -1502,15 +1500,18 @@ fn composite_spray_opposite_leaves_is_continuous_near_zero_without_span_jump() {
     let m_eps = mesh::drawn(&f_eps).unwrap();
     assert_eq!(m0.foliage.instances.len(), m_eps.foliage.instances.len());
     assert!(m0.foliage.instances.len() >= 100);
-    let mut max_shift = 0.0_f64;
-    for i in 0..m0.foliage.instances.len() {
-        let d = m0
-            .foliage
-            .instances
-            .position(i)
-            .distance(m_eps.foliage.instances.position(i));
-        max_shift = max_shift.max(d);
-    }
+    // The drawn order follows where the leaves lie, so a hair's shift can
+    // swap two of them: each is held to the nearest, not to its number.
+    let seats = |m: &mesh::TreeMesh| -> Vec<Vec3> {
+        let at = &m.foliage.instances;
+        (0..at.len()).map(|i| at.position(i)).collect()
+    };
+    let farthest = |from: &[Vec3], to: &[Vec3]| {
+        let nearest = |a: &Vec3| to.iter().map(|b| a.distance(*b)).fold(f64::MAX, f64::min);
+        from.iter().map(nearest).fold(0., f64::max)
+    };
+    let (was, is) = (seats(&m0), seats(&m_eps));
+    let max_shift = farthest(&was, &is).max(farthest(&is, &was));
     assert!(
         max_shift < 2e-3,
         "Ash composite spray jumped by {max_shift:.5} m at oppositeLeaves=1e-5"

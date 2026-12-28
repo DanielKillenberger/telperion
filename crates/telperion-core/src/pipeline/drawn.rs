@@ -441,11 +441,6 @@ pub(super) fn carried_sprays(
             .or(prepared.element.as_ref())
             .unwrap(),
         prepared.axis,
-        if input.element.card {
-            0.
-        } else {
-            input.element.scale_appress
-        },
         (&input.canopy, input.envelope.height),
         prepared.reference.unwrap_or_default(),
         prefix,

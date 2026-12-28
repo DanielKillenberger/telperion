@@ -20,7 +20,8 @@
 /traits/wood/lightHalf = 0.3
 /traits/wood/pMax = 0.75
 /element/length = 0.045
-/element/width = 0.0018
+# 1 to 2 mm wide: at 1.8 the same leaf was too few shoots for its twigs.
+/element/width = 0.0015
 /element/connectorLength = 0.002
 /element/widestAt = 0.2
 /element/baseFullness = 0.2
