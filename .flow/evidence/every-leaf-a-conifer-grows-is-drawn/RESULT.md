@@ -72,7 +72,7 @@ A millionth of the way from one species to another moved the placements by up to
 | switch | what it did | now |
 |---|---|---|
 | a trace of `rosetteFronds` or `rosetteLeafCap` | placed every needle alone | a shoot carries less of its leaf as whole fronds take it over |
-| `leafletCount` 1.999999 | made a pair of needles one | rounds to the nearest whole leaflet |
+| `leafletCount` 1.999999 | made a pair of needles one | the leaflet that begins is built at its size, its length and width by the fraction, so it adds its own leaf and no more |
 | a trace of `acanthophylls` | made a whole needle a spine | the last spine comes in by its size |
 | a trace of a frond | put `axillaryFlush` out | it fades with the shoots' share |
 
@@ -85,7 +85,7 @@ Placements at 25 years, the species' own and a millionth of the way on:
 | Scots pine → Oregon white oak | 4,549 → 7,883 | 4,549 → 4,554 |
 | Weeping willow → date palm | 107,255 → 57,347 | 107,255 → 108,090 |
 
-The leaf drawn stays at 100.0 % of the leaf carried. A younger spruce with 24 m² of leaf, walked from no frond to one, goes through 8,505, 13,984 (0.4), 41,503 (0.8), 161,057 (0.95) and 610,675 (0.99) to 584,462 placements. Trees whose rows are whole are unchanged byte for byte: 12 shipped species, 183 library trees (11 palms, the two-needle pines), two ferns and two tree ferns.
+The leaf drawn stays at 100.0 % of the leaf carried. A younger spruce with 24 m² of leaf, walked from no frond to one, goes through 8,505, 13,984 (0.4), 41,503 (0.8), 161,057 (0.95) and 610,675 (0.99) to 584,462 placements. Beside fronds a needle keeps the area of its own blade: a reviewer's frond among shoots held 19 times its leaf before that. Trees whose rows are whole are unchanged byte for byte: 12 shipped species, 183 library trees (11 palms, the two-needle pines), two ferns and two tree ferns.
 
 The field's plan and the placed leaves agree by cell: at 30 years on 8 cells a side 1 to 3 % of the leaf lies in another cell, cherry 9 %, date palm 7 %, willow 12 % (`tests/leaf_drawn.rs`). Leaves strewn evenly over the crown would be 62 to 70 % off. Their number is not comparable, since the plan reckons with a nominal leaf.
 
