@@ -298,7 +298,7 @@ namespace
                 Rose = FMath::Max(Rose, -Fell);
             }
             Stage.Check(Fell >= 10.0 && Rose < 1.0, FString::Printf(
-                TEXT("  and falls %.0f cm in %d frames, after rising %.1f cm at most"), Fell, Frames, Rose));
+                TEXT("  and falls %.0f cm in %.2f s, after rising %.1f cm at most"), Fell, Frames / 60.0, Rose));
         }
 
         /** A saved game: the family and the cuts bring the same tree back. */
