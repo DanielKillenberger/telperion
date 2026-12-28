@@ -298,26 +298,6 @@ impl CutShape {
         off - f64::from(self.end(at - self.axis * off))
     }
 
-    /// The limb's outline as so many points about its middle.
-    pub(super) fn ring<const N: usize>(&self) -> [Vec3; N] {
-        std::array::from_fn(|k| self.edge(k as f64 / N as f64) - self.centre)
-    }
-
-    /// How far `at` stands outside `ring`, beside the limb's axis; less than
-    /// zero within it.
-    pub(super) fn outside(&self, ring: &[Vec3], at: Vec3) -> f64 {
-        let on = self.level(at) - self.centre;
-        let side = |a: Vec3, b: Vec3| a.cross(b).dot(self.normal);
-        // The way out to `at` goes through one piece of it.
-        let through = ring.iter().zip(ring.iter().cycle().skip(1));
-        let through = through.filter_map(|(&a, &b)| {
-            let (from, to) = (side(a, on), side(on, b));
-            let met = from >= 0.0 && to >= 0.0 && from + to > 0.0;
-            met.then(|| (a + (b - a) * (from / (from + to))).length())
-        });
-        on.length() - through.fold(0.0, f64::max)
-    }
-
     /// How far the bark's end stands off the plane at `on`.
     fn end(&self, on: Vec3) -> f32 {
         let pixel = 0.6 * self.marks.finest(FACE_SPACING);
