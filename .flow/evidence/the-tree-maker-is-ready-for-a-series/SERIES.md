@@ -272,6 +272,24 @@ Species freed by each part: a palm's cluster 9, hardened thorns 6, prickles 5, d
 
 They serve as starts for the others, so they come last. None may start from its own earlier tree.
 
-With a sheet, 182 to 191: `american-witch-hazel`, `chinese-windmill-palm`, `common-hawthorn`, `crape-myrtle`, `ghost-gum`, `para-rubber-tree`, `red-frangipani`, `small-leaved-lime`, `teak`, `umbrella-thorn-acacia`.
+Ten have a sheet; the nine from 192 on have none yet.
 
-Without a sheet yet, 192 to 200: `date-palm`, `european-beech`, `japanese-maple`, `norway-spruce`, `oregon-white-oak`, `scots-pine`, `silver-birch`, `weeping-willow`, `yoshino-cherry`.
+182. `american-witch-hazel`: strap petals on bare wood
+183. `chinese-windmill-palm`: fans on a hairy trunk
+184. `common-hawthorn`: lobed leaf, red haws
+185. `crape-myrtle`: smooth mottled stems, crinkled flowers
+186. `ghost-gum`: white smooth trunk
+187. `para-rubber-tree`: leaves in threes
+188. `red-frangipani`: tufts on thick arms
+189. `small-leaved-lime`: dense dome, heart leaf
+190. `teak`: very large leaf
+191. `umbrella-thorn-acacia`: flat crown, leaf divided twice
+192. `date-palm`: feathers on a trunk of leaf bases
+193. `european-beech`: smooth grey bark, dense crown
+194. `japanese-maple`: layers, cut leaf
+195. `norway-spruce`: hanging limbs, tiers
+196. `oregon-white-oak`: crooked limbs, lobed leaf
+197. `scots-pine`: orange upper bark, open crown
+198. `silver-birch`: white bark, fine hanging twigs
+199. `weeping-willow`: curtains
+200. `yoshino-cherry`: pale flowers on bare wood

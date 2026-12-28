@@ -144,6 +144,10 @@ impl Client<'_> {
         let begun = now();
         let slug = text(args, "species")?.to_string();
         record::plain(&slug)?;
+        // A Mac's disk opens the same folder under another case.
+        if slug.contains(|c: char| c.is_ascii_uppercase()) {
+            return Err(refuse("bad-name", format!("{slug}: in small letters")));
+        }
         if args["anew"] != true {
             if let Some(left) = self.left(&slug)? {
                 return Ok(left);
