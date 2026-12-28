@@ -42,7 +42,7 @@ fn dark_ends(seed: u32, sunny: &mut [usize; 2]) -> f64 {
     leaf[..side].iter_mut().for_each(|leaf| leaf.1 += 0.2);
     g.light = LightField::build(&leaf, s.traits().extinction_k);
     let input = GrowInput::of(&f).unwrap();
-    let (tree, owners, _) =
+    let (tree, owners) =
         tree_with_owners(&g.arena, &g.light, &g.sagged, 12, s.traits(), &input).unwrap();
 
     let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());

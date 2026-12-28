@@ -26,6 +26,8 @@ pub(crate) use rest::Small;
 pub(crate) mod rings;
 pub(crate) mod rng;
 pub(crate) mod sag;
+mod setting;
+pub(crate) use setting::Setting;
 mod shoot;
 mod sinks;
 mod solid;
@@ -79,7 +81,6 @@ pub(crate) use foliage_pack::CarriedCrown;
 pub(crate) use spray::{build_composite_spray, SHOOTLET_TARGET_AREA};
 #[allow(unused_imports)]
 pub use traits::{FormTraits, GrowthTraits, ModelConstants, RootTraits, Traits, WoodTraits};
-pub(crate) use twigs::SegSpan;
 pub(crate) use wood_buds::Buds;
 
 #[cfg(all(test, feature = "geometry"))]

@@ -32,13 +32,19 @@ fn a_tree_that_rests_between_its_years_is_the_tree_that_does_not() {
 /// A cut splits shoots and wakes buds, so fewer rules hold.
 #[test]
 fn a_cut_tree_rests_as_it_stands() {
-    for preset in [Preset::OregonWhiteOak, Preset::JapaneseMaple] {
+    for preset in [
+        Preset::OregonWhiteOak,
+        Preset::JapaneseMaple,
+        Preset::DatePalm,
+    ] {
         let family = preset.parameters();
         let traits = family.traits.to_traits();
         let mut tree = GrowthSession::begin(traits, ModelConstants::default(), 7);
         tree.grow_to(20);
         tree.cut(&above(0.6 * height(&tree)), &family.canopy)
             .unwrap();
+        let coats = tree.arena().stood.coats.len();
+        assert_eq!(coats > 0, preset == Preset::DatePalm);
         for year in 21..=26 {
             let before = tree.state();
             tree = rested(tree);

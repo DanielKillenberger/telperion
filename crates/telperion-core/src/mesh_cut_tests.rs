@@ -121,25 +121,81 @@ fn a_face_reaches_the_bark_all_the_way_round() {
     }
 }
 
+/// Also where the drawn tree is scaled or is a palm: both cuts end the same
+/// stem, a hand's breadth apart at most.
 #[test]
 fn a_standing_tree_shows_the_years_a_cut_one_does() {
-    let mut tree = standing("oregon-white-oak");
-    let cut = tree.cut(&above(1.0), &CutTool::AXE).unwrap().unwrap();
-    let family = family("oregon-white-oak");
-    let age = family.age;
-    let mut session = GrowthSession::begin(family).unwrap();
-    session.grow_to(age).unwrap();
-    session.cut_with(&above(1.0), &CutTool::AXE).unwrap();
-    let real = session
-        .mesh_with_detail(age, pipeline::Detail::FULL, None)
-        .unwrap()
-        .0;
-    let [mine, theirs] = [&cut.limbs, &real.curve].map(|curve| &curve.faces[0]);
-    assert_eq!(mine.rings, theirs.rings);
-    assert_eq!(
-        (mine.sawn, mine.wood, mine.heartwood),
-        (theirs.sawn, theirs.wood, theirs.heartwood)
-    );
+    for id in ["oregon-white-oak", "laurelin", "date-palm"] {
+        let mut tree = standing(id);
+        let cut = tree.cut(&above(1.0), &CutTool::AXE).unwrap().unwrap();
+        let family = family(id);
+        let age = family.age;
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        session.cut_with(&above(1.0), &CutTool::AXE).unwrap();
+        let real = session
+            .mesh_with_detail(age, pipeline::Detail::FULL, None)
+            .unwrap()
+            .0;
+        let widest = |curve: &Curve| {
+            let sawn = curve.saws.iter().filter(|saw| saw.years > 0);
+            let saw = *sawn.max_by(|a, b| a.radius.total_cmp(&b.radius)).unwrap();
+            let face = curve.faces.iter().find(|face| face.at == saw.run);
+            (face.unwrap().clone(), saw)
+        };
+        let [(mine, at), (theirs, there)] = [&cut.limbs, &real.curve].map(widest);
+        assert_eq!(mine.rings, theirs.rings, "{id}");
+        assert_eq!(
+            (mine.sawn, mine.wood, mine.heartwood),
+            (theirs.sawn, theirs.wood, theirs.heartwood)
+        );
+        assert!((at.centre.y - 1.0).abs() < 0.05, "{id}: {at:?}");
+        assert!(at.centre.distance(there.centre) < 0.1, "{id}: {there:?}");
+    }
+}
+
+/// Where limbs grew into each other the outline can step or fold: the search for
+/// points to follow it never ended.
+#[test]
+fn a_cut_across_an_uneven_outline_ends() {
+    let mut grown = family("laurelin");
+    grown.age = 60.0;
+    grown.skeleton.seed = 42;
+    let side = Solid::from_world([0.0; 3], 0.0, &[([0.3, 0.0, 0.0], [-1.0, 0.0, 0.0])]);
+    for tool in [CutTool::CHAINSAW, CutTool::BREAK] {
+        let mut tree = StandingTree::grow(grown.clone()).unwrap();
+        let cut = tree.cut(&side, &tool).unwrap().unwrap();
+        for mut maker in cut.ends.iter().filter_map(|end| end.shape.maker(0)) {
+            let mut looks = 40_000_000;
+            assert!(maker.advance(&mut looks).is_some(), "{tool:?}");
+        }
+    }
+}
+
+/// A palm's old leaf bases lie almost along a level cut. Their faces stood out
+/// of the stem like spikes.
+#[test]
+fn a_face_stays_within_its_bark() {
+    for id in ["date-palm", "silver-birch"] {
+        let mut tree = standing(id);
+        let cut = tree.cut(&above(1.2), &CutTool::CHAINSAW).unwrap().unwrap();
+        for (end, edge) in cut.ends.iter().zip(&cut.edges) {
+            let far = |at: Vec3| at.distance(end.saw.centre);
+            let bark = edge.pieces.iter().map(|p| far(p[0])).fold(0.0, f64::max);
+            let maker = end.shape.maker(0);
+            let face = maker.and_then(|mut maker| maker.advance(&mut usize::MAX.clone()));
+            for (k, vertex) in face.iter().flat_map(|f| f.vertices.iter().enumerate()) {
+                let [x, y, z] = vertex.position.map(f64::from);
+                let at = Vec3::new(x, y, z);
+                assert!(far(at) < 1.02 * bark, "{id}: {bark}");
+                // The rim stands where the tool left the bark.
+                if k < face.as_ref().unwrap().ring {
+                    let off = end.shape.above(at).abs();
+                    assert!(off < 0.002, "{id}: {off}");
+                }
+            }
+        }
+    }
 }
 
 /// The faces a cut left go with the limbs they end, and are named once.

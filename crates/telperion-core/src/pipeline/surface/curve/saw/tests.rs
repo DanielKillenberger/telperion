@@ -188,3 +188,6 @@ fn a_cut_tree_needs_no_tables() {
         assert!(full.clusters.contains(cluster), "{cluster:?}");
     }
 }
+
+#[path = "stump_tests.rs"]
+mod stump;

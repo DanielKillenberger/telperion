@@ -1199,6 +1199,7 @@ pub(super) fn append_carried_twigs(
         let mut stops = Stops {
             traits,
             seg: i as u32,
+            foot: par_node,
             held: arena.seg_twig_ends(i),
             shears: shears.as_mut(),
         };
@@ -1326,6 +1327,7 @@ pub(super) fn append_carried_twigs(
                 })
                 .unwrap();
             let par_node = behind_face(tree, faces, par_node);
+            stops.foot = par_node;
             let pos = tree.nodes[par_node as usize].position;
             let p = [pos.x, -pos.z, pos.y];
             let bn = unit_or(cross(h, sd), any_perp(h));

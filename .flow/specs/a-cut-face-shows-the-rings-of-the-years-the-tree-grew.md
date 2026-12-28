@@ -70,6 +70,10 @@ Owner, 27 Dec 2026, on the first pictures: "Yes, but make the birch warmer. And 
 - 27 Dec 2026, host: the engine half of R6, three.js and Unreal, moves to the spec "Games cut trees and see real wood in every engine". The tool stays an argument of the cut and not a setting of the tree, and `timber.wgsl` reads only values a mesh material can carry. Checked, builder: both hold. Besides plain numbers the wood asks for one list, the outer edges of the limb's years, through `timber_edge(k)`; an engine has to bind it as a small texture or buffer.
 - 27 Dec 2026, host: the tool's marks are geometry, made once in Rust for every engine, and no longer relief in the shader. Only a saw's strokes and a blade's lines stay there. The look stays as accepted; both land in one pull request. The figures are in the evidence of "Games cut trees and see real wood in every engine".
 
+- 28 Dec 2026, host: "a cut tree keeps the height its flare and roots were laid out by. A stump must be what stood there before the cut." And: the cut asks where the wood is drawn, and the coat is laid by the wood that is left. Built by the builder in a pull request after the landing: a cut remembers how high the tree stood, how much wood it had and how long each stem was, and the foot, the roots, the leaf bases and the fibre are laid out by that. Only the foot of the nine accepted cuts changed.
+- 28 Dec 2026, builder: a leaf base or a strand of fibre the saw met goes with the wood above, so up to a hand's breadth below the cut can be bare.
+- 28 Dec 2026, host: closed. What is left of R5 (the raised lip, and a face that stays when a shoot takes the end over) and of R6 is named under Boundaries.
+
 ## Open follow-ups
 
 - Flicker: of nine stems at 5 m, two go a little over the limit of 20 levels (21 and 22). The test holds one named stem.
@@ -78,3 +82,16 @@ Owner, 27 Dec 2026, on the first pictures: "Yes, but make the birch warmer. And 
 ## Open Questions
 
 None. How far R5 needs new geometry is answered in Decision Context.
+
+## Friction
+
+Eight entries, each with what became of it (builder's proposal, accepted by the host on 28 Dec 2026):
+
+- No `node_modules` in the worktree: the machine's setup, no work here. The edits were tested later in a checkout that has them.
+- Three device tests off by 1e-8 on Apple's GPU, on the base too: left, since the gate runs them on another machine. For whoever next touches those tests.
+- Few measured wood colours: proposed to the owner as work of its own, a table of measured values with sources. Ten species stand as accepted by eye.
+- The compile ceiling came as a surprise: proposed, a printed count for each shader in `compile_size`.
+- No photographs for an hour: proposed to the owner, a folder of licensed photographs for all such work.
+- A shell guard refused harmless commands: the machine's setup.
+- Chrome refused a line every native check passed: proposed, a check in `every_shader_parses_and_validates` that refuses `|` beside `<<` without brackets. The line itself is mended.
+- Two pairs of Studio files differ only in case, so a Mac cannot serve it: proposed, rename one of each pair.

@@ -31,7 +31,7 @@ pub(crate) fn grow(
     if demand == 0. {
         return layout_roots(tree, roots, ratio, collar, seed);
     }
-    let volume = shoot_volume(tree) * collar.volume;
+    let volume = rooted_volume(tree) * collar.volume;
     let budget = ratio * volume;
     // Preserve the collar modulus. Reserve only what is available after
     // funding the collar inset of every primary. Retracting the inset
@@ -47,7 +47,7 @@ pub(crate) fn grow(
             .nodes
             .iter()
             .map(|n| n.position.y - origin.y)
-            .fold(r, f64::max);
+            .fold(r.max(tree.stood.height - origin.y), f64::max);
         let sections = collar_sections(wood, roots, seed);
         let minimal = build_with_reach_scale(
             origin,

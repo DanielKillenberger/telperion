@@ -53,6 +53,15 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
 No function, class, type or import of the npm package was removed or renamed. Three.js stays at 0.187 or 0.188.
 
+## If you cut trees (C, Unreal, Rust)
+
+**A cut goes where the tree is drawn.** This changes something only for trees whose picture is moved after they grow: the date palm and other plants with one crown of fronds, Telperion, Laurelin, and a family with `supernatural.enabled` and a scale or `writheAmplitude`. In 0.6.2 a 30-year-old date palm cut at 1.5 m kept 0.13 m.
+
+- If you corrected for that yourself, by the tree's scale or by moving the plane, take the correction out. Hand over the place you see, in the tree's own space.
+- Cuts you stored for such a tree now land elsewhere. Every other tree is cut where it was.
+- A stump keeps the foot and roots of the tree that stood there. It used to get those of a tree as short as itself.
+- In Rust, `GrowthSession::pick_wood` answers in the same space. `WoodHit` has lost `structural`: its other fields now say it.
+
 ## C
 
 The interface version is 2: build the library and take its header together. A family is now JSON text, no longer a list of floats. [From C](native-entry.md#c) has a whole program.

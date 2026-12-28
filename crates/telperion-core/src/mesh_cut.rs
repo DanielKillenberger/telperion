@@ -2,7 +2,8 @@
 //! already: what a cut takes is told from the mesh it has, and the wood it bares
 //! from the years the grower wrote down. Nothing grows, sags or is meshed anew,
 //! so a cut takes milliseconds and what it leaves stands where it stood.
-use super::{pick, GrowthSession, TreeMesh};
+use super::{pick, GrowthSession, TreeMesh, WoodPickPiece};
+use crate::math::Vec3;
 use crate::surface::{BarkEdge, Curve, CutEnd, LimbEnd, PartedChunk, Parting, Saw};
 use crate::tree::{CutFace, CutTool};
 use crate::{pipeline, Error, Result, Solid};
@@ -15,7 +16,7 @@ pub struct StandingTree {
     /// The run each leaf and each flower hangs on, or none once it fell.
     leaves: Vec<Option<u32>>,
     flowers: Vec<Option<u32>>,
-    pieces: Vec<pick::Piece>,
+    pieces: Vec<WoodPickPiece>,
     /// How far along the wood each run still stands.
     kept: Vec<f64>,
 }
@@ -94,10 +95,13 @@ impl StandingTree {
             })
         };
         let ends: Option<Vec<_>> = parting.ends.iter().zip(&limbs.saws).map(shaped).collect();
-        let ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
+        let mut ends = ends.ok_or(Error::InvalidInput("a cut limb has no year"))?;
         let missing = Error::InvalidInput("a tree to cut needs its wood");
         let wood = self.mesh.wood.as_mut().ok_or(missing)?;
         let (wood, edges) = parting.wood(wood, &ends);
+        for (end, edge) in ends.iter_mut().zip(&edges) {
+            end.shape.fit(&edge.pieces);
+        }
         let leaves = fallen(
             &mut self.leaves,
             &self.mesh.foliage.instances,
@@ -127,18 +131,18 @@ impl StandingTree {
 
     /// The years each end shows: those of the piece of wood that stands there.
     fn faces(&self, region: &Solid, ends: &[LimbEnd], tool: &CutTool) -> Vec<CutFace> {
-        let crossed: Vec<&pick::Piece> = (self.pieces.iter())
+        let crossed: Vec<&WoodPickPiece> = (self.pieces.iter())
             .filter(|p| {
-                region
-                    .entered(p.a, p.b)
-                    .is_some_and(|(share, _)| share > 0.0)
+                let [a, b] = drawn(p);
+                region.entered(a, b).is_some_and(|(share, _)| share > 0.0)
             })
             .collect();
         // Where two limbs stand side by side their girth tells them apart.
-        let off = |end: &LimbEnd, p: &pick::Piece| {
-            let along = p.b - p.a;
-            let share = (end.centre - p.a).dot(along) / along.dot(along).max(f64::MIN_POSITIVE);
-            let at = p.a + along * share.clamp(0.0, 1.0);
+        let off = |end: &LimbEnd, p: &WoodPickPiece| {
+            let [a, b] = drawn(p);
+            let along = b - a;
+            let share = (end.centre - a).dot(along) / along.dot(along).max(f64::MIN_POSITIVE);
+            let at = a + along * share.clamp(0.0, 1.0);
             at.distance(end.centre) + (p.radius - end.radius).abs()
         };
         let made = (tool, self.session.grain());
@@ -154,6 +158,11 @@ impl StandingTree {
             })
             .collect()
     }
+}
+
+/// The ends of a piece of wood.
+fn drawn(piece: &WoodPickPiece) -> [Vec3; 2] {
+    [piece.a, piece.b].map(|[x, y, z]| Vec3::new(x, y, z))
 }
 
 /// The placements that fall, each let go by its limb.

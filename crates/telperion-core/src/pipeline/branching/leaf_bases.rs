@@ -38,7 +38,7 @@ use crate::{
         foliage::{self, CanopyParams},
         SLIVER_M,
     },
-    tree::{Node, NodeKind, Section, SectionRing, Tree},
+    tree::{Coat, Node, NodeKind, Section, SectionRing, Tree},
     Error, Result,
 };
 
@@ -88,6 +88,8 @@ pub struct LeafBase {
     pub swing: f64,
     pub bark: f64,
     pub cell: [[f64; 2]; 2],
+    /// The metres of stem left above it, where a cut ended the stem.
+    pub under: Option<f64>,
 }
 
 impl LeafBase {
@@ -151,6 +153,27 @@ impl LeafBase {
         (self.axis * upright + self.radial * lean).normalized()
     }
 
+    /// Whether all of it stands below the cut that ended its stem: a saw takes
+    /// a boot it meets off with the wood above.
+    fn clears(&self, p: &CanopyParams) -> bool {
+        let Some(under) = self.under else { return true };
+        let drawn = self.drawn(p, 0);
+        let tall = drawn.corners.iter().map(|c| c[1].abs()).fold(0., f64::max);
+        let tops = drawn.rings.iter().map(|r| r.rise + tall * r.scale);
+        tops.fold(0., f64::max) <= under
+    }
+
+    /// The wedge it is drawn as, ending at node `node`.
+    fn drawn(&self, p: &CanopyParams, node: u32) -> Section {
+        // A cell stands its length out of the bark, where its place on it is;
+        // a peg stands it out of a girth's reach along its heading.
+        let packed = self.packed(p);
+        let lean = self.radial.dot(self.heading).max(LEAN);
+        let emerges = (1. - packed) * self.girth + packed * self.girth / lean;
+        let reach = emerges + self.length(p);
+        section(self, p, node, emerges, reach, self.wear(p))
+    }
+
     /// Whether there is any wood of it to hang.
     fn stands(&self, p: &CanopyParams) -> bool {
         self.length(p) >= SLIVER_M && 2. * self.breadth(p) >= SLIVER_M
@@ -180,9 +203,14 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         if bases == 0 {
             continue;
         }
-        let (stem, depth) = polyline(tree, rosette.apex);
+        let Laid {
+            stem,
+            depth,
+            coat,
+            gone,
+        } = laid(tree, &rosette);
         let establishment = tree.branch_crown(rosette.apex).map_or(1., |c| c.1);
-        let run = depth[depth.len() - 1];
+        let run = coat.run;
         // The bases begin where the oldest living frond leaves the axis and
         // reach the foot of the stem, so the two sequences meet without a gap.
         let top = reach(tree, &rosette, p, run);
@@ -192,7 +220,8 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
         }
         // One reference a stem, taken on the apex's own axis: the crown's
         // own, so the two sequences are one spiral.
-        let (reference, _) = foliage::frame(rosette.axis);
+        let apex = coat.pointed();
+        let (reference, _) = foliage::frame(apex);
         let oldest = f64::from(bases.saturating_sub(1));
         let spacing = clothed / oldest.max(1.);
         let first = out.len();
@@ -202,13 +231,17 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
             } else {
                 0.
             };
-            let want = top + clothed * age;
+            // What stood above a cut went with it.
+            let want = top + clothed * age - gone;
+            if want < 0. {
+                continue;
+            }
             let (at, _, _, girth) = along(tree, &stem, &depth, want);
-            let (from, axis) = centreline(tree, &stem, &depth, top, want, girth);
+            let (from, axis) = centreline(tree, &stem, &depth, (top - gone).max(0.), want, girth);
             let (sin, cos) = ((crown.rosette_fronds + f64::from(k))
                 * p.rosette_divergence.to_radians())
             .sin_cos_fixed();
-            let (normal, binormal) = carried(rosette.axis, axis, reference);
+            let (normal, binormal) = carried(apex, axis, reference);
             let radial = (normal * cos + binormal * sin).normalized();
             out.push(LeafBase {
                 at,
@@ -222,11 +255,15 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
                 swing: 0.,
                 bark: girth,
                 cell: [[0.; 2]; 2],
+                under: (gone > 0.).then_some(want),
             });
         }
         // One lattice a stem, laid on its mean girth: a cell is an angle and
         // a height, so the bases of a tapering stem still share one tiling.
         let bases = &mut out[first..];
+        if bases.is_empty() {
+            continue;
+        }
         let bark = bases.iter().map(|b| b.girth).sum::<f64>() / bases.len() as f64;
         // The bases stand on the smoothed centreline, which is shorter than
         // the polyline by every turn smoothed away; the lattice's rows are set
@@ -247,8 +284,54 @@ pub fn leaf_bases(tree: &Tree, p: &CanopyParams) -> Vec<LeafBase> {
             base.swing = swing(tree, &stem, base);
         }
     }
-    out.retain(|base| base.stands(p));
+    out.retain(|base| base.stands(p) && base.clears(p));
     out
+}
+
+/// A stem as its coat was laid down it.
+pub(super) struct Laid {
+    /// Its nodes from the apex down, and how deep each lies below that.
+    pub stem: Vec<usize>,
+    pub depth: Vec<f64>,
+    /// The stem that made the coat: this one, or the one a cut left it of.
+    pub coat: Coat,
+    /// The metres of that stem a cut took off the top.
+    pub gone: f64,
+}
+
+pub(super) fn laid(tree: &Tree, rosette: &foliage::Rosette) -> Laid {
+    let (stem, depth) = polyline(tree, rosette.apex);
+    let run = depth[depth.len() - 1];
+    let key = foliage::stem_node(tree, rosette);
+    let before = tree.stood.coats.iter().find(|coat| coat.stem == key);
+    let coat = match before.filter(|coat| coat.run > run) {
+        Some(coat) => *coat,
+        None => Coat {
+            stem: key,
+            run,
+            girth: tree.nodes[stem[stem.len() / 2]].radius,
+            axis: [rosette.axis.x, rosette.axis.y, rosette.axis.z],
+        },
+    };
+    let gone = coat.run - run;
+    Laid {
+        stem,
+        depth,
+        coat,
+        gone,
+    }
+}
+
+/// The stems of a tree whose table lays a coat on them, for a cut to remember.
+pub(crate) fn coats(tree: &Tree, p: &CanopyParams) -> Vec<Coat> {
+    if !bearing(p) && !fibre::bearing(p) {
+        return Vec::new();
+    }
+    let stems = foliage::rosettes(tree).into_iter();
+    stems
+        .filter(|r| tree.nodes[r.apex].stem)
+        .map(|r| laid(tree, &r).coat)
+        .collect()
 }
 
 /// How far down a stem of length `run` the crown's oldest frond leaves it.
@@ -407,13 +490,7 @@ fn bases(table: &[LeafBase], p: &CanopyParams, start: usize) -> (Vec<Node>, Vec<
             stem: false,
             ..Node::root()
         });
-        // A cell stands its length out of the bark, where its place on it is;
-        // a peg stands it out of a girth's reach along its heading.
-        let packed = base.packed(p);
-        let lean = base.radial.dot(base.heading).max(LEAN);
-        let emerges = (1. - packed) * base.girth + packed * base.girth / lean;
-        let reach = emerges + base.length(p);
-        let drawn = section(base, p, leaves + 1, emerges, reach, wear);
+        let drawn = base.drawn(p, leaves + 1);
         nodes.push(Node {
             position: drawn.centre(&drawn.rings[2]),
             parent: Some(leaves),
