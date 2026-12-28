@@ -21,7 +21,7 @@ times too bright. Petal rows are albedos on the same scale: a white petal is
 about 0.8 and draws near white at the whole-tree view, where fn-216's 0.1 drew
 grey (fn-234).
 
-With `/material/exfoliation` active, peeling normally fades in from 6 to 22 mm
+With `/material/barkShedding` active, peeling normally fades in from 6 to 22 mm
 of stem radius. For `/material/matureRadius` above zero and below 0.022 m,
 the fade ends at that radius or 3 mm, whichever is larger. It starts at
 6/22 of that endpoint, with a minimum of 1.5 mm. A high `plateStretch`
@@ -2254,7 +2254,7 @@ A dash's value against the bark it marks: -1 is black, 0 no change.
 
 ### `/material/peelCurl`
 
-How far the plate network's strips curl away: they stretch across the wood into bands, lift at their lower edge, and this share of them has peeled off to show the inner bark. At zero no strip has peeled at all, and any rise switches the peel on.
+How far the plate network's strips curl away: they stretch across the wood into bands, lift at their lower edge, and this share of them has peeled off to show the inner bark. At zero the skin is not papery: what `bark_shedding` sheds then comes off in flakes.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
@@ -2270,7 +2270,7 @@ The inner bark a peeled strip leaves showing, a linear reflectance like the bark
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 52, as invalid input `bark peel red`
-- dormant: `peelCurl` or `ridgeScale` zero
+- dormant: `peelCurl` and `barkShedding` zero, or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_red` (the red in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelGreen`
@@ -2280,7 +2280,7 @@ The green channel of `peel_red`.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 53, as invalid input `bark peel green`
-- dormant: `peelCurl` or `ridgeScale` zero
+- dormant: `peelCurl` and `barkShedding` zero, or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_green` (the green in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelBlue`
@@ -2290,7 +2290,7 @@ The blue channel of `peel_red`.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 54, as invalid input `bark peel blue`
-- dormant: `peelCurl` or `ridgeScale` zero
+- dormant: `peelCurl` and `barkShedding` zero, or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/innerBarkRed`
@@ -2342,15 +2342,15 @@ The share of the outer bark that is sheets of long phloem fibre. Such bark tears
 - dormant: `ridgeScale` zero, or bark that is all lenticels (`lenticelStrength`) or papery peel (`peelCurl`)
 - blend: linear; tuning: `material_bark_fibre` (the share of long fibres in the outer bark, which tears it into strips), window its bounds (validated bound), steps 0.2 and 0.4
 
-### `/material/exfoliation`
+### `/material/barkShedding`
 
-Propensity for successive shedding to reveal tissue of different ages.
+How readily the outer bark lets go where the stem has stretched it and it has aged. It comes off in whole flakes, each in a year of its own, and the older a bare patch is, the darker it is. A skin that curls (`peel_curl`) is shed as paper.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
-- checked: Material site, rank 119, as invalid input `bark exfoliation`
-- dormant: `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
-- blend: linear; tuning: `material_exfoliation` (propensity for successive shedding to reveal tissue of different ages), window its bounds (validated bound), steps 0.1 and 0.2
+- checked: Material site, rank 119, as invalid input `bark shedding`
+- dormant: `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- blend: linear; tuning: `material_bark_shedding` (how readily the outer bark lets go, in flakes of different years), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelEarlyRed`
 
@@ -2359,7 +2359,7 @@ Red reflectance of exposed bark during early oxidation.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 120, as invalid input `bark peel early red`
-- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- dormant: `barkShedding` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; tuning: `material_peel_early_red` (red reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelEarlyGreen`
@@ -2369,7 +2369,7 @@ Green reflectance of exposed bark during early oxidation.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 121, as invalid input `bark peel early green`
-- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- dormant: `barkShedding` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; tuning: `material_peel_early_green` (green reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelEarlyBlue`
@@ -2379,7 +2379,7 @@ Blue reflectance of exposed bark during early oxidation.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 122, as invalid input `bark peel early blue`
-- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- dormant: `barkShedding` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; tuning: `material_peel_early_blue` (blue reflectance of exposed bark during early oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelLateRed`
@@ -2389,7 +2389,7 @@ Red reflectance of exposed bark during late oxidation.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 123, as invalid input `bark peel late red`
-- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- dormant: `barkShedding` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; tuning: `material_peel_late_red` (red reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelLateGreen`
@@ -2399,7 +2399,7 @@ Green reflectance of exposed bark during late oxidation.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 124, as invalid input `bark peel late green`
-- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- dormant: `barkShedding` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; tuning: `material_peel_late_green` (green reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/peelLateBlue`
@@ -2409,7 +2409,7 @@ Blue reflectance of exposed bark during late oxidation.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 125, as invalid input `bark peel late blue`
-- dormant: `exfoliation` or `peelCurl` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
+- dormant: `barkShedding` zero, or `ridgeScale` or `plateCellScale` zero, or wood too thin for plates
 - blend: linear; tuning: `material_peel_late_blue` (blue reflectance of exposed bark during late oxidation), window its bounds (validated bound), steps 0.1 and 0.2
 
 ### `/material/lobeShade`

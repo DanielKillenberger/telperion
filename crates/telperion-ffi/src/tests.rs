@@ -550,7 +550,7 @@ fn element_normals_align_with_winding_including_small_flower_organs() {
 #[test]
 fn exfoliation_vectors_reach_the_mesh_beside_the_material_parameters() {
     let mut f = telperion_core::presets::Preset::SilverBirch.parameters();
-    f.material.exfoliation = 0.75;
+    f.material.bark_shedding = 0.75;
     f.material.peel_early_red = 0.125;
     f.material.peel_late_blue = 0.875;
     let family = telperion_core::params::metadata(&f).to_string();

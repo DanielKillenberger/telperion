@@ -171,14 +171,14 @@ mod tests {
     fn exfoliation_sleeps_when_any_gate_underflows_in_shader_precision() {
         use telperion_core::material::MaterialParams;
         let mut m = Preset::SilverBirch.parameters().material;
-        m.exfoliation = 1.0;
+        m.bark_shedding = 1.0;
         let first = inputs::peel_inputs(&m, 1);
         assert_ne!(first, [[0.0; 4]; 4]);
         assert_ne!(first[2][3], inputs::peel_inputs(&m, 7)[2][3]);
         for small in [f64::MIN_POSITIVE, f64::from(f32::MIN_POSITIVE) / 2.0] {
             for dormant in [
                 MaterialParams {
-                    exfoliation: small,
+                    bark_shedding: small,
                     ..m
                 },
                 MaterialParams {

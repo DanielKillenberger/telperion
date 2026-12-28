@@ -286,6 +286,12 @@ const RETIRED: &[(&str, &str)] = &[
         "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep \
          its value where /material/exfoliation is above 0, and state 3.44 where it is 0",
     ),
+    (
+        "/material/exfoliation",
+        "/material/exfoliation is now /material/barkShedding, which sheds bark that does not \
+         curl too: state its value times /material/peelCurl, and 0 where that curl is below \
+         0.08",
+    ),
 ];
 
 /// Why the row at `path` is refused if the catalogue retired it (exact path or

@@ -12,7 +12,7 @@ const family = engine.open(JSON.parse(text));
 const tree = buildThreeTree(engine.build(family, outputs), family); // the opened family in both places
 ```
 
-- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: `/material/plateElongation` is now `/material/plateStretch`. `open` renames it and keeps the look.
+- **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: two bark parameters have new names. `open` renames them and keeps the look.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.
@@ -20,13 +20,15 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 
 ## If your code sets bark
 
-Only one name changed, in JavaScript, C and Unreal.
+Two names changed, in JavaScript, C and Unreal.
 
 | 0.6.x | 0.7.0 |
 |---|---|
 | `material.plateElongation`, default 0 | `material.plateStretch`, default 3.44 |
+| `material.exfoliation`, default 0 | `material.barkShedding`, default 0 |
 
-Where `material.exfoliation` is above 0, keep your number. Where it is 0, write 3.44: the old name did not move the furrows there, the new one does.
+- `plateStretch`: where `exfoliation` was above 0, keep your number. Where it was 0, write 3.44: the old name did not move the furrows there, the new one does.
+- `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes.
 
 The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
@@ -35,6 +37,7 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them.
 - **The same seed grows a slightly different tree**, as after 0.6.1 and 0.6.2. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
 - **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own shape.
 - **Each trunk has its own bark marks**, and young stems are smooth.
+- **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
 
 ## If you draw the arrays yourself

@@ -193,7 +193,7 @@ describe("Parameter search",()=>{
     expect(dormantNow(family,"/bloom/open")).toBe(false);
     const shedding = {"/material/peelCurl":1,"/material/ridgeScale":0.04,"/material/plateCellScale":0.05};
     expect(dormantNow(applyPatch(base,shedding).params.family,"/material/peelEarlyRed")).toBe(true);
-    expect(dormantNow(applyPatch(base,{...shedding,"/material/exfoliation":1}).params.family,"/material/peelEarlyRed")).toBe(false);
+    expect(dormantNow(applyPatch(base,{...shedding,"/material/barkShedding":1}).params.family,"/material/peelEarlyRed")).toBe(false);
     const judged=shownRows().filter(p=>p.applies).filter(p=>
       dormantNow(family,p.path) || dormantNow(applyPatch(base,{"/supernatural/enabled":true}).params.family,p.path)).length;
     expect(judged).toBeGreaterThan(100);
@@ -205,7 +205,7 @@ describe("Parameter search",()=>{
     expect(paths("bark")).toEqual(expect.arrayContaining(["/material/leafFormVariation","/material/leafChromaVariation","/material/leafBackPubescence"]));
     expect(paths("BARK")).toEqual(paths("bark"));
     // Several words read meanings too: two plate rows speak of peel, and long fibres sleep where a bark curls.
-    expect(paths("peel curl")).toEqual(["/material/peelCurl","/material/barkFibre"]);
+    expect(paths("peel curl")).toEqual(["/material/peelCurl","/material/barkFibre","/material/barkShedding"]);
     expect(paths("bark PEEL")).toEqual(["/material/plateStretch","/material/plateEdgeShape","/material/peelCurl","/material/peelRed","/material/peelGreen","/material/peelBlue","/material/barkFibre",
       "/material/peelEarlyRed","/material/peelEarlyGreen","/material/peelEarlyBlue","/material/peelLateRed","/material/peelLateGreen","/material/peelLateBlue"]);
     expect(paths("leaf length")).toEqual(expect.arrayContaining(["/canopy/leafBaseLength","/canopy/rachisLength"]));

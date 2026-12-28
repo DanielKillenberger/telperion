@@ -188,7 +188,7 @@ fn every_row_has_its_own_rank_on_the_wire() {
     ranks.sort_unstable();
     // Retired `/surface/{lobes,lobeDepth,twistRate}` vacated wire ranks 13..=15;
     // `/traits/form/crownArrest` is at 401 and `/surface/{cambialFluting,spiralGrain}` at 404..=405.
-    // Canopy rows occupy 406–407, fruit 408–416, exfoliation 417–423 and corolla 424–426.
+    // Canopy rows occupy 406–407, fruit 408–416, shedding 417–423 and corolla 424–426.
     // Adventitious root traits occupy 427–429 and basal stool spread occupies 430.
     // Margin roll and underside pubescence follow on 431 and 432. Form, canopy and bloom append 433 through 442.
     // Side buds, stalk width and the two cluster variations append 452 through 455.
@@ -274,6 +274,7 @@ fn every_row_names_the_stages_that_read_it() {
         "/radii/girthHold",
         "/radii/girthFall",
         "/material/plateElongation",
+        "/material/exfoliation",
     ] {
         assert!(entry(retired).is_none(), "{retired} must not be live");
         assert!(
