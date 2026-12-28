@@ -132,6 +132,7 @@ impl<'a> Standing<'a> {
         if !tree.tissue.is_empty() {
             super::shoulders::shape(tree, paths, run, samples);
         }
+        super::shoulders::relax(tree, paths, run, samples);
     }
 }
 

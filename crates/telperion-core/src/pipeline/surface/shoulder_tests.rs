@@ -197,7 +197,13 @@ fn loaded_collar_stays_seated_and_walks_with_swell() {
 
 #[test]
 fn a_child_socket_follows_the_crook_even_with_no_sink() {
-    let mut tree = stepped(true, false);
+    for wide in [false, true] {
+        a_child_socket_follows_the_crook(wide);
+    }
+}
+
+fn a_child_socket_follows_the_crook(wide: bool) {
+    let mut tree = stepped(wide, false);
     for n in &mut tree.nodes[21..31] {
         n.branch = 21;
     }
@@ -219,12 +225,42 @@ fn a_child_socket_follows_the_crook_even_with_no_sink() {
     let child = curve.runs.iter().find(|run| run.count == 2).unwrap();
     let parent = &curve.runs[child.parent as usize];
     let knuckle = curve.run_points(parent)[7];
-    assert!(knuckle.centre.z > tree.nodes[27].position.z);
+    // Thin wood keeps its crook and swells round it. On stout wood the bark
+    // would fold there, so the crook is spread.
+    assert_eq!(knuckle.centre.z < tree.nodes[27].position.z, wide);
     assert_eq!(curve.run_points(child)[0].centre, knuckle.centre);
     assert_eq!(
         curve.run_points(child)[1].centre,
         tree.nodes.last().unwrap().position
     );
+}
+
+/// A jog of 15 mm half way up a stem is drawn as it grew while the stem is
+/// thin, and goes by degree as it thickens.
+#[test]
+fn a_jog_fades_as_the_stem_thickens() {
+    let jog = 0.015;
+    let left = |radius: f64| {
+        let mut tree = stepped(false, false);
+        for node in &mut tree.nodes {
+            (node.radius, node.start_radius, node.base_radius) = (radius, radius, radius);
+        }
+        tree.nodes[40].position.z += jog;
+        let runs = rings(&tree);
+        let stem = &runs.iter().find(|(first, _)| *first == 0).unwrap().1;
+        stem.iter().map(|s| s.p.z).fold(0.0, f64::max)
+    };
+    assert_eq!(left(0.035), jog);
+    let mut before = jog;
+    for k in 1..=4650 {
+        let now = left(0.035 + 0.0001 * f64::from(k));
+        assert!(
+            now <= before + 2e-4 && before - now < 6e-4,
+            "{k}: {before} to {now}"
+        );
+        before = now;
+    }
+    assert!(before < 0.25 * jog, "{before}");
 }
 
 #[test]
