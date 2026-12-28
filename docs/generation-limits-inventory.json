@@ -1861,6 +1861,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "A limb loses no width or some up to where a cut meets it, never less than none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 001 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1987,6 +1993,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a piece of limb lies between the piece's ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
@@ -1996,6 +2008,18 @@
     "site": "if canopy . rosette_fronds < = 0 . 0 | | canopy . frond_establishment < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Dormant without a rosette or its establishment: the stem's place is the grower's own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
@@ -8478,6 +8502,18 @@
     "reason": "The share of the way out from a face's middle by which a limb is held under it, as the shader's smoothstep has it; it limits no population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
+    "site": ". max ( FLATTEST )",
+    "classification": "numeric",
+    "reason": "How much further a tool's marks lie along a limb that leans: keeps it finite on a limb that runs nearly along the saw, as its face's reach is, and limits no population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/saw.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The box round a face is never taken smaller than on the thickest limb it touches; it limits no population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/surface/curve/face.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
@@ -8802,6 +8838,12 @@
     "reason": "The three corners of a triangle."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/curve/parting.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Bark is looked for at least as far from a cut as its tool's marks reach on the thickest limb it touches; it limits no population."
+  },
+  {
     "path": "crates/telperion-wasm/src/cut.rs",
     "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
@@ -8836,6 +8878,12 @@
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
     "reason": "Non-negative height clamp `attach_pos.y.max(0.0)` when anchoring clump stem sockets vertically above ground (basitony-multistem)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 2 . 0 * radius )",
+    "classification": "algorithm",
+    "reason": "The rings before a cut end move with it over at least its width; the length of an ease, it limits nothing grown."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
@@ -8980,5 +9028,35 @@
     "site": ". max ( 1 )",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the mean over no point is nothing; a measurement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/whole.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a side limb's first piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/whole.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a side limb's first piece lies no further from its end than its foot does."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a drawn piece lies between the piece's ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". clamp ( 1 , line . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "A place past a run's end is read on its last piece."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
   }
 ]

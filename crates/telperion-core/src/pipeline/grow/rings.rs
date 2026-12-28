@@ -7,7 +7,7 @@ use super::arena::{Arena, Segment};
 use super::rng::V3;
 use crate::math::Vec3;
 use crate::memory::reserve;
-use crate::tree::{node_key, CutFace, CutTool, Grain, SawPlane};
+use crate::tree::{node_key, CutFace, CutTool, Drawn, Grain, SawPlane};
 
 /// A gain is kept to a sixteenth of an octave, which is 3 % of the ring at
 /// most, from 15 um to 0.9 m.
@@ -107,6 +107,42 @@ impl Rings {
     }
 }
 
+/// How the wood of a cut segment narrows: as it did before the cut.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Taper {
+    /// Metres from the segment's foot to where it has come down from the
+    /// radius of the wood below to its own.
+    pub reach: f64,
+    /// The share of its own radius it has lost at the cut.
+    pub lost: f64,
+}
+
+impl Taper {
+    /// The same wood, cut to the share `t` of its length.
+    pub fn cut(self, t: f64) -> Self {
+        let lost = self.lost * t;
+        Self { lost, ..self }
+    }
+
+    /// The radius the share `f` along a segment `length` long, whose own
+    /// radius is `own` and that of the wood below it `foot`.
+    pub fn radius(self, own: f64, foot: f64, length: f64, f: f64) -> f64 {
+        let own = |f: f64| own * (1.0 - self.lost * f);
+        let reach = self.reach / length;
+        if f < reach {
+            foot + (own(reach) - foot) * f / reach
+        } else {
+            own(f)
+        }
+    }
+}
+
+/// Tells how a tree is drawn where its limbs are cut.
+pub(crate) type Outline<'a> = &'a dyn Fn(
+    &crate::tree::Tree,
+    &[crate::tree::CutPlace],
+) -> crate::Result<Vec<crate::tree::Seen>>;
+
 /// A face a cut left at the end of a segment.
 #[derive(Debug, Clone, Copy)]
 pub struct Sawn {
@@ -115,6 +151,8 @@ pub struct Sawn {
     pub year: u32,
     /// The heartwood's radius when it was cut, in metres.
     pub heartwood: f64,
+    pub taper: Taper,
+    pub drawn: Drawn,
     /// The unit normal of the saw's plane, into the wood it took, and the
     /// plane's distance along it, where the tree is drawn.
     pub plane: (V3, f64),
@@ -167,6 +205,7 @@ pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
         seed: face.seed,
         wood: node_key(arena.segs[i].key, 0),
         grain: face.grain,
+        drawn: face.drawn,
     }
 }
 
