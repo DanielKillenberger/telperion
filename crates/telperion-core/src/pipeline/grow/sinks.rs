@@ -2,7 +2,7 @@
 //! (`BENCH-V2-DESIGN.md` §5.2 plus `BENCH-V2-RESULTS.md` §2 epicormic delta).
 
 use super::arena::{Arena, Segment, FLAG_SEVERED};
-use super::damage::released;
+use super::damage::{margin, released};
 use super::light::{LightField, CELL};
 use super::rng::{key_mix, unit_f64, V3};
 use super::traits::{whole_shoots, ModelConstants, Traits};
@@ -12,6 +12,7 @@ const TAG_LAT_DRAW: u64 = 0x4C41_5444;
 const TAG_BEARER_DRAW: u64 = 0x4245_4152;
 const TAG_OPEN_DRAW: u64 = 0x4F50_454E;
 const TAG_WAKE_DRAW: u64 = 0x5741_4B45;
+const TAG_BUD_DRAW: u64 = 0x4255_4453;
 const TAG_ABORT_DRAW: u64 = 0x4142_4F52;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -298,15 +299,19 @@ pub fn build_sink_candidates(
             };
             // Living leaf holds buds asleep, so a wound releases those
             // beside it by the share of leaf their wood has lost; the term
-            // is exactly zero where there is no wound.
+            // is exactly zero where there is no wound. Whether the part of a
+            // bud a piece holds is there is settled once, by its key, and not
+            // anew each year.
             let rate = traits.branch_activity()
                 * mc.r_release
                 * (f64::from(s.wound) / 255.0)
                 * delta_loss
                 * light_gate
                 * g_mid;
-            let p_epi = unhurt + released(rate, s.length, s.dormant_buds);
-            let (p_basal, reit) = if stocked && traits.basitony > 0.0 && s.order == 0 {
+            let buds = whole_shoots(s.dormant_buds, unit_f64(key_mix(s.key, 0, TAG_BUD_DRAW, 0)));
+            let by_wound = released(rate, s.length, s.dormant_buds, buds);
+            let p_epi = unhurt + by_wound;
+            let (p_basal, reit) = if traits.basitony > 0.0 && s.order == 0 {
                 let base_path = (s.path_len - s.length).max(0.0);
                 // Higher basitony concentrates basal release continuously closer to the
                 // root collar (relative to the species' own shoot scale) while keeping
@@ -338,7 +343,12 @@ pub fn build_sink_candidates(
                 } else {
                     0.
                 };
-                (p_b + spread * (crown - p_b), traits.basitony * prox_r)
+                let p_basal = if stocked {
+                    p_b + spread * (crown - p_b)
+                } else {
+                    0.0
+                };
+                (p_basal, traits.basitony * prox_r)
             } else if s.flags & FLAG_SEVERED != 0 {
                 (0.0, arena.seg_reiter(i))
             } else {
@@ -371,7 +381,11 @@ pub fn build_sink_candidates(
                 } else {
                     mc.r_wake
                 };
-                let share = super::trait_curves::smoothstep(0.0, wake_ramp, p_wake - u_wake);
+                let share = super::trait_curves::smoothstep(
+                    0.0,
+                    wake_ramp,
+                    margin(p_wake, (by_wound, rate * traits.shoot_max_m), u_wake),
+                );
                 let v_epi = traits.vigor(pa_epi, mc) * share * f64::from(s.recruitment);
                 let l_cap_epi = traits.shoot_max_m
                     * v_epi

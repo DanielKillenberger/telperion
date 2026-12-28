@@ -27,36 +27,46 @@ Host, 28 Dec 2026, after a measurement in #487: of 24 silver birches cut at 1 m 
 
 ## Outcome
 
-Two changes to what a wound wakes. `released` in `grow/damage.rs` gives the rate times the length, and at most the buds there are. In `grow/sinks.rs` that rate now counts by the share of leaf the wood has lost since its fullest year, a measure the buds of unhurt wood already use. The draw is the one that was there, keyed by the wood and the year.
+What a wound wakes, in `grow/damage.rs` and `grow/sinks.rs`:
 
-Eight years after the cut, 24 seeds each, before and after:
+- `released`: the rate a metre is shared among the buds the wood holds, and each wakes by its share. A piece that holds part of a bud either has it or not, settled once by the wood's key, so it gets no new chance each year.
+- `margin`: a shoot is as strong as on a piece one shoot long, so short pieces make no weaker ones.
+- The rate counts by the share of leaf the wood has lost since its fullest year. `remember` notes the leaf it bore on the day of the cut, because the year's own growth has met no summer yet.
+- The draw of the year is the one that was there, keyed by the wood and the year.
+
+Eight years after the cut, 24 seeds each, before and after. All 48 young birches and oaks have a living sprout.
 
 | tree, cut at | not 0.3 m above the cut | mean height, m |
 |---|---|---|
-| silver birch, 6 years, 1 m | 8, 0 | 3.72, 5.16 |
-| Oregon oak, 6 years, 0.5 m | 18, 0 | 1.10, 4.16 |
-| Scots pine, 6 years, 0.5 m | 0, 0 | 3.41, 3.39 |
-| beech, 6 years, 0.5 m | 0, 0 | 3.34, 3.45 |
-| maple, 6 years, 0.5 m | 0, 0 | 2.41, 2.43 |
-| spruce, 6 years, 0.5 m | 0, 0 | 3.60, 3.58 |
-| silver birch, 20 years, 1.5 m | 14, 11 | 1.93, 3.42 |
-| Oregon oak, 20 years, 1.5 m | 12, 11 | 3.38, 3.42 |
-| beech, 20 years, 1.5 m | 14, 14 | 2.58, 2.57 |
+| silver birch, 6 years, 1 m | 8, 0 | 3.72, 5.17 |
+| Oregon oak, 6 years, 0.5 m | 18, 0 | 1.10, 4.26 |
+| Scots pine, 6 years, 0.5 m | 0, 0 | 3.41, 3.25 |
+| beech, 6 years, 0.5 m | 0, 0 | 3.34, 3.35 |
+| maple, 6 years, 0.5 m | 0, 0 | 2.41, 2.42 |
+| spruce, 6 years, 0.5 m | 0, 0 | 3.60, 3.60 |
+| silver birch, 20 years, 1.5 m | 14, 11 | 1.93, 3.41 |
+| Oregon oak, 20 years, 1.5 m | 12, 11 | 3.38, 3.18 |
+| beech, 20 years, 1.5 m | 14, 14 | 2.58, 2.55 |
 | Scots pine, 20 years, 1.5 m | 24, 24 | 1.52, 1.52 |
-| maple, 20 years, 1.5 m | 0, 0 | 3.31, 3.31 |
-| spruce, 20 years, 1.5 m | 1, 1 | 4.95, 4.92 |
+| maple, 20 years, 1.5 m | 0, 0 | 3.31, 3.34 |
+| spruce, 20 years, 1.5 m | 1, 1 | 4.95, 4.94 |
 
 Two uncut trees of each of the twelve presets, up to 30 years old, came out identical.
 
-**Topped spruces.** 36 Norway spruces topped at 25 years, 15 years later, by woken buds:
+**Topped spruces.** Norway spruces topped at 25 years, 15 years later, seeds 1 to 36, by woken buds:
 
-| rule | 0 | 1 | 2 | 3 | 4 | 5 or more | all |
-|---|---|---|---|---|---|---|---|
-| before | 31 | 5 | 0 | 0 | 0 | 0 | 5 |
-| per metre alone | 1 | 4 | 7 | 7 | 2 | 15 | 147 |
-| per metre, by lost leaf (built) | 1 | 10 | 12 | 5 | 3 | 5 | 86 |
+| tree | rule | 0 | 1 | 2 | 3 | 4 | 5 | 6 to 9 | 11 or more | all | most |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| shipped, 45 buds a metre | before | 0 | 2 | 5 | 5 | 2 | 0 | 12 | 9 | 278 | 27 |
+| | built | 0 | 6 | 3 | 4 | 7 | 3 | 11 | 1 | 162 | 12 |
+| the tests' own, 4 buds a metre | before | 31 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 5 | 1 |
+| | built | 2 | 8 | 6 | 6 | 8 | 4 | 2 | 0 | 104 | 8 |
 
-34 of the 36 get a new leader, as before. The spruce's zeros had the same cause as the birch's: pieces too short to hold a whole bud. `a_topped_spruce_is_led_by_a_side_branch` allows one woken bud and is red until the operator has judged the pictures.
+So the shipped spruce makes fewer than it did, and the tests' spruce more: its pieces were too short to hold a whole bud, as the birch's were. A shipped spruce, seed 18, is not counted; the test's check of who takes the lead stops on it, before and after. Of the tests' 36, 34 get a new leader, as before.
+
+The sprouts carry 2.6 % of a shipped tree's needles in the median and 12 % at most; 1.7 and 9.7 % on the tests' trees. The limb wood they stand on had lost 85 % of the leaf beyond it in the median.
+
+`a_topped_spruce_is_led_by_a_side_branch` asks the tests' spruce, allows one woken bud, and is red until the operator has judged the pictures.
 
 **Left open.** Many stumps of 20-year-old trees do not stand 0.3 m above the cut eight years later: `a-stump-of-twenty-years-stays-low`.
 

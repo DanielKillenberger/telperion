@@ -13,7 +13,7 @@ const tree = buildThreeTree(engine.build(family, outputs), family); // the opene
 ```
 
 - **Without `open`, `build` refuses a whole family saved with 0.6.x** and says why: five of its names are gone. `open` puts the new ones in their place ([all five](#if-your-code-sets-parameters)). Bark keeps its look; a clear trunk is usually a little shorter.
-- A tree saved with a clear trunk opens at a somewhat different size and fullness, mostly with between half and twice its leaves; a young cherry of the Sargent kind can have up to five times as many.
+- A tree saved with a clear trunk opens at a somewhat different size and fullness, mostly with between half and twice its leaves; a young cherry of the Sargent kind can have about five times as many.
 - `open` takes a whole tree: a family, a Studio download or a library entry. A few changed values are not a tree. Set them on `presetById(...)`, as before.
 - The age must be a whole number of years, 1 at least. C and Unreal used to round it, so round the ages in your files first.
 - A tree saved with 0.7.0 does not open in 0.6.x. Update every place that reads your trees, a server too.

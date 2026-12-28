@@ -3,9 +3,10 @@
 use super::arena::{compute_arena_stocks, Arena};
 use super::convert::{summer_limbs, tree_from_parts, tree_with_owners, SeasonPose};
 use super::cut_twig_tests::{depth, Specimen, TREES};
-use super::damage::released;
+use super::damage::{borne_leaf, margin, released};
 use super::environment_tests::{above, height, sprouts};
 use super::rng::key_mix;
+use super::traits::whole_shoots;
 use super::trim::Trim;
 use super::{GrowthSession, ModelConstants, Solid};
 use crate::math::Vec3;
@@ -515,18 +516,66 @@ fn a_thin_slab_cuts_the_twigs_it_crosses_and_their_carbon_tells_it() {
     }
 }
 
+/// The shoots of at least half strength that a wound calls from two metres of
+/// wood in `pieces`, `held` buds in all, over `years`: the mean of a fine grid
+/// of draws, a bud's own and each year's.
+fn called(rate: f64, held: f64, pieces: f64, years: usize) -> f64 {
+    const N: u32 = 2000;
+    let at = |k: u32| (f64::from(k) + 0.5) / f64::from(N);
+    let (length, stock) = (2. / pieces, held / pieces);
+    let mean = |held: f64, buds: u32| {
+        let chance = released(rate, length, held, buds);
+        let woke =
+            (0..N).filter(|&k| at(k) < chance && margin(chance, (chance, rate), at(k)) > 0.1);
+        (chance.min(1.), woke.count() as f64 / f64::from(N))
+    };
+    let of_one = (0..N).map(|k| {
+        // While it is asleep the bud is the same one every year.
+        let buds = whole_shoots(stock, at(k));
+        let (chance, woke) = mean(stock, buds);
+        let still = (0..years).map(|y| (1. - chance).powi(y as i32));
+        still.map(|asleep| asleep * woke).sum::<f64>()
+    });
+    pieces * of_one.sum::<f64>() / f64::from(N)
+}
+
 #[test]
 fn a_wound_wakes_as_many_buds_whatever_pieces_the_wood_is_in() {
-    // Two metres of wood, rich and poor in buds, in one piece and in many.
-    for buds in [0.4, 3., 20.] {
-        let whole = released(3., 2., buds);
-        assert_eq!(whole, buds.min(6.));
-        for pieces in [2., 7., 40.] {
-            let each = released(3., 2. / pieces, buds / pieces);
-            assert!((pieces * each - whole).abs() < 1e-12, "{pieces} pieces");
+    // Two metres of wood, poor and rich in buds, in pieces of 20 cm to 2 cm.
+    for held in [0.4, 3., 20.] {
+        let [few, many] = [10., 100.].map(|pieces| called(3., held, pieces, 1));
+        assert!((few / many - 1.).abs() < 0.03, "{held}: {few} and {many}");
+        assert!(few > 0.8 * held.min(6.) && few <= held.min(6.), "{few}");
+        // What is not there does not come in a later year.
+        if held < 10. {
+            let later = called(3., held, 100., 8);
+            assert!(later <= held, "{held}: {later} in eight years");
         }
     }
-    assert_eq!(released(0., 2., 20.), 0.);
+    assert_eq!(released(0., 2., 20., 20), 0.);
+    // No wound, no change to how strongly a bud wakes.
+    assert_eq!(margin(0.3, (0., 0.), 0.1), 0.3 - 0.1);
+}
+
+/// Wood that grew in the year of the cut has met no summer, and still knows how
+/// much leaf the cut took from it.
+#[test]
+fn a_cut_leaves_the_year_s_own_wood_its_leaf_to_remember() {
+    let mut tree = grown((Preset::SilverBirch, 6., 1));
+    let arena = tree.session.arena();
+    let bore: HashMap<u64, f64> = arena
+        .segs
+        .iter()
+        .map(|s| s.key)
+        .zip(borne_leaf(arena))
+        .collect();
+    tree.cut(&above(0.7 * height(&tree.session)));
+    let arena = tree.session.arena();
+    let lost = arena.segs.iter().zip(borne_leaf(arena));
+    let lost: Vec<_> = lost.filter(|(s, left)| *left < bore[&s.key]).collect();
+    assert!(lost.iter().all(|(s, _)| s.peak_distal_leaf >= bore[&s.key]));
+    let young = lost.iter().filter(|(s, _)| s.birth_year == 6).count();
+    assert!(young > 0 && young < lost.len(), "{young} of {}", lost.len());
 }
 
 /// A young trunk grown in short pieces has less than one bud on each, and its
@@ -536,9 +585,9 @@ fn a_tree_cut_young_sprouts_again() {
     for (preset, at) in [(Preset::SilverBirch, 1.), (Preset::OregonWhiteOak, 0.5)] {
         let never = (1..=24).filter(|&seed| {
             let mut stump = grown((preset, 6., seed));
-            stump.cut(&above(at));
+            assert!(stump.cut(&above(at)).severed > 0);
             stump.session.grow_to(14);
-            height(&stump.session) < at + 0.3 && sprouts(&stump.session, 6) == 0
+            sprouts(&stump.session, 6) == 0
         });
         let never: Vec<u32> = never.collect();
         assert!(never.is_empty(), "{preset:?} {never:?} never sprout");
