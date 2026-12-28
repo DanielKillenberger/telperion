@@ -52,10 +52,11 @@ impl Tools for Maker<'_> {
                         "like": {"type": "string", "description": "The start whose flower cluster is nearest"}},
                         "description": "Only for showy flowers. The second tree of a sheet is then shown in flower"},
                     "fruit": {"type": "object", "additionalProperties": false,
-                        "anyOf": [{"required": ["at", "long_m", "wide_m", "colour"]}, {"required": ["none"], "maxProperties": 1}], "properties": {
+                        "anyOf": [{"required": ["at", "long_m", "wide_m", "colour"], "not": {"required": ["none"]}},
+                            {"required": ["none"], "maxProperties": 1}], "properties": {
                         "at": number("When it hangs ripe, a share of the year"), "long_m": number("Metres"),
                         "wide_m": number("Metres"), "colour": {"type": "string", "description": "#rrggbb"},
-                        "together": number("How many hang in one bunch; a single cone 1"),
+                        "together": number("How many hang in one bunch; a single cone 1. Left out, as at the start"),
                         "none": {"enum": FRUITLESS, "description": "In place of all others: `season`, it hangs at no time the photographs show; `unseen`, it is too small or too few to be seen on the whole tree"}},
                         "description": "Fruit or cones, asked of every tree. Give them even where you doubt that a parameter can: the reply tells. The second tree and its spray are shown with them; where flowers are given too, only the spray"},
                     "bark": {"type": "string", "description": "The start whose bark is nearest"},
@@ -111,9 +112,7 @@ impl Tools for Maker<'_> {
             return self.begin(args);
         }
         if name == "finish" {
-            if let Some(answer) = self.answered(args)? {
-                return Ok(answer);
-            }
+            return self.finishing(args);
         }
         let making = self.making(args)?;
         let making = &mut making.lock().unwrap_or_else(PoisonError::into_inner);
@@ -121,7 +120,6 @@ impl Tools for Maker<'_> {
             "start" => self.start(making, args),
             "causes" => self.causes(making, args),
             "improve" => self.improve(making, args),
-            "finish" => self.finish(making, args),
             unknown => Err(Stop::Usage(format!("there is no tool {unknown}"))),
         }
     }

@@ -67,25 +67,26 @@ impl Making {
         done
     }
 
-    /// Whether no look of this tree bore anything though one was asked to: then
-    /// it is the engine that has no part for it, not a parameter that stands low.
-    pub fn barren(&self) -> bool {
+    /// Whether the engine has no part to bear what `step` was asked for: its
+    /// parameters ask for it, and neither this look nor another shows any.
+    pub fn barren(&self, step: &Step) -> bool {
         let asked = |s: &&Step| s.set.flowers.or(s.set.fruit).is_some();
-        let mut asked = self.steps.iter().filter(asked).peekable();
-        asked.peek().is_some() && asked.all(|s| s.set.barren)
+        let never = self.steps.iter().filter(asked).all(|s| s.set.barren);
+        let bloom = &step.family.bloom;
+        let flowers = bloom.flowering + bloom.old_wood_flowering + bloom.lateral_flowering > 0.0;
+        let fruits = step.set.fruit.is_none() || bloom.fruit_set > 0.0;
+        step.set.barren && never && flowers && fruits
     }
 
     /// What is told of a last look that bore nothing; empty where it did.
     pub fn bareness(&self) -> String {
-        match (self.steps.last(), self.barren()) {
-            (Some(last), true) if last.set.barren => format!(
+        match self.steps.last().filter(|last| last.set.barren) {
+            Some(last) if self.barren(last) => format!(
                 "{}. Look for no parameter; `finish` tells the gap.\n",
                 belief::BARREN
             ),
-            (Some(last), false) if last.set.barren => {
-                "It bears nothing here, though it did at another look: a move took it.\n".into()
-            }
-            _ => String::new(),
+            Some(_) => "It bears nothing here: a move took its flowers or fruit.\n".into(),
+            None => String::new(),
         }
     }
 
@@ -309,7 +310,7 @@ impl Maker<'_> {
             let meshes = views::trees(&trees, sweep::nodes(metrics), room)?;
             let last = &meshes[meshes.len() - 1];
             let bears = |m: &TreeMesh| m.organ.as_ref().is_some_and(|o| !o.instances.is_empty());
-            m.set.barren = when.is_some() && !bears(last);
+            m.set.barren = when.is_some() && !meshes.iter().any(bears);
             let mut card = self.shop.card.turn()?;
             *m.spent.entry("wait for the card".into()).or_default() += card.waited;
             let mut near = views::near(&mut card, &meshes[0], &two(&family)[0], metrics)?;

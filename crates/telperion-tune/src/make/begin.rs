@@ -14,60 +14,85 @@ use super::{Maker, Making, Setting, LATE, LOOKS, STEPS};
 use crate::reply::{refuse, Stop};
 use crate::session::read_json;
 
+fn unbegun(slug: &str) -> Stop {
+    refuse("not-begun", format!("call begin for {slug} first"))
+}
+
+fn said(text: String) -> Answer {
+    Answer {
+        text,
+        pictures: Vec::new(),
+    }
+}
+
 impl Maker<'_> {
+    /// What a client holds before it has begun a tree.
+    pub fn nothing() -> Mutex<Option<BTreeMap<String, Arc<Mutex<Making>>>>> {
+        Mutex::new(Some(BTreeMap::new()))
+    }
+
     /// The species `args` names, where its making has begun.
     pub fn making(&self, args: &Value) -> Result<Arc<Mutex<Making>>, Stop> {
         let slug = text(args, "species")?;
-        let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(held) = makings.get(slug) {
-            return Ok(held.clone());
+        if let Some(held) = self.held(slug) {
+            return Ok(held);
         }
-        drop(makings);
         // Its agent may have lost the server on the way.
         record::plain(slug)?;
         let last = keep::made(&self.shop.species.join(slug));
-        let last = last.first().filter(|at| keep::open(at));
-        let place = last.and_then(|at| keep::take(at, false));
-        let place =
-            place.ok_or_else(|| refuse("not-begun", format!("call begin for {slug} first")))?;
-        self.taken_up(slug, place)
+        let place = match last.first().filter(|at| keep::open(at)) {
+            Some(at) => keep::take(at, false)?,
+            None => None,
+        };
+        self.taken_up(slug, place.ok_or_else(|| unbegun(slug))?)
     }
 
-    /// What `finish` answered before, where its answer was lost on the way and
-    /// it is asked for again.
-    pub fn answered(&self, args: &Value) -> Result<Option<Answer>, Stop> {
+    /// The making of `slug` this client works on.
+    fn held(&self, slug: &str) -> Option<Arc<Mutex<Making>>> {
+        let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
+        makings.as_ref()?.get(slug).cloned()
+    }
+
+    /// Finishes the tree this client holds. Asked again just the same, also by a
+    /// client that lost the first answer on the way, it answers what it answered
+    /// and writes nothing; a client that holds no tree judges none.
+    pub fn finishing(&self, args: &Value) -> Result<Answer, Stop> {
         let slug = text(args, "species")?;
         record::plain(slug)?;
-        let makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        let held = makings.get(slug).cloned();
-        drop(makings);
-        let at = match held {
-            Some(held) => {
-                let held = held.lock().unwrap_or_else(PoisonError::into_inner);
-                Some(held.place.at.clone())
+        if let Some(held) = self.held(slug) {
+            let mut making = held.lock().unwrap_or_else(PoisonError::into_inner);
+            return match keep::answered(&making.place.at, args) {
+                Some(text) => Ok(said(text)),
+                None => self.finish(&mut making, args),
+            };
+        }
+        for at in keep::made(&self.shop.species.join(slug)) {
+            if keep::open(&at) {
+                // The judgement may be of this one, which nobody has shown it.
+                break;
             }
-            // Of another agent's tree the newest answers nothing.
-            None => keep::made(&self.shop.species.join(slug)).into_iter().next(),
-        };
-        let text = at.and_then(|at| keep::answered(&at, args));
-        Ok(text.map(|text| Answer {
-            text,
-            pictures: Vec::new(),
-        }))
+            if let Some(text) = keep::answered(&at, args) {
+                return Ok(said(text));
+            }
+        }
+        Err(unbegun(slug))
     }
 
     /// Leaves every tree to whoever takes it up next; a call still at work
     /// keeps its own to its end.
     pub fn leave(&self) {
         let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        makings.clear();
+        *makings = None;
     }
 
     pub(super) fn hold(&self, making: Making) -> Arc<Mutex<Making>> {
         let slug = making.slug.clone();
         let making = Arc::new(Mutex::new(making));
         let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        makings.insert(slug, making.clone());
+        // A client that has left holds nothing any more.
+        if let Some(makings) = makings.as_mut() {
+            makings.insert(slug, making.clone());
+        }
         making
     }
 
@@ -83,9 +108,9 @@ impl Maker<'_> {
     fn left(&self, slug: &str) -> Result<Option<Answer>, Stop> {
         // One this client's own agent left is on the disk as well.
         let mut makings = self.makings.lock().unwrap_or_else(PoisonError::into_inner);
-        makings.remove(slug);
+        makings.as_mut().and_then(|makings| makings.remove(slug));
         drop(makings);
-        let Some(place) = keep::left(&self.shop.species.join(slug)) else {
+        let Some(place) = keep::left(&self.shop.species.join(slug))? else {
             return Ok(None);
         };
         let at = place.at.clone();

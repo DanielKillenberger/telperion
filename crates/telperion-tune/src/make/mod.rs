@@ -128,7 +128,7 @@ struct Shop {
 /// One client: agents that share a connection each make their own species.
 struct Maker<'a> {
     shop: &'a Shop,
-    makings: Mutex<BTreeMap<String, Arc<Mutex<Making>>>>,
+    makings: Mutex<Option<BTreeMap<String, Arc<Mutex<Making>>>>>,
 }
 
 /// The threads a server grows on unless told otherwise.
@@ -213,7 +213,7 @@ pub fn serve(args: &Args) -> Done {
     host::host(&socket, |stream| {
         let maker = Maker {
             shop: &shop,
-            makings: Mutex::default(),
+            makings: Maker::nothing(),
         };
         let served = stream
             .try_clone()

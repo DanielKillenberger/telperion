@@ -1,7 +1,7 @@
 //! A making as it stands after its last look, kept beside its sheets: an agent
 //! whose connection drops loses no look, and the next one goes on from there.
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::File;
+use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -32,13 +32,19 @@ pub struct Place {
 }
 
 /// The folder `at`, `new` or known, where nobody else works in it.
-pub fn take(at: &Path, new: bool) -> Option<Place> {
+pub fn take(at: &Path, new: bool) -> Result<Option<Place>, Stop> {
+    let io = |e: std::io::Error| refuse("io", format!("{}: {e}", at.display()));
     let mut how = File::options();
     let file = how.write(true).create(new).truncate(false);
-    let taken = file.open(at.join(TAKEN)).ok()?;
-    taken.try_lock().ok()?;
-    let at = at.to_path_buf();
-    Some(Place { at, _taken: taken })
+    let taken = file.open(at.join(TAKEN)).map_err(io)?;
+    match taken.try_lock() {
+        Ok(()) => Ok(Some(Place {
+            at: at.to_path_buf(),
+            _taken: taken,
+        })),
+        Err(TryLockError::WouldBlock) => Ok(None),
+        Err(TryLockError::Error(e)) => Err(io(e)),
+    }
 }
 
 /// Every making of the species in `folder`, the newest first.
@@ -64,21 +70,27 @@ pub fn open(at: &Path) -> bool {
     !finished(at) && kept()
 }
 
-/// The newest unfinished making in `folder` that nobody works on. One whose
-/// look is still being drawn is waited for, its first look too.
-pub fn left(folder: &Path) -> Option<Place> {
+/// The newest unfinished making in `folder`. While somebody works on it, be it
+/// at its first look, it is waited for; an older one is no answer then.
+pub fn left(folder: &Path) -> Result<Option<Place>, Stop> {
     let begun = Instant::now();
     loop {
         let mut busy = false;
-        for at in made(folder).iter().filter(|at| !finished(at)) {
-            match take(at, false) {
-                Some(place) if open(at) => return Some(place),
-                None => busy |= at.join(TAKEN).exists(),
+        for at in made(folder) {
+            if finished(&at) || !at.join(TAKEN).exists() {
+                continue;
+            }
+            match take(&at, false)? {
+                Some(place) if open(&at) => return Ok(Some(place)),
                 Some(_) => {}
+                None => {
+                    busy = true;
+                    break;
+                }
             }
         }
         if !busy || begun.elapsed() > PATIENCE {
-            return None;
+            return Ok(None);
         }
         std::thread::sleep(NAP);
     }
@@ -180,8 +192,6 @@ pub fn read(slug: &str, folder: &Path, place: Place) -> Result<Making, Stop> {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
-
     use super::super::{card::Card, room::Room, starts, sweep, Maker, Shop, SEEDS};
     use super::*;
     use crate::pictures::seeded;
@@ -228,7 +238,7 @@ mod tests {
         };
         let agent = || Maker {
             shop: &shop,
-            makings: Mutex::default(),
+            makings: Maker::nothing(),
         };
         let making = Making {
             slug: "elm".into(),
@@ -247,7 +257,7 @@ mod tests {
         let at = making.place.at.clone();
         let args = json!({"species": "elm", "gaps": [], "left": []});
         // While the first agent works on it, nobody else does.
-        assert!(take(&at, false).is_none());
+        assert!(take(&at, false).unwrap().is_none());
         assert!(agent().making(&args).is_err());
         let was: Vec<Value> = making.steps.iter().map(Step::wire).collect();
         let first = agent();
@@ -262,12 +272,12 @@ mod tests {
                 write_json(&newer.join(RECORD), &other).unwrap();
             }
         }
-        let found = left(&folder).unwrap();
+        let found = left(&folder).unwrap().unwrap();
         assert_eq!(found.at, at);
         let second = agent();
         // The newest is not this one: `finish` alone would name no tree surely.
         assert!(second.making(&args).is_err());
-        assert!(second.answered(&args).unwrap().is_none());
+        assert!(second.finishing(&args).is_err());
         let making = second.taken_up("elm", found).unwrap();
         {
             let mut making = making.lock().unwrap();
@@ -282,28 +292,43 @@ mod tests {
         // The answer was lost on the way, so it is asked for again.
         let files = || [RECORD, "family.json"].map(|name| std::fs::read(at.join(name)).unwrap());
         let before = files();
-        assert!(second.answered(&args).unwrap().is_some());
-        assert_eq!(files(), before);
+        assert!(second.finishing(&args).is_ok());
+        drop(making);
+        second.leave();
+        // Over a new connection too, though newer trees stand beside it.
+        let third = agent();
+        assert!(third.finishing(&args).is_ok());
         let other = json!({"species": "elm", "gaps": ["bark"], "left": []});
-        assert!(second.answered(&other).unwrap().is_none());
-        drop((making, second));
-        assert!(left(&folder).is_none());
+        assert!(third.finishing(&other).is_err());
+        assert!(left(&folder).unwrap().is_none());
+        // A tree somebody has open since is not judged by words about another.
+        let newer = record::fresh(&folder).unwrap();
+        write_json(&newer.at.join(STATE), &json!({"generator": GENERATOR})).unwrap();
+        assert!(third.finishing(&args).is_err());
+        assert_eq!(files(), before);
+        // What a client that has left still begins is held by nobody.
+        let place = take(&at, false).unwrap().unwrap();
+        second.hold(read("elm", &folder, place).unwrap());
+        assert!(take(&at, false).unwrap().is_some());
         std::fs::remove_dir_all(&species).unwrap();
     }
 
     #[test]
     fn a_first_look_still_being_drawn_is_waited_for() {
         let folder = std::env::temp_dir().join(format!("tune-look-{}", std::process::id()));
+        let state = json!({"generator": GENERATOR});
+        // An older one lies open, but this is the one somebody works on.
+        let older = record::fresh(&folder).unwrap().at;
+        write_json(&older.join(STATE), &state).unwrap();
         let place = record::fresh(&folder).unwrap();
         let at = place.at.clone();
         std::thread::scope(|scope| {
             scope.spawn(move || {
                 std::thread::sleep(3 * NAP);
-                let state = json!({"generator": GENERATOR});
                 write_json(&place.at.join(STATE), &state).unwrap();
                 drop(place);
             });
-            assert_eq!(left(&folder).unwrap().at, at);
+            assert_eq!(left(&folder).unwrap().unwrap().at, at);
         });
         std::fs::remove_dir_all(&folder).unwrap();
     }

@@ -39,7 +39,7 @@ scale, and below them trunk, bark, a spray and leaves. A tree gets six at most.
 |---|---|
 | `ready` | habit, crown, leaves, bark and fruit each look right, and no number is far off |
 | `second look, because …` | a part is off, or a number is, that another making might mend; or nobody has seen the tree since a refit |
-| `not reached, because …` | all else is right, but the engine has no such part: the gap is named |
+| `not reached, because …` | all else is right, but the engine has no such part: the gap is named. A tree that cannot bear the flowers or fruit asked of it is this whatever else is off |
 
 The agent is asked of each part whether somebody who knows the species takes it
 for the plant's. Asked for faults it finds some in every tree, and nothing is

@@ -3,7 +3,6 @@
 //! stand in the last making's record; the new one is written beside it.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::time::Instant;
 
 use serde_json::{json, Value};
@@ -60,9 +59,18 @@ fn ripe(told: &Value, family: &Family) -> Option<f64> {
     if told.get("fruit").is_some() {
         return told["fruit"].as_f64();
     }
-    let steps = told["steps"].as_array().into_iter().flatten();
-    let mut asked = steps.filter(|step| step["said"]["fruit"]["at"].is_number());
-    asked.next().map(|_| starts::ripe(family))
+    // The start this look came from asked for it, not one that was given up.
+    let steps = told["steps"].as_array()?;
+    let mut look = told["look"].as_u64().map_or(steps.len(), |n| n as usize);
+    loop {
+        let said = &steps.get(look.checked_sub(1)?)?["said"];
+        if said["moves"].is_null() {
+            let asked = said["fruit"]["at"].is_number();
+            return asked.then(|| starts::ripe(family));
+        }
+        let back = said["back_to"].as_u64().map_or(look - 1, |n| n as usize);
+        look = back.min(look - 1);
+    }
 }
 
 /// Solves the last tree of `slug` again and writes it as a new making.
@@ -106,7 +114,7 @@ pub fn refit(shop: &Shop, slug: &str) -> Result<String, Stop> {
     };
     let maker = Maker {
         shop,
-        makings: Mutex::default(),
+        makings: Maker::nothing(),
     };
     maker.learnt(&mut making)?;
     let held = super::work::texts(&told, "held").into_iter().collect();
@@ -152,6 +160,18 @@ mod tests {
         assert_eq!(ripe(&json!({"flowers": 0.4, "steps": [{}]})), None);
         assert_eq!(ripe(&json!({"fruit": null, "steps": asked["steps"]})), None);
         assert_eq!(ripe(&json!({"fruit": 0.7})), Some(0.7));
+        // Begun with fruit, then again without, and at last from the first.
+        let of = |look: usize| {
+            let steps = [
+                json!({"fruit": {"at": 0.67}}),
+                json!({"from": {}}),
+                json!({"moves": []}),
+                json!({"moves": [], "back_to": 1}),
+            ];
+            let steps = steps.map(|said| json!({"said": said}));
+            ripe(&json!({"look": look, "steps": steps})).is_some()
+        };
+        assert_eq!([1, 2, 3, 4].map(of), [true, false, false, true]);
     }
 
     #[test]

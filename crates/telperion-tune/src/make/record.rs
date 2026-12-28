@@ -40,7 +40,7 @@ pub fn fresh(folder: &Path) -> Result<Place, Stop> {
         match std::fs::create_dir(&at) {
             Ok(()) => {
                 // Whoever looks for a tree left behind may have it this moment.
-                if let Some(place) = keep::take(&at, true) {
+                if let Some(place) = keep::take(&at, true)? {
                     return Ok(place);
                 }
             }
@@ -178,7 +178,7 @@ pub(super) fn finish(
     room: &Room,
 ) -> Result<String, Stop> {
     let (look, step) = m.step(args, "look")?;
-    let barren = step.set.barren && m.barren();
+    let barren = m.barren(step);
     let (asked, mut args) = (args, args.clone());
     belief::fruit(&mut args, barren);
     let (gaps, left) = (texts(&args, "gaps"), texts(&args, "left"));
