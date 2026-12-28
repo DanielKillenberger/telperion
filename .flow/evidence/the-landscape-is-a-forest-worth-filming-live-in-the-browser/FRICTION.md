@@ -39,3 +39,5 @@
 28 Dec 2026. In the isolated camera comparison the browser refused the Vite hot-reload socket on a synthetic HTML navigation. Four pictures arrived in about 10 s with the expected shaders. Repeat using HTML served from the actual loopback origin to check for clean console output.
 
 28 Dec 2026. The ordinary 64-tree live visit had not finished at the end of its 70 s allowance in the combined turn. The light and water tests completed. Run live growth on its own, exposing progress every ten seconds so the next wait distinguishes slow work from an error.
+
+28 Dec 2026. A 29 s live resolution check never stepped. The renderer still reported pending detail with all 16 near slots filled, no requests and no worker activity, even after the picture settled. Keep the camera and actual upload checks without requiring a completely empty prewarm list.
