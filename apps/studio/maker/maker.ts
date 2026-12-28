@@ -34,7 +34,7 @@ function begun(args: Record<string, unknown>): State {
     facts: sizes.map(([name, { low, high, source = "" }]) => ({ name, low, high, source })) };
 }
 
-const params = (answer: Answer): Look["tree"] => ({ family: answer.tree!, seed: 1, preset: answer.from ?? answer.tree! });
+const params = (answer: Answer, last?: Look): Look["tree"] => ({ family: answer.tree!, seed: 1, preset: answer.from ?? last?.tree.preset ?? answer.tree! });
 const measures = (told: Answer["measures"] = {}): Measure[] =>
   Object.entries(told).map(([name, { is, range: [low, high], met }]) => ({ name, low, high, is, met }));
 
@@ -96,7 +96,7 @@ export class TreeMaker {
   }
 
   private made(answer: Answer) {
-    const { looks, said } = this.state ?? EMPTY, all = measures(answer.measures), tree = params(answer);
+    const { looks, said } = this.state ?? EMPTY, all = measures(answer.measures), tree = params(answer, looks.at(-1));
     if (answer.belief) {
       const { look = 1, belief, stands = {}, gaps = [], left = [] } = answer;
       this.set({ doing: "finished", finish: { look, belief, stands, gaps, left, tree } });
