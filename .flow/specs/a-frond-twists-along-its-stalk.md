@@ -44,7 +44,7 @@ A fern's frond turns about its own stalk, so that one frond shows its upper side
 
 The scan's fronds turn back on themselves, which one draw cannot give. The cause can change along a stalk as uneven growth does, so it shares that law and its four stretches, with a draw of its own.
 
-**On the ground a twist moves no stalk either.** A stalk whose arch alone meets the ground is drawn from the arch's own pieces, each turned as the solve turned it; that turn is now the least one between the two headings, where the whole change of frame used to swing a twisted stalk aside (14 cm at the tip in the test's case). This also moves fronds that only wander and whose arch alone meets the ground, lifted ones included: 34 of the 3,166 fronds of the five ferns, 30 plants each, by at most 3.33 cm. The presets and the nine older fern files are unchanged to the byte.
+**On the ground a twist moves no stalk either.** A stalk whose arch alone meets the ground is drawn from the arch's own pieces, each turned as the solve turned it; that turn is now the least one between the two headings, where the whole change of frame used to swing a twisted stalk aside (14 cm at the tip in the test's case). This also moves fronds that only wander and whose arch alone meets the ground, lifted ones included: 34 of the 3,166 fronds of the five ferns, 30 plants each, by at most 3.33 cm. The presets and the nine older fern files are unchanged to the byte. Only a stalk that meets the ground exactly straight down falls to another side when twisted: there the side its blade faces says where it falls, and the twist has turned the blade.
 
 **Leaflets follow the turned blade** as they do for `frondWander`: from a twist of 0 to 1 their faces go from the sky to the frond's own surface.
 
