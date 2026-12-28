@@ -126,7 +126,7 @@ mod tests {
             json!({"stands": stands}),
         ] {
             fruit(&mut args, true);
-            let gaps = super::super::work::texts(&args, "gaps");
+            let gaps = crate::texts(&args, "gaps");
             let stands = read(&args, &gaps).unwrap();
             let told = |stands, severe: &[String]| of(stands, severe, &gaps, true);
             let bare = format!("not reached, because {BARREN}");

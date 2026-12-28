@@ -27,7 +27,7 @@ pub fn device(metrics_only: bool) -> Result<Option<Stage>, Stop> {
 }
 
 pub fn save(image: &Image, path: &Path) -> Result<String, Stop> {
-    image.write(path).map_err(|why| refuse("io", why))?;
+    sheet::write(image, path).map_err(|why| refuse("io", why))?;
     Ok(path.display().to_string())
 }
 

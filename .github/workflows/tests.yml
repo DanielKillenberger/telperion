@@ -268,7 +268,7 @@ jobs:
         with:
           packages: >-
             ${{ needs.receipts.outputs.rust-render != 'true' && 'telperion-render' || '' }}
-            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-tune' || '' }}
+            ${{ needs.receipts.outputs.rust-tune != 'true' && 'telperion-maker telperion-tune' || '' }}
 
   wasm:
     name: wasm

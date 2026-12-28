@@ -10,25 +10,22 @@ mod explore;
 mod fit;
 mod history;
 mod iterate;
-mod layers;
 mod look;
 mod make;
-mod measure;
 mod pictures;
 mod probe;
 mod promote;
 mod reply;
-mod rows;
 mod schema;
 mod session;
 mod sheet;
-mod sky;
 mod stage;
 
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use telperion_core::{params, Family};
+use telperion_maker::{measure, rows};
 
 use args::Args;
 use reply::{Done, Stop};

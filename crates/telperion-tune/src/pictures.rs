@@ -5,19 +5,11 @@ use serde_json::Value;
 use telperion_core::{mesh::TreeMesh, Family};
 use telperion_render::View;
 
+pub use telperion_maker::seeded;
+
 use crate::reply::Refusal;
-use crate::sheet::{Image, Sheet};
+use crate::sheet::{self, Image, Sheet, Tile};
 use crate::stage::{self, Stage};
-
-/// A labelled picture.
-pub type Tile = (String, Image);
-
-/// `family` at `seed`.
-pub fn seeded(family: &Family, seed: u32) -> Family {
-    let mut specimen = family.clone();
-    specimen.skeleton.seed = seed;
-    specimen
-}
 
 /// Every tree grown side by side, in the order given.
 fn grown(trees: &[(String, Family)]) -> Result<Vec<TreeMesh>, Refusal> {
@@ -47,7 +39,7 @@ pub fn lineup(stage: &mut Stage, trees: &[(String, Family)]) -> Result<Vec<Tile>
     let mut tiles = Vec::new();
     for ((label, family), mesh) in trees.iter().zip(&meshes) {
         stage.show(mesh, family, View::Whole)?;
-        tiles.push((label.clone(), stage.still(&camera)?.into()));
+        tiles.push((label.clone(), sheet::image(stage.still(&camera)?)));
     }
     Ok(tiles)
 }

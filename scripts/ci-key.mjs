@@ -57,7 +57,7 @@ const BROWSER = [
   CORE, MATERIALS, WASM, 'src', 'packages', 'package.json', 'package-lock.json', 'tsconfig.json', '.github/actions/browser/action.yml',
   'scripts/build-wasm.mjs', 'scripts/place.mjs', 'scripts/artifact-budgets.json',
   // Cargo and npm read the manifest of every member of their workspaces.
-  ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
+  ...[RENDER, EXPORT, STUDIO_EXPORT, FFI, 'crates/telperion-maker', 'crates/telperion-tune'].map(crate => `${crate}/Cargo.toml`),
   ...['field-probe', 'gift', 'landscape', 'studio'].map(app => `apps/${app}/package.json`),
 ];
 
@@ -71,7 +71,7 @@ export const SUITES = {
   // crate's manifest to hold that nothing under it depends on it.
   'rust-tune': {
     profile: 'ci',
-    inputs: ['crates/telperion-tune', CORE, MATERIALS, RENDER, `${WASM}/Cargo.toml`],
+    inputs: ['crates/telperion-maker', 'crates/telperion-tune', CORE, MATERIALS, RENDER, `${WASM}/Cargo.toml`],
   },
   node: {
     profile: 'release',
@@ -82,7 +82,7 @@ export const SUITES = {
       // release-page.test.mjs the changelog, report.test.ts an issue form.
       'README.md', 'docs/sight.md', 'docs/demo/rehearsal-dossiers', 'CHANGELOG.md', '.github/workflows', '.github/ISSUE_TEMPLATE',
       // ci-key.test.mjs reads every crate's manifest.
-      `${FFI}/Cargo.toml`, 'crates/telperion-tune/Cargo.toml',
+      `${FFI}/Cargo.toml`, 'crates/telperion-maker/Cargo.toml', 'crates/telperion-tune/Cargo.toml',
       'package.json', 'package-lock.json',
       'tsconfig.json', 'tsconfig.build.json', 'tsconfig.three.json', 'vite.config.ts', 'vite.site.config.ts', 'vite.workspace.ts', 'vitest.config.ts',
     ],

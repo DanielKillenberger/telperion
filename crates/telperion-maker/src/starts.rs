@@ -1,20 +1,15 @@
 //! The trees a species may start from: the shipped presets of real species and
-//! the accepted trees kept as saved documents beside the target sheets.
-use std::path::{Path, PathBuf};
-use std::sync::{Mutex, OnceLock, PoisonError};
+//! the accepted trees.
+use std::sync::{Mutex, OnceLock};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use telperion_core::{blend, params, Family};
 
 use super::aims::read;
-use super::room::Room;
-use super::sweep::{self, Row, Sweep, HEAVY};
-use super::{tint, SEEDS};
-use crate::measure::GENERATOR;
-use crate::pictures::seeded;
+use super::sweep::{Sweep, HEAVY};
+use super::{seeded, tint, Grower, SEEDS};
 use crate::reply::{refuse, Refusal, Stop};
 use crate::rows::{self, Change};
-use crate::session::{read_json, write_json};
 
 pub struct Start {
     pub id: String,
@@ -22,13 +17,13 @@ pub struct Start {
     /// What each row does to it, once read.
     pub sweep: OnceLock<Sweep>,
     /// Held by the one who reads it, so nobody else does the same meanwhile.
-    reading: Mutex<()>,
+    pub reading: Mutex<()>,
 }
 
 impl Start {
     /// A start stands in midsummer, in full leaf, whatever season it was
     /// accepted in.
-    fn new(id: &str, mut family: Family) -> Self {
+    pub fn new(id: &str, mut family: Family) -> Self {
         family.bloom.display_phase = SUMMER;
         let id = id.to_string();
         Self {
@@ -40,12 +35,12 @@ impl Start {
     }
 
     /// How thick its trunk is.
-    pub fn trunk(&self, room: &Room) -> Option<f64> {
+    pub async fn trunk(&self, hands: &impl Grower) -> Option<f64> {
         match self.sweep.get() {
             Some(sweep) => read(&sweep.base, "trunk_m"),
             None => {
                 let first = seeded(&self.family, SEEDS[0]);
-                read(&room.one(HEAVY, || sweep::grown(&first, true))?, "trunk_m")
+                read(&hands.one(HEAVY, &first, true).await?, "trunk_m")
             }
         }
     }
@@ -57,49 +52,6 @@ impl Start {
         let long = 100.0 * b.rachis;
         bears.then(|| format!("{:.0} on {long:.0} cm", b.florets))
     }
-
-    /// Reads what each row does to the start, from `folder` where it was read
-    /// before; an older generator's reading still tells the solver where to
-    /// begin, and it corrects itself as it goes. `anew` reads it for this one.
-    pub fn learn(&self, rows: &[Row], folder: &Path, room: &Room, anew: bool) -> Result<(), Stop> {
-        let reading = self.reading.lock();
-        let _reading = reading.unwrap_or_else(PoisonError::into_inner);
-        if self.sweep.get().is_some() {
-            return Ok(());
-        }
-        let point = json!([params::metadata(&self.family), sweep::scale(rows)]);
-        let key = digest(&point.to_string());
-        let at = folder.join(format!("{}-{GENERATOR}-{key}{SWEEP}", self.id));
-        let older = || (!anew).then(|| newest(folder, &self.id)).flatten();
-        let kept = read_json(&at).ok().or_else(older);
-        let kept = kept.and_then(|v| Sweep::unwire(&v));
-        let swept = match kept {
-            Some(kept) => kept,
-            None => {
-                eprintln!("tune: reading what each parameter does to {}", self.id);
-                let swept = sweep::sweep(&self.family, rows, SEEDS[0], room);
-                let swept = swept.map_err(|why| refuse("build-refused", why))?;
-                write_json(&at, &swept.wire())?;
-                swept
-            }
-        };
-        self.sweep.get_or_init(|| swept);
-        Ok(())
-    }
-}
-
-/// The last sweep of the start `id`, by whichever generator.
-fn newest(folder: &Path, id: &str) -> Option<Value> {
-    let ours = |name: &str| {
-        let rest = name.strip_prefix(id).and_then(|n| n.strip_prefix('-'));
-        // The generator's name and the digest are both sixteen letters.
-        rest.is_some_and(|r| r.len() == 33 + SWEEP.len() && r.ends_with(SWEEP))
-    };
-    let files = std::fs::read_dir(folder).into_iter().flatten().flatten();
-    let last = files
-        .filter(|f| ours(&f.file_name().to_string_lossy()))
-        .max_by_key(|f| f.metadata().and_then(|m| m.modified()).ok())?;
-    read_json(&last.path()).ok()
 }
 
 /// `family` as it stands at `at`, a share of the year.
@@ -111,7 +63,6 @@ pub fn shown(family: &Family, at: Option<f64>) -> Family {
 
 /// Midsummer, as a share of the year.
 const SUMMER: f64 = 0.5;
-const SWEEP: &str = ".sweep.json";
 
 /// FNV-1a of a text.
 pub fn digest(text: &str) -> String {
@@ -119,32 +70,14 @@ pub fn digest(text: &str) -> String {
     format!("{:016x}", text.bytes().fold(0xcbf2_9ce4_8422_2325, mix))
 }
 
-/// The folder of accepted trees beside the species' own.
-pub const FOLDER: &str = "_starts";
-const ENDING: &str = ".family.json";
 /// The catalogue's number of its first real species; the baseline and the
 /// legends stand before it.
 const SPECIES: u32 = 3;
 
-fn saved(folder: &Path) -> Vec<Start> {
-    let mut out = Vec::new();
-    for entry in std::fs::read_dir(folder).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().to_string();
-        let Some(id) = name.strip_suffix(ENDING) else {
-            continue;
-        };
-        let bytes = std::fs::read(entry.path()).unwrap_or_default();
-        match params::saved::read(&bytes) {
-            Ok(family) => out.push(Start::new(id, family)),
-            Err(why) => eprintln!("tune: {name} is no start: {why}"),
-        }
-    }
-    out
-}
-
-/// Every start, an accepted tree in place of a preset of its name.
-pub fn all(species: &Path) -> Vec<Start> {
-    let mut out = saved(&species.join(FOLDER));
+/// Every start: the accepted trees `saved`, and the shipped presets of real
+/// species of no such name.
+pub fn all(saved: Vec<Start>) -> Vec<Start> {
+    let mut out = saved;
     for (number, id, ..) in params::CATALOGUE {
         if *number < SPECIES || out.iter().any(|s| s.id == *id) {
             continue;
@@ -155,13 +88,6 @@ pub fn all(species: &Path) -> Vec<Start> {
     }
     out.sort_by(|a, b| a.id.cmp(&b.id));
     out
-}
-
-/// Where the picture of every start is kept, by what they are.
-pub fn gallery(folder: &Path, starts: &[Start]) -> PathBuf {
-    let points: Vec<_> = starts.iter().map(|s| params::metadata(&s.family)).collect();
-    let key = digest(&json!(points).to_string());
-    folder.join(format!("begin-{GENERATOR}-{key}.jpg"))
 }
 
 /// The start called `id`.
@@ -307,7 +233,13 @@ pub fn flowering(family: &mut Family, at: Option<f64>) {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
+
+    fn drawn(family: &Family) -> Result<telperion_core::mesh::TreeMesh, String> {
+        telperion_core::mesh::drawn(family).map_err(|e| e.to_string())
+    }
 
     #[test]
     fn a_mix_keeps_the_wood_of_its_largest_share() {
@@ -336,7 +268,7 @@ mod tests {
     #[test]
     fn fruit_hangs_when_it_is_said_to_and_no_flower_with_it() {
         let organs = |family: &Family, at: f64| {
-            let mesh = crate::stage::grown(&seeded(&shown(family, Some(at)), 1)).unwrap();
+            let mesh = drawn(&seeded(&shown(family, Some(at)), 1)).unwrap();
             mesh.organ.map_or(0, |o| o.instances.len())
         };
         let mut cherry = params::by_identity("yoshino-cherry").unwrap();

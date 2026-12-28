@@ -1,0 +1,19 @@
+[package]
+name = "telperion-maker"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Makes the tree of a named species with an agent that only looks: measures, solves, names causes and keeps the record. It grows and draws by the hands it is given."
+
+# Named, since a browser job keeps every manifest and not every source.
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+telperion-core = { path = "../telperion-core", default-features = false, features = ["geometry", "json"] }
+# float_roundtrip: a reading written and read back has to be the same double.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+jpeg-encoder = "0.7.1"
+
+[dev-dependencies]
+pollster = "1"

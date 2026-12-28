@@ -2,135 +2,118 @@
 //! server holds the target sheet, solves everything a number answers for and
 //! draws; the agent reads photographs, names causes and says which rows to
 //! move by degree. `docs/tree-maker.md` is how it works.
-mod aims;
-mod alike;
 mod apart;
 mod begin;
-mod belief;
 mod card;
-mod causes;
-mod fit;
-mod free;
+mod hands;
 mod host;
 mod keep;
 mod mcp;
-mod moves;
-mod numbers;
-mod parts;
-mod record;
 mod refit;
 mod room;
-mod solve;
-mod starts;
-mod sweep;
-mod tint;
-mod tools;
+mod shelf;
 mod views;
-mod words;
-mod work;
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::BufReader;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::path::Path;
+use std::sync::{Arc, Mutex, PoisonError};
 
+use pollster::block_on;
 use serde_json::{json, Value};
-use telperion_core::Family;
+use telperion_maker::starts::{self, Start};
+use telperion_maker::{sweep, tools, Answer, Maker, Making};
 
 use crate::args::Args;
-use crate::measure::Flat;
-use crate::pictures::Tile;
 use crate::reply::{refuse, Done, Stop};
-use aims::Aim;
+use crate::session::write_json;
 use card::Card;
+use hands::Shop;
 use keep::Place;
 use room::Room;
-use starts::Start;
-use sweep::Row;
-use tint::Wanted;
 
-/// How to make a tree, told by `begin` so any client's agent reads it once.
-const STEPS: &str = include_str!("instructions.md");
 const INSTRUCTIONS: &str = "Makes the tree of a named species. Call begin; it tells the steps.";
-/// The most looks a tree gets, the first included.
-const LOOKS: usize = 6;
-/// The seconds after which no further look is begun, waits for the card not
-/// counted: a look and `finish` still fit into five minutes.
-const LATE: f64 = 190.0;
-/// The seeds a tree is judged at: the first two are looked at and solved, the
-/// others are only checked at the end.
-const SEEDS: [u32; 4] = [1, 2, 3, 4];
-/// How long the solver may take at first and after a move.
-const FIRST: Duration = Duration::from_secs(16);
-const AGAIN: Duration = Duration::from_secs(8);
 
-/// A tree after a look: what `improve` steps from and `finish` writes.
-struct Step {
-    family: Family,
-    metrics: Flat,
-    /// The rows moved by hand, which the solver hardly moves.
-    held: BTreeSet<String>,
-    /// What it keeps of the start where no aim says otherwise.
-    kept: Vec<Aim>,
-    said: Value,
-    set: Setting,
-}
-
-/// What a tree is grown and shown by besides its rows. Each look keeps its own,
-/// so a step back to one takes all of it back.
-#[derive(Clone)]
-struct Setting {
-    from: Vec<(String, f64)>,
-    /// When it is shown in flower, a share of the year.
-    flowers: Option<f64>,
-    /// When its fruit hangs ripe, a share of the year.
-    fruit: Option<f64>,
-    /// How its bark and leaves shall look.
-    wanted: Wanted,
-    /// The years it is grown to.
-    age: f64,
-    /// Whether its trees are read without their finest twigs.
-    heavy: bool,
-    /// Whether the last asked for of its flowers and fruit does not show.
-    barren: bool,
-    /// Whether it bore nothing at all though it was asked to.
-    bare: bool,
-}
-
-/// One species being made.
-struct Making {
-    slug: String,
-    /// The folder this making writes into.
+/// One species being made, and the folder it is written into.
+struct Held {
+    making: Making,
     place: Place,
-    target: Value,
-    photographs: Vec<Tile>,
-    aims: Vec<Aim>,
-    set: Setting,
-    /// How thick the trunk was that its bark comes from, until the bark is
-    /// fitted to its own.
-    girth: Option<f64>,
-    steps: Vec<Step>,
-    /// The rows `causes` has told of.
-    told: BTreeSet<String>,
-    begun: Instant,
-    /// Seconds spent in each kind of work.
-    spent: BTreeMap<String, f64>,
-}
-
-/// What every agent of one server shares.
-struct Shop {
-    species: PathBuf,
-    room: Room,
-    card: Card,
-    starts: Vec<Start>,
-    rows: Vec<Row>,
 }
 
 /// One client: agents that share a connection each make their own species.
-struct Maker<'a> {
+struct Client<'a> {
     shop: &'a Shop,
-    makings: Mutex<Option<BTreeMap<String, Arc<Mutex<Making>>>>>,
+    makings: Mutex<Option<BTreeMap<String, Arc<Mutex<Held>>>>>,
+}
+
+impl Shop {
+    fn maker(&self) -> Maker<'_, Shop> {
+        Maker {
+            shelf: &self.shelf,
+            hands: self,
+        }
+    }
+}
+
+impl Held {
+    /// Writes the sheet of the last look.
+    fn drawn(&self, look: &Answer) -> Result<(), Stop> {
+        let name = format!("look-{}.jpg", self.making.steps.len());
+        let at = self.place.at.join(name);
+        let sheet = look.pictures.last().expect("a look is drawn");
+        std::fs::write(&at, sheet).map_err(|e| refuse("io", format!("{}: {e}", at.display())))
+    }
+
+    /// Writes the recipe and the record, and says what was found.
+    fn finish(&mut self, shop: &Shop, args: &Value, looked: bool) -> Result<String, Stop> {
+        let recipe = self.place.at.join("family.json");
+        let written = recipe.display().to_string();
+        let maker = shop.maker();
+        let done = maker.finish(&mut self.making, args, looked, &written);
+        let done = block_on(done)?;
+        write_json(&recipe, &done.recipe)?;
+        write_json(&self.place.at.join(keep::RECORD), &done.record)?;
+        Ok(done.answer)
+    }
+}
+
+impl mcp::Tools for Client<'_> {
+    fn list(&self) -> Value {
+        tools::list()
+    }
+
+    fn gone(&self) {
+        self.leave();
+    }
+
+    type Held = Arc<Mutex<Held>>;
+
+    fn held(&self, args: &Value) -> Option<Self::Held> {
+        self.held(args)
+    }
+
+    fn call(&self, name: &str, args: &Value, held: Option<Self::Held>) -> Result<Answer, Stop> {
+        if name == "begin" {
+            // It takes the tree up from where it is kept, once nobody holds it.
+            drop(held);
+            return self.begin(args);
+        }
+        if name == "finish" {
+            return self.finishing(args, held);
+        }
+        let held = self.making(args, held)?;
+        let held = &mut held.lock().unwrap_or_else(PoisonError::into_inner);
+        let maker = self.shop.maker();
+        let look = match name {
+            "start" => block_on(maker.start(&mut held.making, args))?,
+            "improve" => block_on(maker.improve(&mut held.making, args))?,
+            "causes" => return maker.causes(&mut held.making, args),
+            unknown => return Err(Stop::Usage(format!("there is no tool {unknown}"))),
+        };
+        held.drawn(&look)?;
+        keep::write(held)?;
+        Ok(look)
+    }
 }
 
 /// The threads a server grows on unless told otherwise.
@@ -165,27 +148,19 @@ pub fn serve(args: &Args) -> Done {
         return Ok(Value::Null);
     }
     let room = Room::new(threads as usize);
-    let starts = starts::all(&species);
-    let families: Vec<Family> = starts.iter().map(|s| s.family.clone()).collect();
-    let rows = sweep::rows_of(&families);
+    let shelf = shelf::of(&species);
     if args.has("--learn") {
-        let folder = species.join(starts::FOLDER);
+        let (folder, starts) = (species.join(shelf::FOLDER), &shelf.starts);
         // The small trees first, so most starts are known soon.
-        let mut by_size: Vec<(f64, &Start)> = (starts.iter())
-            .map(|s| {
-                (
-                    sweep::grown(&s.family, true).map_or(0.0, |t| sweep::nodes(&t)),
-                    s,
-                )
-            })
-            .collect();
+        let size = |s: &Start| apart::grown(&s.family, true).map_or(0.0, |t| sweep::nodes(&t));
+        let mut by_size: Vec<(f64, &Start)> = starts.iter().map(|s| (size(s), s)).collect();
         by_size.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, start) in &by_size {
-            start.learn(&rows, &folder, &room, true)?;
+            shelf::learn(start, &shelf.rows, &folder, &room, true)?;
         }
         // Their picture would take the first agent half a minute and much memory.
-        let picture = starts::gallery(&folder, &starts);
-        if let Err(why) = views::kept(&Card::new(), &starts, &picture, &room) {
+        let picture = shelf::gallery(&folder, starts);
+        if let Err(why) = views::kept(&Card::new(), starts, &picture, &room) {
             eprintln!("tune: the starts are not drawn yet: {why:?}");
         }
         return Ok(json!({"learnt": starts.len()}));
@@ -194,8 +169,7 @@ pub fn serve(args: &Args) -> Done {
         species,
         room,
         card: Card::new(),
-        starts,
-        rows,
+        shelf,
     };
     if let Some(name) = args.value("--refit") {
         let (mut done, mut failed) = (BTreeMap::new(), BTreeMap::new());
@@ -213,13 +187,13 @@ pub fn serve(args: &Args) -> Done {
         };
     }
     host::host(&socket, |stream| {
-        let maker = Maker {
+        let client = Client {
             shop: &shop,
-            makings: Maker::nothing(),
+            makings: Client::nothing(),
         };
         let served = stream
             .try_clone()
-            .and_then(|from| mcp::serve(&maker, INSTRUCTIONS, BufReader::new(from), stream));
+            .and_then(|from| mcp::serve(&client, INSTRUCTIONS, BufReader::new(from), stream));
         if let Err(why) = served {
             eprintln!("tune: an agent left: {why}");
         }

@@ -3,18 +3,16 @@
 //! by side at two seeds and keeps the best; what was grown corrects what is
 //! known. It moves only rows of growth and form, by degree, within bounds.
 use std::collections::BTreeSet;
-use std::time::{Duration, Instant};
 
 use telperion_core::Family;
 
 use super::aims::{read, Aim};
 use super::alike::{likest, APART};
 use super::free::{absent, bladed, measured, sized, texture, whole_blades, LENGTH};
-use super::room::Room;
-use super::sweep::{grown, mean, nodes, shapes, Known, Row};
+use super::sweep::{mean, nodes, shapes, Known, Row};
 use crate::measure::Flat;
-use crate::pictures::seeded;
 use crate::rows::{self, Change};
+use crate::{seeded, Grower};
 
 /// Solves `a x = b` for a small symmetric positive `a`.
 fn solved(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Vec<f64> {
@@ -92,35 +90,36 @@ fn missed(aims: &[Aim], stands: &[Option<f64>]) -> f64 {
 }
 
 /// Brings `family` towards `aims` by the `rows` that shape it, for about
-/// `time`. A row `held` was moved by hand and gives way only where the others
+/// `time` seconds. A row `held` was moved by hand and gives way only where the others
 /// do not suffice.
 #[allow(clippy::too_many_arguments)]
-pub fn solve(
+pub async fn solve(
     family: &Family,
     aims: &[Aim],
     rows: &[Row],
-    known: &Known,
+    known: &Known<'_>,
     others: &[&Family],
     held: &BTreeSet<String>,
     seeds: &[u32],
     heavy: bool,
-    room: &Room,
-    time: Duration,
+    hands: &impl Grower,
+    time: f64,
 ) -> Result<Solved, String> {
-    let begun = Instant::now();
+    let begun = hands.now();
     // Until it is grown, the start's own size stands for the tree's.
     let size = known
         .iter()
         .map(|(_, s)| nodes(&s.base))
         .fold(1.0, f64::max);
-    let grow = |family: &Family| -> Result<(Vec<Flat>, f64), String> {
-        let at = Instant::now();
-        let trees = room.each(size, seeds, |s| grown(&seeded(family, *s), heavy));
+    let grow = async |family: &Family| -> Result<(Vec<Flat>, f64), String> {
+        let at = hands.now();
+        let trees = each_seed(family, seeds);
+        let trees = hands.grown(size, &trees, heavy, None).await;
         let trees = trees.into_iter().collect::<Option<_>>();
         let trees = trees.ok_or("the tree the solver starts from does not grow")?;
-        Ok((trees, at.elapsed().as_secs_f64()))
+        Ok((trees, hands.now() - at))
     };
-    let (mut first, mut each) = grow(family)?;
+    let (mut first, mut each) = grow(family).await?;
     // A blade is made as long as asked before all else, and no other measure
     // may trade that away.
     let blade = aims.iter().find(|a| a.name == LEAF && bladed(family));
@@ -130,7 +129,7 @@ pub fn solve(
         off.then(|| sized(family, (aim.low + aim.high) / 2.0 / is))?
     });
     if let Some(sized) = &sized {
-        (first, each) = grow(sized)?;
+        (first, each) = grow(sized).await?;
     }
     let family = sized.as_ref().unwrap_or(family);
     let moving: Vec<&Row> = (rows.iter())
@@ -176,7 +175,7 @@ pub fn solve(
     };
     let size = nodes(&first[0]);
     // What one tree took says how many a round may grow, for a few rounds.
-    let fits = time.as_secs_f64() * room.fits(size) as f64 / each.max(1e-3) / ROUNDS;
+    let fits = time * hands.fits(size) as f64 / each.max(1e-3) / ROUNDS;
     let tried = ((fits / seeds.len() as f64) as usize).clamp(4, DAMPING.len() * MIXES);
     let mut best = judged(family.clone(), home.clone(), &first);
     let mut draw = Draw(1);
@@ -192,12 +191,11 @@ pub fn solve(
             Some((point, places))
         })
         .collect();
-    let early: Vec<Option<Flat>> = room.each(size, &towards, |(point, _)| {
-        let late = begun.elapsed() > time / 2;
-        (!late)
-            .then(|| grown(&seeded(point, seeds[0]), heavy))
-            .flatten()
-    });
+    let points: Vec<Family> = (towards.iter())
+        .map(|(point, _)| seeded(point, seeds[0]))
+        .collect();
+    let half = Some(begun + time / 2.0);
+    let early = hands.grown(size, &points, heavy, half).await;
     count += towards.len();
     let mut early: Vec<_> = (towards.into_iter().zip(early))
         .filter_map(|((point, places), tree)| {
@@ -208,9 +206,8 @@ pub fn solve(
     early.sort_by(|a, b| a.0.cost.total_cmp(&b.0.cost));
     early.truncate(BETTER);
     for (point, tree) in early {
-        let rest = room.each(size, &seeds[1..], |s| {
-            grown(&seeded(&point.family, *s), heavy)
-        });
+        let rest = each_seed(&point.family, &seeds[1..]);
+        let rest = hands.grown(size, &rest, heavy, None).await;
         count += rest.len();
         let Some(rest) = rest.into_iter().collect::<Option<Vec<_>>>() else {
             continue;
@@ -224,8 +221,8 @@ pub fn solve(
     // On a busy computer the first rounds may take twice the time; a heavy tree
     // has more of it from the start.
     let longer = |rounds: usize| !heavy && rounds <= FEWEST;
-    let over = |rounds: usize| begun.elapsed() > time * if longer(rounds) { 2 } else { 1 };
-    while !over(rounds + 1) && idle < IDLE && missed(aims, &best.stands) > 0.02 {
+    let ends = |rounds: usize| begun + time * if longer(rounds) { 2.0 } else { 1.0 };
+    while hands.now() <= ends(rounds + 1) && idle < IDLE && missed(aims, &best.stands) > 0.02 {
         rounds += 1;
         let misses: Vec<f64> = (aims.iter().zip(&best.stands))
             .map(|(a, s)| s.map_or(0.0, |s| a.miss(Some(s))) * a.weight.sqrt())
@@ -272,17 +269,12 @@ pub fn solve(
                 }
             }
         }
-        let trees: Vec<(usize, u32)> = (0..points.len())
-            .flat_map(|p| seeds.iter().map(move |s| (p, *s)))
+        let trees: Vec<Family> = (points.iter())
+            .flat_map(|(point, _)| each_seed(point, seeds))
             .collect();
         // A try of far larger trees may not hold the maker up: what has not
         // begun when the time is over is left out.
-        let grew = room.each(size, &trees, |(p, s)| {
-            let late = over(rounds);
-            (!late)
-                .then(|| grown(&seeded(&points[*p].0, *s), heavy))
-                .flatten()
-        });
+        let grew = hands.grown(size, &trees, heavy, Some(ends(rounds))).await;
         count += trees.len();
         let tried: Vec<Point> = (points.into_iter().zip(grew.chunks(seeds.len())))
             .filter_map(|((family, places), trees)| {
@@ -314,6 +306,11 @@ pub fn solve(
     })
 }
 
+/// `family` at each of `seeds`.
+fn each_seed(family: &Family, seeds: &[u32]) -> Vec<Family> {
+    seeds.iter().map(|s| seeded(family, *s)).collect()
+}
+
 /// Corrects the slopes by what the step from `from` to `to` really did, a
 /// part at a time because a tree answers a step with chance too.
 fn learn(slopes: &mut [Vec<f64>], from: &Point, to: &Point) {
@@ -343,6 +340,8 @@ mod tests {
     use super::super::free::WIDTH;
     use super::super::sweep::{rows_of, sweep};
     use super::*;
+    use crate::hands::Threads;
+    use pollster::block_on;
     use telperion_core::{catalogue::Entry, params};
 
     const MOVED: [&str; 3] = [
@@ -361,8 +360,7 @@ mod tests {
         let absent = "/traits/form/rosetteLeafCap";
         rows.retain(|r| MOVED.contains(&r.entry.path()) || r.entry.path() == absent);
         assert_eq!(rows.len(), MOVED.len() + 1);
-        let room = Room::new(4);
-        let known = sweep(&family, &rows, 1, &room).unwrap();
+        let known = block_on(sweep(&family, &rows, 1, &Threads)).unwrap();
         let aim = |name: &str, by: f64| {
             let at = read(&known.base, name).unwrap() * by;
             Aim {
@@ -377,8 +375,7 @@ mod tests {
         let aims = [aim("height_m", 1.25), aim("leaf_length_m", 0.8)];
         let held = BTreeSet::from([MOVED[1].to_string()]);
         let known = [(1.0, &known)];
-        let time = Duration::from_secs(20);
-        let made = solve(
+        let made = block_on(solve(
             &family,
             &aims,
             &rows,
@@ -387,9 +384,9 @@ mod tests {
             &held,
             &[1, 2],
             false,
-            &room,
-            time,
-        )
+            &Threads,
+            20.0,
+        ))
         .unwrap();
         for aim in &aims {
             let is = read(&made.metrics, &aim.name).unwrap();

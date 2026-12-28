@@ -193,7 +193,7 @@ pub fn sweep(root: &Path, args: &Args) -> Done {
                 .join("sweep")
                 .join(format!("{}.png", path[1..].replace('/', "-")));
             let image = pictures::row(pictures::lineup(stage, &trees)?);
-            image.write(&file).map_err(|why| refuse("io", why))?;
+            crate::sheet::write(&image, &file).map_err(|why| refuse("io", why))?;
             reply["image"] = json!(file.display().to_string());
         }
     }

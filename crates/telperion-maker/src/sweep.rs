@@ -9,12 +9,10 @@ use telperion_core::{
 };
 
 use super::aims::{read, Aim};
-pub use super::apart::grown;
-use super::room::Room;
 use super::SEEDS;
 use crate::measure::Flat;
-use crate::pictures::seeded;
 use crate::rows::{self, Change, GUARDED};
+use crate::{seeded, Grower};
 
 /// A row the maker may move, and the range it works in: where known trees
 /// stand, else its bounds. A place on it is a share of that range, by ratio
@@ -155,11 +153,11 @@ const STRIDE: f64 = 0.15;
 
 /// The nodes from which a tree is read without its finest twigs.
 pub const HEAVY: f64 = 2e5;
-/// What `family` measures, and whether it is heavy.
-pub fn weighed(family: &Family) -> Option<(Flat, bool)> {
-    let whole = grown(family, false)?;
+/// What `family`, of about `size`, measures, and whether it is heavy.
+async fn weighed(family: &Family, size: f64, hands: &impl Grower) -> Option<(Flat, bool)> {
+    let whole = hands.one(size, family, false).await?;
     match nodes(&whole) > HEAVY {
-        true => Some((grown(family, true)?, true)),
+        true => Some((hands.one(size, family, true).await?, true)),
         false => Some((whole, false)),
     }
 }
@@ -176,13 +174,18 @@ fn younger(age: f64) -> Option<f64> {
 /// `family` at its age, or where it stands bare then, one try younger than the
 /// oldest that bears leaves, with what it measures there and whether it is
 /// heavy; none where it does not grow.
-pub fn leafy(mut family: Family, heavy: bool) -> Option<(Family, Flat, bool)> {
+pub async fn leafy(
+    mut family: Family,
+    heavy: bool,
+    size: f64,
+    hands: &impl Grower,
+) -> Option<(Family, Flat, bool)> {
     let (mut brink, mut bare, mut oldest) = (false, None, None);
     loop {
         let first = seeded(&family, SEEDS[0]);
         let measured = match heavy {
-            true => grown(&first, true).map(|tree| (tree, true)),
-            false => weighed(&first),
+            true => (hands.one(size, &first, true).await).map(|tree| (tree, true)),
+            false => weighed(&first, size, hands).await,
         };
         let (tree, heavy) = measured?;
         let to = younger(family.age);
@@ -224,16 +227,19 @@ pub fn nodes(tree: &Flat) -> f64 {
     tree.get("nodes").copied().flatten().unwrap_or(1.0)
 }
 
-pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sweep, String> {
+/// Reads what each of `rows` does to `family` at `seed`.
+pub async fn sweep(
+    family: &Family,
+    rows: &[Row],
+    seed: u32,
+    hands: &impl Grower,
+) -> Result<Sweep, String> {
     let family = seeded(family, seed);
     // Nothing says yet how large it is, so it takes a heavy tree's place.
-    let weighed = room.one(HEAVY, || weighed(&family));
+    let weighed = weighed(&family, HEAVY, hands).await;
     let (base, heavy) = weighed.ok_or("the start does not grow")?;
     let shaping: Vec<&Row> = rows.iter().filter(|r| shapes(r)).collect();
-    let tries: Vec<(&Row, f64)> = (shaping.iter())
-        .flat_map(|row| [(*row, -STRIDE), (*row, STRIDE)])
-        .collect();
-    let grown = room.each(nodes(&base), &tries, |(row, by)| {
+    let tried = |(row, by): (&Row, f64)| {
         let at = row.place(&family);
         let change = row.change(at + by);
         let to = row.at(change.value.unwrap_or_default());
@@ -241,12 +247,23 @@ pub fn sweep(family: &Family, rows: &[Row], seed: u32, room: &Room) -> Result<Sw
             return None;
         }
         let point = rows::lay(&family, &[change]).ok()?;
-        Some((to - at, self::grown(&point, heavy)?))
-    });
+        Some((to - at, point))
+    };
+    let tries: Vec<Option<(f64, Family)>> = (shaping.iter())
+        .flat_map(|row| [(*row, -STRIDE), (*row, STRIDE)])
+        .map(tried)
+        .collect();
+    let points: Vec<Family> = tries.iter().flatten().map(|(_, p)| p.clone()).collect();
+    let grown = hands.grown(nodes(&base), &points, heavy, None).await;
     let mut grown = grown.into_iter();
+    let mut ends = (tries.into_iter()).map(|t| {
+        // A row that could not be moved grew no tree.
+        let (by, _) = t?;
+        Some((by, grown.next()??))
+    });
     let effects = (shaping.into_iter())
         .map(|row| {
-            let ends = [(); 2].map(|()| grown.next().flatten());
+            let ends = [(); 2].map(|()| ends.next().flatten());
             (row.entry.path().to_string(), ends)
         })
         .collect();
@@ -303,7 +320,7 @@ mod tests {
         assert_eq!(ages, [43.0, 30.0, 21.0, 15.0, 11.0, 8.0, 6.0]);
         for age in ages.into_iter().skip(4) {
             family.age = age;
-            assert!(grown(&family, false).is_some(), "{age} years");
+            assert!(crate::measure::tree(&family, false).is_ok(), "{age} years");
         }
     }
 }
