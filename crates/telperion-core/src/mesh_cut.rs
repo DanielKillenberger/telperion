@@ -184,9 +184,6 @@ fn fallen(
 }
 
 #[cfg(test)]
-#[path = "mesh_cut_foot_tests.rs"]
-mod foot_tests;
-#[cfg(test)]
 #[path = "mesh_cut_tests.rs"]
 mod tests;
 #[cfg(test)]

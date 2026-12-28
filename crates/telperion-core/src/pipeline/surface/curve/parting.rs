@@ -44,8 +44,6 @@ pub struct PartedChunk {
     pub indices: [Vec<u16>; 2],
     /// Three points to a triangle, of those the cut goes through.
     pub divided: [Vec<Between>; 2],
-    /// Whether some triangle goes with neither side, buried in wood.
-    pub lost: bool,
 }
 
 /// Where the bark of a cut limb stops.

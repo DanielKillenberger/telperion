@@ -2,7 +2,7 @@ use super::*;
 use crate::math::Vec3;
 use crate::presets;
 use crate::surface::{FaceMesh, SurfaceChunk};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn family(id: &str) -> crate::presets::Family {
     let mut family = presets::by_identity(id).unwrap();
@@ -65,6 +65,71 @@ fn what_stays_and_what_falls_add_up_to_the_tree() {
         assert!(
             cut.leaves.len() > leaves * 99 / 100,
             "few leaves hang on a stump"
+        );
+    }
+}
+
+/// A limb that leaves the trunk just over a cut is drawn from some way under
+/// it, in the trunk's wood: it stood out of the fallen piece's face as a knob.
+#[test]
+fn no_limb_stands_out_of_a_trunks_face() {
+    for (height, seed) in [(1.3, 7), (3.464, 7), (2.0, 16)] {
+        let mut family = presets::by_identity("silver-birch").unwrap();
+        (family.age, family.skeleton.seed) = (20.0, seed);
+        let mut tree = StandingTree::grow(family).unwrap();
+        let old = tree.mesh.wood.clone().unwrap();
+        let cut = tree.cut(&above(height), &CutTool::CHAINSAW).unwrap();
+        let cut = cut.unwrap();
+        let girth = |end: &crate::surface::CutEnd| end.saw.radius;
+        let ends = cut.ends.iter();
+        let trunk = ends.max_by(|a, b| girth(a).total_cmp(&girth(b))).unwrap();
+        // How far wood stands across the face, within the trunk.
+        let across = |p: Vec3, side: f64| {
+            let off = p - trunk.saw.centre;
+            let within = off.x.hypot(off.z) < 0.9 * trunk.saw.radius;
+            if within {
+                trunk.shape.above(p) * side
+            } else {
+                0.0
+            }
+        };
+        // Of the limbs that leave it whole: their triangles' corners.
+        let whole = |mesh: &crate::surface::SurfaceMesh| {
+            let mut corners = vec![BTreeSet::new(); mesh.chunks.len()];
+            for piece in &mesh.run_table {
+                if cut.ends.iter().all(|end| end.run != piece.run) {
+                    let all = &mesh.chunks[piece.chunk as usize].indices;
+                    let own = &all[piece.span.first_index as usize..];
+                    let own = &own[..piece.span.index_count as usize];
+                    corners[piece.chunk as usize].extend(own.iter().copied());
+                }
+            }
+            corners
+        };
+        let mut fallen: f64 = 0.0;
+        for ((chunk, parts), own) in old.chunks.iter().zip(&cut.wood).zip(whole(&old)) {
+            let uncut = parts.indices[1].iter().filter(|v| own.contains(v));
+            let divided = parts.divided[1].iter().filter(|p| own.contains(&p.from));
+            let divided = divided.map(|p| {
+                let [a, b] = [p.from, p.to].map(|v| at(chunk, v));
+                a + (b - a) * f64::from(p.share)
+            });
+            let drawn = uncut.map(|&v| at(chunk, v)).chain(divided);
+            fallen = drawn.map(|p| across(p, -1.0)).fold(fallen, f64::max);
+        }
+        let mut stands: f64 = 0.0;
+        let stump = tree.mesh.wood.as_ref().unwrap();
+        for (chunk, own) in stump.chunks.iter().zip(whole(stump)) {
+            let drawn = own.iter().map(|&v| across(at(chunk, v), 1.0));
+            stands = drawn.fold(stands, f64::max);
+        }
+        assert!(
+            fallen < 0.001,
+            "{height} m, seed {seed}: {fallen} m under the piece"
+        );
+        assert!(
+            stands < 0.001,
+            "{height} m, seed {seed}: {stands} m over the stump"
         );
     }
 }
