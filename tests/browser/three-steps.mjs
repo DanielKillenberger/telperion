@@ -46,10 +46,6 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'oregon-white-oak at 12, bare, groups of 1.13 m': { cover: [0.93, 1.05] },
   'norway-spruce at 40, far': { above: [0.94, 1.05], with: [0.9, 1.18], against: [0.89, 1.1], overhead: [0.86, 1.1] }, // 1.10, 0.91 and 0.90 at worst, mean of three (28 Dec 2026).
   'scots-pine at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.14] },
-  // One step, a tree some 20 pixels tall: 1.147 with the sun, and under WebGPU 1.168 and
-  // 1.122 from above, means of three (28 Dec 2026).
-  'scots-pine at 40, groups of 3.20 m': { with: [0.9, 1.16] },
-  'scots-pine at 40, webgpu, groups of 3.20 m': { with: [0.9, 1.18], overhead: [0.9, 1.13] },
   'oregon-white-oak at 40, far': { above: [0.95, 1.07], with: [0.9, 1.13] }, // With the sun 1.12.
   // From above it covers 0.94, and is 1.05 as bright, any three 1.10.
   'silver-birch at 40, far': { least: 0.86, above: [0.93, 1.05], with: [0.9, 1.12], against: [0.9, 1.16], overhead: [0.9, 1.11] },
