@@ -1,7 +1,6 @@
-//! Optical-area-conserving carried cauline spray packer (`fn-384`).
-//! Allocates one instance per composite shootlet with no cap of its own (fn-389),
-//! the count invariant to the supernatural scale, conserves modeled optical leaf area, biases placement along realized meso-twig spans, and orients
-//! sprays toward light and bough planarity. Zero species branches.
+//! Places the leaf a crown carries: how many shoots stand on which twig, and
+//! how large, is each limb's own (`limb`); where on the twig and turned which
+//! way is here. The supernatural scale enlarges shoots and adds none.
 
 use super::rng::V3;
 #[cfg(feature = "geometry")]

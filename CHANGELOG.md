@@ -10,7 +10,14 @@ The npm package.
 
 - **How finely a leaf is drawn no longer changes how many leaves a tree carries.** A leaf's area comes from its outline, with its lobes and teeth cut away, and not from its mesh. `axialSegments` and `crossSegments` now set detail alone.
 - **Every tree but the date palm carries another number of leaves**, and none another skeleton. The Japanese maple has 80 % more and a fuller crown; the birch 11 % and the oak 9 % more; the spruce has 12 % and the pine 9 % fewer shoots. The others move by less than 7 %.
-- **The Norway spruce's needle is set 2.4 mm wide**, 2.8 before, and looks as it did: its mesh used to cut it that much narrower. A spruce you saved keeps 2.8 and shows wider needles until you set 2.4 ([how](docs/migration-0.7.0.md#what-looks-different)).
+
+### Every leaf a tree grows is drawn
+
+You change no code, and **trees look different, many conifers much fuller**. The wood barely changes.
+
+- **No leaf goes missing.** A tree's leaves shaded it and cost it sugar, yet those that found no room on a twig were not drawn. A dawn redwood of 30 years showed a tenth of its needles, a Japanese larch a sixth, a weeping willow two thirds. Every tree now shows its leaf, all but what its parameters leave out on purpose.
+- **Norway spruce and Scots pine have finer needles**, 1.5 mm wide as on a real tree. A saved family keeps its own; set `/element/width` to 0.0015 if a saved spruce looks thin.
+- **Far steps cost about the same.** A tree drawn whole, leaf by leaf, has more shoots: a Norway spruce of 40 years half as many again.
 
 ### Bark breaks into plates and flakes, never into level bands
 

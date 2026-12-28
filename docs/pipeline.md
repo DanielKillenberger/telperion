@@ -273,6 +273,16 @@ A fan palm's leaf grows as one folded sheet that comes apart along its folds. `l
 
 At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed sheet, drawn by `foliage/joined.rs`, and a grown shoot's compound leaf carries the same sheet on its petiole. The leaf plan, the light field and growth still read the segments one by one, so the join changes neither light nor growth; a count of planned leaves therefore counts segments, and a count of drawn ones counts fronds. One tree draws one sheet, turned, bent and sized frond by frond, so every frond shares one pattern of fingers. Where `pinnaContinuation` divides the leaflets, they stand free along the frond and the join acts one order down: it is the share of each small blade that stays grown together with its neighbours along the leaflet's midrib, as on a male fern. At full division those blades are then one closed sheet, which the renderer does not bend blade by blade. The join is dormant on cards and in mixed crowns.
 
+## Every leaf grown is drawn
+
+The grower counts each limb's leaf, and the tree is drawn with that leaf (`grow/foliage_pack/limb.rs`). No leaf moves to another limb, and what is drawn stays within 2 % of what is carried (`tests/leaf_drawn.rs`).
+
+- **How many.** A limb has as many shoots as its leaf fills. A twig too short for a whole shoot holds a smaller one, and the limb's other shoots grow or gain one to make up for it.
+- **Where.** For needles, every living twig bears one shoot before any bears two, and the rest stand by the twigs' length. Where a limb has less leaf than twig, its shoots shrink, down to 0.7 of their length, to cover more of it. Shoots that share a stretch of twig are turned about it by the golden angle.
+- **How large.** Leaves in the sun are smaller than leaves in the shade, and a sunlit limb has more of them.
+
+Four rows leave leaf out on purpose: `apicalTuft` keeps it small at the tips, `cauline` and `basalShedding` bare twigs, and short twigs have room for less than a whole shoot. The grower still counts that leaf, which is an open point.
+
 ## Foliage on young stems
 
 The `caulineStemShare` canopy parameter shifts leaf bearing from lateral
@@ -284,7 +294,7 @@ transfer.
 On eligible stems the same transfer shortens pairs of lateral twigs
 together, including their forks. The spatial field splits its estimate
 between lateral pairs and direct chords with the same transfer.
-Each span still has to fit a shootlet. Flowering tips from both
+Flowering tips from both
 kinds of wood share the branch lookup used by axillary buds.
 
 The form parameter `shootOrthotropy` biases buds on the upper side of a
