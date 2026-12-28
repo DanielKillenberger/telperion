@@ -7,8 +7,8 @@ Most games change one thing: a tree kept as JSON now goes through `engine.open`.
 ## Trees you saved
 
 ```ts
-const family = JSON.parse(text); // before
-const family = engine.open(JSON.parse(text)); // now
+// before: const family = JSON.parse(text);
+const family = engine.open(JSON.parse(text));
 const tree = buildThreeTree(engine.build(family, outputs), family); // the opened family in both places
 ```
 
