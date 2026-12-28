@@ -384,18 +384,30 @@ fn a_cut_tree_says_how_tall_it_stands() {
 }
 
 /// A limb's foot follows its bearer, over the plane too. The face holds it
-/// down as it is drawn, so the stump stands no taller for it.
+/// down as it is drawn, so the stump stands no taller for it, cut level or
+/// steeply.
 #[test]
 fn a_foot_held_under_the_face_does_not_raise_the_stump() {
-    let mut session = grown(Preset::Laurelin, 60.0);
-    session.cut(&level(0.8)).unwrap();
-    let mut cut = session.drawn(60.0).unwrap();
-    let tall = cut.height();
-    let held = cut.curve.saws.iter().find(|saw| saw.years == 0);
-    let saw = *held.expect("a root held under the face");
-    let foot = cut.curve.runs[saw.run as usize].first as usize;
-    cut.curve.points[foot].centre = saw.centre + Vec3::Y * 0.007;
-    assert_eq!(cut.height(), tall);
+    let (sin, cos) = 80f64.to_radians().sin_cos();
+    let steep = Solid::from_world([0.0; 3], 0.0, &[([0.0, 0.5, 0.0], [sin, -cos, 0.0])]);
+    for (preset, seed, age, cut, stands) in [
+        (Preset::Laurelin, 42, 60.0, level(0.8), 0.8),
+        (Preset::SilverBirch, 7, 40.0, steep, 1.46),
+    ] {
+        let mut family = preset.parameters();
+        (family.age, family.skeleton.seed) = (age, seed);
+        let mut session = GrowthSession::begin(family).unwrap();
+        session.grow_to(age).unwrap();
+        session.cut(&cut).unwrap();
+        let mut mesh = session.drawn(age).unwrap();
+        let tall = mesh.height();
+        assert!((tall - stands).abs() < 0.01, "{preset:?}: {tall} m");
+        let held = mesh.curve.saws.iter().find(|saw| saw.years == 0);
+        let saw = *held.expect("a root held under the face");
+        let foot = mesh.curve.runs[saw.run as usize].first as usize;
+        mesh.curve.points[foot].centre = saw.centre + saw.plane.normal * 0.007;
+        assert_eq!(mesh.height(), tall, "{preset:?}");
+    }
 }
 
 /// A slanting cut ends far above its middle, and the tree with it. It goes in
