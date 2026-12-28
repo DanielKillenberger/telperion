@@ -2,8 +2,6 @@
 #[cfg(test)]
 use crate::math::Transcendental;
 #[cfg(feature = "geometry")]
-#[cfg(test)]
-mod area_probe;
 mod bloom;
 mod bloom_params;
 mod canopy;
@@ -18,6 +16,7 @@ mod element;
 #[cfg(feature = "geometry")]
 pub(crate) mod fascicle;
 pub(crate) mod joined;
+mod lamina;
 mod leaflet;
 mod levels;
 pub(super) mod margin;
@@ -70,6 +69,7 @@ pub use canopy::{CanopyParams, TwigPlacement};
 pub(crate) use compound::{compound, hand};
 pub use crown::{blade, establishment, waited, Crown};
 pub use element::{build_element, AnatomyGeometry, Element, ElementParams, FoliageUnit};
+pub use lamina::LeafShare;
 #[cfg(feature = "geometry")]
 pub(crate) use leaflet::drawn;
 /// A frond's leaflets before any draw, for the suite's gap check (fn-275 R2c).

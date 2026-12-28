@@ -567,12 +567,7 @@ pub fn place_carried_sprays(
         element.section_roundness
     };
     let tile = round + tile_share * (1. - round);
-    let mut elem_y_max = 0.0_f64;
-    for p in element.finest() {
-        if p.y > elem_y_max {
-            elem_y_max = p.y;
-        }
-    }
+    let mut elem_y_max = element.reach();
     let blade = elem_y_max;
     for seat in shoot.seats() {
         elem_y_max = elem_y_max.max(seat.along * axis_length + seat.size * blade);

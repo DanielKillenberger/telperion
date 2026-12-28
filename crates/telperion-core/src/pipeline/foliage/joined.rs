@@ -147,9 +147,11 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     };
     let grid = fan.vertices(&mut e, &mut anatomy.sections);
     levels::build(&mut e, &fan, &grid);
+    let free = (1. - fan.join / MARGIN).max(0.);
     for cut in &mut anatomy.outline[4..7] {
-        *cut *= (1. - fan.join / MARGIN).max(0.) as f32;
+        *cut *= free as f32;
     }
+    anatomy.share.cut_in_mesh(1. - free);
     anatomy.vertices = 0..e.positions.len();
     anatomy.indices = 0..e.indices.len();
     e.anatomy = Some(anatomy);

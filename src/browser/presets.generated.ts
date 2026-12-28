@@ -1072,7 +1072,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "serrationDepth": 0,
         "tipSharpness": 0.2,
         "widestAt": 0.2,
-        "width": 0.0028
+        "width": 0.0024
       },
       "material": {
         "barkBlue": 0.038,

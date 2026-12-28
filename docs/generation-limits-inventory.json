@@ -1183,6 +1183,18 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Rounding of the cosine at the very tip stays out of the taper power."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "Rounding of the cosine at the very tip stays out of the scale power."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/outline.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
     "reason": "The axial carrier fits the specified blade width."
@@ -2971,12 +2983,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". max ( 0 . )",
-    "classification": "numeric",
-    "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
     "site": ". max ( 1 . )",
     "classification": "numeric",
     "reason": "Positive denominator for the fraction of a spiral along the shoot."
@@ -3022,18 +3028,6 @@
     "site": ". max ( 1e - 9 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 1 . )",
-    "classification": "numeric",
-    "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
-    "site": ". min ( 1 . )",
-    "classification": "numeric",
-    "reason": "Fractional leaf coverage fades at a rolled section or absent teeth and lobes."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray.rs",
@@ -3436,6 +3430,12 @@
     "site": ". max ( 0 . 5 * h_x_target + 0 . 5 * sin60 * h_z_target )",
     "classification": "numeric",
     "reason": "Oblique proxy planes cover the top silhouette and half the side projection. Only the representation changes."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/spray_lod.rs",
+    "site": ". max ( 1 . 03 * coarse_dev )",
+    "classification": "numeric",
+    "reason": "The error the far card states is never under that of the needles it stands for."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/spray_sparse.rs",

@@ -453,7 +453,7 @@ fn the_plan_and_the_box_hold_every_segment_of_the_fan() {
             let along = run.normalized();
             let across = along.cross(d.side).normalized();
             base_of(m).distance(centre) <= run.length() + d.side.length() + d.radii[0] + 1e-6
-                && element.positions.iter().all(|v| {
+                && element.finest().iter().all(|v| {
                     let r = transform_point(m, *v) - centre;
                     r.dot(along).abs() <= run.length() + 1e-6
                         && r.dot(d.side.normalized()).abs() <= d.side.length() + 1e-6

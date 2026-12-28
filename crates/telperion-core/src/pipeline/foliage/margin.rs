@@ -7,6 +7,13 @@ use crate::math::Transcendental;
 /// How round a leaf's section is, then its outline (`AnatomyGeometry`).
 pub type Outline = [f32; 9];
 
+/// The outline of a leaf whose section is `round`.
+pub(in crate::pipeline) fn outline(round: f64, cut: [f32; 8]) -> Outline {
+    let mut leaf = [round as f32; 9];
+    leaf[1..].copy_from_slice(&cut);
+    leaf
+}
+
 #[inline]
 pub fn clamp01(x: f32) -> f32 {
     x.clamp(0.0, 1.0)
@@ -143,8 +150,7 @@ impl Cut {
     pub(in crate::pipeline) fn of(element: &Element) -> Option<Self> {
         let anatomy = element.anatomy.as_ref();
         let anatomy = anatomy.filter(|_| element.coords.len() == 2 * element.positions.len())?;
-        let mut leaf = [element.section_roundness as f32; 9];
-        leaf[1..].copy_from_slice(&anatomy.outline);
+        let leaf = outline(element.section_roundness, anatomy.outline);
         if cuts(&leaf)[3] == 0.0 {
             return None;
         }

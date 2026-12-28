@@ -6,7 +6,7 @@
 //! without panicking or over-allocating.
 use std::{ops::Range, sync::Arc};
 use telperion_core::{
-    foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, Level, Reference},
+    foliage::{AnatomyGeometry, Element, FoliageUnit, Instances, LeafShare, Level, Reference},
     math::Vec3,
     mesh::{Foliage, GrowthSession, TreeMesh},
     motion::MotionRig,
@@ -241,6 +241,7 @@ fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()
         vertices,
         indices,
         sections,
+        share,
     } = anatomy;
     w.u8(match unit {
         FoliageUnit::Leaf => 1,
@@ -251,6 +252,8 @@ fn write_anatomy(w: &mut Writer, anatomy: Option<&AnatomyGeometry>) -> Result<()
     }
     w.span(vertices)?;
     w.span(indices)?;
+    w.f64(share.side);
+    w.f64(share.within);
     w.len(sections.len())?;
     sections.iter().try_for_each(|section| w.span(section))
 }
@@ -272,6 +275,10 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
     }
     let vertices = r.span(element.positions.len())?;
     let indices = r.span(element.indices.len())?;
+    let share = LeafShare {
+        side: r.f64()?,
+        within: r.f64()?,
+    };
     let sections = (0..r.count(8)?)
         .map(|_| r.span(element.positions.len()))
         .collect::<Result<_>>()?;
@@ -281,6 +288,7 @@ fn read_anatomy(r: &mut Reader<'_>, element: &Element) -> Result<Option<AnatomyG
         vertices,
         indices,
         sections,
+        share,
     }))
 }
 

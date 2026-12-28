@@ -298,6 +298,7 @@ pub(crate) fn divide(
     for depth in &mut full.outline[4..7] {
         *depth *= (1. - d) as f32;
     }
+    full.share.cut_in_mesh(d);
     full.vertices.end = e.positions.len();
     full.indices.end = e.indices.len();
     e.positions.extend_from_slice(&strip.positions[blade..]);
