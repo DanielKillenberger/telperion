@@ -34,7 +34,7 @@ Before, a fern's leaflets were merged beyond a few metres into large plain leave
 
 The 12 shipped trees at 4, 12 and 40 m and the sword fern at seven distances and in a wood are the same to the pixel. The male fern is the same up to 8 m; farther off its leaflets merge later, and a wood of 30 takes 5.9 ms for 5.4. That follows from the rule that a divided leaf is not merged into a plain one, and it does not hold R5's "as before" there: at 20 m the fern was a few large shards and is now a fern.
 
-`scripts/gate.py` failed ten drawing tests on this card. The same ten fail on a0048a0b7 here, so the card or its driver is the likely cause. The run that counts is the one on NVIDIA.
+`scripts/gate.py` failed ten drawing tests on this card. The same ten fail on a0048a0b7 here, so the card or its driver is the likely cause. An eleventh, `bark_depth::the_depth_row_moves_no_wood_and_changes_the_picture`, passed in the first run and failed in the second; since then it fails here on a0048a0b7 as well. The run that counts is the one on NVIDIA.
 
 ## Where the time of 30 and 100 ferns at eye height goes
 
