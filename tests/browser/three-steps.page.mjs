@@ -21,6 +21,9 @@ const TILE = 2048;
 const renderers = {};
 let engine;
 
+/** What draws, by its own name: Chrome calls all of them "WebKit WebGL". */
+const drawnBy = gl => gl.getParameter(gl.getExtension("WEBGL_debug_renderer_info")?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
+
 /** Who draws: `webgl` is WebGLRenderer, `webgpu` is WebGPURenderer, and `nodes`
  * the latter on the WebGL 2 it falls back to. */
 async function rendererOf(api) {
@@ -152,7 +155,7 @@ export async function stage({ presetId, recipe, age, seed, bare = false, shadows
     return tree;
   };
   const dispose = () => { whole.dispose(); made.dispose(); sun.shadow.map?.dispose(); };
-  return { family, height, extent, output, scene, camera, renderer, sun, near, steps, whole: [whole], look, draw, dispose, timings: output.diagnostics.timings, adapter: api === "webgl" ? renderer.getContext().getParameter(renderer.getContext().RENDERER) : api };
+  return { family, height, extent, output, scene, camera, renderer, sun, near, steps, whole: [whole], look, draw, dispose, timings: output.diagnostics.timings, adapter: api === "webgl" ? drawnBy(renderer.getContext()) : api };
 }
 
 /** How far each step strays from the whole tree when a group is `pixels`

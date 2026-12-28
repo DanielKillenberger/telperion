@@ -31,6 +31,10 @@ const PAST = { 'silver-birch at 8': YOUNG, 'norway-spruce at 9': YOUNG, 'oregon-
   'silver-birch at 8, groups of 0.40 m': { ...YOUNG, outline: 2.5 },
   // Known limits, each with what it was measured at for 0.6.1 (26 Dec 2026).
   'norway-spruce at 9, groups of 0.28 m': { ...YOUNG, against: [0.89, 1.1] },
+  // The owner's word, 28 Dec 2026: "Yes, merge with the two limits written down". Seeds 2, 3 and 4 of a crown
+  // grown denser are 0.849, 0.869 and 0.915 here, and 0.869, 0.905 and 0.942 on a card, which keeps 0.89.
+  // `a-step-s-needles-are-as-bright-as-the-tree-s-from-both` takes it back.
+  'norway-spruce at 9, groups of 0.28 m, software': { against: [0.87, 1.1] },
   // On a card two of ten trees fall below 0.90 here, four before the trees of
   // 27 Dec 2026, and 0.94 on average, 0.91 before. This seed is one of the two, 0.885 in software.
   'norway-spruce at 9, groups of 0.40 m': { ...YOUNG, against: [0.88, 1.1] },
@@ -117,12 +121,13 @@ const mean = values => values.reduce((sum, v) => sum + v, 0) / values.length;
  * A far step that fewer than half of them have has no mean to speak of. */
 const SEEDS = grown ? 10 : 3;
 const held = (shares, bar, few) => (few || within(mean(shares), bar)) && shares.every(share => within(share, bar.map(v => 3 * v - 2)));
+const SOFTWARE = /swiftshader|llvmpipe/i;
 const percent = share => `${(100 * share).toFixed(1)} %`;
 
 /** What a step misses the bar by, in words. A bare tree is held to its shape
  * alone: its twigs are a fraction of a pixel wide in every step. */
-function faults(tree, { bare, suns }, s) {
-  const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step];
+function faults(tree, { bare, suns, adapter }, s) {
+  const step = `${tree}, groups of ${s.error.toFixed(2)} m`, names = [tree, ...s.far ? [`${tree.replace(', webgpu', '')}, far`] : [], step, ...SOFTWARE.test(adapter) ? [`${step}, software`] : []];
   const bar = names.reduce((held, name) => ({ ...held, ...PAST[name] }), BAR);
   const all = read => s.trees.map(read), few = s.far && s.trees.length < SEEDS / 2, said = read => all(read).map(percent).join(', ');
   const checks = [
@@ -206,7 +211,7 @@ function judge(tree, readings) {
     s.trees = [s, ...more];
     console.log(`  ${s.error} m from ${s.away.toFixed(0)} m, ${s.crown} + ${s.wood} triangles: cover ${percent(s.cover)}, least ${percent(s.least)}${s.above ? `, above ${percent(s.above)}` : ''}, ${r.report.includes(s) ? `top ${s.top} and outline ${s.outline.toFixed(1)} of ${s.height} px` : 'not in the first tree'}, light ${s.light.map(percent).join(' and ')}${s.full.length ? ` (the tree in the same pixels ${s.full.map(percent).join(' and ')})` : ''}`);
     for (const t of more) console.log(`    another: cover ${percent(t.cover)}, least ${percent(t.least)}${t.above ? `, above ${percent(t.above)}` : ''}, light ${t.light.map(percent).join(' and ')}`);
-    missed.push(...faults(name, tree, s));
+    missed.push(...faults(name, { ...tree, adapter: r.adapter }, s));
   }
   return missed;
 }
