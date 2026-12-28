@@ -1,0 +1,52 @@
+---
+id: a-trunk-s-bark-never-folds-over-itself-at-a-bend
+title: "A trunk's bark never folds over itself at a bend"
+after: [bark-breaks-into-plates-and-flakes-never-into-level-bands]
+---
+
+# A trunk's bark never folds over itself at a bend
+
+## Goal
+
+A straight, level edge crosses the trunk of some trees, as if one piece of trunk stood in another. It was seen on 28 Dec 2026 on a fitted English oak and on a fitted London plane, in our renderer and in three.js, and it is on master.
+
+It is one trunk, not two. The surface is drawn through rings round a middle line. A young shoot grew with small jogs a centimetre or two apart; the trunk that thickened round it is now 30 cm in radius and more. At a jog the rings tilt by a few degrees, and on the inside of the bend the next ring then lies behind the one before it: the bark folds back over itself. A real trunk buries such a jog under its later rings of wood.
+
+After this, no trunk or thick limb shows such an edge.
+
+## Acceptance Criteria
+
+- **R1** A test measures, over many seeds, how far each ring of a trunk lies behind the one below it, at 64 points round the ring. It is red on master at the numbers below, and 2 mm is its bar on every shipped preset and on the made trees kept with it.
+- **R2** The same holds for limbs thicker than 5 cm in radius, which were not measured yet.
+- **R3** The English oak, the London plane and the Scots pine are shown before and after with the bend filling the picture: no edge, and the bark runs through.
+- **R4** The trunk keeps its lean and its larger bends. How far the middle line moves is measured and shown. Leaves, twigs and limbs stay joined to the wood that bears them.
+- **R5** It is by degree: a thin stem keeps its jogs, and they fade as the wood thickens. No new row and no species branch.
+- **R6** What it costs in growing and surfacing the twelve presets is measured. The steps, the CPU surface, the device surface and the Unreal and three.js trees show the same trunk.
+
+## Boundaries
+
+- Growth is not changed: only where the surface is drawn round it.
+- Folds where a limb leaves the trunk are another matter.
+
+## Decision Context
+
+- Measured on master c61a2bcb0, 28 Dec 2026: trunk rings above the ground and over 5 cm in radius, twelve presets, seeds 1 to 30.
+
+  | tree | seeds over 2 mm | over 5 mm | deepest fold |
+  |---|---|---|---|
+  | Scots pine | 22 of 30 | 16 | 21.7 mm, seed 1, 4.82 m up |
+  | Laurelin | 3 | 3 | 21.2 mm, seed 25, 10.30 m up |
+  | Telperion | 2 | 2 | 122.5 mm, seed 7, 13.18 m up |
+  | European beech | 2 | 1 | 13.2 mm, seed 17, 6.80 m up |
+  | Japanese maple | 2 | 1 | 5.4 mm, seed 5, 1.71 m up |
+  | Norway spruce | 1 | 0 | 2.6 mm, seed 24, 2.79 m up |
+  | the other six | 0 | 0 | 1.3 mm |
+
+  Made trees, seed 1: western hemlock 36.1 mm in 19 places, English oak 15.3 mm in 8, black walnut 12.2 mm in 3, London plane 11.7 mm in 5, dawn redwood none. On the plane the deepest fold is 1.86 m up, where the edge is seen: rings 14 mm apart, radius 333 mm, a turn of 4 degrees.
+- Cause, read in the code and checked by a run: `smooth_thick_centerline` (`pipeline/surface/stool.rs`) was written against exactly this fold, but it works only on trees with several stems from one foot or with water-storing wood. `relax` (`pipeline/surface/shoulders.rs`) spreads sharp bends too, and is called only where the tree stores water. On the oak and the plane it was never entered. So this looks like a restriction to lift, not a rule to add.
+- An earlier note on the bark's pull request said that two pieces of trunk meet there and one stands proud. That was a wrong reading of the picture.
+
+## Open Questions
+
+- Which of the two existing steps should serve every tree, or whether one replaces both: the host decides.
+- Whether the smear seen under the oak's edge goes with the fold is not known.

@@ -13,3 +13,7 @@ Stills of two trees (8 s of processor time) took 4 min 37 s, and the next three 
 ## 28 Dec 2026: old names in test fixtures hid behind a narrow test list
 
 Renaming `exfoliation` left 18 fixture trees with the old name, in the core's root tests and the renderer's far cover. The strict reader refused them, but my list of narrow tests ran neither suite, so three reviewers and a red GitHub run found it: one review round. A search for the old name in quotes over `*.json` after a rename finds them in a second.
+
+## 28 Dec 2026: the drawing gate ran last and found a fault of the first day
+
+The map's seam came in with the first change to the bake and stood through three review rounds, the pictures and the timings. The test that sees it runs in half a second, but only on a card, so GitHub skips it and I met it in the gate at the very end. Cost: one more review round, 34 stills drawn again, about 30 minutes. What would have removed it: running the drawing tests of `material_atlas::bark` as the narrow test after every edit of `bark_bake.wgsl`. They take 15 s.

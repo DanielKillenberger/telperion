@@ -489,6 +489,31 @@ fn the_mesh_carries_furrows_both_ways_and_none_on_twigs_or_between_far_vertices(
     }
 }
 
+/// How deep the cracks round an old trunk of 22 cm are, in metres: from the
+/// deepest to the highest of each of twelve rings, for one ring's own extremes
+/// are chance.
+fn crack_depth(m: MaterialParams) -> f32 {
+    let rows = heights(
+        m,
+        12 * 512,
+        &format!(
+            r#"
+    let angle = f32(id.x % 512u) * 6.2831853 / 512.0;
+    let along = 0.5 + 0.173 * f32(id.x / 512u);
+    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), along, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0);
+    result[id.x] = vec4f(h * bark_relief_metres(0.22, u.bark_detail.x, {:?}, {:?}), 0.0, 0.0, 0.0);
+"#,
+            m.mature_furrow_strength, m.depth_strength
+        ),
+    )
+    .unwrap();
+    let span = |ring: &[[f32; 4]]| {
+        let of = |pick: fn(f32, f32) -> f32| ring.iter().map(|r| r[0]).reduce(pick).unwrap();
+        of(f32::max) - of(f32::min)
+    };
+    rows.chunks(512).map(span).sum::<f32>() / 12.0
+}
+
 #[test]
 fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_keeps_close_micro_grain(
 ) {
@@ -531,22 +556,12 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
     // deep as an oak's on the low trunk, and an upper bole about half as deep.
     // A bole hardly furrowed at all (0.16) stays nearly flat.
     let pine = Preset::ScotsPine.parameters().material;
-    let oak_rows = heights(
-        Preset::OregonWhiteOak.parameters().material,
-        512,
-        r#"
-    let angle = f32(id.x) * 6.2831853 / 512.0;
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0);
-    result[id.x] = vec4f(h, 0.0, 0.0, 0.0);
-"#,
-    );
     let pine_rows = heights(
         pine,
         512,
         &format!(
             r#"
     let angle = f32(id.x) * 6.2831853 / 512.0;
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), 1.5, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0);
     let ridge = u.bark_detail.x;
     var lift = vec3f(0.0);
     let furrows = vec3f(0.16, {:?}, {:?});
@@ -554,27 +569,23 @@ fn papery_peeling_barks_suppress_oak_furrows_and_displacement_and_smooth_bark_ke
         let taken = bark_mesh_share(0.22, ridge, furrows[i]) * bark_relief_metres(0.22, ridge, furrows[i], {:?});
         lift[i] = abs(bark_mesh_lift(vec3f(1.5, angle, 0.22), ridge, u.plate.y, taken, 0.0, 0, 0.004, 0.0));
     }}
-    result[id.x] = vec4f(h, lift);
+    result[id.x] = vec4f(lift, 0.0);
 "#,
             pine.furrow_strength, pine.mature_furrow_strength, pine.depth_strength
         ),
     );
-    if let (Some(oak_rows), Some(pine_rows)) = (oak_rows, pine_rows) {
-        let oak_span = oak_rows
-            .iter()
-            .map(|r| r[0])
-            .fold(f32::NEG_INFINITY, f32::max)
-            - oak_rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
-        let pine_span = pine_rows
-            .iter()
-            .map(|r| r[0])
-            .fold(f32::NEG_INFINITY, f32::max)
-            - pine_rows.iter().map(|r| r[0]).fold(f32::INFINITY, f32::min);
+    if let Some(pine_rows) = pine_rows {
         let [max_flat, max_upper, max_butt] =
-            [1, 2, 3].map(|i| pine_rows.iter().map(|r| r[i]).fold(0.0f32, f32::max));
+            [0, 1, 2].map(|i| pine_rows.iter().map(|r| r[i]).fold(0.0f32, f32::max));
+        let shallow = MaterialParams {
+            mature_furrow_strength: 0.16,
+            ..pine
+        };
+        let oak = Preset::OregonWhiteOak.parameters().material;
+        let [pine, shallow, oak] = [pine, shallow, oak].map(crack_depth);
         assert!(
-            pine_span > oak_span * 0.8,
-            "an old pine's low trunk is plated as deep as an oak's: pine={pine_span:.4}, oak={oak_span:.4}"
+            pine > oak * 0.8 && shallow < oak * 0.5,
+            "an old pine's low trunk is plated as deep as an oak's: {pine:.4}, {shallow:.4}, {oak:.4} m"
         );
         assert!(
             max_flat < 0.0005,

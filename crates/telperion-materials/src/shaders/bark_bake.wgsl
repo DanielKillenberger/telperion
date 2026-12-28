@@ -45,10 +45,16 @@ fn unlaid(p: vec2f, cells: vec2f) -> vec2f {
     return vec2f(x, (p.y + climb(cells.y) * x) / cells.y);
 }
 
+// A column's place in its own repeat. In whole numbers: a card may divide 10
+// by 10 to just under 1, and the map would not close around the stem.
+fn own_column(column: i32, columns: i32) -> i32 {
+    return ((column % columns) + columns) % columns;
+}
+
 fn site(cell: vec2f, periods: vec2f) -> f32 {
     let pi = vec2i(round(periods));
     var ci = vec2i(round(cell));
-    ci.y += i32(floor(f32(ci.x) / f32(pi.x))) * i32(climb(periods.y));
+    ci.y += (ci.x - own_column(ci.x, pi.x)) / pi.x * i32(climb(periods.y));
     let q = vec2u(((ci % pi) + pi) % pi);
     var h = q.x * 0x9e3779b9u + q.y * 0x85ebca6bu + 0x68bc21ebu;
     h = (h ^ (h >> 16u)) * 0x7feb352du;
@@ -82,7 +88,7 @@ fn band(uv: vec2f, cells: vec2f, pixel: vec2f) -> f32 {
 // bark beside it, which breaks elsewhere: each column starts the golden share
 // of a row off its neighbour, give or take a little.
 fn start(column: f32, columns: f32, salt: f32) -> f32 {
-    let own = column - columns * floor(column / columns);
+    let own = f32(own_column(i32(column), i32(columns)));
     return fract(0.618034 * own + 0.15 * site(vec2f(own + salt, 0.0), vec2f(columns, 1.0)));
 }
 
