@@ -293,6 +293,43 @@ mod tests {
         }
     }
 
+    /// Unreal's shader minifier drops the `typedef` naga hands an array out by.
+    #[test]
+    fn no_array_is_handed_out_by_a_typedef_in_unreal() {
+        let naga = "typedef float ret_Constructarray2_float_[2];
+ret_Constructarray2_float_ Constructarray2_float_(float arg0, float arg1) {
+    float ret[2] = { arg0, arg1 };
+    return ret;
+}
+    kept = Constructarray2_float_(1.0, f(2.0, 3.0));
+";
+        let filled = "void Constructarray2_float_(out float ret[2], float arg0, float arg1) {
+    ret[0] = arg0;
+    ret[1] = arg1;
+}
+    Constructarray2_float_(kept, 1.0, f(2.0, 3.0));
+";
+        assert_eq!(hlsl::filled(naga).unwrap(), filled);
+        for (from, to) in [
+            ("typedef float ", "static typedef float "),
+            ("\nret_Constructarray", "\nstatic ret_Constructarray"),
+            ("kept = Constructarray", "return g(Constructarray"),
+        ] {
+            let told = hlsl::filled(&naga.replace(from, to)).expect_err(to);
+            assert!(told.contains("an array in a new way: `"), "{told}");
+        }
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for path in [
+            hlsl::UE_MATERIAL_MATH_USH_RELPATH,
+            hlsl::UE_CUT_WOOD_USH_RELPATH,
+        ] {
+            let text = std::fs::read_to_string(root.join(path)).unwrap();
+            for word in ["ret_Constructarray", "typedef"] {
+                assert!(!text.contains(word), "{path} holds {word}");
+            }
+        }
+    }
+
     #[test]
     fn the_three_js_maths_is_the_canonical_maths() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
