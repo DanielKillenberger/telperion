@@ -147,7 +147,7 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     };
     let grid = fan.vertices(&mut e, &mut anatomy.sections);
     levels::build(&mut e, &fan, &grid);
-    let free = (1. - fan.join / MARGIN).max(0.);
+    let free = fan.free();
     for cut in &mut anatomy.outline[4..7] {
         *cut *= free as f32;
     }
@@ -157,6 +157,16 @@ pub(super) fn sheet(base: &Element, p: &CanopyParams, segments: &[Segment]) -> R
     e.anatomy = Some(anatomy);
     e.validate()?;
     Ok(e)
+}
+
+/// The surface of the sheet of `segments` in square metres, as `base` is
+/// meshed, and how much of the margin's cuts it still leaves.
+pub(super) fn surface(base: &Element, p: &CanopyParams, segments: &[Segment]) -> (f64, f64) {
+    let fan = Fan::new(base, p, segments);
+    let mut e = Element::default();
+    let grid = fan.vertices(&mut e, &mut Vec::new());
+    e.indices = levels::fine(&e, &fan, &grid);
+    (e.surface(), fan.free())
 }
 
 /// One transverse section of the segment's own blade: how far up it stands
@@ -186,6 +196,11 @@ struct Fan {
 type Grid = Vec<Vec<Vec<u32>>>;
 
 impl Fan {
+    /// How much of the margin's teeth and lobes the join leaves.
+    fn free(&self) -> f64 {
+        (1. - self.join / MARGIN).max(0.)
+    }
+
     fn new(base: &Element, p: &CanopyParams, segments: &[Segment]) -> Self {
         let sections = &base.anatomy.as_ref().expect("a blade").sections;
         let seat = base.positions[sections[0].start].y;

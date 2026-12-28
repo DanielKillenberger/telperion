@@ -987,7 +987,7 @@ Blade/needle longitudinal extent, excluding connector, in metres.
 
 ### `/element/width`
 
-The blade's greatest width in metres, across the midrib. Raising it makes every leaf broader.
+The greatest width of the blade's outline in metres, across the midrib. A coarse mesh is drawn a little wider, so that it covers what the outline does. Raising it makes every leaf broader.
 
 - real, m, [0.0001, 1000], default 0.06
 - read by plan; removed growth path: as the direct build

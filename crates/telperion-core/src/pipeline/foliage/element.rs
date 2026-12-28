@@ -50,8 +50,9 @@ crate::catalogue::rows! {
             dial: bounded("leaf_length", "the blade's length in metres, excluding its stalk",
                 [0.025, 0.05]).span([0.0001, 0.171]),
         },
-        /// The blade's greatest width in metres, across the midrib. Raising it
-        /// makes every leaf broader.
+        /// The greatest width of the blade's outline in metres, across the
+        /// midrib. A coarse mesh is drawn a little wider, so that it covers what
+        /// the outline does. Raising it makes every leaf broader.
         pub width: f64 = "width" "m" Bounds::closed(1e-4, 1e3) => [Plan] {
             wire: 63,
             check: input(Site::Leaf, 1, "leaf width"),

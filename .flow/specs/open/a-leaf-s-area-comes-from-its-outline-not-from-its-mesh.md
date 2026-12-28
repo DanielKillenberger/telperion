@@ -35,9 +35,9 @@ One leaf's area is the area inside its own outline, with its lobes, rays and tee
 
 | Criterion | Result |
 |---|---|
-| R1 | Met. Accuracy 0.6 %. Mesh rows from 2 to 64 sections and 2 to 16 sides give the same leaf count on every preset but the pine, which stays within 0.5 %. A plain count of 0.1 mm pixels on five lobed leaves lies within 0.7 % (below). |
+| R1 | Met. Accuracy 0.6 %. Mesh rows from 2 to 64 sections and 2 to 16 sides give the same leaf count on every kind of leaf, the pine's paired needles too: a compound leaf's area is its blades' own and its stalks', and a joined one's is taken on a mesh of its own (review, round 1). A plain count of 0.1 mm pixels on five lobed leaves lies within 0.7 % (below). |
 | R2 | Measured. A flat leaf of two columns covers up to 2.05 % less than it counts for, the cherry the most; one of more columns stays within 1.2 %. A needle far off is drawn as an open half shaft and shows on average 15 % less than a closed one of its width, by arithmetic on its section, as it did before. |
-| R3 | Met for this reason. The spruce's entry towards eight broad trees, and those of the oak, beech and both fantasy trees, are gone. What stays has other causes: a leaf that becomes a palm's frond, the pine's paired needles (1.4 %), and the cherry towards the two conifers (1.9 %; 1.4 % before). |
+| R3 | Met for this reason. The spruce's entry towards eight broad trees, and those of the oak, beech and both fantasy trees, are gone, and the pine's towards three broad trees. What stays has other causes: a leaf that becomes a palm's frond, and the cherry towards the two conifers (1.9 %; 1.4 % before). |
 | R4 | The table below. No skeleton changed by a bit, so height and width are the same. |
 | R5 | Met. All twelve trees in 2.42 s before and after, the faster of two runs each. |
 
@@ -46,7 +46,7 @@ One leaf's area is the area inside its own outline, with its lobes, rays and tee
 | ordinary | 33,646 | 32,722 | -2.7 % |
 | oregon-white-oak | 22,096 | 24,170 | +9.4 % |
 | norway-spruce | 139,580 | 123,170 | -11.8 % |
-| scots-pine | 45,089 | 40,734 | -9.7 % |
+| scots-pine | 45,089 | 41,249 | -8.5 % |
 | japanese-maple | 45,642 | 82,311 | +80.3 % |
 | european-beech | 80,808 | 83,362 | +3.2 % |
 | silver-birch | 193,790 | 214,930 | +10.9 % |
@@ -70,6 +70,9 @@ To the eye only the maple changes: its crown is fuller at 8, 20 and 48 years, it
 - A leaf that is a trace round or pressed is no longer a needle; from 0.1 it is. The birch's leaf now counts 966 mm2, under the 1,000 below which such a trace turned its shoots into needle shoots and took 97 % of its leaves. Of 200 species and the starts none changes side. At 0.5 the monkey puzzle, the Norfolk Island pine and the kauri would have (host asked for the list).
 - `a_step_that_lost_a_part_goes_past_a_bar` asks 14 of 16 birches to pass the bar of 1.0 and their mean to pass 1.1, where it asked all 16 (host). Of 96 birches narrowed by 5 % 2 stay silent, at 0.977 and 0.998, none before with the least at 1.019; the mean is 1.19 both times.
 - `a_cut_tree_is_drawn_with_the_leaf_it_grew` is red on this branch alone (host: not changed). An oak's leaves now stand two to a shoot, not one, and a short stub's shoot does not hold all its leaf: 1.3 % is missing where 1 % may be. The rule that lets the leaf set how many shoots there are has to cure it, and both land together.
+
+- The tree, packed and detail wires go up to versions 16, 16 and 6: a leaf carries two numbers more (review, round 1).
+- A saved spruce keeps its 2.8 mm needle and now shows it that wide; the migration note says what to set. Saved trees are not rewritten.
 
 ## Parked idea
 Whether a leaf is a needle is a switch: by area, by roundness, by press and by length over width. The principles ask every parameter to work by degree. A shoot that passes from broad leaves to needles by degree would be a spec of its own.

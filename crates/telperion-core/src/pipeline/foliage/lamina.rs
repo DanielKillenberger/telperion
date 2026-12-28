@@ -179,7 +179,7 @@ impl Lamina {
     /// One side of the blade in square metres before and after its margin is
     /// cut. A flat blade is taken unrolled, a round one as the outline it
     /// shows on a scanner, which is how leaf mass per area is measured.
-    fn area(&self) -> [f64; 2] {
+    pub fn area(&self) -> [f64; 2] {
         let round = self.p.section_roundness;
         let flat = Self {
             p: ElementParams {

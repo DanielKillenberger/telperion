@@ -544,7 +544,10 @@ fn a_shoots_leaf_is_a_palmate_hand_of_its_own_blade() {
     // The rachis's end, a tenth of a metre on from the petiole's.
     let end = hastula + Vec3::Y * 0.1;
     assert_eq!(palmate.coords.len(), 2 * palmate.positions.len());
-    assert_eq!(palmate.anatomy, base.anatomy, "the anatomy names one blade");
+    // How much leaf it is counts all seven.
+    let mut named = palmate.anatomy.clone().unwrap();
+    named.share = base.anatomy.as_ref().unwrap().share;
+    assert_eq!(Some(named), base.anatomy, "the anatomy names one blade");
     assert_eq!(
         palmate.positions[blade..whole],
         base.positions[blade..],

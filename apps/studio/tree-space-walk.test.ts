@@ -22,10 +22,7 @@ type Step = { towards: string[]; height?: number; leaves?: number };
 const STEPS: Record<string, Step[]> = {
   // Towards a palm a leaf becomes a frond of leaflets from the first step.
   "norway-spruce": [{ leaves: 3.6, towards: ["date-palm"] }],
-  // A pine's needles stand in twos: a leaf too few or too many moves the count
-  // of a whole shoot.
-  "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] },
-    { leaves: .015, towards: ["japanese-maple", "silver-birch", "yoshino-cherry"] }],
+  "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] }],
   "japanese-maple": [{ leaves: .081, towards: ["date-palm"] }],
   "silver-birch": [{ leaves: .057, towards: ["date-palm"] }],
   "weeping-willow": [{ leaves: .059, towards: ["date-palm"] }],

@@ -8,7 +8,9 @@
 //! leaflets strung along the rachis; at a whole one the palmate hand, every
 //! leaflet leaving the rachis's end and what was rachis all petiole.
 use super::{
+    build_element,
     joined::{self, Segment},
+    lamina::{Lamina, LeafShare},
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
     organs, outline, CanopyParams, Element, ElementParams, Level,
 };
@@ -89,7 +91,8 @@ pub(crate) fn compound(
     };
     if joined::sheeted(p) > 0. {
         let segments: Vec<_> = stood(p, count, hastula, rachis).collect();
-        return webbed(&base, leaf, p, &segments, hastula);
+        let e = webbed(&base, leaf, p, &segments, hastula)?;
+        return counted(e, &base, leaf, p, &segments);
     }
     let leaflets_end = whole.saturating_add((count - 1).saturating_mul(blade));
     // Each leaflet's own stalk, the connector's vertices once more.
@@ -206,14 +209,60 @@ pub(crate) fn compound(
             deviation: level.deviation,
         });
     }
-    Ok(Element {
+    let segments: Vec<_> = stood(p, count, hastula, rachis).collect();
+    let e = Element {
         positions,
         indices,
         coords: texture,
         level_indices,
         levels,
-        ..base
-    })
+        ..base.clone()
+    };
+    counted(e, &base, leaf, p, &segments)
+}
+
+/// The compound leaf `e` with its own area for its share, whatever mesh
+/// draws its blades: every blade's, a joined sheet's on a mesh of its own,
+/// the petiole's outline and the rachis's. A leaflet's own stalk lies within
+/// its blade. A card is as much leaf as it draws.
+fn counted(
+    mut e: Element,
+    base: &Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    segments: &[Segment],
+) -> Result<Element> {
+    let Some(blade) = base.anatomy.as_ref().map(|a| a.vertices.end) else {
+        return Ok(e);
+    };
+    let (radius, petiole) = (base.positions[blade].x, base.positions[blade + 9].y);
+    let [mut all, mut within] = Lamina::new(*leaf).area();
+    if joined::sheeted(p) > 0. {
+        let mut one = build_element(ElementParams {
+            axial_segments: 64,
+            cross_segments: 16,
+            ..*leaf
+        })?;
+        let (sheet, free) = joined::surface(&one, p, segments);
+        let end = one.anatomy.as_ref().map_or(0, |a| a.indices.end);
+        one.indices.truncate(end);
+        let kept = within / all;
+        all *= sheet / one.surface();
+        within = all * (1. - free * (1. - kept));
+    } else {
+        let shares: f64 = segments.iter().map(|s| s.share * s.share).sum();
+        all *= shares;
+        within *= shares;
+    }
+    let stalks = 2. * radius * (petiole + p.rachis_length);
+    let side = (all + stalks) / e.surface();
+    if let Some(a) = &mut e.anatomy {
+        a.share = LeafShare {
+            side,
+            within: (within + stalks) / (all + stalks),
+        };
+    }
+    Ok(e)
 }
 
 /// Where each leaflet of the leaf stands, on the station `rachis` gives its

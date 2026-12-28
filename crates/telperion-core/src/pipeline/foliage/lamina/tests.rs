@@ -3,7 +3,7 @@ use super::*;
 use crate::{
     pipeline::{
         self,
-        foliage::{build_element, Element},
+        foliage::{build_element, compound, CanopyParams, Element},
         Request,
     },
     presets::{Preset, CATALOGUE},
@@ -92,14 +92,13 @@ fn leaves(f: &Family) -> usize {
 /// the range of both mesh rows a tree of each kind of leaf keeps its count.
 #[test]
 fn a_tree_carries_as_many_leaves_whatever_their_mesh() {
-    for (preset, most) in [
-        (Preset::NorwaySpruce, 0.),
-        // Two needles of a pine's bundle stand on stalks that count with them.
-        (Preset::ScotsPine, 0.01),
-        (Preset::JapaneseMaple, 0.),
-        (Preset::YoshinoCherry, 0.),
-        (Preset::EuropeanBeech, 0.),
-        (Preset::DatePalm, 0.),
+    for preset in [
+        Preset::NorwaySpruce,
+        Preset::ScotsPine,
+        Preset::JapaneseMaple,
+        Preset::YoshinoCherry,
+        Preset::EuropeanBeech,
+        Preset::DatePalm,
     ] {
         let mut f = preset.parameters();
         f.age = f.age.min(15.);
@@ -109,15 +108,40 @@ fn a_tree_carries_as_many_leaves_whatever_their_mesh() {
         } else {
             2
         };
-        let count = leaves(&f) as f64;
-        assert!(count > 0., "{preset:?}");
+        let count = leaves(&f);
+        assert!(count > 0, "{preset:?}");
         for (axial, cross) in [(few, 2), (few + 1, 4), (9, 6), (20, 2), (20, 16), (64, 2)] {
             f.element = meshed(own, axial.max(few), cross);
-            let off = leaves(&f) as f64 / count - 1.;
-            assert!(
-                off.abs() <= most,
-                "{preset:?} at {axial} by {cross}: {off:+.4}"
-            );
+            assert_eq!(leaves(&f), count, "{preset:?} at {axial} by {cross}");
         }
     }
+}
+
+/// A compound leaf is as much leaf whatever mesh draws its blades, apart or
+/// joined, and a join that has only begun takes nothing away.
+#[test]
+fn a_compound_leaf_is_as_much_leaf_whatever_its_mesh() {
+    let own = Preset::YoshinoCherry.parameters().element;
+    let area = |p: ElementParams, join: f64| {
+        let canopy = CanopyParams {
+            leaflet_count: 7.,
+            leaflet_fan_arc: 250.,
+            size_variation: 0.,
+            leaflet_fan_spread: 1.,
+            rachis_length: 0.1,
+            leaflet_join: join,
+            ..CanopyParams::default()
+        };
+        let e = compound(build_element(p).unwrap(), &p, &canopy, 7).unwrap();
+        e.leaf_area()
+    };
+    for join in [0., 0.05, 0.5] {
+        let count = area(own, join);
+        for (axial, cross) in [(2, 2), (9, 6), (64, 16)] {
+            let off = area(meshed(own, axial, cross), join) / count - 1.;
+            assert!(off.abs() < 1e-9, "{join} at {axial} by {cross}: {off:+e}");
+        }
+    }
+    let begun = area(own, 1e-6) / area(own, 0.) - 1.;
+    assert!(begun.abs() < 0.01, "{begun:+.4}");
 }

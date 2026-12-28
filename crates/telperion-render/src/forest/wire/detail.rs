@@ -29,7 +29,7 @@ use crate::{
 };
 
 const MAGIC: &[u8; 4] = b"TND1";
-const VERSION: u32 = 5;
+const VERSION: u32 = 6;
 const ARRAY_COUNT: usize = 8;
 const LEAF_BYTES: u64 = size_of::<Leaf>() as u64;
 /// Magic, version and the head's length.
