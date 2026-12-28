@@ -795,6 +795,18 @@ TelperionStatus telperion_wind_apply_strike(
     TelperionStrikeResult* out_result
 );
 /*
+ * After telperion_mesh_cut: `solver`, made of one of the halves, goes on from how `whole` stands
+ * and moves, the solver of the mesh that was cut. Step it on by the same clock. Draw a piece that
+ * fell turned by out_turn (x, y, z, w) and then moved by out_shift, in metres: there the wood below
+ * the cut held it. What still stands gets no turn and no shift. Refuses another tree's solver.
+ */
+TelperionStatus telperion_wind_go_on_from(
+    TelperionWindSolver* solver,
+    const TelperionWindSolver* whole,
+    float out_shift[3],
+    float out_turn[4]
+);
+/*
  * Moves the tree to `seconds`, a clock that runs on. The wind blows toward
  * direction_degrees: 0 is +X and 90 is +Z, as in npm. That is the world's X and Z where
  * telperion_wind_set_body_motion says how the tree is turned, and the tree's own before.

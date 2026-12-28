@@ -111,7 +111,7 @@ bool UTelperionTreeComponent::TakePart(FTelperionPiece& Piece)
     return true;
 }
 
-void UTelperionTreeComponent::DropPieces(TArray<FTelperionPiece>& Pieces, bool bNow)
+void UTelperionTreeComponent::DropPieces(TArray<FTelperionPiece>& Pieces, const FTelperionWindSolver& Whole, bool bNow)
 {
     const TArray<TWeakObjectPtr<ATelperionTreeActor>> Prepared = MoveTemp(Falling);
     Falling.Reset();
@@ -131,15 +131,27 @@ void UTelperionTreeComponent::DropPieces(TArray<FTelperionPiece>& Pieces, bool b
         while (Tree->TakePart(Pieces[i]))
         {
         }
-        Tree->ComeFrom(this, Pieces[i], bNow);
+        Tree->ComeFrom(this, Pieces[i], Whole, bNow);
     }
 }
 
-void UTelperionTreeComponent::ComeFrom(UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, bool bNow)
+void UTelperionTreeComponent::ComeFrom(
+    UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, const FTelperionWindSolver& Whole, bool bNow)
 {
     AddWorldOffset(-Waiting, false, nullptr, ETeleportType::TeleportPhysics);
+    // The wind held the tree bent, and the piece with it.
+    FTransform Held;
+    float Shift[3], Turn[4];
+    if (Solver.IsValid() && Whole.IsValid() &&
+        telperion_wind_go_on_from(Solver.Get(), Whole.Get(), Shift, Turn) == TELPERION_OK)
+    {
+        Held = FTransform(TelperionCoords::QuatToUE(Turn), TelperionCoords::PositionToUE(Shift));
+        SimElapsedSeconds = Tree->SimElapsedSeconds;
+        ForgetPoses();
+        UpdateGpuPosesNow();
+    }
     // The tree may have been moved meanwhile.
-    GetOwner()->SetActorTransform(Tree->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
+    GetOwner()->SetActorTransform(Held * Tree->GetComponentTransform(), false, nullptr, ETeleportType::TeleportPhysics);
     // It has not flown here: without this, motion blur would draw it so for one frame.
     TArray<USceneComponent*> Parts;
     GetChildrenComponents(true, Parts);

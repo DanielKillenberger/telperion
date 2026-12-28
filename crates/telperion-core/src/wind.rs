@@ -33,6 +33,7 @@ mod grid;
 mod ground;
 mod gust;
 mod math;
+mod part;
 #[cfg(test)]
 mod physical_tests;
 #[cfg(test)]
@@ -55,6 +56,7 @@ pub use damage::{
     WOOD_DENSITY,
 };
 pub use ground::GroundPlane;
+pub use part::Stance;
 pub use twig::{flex, TwigContactRing, TwigImpulseSlot, TwigPose, TWIG_SLOTS};
 
 /// One limb's deformed pose as a shader reads it (`80` bytes, `5 × vec4<f32>`).
@@ -883,8 +885,8 @@ impl WindSolver {
     fn substep(&mut self, dt: f32, t: f32, strength: f32, dir: (f32, f32), gust: f32) -> bool {
         let mut reached = false;
         self.ring.step(dt);
-        for &idx in &self.order {
-            let i = idx as usize;
+        for k in 0..self.order.len() {
+            let i = self.order[k] as usize;
             let parent = self.limbs[i].parent;
             let anchor = self.poses[i].bend[3];
             if anchor > 0. && parent != u32::MAX {
@@ -892,22 +894,10 @@ impl WindSolver {
                 // supports have no independent oscillator to dissipate it.
                 self.limbs[i].bend = V3::ZERO;
                 self.limbs[i].vel = V3::ZERO;
-                self.poses[i] = self.poses[parent as usize];
-                self.poses[i].bend[3] = anchor;
-                self.twig_poses[i] = self.twig_poses[parent as usize];
+                self.lean_on(i, parent as usize);
                 continue;
             }
-            let (base_world, base_quat, base_spin) = if parent == u32::MAX {
-                (self.limbs[i].pivot, Quat::IDENTITY, V3::ZERO)
-            } else {
-                let p = &self.limbs[parent as usize];
-                let (world, quat, s) = p.carry(self.limbs[i].pivot);
-                let turning = &self.twigs[parent as usize];
-                let spin = turning
-                    .base_spin
-                    .add(p.base_quat.rotate(turning.bend_rate.scale(s)));
-                (world, quat, spin)
-            };
+            let (base_world, base_quat, base_spin) = self.foot(i);
 
             let limb = &mut self.limbs[i];
             limb.base_world = base_world;
@@ -1049,6 +1039,28 @@ impl WindSolver {
             reached |= self.step_woken(i, dt);
         }
         reached
+    }
+
+    /// Limb `i`, a prop, drawn with the limb it bears.
+    fn lean_on(&mut self, i: usize, parent: usize) {
+        let anchor = self.poses[i].bend[3];
+        self.poses[i] = self.poses[parent];
+        self.poses[i].bend[3] = anchor;
+        self.twig_poses[i] = self.twig_poses[parent];
+    }
+
+    /// Where limb `i` stands on its parent as that is bent, how it is turned
+    /// there, and how fast it turns.
+    fn foot(&self, i: usize) -> (V3, Quat, V3) {
+        let limb = &self.limbs[i];
+        if limb.parent == u32::MAX {
+            return (limb.pivot, Quat::IDENTITY, V3::ZERO);
+        }
+        let parent = &self.limbs[limb.parent as usize];
+        let (world, quat, s) = parent.carry(limb.pivot);
+        let turning = &self.twigs[limb.parent as usize];
+        let spin = parent.base_quat.rotate(turning.bend_rate.scale(s));
+        (world, quat, turning.base_spin.add(spin))
     }
 
     pub fn poses(&self) -> &[LimbPose] {

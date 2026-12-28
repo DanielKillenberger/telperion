@@ -121,10 +121,20 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowth
     return true;
 }
 
-void UTelperionTreeComponent::CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep)
+void UTelperionTreeComponent::CommitYear(
+    FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep, FTelperionWindSolver* OutWhole)
 {
     const TArray<FSavedLimbDamage> Damage = bPreserveDamage ? SnapshotIntactDamage() : TArray<FSavedLimbDamage>();
     Mesh = MoveTemp(Year.Mesh);
+    if (OutWhole)
+    {
+        *OutWhole = MoveTemp(Solver);
+        if (OutWhole->IsValid() && Year.Solver.IsValid())
+        {
+            // Refused where the year was grown again and has other limbs: then it starts from rest, as every year.
+            telperion_wind_go_on_from(Year.Solver.Get(), OutWhole->Get(), nullptr, nullptr);
+        }
+    }
     Solver = MoveTemp(Year.Solver);
     MeshAge = Year.Age;
     RestoreSavedDamage(Damage);
@@ -262,15 +272,16 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
             Build->bBuilt = Build->Year.Build(Session.Get(), Now);
         }
     }
+    FTelperionWindSolver Whole;
     if (Build->bBuilt)
     {
-        CommitYear(MoveTemp(Build->Year), true, bFast);
+        CommitYear(MoveTemp(Build->Year), true, bFast, Fallen.Cuts.IsEmpty() ? nullptr : &Whole);
     }
     else if (bBroke)
     {
         HealSolver();
     }
-    CommitCuts(Fallen, bWait);
+    CommitCuts(Fallen, Whole, bWait);
     StartCuts();
     FreeLater(MoveTemp(Build->Year));
     FreeLater(MoveTemp(Build->Request));

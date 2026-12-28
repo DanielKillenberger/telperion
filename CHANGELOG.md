@@ -37,7 +37,7 @@ This changes how pruning and felling behave in Unreal. A tree you never cut is d
 - **The colliders of stump and piece stop at the cut**, so the piece starts free of its stump. They end round, so a ray at the very rim, within one radius of the cut, can miss.
 - **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.
 - **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`. The C++ function `InitializeDetachedPiece` is gone.
-- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
+- **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
 
 ### Thin shoots no longer stand as dark dots
 

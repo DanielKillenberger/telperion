@@ -410,7 +410,8 @@ private:
     bool StartEmptySession(const FString& Family, int32 InSeed, int32 InMaxAgeYears);
     FTelperionYearRequest YearRequest(int32 Years, bool bFastGrowthStep) const;
     bool RebuildMeshAndSolver(int32 Years = 0, bool bFastGrowthStep = false);
-    void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep);
+    /** `OutWhole` is given for this tree after a cut: it sways on as it did, and its solver from before goes there. */
+    void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep, FTelperionWindSolver* OutWhole = nullptr);
     void AbandonGrowthBuild();
     bool ReadSeasonState();
     /** The years being built, the next one to show first. The last one holds the session. */
@@ -436,8 +437,8 @@ private:
     void BreakAgain(const FTelperionCut& Cut);
     /** Begins the cuts asked for, once no build holds the session. */
     void StartCuts();
-    /** `bNow` lets the pieces fall in this call instead of a frame later. */
-    void CommitCuts(FTelperionYear& Year, bool bNow);
+    /** `Whole` is the solver of the tree before the cuts. `bNow` lets the pieces fall in this call instead of a frame later. */
+    void CommitCuts(FTelperionYear& Year, const FTelperionWindSolver& Whole, bool bNow);
     /** A solver whose broken limbs are whole again, after cuts that met no wood. */
     void HealSolver();
     /** Asked for and not begun. */
@@ -452,9 +453,9 @@ private:
     bool PreparePieces();
     /** On a piece: takes its next part, for the renderer needs too long for all of them in one frame. False once it has all. */
     bool TakePart(FTelperionPiece& Piece);
-    void DropPieces(TArray<FTelperionPiece>& Pieces, bool bNow);
-    /** On a piece: goes to its place on `Tree`, and falls a frame later, or `bNow`. */
-    void ComeFrom(UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, bool bNow);
+    void DropPieces(TArray<FTelperionPiece>& Pieces, const FTelperionWindSolver& Whole, bool bNow);
+    /** On a piece: goes to its place on `Tree`, bent as `Whole` held it there, and falls a frame later, or `bNow`. */
+    void ComeFrom(UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, const FTelperionWindSolver& Whole, bool bNow);
     void Fall();
     /** The pieces of the first build that wait. */
     TArray<TWeakObjectPtr<ATelperionTreeActor>> Falling;

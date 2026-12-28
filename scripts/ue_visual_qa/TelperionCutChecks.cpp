@@ -98,6 +98,29 @@ namespace
         return Deepest;
     }
 
+    /** The limb that starts highest, and its foot at rest: the piece of a felled tree has it too. */
+    uint32 HighestLimb(const UTelperionTreeComponent& Tree, float OutFoot[3])
+    {
+        uint32 Out = 0u;
+        OutFoot[1] = -1.0f;
+        for (uint32 i = 0u; i < telperion_wind_limb_count(Tree.GetWindSolver()); ++i)
+        {
+            TelperionLimbInfo Info{};
+            if (telperion_wind_limb_info(Tree.GetWindSolver(), i, &Info) == TELPERION_OK && Info.pivot[1] > OutFoot[1])
+            {
+                Out = i;
+                FMemory::Memcpy(OutFoot, Info.pivot, sizeof(Info.pivot));
+            }
+        }
+        return Out;
+    }
+
+    /** Where the wind holds a point of a limb now, in the world. */
+    FVector HeldAt(const UTelperionTreeComponent& Tree, uint32 Limb, const float Rest[3])
+    {
+        return Tree.GetComponentTransform().TransformPosition(Tree.EvaluateDeformedPointLocal(Limb, Rest));
+    }
+
     struct FCutChecks
     {
         FTelperionCheckStage& Stage;
@@ -135,11 +158,15 @@ namespace
             const double Launched = FPlatformTime::Seconds();
             int32 Frames = 0;
             bool bStood = true;
+            float Rest[3];
+            const uint32 High = HighestLimb(Tree, Rest);
+            FVector Held = HeldAt(Tree, High, Rest);
             while ((Tree.IsGrowthBuildRunning() || Fallen.Pieces.IsEmpty()) && Frames < 10000)
             {
                 bStood &= !Tree.IsGrowthBuildRunning() ||
                     (Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() &&
                         Tree.GetLeafInstancesComponent()->GetInstanceCount() == Leaves);
+                Held = Tree.IsGrowthBuildRunning() ? HeldAt(Tree, High, Rest) : Held;
                 const FTelperionFrameTime Frame = Stage.Frame();
                 Longest = Frame.Whole() > Longest.Whole() ? Frame : Longest;
                 ++Frames;
@@ -156,6 +183,10 @@ namespace
                 const double OffCm = FVector::Dist(
                     Fallen.Pieces[0]->TreeComponent->GetComponentLocation(), Tree.GetComponentLocation());
                 Stage.Check(OffCm < 5.0, FString::Printf(TEXT("  from its place on the tree, %.2f cm off"), OffCm));
+                const double JumpCm = FVector::Dist(HeldAt(*Fallen.Pieces[0]->TreeComponent, High, Rest), Held);
+                const double LeanCm = FVector::Dist(Tree.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Rest)), Held);
+                Stage.Check(JumpCm < 5.0, FString::Printf(
+                    TEXT("  its crown %.2f cm from where the wind held it, %.2f cm from rest"), JumpCm, LeanCm));
             }
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);

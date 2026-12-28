@@ -7,6 +7,7 @@ use crate::{
     TelperionStatus, TELPERION_CUT_MAX_PLANES, TELPERION_CUT_PLANES,
     TELPERION_FRACTURE_BRANCH_SEVER, TELPERION_FRACTURE_TRUNK_FELL,
 };
+use std::ptr;
 use telperion_core::wind::{
     Contact, FractureEvent, FractureKind, GroundPlane, LimbPose, TwigImpulseSlot, TwigPose,
     WindSolver, TWIG_SLOTS,
@@ -435,6 +436,37 @@ pub unsafe extern "C" fn telperion_wind_apply_strike(
                     stiffness_factor: res.stiffness_factor,
                     fractured: u32::from(res.fractured),
                 };
+            }
+        }
+        Ok(())
+    })
+}
+
+/// # Safety
+/// `solver` must be null or live mutable, `whole` null or another live handle;
+/// `out_shift` must be null or 3 writable floats, `out_turn` null or 4.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_go_on_from(
+    solver: *mut TelperionWindSolver,
+    whole: *const TelperionWindSolver,
+    out_shift: *mut f32,
+    out_turn: *mut f32,
+) -> TelperionStatus {
+    ffi_guard(|| {
+        if solver.is_null() || whole.is_null() || ptr::eq(solver, whole) {
+            return Err((
+                TelperionStatus::ErrNullPtr,
+                "solver or whole is null, or both are one".into(),
+            ));
+        }
+        let (part, whole) = unsafe { (&mut (*solver).inner, &(*whole).inner) };
+        let stance = part.go_on_from(whole).map_err(map_core_error)?;
+        unsafe {
+            if !out_shift.is_null() {
+                out_shift.cast::<[f32; 3]>().write_unaligned(stance.shift);
+            }
+            if !out_turn.is_null() {
+                out_turn.cast::<[f32; 4]>().write_unaligned(stance.turn);
             }
         }
         Ok(())

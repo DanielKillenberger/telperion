@@ -3,6 +3,7 @@
 use super::*;
 use crate::season_tests::Grown;
 use std::{ptr, slice};
+use telperion_core::math::Vec3;
 
 fn saw(point: [f32; 3], normal: [f32; 3]) -> TelperionCutRegion {
     let mut region: TelperionCutRegion = unsafe { std::mem::zeroed() };
@@ -244,6 +245,64 @@ fn colliders_and_wind_go_with_their_half() {
             }
             telperion_wind_free(solver);
         }
+    }
+}
+
+/// Each half stands as the wind held the tree, the piece once it is put where
+/// it is told to, and another tree's solver is refused.
+#[test]
+fn the_halves_go_on_from_how_the_tree_stood() {
+    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
+    let made = |mesh: &TelperionMesh| unsafe {
+        let mut solver = ptr::null_mut();
+        let made = telperion_wind_create(mesh, &mut solver);
+        assert_eq!(made, TelperionStatus::Ok);
+        solver
+    };
+    let at = |solver, limb, rest: [f32; 3]| unsafe {
+        let mut out = [0.0f32; 3];
+        let (to, turn) = (out.as_mut_ptr(), ptr::null_mut());
+        let read = telperion_wind_deform_twig_point(solver, limb, rest.as_ptr(), to, turn);
+        assert_eq!(read, TelperionStatus::Ok);
+        vec(out)
+    };
+    let grown = Grown::new("silver-birch", &[], 20);
+    let whole = grown.seasonal();
+    let halves = cut(&whole, &grown, &saw([0., 1.2, 0.], [0., -1., 0.])).unwrap();
+    let tree = made(&whole);
+    for frame in 0..120 {
+        let seconds = 3.0 + frame as f32 / 60.0;
+        let step = unsafe { telperion_wind_step(tree, seconds, 0.5, 30.0, 0.5) };
+        assert_eq!(step, TelperionStatus::Ok);
+    }
+    for half in &halves {
+        let solver = made(half);
+        let (mut shift, mut turn) = ([0.0f32; 3], [0.0f32; 4]);
+        let (to, by) = (shift.as_mut_ptr(), turn.as_mut_ptr());
+        let went = unsafe { telperion_wind_go_on_from(solver, tree, to, by) };
+        assert_eq!(went, TelperionStatus::Ok);
+        let [x, y, z, w] = turn.map(f64::from);
+        let axis = Vec3::new(x, y, z);
+        let (mut jump, mut lean) = (0.0f64, 0.0f64);
+        for capsule in &half.capsules {
+            let held = at(tree, capsule.limb_id, capsule.a);
+            let own = at(solver, capsule.limb_id, capsule.a);
+            let turned = own + (axis.cross(own) * w + axis.cross(axis.cross(own))) * 2.0;
+            let now = turned + vec(shift);
+            jump = jump.max(now.distance(held));
+            lean = lean.max(held.distance(vec(capsule.a)));
+        }
+        assert!(jump <= 0.04 * lean, "{jump} m of {lean}");
+        unsafe { telperion_wind_free(solver) };
+    }
+    let other = Grown::new("oregon-white-oak", &[], 15).seasonal();
+    let other = made(&other);
+    let refused =
+        unsafe { telperion_wind_go_on_from(other, tree, ptr::null_mut(), ptr::null_mut()) };
+    assert_eq!(refused, TelperionStatus::ErrInvalidArg);
+    unsafe {
+        telperion_wind_free(other);
+        telperion_wind_free(tree);
     }
 }
 
