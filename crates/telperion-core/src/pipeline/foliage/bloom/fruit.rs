@@ -39,6 +39,8 @@ pub(super) fn load(radius: f64, aspect: f64) -> f64 {
 const FADES: f64 = 0.75;
 /// Where in the time it hangs a fruit is shown as ripe: all of it is still there.
 const SHOWN: f64 = 1. / 6.;
+/// The least share of its time a fruit takes to ripen, the row's own bound.
+const SOONEST: f64 = 0.05;
 
 impl BloomParams {
     /// How long one flower lives, a share of the year.
@@ -59,20 +61,42 @@ impl BloomParams {
         FADES * life + shown * (1. - FADES * life) + 0.5 * (self.lasts - life)
     }
 
-    /// Has the fruit hang ripe `ripe` of a year after the middle flower stands
-    /// open and, where told, be gone `gone` of a year after it.
-    pub fn ripen(&mut self, ripe: f64, gone: Option<f64>) {
+    /// The share of the year from the first open flower to the last fruit's fall.
+    pub fn falls(&self) -> f64 {
         let life = self.life();
-        // From the middle of its life a flower has a quarter left to its fruit.
-        let share = |t: f64| (t - (FADES - 0.5) * life) / (1. - FADES * life);
-        let shown = share(ripe);
-        if let Some(gone) = gone {
-            self.fruit_hang = (share(gone) - shown) / (1. - SHOWN);
+        FADES * life + (self.fruit_ripening + self.hangs()) * (1. - FADES * life) + self.lasts
+            - life
+    }
+
+    /// Whether the fruit of the middle flower hangs ripe, with none of it going
+    /// yet, `after` of a year after that flower stands open.
+    pub fn hangs_ripe(&self, after: f64) -> bool {
+        let into = self.fruited(after) - self.fruit_ripening;
+        (-1e-9..=0.5 * self.hangs() + 1e-9).contains(&into)
+    }
+
+    /// How far a fruit is, `after` of a year after the middle of its flower's
+    /// life: from there the flower has a quarter left to it.
+    fn fruited(&self, after: f64) -> f64 {
+        let life = self.life();
+        (after - (FADES - 0.5) * life) / (1. - FADES * life)
+    }
+
+    /// Has the fruit hang ripe `ripe` of a year after the middle flower stands
+    /// open and, where told, the last of all be gone `gone` of a year after it.
+    pub fn ripen(&mut self, ripe: f64, gone: Option<f64>) {
+        let shown = self.fruited(ripe);
+        // The last flower opens half the stagger after the middle one.
+        let late = 0.5 * (self.lasts - self.life());
+        let gone = gone.map(|gone| self.fruited(gone - late).min(1.).max(shown));
+        let hang = gone.map_or(self.fruit_hang, |gone| (gone - shown) / (1. - SHOWN));
+        // A fruit that ripens at once hangs ripe from the first on.
+        let least = SOONEST.min(shown);
+        self.fruit_ripening = (shown - SHOWN * hang).max(least);
+        if self.fruit_ripening + hang > 1. {
+            self.fruit_ripening = ((shown - SHOWN) / (1. - SHOWN)).max(least);
         }
-        self.fruit_ripening = shown - SHOWN * self.fruit_hang;
-        if self.fruit_ripening + self.fruit_hang > 1. {
-            self.fruit_ripening = (shown - SHOWN) / (1. - SHOWN);
-        }
+        self.fruit_hang = gone.map_or(hang, |gone| gone - self.fruit_ripening);
     }
 
     /// Volume of the unit-scale ovary for the renderer. The developed

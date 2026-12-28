@@ -644,7 +644,18 @@ fn a_fruit_takes_its_own_time_to_ripen_and_to_go() {
         let days = year.iter().zip(year.iter().cycle().skip(1));
         let step = days.map(|(a, b)| (a.0 - b.0).abs()).fold(0., f64::max);
         assert!(step < 0.25, "{months}: {step} in a day");
+        assert!((p.falls() - gone - middle).abs() < 1e-9 && p.hangs_ripe(ripe));
+        assert!(!p.hangs_ripe(0.5 * ripe) && !p.hangs_ripe(gone));
     }
+    // With flowers that open one after the other the last fruit falls in time.
+    let mut q = p;
+    (q.lasts, q.stagger) = (0.1, 0.5);
+    q.ripen(0.4, Some(0.45));
+    assert!((q.falls() - 0.45 - 0.05).abs() < 1e-9 && q.hangs_ripe(0.4));
+    // A month after its flower a fruit is ripe, however long it hangs.
+    q.fruit_hang = 0.3;
+    q.ripen(0.09, None);
+    assert!(q.fruit_ripening >= 0.05 && q.hangs_ripe(0.09), "{q:?}");
     // Told to hang on for ever, it goes before the next flower.
     (p.fruit_ripening, p.fruit_hang) = (0.6, 0.95);
     assert!(year_of(&p)[364].0 < 1e-3 && year_of(&p)[0].0 == 0.);

@@ -177,16 +177,21 @@ pub fn fruiting(
     };
     let (flowers, until) = (flowers.or(time("flowers")?), time("until")?);
     let number = |name: &str| stated[name].as_f64().filter(|n| *n > 0.0).ok_or_else(usage);
-    let (at, long, wide) = (number("at")?, number("long_m")?, number("wide_m")?);
+    let at = time("at")?.ok_or_else(usage)?;
+    let (long, wide) = (number("long_m")?, number("wide_m")?);
     let colour = stated["colour"].as_str().and_then(tint::colour);
     let colour = colour.ok_or_else(usage)?;
-    let guess = at - family.bloom.ripens() + 0.5 * family.bloom.lasts;
-    flowering(family, Some(flowers.unwrap_or(guess).rem_euclid(1.0)));
+    let own = family.bloom.ripens() - 0.5 * family.bloom.lasts;
+    let stays = until.map(|gone| (gone - at).rem_euclid(1.0));
+    // Flowers nobody dated wait until the last year's fruit has fallen.
+    let own = stays.map_or(own, |stays| own.min(1.0 - stays - family.bloom.lasts));
+    let middle = flowers.unwrap_or(at - own).rem_euclid(1.0);
+    flowering(family, Some(middle));
+    let ripe = (at - middle).rem_euclid(1.0);
     let mut to = family.clone();
     let bloom = &mut to.bloom;
     if flowers.is_some() || until.is_some() {
-        let ripe = (at - flowers.unwrap_or(guess)).rem_euclid(1.0);
-        bloom.ripen(ripe, until.map(|gone| ripe + (gone - at).rem_euclid(1.0)));
+        bloom.ripen(ripe, stays.map(|stays| ripe + stays));
     }
     bloom.fruit_set = bloom.fruit_set.max(SET);
     let few = || Stop::Usage("fruit.together counts from 1".into());
@@ -200,9 +205,27 @@ pub fn fruiting(
     bloom.axial_expansion = long / wide;
     let m = &mut to.material;
     [m.fruit_red, m.fruit_green, m.fruit_blue] = colour;
-    let (made, short) = bounded(family, &to)?;
+    let (made, mut short) = bounded(family, &to)?;
     *family = made;
-    Ok((ripe(family), short))
+    let bloom = &family.bloom;
+    if let Some(gone) = until {
+        let falls = (bloom.opens + bloom.falls()).rem_euclid(1.0);
+        if apart(falls, gone) > 0.01 {
+            short.push(format!("the last have fallen at {falls:.3}, not {gone:.3}"));
+        }
+    }
+    let shown = if bloom.hangs_ripe(ripe) {
+        at
+    } else {
+        self::ripe(family)
+    };
+    Ok((shown, short))
+}
+
+/// How far two times of the year lie apart, the shorter way round.
+fn apart(a: f64, b: f64) -> f64 {
+    let ahead = (a - b).rem_euclid(1.0);
+    ahead.min(1.0 - ahead)
 }
 
 /// `to` with every row that differs from `was` held inside its bounds, and what
@@ -316,8 +339,29 @@ mod tests {
         told["at"] = json!(flowers + 0.01);
         let short = fruiting(&mut apple, &told, None).unwrap().1;
         assert!(short[0].starts_with("/bloom/fruitRipening"), "{short:?}");
+        // A fruit that is told to hang on into the next flowers is a gap.
+        (told["at"], told["until"]) = (json!(0.7), json!(0.4));
+        let short = fruiting(&mut apple, &told, None).unwrap().1;
+        assert!(short.iter().any(|s| s.starts_with("the last")), "{short:?}");
         told["until"] = json!("October");
         assert!(fruiting(&mut apple, &told, None).is_err());
+    }
+
+    #[test]
+    fn a_fruit_keeps_every_date_that_can_be_kept() {
+        for (flowers, at, until) in [
+            (Some(0.33), 0.42, None),         // A month after its flower.
+            (Some(0.6), 0.0, Some(0.1)),      // At New Year.
+            (Some(0.33), 0.735, Some(0.785)), // The last falls soon after.
+            (None, 0.6, Some(0.15)),          // Held long, and no flower dated.
+        ] {
+            let mut tree = params::by_identity("yoshino-cherry").unwrap();
+            (tree.bloom.lasts, tree.bloom.stagger) = (0.1, 0.5);
+            let fruit = json!({"at": at, "flowers": flowers, "until": until,
+                "long_m": 0.03, "wide_m": 0.02, "colour": "#aa2010"});
+            let (shown, short) = fruiting(&mut tree, &fruit, None).unwrap();
+            assert_eq!((shown, short), (at, Vec::<String>::new()), "{fruit}");
+        }
     }
 
     #[test]
