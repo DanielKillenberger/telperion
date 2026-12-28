@@ -162,7 +162,8 @@ void UTelperionTreeComponent::ComeFrom(UTelperionTreeComponent* Tree, const FTel
     FallFrame = GFrameCounter;
     bToFall = true;
     SetComponentTickEnabled(PrimaryComponentTick.bStartWithTickEnabled);
-    if (bNow || !IsComponentTickEnabled())
+    // Where no tick will come, as in a world that has not begun play, it falls now.
+    if (bNow || !IsComponentTickEnabled() || !PrimaryComponentTick.IsTickFunctionRegistered())
     {
         Fall();
     }
