@@ -68,7 +68,7 @@ impl Standing<'_> {
             self.params.fork_swell.max(1.0) + 2.0 * (1.0 - pw)
         };
         let flare = self.flare();
-        rings >= 4
+        rings >= 3
             && (!self.tree.basal_reiters.is_empty()
                 || nodes.iter().any(|&n| {
                     let node = &self.tree.nodes[n];

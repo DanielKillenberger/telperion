@@ -26,23 +26,35 @@ The furthest a ring of a trunk moves, mm, and that trunk's radius there; seeds 1
 
 | tree | trunk | radius |
 |---|---|---|
-| made English oak | 231 | 361 |
+| made English oak | 232 | 361 |
 | Telperion | 224 | 844 |
-| Laurelin | 99 | 757 |
-| Oregon white oak | 71 | 184 |
+| Laurelin | 100 | 757 |
+| Oregon white oak | 73 | 184 |
 | made black walnut | 46 | 311 |
-| weeping willow | 42 | 132 |
+| weeping willow | 43 | 132 |
 | Scots pine | 40 | 269 |
 | European beech | 20 | 60 |
 | made western hemlock | 19 | 521 |
 | made London plane | 13 | 192 |
 | Ordinary | 10 | 122 |
-| cherry, made redwood, Japanese maple | under 3 | |
+| cherry, made redwood, Japanese maple | under 5 | |
 | date palm, Norway spruce, silver birch | 0, the same to the bit | |
 
-Limbs move with the trunk that bears them, and by up to 263 mm on the oak at a bend of their own. A Japanese maple's limb feet move up to 63 mm.
+Limbs move with the trunk that bears them, and by up to 264 mm on the oak at a bend of their own. A Japanese maple's limb feet move up to 63 mm.
 
 About 11,000 limbs: each foot stands inside its bearer as before, none further from its middle line than 0.75 of its radius.
+
+## Looks (R3, R4)
+
+Drawn before and after from one camera, without leaves, and looked at: the bends of the English oak, London plane, Laurelin, western hemlock, black walnut and Scots pine, whole trees of the five that move most and of the oak's seed 2, and three trees that store water.
+
+- English oak: the level rings round its foot are gone and the bark runs through. From 1.1 m a few short torn marks are left in the bark's pattern.
+- London plane, hemlock, walnut, pine: no edge, the same bark.
+- Whole trees: every trunk keeps its lean and its larger bends; the kinks in Laurelin's, Telperion's and the Oregon oak's are softer.
+- Trees that store water: no difference seen.
+- Not mended, another cause: the collar of the oak's big limb is stretched down the trunk and ends in a flat open edge, before and after.
+
+The pictures were drawn before the first review's fixes, which move trunks by under 2 mm and single limbs by up to 110 mm (the oak's seed 1, not in the pictures).
 
 ## Trees that store water
 
@@ -54,4 +66,4 @@ Growing and surfacing the twelve presets, seed 1, least processor time of five t
 
 ## Known limit: a cut
 
-The sideways step between the whole tree's middle line and the stump's end, cuts at seven heights, two seeds a preset, against #487 at aebe9714b. 24 of 30 trees are within 3 mm of before. The rest: Laurelin 0.5 to 23 mm, Oregon white oak 1 to 24, Scots pine 1 to 15, made oak 8 to 39 and 67 to 121 (radius 389), Telperion seed 7 185 to 443 at 12.1 m (radius 765).
+The sideways step between the whole tree's middle line and the stump's end, cuts at seven heights, two seeds a preset, against #487 at aebe9714b. 24 of 30 trees are within 3 mm of before. The rest: Laurelin 0.5 to 23 mm, Oregon white oak 1 to 24, Scots pine 1 to 15, made oak 8 to 39 and 67 to 121 (radius 389), Telperion seed 7 185 to 443 at 12.1 m (radius 765). `a-cut-limb-keeps-its-width` mends it.

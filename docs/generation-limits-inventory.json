@@ -7021,12 +7021,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": ". max ( over . map_or ( 0 . , | o | o . 1 ) )",
-    "classification": "algorithm",
-    "reason": "The buried end follows a leaning foot by the larger of two shares."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
     "site": "if axis . y < = 0 . {",
     "classification": "algorithm",
     "reason": "A first piece that does not rise has no line to continue below grade."
@@ -7039,9 +7033,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": "if tree . in_clothing ( path [ 1 ] ) | | rings . iter ( ) . all ( | s | s . r < = 0 . 035 ) {",
+    "site": "if rings . iter ( ) . all ( | s | s . r < = 0 . 035 ) {",
     "classification": "algorithm",
-    "reason": "Fronds and thin wood keep their line: no bend there is spread."
+    "reason": "Thin wood keeps its line: no bend there is spread."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",

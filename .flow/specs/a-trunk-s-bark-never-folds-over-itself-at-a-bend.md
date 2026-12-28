@@ -53,7 +53,8 @@ After this, no trunk or thick limb shows such an edge.
 - Builder, 28 Dec 2026: the stub under the ground follows a leaning foot only as far as keeps the bark from folding (0.78). The Oregon oak's foot stays upright so, which its roots' test asks for.
 - Builder, 28 Dec 2026: every limb now starts where its bearer is drawn. Limbs did not follow a trunk smoothed by the first step before, on trees with several stems; a Japanese maple's limb feet move up to 63 mm for it.
 - The base changed while this was built. #487 weighs a ring's direction by its pieces' lengths, which alone ended most folds of the table above; what was left, and this change, are in the result.
-- Known limit, host, 28 Dec 2026: a trunk cut at a height ends in a ring that stands where the wood grew, while the whole tree was drawn with the bends beside it spread. So the stump can step sideways at the cut. It is not built here; the numbers are in the result.
+- Builder, 28 Dec 2026, after the first review: a fold can stay where stout wood bends sharply at a piece that bears leaves, because leaves are packed along that straight piece and the wood may not move under them (R4). Such a place needs a bend of about 40 cm in one piece on wood over 5 cm in radius; there is none on the nine trees asked, two seeds each.
+- Known limit, host, 28 Dec 2026: a trunk cut at a height ends in a ring that stands where the wood grew, while the whole tree was drawn there with its bends spread. So a stump can step sideways at the cut: from 185 to 443 mm on Telperion seed 7 (radius 765), 67 to 121 and 8 to 39 on the made oak's seeds 4 and 5, 1 to 24 on the Oregon oak's seed 3, 0.5 to 23 on Laurelin's and 1 to 15 on the Scots pine's. `a-cut-limb-keeps-its-width` draws the cut's end on the whole tree's line and takes these numbers as its bar.
 
 ## Result
 
