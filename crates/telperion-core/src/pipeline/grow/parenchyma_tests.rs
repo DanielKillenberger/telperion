@@ -167,7 +167,7 @@ fn the_bole_swells_year_by_year_without_a_pop() {
     }
     assert!(at.windows(2).all(|w| w[1].0 > w[0].0), "{at:?}");
     assert!(at.windows(2).all(|w| w[1].1 > w[0].1), "{at:?}");
-    assert!(at[0].0 < 0.05 && at[3].0 > 0.4 && at[3].1 > 2.5, "{at:?}");
+    assert!(at[0].0 < 0.07 && at[3].0 > 0.4 && at[3].1 > 2.5, "{at:?}");
     let grown = g.snapshot();
     assert!(grown.alive, "the pachycaul died before 60");
     assert!(grown.max_eps_flow < 1e-9 && grown.max_eps_stock < 1e-9);

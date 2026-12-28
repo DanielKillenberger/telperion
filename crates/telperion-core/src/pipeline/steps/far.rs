@@ -1,11 +1,13 @@
 //! The steps of a tree a few pixels tall, past those `build` makes: a hundred
 //! or two triangles each, still one leaf and one twig a group of this tree's
 //! own. So few are drawn plainer and chosen with more care than a finer step's.
-use super::{crown::balance, *};
+use super::*;
 
 /// The coarsest group is at most this share of the tree across, which is then
-/// some 15 pixels tall and more, and still has a shape.
+/// some 15 pixels and more, and still has a shape. A crown wider than it is tall
+/// would be lower than that: it keeps 13 pixels of height.
 const COARSEST: f64 = 0.4;
+const LOWEST: f64 = 6.0 / 13.0;
 /// How wide the boxes of leaves are, as a share of a finer step's, and how much
 /// wider leaves make those of the twigs they hide, against once in a finer step.
 /// Each species needs its own triangles: with smaller boxes of leaves a spruce
@@ -15,12 +17,10 @@ const COARSEST: f64 = 0.4;
 /// Two trees they were not fitted on, a Japanese maple and a weeping willow of
 /// 40, keep their shape with them but take 216 and 268.
 const BOXES: [f64; 2] = [0.84, 2.7];
-/// How often the faces and then the widths are found, how often the faces are
-/// chosen anew each time for what the step shows the sky, and how much more is
-/// asked of them than what was short.
+/// How often the faces and then the widths are found, and how often the faces are
+/// chosen anew each time for what the step shows the sky.
 const TURNS: usize = 2;
-const TRIES: usize = 3;
-const EAGER: f64 = 1.5;
+const TRIES: usize = 4;
 /// How close what it covers and the wood seen in it come to the tree's: these
 /// samples tell no less.
 const CLOSE: [f64; 2] = [0.01, 0.04];
@@ -35,7 +35,7 @@ impl Tree<'_> {
         [self.bare, self.whole, self.seen] = [self.bare, self.whole, self.seen].map(|v| v / 4.0);
         let mut widths = Widths::new(widths, CLOSE);
         let mut steps = Vec::new();
-        while size(rung + 1) <= self.across * COARSEST {
+        while size(rung + 1) <= (self.across * COARSEST).min(self.tall * LOWEST) {
             rung += 1;
             steps.push(Step {
                 far: true,
@@ -59,17 +59,11 @@ impl Tree<'_> {
             });
             return self.drawn(size, &groups, widths.at);
         }
-        let choices = groups.leafy().map(|(crown, pieces)| crown.choices(pieces));
-        let choices: Vec<_> = choices.collect();
-        let faced = |groups: &mut Groups, up| {
-            for ((_, pieces), choices) in groups.crowns.iter_mut().flatten().zip(&choices) {
-                balance(pieces, choices, up);
-            }
-        };
+        let choices = groups.choices();
         let mut up = 1.0f64;
-        faced(&mut groups, up);
+        groups.face(&choices, up);
         self.solve(&groups, widths);
-        let mut tubes = self.empty.above(cover::QUICK);
+        let mut tubes = self.empty.above(cover::CLOSE);
         groups.wood.cover_tubes(&mut tubes);
         // The widths answer for the sides alone and change what the sky sees.
         for _ in 0..TURNS {
@@ -81,11 +75,11 @@ impl Tree<'_> {
                 if short.abs() < best.0 {
                     best = (short.abs(), up);
                 }
-                up = (up * (EAGER * short).exp_fixed()).clamp(0.2, 5.0);
-                faced(&mut groups, up);
+                up = (up * short.exp_fixed()).clamp(0.2, 5.0);
+                groups.face(&choices, up);
             }
             up = best.1;
-            faced(&mut groups, up);
+            groups.face(&choices, up);
             self.solve(&groups, widths);
         }
         self.drawn(size, &groups, widths.at)

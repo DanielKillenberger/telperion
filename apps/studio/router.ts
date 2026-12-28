@@ -221,7 +221,7 @@ function extractOverrides(query: URLSearchParams): Record<string, string> {
 
 export function applyTraitOverrides(base: GrowerParams, overrides: Record<string, string>): GrowerParams {
   let family = base.family;
-  for (const [path, raw] of Object.entries(currentNames(overrides, base.family))) {
+  for (const [path, raw] of Object.entries(currentNames(overrides, base))) {
     const p = PARAMETERS.find((row) => row.path === path);
     if (!p || path === "/age" || path === "/skeleton/seed") throw Error("Unknown trait " + path);
     if (raw === "" && p.optional) {

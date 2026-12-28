@@ -118,7 +118,9 @@ fn visited(
         return Ok(vec![low, high]);
     }
     let mut values: Vec<f64> = (0..steps)
-        .map(|i| low + (high - low) * i as f64 / (steps - 1) as f64)
+        .map(|i| i as f64 / (steps - 1) as f64)
+        // Written so that it ends on the range's own two ends.
+        .map(|t| low * (1.0 - t) + high * t)
         .map(|v| if kind.whole() { v.round() } else { v })
         .collect();
     values.dedup();

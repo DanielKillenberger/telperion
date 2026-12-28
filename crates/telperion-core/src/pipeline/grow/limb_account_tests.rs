@@ -1,8 +1,8 @@
-use super::arena::{Arena, FLAG_TERMINAL_ALIVE};
+use super::arena::Arena;
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::limb_account::in_debt;
-use super::pass2::{run_pass2a_summer, run_pass2b_turnover, upkeep, SummerAssimilate};
+use super::pass2::{run_pass2a_summer, run_pass2b_turnover, SummerAssimilate};
 use super::traits::{ModelConstants, Traits};
 use crate::presets::Preset;
 
@@ -31,7 +31,7 @@ impl Beech {
         let light = s.snapshot().light;
         let h = arena.segs.iter().map(|s| s.tip_v3()[2]).fold(0., f64::max);
         let (r_ls, n_sap) = (traits.r_ls(h, &mc), traits.n_sap(age, &mc));
-        let summer = run_pass2a_summer(&mut arena, &light, h, r_ls, n_sap, &traits, &mc);
+        let summer = run_pass2a_summer(&mut arena, &light, r_ls, n_sap, &traits, &mc);
         Self {
             arena,
             summer,
@@ -48,7 +48,13 @@ impl Beech {
     }
 
     fn in_debt(&self) -> Vec<bool> {
-        in_debt(&self.arena, &self.summer, self.n_sap, &self.traits)
+        in_debt(
+            &self.arena,
+            &self.summer,
+            self.r_ls,
+            self.n_sap,
+            &self.traits,
+        )
     }
 
     /// The segments that `base` carries, itself first.
@@ -136,61 +142,75 @@ fn a_sound_limb_is_not_lost_with_a_poor_one_it_carries() {
     assert!(debt[poor] && !debt[base]);
 }
 
-/// A side shoot yet to bear its first leaf has earned nothing, and stays
-/// while its tip lives.
+/// A tip that puts out no leaf is given up after the years a debt may stand.
+/// It was once kept for as long as its tip lived, and a sixth of an oak's ends
+/// were bare stubs of nine years and more.
 #[test]
-fn a_leafless_shoot_is_kept_by_its_live_tip() {
-    let mut t = Beech::grown();
-    let borne: Vec<bool> = {
-        let mut b = vec![false; t.arena.segs.len()];
-        for s in t.arena.segs.iter().filter(|s| s.alive()) {
-            if s.parent != u32::MAX {
-                b[s.parent as usize] = true;
-            }
+fn no_shoot_stands_leafless_for_years() {
+    for preset in [Preset::OregonWhiteOak, Preset::WeepingWillow] {
+        let traits = preset.parameters().traits.to_traits();
+        let mut s = GrowthSession::begin(traits, ModelConstants::default(), 1);
+        s.grow_to(50);
+        let a = s.arena();
+        let mut bears = vec![false; a.segs.len()];
+        for s in a.segs.iter().filter(|s| s.alive() && s.parent != u32::MAX) {
+            bears[s.parent as usize] = true;
         }
-        b
-    };
-    let end = (1..borne.len())
-        .find(|&i| {
-            let s = &t.arena.segs[i];
-            s.alive() && s.terminal_alive() && !borne[i] && !t.summer.is_main[i]
-        })
-        .unwrap();
-    t.strip(end);
-    t.summer.a_above_summer[end] = 0.;
-    assert!(!t.in_debt()[end]);
-    t.arena.segs[end].flags &= !FLAG_TERMINAL_ALIVE;
-    assert!(t.in_debt()[end]);
+        let end = |i: &usize| a.segs[*i].alive() && !bears[*i];
+        let ends: Vec<_> = (1..bears.len()).filter(end).collect();
+        let stub = |i: &&usize| a.seg_leaf_area(**i) <= 0. && a.segs[**i].birth_year < 44;
+        let stubs = ends.iter().filter(stub).count();
+        assert!(
+            ends.len() > 100 && 20 * stubs < ends.len(),
+            "{preset:?}: {stubs}"
+        );
+    }
 }
 
-/// Leaves that would not be worth building are held while they pay the upkeep
-/// of the limb and the ring it lays down; under that, the limb is in debt. Its
-/// fine wood counts as it is, so with half of it cut away the same leaves pay.
+/// A limb with leaves only at its far end, as well lit as the tree's mean, and
+/// a long bare way to them is given up; on a fifth of that way the same leaves
+/// stay.
 #[test]
-fn a_limb_holds_leaves_it_would_not_build_again() {
+fn a_limb_leafy_only_at_its_far_end_is_given_up() {
     let mut t = Beech::grown();
     let base = t.best_limb();
-    let build = t.traits.break_even_c(0., t.r_ls, t.n_sap);
     let limb = t.limb(base);
-    let leaf: f64 = limb.iter().map(|&i| t.arena.seg_leaf_area(i)).sum();
-    let hold = |t: &Beech| {
-        let ring = |i: usize| t.arena.segs[i].sapwood * t.arena.segs[i].length / t.n_sap;
-        let costs = |&i: &usize| {
-            upkeep(&t.arena, i, &t.traits).iter().sum::<f64>() + ring(i) * t.traits.c_wood_cr()
-        };
-        limb.iter().map(costs).sum::<f64>() / leaf
-    };
-    let holds = |t: &mut Beech, each: f64| {
-        limb.iter().for_each(|&i| t.summer.p_mid[i] = each);
+    let far = |t: &Beech, i: usize| t.arena.segs[i].path_len - t.arena.segs[base].path_len;
+    let end = limb.iter().map(|&i| far(&t, i)).fold(0., f64::max);
+    let near = |i: &usize| far(&t, *i) < 0.8 * end;
+    let bare: Vec<_> = limb.iter().copied().filter(near).collect();
+    bare.iter().for_each(|&i| t.strip(i));
+    let leaf: Vec<_> = (0..t.arena.segs.len())
+        .map(|i| t.arena.seg_leaf_area(i))
+        .collect();
+    let earned: f64 = leaf.iter().zip(&t.summer.p_mid).map(|(a, p)| a * p).sum();
+    let mean = earned / leaf.iter().sum::<f64>();
+    assert!(limb.iter().map(|&i| leaf[i]).sum::<f64>() > 0.);
+    limb.iter().for_each(|&i| t.summer.p_mid[i] = mean);
+    assert!(!t.in_debt()[base]);
+    for &i in &bare {
+        t.arena.segs[i].length *= 5.;
+    }
+    assert!(t.in_debt()[base]);
+}
+
+/// The same poor limb stays on a tree that is as poor, and goes from one that
+/// does well elsewhere.
+#[test]
+fn a_shaded_limb_goes_only_where_the_rest_does_better() {
+    let mut t = Beech::grown();
+    let base = t.best_limb();
+    let limb = t.limb(base);
+    let full = t.summer.p_mid.clone();
+    let mut kept = |on: &[usize], by: f64| {
+        t.summer.p_mid.clone_from(&full);
+        on.iter().for_each(|&i| t.summer.p_mid[i] *= by);
         !t.in_debt()[base]
     };
-    let whole = hold(&t);
-    assert!(1.01 * whole < build);
-    assert!(holds(&mut t, 1.01 * whole));
-    assert!(!holds(&mut t, 0.9 * whole));
-    t.arena.cohorts.iter_mut().for_each(|c| c.wood_vol *= 0.5);
-    let cut = hold(&t);
-    assert!(cut < whole && holds(&mut t, 0.5 * (cut + whole)));
+    let all: Vec<_> = (0..full.len()).collect();
+    let shade = (1..100).map(|k| f64::from(k) / 100.);
+    let least = shade.into_iter().find(|&by| kept(&all, by)).unwrap();
+    assert!(!kept(&limb, least), "{least}");
 }
 
 /// Part of a leaf life's year is a part of the shoots, each whole: a bearer
@@ -204,9 +224,9 @@ fn a_bearer_that_pays_keeps_its_shoots_at_any_leaf_life() {
             let had: Vec<_> = (0..t.arena.segs.len())
                 .map(|i| t.arena.seg_shoots(i))
                 .collect();
-            let (h, r, n) = (t.height(), t.r_ls, t.n_sap);
+            let (r, n) = (t.r_ls, t.n_sap);
             let (s, l, mc) = (&t.summer, &t.light, ModelConstants::default());
-            let end = run_pass2b_turnover(&mut t.arena, s, l, h, r, n, age + 1, &t.traits, &mc);
+            let end = run_pass2b_turnover(&mut t.arena, s, l, r, n, age + 1, &t.traits, &mc);
             let pays = |i: &usize| had[*i] > 0 && s.p_mid[*i] >= s.c_be_mid[*i];
             for i in (0..had.len())
                 .filter(|&i| t.arena.segs[i].alive())

@@ -39,11 +39,12 @@ export function NumberBox({ value, change, unit, ...props }: {
     }} />{suffix}</span>;
 }
 
-function Dial({ c, params, setParams, label = c.row.label, window, explanation }: Editor & {
+function Dial({ c, params, setParams, label = c.row.label, window, explanation, ends }: Editor & {
   c: Control;
   label?: string;
   window?: [number, number];
   explanation?: string;
+  ends?: Ends;
 }) {
   const p = c.row;
   const id = "gd-" + p.path;
@@ -75,6 +76,7 @@ function Dial({ c, params, setParams, label = c.row.label, window, explanation }
       aria-valuetext={numeric === undefined ? undefined : displayNumber(numeric * factor) + " " + suffix}
       min={range.ends[0]} max={range.ends[1]} step={range.notch} value={numeric}
       onChange={event => update(event.target.value)} />}
+    {range && ends && <div className="line ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>}
     {heightHint && <p id={heightHint}>For a taller tree, try increasing Age.</p>}
     <details className="help">
       <summary>About {label.toLowerCase()}</summary>
@@ -90,7 +92,7 @@ export function Dials(editor: Editor) {
   const [filter, setFilter] = useState("");
   const groups = controls(params.preset).map(g => ({ ...g, items: groupColorControls(g.controls) }));
   const anyChanged = groups.some(g => g.controls.some(c => changed(c, params.family, params.preset)));
-  const results = groups.map(g => ({ ...g, shown: g.items.filter(item => matchesItem(item, filter)) }));
+  const results = groups.map(g => ({ ...g, shown: g.items.filter(item => matchesItem(item, filter, shapeNames.get(item.id))) }));
   return <>
     <div className="line">
       <input type="search" placeholder="Search traits…" aria-label="Search traits"
@@ -118,8 +120,10 @@ export function Dials(editor: Editor) {
   </>;
 }
 
+/** What a slider's two ends stand for, in words. */
+type Ends = [low: string, high: string];
 type SculptRow =
-  | [label: string, path: string, window?: [number, number], explanation?: string]
+  | [label: string, path: string, window?: [number, number], explanation?: string, ends?: Ends]
   | { kind: "color"; label: string; prefix: string };
 const sculpt: Record<string, SculptRow[]> = {
   Branches: [
@@ -135,6 +139,7 @@ const sculpt: Record<string, SculptRow[]> = {
     ["Height potential", "/traits/form/heightScale", [5, 80]],
   ],
   Trunk: [
+    ["Grown among neighbours", "/traits/form/neighbourCloseness", [0, 1], undefined, ["in the open", "in a dense wood"]],
     ["New shoot radius", "/traits/form/primaryRadiusM", [0.001, 0.03]],
     ["Shoot bend", "/traits/form/wanderRadPerM", [0, 1]],
     ["Width at the roots", "/surface/flareRadius"],
@@ -176,6 +181,12 @@ const sculpt: Record<string, SculptRow[]> = {
   ],
 };
 
+/** What the Shape panel calls a row or a color, so a search finds it by that name too:
+ * the tree's own, and the supernatural one that takes its place there. */
+export const shapeNames = new Map(Object.values(sculpt).flat()
+  .map(entry => Array.isArray(entry) ? [entry[1], entry[0]] : [entry.prefix, entry.label])
+  .flatMap(([path, label]) => [[path, label], ["/supernatural" + path, label]]));
+
 export function Studio(editor: Editor) {
   const groups = controls(editor.params.preset);
   const rows = groups.flatMap(g => g.controls);
@@ -195,11 +206,11 @@ export function Studio(editor: Editor) {
             const triple = useOverride ? override : triples.find(t => t.id === entry.prefix)!;
             return <TraitColorPicker key={triple.id} {...editor} triple={triple} label={entry.label} />;
           }
-          const [label, path, window, explanation] = entry;
+          const [label, path, window, explanation, ends] = entry;
           const override = "/supernatural" + path;
           const active = family.supernatural.enabled && readRow(family, override) !== undefined ? override : path;
           const c = rows.find(row => row.id === active)!;
-          return <Dial key={active} {...editor} c={c} label={label} window={window} explanation={explanation} />;
+          return <Dial key={active} {...editor} c={c} label={label} window={window} explanation={explanation} ends={ends} />;
         })}
       </details>)}
   </>;

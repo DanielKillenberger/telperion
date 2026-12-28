@@ -235,8 +235,8 @@ fn a_family_is_refused_by_the_name_of_what_is_wrong() {
         (r#"{"age": -1}"#, "age = -1"),
         (r#"{"bloom": {"petalNotch": 40}}"#, "bloom petal notch"),
         (
-            r#"{"traits": {"form": {"crownClearFrac": 0.81}}}"#,
-            "crownClearFrac = 0.81",
+            r#"{"traits": {"form": {"neighbourCloseness": 1.01}}}"#,
+            "neighbourCloseness = 1.01",
         ),
     ] {
         let (status, why) = passed(family).unwrap_err();
@@ -314,8 +314,8 @@ fn several_rows_change_at_once_and_nothing_else_does() {
         ),
         (r#"{"/canopy/scatter": null}"#, "/canopy/scatter"),
         (
-            r#"{"/traits/form/crownClearFrac": 0.81}"#,
-            "crownClearFrac = 0.81",
+            r#"{"/traits/form/neighbourCloseness": 1.01}"#,
+            "neighbourCloseness = 1.01",
         ),
         ("[1.5]", "an object of paths and values"),
         ("", "malformed rows JSON"),

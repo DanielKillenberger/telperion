@@ -67,7 +67,11 @@ pub(super) fn frames(
         } else if straight(i + 1) {
             segments[i]
         } else {
-            let mean = segments[i - 1] + segments[i];
+            // By the length of the other one: a ring a few millimetres from the
+            // next lies as that short piece does, and does not take half of the
+            // bend, which would turn a stout ring into its neighbour.
+            let [before, after] = [i, i + 1].map(|k| (samples[k].p - samples[k - 1].p).length());
+            let mean = (segments[i - 1] * after + segments[i] * before) / (before + after);
             if mean.length_squared() > 1e-9 {
                 mean.normalized()
             } else {

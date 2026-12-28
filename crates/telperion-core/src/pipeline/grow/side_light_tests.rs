@@ -352,3 +352,17 @@ fn side_light_speed() {
         );
     }
 }
+
+/// A shoot below the lowest leaf stands in the crown's shade, not in the open:
+/// the light under a crown goes on down to the ground.
+#[test]
+fn the_crowns_shade_reaches_the_ground() {
+    let crown: Vec<_> = (-6..=6)
+        .flat_map(|x| (-6..=6).map(move |y| ([f64::from(x) * 0.5, f64::from(y) * 0.5, 4.], 1.)))
+        .collect();
+    let light = super::light::LightField::build(&crown, 0.5);
+    for z in [0.1, 1., 2., 3.] {
+        let low = light.sample([0., 0., z]);
+        assert!(low < 0.5, "{z} m: {low}");
+    }
+}

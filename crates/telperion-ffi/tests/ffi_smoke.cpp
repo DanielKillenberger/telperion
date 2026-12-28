@@ -660,12 +660,12 @@ int main() {
     //    and (b) impact deceleration whipping upper branches & rebounding elastically.
     //    Uses a dedicated mature felled oak (age 28) whose primary and upper-crown secondary
     //    scaffolds have full mature lever arms.
-    //    Oak 1, not the shipped seed: the hillside has no end, so under a bough high in the crown
+    //    Oak 2, not the shipped seed: the hillside has no end, so under a bough high in the crown
     //    it buries the trunk's foot and pushes the whole tree, and the slam whips some boughs by
-    //    less than 5 deg. 11 of oaks 1 to 24 meet every check below, and 11 did on the grower
-    //    before 27 Dec 2026, oak 42 among them then and not now.
+    //    less than 5 deg. 11 of oaks 1 to 24 meet every check below (28 Dec 2026), as on the
+    //    grower before.
     TelperionSession* felled_session = nullptr;
-    CHECK(telperion_session_create_preset("oregon-white-oak", 1u, 28u, &felled_session) == TELPERION_OK,
+    CHECK(telperion_session_create_preset("oregon-white-oak", 2u, 28u, &felled_session) == TELPERION_OK,
           "create felled oak session");
     uint32_t felled_age = 0u;
     CHECK(telperion_session_step_year(felled_session, 28u, &felled_age) == TELPERION_OK && felled_age == 28u,

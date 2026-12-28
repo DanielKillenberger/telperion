@@ -33,7 +33,7 @@ pub struct Saw {
 /// The least cosine between a limb and the way its face looks. A limb that
 /// runs flatter to the saw than this ends as much askew as this, since its
 /// face would else have no end.
-const FLATTEST: f64 = 0.2;
+pub(super) const FLATTEST: f64 = 0.2;
 
 /// A face with what it is seated by.
 struct End {

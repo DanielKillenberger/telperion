@@ -2,7 +2,7 @@
 use crate::common;
 use crate::resolution;
 use resolution::settled;
-use telperion_core::{math::Vec3, mesh, presets::Preset};
+use telperion_core::{math::Vec3, mesh, presets::Preset, surface::Curve};
 use telperion_render::{Camera, Renderer, View, STILL_FORMAT};
 
 /// The oaks whose trunks are read together.
@@ -14,6 +14,18 @@ fn bound(distance: usize) -> f64 {
         7.25
     } else {
         6.46
+    }
+}
+
+/// The middle of the trunk so high. Trunks lean: oak 12 stands half a metre
+/// beside its foot there, out of a strip about the axis (28 Dec 2026).
+fn trunk_at(curve: &Curve, height: f64) -> Vec3 {
+    let trunk = curve.runs.iter().find(|run| run.trunk).unwrap();
+    let points = &curve.points[trunk.first as usize..(trunk.first + trunk.count) as usize];
+    let above = points.iter().find(|point| point.centre.y >= height);
+    Vec3 {
+        y: height,
+        ..above.expect("the trunk is as high").centre
     }
 }
 
@@ -38,7 +50,7 @@ fn resolved_scales_survive_until_the_two_pixel_boundary() {
         renderer.submit(&tree).unwrap();
         renderer.set_material(family.material);
         for (distance, errors) in [2, 4].into_iter().zip(&mut errors) {
-            let target = Vec3::new(0.0, 2.0, 0.0);
+            let target = trunk_at(&tree.curve, 2.0);
             let camera = Camera {
                 target,
                 position: target

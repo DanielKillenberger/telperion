@@ -179,9 +179,16 @@
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.5
 /traits/form/heightScale = 200.0
-/traits/form/shootMaxM = 1.2
-/traits/form/apicalControl = 0.4
-/traits/form/branchReadiness = 1.98
+/traits/form/shootMaxM = 1.7
+
+# The limbs reach further a year than the twigs do, whose internodes stay short
+# enough to crook.
+/traits/form/twigReachM = 0.55
+# 0.4 was fitted on seedlings that began as a bare half-metre stem, which
+# kept the first limbs off the ground. Begun small, a sapling at 0.4 grew one
+# into a second stem; a leader that holds it back is set by eye.
+/traits/form/apicalControl = 0.3
+/traits/form/branchReadiness = 1.7
 /traits/form/paStepBranch = 0.25
 /traits/form/paAgingRate = 0.004
 /traits/form/insertionRad = 0.94
@@ -196,8 +203,9 @@
 /traits/form/sympodialAbort = 0.48
 /traits/form/acrotonyStart = 0.54
 /traits/form/lateralPlanarity = 0.0
-/traits/form/crownClearFrac = 0.44
-/traits/form/budStockPerM = 85.0
+/traits/form/neighbourCloseness = 0.4
+/traits/form/crownArrest = 0.25
+/traits/form/budStockPerM = 5.0
 /traits/form/budDecayRate = 0.025
 /traits/form/fineShootLeafM2 = 0.042
 /traits/form/twigDroopLo = 0.08
@@ -213,11 +221,9 @@
 # Tuned with `tune`: session v2-40, iteration 796.
 /traits/form/boughUpturn = 0.6
 /traits/form/twigRadialScale = 0.18
-/traits/form/limbLift = 0.06
 /traits/form/apicalRelax = 1.0
-/traits/form/apicalRelaxHeightM = 14.0
-/traits/form/sympodialOrderDecay = 0.95
-/traits/form/crownClearStrength = 12.0
+/traits/form/apicalRelaxHeightM = 10.0
+/traits/form/sympodialOrderDecay = 0.65
 
 /material/leafFormVariation = 0.83
 /material/leafChromaVariation = 0.64

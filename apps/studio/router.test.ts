@@ -30,7 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
-import { fromRecipe } from "./trees";
+import { fromRecipe, libraryTree } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -527,6 +527,41 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(look("&/material/plateElongation=6")).toBe(presetById("scots-pine").material.plateStretch);
     for (const wrong of ["17", "long", ""]) expect(() => look("&/material/plateElongation=" + wrong)).toThrow("Invalid value");
     expect(() => look("&/material/plateElongation=17&/material/plateStretch=2")).toThrow("is now /material/plateStretch");
+  });
+
+  it("opens a link and a Saved Look that kept a trunk bare as a tree among neighbours", () => {
+    const old = "?/traits/form/crownClearFrac=0.5&/traits/form/crownClearStrength=12&/traits/form/limbLift=0.1";
+    const { route, warning } = decodeRoute("/tree/silver-birch", old);
+    expect(warning).toBeNull();
+    expect(route.mode === "tree" && paramsFromTreeRoute(route).family.traits.form.neighbourCloseness).toBeCloseTo(0.36);
+    const look = (rows: string) => fromRecipe("?species=silver-birch" + rows).family.traits.form.neighbourCloseness;
+    expect(look("&" + old.slice(1))).toBeCloseTo(0.36);
+    expect(look("&/traits/form/limbLift=0.1")).toBe(presetById("silver-birch").traits.form.neighbourCloseness);
+    // A link holds what differs from its species: the other half is what that one had.
+    const pine = (rows: string) => fromRecipe("?species=scots-pine&/traits/form/crownClear" + rows).family.traits.form.neighbourCloseness;
+    expect(pine("Strength=0")).toBeCloseTo(0.688 ** 2 * 0.6);
+    expect(pine("Frac=0.5")).toBeCloseTo(0.36);
+    expect(() => look("&/traits/form/crownClearFrac=0.9")).toThrow("Unknown trait /traits/form/crownClearFrac");
+  });
+
+  it("completes an older link to a Library tree with what that tree was published with", async () => {
+    const family = structuredClone(presetToParams(presetById("silver-birch")).family) as { traits: { form: Record<string, unknown> } };
+    delete family.traits.form.neighbourCloseness;
+    Object.assign(family.traits.form, { crownClearFrac: 0.5, crownClearStrength: 12 });
+    const { seed, age } = { seed: presetById("silver-birch").skeleton.seed, age: presetById("silver-birch").age };
+    vi.stubGlobal("fetch", async () => Response.json({ family_json: family, seed, age, common_name: "Old birch" }));
+    const { params } = await libraryTree("?tree=comm-9", new AbortController().signal, (async () => ({ buildMs: 0 })) as never)
+      .finally(() => vi.unstubAllGlobals());
+    const opened = (rows: string) => {
+      const { route, hasExplicitSeed, hasExplicitAge } = parseEncoded("/?tree=comm-9" + rows);
+      if (route.mode !== "tree") throw Error("No tree");
+      const { params: tree, warning } = applyBaselineRouteOverrides(params, route, { seed: hasExplicitSeed, age: hasExplicitAge });
+      expect(warning).toBeNull();
+      return tree.family.traits.form.neighbourCloseness;
+    };
+    expect(opened("")).toBeCloseTo(0.36);
+    expect(opened("&/traits/form/crownClearStrength=0")).toBeCloseTo(0.15);
+    expect(opened("&/traits/form/crownClearFrac=0.25")).toBeCloseTo(0.09);
   });
 
   it("reads the old shedding row as far as the bark's curl let it show", () => {

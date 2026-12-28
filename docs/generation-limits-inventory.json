@@ -1692,6 +1692,18 @@
     "reason": "Exact dormancy fast-path delegating to `extension` when basal reiteration is inactive or on order-0 trunks; sets no cap (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
+    "site": ". clamp ( - 16 . 0 , 15 . 0 )",
+    "classification": "numeric",
+    "reason": "The turns a limb's flank has made, kept to the five bits that store them; no geometry is bounded."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
+    "site": ". min ( DEBT_MASK )",
+    "classification": "numeric",
+    "reason": "A limb's years in debt, kept to the three bits that store them; it is shed after two."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/competition.rs",
     "site": ". max ( 0 . )",
     "classification": "numeric",
@@ -2424,6 +2436,12 @@
     "reason": "Avoid a lattice when no leaf deposits exist or no light can be attenuated."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/light.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "The share of open sky a leaf sees, a mean over its points; it limits no tree."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/mechanics.rs",
     "site": ". clamp ( 0 . 0 , 1 . 0 )",
     "classification": "numeric",
@@ -2749,33 +2767,39 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". max ( 0 . 0 )",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A unit heading's rise kept inside the arcsine's domain against rounding; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": ". min ( 1 . 0 )",
+    "site": ". clamp ( - 1 . 0 , 1 . 0 )",
     "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "A unit heading's rise kept inside the arcsine's domain against rounding; it caps nothing."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if creep < = 0 . 0 | | arena . segs . is_empty ( ) {",
+    "site": ". max ( 1e - 18 )",
+    "classification": "numeric",
+    "reason": "A segment's own length squared kept above zero before it divides; it caps nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": ". max ( 1e - 18 )",
+    "classification": "numeric",
+    "reason": "A segment's section kept above zero before it divides; it caps nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": ". max ( 1e - 9 )",
+    "classification": "numeric",
+    "reason": "The sine of an arm's lean kept above zero before it divides; it caps nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": ". min ( d_unbent [ 2 ] / s . length )",
     "classification": "algorithm",
-    "reason": "Dormant no-op fast path when annual mechanical creep is zero or arena is empty (fn-387)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if k < = 0 . 0 | | fall0 < = 0 . 0 | | fall0 > = std : : f64 : : consts : : PI - 1e - 12 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
-    "site": "if s = = 0 . 0 & & c < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "reason": "In a cut the ground keeps wood from sinking below the pitch it had, and lifts it no further; it caps no growth."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
@@ -3205,12 +3229,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": ". clamp ( 0 . 0 , 1 . 0 )",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": ". clamp ( 0 . 18 , 2 . 20 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -3307,12 +3325,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": "if is_main | | self . crown_clear_frac < = 0 . 0 {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": "if pa_lat > = 1 . 0 {",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -3348,16 +3360,22 @@
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": "if z_clear < = 0 . 25 | | z > = z_clear {",
-    "classification": "numeric",
-    "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
+    "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A part that does not pay its way adds nothing to its bearer's account, and a tree that gains nothing asks no share of its limbs. No length or population is capped."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
-    "reason": "A part that does not pay its way adds nothing to its bearer's account. No length or population is capped."
+    "reason": "A part that does not pay its way adds nothing to its bearer's account, and a tree that gains nothing asks no share of its limbs. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Leaves that live under a year are built once in it. No length or population is capped."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
@@ -3988,6 +4006,24 @@
     "site": ". max ( 1 . 0 )",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". clamp ( 0 . 2 , 5 . 0 )",
+    "classification": "algorithm",
+    "reason": "Damps the correction of faces turned up that one step hands to the next, as the far steps damp theirs; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Keeps a view with next to nothing in it from dividing by nothing; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Keeps a view with next to nothing in it from dividing by nothing; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/boxes.rs",
@@ -5677,12 +5713,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
-    "site": "if start > = end | | ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 035 ) {",
-    "classification": "algorithm",
-    "reason": "Early skip for thin runs where `smoothstep(0.035, 0.085, r)` is identically zero; sets no cap (basitony-multistem)."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
     "site": "if stool_w < = 0 . 0 | | samples . len ( ) < 2 | | path_nodes . len ( ) ! = samples . len ( ) {",
     "classification": "algorithm",
     "reason": "Exact O(1) fast-path and slice-length precondition in `ground_column` (basitony-multistem)."
@@ -6822,6 +6852,12 @@
     "reason": "Bounded PA decay factor for crown-arrest sympodial summit relay pressure."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/sinks.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "A shoot's foot is no lower than its tree's; a rounding guard, not a limit."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
@@ -6838,12 +6874,6 @@
     "site": "if rel < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Dormant fast-path below the crown-arrest release band."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
-    "site": "if self . crown_arrest < = 0 . 0 {",
-    "classification": "algorithm",
-    "reason": "Dormant fast-path when /traits/form/crownArrest is zero."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/trait_curves.rs",
@@ -6916,6 +6946,12 @@
     "site": "if tree . root_wood_radius < = 0 . 0 | | tree . nodes . is_empty ( ) {",
     "classification": "algorithm",
     "reason": "Exact O(1) dormancy fast-path when a tree has no cambial storage parenchyma swell."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/stool.rs",
+    "site": "if start > = end | | ! samples [ start . . end ] . iter ( ) . any ( | s | s . r > 0 . 02 ) {",
+    "classification": "algorithm",
+    "reason": "Early skip for thin runs where `smoothstep(0.035, 0.085, r)` is identically zero; sets no cap (basitony-multistem)."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/joints.rs",
@@ -7764,6 +7800,24 @@
     "reason": "Sheds one losing shoot a pass until the year's income and reserve cover the upkeep; it ends there or when no loser is left, not at a count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "The share of a cohort in its leaf life's last part of a year, as the turnover takes it; a share lies between none and all."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while best . is_none ( ) & & few > 1 {",
+    "classification": "algorithm",
+    "reason": "Tries a quarter fewer leafy shoots each time until those left pay for themselves; one shoot is the fewest a plant can bear, not a cap."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/lean_year.rs",
+    "site": "while best . is_some ( ) & & few + 1 < many {",
+    "classification": "algorithm",
+    "reason": "Halves the gap between a crown that pays and one that does not until they are one shoot apart; it bounds nothing."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/foliage_pack/leaf.rs",
     "site": ". max ( 1 )",
     "classification": "algorithm",
@@ -7915,12 +7969,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/far.rs",
-    "site": "const TRIES : usize = 3 ;",
-    "classification": "algorithm",
-    "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/steps/far.rs",
     "site": "const TURNS : usize = 2 ;",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
@@ -7939,9 +7987,27 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/far.rs",
-    "site": "while size ( rung + 1 ) < = self . across * COARSEST {",
+    "site": ". min ( self . tall * LOWEST )",
+    "classification": "algorithm",
+    "reason": "The smallest height a far step keeps, in pixels, which decides where the ladder of steps ends; every tree still gets its steps and nothing grown is limited."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/far.rs",
+    "site": "const LOWEST : f64 = 6 . 0 / 13 . 0 ;",
+    "classification": "algorithm",
+    "reason": "The smallest height a far step keeps, in pixels, which decides where the ladder of steps ends; every tree still gets its steps and nothing grown is limited."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/far.rs",
+    "site": "const TRIES : usize = 4 ;",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/far.rs",
+    "site": "while size ( rung + 1 ) < = ( self . across * COARSEST ) . min ( self . tall * LOWEST ) {",
+    "classification": "algorithm",
+    "reason": "The smallest height a far step keeps, in pixels, which decides where the ladder of steps ends; every tree still gets its steps and nothing grown is limited."
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/fit.rs",
@@ -8083,15 +8149,15 @@
   },
   {
     "path": "crates/telperion-core/src/params/saved.rs",
-    "site": "const STEPS : & [ ( u64 , fn ( & mut Value ) ) ] = & [ ( 1 , drop_retired ) , ( REVISION , name_plate_stretch ) , ( REVISION , name_bark_shedding ) , ( 1 , answer_younger ) , ] ;",
-    "classification": "algorithm",
-    "reason": "The conversions of an older saved tree with the `schema_revision` each one ends at; it limits no generated population."
-  },
-  {
-    "path": "crates/telperion-core/src/params/saved.rs",
     "site": "if family . age < 1 . 0 | | family . age . fract ( ) ! = 0 . 0 {",
     "classification": "algorithm",
     "reason": "The grower's own rule, that a tree grows whole years and one at least, said when a saved tree is opened; it caps no age."
+  },
+  {
+    "path": "crates/telperion-core/src/params/saved.rs",
+    "site": "const STEPS : & [ ( u64 , fn ( & mut Value ) ) ] = & [ ( 1 , drop_retired ) , ( REVISION , name_plate_stretch ) , ( REVISION , name_bark_shedding ) , ( REVISION , stand_in_a_wood ) , ( 1 , answer_younger ) , ] ;",
+    "classification": "algorithm",
+    "reason": "The conversions of an older saved tree with the `schema_revision` each one ends at; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
@@ -8814,12 +8880,6 @@
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
   },
   {
-    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
-    "site": ". min ( RISES * girth )",
-    "classification": "algorithm",
-    "reason": "How near a cut a strand goes with the wood above, since it rises that far inside the wood; none on a tree never cut. It limits no count."
-  },
-  {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -8830,6 +8890,42 @@
     "site": ". max ( 1 . )",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-trunk-is-shaggy-and-its-fronds-start-bare: a crown of one frond has no life to measure the time since a death in; keeps the division from zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "Where a line of sight enters and leaves the wood's leaves, never behind the leaf it starts at; it is shade, and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "How much of that way lies in the open gap, none where the line misses it; it is shade, and limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A wood lower than a cell of light shades the share of the cell it fills; it limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/wood.rs",
+    "site": "if origin [ 2 ] > = self . top {",
+    "classification": "algorithm",
+    "reason": "A leaf above the wood sees all the sky past it; it limits no growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown/balance.rs",
+    "site": "const ROUNDS : usize = 4 ;",
+    "classification": "algorithm",
+    "reason": "How often the pieces of a coarse step choose again whose face they take; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown/balance.rs",
+    "site": "for _ in 0 . . ROUNDS {",
+    "classification": "algorithm",
+    "reason": "How often the pieces of a coarse step choose again whose face they take; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/cover.rs",

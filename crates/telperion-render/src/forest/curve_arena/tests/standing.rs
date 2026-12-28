@@ -138,8 +138,10 @@ fn a_carved_trunk_is_whole_in_the_first_picture_of_a_forest() {
     // No near tree's own mesh: the base wood carries the carving.
     forest.policy.max_heroes = 0;
 
+    // Before its crown, just so far that it stands.
+    let edge = forest.trees[LEAST_TREES].world_bounds.max.z;
     let camera = Camera {
-        position: Vec3::new(0.0, 1.7, 11.0),
+        position: Vec3::new(0.0, 1.7, edge + NEAR_M + 0.5),
         target: Vec3::new(0.0, 1.7, -40.0),
         field_of_view: FIELD_OF_VIEW,
         near: 0.1,
