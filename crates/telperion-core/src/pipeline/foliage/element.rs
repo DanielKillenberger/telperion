@@ -19,6 +19,9 @@ pub struct AnatomyGeometry {
     pub indices: std::ops::Range<usize>,
     /// Vertex ranges at successive transverse sections, base to tip.
     pub sections: Vec<std::ops::Range<usize>>,
+    /// How many blades one placement bears: 1, and by degree the small ones a
+    /// leaflet divides into.
+    pub blades: f32,
 }
 
 crate::catalogue::rows! {
@@ -528,6 +531,7 @@ pub fn build_element(p: ElementParams) -> Result<Element> {
         vertices: 0..e.positions.len(),
         indices: 0..e.indices.len(),
         sections,
+        blades: 1.,
     });
     // A flat blade hangs on a petiole and a shaft sits on a woody peg: one
     // radius, read from the same roundness the section is built from. As
