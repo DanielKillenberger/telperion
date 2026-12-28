@@ -508,20 +508,30 @@ fn synthetic_tall_decurrent_oak_hits_stature_dome_and_clear_bole() {
     let t = fam.traits.to_traits();
     let oaks = |name, t| over_seeds(name, 24, 1.0, |seed| decurrent_miss(&t, seed));
     oaks("a decurrent oak", t).holds(5, 4.4);
+}
 
-    // Each parameter is needed.
-    // A leader that aborts as often as this one no longer overshoots without
-    // R1, but the crown narrows, by a tenth at the mean, and its shoulder goes:
-    // 21 of 60 keep the crown with it and 10 without.
+/// A leader that aborts as often as this one no longer overshoots without R1,
+/// but the crown narrows, by a tenth at the mean, and its shoulder goes: 21 of
+/// 60 keep the crown with it and 10 without.
+#[test]
+fn a_decurrent_oak_needs_its_relaxed_apex() {
+    let t = synthetic_decurrent_oak_family().traits.to_traits();
     let mut no_r1 = t;
     no_r1.apical_relax_height_m = 0.0;
     let kept = |t| (1..=60).filter(|&s| decurrent_miss(t, s) <= 1.0).count();
-    let (with, without) = (kept(&t), kept(&no_r1));
+    let (with, without) = std::thread::scope(|both| {
+        let without = both.spawn(|| kept(&no_r1));
+        (kept(&t), without.join().unwrap())
+    });
     assert!(
         without * 3 < with * 2,
         "without R1, {without} of 60 keep the crown, from {with}"
     );
+}
 
+#[test]
+fn a_decurrent_oak_needs_its_lasting_orders_and_its_neighbours() {
+    let t = synthetic_decurrent_oak_family().traits.to_traits();
     let mut no_r2 = t;
     no_r2.sympodial_order_decay = 0.0;
     let h_r2 = height(&grown_seed(no_r2, 80, 1));

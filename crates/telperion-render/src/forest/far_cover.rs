@@ -77,38 +77,41 @@ fn a_far_preset_is_as_full(preset: Preset, age: f64, begun: Bar) {
 /// `begun` is the bar at the detail factor a forest begins with: what was
 /// measured of the species, and a little more.
 fn a_far_tree_is_as_full(name: &str, subject: Option<Subject>, distances: &[f64], begun: Bar) {
-    a_far_tree_of_many_is_as_full(name, subject, distances, begun, None);
+    a_far_tree_of_many_is_as_full(name, subject, distances, begun, &[]);
 }
 
 /// How full a tree is drawn at each of `DISTANCES`, at both detail factors.
 type Covers = Vec<[f64; 2]>;
+/// At each distance where its kind is asked, how much more that covers than
+/// the one tree does.
+type Leads = [Option<[f64; 2]>];
 
 fn a_far_tree_of_many_is_as_full(
     name: &str,
     subject: Option<Subject>,
     distances: &[f64],
     begun: Bar,
-    lead: Option<Covers>,
+    leads: &Leads,
 ) {
     let Some(subject) = subject else {
         return;
     };
-    let wrong = past_its_bar(name, &subject, distances, begun, lead.as_ref());
+    let wrong = past_its_bar(name, &subject, distances, begun, leads);
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 /// Every reading past its bar beside both trees it is held to (`astray`), and
 /// how far it goes beside the one it is more like: 1 at the bar.
 ///
-/// `lead` is how much more its kind covers than this one tree. It is added to
-/// the tree's cover in every view, so what one view loses is lost to the mean.
+/// A lead is added to the tree's cover in every view, so what one view loses is
+/// lost to the mean.
 /// The tree by itself is held to the bar of the finest detail factor.
 fn past_its_bar(
     name: &str,
     subject: &Subject,
     distances: &[f64],
     begun: Bar,
-    lead: Option<&Covers>,
+    leads: &Leads,
 ) -> Vec<(String, [f64; 2], f64)> {
     let blossoms = subject.tree.organ.is_some();
     // Among many others a tree has no place among the near ones.
@@ -138,6 +141,7 @@ fn past_its_bar(
     let mut ways = [("near", policy), ("far", alone)]
         .map(|(way, policy)| (way, subject.stood(0.0, policy, scenes[0])));
     for (d, &distance) in distances.iter().enumerate() {
+        let lead = leads.get(d).copied().flatten();
         let bounds = subject.bounds_under(&scenes, distance);
         // Near by a full tree's twigs are drawn wider than they are, and
         // from 50 m on it drops them, which leaves it up to a half brighter
@@ -167,7 +171,7 @@ fn past_its_bar(
                     println!("{at}: cover {cover:.3}, light {light:.2}, colour {hue:.2?}");
                     let own = 0.9..=1.2;
                     let far = distance > 25.0;
-                    let ahead = lead.map_or(0.0, |lead| lead[d][c]);
+                    let ahead = lead.map_or(0.0, |lead| lead[c]);
                     let alike = filled.contains(&(cover + ahead))
                         && (lead.is_none() || finest[0].contains(&cover))
                         && (!far || bright.contains(&light))

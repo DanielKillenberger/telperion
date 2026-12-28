@@ -25,8 +25,11 @@ fn covers(subject: &Subject, distances: &[f64]) -> Covers {
     distances.iter().map(at).collect()
 }
 
-/// The mean of so many trees of a kind, the preset's own seed among them.
-fn a_far_kind_is_as_full(preset: Preset, trees: u32, distances: &[f64], begun: Bar) {
+/// The mean of so many trees of a kind, the preset's own seed among them, at
+/// the last `many` of `DISTANCES`; nearer it stands by itself. It is seen from
+/// all of them in turn, so farther off it has been near.
+fn a_far_kind_is_as_full(preset: Preset, trees: u32, many: usize, begun: Bar) {
+    let distances = &DISTANCES[DISTANCES.len() - many..];
     let tree = |seed: Option<u32>| {
         let mut family = preset.parameters();
         family.age = 40.0;
@@ -46,11 +49,13 @@ fn a_far_kind_is_as_full(preset: Preset, trees: u32, distances: &[f64], begun: B
     all.extend((1..trees).map(other));
     println!("{all:.3?}");
     let lead = |d: usize| {
-        [0, 1].map(|c| all.iter().map(|of| of[d][c]).sum::<f64>() / all.len() as f64 - all[0][d][c])
+        let mean = |c: usize| all.iter().map(|of| of[d][c]).sum::<f64>() / all.len() as f64;
+        Some([0, 1].map(|c| mean(c) - all[0][d][c]))
     };
-    let lead = (0..distances.len()).map(lead).collect();
+    let mut leads = vec![None; DISTANCES.len() - many];
+    leads.extend((0..many).map(lead));
     let name = format!("{preset:?}");
-    a_far_tree_of_many_is_as_full(&name, Some(own), distances, begun, Some(lead));
+    a_far_tree_of_many_is_as_full(&name, Some(own), &DISTANCES, begun, &leads);
 }
 
 /// The mean of sixteen, the preset's own seed among them: a pine by itself covers
@@ -62,7 +67,7 @@ fn a_far_kind_is_as_full(preset: Preset, trees: u32, distances: &[f64], begun: B
 #[test]
 fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
     let begun = [0.99..=1.035, 0.9..=1.1];
-    a_far_kind_is_as_full(Preset::ScotsPine, 16, &DISTANCES, begun);
+    a_far_kind_is_as_full(Preset::ScotsPine, 16, DISTANCES.len(), begun);
 }
 
 /// By itself as near as 100 m. At 200 m, thirteen metres tall, one covers 0.97
@@ -70,8 +75,5 @@ fn a_far_scots_pine_is_as_full_as_the_tree_it_is() {
 #[test]
 fn a_far_silver_birch_is_as_full_as_the_tree_it_is() {
     let begun = [0.985..=1.055, 0.9..=1.22];
-    let own = Subject::grown(Preset::SilverBirch, 40.0);
-    let (near, far) = DISTANCES.split_at(3);
-    a_far_tree_is_as_full("SilverBirch", own, near, begun.clone());
-    a_far_kind_is_as_full(Preset::SilverBirch, 9, far, begun);
+    a_far_kind_is_as_full(Preset::SilverBirch, 9, 1, begun);
 }
