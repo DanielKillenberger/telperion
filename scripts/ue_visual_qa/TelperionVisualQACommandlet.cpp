@@ -1153,10 +1153,12 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
                 Move();
                 const double Ticked = FPlatformTime::Seconds();
                 CapComp->CaptureScene();
+                FlushRenderingCommands();
+                const double Sent = FPlatformTime::Seconds();
                 WaitGpuIdle();
                 const double Drawn = FPlatformTime::Seconds();
-                UE_LOG(LogTelperionVisualQA, Display, TEXT("SWAP %s frame %d: %.2f ms tick, %.2f ms drawn"),
-                    View, Number, 1000.0 * (Ticked - From), 1000.0 * (Drawn - Ticked));
+                UE_LOG(LogTelperionVisualQA, Display, TEXT("SWAP %s frame %d: %.2f ms tick, %.2f ms drawn, the last %.2f of it waiting for the card"),
+                    View, Number, 1000.0 * (Ticked - From), 1000.0 * (Drawn - Ticked), 1000.0 * (Drawn - Sent));
                 if (bKeep)
                 {
                     bSaved &= SaveRenderTargetPNG(RT, FPaths::Combine(OutDir, FString::Printf(TEXT("swap_%s_%04d.png"), View, Number)));

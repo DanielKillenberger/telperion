@@ -382,6 +382,16 @@ int32 UTelperionTreeChecksCommandlet::Main(const FString& Params)
     {
         CheckCuts(Stage);
     }
+    if (Only == TEXT("Dropped") && Wanted(TEXT("Dropped")))
+    {
+        CheckDroppedCuts(Stage);
+    }
+    if (Only == TEXT("Quit") && Wanted(TEXT("Quit")))
+    {
+        double AfterMs = 700.0;
+        FParse::Value(*Params, TEXT("AfterMs="), AfterMs);
+        CheckQuitInACut(Stage, AfterMs);
+    }
     Stage.Check(bAny, bAny ? TEXT("every check asked for has run") : *FString::Printf(TEXT("there is no check called %s"), *Only));
     return Stage.Failures() > 0 ? 1 : 0;
 }

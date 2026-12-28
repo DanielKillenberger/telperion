@@ -361,3 +361,69 @@ void CheckCuts(FTelperionCheckStage& Stage)
     Checks.Strikes();
     Checks.Large();
 }
+
+/** Trees destroyed while their cut is made, at many moments of it. That nothing crashes is the check. */
+void CheckDroppedCuts(FTelperionCheckStage& Stage)
+{
+    const auto Drop = [&Stage](const FTelperionSpecimen& Specimen, double AfterMs)
+    {
+        UTelperionTreeComponent& Tree = *Stage.Plant(Specimen);
+        Stage.Frame();
+        const double From = FPlatformTime::Seconds();
+        Tree.CutTree(FVector(0.0, 0.0, 130.0), FVector::DownVector);
+        while (Tree.IsGrowthBuildRunning() && FPlatformTime::Seconds() - From < 0.001 * AfterMs)
+        {
+            Stage.Frame();
+        }
+        UE_LOG(LogTelperionChecks, Display, TEXT("  DROP %s after %.0f ms: %s, %d trees in the world"), *Specimen.Species,
+            1000.0 * (FPlatformTime::Seconds() - From), Tree.IsGrowthBuildRunning() ? TEXT("the cut is being made") : TEXT("it was done"), Stage.TreeCount());
+        Stage.Clear();
+        Stage.Frame();
+    };
+    for (int32 i = 0; i < 16; ++i)
+    {
+        Drop({ TEXT("silver-birch"), 7, 20 }, 50.0 * i);
+    }
+    for (int32 i = 0; i < 8; ++i)
+    {
+        Drop({ TEXT("oregon-white-oak"), 7, 60 }, 600.0 + 300.0 * i);
+    }
+    // A piece on its way into the scene, with some of its parts taken.
+    for (int32 Parts : { 0, 1, 2, 5, 11 })
+    {
+        UTelperionTreeComponent& Tree = *Stage.Plant({ TEXT("silver-birch"), 7, 20 });
+        Tree.CutTree(FVector(0.0, 0.0, 130.0), FVector::DownVector);
+        for (int32 i = 0; i < 100000 && Stage.TreeCount() < 2; ++i)
+        {
+            Stage.Frame();
+        }
+        for (int32 i = 0; i < Parts; ++i)
+        {
+            Stage.Frame();
+        }
+        UE_LOG(LogTelperionChecks, Display, TEXT("  DROP with %d parts taken: %s, %d trees in the world"), Parts,
+            Tree.IsGrowthBuildRunning() ? TEXT("the cut is being made") : TEXT("it was done"), Stage.TreeCount());
+        Stage.Clear();
+        Stage.Frame();
+    }
+    const double From = FPlatformTime::Seconds();
+    while (FPlatformTime::Seconds() - From < 3.0)
+    {
+        Stage.Frame();
+    }
+    Stage.Check(Stage.TreeCount() == 0, TEXT("trees destroyed while they are cut leave nothing behind"));
+}
+
+/** Leaves the editor while an oak is being cut. */
+void CheckQuitInACut(FTelperionCheckStage& Stage, double AfterMs)
+{
+    UTelperionTreeComponent& Tree = *Stage.Plant({ TEXT("oregon-white-oak"), 7, 60 });
+    Stage.Frame();
+    const double From = FPlatformTime::Seconds();
+    Tree.CutTree(FVector(0.0, 0.0, 130.0), FVector::DownVector);
+    while (FPlatformTime::Seconds() - From < 0.001 * AfterMs)
+    {
+        Stage.Frame();
+    }
+    Stage.Check(Tree.IsGrowthBuildRunning(), FString::Printf(TEXT("the editor quits %.0f ms into a cut, still being made"), AfterMs));
+}
