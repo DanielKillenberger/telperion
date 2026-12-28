@@ -288,8 +288,9 @@ fn feet(curve: &Curve) -> Vec<f64> {
         let from = bearer.windows(2).map(|pair| {
             let way = pair[1].centre - pair[0].centre;
             let share = (foot - pair[0].centre).dot(way) / way.dot(way);
-            let on = pair[0].centre + way * share.clamp(0.0, 1.0);
-            foot.distance(on) / pair[0].radius.max(pair[1].radius)
+            let share = share.clamp(0.0, 1.0);
+            let radius = pair[0].radius + (pair[1].radius - pair[0].radius) * share;
+            foot.distance(pair[0].centre + way * share) / radius
         });
         from.fold(f64::INFINITY, f64::min)
     };

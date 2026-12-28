@@ -37,6 +37,7 @@ After this, a cut limb ends as wide and where it was when the saw met it, and it
 - Builder: the outline is read where the drawn limb enters the cut, by the rule that parts the standing tree (`Solid::entered`), not at the wood's own length along it. The two differ by up to 20 cm just over a fork, where a side limb's drawn piece starts inside its bearer.
 - Builder: a freed limb springs up and may meet the saw again. That end too is read from the tree as it stood before the cut (`grow/whole.rs`), else it is read from a tree that has already lost the wood beyond.
 - Builder: the rings before a cut end come along with it, over thrice the way it moved. With the last ring alone, 22 of 277 ends turned by more than 25° in their last piece and 4 ran backwards, stems over 10 cm thick among them; now 4 and none.
+- Builder: a side limb near a cut is seated on the ring as it was moved. On six cut trees 2,426 side limbs all stand within their bearer.
 - Builder: a cut with several sides gives a face the side the drawn limb goes in by, which just over a fork may be another than its wood's.
 - Builder: all that can fail in a pass is done before any wood goes, so a cut refused halfway leaves the tree as it was.
 - Tried and taken back: a cut end put on the straight line between two rings. The cause it was made for did not exist.
