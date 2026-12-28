@@ -253,3 +253,61 @@ fn a_first_hint_of_roundness_leaves_the_size_alone() {
     let (flat, almost) = (scale(0.), scale(1e-9));
     assert!((flat - almost).abs() < 0.001, "{flat} vs {almost}");
 }
+
+#[test]
+fn no_twig_is_too_short_or_too_flat_for_its_whole_leaf() {
+    let limbs: [&[f64]; 6] = [&[0.625], &[1.], &[0.5], &[1.3], &[0.75, 1.25], &[0.2, 0.3]];
+    for lengths in limbs {
+        for (leaf, flat) in [(1, 0.), (4, 0.), (2, 1.)] {
+            let (_, sites) = specimen(1., lengths, leaf, 1., flat, None, false);
+            let told = format!("{leaf} shoots' leaf on {lengths:?}, flat {flat}");
+            let scales = (0..sites.len()).map(|i| f64::from(sites.matrix(i)[5]));
+            let drawn: f64 = scales.clone().map(|s| s * s).sum();
+            assert!((drawn / leaf as f64 - 1.).abs() < 0.005, "{told}: {drawn}");
+            let mean = drawn / sites.len() as f64;
+            assert!(
+                mean < 1. + 0.15 * 0.15 / 3. + 0.005,
+                "{told}: they grew to {mean}"
+            );
+            for i in 0..sites.len() {
+                let twin = (0..i).any(|j| sites.matrix(i) == sites.matrix(j));
+                assert!(!twin, "{told}: shoot {i} hides another");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pair_of_leaves_is_sized_for_the_twig_it_stands_on() {
+    let tree = Tree::default();
+    for (pair, count) in [(0., 5), (0.4, 7), (1., 2), (1., 9)] {
+        let (unit, one, axis, tile, vary) = (1., 1., 0., 0., 0.);
+        let law = limb::Law {
+            tree: &tree,
+            unit,
+            one,
+            axis,
+            tile,
+            vary,
+            pair,
+        };
+        let mut pieces = [0.3, 0.2, 0.5].map(|share| limb::Piece {
+            wood: share,
+            hold: 1.,
+            shade: 1.,
+            first: 0,
+            last: 0,
+            from: 0.,
+            to: share * count as f64,
+        });
+        for i in 1..3 {
+            pieces[i].from = pieces[i - 1].to;
+            pieces[i].to += pieces[i].from;
+        }
+        law.seat(count, &mut pieces);
+        for slot in 0..count {
+            let on = &pieces[limb::under(&pieces, law.station(slot, count))];
+            assert!((on.first..on.last).contains(&slot), "{slot} of {count}");
+        }
+    }
+}

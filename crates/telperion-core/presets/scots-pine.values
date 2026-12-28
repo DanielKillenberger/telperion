@@ -8,7 +8,7 @@
 # in Table 3, https://doi.org/10.3390/f12040396). At the family carbon
 # fraction of 0.477, this gives 0.477 / 5.3 = 0.09 kg C/m².
 /traits/wood/lmaC = 0.09
-# Three cohorts within the 2–6 year range, 45 × 1.8 mm needles.
+# Three cohorts within the 2–6 year range, 45 × 1.5 mm needles.
 # https://www.conifers.org/~conifers/pi/Pinus_sylvestris.php
 /traits/wood/leafYears = 3.0
 # A pine needs light. Shoots of Scots pine fitted in the field (Aalto 1998,

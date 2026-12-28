@@ -277,11 +277,11 @@ At zero every segment is its own blade. Above it a rosette's leaf is one placeme
 
 The grower counts each limb's leaf, and the tree is drawn with that leaf (`grow/foliage_pack/limb.rs`). No leaf moves to another limb, and what is drawn stays within 2 % of what is carried (`tests/leaf_drawn.rs`).
 
-- **How many.** A limb has as many shoots as its leaf fills. A twig too short for a whole shoot holds a smaller one, and the limb's other shoots grow or gain one to make up for it.
-- **Where.** For needles, every living twig bears one shoot before any bears two, and the rest stand by the twigs' length. Where a limb has less leaf than twig, its shoots shrink, down to 0.7 of their length, to cover more of it. Shoots that share a stretch of twig are turned about it by the golden angle.
+- **How many.** A limb has as many shoots as its leaf fills, rounded up. A twig too short for a whole shoot holds a smaller one, and the limb takes more shoots to make up for it. None grows past its species' own size.
+- **Where.** For needles, every length of living twig bears one shoot before any bears two, and the rest stand by length. Where a limb has less leaf than twig, its shoots shrink, down to 0.7 of their length, to cover more of it. Shoots that share a stretch of twig are turned about it by the golden angle; in a flat spray they bank at different angles instead.
 - **How large.** Leaves in the sun are smaller than leaves in the shade, and a sunlit limb has more of them.
 
-Four rows leave leaf out on purpose: `apicalTuft` keeps it small at the tips, `cauline` and `basalShedding` bare twigs, and short twigs have room for less than a whole shoot. The grower still counts that leaf, which is an open point.
+Four rows leave leaf out on purpose: `apicalTuft` keeps it small at the tips, `cauline` and `basalShedding` bare twigs, and short twigs have room for less than a whole shoot. The grower still counts that leaf, which is an open point. The smaller blades of `axillaryFlush` go the other way: they stand beside the leaf that is counted and are not counted themselves.
 
 ## Foliage on young stems
 

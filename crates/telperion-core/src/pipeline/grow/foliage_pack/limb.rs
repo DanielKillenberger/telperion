@@ -9,10 +9,6 @@ use crate::tree::Tree;
 /// shoots before it stands bare.
 const SHORT: f64 = 0.7;
 
-/// The longest a shoot grows to make up what its limb's others have no room
-/// for, as a share of its length.
-const LONG: f64 = 1.25;
-
 /// How much larger a leaf grows in full shade than in full sun, and how much
 /// smaller there.
 pub(super) fn shade(sky: f64) -> f64 {
@@ -23,10 +19,8 @@ pub(super) fn shade(sky: f64) -> f64 {
 /// shares put a seat exactly on an end, where rounding would choose the twig.
 const TIE: f64 = 1e-3;
 
-/// The stratum centres up to and including `at`, before loss or thinning.
-fn through(at: f64, step: f64) -> usize {
-    (at / step + 0.5 + TIE).floor() as usize
-}
+/// The share of a limb's leaf that may be missing.
+const MISS: f64 = 2e-3;
 
 /// The piece on which the seat at `at` shoots along the limb stands.
 pub(super) fn under(pieces: &[Piece], at: f64) -> usize {
@@ -63,6 +57,8 @@ pub(super) struct Law<'a> {
     pub tile: f64,
     /// How far a leaf's size strays from the mean, as a share of it.
     pub vary: f64,
+    /// How far lone leaves stand in pairs at one place, from 0 to 1.
+    pub pair: f64,
 }
 
 /// The mean square of the least of `hold` and `size` strayed by `vary`.
@@ -83,6 +79,18 @@ impl Law<'_> {
     /// How far the shoot of key `k` strays from its limb's size.
     pub fn stray(&self, k: u64) -> f64 {
         1. + self.vary * (2. * unit_f64(key_mix(k, 10, 11, 12)) - 1.)
+    }
+
+    /// Where the seat `slot` of `count` stands along its limb, in shoots.
+    /// Lone leaves come to stand in pairs towards the end of their stretch;
+    /// a shoot carries its pairs itself and keeps its place.
+    pub fn station(&self, slot: usize, count: usize) -> f64 {
+        let alone = slot as f64 + 0.5;
+        if self.axis > 0. || self.pair <= 0. || (slot ^ 1) >= count {
+            return alone;
+        }
+        let place = ((slot / 2) as f64 + 0.88) / count.div_ceil(2) as f64;
+        alone + self.pair * (place * count as f64 - alone)
     }
 
     /// Sets out the leaf of `b` on `pieces`, one for each of its spans:
@@ -121,22 +129,26 @@ impl Law<'_> {
         if living <= 1e-12 || length <= 0. || b.eff_leaf <= 0. {
             return (0, 0.);
         }
-        // Every living twig bears one before any bears two; what is over
+        // Every length of living twig bears one before any bears two, and one
+        // too short for a whole shoot counts by its length. What is over
         // stands by length. How much is over turns on the shoots' size, and
         // that on where they stand.
         let share = |p: &Piece, weight: f64, over: f64| {
             let by_length = 1. - over + over * p.wood * living / length;
             weight * p.hold.min(1.) * (1. - self.tile + self.tile * by_length)
         };
-        let (mut over, mut whole) = (0., 0.);
+        let (mut over, mut whole, mut free) = (0., 0., 0.);
         for _ in 0..3 {
             let (mut sum, mut area) = (0., 0.);
+            free = 0.;
             for (p, span) in pieces.iter().zip(&b.spans) {
                 let w = share(p, span.weight, over);
                 sum += w;
                 area += w * mean_area(p.hold, p.shade, self.vary);
+                free += w * mean_area(f64::INFINITY, p.shade, self.vary);
             }
             whole = b.eff_leaf * sum / (self.one * area);
+            free /= sum;
             over = (1. - living / whole).max(0.);
         }
         // Shoots a share shorter clothe the same leaf over that much more
@@ -147,7 +159,7 @@ impl Law<'_> {
             false => living,
         };
         let short = self.tile * clothed.min(whole / (SHORT * SHORT));
-        let mut count = whole.max(short).round().max(1.);
+        let mut count = (whole - TIE).ceil().max((short + TIE).floor()).max(1.);
         over = over.max((1. - living / count) * self.tile);
         let mut sum = 0.;
         for (p, span) in pieces.iter_mut().zip(&b.spans) {
@@ -155,46 +167,68 @@ impl Law<'_> {
             sum += share(p, span.weight, over);
             p.to = sum;
         }
-        // Shoots a short twig holds back leave more to the rest than they
-        // can grow: the limb takes one more.
+        // No shoot grows past its species' own size to make up for one that
+        // a short twig holds back: the limb takes more until its leaf is drawn.
         let leaf = b.eff_leaf / self.one;
-        let mut size = self.seat(b.seg_key, pieces, sum / count, leaf);
-        while size > LONG && count < 4. * whole + 4. {
-            count += 1.;
-            size = self.seat(b.seg_key, pieces, sum / count, leaf);
+        loop {
+            for p in pieces.iter_mut() {
+                (p.from, p.to) = (p.from * count / sum, p.to * count / sum);
+            }
+            sum = count;
+            self.seat(count as usize, pieces);
+            match self.size(b.seg_key, leaf, free, pieces) {
+                Ok(size) => return (count as usize, size),
+                Err(has) => count += (count * (leaf / has - 1.) / 2.).floor().clamp(1., count),
+            }
         }
-        for p in pieces.iter_mut() {
-            (p.from, p.to) = (p.from * count / sum, p.to * count / sum);
-        }
-        (count as usize, size)
     }
 
-    /// Seats a shoot every `step` of the limb, and the size they then have.
-    fn seat(&self, limb: u64, pieces: &mut [Piece], step: f64, leaf: f64) -> f64 {
+    /// Gives each piece the seats that stand on it.
+    pub(super) fn seat(&self, count: usize, pieces: &mut [Piece]) {
+        let mut slot = 0;
         for p in pieces.iter_mut() {
-            (p.first, p.last) = (through(p.from, step), through(p.to, step));
+            p.first = slot;
+            while slot < count && self.station(slot, count) <= p.to + TIE {
+                slot += 1;
+            }
+            p.last = slot;
         }
-        self.size(limb, leaf, pieces)
     }
 
     /// The size at which the shoots standing on `pieces` have `leaf` of
-    /// their whole area together, those a short piece holds back included.
-    fn size(&self, limb: u64, leaf: f64, pieces: &[Piece]) -> f64 {
-        let mut size = 1.;
-        for _ in 0..16 {
-            let area = |p: &Piece| {
-                let own = (p.first..p.last).map(|slot| {
+    /// their whole area together, those a short piece holds back included;
+    /// what they have of it at full size, where that is not enough. `mean` is
+    /// the leaf of the species' own shoot in this light.
+    fn size(&self, limb: u64, leaf: f64, mean: f64, pieces: &[Piece]) -> Result<f64, f64> {
+        // What is drawn at a squared size, and how fast it grows with that.
+        let drawn = |square: f64| {
+            let (mut has, mut free) = (0., 0.);
+            for p in pieces {
+                for slot in p.first..p.last {
                     let stray = self.stray(key_mix(limb, TAG_LEAF, slot as u64, 0));
-                    (size * p.shade * stray).min(p.hold).powi(2)
-                });
-                own.sum::<f64>()
-            };
-            let more = (leaf / pieces.iter().map(area).sum::<f64>()).sqrt();
-            size = (size * more).min(4.);
-            if (more - 1.).abs() < 1e-4 {
-                break;
+                    let own = (p.shade * stray).powi(2);
+                    let held = p.hold * p.hold <= square * own;
+                    has += if held { p.hold * p.hold } else { square * own };
+                    free += if held { 0. } else { own };
+                }
             }
+            (has, free)
+        };
+        // No shoot makes up for one that is held back: their mean, were none,
+        // stays that of their species.
+        let mut square = 0.;
+        let (mut has, mut free) = drawn(square);
+        let count: usize = pieces.iter().map(|p| p.last - p.first).sum();
+        let full = (1. + MISS) * mean * count as f64 / free;
+        // Ever more shoots are held back as they grow, so each step from below
+        // falls short of the size or meets it, and none passes it.
+        while has < leaf * (1. - MISS) {
+            square += (leaf - has) / free;
+            if !(square < full) {
+                return Err(drawn(full).0);
+            }
+            (has, free) = drawn(square);
         }
-        size
+        Ok(square.sqrt())
     }
 }

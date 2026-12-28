@@ -9,7 +9,7 @@ The npm package.
 ### A leaf counts for what its outline covers
 
 - **How finely a leaf is drawn no longer changes how many leaves a tree carries.** A leaf's area comes from its outline, with its lobes and teeth cut away, and not from its mesh. `axialSegments` and `crossSegments` now set detail alone.
-- **Every tree but the date palm carries another number of leaves**, and none another skeleton. The Japanese maple has 80 % more and a fuller crown; the birch 11 % and the oak 9 % more; the spruce has 12 % and the pine 9 % fewer shoots. The others move by less than 7 %.
+- **Every tree but the date palm carries another number of leaves**, and none another skeleton. The Japanese maple has 80 % more and a fuller crown; the birch 11 % and the oak 9 % more. That is before the next entry, which draws the leaf that was missing.
 
 ### Every leaf a tree grows is drawn
 

@@ -128,6 +128,9 @@ pub struct Expansion {
 pub struct LeafArea {
     /// What the grower counted, and shaded the crown with.
     pub carried: f64,
+    /// Each placement by the leaf that is placed. The smaller blades that
+    /// `axillaryFlush` adds beside it are neither counted by the grower nor
+    /// here.
     pub drawn: f64,
     /// The share of a whole shoot the species' twigs have room for.
     pub share: f64,

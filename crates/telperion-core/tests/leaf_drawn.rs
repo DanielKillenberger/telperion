@@ -43,10 +43,14 @@ fn every_shipped_species_draws_the_leaf_it_carries() {
         let hands: Vec<_> = (0..THREADS).map(|_| scope.spawn(work)).collect();
         hands.into_iter().flat_map(|h| h.join().unwrap()).collect()
     });
+    let bare: std::collections::BTreeSet<_> = trees
+        .iter()
+        .filter(|&&(id, age)| !told.iter().any(|t| (t.0, t.1) == (id, age)))
+        .map(|&(id, _)| id)
+        .collect();
     assert!(
-        told.len() >= 50,
-        "only {} trees carry leafy shoots",
-        told.len()
+        bare.iter().eq(["date-palm"].iter()),
+        "no leafy shoots: {bare:?}"
     );
     let strayed: Vec<_> = told
         .iter()

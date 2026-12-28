@@ -207,6 +207,7 @@ pub fn place_carried_sprays(
         axis: axis_length,
         tile,
         vary: sv,
+        pair: canopy.opposite_leaves.clamp(0., 1.),
     };
     let mut pieces = Vec::new();
     let mut counts = Vec::new();
@@ -227,7 +228,7 @@ pub fn place_carried_sprays(
     // identifies the same cohort in winter as at the end of autumn.
     let expansion = if mixed { 1. } else { crown.season_leaf_scale };
     let light_bias = (0.35 + 0.55 * traits.fine_seek()).clamp(0.0, 0.95);
-    let opp = canopy.opposite_leaves.clamp(0.0, 1.0);
+    let opp = law.pair;
 
     let thinning = prefix < 1.0;
     let full_inst = counts.iter().sum::<usize>() * leaves;
@@ -299,20 +300,7 @@ pub fn place_carried_sprays(
             let j = law.stray(k);
             let pair_idx = slot / 2;
             let pair_mem = slot & 1;
-            let single_paired = opp > 0.0 && axis_length <= 0.0 && (slot ^ 1) < use_inst;
-            let target_w_alt = slot as f64 + 0.5;
-            let target_w = if single_paired {
-                // Pair single-leaf stations distally so halving the station count
-                // clothes shoot tips; composite sprays keep their baseline span
-                // assignment (`target_w_alt`) so infinitesimal `opp` never jumps
-                // a spray across distinct twigs.
-                let n_stations = use_inst.div_ceil(2);
-                let u_st = ((pair_idx as f64) + 0.88) / (n_stations as f64);
-                let target_w_opp = u_st * use_inst as f64;
-                target_w_alt + opp * (target_w_opp - target_w_alt)
-            } else {
-                target_w_alt
-            };
+            let target_w = law.station(slot, use_inst);
             let sp_idx = limb::under(pieces, target_w);
             let piece = pieces[sp_idx];
             let sp = &b.spans[sp_idx];
@@ -348,14 +336,18 @@ pub fn place_carried_sprays(
                 false => 1.,
             };
             // How far a shoot is turned about the twig from the one before
-            // it: by degree as they come to stand on the same stretch.
-            let mut turn = 0.;
+            // it: by degree as they come to stand on the same stretch. In a
+            // flat spray they fan out within the angle its shoots bank by.
+            let (mut turn, mut bank) = (0., 1.);
             // A spray's support is the distance from its first to last peg.
             let (p, mut sc, sky_vis) = if axis_length > 0.0 {
                 let full = sized(piece.shade);
                 let (nth, slots) = (slot.saturating_sub(piece.first), piece.last - piece.first);
                 let rows = slots as f64 * full * axis_length / span_world;
-                turn = nth as f64 * TURN * round * (1. - spray_flatten) * (rows - 1.).clamp(0., 1.);
+                let crowd = round * (rows - 1.).clamp(0., 1.);
+                let about = nth as f64 * TURN;
+                turn = about * crowd * (1. - spray_flatten);
+                bank -= crowd * (about / std::f64::consts::TAU).fract();
                 let sc = full * expansion;
                 // The final slot ends at the last peg.
                 let along = match slots {
@@ -470,7 +462,7 @@ pub fn place_carried_sprays(
             let damp = (1.0 - round) * (1.0 - 0.5 * spray_flatten);
             let organic_roll = (unit_f64(key_mix(k, 41, 43, 47)) - 0.5) * 2.0 * scatter_rad * damp;
             // Shoots of a flattened conifer bank alternately, as shingles do.
-            let bank_theta = 0.32 * spray_flatten * round * side_sgn;
+            let bank_theta = 0.32 * bank * spray_flatten * round * side_sgn;
             let (sb, cb) = (organic_roll + bank_theta + turn).sin_cos_fixed();
             let (x_ax, z_ax) = (x_base * cb + z_base * sb, z_base * cb - x_base * sb);
             if let Some(buds) = &mut placed.axils {
