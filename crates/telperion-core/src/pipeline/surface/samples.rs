@@ -316,18 +316,8 @@ fn branch_run(
         d: base_d,
         sky_vis: tree.node_sky_visibility(attach) as f32,
     });
-    let swelling_at = |d: f64| 1.0 + (swell - 1.0) * (-(d - base_d) / pr.max(1e-9)).exp_fixed();
-    let line = cut_line(tree, path_nodes, distance).map(|[from, to]| {
-        let foot = nodes[first].start_radius * flare(nodes[attach].position.y);
-        let on_foot = from <= base_d + 1e-9;
-        let below = if on_foot { r0 / foot } else { swelling_at(from) };
-        (from, below, (swelling_at(to) - below) / (to - from))
-    });
     for (k, (&i, girth)) in path_nodes.iter().zip(girths).enumerate().skip(1) {
-        let swelling = match line {
-            Some((from, below, slope)) if distance[i] > from => below + slope * (distance[i] - from),
-            _ => swelling_at(distance[i]),
-        };
+        let swelling = 1.0 + (swell - 1.0) * (-(distance[i] - base_d) / pr.max(1e-9)).exp_fixed();
         let (mut shift, mut extra) = relief(tree, pinned, path_nodes, distance, swell, k);
         if stool_w > 0.0 {
             let keep = 1.0 - stool_w;
@@ -342,9 +332,6 @@ fn branch_run(
             // buried collar ring (which reads as a protruding cylindrical cap lip).
             r_k += pw * (r0 - r_k);
         }
-        if std::env::var("REL").is_ok() && nodes[i].radius > 0.015 && nodes[path_nodes[path_nodes.len()-1]].position.y > 3.5 {
-            eprintln!("REL first {:x} k {k}/{} at {:.2?} d {:.3} girth {:.2} node {:.2} swell {:.3} extra {:.2} r {:.2} cut {}", tree.key(first), path_nodes.len()-1, nodes[i].position, distance[i]-base_d, girth*1e3, nodes[i].radius*1e3, swelling, extra*1e3, r_k*1e3, nodes[i].cut);
-        }
         samples.push(Sample {
             p: nodes[i].position + shift,
             r: r_k,
@@ -353,16 +340,6 @@ fn branch_run(
         });
     }
     stool_w
-}
-
-/// Where along a cut run its last stretch was drawn straight before the cut:
-/// the end of it is swollen as that line was, not as the curve between.
-fn cut_line(tree: &Tree, path: &[usize], distance: &[f64]) -> Option<[f64; 2]> {
-    let end = *path.last().filter(|&&end| tree.nodes[end].cut)?;
-    let face = tree.faces.binary_search_by_key(&(end as u32), |f| f.at);
-    let [back, on] = tree.faces[face.ok()?].line?;
-    let at = distance[end];
-    (on > 0.0).then_some([at - back * tree.sky_scale, at + on * tree.sky_scale])
 }
 
 /// A bearer and every child socket read the same displacement at their

@@ -77,7 +77,7 @@ plain! {
     Scar { parent, station, heading, radius, year }
     Trim { seg, share }
     TwigEnd { seg, length, run }
-    Taper { reach, lost, between }
+    Taper { reach, lost }
     Sawn { seg, year, heartwood, taper, plane, tool, seed, grain }
     CutTool {
         stroke, stroke_spacing, stroke_radius, step, hinge, chip, chip_lean, roof, splinter,

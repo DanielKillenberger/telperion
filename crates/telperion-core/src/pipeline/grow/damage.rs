@@ -265,16 +265,10 @@ fn cut_seed(key: u64, year: u32, (normal, offset): &([f64; 3], f64)) -> u32 {
     mix32(node_key(key, year as usize) ^ node_key(place, 0))
 }
 
-/// How segment `i` narrows, cut to the share `t` of its length: as it is
-/// drawn, or as it was before an earlier cut.
-fn taper(arena: &Arena, limbs: &LimbWood, i: usize, t: f64) -> Taper {
-    let s = &arena.segs[i];
+/// How segment `i` narrows: as it is drawn, or as it was before an earlier cut.
+fn taper(arena: &Arena, limbs: &LimbWood, i: usize) -> Taper {
     let before = arena.sawn.iter().find(|face| face.seg == i as u32);
-    let taper = before.map_or_else(|| limbs.taper(i, s), |face| face.taper);
-    let at = t * s.length;
-    let [below, above] = taper.between;
-    let known = below < at && at <= above;
-    taper.cut(t, if known { taper.between } else { limbs.between(i, s, at) })
+    before.map_or_else(|| limbs.taper(i, &arena.segs[i]), |face| face.taper)
 }
 
 /// The face a cut in `year` leaves on segment `end`, narrowing by `taper`, along `plane`.
@@ -335,7 +329,7 @@ pub(super) fn sever(
         }
         let before = carbon(arena, i, traits);
         if keep[i] > 0.0 {
-            tapers.push(taper(arena, limbs, i, keep[i]));
+            tapers.push(taper(arena, limbs, i).cut(keep[i]));
             truncate(arena, i, keep[i]);
             out.removed_carbon += before - carbon(arena, i, traits);
             faces.push(i);
@@ -354,7 +348,7 @@ pub(super) fn sever(
                 faces.push(p);
             }
             if s.order == arena.segs[p].order && !ends.contains(&p) {
-                tapers.push(taper(arena, limbs, p, 1.0));
+                tapers.push(taper(arena, limbs, p));
                 ends.push(p);
             }
         }

@@ -115,20 +115,13 @@ pub struct Taper {
     pub reach: f64,
     /// The share of its own radius it has lost at the cut.
     pub lost: f64,
-    /// Metres from the foot to the drawn rings below and above the cut: the
-    /// outline went straight from one to the other.
-    pub between: [f64; 2],
 }
 
 impl Taper {
     /// The same wood, cut to the share `t` of its length.
-    pub fn cut(self, t: f64, between: [f64; 2]) -> Self {
+    pub fn cut(self, t: f64) -> Self {
         let lost = self.lost * t;
-        Self {
-            lost,
-            between,
-            ..self
-        }
+        Self { lost, ..self }
     }
 
     /// The radius the share `f` along a segment `length` long, whose own
@@ -191,8 +184,6 @@ pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
     let born = u32::from(arena.segs[i].birth_year).max(1);
     let sawn = (face.year + 1).saturating_sub(born) as usize;
     let ([x, y, z], offset) = face.plane;
-    let length = arena.segs[i].length;
-    let [below, above] = face.taper.between;
     CutFace {
         at,
         sawn: sawn.min(rings.len()),
@@ -207,7 +198,6 @@ pub(super) fn face_of(arena: &Arena, face: &Sawn, at: u32) -> CutFace {
         seed: face.seed,
         wood: node_key(arena.segs[i].key, 0),
         grain: face.grain,
-        line: (above > 0.0).then(|| [length - below, above - length]),
     }
 }
 
