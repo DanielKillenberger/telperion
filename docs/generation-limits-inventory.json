@@ -655,6 +655,24 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": ". max ( BRIEFEST )",
+    "classification": "numeric",
+    "reason": "The row's own least hang, met while two dates are turned into two durations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": ". max ( shown - 0 . 5 * self . fruit_hang )",
+    "classification": "numeric",
+    "reason": "Where harvest and fall cannot both be kept, the harvest is: a date, not how much grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A date told for the last fruit's fall lies no later than the next year's flower; it limits a time, not how much grows."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/fruit.rs",
     "site": ". min ( 1 . - self . fruit_ripening )",
     "classification": "numeric",
     "reason": "A year's fruit is gone when the next year's flower opens; it limits a time, not how much grows."

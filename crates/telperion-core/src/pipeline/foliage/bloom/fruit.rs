@@ -41,6 +41,8 @@ const FADES: f64 = 0.75;
 const SHOWN: f64 = 1. / 6.;
 /// The least share of its time a fruit takes to ripen, the row's own bound.
 const SOONEST: f64 = 0.05;
+/// The least share of its time a ripe fruit hangs, the row's own bound.
+const BRIEFEST: f64 = 0.04;
 
 impl BloomParams {
     /// How long one flower lives, a share of the year.
@@ -88,15 +90,20 @@ impl BloomParams {
         let shown = self.fruited(ripe);
         // The last flower opens half the stagger after the middle one.
         let late = 0.5 * (self.lasts - self.life());
-        let gone = gone.map(|gone| self.fruited(gone - late).max(shown));
-        let hang = gone.map_or(self.fruit_hang, |gone| (gone - shown) / (1. - SHOWN));
         // A fruit that ripens at once hangs ripe from the first on.
         let least = SOONEST.min(shown);
-        self.fruit_ripening = (shown - SHOWN * hang).max(least);
-        if self.fruit_ripening + hang > 1. {
+        if let Some(gone) = gone {
+            let last = self.fruited(gone - late).min(1.);
+            let ripening = (shown - SHOWN * (last - shown) / (1. - SHOWN)).max(least);
+            self.fruit_hang = (last - ripening).max(BRIEFEST);
+            // Where both cannot be, the harvest keeps its date.
+            self.fruit_ripening = (last - self.fruit_hang).max(shown - 0.5 * self.fruit_hang);
+            return;
+        }
+        self.fruit_ripening = (shown - SHOWN * self.fruit_hang).max(least);
+        if self.fruit_ripening + self.fruit_hang > 1. {
             self.fruit_ripening = ((shown - SHOWN) / (1. - SHOWN)).max(least);
         }
-        self.fruit_hang = gone.map_or(hang, |gone| gone - self.fruit_ripening);
     }
 
     /// Volume of the unit-scale ovary for the renderer. The developed

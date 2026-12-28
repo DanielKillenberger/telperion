@@ -184,7 +184,7 @@ pub fn fruiting(
     let own = family.bloom.ripens() - 0.5 * family.bloom.lasts;
     let stays = until.map(|gone| (gone - at).rem_euclid(1.0));
     // Flowers nobody dated wait until the last year's fruit has fallen.
-    let own = stays.map_or(own, |stays| own.min(1.0 - stays - family.bloom.lasts));
+    let own = stays.map_or(own, |stays| own.min(1.0 - stays - 0.5 * family.bloom.lasts));
     let middle = flowers.unwrap_or(at - own).rem_euclid(1.0);
     flowering(family, Some(middle));
     let ripe = (at - middle).rem_euclid(1.0);
@@ -353,6 +353,8 @@ mod tests {
             (Some(0.33), 0.42, None),         // A month after its flower.
             (Some(0.6), 0.0, Some(0.1)),      // At New Year.
             (Some(0.33), 0.735, Some(0.785)), // The last falls soon after.
+            (Some(0.3), 0.7, Some(0.735)),    // As short as a fruit can hang.
+            (None, 0.6, Some(0.45)),          // Held until the next flowers.
             (None, 0.6, Some(0.15)),          // Held long, and no flower dated.
         ] {
             let mut tree = params::by_identity("yoshino-cherry").unwrap();
