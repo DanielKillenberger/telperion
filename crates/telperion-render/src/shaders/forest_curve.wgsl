@@ -1176,7 +1176,18 @@ fn emit_segment(tid: u32) {
         let taper = select(smoothstep(RIBBON_CULL_PX, RIBBON_FULL_PX, r_px), 1.0, is_root);
         var p=p0;
         if (emit_lane==1u) {p=p1;}
-        emit_ribbon_end(p,p.radius*detail_scale,taper,is_fine,ribbon_pixels(ends[emit_lane]),
+        let pixels=ribbon_pixels(ends[emit_lane]);
+        if (detail_scale<1.0) {
+            // What is left of it a gathered twig draws at its side
+            // (`twig_aside`), and the two together lie where it does.
+            let side=ribbon_facing(p,tg,local_eye).side;
+            let full=smoothstep(RIBBON_CULL_PX,RIBBON_FULL_PX,r_px/max(detail_scale,1e-3));
+            let whole=ribbon_width(p.radius,pixels,side,local_forward,full,ribbon_weight(p.radius,pixels,true));
+            let own=ribbon_width(p.radius*detail_scale,pixels,side,local_forward,taper,
+                ribbon_weight(p.radius*detail_scale,pixels,true));
+            p.centre-=side*max(whole-own,0.0);
+        }
+        emit_ribbon_end(p,p.radius*detail_scale,taper,is_fine,pixels,
             tg,local_eye,local_forward,v_dst+3u*emit_lane,clear,job.tree_id,local_limb);
         if (emit_lane!=0u) {return;}
         out_indices[i_dst + 0u] = v_dst + 0u;

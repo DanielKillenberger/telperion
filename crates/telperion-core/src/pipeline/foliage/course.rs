@@ -1,7 +1,8 @@
-//! The path a frond's stalk takes through space, from two causes. It grew
+//! The path a frond's stalk takes through space, from three causes. It grew
 //! unevenly, more on one side than the other and turning as it went
-//! (`frondWander`), and it bends under the weight of the blade it carries
-//! (`frondSag`). With neither it is the arch `leaflet::rachis` draws in
+//! (`frondWander`), its cells grew askew and twist it about its own length
+//! (`frondTwist`), and it bends under the weight of the blade it carries
+//! (`frondSag`). With none it is the arch `leaflet::rachis` draws in
 //! closed form, and no course is made.
 //!
 //! The stalk is `STEPS` straight pieces, each turned from the one before by
@@ -14,7 +15,7 @@
 //! A young frond's stalk is rolled up besides, and opens from its foot
 //! (`furl`).
 //!
-//! As the two causes go to nothing the course goes to the arch: the pieces
+//! As the causes go to nothing the course goes to the arch: the pieces
 //! are the arch's own chords and `Way::at` draws it through them exactly.
 use super::{
     leaflet::{contact, rachis, radius, strength},
@@ -110,16 +111,15 @@ fn turned(v: Vec3, by: Vec3) -> Vec3 {
     }
 }
 
-/// What the stalk keyed `key` turned by as it grew at share `t`, about its
-/// side, its upper face and itself: one draw a spurt, eased between.
-fn grew(key: u32, t: f64) -> [f64; 3] {
+/// How the stalk keyed `key` grew at share `t` in what `row` draws, from -1
+/// to 1: one draw a spurt, eased between.
+fn grew(key: u32, row: u32, t: f64) -> f64 {
     let x = t * SPURTS as f64;
     let from = (x as usize).min(SPURTS - 1);
     let f = x - from as f64;
     let ease = f * f * (3. - 2. * f);
-    let draw =
-        |spurt: usize, about: u32| evenly(placement_key(key, spurt as u32), organ::WANDER + about);
-    [0, 1, 2].map(|about| draw(from, about) * (1. - ease) + draw(from + 1, about) * ease)
+    let draw = |spurt: usize| evenly(placement_key(key, spurt as u32), row);
+    draw(from) * (1. - ease) + draw(from + 1) * ease
 }
 
 /// The length of the arch's piece `i`, and how far it is turned from the
@@ -179,8 +179,9 @@ impl Laid {
     fn turning(&self, still: &Self, on: &[Vec3], stem: &Stem) -> Way {
         let (mut points, mut runs) = (vec![on[0]], Vec::with_capacity(STEPS));
         for i in 0..STEPS {
-            let frame = |laid: &Self| axes(laid.pieces[i].0, laid.pieces[i].1);
-            let mut run = moved(frame(still), frame(self), on[i + 1] - on[i]) * stem.size(i);
+            // The least turn: what rolls the stalk about itself moves no piece.
+            let by = arc(still.pieces[i].0, self.pieces[i].0);
+            let mut run = turned(on[i + 1] - on[i], by) * stem.size(i);
             let low = stem.radius((i + 1) as f64 * SHARE) - points[i].y;
             let length = run.length();
             if run.y < low && length > 0. {
@@ -226,8 +227,8 @@ impl Way {
 impl Course {
     /// The course of a frond that leaves `foot`, `girth` its radius there.
     /// `age` the share of its life since it emerged and `end` how far along
-    /// its rachis it reaches. None where it is unrolled and neither wandered
-    /// nor sags.
+    /// its rachis it reaches. None where it is unrolled and neither wandered,
+    /// twisted nor sags.
     pub(super) fn of(
         foot: Frame,
         p: &CanopyParams,
@@ -248,7 +249,7 @@ impl Course {
             end,
             furl,
         };
-        let straight = p.frond_wander <= 0. && p.frond_sag <= 0. && furl.is_none();
+        let straight = p.frond_wander.max(p.frond_twist).max(p.frond_sag) <= 0. && furl.is_none();
         if straight || p.rachis_length <= 0. {
             return None;
         }
@@ -272,8 +273,10 @@ impl Course {
             .collect();
         let growth: Vec<_> = (0..STEPS)
             .map(|i| {
-                let [side, up, roll] = grew(key, middle(i)).map(|g| g * p.frond_wander * SHARE);
-                [side + coil[i], up, roll]
+                let turn = |row, most: f64| grew(key, row, middle(i)) * most * SHARE;
+                let [side, up, roll] = [0, 1, 2].map(|k| turn(organ::WANDER + k, p.frond_wander));
+                let twist = turn(organ::TWIST, p.frond_twist);
+                [side + coil[i], up, roll + twist]
             })
             .collect();
         // Each piece's bend, the weight past it times its arm, both in the

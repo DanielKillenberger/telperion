@@ -10,11 +10,13 @@ const INSIDE: f64 = 0.98;
 /// The outer share of the way out that gives way, where that is enough.
 const GIVES: f64 = 0.3;
 
-/// The way round a face in steps, and a distance from its middle at each.
+/// The way round a face in steps, and how far from its middle an edge is met
+/// at each. A bent limb is cut to a crescent, and its middle may lie in the
+/// crook, outside its own edge: then no edge is met on the open side.
 struct Around {
     middle: Vec3,
     axes: [Vec3; 2],
-    far: Vec<f64>,
+    far: Vec<Option<f64>>,
 }
 
 impl Around {
@@ -22,7 +24,7 @@ impl Around {
         Self {
             middle: shape.centre,
             axes: axes(shape.normal),
-            far: vec![f64::INFINITY; steps],
+            far: vec![None; steps],
         }
     }
 
@@ -59,7 +61,7 @@ impl Around {
             }
         }
         for (k, at) in far {
-            self.far[k] = self.far[k].min(at);
+            self.far[k] = Some(self.far[k].map_or(at, |far| far.min(at)));
         }
     }
 }
@@ -79,10 +81,10 @@ impl CutShape {
         let edge = mesh.vertices[..mesh.ring].iter();
         level(&mut own, &mut edge.map(super::strip::place));
         level(&mut bark, &mut round.iter().copied());
-        // How far out the wood may stand at each step.
+        // How far out the wood may stand at each step, where the bark tells.
         let most = |k: usize| {
             let near = [k + steps - 1, k, k + 1].map(|k| bark.far[k % steps]);
-            INSIDE * near.into_iter().fold(f64::INFINITY, f64::min)
+            Some(INSIDE * near.into_iter().flatten().reduce(f64::min)?)
         };
         let most: Vec<_> = (0..steps).map(most).collect();
         let ring = mesh.ring;
@@ -93,12 +95,20 @@ impl CutShape {
             let step = own.step(on);
             let (from, part) = (step as usize % steps, step.fract());
             let to = (from + 1) % steps;
-            let most = most[from].min(most[to]);
+            let most = [most[from], most[to]]
+                .into_iter()
+                .flatten()
+                .reduce(f64::min);
             // A corner of the edge stands beyond its straight sides.
             let edge = if k < ring {
-                on.distance(self.centre)
+                Some(on.distance(self.centre))
             } else {
-                own.far[from] + (own.far[to] - own.far[from]) * part
+                let ends = own.far[from].zip(own.far[to]);
+                ends.map(|(from, to)| from + (to - from) * part)
+            };
+            // Wood with no edge or no bark beyond it has nothing to keep within.
+            let (Some(most), Some(edge)) = (most, edge) else {
+                continue;
             };
             let gives = GIVES.max(2.0 * (1.0 - most / edge)).min(1.0);
             let by = (edge - most) * (share - 1.0 + gives) / gives;

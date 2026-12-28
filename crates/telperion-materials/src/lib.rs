@@ -33,6 +33,9 @@ pub mod wgsl {
     pub const CROWN_LIGHT: &str = wgsl!("shaders/crown_light.wgsl");
     /// Wood adds the plate network and age field. Keep them out of unrelated shaders.
     pub const MATERIAL_MATH: &str = wgsl!("shaders/material_math.wgsl", "shaders/exfoliation.wgsl");
+    /// Shedding bark that its furrows cut into layers; reads `MATERIAL_MATH`
+    /// and `BARK`.
+    pub const LAYERS: &str = wgsl!("shaders/layers.wgsl");
     /// Filtered relief on mature storage tissue.
     pub const CAMBIAL_SKIN: &str = wgsl!("shaders/cambial_skin.wgsl");
     /// The bark's atlas, its view ray and its light. This and the four below
@@ -522,8 +525,8 @@ ret_Constructarray2_float_ Constructarray2_float_(float arg0, float arg1) {
         // Sweeping finely across q.x and q.y must keep edge_dist strictly C0-continuous
         // across every Voronoi bisector and triple-junction, and strictly 2D-periodic.
         for &qy in &[0.0f32, 0.17, 0.53] {
-            let mut prev = cpu::bark::anastomosing_ridge_field(0.0, qy, 10.0, 3.0, 0.85, 0.0);
-            let wrap = cpu::bark::anastomosing_ridge_field(1.0, qy, 10.0, 3.0, 0.85, 0.0);
+            let mut prev = cpu::bark::anastomosing_ridge_field(0.0, qy, 10.0, 3.0, 0.85, 0.0).0;
+            let wrap = cpu::bark::anastomosing_ridge_field(1.0, qy, 10.0, 3.0, 0.85, 0.0).0;
             assert!(
                 (prev[0] - wrap[0]).abs() < 1e-5,
                 "x-periodicity broke at qy={qy}: {} vs {}",
@@ -532,7 +535,7 @@ ret_Constructarray2_float_ Constructarray2_float_(float arg0, float arg1) {
             );
             for i in 1..=2000 {
                 let qx = i as f32 / 2000.0;
-                let cur = cpu::bark::anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.85, 0.0);
+                let cur = cpu::bark::anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.85, 0.0).0;
                 assert!(
                     (cur[0] - prev[0]).abs() < 0.025,
                     "edge_dist jumped at q=({qx},{qy}): {} -> {}",
@@ -543,8 +546,8 @@ ret_Constructarray2_float_ Constructarray2_float_(float arg0, float arg1) {
             }
         }
         for &qx in &[0.0f32, 0.23, 0.67] {
-            let a = cpu::bark::anastomosing_ridge_field(qx, 0.0, 10.0, 3.0, 0.85, 0.0);
-            let b = cpu::bark::anastomosing_ridge_field(qx, 1.0, 10.0, 3.0, 0.85, 0.0);
+            let a = cpu::bark::anastomosing_ridge_field(qx, 0.0, 10.0, 3.0, 0.85, 0.0).0;
+            let b = cpu::bark::anastomosing_ridge_field(qx, 1.0, 10.0, 3.0, 0.85, 0.0).0;
             assert!(
                 (a[0] - b[0]).abs() < 1e-5,
                 "y-periodicity broke at qx={qx}: {} vs {}",

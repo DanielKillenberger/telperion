@@ -94,6 +94,11 @@ fn measure(probe: &str, smooth: bool, shape: f32) -> Vec<[f32; 4]> {
         + telperion_materials::wgsl::BARK
         + telperion_materials::wgsl::PLATES
         + probe;
+    // The layers of a pine's bark are a shader's own choice, and no plate of this.
+    let source: String = source
+        .split_inclusive('\n')
+        .filter(|line| !line.trim_end().ends_with("// LAYER"))
+        .collect();
     let source = source.replace(
         "const SMOOTH_BARK: bool = true;",
         &format!("const SMOOTH_BARK: bool = {smooth};"),
