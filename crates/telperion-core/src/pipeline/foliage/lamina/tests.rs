@@ -145,3 +145,38 @@ fn a_compound_leaf_is_as_much_leaf_whatever_its_mesh() {
     let begun = area(own, 1e-6) / area(own, 0.) - 1.;
     assert!(begun.abs() < 0.01, "{begun:+.4}");
 }
+
+/// A leaflet's stalk that stands out of a narrow base is leaf too: the area
+/// is that of the blade and the stalk laid over each other, taken here strip
+/// by strip from what is drawn of the stalk.
+#[test]
+fn a_compound_leaf_counts_the_stalks_that_stand_out() {
+    let f = Preset::ScotsPine.parameters();
+    let (canopy, own) = (f.canopy, f.element);
+    for (widest_at, base_fullness, tip_sharpness) in [(0.95, 8., own.tip_sharpness), (0.5, 8., 8.)]
+    {
+        let p = ElementParams {
+            widest_at,
+            base_fullness,
+            tip_sharpness,
+            curl: 0.,
+            cup: 0.,
+            ..own
+        };
+        let raw = build_element(p).unwrap();
+        let e = compound(raw.clone(), &p, &canopy, 2).unwrap();
+        let peg = &raw.positions[raw.anatomy.as_ref().unwrap().vertices.end..];
+        let rod = &e.positions[e.positions.len() - peg.len()..];
+        let (thick, long) = (2. * peg[0].x, (rod[9] - rod[8]).length());
+        const STRIPS: u32 = 20_000;
+        let each = (0..STRIPS).map(|i| {
+            let t = (f64::from(i) + 0.5) / f64::from(STRIPS);
+            let blade = 2. * outline::half_width(&p, t, 0.);
+            blade.max(if t * p.length < long { thick } else { 0. })
+        });
+        let blade = each.sum::<f64>() / f64::from(STRIPS) * p.length;
+        let all = 2. * blade + thick * (peg[9].y + canopy.rachis_length);
+        let off = e.leaf_area() / all - 1.;
+        assert!(off.abs() < 0.006, "widest at {widest_at}: {off:+.4}");
+    }
+}

@@ -35,7 +35,7 @@ One leaf's area is the area inside its own outline, with its lobes, rays and tee
 
 | Criterion | Result |
 |---|---|
-| R1 | Met. Accuracy 0.6 %. Mesh rows from 2 to 64 sections and 2 to 16 sides give the same leaf count on every kind of leaf, the pine's paired needles too: a compound leaf's area is its blades' own and its stalks', and a joined one's is taken on a mesh of its own (review, round 1). A plain count of 0.1 mm pixels on five lobed leaves lies within 0.7 % (below). |
+| R1 | Met. Accuracy 0.6 %. Mesh rows from 2 to 64 sections and 2 to 16 sides give the same leaf count on every kind of leaf, the pine's paired needles too: a compound leaf's area is its blades' own, its stalks' and what of a leaflet's stalk stands out of its blade, and a joined one's is taken on a mesh of its own (review, rounds 1 and 2). A plain count of 0.1 mm pixels on five lobed leaves lies within 0.7 % (below). |
 | R2 | Measured. A flat leaf of two columns covers up to 2.05 % less than it counts for, the cherry the most; one of more columns stays within 1.2 %. A needle far off is drawn as an open half shaft and shows on average 15 % less than a closed one of its width, by arithmetic on its section, as it did before. |
 | R3 | Met for this reason. The spruce's entry towards eight broad trees, and those of the oak, beech and both fantasy trees, are gone, and the pine's towards three broad trees. What stays has other causes: a leaf that becomes a palm's frond, and the cherry towards the two conifers (1.9 %; 1.4 % before). |
 | R4 | The table below. No skeleton changed by a bit, so height and width are the same. |
@@ -46,7 +46,7 @@ One leaf's area is the area inside its own outline, with its lobes, rays and tee
 | ordinary | 33,646 | 32,722 | -2.7 % |
 | oregon-white-oak | 22,096 | 24,170 | +9.4 % |
 | norway-spruce | 139,580 | 123,170 | -11.8 % |
-| scots-pine | 45,089 | 41,249 | -8.5 % |
+| scots-pine | 45,089 | 41,247 | -8.5 % |
 | japanese-maple | 45,642 | 82,311 | +80.3 % |
 | european-beech | 80,808 | 83,362 | +3.2 % |
 | silver-birch | 193,790 | 214,930 | +10.9 % |

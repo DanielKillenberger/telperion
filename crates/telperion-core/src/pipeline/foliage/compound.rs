@@ -10,7 +10,7 @@
 use super::{
     build_element,
     joined::{self, Segment},
-    lamina::{Lamina, LeafShare},
+    lamina::LeafShare,
     leaflet::{borne_as_spine, leaf_frame, leaflets, station},
     organs, outline, CanopyParams, Element, ElementParams, Level,
 };
@@ -222,9 +222,10 @@ pub(crate) fn compound(
 }
 
 /// The compound leaf `e` with its own area for its share, whatever mesh
-/// draws its blades: every blade's, a joined sheet's on a mesh of its own,
-/// the petiole's outline and the rachis's. A leaflet's own stalk lies within
-/// its blade. A card is as much leaf as it draws.
+/// draws its blades: `base`'s own, divided again or not, for every leaflet,
+/// a joined sheet's on a mesh of its own, the petiole's outline and the
+/// rachis's, and each leaflet's stalk where it stands out of its blade. A
+/// card is as much leaf as it draws.
 fn counted(
     mut e: Element,
     base: &Element,
@@ -232,17 +233,23 @@ fn counted(
     p: &CanopyParams,
     segments: &[Segment],
 ) -> Result<Element> {
-    let Some(blade) = base.anatomy.as_ref().map(|a| a.vertices.end) else {
+    let Some(a) = &base.anatomy else {
         return Ok(e);
     };
-    let (radius, petiole) = (base.positions[blade].x, base.positions[blade + 9].y);
-    let [mut all, mut within] = Lamina::new(*leaf).area();
-    if joined::sheeted(p) > 0. {
-        let mut one = build_element(ElementParams {
-            axial_segments: 64,
-            cross_segments: 16,
-            ..*leaf
-        })?;
+    let peg = &base.positions[a.vertices.end..];
+    let (radius, petiole) = (peg[0].x, peg[9].y);
+    let whole = base.surface() * a.share.side;
+    let stalk = 2. * radius * petiole;
+    let (mut all, mut within) = (whole - stalk, whole * a.share.within - stalk);
+    let fine = ElementParams {
+        axial_segments: 64,
+        cross_segments: 16,
+        ..*leaf
+    };
+    let join = joined::sheeted(p);
+    let shares: f64 = segments.iter().map(|s| s.share * s.share).sum();
+    if join > 0. {
+        let mut one = build_element(fine)?;
         let (sheet, free) = joined::surface(&one, p, segments);
         let end = one.anatomy.as_ref().map_or(0, |a| a.indices.end);
         one.indices.truncate(end);
@@ -250,19 +257,29 @@ fn counted(
         all *= sheet / one.surface();
         within = all * (1. - free * (1. - kept));
     } else {
-        let shares: f64 = segments.iter().map(|s| s.share * s.share).sum();
         all *= shares;
         within *= shares;
     }
-    let stalks = 2. * radius * (petiole + p.rachis_length);
-    let side = (all + stalks) / e.surface();
+    let rods = stalk + 2. * radius * p.rachis_length + shares * bare(&fine, radius, join);
+    let side = (all + rods) / e.surface();
     if let Some(a) = &mut e.anatomy {
         a.share = LeafShare {
             side,
-            within: (within + stalks) / (all + stalks),
+            within: (within + rods) / (all + rods),
         };
     }
     Ok(e)
+}
+
+/// How much of a leaflet's stalk, `radius` thick, shows on both sides of its
+/// blade past the join, in square metres.
+fn bare(leaf: &ElementParams, radius: f64, join: f64) -> f64 {
+    const PLACES: u32 = 64;
+    let step = reach(leaf, radius).unwrap_or(0.) / f64::from(PLACES);
+    let at = |i: u32| (f64::from(i) + 0.5) * step / leaf.length;
+    let past = (0..PLACES).map(at).filter(|t| *t > join);
+    let out = past.map(|t| radius - outline::half_width(leaf, t, 0.));
+    2. * step * out.filter(|out| *out > 0.).sum::<f64>()
 }
 
 /// Where each leaflet of the leaf stands, on the station `rachis` gives its

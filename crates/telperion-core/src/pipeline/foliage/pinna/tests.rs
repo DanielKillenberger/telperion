@@ -670,3 +670,24 @@ fn a_blades_own_corners_lie_with_it() {
         assert!(mixed(&e.level_indices[range]) <= finest);
     }
 }
+
+/// A compound leaf whose leaflets divide again is as much leaf as they are,
+/// the web a join draws between their small blades with them.
+#[test]
+fn a_divided_compound_leaf_counts_what_its_leaflets_became() {
+    let (leaf, mut p) = sample();
+    let raw = executor::element(leaf).unwrap();
+    let peg = &raw.positions[raw.anatomy.as_ref().unwrap().vertices.end..];
+    let thick = 2. * peg[0].x;
+    let mut areas = [0., 0.5].map(|join| {
+        p.leaflet_join = join;
+        let one = divide(raw.clone(), &leaf, &p, 1).unwrap().leaf_area();
+        let two = divide(raw.clone(), &leaf, &p, 2).unwrap().leaf_area();
+        let stalks = thick * (p.rachis_length - peg[9].y);
+        let off = two / (2. * one + stalks) - 1.;
+        assert!(off.abs() < 0.01, "joined {join}: {off:+.4}");
+        one
+    });
+    areas[1] /= areas[0];
+    assert!(areas[1] > 1.02, "the web is leaf: {}", areas[1]);
+}
