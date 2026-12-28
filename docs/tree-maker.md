@@ -95,6 +95,9 @@ seen by somebody before it is published.
   between two may throw whips neither has.
 - **Weeping.** A tree told to weep (`twig_hang_deg`) is held to that before its
   limb angles: half of what leaves its trunk hangs too.
+- **Made new.** Here a species never starts from the build of its own earlier
+  tree, where one is among the starts; its bark, leaves or flowers may be taken.
+  The website lets it, for its visitors want the tree they know.
 - **A blade's length** is set before all else and no other measure may move it.
 - **Compound leaves.** `leaflets` sets count, axis, a leaflet's length and fan
   together at `start`: a count without an axis draws one blade, and a leaflet as

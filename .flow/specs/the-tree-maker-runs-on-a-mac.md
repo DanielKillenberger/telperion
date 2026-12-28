@@ -14,6 +14,7 @@ About 180 species are made in one go, and pictures of trees made at once wait fo
 - **R2** On macOS each tree the solver tries grows in a process of its own, as on Linux. Before, that process was started by a path only Linux has, so every try failed.
 - **R3** On Linux nothing changes: a try still runs the server's own build where another stands in its place by now.
 - **R4** The order of the series and how it is run are written down: [SERIES.md](../evidence/the-tree-maker-is-ready-for-a-series/SERIES.md), [PLAN.md](../evidence/the-tree-maker-is-ready-for-a-series/PLAN.md).
+- **R5** A species takes no build from its own earlier tree: `start` refuses it in `from`, also where only the sheet suggests it, and the solver takes no step towards it by itself. Its bark, leaves and flowers may be taken (host, 28 Dec 2026: the eight December trees serve other species, "their December rows are never taken over as the finished tree", and the plane's accepted bark stays). The website does not refuse: a visitor who asks for a beech gets the one there is.
 
 ## Boundaries
 

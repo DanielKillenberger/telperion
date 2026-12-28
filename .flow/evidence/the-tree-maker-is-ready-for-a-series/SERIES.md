@@ -1,6 +1,6 @@
 # The order of the series
 
-181 species with a sheet, the ten accepted ones left out. 135 can be made with the starts there are, 20 want a start added first, and 26 lack a part of the engine and are set aside. How they are made, by whom and how long it takes is in [PLAN.md](PLAN.md).
+All 200 are made new. 135 can be made with the starts there are, 20 with the eight starts now added, 26 lack a part of the engine and are set aside, and the 19 accepted before the series come last. How they are made, by whom and how long it takes is in [PLAN.md](PLAN.md).
 
 Smooth, peeling and flaking bark comes first, then needles without deep furrows, then shrubs, and deeply furrowed bark last, because that bark is still being built (host, 28 Dec 2026). The easy ones lead in each batch; "easy" is a judgement from the sheets and the trees made so far, not a measurement. The bark is what the sheet's sources say of a tree of the age asked.
 
@@ -219,48 +219,59 @@ The engine has each (`storageParenchyma`, `branchRosette` with `skirtFronds`, `a
 154. `moreton-bay-fig`: great buttresses
 155. `new-zealand-pohutukawa`: several trunks, red brushes; aerial roots only on some
 
-## 13. Set aside: flowers and fruit of a palm
+## 13. Set aside: thorns, spines or prickles on wood (11)
 
-No parameter has a palm bear flower or fruit. The plant itself can be made and judged; it ends as not reached.
+The engine hardens leaflets of a frond only. Two parts, which could be built one after the other. **Prickles that grow from the bark** free five; `a-trunk-can-carry-spines` is parked and speaks of a trunk only, so it has to take in thin canes and hooks.
 
-156. `california-fan-palm`: stout trunk, full skirt
-157. `mexican-fan-palm`: slender trunk, skirt
-158. `cuban-royal-palm`: green crownshaft, bulge in the trunk
-159. `queen-palm`: feathery crown, orange fruit
-160. `coconut-palm`: leaning ringed trunk, large fruit
-161. `canary-island-date-palm`: stout trunk with diamond scars
-162. `bismarck-palm`: silver fans
-163. `mediterranean-dwarf-fan-palm`: clump; spined stalks
-164. `travellers-palm`: a flat fan in one plane, which no start has
+156. `silk-floss-tree`: stout cones on the trunk; all else was right
+157. `kapok-tree`: cones on a young trunk that fall with age, so an old one could be made today; the buttress has a row
+158. `cockspur-coral-tree`: prickles on twigs and leaf stalks; leaves in threes and scarlet flowers can be made
+159. `dog-rose`: hooked prickles along arching canes
+160. `european-blackberry`: prickles along canes that arch to the ground; whether canes arch is not tried
 
-## 14. Set aside: thorns, spines or prickles on wood
+**A shoot, stipule or leaf that hardens to a thorn** frees six more. No spec.
 
-The engine hardens leaflets of a frond only. `a-trunk-can-carry-spines` is parked, and thorns that are hardened shoots have no spec.
+161. `blackthorn`: short side shoots that end in a thorn
+162. `sea-buckthorn`: the same
+163. `argan-tree`: the same; also a gnarled trunk split in several
+164. `paperflower-bougainvillea`: a thorn in the leaf joint; it scrambles over a support, and stands as a loose shrub without one
+165. `african-fever-tree`: long straight thorns in pairs at each leaf
+166. `japanese-barberry`: a thin spine under each leaf tuft; small, and hardly seen on the whole plant
 
-165. `silk-floss-tree`: spines on the trunk; all else was right
-166. `kapok-tree`: also buttresses
-167. `blackthorn`: white on bare wood, blue fruit
-168. `sea-buckthorn`: silver leaf, orange berries
-169. `african-fever-tree`: yellow-green bark, thorns
-170. `cockspur-coral-tree`: leaves in threes, scarlet flowers
-171. `japanese-barberry`: red berries
-172. `dog-rose`: arching, red hips
-173. `european-blackberry`: arching canes, black fruit
-174. `paperflower-bougainvillea`: scrambling, bright bracts
-175. `argan-tree`: also a gnarled, split trunk
+## 14. Set aside: flowers and fruit of a palm (9)
 
-## 15. Set aside: a hollow or half-dead bole
+**One part frees all nine:** a branched cluster that hangs or stands among the fronds, with flowers and then fruit. The plants themselves can be made now, and end as not reached.
 
-No part for it in the engine.
+167. `canary-island-date-palm`: hanging sprays, orange fruit; trunk with diamond scars
+168. `coconut-palm`: few large nuts under the crown
+169. `queen-palm`: heavy sprays of orange fruit
+170. `cuban-royal-palm`: sprays below the green crownshaft; whether the shaft and the trunk's bulge can be made is not tried
+171. `california-fan-palm`: long sprays beyond the crown; stout trunk, full skirt
+172. `mexican-fan-palm`: the same; slender trunk
+173. `bismarck-palm`: brown fruit in hanging sprays; silver fans
+174. `mediterranean-dwarf-fan-palm`: short clusters, on old plants only; its spined stalks and several trunks have rows
+175. `travellers-palm`: standing clusters between the stalks; its flat fan is `rosetteDivergence` near 180, not tried
 
-176. `mediterranean-olive`: hollowed, twisted bole; crown wrong three times
-177. `great-basin-bristlecone-pine`: twisted, half-dead wood
+## 15. Set aside: a hollow or half-dead bole (2)
 
-## 16. Set aside: a plant of another kind
+**A trunk that dies in strips** and stands on, its live part winding around the dead. No spec. The argan's split trunk would gain from it too.
 
-No leaves on twigs, or a climber.
+176. `mediterranean-olive`: hollowed, twisted bole; a younger tree with a whole bole could be made today
+177. `great-basin-bristlecone-pine`: bare dead wood beside a strip of living bark
 
-178. `silver-banksia`: flower spikes that stay as woody cones; the nearest of them
-179. `scotch-broom`: green shoots in place of leaves
-180. `common-gorse`: spines in place of leaves
-181. `chinese-wisteria`: a climber
+## 16. Set aside: a part for one or two species each (4)
+
+178. `scotch-broom`: **green shoots that stand in for leaves**; its few small leaves and its flowers can be made
+179. `common-gorse`: the same, and leaves that are stiff spines
+180. `silver-banksia`: **flower spikes that turn into woody cones** and stay for years
+181. `chinese-wisteria`: **a climber**, a stem that twines around a support; kept as a small standing tree, as gardens do, it could be made today
+
+Species freed by each part: a palm's cluster 9, hardened thorns 6, prickles 5, dying wood 2, green shoots 2, woody cones 1, a climber 1.
+
+## 17. At the end: the 19 accepted before the series
+
+They serve as starts for the others, so they come last. None may start from its own earlier tree.
+
+With a sheet, 182 to 191: `american-witch-hazel`, `chinese-windmill-palm`, `common-hawthorn`, `crape-myrtle`, `ghost-gum`, `para-rubber-tree`, `red-frangipani`, `small-leaved-lime`, `teak`, `umbrella-thorn-acacia`.
+
+Without a sheet yet, 192 to 200: `date-palm`, `european-beech`, `japanese-maple`, `norway-spruce`, `oregon-white-oak`, `scots-pine`, `silver-birch`, `weeping-willow`, `yoshino-cherry`.

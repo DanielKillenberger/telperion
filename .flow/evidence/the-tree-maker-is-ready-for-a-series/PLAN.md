@@ -1,6 +1,6 @@
 # How the series is run
 
-Written 28 Dec 2026 on e51fcfdfd, before the growth rules, the leaf's true area and every conifer leaf are on master. The order is in [SERIES.md](SERIES.md). What the host still has to decide stands at the end.
+Written 28 Dec 2026 on e51fcfdfd, before the growth rules, the leaf's true area and every conifer leaf are on master. The order is in [SERIES.md](SERIES.md). What the host decided stands at the end.
 
 ## How many side by side
 
@@ -18,7 +18,7 @@ Measured today with other work running (load 8 to 15), so near and not exact. He
 
 So **four trees for every eight threads**. At eight a tree gets 60 to 70 % of the tries it gets at four, and nobody has judged what that costs in looks. All 200 trees of December grow on today's engine: half in under 0.2 s, the slowest in 5 s with 0.45 GB.
 
-- **This computer:** four at once with 8 threads. Eight with 16 threads, which needs the host to lift the limit of 8; not measured.
+- **This computer:** four at once with 8 threads. Eight with 16 threads on the day, when nothing else builds; not measured.
 - **MacBook** (M3 Max, 36 GB): four at once. The tool was built there, solved and drew four trees with pictures on its own card in 18, 18, 22 and 55 s each. So its pictures do not wait for this computer's card.
 
 **How long 180 take**, calculated from the third trial (median 136 s a tree, up to four at once, three to six looks), a first look of about 28 s and heavy trees at half as long again. Waiting for other programs on the card is left out.
@@ -41,10 +41,10 @@ Judging and making again come on top: if six of ten need a second making, as in 
 | The tool did not run on a Mac: its script stopped on an empty list, and each try was started through a path only Linux has | no MacBook | mended in this change, tried there |
 | The MacBook has no species folder, sleeps when left, and has no memory limit for the tool | | copy 1 GB; `caffeinate`; four trees took 1.2 GB of its 36 |
 | Nothing yet fetches a tree made there | the page would not show it | `rsync` after each tree, the folder's names do not clash, since each species is made on one machine |
-| Six kinds of plant have a part in the engine and no start that uses it | 20 species | add starts, below |
+| Six kinds of plant have a part in the engine and no start that uses it | 20 species | eight starts, below |
 | A maker's own `ready` | the rowan called ready twice is airier than its photograph | a judge who did not make it |
 
-**Starts to add before `--learn`.** SERIES.md used to name scale leaves, swollen trunks, roots in the air and skirts as missing in the engine. That was wrong: rows for all of them have been there since December. The December documents that use them grow today: `italian-cypress`, `western-red-cedar`, `madagascar-baobab`, `quiver-tree`, `joshua-tree`, `indian-banyan`, and `english-yew` for flat needles in a dense crown. A start is an accepted tree by rule; these are not, and would be named as builds to start from. How they look today has not been seen. They lie ready in `~/.cache/telperion-species/_december/`; the yew's needles had a lobed leaf's outline there and are mended.
+**Starts to add before `--learn`.** SERIES.md used to name scale leaves, swollen trunks, roots in the air and skirts as missing in the engine. That was wrong: rows for all of them have been there since December. The December documents that use them grow today: `italian-cypress`, `western-red-cedar`, `madagascar-baobab`, `quiver-tree`, `joshua-tree`, `indian-banyan`, and `english-yew` for flat needles in a dense crown. A start is an accepted tree by rule; these are not, and serve as builds for other species only. **Each species is made new:** the tool refuses the build of a species' own earlier tree and does not lean on it by itself; bark, leaves or flowers of it may be taken. How the eight look today has not been seen: one look each, before `--learn`. They lie ready in `~/.cache/telperion-species/_december/`; the yew's needles had a lobed leaf's outline there and are mended.
 
 An eighth is wanted for its bark: the London plane of December with the four values the owner accepted on 28 Dec 2026 (`plateCellScale` 0.09, `ridgeScale` 0.03, `barkShedding` 0.75, `peelCurl` 0). No start sheds its bark, and five or more of the first 40 do. Without it the maker can still open the row by hand.
 
@@ -53,7 +53,7 @@ An eighth is wanted for its bark: the London plane of December with the four val
 1. **Before.** Growth rules, leaf area and conifer leaves on master. The host puts the new starts in. `bash scripts/tree-maker.sh --learn --ship apps/studio/maker/starts`, once, about ten minutes. Then the species folder goes to the MacBook.
 2. **Two workers**, one on each computer, each a session on that computer with the repository at the same commit. In each batch the worker here takes the odd numbers of SERIES.md, the one on the MacBook the even ones. Each keeps four `tree-maker` agents running, gives each a slug and nothing else (at a second making also the judge's two faults), and starts the next when one ends. The worker opens no pictures.
 3. **Where results go.** `~/.cache/telperion-species/<slug>/made/<n>/`: recipe, record and looks. The MacBook's are fetched after each tree. `series_page.py --watch` runs here and shows each tree with its state.
-4. **One judge** beside them, a session that made none of the trees. It sees the photographs and the last look and is not told what the maker believes. It answers for each tree: the plant, or not, and the two worst faults.
+4. **One judge** beside them, a session that made none of the trees. It sees the photographs and the look the maker kept, which `sheet` in `record.json` names; 20 of 60 makings kept an earlier look than their last. It is not told what the maker believes. It answers for each tree: the plant, or not, and the two worst faults.
 5. **After the first 20** the workers stop. The host looks at the page and lets the next batches go. A fault that five of the twenty share is the tool's, and is mended before number 21.
 
 ## What happens to a tree
@@ -65,6 +65,7 @@ An eighth is wanted for its bark: the London plane of December with the four val
 | `second look` | the plant | done; the numbers that were off are kept in the record |
 | `second look` | not | made once more, from another start if the habit is wrong |
 | `not reached` | the plant but for the gap | set aside under that gap; made again when the engine has the part |
+| `not reached` | not, and more is wrong than the gap | made once more for the rest; the gap stays named |
 | any, after two makings | not | set aside with its reason; the host sees those together |
 
 The tool accepts nothing by itself. A crash, a dropped connection or a look nobody could draw is started again by the worker and is no making. A worker never mends a sheet, a parameter or the engine: it writes the slug and the reason under the batch and goes on.
@@ -92,8 +93,11 @@ Two causes return: **sheets without the trunk of a tree in the open**, since mos
 - **Needles.** Seven more conifers have a sourced needle width now, the Japanese larch among them; blue spruce, Sitka spruce and coast redwood have none that a page states, so the maker reads it off the photograph. The broad outline (22 teeth or 5 lobes on a needle, 160 triangles) stood in the December document of the Japanese larch and in eight more: European larch, dawn redwood, bald cypress, English yew, mugo and krummholz pine, gorse, tamarisk. Mended copies lie in `_december/`; the archive itself is untouched. No sheet and no start of today carries it.
 - **Leaf widths** added for hornbeam, crabapple, holly and saucer magnolia. Shares of rowan and paper birch are read again off the tree that has the asked form.
 
-## For the host to decide
+## What the host decided, 28 Dec 2026
 
-1. May the seven December documents and the plane become starts before `--learn`? Recommended, after one look at how they are drawn today.
-2. 16 threads here on the day? Recommended only if nothing else builds.
-3. May the MacBook be used, and its worker start there? It is Daniel's own machine and another session was building on it today.
+1. The eight documents become starts, each after one look, for other species only. Those species themselves are made again like the rest.
+2. 16 threads here on the day, when nothing else builds; the host says when.
+3. The MacBook takes half. The host starts its worker.
+4. Up to four looks a tree, two makings, then set aside. A judge who made none of them. A stop after the first 20.
+5. The series waits for four merges: clear trunks (#487), leaf area, every leaf drawn, the oak's fold. After them `--learn` runs once.
+6. All 200 are made new: the 26 set aside come back when their part is built, and the 19 accepted before the series follow at its end.

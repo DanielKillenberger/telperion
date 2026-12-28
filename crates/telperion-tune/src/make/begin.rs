@@ -183,7 +183,10 @@ impl Client<'_> {
             &making.photographs,
             &self.shop.shelf.starts,
         );
-        let text = format!("{STEPS}\n{facts}");
+        let mut text = format!("{STEPS}\n{facts}");
+        if self.shop.shelf.starts.iter().any(|s| s.id == slug) {
+            text += &format!("{slug} is made new: take no build from the start of its name.\n");
+        }
         making.book("begin", now() - begun);
         making.waited(self.shop.card.waited() - waited);
         self.hold(Held { making, place });
