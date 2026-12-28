@@ -27,6 +27,8 @@ struct FTelperionDraftSettings
     /** Rays cast the shadows, so the wood they meet has to be the wood that is drawn. A year grown before a switch still fits. */
     bool bRayTracedShadows = false;
     bool bCpuPose = false;
+    /** Its limbs are twigs that fall to the ground, each by itself. */
+    bool bTwigs = false;
     /** The override meshes that stand in for the elements. Compared, never followed: a worker holds them too. */
     const UStaticMesh* OwnLeafMesh = nullptr;
     const UStaticMesh* OwnFlowerMesh = nullptr;
@@ -43,11 +45,20 @@ struct FTelperionDraftSettings
     /** The draft is for a component that has none yet. */
     void HoldNoMeshes();
 
+    /** The same for a mesh of twigs that fall. Merged shadows would stay where those hung. */
+    FTelperionDraftSettings ForTwigs() const
+    {
+        FTelperionDraftSettings Out = *this;
+        Out.bTwigs = true;
+        Out.bShadowPieces = false;
+        return Out;
+    }
+
     /** Whether a draft made for `Other` still fits a component that now asks for these. */
     bool Fits(const FTelperionDraftSettings& Other) const
     {
         return bStaticWood == Other.bStaticWood && bCoarseWood == Other.bCoarseWood &&
-            bShadowPieces == Other.bShadowPieces && bCpuPose == Other.bCpuPose &&
+            bShadowPieces == Other.bShadowPieces && bCpuPose == Other.bCpuPose && bTwigs == Other.bTwigs &&
             LodPixelError == Other.LodPixelError &&
             OwnLeafMesh == Other.OwnLeafMesh && OwnFlowerMesh == Other.OwnFlowerMesh &&
             LeafKey == Other.LeafKey && FlowerKey == Other.FlowerKey && RachisKey == Other.RachisKey;
@@ -141,6 +152,8 @@ struct FTelperionTreeDraft
     FTelperionProceduralWood ProceduralCuts;
     TArray<FTelperionWoodVertex> RestCuts;
     FBox WoodBounds = FBox(ForceInit);
+    /** How far a twig may fall from where it was built: the card culls by bounds that hold it all the way. */
+    float FallRoomCm = 0.0f;
 
     FTelperionElementDraft LeafElement;
     FTelperionElementDraft FlowerElement;

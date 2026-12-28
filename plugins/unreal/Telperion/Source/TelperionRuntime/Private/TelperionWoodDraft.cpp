@@ -251,6 +251,11 @@ void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDr
     {
         WoodBounds += TelperionCoords::PositionToUE(Rest.Pos);
     }
+    if (Settings.bTwigs)
+    {
+        // To the tree's foot, and half as far again where the ground falls away.
+        FallRoomCm = 200.0f + 1.5f * FMath::Max(static_cast<float>(WoodBounds.Max.Z), 0.0f);
+    }
     TelperionCutFacesView Cuts{};
     if (telperion_mesh_cut_faces(Mesh, 0u, &Cuts) == TELPERION_OK && Cuts.index_count > 0u)
     {
@@ -292,5 +297,6 @@ void FTelperionTreeDraft::FillWood(const TelperionMesh* Mesh, const FTelperionDr
     // One level is enough for bounced light and reflections. A shadow ray leaves the bark that is drawn,
     // and a coarser level that stands out before it would darken it, so shadows keep every level.
     Options.RayTracingMaxTriangles = Settings.bRayTracedShadows ? 0 : 300000;
+    Options.LeaveRoom(WoodBounds.GetExtent(), FallRoomCm);
     Wood = FTelperionMeshDraft(Lods, Options);
 }

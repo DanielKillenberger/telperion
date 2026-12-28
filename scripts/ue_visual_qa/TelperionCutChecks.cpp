@@ -3,6 +3,7 @@
 #include "TelperionCheckStage.h"
 
 #include "Algo/Sort.h"
+#include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -194,7 +195,7 @@ namespace
             const FTransform& Stood = Stump.GetComponentTransform();
             const double Stands = FaceCm2(Stump, Normal);
             double Off = OffPlaneCm(Stump, Stood, Point, Normal), Falls = 0.0;
-            for (const ATelperionTreeActor* Fell : Fallen.Pieces)
+            for (const ATelperionTreeActor* Fell : Fallen.All())
             {
                 Off = FMath::Max(Off, OffPlaneCm(*Fell->TreeComponent, Stood, Point, Normal));
                 Falls += FaceCm2(*Fell->TreeComponent, Normal);
@@ -206,8 +207,9 @@ namespace
         UTelperionTreeComponent& Plant(const FTelperionSpecimen& Specimen, UTelperionPieceCounter& Fallen) const
         {
             UTelperionTreeComponent& Tree = *Stage.Plant(Specimen);
-            Fallen.Pieces.Reset();
+            Fallen.Forget();
             Tree.OnPieceFell.AddDynamic(&Fallen, &UTelperionPieceCounter::Count);
+            Tree.OnTwigsFell.AddDynamic(&Fallen, &UTelperionPieceCounter::CountTwigs);
             return Tree;
         }
 
@@ -313,7 +315,7 @@ namespace
                 }
                 const int32 Kept = Tree.GetLeafInstancesComponent()->GetInstanceCount();
                 int32 Lost = 0;
-                for (const ATelperionTreeActor* Fell : Fallen.Pieces)
+                for (const ATelperionTreeActor* Fell : Fallen.All())
                 {
                     Lost += Fell->TreeComponent->GetLeafInstancesComponent()->GetInstanceCount();
                 }
@@ -444,6 +446,88 @@ namespace
             Stage.Clear();
         }
 
+        /**
+         * Boughs and twigs on flat ground: a bough lies on its length and not on the middle of its body, and of the
+         * twigs too light for a body none stays in the air.
+         */
+        void Lie() const
+        {
+            UTelperionPieceCounter& Fallen = *NewObject<UTelperionPieceCounter>();
+            Fallen.AddToRoot();
+            UTelperionTreeComponent& Tree = Plant({ TEXT("silver-birch"), 7, 20 }, Fallen);
+            AActor* Ground = Tree.GetWorld()->SpawnActor<AActor>();
+            UBoxComponent* Box = NewObject<UBoxComponent>(Ground);
+            Box->SetBoxExtent(FVector(5000.0, 5000.0, 100.0));
+            Box->SetCollisionProfileName(TEXT("BlockAll"));
+            Ground->SetRootComponent(Box);
+            Box->RegisterComponent();
+            Ground->SetActorLocation(FVector(0.0, 0.0, -100.0));
+            Tree.CutTree(FVector(0.0, 0.0, 350.0), FVector::DownVector);
+            FinishBuilds(Tree);
+            const bool bBoth = Fallen.Pieces.Num() > 1 && Fallen.Twigs.Num() == 1;
+            if (Stage.Check(bBoth, FString::Printf(TEXT("a birch cut in its crown lets go of %d pieces and of twigs"), Fallen.Pieces.Num())))
+            {
+                const UTelperionTreeComponent& Twigs = *Fallen.Twigs[0]->TreeComponent;
+                for (int32 i = 0; i < 1200; ++i)
+                {
+                    Stage.Frame();
+                }
+                const TelperionLimbPose* Poses = nullptr;
+                uint32 Count = 0u;
+                telperion_wind_limb_poses(Twigs.GetWindSolver(), &Poses, &Count);
+                double Highest = 0.0;
+                for (uint32 i = 0u; i < Count; ++i)
+                {
+                    Highest = FMath::Max(Highest, Twigs.GetComponentTransform().TransformPosition(
+                        TelperionCoords::PositionToUE(Poses[i].base_world)).Z);
+                }
+                Stage.Check(Count > 1u && !Twigs.IsComponentTickEnabled() && Highest < 60.0, FString::Printf(
+                    TEXT("  all %u twigs lie, the middle of the highest %.0f cm up"), Count, Highest));
+                for (const ATelperionTreeActor* Piece : Fallen.Pieces)
+                {
+                    LiesOnItsLength(*Piece);
+                }
+            }
+            Ground->Destroy();
+            Fallen.RemoveFromRoot();
+            Stage.Clear();
+        }
+
+        /** The capsules that touch the ground stand well apart, and the piece has come to rest. */
+        void LiesOnItsLength(const ATelperionTreeActor& Piece) const
+        {
+            TArray<FVector> Ends, Down;
+            for (const UCapsuleComponent* Cap : Piece.TreeComponent->GetLimbCapsules())
+            {
+                const FVector Half = Cap->GetScaledCapsuleHalfHeight_WithoutHemisphere() * Cap->GetUpVector();
+                for (const FVector& End : { Cap->GetComponentLocation() - Half, Cap->GetComponentLocation() + Half })
+                {
+                    Ends.Add(End);
+                    if (End.Z < Cap->GetScaledCapsuleRadius() + 3.0)
+                    {
+                        Down.Add(End);
+                    }
+                }
+            }
+            const auto Across = [](const TArray<FVector>& Points)
+            {
+                double Out = 0.0;
+                for (const FVector& A : Points)
+                {
+                    for (const FVector& B : Points)
+                    {
+                        Out = FMath::Max(Out, FVector::Dist(A, B));
+                    }
+                }
+                return Out;
+            };
+            const double Kg = Piece.PhysicsRoot->GetMass(), CmPerS = Piece.PhysicsRoot->GetPhysicsLinearVelocity().Size();
+            UE_LOG(LogTelperionChecks, Display, TEXT("  LIES %.1f kg: %.1f cm/s, ball %.1f cm, touches the ground over %.0f cm of %.0f"),
+                Kg, CmPerS, Piece.PhysicsRoot->GetScaledCapsuleRadius(), Across(Down), Across(Ends));
+            Stage.Check(Across(Down) > 0.25 * Across(Ends), FString::Printf(TEXT("  a piece of %.1f kg lies on its length"), Kg));
+            Stage.Check(CmPerS < 5.0, FString::Printf(TEXT("  and is at rest, at %.1f cm/s"), CmPerS));
+        }
+
         /** Through the boughs of the demo's oak, for what a dozen pieces cost beside the one of a cut through the trunk. */
         void Boughs() const
         {
@@ -469,4 +553,5 @@ void CheckCuts(FTelperionCheckStage& Stage)
     Checks.Strikes();
     Checks.Large();
     Checks.Boughs();
+    Checks.Lie();
 }

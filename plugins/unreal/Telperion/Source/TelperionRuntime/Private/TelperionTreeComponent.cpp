@@ -79,9 +79,15 @@ UPrimitiveComponent* UTelperionTreeComponent::GetActiveWoodComponent() const
     return WoodStaticMeshComponent.Get();
 }
 
+int32 UTelperionTreeComponent::MotionDistance() const
+{
+    // Twigs that fell hang where they were cut wherever they are not moved.
+    return bTwigs ? 0 : FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+}
+
 int32 UTelperionTreeComponent::LeafMotionDistance() const
 {
-    const int32 Wind = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+    const int32 Wind = MotionDistance();
     if (Wind == 0 || bGrowthTransitionActive)
     {
         return 0;
@@ -106,19 +112,20 @@ int32 UTelperionTreeComponent::LeafMotionDistance() const
 
 void UTelperionTreeComponent::ApplyWpoDistanceSettings()
 {
-    const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+    const int32 WpoDist = MotionDistance();
+    const bool bMovesForRays = (bEvaluateWpoInRayTracing || bTwigs) && !bUseCpuPoseFallback;
     const bool bActiveFlowerBloom = bHasCachedSeasonState
         && CachedSeasonState.flower_presence > 0.001f;
     if (WoodStaticMeshComponent)
     {
         WoodStaticMeshComponent->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
-        WoodStaticMeshComponent->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
+        WoodStaticMeshComponent->bEvaluateWorldPositionOffsetInRayTracing = bMovesForRays;
         WoodStaticMeshComponent->WorldPositionOffsetDisableDistance = bGrowthTransitionActive ? 0 : WpoDist;
     }
     if (LeafInstances)
     {
         LeafInstances->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
-        LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
+        LeafInstances->bEvaluateWorldPositionOffsetInRayTracing = bMovesForRays;
         UTelperionFoliageComponent::SetMotionDistance(LeafInstances, LeafMotionDistance());
         const bool bMergedRtActive = ShadowPieceHidesAt.Num() > 0;
         LeafInstances->bVisibleInRayTracing = !bMergedRtActive;
@@ -138,7 +145,7 @@ void UTelperionTreeComponent::ApplyWpoDistanceSettings()
         if (Flowers)
         {
             Flowers->bEvaluateWorldPositionOffset = !bUseCpuPoseFallback;
-            Flowers->bEvaluateWorldPositionOffsetInRayTracing = bEvaluateWpoInRayTracing && !bUseCpuPoseFallback;
+            Flowers->bEvaluateWorldPositionOffsetInRayTracing = bMovesForRays;
             UTelperionFoliageComponent::SetMotionDistance(Flowers, bActiveFlowerBloom ? 0 : WpoDist);
         }
     }
@@ -578,21 +585,6 @@ FVector UTelperionTreeComponent::EvaluateDeformedFoliageVertexLocal(
     return ClearPivot(DefPivotUE) + TotalRotUE.RotateVector(RestBladeOffsetLocalUE);
 }
 
-void UTelperionTreeComponent::GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const
-{
-    FBox Box(ForceInit);
-    if (bCpuFallbackActive && Drawn.IsValid())
-    {
-        Box = FBox(Drawn->ProceduralWood.Positions);
-    }
-    if (!Box.IsValid && Drawn.IsValid())
-    {
-        Box = Drawn->WoodBounds;
-    }
-    OutCenterUE = Box.IsValid ? Box.GetCenter() : FVector::ZeroVector;
-    OutRadiusCm = Box.IsValid ? FMath::Max(static_cast<float>(Box.GetExtent().GetMin()) * 0.25f, 6.0f) : 12.0f;
-}
-
 namespace
 {
     int32 QueryStaticMeshSection0MaterialIndex(const UInstancedStaticMeshComponent* Comp)
@@ -671,7 +663,8 @@ void UTelperionTreeComponent::RebuildLimbCapsules()
         Cand.Order = C.order;
         Cand.OrigIndex = i;
         AllValid.Add(Cand);
-        if (C.radius >= MinStructuralCapsuleRadiusMeters || C.order == 0u)
+        // A piece lies on its thin wood too.
+        if (bIsDetachedPiece || C.radius >= MinStructuralCapsuleRadiusMeters || C.order == 0u)
         {
             Structural.Add(Cand);
         }
@@ -786,7 +779,7 @@ void UTelperionTreeComponent::TickComponent(
         // Consume caller-supplied contacts for this solver step before resuming automatic gathering.
         bHasPendingCustomContacts = false;
     }
-    else if (bEnableActorContacts)
+    else if (bEnableActorContacts && !bTwigs)
     {
         bActorContactsCleared = false;
         if (bHighRateContacts || !LiveColliders.IsEmpty() || (ContactTickCounter % 4u) == 1u)
@@ -801,7 +794,7 @@ void UTelperionTreeComponent::TickComponent(
         bActorContactsCleared = true;
     }
 
-    if (bEnableTerrainContacts)
+    if (bEnableTerrainContacts || bTwigs)
     {
         bTerrainPlanesCleared = false;
         if (bHighRateContacts || (ContactTickCounter % 4u) == 2u)
@@ -835,6 +828,11 @@ void UTelperionTreeComponent::TickComponent(
     // The solver turns the world's wind into the tree's space by the body motion set above.
     telperion_wind_step(Solver.Get(), SimElapsedSeconds, WindStrength, WindDegrees, WindGust);
     ApplyLimbPosesToGeometry();
+    if (bTwigs && telperion_wind_lies(Solver.Get()) != 0u)
+    {
+        SetComponentTickEnabled(false);
+        return;
+    }
     TakeBreaks(ETelperionCutTool::Break);
     StartCuts();
 }
@@ -1032,10 +1030,49 @@ void UTelperionTreeComponent::GatherActorContacts()
     telperion_wind_set_contacts(Solver.Get(), ActorContacts.GetData(), static_cast<uint32>(ActorContacts.Num()));
 }
 
+void UTelperionTreeComponent::FindGroundUnderTwigs(const UWorld& World)
+{
+    const TelperionLimbPose* Poses = nullptr;
+    uint32 Count = 0u;
+    if (bTwigsHaveGround || telperion_wind_limb_poses(Solver.Get(), &Poses, &Count) != TELPERION_OK)
+    {
+        return;
+    }
+    // Once: a twig falls straight down. Only what never moves is ground, no tree and no other piece.
+    bTwigsHaveGround = true;
+    constexpr double DeepCm = 1.0e5;
+    const FTransform& ToWorld = GetComponentTransform();
+    const FCollisionQueryParams Params(SCENE_QUERY_STAT(TelperionTwigGround), false, GetOwner());
+    TArray<TelperionGroundPlane> Planes;
+    Planes.SetNumZeroed(static_cast<int32>(Count));
+    for (uint32 i = 0u; i < Count; ++i)
+    {
+        const FVector From = ToWorld.TransformPosition(TelperionCoords::PositionToUE(Poses[i].base_world));
+        FVector Point = From - FVector(0.0, 0.0, DeepCm), Up = FVector::UpVector;
+        FHitResult Hit;
+        if (World.LineTraceSingleByObjectType(Hit, From, Point, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+        {
+            Point = Hit.ImpactPoint;
+            Up = Hit.ImpactNormal;
+        }
+        TelperionGroundPlane& Plane = Planes[i];
+        TelperionCoords::PositionToTelperion(ToWorld.InverseTransformPosition(Point), Plane.point);
+        TelperionCoords::VectorToTelperion(ToWorld.InverseTransformVectorNoScale(Up), Plane.normal);
+        Plane.stiffness = TerrainContactStiffness;
+        Plane.friction = TerrainContactFriction;
+    }
+    telperion_wind_apply_ground_planes(Solver.Get(), Planes.GetData(), Count);
+}
+
 void UTelperionTreeComponent::GatherTerrainGroundPlanes()
 {
     UWorld* World = GetWorld();
     AActor* Owner = GetOwner();
+    if (World && bTwigs)
+    {
+        FindGroundUnderTwigs(*World);
+        return;
+    }
     if (!World || !Owner || CapsuleRefs.Num() == 0)
     {
         return;
@@ -1326,7 +1363,7 @@ void UTelperionTreeComponent::ApplySeasonalMaterialState()
     ApplyShadowPieceVisibility();
     if (!bUseCpuPoseFallback)
     {
-        const int32 WpoDist = FMath::Max(FMath::RoundToInt(WindWpoDisableDistanceCm), 0);
+        const int32 WpoDist = MotionDistance();
         UTelperionFoliageComponent::SetMotionDistance(LeafInstances, LeafMotionDistance());
         const int32 DesiredFlowerWpoDist = bShowFlowers ? 0 : WpoDist;
         for (UInstancedStaticMeshComponent* Flowers : { FlowerInstances.Get(), RachisInstances.Get() })

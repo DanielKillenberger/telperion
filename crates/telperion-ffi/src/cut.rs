@@ -207,13 +207,14 @@ pub unsafe extern "C" fn telperion_mesh_cut(
 }
 
 /// Parts a piece that fell into the stems nothing joins any more, the heaviest
-/// first. One lighter than `least_kg` stays with the nearest that is not; 0
-/// parts all. `out_count` gets how many there are, and `out_stems` a mesh of
-/// each where it has room for them all.
+/// first, each of `least_kg` or more in a mesh of its own and all lighter ones
+/// in a last one. `out_count` gets how many meshes that is, `out_loose` how
+/// many stems the last holds if it is one of lighter ones, else 0, and
+/// `out_stems` the meshes where it has room for them all.
 ///
 /// # Safety
 /// `piece` must be null or valid; `out_stems` must be null or have room for
-/// `capacity` meshes; `out_count` must be null or writable.
+/// `capacity` meshes; `out_count` and `out_loose` must be null or writable.
 #[no_mangle]
 pub unsafe extern "C" fn telperion_mesh_stems(
     piece: *const TelperionMesh,
@@ -221,27 +222,30 @@ pub unsafe extern "C" fn telperion_mesh_stems(
     out_stems: *mut *mut TelperionMesh,
     capacity: u32,
     out_count: *mut u32,
+    out_loose: *mut u32,
 ) -> TelperionStatus {
     ffi_guard(|| {
         set(out_count, "out_count")?;
-        unsafe { out_count.write(0) };
+        set(out_loose, "out_loose")?;
+        unsafe { (out_count.write(0), out_loose.write(0)) };
         let piece = unsafe { given(piece, "piece") }?;
         let refused = |message: &str| (TelperionStatus::ErrInvalidArg, message.to_string());
         if least_kg.is_nan() || least_kg < 0.0 {
             return Err(refused("least_kg is below 0 or no number"));
         }
         let cut = piece.cut.as_ref();
-        let parted =
-            cut.and_then(|cut| cut.stems(&piece.curve, least_kg / f64::from(WOOD_DENSITY)));
+        let parted = cut.and_then(|cut| cut.stems(&piece.curve));
         let parted = parted.ok_or_else(|| refused("only what one cut took off is parted"))?;
-        let count = parted.bulk.len();
+        let own = parted.heavy(least_kg / f64::from(WOOD_DENSITY));
+        let loose = parted.bulk.len() - own;
+        let count = own + usize::from(loose > 0);
         if !out_stems.is_null() && capacity as usize >= count {
-            let meshes = stems::part(piece, &parted).unwrap_or_default();
+            let meshes = stems::part(piece, &parted, own).unwrap_or_default();
             for (k, mesh) in meshes.into_iter().enumerate() {
                 unsafe { out_stems.add(k).write(Box::into_raw(Box::new(mesh))) };
             }
         }
-        unsafe { out_count.write(count as u32) };
+        unsafe { (out_count.write(count as u32), out_loose.write(loose as u32)) };
         Ok(())
     })
 }

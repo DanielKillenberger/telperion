@@ -54,6 +54,9 @@ impl WindSolver {
     /// where that wood carried its thickest limb. Refuses another tree's
     /// solver, and then stays as it was.
     pub fn go_on_from(&mut self, whole: &WindSolver) -> Result<Stance> {
+        if let Some(stance) = self.drop_from(whole) {
+            return Ok(stance);
+        }
         if !self.is_part_of(whole) {
             return Err(Error::InvalidValue {
                 field: "wind solver",

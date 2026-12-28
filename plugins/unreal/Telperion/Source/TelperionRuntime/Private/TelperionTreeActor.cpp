@@ -41,8 +41,9 @@ void ATelperionTreeActor::EnableDynamicRigidBody(
         TreeComponent->SetRelativeLocation(-LocalCenterOffsetUE);
     }
 
-    const float FitRadius = FMath::Clamp(AnchorRadiusCm, 4.0f, 35.0f);
-    PhysicsRoot->InitCapsuleSize(FitRadius, FitRadius);
+    // The engine makes no collider slighter than the least of these.
+    const float FitRadius = FMath::Clamp(AnchorRadiusCm, 1.5f, 35.0f);
+    PhysicsRoot->SetCapsuleSize(FitRadius, FitRadius, false);
     PhysicsRoot->SetCollisionProfileName(TEXT("PhysicsActor"));
     PhysicsRoot->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     PhysicsRoot->SetSimulatePhysics(true);

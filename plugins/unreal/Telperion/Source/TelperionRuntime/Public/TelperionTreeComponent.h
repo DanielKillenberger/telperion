@@ -160,8 +160,9 @@ public:
     TSubclassOf<ATelperionTreeActor> DetachedPieceClass;
 
     /** A cut can go through limbs beside the trunk too, and then lets go of several stems. Each from this weight up
-     *  falls as a piece of its own. A lighter one falls with the nearest of those. 0 parts every twig, which can be
-     *  hundreds of actors high in a crown. The 1 kg is chosen by eye and cost, not taken from a source. */
+     *  is a piece of its own, a body that lands and rolls. Lighter ones share one actor without a body, in which each
+     *  falls to the ground by itself, through all but that. 0 makes every twig a piece, which can be hundreds of
+     *  actors high in a crown. The 1 kg is chosen by eye and cost, not taken from a source. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics",
         meta = (DisplayName = "Smallest Piece", ClampMin = "0.0", Units = "kg"))
     float SmallestPieceKg = 1.0f;
@@ -290,6 +291,11 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Telperion|Physics")
     FTelperionPieceFell OnPieceFell;
 
+    /** The stems of a cut too light for a piece of their own (SmallestPieceKg) fall now, all in this one actor. Its
+     *  PhysicsRoot is no body. Called in the frame of OnPieceFell, and not at all where there are none. */
+    UPROPERTY(BlueprintAssignable, Category = "Telperion|Physics")
+    FTelperionPieceFell OnTwigsFell;
+
     /** Every cut this tree has had since it was planted, for a saved game. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     TArray<FTelperionCutRecord> GetCuts() const { return CutRecords; }
@@ -299,9 +305,6 @@ public:
      *  A cut later than the tree is old returns false and leaves the tree as it is. */
     UFUNCTION(BlueprintCallable, Category = "Telperion")
     bool ApplyCuts(const TArray<FTelperionCutRecord>& Cuts);
-
-    /** Returns the local UE-space bounds center and radius of the active wood mesh. */
-    void GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const;
 
     /** Initializes an age-0 growth session for live competing multi-tree growth stepping. */
     bool InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears);
@@ -454,6 +457,9 @@ private:
     TArray<TSharedPtr<FTelperionCut>> WaitingCuts;
     TArray<FTelperionCutRecord> CutRecords;
     bool bIsDetachedPiece = false;
+    /** A piece of light stems that fall each by itself: every limb of its solver is one. */
+    bool bTwigs = false;
+    bool bTwigsHaveGround = false;
 
     // What a cut took off, on its way into the scene (TelperionTreeComponentFall.cpp).
     /** An empty piece of this tree, waiting far below it. */
@@ -506,11 +512,14 @@ private:
     void ApplySeasonalMaterialState();
     /** Leaves farther than this many centimetres stand still and at their built size; 0 moves all of them. */
     int32 LeafMotionDistance() const;
+    /** Farther than this many centimetres wood and flowers stand still; 0 moves all of them. */
+    int32 MotionDistance() const;
     void ApplyWpoDistanceSettings();
 
     void UpdateBodyMotion(float DeltaTime);
     void GatherActorContacts();
     void GatherTerrainGroundPlanes();
+    void FindGroundUnderTwigs(const UWorld& World);
     void ApplyLimbPosesToGeometry();
     bool EnsureLimbPoseTexture(uint32 PoseCount);
     void UpdateLimbPoseTexture(const TelperionLimbPose* Poses, uint32 PoseCount);

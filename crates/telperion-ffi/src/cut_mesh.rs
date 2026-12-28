@@ -7,7 +7,7 @@ pub(crate) mod stems;
 
 use crate::{
     cut_wood, map_core_error,
-    mesh::{Share, TelperionCapsule, TelperionMesh},
+    mesh::{fitted, Share, TelperionCapsule, TelperionMesh},
     relief::OwnedWoodBuffers,
     wood_levels::WoodLevel,
     FfiResult,
@@ -16,13 +16,14 @@ use hang::Hang;
 use rayon::prelude::*;
 use std::sync::Arc;
 use telperion_core::{
+    colliders::{orders, Fit},
     environment::Cut as Region,
     math::Vec3,
     mesh::{GrowthSession, LimbCut},
     presets::Family,
     surface::{Bulk, Curve, CutEnd, FaceMesh, Parting, Saw},
     tree::CutTool,
-    wind::WindSolver,
+    wind::{LooseTwig, WindSolver},
 };
 use telperion_materials::{cut, inputs::bark_place};
 
@@ -56,15 +57,23 @@ pub(crate) struct Cut {
     pub levels: Vec<Faces>,
     pub bulk: Bulk,
     /// What a piece is parted into its stems by.
-    fell: Option<Fell>,
+    pub(crate) fell: Option<Fell>,
+    /// The capsules down to its twigs, for the pieces that come off it yet.
+    fine: Option<Vec<TelperionCapsule>>,
+    /// Of a mesh of twigs that fall each by itself, how they do.
+    loose: Vec<LooseTwig>,
 }
 
 /// How a piece came off.
-struct Fell {
-    parting: Parting,
+pub(crate) struct Fell {
+    pub(crate) parting: Parting,
     /// How far each run stood before.
     stood: Vec<f64>,
-    run_to_limb: Vec<u32>,
+    pub(crate) run_to_limb: Vec<u32>,
+    /// Of each end how many limbs bear its own in turn.
+    order: Vec<u32>,
+    /// Capsules down to its twigs, for stems of thin wood.
+    fine: Vec<TelperionCapsule>,
 }
 
 impl Cut {
@@ -72,9 +81,17 @@ impl Cut {
         self.kept.is_empty()
     }
 
-    /// Leaves `solver`, made of the tree before its cuts, the limbs this mesh
-    /// has. Those a cut parted from their foot swing from there.
-    pub(crate) fn isolate(&self, solver: &mut WindSolver) -> telperion_core::Result<()> {
+    /// What moves this mesh, of the solver of the `whole` tree before its cuts.
+    /// Leaves it the limbs this mesh has. Those a cut parted from their foot swing from there.
+    pub(crate) fn solver(&self, mut whole: WindSolver) -> telperion_core::Result<WindSolver> {
+        if !self.loose.is_empty() {
+            return Ok(WindSolver::loose(&self.loose));
+        }
+        self.isolate(&mut whole)?;
+        Ok(whole)
+    }
+
+    fn isolate(&self, solver: &mut WindSolver) -> telperion_core::Result<()> {
         if self.limbs.is_empty() {
             return Ok(());
         }
@@ -163,8 +180,14 @@ fn made(end: &CutEnd, level: usize) -> FaceMesh {
 /// its round reaches the cut and no further: two halves that stood in each other
 /// would be pushed apart. One too short for that ends as a ball that fits, and
 /// where that is too slight to collide with, as none. A ray at the rim within a
-/// radius of the cut can so miss.
-fn short_of(saw: &Saw, stays: bool, mut capsule: TelperionCapsule) -> Option<TelperionCapsule> {
+/// radius of the cut can so miss. No end further than `wide` from the middle of
+/// the cut is at it.
+fn short_of(
+    saw: &Saw,
+    wide: f64,
+    stays: bool,
+    mut capsule: TelperionCapsule,
+) -> Option<TelperionCapsule> {
     /// A game engine makes no collider slighter than this, in metres.
     const SLIGHTEST: f64 = 0.015;
     let radius = f64::from(capsule.radius);
@@ -176,7 +199,7 @@ fn short_of(saw: &Saw, stays: bool, mut capsule: TelperionCapsule) -> Option<Tel
     let (end, way) = (point(*at), point(far) - point(*at));
     // A limb that comes back past the plane further out is not cut there.
     let cosine = saw.plane.normal.dot(saw.axis);
-    if end.distance(saw.centre) > 2.0 * radius / cosine {
+    if end.distance(saw.centre) > 2.0 * wide.max(radius) / cosine {
         return Some(capsule);
     }
     let out = if stays { -1.0 } else { 1.0 };
@@ -207,7 +230,7 @@ fn point(p: [f32; 3]) -> Vec3 {
 }
 
 /// The capsules on either side, those the cut goes through on both.
-fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 2] {
+fn capsules(curve: &Curve, all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 2] {
     let mut out = [Vec::new(), Vec::new()];
     // Each capsule's place on either side, by which the next find their parents.
     let mut at = [Vec::new(), Vec::new()];
@@ -240,7 +263,16 @@ fn capsules(all: &[TelperionCapsule], cut: &LimbCut) -> [Vec<TelperionCapsule>; 
                 *(if side == 0 { &mut half.b } else { &mut half.a }) = middle;
             }
             let half = match end {
-                Ok(k) if there => short_of(&cut.ends[k].saw, side == 0, half),
+                Ok(k) if there => short_of(&cut.ends[k].saw, 0.0, side == 0, half),
+                // The round of a limb that leaves another just over the cut.
+                Err(_) if there && side == 1 => {
+                    let bearer = curve.runs[capsule.run_id as usize].parent;
+                    let mut ends = cut.parting.ends.iter().zip(&cut.ends);
+                    let end = ends.find(|(_, end)| end.run == bearer);
+                    end.map_or(Some(half), |(at, end)| {
+                        short_of(&end.saw, at.radius, false, half)
+                    })
+                }
                 _ => there.then_some(half),
             };
             // What grew on one left out grows on what that grew on.
@@ -389,6 +421,8 @@ pub(crate) fn show(mesh: &mut TelperionMesh, family: &Family) {
         table,
         bulk: bulk(&curve, |_| [f64::NEG_INFINITY, f64::INFINITY]),
         fell: None,
+        fine: None,
+        loose: Vec::new(),
     }));
     (mesh.wood, mesh.wood_levels) = (wood, levels);
 }
@@ -454,12 +488,37 @@ pub(crate) fn cut_in_two(
         faces[0].push(face);
     }
 
+    let fine = before.and_then(|cut| cut.fine.as_deref());
+    let fine = match fine {
+        Some(fine) => capsules(curve, fine, &cut),
+        None => {
+            let fit = Fit {
+                min_radius: stems::FINEST,
+                max_order: u32::MAX,
+                ..Fit::default()
+            };
+            let all = fitted(curve, fit, |run| run_to_limb[run as usize])?;
+            capsules(curve, &all, &cut)
+        }
+    };
+    let [fine, fallen] = fine;
+    let order = orders(curve).map_err(map_core_error)?;
+    let order = cut.ends.iter().map(|end| order[end.run as usize]);
+    let mut fell = Some(Fell {
+        parting: cut.parting.clone(),
+        stood: kept.to_vec(),
+        run_to_limb: run_to_limb.to_vec(),
+        order: order.collect(),
+        fine: fallen,
+    });
+    let mut fine = Some(fine);
+
     // What hangs on a limb the cut goes through goes with the nearest wood.
     let falls = |run: usize, along: f64| Some(u32::from(along > cut.parting.kept[run]));
     let [leaves, organs] = Hang::of(curve, run_to_limb, falls).shared(mesh, 2);
 
     let halves = sides.into_iter().zip(levels).zip(leaves).zip(organs);
-    let halves = halves.zip(capsules(&mesh.capsules, &cut)).zip(faces);
+    let halves = halves.zip(capsules(curve, &mesh.capsules, &cut)).zip(faces);
     let parting = &cut.parting;
     let halves = halves.enumerate().map(|(side, all)| {
         let (((((wood, levels), leaves), organs), capsules), faces) = all;
@@ -487,11 +546,9 @@ pub(crate) fn cut_in_two(
                     [stays, stood]
                 }
             }),
-            fell: (side == 1).then(|| Fell {
-                parting: parting.clone(),
-                stood: kept.to_vec(),
-                run_to_limb: run_to_limb.to_vec(),
-            }),
+            fell: fell.take_if(|_| side == 1),
+            fine: fine.take(),
+            loose: Vec::new(),
         };
         mesh.sharing(Share {
             wood,

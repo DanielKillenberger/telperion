@@ -23,11 +23,38 @@ public:
         }
     }
 
+    /** The one actor of the stems too light to be pieces. */
+    UFUNCTION()
+    void CountTwigs(ATelperionTreeActor* Fell) { Twigs.Add(Fell); }
+
+    void Forget()
+    {
+        Pieces.Reset();
+        Twigs.Reset();
+    }
+
+    /** All that fell. */
+    TArray<ATelperionTreeActor*> All() const
+    {
+        TArray<ATelperionTreeActor*> Out;
+        for (const TArray<TObjectPtr<ATelperionTreeActor>>* Some : { &Pieces, &Twigs })
+        {
+            for (const TObjectPtr<ATelperionTreeActor>& Fell : *Some)
+            {
+                Out.Add(Fell.Get());
+            }
+        }
+        return Out;
+    }
+
     /** What is to be read of a piece as it is let go, before the engine moves it. */
     TFunction<void(ATelperionTreeActor&)> Look;
 
     UPROPERTY()
     TArray<TObjectPtr<ATelperionTreeActor>> Pieces;
+
+    UPROPERTY()
+    TArray<TObjectPtr<ATelperionTreeActor>> Twigs;
 };
 
 /**

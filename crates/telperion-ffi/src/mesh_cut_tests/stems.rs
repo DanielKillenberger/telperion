@@ -1,24 +1,64 @@
 //! `telperion_mesh_stems`: a piece parts into the stems nothing joins, and
 //! they are the piece, no more and no less.
 use super::*;
+use crate::wind::telperion_wind_lies;
 
 const DOWN: [f32; 3] = [0., -1., 0.];
 
-fn count(piece: &TelperionMesh, least_kg: f64) -> u32 {
-    let mut count = 0;
-    let read = unsafe { telperion_mesh_stems(piece, least_kg, ptr::null_mut(), 0, &mut count) };
+/// How many meshes a piece parts into, and how many twigs the last one holds.
+fn count(piece: &TelperionMesh, least_kg: f64) -> [u32; 2] {
+    let [mut count, mut loose] = [0; 2];
+    let none = ptr::null_mut();
+    let read = unsafe { telperion_mesh_stems(piece, least_kg, none, 0, &mut count, &mut loose) };
     assert_eq!(read, TelperionStatus::Ok);
-    count
+    [count, loose]
 }
 
-fn stems(piece: &TelperionMesh, least_kg: f64) -> Vec<Box<TelperionMesh>> {
-    let mut out = vec![ptr::null_mut(); count(piece, least_kg) as usize];
-    let (mut count, room) = (0, out.len() as u32);
-    unsafe {
-        let made = telperion_mesh_stems(piece, least_kg, out.as_mut_ptr(), room, &mut count);
-        assert_eq!((made, count), (TelperionStatus::Ok, room));
+/// The heavy stems, and the light ones in one mesh.
+fn parted(piece: &TelperionMesh, least_kg: f64) -> [Vec<Box<TelperionMesh>>; 2] {
+    let [room, twigs] = count(piece, least_kg);
+    let mut out = vec![ptr::null_mut(); room as usize];
+    let [mut count, mut loose] = [0; 2];
+    let mut stems: Vec<_> = unsafe {
+        let to = out.as_mut_ptr();
+        let made = telperion_mesh_stems(piece, least_kg, to, room, &mut count, &mut loose);
+        assert_eq!((made, count, loose), (TelperionStatus::Ok, room, twigs));
         out.into_iter().map(|stem| Box::from_raw(stem)).collect()
+    };
+    let light = stems.split_off(stems.len() - usize::from(loose > 0));
+    [stems, light]
+}
+
+/// A solver of `mesh` as an engine makes it.
+fn made(mesh: &TelperionMesh) -> *mut TelperionWindSolver {
+    let mut solver = ptr::null_mut();
+    let made = unsafe { telperion_wind_create(mesh, &mut solver) };
+    assert_eq!(made, TelperionStatus::Ok);
+    solver
+}
+
+/// Where `solver` draws a point its limb has at rest.
+fn at(solver: *const TelperionWindSolver, limb: u32, rest: [f32; 3]) -> Vec3 {
+    let mut out = [0.0f32; 3];
+    let (to, turn) = (out.as_mut_ptr(), ptr::null_mut());
+    let read = unsafe { telperion_wind_deform_twig_point(solver, limb, rest.as_ptr(), to, turn) };
+    assert_eq!(read, TelperionStatus::Ok);
+    vec(out)
+}
+
+fn vec(p: [f32; 3]) -> Vec3 {
+    Vec3::new(p[0].into(), p[1].into(), p[2].into())
+}
+
+/// The solver of a tree the wind has bent.
+fn blown(whole: &TelperionMesh) -> *mut TelperionWindSolver {
+    let tree = made(whole);
+    for frame in 0..120 {
+        let seconds = 3.0 + frame as f32 / 60.0;
+        let step = unsafe { telperion_wind_step(tree, seconds, 0.5, 30.0, 0.5) };
+        assert_eq!(step, TelperionStatus::Ok);
     }
+    tree
 }
 
 /// What falls of a tree sawn level at a height.
@@ -35,8 +75,10 @@ fn the_stems_of_a_piece_make_it_up() {
     let whole = grown.seasonal();
     for (height, least_kg) in [(1.3, 1.0), (3.5, 0.0), (3.5, 1.0)] {
         let piece = felled(&whole, &grown, height);
-        let stems = stems(&piece, least_kg);
+        let [stems, light] = parted(&piece, least_kg);
         println!("at {height} m from {least_kg} kg: {} stems", stems.len());
+        let heavy = stems.len();
+        let stems: Vec<_> = stems.into_iter().chain(light).collect();
         assert!(stems.len() > 1);
         for level in 0..=whole.wood_levels.len() as u32 {
             let bare = |mesh: &TelperionMesh| {
@@ -73,10 +115,10 @@ fn the_stems_of_a_piece_make_it_up() {
             sum(&|m| m.foliage_instances.len()),
             piece.foliage_instances.len()
         );
-        assert_eq!(sum(&|m| m.capsules.len()), piece.capsules.len());
         let kg: Vec<_> = stems.iter().map(|stem| mass(stem).mass_kg).collect();
         let (all, whole) = (kg.iter().sum::<f64>(), mass(&piece).mass_kg);
         assert!((all - whole).abs() < 1e-6 * whole);
+        let kg = &kg[..heavy];
         assert!(kg.is_sorted_by(|a, b| a >= b) && kg.iter().all(|&kg| kg >= least_kg));
         for stem in &stems {
             let at = |k: u32| stem.capsules.get(k as usize);
@@ -85,6 +127,62 @@ fn the_stems_of_a_piece_make_it_up() {
             for (k, c) in tied {
                 assert!((c.parent_capsule as usize) < k && at(c.parent_capsule).is_some());
             }
+        }
+    }
+}
+
+/// A thin bough has capsules along its length too, not at its foot alone: on
+/// those it lies down.
+#[test]
+fn a_stem_can_lie_on_its_capsules() {
+    for (species, age, height) in [("silver-birch", 20, 1.3), ("silver-birch", 20, 3.5)] {
+        let grown = Grown::new(species, &[], age);
+        let whole = grown.seasonal();
+        for stem in &parted(&felled(&whole, &grown, height), 1.0)[0] {
+            let points = || stem.capsules.iter().flat_map(|c| [vec(c.a), vec(c.b)]);
+            let along = points().flat_map(|a| points().map(move |b| a.distance(b)));
+            let along = along.fold(0.0, f64::max);
+            let size = (stem.bounds.max - stem.bounds.min).length();
+            let kg = mass(stem).mass_kg;
+            println!(
+                "{kg:.1} kg: {} capsules on {along:.2} m of {size:.2}",
+                stem.capsules.len()
+            );
+            assert!(along > 0.25 * size, "{kg} kg lies on {along} m of {size}");
+        }
+    }
+}
+
+/// Two bodies that start in each other are thrown apart: no stem's capsules
+/// reach into the stump's, nor into another stem's.
+#[test]
+fn stems_start_beside_each_other_and_the_stump() {
+    let apart = |x: &TelperionCapsule, y: &TelperionCapsule| {
+        let [a, b, p, q] = [x.a, x.b, y.a, y.b].map(vec);
+        let way = q - p;
+        let near = (0..=50).map(|i| {
+            let at = a + (b - a) * (f64::from(i) / 50.0);
+            let share = (at - p).dot(way) / way.dot(way).max(1e-12);
+            at.distance(p + way * share.clamp(0.0, 1.0))
+        });
+        near.fold(f64::INFINITY, f64::min) - f64::from(x.radius + y.radius)
+    };
+    for (species, age, height) in [("silver-birch", 20, 1.3), ("oregon-white-oak", 60, 6.7)] {
+        let grown = Grown::new(species, &[], age);
+        let whole = grown.seasonal();
+        let plane = saw([0., height, 0.], DOWN);
+        let [stump, piece] = cut(&whole, &grown, &plane).unwrap();
+        let mut others = vec![stump];
+        for stem in parted(&piece, 1.0).into_iter().next().unwrap() {
+            for other in &others {
+                let pairs = stem.capsules.iter();
+                let pairs = pairs.flat_map(|x| other.capsules.iter().map(move |y| (x, y)));
+                let least = pairs
+                    .map(|(x, y)| apart(x, y))
+                    .fold(f64::INFINITY, f64::min);
+                assert!(least > -0.005, "{species}: {least} m");
+            }
+            others.push(stem);
         }
     }
 }
@@ -109,50 +207,123 @@ fn wood_that_touches_at_the_cut_is_one_stem() {
             .collect();
         rows.dedup();
         assert_eq!(rows.len(), runs, "{species} shows so many faces");
-        assert_eq!(count(&piece, 0.0), 1, "{species}");
+        assert_eq!(count(&piece, 0.0), [1, 0], "{species}");
     }
 }
 
-/// A light stem falls with the nearest heavy one, and where all are light with
-/// the heaviest: none is lost and there is always one.
+/// None is lost by its weight, and there is always one that is heavy.
 #[test]
-fn the_least_weight_only_gathers_stems() {
+fn the_least_weight_only_says_which_share_a_mesh() {
     let grown = Grown::new("silver-birch", &[], 20);
     let piece = felled(&grown.seasonal(), &grown, 3.5);
     let counts = [0.0, 0.01, 0.1, 1.0, 10.0, 1e6].map(|kg| count(&piece, kg));
     println!("{counts:?}");
-    assert!(counts.is_sorted_by(|a, b| a >= b) && counts[0] > 20);
-    assert_eq!(counts[5], 1);
+    let [all, none] = counts[0];
+    assert!(all > 20 && none == 0 && counts.is_sorted_by(|a, b| a[1] <= b[1]));
+    for [meshes, loose] in &counts[1..] {
+        assert_eq!(meshes - 1 + loose, all);
+    }
+    assert_eq!(counts[5], [2, all - 1]);
+}
+
+/// Each light stem starts where the wind held it, falls by itself and lies on
+/// the ground with its leaves.
+#[test]
+fn light_stems_fall_each_by_itself() {
+    let grown = Grown::new("silver-birch", &[], 20);
+    let whole = grown.seasonal();
+    let tree = blown(&whole);
+    let piece = felled(&whole, &grown, 3.5);
+    let run_to_limb = &piece
+        .cut
+        .as_ref()
+        .unwrap()
+        .fell
+        .as_ref()
+        .unwrap()
+        .run_to_limb;
+    let [_, light] = parted(&piece, 1.0);
+    let (light, twigs) = (&light[0], count(&piece, 1.0)[1]);
+    let limbs = light.foliage_instances.iter().map(|leaf| leaf.limb_id);
+    assert!(light.leaf_count > 100 && limbs.max().unwrap() < twigs);
+    let mut points = Vec::new();
+    for level in [&light.wood]
+        .into_iter()
+        .chain(light.wood_levels.iter().map(|l| &l.wood))
+    {
+        let stops = level.runs.iter().skip(1).map(|run| run[1] as usize);
+        let stops = stops.chain([level.indices.len()]);
+        for (&[run, first], stop) in level.runs.iter().zip(stops) {
+            for &v in level.indices[first as usize..stop].iter().step_by(97) {
+                let v = v as usize;
+                let rest = [0, 1, 2].map(|c| level.positions[3 * v + c]);
+                assert!(level.limb_ids[v] < twigs);
+                points.push((level.limb_ids[v], run_to_limb[run as usize], rest));
+            }
+        }
+    }
+    let solver = made(light);
+    let (mut shift, mut turn) = ([0.0f32; 3], [0.0f32; 4]);
+    let (to, by) = (shift.as_mut_ptr(), turn.as_mut_ptr());
+    let went = unsafe { telperion_wind_go_on_from(solver, tree, to, by) };
+    assert_eq!((went, shift), (TelperionStatus::Ok, [0.0; 3]));
+    // Stiff at once, a twig the wind bent moves its side twigs by a little.
+    let (mut jump, mut size) = (vec![0.0f64; twigs as usize], vec![0.0f64; twigs as usize]);
+    for &(limb, held, rest) in &points {
+        let k = limb as usize;
+        jump[k] = jump[k].max(at(solver, limb, rest).distance(at(tree, held, rest)));
+        let first = points.iter().find(|p| p.0 == limb).unwrap().2;
+        size[k] = size[k].max(vec(rest).distance(vec(first)));
+    }
+    let shares = jump
+        .iter()
+        .zip(&size)
+        .map(|(jump, size)| jump / size.max(0.1));
+    println!("{twigs} twigs jump {jump:.3?}");
+    assert!(shares.fold(0.0, f64::max) < 0.1, "{jump:.3?} of {size:.3?}");
+    let plane = TelperionGroundPlane {
+        point: [0.0; 3],
+        normal: [0.0, 1.0, 0.0],
+        stiffness: 1.0,
+        friction: 0.6,
+    };
+    let planes = vec![plane; twigs as usize];
+    let laid = unsafe { telperion_wind_apply_ground_planes(solver, planes.as_ptr(), twigs) };
+    assert_eq!(
+        (laid, unsafe { telperion_wind_lies(solver) }),
+        (TelperionStatus::Ok, 0)
+    );
+    let mut frames = 0;
+    while unsafe { telperion_wind_lies(solver) } == 0 {
+        frames += 1;
+        let seconds = 5.0 + frames as f32 / 60.0;
+        let step = unsafe { telperion_wind_step(solver, seconds, 0.5, 30.0, 0.5) };
+        assert_eq!(step, TelperionStatus::Ok);
+        assert!(frames < 1200, "still not at rest");
+    }
+    println!("all lie after {frames} frames");
+    let mut lowest = vec![f64::INFINITY; twigs as usize];
+    for &(limb, _, rest) in &points {
+        let low = &mut lowest[limb as usize];
+        *low = low.min(at(solver, limb, rest).y);
+    }
+    println!("{lowest:.3?}");
+    assert!(
+        lowest.iter().all(|low| (-0.03..0.03).contains(low)),
+        "{lowest:?}"
+    );
+    unsafe { (telperion_wind_free(solver), telperion_wind_free(tree)) };
 }
 
 /// One body cannot stand on two feet. Each stem has a foot of its own, so each
 /// starts where the wind held it.
 #[test]
 fn each_stem_starts_where_the_wind_held_it() {
-    let vec = |p: [f32; 3]| Vec3::new(p[0].into(), p[1].into(), p[2].into());
-    let made = |mesh: &TelperionMesh| unsafe {
-        let mut solver = ptr::null_mut();
-        let made = telperion_wind_create(mesh, &mut solver);
-        assert_eq!(made, TelperionStatus::Ok);
-        solver
-    };
-    let at = |solver, limb, rest: [f32; 3]| unsafe {
-        let mut out = [0.0f32; 3];
-        let (to, turn) = (out.as_mut_ptr(), ptr::null_mut());
-        let read = telperion_wind_deform_twig_point(solver, limb, rest.as_ptr(), to, turn);
-        assert_eq!(read, TelperionStatus::Ok);
-        vec(out)
-    };
     let grown = Grown::new("silver-birch", &[], 20);
     let whole = grown.seasonal();
-    let tree = made(&whole);
-    for frame in 0..120 {
-        let seconds = 3.0 + frame as f32 / 60.0;
-        let step = unsafe { telperion_wind_step(tree, seconds, 0.5, 30.0, 0.5) };
-        assert_eq!(step, TelperionStatus::Ok);
-    }
-    for stem in stems(&felled(&whole, &grown, 1.3), 1.0) {
-        let solver = made(&stem);
+    let tree = blown(&whole);
+    for stem in &parted(&felled(&whole, &grown, 1.3), 1.0)[0] {
+        let solver = made(stem);
         let (mut shift, mut turn) = ([0.0f32; 3], [0.0f32; 4]);
         let (to, by) = (shift.as_mut_ptr(), turn.as_mut_ptr());
         let went = unsafe { telperion_wind_go_on_from(solver, tree, to, by) };
@@ -167,7 +338,7 @@ fn each_stem_starts_where_the_wind_held_it() {
             jump = jump.max((turned + vec(shift)).distance(held));
             lean = lean.max(held.distance(vec(capsule.a)));
         }
-        println!("{:.1} kg: {jump:.4} m of {lean:.4}", mass(&stem).mass_kg);
+        println!("{:.1} kg: {jump:.4} m of {lean:.4}", mass(stem).mass_kg);
         assert!(jump <= 0.04 * lean, "{jump} m of {lean}");
         unsafe { telperion_wind_free(solver) };
     }
@@ -179,8 +350,8 @@ fn only_a_piece_is_parted() {
     let grown = Grown::new("silver-birch", &[], 20);
     let whole = grown.seasonal();
     let [standing, piece] = cut(&whole, &grown, &saw([0., 1.3, 0.], DOWN)).unwrap();
-    let stem = stems(&piece, 1.0).swap_remove(0);
-    let mut count = 7;
+    let stem = parted(&piece, 1.0)[0].swap_remove(0);
+    let [mut count, mut loose] = [7; 2];
     for (mesh, least_kg) in [
         (&whole, 1.0),
         (&standing, 1.0),
@@ -189,7 +360,103 @@ fn only_a_piece_is_parted() {
         (&piece, f64::NAN),
     ] {
         let none = ptr::null_mut();
-        let read = unsafe { telperion_mesh_stems(&**mesh, least_kg, none, 0, &mut count) };
-        assert_eq!((read, count), (TelperionStatus::ErrInvalidArg, 0));
+        let read =
+            unsafe { telperion_mesh_stems(&**mesh, least_kg, none, 0, &mut count, &mut loose) };
+        assert_eq!((read, count, loose), (TelperionStatus::ErrInvalidArg, 0, 0));
+    }
+}
+
+/// How far each leaf of `mesh` is from the nearest wood of its own runs and of
+/// the others, in metres.
+fn leaves_off(mesh: &TelperionMesh, runs: &[u32], others: &[u32]) -> f64 {
+    let curve = &mesh.curve;
+    let near = |runs: &[u32], at: Vec3| {
+        let legs = runs.iter().flat_map(|&run| {
+            let points = curve.run_points(&curve.runs[run as usize]);
+            points.windows(2).map(|p| (p[0].centre, p[1].centre))
+        });
+        legs.fold(f64::INFINITY, |least, (a, b)| {
+            let way = b - a;
+            let share = ((at - a).dot(way) / way.dot(way).max(1e-12)).clamp(0.0, 1.0);
+            least.min(at.distance(a + way * share))
+        })
+    };
+    let leaves = mesh.foliage_instances[..mesh.leaf_count as usize].iter();
+    let off = leaves.map(|leaf| {
+        let [x, y, z] = [12, 13, 14].map(|c| f64::from(leaf.transform[c]));
+        let at = Vec3::new(x, y, z);
+        near(runs, at) - near(others, at)
+    });
+    off.fold(0.0, f64::max)
+}
+
+/// No part of a stem hangs in the air beside it, and no leaf on another's twig.
+#[test]
+fn every_part_of_a_stem_is_joined_to_it() {
+    let grown = Grown::new("silver-birch", &[], 20);
+    let whole = grown.seasonal();
+    let piece = felled(&whole, &grown, 3.5);
+    let ends = &piece
+        .cut
+        .as_ref()
+        .unwrap()
+        .fell
+        .as_ref()
+        .unwrap()
+        .parting
+        .ends;
+    let runs_of = |mesh: &TelperionMesh| mesh.wood.runs.iter().map(|r| r[0]).collect::<Vec<_>>();
+    let all = runs_of(&piece);
+    let [each, _] = parted(&piece, 0.0);
+    let stems = each.iter().map(|stem| runs_of(stem));
+    let stems: Vec<_> = stems.collect();
+    let [heavy, light] = parted(&piece, 1.0);
+    // The twigs are the light stems in their order.
+    let (own, twigs) = stems.split_at(heavy.len());
+    assert!(heavy
+        .iter()
+        .zip(own)
+        .all(|(stem, own)| runs_of(stem) == *own));
+    assert_eq!(
+        runs_of(&light[0]).len(),
+        twigs.iter().map(|t| t.len()).sum::<usize>()
+    );
+    for stem in &each {
+        let runs = runs_of(stem);
+        // The run each hangs on, or the first it touches where both are cut.
+        let mut tied: Vec<_> = runs.clone();
+        let place = |run: u32| runs.iter().position(|&r| r == run);
+        let mut tie = |a: usize, b: usize| {
+            let (from, to) = (tied[a].max(tied[b]), tied[a].min(tied[b]));
+            tied.iter_mut()
+                .filter(|t| **t == from)
+                .for_each(|t| *t = to);
+        };
+        for (k, &run) in runs.iter().enumerate() {
+            let cut = |run: u32| ends.iter().find(|end| end.run == run);
+            match cut(run) {
+                None => tie(k, place(piece.curve.runs[run as usize].parent).unwrap()),
+                Some(a) => runs.iter().enumerate().for_each(|(l, &other)| {
+                    let touches = |b: &telperion_core::surface::LimbEnd| {
+                        a.centre.distance(b.centre) < a.radius + b.radius
+                    };
+                    if cut(other).is_some_and(touches) {
+                        tie(k, l);
+                    }
+                }),
+            }
+        }
+        tied.sort_unstable();
+        tied.dedup();
+        assert_eq!(
+            tied.len(),
+            1,
+            "{:.1} kg in {} parts",
+            mass(&stem).mass_kg,
+            tied.len()
+        );
+        let others: Vec<_> = all.iter().copied().filter(|r| !runs.contains(r)).collect();
+        let off = leaves_off(stem, &runs, &others);
+        assert!(off < 0.01, "a leaf is {off} m nearer to another stem");
     }
 }

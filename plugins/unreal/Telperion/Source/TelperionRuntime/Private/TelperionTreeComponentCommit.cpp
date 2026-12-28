@@ -68,7 +68,7 @@ FTelperionDraftSettings UTelperionTreeComponent::DraftSettings(bool bFastGrowthS
     {
         Out.LeafCard = FTelperionLeafCard::FromMesh(LeafStaticMeshOverride);
     }
-    return Out;
+    return bTwigs ? Out.ForTwigs() : Out;
 }
 
 void UTelperionTreeComponent::RedrawMesh()

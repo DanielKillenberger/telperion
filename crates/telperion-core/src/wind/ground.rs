@@ -81,6 +81,14 @@ impl GroundPlane {
         self.normal
     }
 
+    pub(super) fn at(&self) -> V3 {
+        V3(self.point[0], self.point[1], self.point[2])
+    }
+
+    pub(super) fn up(&self) -> V3 {
+        V3(self.normal[0], self.normal[1], self.normal[2])
+    }
+
     pub fn stiffness(&self) -> f32 {
         self.stiffness
     }

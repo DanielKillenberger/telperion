@@ -31,6 +31,18 @@ struct FTelperionMeshOptions
     float PadScale = 1.0f;
     /** The sphere the level choice measures by, for a mesh the material unfolds from its origin. */
     float UnfoldedRadiusCm = 0.0f;
+
+    /** Lets the material carry a mesh of this extent so much farther, each level drawn as far away as before. */
+    void LeaveRoom(const FVector& Extent, float RoomCm)
+    {
+        const double Before = UnfoldedRadiusCm > 0.0f ? UnfoldedRadiusCm : (Extent + FVector(BoundsPadCm)).Size();
+        if (RoomCm <= 0.0f || Before <= 0.0)
+        {
+            return;
+        }
+        BoundsPadCm += RoomCm;
+        PadScale *= static_cast<float>((UnfoldedRadiusCm > 0.0f ? Before + UE_SQRT_3 * RoomCm : (Extent + FVector(BoundsPadCm)).Size()) / Before);
+    }
 };
 
 /** A mesh's data for the renderer, and the commands that bring it to the card once a worker has recorded them. */

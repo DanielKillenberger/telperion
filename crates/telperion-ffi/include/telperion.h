@@ -591,19 +591,24 @@ TelperionStatus telperion_mesh_cut(
 );
 /*
  * Parts what one cut took off into the stems nothing joins any more: a plane through a tree lets
- * go of every limb beside the trunk that it goes through. The heaviest comes first. Limbs whose
- * wood touches at the cut are one stem. One lighter than `least_kg` stays with the nearest that is
- * not, so nothing is lost; 0 parts all. *out_count gets their number. Where `out_stems` has room
- * for that many it gets a mesh of each, to be freed like any other, and else none: ask with NULL
- * first. `piece` stays as it is. Of one stem no copy is needed: use the piece. A stem behaves as a
- * piece does, but is not parted again.
+ * go of every limb beside the trunk that it goes through. Limbs whose wood touches at the cut are
+ * one stem. Each of `least_kg` or more is a mesh of its own, the heaviest first and always one; 0
+ * parts all. Lighter ones share a last mesh, and *out_loose gets how many it holds, 0 where there
+ * is none. Each of those is a limb by itself and touches no other: `telperion_wind_create` makes of
+ * that mesh a solver that lets them fall as it steps, each onto the ground plane of its own place in
+ * the row, and `telperion_wind_lies` says when all lie. *out_count gets the number of meshes. Where
+ * `out_stems` has room for that many it gets them, to be freed like any other, and else none: ask
+ * with NULL first. `piece` stays as it is. A stem behaves as a piece does, but is not parted again.
+ * One with a thin foot has capsules down to thinner wood than the piece, so that it can lie on them:
+ * part a piece of one stem too before it falls.
  */
 TelperionStatus telperion_mesh_stems(
     const TelperionMesh* piece,
     double least_kg,
     TelperionMesh** out_stems,
     uint32_t capacity,
-    uint32_t* out_count
+    uint32_t* out_count,
+    uint32_t* out_loose
 );
 /* The cut wood a mesh shows, borrowed for its lifetime. `places` has four floats a vertex:
  * where its face's row starts in `table`, the share of the way from the limb's middle to its
@@ -839,6 +844,8 @@ TelperionStatus telperion_wind_step(
     float direction_degrees,
     float gust
 );
+/* 1 once every twig of a mesh of loose ones lies still, and for any other solver. */
+uint32_t telperion_wind_lies(const TelperionWindSolver* solver);
 TelperionStatus telperion_wind_limb_poses(
     const TelperionWindSolver* solver,
     const TelperionLimbPose** out_poses,

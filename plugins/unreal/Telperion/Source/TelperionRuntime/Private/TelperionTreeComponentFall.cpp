@@ -119,6 +119,7 @@ bool UTelperionTreeComponent::TakePart(FTelperionPiece& Piece)
     {
         Mesh = MoveTemp(Piece.Mesh);
         Solver = MoveTemp(Piece.Solver);
+        bTwigs = Piece.Settings.bTwigs;
         if (!DraftSettings(false).Fits(Piece.Settings))
         {
             // The tree was set to draw another way while the piece was made.
@@ -219,14 +220,28 @@ void UTelperionTreeComponent::Fall()
     {
         return;
     }
+    if (bTwigs)
+    {
+        // No body: the solver lets each fall, and there is one actor for all.
+        if (UTelperionTreeComponent* Tree = CutFrom.Get())
+        {
+            Tree->OnTwigsFell.Broadcast(Actor);
+        }
+        return;
+    }
     const FTransform& ToWorld = GetComponentTransform();
-    FVector BoundsCentre = FVector::ZeroVector;
-    float AnchorRadiusCm = 12.0f;
-    GetActiveWoodLocalBounds(BoundsCentre, AnchorRadiusCm);
+    // The body's own ball stays within the wood round its middle. Where a bend has none there, it is as small as can be.
+    float InWoodCm = 0.0f;
+    for (const FCapsuleRef& Wood : CapsuleRefs)
+    {
+        const double OffCm = FMath::PointDistToSegment(
+            FallCentre, TelperionCoords::PositionToUE(Wood.A), TelperionCoords::PositionToUE(Wood.B));
+        InWoodCm = FMath::Max(InWoodCm, Wood.Radius * TelperionCoords::MetersToCm - static_cast<float>(OffCm));
+    }
     const FVector Scale = ToWorld.GetScale3D();
     const double MassKg = FallMassKg * FMath::Abs(Scale.X * Scale.Y * Scale.Z);
     Actor->EnableDynamicRigidBody(
-        ToWorld.TransformVectorNoScale(FallCmPerS) * MassKg, static_cast<float>(MassKg), FallCentre, AnchorRadiusCm);
+        ToWorld.TransformVectorNoScale(FallCmPerS) * MassKg, static_cast<float>(MassKg), FallCentre, InWoodCm);
     if (UTelperionTreeComponent* Tree = CutFrom.Get())
     {
         Tree->OnPieceFell.Broadcast(Actor);

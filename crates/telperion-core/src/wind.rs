@@ -32,6 +32,7 @@ mod damage;
 mod grid;
 mod ground;
 mod gust;
+mod loose;
 mod math;
 mod part;
 #[cfg(test)]
@@ -56,6 +57,7 @@ pub use damage::{
     WOOD_DENSITY,
 };
 pub use ground::GroundPlane;
+pub use loose::LooseTwig;
 pub use part::Stance;
 pub use twig::{flex, TwigContactRing, TwigImpulseSlot, TwigPose, TWIG_SLOTS};
 
@@ -279,6 +281,8 @@ pub struct WindSolver {
     pending_fractures: Vec<FractureEvent>,
     last_time: f32,
     active: bool,
+    /// Twigs that fall, instead of limbs that sway.
+    loose: Option<loose::Loose>,
 }
 
 impl Default for WindSolver {
@@ -310,6 +314,7 @@ impl Default for WindSolver {
             pending_fractures: Vec::new(),
             last_time: 0.0,
             active: false,
+            loose: None,
         }
     }
 }
@@ -774,6 +779,9 @@ impl WindSolver {
         direction_rad: f32,
         gust: f32,
     ) {
+        if self.fall_on(seconds) {
+            return;
+        }
         self.wake();
         let calm = strength <= 0.0;
         let physical_active = self.body_motion_active || self.damage.is_damaged();

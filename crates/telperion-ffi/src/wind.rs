@@ -180,7 +180,7 @@ pub unsafe extern "C" fn telperion_wind_create(
         let mut solver = WindSolver::default();
         solver.set_tree(&m.curve, m.motion_rig, m.bounds, None, None);
         if let Some(cut) = &m.cut {
-            cut.isolate(&mut solver).map_err(map_core_error)?;
+            solver = cut.solver(solver).map_err(map_core_error)?;
         }
         let boxed = Box::new(TelperionWindSolver {
             inner: solver,
@@ -217,6 +217,18 @@ pub unsafe extern "C" fn telperion_wind_limb_count(solver: *const TelperionWindS
         } else {
             unsafe { (&*solver).inner.limb_count() as u32 }
         }
+    })
+}
+
+/// 1 once every twig of a solver of loose ones lies still, and for any other.
+///
+/// # Safety
+/// `solver` must be null or a valid `TelperionWindSolver` handle.
+#[no_mangle]
+pub unsafe extern "C" fn telperion_wind_lies(solver: *const TelperionWindSolver) -> u32 {
+    ffi_value(1, || {
+        let solver = unsafe { solver.as_ref() };
+        solver.map_or(1, |solver| u32::from(solver.inner.lies()))
     })
 }
 

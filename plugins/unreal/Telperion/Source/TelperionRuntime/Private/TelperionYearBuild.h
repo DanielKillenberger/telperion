@@ -71,7 +71,7 @@ struct FTelperionYearRequest
     TArray<FTelperionCut> Cuts;
     FTelperionMesh Uncut;
     uint32 UncutAge = 0u;
-    /** A stem a cut lets go of falls on its own from this weight up. */
+    /** A stem a cut lets go of is a piece from this weight up. Lighter ones share one, each a limb that falls. */
     double SmallestPieceKg = 1.0;
     FTelperionDraftSettings Draft;
 

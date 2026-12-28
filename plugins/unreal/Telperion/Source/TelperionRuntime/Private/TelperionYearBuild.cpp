@@ -27,22 +27,18 @@ namespace
         return bMade;
     }
 
-    /** The stems of what one cut took off, a mesh of each. */
-    bool PartStems(const FTelperionMesh& Fallen, double LeastKg, TArray<FTelperionMesh>& Out)
+    /** The stems of what one cut took off, a mesh of each. `bOutLoose` where the last is one of all too light for that. */
+    bool PartStems(const FTelperionMesh& Fallen, double LeastKg, TArray<FTelperionMesh>& Out, bool& bOutLoose)
     {
-        uint32 Count = 0u;
-        if (telperion_mesh_stems(Fallen.Get(), LeastKg, nullptr, 0u, &Count) != TELPERION_OK)
+        uint32 Count = 0u, Loose = 0u;
+        if (telperion_mesh_stems(Fallen.Get(), LeastKg, nullptr, 0u, &Count, &Loose) != TELPERION_OK)
         {
             return false;
         }
-        if (Count < 2u)
-        {
-            Out.Add(Fallen);
-            return true;
-        }
+        bOutLoose = Loose > 0u;
         TArray<TelperionMesh*> Raw;
         Raw.SetNumZeroed(static_cast<int32>(Count));
-        const bool bParted = telperion_mesh_stems(Fallen.Get(), LeastKg, Raw.GetData(), Count, &Count) == TELPERION_OK;
+        const bool bParted = telperion_mesh_stems(Fallen.Get(), LeastKg, Raw.GetData(), Count, &Count, &Loose) == TELPERION_OK;
         for (TelperionMesh* Stem : Raw)
         {
             Out.Add(FTelperionMesh(Stem));
@@ -109,12 +105,13 @@ bool FTelperionYear::MakeCuts(TelperionSession* Session, const FTelperionYearReq
         // The cut counts only once all its pieces are ready: until then the tree stands whole.
         TArray<FTelperionMesh> Stems;
         TArray<FTelperionPiece> Fell;
-        bool bMade = PartStems(Fallen, Request.SmallestPieceKg, Stems);
+        bool bLoose = false;
+        bool bMade = PartStems(Fallen, Request.SmallestPieceKg, Stems, bLoose);
         for (int32 i = 0; bMade && i < Stems.Num(); ++i)
         {
             FTelperionPiece& Piece = Fell.AddDefaulted_GetRef();
             Piece.ThrowCmPerS = Asked.ThrowCmPerS;
-            bMade = MakePiece(Stems[i], Own, Piece);
+            bMade = MakePiece(Stems[i], bLoose && i == Stems.Num() - 1 ? Own.ForTwigs() : Own, Piece);
         }
         if (!bMade)
         {

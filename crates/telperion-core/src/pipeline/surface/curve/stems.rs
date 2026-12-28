@@ -27,14 +27,23 @@ impl Bulk {
 /// The stems a cut let go of, the heaviest first.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stems {
-    /// Of each run the stem it falls with, [`Stems::NONE`] where nothing falls.
+    /// Of each run the stem it is of, [`Stems::NONE`] where nothing falls.
     pub of: Vec<u32>,
     /// The wood of each stem.
     pub bulk: Vec<Bulk>,
+    /// Of each stem the first of the cut's ends it has.
+    pub end: Vec<u32>,
 }
 
 impl Stems {
     pub const NONE: u32 = u32::MAX;
+
+    /// How many have `least` cubic metres of wood. The heaviest counts however
+    /// light it is.
+    pub fn heavy(&self, least: f64) -> usize {
+        let light = self.bulk.iter().skip(1).position(|b| b.volume < least);
+        light.map_or(self.bulk.len(), |k| k + 1)
+    }
 }
 
 impl Curve {
@@ -64,67 +73,30 @@ impl Curve {
     /// The stems that fall by `parting`, of a tree whose runs stood `before`
     /// that far along the wood, or whole where that is empty. Limbs whose wood
     /// touches where they are cut are one stem, as the strands of a trunk are.
-    /// One of less than `least` cubic metres falls with the nearest that has
-    /// as much, or with the largest where none has.
-    pub fn stems(&self, parting: &Parting, before: &[f64], least: f64) -> Stems {
-        let ends = &parting.ends;
+    pub fn stems(&self, parting: &Parting, before: &[f64]) -> Stems {
         let mut of = self.severed_by(parting, before);
         let joined = joined(parting);
-        let mut bulk = vec![Bulk::default(); ends.len()];
-        for (run, end) in of
-            .iter_mut()
-            .enumerate()
-            .filter(|(_, k)| **k != Stems::NONE)
-        {
+        let mut bulk = vec![Bulk::default(); joined.len()];
+        let falls = of.iter_mut().enumerate();
+        for (run, end) in falls.filter(|(_, end)| **end != Stems::NONE) {
             *end = joined[*end as usize];
             let stood = before.get(run).copied().unwrap_or(f64::INFINITY);
             let wood = self.bulk(run, [parting.kept[run], stood]);
             bulk[*end as usize] = bulk[*end as usize].with(wood);
         }
-
-        let heavier = |a: &usize, b: &usize| bulk[*b].volume.total_cmp(&bulk[*a].volume);
-        let mut stems: Vec<_> = (0..ends.len()).filter(|&k| joined[k] == k as u32).collect();
-        stems.sort_by(heavier);
-        // The largest is a stem of its own however light it is.
-        let light = stems.iter().skip(1).position(|&k| bulk[k].volume < least);
-        let own = light.map_or(stems.len(), |k| k + 1);
-        // The rank of each stem's first end. A light one takes that of the
-        // nearest heavy one, by where the two were cut.
-        let mut rank = vec![Stems::NONE; ends.len()];
-        for (place, &k) in stems[..own].iter().enumerate() {
-            rank[k] = place as u32;
-        }
-        let of_end = |k: usize| rank[joined[k] as usize];
-        let mut near = vec![(f64::INFINITY, Stems::NONE); ends.len()];
-        for k in (0..ends.len()).filter(|&k| of_end(k) == Stems::NONE) {
-            let own = &mut near[joined[k] as usize];
-            for l in (0..ends.len()).filter(|&l| of_end(l) != Stems::NONE) {
-                let apart = ends[k].centre.distance(ends[l].centre);
-                if apart < own.0 {
-                    *own = (apart, of_end(l));
-                }
-            }
-        }
-        for (rank, near) in rank.iter_mut().zip(near) {
-            *rank = (*rank).min(near.1);
-        }
-        let mut whole = vec![Bulk::default(); own];
-        for &k in &stems {
-            let stem = &mut whole[rank[k] as usize];
-            *stem = stem.with(bulk[k]);
-        }
-        // What a stem took on may have brought it past the one before it.
-        let mut order: Vec<_> = (0..own).collect();
-        order.sort_by(|&a, &b| whole[b].volume.total_cmp(&whole[a].volume));
-        let mut place = vec![0; own];
-        for (k, &stem) in order.iter().enumerate() {
-            place[stem] = k as u32;
+        let ends = 0..joined.len() as u32;
+        let mut end: Vec<_> = ends.filter(|&k| joined[k as usize] == k).collect();
+        let volume = |end: u32| bulk[end as usize].volume;
+        end.sort_by(|&a, &b| volume(b).total_cmp(&volume(a)));
+        let mut place = vec![Stems::NONE; joined.len()];
+        for (k, &end) in end.iter().enumerate() {
+            place[end as usize] = k as u32;
         }
         for stem in of.iter_mut().filter(|k| **k != Stems::NONE) {
-            *stem = place[rank[*stem as usize] as usize];
+            *stem = place[*stem as usize];
         }
-        let bulk = order.iter().map(|&stem| whole[stem]).collect();
-        Stems { of, bulk }
+        let bulk = end.iter().map(|&end| bulk[end as usize]).collect();
+        Stems { of, bulk, end }
     }
 
     /// Of each run the end it falls by: its own, or that of what bore it.
@@ -203,8 +175,11 @@ mod tests {
     fn a_limb_beside_the_trunk_is_a_stem_of_its_own() {
         let curve = drawn(Preset::SilverBirch, 20.0);
         let parting = sawn(&curve, 1.3, &[]);
-        let stems = curve.stems(&parting, &[], kg(1.0));
-        assert_eq!(stems.bulk.len(), 3);
+        let stems = curve.stems(&parting, &[]);
+        assert_eq!(
+            [0.0, 1.0, 1e6].map(|least| stems.heavy(kg(least))),
+            [4, 3, 1]
+        );
         for (run, &stem) in stems.of.iter().enumerate() {
             let kept = parting.kept[run];
             assert_eq!(stem == Stems::NONE, kept == f64::INFINITY, "{run}");
@@ -229,15 +204,15 @@ mod tests {
     fn wood_that_fell_before_is_no_stem() {
         let curve = drawn(Preset::SilverBirch, 20.0);
         let first = sawn(&curve, 3.5, &[]);
-        let crown = curve.stems(&first, &[], 0.0);
+        let crown = curve.stems(&first, &[]);
         let second = sawn(&curve, 1.3, &first.kept);
-        let log = curve.stems(&second, &first.kept, 0.0);
+        let log = curve.stems(&second, &first.kept);
         let runs = crown.of.iter().zip(&log.of).zip(&first.kept);
         for ((&crown, &log), &kept) in runs {
             let whole = kept == f64::NEG_INFINITY;
             assert!(!whole || (crown != Stems::NONE && log == Stems::NONE));
         }
-        let at_once = curve.stems(&sawn(&curve, 1.3, &[]), &[], 0.0);
+        let at_once = curve.stems(&sawn(&curve, 1.3, &[]), &[]);
         let sum = |s: &Stems| s.bulk.iter().map(|b| b.volume).sum::<f64>();
         let (parts, all) = (sum(&crown) + sum(&log), sum(&at_once));
         assert!((parts - all).abs() < 1e-9 * all, "{parts} of {all}");
@@ -249,6 +224,6 @@ mod tests {
         let curve = drawn(Preset::DatePalm, 25.0);
         let parting = sawn(&curve, 1.3, &[]);
         assert!(parting.ends.len() > 1);
-        assert_eq!(curve.stems(&parting, &[], 0.0).bulk.len(), 1);
+        assert_eq!(curve.stems(&parting, &[]).bulk.len(), 1);
     }
 }
