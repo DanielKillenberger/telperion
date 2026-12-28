@@ -32,6 +32,8 @@ The last column of the tables splits the loss by the step of the packer that cau
 | Shipped species, 5 to 60 years | 44 | 99.9 % | 100.1 % |
 | Library species, 12 and 30 years | 358 | 99.9 % | 100.5 % |
 
+Measured again on the joined base 16b8fcf55: the same.
+
 `tests/leaf_drawn.rs` holds 98 to 102 % for every shipped species at 5, 12, 30, 60 and 100 years. It failed on the base.
 
 ## Rows (R4)
@@ -61,7 +63,7 @@ Seed 7, base 8b6dbf2f5 against the finished change. Build times are from a busy 
 | Dawn redwood 30 | 690,422 → 779,879 | 21.0 → 18.5 | 5,370 → 7,141 |
 | Japanese larch 30 | 96,238 → 217,238 | 3.94 → 3.76 | 754 → 1,600 |
 
-The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under the quarter that would have gone to the host. A tree drawn whole has more triangles by the ratio of its shoots, times what a finer needle saves. A wood of eight young trees took the card as long as before.
+The steps' triangles move by 1 to 3 % for most and by 15 % for the maple, under the quarter that would have gone to the host. A tree drawn whole has more triangles by the ratio of its shoots, times what a finer needle saves. A wood of eight young trees was counted on 16b8fcf55: from the ground at the finest the lit pass has 10.7 million vertices for 6.6 and takes the card 4.3 ms for 3.6; as a forest begins 2.4 ms for 2.2; from high as long as before. The Wasm grows by 9,253 bytes, to 1,981,004 of 2,000,000.
 
 ## Look (R6)
 
