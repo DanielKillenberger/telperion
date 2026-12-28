@@ -297,7 +297,7 @@ fn topped_spruce(seed: u64) -> (GrowthSession, f64, Option<(u64, u8)>) {
 /// Management 225, 337-348). That says nothing of a tree that lost its top, so
 /// both limits are ours: on 28 Dec 2026 the promoted branch stood at least 1.16
 /// times as high as any woken shoot on these 36 trees, 1.13 on seed 1001, and
-/// those shoots bore at most 7.3 % of the living leafy shoots, which is how the
+/// those shoots bore at most 7.4 % of the living leafy shoots, which is how the
 /// grower counts needles. The test once allowed one woken bud, which held only because
 /// a piece of wood with less than a whole bud never woke. These two promises
 /// replaced it: "Yes, check the growth instead of the number" (owner, 28 Dec

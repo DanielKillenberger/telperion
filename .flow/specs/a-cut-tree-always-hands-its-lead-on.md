@@ -28,15 +28,16 @@ The fault is older than the law by which limbs are given up: 3 of the same 36 tr
 
 Built on 28 Dec 2026, after "A cut limb keeps its width". With that change the woken buds of the headless tree of seed 30 bore 11.5 % of its shoots, over the test's tenth, and the owner let the tenth be asked only where a side branch leads. Now one leads on every tree, so every tree is asked again; the number is the same.
 
-- An heir that is cut counts as the end of the axis it was handed, with that axis's order. The walk from it goes down through the branch it stood on to the trunk, and passes that branch only while no other leader is found. The branch's own axis is handed on too, since it has ended with the heir.
+- An heir that is cut counts as the end of the axis it was handed, with that axis's order. The walk from it goes down through the branch it stood on to the trunk, and passes that branch only while no other leader is found. Nothing changes on that branch itself.
+- A lower order than the wood it stands on does not make a shoot a leader: a bud woken on a side twig bears one of order one. A leader is told by an order of nought on a branch, by going on from wood of another order, or by having been given the lead in this cut. A side twig that was given a branch's lead, not the trunk's, is not told from such a shoot in a later year; cut then, it is handled as before this change (review, S1).
 - The tip of seed 13 was not taken at its joint, as this spec first said: it went along with the twig it stood on. So the order of a lead is read through all the wood that goes.
 - An heir taken off at its own foot leaves the branch an open end. It gets a cut face now; before it had none.
 - The same holds for a leader that is cut years after it took over.
 
 ## Result
 
-- **R1:** all 36 are led, as are seeds 42, 123 and 1001. Seed 13's leader stands at 11.91 m at 40 years, seed 30's at 8.96 m, and the woken shoots bear 2.7 and 7.3 % of the leafy shoots. The most on any of the 39 is 7.3 %.
-- **R2:** 192 trees (spruce, oak, maple and the plain tree, 16 seeds, cut at 0.4, 0.6 and 0.8 of their height) were cut, grown five years and cut again at 0.8. After the first cut 186 are the same to the bit. In the other 6 the cut had taken a new leader. After the second cut 43 more differ, and in each it had taken wood of an earlier leader.
+- **R1:** all 36 are led, as are seeds 42, 123 and 1001. Seed 13's leader stands at 11.91 m at 40 years, seed 30's at 8.96 m, and the woken shoots bear 2.7 and 7.4 % of the leafy shoots. The most on any of the 39 is 7.4 %.
+- **R2:** 192 trees (spruce, oak, maple and the plain tree, 16 seeds, cut at 0.4, 0.6 and 0.8 of their height) were cut, grown five years and cut again at 0.8. 5 differ after the first cut and 8 more after the second; all others are the same to the bit. In each of the 13 the saw had taken wood of a branch that a cut had given a lead, told by a record of who was given one, not by the rule itself.
 - The number of cut faces is the same in all of these cuts but one, the second on the spruce of seed 13, which is another tree by then. Whether each face looks the same was not compared.
 - A tree may still have no leader. The plain tree of seed 11, cut at 0.4, keeps no living tip at all, and some maples had none before the cut.
-- Three tests are red with the old grower: `a_topped_spruce_is_led_by_a_side_branch`, which counts no headless tree any more, `a_new_leader_cut_in_its_turn_is_followed` and `a_leader_cut_at_its_foot_leaves_a_face`.
+- Three tests are red with the old grower: `a_topped_spruce_is_led_by_a_side_branch`, which counts no headless tree any more, `a_new_leader_cut_in_its_turn_is_followed` and `a_leader_cut_at_its_foot_leaves_a_face`. Two more hold what must not change: `a_woken_shoot_on_a_twig_is_no_leader` and `a_lost_lead_leaves_a_living_branch_as_it_was`.

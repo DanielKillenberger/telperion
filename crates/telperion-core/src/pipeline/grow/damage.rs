@@ -245,13 +245,28 @@ pub(super) struct Ended<'a> {
     heirs: BTreeSet<u64>,
 }
 
-/// The lowest order of an axis each segment that goes takes along: its own, or
-/// that of an heir on it.
-fn taken_leads(segs: &[Segment], keep: &[f64]) -> Vec<u8> {
+/// Whether segment `i` was handed the lead of an axis of lower order than the
+/// wood it stands on. A bud woken on a side twig also has a lower order, one,
+/// so that alone does not tell: no shoot is born with order nought on a
+/// branch, nor goes on from wood with another order than it.
+fn leads(segs: &[Segment], i: usize, heirs: &BTreeSet<u64>) -> bool {
+    let s = &segs[i];
+    s.parent != u32::MAX && {
+        let on = &segs[s.parent as usize];
+        let goes_on = s.key == continuation_key(on.key, s.birth_year);
+        s.order < on.order && (s.order == 0 || goes_on || heirs.contains(&s.key))
+    }
+}
+
+/// The order of the axis each segment ends if it goes: its own, or that of an
+/// heir which goes along with it.
+fn taken_leads(segs: &[Segment], keep: &[f64], heirs: &BTreeSet<u64>) -> Vec<u8> {
     let mut lead: Vec<u8> = segs.iter().map(|s| s.order).collect();
-    for (i, s) in segs.iter().enumerate().skip(1).rev() {
-        let p = s.parent as usize;
-        if s.alive() && keep[i] == 0.0 && s.parent != u32::MAX && keep[p] < 1.0 {
+    for i in (1..segs.len()).rev() {
+        let s = &segs[i];
+        let gone = s.alive() && keep[i] == 0.0 && s.parent != u32::MAX;
+        if gone && (lead[i] < s.order || leads(segs, i, heirs)) {
+            let p = s.parent as usize;
             lead[p] = lead[p].min(lead[i]);
         }
     }
@@ -266,8 +281,7 @@ fn taken_leads(segs: &[Segment], keep: &[f64]) -> Vec<u8> {
 /// stand as one whorl. An end met again keeps its living heir of `heirs`.
 ///
 /// An end comes with the order of the axis it ends. An heir that is cut ends
-/// the axis it was handed: that one is handed on from below the branch the heir
-/// stood on, whose own axis has ended too.
+/// the axis it was handed, which is handed on from below the branch it stood on.
 fn hand_on(segs: &mut [Segment], ends: &[(usize, u8)], heirs: &mut BTreeSet<u64>) {
     let n = segs.len();
     let higher = |segs: &[Segment], a: u32, b: u32| {
@@ -299,23 +313,17 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, u8)], heirs: &mut BTreeSet<u64>
             heir[p] = apex[i];
         }
     }
-    let mut ends = ends.to_vec();
-    let mut next = 0;
-    while let Some(&(end, order)) = ends.get(next) {
-        next += 1;
+    for &(end, order) in ends {
         let (mut at, mut path, mut top) = (end, 0.0f64, u32::MAX);
-        let mut axis = order;
         loop {
-            let own = segs[at].order;
-            if own != axis && own > order {
-                ends.push((at, own));
-            }
-            axis = own;
-            if path < WOUND_REACH_M {
-                segs[at].flags |= FLAG_SEVERED;
-            }
-            if top == u32::MAX && own <= order {
-                top = heir[at];
+            // The branch under an heir is no part of the axis.
+            if segs[at].order <= order {
+                if path < WOUND_REACH_M {
+                    segs[at].flags |= FLAG_SEVERED;
+                }
+                if top == u32::MAX {
+                    top = heir[at];
+                }
             }
             path += segs[at].length;
             let p = segs[at].parent;
@@ -323,10 +331,10 @@ fn hand_on(segs: &mut [Segment], ends: &[(usize, u8)], heirs: &mut BTreeSet<u64>
             if p == u32::MAX || marked {
                 break;
             }
-            // Under an heir's foot the branch has a higher order than its lead,
-            // and is passed only while no other is found.
             let below = segs[p as usize].order;
-            if below < order || (below > order && top != u32::MAX) {
+            let on_branch = segs[at].order > order;
+            let past_foot = on_branch || (top == u32::MAX && leads(segs, at, heirs));
+            if below < order || (below > order && !past_foot) {
                 break;
             }
             at = p as usize;
@@ -412,8 +420,8 @@ pub(super) fn sever<'a>(
     // The wood each cut face is on, and of those the ends of an axis, with
     // how each narrows; and the axes to hand on, by the order each had.
     let (mut faces, mut ends, mut tapers) = (Vec::new(), Vec::new(), Vec::new());
-    let lead = taken_leads(&arena.segs, &keep);
-    let mut leads = Vec::new();
+    let lead = taken_leads(&arena.segs, &keep, &ended.heirs);
+    let mut handed = Vec::new();
     for i in 0..n {
         if !arena.segs[i].alive() || keep[i] == 1.0 {
             continue;
@@ -422,7 +430,10 @@ pub(super) fn sever<'a>(
             tapers.push(taper(arena, limbs, i).cut(keep[i]));
             faces.push(i);
             ends.push(i);
-            leads.push((i, lead[i]));
+            handed.push((i, arena.segs[i].order));
+            if lead[i] < arena.segs[i].order {
+                handed.push((i, lead[i]));
+            }
             continue;
         }
         let s = arena.segs[i];
@@ -434,12 +445,16 @@ pub(super) fn sever<'a>(
                 faces.push(p);
             }
             let on = &arena.segs[p];
-            // Its own bud's next piece, though it was handed another order.
-            let goes_on = s.order == on.order || s.key == continuation_key(on.key, s.birth_year);
-            if s.order <= on.order || lead[i] < s.order {
-                leads.push((p, lead[i]));
+            let led = leads(&arena.segs, i, &ended.heirs);
+            if s.order == on.order {
+                handed.push((p, s.order));
             }
-            if goes_on && !ends.contains(&p) {
+            if led || lead[i] < s.order {
+                handed.push((p, lead[i]));
+            }
+            // The piece an heir went on from ends open, as that of any axis.
+            let goes_on = s.key == continuation_key(on.key, s.birth_year);
+            if (s.order == on.order || (led && goes_on)) && !ends.contains(&p) {
                 tapers.push(taper(arena, limbs, p));
                 ends.push(p);
             }
@@ -499,7 +514,7 @@ pub(super) fn sever<'a>(
     }
     remember(arena, &leaf);
     wound(&mut arena.segs, faces.into_iter().map(|i| (i, 1.0)));
-    hand_on(&mut arena.segs, &leads, &mut ended.heirs);
+    hand_on(&mut arena.segs, &handed, &mut ended.heirs);
     out.removed_reserve = drain(arena, sapwood_before, reserve);
     Ok(Some(out))
 }
@@ -528,6 +543,63 @@ mod tests {
             piece(2, 0, [0., 0., 0.5], [0.5, 0., 0.5], 1),
             piece(3, 0, [0., 0., 1.], [0., 0., 2.], 0),
         ]
+    }
+
+    /// `tree` with a branch that goes on past a twig and a shoot of a woken bud,
+    /// and a second branch lower down.
+    fn branched() -> Vec<Segment> {
+        let mut segs = tree();
+        let on = |key, parent, z, order| Segment {
+            key,
+            parent,
+            tip: [1., 0., z],
+            order,
+            flags: FLAG_ALIVE | FLAG_TERMINAL_ALIVE,
+            ..segs[1]
+        };
+        let year = segs[0].birth_year;
+        let more = [
+            on(continuation_key(2, year), 1, 0.6, 1),
+            on(5, 1, 0.7, 2),
+            on(6, 1, 0.9, 1),
+            on(7, 0, 0.4, 1),
+        ];
+        segs[1].flags = FLAG_ALIVE;
+        segs.extend(more);
+        segs
+    }
+
+    /// A bud woken on a twig of order two bears a shoot of order one, which
+    /// leads nothing. Only its own axis goes with it.
+    #[test]
+    fn a_woken_shoot_on_a_twig_is_no_leader() {
+        let mut segs = branched();
+        segs[5].parent = 4;
+        let none = BTreeSet::new();
+        let mut keep = vec![1.; segs.len()];
+        (keep[4], keep[5]) = (0., 0.);
+        assert!(!leads(&segs, 5, &none));
+        assert_eq!(taken_leads(&segs, &keep, &none)[4], 2);
+        // The same shoot, if it was handed the lead in this cut or the trunk's.
+        assert!(leads(&segs, 5, &BTreeSet::from([6])));
+        segs[5].order = 0;
+        assert!(leads(&segs, 5, &none));
+        assert_eq!(taken_leads(&segs, &keep, &none)[4], 0);
+    }
+
+    /// The branch a lost leader stood on lives: the trunk's lead goes to its
+    /// next branch, and no twig of the living one is raised.
+    #[test]
+    fn a_lost_lead_leaves_a_living_branch_as_it_was() {
+        let mut segs = branched();
+        // The woken shoot led and is gone. The other branch stands higher now.
+        segs[5].flags = 0;
+        segs[6].tip[2] = 0.95;
+        let mut heirs = BTreeSet::from([6]);
+        hand_on(&mut segs, &[(1, 0)], &mut heirs);
+        let orders: Vec<u8> = segs.iter().map(|s| s.order).collect();
+        assert_eq!(orders, [0, 1, 0, 1, 2, 1, 0]);
+        assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
     }
 
     #[test]
