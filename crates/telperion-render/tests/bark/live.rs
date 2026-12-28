@@ -500,10 +500,19 @@ fn crack_depth(m: MaterialParams) -> f32 {
             r#"
     let angle = f32(id.x % 512u) * 6.2831853 / 512.0;
     let along = 0.5 + 0.173 * f32(id.x / 512u);
-    let h = bark_ray_height(bark_coords(vec2f(cos(angle), sin(angle)), along, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), 0.5, 0, 0.0);
-    result[id.x] = vec4f(h * bark_relief_metres(0.22, u.bark_detail.x, {:?}, {:?}), 0.0, 0.0, 0.0);
+    let circle = vec2f(cos(angle), sin(angle));
+    u.mature.w = {:?};
+    u.mature_radius = vec4f({:?}, {:?}, {:?}, {:?});
+    let furrow = bark_furrow(bark_age(0.22, along));
+    let h = bark_ray_height(bark_coords(circle, along, 0.22, bark_tile_size(u.bark_detail.x, u.plate.y)), bark_blend(circle), 0, 0.0);
+    result[id.x] = vec4f(h * bark_relief_metres(0.22, u.bark_detail.x, furrow, {:?}), 0.0, 0.0, 0.0);
 "#,
-            m.mature_furrow_strength, m.depth_strength
+            m.mature_furrow_strength,
+            m.mature_radius,
+            m.mature_span,
+            m.upper_bark_height,
+            m.upper_bark_span,
+            m.depth_strength
         ),
     )
     .unwrap();

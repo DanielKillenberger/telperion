@@ -17,7 +17,7 @@ After this, no trunk or thick limb shows such an edge.
 ## Acceptance Criteria
 
 - **R1** A test measures, over many seeds, how far each ring of a trunk lies behind the one below it, at 64 points round the ring. It is red on master at the numbers below, and 2 mm is its bar on every shipped preset and on the made trees kept with it.
-- **R2** The same holds for limbs thicker than 5 cm in radius, which were not measured yet.
+- **R2** The same holds for limbs thicker than 5 cm in radius, measured on 28 Dec 2026: western hemlock 18.5 mm in 42 places, English oak 16.5 mm in 2, London plane 4.1 mm in 3.
 - **R3** The English oak, the London plane and the Scots pine are shown before and after with the bend filling the picture: no edge, and the bark runs through.
 - **R4** The trunk keeps its lean and its larger bends. How far the middle line moves is measured and shown. Leaves, twigs and limbs stay joined to the wood that bears them.
 - **R5** It is by degree: a thin stem keeps its jogs, and they fade as the wood thickens. No new row and no species branch.
@@ -43,7 +43,9 @@ After this, no trunk or thick limb shows such an edge.
   | the other six | 0 | 0 | 1.3 mm |
 
   Made trees, seed 1: western hemlock 36.1 mm in 19 places, English oak 15.3 mm in 8, black walnut 12.2 mm in 3, London plane 11.7 mm in 5, dawn redwood none. On the plane the deepest fold is 1.86 m up, where the edge is seen: rings 14 mm apart, radius 333 mm, a turn of 4 degrees.
-- Cause, read in the code and checked by a run: `smooth_thick_centerline` (`pipeline/surface/stool.rs`) was written against exactly this fold, but it works only on trees with several stems from one foot or with water-storing wood. `relax` (`pipeline/surface/shoulders.rs`) spreads sharp bends too, and is called only where the tree stores water. On the oak and the plane it was never entered. So this looks like a restriction to lift, not a rule to add.
+- Cause, read in the code and checked by runs: `smooth_thick_centerline` (`pipeline/surface/stool.rs`) was written against exactly this fold, but it works only on trees with several stems from one foot or with water-storing wood. `relax` (`pipeline/surface/shoulders.rs`) spreads sharp bends too, and is called only where the tree stores water.
+- Lifting the first restriction alone is not enough. The English oak has one stem from its foot, so the first step already ran on it, twice over, and left 15 mm. Run on every tree it still leaves 14.8 mm on the oak and moves the plane's middle line by 58 to 93 mm.
+- The second step on every tree, repeated until nothing changes, leaves no fold over 2 mm on any trunk or limb measured but the date palm's leaf bases, which are a matter of their own. With the limit it already uses for limbs (0.78) for trunks too, the deepest fold left is 1.1 mm, the plane's middle line moves 8 mm and the pine's 25 mm, and birch does not move at all. Trial runs in a scratch copy, 28 Dec 2026; the choice is the host's.
 - An earlier note on the bark's pull request said that two pieces of trunk meet there and one stands proud. That was a wrong reading of the picture.
 
 ## Open Questions

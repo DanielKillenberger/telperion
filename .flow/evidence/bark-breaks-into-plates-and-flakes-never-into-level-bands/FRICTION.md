@@ -17,3 +17,7 @@ Renaming `exfoliation` left 18 fixture trees with the old name, in the core's ro
 ## 28 Dec 2026: the drawing gate ran last and found a fault of the first day
 
 The map's seam came in with the first change to the bake and stood through three review rounds, the pictures and the timings. The test that sees it runs in half a second, but only on a card, so GitHub skips it and I met it in the gate at the very end. Cost: one more review round, 34 stills drawn again, about 30 minutes. What would have removed it: running the drawing tests of `material_atlas::bark` as the narrow test after every edit of `bark_bake.wgsl`. They take 15 s.
+
+## 28 Dec 2026: a renamed row and readings shipped on master meanwhile
+
+GitHub was green, then red with no change of ours near it: master had begun to ship the tree maker's readings, and each names every row of its tree, `exfoliation` among them. Git saw no conflict. It cost a join, a stopped drawing gate and about 20 minutes. The 19 readings were taken again with this engine (9 minutes, then a wait for the card for their picture). Proposal, not built here: a reading could pass its row names through the renaming that saved trees already get, or leave out material rows, which nothing in it measures; the next rename would then not break it.
