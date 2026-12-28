@@ -1,10 +1,30 @@
 #pragma once
 
+#include "Async/Async.h"
 #include "HAL/Runnable.h"
 #include "TelperionCut.h"
 #include "TelperionTreeDraft.h"
 
 #include <atomic>
+#include <type_traits>
+
+/** What FreeLater still holds. The module waits for it before the library goes away. */
+extern std::atomic<int32> GTelperionFreeing;
+
+/** Frees what a tree has no more use for on a worker: a big one's old mesh takes the game thread 10 ms. */
+template <typename T>
+void FreeLater(T&& Gone)
+{
+    static_assert(!std::is_lvalue_reference_v<T>, "Move in what is to be freed");
+    ++GTelperionFreeing;
+    AsyncTask(ENamedThreads::AnyBackgroundThreadNormalTask, [Held = MoveTemp(Gone)]() mutable
+    {
+        {
+            const T Freed = MoveTemp(Held);
+        }
+        --GTelperionFreeing;
+    });
+}
 
 /** One cut: where it goes through the tree, with what, and what becomes of the piece. */
 struct FTelperionCut
@@ -98,7 +118,7 @@ public:
     /** Nobody will take the year: whichever finishes last, this call or the build, frees it. */
     void Abandon();
 
-    /** Waits for every build still running, before the module's code goes away. */
+    /** Waits for every build still running and all that is still being freed, before the module's code goes away. */
     static void WaitForAll();
 
     /** The build's own until IsDone. */

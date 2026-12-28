@@ -13,6 +13,7 @@
 #include "TelperionDefaultMaterials.h"
 #include "TelperionRuntimeModule.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionYearBuild.h"
 
 namespace
 {
@@ -95,6 +96,7 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
     CommitElements(Draft);
     CommitFoliage(Draft);
     CommitShadowPieces(Draft);
+    FreeLater(MoveTemp(Drawn));
     Drawn = MakeShared<FTelperionTreeDraft>(MoveTemp(Draft));
 
     bCpuFallbackActive = bUseCpuPoseFallback;
