@@ -14,6 +14,7 @@
 #include "TelperionRuntimeModule.h"
 #include "TelperionTimed.h"
 #include "TelperionTreeDraft.h"
+#include "TelperionYearBuild.h"
 
 namespace
 {
@@ -97,7 +98,7 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
     { const FTelperionTimed Timed(TEXT("elements")); CommitElements(Draft); }
     { const FTelperionTimed Timed(TEXT("foliage")); CommitFoliage(Draft); }
     { const FTelperionTimed Timed(TEXT("shadow pieces")); CommitShadowPieces(Draft); }
-    { const FTelperionTimed Timed(TEXT("freeing the old draft")); Drawn = MakeShared<FTelperionTreeDraft>(MoveTemp(Draft)); }
+    { const FTelperionTimed Timed(TEXT("freeing the old draft")); FreeLater(MoveTemp(Drawn)); Drawn = MakeShared<FTelperionTreeDraft>(MoveTemp(Draft)); }
 
     bCpuFallbackActive = bUseCpuPoseFallback;
     ScratchLeafTransforms.Reset();

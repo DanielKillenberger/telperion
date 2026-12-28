@@ -7,6 +7,8 @@
 #include "TelperionRuntimeModule.h"
 #include "TelperionTimed.h"
 #include "TelperionYearBuild.h"
+#include "Engine/World.h"
+#include "RenderingThread.h"
 
 namespace
 {
@@ -270,15 +272,33 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     {
         HealSolver();
     }
-    CommitCuts(Fallen);
-    const bool bBuilt = Build->bBuilt;
+    const auto Sent = [this](const TCHAR* Sending, const TCHAR* Rendering)
     {
-        const FTelperionTimed Timed(TEXT("freeing the build"));
-        Build.Reset();
-        Fallen = FTelperionYear();
+        {
+            const FTelperionTimed Timed(Sending);
+            GetWorld()->SendAllEndOfFrameUpdates();
+        }
+        const FTelperionTimed Timed(Rendering);
+        FlushRenderingCommands();
+    };
+    const bool bPieces = Fallen.Pieces.Num() > 0;
+    if (bPieces)
+    {
+        Sent(TEXT("sending the stump"), TEXT("renderer, the stump"));
+    }
+    CommitCuts(Fallen);
+    if (bPieces)
+    {
+        Sent(TEXT("sending the piece"), TEXT("renderer, the piece"));
     }
     StartCuts();
-    return bBuilt;
+    {
+        const FTelperionTimed Timed(TEXT("freeing the build"));
+        FreeLater(MoveTemp(Build->Year));
+        FreeLater(MoveTemp(Build->Request));
+        Fallen = FTelperionYear();
+    }
+    return Build->bBuilt;
 }
 
 void UTelperionTreeComponent::AbandonGrowthBuild()

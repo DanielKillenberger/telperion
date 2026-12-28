@@ -72,6 +72,32 @@ namespace
         return Out;
     }
 
+    /** How deep the capsules of a piece reach into its tree's at most, and how many of them do. */
+    double OverlapCm(const UTelperionTreeComponent& Piece, const UTelperionTreeComponent& Tree, int32& Count)
+    {
+        const auto Half = [](const UCapsuleComponent& Cap)
+        {
+            return Cap.GetScaledCapsuleHalfHeight_WithoutHemisphere() * Cap.GetUpVector();
+        };
+        double Deepest = 0.0;
+        Count = 0;
+        for (const UCapsuleComponent* A : Piece.GetLimbCapsules())
+        {
+            double Deep = 0.0;
+            const FVector AtA = A->GetComponentLocation();
+            for (const UCapsuleComponent* B : Tree.GetLimbCapsules())
+            {
+                const FVector AtB = B->GetComponentLocation();
+                FVector OnA, OnB;
+                FMath::SegmentDistToSegmentSafe(AtA - Half(*A), AtA + Half(*A), AtB - Half(*B), AtB + Half(*B), OnA, OnB);
+                Deep = FMath::Max(Deep, A->GetScaledCapsuleRadius() + B->GetScaledCapsuleRadius() - FVector::Dist(OnA, OnB));
+            }
+            Count += Deep > 0.0 ? 1 : 0;
+            Deepest = FMath::Max(Deepest, Deep);
+        }
+        return Deepest;
+    }
+
     struct FCutChecks
     {
         FTelperionCheckStage& Stage;
@@ -96,12 +122,11 @@ namespace
         /** The frames until a cut is shown: the whole tree stands in each of them. */
         void Waits(UTelperionTreeComponent& Tree, const UTelperionPieceCounter& Fallen, const FVector& Point, const TCHAR* Name) const
         {
-            double Usual = 0.0, Longest = 0.0;
+            double Usual = 0.0;
+            FTelperionFrameTime Longest;
             for (int32 i = 0; i < 20; ++i)
             {
-                const double From = FPlatformTime::Seconds();
-                Stage.Frame();
-                Usual = FMath::Max(i > 4 ? Usual : 0.0, FPlatformTime::Seconds() - From);
+                Usual = FMath::Max(i > 4 ? Usual : 0.0, Stage.Frame().Whole());
             }
             const UStaticMesh* Whole = Tree.GetWoodStaticMeshComponent()->GetStaticMesh();
             const int32 Leaves = Tree.GetLeafInstancesComponent()->GetInstanceCount();
@@ -114,17 +139,18 @@ namespace
             {
                 bStood &= Tree.GetWoodStaticMeshComponent()->GetStaticMesh() == Whole && Fallen.Pieces.IsEmpty() &&
                     Tree.GetLeafInstancesComponent()->GetInstanceCount() == Leaves;
-                const double From = FPlatformTime::Seconds();
-                Stage.Frame();
-                Longest = FMath::Max(Longest, FPlatformTime::Seconds() - From);
+                const FTelperionFrameTime Frame = Stage.Frame();
+                Longest = Frame.Whole() > Longest.Whole() ? Frame : Longest;
                 ++Frames;
             }
             Stage.Check(bAsked && Frames > 0 && bStood && Fallen.Pieces.Num() == 1, FString::Printf(
                 TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
-                Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest, 1000.0 * Usual);
+                Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
+            UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: of the longest frame %.2f ms tick, %.2f sending, %.2f waiting for the renderer"),
+                Name, 1000.0 * Longest.Tick, 1000.0 * Longest.Updates, 1000.0 * Longest.Render);
             // The bar is 33 ms, read from the line above. On a shared machine only a stall fails.
-            Stage.Check(Longest < 0.1 && Launched - Started < 0.1, FString::Printf(TEXT("%s: no frame of the cut stalls"), Name));
+            Stage.Check(Longest.Whole() < 0.1 && Launched - Started < 0.1, FString::Printf(TEXT("%s: no frame of the cut stalls"), Name));
         }
 
         void Halves() const
@@ -254,6 +280,9 @@ namespace
             Stage.Check(Tree.GetCuts().Num() == 1 && Tree.GetCuts()[0].Tool == ETelperionCutTool::Axe && HasCutWood(Tree), TEXT("  and its mark is on the wood"));
             if (Fallen.Pieces.Num() == 1)
             {
+                int32 Count = 0;
+                const double Deep = OverlapCm(*Fallen.Pieces[0]->TreeComponent, Tree, Count);
+                UE_LOG(LogTelperionChecks, Display, TEXT("  OVERLAP %d of the piece's capsules reach into the stump's, %.1f cm at most"), Count, Deep);
                 Stage.Frame(); // Chaos takes up the push with its next step.
                 const FVector Speed = Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity();
                 Stage.Check(Speed.X > 100.0 && Speed.X < 400.0 && FMath::Abs(Speed.Y) < 20.0, FString::Printf(

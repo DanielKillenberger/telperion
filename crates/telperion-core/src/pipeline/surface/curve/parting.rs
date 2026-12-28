@@ -75,6 +75,17 @@ impl CutEnd {
         self.saw.tool.relief(self.saw.breadth) + (1.0 + slant) * self.saw.radius + RING
     }
 
+    /// How far beyond the cut a point of the bark lies, `along` the wood; where
+    /// it is not `near`, by the way along alone.
+    pub fn beyond(&self, at: Vec3, along: f64, near: f64) -> f64 {
+        let off = along - self.along;
+        if off.abs() > near {
+            off
+        } else {
+            self.shape.above(at)
+        }
+    }
+
     /// Sorts the triangles `indices` of this limb into `out`, and adds to
     /// `edge` where the cut goes through them. `vertex` tells where one is and
     /// how many metres along the wood.
@@ -86,14 +97,9 @@ impl CutEnd {
         edge: &mut BarkEdge,
     ) {
         let near = self.near();
-        // How far beyond the cut a vertex lies.
         let beyond = |v: V| {
             let (at, along) = vertex(v);
-            let off = along - self.along;
-            if off.abs() > near {
-                return off;
-            }
-            self.shape.above(at)
+            self.beyond(at, along, near)
         };
         for corners in indices.as_chunks::<3>().0 {
             let off = corners.map(beyond);

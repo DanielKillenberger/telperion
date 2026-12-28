@@ -73,12 +73,13 @@ fn written(source: &str, change: impl Fn(&mut naga::Module)) -> Result<String, S
     naga::back::hlsl::Writer::new(&mut body, &options, &Default::default())
         .write(&module, &info, None)
         .map_err(|e| format!("HLSL codegen error: {e:?}"))?;
-    Ok(filled(&body))
+    filled(&body)
 }
 
 /// `source` with every array handed out as an argument. naga returns one by a
-/// `typedef` of it, which Unreal's shader minifier drops as unused.
-fn filled(source: &str) -> String {
+/// `typedef` of it, which Unreal's shader minifier drops as unused. An array
+/// written in any other way is an error that shows its line.
+pub(crate) fn filled(source: &str) -> Result<String, String> {
     let mut out = String::with_capacity(source.len());
     let mut array: Option<(&str, &str)> = None;
     for line in source.split_inclusive('\n') {
@@ -91,8 +92,7 @@ fn filled(source: &str) -> String {
             let (_, call) = line.split_once(' ').unwrap_or_default();
             out += "void ";
             out += &call.replacen('(', &format!("(out {kind} ret[{size}], "), 1);
-        } else if let (Some(_), Some(values)) = (array, line.trim_start().strip_prefix("return ")) {
-            debug_assert_eq!(values, "ret;\n");
+        } else if array.is_some() && line.trim() == "return ret;" {
             array = None;
         } else if let (Some(_), Some((_, values))) = (array, line.split_once("] = { ")) {
             let values = values.split(" };").next().unwrap_or_default();
@@ -107,7 +107,16 @@ fn filled(source: &str) -> String {
             out += line;
         }
     }
-    out
+    let known = |line: &&str| {
+        let left = line.trim_start();
+        let left = left.strip_prefix("void ").unwrap_or(left);
+        let left = left.strip_prefix("Constructarray").unwrap_or(left);
+        !left.contains("Constructarray") && !left.contains("typedef")
+    };
+    match out.lines().find(|line| !known(line)) {
+        Some(line) => Err(format!("naga writes an array in a new way: `{line}`")),
+        None => Ok(out),
+    }
 }
 
 fn headed(source: &str, guard: &str, body: &str) -> String {

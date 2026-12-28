@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GlobalShader.h"
+#include "HAL/PlatformTime.h"
 #include "Materials/MaterialInterface.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/Parse.h"
@@ -72,20 +73,28 @@ UTelperionTreeComponent* FTelperionCheckStage::Plant(
     return Tree;
 }
 
-void FTelperionCheckStage::Frame()
+FTelperionFrameTime FTelperionCheckStage::Frame()
 {
-    Frame([this] { World->Tick(LEVELTICK_All, 1.0f / 60.0f); });
+    return Frame([this] { World->Tick(LEVELTICK_All, 1.0f / 60.0f); });
 }
 
-void FTelperionCheckStage::Frame(TFunctionRef<void()> Instead)
+FTelperionFrameTime FTelperionCheckStage::Frame(TFunctionRef<void()> Instead)
 {
+    FTelperionFrameTime Out;
+    const double From = FPlatformTime::Seconds();
     FCoreDelegates::OnBeginFrame.Broadcast();
     Instead();
+    const double Ticked = FPlatformTime::Seconds();
     World->SendAllEndOfFrameUpdates();
+    const double Sent = FPlatformTime::Seconds();
     FlushRenderingCommands();
+    Out.Tick = Ticked - From;
+    Out.Updates = Sent - Ticked;
+    Out.Render = FPlatformTime::Seconds() - Sent;
     // The engine counts the frames left open, and stops at the 256th.
     FCoreDelegates::OnEndFrame.Broadcast();
     ++GFrameCounter;
+    return Out;
 }
 
 void FTelperionCheckStage::Clear()

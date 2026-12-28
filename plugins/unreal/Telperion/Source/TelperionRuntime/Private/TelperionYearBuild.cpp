@@ -3,6 +3,8 @@
 #include "HAL/RunnableThread.h"
 #include "TelperionRuntimeModule.h"
 
+std::atomic<int32> GTelperionFreeing{ 0 };
+
 namespace
 {
     // The mesh build recurses over the crown, past what a pool thread's stack is made for.
@@ -188,4 +190,8 @@ void FTelperionYearBuild::WaitForAll()
         Build->Wait();
     }
     GBuilds.Empty();
+    while (GTelperionFreeing.load() > 0)
+    {
+        FPlatformProcess::Sleep(0.001f);
+    }
 }
