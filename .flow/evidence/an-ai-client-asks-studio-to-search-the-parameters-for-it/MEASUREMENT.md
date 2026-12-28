@@ -38,3 +38,9 @@ Sizes: the throwaway module is 2.2 MB in the site's build, 0.8 MB gzipped, core 
 ## Not measured
 
 Drawing the look in the page and its size as a picture, growing the full mesh of a heavy tree beside the workers, a tab in the background, a weaker computer, the relay's round trips, the AI's tokens.
+
+## What a page without an AI pays (28 Dec 2026)
+
+- The maker's own module (3.0 MB), its workers, starts, readings, guide and tool code are loaded when a live session starts, none before.
+- The renderer draws the looks (`WebLook`) with the shaders and pipelines it already has: 26 KB of 5,123 KB more, 10 KB of 1,721 KB gzipped, built with and without it. A renderer of its own for the maker would be 5 MB more to load, so it stays in the one module. Nothing of it runs, and no memory is taken for it, before a look is drawn.
+- A line that is lost is waited for five minutes; then the maker and what it holds are let go.
