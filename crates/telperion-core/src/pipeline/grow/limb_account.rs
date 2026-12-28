@@ -5,11 +5,13 @@ use super::pass2::{upkeep, SummerAssimilate};
 use super::traits::Traits;
 
 /// The part of the whole tree's mean gain, by leaf, that a limb must make to
-/// be kept. Shade alone does not kill a limb: of birch branches shaded singly
-/// 90 % were dead after two summers, and none where the whole tree was shaded
-/// (Henriksson 2001, Oecologia 126, 482-486; Sprugel 2002, Tree Physiology 22,
-/// 1119-1124). That the tree's own mean sets the mark is from there; that half
-/// of it does is chosen.
+/// be kept. That the rest of the tree sets the mark is from two papers, their
+/// abstracts read: of birch branches shaded singly 90 % were dead after two
+/// summers, and none where the whole tree was shaded (Henriksson 2001,
+/// Oecologia 126, 482-486), and a branch's share of the tree's means goes by
+/// its place among the others (Sprugel 2002, Tree Physiology 22, 1119-1124).
+/// The half is ours: at the full mean a beech of 80 years loses 30 % of its
+/// leaf.
 const FAIR_SHARE: f64 = 0.5;
 
 /// Which segments, each taken with all it carries, did not pay their way this
@@ -23,9 +25,9 @@ const FAIR_SHARE: f64 = 0.5;
 /// Here the limb owes for all of its wood.
 ///
 /// A part that does not pay is left out of its bearer's sum, because it goes
-/// by itself: a sound limb is not lost with a poor one it carries. A limb
-/// without a leaf has had nothing to earn with, so while it has a live tip,
-/// which stays alive only in light that would pay for leaves, it is not in debt.
+/// by itself: a sound limb is not lost with a poor one it carries. A shoot
+/// that bears no leaf earns nothing, whether or not its tip lives, and has the
+/// years a debt may stand to put one out.
 pub(super) fn in_debt(
     arena: &Arena,
     summer: &SummerAssimilate,
@@ -53,17 +55,12 @@ pub(super) fn in_debt(
         0.0
     };
     let mut surplus = vec![0.0f64; n];
-    let mut live_tip = vec![false; n];
     for i in (0..n).rev().filter(living) {
         let s = &arena.segs[i];
         surplus[i] += gain(i) - arena.seg_leaf_area(i) * owed;
-        live_tip[i] |= s.terminal_alive();
         if s.parent != u32::MAX {
             surplus[s.parent as usize] += surplus[i].max(0.0);
-            live_tip[s.parent as usize] |= live_tip[i];
         }
     }
-    (0..n)
-        .map(|i| surplus[i] <= 0.0 && !(live_tip[i] && summer.a_above_summer[i] <= 0.0))
-        .collect()
+    surplus.into_iter().map(|s| s <= 0.0).collect()
 }

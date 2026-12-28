@@ -1,4 +1,4 @@
-use super::arena::{Arena, FLAG_TERMINAL_ALIVE};
+use super::arena::Arena;
 use super::engine::GrowthSession;
 use super::light::LightField;
 use super::limb_account::in_debt;
@@ -142,31 +142,29 @@ fn a_sound_limb_is_not_lost_with_a_poor_one_it_carries() {
     assert!(debt[poor] && !debt[base]);
 }
 
-/// A side shoot yet to bear its first leaf has earned nothing, and stays
-/// while its tip lives.
+/// A tip that puts out no leaf is given up after the years a debt may stand.
+/// It was once kept for as long as its tip lived, and a sixth of an oak's ends
+/// were bare stubs of nine years and more.
 #[test]
-fn a_leafless_shoot_is_kept_by_its_live_tip() {
-    let mut t = Beech::grown();
-    let borne: Vec<bool> = {
-        let mut b = vec![false; t.arena.segs.len()];
-        for s in t.arena.segs.iter().filter(|s| s.alive()) {
-            if s.parent != u32::MAX {
-                b[s.parent as usize] = true;
-            }
+fn no_shoot_stands_leafless_for_years() {
+    for preset in [Preset::OregonWhiteOak, Preset::WeepingWillow] {
+        let traits = preset.parameters().traits.to_traits();
+        let mut s = GrowthSession::begin(traits, ModelConstants::default(), 1);
+        s.grow_to(50);
+        let a = s.arena();
+        let mut bears = vec![false; a.segs.len()];
+        for s in a.segs.iter().filter(|s| s.alive() && s.parent != u32::MAX) {
+            bears[s.parent as usize] = true;
         }
-        b
-    };
-    let end = (1..borne.len())
-        .find(|&i| {
-            let s = &t.arena.segs[i];
-            s.alive() && s.terminal_alive() && !borne[i] && !t.summer.is_main[i]
-        })
-        .unwrap();
-    t.strip(end);
-    t.summer.a_above_summer[end] = 0.;
-    assert!(!t.in_debt()[end]);
-    t.arena.segs[end].flags &= !FLAG_TERMINAL_ALIVE;
-    assert!(t.in_debt()[end]);
+        let end = |i: &usize| a.segs[*i].alive() && !bears[*i];
+        let ends: Vec<_> = (1..bears.len()).filter(end).collect();
+        let stub = |i: &&usize| a.seg_leaf_area(**i) <= 0. && a.segs[**i].birth_year < 44;
+        let stubs = ends.iter().filter(stub).count();
+        assert!(
+            ends.len() > 100 && 20 * stubs < ends.len(),
+            "{preset:?}: {stubs}"
+        );
+    }
 }
 
 /// A limb with leaves only at its far end, as well lit as the tree's mean, and

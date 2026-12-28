@@ -575,7 +575,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
         );
 
         // Verify 1-to-1 rendered CurveRun identity: every qualifying interior-anchored
-        // lateral maps to its OWN distinct non-trunk CurveRun starting at `mid_pos`
+        // lateral maps to its OWN distinct non-trunk CurveRun through `mid_pos`
         // and reaching that lateral's `c_tip_pos` (no run reuse across laterals).
         let mut s_curve = GrowthSession::begin(spruce.clone()).unwrap();
         s_curve.grow_to(12.0).unwrap();
@@ -588,7 +588,12 @@ fn incremental_growth_session_and_within_year_unfolding() {
                 }
                 let start = run.first as usize;
                 let end = start + run.count as usize;
-                let start_ok = (late_mesh.curve.points[start].centre - mid_pos).length() < 0.03;
+                // Its own line starts at the bud; where it is the stouter way
+                // on, its bearer's line runs through the bud and out along it.
+                let start_ok = (late_mesh.curve.points[start].centre - mid_pos).length() < 0.03
+                    || late_mesh.curve.points[start..end]
+                        .iter()
+                        .any(|pt| (pt.centre - mid_pos).length() < 1e-3);
                 let tip_ok = late_mesh.curve.points[start..end]
                     .iter()
                     .any(|pt| (pt.centre - tip_pos).length() < 0.015);
@@ -596,7 +601,7 @@ fn incremental_growth_session_and_within_year_unfolding() {
             });
             let (ri, _) = found.unwrap_or_else(|| {
                 panic!(
-                    "expected a distinct rendered CurveRun starting at {mid_pos:?} and reaching {tip_pos:?}"
+                    "expected a distinct rendered CurveRun through {mid_pos:?} and reaching {tip_pos:?}"
                 )
             });
             used_runs.insert(ri);

@@ -3,6 +3,7 @@
 use super::{GrowthSession, ModelConstants, Traits};
 use crate::over_seeds::{over_seeds, UNDER_ONE};
 use crate::presets::Preset;
+use std::collections::HashMap;
 
 fn grown(t: Traits, seed: u64, age: u32) -> GrowthSession {
     let mut g = GrowthSession::begin(t, ModelConstants::default(), seed);
@@ -37,27 +38,34 @@ fn a_seedling_starts_as_long_as_its_leaves_dress() {
     }
 }
 
-/// Mean rise of the limb wood `g` laid in the years `born` spans, as the sine
-/// of its pitch.
-fn limb_rise(g: &GrowthSession, born: std::ops::Range<u16>) -> f64 {
+/// How steeply each piece of limb wood rises, as the sine of its pitch, by its
+/// key.
+fn limb_rises(g: &GrowthSession) -> HashMap<u64, f64> {
     let a = g.arena();
-    let limb =
-        |s: &&super::arena::Segment| s.alive() && s.order == 1 && born.contains(&s.birth_year);
-    let (mut rise, mut length) = (0., 0.);
-    for s in a.segs.iter().filter(limb) {
-        rise += f64::from(s.tip[2] - s.base[2]);
-        length += f64::from(s.length);
-    }
-    rise / length
+    let limb = |s: &&super::arena::Segment| s.alive() && s.order == 1;
+    let rise = |s: &super::arena::Segment| f64::from(s.tip[2] - s.base[2]) / s.length;
+    a.segs
+        .iter()
+        .filter(limb)
+        .map(|s| (s.key, rise(s)))
+        .collect()
 }
 
 /// No row says how an old limb hangs: it leaves the trunk level or rising, and
-/// the load of its years bends it down.
+/// the load of its years bends it down. The same wood is asked twice, for old
+/// limbs and young ones are not one crowd: those that are kept are those that
+/// reached the light.
 #[test]
 fn a_spruce_limb_rises_young_and_sinks_with_what_it_carries() {
-    let sunk = over_seeds("1 + old limb wood - new", 12, UNDER_ONE, |seed| {
-        let g = grown(spruce(), u64::from(seed), 40);
-        1. + limb_rise(&g, 0..22) - limb_rise(&g, 37..41)
+    let sunk = over_seeds("1 + limb wood old - young", 12, UNDER_ONE, |seed| {
+        let mut g = grown(spruce(), u64::from(seed), 22);
+        let young = limb_rises(&g);
+        g.grow_to(40);
+        let old = limb_rises(&g);
+        let both = old.iter().filter_map(|(k, o)| young.get(k).map(|y| o - y));
+        let (n, sum) = both.fold((0., 0.), |(n, sum), d| (n + 1., sum + d));
+        assert!(n > 50., "{n}");
+        1. + sum / n
     });
     sunk.holds(12, 1.);
 }

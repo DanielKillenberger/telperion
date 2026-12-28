@@ -135,6 +135,10 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 
 **Forks.** The old rule also raised the height at which an axis may fork. That term went with it. Over 20 seeds the cherry forks in 17 instead of 16, at 3.0 m instead of 4.5 m in the median, which is right for a planted one; the beech in 9 instead of 14; willow, oak and the ordinary tree hardly change; pine and birch do not fork.
 
+**When a limb is given up (28 Dec 2026).** Long bare limbs with a tuft at the end stayed on, because each was just in profit. Two costs were missing: a year's part of building its leaves, and the comparison with the rest of the tree. A limb now goes after two years in which its leaves made less than half of the tree's mean gain by leaf. The comparison is published (Henriksson 2001; Sprugel 2002, abstracts read); the half is ours, since the full mean costs the beech 30 % of its leaf. Long bare limbs per tree at 80 years, before and after: pine 10.9 to 4.0, oak 2.3 to 1.3, maple 1.8 to 1.0, willow 4.6 to 3.4, beech 1.6 to 0.9, spruce 2.5 to 0.8, cherry 3.4 to 3.5. A leafless shoot no longer stays because its tip lives: such stubs of nine years and more were 13 to 19 % of the ends of oak, cherry, birch and maple. The shade an oak, birch or willow bears is too deep as well; that has its own parked spec, `a-tree-needs-as-much-light-as-its-species-does`.
+
+**Why birch twigs did not hang.** They were too short and too thick, and the bending is right: `.flow/evidence/a-clear-trunk-comes-from-the-tree-s-neighbours/thin-shoots-bend-as-beams.md`.
+
 **Checks that rested on one tree (27 Dec 2026).** Each tree changed, so checks of a single seed turned red or green by chance. They were counted over seeds, on this branch and on the limb law alone without this change. The limit of every check is as it was.
 
 | Check | Without this change | With it | What was done |

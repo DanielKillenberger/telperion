@@ -3297,7 +3297,19 @@
     "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
     "site": ". max ( 0 . 0 )",
     "classification": "algorithm",
-    "reason": "A part that does not pay its way adds nothing to its bearer's account. No length or population is capped."
+    "reason": "A part that does not pay its way adds nothing to its bearer's account, and a tree that gains nothing asks no share of its limbs. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "algorithm",
+    "reason": "A part that does not pay its way adds nothing to its bearer's account, and a tree that gains nothing asks no share of its limbs. No length or population is capped."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_account.rs",
+    "site": ". max ( 1 . 0 )",
+    "classification": "algorithm",
+    "reason": "Leaves that live under a year are built once in it. No length or population is capped."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/traits.rs",
@@ -7824,6 +7836,18 @@
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/steps/crown/balance.rs",
+    "site": "const ROUNDS : usize = 4 ;",
+    "classification": "algorithm",
+    "reason": "How often the pieces of a coarse step choose again whose face they take; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/steps/crown/balance.rs",
+    "site": "for _ in 0 . . ROUNDS {",
+    "classification": "algorithm",
+    "reason": "How often the pieces of a coarse step choose again whose face they take; the tree is grown and handed out in full beside it, so it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/steps/far.rs",
     "site": ". clamp ( 0 . 2 , 5 . 0 )",
     "classification": "algorithm",
@@ -7849,7 +7873,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/steps/far.rs",
-    "site": "const TRIES : usize = 3 ;",
+    "site": "const TRIES : usize = 4 ;",
     "classification": "algorithm",
     "reason": "Sizes a coarse step of the grown tree and solves its width against the area the tree covers; the tree is grown and handed out in full beside it, so it limits no generated population."
   },
