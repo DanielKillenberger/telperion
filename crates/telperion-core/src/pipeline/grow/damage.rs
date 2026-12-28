@@ -638,7 +638,7 @@ mod tests {
         assert_eq!(segs[3].order, 0);
         assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
         // So does a branch's leader years later, when nothing else is cut.
-        (segs[1].order, segs[3].order) = (2, 1);
+        (segs[0].order, segs[1].order, segs[3].order) = (1, 2, 1);
         segs.push(Segment {
             key: continuation_key(segs[3].key, segs[3].birth_year),
             parent: 3,
@@ -646,7 +646,7 @@ mod tests {
         });
         segs[3].flags = FLAG_ALIVE;
         hand_on(&mut segs, &[(3, None)], &mut BTreeSet::new());
-        assert_eq!(segs[1].flags & FLAG_SEVERED, 0);
+        assert_eq!(segs[0].flags & FLAG_SEVERED, 0);
     }
 
     #[test]
