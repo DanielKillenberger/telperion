@@ -27,8 +27,9 @@ const FRAYED: f64 = 0.4;
 const HANGS: f64 = 0.15;
 const CROSSED: f64 = 1.4;
 /// The share of the stem's girth a strand's curve rises above its root inside
-/// the wood, at the most: 4/27 of its way out of the middle, and its own radius.
-const RISES: f64 = 0.2;
+/// the wood, at the most: 4/27 of its way out of the socket beyond the middle,
+/// the slant of that way, and its own radius.
+const RISES: f64 = 0.25;
 /// The nodes one strand is drawn through.
 pub(super) const NODES: usize = 2;
 
@@ -67,6 +68,8 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
         let bark = std::f64::consts::TAU * coat.girth * clothed;
         let slots = (STRANDS * bark.max(0.)).ceil() as u32;
         let (reference, _) = foliage::frame(coat.pointed());
+        let face = tree.faces.iter().find(|face| face.at as usize == nodes[0]);
+        let tip = tree.nodes[nodes[0]].position;
         for slot in 0..slots {
             let key = placement_key(stem, slot);
             let draw = |of: u32| 0.5 + 0.5 * evenly(key, organ::FIBRE + of);
@@ -82,15 +85,17 @@ pub(super) fn tufts(tree: &Tree, p: &CanopyParams, drawn: &dyn Fn(f64) -> f64) -
                 continue;
             }
             let (at, _, _, girth) = super::along(tree, &nodes, &depth, want);
-            // It rises a little inside the wood before it comes out: rooted
-            // this near a cut it went with the wood above.
-            if want < gone.min(RISES * girth) {
-                continue;
-            }
             let (from, axis) = centreline(tree, &nodes, &depth, (top - gone).max(0.), want, girth);
             let (sin, cos) = (std::f64::consts::TAU * draw(2)).sin_cos_fixed();
             let normal = (reference - axis * reference.dot(axis)).normalized();
             let radial = (normal * cos + axis.cross(normal) * sin).normalized();
+            // It rises a little inside the wood before it comes out: rooted
+            // so near a cut that this passes the face, it went with the wood
+            // above.
+            let crest = from + radial * (girth * drawn(from.y)) + axis * (RISES * girth);
+            if face.is_some_and(|face| face.plane.normal.dot(crest - tip) > 0.) {
+                continue;
+            }
             // No longer than the way to the soil.
             let length =
                 (p.stem_fibre_length * grown * (0.5 + 0.5 * draw(3))).min(run - gone - want);

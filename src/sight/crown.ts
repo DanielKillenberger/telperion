@@ -92,10 +92,11 @@ function thinWood(structure: Structure): Pieces {
 
 /** The most cells the cone's half width may span for its middle line to stand
  * for it. */
-const WIDE = 3;
-/** Five rays through a ball, two numbers each: they stand on a ring square to
- * the line, as wide as makes their spread the ball's own. */
-const RAYS = Float64Array.from({ length: 10 }, (_, i) => Math.sqrt(0.4) * (i % 2 ? Math.sin : Math.cos)(Math.PI * 0.4 * (i >> 1) + 0.2));
+const WIDE = 1.5;
+/** Eight rays through a ball, two numbers each, spread evenly over the disc it
+ * shows, each a golden angle on from the last. */
+const MANY = 8;
+const RAYS = Float64Array.from({ length: 2 * MANY }, (_, i) => Math.sqrt(((i >> 1) + 0.5) / MANY) * (i % 2 ? Math.sin : Math.cos)(Math.PI * (3 - Math.sqrt(5)) * (i >> 1) + 0.2));
 /** `exp(-i / 128)`: a call of `Math.exp` a ray costs more than its reads. */
 const LEFT = Float64Array.from({ length: 1025 }, (_, i) => i < 1024 ? Math.exp(-i / 128) : 0);
 
@@ -103,7 +104,7 @@ const LEFT = Float64Array.from({ length: 1025 }, (_, i) => i < 1024 ? Math.exp(-
  * cone leaves the crown no wider than a few cells, the middle line is read,
  * once in each layer of cells across the axis it runs along most. A wider one
  * is read along `RAYS`, for a gap or a clump on the middle line says little
- * about the rest: each reads every third layer of the coarse cells from a
+ * about the rest: each reads every fourth layer of the coarse cells from a
  * start of its own, so that all read a little less than one line does. */
 export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8ClampedArray, line: Line, stretched: boolean): void {
   let dx = line[3], dy = line[4], dz = line[5];
@@ -115,7 +116,7 @@ export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8
   const from = Math.max(0, Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1)), to = Math.min(1, Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1));
   if (!(from < to)) return;
   const layers = (to - from) * Math.max(Math.abs(dx), Math.abs(dy), Math.abs(dz)), broad = line[6] * to > WIDE * cell;
-  const steps = Math.ceil(broad ? layers / 6 : layers), step = (to - from) / steps;
+  const steps = Math.ceil(broad ? layers / MANY : layers), step = (to - from) / steps;
   if (!broad) {
     dx *= step; dy *= step; dz *= step;
     const first = from / step + 0.5;
@@ -133,8 +134,8 @@ export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8
   const ux = -a * oz * level, uz = c * ox * level, vx = -a * oy * ox * whole, vy = b * flat * flat * whole, vz = -c * oy * oz * whole;
   const row = (wide + 1) >> 1, rows = (tall + 1) >> 1, last = (deep + 1) >> 1, half = step / 2, scale = 128 * step * long;
   let open = 0;
-  for (let ray = 0; ray < 10; ray += 2) {
-    const p = RAYS[ray], q = RAYS[ray + 1], first = from + step * (ray + 1) / 10, ex = dx + p * ux + q * vx, ey = dy + q * vy, ez = dz + p * uz + q * vz;
+  for (let ray = 0; ray < 2 * MANY; ray += 2) {
+    const p = RAYS[ray], q = RAYS[ray + 1], first = from + step * (ray + 1) / (2 * MANY), ex = dx + p * ux + q * vx, ey = dy + q * vy, ez = dz + p * uz + q * vz;
     let px = (x + ex * first) / 2, py = (y + ey * first) / 2, pz = (z + ez * first) / 2, sum = 0;
     for (let n = 0; n < steps; n++) {
       const i = px | 0, j = py | 0, k = pz | 0;
@@ -143,5 +144,5 @@ export function dim({ cell, origin, side, bytes, density }: Crown, coarse: Uint8
     }
     open += LEFT[Math.min(1024, sum * scale + 0.5) | 0];
   }
-  line[LIGHT] *= open / 5;
+  line[LIGHT] *= open / MANY;
 }

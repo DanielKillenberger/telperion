@@ -121,8 +121,7 @@ fn bough_measurements() {
         f.traits.form.apical_control = 0.32;
         f.traits.form.sympodial_abort = 0.42;
         f.traits.form.sympodial_order_decay = 0.45;
-        f.traits.form.crown_clear_frac = 0.05;
-        f.traits.form.crown_clear_strength = 0.0;
+        f.traits.form.neighbour_closeness = 0.0;
         f.traits.form.wander_rad_per_m = 0.42;
         f.traits.form.wander_hi = 1.05;
         f.traits.wood.storage_parenchyma = 1.2;
@@ -178,7 +177,7 @@ fn baobab(seed: u32, african: bool) -> Family {
     form.branch_readiness = 0.95;
     form.height_scale = 18.;
     form.apical_relax_height_m = 4.5;
-    form.crown_clear_frac = 0.30;
+    form.neighbour_closeness = 0.05;
     form.lateral_angle_target = 0.85;
     form.apical_control = 0.49;
     form.shoot_max_m = 0.85;

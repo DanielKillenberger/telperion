@@ -280,13 +280,28 @@ fn sun_vs_shade_leaf_allometry_scales_monotonically_and_conserves_optical_area()
         let built = pipeline::build(&family, req).expect("build");
         let inst = &built.outputs.leaves.as_ref().expect("leaves").instances;
 
-        // Measure outer exposed vs sheltered interior mean scale on the modulated crown.
+        // The same leaves on the unmodulated baseline (sky_light cleared).
+        let mut baseline_tree = built.skeleton.tree.clone();
+        baseline_tree.sky_light = None;
+        baseline_tree.sky_visibility.clear();
+        let base_out = pipeline::from_tree(&family, &mut baseline_tree, req, 0.0).expect("base");
+        let base_inst = &base_out.leaves.as_ref().expect("base leaves").instances;
+        assert_eq!(
+            base_inst.len(),
+            inst.len(),
+            "{preset:?}: leaf count unchanged"
+        );
+
+        // Mean scale of the outer exposed and the sheltered interior leaves, as a
+        // share of what each has there: a weak inner shoot's leaves are small by
+        // themselves.
         let (mut sun_sc, mut sun_n) = (0.0_f64, 0usize);
         let (mut shade_sc, mut shade_n) = (0.0_f64, 0usize);
         let mut area_mod = 0.0_f64;
         for i in 0..inst.len() {
             let s = mean_scale(&inst.matrix(i));
             area_mod += s * s;
+            let s = s / mean_scale(&base_inst.matrix(i));
             let sv = f64::from(inst.sky_visibility_at(i));
             if sv >= 0.65 {
                 sun_sc += s;
@@ -307,17 +322,7 @@ fn sun_vs_shade_leaf_allometry_scales_monotonically_and_conserves_optical_area()
             "{preset:?}: sun-leaf mean scale ({mean_sun:.4}) must be smaller than shade-leaf ({mean_shade:.4})"
         );
 
-        // Compare total modeled optical leaf area against the unmodulated baseline (sky_light cleared).
-        let mut baseline_tree = built.skeleton.tree.clone();
-        baseline_tree.sky_light = None;
-        baseline_tree.sky_visibility.clear();
-        let base_out = pipeline::from_tree(&family, &mut baseline_tree, req, 0.0).expect("base");
-        let base_inst = &base_out.leaves.as_ref().expect("base leaves").instances;
-        assert_eq!(
-            base_inst.len(),
-            inst.len(),
-            "{preset:?}: leaf count unchanged"
-        );
+        // And their optical leaf area stays what it was.
         let area_base: f64 = (0..base_inst.len())
             .map(|i| {
                 let s = mean_scale(&base_inst.matrix(i));

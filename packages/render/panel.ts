@@ -36,8 +36,8 @@ function words(c: Control): string {
 }
 
 /** Whether every word of `filter` is among the control's. */
-export function matches(c: Control, filter: string): boolean {
-  const text = words(c);
+export function matches(c: Control, filter: string, shown = ""): boolean {
+  const text = words(c) + " " + shown.toLowerCase();
   return filter.toLowerCase().split(/\s+/).filter(w => w !== "").every(w => text.includes(w));
 }
 

@@ -4347,6 +4347,33 @@ How far along the water column the parenchyma deposit reaches: 0 holds it at the
 - checked: Traits site, rank 27, as invalid value `storageFocus`
 - blend: with the rows it is coupled to; tuning: none: Physiological species trait calibrated from botanical sources.
 
+### `/traits/wood/limbMoeShare`
+
+Stiffness of a limb's green wood along the grain, as a share of its stem's (`moeGpa`): compression wood and young rings make a conifer's limbs a third as stiff.
+
+- real, share, [0.05, 1.5], default 0.86
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 28, as invalid value `limbMoeShare`
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/creepRatio`
+
+How much further green wood gives over the years under a load than it does at once: 1 doubles the bend.
+
+- real, -, [0, 10], default 0.95
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 29, as invalid value `creepRatio`
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
+
+### `/traits/wood/reactionStrain`
+
+Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero.
+
+- real, microstrain, [0, 5000], default 1840
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 30, as invalid value `reactionStrain`
+- blend: linear; tuning: none: Physiological species trait calibrated from botanical sources.
+
 ## `/traits/form`
 
 ### `/traits/form/heightScale`
@@ -4556,13 +4583,13 @@ Radial scaling of draw-time twig reach with distance from trunk.
 - checked: Traits site, rank 22, as invalid value `twigRadialScale`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/crownClearFrac`
+### `/traits/form/neighbourCloseness`
 
-Lower-bole self-pruning clear-trunk share of tree height.
+How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.
 
-- real, -, [0, 0.8], default 0.21
+- real, share, [0, 1], default 0.1
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 23, as invalid value `crownClearFrac`
+- checked: Traits site, rank 23, as invalid value `neighbourCloseness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/primaryRadiusM`
@@ -4691,31 +4718,22 @@ Legacy multiplier on terminal bud release, neutral at 0.82 and zero to suppress 
 - checked: Traits site, rank 37, as invalid value `twigForkProb`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
-### `/traits/form/limbLift`
-
-Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.
-
-- real, rad, [0, 0.25], default 0
-- read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 38, as invalid value `limbLift`
-- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
-
 ### `/traits/form/apicalRelax`
 
 Share of apical control a tree gives up toward lateral parity as its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 39, as invalid value `apicalRelax`
+- checked: Traits site, rank 38, as invalid value `apicalRelax`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/apicalRelaxHeightM`
 
 Tree height at which apical relaxation completes; at zero, eases over heightScale.
 
-- real, m, [0, 60], default 0
+- real, m, [0, 200], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 40, as invalid value `apicalRelaxHeightM`
+- checked: Traits site, rank 39, as invalid value `apicalRelaxHeightM`
 - blend: with the rows it is coupled to; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/sympodialOrderDecay`
@@ -4724,16 +4742,7 @@ Per-order attenuation of sympodial relay splitting above the trunk; dormant at z
 
 - real, -, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 41, as invalid value `sympodialOrderDecay`
-- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
-
-### `/traits/form/crownClearStrength`
-
-Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.
-
-- real, -, [0, 12], default 0
-- read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 42, as invalid value `crownClearStrength`
+- checked: Traits site, rank 40, as invalid value `sympodialOrderDecay`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/oppositeBranching`
@@ -4742,7 +4751,7 @@ Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 18
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 43, as invalid value `oppositeBranching`
+- checked: Traits site, rank 41, as invalid value `oppositeBranching`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basitony`
@@ -4751,7 +4760,7 @@ Proximal collar bud release and reiterative basal multi-stem propensity (0 singl
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 44, as invalid value `basitony`
+- checked: Traits site, rank 42, as invalid value `basitony`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/crownArrest`
@@ -4760,7 +4769,7 @@ Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at relea
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 45, as invalid value `crownArrest`
+- checked: Traits site, rank 43, as invalid value `crownArrest`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalStoolSpread`
@@ -4769,7 +4778,7 @@ Share of basal renewal supported by the root crown. Raise with basitony to sprea
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 46, as invalid value `basalStoolSpread`
+- checked: Traits site, rank 44, as invalid value `basalStoolSpread`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalBudRelease`
@@ -4778,7 +4787,7 @@ Early lateral bud release on the seedling and basal canes. Shortens the first fl
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 47, as invalid value `basalBudRelease`
+- checked: Traits site, rank 45, as invalid value `basalBudRelease`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/basalDecumbency`
@@ -4787,7 +4796,7 @@ Outward growth at emergence of the seedling and basal canes before gravitropic r
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 48, as invalid value `basalDecumbency`
+- checked: Traits site, rank 46, as invalid value `basalDecumbency`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ### `/traits/form/shootOrthotropy`
@@ -4796,7 +4805,16 @@ Tendency for upper lateral buds and extending shoots to turn toward the sky.
 
 - real, share, [0, 1], default 0
 - read by grow; removed growth path: as the direct build
-- checked: Traits site, rank 49, as invalid value `shootOrthotropy`
+- checked: Traits site, rank 47, as invalid value `shootOrthotropy`
+- blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
+
+### `/traits/form/twigSlenderness`
+
+How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.
+
+- real, length/diameter, [36, ∞], default 146
+- read by grow; removed growth path: as the direct build
+- checked: Traits site, rank 48, as invalid value `twigSlenderness`
 - blend: linear; tuning: none: Architectural species trait calibrated from botanical sources.
 
 ## `/traits/roots`

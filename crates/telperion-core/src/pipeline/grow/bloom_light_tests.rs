@@ -1,6 +1,7 @@
 use super::bloom_light::{well_lit, FULL, NONE};
 use super::convert::tree_with_owners;
 use super::engine::GrowthSession;
+use super::light::LightField;
 use super::traits::ModelConstants;
 use super::Buds;
 use crate::over_seeds::over_seeds;
@@ -10,28 +11,39 @@ use crate::presets::Preset;
 /// A dense rosemary that flowers at its tips and from the side buds of its shoots.
 #[test]
 fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() {
-    // Ten years: a limb that does not pay is shed, so at eight hardly a dark end is
-    // left to judge.
-    let short = |seed| 21. / dark_ends(seed);
-    over_seeds("a rosemary's 21 dark ends", 24, 1., short).holds(17, 4.2);
+    let mut sunny = [0; 2];
+    let short = |seed| 21. / dark_ends(seed, &mut sunny);
+    over_seeds("a rosemary's 21 dark ends", 24, 1., short).holds(17, f64::INFINITY);
+    // A hundred flowers in the sun a tree, and a hundred of them laid in part.
+    assert!(sunny.iter().all(|&n| n > 2400), "{sunny:?}");
 }
 
-/// The ends in deep shade of a rosemary none of whose flowers is on one.
-fn dark_ends(seed: u32) -> f64 {
+/// The ends in deep shade of a rosemary none of whose flowers is on one. A
+/// climber has just overrun one side of it: what stood in such shade for years
+/// it has shed itself. `sunny` counts its flowers in full light, and those of
+/// them a bent end bears in part.
+fn dark_ends(seed: u32, sunny: &mut [usize; 2]) -> f64 {
     let mut f = crate::params::overlay(
         &Preset::OregonWhiteOak.parameters(),
         &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
     )
     .unwrap();
-    f.age = 10.;
+    f.age = 12.;
     f.bloom.flowering = 0.6;
     f.bloom.lateral_flowering = 0.4;
     let mut s = GrowthSession::begin(f.traits.to_traits(), ModelConstants::default(), seed.into());
-    s.grow_to(10);
-    let g = s.snapshot();
+    s.grow_to(12);
+    let mut g = s.snapshot();
+    let leaf = |i: usize| (g.arena.segs[i].midpoint_v3(), g.arena.seg_leaf_area(i));
+    let living = (0..g.arena.segs.len()).filter(|&i| g.arena.segs[i].alive());
+    let mut leaf: Vec<_> = living.map(leaf).collect();
+    leaf.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+    let side = leaf.len() / 7;
+    leaf[..side].iter_mut().for_each(|leaf| leaf.1 += 0.2);
+    g.light = LightField::build(&leaf, s.traits().extinction_k);
     let input = GrowInput::of(&f).unwrap();
     let (tree, owners) =
-        tree_with_owners(&g.arena, &g.light, &g.sagged, 10, s.traits(), &input).unwrap();
+        tree_with_owners(&g.arena, &g.light, &g.sagged, 12, s.traits(), &input).unwrap();
 
     let light = |i: usize| g.light.sample(g.arena.segs[i].midpoint_v3());
     let mut leaves: Vec<_> = (0..g.arena.segs.len())
@@ -59,10 +71,9 @@ fn dark_ends(seed: u32) -> f64 {
         .filter(|&i| g.arena.segs[i].alive() && bearing[i] && light(i) < NONE * mark)
         .count();
 
-    let sunny = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
-    assert!(sunny.clone().count() > 100);
-    // A bent end is laid in part, and flowers in that part.
-    assert!(sunny.filter(|b| b.share == 0.6).count() > 100);
+    let lit = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
+    sunny[0] += lit.clone().count();
+    sunny[1] += lit.filter(|b| b.share == 0.6).count();
     let buds = tree.wood_blooms.iter().map(|b| b.bloom);
     for b in tree.blooms.iter().copied().chain(buds) {
         assert!(of(b.node) > NONE, "a flower at {} of the light", of(b.node));

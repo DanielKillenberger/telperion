@@ -910,6 +910,12 @@ export interface Family {
       storageParenchyma: number;
       /** How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero. */
       storageFocus: number;
+      /** Stiffness of a limb's green wood along the grain, as a share of its stem's (`moeGpa`): compression wood and young rings make a conifer's limbs a third as stiff. */
+      limbMoeShare: number;
+      /** How much further green wood gives over the years under a load than it does at once: 1 doubles the bend. */
+      creepRatio: number;
+      /** Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero. */
+      reactionStrain: number;
     };
     form: {
       /** Hydraulic potential height scale. */
@@ -958,8 +964,8 @@ export interface Family {
       upturnHalfM: number;
       /** Radial scaling of draw-time twig reach with distance from trunk. */
       twigRadialScale: number;
-      /** Lower-bole self-pruning clear-trunk share of tree height. */
-      crownClearFrac: number;
+      /** How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare. */
+      neighbourCloseness: number;
       /** Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0). */
       primaryRadiusM: number;
       /** Cambial secondary thickening share (1 woody, 0 columnar monocot). */
@@ -988,16 +994,12 @@ export interface Family {
       twigLightSeek: number;
       /** Legacy multiplier on terminal bud release, neutral at 0.82 and zero to suppress forks. */
       twigForkProb: number;
-      /** Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood. */
-      limbLift: number;
       /** Share of apical control a tree gives up toward lateral parity as its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero. */
       apicalRelax: number;
       /** Tree height at which apical relaxation completes; at zero, eases over heightScale. */
       apicalRelaxHeightM: number;
       /** Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero. */
       sympodialOrderDecay: number;
-      /** Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero. */
-      crownClearStrength: number;
       /** Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero. */
       oppositeBranching: number;
       /** Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero. */
@@ -1012,6 +1014,8 @@ export interface Family {
       basalDecumbency: number;
       /** Tendency for upper lateral buds and extending shoots to turn toward the sky. */
       shootOrthotropy: number;
+      /** How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip. */
+      twigSlenderness: number;
     };
     roots: {
       /** Share of stem bending capacity the species strives to carry on surface lateral roots; dormant at zero. A tree whose `coarseRootRatio` cannot pay for it gets the share its wood affords, and its measures say how much is missing. */
@@ -1513,6 +1517,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/wood/coarseRootRatio", label: "coarse root ratio", kind: "real", optional: false, meaning: "Coarse-root carbon overhead per unit stem wood carbon. It bounds the volume of the drawn roots; at zero the tree has no wood for any root and stands without them.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/storageParenchyma", label: "storage parenchyma", kind: "real", optional: false, meaning: "Water-storing parenchyma the cambium deposits each year, as cross-section per unit of the structural wood it lays down that year; dormant at zero.", unit: "m2/m2", low: 0, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/wood/storageFocus", label: "storage focus", kind: "real", optional: false, meaning: "How far along the water column the parenchyma deposit reaches: 0 holds it at the collar, 1 carries it up the stem and out along the scaffolds; dormant while storageParenchyma is zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/limbMoeShare", label: "limb moe share", kind: "real", optional: false, meaning: "Stiffness of a limb's green wood along the grain, as a share of its stem's (`moeGpa`): compression wood and young rings make a conifer's limbs a third as stiff.", unit: "share", low: 0.05, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/creepRatio", label: "creep ratio", kind: "real", optional: false, meaning: "How much further green wood gives over the years under a load than it does at once: 1 doubles the bend.", unit: "-", low: 0, high: 10, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
+  { path: "/traits/wood/reactionStrain", label: "reaction strain", kind: "real", optional: false, meaning: "Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero.", unit: "microstrain", low: 0, high: 5000, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/form/heightScale", label: "height scale", kind: "real", optional: false, meaning: "Hydraulic potential height scale.", unit: "m", low: 0.25, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/shootMaxM", label: "shoot max m", kind: "real", optional: false, meaning: "Maximum annual structural shoot elongation length.", unit: "m", low: 0.05, high: 5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/apicalControl", label: "apical control", kind: "real", optional: false, meaning: "Apical control suppressing lateral vigor relative to leaders. Over 0.55 a wall also holds side branches short; it is a rule, not a cause, and goes once the Norway spruce holds its width without it.", unit: "-", low: 0.05, high: 0.99, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1536,7 +1543,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/boughUpturn", label: "bough upturn", kind: "real", optional: false, meaning: "Radial bough-tip upturn angle; dormant at zero.", unit: "rad", low: -1.5, high: 1.5, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/upturnHalfM", label: "upturn half m", kind: "real", optional: false, meaning: "Half-saturation radius for bough-tip upturn.", unit: "m", low: 0.1, high: 20, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigRadialScale", label: "twig radial scale", kind: "real", optional: false, meaning: "Radial scaling of draw-time twig reach with distance from trunk.", unit: "-", low: 0, high: 2, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/crownClearFrac", label: "crown clear frac", kind: "real", optional: false, meaning: "Lower-bole self-pruning clear-trunk share of tree height.", unit: "-", low: 0, high: 0.8, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/neighbourCloseness", label: "neighbour closeness", kind: "real", optional: false, meaning: "How closely the tree grew up among neighbours: 0 in the open, 1 in a dense wood. The closer, the more of the light from the side is gone, so low limbs die and the trunk below the crown is bare.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/primaryRadiusM", label: "primary radius m", kind: "real", optional: false, meaning: "Primary shoot radius (and columnar monocot stem radius when secondaryGrowth is 0).", unit: "m", low: 0.001, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/secondaryGrowth", label: "secondary growth", kind: "real", optional: false, meaning: "Cambial secondary thickening share (1 woody, 0 columnar monocot).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/caulineFrac", label: "cauline frac", kind: "real", optional: false, meaning: "Cauline fine-shoot share along wood (1 woody, 0 apical rosette only).", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1551,11 +1558,9 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/twigPlagiotropy", label: "twig plagiotropy", kind: "real", optional: false, meaning: "Legacy bias around lateral planarity, neutral at 0.42.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigLightSeek", label: "twig light seek", kind: "real", optional: false, meaning: "Legacy multiplier on terminal phototropism, neutral at 0.55.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/twigForkProb", label: "twig fork prob", kind: "real", optional: false, meaning: "Legacy multiplier on terminal bud release, neutral at 0.82 and zero to suppress forks.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/limbLift", label: "limb lift", kind: "real", optional: false, meaning: "Annual recovery toward the lateral pitch in shade, in radians per unit of vertical direction deficit on young lateral wood.", unit: "rad", low: 0, high: 0.25, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/apicalRelax", label: "apical relax", kind: "real", optional: false, meaning: "Share of apical control a tree gives up toward lateral parity as its height nears apicalRelaxHeightM (or heightScale when zero); dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/apicalRelaxHeightM", label: "apical relax height m", kind: "real", optional: false, meaning: "Tree height at which apical relaxation completes; at zero, eases over heightScale.", unit: "m", low: 0, high: 60, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/apicalRelaxHeightM", label: "apical relax height m", kind: "real", optional: false, meaning: "Tree height at which apical relaxation completes; at zero, eases over heightScale.", unit: "m", low: 0, high: 200, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/sympodialOrderDecay", label: "sympodial order decay", kind: "real", optional: false, meaning: "Per-order attenuation of sympodial relay splitting above the trunk; dormant at zero.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
-  { path: "/traits/form/crownClearStrength", label: "crown clear strength", kind: "real", optional: false, meaning: "Extra lower-bole break-even cost multiplier below crownClearFrac; dormant at zero.", unit: "-", low: 0, high: 12, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/oppositeBranching", label: "opposite branching", kind: "real", optional: false, meaning: "Opposite-decussate lateral branch pairing share (0 alternate/spiral, 1 paired 180-degree laterals with 90-degree decussate twist); dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basitony", label: "basitony", kind: "real", optional: false, meaning: "Proximal collar bud release and reiterative basal multi-stem propensity (0 single-stem acrotonic trunk, 1 strong basal/coppice reiteration); dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/crownArrest", label: "crown arrest", kind: "real", optional: false, meaning: "Determinate flat-topped, umbrella, tabular, and candelabra crown arrest at release height (`apicalRelaxHeightM`, or `heightScale` when zero): arrests vertical central-leader elongation, releases stout radiating summit boughs, and flattens upper shoots into a horizontal umbrella canopy; dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
@@ -1563,6 +1568,7 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/form/basalBudRelease", label: "basal bud release", kind: "real", optional: false, meaning: "Early lateral bud release on the seedling and basal canes. Shortens the first flush as more buds share its vigour. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/basalDecumbency", label: "basal decumbency", kind: "real", optional: false, meaning: "Outward growth at emergence of the seedling and basal canes before gravitropic recovery. Dormant at zero.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/form/shootOrthotropy", label: "shoot orthotropy", kind: "real", optional: false, meaning: "Tendency for upper lateral buds and extending shoots to turn toward the sky.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
+  { path: "/traits/form/twigSlenderness", label: "twig slenderness", kind: "real", optional: false, meaning: "How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. None is under 2 mm thick at its base, the girth of a living tip.", unit: "length/diameter", low: 36, high: Infinity, lowOpen: false, zero: false, applies: "", reach: "mature", group: "branching" },
   { path: "/traits/roots/plate", label: "plate", kind: "real", optional: false, meaning: "Share of stem bending capacity the species strives to carry on surface lateral roots; dormant at zero. A tree whose `coarseRootRatio` cannot pay for it gets the share its wood affords, and its measures say how much is missing.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "", reach: "mature", group: "form" },
   { path: "/traits/roots/count", label: "count", kind: "real", optional: false, meaning: "Real-valued count of major surface lateral roots leaving the collar.", unit: "-", low: 0, high: 16, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/buttress", label: "buttress", kind: "real", optional: false, meaning: "Section height-over-width ratio at the trunk collar minus one (0 round, >0 fluted buttress).", unit: "-", low: 0, high: 30, lowOpen: false, zero: false, applies: "`plate` above zero", reach: "mature", group: "form" },
@@ -1574,5 +1580,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "d1335d3391645571";
+export const PARAMETERS_REVISION = "d106140d5989a6c3";
 export const CORE_VERSION = "0.1.0";

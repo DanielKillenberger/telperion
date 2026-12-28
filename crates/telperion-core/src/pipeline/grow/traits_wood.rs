@@ -153,6 +153,24 @@ crate::catalogue::rows! {
             wire: 399, check: value(Site::Traits, 27, "storageFocus"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
+        /// Stiffness of a limb's green wood along the grain, as a share of its stem's (`moeGpa`): compression wood and young rings make a conifer's limbs a third as stiff.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_limb_moe_share"))]
+        pub limb_moe_share: f64 = "limbMoeShare" "share" Bounds::closed(0.05, 1.5) => [Grow] {
+            wire: 499, check: value(Site::Traits, 28, "limbMoeShare"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How much further green wood gives over the years under a load than it does at once: 1 doubles the bend.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_creep_ratio"))]
+        pub creep_ratio: f64 = "creepRatio" "-" Bounds::closed(0.0, 10.0) => [Grow] {
+            wire: 500, check: value(Site::Traits, 29, "creepRatio"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// Difference in strain between the two sides of a new ring as its reaction wood matures, which turns wood that still widens back to the pitch it was laid at, and a stem upright; dormant at zero.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_reaction_strain"))]
+        pub reaction_strain: f64 = "reactionStrain" "microstrain" Bounds::closed(0.0, 5000.0) => [Grow] {
+            wire: 501, check: value(Site::Traits, 30, "reactionStrain"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
     }
 }
 
@@ -188,6 +206,9 @@ impl Default for WoodTraits {
             coarse_root_ratio: 0.30,
             storage_parenchyma: 0.0,
             storage_focus: crate::ranges::default_storage_focus(),
+            limb_moe_share: crate::ranges::default_limb_moe_share(),
+            creep_ratio: crate::ranges::default_creep_ratio(),
+            reaction_strain: crate::ranges::default_reaction_strain(),
         }
     }
 }

@@ -4,7 +4,7 @@
 
 The npm package.
 
-**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old names of two bark parameters. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
 ### Bark breaks into plates and flakes, never into level bands
 
@@ -47,6 +47,16 @@ You change no code, and no tree grows differently.
 
 - **A shoot thinner than a pixel is lit as a whole.** It took the light of its sunny or its shaded side by chance, which strewed dark dots over a crown seen from afar. It now takes the mean of both, under `WebGLRenderer` and `WebGPURenderer`. In Three.js the change is small.
 
+### Limbs hang by what they carry, and every tree starts as a seedling
+
+You change no code, but **every tree grows differently**, a saved one too: the same seed gives a different tree of the same character. The date palm barely changes.
+
+- **A limb bends under its own load, year by year.** The weight each year adds, leaves included, bends the wood that is there to bear it, and the bend stays. A limb whose rings still widen lifts itself; one that starves sinks. So a Norway spruce's limbs rise at the top, lie level in the middle and hang below with their tips turned up, and no parameter says how an old limb hangs.
+- **A tree starts as a real seedling.** Every tree began as a bare stem half a metre long with food for years. Now it starts 6 to 10 cm tall, and its own leaves pay for the rest. First limbs therefore start nearer the ground, on grown trees too.
+- **New in `/traits/wood`:** `limbMoeShare`, `creepRatio` and `reactionStrain`. A saved tree takes a broadleaf's values; give a saved conifer 0.28 and 0.7 for the first two.
+- **`/traits/form/limbLift` is gone.** `build` refuses it by name and `engine.open` drops it; `reactionStrain` does its work.
+- **Five broadleaves have a stronger leader when young:** Japanese maple, Oregon white oak, silver birch, weeping willow and Yoshino cherry. Without it their new low limbs grew into second stems. A saved family keeps its own value; raise `/traits/form/apicalControl` if it gets one.
+
 ### A tree that stores water is ready sooner
 
 You change no code, and every tree is the same to the byte.
@@ -63,7 +73,27 @@ You change no code and no saved family. The same seed grows a slightly different
 - **The bright side counts once.** Every tree stands with one side a little brighter, and its branches grow longer there because their leaves earn more. A second rule stretched the same branches again; it is gone. A spruce's crown, which leaned 5 % of its width to that side, now leans about 1 %, to any side.
 - **One hidden rule stays for now, and is named.** Where `apicalControl` is over 0.55, side branches stop at a set distance from the trunk. The Norway spruce needs it: without it an old one is some 45 m wide. [The pipeline page](docs/pipeline.md#stage-2-the-closed-loop-grower-fn-384) says which trees feel it.
 - **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
-- **No parameter came, went or moved.** Every shipped tree keeps its values.
+- **No parameter came, went or moved** by this.
+
+### Neighbours clear a trunk, not a height
+
+A trunk is bare where neighbours once took the light from the side and its low limbs died. Until now a rule made every limb below a set height die sooner.
+
+**Do you set `crownClearFrac` or `crownClearStrength` yourself?** Both are gone, and stating one is refused by name. Set `/traits/form/neighbourCloseness` instead: 0 is a tree grown in the open, 1 one from a dense wood.
+
+- **Saved trees open.** A saved tree's two old values become the wood that draws it most alike in trunk and crown. Its trunk is usually less bare than before.
+- **More than the trunk follows.** Among neighbours a crown is narrower and the trunk thinner, as in a real wood, because one cause now drives all three.
+- **In Studio** the slider is called *Grown among neighbours* and runs from *in the open* to *in a dense wood*.
+- **In a planted forest the shade counts once.** Where real neighbours stand, each direction of the sky is darkened by them or by the parameter, whichever is darker. Before, the height rule came on top.
+- **A limb goes once it no longer earns its keep.** Long bare limbs with a tuft at the end used to stay. A limb is now given up after two years in which its leaves made less than half of what the tree's leaves make on average, and bare shoots go with their leaves.
+- **Every tree with limbs grows differently from the same seed.**
+- **Eleven shipped species were set anew by their photographs.** The beech is rounder and wider, old spruces hang their limbs, an old pine has a broad domed crown, and the birch and the willow hang in curtains. Bare trunks are mostly shorter than before, and beech, birch, oak and the ordinary tree are lower. Start from a preset again to get the new values; a saved family keeps its own.
+
+### Thin shoots hang, and far trees keep their shape
+
+- **New: `/traits/form/twigSlenderness`** says how long a shoot is for its thickness. Raise it and shoots grow thin and hang, as a birch's do; a saved family keeps the old value, 146.
+- **Seen from far away a tree keeps its height and outline better,** a small weeping one most of all, and its leaves are right from above too. Making the far steps of a tree takes up to 60 % longer, 0.35 s for an oak of 40 years where it took 0.27 s.
+- **Line of sight behind small trees with hanging shoots is off by a little less** at the same cost.
 
 ### Fronds can bend, wind and unroll
 
@@ -138,7 +168,6 @@ You change no code and no saved family. A tree from `presetById("norway-spruce")
 - **Fuller, wider and lower.** At 30 years 21 % of the crown lets the sky through where it was 29 %, and the limbs hide 87 % of the trunk where it was 64 %. Mean of ten seeds: 12.5 m high at 30 years (was 13.9), 24.4 m at 60 (was 30.3), and at 60 years half as wide as high (was a third). The preset's own tree of 40 years is 17.3 m high and 10.4 m wide, before 19.7 and 9.3 m.
 - **Leaf that grew is now drawn.** The preset before left out about a quarter of a 25- or 30-year-old spruce's leaf, because its needle shoots were too long for its twigs.
 - **It costs more, most at 20 to 30 years.** All steps to 20 cm together, mean of ten seeds: 27 % more triangles at 25 years, 18 % at 30, 7 % at 40 and 3 % at 60. The preset's own seed takes 51, 123 and 232 MB of a page's memory at 25, 40 and 60 years with `finest: 0.07`, where it took 23, 93 and 190 MB. The 11 models of a spruce forest, of 3 to 60 years, hold 728 MB with `finest: 0.07` where they held 515, 41 % more, and 364 MB with 0.2 where they held 300, 21 % more. A forest of 4,450 spruces from those 11 models takes, seen from above, as long a frame as before, within about a millisecond. From the ground among the trees it takes 10 to 30 % longer with `WebGLRenderer`, 41 ms at `"high"` where it took 31, and with `WebGPURenderer` 50 where it took 37. Loading it takes 17 s, before 13.
-- **Known: a mat at the foot of some young trees.** At about 12 years the lowest limbs of some seeds lie flat on the ground.
 
 ### Fixed
 
