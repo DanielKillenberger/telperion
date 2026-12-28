@@ -1044,6 +1044,11 @@ void UTelperionTreeComponent::GatherTerrainGroundPlanes()
     const FTransform LocalToWorld = GetComponentTransform();
     const FTransform WorldToLocal = LocalToWorld.Inverse();
     FCollisionQueryParams Params(SCENE_QUERY_STAT(TelperionGround), false, Owner);
+    if (const UTelperionTreeComponent* Stump = CutFrom.Get())
+    {
+        // A trace onto the stump's top would lay a ground without end at that height.
+        Params.AddIgnoredActor(Stump->GetOwner());
+    }
 
     TArray<TelperionGroundPlane> Planes;
     // Sample up to 12 representative capsules across the tree for fast Landscape traces.
