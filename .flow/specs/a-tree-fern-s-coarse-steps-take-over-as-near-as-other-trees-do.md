@@ -56,7 +56,8 @@ Read in the code:
 
 - 28 Dec 2026 [builder]: R3 is one row, `skirtWilt`: a dead stalk loses its stiffness with time and bends under what it carries. A frond's angle follows from how long it has been dead, so no draw is needed and the sword fern's dead frond stays where it was.
 - 28 Dec 2026 [builder]: R4 takes no row. A small leaflet laid before its axis had its strength is as slim as it is short; toward the tip it still fills its room.
+- 28 Dec 2026 [host]: R3 and R4 accepted at full size. The skirt reads as fronds that died one after another, and the small leaflets by the stalk look right.
 
 ## Status
 
-R1 and R5 are met (`.flow/evidence/a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do/RESULT.md`), and R6: the host's walk on the live page showed no step pop. R2 is not met and parked: thirty take 30.2 ms at eye height and 21.0 ms from above. R3 and R4 are built (`.flow/evidence/ferns-are-tree-ferns-without-a-trunk/RESULT.md`, "The trunk") and wait for the host's look.
+R1 and R5 are met (`.flow/evidence/a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do/RESULT.md`), and R6: the host's walk on the live page showed no step pop. R2 is not met and parked: thirty take 30.2 ms at eye height and 21.0 ms from above. R3 and R4 are met (`.flow/evidence/ferns-are-tree-ferns-without-a-trunk/RESULT.md`, "The trunk"). What still differs from the photograph is parked in `a-tree-fern-s-crown-has-two-storeys-and-its-dead-fronds`.
