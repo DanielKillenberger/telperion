@@ -175,22 +175,26 @@ fn peel_maturity(radius: f32, mature: f32, rows: array<vec4f, 4>) -> f32 {
 }
 
 // Bark is shed in patches where it has been stretched and has aged, whatever
-// its skin: `inner.w`, the curl, says how far a patch's edge lifts and how
-// papery the skin is. Paper tears across the wood in wide sheets, one plate at a
-// time. Other bark comes off in flakes as long as its plates, and several plates
-// often go together: the share `flake` of the sites left with their neighbours,
-// so a large patch holds small ones that went at another time.
-fn peel_flake(site: vec3f, flake: f32) -> f32 {
-    var key = peel_key(site);
-    if (fract(key.x * 64.0) < flake) { key = peel_key(floor(site / 3.0) + 97.0); }
-    return peel_age(key);
+// its skin: the curl says how far a patch's edge lifts and how papery the skin
+// is. Paper tears across the wood in wide sheets and greys as it dries. Other
+// bark lets go of whole flakes, each in one season: 0 for the last one to 1 for
+// bark that never went, in thirds. Flakes of one season run together into large
+// patches and leave islands of other years, and `share` of the bark has gone.
+fn peel_season(site: vec3f, share: f32) -> f32 {
+    let climate = peel_strands(site, vec2f(0.23, 0.17), vec2f(0.0));
+    let gone = peel_age(peel_key(site)) / max(share * (1.0 + 1.4 * climate), 1e-4);
+    return select(1.0, floor(3.0 * sqrt(gone)) / 3.0, gone < 1.0);
 }
 
 // Physical rest coordinates in metres. zones = cell size, elongation, edge lift,
 // ridge scale. The fourth component of early is the successive shedding weight.
 fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, old: vec3f,
     inner: vec4f, early: vec4f, late: vec4f, zones: vec4f) -> PeelResponse {
-    let amount = peel_amount(radius, mature, early.w, zones);
+    let paper = smoothstep(0.0, 0.08, inner.w);
+    // More of a papery skin shows the deeper it peels; flakes are whole, and
+    // more of them go.
+    let shown = mix(smoothstep(0.0, 0.05, early.w), early.w, paper);
+    let amount = peel_amount(radius, mature, shown, zones);
     if (amount <= 0.0) {
         return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0);
     }
@@ -200,13 +204,13 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let branch = mix(0.5, 1.0, smoothstep(0.006, 0.036, radius));
     let size = zones.x * (0.3 + 0.7 * smoothstep(2.5, 20.0, ratio));
     let axial = smoothstep(4.0, 16.0, zones.y);
-    let paper = smoothstep(0.0, 0.08, inner.w);
     let transverse = paper * (1.0 - smoothstep(0.0, 1.1, zones.y));
     let reference = size * vec2f((1.0 + 3.0 * inner.w) * (1.0 - 0.53 * axial), 1.0 + zones.y);
     let span = vec2f(reference.x * branch, reference.y);
     let pixel = max(foot.x, foot.y) / min(span.x, span.y);
     let keep = bark_pass(pixel);
-    let mean = (inner.rgb + 2.0 * (early.rgb + late.rgb) + old) / 6.0;
+    let mean = mix(mix(old, (inner.rgb + 3.0 * early.rgb + 5.0 * late.rgb) / 9.0, early.w),
+        (inner.rgb + 2.0 * (early.rgb + late.rgb) + old) / 6.0, paper);
     if (keep <= 0.0) {
         return PeelResponse(mean, 0.5 * amount, vec2f(0.0), 0.0, amount);
     }
@@ -224,13 +228,18 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let tangent = vec2f(-arc.y, arc.x) / radius;
     let drift = peel_strands(p, vec2f(1.6, 1.2), foot / span);
     let weather = peel_strands(p, vec2f(4.3, 3.1), foot / span);
-    // Fissures follow the fibres even on a broad sheet. A transverse
+    // Only paper is torn by its fibres. Fissures follow them even on a broad sheet. A transverse
     // fracture instead runs along the ring, with short breaks across it.
     let along_grain = mix(vec2f(1.0, 0.21), vec2f(0.22, 1.0), transverse);
-    let bundles = peel_strands(p, 10.0 * along_grain, foot / span);
-    let splits = peel_strands(rest, 285.0 * along_grain, foot);
-    let fibres = peel_strands(rest, vec2f(560.0, 29.0), foot);
-    let chips = peel_strands(rest, vec2f(174.0, 144.0), foot);
+    // A flake breaks away along rounded lobes, as wide as they are long.
+    let squat = span.x / span.y;
+    let torn = peel_strands(p, mix(vec2f(2.6, 2.6 / squat), 10.0 * along_grain, paper), foot / span);
+    let bundles = paper * torn;
+    let splits = paper * peel_strands(rest, 285.0 * along_grain, foot);
+    let fibres = paper * peel_strands(rest, vec2f(560.0, 29.0), foot);
+    let broken = peel_strands(rest, mix(vec2f(3.7 / span.x), vec2f(174.0, 144.0), paper), foot);
+    let chips = paper * broken;
+    let lobes = 0.62 * (1.0 - paper) * vec2f(torn, squat * broken);
     let split = smoothstep(-0.19, 0.19, splits + 0.45 * fibres) - 0.5;
     let tear = 0.22 * bundles + 0.065 * split + 0.09 * splits;
     let fray = (0.075 * chips + 0.085 * fibres) * (1.0 - 0.60 * axial);
@@ -238,9 +247,8 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let end_warp = 0.39 * weather - 0.36 * drift + mix(1.0, 0.29, transverse) * tear - fray;
     // Across-grain sheets bunch together and separate along the length.
     let spacing = transverse * (0.83 * cluster + 0.44 * weather);
-    let q = p + vec3f(tangent * across_warp, end_warp + spacing);
+    let q = p + vec3f(tangent * (across_warp + lobes.x), end_warp + spacing + lobes.y);
     let cell = bark_network(q, vec3f(1.0), true);
-    let flake = 0.6 * (1.0 - paper);
     let oxidation = 0.33 * drift + 0.20 * weather + 0.095 * bundles + 0.06 * fibres;
     // Neighbouring sites share the climate for shedding but each face
     // releases separately. Quiet zones retain whole mature plates.
@@ -249,9 +257,10 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     var ages = vec2f(0.0);
     var faces: array<vec3f, 2>;
     for (var k = 0; k < 2; k++) {
-        let site = peel_flake(floor(q + cell.next + f32(1 - k) * cell.inward), flake);
+        let plate = floor(q + cell.next + f32(1 - k) * cell.inward);
+        let site = peel_age(peel_key(plate));
         let released = smoothstep(-0.14, 0.04, climate + 0.22 * (0.5 - site));
-        ages[k] = mix(1.0, saturate(site + oxidation), released);
+        ages[k] = mix(peel_season(plate, early.w), mix(1.0, saturate(site + oxidation), released), paper);
         faces[k] = peel_pigment(ages[k], inner.rgb, early.rgb, late.rgb, old);
     }
 
