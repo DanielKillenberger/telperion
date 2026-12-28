@@ -6,6 +6,7 @@
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/Texture.h"
 #include "HAL/PlatformTime.h"
 #include "Materials/Material.h"
 #include "Misc/CoreMisc.h"
@@ -31,8 +32,29 @@ namespace
     {
         const FStaticMeshLODResources* Wood = FinestWood(Tree);
         const UMaterialInterface* Material = Tree.GetWoodStaticMeshComponent()->GetMaterial(1);
+        // The table of the tree's own cuts, not the one texel row the material is made with.
+        UTexture* Rows = nullptr;
         return Wood && Wood->Sections.Num() == 2 && Wood->Sections[1].NumTriangles > 0u && Wood->Sections[1].MaterialIndex == 1 &&
-            Material && Material->GetMaterial()->GetName() == TEXT("M_TelperionDefaultCutWood");
+            Material && Material->GetMaterial()->GetName() == TEXT("M_TelperionDefaultCutWood") &&
+            Material->GetTextureParameterValue(FMaterialParameterInfo(TEXT("CutRows")), Rows) && Rows && Rows->GetSurfaceWidth() == 256.0f;
+    }
+
+    /** What the wood a cut laid bare covers of its plane, in the world. */
+    double FaceCm2(const UTelperionTreeComponent& Tree, const FVector& Normal)
+    {
+        const FStaticMeshLODResources& Wood = *FinestWood(Tree);
+        const FIndexArrayView Indices = Wood.IndexBuffer.GetArrayView();
+        const FStaticMeshSection& Cut = Wood.Sections[1];
+        const auto At = [&](uint32 i)
+        {
+            return Tree.GetComponentTransform().TransformPosition(FVector(Wood.VertexBuffers.PositionVertexBuffer.VertexPosition(Indices[i])));
+        };
+        double Out = 0.0;
+        for (uint32 i = Cut.FirstIndex; i < Cut.FirstIndex + 3u * Cut.NumTriangles; i += 3u)
+        {
+            Out += 0.5 * (FVector::CrossProduct(At(i + 1u) - At(i), At(i + 2u) - At(i)) | Normal);
+        }
+        return FMath::Abs(Out);
     }
 
     /** How far the wood a cut laid bare stands off the plane at most, in the world, at rest. */
@@ -53,6 +75,15 @@ namespace
     struct FCutChecks
     {
         FTelperionCheckStage& Stage;
+
+        /** Both halves bare the same wood, at the plane. */
+        void SameFace(const UTelperionTreeComponent& Stump, const UTelperionTreeComponent& Piece, const FVector& Point, const FVector& Normal) const
+        {
+            const double Off = FMath::Max(OffPlaneCm(Stump, Point, Normal), OffPlaneCm(Piece, Point, Normal));
+            const double Stands = FaceCm2(Stump, Normal), Falls = FaceCm2(Piece, Normal);
+            Stage.Check(Off < 3.0 && Stands > 10.0 && FMath::Abs(Stands - Falls) < 0.02 * Stands, FString::Printf(
+                TEXT("  the stump bares %.0f cm2 and the piece %.0f, %.1f cm off the plane at most"), Stands, Falls, Off));
+        }
 
         UTelperionTreeComponent& Plant(const FTelperionSpecimen& Specimen, UTelperionPieceCounter& Fallen) const
         {
@@ -92,6 +123,8 @@ namespace
                 TEXT("%s: the whole tree stands for %d frames, then one piece falls"), Name, Frames));
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest, 1000.0 * Usual);
+            // The bar is 33 ms, read from the line above. On a shared machine only a stall fails.
+            Stage.Check(Longest < 0.1 && Launched - Started < 0.1, FString::Printf(TEXT("%s: no frame of the cut stalls"), Name));
         }
 
         void Halves() const
@@ -117,6 +150,7 @@ namespace
             {
                 UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
                 Stage.Check(HasCutWood(Tree) && HasCutWood(Piece), TEXT("  both halves show their cut wood"));
+                SameFace(Tree, Piece, Point, FVector::DownVector);
                 const int32 Kept = Tree.GetLeafInstancesComponent()->GetInstanceCount(), Lost = Piece.GetLeafInstancesComponent()->GetInstanceCount();
                 Stage.Check(Kept > 0 && Lost > 0 && Kept + Lost == Leaves, FString::Printf(
                     TEXT("  %d leaves stay and %d fall, of %d"), Kept, Lost, Leaves));
@@ -161,6 +195,12 @@ namespace
             Stage.Check(bBack && HasCutWood(Twin) && Fallen.Pieces.IsEmpty() && Twin.GetCuts().Num() == 1 && OffCm < 5.0 &&
                 FMath::Abs(Leaves - Back) <= Leaves / 50, FString::Printf(
                 TEXT("  saved and grown again it stands cut: %d leaves of %d, top %.1f cm off"), Back, Leaves, OffCm));
+            if (bBack && HasCutWood(Tree) && HasCutWood(Twin))
+            {
+                const double Face = FaceCm2(Tree, FVector::DownVector), Again = FaceCm2(Twin, FVector::DownVector);
+                Stage.Check(Twin.GetCuts()[0].Tool == Cuts[0].Tool && FMath::Abs(Face - Again) < 0.05 * Face, FString::Printf(
+                    TEXT("  with the same tool's face: %.0f cm2 of %.0f"), Again, Face));
+            }
 
             TArray<FTelperionCutRecord> Later = Cuts;
             Later[0].AgeYears = Specimen.Age + 1;
@@ -186,9 +226,7 @@ namespace
             if (Stage.Check(Fallen.Pieces.Num() == 1 && HasCutWood(Tree) && HasCutWood(*Fallen.Pieces[0]->TreeComponent),
                     TEXT("a turned and stretched tree is cut aslant")))
             {
-                const double Stump = OffPlaneCm(Tree, Point, Normal), Log = OffPlaneCm(*Fallen.Pieces[0]->TreeComponent, Point, Normal);
-                Stage.Check(FMath::Max(Stump, Log) < 3.0, FString::Printf(
-                    TEXT("  its stump's face is %.1f cm off the plane, the piece's %.1f"), Stump, Log));
+                SameFace(Tree, *Fallen.Pieces[0]->TreeComponent, Point, Normal);
             }
             Fallen.RemoveFromRoot();
             Stage.Clear();

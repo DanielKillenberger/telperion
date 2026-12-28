@@ -61,7 +61,9 @@ Read from the code on 27 Dec 2026, on the branch `a-cut-face-shows-the-rings` at
 - 28 Dec 2026, host: in three.js the second step is left out. The tree stays the old mesh, cut, with its face; no exact mesh, no easing. With the top off, 99 % of the wood lies within 5 mm of the exact mesh; with one side off, 90 % within 9 to 16 mm. The exact stump swells at the ground (birch 0.217 to 0.282 m), so swapping it in would show a fault. This replaces the two steps of 27 Dec for three.js.
 - 28 Dec 2026, host: the C calls come together with Unreal.
 - 28 Dec 2026, host: a stump is what stood there before the cut. A cut tree keeps the height its flare and roots were laid out by; that is a small pull request of its own after the cuts landed.
+- 28 Dec 2026, host: Unreal's first version takes the four named tools. A tool by its eleven numbers, which R2 asks for, works in C and three.js and is left open for Unreal.
+- 28 Dec 2026, host: Unreal's check fails when a frame of a cut passes 100 ms and logs the 33 ms bar and the time until the pieces are ready, because the machine it runs on is shared.
 
 ## Open Questions
 
-- None for the owner. The host settles the interface after R1.
+- Unreal: a tool by its eleven numbers (R2).

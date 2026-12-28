@@ -831,7 +831,7 @@ void UTelperionTreeComponent::TickComponent(
     // The solver turns the world's wind into the tree's space by the body motion set above.
     telperion_wind_step(Solver.Get(), SimElapsedSeconds, WindStrength, WindDegrees, WindGust);
     ApplyLimbPosesToGeometry();
-    TakeBreaks(ETelperionCutTool::Axe);
+    TakeBreaks(ETelperionCutTool::Break);
     StartCuts();
 }
 
