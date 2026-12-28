@@ -138,19 +138,20 @@ const cases = {
     await button('Kept 1').click();
     await button('Open kept tree 1').click();
     await page.waitForURL('**/find/o01');
-    await button('Mix').click();
-    await page.getByRole('searchbox', { name: 'Search trees' }).fill('Betula');
-    await button('Silver birch').click();
-    await page.waitForURL('**/blend?*');
-    const id = new URL(page.url()).searchParams.get('a');
+    const mix = async () => {
+      await button('Mix').click();
+      await page.getByRole('searchbox', { name: 'Search trees' }).fill('Betula');
+      await button('Silver birch').click();
+      await page.waitForURL('**/blend?*');
+      return new URL(page.url()).searchParams.get('a');
+    };
+    const id = await mix();
     assert.match(id, /^@r_/);
     await button('Leave mix').click();
     await page.waitForURL('**/find/o01');
-    await button('Mix').click();
-    await page.getByRole('searchbox', { name: 'Search trees' }).fill('Betula');
-    await button('Silver birch').click();
-    await page.waitForURL('**/blend?*');
-    assert.equal(new URL(page.url()).searchParams.get('a'), id);
+    assert.equal(await mix(), id);
+    await page.goto(site + '/studio?resume=1');
+    assert.equal(await mix(), id);
     await close();
   },
   async 'Back from Two Trees still finds the mix'() {
