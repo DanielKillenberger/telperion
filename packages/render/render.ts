@@ -36,6 +36,8 @@ export interface Submitted {
   foliageInstances: number;
   floretInstances: number;
   bounds: { min: Point; max: Point };
+  /** How tall it stands, in metres; a stump is as tall as it was cut. */
+  height: number;
 }
 
 /** What went up of a pair: the first tree, on the left, and the second. */

@@ -462,6 +462,7 @@ impl Renderer {
         self.scene
             .place_figure(&self.gpu, scene::figure_placement(mesh.bounds, sun).0);
         self.scene.set_crown(crown);
+        self.scene.set_stood_crown(mesh.curve.stood_crown);
         let volumetric_sky = !mesh.foliage.instances.sky_visibility.is_empty()
             || mesh.curve.points.iter().any(|p| p.sky_visibility < 0.999);
         self.scene.set_volumetric_sky(volumetric_sky);
@@ -488,6 +489,7 @@ impl Renderer {
             foliage_instances: mesh.foliage_instances(),
             floret_instances: mesh.organ.as_ref().map_or(0, |o| o.instances.len()),
             bounds: mesh.bounds,
+            height: mesh.height(),
         })
     }
 

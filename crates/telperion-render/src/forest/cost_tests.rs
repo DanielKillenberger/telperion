@@ -38,37 +38,31 @@ struct Pose {
 /// The leaves are drawn twice on purpose: once for their depth alone, then once
 /// more to be shaded only where they are seen.
 ///
-/// The fuller Norway spruce of 27 Dec 2026 raised every row. The two here, 15
-/// and 20 years old, grow 65,098 needle shoots where they grew 18,970, and
-/// twice the limbs. A shoot is drawn coarser than before, from the ground at
-/// the finest by 125 triangles for 246, and the other six trees cost the same.
-/// The card's time, alone on an RTX 3080, went from the ground from 2.78 to
-/// 4.11 ms at the finest and from 1.74 to 2.33 ms as a forest begins; from
-/// high it stayed at 0.7. The twigs both gather for the far trees are drawn in
-/// the depth and the lit pass, twice as many as the old spruce had. A ceiling
-/// lies as far over its count as before, 4 to 7 %.
-///
-/// Two rows of leaf depth as a forest begins were counted again on 27 Dec 2026,
-/// after the trunk lost its hidden rules and every seed grew another tree. The
-/// spruce of 20 years before the eye has 2 % fewer vertices at the finest and
-/// 8 % more here, 126 thousand; the other seven trees even out. From high the
-/// count fell by 2 %.
+/// Counted afresh on 28 Dec 2026, when leaders grew clear of their neighbours:
+/// every ceiling is 5 % over its count, and 15 of the 16 rows fell. The one that
+/// rose is leaf depth from high as a forest begins, to 52,202 vertices and
+/// 27,456 triangles from 49,170 and 25,710. Nothing is drawn twice for it. The
+/// birches carry more leaves, 34,850 at 15 years where they had 24,090 and
+/// 55,420 at 20 for 46,390; the younger spruce has fewer shoots, so a forest
+/// that begins coarsens it less. The card's time fell in all four, on an RTX
+/// 3080: from the ground from 4.49 to 3.58 ms at the finest and from 2.59 to
+/// 2.21 as a forest begins, from high from 0.85 to 0.80 and from 0.79 to 0.76.
 const POSES: [Pose; 2] = [
     Pose {
         name: "high",
         eye: [0.0, 30.0, 45.0],
         target: [0.0, 3.0, 0.0],
         ceilings: &[
-            ("wide shadow", 198, 107),
-            ("depth", 88, 51),
-            ("leaf depth", 52, 27),
-            ("lit", 140, 78),
+            ("wide shadow", 185, 103),
+            ("depth", 84, 48),
+            ("leaf depth", 55, 29),
+            ("lit", 139, 77),
         ],
         finest: &[
-            ("wide shadow", 198, 107),
-            ("depth", 88, 51),
-            ("leaf depth", 151, 78),
-            ("lit", 239, 129),
+            ("wide shadow", 185, 103),
+            ("depth", 84, 48),
+            ("leaf depth", 124, 65),
+            ("lit", 208, 113),
         ],
     },
     Pose {
@@ -76,16 +70,16 @@ const POSES: [Pose; 2] = [
         eye: [1.0, 1.7, 13.0],
         target: [-1.0, 4.0, -10.0],
         ceilings: &[
-            ("wide shadow", 870, 505),
-            ("depth", 521, 332),
-            ("leaf depth", 2_530, 2_060),
-            ("lit", 2_950, 2_302),
+            ("wide shadow", 706, 407),
+            ("depth", 384, 248),
+            ("leaf depth", 1_917, 1_540),
+            ("lit", 2_300, 1_788),
         ],
         finest: &[
-            ("wide shadow", 870, 505),
-            ("depth", 521, 332),
-            ("leaf depth", 4_015, 3_590),
-            ("lit", 10_050, 7_880),
+            ("wide shadow", 706, 407),
+            ("depth", 384, 248),
+            ("leaf depth", 3_095, 2_745),
+            ("lit", 6_953, 5_474),
         ],
     },
 ];

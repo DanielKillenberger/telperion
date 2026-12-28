@@ -82,7 +82,9 @@ impl super::marks::Marks {
     /// How far what stands on the face throws its shade.
     pub fn reach(&self) -> f64 {
         let tool = &self.tool;
-        let tall = 0.25 * tool.splinter * self.breadth + 0.35 * tool.chip + 2.0 * tool.hinge;
+        let tall = 0.25 * tool.splinter * self.breadth
+            + 0.35 * tool.chip
+            + 2.0 * tool.fibres(self.breadth);
         tall.clamp(0.004, 0.06)
     }
 }
