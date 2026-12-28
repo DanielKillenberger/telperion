@@ -152,8 +152,11 @@ fn bake_tile_size(ridge: f32, stretch: f32) -> vec2f {
 // braided spindle ridges with exact Euclidean distance to every Voronoi bisector.
 // Uniform cell-independent metric `aniso` guarantees strict C0 continuity across
 // every fissure wall and triple-junction; `y in -2..=2` prevents boundary misses.
-// Returns vec4f(edge_dist, cell_u, cell_v, cell_seed).
-fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -> vec4f {
+// `cell` is vec4f(edge_dist, cell_u, cell_v, cell_seed); `across` is how squarely
+// the nearest fissure is crossed by going round the stem: 1 where it runs upright.
+struct Ridge { cell: vec4f, across: f32 }
+
+fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -> Ridge {
     let p = laid(q, cells);
     let column = floor(p.x);
     // Each column's own cell and the place in it, left to right.
@@ -188,6 +191,7 @@ fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -
     }
 
     var edge_dist = 1e9;
+    var across = 0.0;
     let mr = vec2f(best_r.x, best_r.y * aniso);
     for (var y = -2; y <= 2; y++) {
         for (var x = 0; x < 3; x++) {
@@ -205,13 +209,16 @@ fn anastomosing_ridge_field(q: vec2f, cells: vec2f, aniso: f32, seed_off: f32) -
             let diff_len = length(diff);
             if (diff_len > 1e-5) {
                 let d = dot(0.5 * (mr + rm), diff / diff_len);
-                edge_dist = min(edge_dist, d);
+                if (d < edge_dist) {
+                    edge_dist = d;
+                    across = abs(diff.x) / diff_len;
+                }
             }
         }
     }
 
     let cell_seed = site(best_id + vec2f(seed_off + 71.0, 37.0), cells);
-    return vec4f(max(edge_dist, 0.0), clamp(-best_r.x, -0.5, 0.5), clamp(-best_r.y, -0.5, 0.5), cell_seed);
+    return Ridge(vec4f(max(edge_dist, 0.0), clamp(-best_r.x, -0.5, 0.5), clamp(-best_r.y, -0.5, 0.5), cell_seed), across);
 }
 
 // Irregular diagonal & horizontal cross-check fractures bounded inside each
@@ -382,8 +389,8 @@ fn synthesize_height(uv: vec2f, pixel: vec2f, p: BakeInputs) -> vec4f {
     //    - Secondary bifurcating sub-plates & braided forks (16 x 7 cells)
     let aniso_pri = mix(1.08, 0.80, long_plate);
     let aniso_sec = mix(1.18, 0.88, long_plate);
-    let primary = anastomosing_ridge_field(q, vec2f(10.0, 3.0), aniso_pri, 0.0);
-    let secondary = anastomosing_ridge_field(q + vec2f(0.17, 0.31), vec2f(16.0, 7.0), aniso_sec, 53.0);
+    let primary = anastomosing_ridge_field(q, vec2f(10.0, 3.0), aniso_pri, 0.0).cell;
+    let secondary = anastomosing_ridge_field(q + vec2f(0.17, 0.31), vec2f(16.0, 7.0), aniso_sec, 53.0).cell;
 
     // Smooth C1-continuous fissure-width modulation across every ridge and Y-junction.
     let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * swell(q, vec2f(7.0, 5.0), pixel));
@@ -574,11 +581,11 @@ fn fissures(uv: vec2f, pixel: vec2f) -> vec4f {
     let chips = band(uv, vec2f(47.0, 41.0), pixel);
     let oblique = band(vec2f(uv.x + uv.y, 2.0 * uv.y), vec2f(11.0, 4.0), pixel);
     let q = uv + vec2f(0.030 * coarse + 0.016 * med + 0.004 * chips, 0.030 * swell(uv, vec2f(6.0, 4.0), pixel) + 0.012 * med);
-    let net = anastomosing_ridge_field(q, vec2f(10.0, 3.0), 0.80, 0.0);
+    let ridge = anastomosing_ridge_field(q, vec2f(10.0, 3.0), 0.80, 0.0);
+    let net = ridge.cell;
     // The stem swells round, not along: fissures along it gape, and across it
     // a plate only creases, for its flakes' own edges to break it there.
-    let lean = abs(anastomosing_ridge_field(q + vec2f(0.002, 0.0), vec2f(10.0, 3.0), 0.80, 0.0).x - net.x) / 0.02;
-    let upright = smoothstep(0.35, 0.95, lean);
+    let upright = smoothstep(0.35, 0.95, ridge.across);
     let open = upright * smoothstep(-0.75, 0.35, swell(uv + vec2f(0.21, 0.43), vec2f(7.0, 4.0), pixel) + 0.35 * oblique);
     // A closing fissure narrows to a crack; it never stops in a blunt end.
     let wide = mix(0.22, 1.0, open);

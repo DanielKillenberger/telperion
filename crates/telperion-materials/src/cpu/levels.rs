@@ -202,3 +202,29 @@ fn no_ring_of_plates_is_pressed_short() {
         assert!(place[0] > 0.4 && place[1] < 1.7, "{tile:?}: {place:?}");
     }
 }
+
+/// A fissure's floor lies level across: a crest two texels wide along it once
+/// drew a pale line down every fissure, and beads on a coarser map.
+#[test]
+fn no_crest_runs_along_a_fissures_floor() {
+    let material = Preset::from_id("scots-pine").unwrap().parameters().material;
+    for edge in [1024usize, 512] {
+        let maps = bake_bark_maps(
+            &BarkBakeInputs::from_material(&material),
+            edge as u32,
+            false,
+        );
+        let at = |x: usize, y: usize| maps.atlas_a[4 * (y * edge + x % edge) + 2];
+        let crest = |x: usize, y: usize| {
+            let low = |from: usize| (from..from + 3).map(|x| at(x, y)).min().unwrap();
+            at(x + 3, y).saturating_sub(low(x).max(low(x + 4)))
+        };
+        let crests = (0..edge * edge).filter(|k| crest(k % edge, k / edge) > 30);
+        // A few stand where a fissure turns level or two meet.
+        let along = crests.count() as f64 / edge as f64;
+        assert!(
+            along < 0.1,
+            "{edge}: crests {along:.2} times as long as the map"
+        );
+    }
+}

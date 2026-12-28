@@ -175,7 +175,7 @@ pub(crate) fn anastomosing_ridge_field(
     cy: f32,
     aniso: f32,
     seed_off: f32,
-) -> [f32; 4] {
+) -> ([f32; 4], f32) {
     let [px, py] = laid(qx, qy, cx, cy);
     // Each column's own cell and the place in it, left to right.
     let columns = [-1.0f32, 0.0, 1.0].map(|x| {
@@ -212,6 +212,7 @@ pub(crate) fn anastomosing_ridge_field(
     }
 
     let mut edge_dist = 1e9f32;
+    let mut across = 0.0f32;
     let mrx = best_rx;
     let mry = best_ry * aniso;
     for y in -2..=2 {
@@ -234,18 +235,22 @@ pub(crate) fn anastomosing_ridge_field(
             let diff_len = (diff_x * diff_x + diff_y * diff_y).sqrt();
             if diff_len > 1e-5 {
                 let d = (0.5 * (mrx + rmx) * diff_x + 0.5 * (mry + rmy) * diff_y) / diff_len;
-                edge_dist = edge_dist.min(d);
+                if d < edge_dist {
+                    edge_dist = d;
+                    across = diff_x.abs() / diff_len;
+                }
             }
         }
     }
 
     let cell_seed = site(best_ix + seed_off + 71.0, best_iy + 37.0, cx, cy);
-    [
+    let cell = [
         edge_dist.max(0.0),
         (-best_rx).clamp(-0.5, 0.5),
         (-best_ry).clamp(-0.5, 0.5),
         cell_seed,
-    ]
+    ];
+    (cell, across)
 }
 
 #[inline]
@@ -451,8 +456,8 @@ fn synthesize_height(ux: f32, uy: f32, px: f32, py: f32, v: &[f32; 16]) -> [f32;
 
     let aniso_pri = mix(1.08, 0.80, long_plate);
     let aniso_sec = mix(1.18, 0.88, long_plate);
-    let primary = anastomosing_ridge_field(qx, qy, 10.0, 3.0, aniso_pri, 0.0);
-    let secondary = anastomosing_ridge_field(qx + 0.17, qy + 0.31, 16.0, 7.0, aniso_sec, 53.0);
+    let primary = anastomosing_ridge_field(qx, qy, 10.0, 3.0, aniso_pri, 0.0).0;
+    let secondary = anastomosing_ridge_field(qx + 0.17, qy + 0.31, 16.0, 7.0, aniso_sec, 53.0).0;
 
     let pri_open = mix(0.72, 1.28, 0.5 + 0.5 * swell(qx, qy, 7.0, 5.0, px, py));
     let sec_open = mix(
@@ -668,9 +673,8 @@ fn fissures(ux: f32, uy: f32, px: f32) -> [f32; 4] {
     let oblique = band(ux + uy, 2.0 * uy, 11.0, 4.0, px, px);
     let qx = ux + 0.030 * coarse + 0.016 * med + 0.004 * chips;
     let qy = uy + 0.030 * slow(ux, uy, 6.0, 4.0) + 0.012 * med;
-    let net = anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.80, 0.0);
-    let beside = anastomosing_ridge_field(qx + 0.002, qy, 10.0, 3.0, 0.80, 0.0);
-    let upright = smoothstep(0.35, 0.95, (beside[0] - net[0]).abs() / 0.02);
+    let (net, across) = anastomosing_ridge_field(qx, qy, 10.0, 3.0, 0.80, 0.0);
+    let upright = smoothstep(0.35, 0.95, across);
     let gape = slow(ux + 0.21, uy + 0.43, 7.0, 4.0) + 0.35 * oblique;
     let open = upright * smoothstep(-0.75, 0.35, gape);
     let wide = mix(0.22, 1.0, open);
