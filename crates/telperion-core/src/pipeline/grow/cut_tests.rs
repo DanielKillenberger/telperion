@@ -178,7 +178,7 @@ fn cut_response_follows_the_traits() {
     let limbs = |bud_stock_per_m: f64, reach: f64, seed: u64| {
         let traits = Traits {
             bud_stock_per_m,
-            ..traits_of(Preset::Ordinary)
+            ..crate::controls::family(Preset::Ordinary).traits.to_traits()
         };
         let mut tree = session(traits, seed);
         tree.grow_to(25);
@@ -208,7 +208,7 @@ fn cut_response_follows_the_traits() {
     // shoots, so the bare stubs of eight trees are pooled.
     let (mut stubs, mut left, mut woken) = (0, 0, 0);
     for seed in 1..=8 {
-        let (s, l, w) = limbs(0., 1.1, seed);
+        let (s, l, w) = limbs(0., 1.0, seed);
         (stubs, left, woken) = (stubs + s, left + l, woken + w);
     }
     assert!(stubs > 0 && left == 0 && woken == 0);

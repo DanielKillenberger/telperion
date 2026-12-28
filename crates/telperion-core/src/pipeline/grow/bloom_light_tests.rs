@@ -11,14 +11,18 @@ use crate::presets::Preset;
 /// A dense rosemary that flowers at its tips and from the side buds of its shoots.
 #[test]
 fn a_shoot_in_deep_shade_does_not_flower_and_one_in_the_sun_flowers_as_before() {
-    let short = |seed| 21. / dark_ends(seed);
+    let mut sunny = [0; 2];
+    let short = |seed| 21. / dark_ends(seed, &mut sunny);
     over_seeds("a rosemary's 21 dark ends", 24, 1., short).holds(17, f64::INFINITY);
+    // A hundred flowers in the sun a tree, and a hundred of them laid in part.
+    assert!(sunny.iter().all(|&n| n > 2400), "{sunny:?}");
 }
 
 /// The ends in deep shade of a rosemary none of whose flowers is on one. A
 /// climber has just overrun one side of it: what stood in such shade for years
-/// it has shed itself.
-fn dark_ends(seed: u32) -> f64 {
+/// it has shed itself. `sunny` counts its flowers in full light, and those of
+/// them a bent end bears in part.
+fn dark_ends(seed: u32, sunny: &mut [usize; 2]) -> f64 {
     let mut f = crate::params::overlay(
         &Preset::OregonWhiteOak.parameters(),
         &serde_json::from_str(include_str!("../../../tests/rosemary.json")).unwrap(),
@@ -67,10 +71,9 @@ fn dark_ends(seed: u32) -> f64 {
         .filter(|&i| g.arena.segs[i].alive() && bearing[i] && light(i) < NONE * mark)
         .count();
 
-    let sunny = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
-    assert!(sunny.clone().count() > 100);
-    // A bent end is laid in part, and flowers in that part.
-    assert!(sunny.filter(|b| b.share == 0.6).count() > 100);
+    let lit = tree.blooms.iter().filter(|b| of(b.node) >= FULL);
+    sunny[0] += lit.clone().count();
+    sunny[1] += lit.filter(|b| b.share == 0.6).count();
     let buds = tree.wood_blooms.iter().map(|b| b.bloom);
     for b in tree.blooms.iter().copied().chain(buds) {
         assert!(of(b.node) > NONE, "a flower at {} of the light", of(b.node));

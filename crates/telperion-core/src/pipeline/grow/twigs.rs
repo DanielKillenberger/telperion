@@ -101,10 +101,10 @@ fn flare(own: f64, bearer: f64) -> f64 {
 }
 
 /// The length over diameter a shoot's wood carries it at: 36 where it
-/// holds itself up, to 146 on a whip that hangs.
+/// holds itself up, to `hanging` on a whip that hangs.
 #[inline]
-fn slenderness(non_weeping: f64) -> f64 {
-    36.0 + 110.0 * (1.0 - non_weeping)
+fn slenderness(non_weeping: f64, hanging: f64) -> f64 {
+    36.0 + (hanging - 36.0) * (1.0 - non_weeping)
 }
 
 struct ActiveMeta {
@@ -1273,7 +1273,7 @@ pub(super) fn append_carried_twigs(
             supple: 1.0 + 2.0 * gnarl,
             pair,
             base_pair,
-            stout: leafy * 0.5 / slenderness(non_weeping),
+            stout: leafy * 0.5 / slenderness(non_weeping, traits.twig_slenderness),
             r_floor,
             floor,
             fork_pa,

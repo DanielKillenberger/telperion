@@ -161,7 +161,7 @@ impl GrowthSession {
             traits.apical_relax_height_m = perturb_mul_bounded(
                 traits.apical_relax_height_m,
                 0.0,
-                60.0,
+                200.0,
                 0.08 * activity * traits.crown_arrest * z_vigor,
             );
         }

@@ -243,11 +243,13 @@ fn decurrent_rows_match_catalogue_and_are_neutral_at_zero() {
         let mut t = traits(preset);
         let expected = match preset {
             Preset::YoshinoCherry => (6.5, 0.53),
-            Preset::EuropeanBeech => (8., 0.5),
+            Preset::Ordinary => (12., 0.7),
+            Preset::EuropeanBeech => (10.5, 0.5),
             Preset::SilverBirch => (18., 0.),
-            Preset::JapaneseMaple => (5.7, 0.),
+            Preset::JapaneseMaple => (4.5, 0.),
             Preset::NorwaySpruce => (16., 0.),
-            Preset::ScotsPine => (14., 0.36),
+            Preset::ScotsPine => (11., 0.36),
+            Preset::WeepingWillow => (7., 0.),
             _ => (0., 0.),
         };
         assert_eq!(
@@ -282,6 +284,7 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
     // 1a. R1 analytic smoothness across densely spaced positive heights + separate zero fallback.
     let mut r1_curve = traits(Preset::OregonWhiteOak);
     r1_curve.height_scale = 80.0;
+    r1_curve.crown_arrest = 0.0;
     r1_curve.apical_relax = 1.0;
     r1_curve.apical_relax_height_m = 0.0;
     let fallback_lam = r1_curve.matured(12.0, &mc).apical_control;
@@ -334,7 +337,7 @@ fn decurrent_parameters_act_monotonically_and_smoothly() {
 
     // 1c. R1 coupled blending across mixed endpoints (0 -> positive) avoids jumping near zero.
     let mut dormant = Preset::EuropeanBeech.parameters();
-    assert_eq!(dormant.traits.form.apical_relax_height_m, 8.0);
+    assert_eq!(dormant.traits.form.apical_relax_height_m, 10.5);
     dormant.traits.form.apical_relax_height_m = 0.;
     let mut relaxed = dormant.clone();
     relaxed.traits.form.apical_relax = 1.0;

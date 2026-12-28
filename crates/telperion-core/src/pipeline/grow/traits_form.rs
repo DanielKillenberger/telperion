@@ -207,7 +207,7 @@ crate::catalogue::rows! {
         },
         /// Tree height at which apical relaxation completes; at zero, eases over heightScale.
         #[cfg_attr(feature = "json", serde(default))]
-        pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 60.0) => [Grow] {
+        pub apical_relax_height_m: f64 = "apicalRelaxHeightM" "m" Bounds::closed(0.0, 200.0) => [Grow] {
             wire: 388, check: value(Site::Traits, 39, "apicalRelaxHeightM"), growth: Growth::Same,
             blend: Blend::Coupled, dial: TRAIT,
         },
@@ -257,6 +257,12 @@ crate::catalogue::rows! {
         #[cfg_attr(feature = "json", serde(default))]
         pub shoot_orthotropy: f64 = "shootOrthotropy" "share" Bounds::closed(0.0, 1.0) => [Grow] {
             wire: 441, check: value(Site::Traits, 47, "shootOrthotropy"), growth: Growth::Same,
+            blend: Blend::Linear, dial: TRAIT,
+        },
+        /// How little wood a hanging shoot lays down for its length: the length over the diameter of one that hangs with all its weight. A shoot that holds itself up keeps 36, and one between takes its share. No shoot is drawn under 2 mm thick, the girth of a living tip.
+        #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_twig_slenderness"))]
+        pub twig_slenderness: f64 = "twigSlenderness" "length/diameter" Bounds::at_least(36.0) => [Grow] {
+            wire: 495, check: value(Site::Traits, 48, "twigSlenderness"), growth: Growth::Same,
             blend: Blend::Linear, dial: TRAIT,
         },
     }
@@ -313,6 +319,7 @@ impl Default for FormTraits {
             basal_bud_release: 0.0,
             basal_decumbency: 0.0,
             shoot_orthotropy: 0.,
+            twig_slenderness: crate::ranges::default_twig_slenderness(),
             crown_arrest: 0.0,
         }
     }

@@ -123,6 +123,11 @@ pub const fn default_max_droop() -> f64 {
 pub const fn default_curtain_step_clearance() -> f64 {
     0.8
 }
+/// The shape every hanging shoot had before the row.
+pub const fn default_twig_slenderness() -> f64 {
+    146.0
+}
+
 pub const fn default_socket_containment() -> f64 {
     0.9
 }

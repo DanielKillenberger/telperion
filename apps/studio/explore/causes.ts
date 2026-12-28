@@ -67,7 +67,7 @@ function shape({ next, put, lin, log, asleep }: Draw) {
   form("sympodialOrderDecay", asleep(0.4, next));
   form("apicalRelax", asleep(0.4, next));
   form("crownArrest", asleep(0.6, () => lin(0.25, 1)));
-  form("apicalRelaxHeightM", asleep(0.4, () => Math.min(60, tall * lin(0.06, 0.4))));
+  form("apicalRelaxHeightM", asleep(0.4, () => tall * lin(0.06, 0.4)));
   // When and how shoots fork.
   form("branchReadiness", log(0.7, 14));
   form("paStepBranch", lin(0.08, 0.5));

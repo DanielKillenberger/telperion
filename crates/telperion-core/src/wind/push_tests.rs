@@ -352,17 +352,22 @@ fn a_stroke_bends_the_branches_of_the_birch() {
 #[test]
 fn what_a_cut_leaves_bends_and_stays_on() {
     for preset in [Preset::YoshinoCherry, Preset::OregonWhiteOak] {
-        assert!(stiffest_stub(preset, 42) < 1.0);
+        let mut stubs = 0;
+        assert!(stiffest_stub(preset, 42, &mut stubs) < 1.0 && stubs > 0);
     }
     // On 1 of 24 spruces the median twig turns by 2.4 degrees and not by three;
     // it was 1, by 1.9, before trees bent by their load.
-    let spruce = |seed| stiffest_stub(Preset::NorwaySpruce, seed);
+    // One cut in twelve leaves a spruce no stub at all, so they are asked for
+    // of the six together, which leave 52.
+    let mut stubs = 0;
+    let spruce = |seed| stiffest_stub(Preset::NorwaySpruce, seed, &mut stubs);
     over_seeds("a cut spruce's stubs", 6, UNDER_ONE, spruce).holds(5, 3.1);
+    assert!(stubs > 24, "the six cuts left {stubs} stubs");
 }
 
 /// How little the stubs of `preset`, cut, give way to the hand, 1 at the bar:
 /// a twentieth of a degree for each and three for the median.
-fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
+fn stiffest_stub(preset: Preset, seed: u32, judged: &mut usize) -> f64 {
     let tree = Tree::cut(preset, 0.6, seed);
     let loosest = tree.loosest();
     assert!(
@@ -371,7 +376,6 @@ fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
     );
     // The median turn, for boughs and for twigs, was measured at 5 to 11
     // degrees.
-    let mut judged = 0;
     let stiff = [(5.0, 120.0), (0.0, 5.0)].map(|(low, high)| {
         let stubs = spread(tree.stubs(low, high));
         let hinged = |s: &WindSolver, b: &Branch| s.limb_of(b.last) != s.limb_of(b.bearer);
@@ -387,17 +391,16 @@ fn stiffest_stub(preset: Preset, seed: u32) -> f64 {
         );
         let own = turns.iter().zip(&rides).filter(|(_, &rides)| !rides);
         let each = own.map(|(t, _)| 0.05 / t);
-        judged += turns.len();
+        *judged += turns.len();
         // A cut may leave no stub of one of the two girths.
         let middle = (!turns.is_empty()).then(|| 3.0 / median(turns.clone()));
         worst_of(each.chain(middle))
     });
-    assert!(judged > 0, "{preset:?} {seed}: the cut left no stub");
     let mut s = tree.solver();
     (1..=180).for_each(|k| s.advance(k as f32 / 60.0, 0.8, 0.6, 0.6));
     let (open, shared) = joints(&tree, &s);
     assert!(shared > 0 && open < 1.0, "a joint stands {open:.2} mm open");
-    worst_of(stiff)
+    worst_of(stiff).max(0.)
 }
 
 /// A branch wakes where it hangs: exactly there on a tree at rest, and in a
