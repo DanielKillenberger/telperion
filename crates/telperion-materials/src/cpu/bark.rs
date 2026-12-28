@@ -1066,14 +1066,16 @@ pub fn bark_coords_collar_cpu(
     tile: [f32; 2],
     flow: f32,
 ) -> [f32; 4] {
+    // `bark_askew` of `material_math.wgsl`.
+    let askew = |x: f32, y: f32| bark_noise2_cpu(0.8 * x - 0.6 * y, 0.6 * x + 0.8 * y);
     let arc_x = circle[0] * radius;
     let arc_y = circle[1] * radius;
     let macro_gate = smoothstep(0.08, 0.28, radius);
-    let macro_u = bark_noise2_cpu(arc_x * 0.62 - arc_y * 0.48, along * 0.58 + 11.3) - 0.5;
-    let macro_v = bark_noise2_cpu(-arc_x * 0.44 + arc_y * 0.66 + 7.1, along * 0.52) - 0.5;
+    let macro_u = askew(arc_x * 0.62 - arc_y * 0.48, along * 0.58 + 11.3) - 0.5;
+    let macro_v = askew(-arc_x * 0.44 + arc_y * 0.66 + 7.1, along * 0.52) - 0.5;
     let macro_wx = 0.24 * macro_u * macro_gate;
     let macro_wy = 0.22 * macro_v * macro_gate;
-    let drift = bark_noise2_cpu(arc_x * 5.1 + arc_y * 3.7, along * 2.3) - 0.5;
+    let drift = askew(arc_x * 5.1 + arc_y * 3.7, along * 2.3) - 0.5;
     let around_x = arc_x / tile[0] + 0.114 * drift + macro_wx;
     let around_y = arc_y / tile[0] + 0.114 * drift + macro_wx;
     // `bark_slip` of `material_math.wgsl`.
