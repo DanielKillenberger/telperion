@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/OverlapResult.h"
+#include "TelperionCut.h"
 #include "TelperionFFIWrappers.h"
 #include "TelperionTreeComponent.generated.h"
 
@@ -17,7 +18,9 @@ class UStaticMesh;
 class UTexture2D;
 class ATelperionTreeActor;
 class FTelperionYearBuild;
+struct FTelperionCut;
 struct FTelperionDraftSettings;
+struct FTelperionPiece;
 struct FTelperionTreeDraft;
 struct FTelperionYear;
 struct FTelperionYearRequest;
@@ -45,6 +48,8 @@ struct TELPERIONRUNTIME_API FTelperionStrikeOutcome
     UPROPERTY(BlueprintReadOnly, Category = "Telperion")
     bool bTrunkFelled = false;
 };
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FTelperionPieceFell, ATelperionTreeActor*, Piece);
 
 /**
  * Always-physical botanical tree component backed by libtelperion_ffi.
@@ -119,6 +124,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
     TObjectPtr<UMaterialInterface> FlowerMaterial = nullptr;
 
+    /** Replaces the wood a cut lays bare. Its UVs are TelperionWoodDraft.cpp's PackCuts. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
+    TObjectPtr<UMaterialInterface> CutWoodMaterial = nullptr;
+
     /** Optional overrides for 3D leaf/flower meshes; built procedurally from FFI when null. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Materials")
     TObjectPtr<UStaticMesh> LeafStaticMeshOverride = nullptr;
@@ -149,6 +158,15 @@ public:
     /** Actor class spawned when a branch is severed or the trunk is felled. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics")
     TSubclassOf<ATelperionTreeActor> DetachedPieceClass;
+
+    /** A cut can go through limbs beside the trunk too, and then lets go of several stems. Each from this weight up
+     *  is a piece of its own, a body that lands and rolls. Lighter ones share one actor without a body, in which each
+     *  falls to the ground by itself, through all but that. The heaviest stem of a cut is a piece whatever it weighs,
+     *  so a twig pruned alone comes by OnPieceFell. A body weighs 50 g at least. 0 makes every twig a piece, which can
+     *  be hundreds of actors high in a crown. The 1 kg is chosen by eye and cost, not taken from a source. */
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Physics",
+        meta = (DisplayName = "Smallest Piece", ClampMin = "0.0", Units = "kg"))
+    float SmallestPieceKg = 1.0f;
 
     /** Opt-in O(N_vertices + N_leaves) CPU deformation fallback for custom materials that do not read LimbPoseTex.
      *  Defaults to false so trees deform on the GPU in O(N_limbs) via LimbPoseTex WPO. */
@@ -241,9 +259,9 @@ public:
 
     /**
      * Delivers a physical axe swing at WorldPoint along WorldDir:
-     * injects a localized + crown shockwave impulse, deepens structural notch
-     * damage scaled by limb radius, and on fracture spawns a detached physical
-     * branch or felled Chaos rigid-body trunk while registering the botanical Cut.
+     * injects a localized + crown shockwave impulse and deepens structural notch
+     * damage scaled by limb radius. A strike that breaks the limb cuts it there with an axe,
+     * as CutTree does, and throws the piece the way of the blow.
      */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
     FTelperionStrikeOutcome ApplyAxeStrike(
@@ -253,26 +271,41 @@ public:
         float CutWidthMeters = 0.05f
     );
 
-    /** Cleanly prunes the branch nearest WorldPoint in one cut and registers epicormic regrowth. */
+    /** Cuts the branch nearest WorldPoint with a chainsaw, in one go. True when it was cut through. */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
     bool PruneAtPoint(FVector WorldPoint, FVector WorldDir, float RadiusMeters = 0.15f);
 
-    /** Initializes this component as a detached falling branch or felled Chaos trunk piece,
-     *  partitioned strictly on the detached side of (CutPointTelperion, CutNormalTelperion). */
-    void InitializeDetachedPiece(
-        FTelperionMesh&& InMesh,
-        FTelperionWindSolver&& InSolver,
-        const TSet<uint32>& InIncludedLimbs,
-        uint32 InCutLimbId,
-        float InCutChordS,
-        const FVector& CutPointTelperion,
-        const FVector& CutNormalTelperion,
-        const FVector& InitialImpulseWorld,
-        bool bIsFelledTrunk
-    );
+    /**
+     * Cuts the tree along a plane through WorldPoint. WorldNormal is the way out of what falls: straight down
+     * fells the tree or takes its top. The cut is made on a worker. The whole tree stays drawn until both halves
+     * are ready and in the scene, which takes the piece a few frames more. A plane that goes through limbs beside
+     * the trunk too lets go of several pieces at once, see SmallestPieceKg. A frame after they are shown, OnPieceFell
+     * hands each over, a body with its real weight. Until then its actor is not to be touched. Where no wood is
+     * behind the plane nothing happens. The tree grows on from the cut. False on a fallen piece, which is not cut
+     * again, and before the first tree.
+     */
+    UFUNCTION(BlueprintCallable, Category = "Telperion|Physics")
+    bool CutTree(FVector WorldPoint, FVector WorldNormal, ETelperionCutTool Tool = ETelperionCutTool::Chainsaw);
 
-    /** Returns the local UE-space bounds center and radius of the active wood mesh. */
-    void GetActiveWoodLocalBounds(FVector& OutCenterUE, float& OutRadiusCm) const;
+    /** Something came off the tree and falls now: by CutTree, PruneAtPoint or a strike that went through. It is called
+     *  for each piece of a cut, all in one frame and in no set order; PhysicsRoot->GetMass() tells the trunk. */
+    UPROPERTY(BlueprintAssignable, Category = "Telperion|Physics")
+    FTelperionPieceFell OnPieceFell;
+
+    /** The stems of a cut too light for a piece of their own (SmallestPieceKg) fall now, all in this one actor. Its
+     *  PhysicsRoot is no body. Called in the frame of OnPieceFell, and not at all where there are none. */
+    UPROPERTY(BlueprintAssignable, Category = "Telperion|Physics")
+    FTelperionPieceFell OnTwigsFell;
+
+    /** Every cut this tree has had since it was planted, for a saved game. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    TArray<FTelperionCutRecord> GetCuts() const { return CutRecords; }
+
+    /** Grows the tree again to the age it has, with these cuts, each in its year. No piece falls. With
+     *  GetFamilyJson and LoadFamilyJson this brings a saved tree back; its neighbours are not remembered.
+     *  A cut later than the tree is old returns false and leaves the tree as it is. */
+    UFUNCTION(BlueprintCallable, Category = "Telperion")
+    bool ApplyCuts(const TArray<FTelperionCutRecord>& Cuts);
 
     /** Initializes an age-0 growth session for live competing multi-tree growth stepping. */
     bool InitializeEmptySession(const FString& InPresetId, int32 InSeed, int32 InMaxAgeYears);
@@ -307,11 +340,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Telperion|Growth", meta = (ClampMin = "1"))
     int32 GrowthYearsAhead = 1;
 
-    /** Whether a StepGrowthYearAsync tree is still to be committed. */
+    /** Whether a StepGrowthYearAsync tree, or a cut, is still to be committed. */
     UFUNCTION(BlueprintPure, Category = "Telperion|Growth")
     bool IsGrowthBuildRunning() const { return !YearBuilds.IsEmpty(); }
 
-    /** Shows the tree StepGrowthYearAsync built, if it is ready, or once it is when bWait is set. True when one was shown. */
+    /** Shows the tree StepGrowthYearAsync or a cut built, if it is ready, or once it is when bWait is set. True when one was shown.
+     *  Without bWait each call brings one part of a cut's piece into the scene, and the one after the last shows both halves. */
     UFUNCTION(BlueprintCallable, Category = "Telperion|Growth")
     bool CommitGrowthBuild(bool bWait = false);
 
@@ -373,7 +407,8 @@ public:
         UTexture2D* InIdentityTex,
         UMaterialInterface* InBarkMat,
         UMaterialInterface* InFoliageMat,
-        UMaterialInterface* InFoliageRtMat = nullptr
+        UMaterialInterface* InFoliageRtMat = nullptr,
+        UMaterialInterface* InCutWoodMat = nullptr
     );
 
 private:
@@ -382,35 +417,89 @@ private:
     UStaticMeshComponent* MakeShadowPiece();
 
     // Growing and building a tree (TelperionTreeComponentGrowth.cpp).
-    bool RebuildSession(const FString& Family, int32 TargetAge);
+    bool RebuildSession(const FString& Family, int32 TargetAge, const TArray<FTelperionCutRecord>& Cuts = {});
     /** RebuildSession at another seed and age, which the component keeps only if the tree stands. */
     bool RebuildAt(const FString& Family, int32 NewSeed, int32 NewAgeYears);
     bool StartEmptySession(const FString& Family, int32 InSeed, int32 InMaxAgeYears);
     FTelperionYearRequest YearRequest(int32 Years, bool bFastGrowthStep) const;
     bool RebuildMeshAndSolver(int32 Years = 0, bool bFastGrowthStep = false);
-    void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep);
+    /** `OutWhole` is given for this tree after a cut: it sways on as it did, and its solver from before goes there. */
+    void CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep, FTelperionWindSolver* OutWhole = nullptr);
     void AbandonGrowthBuild();
     bool ReadSeasonState();
     /** The years being built, the next one to show first. The last one holds the session. */
     TArray<TSharedPtr<FTelperionYearBuild>> YearBuilds;
     bool CommitGrowthBuilds(int32 Count, bool bWait);
-    /** Shows the newest year asked for, whatever comes before it, and takes the session back. */
-    bool CommitNewestGrowthBuild();
+    /** Shows the newest year asked for, whatever comes before it, and every cut, and takes the session back. */
+    void CommitNewestGrowthBuild();
+    /** Hands `From`, which it leaves empty, to a worker. */
+    void LaunchBuild(FTelperionSession& From, FTelperionYearRequest&& Request);
     void PlaceHeldObstacles(const FTelperionSession& On);
     /** The same parameters one year old: answers for the session while the build holds it. */
     const FTelperionSession& Seedling();
     FTelperionSession SeedlingSession;
     TOptional<TArray<TelperionObstacle>> HeldObstacles;
 
+    // Cutting the tree (TelperionTreeComponentCut.cpp).
+    FTelperionStrikeOutcome Strike(
+        const FVector& WorldPoint, const FVector& WorldDir, float ImpulseNs, float CutWidthMeters, ETelperionCutTool Tool);
+    bool FindNearestLimb(const FVector& LocalTelperionPoint, uint32& OutLimbId, float& OutChordS) const;
+    /** Asks for a cut wherever a strike has just gone through. False when none has, or this is a fallen piece. */
+    bool TakeBreaks(ETelperionCutTool Tool);
+    /** The limb of a break, where it is on a tree grown on since. */
+    void BreakAgain(const FTelperionCut& Cut);
+    /** Begins the cuts asked for, once no build holds the session. */
+    void StartCuts();
+    /** `Whole` is the solver of the tree before the cuts. `bNow` lets the pieces fall in this call instead of a frame later. */
+    void CommitCuts(FTelperionYear& Year, const FTelperionWindSolver& Whole, bool bNow);
+    /** A solver whose broken limbs are whole again, after cuts that met no wood. */
+    void HealSolver();
+    /** Asked for and not begun. */
+    TArray<TSharedPtr<FTelperionCut>> WaitingCuts;
+    TArray<FTelperionCutRecord> CutRecords;
+    bool bIsDetachedPiece = false;
+    /** A piece of light stems that fall each by itself: every limb of its solver is one. */
+    bool bTwigs = false;
+    bool bTwigsHaveGround = false;
+
+    // What a cut took off, on its way into the scene (TelperionTreeComponentFall.cpp).
+    /** An empty piece of this tree, waiting far below it. */
+    ATelperionTreeActor* SpawnPiece();
+    /** Brings a frame's share of the first build's pieces into the scene. True once none is missing. */
+    bool PreparePieces();
+    /** One part of the piece in the making, or the next piece's actor. False where there is none left. */
+    bool PreparePart(TArray<FTelperionPiece>& Pieces);
+    /** On a piece: takes its next part, for the renderer needs too long for all of them in one frame. False once it has all. */
+    bool TakePart(FTelperionPiece& Piece);
+    void DropPieces(TArray<FTelperionPiece>& Pieces, const FTelperionWindSolver& Whole, bool bNow);
+    /** On a piece: goes to its place on `Tree`, bent as `Whole` held it there, and falls a frame later, or `bNow`. */
+    void ComeFrom(UTelperionTreeComponent* Tree, const FTelperionPiece& Piece, const FTelperionWindSolver& Whole, bool bNow);
+    void Fall();
+    /** The pieces of the first build that wait. */
+    TArray<TWeakObjectPtr<ATelperionTreeActor>> Falling;
+    TWeakObjectPtr<UTelperionTreeComponent> CutFrom;
+    int32 PartsTaken = 0;
+    double FallMassKg = 0.0;
+    FVector FallCentre = FVector::ZeroVector;
+    FVector FallCmPerS = FVector::ZeroVector;
+    uint64 FallFrame = 0u;
+    bool bToFall = false;
+
     // Putting a drafted tree on screen (TelperionTreeComponentCommit.cpp).
     FTelperionDraftSettings DraftSettings(bool bFastGrowthStep) const;
     void RedrawMesh();
     void CommitDraft(FTelperionTreeDraft&& Draft, bool bFastGrowthStep, bool bAnimated);
+    /** One of the parts CommitDraft is made of, from 0. False once there is none left. */
+    bool CommitDraftPart(FTelperionTreeDraft& Draft, int32 Part, bool bFastGrowthStep, bool bAnimated);
+    /** The components, materials and wood, with everything the parts after it are drawn by. */
+    bool CommitFrame(FTelperionTreeDraft& Draft, bool bAnimated);
+    void CommitPoses(FTelperionTreeDraft& Draft);
     bool ReadMeshMaterials(FTelperionTreeDraft& Draft);
     void CommitWood(FTelperionTreeDraft& Draft);
+    void CommitCutWood(const FTelperionTreeDraft& Draft);
     void CommitElements(FTelperionTreeDraft& Draft);
     void CommitFoliage(FTelperionTreeDraft& Draft);
-    void CommitShadowPieces(FTelperionTreeDraft& Draft);
+    void MakeShadowPieces(const FTelperionTreeDraft& Draft);
     void ApplyShadowPieceVisibility();
     /** The tree on screen: its rest geometry, and the keys of the element meshes it is drawn with. */
     TSharedPtr<FTelperionTreeDraft> Drawn;
@@ -424,22 +513,23 @@ private:
     void ApplySeasonalMaterialState();
     /** Leaves farther than this many centimetres stand still and at their built size; 0 moves all of them. */
     int32 LeafMotionDistance() const;
+    /** Farther than this many centimetres wood and flowers stand still; 0 moves all of them. */
+    int32 MotionDistance() const;
     void ApplyWpoDistanceSettings();
 
     void UpdateBodyMotion(float DeltaTime);
     void GatherActorContacts();
     void GatherTerrainGroundPlanes();
+    void FindGroundUnderTwigs(const UWorld& World);
     void ApplyLimbPosesToGeometry();
     bool EnsureLimbPoseTexture(uint32 PoseCount);
     void UpdateLimbPoseTexture(const TelperionLimbPose* Poses, uint32 PoseCount);
+    UMaterialInterface* DefaultCutWood() const;
     void RefreshMaterialInstances();
     void ApplyProceduralMaterialParameters();
     void BindLimbPoseParameters();
     void ApplyLimbPosesCpuFallback(const TelperionLimbPose* Poses, uint32 PoseCount);
     void UpdateLimbCapsules(const TelperionLimbPose* Poses, uint32 PoseCount);
-    bool HandlePendingFractures();
-
-    bool FindNearestLimb(const FVector& LocalTelperionPoint, uint32& OutLimbId, float& OutChordS) const;
 
     UPROPERTY(Transient)
     TObjectPtr<UProceduralMeshComponent> WoodMesh = nullptr;
@@ -500,6 +590,9 @@ private:
     TObjectPtr<UMaterialInterface> BuiltInFoliageRtMaterial = nullptr;
 
     UPROPERTY()
+    TObjectPtr<UMaterialInterface> BuiltInCutWoodMaterial = nullptr;
+
+    UPROPERTY()
     TObjectPtr<UTexture2D> BuiltInIdentityPoseTexture = nullptr;
 
     UPROPERTY(Transient)
@@ -523,6 +616,15 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<UMaterialInstanceDynamic> LeafRtMID = nullptr;
 
+    /** Only on a tree with cut wood to show. */
+    UPROPERTY(Transient)
+    TObjectPtr<UMaterialInstanceDynamic> CutWoodMID = nullptr;
+
+    /** What CutWoodMID reads of the tree's cuts. */
+    UPROPERTY(Transient)
+    TObjectPtr<UTexture2D> CutRowsTexture = nullptr;
+
+    TWeakObjectPtr<UMaterialInterface> CutWoodMIDSource;
     TWeakObjectPtr<UMaterialInterface> BarkMIDSource;
     TWeakObjectPtr<UMaterialInterface> LeafMIDSource;
     TWeakObjectPtr<UMaterialInterface> FlowerMIDSource;
@@ -569,16 +671,6 @@ private:
 
     TArray<FSavedLimbDamage> SnapshotIntactDamage() const;
     void RestoreSavedDamage(const TArray<FSavedLimbDamage>& Saved);
-    void BreakAgain(const TArray<TelperionFractureEvent>& Events);
-
-    // Optional subset of active limbs & cut plane (for detached pieces).
-    TSet<uint32> IncludedLimbs;
-    bool bIsDetachedPiece = false;
-    bool bHasCutPartition = false;
-    uint32 CutPartitionLimbId = 0;
-    FVector CutPartitionPointT = FVector::ZeroVector;
-    FVector CutPartitionNormalT = FVector::UpVector;
-
     struct FCapsuleRef
     {
         float A[3];
@@ -592,6 +684,8 @@ private:
     TArray<FTransform> ScratchLeafTransforms;
     TArray<FTransform> ScratchFlowerTransforms;
     TArray<FCapsuleRef> CapsuleRefs;
+    /** They stand as the tree was built, not yet as the wind holds it. */
+    bool bCapsulesAtRest = false;
 
     bool bCpuFallbackActive = false;
 
