@@ -64,11 +64,26 @@ void ATelperionTreeActor::EnableDynamicRigidBody(
         }
     }
 
+    // Chaos adds the weight of every welded capsule to the root's: together they are to weigh what the wood does.
+    const float Share = FMath::Max(MassKg, 0.05f) / FMath::Max(PhysicsRoot->GetMass(), UE_SMALL_NUMBER);
+    if (TreeComponent)
+    {
+        for (UCapsuleComponent* Cap : TreeComponent->GetLimbCapsules())
+        {
+            if (Cap)
+            {
+                Cap->BodyInstance.SetMassScale(Share); // Its own: the component hands out the root's once welded.
+            }
+        }
+    }
+    PhysicsRoot->SetMassOverrideInKg(NAME_None, FMath::Max(MassKg, 0.05f) * Share, true);
+
     // The capsules are a coarse picture of the wood. The body turns about the middle of the wood itself.
+    // The offset moves only the root's own share of the weight.
     if (!LocalCenterOffsetUE.IsNearlyZero())
     {
         PhysicsRoot->SetCenterOfMass(PhysicsRoot->GetComponentQuat().UnrotateVector(
-            PhysicsRoot->GetComponentLocation() - PhysicsRoot->GetCenterOfMass()));
+            PhysicsRoot->GetComponentLocation() - PhysicsRoot->GetCenterOfMass()) / Share);
     }
 
     if (!LinearImpulseWorld.IsNearlyZero())

@@ -252,6 +252,7 @@ namespace
             Stage.Check(Tree.GetCuts().Num() == 1 && Tree.GetCuts()[0].Tool == ETelperionCutTool::Axe && HasCutWood(Tree), TEXT("  and its mark is on the wood"));
             if (Fallen.Pieces.Num() == 1)
             {
+                Stage.Frame(); // Chaos takes up the push with its next step.
                 const FVector Speed = Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity();
                 Stage.Check(Speed.X > 100.0 && Speed.X < 400.0 && FMath::Abs(Speed.Y) < 20.0, FString::Printf(
                     TEXT("  the piece leaves the way of the blow, at %.0f cm/s"), Speed.X));
