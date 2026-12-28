@@ -444,7 +444,7 @@ fn gap(
     // Clear of the ground, so the curve is the parabola (fn-301).
     let clear = Vec3::Y * 100.0;
     let lines: Vec<_> =
-        telperion_core::foliage::leaflets(clear, Vec3::X, (young, Some(0.0)), n, split)
+        telperion_core::foliage::leaflets(clear, Vec3::X, (young, Some(0.0.into())), n, split)
             .map(|l| {
                 let scale = young.size * l.share.unwrap_or(1.0);
                 (l.at, l.at + l.axis * (blade * scale), width * scale)

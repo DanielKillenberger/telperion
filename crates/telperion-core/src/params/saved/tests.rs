@@ -97,7 +97,11 @@ fn every_release_saved_a_tree_that_opens() {
     let since = ["/material/plateStretch", "/material/barkFibre"];
     for entry in catalogue::entries().filter(|e| !since.contains(&e.path())) {
         let saved = document["family"].pointer(entry.path());
-        let saved = saved.cloned().unwrap_or(Value::Null);
+        // A row younger than the release opens at the answer `YOUNGER` gives it.
+        let answer = YOUNGER.iter().find(|(path, _)| *path == entry.path());
+        let saved = saved
+            .cloned()
+            .unwrap_or_else(|| json!(answer.map(|(_, value)| value)));
         assert_eq!(number_or(&entry.get(&family).encode()), number_or(&saved));
     }
 }

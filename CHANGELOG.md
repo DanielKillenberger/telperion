@@ -4,6 +4,8 @@
 
 The npm package.
 
+**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old name of one bark parameter. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+
 ### Thin shoots no longer stand as dark dots
 
 You change no code, and no tree grows differently.
@@ -27,6 +29,16 @@ You change no code and no saved family. The same seed grows a slightly different
 - **One hidden rule stays for now, and is named.** Where `apicalControl` is over 0.55, side branches stop at a set distance from the trunk. The Norway spruce needs it: without it an old one is some 45 m wide. [The pipeline page](docs/pipeline.md#stage-2-the-closed-loop-grower-fn-384) says which trees feel it.
 - **A limb is drawn in one piece past a dead tip.** Where a limb's own tip had died and lost its leaves, and a side shoot carried it on, some trees drew a cap and a new joint in the middle of the limb. The bark now runs through.
 - **No parameter came, went or moved.** Every shipped tree keeps its values.
+
+### Fronds can bend, wind and unroll
+
+You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
+
+- **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+
+### A model for a forest needs less memory while it is made
+
+- **`surface: "limbs"`, beside `steps`, builds only the wood that `ThreeForest` draws close by.** With `surface: true` the outputs take up to twice the memory until you let go of them, and the forest looks the same. A tree drawn alone needs `true`.
 
 ### Bark can tear into strips
 
@@ -116,12 +128,13 @@ Tree Studio.
 C and the Unreal plugin.
 
 - **C and Unreal name a parameter by its path**, as npm, Studio and a saved family do. In Unreal, `ChangeParameters({"/canopy/scatter": 40})` rebuilds the tree and `GetFamilyJson` hands it out. `GetCurrentParameters`, `SetParameters`, `InitializeEmptySessionFromParams`, `GetPresetParams` and `BlendPresetParams` are gone, and the list of floats with them. A tree saved by an older Telperion now opens in C and Unreal as it does in npm; a JSON file that states only some parameters is refused, and `ChangeParameters` does that. Trees you placed by preset or by a whole JSON file need no change, and single twigs of them differ, because their parameters are no longer rounded to 32 bits. [docs/native-entry.md](docs/native-entry.md) has the C calls. The interface version is 2, and the plugin grows nothing with a library of another version.
+- **The C calls that took floats are gone or take text.** `telperion_params_from_json`, `_default`, `_blend` and `_validate`, `telperion_param_count` and both `telperion_preset_params` calls made room for `telperion_family_open`, `_change` and `_blend` and `telperion_preset_family`, and `telperion_session_create` takes a family. `telperion_session_grow_to` made room for `telperion_session_step_year`, which counts years and not to an age. `telperion_mesh_material_params_v2` lost its `_v2`, and `telperion_wind_reset` is gone. [What to call instead](docs/migration-0.7.0.md#c).
 - **C takes the wind's direction in degrees**, not radians, and a crown's centre has Y up. Unreal's wind is unchanged: 0 degrees blows every tree toward the world's -Y and 90 toward +X, however it is turned.
 - **A game with the Unreal plugin can be packaged again.** Cooking stopped because the plugin preferred a default leaf material older than its own code.
 
 The landscape page.
 
-- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs about 3.6 GB, where it took 9.9, and flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
+- **A forest that has grown gives its memory back.** With 1,024 trees the browser kept about 9.8 GB once the last tree stood; two seconds later it now holds about 1.3 GB, and about 0.7 GB once you stop the tour. While the trees grow it needs at most about 2.4 GB on a Mac, where it took 8.2, and planting takes about 5 s longer. On a desktop computer, flying through them afterwards stayed just under 1.5 GB. No tree changes. A tree is grown again for its full mesh each time you come near it, as many at once as their size leaves room for: on a Mac the nearest took about 0.3 s at the median where it took 0.25, and nine in ten of all in view came within 3.5 s where it was 1.4. The grove page grows its trees on the same workers and by the same rule; its memory was not measured.
 
 ## 0.6.2
 

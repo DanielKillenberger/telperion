@@ -30,6 +30,7 @@ After this, cracked bark breaks the way growing bark does, with cracks that star
 - Host, 27 Dec 2026: chosen as the next engine work because it touches the most of the 191 species, by the tree maker's own count.
 - To see the dark patches: `target/ci/examples/headless --preset date-palm --seed 1 --no-figure --out boots.png --camera '{"azimuth":205,"elevation":0,"targetHeight":0.15,"distance":4}'`. Reported by the tree maker's builder; the cause was not looked for.
 - The three botanical checks: growth and age stretch and shed the bark (a cause, not an outcome); R3 asks for existing rows first; the pattern comes from the tree's own seed, so two trunks differ.
+- Builder, 28 Dec 2026 (R7, its own pull request): the patches are the trunk showing through. A low, worn leaf base has flat faces on a round trunk, and on 174 of the date palm's 256 bases they ran up to 6.9 mm under the bark. Near the ground 20 bases were buried up to 78 mm, because the surface widens the trunk there and the bases did not follow. A base now stands out as far as its faces need, up to its unworn length, narrows where that is not enough, and follows the widened trunk.
 
 ## Open Questions
 

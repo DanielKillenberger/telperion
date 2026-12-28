@@ -294,6 +294,42 @@
     "reason": "The share a base is packed into its cell; it does not limit generated populations."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". clamp ( - 1 . , 1 . )",
+    "classification": "numeric",
+    "reason": "The cosine of the angle a stem's swing makes with a base's radial, held in the arc cosine's own domain against rounding; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "Where the end of a base's own height cuts one segment of the stem's polyline, held within the segment."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( 0 . )",
+    "classification": "numeric",
+    "reason": "An angle past the base's edge is none where the swing already falls within its breadth; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( base . cell [ 1 ] [ 0 ] . abs ( ) )",
+    "classification": "numeric",
+    "reason": "The broader of a cell's two half-diagonals round the stem; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( base . cell [ 1 ] [ 1 ] . abs ( ) )",
+    "classification": "numeric",
+    "reason": "The taller of a cell's two half-diagonals along the stem; it does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/branching/leaf_bases.rs",
+    "site": ". max ( out . length ( ) * past . sin_cos_fixed ( ) . 1 )",
+    "classification": "algorithm",
+    "reason": "The furthest the stem swings out under one base, over the segments beneath it."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/drawn.rs",
     "site": ". clamp ( 1e - 4 , 1 . 0 )",
     "classification": "numeric",
@@ -913,18 +949,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
-    "site": ". max ( 0 . )",
-    "classification": "algorithm",
-    "reason": "Nonnegative length/radius/radicand domain; negative geometric magnitude has no physical representation."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
-    "site": ". max ( 0 . )",
-    "classification": "algorithm",
-    "reason": "fn-301 `acosh`: the radicand (x-1)(x+1) is nonnegative where a resting frond lies (x >= 1); the floor holds rounding at x = 1, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
     "site": ". max ( FINEST )",
     "classification": "numeric",
     "reason": "A frond's rachis tapers to its tip but is never drawn finer than the finest wood the engine draws (fn-283 R3; fn-301 moved the radius into the frond curve, `leaflet::radius`); a drawing tolerance, not a population limit."
@@ -1279,33 +1303,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
-    "site": ". max ( along ( 2 ) )",
-    "classification": "algorithm",
-    "reason": "The larger of two projected margin coordinates is the trailing edge of this pinnule."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
-    "site": ". min ( 1 . )",
-    "classification": "algorithm",
-    "reason": "Smoothstep reaches full vigour once a distal pair has grown through one station interval."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
-    "site": ". min ( along ( 14 ) )",
-    "classification": "algorithm",
-    "reason": "The smaller of the next two margin coordinates is the leading edge of the next pinnule."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
     "site": ". min ( axis . len ( ) - 1 )",
     "classification": "algorithm",
     "reason": "The shorter neighbouring blade weights a gap so the birth of a new pair contributes continuously."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
-    "site": ". min ( pair [ 5 ] . distance ( pair [ 0 ] ) )",
-    "classification": "algorithm",
-    "reason": "The tip tangent uses the last section itself as its upper neighbour."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
@@ -1620,6 +1620,18 @@
     "reason": "The three rows of one basis column of a leaf transform; a column has three."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( PI )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". min ( lean . max ( PI ) )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/shoot.rs",
     "site": "if zone < = 0 . | | y > = zone {",
     "classification": "parameter",
@@ -1642,6 +1654,12 @@
     "site": "while segment > 0 & & along [ segment ] > distance {",
     "classification": "algorithm",
     "reason": "Finds the authored run/station's containing segment; index zero is the natural start of the polyline."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/carry.rs",
+    "site": "const N : usize > Plain for [ T ;",
+    "classification": "algorithm",
+    "reason": "The length of a fixed array written as bytes, a type parameter; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/arena.rs",
@@ -3046,6 +3064,18 @@
     "site": ". max ( 0 . )",
     "classification": "numeric",
     "reason": "The rise on the lean counts for a needle on the upper side of its shoot and not for one below."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/rest.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "The yearly decay of dormant buds as the growth itself computes it, so a waiting tree's buds are given back bit for bit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/rest.rs",
+    "site": "const WIDTH : [ usize ;",
+    "classification": "algorithm",
+    "reason": "Bytes each field of a segment takes in a waiting tree's written form; it limits no generated population."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/storage.rs",
@@ -5796,6 +5826,36 @@
     "reason": "A shaped run has two or three sampled rings; the clamp maps its sample index onto the section's three rings and does not limit generated populations."
   },
   {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A cosine held in the arc cosine's domain, and a whole cell where the faces cover it; it shapes one base's outline and does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( 1 . )",
+    "classification": "numeric",
+    "reason": "A cosine held in the arc cosine's domain, and a whole cell where the faces cover it; it shapes one base's outline and does not limit generated populations."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". min ( 2 . * tangent )",
+    "classification": "numeric",
+    "reason": "The end of a base spans no more of the round trunk than two tangents reach, or it would run under the bark; it shapes one base's outline."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": "if turn < = 0 . {",
+    "classification": "numeric",
+    "reason": "A cell of no breadth round the stem has no face to hold clear of it."
+  },
+  {
+    "path": "crates/telperion-core/src/tree/section.rs",
+    "site": ". max ( self . corners [ 1 ] [ 1 ] . abs ( ) )",
+    "classification": "numeric",
+    "reason": "The taller of a section's two half-diagonals along the stem; it does not limit generated populations."
+  },
+  {
     "path": "crates/telperion-core/src/wind.rs",
     "site": ". clamp ( 0 . 0 , 0 . 1 )",
     "classification": "algorithm",
@@ -7573,7 +7633,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/compound.rs",
-    "site": "if p . leaflet_join > 0 . {",
+    "site": "if joined : : sheeted ( p ) > 0 . {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws each leaflet's own blade as before; the row's dormant state, not a limit."
   },
@@ -7669,7 +7729,7 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/stage.rs",
-    "site": "if input . canopy . rosette_fronds > 0 . & & input . canopy . leaflet_join > 0 . {",
+    "site": "if input . canopy . rosette_fronds > 0 . & & foliage : : joined : : sheeted ( & input . canopy ) > 0 . {",
     "classification": "algorithm",
     "reason": "a-fan-palm-s-leaf-is-one-blade-that-splits-part-of-the-way: the default of zero draws the segments' own blade as before; the row's dormant state, not a limit."
   },
@@ -8008,5 +8068,251 @@
     "site": "if family . age < 1 . 0 | | family . age . fract ( ) ! = 0 . 0 {",
     "classification": "algorithm",
     "reason": "The grower's own rule, that a tree grows whole years and one at least, said when a saved tree is opened; it caps no age."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "Nonnegative length/radius/radicand domain; negative geometric magnitude has no physical representation."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "fn-301 `acosh`: the radicand (x-1)(x+1) is nonnegative where a resting frond lies (x >= 1); the floor holds rounding at x = 1, not a limit."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a young tip past its establishment has no strength left to gain; a share of one leaflet's size, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". max ( along ( lower [ 2 ] ) )",
+    "classification": "algorithm",
+    "reason": "The larger of two projected margin coordinates is the trailing edge of this pinnule."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
+    "site": ". min ( along ( upper [ 2 ] ) )",
+    "classification": "algorithm",
+    "reason": "The smaller of the next two margin coordinates is the leading edge of the next pinnule."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: how far the outline's foot is broad, a share between the row's pointed and blunt ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: how far the outline's tip is blunt, a share between the row's pointed and blunt ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a row at or below the join is held whole; the distance past it is never negative."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: past the span it eases over, a margin is free: its hold is a share and never negative."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". max ( strayed ( & lists [ 1 ] ) )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a step's deviation is the farthest any blade strays; a measurement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "Smoothstep reaches full vigour once a distal pair has grown through one station interval."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a web's easing ends at the blade's tip, the end of the blade itself."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: less than one tooth a margin fades with the count, as the outline's own teeth do (`outline::carrier`)."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". min ( 1 . - join )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a web eases over its own length or what the blade has left past it, as `joined::Fan::vertex` does."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": ". min ( 1 . / 3 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the rounded end is half the blade's width and stays within its last third, where its rows stand; a shape, not a count."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": "for k in 0 . . ranks [ 0 ] . len ( ) - 1 {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: every blade of the rank; the last entry is the axis's own end, which bears none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/pinna/pinnule.rs",
+    "site": "for row in ( 0 . . seam ) . map ( | row | 1 + 2 * row ) {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: every row the web holds whole, whose margin this blade shares with the last one; it welds and limits nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". clamp ( - 1 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a cosine kept in its domain against rounding; not a limit on growth."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a station is a share of the stalk; the ends are the stalk's own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the piece before a node, and the first piece at the foot, which has none before it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". max ( crate : : pipeline : : FINEST )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the stalk is never thinner than the finest wood, which its stiffness is read against."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( SPURTS - 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the last draw interval holds the tip itself; an index within a fixed set."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( STEPS - 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the last piece holds the tip itself; an index within the solve."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": ". min ( STEPS - 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the piece after a node, and the last piece at the tip, which has none after it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "const STEPS : usize = 32 ;",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the pieces a stalk's bend is solved in, a numeric resolution; every frond and leaflet is still drawn."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "const TURNS : usize = 16 ;",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the turns the bend and its weight are solved in, a numeric tolerance."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for i in ( 0 . . STEPS ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: walks the solve's pieces from the tip down to sum the weight past each."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for i in 0 . . STEPS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: walks the solve's pieces from the foot out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for _ in 0 . . = TURNS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: repeats the solve until the bend has settled; it grows nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "if straight | | p . rachis_length < = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a stalk of no length, or one that neither winds, sags nor is still rolled, is the closed-form arch; nothing is left out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course.rs",
+    "site": "for i in 0 . . STEPS {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the arch as it lies on the ground is turned over the pieces the stalk is solved in."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course/furl.rs",
+    "site": "for i in ( 0 . . STEPS ) . rev ( ) {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: the coil is summed over the pieces the stalk is solved in."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/course/furl.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: how far a place on the stalk has opened is a share."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": ". min ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: how far a blade faces its own way is a share; at one it is all its own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/leaflet.rs",
+    "site": "if tires ( p ) < = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: an axis that does not tire lays its blades evenly, so a place and a number are one; nothing is left out."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 1 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a crown of one frond has no age to share out; keeps the division from zero."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( crate : : pipeline : : FINEST )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond's foot stands clear of the soil by its own bark, never thinner than the finest wood."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". min ( 0 . 5 * PI )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond under the soil comes out no flatter than along it."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 0 . )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond that leaves clear of the soil climbs nothing."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": "if climb < = 0 . {",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a frond clear of the soil, or on a stem that was not drawn down, starts where it is."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "ferns-are-tree-ferns-without-a-trunk: a split frond of no leaflet has no last station; its stalk is read as of one."
   }
 ]

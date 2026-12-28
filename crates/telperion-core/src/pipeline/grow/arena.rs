@@ -39,7 +39,7 @@ pub struct Cohort {
     pub wood_vol: f64,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Segment {
     pub parent: u32, // u32::MAX for root collar
     pub key: u64,

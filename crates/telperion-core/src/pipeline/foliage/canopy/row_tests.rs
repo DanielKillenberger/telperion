@@ -2,7 +2,7 @@
 //! on that tree. `applies` is read here clause by clause, and each clause is
 //! put to the tree: a row nothing reads cannot hide behind a sentence.
 use crate::catalogue::{self, Dial, Entry};
-use crate::pipeline::{self, grow::SHOOTLET_TARGET_AREA, Built, Request};
+use crate::pipeline::{self, foliage::joined, grow::SHOOTLET_TARGET_AREA, Built, Request};
 use crate::{foliage::ElementParams, Family, Result};
 
 /// A tree of each kind of foliage: two broad leaves, a needle, a palm young
@@ -100,6 +100,10 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
             needles(e) && e.section_roundness >= 1. && p.rosette_fronds <= 0.
         }
         "no leaflet grouping (`leafletCount` one or `rachisLength` zero)" => !grouped,
+        "leaflets joined into one blade (`leafletJoin` above zero, `pinnaContinuation` zero, \
+         neither a card nor `cauline` leaves beside the fronds)" => {
+            joined::share(p, e) > 0. && joined::sheeted(p) > 0.
+        }
         "`leafletCount` one" => p.leaflet_count <= 1.,
         "`leafletCount` below two" => p.leaflet_count < 2.,
         "no rosette and no leaf bases (`rosetteFronds` and `leafBases` zero)" => {
@@ -111,7 +115,6 @@ fn holds(clause: &str, f: &Family, built: &Built) -> bool {
         "no dead frond" => p.skirt_fronds <= 0. || p.skirt_length <= 0. || p.rosette_fronds <= 0.,
         "a card" => e.card,
         "a rosette beside `cauline` leaves" => p.rosette_fronds > 0. && p.cauline > 0.,
-        "`pinnaContinuation` dividing the leaflets" => super::super::pinna::active(p, e),
         "a frond still establishing" => {
             p.rosette_fronds > 0. && p.frond_establishment > 0. && f.age < p.frond_establishment
         }

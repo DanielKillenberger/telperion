@@ -6,7 +6,10 @@
 //! only as often as the tree's place in the view is worth.
 use std::collections::{hash_map::Entry, HashMap};
 
-use telperion_core::{mesh::GrowthSession, CrownSummary, Detail, ExternalCanopy};
+use telperion_core::{
+    mesh::{GrowthSession, RestingSession},
+    CrownSummary, Detail, ExternalCanopy,
+};
 use wasm_bindgen::prelude::*;
 
 use super::{js_val, parsed};
@@ -36,10 +39,10 @@ fn crown_json(session: &GrowthSession) -> String {
 
 /// Per-Web-Worker session holder: grows each tree once off the main thread,
 /// year by year, and draws, packs or refines the year it stands at without
-/// repeating `grow_to`.
+/// repeating `grow_to`. Between two jobs a tree is held small.
 #[wasm_bindgen]
 pub struct WebTreeWorker {
-    sessions: HashMap<u32, GrowthSession>,
+    sessions: HashMap<u32, RestingSession>,
     crown: Option<String>,
     hero: Option<Vec<u8>>,
 }
@@ -51,35 +54,62 @@ impl Default for WebTreeWorker {
 }
 
 impl WebTreeWorker {
-    fn session(&self, spec_id: u32) -> Result<&GrowthSession, JsValue> {
-        self.sessions.get(&spec_id).ok_or_else(|| {
+    fn held(&mut self, spec_id: u32) -> Result<&mut RestingSession, JsValue> {
+        self.sessions.get_mut(&spec_id).ok_or_else(|| {
             JsValue::from_str(&format!(
                 "tree spec {spec_id} is not retained in this worker"
             ))
         })
     }
 
-    /// Grows `spec_id` to `target_age` under its neighbours' crowns. The
-    /// session begins lazily: a spec id owns one family until `release` or
-    /// `clear`.
-    fn grown(
+    /// What `job` makes of tree `spec_id` as it stands.
+    fn drawn<T>(
+        &mut self,
+        spec_id: u32,
+        job: impl FnOnce(&GrowthSession) -> crate::Result<T>,
+    ) -> Result<T, JsValue> {
+        let drawn = self.held(spec_id)?.read(job);
+        drawn.map_err(|e| js_val(e.into()))?.map_err(js_val)
+    }
+
+    /// Grows `spec_id` to `target_age` under its neighbours' crowns and leaves
+    /// it awake. The session begins lazily: a spec id owns one family until
+    /// `release` or `clear`.
+    fn advanced(
         &mut self,
         spec_id: u32,
         family_json: &str,
         target_age: u32,
         neighbor_json: Option<String>,
     ) -> Result<&GrowthSession, JsValue> {
-        let session = match self.sessions.entry(spec_id) {
-            Entry::Occupied(slot) => slot.into_mut(),
-            Entry::Vacant(slot) => {
-                let family = parsed(family_json).map_err(JsValue::from)?;
-                slot.insert(GrowthSession::begin(family).map_err(|e| js_val(e.into()))?)
-            }
-        };
+        if let Entry::Vacant(slot) = self.sessions.entry(spec_id) {
+            let family = parsed(family_json).map_err(JsValue::from)?;
+            let seed = GrowthSession::begin(family).map_err(|e| js_val(e.into()))?;
+            slot.insert(RestingSession::new(seed));
+        }
+        let session = self.held(spec_id)?.wake().map_err(|e| js_val(e.into()))?;
         let age = f64::from(target_age.min(session.horizon()));
         session.set_external_canopies(external_canopies(neighbor_json)?);
         session.grow_to(age).map_err(|e| js_val(e.into()))?;
         Ok(session)
+    }
+
+    /// `advanced`, what the caller reads from it, and the tree small again.
+    fn grown<T>(
+        &mut self,
+        spec_id: u32,
+        family_json: &str,
+        target_age: u32,
+        neighbor_json: Option<String>,
+        read: impl FnOnce(&GrowthSession) -> Result<T, JsValue>,
+    ) -> Result<T, JsValue> {
+        let grown = self
+            .advanced(spec_id, family_json, target_age, neighbor_json)
+            .and_then(read);
+        if let Some(tree) = self.sessions.get_mut(&spec_id) {
+            tree.rest();
+        }
+        grown
     }
 }
 
@@ -106,8 +136,23 @@ impl WebTreeWorker {
         target_age: u32,
         neighbor_json: Option<String>,
     ) -> Result<String, JsValue> {
-        self.grown(spec_id, family_json, target_age, neighbor_json)
-            .map(crown_json)
+        self.grown(spec_id, family_json, target_age, neighbor_json, |tree| {
+            Ok(crown_json(tree))
+        })
+    }
+
+    /// A year of a tree that stood and is grown again for the job at hand: it
+    /// is not written small after each, but stays awake for that job.
+    #[wasm_bindgen(js_name = growYearAgain)]
+    pub fn grow_year_again(
+        &mut self,
+        spec_id: u32,
+        family_json: &str,
+        target_age: u32,
+        neighbor_json: Option<String>,
+    ) -> Result<(), JsValue> {
+        self.advanced(spec_id, family_json, target_age, neighbor_json)
+            .map(drop)
     }
 
     /// The year tree `spec_id` stands at, packed for the forest's arenas: the
@@ -129,7 +174,7 @@ impl WebTreeWorker {
             passing,
             hero,
         };
-        let (packed, hero) = pack_session(self.session(spec_id)?, how).map_err(js_val)?;
+        let (packed, hero) = self.drawn(spec_id, |tree| pack_session(tree, how))?;
         self.hero = hero;
         Ok(packed.into_boxed_slice())
     }
@@ -147,7 +192,7 @@ impl WebTreeWorker {
     pub fn grow_packed(&mut self, spec_id: u32, family_json: &str) -> Result<Box<[u8]>, JsValue> {
         self.sessions.remove(&spec_id);
         self.crown = None;
-        self.grown(spec_id, family_json, u32::MAX, None)?;
+        self.grown(spec_id, family_json, u32::MAX, None, |_| Ok(()))?;
         self.pack_tree(spec_id, false, false, false)
     }
 
@@ -163,15 +208,16 @@ impl WebTreeWorker {
         min_wood_radius: f64,
         neighbor_json: Option<String>,
     ) -> Result<Box<[u8]>, JsValue> {
-        let session = self.grown(spec_id, family_json, target_age, neighbor_json)?;
         let detail = Detail {
             min_wood_radius,
             foliage_prefix,
         };
-        let coarse = session
-            .drawn_with_detail(f64::from(session.committed()), detail)
-            .map_err(|e| js_val(e.into()))?;
-        self.crown = Some(crown_json(session));
+        let (coarse, crown) =
+            self.grown(spec_id, family_json, target_age, neighbor_json, |tree| {
+                let coarse = tree.drawn_with_detail(f64::from(tree.committed()), detail);
+                Ok((coarse.map_err(|e| js_val(e.into()))?, crown_json(tree)))
+            })?;
+        self.crown = Some(crown);
         Ok(encode_tree_mesh(&coarse)
             .map_err(js_val)?
             .into_boxed_slice())
@@ -188,15 +234,45 @@ impl WebTreeWorker {
     /// for the card (`submitHeroMeshBytes`, `stageHero`).
     #[wasm_bindgen(js_name = refineHero)]
     pub fn refine_hero(&mut self, spec_id: u32) -> Result<Box<[u8]>, JsValue> {
-        refine_hero(self.session(spec_id)?)
-            .map(Vec::into_boxed_slice)
-            .map_err(js_val)
+        self.drawn(spec_id, refine_hero).map(Vec::into_boxed_slice)
     }
 
     /// Read synchronously with refinement before processing another job.
     #[wasm_bindgen(js_name = currentAge)]
     pub fn current_age(&self, spec_id: u32) -> Option<u32> {
-        self.sessions.get(&spec_id).map(GrowthSession::committed)
+        self.sessions.get(&spec_id).map(RestingSession::committed)
+    }
+
+    /// Tree `spec_id` whole, for `takeTree` in another worker; none where this
+    /// one does not hold it. It stays here until the worker ends.
+    #[wasm_bindgen(js_name = carryTree)]
+    pub fn carry_tree(&mut self, spec_id: u32) -> Result<Option<Box<[u8]>>, JsValue> {
+        let Some(tree) = self.sessions.get_mut(&spec_id) else {
+            return Ok(None);
+        };
+        let state = tree.carried().map_err(|e| js_val(e.into()))?;
+        Ok(Some(state.into_boxed_slice()))
+    }
+
+    /// Holds the tree another worker's `carryTree` wrote.
+    #[wasm_bindgen(js_name = takeTree)]
+    pub fn take_tree(
+        &mut self,
+        spec_id: u32,
+        family_json: &str,
+        state: &[u8],
+    ) -> Result<(), JsValue> {
+        let family = parsed(family_json).map_err(JsValue::from)?;
+        let tree = RestingSession::taken(family, state).map_err(|e| js_val(e.into()))?;
+        self.sessions.insert(spec_id, tree);
+        Ok(())
+    }
+
+    /// Bytes of this worker's memory beyond the trees it holds. Wasm never
+    /// gives them back.
+    pub fn spare(&self) -> f64 {
+        let held: usize = self.sessions.values().map(RestingSession::held).sum();
+        core::arch::wasm32::memory_size(0) as f64 * 65536.0 - held as f64
     }
 
     /// Drops all this worker holds of tree `spec_id`, once it left the

@@ -32,9 +32,11 @@
 //! The rows, their rails and the apices are read with the placement compiled
 //! out, so the leaf plan can tell a frond crown from a clothed one; only the
 //! placing itself needs the `geometry` feature.
-use super::organs::{apex, frond_key, frond_leaflets, placement};
+use super::organs::{apex, frond_key, frond_leaflets, placement, vigour};
 use super::{
+    course::Course,
     crown::{Crown, Split},
+    leaflet::{station, Stalk},
     CanopyParams,
 };
 #[cfg(feature = "geometry")]
@@ -43,13 +45,14 @@ use super::{
     Instances,
 };
 use crate::rng::Rng;
-#[cfg(feature = "geometry")]
-use crate::Error;
 use crate::{
     math::{sort_by, Transcendental, Vec3},
     tree::Tree,
     Result,
 };
+#[cfg(feature = "geometry")]
+use crate::{support, Error};
+use std::f64::consts::PI;
 
 /// The most fronds one rosette bears, and the most leaflets one rachis
 /// carries: rails wide enough for any crown a table has asked for.
@@ -187,7 +190,7 @@ pub(super) fn count(tree: &Tree, p: &CanopyParams) -> Result<usize> {
         }
         let crown = Crown::of(tree, &p);
         for serial in crown.serials() {
-            let leaves = match p.leaflet_join > 0. {
+            let leaves = match super::joined::sheeted(&p) > 0. {
                 true => 1,
                 false => {
                     let key = frond_key(stem, serial);
@@ -220,6 +223,11 @@ pub(super) struct Frond {
     /// Its leaflets as strips of one blade while it was made young.
     pub(super) split: Option<Split>,
     pub(super) dead: bool,
+    /// How far it is through its life, none at the newest.
+    pub(super) age: f64,
+    /// The share of its life since it emerged: one place on the newest once
+    /// it is whole, less while it unfolds (`frondUnrolling`).
+    pub(super) emerged: f64,
 }
 
 /// Every frond of one rosette, newest first (`slots`), each at its place
@@ -258,11 +266,13 @@ fn fronds<'t>(
     let total = fronds + skirt(p);
     let (normal, binormal) = frame(rosette.axis);
     let (rosette, p) = (*rosette, *p);
+    let stem = stem_node(tree, &rosette);
     let mut above = 0.0;
     crown.serials().map(move |serial| {
         let unfolded = crown.unfolded(serial as f64);
         let established = crown.established(serial as f64);
         let k = above;
+        let vigour = vigour(&p, frond_key(stem, serial));
         above += unfolded;
         let (sin, cos) = (serial as f64 * p.rosette_divergence.to_radians()).sin_cos_fixed();
         let radial = normal * cos + binormal * sin;
@@ -272,8 +282,10 @@ fn fronds<'t>(
             } else {
                 0.
             };
+            // A weak frond hangs straight down at most.
+            let lean = (p.rosette_pitch + p.rosette_pitch_spread * age).to_radians();
             (
-                (p.rosette_pitch + p.rosette_pitch_spread * age).to_radians(),
+                (lean * (2. - vigour)).min(lean.max(PI)),
                 p.rosette_depth * age,
                 1.0,
             )
@@ -295,7 +307,7 @@ fn fronds<'t>(
         let (a, b) = (living(k), dead(k.max(fronds)));
         let mix = |x: f64, y: f64| x + (y - x) * turned;
         let (pitch, depth, length) = (mix(a.0, b.0), mix(a.1, b.1), mix(a.2, b.2));
-        let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale;
+        let share = unfolded * established * (total - k).clamp(0.0, 1.0) * scale * vigour;
         let canopy = CanopyParams {
             size: p.size * length * share,
             rachis_length: p.rachis_length * length * share,
@@ -314,6 +326,7 @@ fn fronds<'t>(
                 branch.map(|_| rosette.apex),
             ),
         };
+        let at = emerged(at, radial, pitch, (&p, super::rachis::girth(&canopy, &p)));
         Frond {
             serial,
             branch_seat,
@@ -323,14 +336,41 @@ fn fronds<'t>(
             canopy,
             split,
             dead: turned >= 0.5,
+            age: k.min(oldest) / oldest.max(1.),
+            emerged: (k + unfolded) / fronds,
         }
     })
 }
 
+/// How deep in the soil these rows draw a rosette's stem, in metres of the
+/// finished tree: none where they stand no rosette.
+pub(crate) fn burial(p: &CanopyParams) -> f64 {
+    match p.rosette_fronds > 0. {
+        true => p.stem_burial,
+        false => 0.,
+    }
+}
+
+/// Where a frond that leaves its stem at `at` comes out of the soil its
+/// stem was drawn into: it starts upright and has turned to its `pitch` when
+/// it is out, an even arc whose chord leans half as far. It climbs no
+/// further than its stem was drawn down, so one that would leave below the
+/// ground of an unburied stem still does.
+fn emerged(at: Vec3, radial: Vec3, pitch: f64, (p, girth): (&CanopyParams, f64)) -> Vec3 {
+    // Clear of the soil by more than its own bark, so it does not lie on it.
+    let clear = 1.01 * girth.max(crate::pipeline::FINEST);
+    let climb = (clear - at.y).max(0.).min(burial(p));
+    if climb <= 0. {
+        return at;
+    }
+    let (sin, cos) = (0.5 * pitch.min(0.5 * PI)).sin_cos_fixed();
+    at + Vec3::new(radial.x, 0., radial.z) * (climb * sin / cos) + Vec3::Y * climb
+}
+
 /// One frond as placement draws it: the rosette it stands in and its
 /// stem's key, the apex's own whole rows, the frond, the whole leaflets it
-/// carries and the table they are drawn by.
-#[derive(Debug, Clone, Copy)]
+/// carries, the table they are drawn by and the stalk they stand on.
+#[derive(Debug, Clone)]
 pub(super) struct Placed {
     pub(super) rosette: Rosette,
     pub(super) stem: u64,
@@ -338,6 +378,7 @@ pub(super) struct Placed {
     pub(super) frond: Frond,
     pub(super) count: usize,
     pub(super) table: CanopyParams,
+    pub(super) stalk: Stalk,
 }
 
 /// Every frond of every rosette with what placement draws it by, rosettes
@@ -354,6 +395,8 @@ pub(super) fn placed<'t>(
         false => Vec::new(),
     };
     let p = *p;
+    // Every frond of a joined leaf draws one sheet, which takes no course.
+    let stiff = super::joined::sheeted(&p) > 0.;
     all.into_iter().flat_map(move |rosette| {
         let (stem, node) = (stem_key(tree, &rosette), stem_node(tree, &rosette));
         let at = apex(&p, node);
@@ -364,13 +407,25 @@ pub(super) fn placed<'t>(
             .flat_map(move |crown| fronds(tree, &rosette, &at, crown, blade))
             .map(move |frond| {
                 let key = frond_key(node, frond.serial);
+                let table = placement(&frond.canopy, key);
+                let girth = super::rachis::girth(&table, &at);
+                let from = (frond.at, frond.heading, frame(frond.heading).0);
+                let count = frond_leaflets(&at, frond.canopy.leaflet_count, key);
+                // A split blade's stalk ends where its last strip begins.
+                let last = |_| station(count.max(1) - 1, count, &table, frond.split).0;
+                let end = frond.split.map_or(1., last);
+                let course = match stiff {
+                    true => None,
+                    false => Course::of(from, &table, girth, (key, frond.emerged, end)),
+                };
                 Placed {
                     rosette,
                     stem,
                     apex: at,
                     frond,
-                    count: frond_leaflets(&at, frond.canopy.leaflet_count, key),
-                    table: placement(&frond.canopy, key),
+                    count,
+                    table,
+                    stalk: Stalk { girth, course },
                 }
             })
     })
@@ -396,15 +451,15 @@ pub(super) fn clothe(
         frond,
         count,
         table,
+        stalk,
     } in placed(tree, p, blade)
     {
         let from = out.leaves.len();
         let mut rng = stream(seed, stem, &frond);
         let (at, heading, radial) = (frond.at, frond.heading, frond.radial);
-        let girth = super::rachis::girth(&table, &apex);
-        if p.leaflet_join > 0. {
+        if super::joined::sheeted(p) > 0. {
             reserve(out, 1, apex)?;
-            let leaf = (table, count, frond.split, girth);
+            let leaf = (table, count, frond.split, stalk);
             joined(at, heading, leaf, sheet, &mut rng, (wedge, out))?;
         } else {
             reserve(out, count, apex)?;
@@ -413,10 +468,22 @@ pub(super) fn clothe(
                 heading,
                 radial,
                 rosette.axis,
-                (table, count, frond.split, Some(girth)),
+                (table, count, frond.split, Some(stalk)),
                 (&mut rng, None),
                 (wedge, out),
             )?;
+            // The leaflets it has lost, those at its foot first. A lone blade
+            // is no leaflet.
+            let grouped = count > 1 && apex.rachis_length > 0.;
+            let key = frond_key(stem_node(tree, &rosette), frond.serial);
+            for leaf in (0..count).filter(|_| grouped) {
+                let past = p.leaflet_loss * frond.age * (1. - leaf as f64 / count as f64);
+                let own = support::placement_key(key, leaf as u32);
+                let draw = 0.5 + 0.5 * support::evenly(own, support::organ::WEAR);
+                if draw < past {
+                    out.wear(from + leaf, draw < 0.5 * past);
+                }
+            }
         }
         if frond.dead {
             out.wither(from);
@@ -445,7 +512,7 @@ pub(super) fn fan(
     heading: Vec3,
     tangent: Vec3,
     normal: Vec3,
-    (p, count, split, girth): (CanopyParams, usize, Option<Split>, Option<f64>),
+    (p, count, split, stalk): (CanopyParams, usize, Option<Split>, Option<Stalk>),
     (rng, mut more): (&mut Rng, Option<&mut Rng>),
     (wedge, out): (&super::rest::Wedge, &mut Instances),
 ) -> Result<()> {
@@ -467,7 +534,7 @@ pub(super) fn fan(
     }
     let (_, side) = frame(heading);
     for (k, leaflet) in
-        super::leaflet::leaflets(point, heading, (p, girth), count, split).enumerate()
+        super::leaflet::leaflets(point, heading, (p, stalk), count, split).enumerate()
     {
         let rng = match more.as_deref_mut() {
             Some(more) if k > 0 => more,
@@ -502,13 +569,14 @@ pub(super) fn fan(
 fn joined(
     point: Vec3,
     heading: Vec3,
-    (p, count, split, girth): (CanopyParams, usize, Option<Split>, f64),
+    (p, count, split, stalk): (CanopyParams, usize, Option<Split>, Stalk),
     sheet: usize,
     rng: &mut Rng,
     (wedge, out): (&super::rest::Wedge, &mut Instances),
 ) -> Result<()> {
-    use super::leaflet::{leaflets, station};
-    let rows = leaflets(point, heading, (p, Some(girth)), count, split);
+    use super::leaflet::leaflets;
+    let girth = stalk.girth;
+    let rows = leaflets(point, heading, (p, Some(stalk)), count, split);
     let end = rows.last().expect("a frond has a segment");
     let (last, length) = station(count - 1, count, &p, split);
     // The costa as the shared sheet draws it, `sheet` segments of a mature

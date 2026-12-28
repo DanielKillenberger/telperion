@@ -208,6 +208,10 @@ pub mod organ {
     pub const LEAFLETS: u32 = 4;
     pub const SPINES: u32 = 5;
     pub const CLUSTER: u32 = 6;
+    pub const VIGOUR: u32 = 7;
+    /// The first of three: about a stalk's side, its face and itself.
+    pub const WANDER: u32 = 8;
+    pub const WEAR: u32 = 11;
 }
 
 /// 32-bit finaliser for lineage/organ keys.
@@ -258,6 +262,13 @@ fn drawn(w: u32, key: u32, row: u32) -> u32 {
 /// Fractional organ count drawn deterministically under `(key, row)`.
 pub fn organs(count: f64, key: u32, row: u32) -> u32 {
     drawn(word(count), key, row)
+}
+
+/// A draw evenly over -1 to 1 under `(key, row)`.
+pub fn evenly(key: u32, row: u32) -> f64 {
+    let stream = mix32(key ^ lineage_keys::ORGANS as u32);
+    let draw = mix32(stream.wrapping_add(row.wrapping_add(1).wrapping_mul(0x9e37_79b9)));
+    f64::from(draw) / f64::from(u32::MAX) * 2.0 - 1.0
 }
 
 /// Key of placement `ordinal` under bearer `bearer`.
