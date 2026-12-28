@@ -1490,20 +1490,22 @@ export function GrowerDev() {
       {!buildError && (poster ? <Opening src={poster} gone={!!drawn}/>
         : !drawn && <div className="starting" role="status"><Icon name="grow"/>Growing your tree…</div>)}
 
-      <div className="workspace-title" data-covers>
-        <div><h2>{draftName || giftId ? displayTreeName : tree}</h2>
-          <span role="status">{doing ?? sizeOf(displayedAge, stats?.height)}</span>
+      <div className="studio-top" data-covers>
+        <div className="workspace-title" data-covers>
+          <div><h2>{draftName || giftId ? displayTreeName : tree}</h2>
+            <span role="status">{doing ?? sizeOf(displayedAge, stats?.height)}</span>
+          </div>
+          {!exploring && params.blend && <details className="mix-source">
+            <summary>Mixed from {params.blend.replace(/^Blended from /, "").replace(/ [\d.]+%/g, "").replaceAll(" & ", " and ")}</summary>
+            <p>{params.blend}</p>
+          </details>}
+          {exploring ? <button className="glass leave-mix" onClick={leaveMix}><Icon name="back"/>Leave mix</button>
+            : <>{carvingChip}{chip}
+              <button className="glass mix-open" disabled={params !== drawn || refused} onClick={mixThis}><Icon name="mix"/>Mix</button></>}
+          {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()} aria-label="More like this"><Icon name="like"/>{mobile ? "Similar" : "More like this"}</button>}
         </div>
-        {!exploring && params.blend && <details className="mix-source">
-          <summary>Mixed from {params.blend.replace(/^Blended from /, "").replace(/ [\d.]+%/g, "").replaceAll(" & ", " and ")}</summary>
-          <p>{params.blend}</p>
-        </details>}
-        {exploring ? <button className="glass leave-mix" onClick={leaveMix}><Icon name="back"/>Leave mix</button>
-          : <>{carvingChip}{chip}
-            <button className="glass mix-open" disabled={params !== drawn || refused} onClick={mixThis}><Icon name="mix"/>Mix</button></>}
-        {!exploring && !giftId && <button className="glass more-like" disabled={params !== drawn || refused} onClick={() => void neighbours()} aria-label="More like this"><Icon name="like"/>{mobile ? "Similar" : "More like this"}</button>}
+        {environmentBar}
       </div>
-      {environmentBar}
     </>}
     {paired && (mobile ? <PairTop phone={phone} two={two} frozen={inspection.frozen} onLeave={() => { phone.open(null); leaveTwoTrees(); }}/>
       : <PairBar two={two} frozen={inspection.frozen} stage={stage} onLeave={leaveTwoTrees} onStudio={returnToStudioFromPair} onChoose={chooseTwoTrees} onBeforeCopy={flushShareUrl}/>)}
