@@ -328,12 +328,8 @@ pub(crate) fn clothe(tree: &mut Tree, inputs: &Inputs, _request: Request) -> Res
         false => 0.0,
     };
     // The stem is drawn wider toward its foot, and its fibre lies on that.
-    let s = &inputs.surface;
-    let radius = surface::buttress::valley_flare_radius(tree, &s.params);
-    let falloff = s.params.flare_falloff * s.height;
-    branching::clothe(tree, p, blade, &|y| {
-        surface::buttress::flared(radius, falloff, y)
-    })?;
+    let drawn = inputs.plan.flare(tree);
+    branching::clothe(tree, p, blade, &drawn)?;
     // Even a structure-only request reads this row, before leaf planning.
     if p.apical_tuft != 0. {
         foliage::canopy_rows(*p, None)?;
