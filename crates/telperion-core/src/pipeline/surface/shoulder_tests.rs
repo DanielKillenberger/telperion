@@ -285,13 +285,25 @@ fn bare(points: &[Vec3], radius: f64) -> Tree {
 #[test]
 fn a_bend_too_small_for_a_float_ends_the_spread() {
     let h = 2f64.powi(-23);
-    let points = [
-        Vec3::ZERO,
-        Vec3::new(9.0, 10.0, 0.0),
-        Vec3::new(9.0, 10.0 + h, 0.0),
-        Vec3::new(9.0 + 2f64.powi(-45), 10.0 + 2.0 * h, 0.0),
-    ];
-    assert_eq!(rings(&bare(&points, 0.101))[0].1.len(), 4);
+    let [near, far] = [Vec3::new(9.0, 10.0, 0.0), Vec3::new(10.0, 1025.0, 0.0)];
+    let off = |x: f64, y: f64| Vec3::new(x, y, 0.0);
+    for (radius, points) in [
+        (
+            0.101,
+            [
+                near,
+                near + off(0.0, h),
+                near + off(2f64.powi(-45), 2.0 * h),
+            ],
+        ),
+        (
+            0.06,
+            [far, far + off(h, 0.0), far + off(2.0 * h, 2f64.powi(-42))],
+        ),
+    ] {
+        let [a, b, c] = points;
+        assert_eq!(rings(&bare(&[Vec3::ZERO, a, b, c], radius))[0].1.len(), 4);
+    }
 }
 
 /// A bearer of three rings is spread too, and its twig goes with it.

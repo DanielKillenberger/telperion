@@ -330,10 +330,9 @@ pub(super) fn relax(tree: &Tree, paths: &Paths, run: &Run, samples: &mut [Sample
             let reach = s.r + CambialSite::bound(relief, s.d);
             let line = [rings[i - 1].p, s.p, rings[i + 1].p];
             if let Some((turn, share)) = too_sharp(sharpest, line, s.r, reach, [h, k]) {
-                let step = turn * (share * h * k / (h + k));
-                rings[i].p += step;
-                // A shorter one is lost in a float's own rounding.
-                moved |= step.length() > 1e-12 * reach;
+                rings[i].p += turn * (share * h * k / (h + k));
+                // As stored: a step may be lost in a float's own rounding.
+                moved |= rings[i].p.distance(s.p) > 1e-12 * reach;
             }
         }
     }
