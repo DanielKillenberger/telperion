@@ -56,15 +56,51 @@ pub(super) fn height(tree: &GrowthSession) -> f64 {
 /// wood's tip: neither a continuation nor a fork, but a woken bud.
 pub(super) fn sprouts(tree: &GrowthSession, year: u16) -> usize {
     let segs = &tree.arena().segs;
-    let woken = |s: &&Segment| {
-        if !s.alive() || s.birth_year <= year || s.parent == u32::MAX {
-            return false;
+    segs.iter().filter(|s| woken(segs, s, year)).count()
+}
+
+fn woken(segs: &[Segment], s: &Segment, year: u16) -> bool {
+    if !s.alive() || s.birth_year <= year || s.parent == u32::MAX {
+        return false;
+    }
+    let parent = &segs[s.parent as usize];
+    let gap = norm(sub(s.base_v3(), parent.tip_v3()));
+    parent.birth_year <= year && gap > 0.25 * parent.length
+}
+
+/// The highest summer tip on the buds woken after `year`, and the share of the
+/// tree's leafy shoots they carry.
+pub(super) fn woken_top_and_share(tree: &GrowthSession, year: u16) -> (f64, f64) {
+    let (arena, pose) = (tree.arena(), tree.try_sag().unwrap());
+    let segs = &arena.segs;
+    let mut on_woken = vec![false; segs.len()];
+    let (mut top, mut carried, mut all) = (0f64, 0f64, 0f64);
+    for (i, s) in segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+        let shoots = f64::from(arena.seg_shoots(i));
+        all += shoots;
+        on_woken[i] = woken(segs, s, year) || on_woken.get(s.parent as usize) == Some(&true);
+        if on_woken[i] {
+            top = top.max(pose.tips[i][2]);
+            carried += shoots;
         }
-        let parent = &segs[s.parent as usize];
-        let gap = norm(sub(s.base_v3(), parent.tip_v3()));
-        parent.birth_year <= year && gap > 0.25 * parent.length
-    };
-    segs.iter().filter(woken).count()
+    }
+    (top, carried / all)
+}
+
+/// The highest summer tip of the axis that runs on from the wood keyed `apex`,
+/// none of it a bud woken after `year`; zero where that wood is gone.
+pub(super) fn axis_top(tree: &GrowthSession, apex: u64, year: u16) -> f64 {
+    let (segs, pose) = (&tree.arena().segs, tree.try_sag().unwrap());
+    let mut on = vec![false; segs.len()];
+    let mut top = 0f64;
+    for (i, s) in segs.iter().enumerate().filter(|(_, s)| s.alive()) {
+        let runs_on = s.order == 0 && on.get(s.parent as usize) == Some(&true);
+        on[i] = s.key == apex || (runs_on && !woken(segs, s, year));
+        if on[i] {
+            top = top.max(pose.tips[i][2]);
+        }
+    }
+    top
 }
 
 /// The highest summer tip of an order-0 shoot born after `year`.

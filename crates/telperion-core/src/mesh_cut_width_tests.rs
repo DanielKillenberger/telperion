@@ -1,8 +1,11 @@
 //! A cut leaves a limb as wide as it was.
 use super::*;
 use crate::math::Vec3;
+use crate::pipeline::grow::arena::Segment;
+use crate::pipeline::grow::rings::Sawn;
 use crate::presets::{self, Family};
 use crate::surface::{Curve, Saw};
+use crate::tree::node_key;
 use std::collections::BTreeMap;
 
 const TREES: [(&str, f64); 3] = [
@@ -57,31 +60,65 @@ fn a_cut_where_one_was_changes_nothing() {
     }
 }
 
+/// How wide the rings of each sawn limb and of the wood below it make its end,
+/// by the wood. A piece comes down from the width of the wood it carries on to
+/// its own, and a short one is cut before it is there: a year widens its end by
+/// the two rings, each by its share.
+fn made(session: &GrowthSession) -> BTreeMap<u32, f64> {
+    let arena = session.inner.arena();
+    let radius = |i: u32| (arena.segs[i as usize].section / std::f64::consts::PI).sqrt();
+    let of = |face: &Sawn| {
+        let (own, piece) = (radius(face.seg), &arena.segs[face.seg as usize]);
+        let beside = |s: &Segment| s.alive() && s.parent == piece.parent;
+        let leads = !arena
+            .segs
+            .iter()
+            .any(|s| beside(s) && s.section > piece.section);
+        let below = if leads && piece.parent != u32::MAX {
+            radius(piece.parent).max(own)
+        } else {
+            own
+        };
+        let share = (1.0 - piece.length / face.taper.reach.max(piece.length)).max(0.0);
+        let wide = share * below + (1.0 - share - face.taper.lost) * own;
+        (node_key(piece.key, 0), wide * face.drawn.girth)
+    };
+    arena.sawn.iter().map(of).collect()
+}
+
+/// A cut end widens by what its wood lays, no more and no less, however much
+/// that is: a stub whose buds wake grows by a sixth in a year.
 #[test]
 fn a_cut_limb_grows_on_from_the_width_it_had() {
+    const HAIR: f64 = 0.00005;
+    let mut asked = 0;
     for (id, age) in TREES {
         let mut family = presets::by_identity(id).unwrap();
         family.age = age + 3.0;
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut_with(&above(4.0), &CutTool::CHAINSAW).unwrap();
-        let mut before = widths(&drawn(&session, age));
+        let mut before = (widths(&drawn(&session, age)), made(&session));
         for year in 1..=3 {
             let age = age + f64::from(year);
             session.grow_to(age).unwrap();
-            let after = widths(&drawn(&session, age));
-            for (wood, was) in &before {
+            let after = (widths(&drawn(&session, age)), made(&session));
+            for (wood, was) in &before.0 {
                 // A stub without a leaf dies in a few years, face and all.
-                let Some(is) = after.get(wood) else { continue };
-                let off = is / was - 1.0;
+                let Some(is) = after.0.get(wood) else {
+                    continue;
+                };
+                let (wider, laid) = (is - was, after.1[wood] - before.1[wood]);
                 assert!(
-                    (-1e-4..0.1).contains(&off),
-                    "{id}, year {year}: {was} m, {is} m"
+                    (wider - laid).abs() < HAIR,
+                    "{id}, year {year}: {was} m, {wider} m wider for {laid} m laid"
                 );
+                asked += 1;
             }
             before = after;
         }
     }
+    assert!(asked > 50, "{asked} ends");
 }
 
 /// The radius from which a limb is a stem, held to 2 % of its width.
