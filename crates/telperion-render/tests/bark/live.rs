@@ -675,15 +675,15 @@ fn an_engines_mesh_takes_the_relief_the_shader_leaves_to_it() {
     };
     let body = format!(
         r#"
-    let i = f32(id.x);
-    let n = vec3f(i * 7.0, i * 11.0, i * 13.0) % vec3f(61.0) / 60.0;
-    let k = vec3f(i * 17.0, i * 19.0, i * 23.0) % vec3f(61.0) / 60.0;
+    let n = vec3f(id.x * vec3u(7, 11, 13) % vec3u(61)) / 60.0;
+    let k = vec3f(id.x * vec3u(17, 19, 23) % vec3u(61)) / 60.0;
     let furrow = 0.5 * n.x;
     bark_shuts = bark_layer_share(furrow, {shedding:?}, {curl:?});
     let share = bark_mesh_share(0.02 + 0.2 * k.z, u.bark_detail.x, furrow);
     let middle = 128.0 / 255.0;
     let met = bark_met(n.z - 0.5 + middle, k.x - 0.5 + middle, n.y, 3.0 * k.y).x - middle;
-    result[id.x] = vec4f(bark_shuts, share, met, 0.0);
+    // The last number keeps the maps this probe is always given in use.
+    result[id.x] = vec4f(bark_shuts, share, met, sample(0.0, 0.0, 0.1));
 "#
     );
     let Some(rows) = heights(pine, 256, &body) else {

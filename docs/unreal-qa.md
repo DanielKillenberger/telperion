@@ -134,6 +134,10 @@ scripts/ue-visual-qa.sh --skip-cargo --distances --preset=scots-pine --age=40 --
 
 ## Cuts close up
 
+`--views` takes the bark of a bare tree from cameras you name, to lay beside the
+Studio's still of the same place. `cargo run --example bark_close -p telperion-render`
+prints them. Each view gives a picture and the time of a frame.
+
 `--cuts` cuts the trunk through at knee height with each of the four tools. It writes
 `cut_<tool>_stump.png` and, once the piece has lain down, `cut_<tool>_piece.png`, and the
 whole scene as `cut_falling.png` and `cut_fallen.png`. Look for rings centred on the pith, a

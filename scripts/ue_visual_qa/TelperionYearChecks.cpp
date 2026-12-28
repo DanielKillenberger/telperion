@@ -11,6 +11,7 @@
 #include "StaticMeshResources.h"
 #include "UObject/StrongObjectPtr.h"
 #include "TelperionCoords.h"
+#include "TelperionDefaultMaterials.h"
 
 namespace
 {
@@ -444,6 +445,39 @@ namespace
             Stage.Clear();
         }
 
+        /** Bark starts to shed as its stem thickens. The shader brings that in by degree, so the
+         *  tree must wear one material with one set of numbers before, during and after. */
+        void Shedding() const
+        {
+            FYearChecks Young = *this;
+            Young.Specimen.Age = 1;
+            UTelperionTreeComponent& Tree = Young.Plant();
+            Stage.Check(Tree.ChangeParameters({ { TEXT("/material/barkShedding"), 0.75 }, { TEXT("/material/peelCurl"), 0.0 } }),
+                TEXT("a seedling is given bark that sheds"));
+            const UMaterial* Worn = Tree.GetActiveWoodComponent()->GetMaterial(0)->GetMaterial();
+            TArray<FLinearColor> Rows;
+            for (const TCHAR* Row : FTelperionDefaultMaterials::BarkRows)
+            {
+                Rows.Add(VectorOf(Tree.GetActiveWoodComponent(), Row));
+            }
+            constexpr int32 Years = 8;
+            int32 Kept = 0;
+            for (int32 Year = 0; Year < Years; ++Year)
+            {
+                Tree.StepYears(1);
+                const UPrimitiveComponent* Wood = Tree.GetActiveWoodComponent();
+                bool bSame = Wood->GetMaterial(0)->GetMaterial() == Worn;
+                for (int32 Row = 0; Row < Rows.Num(); ++Row)
+                {
+                    bSame &= VectorOf(Wood, FTelperionDefaultMaterials::BarkRows[Row]) == Rows[Row];
+                }
+                Kept += bSame ? 1 : 0;
+            }
+            Stage.Check(Kept == Years && Rows[21].A > 0.0f, FString::Printf(
+                TEXT("  it wears the same bark material in %d of %d years while the shedding starts"), Kept, Years));
+            Stage.Clear();
+        }
+
         void Destroy() const
         {
             for (float Delay : { 0.0f, 0.03f, 0.08f, 0.6f })
@@ -483,6 +517,7 @@ void CheckYearBuilds(FTelperionCheckStage& Stage, const FTelperionSpecimen& Spec
         Checks.Retune();
         Checks.Settings();
         Checks.BeginPlay();
+        Checks.Shedding();
         Checks.Destroy();
     }
 }
