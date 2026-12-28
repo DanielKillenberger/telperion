@@ -35,6 +35,21 @@ after: [a-norway-spruce-is-as-full-as-a-healthy-one-in-the-open]
 
 - 27 Dec 2026, host: 50 minutes is too long for one block on a shared card. Larger tiles after a comparison, and parts by tree, belong in the test itself.
 
-## Open Questions
+- 28 Dec 2026, host, in the same change: the lock on the card is taken for one tree at a time where a setting names its file, and `release:check` hands it on; `test:three -- --newest` goes on after a red suite; the refusal of the bark's old name points to `engine.open`; a line on white WebGPU screenshots.
+- A part is one tree, not a number of minutes: the card is free for others after each, and a failed one costs only itself.
+- **What took the time was drawing past the picture.** Every tile was as large as the largest, so the last ones reached far beyond the tree, and larger tiles alone made it slower (WebGL 27 to 35 s for a tree of 25 years, WebGPU 58 to 70 s). Cut evenly, a tree takes 19 s with WebGL at either size, and with WebGPU 34 s at 2,048 pixels and 24 to 27 s at 4,096.
+- What CI draws goes through the same tiles; its two trees print the same figures as before.
 
-None.
+## Outcome
+
+- **R1:** one spruce of 25 years, both tile sizes, before and after the even cut, both renderers: cover, height and outline the same, light within 0.02 points. The card's runs use 4,096. Compared on one age only.
+- **R2, R3, R4:** `STEPS_SEEDS`, `scripts/steps-kept.mjs` and its test. Ten spruces of 25 years were read with WebGL, each waiting its turn for the card, and `STEPS_SEEDS=none` gave the same verdict from the kept ones in a second.
+- **That verdict is red, and not by this change.** In the step of 3.20 m the spruce from above is 86.5 % as bright, bound 87 %, mean of the nine trees that have the step. One of them reads 84.78 % with the old code and the new, so the trees of master miss it. No bound was moved; the host has it for the release.
+- **R5:** the longest part is one spruce of 40 years with WebGPU, 188 s. The table is in `docs/gpu-tests.md`. Of the 40-year trees two were read with each renderer, tree 0 among them, which is the longest because it alone is read in every step.
+- **R6:** the birch and the spruce of nine years print the same figures as master's run.
+- **Left open:** a full judgement of the seven grown trees. It runs once on the last commit before the release, as the host decided for `release-0-7-0-is-rehearsed`.
+
+## Friction
+
+- The card's lock is taken in turn, and other jobs hold it for minutes: a tree of half a minute waited up to nine minutes, and ten of them took 40. Not mended here; a job that holds it for less helps everyone, as this change now does.
+- A kept tree counts for its commit alone, so a formatting fix threw one away. That is what R3 asks for.

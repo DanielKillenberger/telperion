@@ -284,7 +284,8 @@ const RETIRED: &[(&str, &str)] = &[
     (
         "/material/plateElongation",
         "/material/plateElongation is now /material/plateStretch, which shapes every bark: keep \
-         its value where /material/exfoliation is above 0, and state 3.44 where it is 0",
+         its value where /material/exfoliation is above 0, and state 3.44 where it is 0; \
+         engine.open does so for a tree saved by 0.6.0 to 0.6.2",
     ),
 ];
 
