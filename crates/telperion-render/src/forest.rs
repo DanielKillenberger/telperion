@@ -1,5 +1,5 @@
 //! Multi-tree forest placement, tier classification, and shared-pass rendering.
-mod arena;
+pub(crate) mod arena;
 mod batch;
 mod carving;
 mod contact;

@@ -151,7 +151,8 @@ pub struct Gpu {
     /// when it was let go have closed (`buffer::Owned`, `Encoder`).
     pub(crate) ledger: Arc<crate::buffer::Ledger>,
     /// The wood surfacing passes' programs, one lazy cache per site specialization.
-    pub(crate) curve: Arc<[std::sync::OnceLock<Vec<crate::programs::Program>>; 3]>,
+    pub(crate) curve:
+        Arc<[std::sync::OnceLock<Vec<crate::programs::Program>>; crate::curve::VARIANTS]>,
     /// Whether programs are made where they are stated rather than when a
     /// frame first needs them (`later.rs`): the forest's, whose trees come
     /// into view between two frames. A browser is asked for them there, and

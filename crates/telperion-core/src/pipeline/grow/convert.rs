@@ -618,6 +618,7 @@ pub(super) fn limb_wood(
         }
     }
     let mut best_child = try_vec(n, u32::MAX, "skeleton")?;
+    let sawn: std::collections::BTreeSet<u32> = arena.sawn.iter().map(|face| face.seg).collect();
     for i in 0..n {
         if !segs[i].alive() {
             continue;
@@ -807,7 +808,9 @@ pub(super) fn limb_wood(
             r_base
         };
         let par_r = nodes[par_node as usize].radius;
-        let tip_r = if best_child[i] == u32::MAX {
+        // Wood narrows to the tip it grew, not to the end a saw gave it.
+        let grown_tip = best_child[i] == u32::MAX && !sawn.contains(&(i as u32));
+        let tip_r = if grown_tip {
             let floored = (r * 0.72).max(0.001);
             if floored < r {
                 floored
@@ -1153,6 +1156,7 @@ pub(super) fn limb_wood(
         basal_reiters,
         basal_feet,
         stool_spread: traits.basal_stool_spread,
+        faces: super::rings::faces(arena, &seg_tip_node),
         ..Tree::default()
     };
     Ok(LimbWood {

@@ -94,7 +94,7 @@ export const SUITES = {
   three: {
     profile: 'release',
     inputs: [
-      ...BROWSER, 'scripts/test-three.mjs',
+      ...BROWSER, 'scripts/test-three.mjs', 'scripts/steps-kept.mjs',
       ...['motion', 'light', 'versions', 'steps'].flatMap(name => [`tests/browser/three-${name}.mjs`, `tests/browser/three-${name}.page.mjs`]),
     ],
   },

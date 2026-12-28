@@ -513,6 +513,36 @@ export interface Family {
     bladeGrainScale: number;
     /** How far that grain varies the blade's colour and tilts its normal. */
     bladeGrainStrength: number;
+    /** The living outer wood where a saw went through it, freshly cut. */
+    sapwoodRed: number;
+    /** The green channel of `sapwood_red`. */
+    sapwoodGreen: number;
+    /** The blue channel of `sapwood_red`. */
+    sapwoodBlue: number;
+    /** The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here. */
+    heartwoodRed: number;
+    /** The green channel of `heartwood_red`. */
+    heartwoodGreen: number;
+    /** The blue channel of `heartwood_red`. */
+    heartwoodBlue: number;
+    /** How much darker the wood a year ends with is than the rest of its ring. At zero the rings do not show. */
+    latewoodDarkness: number;
+    /** The share of each ring that is latewood. */
+    latewoodShare: number;
+    /** How far the wide vessels stand together where each ring begins: 0 in diffuse-porous wood and conifers, 1 in ring-porous wood. */
+    ringPores: number;
+    /** How plainly the rays show as pale lines from pith to bark. */
+    woodRays: number;
+    /** The pith's radius. */
+    pithRadius: number;
+    /** The living inner bark, which rings the wood on a fresh cut. */
+    bastRed: number;
+    /** The green channel of `bast_red`. */
+    bastGreen: number;
+    /** The blue channel of `bast_red`. */
+    bastBlue: number;
+    /** The bark's share of the radius on a cut. */
+    cutBarkShare: number;
   };
   bloom: {
     /** Propensity for a leafy shoot to flower. Enabled age overrides take precedence. */
@@ -1283,6 +1313,21 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/material/barkGrainStrength", label: "bark grain strength", kind: "real", optional: false, meaning: "How far the grain varies the bark's colour and tilts its normal.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`barkGrainScale` zero", reach: "mature", group: "bark", drawn: true, dial: { window: [0, 1], step: 0.15 } },
   { path: "/material/bladeGrainScale", label: "blade grain scale", kind: "real", optional: false, meaning: "The blade's cell grain, in cells per blade length; zero is none.", unit: "-", low: 0, high: 256, lowOpen: false, zero: false, applies: "`bladeGrainStrength` zero", reach: "mature", group: "bark", drawn: true, dial: { window: [0, 256], step: 20 } },
   { path: "/material/bladeGrainStrength", label: "blade grain strength", kind: "real", optional: false, meaning: "How far that grain varies the blade's colour and tilts its normal.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`bladeGrainScale` zero", reach: "mature", group: "bark", drawn: true, dial: { window: [0, 1], step: 0.15 } },
+  { path: "/material/sapwoodRed", label: "sapwood red", kind: "real", optional: false, meaning: "The living outer wood where a saw went through it, freshly cut.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/sapwoodGreen", label: "sapwood green", kind: "real", optional: false, meaning: "The green channel of `sapwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/sapwoodBlue", label: "sapwood blue", kind: "real", optional: false, meaning: "The blue channel of `sapwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/heartwoodRed", label: "heartwood red", kind: "real", optional: false, meaning: "The dead inner wood, inside the sapwood the tree kept alive when it was cut. A species that forms no coloured heart has the sapwood's colour here.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/heartwoodGreen", label: "heartwood green", kind: "real", optional: false, meaning: "The green channel of `heartwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/heartwoodBlue", label: "heartwood blue", kind: "real", optional: false, meaning: "The blue channel of `heartwood_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or all of it sapwood", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/latewoodDarkness", label: "latewood darkness", kind: "real", optional: false, meaning: "How much darker the wood a year ends with is than the rest of its ring. At zero the rings do not show.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/latewoodShare", label: "latewood share", kind: "real", optional: false, meaning: "The share of each ring that is latewood.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or `latewoodDarkness` zero", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/ringPores", label: "ring pores", kind: "real", optional: false, meaning: "How far the wide vessels stand together where each ring begins: 0 in diffuse-porous wood and conifers, 1 in ring-porous wood.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/woodRays", label: "wood rays", kind: "real", optional: false, meaning: "How plainly the rays show as pale lines from pith to bark.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/pithRadius", label: "pith radius", kind: "real", optional: false, meaning: "The pith's radius.", unit: "m", low: 0, high: 0.05, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/bastRed", label: "bast red", kind: "real", optional: false, meaning: "The living inner bark, which rings the wood on a fresh cut.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or `cutBarkShare` zero", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/bastGreen", label: "bast green", kind: "real", optional: false, meaning: "The green channel of `bast_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or `cutBarkShare` zero", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/bastBlue", label: "bast blue", kind: "real", optional: false, meaning: "The blue channel of `bast_red`.", unit: "reflectance", low: 0, high: 1, lowOpen: false, zero: false, applies: "no cut, or `cutBarkShare` zero", reach: "mature", group: "bark", drawn: true },
+  { path: "/material/cutBarkShare", label: "cut bark share", kind: "real", optional: false, meaning: "The bark's share of the radius on a cut.", unit: "share", low: 0, high: 0.5, lowOpen: false, zero: false, applies: "no cut", reach: "mature", group: "bark", drawn: true },
   { path: "/bloom/flowering", label: "flowering", kind: "real", optional: false, meaning: "Propensity for a leafy shoot to flower. Enabled age overrides take precedence.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "enabled flowering ages or no shoots", reach: "mature", group: "flowers" },
   { path: "/bloom/axillaryShare", label: "axillary share", kind: "real", optional: false, meaning: "How strongly flower buds develop in distal leaf axils instead of at shoot tips.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no flowering shoots", reach: "mature", group: "flowers" },
   { path: "/bloom/oldWoodFlowering", label: "old wood flowering", kind: "real", optional: false, meaning: "Surviving buds on aging wood that can initiate flowers.", unit: "share", low: 0, high: 1, lowOpen: false, zero: false, applies: "no surviving buds", reach: "mature", group: "flowers" },
@@ -1511,5 +1556,5 @@ export const PARAMETERS: readonly Parameter[] = [
   { path: "/traits/roots/aerialPersistence", label: "aerial persistence", kind: "real", optional: false, meaning: "Tolerance of drying that sustains root initiation farther from soil and on higher orders.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
   { path: "/traits/roots/rootGravitropism", label: "root gravitropism", kind: "real", optional: false, meaning: "Strength of downward turning as an emerging root grows away from its bearer.", unit: "-", low: 0, high: 1, lowOpen: false, zero: false, applies: "`adventitiousRooting` above zero", reach: "mature", group: "form" },
 ];
-export const PARAMETERS_REVISION = "f66de69715fabe21";
+export const PARAMETERS_REVISION = "6b19e9731f2ebc1c";
 export const CORE_VERSION = "0.1.0";
