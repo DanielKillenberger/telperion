@@ -20,26 +20,16 @@ import { blend, space } from "./tree-space";
 const CLOSE = .01;
 type Step = { towards: string[]; height?: number; leaves?: number };
 const STEPS: Record<string, Step[]> = {
-  // A needle tree's count becomes a palm's from the first step.
-  // A spruce's needle goes from five sections to six at once: its mesh is 4 %
-  // larger then, and as much fewer shoots carry the same leaf (27 Dec 2026).
-  // The spec a-leaf-s-area-comes-from-its-outline-not-from-its-mesh takes it back.
-  "norway-spruce": [{ leaves: 3.5, towards: ["date-palm"] },
-    { leaves: .043, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "silver-birch", "weeping-willow", "yoshino-cherry", "telperion", "laurelin"] }],
+  // Towards a palm a leaf becomes a frond of leaflets from the first step.
+  "norway-spruce": [{ leaves: 3.6, towards: ["date-palm"] }],
+  // A pine's needles stand in twos: a leaf too few or too many moves the count
+  // of a whole shoot.
   "scots-pine": [{ leaves: 1.7, towards: ["date-palm"] },
-    { leaves: .015, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"] }],
-  "silver-birch": [{ leaves: .06, towards: ["date-palm"] },
-    { height: .015, towards: ["oregon-white-oak", "japanese-maple", "european-beech", "yoshino-cherry"] }],
-  "weeping-willow": [{ leaves: .06, towards: ["date-palm"] }],
-  "european-beech": [{ leaves: .019, towards: ["date-palm"] },
-    { leaves: .017, towards: ["oregon-white-oak", "japanese-maple", "silver-birch", "weeping-willow", "yoshino-cherry", "telperion"] }],
-  "yoshino-cherry": [{ leaves: .02, towards: ["scots-pine"] }, { leaves: .015, towards: ["norway-spruce"] },
-    { leaves: .012, towards: ["oregon-white-oak"] }],
+    { leaves: .015, towards: ["japanese-maple", "silver-birch", "yoshino-cherry"] }],
+  "japanese-maple": [{ leaves: .079, towards: ["date-palm"] }],
+  "silver-birch": [{ leaves: .056, towards: ["date-palm"] }],
+  "weeping-willow": [{ leaves: .059, towards: ["date-palm"] }],
   "date-palm": [{ leaves: .011, towards: PRESETS.map(tree => tree.id) }],
-  telperion: [{ height: .015, leaves: .02, towards: ["oregon-white-oak", "japanese-maple", "yoshino-cherry"] },
-    { height: .012, towards: ["european-beech"] }],
-  laurelin: [{ leaves: .023, towards: ["date-palm"] }, { leaves: .017, towards: ["weeping-willow"] },
-    { leaves: .014, towards: ["oregon-white-oak", "japanese-maple", "silver-birch", "yoshino-cherry"] }],
 };
 
 let engine: TreeEngine;

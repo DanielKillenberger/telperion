@@ -225,7 +225,9 @@ impl ElementParams {
         if ratio <= 7.5 {
             return false;
         }
-        if self.section_roundness > 0. || self.active_appression() > 0. {
+        // From half round a section is a needle's, and from half way a scale is
+        // pressed to its twig: a trace of either leaves a small blade a blade.
+        if self.section_roundness >= 0.5 || self.active_appression() >= 0.5 {
             return true;
         }
         // A rolled margin is widest at its vertical tangent, or at the
