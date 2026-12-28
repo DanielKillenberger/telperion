@@ -80,6 +80,14 @@ pub(super) fn build(e: &mut Element, fan: &Fan, grid: &Grid) {
     });
 }
 
+/// The finest level's triangles alone.
+pub(super) fn fine(e: &Element, fan: &Fan, grid: &Grid) -> Vec<u32> {
+    let rows: Vec<_> = (0..fan.rows.len()).collect();
+    let columns: Vec<_> = (0..fan.rows[0].across.len()).collect();
+    let parts = segments(e, grid, &rows, &columns).into_iter();
+    parts.flat_map(|p| p.triangles).flatten().collect()
+}
+
 /// Whether the leaf's joined part covers at least a quarter of its own area
 /// as each segment's face is seen.
 fn open(e: &Element, fan: &Fan, fine: &[Part]) -> bool {

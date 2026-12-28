@@ -14,8 +14,11 @@
 # A shaft that holds its width to the distal point, rolled all
 # the way round: four sides, four cross segments, no seam vertex
 # spent on a seam that is not there.
+# A needle is 1 to 1.8 mm wide. While it was drawn at 2.8 the tree showed a
+# tenth more leaf than it carries; the same leaf in finer needles, spread a
+# little wider, covers the wood as well (28 Dec 2026).
 /element/length = 0.029
-/element/width = 0.0028
+/element/width = 0.0015
 /element/connectorLength = 0.001
 /element/widestAt = 0.2
 /element/baseFullness = 0.2
@@ -26,7 +29,7 @@
 # Evergreen foliage also persists on slender supporting branchlets,
 # seated on the wood itself, upper needles leaning toward the tip.
 /canopy/shootRadius = 0.025
-/canopy/forwardLean = 0.67
+/canopy/forwardLean = 0.5
 /canopy/leanRise = 1
 /canopy/surfaceContact = 1.0
 /canopy/outward = 0.0

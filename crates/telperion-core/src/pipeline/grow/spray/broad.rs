@@ -57,7 +57,7 @@ pub(super) fn shoot(
     }
     let whole = whole_shoot(k, traits, canopy);
     let axis = whole_axis(traits, element, ratio);
-    let share = cut(shoot_share(traits, element, ratio));
+    let share = cut(shoot_share(traits, element, ratio)) * by_shoot(canopy);
     let gap = 1. / (k - 1) as f64;
     // The end leaves of a shoot are smaller than its middle ones, by degree
     // from the third leaf on: a shoot of two has no middle.

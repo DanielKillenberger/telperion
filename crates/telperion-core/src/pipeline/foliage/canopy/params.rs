@@ -271,10 +271,10 @@ crate::catalogue::rows! {
         },
         /// Leaflets one placement carries along its rachis. One is the single
         /// blade every family drew. A fraction is split by a keyed draw at each
-        /// placement (fn-277); a grown shoot's leaf, one element shared by
-        /// every spray, takes the whole part, and a frond whose leaflets stay
-        /// joined (`leaflet_join`), one element too, one of the two whole
-        /// numbers at the fraction's own area.
+        /// placement (fn-277). A grown shoot's leaf, one element shared by
+        /// every spray, takes one of the two whole numbers at the fraction's own
+        /// area, and so does a frond whose leaflets stay joined
+        /// (`leaflet_join`), one element too.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_leaflet_count"))]
         pub leaflet_count: f64 = "leafletCount" "leaflets"
             Bounds::closed(1.0, crate::pipeline::foliage::MAX_LEAFLETS as f64) => [Plan, Expand] {
@@ -282,8 +282,8 @@ crate::catalogue::rows! {
             check: input(Site::Rosette, 20, "leaflet count"),
             applies: "`rachisLength` zero",
             note: "Leaflets group only above one and with `rachisLength` above zero. A grown \
-                shoot's leaf takes the count's whole part, and a frond whose segments stay joined \
-                (`leafletJoin`) one of the two whole numbers, sized to the count's area.",
+                shoot's leaf, and a frond whose segments stay joined (`leafletJoin`), take one of \
+                the two whole numbers, sized to the count's area.",
             blend: Blend::Log,
             dial: bounded("leaflet_count", "leaflets along one frond's rachis", [2.0, 8.0]),
         },
@@ -449,9 +449,9 @@ crate::catalogue::rows! {
             Bounds::closed(0.0, 2.0) => [Plan, Expand] {
             wire: 407,
             check: input(Site::Rosette, 31, "pinna continuation"),
-            applies: "a card, or `leafletCount` below two, or `rachisLength` zero, or spines \
-                (`acanthophylls` above zero), or a rosette beside `cauline` leaves, or a frond \
-                still establishing",
+            applies: "a card, or `leafletCount` one, or `rachisLength` zero, or spines \
+                (`acanthophylls` above zero), or a whole frond beside `cauline` leaves, or a \
+                frond still establishing",
             dial: bounded("pinna_continuation", "how strongly each leaflet continues as a secondary rachis bearing pinnules", [0.05, 0.2]),
         },
         /// How far neighbouring segments of a divided leaf stay joined, as a

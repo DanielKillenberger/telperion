@@ -141,7 +141,7 @@ The wood is handed over as curves, not triangles (`telperion_core::surface::Curv
 
 A young shoot's jogs would fold the bark of the stout wood round it. `surface/shoulders.rs` spreads each bend that is too sharp for its girth over the rings beside it, on every run but fronds and leaf bases, until none is left: from 35 mm in radius on, in full from 55 mm, and further on a trunk than on a limb. A limb starts where its bearer is drawn (`surface/joints.rs`), and `tests/bark_folds.rs` holds the result over many trees.
 
-On stems with water-storing tissue, `grow/storage.rs` retains the station, direction, radius and year of a shed lateral while its bearer lives. The local share of stored tissue in each cross-section weights the response at these wounds, dormant buds and live branch exits. `surface/shoulders.rs` raises a patch of wall facing each exit or wound and tapers the departing limb out of the shoulder. The CPU mesh and the GPU curve share these stations and their bark distances. The Hero and Forest shaders evaluate the periodic site profile and its two derivatives in `cambium.wgsl`. TMW1 v15 carries the leaf element whole, with the sections its shapes change over by, run sites, branch and primary-root fillets, the flag of a run a cut ended, and seven local bark-relief values, the ridge spacing last. TPK1 v15 carries the same element, that directory when present, compact motion joints and the wood and foliage owners that index them. A tree with neither stored tissue nor fluting has no cambial sites. Its major forks still have collars.
+On stems with water-storing tissue, `grow/storage.rs` retains the station, direction, radius and year of a shed lateral while its bearer lives. The local share of stored tissue in each cross-section weights the response at these wounds, dormant buds and live branch exits. `surface/shoulders.rs` raises a patch of wall facing each exit or wound and tapers the departing limb out of the shoulder. The CPU mesh and the GPU curve share these stations and their bark distances. The Hero and Forest shaders evaluate the periodic site profile and its two derivatives in `cambium.wgsl`. TMW1 v18 carries the leaf element whole, with the sections its shapes change over by, run sites, branch and primary-root fillets, the flag of a run a cut ended, and seven local bark-relief values, the ridge spacing last. TPK1 v18 carries the same element, that directory when present, compact motion joints and the wood and foliage owners that index them. A tree with neither stored tissue nor fluting has no cambial sites. Its major forks still have collars.
 
 For the view-dependent Curve, `surface/curve/fillet.rs` samples 32 meridians around each structural exit against its profiled parent. A sample records the crossing distance, support, position, normal, tangent and signed vascular relief. Header word 7 stores the attachment radius on the parent. The last word of each meridian packs the parent’s axial offset, grain angle and local radius. The inherited field, support and contact distance use periodic monotone cubic Hermite interpolation with shared endpoint slopes. Hero stores each 2,080-byte table in 19 section rows. Forest directory words 4 and 5 locate the same 65 packed rows relative to the tree tail. Fine branches with a first free radius at or below 25 mm allocate no table.
 
@@ -267,13 +267,23 @@ Tests of a stage's implementation are private test modules of the crate, `crates
 
 A leaflet can continue as a secondary rachis, or pinna. On a Yoshino cherry, try `leafletCount = 26`, `rachisLength = 0.26`, `leafletPitch = 70` in the canopy and `length = 0.08`, `width = 0.016` in the element. Raise `pinnaContinuation` in the canopy toward 1 to see the smaller blades open along both sides. The longer the leaflet relative to its width, the more pairs it can initiate.
 
-The default of zero keeps each leaflet whole. A carried shoot uses its undivided leaf to allocate sites, so division leaves the attachment sites and wind owners in place. A mature frond places one pinna at each original leaflet site. Both share the existing detail levels and blade material. Cards, single blades, leaves without a rachis, mixed crowns, spiny leaves and crowns with juvenile strips keep the original blade.
+The default of zero keeps each leaflet whole. A carried shoot uses its undivided leaf to allocate sites, so division leaves the attachment sites and wind owners in place. A mature frond places one pinna at each original leaflet site. Both share the existing detail levels and blade material. Cards, single blades, leaves without a rachis, whole fronds beside leafy shoots, spiny leaves and crowns with juvenile strips keep the original blade.
 
 ### Joined segments
 
 A fan palm's leaf grows as one folded sheet that comes apart along its folds. `leafletJoin` in the canopy (0 to 0.95) is the share of the segments' length that never does. On a leaf gathered with `leafletFanSpread` and fanned with `leafletFanArc`, set it to one less the published depth of the split: 0.5 for a blade split half its length, 0.25 for one divided three quarters of the way. Fit the element's `width` so that neighbouring segments just meet where they come apart, about `length × join × arc in radians ÷ leafletCount`; a wider segment only folds deeper.
 
 At zero every segment is its own blade. Above it a rosette's leaf is one placement of one closed sheet, drawn by `foliage/joined.rs`, and a grown shoot's compound leaf carries the same sheet on its petiole. The leaf plan, the light field and growth still read the segments one by one, so the join changes neither light nor growth; a count of planned leaves therefore counts segments, and a count of drawn ones counts fronds. One tree draws one sheet, turned, bent and sized frond by frond, so every frond shares one pattern of fingers. Where `pinnaContinuation` divides the leaflets, they stand free along the frond and the join acts one order down: it is the share of each small blade that stays grown together with its neighbours along the leaflet's midrib, as on a male fern. At full division those blades are then one closed sheet, which the renderer does not bend blade by blade. The join is dormant on cards and in mixed crowns.
+
+## Every leaf grown is drawn
+
+The grower counts each limb's leaf, and the tree is drawn with that leaf (`grow/foliage_pack/limb.rs`). No leaf moves to another limb, and what is drawn stays within 2 % of what is carried (`tests/leaf_drawn.rs`).
+
+- **How many.** A limb has as many shoots as its leaf fills, rounded up. A twig too short for a whole shoot holds a smaller one, and the limb takes more shoots to make up for it. None grows past its species' own size.
+- **Where.** For needles, every length of living twig bears one shoot before any bears two, and the rest stand by length. Where a limb has less leaf than twig, its shoots shrink, down to 0.7 of their length, to cover more of it. Shoots that share a stretch of twig are turned about it by the golden angle; in a flat spray they bank at different angles instead.
+- **How large.** Leaves in the sun are smaller than leaves in the shade, and a sunlit limb has more of them.
+
+Four rows leave leaf out on purpose: `apicalTuft` keeps it small at the tips, `cauline` and `basalShedding` bare twigs, and short twigs have room for less than a whole shoot. The grower still counts that leaf, which is an open point. The smaller blades of `axillaryFlush` go the other way: they stand beside the leaf that is counted and are not counted themselves.
 
 ## Foliage on young stems
 
@@ -286,7 +296,7 @@ transfer.
 On eligible stems the same transfer shortens pairs of lateral twigs
 together, including their forks. The spatial field splits its estimate
 between lateral pairs and direct chords with the same transfer.
-Each span still has to fit a shootlet. Flowering tips from both
+Flowering tips from both
 kinds of wood share the branch lookup used by axillary buds.
 
 The form parameter `shootOrthotropy` biases buds on the upper side of a
@@ -335,4 +345,4 @@ count three extra blades per retained station. Each uses the station's
 distal motion owner and ground contact solver. Carried crowns count each leaf
 of a broad shoot, and a needle shoot as one. They allocate sites from the original element and draw a seeded fan within
 the shared leaf geometry, so the entire tuft moves with its primary. The
-parameter stays dormant on crowns with rosette fronds and defaults to zero.
+flush fades as `rosetteFronds` rises to one, and defaults to zero.

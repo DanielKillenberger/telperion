@@ -1003,7 +1003,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "clumpNeighbours": 12,
         "clumpSpan": 0.3,
         "clumpSystemOrder": 2,
-        "forwardLean": 0.67,
+        "forwardLean": 0.5,
         "frondEarlyShare": 0,
         "frondEstablishment": 0,
         "frondLife": 0,
@@ -1081,7 +1081,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "serrationDepth": 0,
         "tipSharpness": 0.2,
         "widestAt": 0.2,
-        "width": 0.0028
+        "width": 0.0015
       },
       "material": {
         "barkBlue": 0.038,
@@ -1550,7 +1550,7 @@ export const CATALOGUE: { abiId: number; id: string; name: string; note: string;
         "serrationDepth": 0,
         "tipSharpness": 0.2,
         "widestAt": 0.2,
-        "width": 0.0018
+        "width": 0.0015
       },
       "material": {
         "barkBlue": 0.065,

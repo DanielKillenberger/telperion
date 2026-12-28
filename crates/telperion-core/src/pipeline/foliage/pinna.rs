@@ -1,6 +1,6 @@
 //! One continued leaflet, shared by frond placements and compound sprays.
 //! Its connector stays last until the primary rachis has copied the blade.
-use super::{CanopyParams, Crown, Element, ElementParams, Level};
+use super::{CanopyParams, Crown, Element, ElementParams, LeafShare, Level};
 use crate::{math::Vec3, memory::reserve, tree::Tree, Error, Result};
 
 mod lobes;
@@ -236,13 +236,49 @@ fn check_indices(
     Ok(())
 }
 
+/// The leaf of `count` leaflets whose blades divide again, `e` the blade
+/// before it does. What a divided blade counts for is taken on one mesh,
+/// whatever `leaf` is drawn with.
+pub(crate) fn divide(
+    e: Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    count: usize,
+) -> Result<Element> {
+    drawn(e, leaf, p, count, true)
+}
+
+/// One side of a leaflet of `leaf` that divides again, before and after its
+/// margin is cut, in square metres: what is left of its own blade counts as
+/// that did, its small blades as they are drawn, and its stalk by its outline.
+fn area(leaf: &ElementParams, p: &CanopyParams) -> Result<[f64; 2]> {
+    let one = ElementParams {
+        // As many as the most lobes a leaf may have need.
+        axial_segments: 17,
+        cross_segments: 4,
+        ..*leaf
+    };
+    let whole = super::build_element(one)?;
+    let [all, within, stalk] = whole.parts().expect("a card divides no further");
+    let face = whole.anatomy.as_ref().map_or(0, |a| a.indices.end);
+    let own = whole.surface_of(&whole.indices[..face]);
+    let e = drawn(whole, &one, p, 1, false)?;
+    let end = e.anatomy.as_ref().map_or(face, |a| a.indices.end);
+    let left = e.surface_of(&e.indices[..face]) * all / own;
+    let small = e.surface_of(&e.indices[face..end]);
+    let cut = (1. - divided(p)) * (1. - within / all);
+    Ok([left, left * (1. - cut)].map(|blade| blade + small + stalk))
+}
+
 /// Divide only the blade. Keep connector indices and level addresses
 /// consistent while its vertex range grows, then assemble the whole leaf.
-pub(crate) fn divide(
+/// A leaf not `counted` is the one mesh the others' area is taken on.
+fn drawn(
     mut e: Element,
     leaf: &ElementParams,
     p: &CanopyParams,
     count: usize,
+    counted: bool,
 ) -> Result<Element> {
     let d = divided(p);
     // Blades that divide in turn are slimmer, so more of them find room.
@@ -257,6 +293,10 @@ pub(crate) fn divide(
     let corners = if peg.is_some() { 4 } else { 0 };
     let mut rows = pinnule::Rows::new(leaf, p, (q, peg.unwrap_or(0.)));
     check_indices(&e, face, (pairs, &rows), count, corners)?;
+    let area = match counted {
+        true => Some(area(leaf, p)?),
+        false => None,
+    };
     // The leaf's own ladder says how many steps there are to share out.
     let slots = e.levels.len();
     let mut strip = e.clone();
@@ -301,7 +341,7 @@ pub(crate) fn divide(
         }
     }
     // Drawn once to see how far out the coarser steps' own corners stand.
-    if rows.lobes.is_some() {
+    if counted && rows.lobes.is_some() {
         let (mut trial, mut tried) = (e.clone(), steps.clone());
         pinnule::draw(&mut trial, leaf, p, &line, (q, &rows), &mut tried);
         let lists = [&tried.lobed, &tried.plain, &tried.coarse];
@@ -378,6 +418,11 @@ pub(crate) fn divide(
     });
     e.level_indices = buffer;
     e.levels = levels;
+    if let Some([all, within]) = area {
+        let side = all / e.surface();
+        let within = within / all;
+        e.anatomy.as_mut().unwrap().share = LeafShare { side, within };
+    }
     let assemble = |e| -> Result<Element> {
         #[cfg(feature = "geometry")]
         if count > 1 {

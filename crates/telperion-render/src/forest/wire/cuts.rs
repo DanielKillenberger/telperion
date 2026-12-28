@@ -210,9 +210,9 @@ mod tests {
             broad.curve.saws[0].radius = f64::MAX;
             assert!(decode_tree_mesh(&encode_tree_mesh(&broad).unwrap()).is_err());
             let mut older = bytes;
-            older[4..8].copy_from_slice(&16u32.to_le_bytes());
+            older[4..8].copy_from_slice(&17u32.to_le_bytes());
             let refused = decode_tree_mesh(&older).unwrap_err().to_string();
-            assert!(refused.contains("wire version 16"), "{refused}");
+            assert!(refused.contains("wire version 17"), "{refused}");
             let mut astray = sent;
             astray.curve.faces[0].at = astray.curve.runs.len() as u32;
             assert!(decode_tree_mesh(&encode_tree_mesh(&astray).unwrap()).is_err());

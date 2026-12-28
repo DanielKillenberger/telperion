@@ -40,7 +40,8 @@ The parameters new in 0.7.0 rest at their default, so you can ignore them.
 
 - **The same seed grows a different tree**, more so than after 0.6.1 and 0.6.2: limbs hang by their weight and go once they no longer earn their keep. Trees stay where you planted them. If a path or a hut fits closely round one trunk, look at it again.
 - **Eleven species from `presetById` were set anew by photographs**, all but the date palm. Beech, birch, oak and the ordinary tree are 1 to 7 m lower at 80 years, and bare trunks are mostly shorter. A tree you saved keeps its own values.
-- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own values.
+- **A Norway spruce from `presetById` is fuller, wider and lower**, and needs more memory: 11 models of a spruce forest hold 41 % more with `finest: 0.07` and 21 % more with 0.2. A spruce you saved keeps its own values, and its needles change, as the next point says.
+- **A leaf counts for what its outline covers**, so a tree you saved carries another number of leaves on the same wood: a Japanese maple 80 % more, most others up to 12 % more or fewer. Needles are drawn as wide as their `width` says, where the mesh used to cut them 15 to 20 % narrower. Every leaf a tree grows is now drawn, so many conifers look much fuller. The shipped Norway spruce and Scots pine have needles 1.5 mm wide: set a saved one's `/element/width` to 0.0015, or its fewer, wider needles look thin.
 - **Each trunk has its own bark marks**, and young stems are smooth.
 - **Furrowed bark breaks into plates of many heights.** Its cross cracks no longer run round the trunk at one level.
 - **Line of sight is more accurate through small trees and shrubs.** If you compare the share in view with a number you tuned, tune it again.
