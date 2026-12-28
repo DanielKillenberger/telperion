@@ -30,6 +30,24 @@ fn mean(line: &[f64], reach: usize) -> Vec<f64> {
         .collect()
 }
 
+/// `layers.wgsl::bark_join`: the height where two charts meet, each filling up
+/// as it runs out. The heights are signed about the map's middle.
+fn joined(a: f32, b: f32, blend: f32, along: f32) -> f32 {
+    if blend <= 0. || blend >= 1. {
+        return a + (b - a) * blend;
+    }
+    let turn = std::f32::consts::TAU * along;
+    let waver =
+        0.55 * (3. * turn).sin() + 0.33 * (7. * turn + 1.3).sin() + 0.12 * (16. * turn + 4.1).sin();
+    let way = blend + 1.1 * waver * blend * (1. - blend);
+    let middle = 128. / 255.;
+    let first = (a + middle).max(way * way);
+    let second = (b + middle).max((1. - way) * (1. - way));
+    let t = ((first - second + 0.05) / 0.1).clamp(0., 1.);
+    let w = t * t * (3. - 2. * t);
+    first + (second - first) * w - middle
+}
+
 /// The correlation of the bark's height along the stem between lines around it:
 /// the mean over lines one and a half to four plates apart, and the most at any
 /// one separation up to twelve. What is slower than the map is high, and each
@@ -49,8 +67,13 @@ fn agreement(material: &MaterialParams) -> [f64; 2] {
             let height = |y: usize| {
                 let along = y as f32 / ALONG as f32 * long;
                 let uv = bark_coords_collar_cpu([cos, sin], along, RADIUS, tile, 0.);
-                let blend = bark_blend_cpu([cos, sin]);
-                f64::from(sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend))
+                let read = |blend| sample_bark_height_bilinear(&maps.atlas_a, edge, uv, blend);
+                let blended = read(bark_blend_cpu([cos, sin]));
+                // Layered bark's charts meet by `bark_join`, over a longer way.
+                let layered = inputs.values[14];
+                let long = ((cos * cos - 0.27) / 0.46).clamp(0., 1.);
+                let joined = joined(read(0.), read(1.), long, uv[1]);
+                f64::from(blended + layered * (joined - blended))
             };
             let line: Vec<f64> = (0..PLATES * ALONG).map(height).collect();
             let (fine, slow) = (mean(&line, 1), mean(&line, 2 * ALONG));
