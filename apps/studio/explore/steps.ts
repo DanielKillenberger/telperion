@@ -51,6 +51,10 @@ const AGE = row("/age"), SEED = row("/skeleton/seed");
 const [SECTIONS, LOBES] = ["axialSegments", "lobeCount"].map(key => row("/element/" + key));
 const RANGES = ["brightness", "hue"].map(name => [row(`/material/${name}RangeLow`), row(`/material/${name}RangeHigh`)]);
 
+/** The most lobes a step grows. Addresses already shared were walked with it,
+ *  so it stays; a leaf that has more keeps them. */
+const MOST_LOBES = 8;
+
 /** The tree moved every way at once, each row inside what the catalogue
  *  admits. A size, which has no upper bound, moves by ratio, so it never
  *  passes through zero; everything else by difference. */
@@ -61,10 +65,11 @@ function moved({ family, seed, library, from }: GrowerParams, ways: readonly Way
     const x = at[i], a = a0.rows[i], b = b0.rows[i];
     if (Number.isNaN(x + a + b) || a === b) return;
     const size = p.high === Infinity && Math.min(x, a, b) > 0;
-    at[i] = admit(p, size ? x * (b / a) ** far : x + far * (b - a)) ?? x;
+    const within = i === LOBES ? { ...p, high: Math.max(MOST_LOBES, rows[i]) } : p;
+    at[i] = admit(within, size ? x * (b / a) ** far : x + far * (b - a)) ?? x;
   });
-  // What the generator asks of one leaf's rows together: enough sections for
-  // its lobes, and ranges that do not end before they begin.
+  // One leaf's rows together: enough sections for the mesh to follow its
+  // lobes, and ranges that do not end before they begin.
   if (ways.some(([part]) => part === "leaf")) {
     at[SECTIONS] = Math.max(at[SECTIONS], Math.min(PARAMETERS[SECTIONS].high, 2 * at[LOBES] + 1));
     for (const [low, high] of RANGES) at[low] = Math.min(at[low], at[high]);

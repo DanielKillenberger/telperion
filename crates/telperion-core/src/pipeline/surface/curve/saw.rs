@@ -30,6 +30,19 @@ pub struct Saw {
     pub twist: f64,
 }
 
+impl Saw {
+    /// Where `curve_emit.wgsl` draws a place on a limb this face holds down
+    /// (`sawn`).
+    pub(super) fn hold(&self, at: Vec3) -> Vec3 {
+        let SawPlane { normal, offset } = self.plane;
+        let out = (at - self.centre).cross(self.axis).length() / self.radius;
+        let t = ((out - 0.75) / 0.25).clamp(0.0, 1.0);
+        let under = 1.0 - t * t * (3.0 - 2.0 * t);
+        let past = normal.dot(at) - offset + 0.1 * self.radius;
+        at - normal * (past.max(0.0) * under)
+    }
+}
+
 /// The least cosine between a limb and the way its face looks. A limb that
 /// runs flatter to the saw than this ends as much askew as this, since its
 /// face would else have no end.
@@ -241,26 +254,25 @@ impl Curve {
         reaches.fold(saw.radius, f64::max)
     }
 
-    /// True where a face holds limb `run` down.
-    pub(super) fn held(&self, run: u32) -> bool {
+    /// The face that holds limb `run` down.
+    pub(super) fn holder(&self, run: u32) -> Option<&Saw> {
         let saw = self.saws.binary_search_by_key(&run, |saw| saw.run);
-        saw.is_ok_and(|k| self.saws[k].years == 0)
+        saw.ok().map(|k| &self.saws[k]).filter(|saw| saw.years == 0)
     }
 
-    /// The box round a limb the face of `saw` holds down, each ring where
-    /// `curve_emit.wgsl` draws it (`sawn`).
+    /// True where a face holds limb `run` down.
+    pub(super) fn held(&self, run: u32) -> bool {
+        self.holder(run).is_some()
+    }
+
+    /// The box round a limb the face of `saw` holds down, each ring where it
+    /// is drawn.
     pub(super) fn held_box(&self, saw: &Saw) -> Option<Bounds> {
-        let SawPlane { normal, offset } = saw.plane;
-        let drawn = |at: Vec3| {
-            let out = (at - saw.centre).cross(saw.axis).length() / saw.radius;
-            let t = ((out - 0.75) / 0.25).clamp(0.0, 1.0);
-            let under = 1.0 - t * t * (3.0 - 2.0 * t);
-            let past = normal.dot(at) - offset + 0.1 * saw.radius;
-            at - normal * (past.max(0.0) * under)
-        };
         let rings = 0..self.runs[saw.run as usize].count;
         let places = rings.flat_map(|k| self.ring_at(saw.run, k, 32));
-        let at = places.map(drawn).map(|at| Bounds { min: at, max: at });
+        let at = places
+            .map(|at| saw.hold(at))
+            .map(|at| Bounds { min: at, max: at });
         at.reduce(Bounds::with)
     }
 

@@ -949,9 +949,9 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
-    "site": "if p . lobe_depth > 0 . & & p . axial_segments as usize + 1 < 2 * p . lobe_count as usize + 2 {",
+    "site": ". min ( 0 . 1 )",
     "classification": "algorithm",
-    "reason": "Element topology validation and contour construction follow the authored lobe/section anatomy."
+    "reason": "From a lobe depth of a tenth the mesh is the mask's carrier: the mask cuts the lobes at their full depth, and the mesh follows them no deeper. It does not limit the leaf's lobes."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/element.rs",
@@ -1656,6 +1656,12 @@
     "reason": "ferns-are-tree-ferns-without-a-trunk: a weak frond leans further than its pitch only as far as straight down, half a turn; an angle's own end, not a count."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
+    "site": ". min ( ROPE )",
+    "classification": "numeric",
+    "reason": "dead-fronds-come-to-rest-against-the-trunk: a dead stalk that has lost its stiffness 10 times over hangs like a rope, and less of it bends it no further; the bound keeps the exponential finite and limits no population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/shoot.rs",
     "site": "if zone < = 0 . | | y > = zone {",
     "classification": "parameter",
@@ -1855,6 +1861,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( 0 . 0 )",
+    "classification": "numeric",
+    "reason": "A limb loses no width or some up to where a cut meets it, never less than none."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( 0 . 001 )",
     "classification": "numeric",
     "reason": "Closed-loop grower physical/numerical clamp, tolerance, or positive-denominator guard (fn-384)."
@@ -1981,6 +1993,12 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a piece of limb lies between the piece's ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
     "site": ". max ( side_seat ( pose , b , i ) . unwrap_or ( 1 . 0 ) )",
     "classification": "algorithm",
     "reason": "The furthest living bud on a shoot whose tip died: the wood ends where it stands. A maximum over buds, no cap."
@@ -1990,6 +2008,18 @@
     "site": "if canopy . rosette_fronds < = 0 . 0 | | canopy . frond_establishment < = 0 . 0 {",
     "classification": "algorithm",
     "reason": "Dormant without a rosette or its establishment: the stem's place is the grower's own."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/convert.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
   },
   {
     "path": "crates/telperion-core/src/pipeline/grow/setting.rs",
@@ -7033,9 +7063,21 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
-    "site": "for _ in 0 . . 12 {",
+    "site": "if axis . y < = 0 . {",
     "classification": "algorithm",
-    "reason": "Relaxation sweeps distribute tight bends across the existing stations."
+    "reason": "A first piece that does not rise has no line to continue below grade."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if h . min ( k ) < 1e - 6 * reach {",
+    "classification": "numeric",
+    "reason": "Pieces this short hold no direction a float can tell."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
+    "site": "if rings . iter ( ) . all ( | s | s . r < = 0 . 035 ) {",
+    "classification": "algorithm",
+    "reason": "Thin wood keeps its line: no bend there is spread."
   },
   {
     "path": "crates/telperion-core/src/pipeline/surface/shoulders.rs",
@@ -8844,6 +8886,12 @@
     "reason": "Non-negative height clamp `attach_pos.y.max(0.0)` when anchoring clump stem sockets vertically above ground (basitony-multistem)."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/surface/samples.rs",
+    "site": ". max ( 2 . 0 * radius )",
+    "classification": "algorithm",
+    "reason": "The rings before a cut end move with it over at least its width; the length of an ease, it limits nothing grown."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/pinna.rs",
     "site": ". min ( 1 . )",
     "classification": "algorithm",
@@ -8986,5 +9034,35 @@
     "site": ". max ( 1 )",
     "classification": "algorithm",
     "reason": "a-tree-fern-s-coarse-steps-take-over-as-near-as-other-trees-do: the mean over no point is nothing; a measurement."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/whole.rs",
+    "site": ". max ( SLIVER_M )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a side limb's first piece with no length finite."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/whole.rs",
+    "site": ". min ( 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a side limb's first piece lies no further from its end than its foot does."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". clamp ( 0 . 0 , 1 . 0 )",
+    "classification": "numeric",
+    "reason": "A place on a drawn piece lies between the piece's ends."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". clamp ( 1 , line . len ( ) - 1 )",
+    "classification": "algorithm",
+    "reason": "A place past a run's end is read on its last piece."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/surface/outline.rs",
+    "site": ". max ( 1e - 12 )",
+    "classification": "numeric",
+    "reason": "Keeps a share of a piece with no length finite."
   }
 ]

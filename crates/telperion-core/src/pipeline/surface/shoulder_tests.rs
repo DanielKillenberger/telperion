@@ -7,7 +7,7 @@
 use super::{samples::sample_path, shoulders::paths, Sample, SurfaceParams};
 use crate::{
     math::Vec3,
-    tree::{Node, Tree},
+    tree::{CutFace, CutTool, Drawn, Grain, Node, SawPlane, Tree},
 };
 
 /// Node spacing along the stem.
@@ -197,7 +197,13 @@ fn loaded_collar_stays_seated_and_walks_with_swell() {
 
 #[test]
 fn a_child_socket_follows_the_crook_even_with_no_sink() {
-    let mut tree = stepped(true, false);
+    for wide in [false, true] {
+        a_child_socket_follows_the_crook(wide);
+    }
+}
+
+fn a_child_socket_follows_the_crook(wide: bool) {
+    let mut tree = stepped(wide, false);
     for n in &mut tree.nodes[21..31] {
         n.branch = 21;
     }
@@ -219,12 +225,183 @@ fn a_child_socket_follows_the_crook_even_with_no_sink() {
     let child = curve.runs.iter().find(|run| run.count == 2).unwrap();
     let parent = &curve.runs[child.parent as usize];
     let knuckle = curve.run_points(parent)[7];
-    assert!(knuckle.centre.z > tree.nodes[27].position.z);
+    // Thin wood keeps its crook and swells round it. On stout wood the bark
+    // would fold there, so the crook is spread.
+    assert_eq!(knuckle.centre.z < tree.nodes[27].position.z, wide);
     assert_eq!(curve.run_points(child)[0].centre, knuckle.centre);
     assert_eq!(
         curve.run_points(child)[1].centre,
         tree.nodes.last().unwrap().position
     );
+}
+
+/// A jog of 15 mm half way up a stem is drawn as it grew while the stem is
+/// thin, and goes by degree as it thickens.
+#[test]
+fn a_jog_fades_as_the_stem_thickens() {
+    let jog = 0.015;
+    let left = |radius: f64| {
+        let mut tree = stepped(false, false);
+        for node in &mut tree.nodes {
+            (node.radius, node.start_radius, node.base_radius) = (radius, radius, radius);
+        }
+        tree.nodes[40].position.z += jog;
+        let runs = rings(&tree);
+        let stem = &runs.iter().find(|(first, _)| *first == 0).unwrap().1;
+        stem.iter().map(|s| s.p.z).fold(0.0, f64::max)
+    };
+    assert_eq!(left(0.035), jog);
+    let mut before = jog;
+    for k in 1..=4650 {
+        let now = left(0.035 + 0.0001 * f64::from(k));
+        assert!(
+            now <= before + 2e-4 && before - now < 6e-4,
+            "{k}: {before} to {now}"
+        );
+        before = now;
+    }
+    assert!(before < 0.25 * jog, "{before}");
+}
+
+/// A trunk through `points`, of one girth, that grew nothing beside.
+fn bare(points: &[Vec3], radius: f64) -> Tree {
+    let node = |(i, &position): (usize, &Vec3)| Node {
+        position,
+        parent: i.checked_sub(1).map(|p| p as u32),
+        radius,
+        start_radius: radius,
+        base_radius: radius,
+        branch: u32::from(i > 0),
+        ..Node::root()
+    };
+    Tree {
+        crossover: points.len(),
+        nodes: points.iter().enumerate().map(node).collect(),
+        ..Tree::default()
+    }
+}
+
+/// The spread of a bend ends where the step left is too small for a float.
+#[test]
+fn a_bend_too_small_for_a_float_ends_the_spread() {
+    let h = 2f64.powi(-23);
+    let [near, far] = [Vec3::new(9.0, 10.0, 0.0), Vec3::new(10.0, 1025.0, 0.0)];
+    let off = |x: f64, y: f64| Vec3::new(x, y, 0.0);
+    for (radius, points) in [
+        (
+            0.101,
+            [
+                near,
+                near + off(0.0, h),
+                near + off(2f64.powi(-45), 2.0 * h),
+            ],
+        ),
+        (
+            0.06,
+            [far, far + off(h, 0.0), far + off(2.0 * h, 2f64.powi(-42))],
+        ),
+    ] {
+        let [a, b, c] = points;
+        assert_eq!(rings(&bare(&[Vec3::ZERO, a, b, c], radius))[0].1.len(), 4);
+    }
+}
+
+/// A bearer of three rings is spread too, and its twig goes with it.
+#[test]
+fn a_twig_follows_a_bearer_of_three_rings() {
+    let points = [
+        Vec3::ZERO,
+        Vec3::new(0.2, 0.1, 0.0),
+        Vec3::new(0.0, 0.2, 0.0),
+    ];
+    let mut tree = bare(&points, 0.1);
+    tree.nodes.push(Node {
+        position: Vec3::new(0.6, 0.1, 0.0),
+        parent: Some(1),
+        radius: 0.005,
+        start_radius: 0.005,
+        base_radius: 0.005,
+        branch: 3,
+        ..Node::root()
+    });
+    let params = SurfaceParams {
+        fork_socket: 0.0,
+        flare_depth: 0.0,
+        ..plain()
+    };
+    let curve = super::curve(&tree, 18.0, &params).unwrap();
+    let twig = curve.runs.iter().find(|run| !run.trunk).unwrap();
+    let joint = curve.run_points(&curve.runs[twig.parent as usize])[1].centre;
+    assert!(joint.x < 0.1, "{joint:?}");
+    assert_eq!(curve.run_points(twig)[0].centre, joint);
+}
+
+/// A frond that carries a stem on keeps its line, for its leaflets stand on it.
+#[test]
+fn a_frond_that_leads_a_stem_keeps_its_line() {
+    let up = |y: f64, x: f64| Vec3::new(x, y, 0.0);
+    let points = [
+        up(0.0, 0.0),
+        up(0.3, 0.0),
+        up(0.35, 0.1),
+        up(0.3, 0.2),
+        up(0.2, 0.25),
+    ];
+    let mut tree = bare(&points, 0.09);
+    tree.nodes.iter_mut().for_each(|node| node.stem = true);
+    let spread = &rings(&tree)[0].1;
+    assert_ne!(spread[spread.len() - 2].p, points[3]);
+    tree.clothing = Some(2);
+    let kept = &rings(&tree)[0].1;
+    for (ring, at) in kept[kept.len() - 3..].iter().zip(&points[2..]) {
+        assert_eq!(ring.p, *at);
+    }
+}
+
+/// Where a limb turns far back into a long last piece its ring would stand
+/// behind, though the turn is short beside the pieces.
+#[test]
+fn a_limb_that_turns_back_at_its_end_is_spread() {
+    let mut tree = bare(&[Vec3::ZERO, Vec3::Y, Vec3::Y * 2.0], 0.2);
+    let (sin, cos) = 150f64.to_radians().sin_cos();
+    let turn = Vec3::new(0.55, 1.0, 0.0);
+    let limb = [
+        Vec3::new(0.5, 1.0, 0.0),
+        turn,
+        turn + Vec3::new(cos, sin, 0.0) * 0.25,
+    ];
+    for (i, position) in limb.into_iter().enumerate() {
+        tree.nodes.push(Node {
+            position,
+            parent: Some(if i == 0 { 1 } else { i as u32 + 2 }),
+            radius: 0.06,
+            start_radius: 0.06,
+            base_radius: 0.06,
+            branch: 3,
+            ..Node::root()
+        });
+    }
+    let runs = rings(&tree);
+    let limb = &runs.iter().find(|(first, _)| *first == 1).unwrap().1;
+    assert!(limb[2].p.distance(turn) > 0.02, "{:?}", limb[2].p);
+}
+
+/// A trunk that sets out almost flat keeps its buried end under its foot.
+#[test]
+fn a_trunk_that_sets_out_flat_keeps_its_buried_end() {
+    let points = [
+        Vec3::ZERO,
+        Vec3::new(0.05, 0.0001, 0.0),
+        Vec3::new(0.4, 0.3, 0.0),
+    ];
+    let params = SurfaceParams {
+        flare_depth: 0.04 / 18.0,
+        ..plain()
+    };
+    let curve = super::curve(&bare(&points, 0.1), 18.0, &params).unwrap();
+    let trunk = curve.run_points(&curve.runs[0]);
+    assert_eq!(trunk.len(), 4);
+    assert!((trunk[0].centre.distance(trunk[1].centre) - 0.04).abs() < 1e-6);
 }
 
 #[test]
@@ -283,4 +460,38 @@ fn bark_sweep_preserves_disabled_ridges_and_invalid_authored_depth() {
             halfway > 0.0 && (2.0 * halfway - section(&family).extra.furrow_depth).abs() < 1e-12
         );
     }
+}
+
+/// A cut end that is drawn beside its wood takes the rings before it along,
+/// and the side limb that stands on one of them.
+#[test]
+fn a_side_limb_follows_the_shifted_ring_below_a_cut() {
+    let grown = stepped(false, false);
+    let mut cut = grown.clone();
+    let end = cut.nodes.len() - 1;
+    cut.nodes[end].cut = true;
+    cut.faces = vec![CutFace {
+        at: end as u32,
+        rings: vec![0.05, 0.1],
+        sawn: 2,
+        heartwood: 0.0,
+        plane: SawPlane {
+            normal: Vec3::Y,
+            offset: cut.nodes[end].position.y,
+        },
+        tool: CutTool::default(),
+        seed: 1,
+        wood: 1,
+        grain: Grain::default(),
+        drawn: Drawn {
+            girth: 1.0,
+            aside: [0.0, 0.0, 1.2],
+        },
+    }];
+    let [before, after] = [&grown, &cut].map(rings);
+    let moved = |run: usize, ring: usize| after[run].1[ring].p - before[run].1[ring].p;
+    let side = before.iter().position(|run| run.0 == 10).unwrap();
+    let ring = moved(0, 10);
+    assert!(ring.z > 0.1, "{ring:?}");
+    assert!(moved(side, 0).distance(ring) < 1e-9, "{:?}", moved(side, 0));
 }

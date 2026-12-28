@@ -3,7 +3,7 @@
 //! cut.
 use telperion_core::{
     surface::{CurvePoint, CurveRun, Saw},
-    tree::{CutFace, CutTool, Grain, SawPlane},
+    tree::{CutFace, CutTool, Drawn, Grain, SawPlane},
 };
 
 use super::{Reader, Writer};
@@ -11,7 +11,8 @@ use crate::device::{RenderError, Result};
 
 const TOOL: usize = 8 * CutTool::NUMBERS;
 const PLANE: usize = 32;
-const FACE: usize = 48 + PLANE + TOOL;
+const DRAWN: usize = 32;
+const FACE: usize = 48 + PLANE + TOOL + DRAWN;
 const SAW: usize = 100 + PLANE + TOOL;
 
 fn write_plane(w: &mut Writer, plane: &SawPlane) {
@@ -37,6 +38,10 @@ pub(super) fn write(w: &mut Writer, faces: &[CutFace], saws: &[Saw]) -> Result<(
         write_tool(w, &face.tool);
         for share in [face.grain.rays, face.grain.bark, face.grain.spiral] {
             w.f64(share);
+        }
+        w.f64(face.drawn.girth);
+        for way in face.drawn.aside {
+            w.f64(way);
         }
         w.len(face.rings.len())?;
         w.put(bytemuck::cast_slice(&face.rings));
@@ -97,6 +102,8 @@ pub(super) fn read(
         let (plane, tool) = (read_plane(r)?, read_tool(r)?);
         let [rays, bark, spiral] = [r.f64()?, r.f64()?, r.f64()?];
         finite(&[rays, bark, spiral, f64::from(heartwood)])?;
+        let (girth, aside) = (r.f64()?, [r.f64()?, r.f64()?, r.f64()?]);
+        finite(&[girth, aside[0], aside[1], aside[2]])?;
         let years = r.count(4)?;
         let rings: Vec<f32> = r.items(years)?;
         let ordered = faces.last().is_none_or(|last| last.at < at);
@@ -114,6 +121,7 @@ pub(super) fn read(
             seed,
             wood,
             grain: Grain { rays, bark, spiral },
+            drawn: Drawn { girth, aside },
         });
     }
     let widest = points.iter().map(|p| p.radius).fold(0.0, f64::max);
@@ -189,7 +197,7 @@ mod tests {
             let sent = session.drawn(age).unwrap();
             let bytes = encode_tree_mesh(&sent).unwrap();
             let (read, _) = decode_tree_mesh(&bytes).unwrap();
-            assert!(!sent.curve.faces.is_empty());
+            assert!(sent.curve.faces.iter().any(|face| face.drawn.girth > 0.0));
             assert_eq!(read.curve.faces, sent.curve.faces, "{preset:?}");
             assert_eq!(read.curve.saws, sent.curve.saws, "{preset:?}");
             assert!(sent.curve.stood_crown > 1.0);
@@ -202,9 +210,9 @@ mod tests {
             broad.curve.saws[0].radius = f64::MAX;
             assert!(decode_tree_mesh(&encode_tree_mesh(&broad).unwrap()).is_err());
             let mut older = bytes;
-            older[4..8].copy_from_slice(&15u32.to_le_bytes());
+            older[4..8].copy_from_slice(&16u32.to_le_bytes());
             let refused = decode_tree_mesh(&older).unwrap_err().to_string();
-            assert!(refused.contains("wire version 15"), "{refused}");
+            assert!(refused.contains("wire version 16"), "{refused}");
             let mut astray = sent;
             astray.curve.faces[0].at = astray.curve.runs.len() as u32;
             assert!(decode_tree_mesh(&encode_tree_mesh(&astray).unwrap()).is_err());

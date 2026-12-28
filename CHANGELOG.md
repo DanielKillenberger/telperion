@@ -12,6 +12,10 @@ The npm package.
 - **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
 - **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
 
+### A trunk's bark no longer folds at a bend
+
+- **No level edge crosses a stout trunk or limb.** A young shoot grows small jogs, and the thick wood round it was drawn with every one of them, so the bark folded over itself, on an English oak by up to 12 cm. Such bends are now spread as the wood thickens; shoots under 35 mm in radius keep theirs. A trunk stands up to 23 cm from where it stood and a limb up to 26, most a few centimetres or not at all.
+
 ### A fruit ripens in its species' own time
 
 New, and no tree changes until you use it. Every fruit took about half a year to ripen, so an apple that flowers in late April hung ripe in the middle of November.
@@ -40,6 +44,12 @@ This changes how pruning and felling behave in Unreal. A tree you never cut is d
 - **`GetCuts` and `ApplyCuts`** save a tree's cuts and grow them again.
 - **Copy the plugin's `Content` folder too.** It holds a new material, `M_TelperionDefaultCutWood`. The C++ function `InitializeDetachedPiece` is gone.
 - **In C**, `telperion_session_cut` cuts with a tool, `telperion_mesh_cut` parts a mesh in two, `telperion_mesh_cut_faces` gives the wood laid bare and `telperion_mesh_mass` a piece's weight. `telperion_wind_go_on_from` lets both halves sway on from how the wind held the tree. `telperion_wind_pick_limb` no longer finds limbs a solver was told to leave out.
+
+### A cut limb keeps its width
+
+You change no code, and a tree never cut stays as it is.
+
+- **A tree grown on after a cut keeps the ends the saw showed.** A tree cut in a growth session, from the browser, C or Unreal, ended thinner once it was built again, on a forked oak by up to 37 %, and could step a decimetre to the side. It now keeps the width and the place it was drawn with: within 2 % on stems over 5 cm thick and within 5 % on thinner limbs, measured with stiff wood. A limb the cut frees of its load still springs up a little, and more so in soft wood.
 
 ### Thin shoots no longer stand as dark dots
 
@@ -100,6 +110,8 @@ A trunk is bare where neighbours once took the light from the side and its low l
 You change no code. Every shipped tree is the same to the byte until you set one of the new parameters.
 
 - **Nine new parameters under `canopy` lead from a palm's frond to a fern's.** `frondSag` and `frondWander` bend and wind the stalk, `frondVariation` makes some fronds stronger than others, and `frondUnrolling` keeps the young ones curled. `leafletEstablishment` and `leafletDecline` shorten the leaflets towards both ends, `rachisDecline` sets them closer towards the tip, `leafletLoss` lets old fronds lose some, and `stemBurial` sinks the stem into the soil. No fern is among the shipped species yet.
+- **`skirtWilt` lets dead fronds sink.** A dead frond's stalk loses its stiffness with time and comes to hang beside the trunk, the longest dead lowest. At 0, the default, dead fronds hang as they did.
+- **A leaf can have up to 64 lobes a side, where it stopped at 8.** `lobeCount` no longer asks for more `axialSegments`, so a finely cut leaflet costs no more triangles than a plain one. A leaf that has lobes and also `sectionRoundness` or `scaleAppress` above 0 can look a little different: its lobes now fade as it rolls shut, and from a roundness of 0.5 it has none. No shipped tree has such a leaf.
 
 ### A model for a forest needs less memory while it is made
 

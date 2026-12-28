@@ -70,8 +70,7 @@ impl TreeMesh {
         let cut = ended
             .map(|saw| self.curve.cut_top(saw))
             .fold(f64::MIN, f64::max);
-        let mut middles = self.curve.points.iter().map(|p| p.centre.y);
-        if middles.any(|high| high > cut + SAME) {
+        if self.curve.middles().any(|at| at.y > cut + SAME) {
             return self.bounds.max.y;
         }
         self.bounds.max.y.min(cut)
@@ -333,7 +332,10 @@ impl GrowthSession {
         let grain = self.grain();
         let input = pipeline::GrowInput::of(&self.family)?;
         let setting = pipeline::grow::Setting::of(&input);
-        self.inner.cut_with(region, setting, (tool, grain))
+        let family = &self.family;
+        let outline = |tree: &_, places: &_| pipeline::outline(family, tree, region, places);
+        self.inner
+            .cut_with(region, setting, (tool, grain), &outline)
     }
 
     fn grain(&self) -> crate::tree::Grain {
