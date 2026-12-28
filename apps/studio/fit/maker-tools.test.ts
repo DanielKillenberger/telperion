@@ -50,7 +50,8 @@ function studio(options: Options = {}) {
     return reply;
   };
   const end = () => { reins.end(); maker.end(); };
-  return { ...made, ...workers, end, maker: workers.tree, reins, easel, call, take, started, look: (on: boolean) => { seen = on; } };
+  const wait = async () => { await maker.easel.turn(); await new Promise(resolve => setTimeout(resolve)); };
+  return { ...made, ...workers, end, wait, maker: workers.tree, reins, easel, call, take, started, look: (on: boolean) => { seen = on; } };
 }
 const notes = (steps: { note?: string }[]) => steps.map(step => step.note);
 
@@ -109,9 +110,25 @@ describe("a tree an AI makes in the page", () => {
 });
 
 describe("a step that comes to nothing", () => {
+  it("is refused before it grows where its notes are too long, and a size without a value harms nothing", async () => {
+    const { host, call, asked, refuse, started, maker } = studio();
+    host.setDraft({ ...host.draft(), common_name: "Paper birch", notes: "x".repeat(4090) });
+    expect(await call("start_tree", START)).toMatchObject({ ok: false, error: expect.stringMatching(/^invalid-research/) });
+    expect(asked).toEqual([]);
+    host.setDraft({ ...host.draft(), notes: "" });
+    const odd = call("start_tree", { ...START, sizes: { height_m: null } });
+    await vi.waitFor(() => expect(asked.some(ask => ask.type === "step")).toBe(true));
+    await refuse("bad-argument · height_m");
+    expect(await odd).toMatchObject({ ok: false });
+    asked.length = 0;
+    await started();
+    expect(maker.state).toMatchObject({ looks: [{ n: 1 }] });
+  });
+
   it("leaves the tree, its names and its looks when the next start is refused", async () => {
     const { host, maker, started, call, asked, refuse } = studio();
     await started();
+    await call("set_tree_metadata", { author: "ada" });
     const reply = call("start_tree", { ...START, species: "Oak", scientific_name: "Quercus robur", from: { nonsense: 1 } });
     await vi.waitFor(() => expect(asked.filter(ask => ask.type === "step")).toHaveLength(2));
     await refuse("unknown-start · nonsense");
@@ -138,14 +155,33 @@ describe("a step that comes to nothing", () => {
 
 describe("a finished tree the page has not drawn yet", () => {
   it("is not published until the Studio shows it", async () => {
-    const { started, call, look, easel } = studio();
+    const { host, started, call, look, easel } = studio();
     look(false);
     await started();
-    for (const tool of ["get_publish_payload", "publish_to_library"] as const)
-      expect(await call(tool, {})).toMatchObject({ ok: false, error: expect.stringMatching(/^pending.*tab/) });
+    for (const tool of ["get_publish_payload", "publish_to_library", "add_research"] as const)
+      expect(await call(tool, { notes: "once" })).toMatchObject({ ok: false, error: expect.stringMatching(/^pending.*tab/) });
     look(true);
     await easel.turn();
     expect(await call("get_publish_payload", {})).toMatchObject({ ok: true });
+    expect(host.draft().notes).not.toContain("once");
+  });
+
+  it("leaves the names with the tree that stands when its first look is dropped, and gives them with the next", async () => {
+    const { host, started, call, tell, take, reins, maker, look, wait } = studio();
+    host.setDraft({ ...host.draft(), common_name: "Old oak" });
+    look(false);
+    await started();
+    take();
+    look(true);
+    await wait();
+    expect(host.draft().common_name).toBe("Old oak");
+    reins.give();
+    maker.resume();
+    const next = call("improve_tree", { why: "More limbs.", moves: [] });
+    await tell({ ...LOOK, look: 2 });
+    await next;
+    await wait();
+    expect(host.draft().common_name).toBe("Paper birch");
   });
 
   it("says so where the Studio cannot draw it", async () => {
@@ -168,6 +204,17 @@ describe("a finished tree the page has not drawn yet", () => {
 });
 
 describe("the AI's session ends", () => {
+  it("leaves the tree with a person who had taken over when the same session comes back, not when another begins", async () => {
+    const { reins, call, take, end } = studio();
+    take();
+    end();
+    reins.begin(false);
+    expect(await call("set_tree_basics", { age: 60 })).toMatchObject({ ok: false, error: expect.stringMatching(/^taken-over/) });
+    end();
+    reins.begin(true);
+    expect(await call("set_tree_basics", { age: 60 })).toMatchObject({ ok: true });
+  });
+
   it("drops what grows and what waits to be shown", async () => {
     const { started, call, end, look, easel, steps, maker, terminate } = studio({ delay: 20 });
     look(false);

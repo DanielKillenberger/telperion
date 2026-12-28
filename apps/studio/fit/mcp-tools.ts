@@ -75,6 +75,9 @@ export const READS: readonly LiveTool[] = ["get_studio_state", "list_presets", "
 /** The tools that need the page drawing. */
 const DRAWS: readonly LiveTool[] = [...STEPS, ...EXPLORES, "set_view", "capture_view", "check_tree"];
 
+/** The tools about the names and the publication of the tree on the canvas. */
+const NAMED: readonly LiveTool[] = ["claim_tree", "add_research", "remove_research", "set_tree_metadata", "get_publish_payload", "publish_to_library"];
+
 const VIEWS: View[] = ["whole", "bare", "leaf"];
 const PAGE = 60;
 const round = (v: number) => Math.round(v * 100) / 100;
@@ -234,7 +237,6 @@ async function publish(host: Host, args: Record<string, unknown>) {
   if (Object.keys(names).length) draft = setMetadata(draft, names);
   if (notes !== undefined || sources !== undefined) draft = addResearch(draft, { notes, sources });
   host.setDraft(draft);
-  host.maker?.easel.whole();
   const params = host.tools.params();
   const same = unchanged(params);
   if (same) throw Error("unchanged · " + same);
@@ -299,6 +301,7 @@ async function dispatch(host: Host, tool: LiveTool, args: Record<string, unknown
   if (host.live().paired) throw Error("paired · Studio is paired with the local CLI bridge; ask the user to disconnect it");
   if (host.occupied()) throw Error("two-trees");
   if (DRAWS.includes(tool) && !host.visible()) throw Error("studio-hidden");
+  if (NAMED.includes(tool)) host.maker?.easel.whole();
   // While the tree check draws, the page shows another tree.
   const busy = host.check?.checks.drawing();
   if (busy && tool !== busy) throw Error("pending · The tree check is drawing its pictures");
@@ -379,7 +382,6 @@ async function dispatch(host: Host, tool: LiveTool, args: Record<string, unknown
     case "capture_view": await look(host, args);
       return { result: { view: host.view(), camera: pose(host.camera()), step: tools.head(), metrics: metrics(host) }, image: true };
     case "get_publish_payload": {
-      host.maker?.easel.whole();
       const draft = host.draft();
       const preview = payload(tools.params(), entry(host, draft), { buildMs: host.live().stats?.buildMs ?? 0 }, false);
       return { result: { ...readiness(host), payload: preview, note: "The portrait and buildMs are made when the tree is published." } };

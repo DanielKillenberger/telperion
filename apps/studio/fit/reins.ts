@@ -15,30 +15,38 @@ export const ended = (signal: AbortSignal) => new Promise<never>((_, reject) =>
 export class Reins {
   private hold = new AbortController();
   private back = false;
+  private person = false;
 
   constructor(private readonly changed: (taken: boolean) => void = () => {}) {}
 
-  get taken() { return this.hold.signal.aborted; }
+  get taken() { return this.person; }
 
   take() {
     if (this.taken) return;
+    this.person = true;
     this.hold.abort(Error(TAKEN));
     this.changed(true);
   }
 
-  /** Hands the tree back to the AI, which hears of it unless it is a new one. */
-  give(told = true) {
+  /** Hands the tree back to the AI, which hears of it. */
+  give() {
     if (!this.taken) return;
+    this.person = false;
     this.hold = new AbortController();
-    this.back = told;
+    this.back = true;
     this.changed(false);
   }
 
-  /** Ends the AI's session: what it has under way is dropped, and it changes
-   *  nothing more until `give`. */
-  end() {
-    this.hold.abort(Error("The live session has ended"));
-    this.changed(false);
+  /** Drops what the AI has under way as its line ends; it changes nothing more
+   *  until `begin`. */
+  end() { this.hold.abort(Error("The live session has ended")); }
+
+  /** Lets an AI in. On the same session as before, a person who had taken over
+   *  still has the tree. */
+  begin(anew: boolean) {
+    if (anew) this.person = this.back = false;
+    if (!this.person && this.hold.signal.aborted) this.hold = new AbortController();
+    this.changed(this.person);
   }
 
   /** Runs one call of the AI, unless the person has taken over or does while it runs. */

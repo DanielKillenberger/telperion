@@ -5,7 +5,7 @@
 import type { GrowerParams } from "@telperion/render/params";
 import type { Image, LiveTool } from "../../../workers/mcp/src/protocol";
 import guide from "../maker/begin.md?raw";
-import { TreeMaker, unable } from "../maker/maker";
+import { begun, TreeMaker, unable } from "../maker/maker";
 import type { Fact, State } from "../maker/state";
 import type { Step } from "../maker/wire";
 import { addResearch, EMPTY, setMetadata, type Draft } from "./draft";
@@ -17,7 +17,7 @@ export { unable };
 /** How long a look waits for an edit that still grows, in milliseconds. */
 const SOON = 500;
 
-export interface Shown { params: GrowerParams; note: string }
+export interface Shown { params: GrowerParams; note: string; names?: () => void }
 
 /** Puts every look on the canvas and the timeline, one after another, as soon
  *  as the page is seen. */
@@ -33,8 +33,14 @@ export class Easel {
     void this.turn();
   }
 
+  /** Gives the draft the names of the tree begun last, once a look of it stands. */
+  private names?: () => void;
+
   /** Forgets the looks not shown yet. */
-  clear() { this.waiting = []; }
+  clear() {
+    this.names = this.waiting.findLast(shown => shown.names)?.names ?? this.names;
+    this.waiting = [];
+  }
 
   /** Fails while the canvas is not the tree the AI was last told of. */
   whole() {
@@ -49,7 +55,13 @@ export class Easel {
     if (this.showing || !this.waiting.length || !this.visible()) return;
     this.showing = true;
     const waiting = this.waiting, next = waiting.shift()!;
-    try { await this.tools().apply(next.params, {}, next.note); this.failed = undefined; }
+    this.names = next.names ?? this.names;
+    try {
+      await this.tools().apply(next.params, {}, next.note);
+      this.failed = undefined;
+      this.names?.();
+      this.names = undefined;
+    }
     catch (error) {
       if (String(error).includes("pending") && waiting === this.waiting) {
         waiting.unshift(next);
@@ -109,7 +121,7 @@ async function make(host: Host, tool: LiveTool, args: Record<string, unknown>, s
   }
   if (!step) return { result: { how: guide, starts: await maker.starts() } };
   // Names the library will not have are refused before anything grows.
-  if (step === "start") named(host.draft(), args);
+  if (step === "start") drafted(host.draft(), begun(args));
   const answer = await maker.step(step, given);
   signal?.throwIfAborted();
   if ("status" in answer) return { result: { ...answer, next: "call look_at_tree" } };
@@ -117,8 +129,8 @@ async function make(host: Host, tool: LiveTool, args: Record<string, unknown>, s
   if (!tree || !state) return { result: { text } };
   const shown = state.finish ?? state.looks.at(-1)!;
   const { said: why, season } = state.looks.at(-1)!;
-  if (look === 1 && !belief) host.setDraft(drafted(host.draft(), state));
   const note = belief ? `AI · ${state.species}, finished: ${belief}` : look === 1 ? `AI · ${state.species}, look 1` : `AI · look ${look}: ${why}`;
-  easel.show({ params: shown.tree, note: note.slice(0, 200) });
+  const names = look === 1 && !belief ? () => host.setDraft(drafted(host.draft(), state)) : undefined;
+  easel.show({ params: shown.tree, note: note.slice(0, 200), names });
   return { result: { look, text: `${text}${SEASON[season]}` }, ...(picture && { picture }) };
 }

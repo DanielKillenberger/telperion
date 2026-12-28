@@ -93,6 +93,14 @@ fn seen(image: &Image, part: Part) -> Option<Colour> {
     }))
 }
 
+/// The colour the leaves of `family` have by themselves. A red or a golden leaf
+/// is not told from bark in a picture, so it is read here.
+fn bare(family: &Family, part: Part) -> Option<Colour> {
+    let m = &family.material;
+    let leaf = [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue];
+    (part == Part::Leaves).then_some(leaf)
+}
+
 fn light([r, g, b]: Colour) -> f64 {
     0.2126 * r + 0.7152 * g + 0.0722 * b
 }
@@ -161,7 +169,8 @@ pub fn matched(
         (Part::Bark, wanted.bark, bark),
         (Part::Leaves, wanted.leaves, spray),
     ] {
-        let Some((wanted, ours)) = wanted.zip(seen(ours, part)) else {
+        let Some((wanted, ours)) = wanted.zip(seen(ours, part).or_else(|| bare(family, part)))
+        else {
             continue;
         };
         let factor = [0, 1, 2].map(|c| (wanted[c] / ours[c].max(1e-4)).clamp(0.25, 4.0));
@@ -217,6 +226,21 @@ mod tests {
         let (was, is) = (&beech.material, &made.material);
         assert!(is.bark_red / is.bark_blue > 1.5 * was.bark_red / was.bark_blue);
         assert_eq!(is.leaf_front_green, was.leaf_front_green);
+    }
+
+    #[test]
+    fn red_leaves_turn_green_where_green_is_wanted() {
+        let mut maple = params::by_identity("european-beech").unwrap();
+        let m = &mut maple.material;
+        [m.leaf_front_red, m.leaf_front_green, m.leaf_front_blue] = [0.3, 0.04, 0.03];
+        let wanted = Wanted {
+            bark: None,
+            leaves: colour("#48702f"),
+        };
+        let red = plain([170, 60, 50]);
+        let made = matched(&maple, &wanted, &red, &red).unwrap().unwrap();
+        let is = &made.material;
+        assert!(is.leaf_front_green > 1.5 * is.leaf_front_red);
     }
 
     #[test]

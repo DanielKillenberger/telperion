@@ -95,7 +95,7 @@ fn find<'a>(cause: &str, rows: &'a [Row], today: &Family, sweep: &Sweep) -> Vec<
     let built = !(leaf || looks) && (wood || !measures.is_empty());
     let surface = |row: &Row| built && row.entry.path().starts_with("/material/");
     let apt = |row: &Row| match parts::of(&row.entry) {
-        Some(Part::Bark) => bark || (looks && !leaf),
+        Some(Part::Bark) => bark || !(leaf || built),
         Some(Part::Leaves) => leaf || !(bark || wood || surface(row)),
         Some(Part::Flowers) => true,
         None => (!bark || leaf) && !surface(row),
@@ -356,8 +356,13 @@ mod tests {
         assert!(!of("branches hang too little").contains(&"leaf_hang_deg"));
         let told = asked("the trunk is too pale", &mut BTreeSet::new());
         assert!(told.contains("/material/"), "{told}");
-        let told = asked("too much cuticle gloss", &mut BTreeSet::new());
-        assert!(told.contains("/material/cuticleGloss"), "{told}");
+        for (cause, row) in [
+            ("too much cuticle gloss", "/material/cuticleGloss"),
+            ("too much weathering", "/material/weatheringStrength"),
+        ] {
+            let told = asked(cause, &mut BTreeSet::new());
+            assert!(told.contains(row), "{told}");
+        }
     }
 
     #[test]

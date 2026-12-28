@@ -190,21 +190,25 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
   useEffect(() => () => leave.current(), []);
 
   const lost = useRef<number | undefined>(undefined);
+  /** Counts the connections begun or ended, so one given up while it opens stays shut. */
+  const turn = useRef(0);
   /** Ends what the AI had under way and gives back all it held. */
   const over = () => {
+    turn.current++;
     window.clearTimeout(lost.current);
     reins.end();
     host.maker?.end();
     host.maker = undefined;
     host.check?.checks.stop();
   };
-  const open = async (session: Created) => {
+  const open = async (session: Created, anew = false) => {
+    const mine = ++turn.current;
     const { Maker, unable } = await import("./maker-tools");
-    setWithout(await unable());
-    if (!host.maker) {
-      reins.give(false);
-      host.maker = new Maker(host, setMaking);
-    }
+    const why = await unable();
+    if (mine !== turn.current) return;
+    setWithout(why);
+    reins.begin(anew);
+    host.maker ??= new Maker(host, setMaking);
     link.current?.close();
     setJoined(false);
     link.current = lifecycle.current!.connect(session, host, next => {
@@ -221,10 +225,11 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     setBusy(true);
     setError("");
     try {
-      const session = await startSession(url);
       over();
+      const mine = turn.current, session = await startSession(url);
+      if (mine !== turn.current) return;
       setCreated(session);
-      await open(session);
+      await open(session, true);
     } catch (e) {
       setError(String(e instanceof Error ? e.message : e));
     } finally {

@@ -26,12 +26,13 @@ export function threads(cores = navigator.hardwareConcurrency || 4) {
 const EMPTY: State = { species: "", scientific: "", doing: "thinking", said: "", trees: 0, facts: [], looks: [] };
 const WORKS: readonly Step[] = ["start", "improve", "finish"];
 
-function begun(args: Record<string, unknown>): State {
-  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: number; high?: number; source?: string }>);
+/** A making as the AI asks for it, before anything of it is made. */
+export function begun(args: Record<string, unknown>): State {
+  const sizes = Object.entries((args.sizes ?? {}) as Record<string, { low?: number; high?: number; source?: string } | null>);
   const from = Object.keys((args.from ?? {}) as object).map(id => id.replaceAll("-", " "));
   return { ...EMPTY, species: String(args.species ?? ""), scientific: String(args.scientific_name ?? ""),
     said: from.length ? `It starts from the known trees nearest in build: ${from.join(" and ")}.` : "",
-    facts: sizes.map(([name, { low, high, source = "" }]) => ({ name, low, high, source })) };
+    facts: sizes.map(([name, size]) => ({ name, low: size?.low, high: size?.high, source: size?.source ?? "" })) };
 }
 
 const params = (answer: Answer, last?: Look): Look["tree"] => ({ family: answer.tree!, seed: 1, preset: answer.from ?? last?.tree.preset ?? answer.tree! });
