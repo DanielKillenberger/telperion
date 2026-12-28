@@ -367,10 +367,10 @@ fn a_bough_lying_beside_a_cut_is_as_tall_as_its_flank() {
     let met = |run: usize| mesh.curve.saws.iter().any(|saw| saw.run as usize == run);
     let bough = (0..mesh.curve.runs.len()).find(|&run| !met(run)).unwrap();
     let first = mesh.curve.runs[bough].first as usize;
-    for (k, p) in mesh.curve.points[first..first + 2].iter_mut().enumerate() {
-        p.centre = Vec3::new(2.0 + k as f64, 2.05, 0.0);
-        p.radius = 0.2;
-    }
+    let lying = &mut mesh.curve.points[first];
+    lying.centre = Vec3::new(2.0, 2.05, 0.0);
+    lying.radius = 0.2;
+    (lying.normal, lying.binormal) = (Vec3::Y, Vec3::Z);
     mesh.bounds.max.y = 2.25;
     assert_eq!(mesh.height(), 2.25);
 }
