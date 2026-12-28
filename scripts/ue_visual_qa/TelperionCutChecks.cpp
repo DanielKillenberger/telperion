@@ -186,7 +186,16 @@ namespace
                 const double JumpCm = FVector::Dist(HeldAt(*Fallen.Pieces[0]->TreeComponent, High, Rest), Held);
                 const double LeanCm = FVector::Dist(Tree.GetComponentTransform().TransformPosition(TelperionCoords::PositionToUE(Rest)), Held);
                 Stage.Check(JumpCm < 5.0, FString::Printf(
-                    TEXT("  its crown %.2f cm from where the wind held it, %.2f cm from rest"), JumpCm, LeanCm));
+                    TEXT("  its crown %.2f cm from where the wind held it, which was %.2f cm from rest"), JumpCm, LeanCm));
+                const UTelperionTreeComponent& Piece = *Fallen.Pieces[0]->TreeComponent;
+                const FTransform Placed = Piece.GetComponentTransform().GetRelativeTransform(Tree.GetComponentTransform());
+                const double BentCm = FVector::Dist(Piece.EvaluateDeformedPointLocal(High, Rest), TelperionCoords::PositionToUE(Rest));
+                int32 Touching = 0;
+                const double Deep = OverlapCm(Piece, Tree, Touching);
+                UE_LOG(LogTelperionChecks, Display, TEXT("  HANDOVER the piece is bent %.2f cm there, moved %s cm and turned %.3f degrees; %.0f cm/s, %.0f degrees/s; %d of its capsules %.1f cm in the stump's"),
+                    BentCm, *Placed.GetTranslation().ToString(), FMath::RadiansToDegrees(Placed.GetRotation().GetAngle()),
+                    Fallen.Pieces[0]->PhysicsRoot->GetPhysicsLinearVelocity().Size(),
+                    Fallen.Pieces[0]->PhysicsRoot->GetPhysicsAngularVelocityInDegrees().Size(), Touching, Deep);
             }
             UE_LOG(LogTelperionChecks, Display, TEXT("  CUT %s: call %.2f ms, ready after %.1f ms, longest frame %.2f ms where %.2f is usual"),
                 Name, 1000.0 * (Launched - Started), 1000.0 * (FPlatformTime::Seconds() - Started), 1000.0 * Longest.Whole(), 1000.0 * Usual);
