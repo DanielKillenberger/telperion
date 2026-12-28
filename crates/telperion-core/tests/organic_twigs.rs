@@ -705,7 +705,11 @@ fn check_form(control: bool) {
                                 4.7
                             }
                     );
-                    1.3
+                    if preset == Preset::JapaneseMaple {
+                        1.3
+                    } else {
+                        1.35
+                    }
                 } else if preset == Preset::JapaneseMaple {
                     1.9
                 } else {

@@ -39,7 +39,7 @@ export function recipe(params: GrowerParams, fallback?: string): string {
 /** A link's or a Saved Look's rows on `base` under today's names, each as
  * `params/saved.rs` opens it. */
 export const currentNames = (stated: Record<string, string>, base: GrowerParams) =>
-  neighbourly(barkNames(stated, base.family), CLEARED[sourceTree(base)?.id ?? ""]);
+  neighbourly(barkNames(stated, base.family), base.cleared ?? CLEARED[sourceTree(base)?.id ?? ""]);
 
 /** The curl from which bark is shed as paper, as `params/saved.rs` has it. */
 const PAPERY = 0.08;
@@ -72,6 +72,13 @@ const CLEARED: Record<string, readonly [string, string]> = {
   "oregon-white-oak": ["0.44", "12"], "scots-pine": ["0.688", "12"], "silver-birch": ["0.55", "0"],
   telperion: ["0.8", "0"], "weeping-willow": ["0.48", "8"], "yoshino-cherry": ["0.675", "12"],
 };
+
+/** The same two of a tree as it was published, or nothing where it states neither. */
+export function clearedOf(saved: unknown): Pick<GrowerParams, "cleared"> {
+  const form = (saved as { traits?: { form?: Record<string, unknown> } } | null)?.traits?.form;
+  const { crownClearFrac: high, crownClearStrength: hard } = form ?? {};
+  return high === undefined ? {} : { cleared: [String(high), String(hard ?? 0)] };
+}
 
 /** A tree once stated how high its trunk was kept bare and how hard, and now how
  * close its neighbours stood; what lifted its limbs is now its wood. A value
@@ -190,5 +197,5 @@ export async function libraryTree(search: string, signal: AbortSignal, check = l
     id, name: String(entry.common_name), author: entry.author, licence: entry.licence, provenance: entry.provenance_json,
     ...(Array.isArray(entry.tags_json) && entry.tags_json.includes(FIND) && { found: Number(entry.created_at) }),
   };
-  return { name: library.name, params: { family, seed, library, preset: structuredClone(family) } };
+  return { name: library.name, params: { family, seed, library, preset: structuredClone(family), ...clearedOf(family_json) } };
 }

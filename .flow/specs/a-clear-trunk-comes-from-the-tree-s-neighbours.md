@@ -23,7 +23,7 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 
 **R8, the verdict (28 Dec 2026).** The host judged all twelve that morning. Clearly better: weeping willow, ordinary tree, silver birch, Scots pine, Telperion, Laurelin, the beech at 80 years, the cherry's tree 1. As good: Norway spruce, oak, the beech at 40 years, the cherry's tree 2, date palm. The Japanese maple went back for one round on its own rows and passed with less leaf on each twig (`fineShootLeafM2` 0.011, not 0.022): tree 1 is better than today at both ages, tree 2 at 80 years is right, and the bent bare stretch on one low limb of tree 2 at 40 years reads as a natural limb and gets no further round. The owner looked at the twelve the same morning and agrees with the host's verdict; the rows of the other eleven are final.
 
-**R9, the result (28 Dec 2026): met over the ten species with limbs together, not met by species; accepted by the host.** Counted anew on both sides, 16 trees at 40 and 16 at 80 years, because the first count left out bare stretches that end in the upper crown. Trees with a tuft alone, before / now, by how long the bare stretch is as a share of the height:
+**R9, the result (28 Dec 2026): not met; accepted by the host.** At the criterion's own tenth of the height a tuft stands alone on 37 of 352 trees before and 42 now, five more and within chance. Over longer stretches it is even or better, but not for the oak and the willow. Counted anew on both sides, 16 trees at 40 and 16 at 80 years, because the first count left out bare stretches that end in the upper crown. Trees with a tuft alone, before / now, by how long the bare stretch is as a share of the height:
 
 | Species | over .1, at 40 | over .1, at 80 | over .2, both ages | longest |
 |---|---|---|---|---|
@@ -37,9 +37,12 @@ A trunk is bare today because a rule makes every limb below a set height dearer 
 | Japanese maple | 2 / 0 | 2 / 1 | 0 / 0 | .17 / .14 |
 | Yoshino cherry | 5 / 1 | 9 / 1 | 2 / 0 | .29 / .11 |
 | Laurelin | 3 / 2 | 8 / 2 | 2 / 0 | .25 / .19 |
-| All ten | 14 / 23 | 23 / 17 | 4 / 4 | .29 / .25 |
+| Norway spruce | 0 / 2 | 0 / 0 | 0 / 0 | .07 / .13 |
+| All eleven | 14 / 25 | 23 / 17 | 4 / 4 | .29 / .25 |
 
-Over .15 it is 14 trees before and 11 now. Oak and willow are worse where it can be seen; the ordinary tree, the beech and Telperion only by short stretches. The host looks at the worst oak and the worst willow and decides on those two.
+The date palm has no limbs and is not counted.
+
+Over .15 it is 14 trees before and 11 now. Oak and willow are worse where it can be seen; the ordinary tree, the beech and Telperion only by short stretches. The host looked at the worst oak and the worst willow, drawn on the final rows, and passed both: the oak's low limb reads as a sprout beside the trunk, as real oaks have.
 
 ## Boundaries
 

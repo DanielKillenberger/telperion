@@ -4,7 +4,7 @@
 
 The npm package.
 
-**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old names of two bark parameters. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses five old names: two of bark, two of the clear trunk and `limbLift`. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
 
 ### Bark breaks into plates and flakes, never into level bands
 

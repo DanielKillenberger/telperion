@@ -30,7 +30,7 @@ import {
   type TreeRoute,
   type TwoTreesRoute,
 } from "./router";
-import { fromRecipe } from "./trees";
+import { fromRecipe, libraryTree } from "./trees";
 
 // The core blends, in the renderer's module.
 beforeAll(loadModule);
@@ -542,6 +542,26 @@ describe("Backwards compatibility, community overrides, looks, and fallback hand
     expect(pine("Strength=0")).toBeCloseTo(0.688 ** 2 * 0.6);
     expect(pine("Frac=0.5")).toBeCloseTo(0.36);
     expect(() => look("&/traits/form/crownClearFrac=0.9")).toThrow("Unknown trait /traits/form/crownClearFrac");
+  });
+
+  it("completes an older link to a Library tree with what that tree was published with", async () => {
+    const family = structuredClone(presetToParams(presetById("silver-birch")).family) as { traits: { form: Record<string, unknown> } };
+    delete family.traits.form.neighbourCloseness;
+    Object.assign(family.traits.form, { crownClearFrac: 0.5, crownClearStrength: 12 });
+    const { seed, age } = { seed: presetById("silver-birch").skeleton.seed, age: presetById("silver-birch").age };
+    vi.stubGlobal("fetch", async () => Response.json({ family_json: family, seed, age, common_name: "Old birch" }));
+    const { params } = await libraryTree("?tree=comm-9", new AbortController().signal, (async () => ({ buildMs: 0 })) as never)
+      .finally(() => vi.unstubAllGlobals());
+    const opened = (rows: string) => {
+      const { route, hasExplicitSeed, hasExplicitAge } = parseEncoded("/?tree=comm-9" + rows);
+      if (route.mode !== "tree") throw Error("No tree");
+      const { params: tree, warning } = applyBaselineRouteOverrides(params, route, { seed: hasExplicitSeed, age: hasExplicitAge });
+      expect(warning).toBeNull();
+      return tree.family.traits.form.neighbourCloseness;
+    };
+    expect(opened("")).toBeCloseTo(0.36);
+    expect(opened("&/traits/form/crownClearStrength=0")).toBeCloseTo(0.15);
+    expect(opened("&/traits/form/crownClearFrac=0.25")).toBeCloseTo(0.09);
   });
 
   it("reads the old shedding row as far as the bark's curl let it show", () => {
