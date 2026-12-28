@@ -20,6 +20,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "ImageUtils.h"
 #include "Materials/Material.h"
@@ -1198,6 +1199,123 @@ int32 UTelperionVisualQACommandlet::RunVisualQA(
             Draw([&] { Piece->AddActorWorldOffset(SidePerpXY * 100.0); }, true);
             UE_LOG(LogTelperionVisualQA, Display, TEXT("SWAP %s: the smear on purpose is frame %d"), View, Number - 1);
             Piece->Destroy();
+        }
+        TeardownWorld();
+        return bSaved ? 0 : 4;
+    }
+
+    // One fall, a picture every 0.3 s, then the piece on the ground from near it. For measuring only.
+    if (FParse::Param(FCommandLine::Get(), TEXT("CutFall")))
+    {
+        if (!TreeComp->SetPreset(PresetId) || !TreeComp->CutTree(Shot3Target, FVector::DownVector, ETelperionCutTool::Chainsaw) ||
+            !TreeComp->CommitGrowthBuild(true))
+        {
+            TeardownWorld();
+            return 3;
+        }
+        ATelperionTreeActor* Piece = nullptr;
+        for (TActorIterator<ATelperionTreeActor> It(World); It; ++It)
+        {
+            Piece = *It != TreeActor && IsValid(*It) ? *It : Piece;
+        }
+        if (!Piece)
+        {
+            TeardownWorld();
+            return 3;
+        }
+        CapComp->CaptureScene();
+        FlushRenderingCommands();
+        if (GShaderCompilingManager)
+        {
+            GShaderCompilingManager->FinishAllCompilation();
+        }
+        FAssetCompilingManager::Get().FinishAllCompilation();
+        const FTransform Stood = Piece->TreeComponent->GetComponentTransform();
+        const FVector Foot = Stood.InverseTransformPosition(Shot3Target);
+        const FVector Middle = TreeCenterXY + FVector(0.0, 0.0, 0.35 * TreeHeight);
+        bool bSaved = true;
+        for (int32 Tick = 0; Tick <= 900; ++Tick)
+        {
+            if (Tick % 18 == 0 && (Tick <= 450 || Tick == 900))
+            {
+                bSaved &= CaptureShot(Middle + Shot1Dir * (2.6 * TreeHeight) + FVector(0.0, 0.0, 0.15 * TreeHeight), Middle, 50.0f,
+                    FString::Printf(TEXT("fall_%04d.png"), Tick), false);
+                const FVector Up = Piece->TreeComponent->GetComponentTransform().TransformVectorNoScale(FVector::UpVector);
+                UE_LOG(LogTelperionVisualQA, Display, TEXT("FALL %.1f s: leans %.1f degrees"), Tick / 60.0,
+                    FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Up.Z, -1.0, 1.0))));
+            }
+            AdvanceWorldTick(1.0f / 60.0f);
+        }
+        const FTransform Lies = Piece->TreeComponent->GetComponentTransform();
+        const FVector End = Lies.TransformPosition(Foot);
+        const FVector Along = Lies.TransformVectorNoScale(FVector::UpVector).GetSafeNormal2D();
+        const FVector Across(-Along.Y, Along.X, 0.0);
+        for (int32 Part = 0; Part < 4; ++Part)
+        {
+            for (const double Side : { -1.0, 1.0 })
+            {
+                FVector Aim = End + Along * (TreeHeight * (0.15 + 0.22 * Part));
+                Aim.Z = 100.0;
+                bSaved &= CaptureShot(Aim + Across * (Side * 900.0) + FVector(0.0, 0.0, 80.0), Aim, 65.0f,
+                    FString::Printf(TEXT("ground_%d_%s.png"), Part, Side < 0.0 ? TEXT("left") : TEXT("right")), false);
+            }
+        }
+        // Leaves in cells of half a metre that touch: every heap but the crown lies apart from it.
+        const UInstancedStaticMeshComponent& Leaves = *Piece->TreeComponent->GetLeafInstancesComponent();
+        TMap<FIntVector, TArray<FVector>> Cells;
+        for (int32 i = 0; i < Leaves.GetInstanceCount(); ++i)
+        {
+            FTransform Leaf;
+            Leaves.GetInstanceTransform(i, Leaf, true);
+            const FVector At = Leaf.GetLocation() / 50.0;
+            Cells.FindOrAdd(FIntVector(FMath::FloorToInt32(At.X), FMath::FloorToInt32(At.Y), FMath::FloorToInt32(At.Z))).Add(Leaf.GetLocation());
+        }
+        TArray<TArray<FVector>> Heaps;
+        while (!Cells.IsEmpty())
+        {
+            TArray<FVector>& Heap = Heaps.AddDefaulted_GetRef();
+            TArray<FIntVector> Open = { Cells.CreateConstIterator()->Key };
+            while (!Open.IsEmpty())
+            {
+                const FIntVector Cell = Open.Pop();
+                TArray<FVector> Found;
+                if (!Cells.RemoveAndCopyValue(Cell, Found))
+                {
+                    continue;
+                }
+                Heap.Append(Found);
+                for (int32 n = 0; n < 27; ++n)
+                {
+                    Open.Add(Cell + FIntVector(n % 3 - 1, n / 3 % 3 - 1, n / 9 - 1));
+                }
+            }
+        }
+        Heaps.Sort([](const TArray<FVector>& A, const TArray<FVector>& B) { return A.Num() > B.Num(); });
+        IConsoleVariable* Level = IConsoleManager::Get().FindConsoleVariable(TEXT("r.ForceLOD"));
+        for (int32 h = 1; h < FMath::Min(Heaps.Num(), 5); ++h)
+        {
+            const FVector Aim = FBox(Heaps[h]).GetCenter();
+            double Gap = UE_BIG_NUMBER;
+            for (const FVector& Leaf : Heaps[0])
+            {
+                Gap = FMath::Min(Gap, FVector::Dist(Leaf, Aim));
+            }
+            UE_LOG(LogTelperionVisualQA, Display, TEXT("HEAP %d of %d: %d leaves, %.0f cm from the crown's nearest leaf, %.0f cm up"),
+                h, Heaps.Num(), Heaps[h].Num(), Gap, Aim.Z);
+            const FVector Out = (Aim - Lies.GetLocation()).GetSafeNormal2D();
+            const FVector Eye = Aim + FVector(-Out.Y, Out.X, 0.0) * 700.0 + FVector(0.0, 0.0, 250.0);
+            for (const int32 Force : { -1, 0 })
+            {
+                if (Level)
+                {
+                    Level->Set(Force);
+                }
+                bSaved &= CaptureShot(Eye, Aim, 55.0f, FString::Printf(TEXT("heap_%d_%s.png"), h, Force < 0 ? TEXT("as_is") : TEXT("lod0")), false);
+            }
+            if (Level)
+            {
+                Level->Set(-1);
+            }
         }
         TeardownWorld();
         return bSaved ? 0 : 4;
