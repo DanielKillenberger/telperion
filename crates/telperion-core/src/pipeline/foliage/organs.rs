@@ -6,6 +6,17 @@
 use super::CanopyParams;
 use crate::support::{evenly, organ, organs, placement_key};
 
+/// How far a crown's twigs bear their leaves by the shoot, from 1 to 0. Fronds
+/// share the blade that the twigs are drawn with, so where each apex stands a
+/// whole frond the twigs bear lone blades, and by degree below that. Twigs that
+/// bear no leaf bear no shoot.
+pub(crate) fn by_shoot(p: &CanopyParams) -> f64 {
+    match p.cauline > 0. {
+        true => (1. - p.rosette_fronds).clamp(0., 1.),
+        false => 0.,
+    }
+}
+
 /// The table the apex of the stem keyed `stem` draws its crown by: the
 /// whole fronds and dead fronds its draws give it.
 pub(crate) fn apex(p: &CanopyParams, stem: u32) -> CanopyParams {
@@ -67,12 +78,12 @@ pub(super) fn placed(p: &CanopyParams, bearer: u32, ordinal: u32) -> CanopyParam
     placement(p, placement_key(bearer, ordinal))
 }
 
-/// A mixed crown shares its blade with the rosettes.
+/// How strongly a blade's axil flushes, as far as the crown bears shoots.
 pub(crate) fn flush(p: &CanopyParams) -> f64 {
-    if p.rosette_fronds > 0. || p.axillary_flush < f64::from(f32::EPSILON) {
-        0.
-    } else {
-        p.axillary_flush
+    let strength = p.axillary_flush * by_shoot(p);
+    match strength < f64::from(f32::EPSILON) {
+        true => 0.,
+        false => strength,
     }
 }
 

@@ -5,12 +5,14 @@
 //! one instance per composite shootlet. Zero species branches.
 
 use super::rng::{key_mix, unit_f64};
-use super::spray_lod::{build_conifer_levels, ShootNeedle, FAR};
+use super::spray_lod::{build_conifer_levels, slice_area, ShootNeedle, FAR};
 use super::spray_sparse::SPARSE;
 use super::traits::Traits;
 use crate::math::{ranked, Transcendental, Vec3};
 use crate::memory::reserve;
-use crate::pipeline::foliage::{AnatomyGeometry, CanopyParams, Element, ElementParams, Level};
+use crate::pipeline::foliage::{
+    by_shoot, AnatomyGeometry, CanopyParams, Element, ElementParams, Level,
+};
 use crate::Result;
 
 mod broad;
@@ -22,31 +24,9 @@ pub(crate) use broad::Shoot;
 /// leaf plan, not a ceiling on how many a tree carries.
 pub(crate) const SHOOTLET_TARGET_AREA: f64 = 0.0075;
 
-/// Compute one-sided optical area of a foliage element mesh.
+/// One side of the leaves an element draws, in square metres.
 pub fn element_optical_area(element: &Element) -> f64 {
-    let mut tri_area = 0.0_f64;
-    for tri in element.indices.chunks_exact(3) {
-        let (p0, p1, p2) = (
-            element.positions[tri[0] as usize],
-            element.positions[tri[1] as usize],
-            element.positions[tri[2] as usize],
-        );
-        let (ax, ay, az) = (p1.x - p0.x, p1.y - p0.y, p1.z - p0.z);
-        let (bx, by, bz) = (p2.x - p0.x, p2.y - p0.y, p2.z - p0.z);
-        let (cx, cy, cz) = (ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx);
-        tri_area += 0.5 * (cx * cx + cy * cy + cz * cz).sqrt();
-    }
-    // Optical area includes partially covered pixels at crown scale.
-    // Estimate the missing share of the carrier from the rounded sinuses,
-    // the spaces between rays and the mean cut of a triangular tooth.
-    if let Some(a) = &element.anatomy {
-        let [_, _, _, count, depth, fan, teeth, frequency] = a.outline.map(f64::from);
-        let axial = 0.22 * depth * count.min(1.);
-        let cut = axial + fan * (0.24 - axial) + 0.0575 * teeth * frequency.min(1.);
-        tri_area *= 1. - cut * (1. - 2. * element.section_roundness).max(0.);
-    }
-    let round_div = 1.0 + (std::f64::consts::PI - 1.0) * element.section_roundness;
-    (tri_area / round_div).max(1e-6)
+    element.leaf_area().max(1e-6)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -599,6 +579,20 @@ fn build_conifer_frond(
                 .is_none_or(|a| slice.iter().any(|&i| a.vertices.contains(&(i as usize))))
         })
         .unwrap_or(&base.indices);
+    // Those needles have fewer sections than their leaf, whose area they keep.
+    let full = base.anatomy.as_ref().map_or(1., |a| {
+        let blade = |list: &[u32]| {
+            let on = |t: &&[u32; 3]| t.iter().all(|&i| a.vertices.contains(&(i as usize)));
+            let own = list.as_chunks::<3>().0.iter().filter(on);
+            slice_area(&base.positions, &own.flatten().copied().collect::<Vec<_>>())
+        };
+        match blade(fine_indices) {
+            0. => 1.,
+            drawn => blade(&base.indices) / drawn,
+        }
+    });
+    // How many whole leaves the needles make, by their area.
+    let mut leaves = 0.;
     // Real-scale 3D Picea abies shootlet seated dead-center along the woody twig
     // axis (0, y, 0), validated against OSU-SPRUCE (12-25 mm), FAO/European Atlas
     // (1.0-1.8 mm width), Stenberg/Niinemets (30-60 deg angle), and S4/S5 photos.
@@ -855,11 +849,12 @@ fn build_conifer_frond(
             let sc_rad = sc * (0.92 + 0.14 * sa);
             (orig, dir, roll_up, sc_len, sc_rad)
         };
+        leaves += sc_len * sc_rad;
         let v_off = positions.len() as u32;
-        let use_fine = if i == 0 {
-            &base.indices[..]
+        let (use_fine, sc_rad) = if i == 0 {
+            (&base.indices[..], sc_rad)
         } else {
-            fine_indices
+            (fine_indices, sc_rad * full)
         };
         append_transformed_aniso(
             base,
@@ -931,6 +926,11 @@ fn build_conifer_frond(
             );
         }
     }
+    // The axis between the needles is no leaf.
+    let mut anatomy = base.anatomy.clone();
+    if let Some(a) = &mut anatomy {
+        a.share.side *= leaves * base.surface() / slice_area(&positions, &indices);
+    }
     let (level_indices, levels) = build_conifer_levels(
         base,
         coarse_indices,
@@ -949,7 +949,7 @@ fn build_conifer_frond(
             positions,
             indices,
             coords,
-            anatomy: base.anatomy.clone(),
+            anatomy,
             level_indices,
             levels,
             stalk: 0.0,
@@ -1034,7 +1034,7 @@ pub(crate) fn build_composite_spray(
             needle_density(ratio),
             (
                 whole_axis(traits, element, ratio),
-                cut(shoot_share(traits, element, ratio)),
+                cut(shoot_share(traits, element, ratio)) * by_shoot(canopy),
             ),
             element.active_appression(),
             canopy,

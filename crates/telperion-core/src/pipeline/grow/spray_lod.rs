@@ -220,6 +220,9 @@ pub(super) fn build_conifer_levels(
     } else {
         0.5 * rx.max(rz)
     };
+    // The card is the coarsest level, so its error is never under a blade's: a
+    // shoot of leaves pressed to it is hardly thicker than one of them.
+    let far_dev = far_dev.max(1.03 * coarse_dev);
     let mid_floor = coarse_dev * 2.5;
     let mid_cand = far_dev * 0.35;
     let mid_raw = mid_cand.max(mid_floor);

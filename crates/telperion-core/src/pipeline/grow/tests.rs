@@ -677,24 +677,26 @@ fn incremental_growth_session_and_within_year_unfolding() {
         "section_roundness 0.49->0.51 must be smooth, got {round_counts:?}"
     );
 
-    let ev_counts: Vec<usize> = [1.0, 1.0 + 1e-9, 1.05, 1.5, 2.5, 4.0]
-        .into_iter()
-        .map(|ly| {
-            let mut m = spruce.clone();
-            m.age = 8.0;
-            m.traits.wood.leaf_years = ly;
-            mesh::drawn(&m).unwrap().foliage.instances.len()
-        })
-        .collect();
+    let ev_counts: Vec<crate::pipeline::executor::LeafArea> =
+        [1.0, 1.0 + 1e-9, 1.05, 1.5, 2.5, 4.0]
+            .into_iter()
+            .map(|ly| {
+                let mut m = spruce.clone();
+                m.age = 8.0;
+                m.traits.wood.leaf_years = ly;
+                let grown = crate::pipeline::executor::grow(&m).unwrap();
+                grown.expansion().unwrap().leaf_area().unwrap().unwrap()
+            })
+            .collect();
     assert_eq!(
         ev_counts[1], ev_counts[0],
         "evergreen activation near zero (1.0 -> 1.0+1e-9) must have zero discrete jump, got {ev_counts:?}"
     );
-    // A year's leaf feeds another tree, whose shoots differ by a few whatever
-    // the retention, so the step is held against the evergreen crown.
-    let step_at_ev = ev_counts[2].abs_diff(ev_counts[0]);
+    // A year's leaf feeds another tree, and this small one carries two thirds
+    // more of it at 1.05: how that leaf is set out is what must not step.
+    let shoots = |i: usize| ev_counts[i].placed as f64 / ev_counts[i].carried;
     assert!(
-        (step_at_ev as f64) / (ev_counts[5].max(1) as f64) < 0.05,
+        (shoots(2) / shoots(0) - 1.).abs() < 0.05,
         "leaf_years 1.0->1.05 must be smooth without step jump, got {ev_counts:?}"
     );
 
