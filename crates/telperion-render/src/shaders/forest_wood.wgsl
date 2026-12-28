@@ -371,7 +371,7 @@ fn forest_skin(in: Varying, mat: ForestMaterialGpu, frame: BarkFrame, footprint:
     let grain = 1.0 + sample.detail.z
         + 0.6 * mat.bark_extra.z * smoothstep(0.0, 0.02, mottle_scale) * sample.detail.w;
     var exposed = base_bark;
-    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.amount); } // PEEL
+    if (peel.amount > 0.0) { exposed = mix(base_bark, peel.pigment, peel.replaced); } // PEEL
     var visibility = contact*cavity;
     let wood = exposed * mottle * grain + mat.bark_tint.rgb * sample.height;
     let patch_cover = cover * mat.lichen.w;

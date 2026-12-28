@@ -270,7 +270,7 @@ let _e505=aqp;let _e513=aqm;let _e516=aqs.x;let _e518=aqs.y;return Bcm(_e505,((a
 fn b_arw(aqu:vec3f,aqv:f32,aqw:Bcm,aqx:Bch,aqy:vec2f,aqz:vec3f,ara:f32,arb:f32,arc:vec4f,ard:f32)->Bcz{var aru:vec2f=vec2(0f);var arv:bool;let aro=normalize(aqu.yz);if(arc.z>0f){arv=arc.y>0f;}else{arv=false;}
 let _e24=arv;if _e24{let _e28=b_ahf(aro,aqu.x,aqv,aqy,arc,b_dx);aru=arc.z*_e28;}
 let arp=1f-smoothstep(.24f,.85f,max(length(aqx.cb),length(aqx.cc)));let arq=mix(1f,.89f,arb*arp)-(.12f*aqw.cl.z);let arr=vec3f(1.16f,1f,.76f)*aqw.cl.z;let _e65=aru.x;let ars=(aqz*max(vec3(.16f),vec3(1f)+arr))*(1f+(arc.w*_e65));let _e74=aru.y;let art=(-.03f*arc.y)*_e74;let _e87=b_ey(aro);return Bcz(aqw,ars,clamp(ara*arq,.04f,1f),0f,aqw.ck*(1f-(.12f*ard)),art,1f,0f,aqx.cd,_e87,abs(aqx.ce)+abs(aqx.cf),0f);}
-fn b_ase(arx:f32,ary:f32,arz:f32)->f32{let asd=smoothstep(0f,.1f,ary)*(1f-smoothstep(0f,.05f,arz));return arx*(1f-asd);}
+fn b_ase(arx:f32,ary:f32,arz:f32)->f32{let asd=smoothstep(0f,.1f,ary)*(1f-smoothstep(0f,.05f*max(ary,.01f),arz));return arx*(1f-asd);}
 fn b_aso(asf:f32,asg:f32,ash:f32)->f32{let asl=max(ash,0f);let asm_=((.5208f*exp(-1.744f*asl))+((asf*.2839f)*exp(-2.376f*asl)))+((asg*.3891f)*exp(-1.619f*asl));let asn=((.754f*exp(-1.62f*asl))+((asf*.5795f)*exp(-2.34f*asl)))+((asg*.3038f)*exp(-1.44f*asl));let _e46=u.bd.x;return mix(asm_,asn,_e46);}
 fn b_ast(asp:f32,asq:f32)->f32{return select(asp,asp+(.5f*asq),b_dv);}
 fn b_asy(asu:f32,asv:f32)->f32{return asu*asv;}

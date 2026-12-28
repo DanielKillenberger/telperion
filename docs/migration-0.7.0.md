@@ -28,7 +28,7 @@ Two names changed, in JavaScript, C and Unreal.
 | `material.exfoliation`, default 0 | `material.barkShedding`, default 0 |
 
 - `plateStretch`: where `exfoliation` was above 0, keep your number. Where it was 0, write 3.44: the old name did not move the furrows there, the new one does.
-- `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes. Below a curl of 0.08 a tree you saved loses a tint of at most 8 %; from there on it keeps its look.
+- `barkShedding`: write `exfoliation` times `peelCurl`, and 0 where `peelCurl` is below 0.08. The old name showed nothing on bark that does not curl. The new one alone says how much is shed, and `peelCurl` whether it comes off as paper or in flakes. Below a curl of 0.08 a tree you saved loses a tint of at most 8 %; from there on it keeps its look. A Studio link to a Library tree that sheds bark, and that changes `peelCurl` but not the shedding, shows the Library tree's shedding at the new curl; set `barkShedding` once and copy the link again.
 
 The parameters new in 0.7.0 rest at their default, so you can ignore them.
 

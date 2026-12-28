@@ -2254,7 +2254,7 @@ A dash's value against the bark it marks: -1 is black, 0 no change.
 
 ### `/material/peelCurl`
 
-How far the plate network's strips curl away: they stretch across the wood into bands, lift at their lower edge, and this share of them has peeled off to show the inner bark. At zero the skin is not papery: what `bark_shedding` sheds then comes off in flakes.
+How far the plate network's strips curl away: they stretch across the wood into bands, lift at their lower edge, and this share of them has peeled off to show the inner bark. What `bark_shedding` sheds takes the strips' place, as paper that lifts by this much; at zero the skin is not papery and it comes off in flakes.
 
 - real, -, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
@@ -2270,7 +2270,7 @@ The inner bark a peeled strip leaves showing, a linear reflectance like the bark
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 52, as invalid input `bark peel red`
-- dormant: `peelCurl` and `barkShedding` zero, or `ridgeScale` zero
+- dormant: `peelCurl` and `barkShedding` zero, or `peelCurl` and `plateCellScale` zero, or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_red` (the red in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelGreen`
@@ -2280,7 +2280,7 @@ The green channel of `peel_red`.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 53, as invalid input `bark peel green`
-- dormant: `peelCurl` and `barkShedding` zero, or `ridgeScale` zero
+- dormant: `peelCurl` and `barkShedding` zero, or `peelCurl` and `plateCellScale` zero, or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_green` (the green in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/peelBlue`
@@ -2290,7 +2290,7 @@ The blue channel of `peel_red`.
 - real, reflectance, [0, 1], default 0
 - read by draw; removed growth path: as the direct build
 - checked: Material site, rank 54, as invalid input `bark peel blue`
-- dormant: `peelCurl` and `barkShedding` zero, or `ridgeScale` zero
+- dormant: `peelCurl` and `barkShedding` zero, or `peelCurl` and `plateCellScale` zero, or `ridgeScale` zero
 - blend: linear; tuning: `material_peel_blue` (the blue in the inner bark a peeled strip shows), window its bounds (validated bound), steps 0.15 and 0.3
 
 ### `/material/innerBarkRed`

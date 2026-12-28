@@ -139,7 +139,11 @@ struct PeelResponse {
     fresh: f32,
     slope: vec2f,
     shadow: f32,
+    // How much of the bark shows its sheds, and how much of the skin under
+    // them they take the place of. Paper covers a whole strip before all of it
+    // has aged, so `pigment` still holds some of the old colour there.
     amount: f32,
+    replaced: f32,
 }
 
 // Smooth cambium carries its own fine fibres. The dry outer layer keeps
@@ -196,8 +200,11 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let shown = mix(smoothstep(0.0, 0.05, early.w), early.w, paper);
     let amount = peel_amount(radius, mature, shown, zones);
     if (amount <= 0.0) {
-        return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0);
+        return PeelResponse(old, 0.0, vec2f(0.0), 0.0, 0.0, 0.0);
     }
+    let covered = mix(shown, min(1.0, early.w / max(inner.w, 1e-4)), paper);
+    let replaced = amount * covered / shown;
+    let aged = shown / covered;
     let ratio = radius / zones.w;
     // Keep trunk sites fixed. Narrow sheets on tapering limbs, with a
     // finite lower span for the footprint filter as the shoot takes over.
@@ -211,8 +218,10 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let keep = bark_pass(pixel);
     let mean = mix(mix(old, (inner.rgb + 3.0 * early.rgb + 5.0 * late.rgb) / 9.0, early.w),
         (inner.rgb + 2.0 * (early.rgb + late.rgb) + old) / 6.0, paper);
+    // The mean of the ages `mean` weighs: flakes of a small share are few.
+    let rest_age = mix(1.0 - 14.0 / 27.0 * early.w, 0.5, paper);
     if (keep <= 0.0) {
-        return PeelResponse(mean, 0.5 * amount, vec2f(0.0), 0.0, amount);
+        return PeelResponse(mix(old, mean, aged), (1.0 - rest_age) * amount, vec2f(0.0), 0.0, amount, replaced);
     }
 
     // The seed only translates the field. Tangents still belong to the
@@ -269,7 +278,7 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let px = max(foot.x, foot.y);
     let width = max(0.014 * unit, px * 1.08);
     let side = 0.5 + 0.5 * smoothstep(0.0, width, distance_m);
-    let age = mix(0.5, mix(ages.y, ages.x, side), keep);
+    let age = mix(rest_age, mix(ages.y, ages.x, side), keep);
 
     // A folded edge has a bright crest and a reverse slope. Its shadow
     // reaches farther across the newly exposed face than the crest is wide.
@@ -295,6 +304,6 @@ fn peel_response(arc: vec2f, along: f32, radius: f32, mature: f32, foot: vec2f, 
     let dry = mix(face, vec3f(0.86, 0.75, 0.58) * grain, 0.28 * crest);
     let colour = mix(mean, dry, keep);
     let fresh = amount * (1.0 - age) * (1.0 - 0.85 * crest);
-    return PeelResponse(saturate(colour), fresh,
-        inward * roll * amount * crest, 0.86 * amount * shade, amount);
+    return PeelResponse(mix(old, saturate(colour), aged), fresh,
+        inward * roll * amount * crest, 0.86 * amount * shade, amount, replaced);
 }

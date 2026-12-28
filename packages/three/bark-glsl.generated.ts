@@ -172,7 +172,7 @@ vec3 _e505=aqp;vec4 _e513=aqm;float _e516=aqs.x;float _e518=aqs.y;return Bcm(_e5
 Bcz b_arw(vec3 aqu,float aqv,Bcm aqw,Bch aqx,vec2 aqy,vec3 aqz,float ara,float arb,vec4 arc,float ard){vec2 aru=vec2(.0);bool arv=false;vec2 aro=normalize(aqu.yz);if(arc.z>.0){arv=arc.y>.0;}else{arv=false;}
 bool _e24=arv;if(_e24){vec2 _e28=b_ahf(aro,aqu.x,aqv,aqy,arc,b_dx);aru=arc.z*_e28;}
 float arp=1.0-smoothstep(.24,.85,max(length(aqx.cb),length(aqx.cc)));float arq=mix(1.0,.89,arb*arp)-(.12*aqw.cl.z);vec3 arr=vec3(1.16,1.0,.76)*aqw.cl.z;float _e65=aru.x;vec3 ars=(aqz*max(vec3(.16),vec3(1.0)+arr))*(1.0+(arc.w*_e65));float _e74=aru.y;float art=(-.03*arc.y)*_e74;float _e87=b_ey(aro);return Bcz(aqw,ars,clamp(ara*arq,.04,1.0),.0,aqw.ck*(1.0-(.12*ard)),art,1.0,.0,aqx.cd,_e87,abs(aqx.ce)+abs(aqx.cf),.0);}
-float b_ase(float arx,float ary,float arz){float asd=smoothstep(.0,.1,ary)*(1.0-smoothstep(.0,.05,arz));return arx*(1.0-asd);}
+float b_ase(float arx,float ary,float arz){float asd=smoothstep(.0,.1,ary)*(1.0-smoothstep(.0,.05*max(ary,.01),arz));return arx*(1.0-asd);}
 float b_aso(float asf,float asg,float ash){float asl=max(ash,.0);float asm_=((.5208*exp(-1.744*asl))+((asf*.2839)*exp(-2.376*asl)))+((asg*.3891)*exp(-1.619*asl));float asn=((.754*exp(-1.62*asl))+((asf*.5795)*exp(-2.34*asl)))+((asg*.3038)*exp(-1.44*asl));float _e46=u.bd.x;return mix(asm_,asn,_e46);}
 float b_ast(float asp,float asq){return b_dv?(asp+(.5*asq)):asp;}
 float b_asy(float asu,float asv){return asu*asv;}

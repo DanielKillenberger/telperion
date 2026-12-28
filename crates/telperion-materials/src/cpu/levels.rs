@@ -148,18 +148,32 @@ fn no_ring_of_plates_is_pressed_short() {
         let tile = bark_tile_size(ridge, stretch);
         let run = |i: usize, along: f32| {
             let turn = i as f32 / 64. * std::f32::consts::TAU;
-            bark_coords_collar_cpu([turn.cos(), turn.sin()], along, 0.45, tile, 1.)[1]
+            let uv = bark_coords_collar_cpu([turn.cos(), turn.sin()], along, 0.45, tile, 1.);
+            [uv[1], uv[3]]
         };
-        let (mut ring, mut place) = (f32::MAX, f32::MAX);
+        // How fast the map runs along the stem, in its own height: a plate is
+        // drawn that many times too short. Both charts, wherever one shows.
+        let wide = |[low, high]: [f32; 2], v: f32| [low.min(v), high.max(v)];
+        let (mut ring, mut place) = ([f32::MAX, f32::MIN], [f32::MAX, f32::MIN]);
         for k in 0..1500 {
             let along = k as f32 * STEP;
-            let speeds: Vec<f32> = (0..64)
-                .map(|i| (run(i, along + STEP) - run(i, along)) * tile[1] / STEP)
-                .collect();
-            ring = ring.min(speeds.iter().sum::<f32>() / 64.);
-            place = speeds.into_iter().fold(place, f32::min);
+            let mut mean = 0.;
+            for i in 0..64 {
+                let (from, to) = (run(i, along), run(i, along + STEP));
+                let turn = i as f32 / 64. * std::f32::consts::TAU;
+                let second = bark_blend_cpu([turn.cos(), turn.sin()]);
+                for (chart, weight) in [1. - second, second].into_iter().enumerate() {
+                    let speed = (to[chart] - from[chart]) * tile[1] / STEP;
+                    mean += weight * speed / 64.;
+                    if weight > 0.05 {
+                        place = wide(place, speed);
+                    }
+                }
+            }
+            ring = wide(ring, mean);
         }
-        println!("{tile:?}: a ring {ring:.2}, a place {place:.2}");
-        assert!(ring > 0.75 && place > 0.4, "{tile:?}: {ring} {place}");
+        println!("{tile:?}: a ring {ring:.2?}, a place {place:.2?}");
+        assert!(ring[0] > 0.75 && ring[1] < 1.3, "{tile:?}: {ring:?}");
+        assert!(place[0] > 0.4 && place[1] < 1.7, "{tile:?}: {place:?}");
     }
 }

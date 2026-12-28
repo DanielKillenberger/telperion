@@ -40,6 +40,10 @@ struct PeelResponse {
     float2 slope;
     float shadow;
     float amount;
+    float replaced;
+    int _end_pad_0;
+    int _end_pad_1;
+    int _end_pad_2;
 };
 
 static const float LEAF_BLADE = 1040.0;
@@ -1954,13 +1958,14 @@ float peel_season(float3 site, float share_3)
     return ((gone < 1.0) ? (floor((3.0 * sqrt(gone))) / 3.0) : 1.0);
 }
 
-PeelResponse ConstructPeelResponse(float3 arg0, float arg1, float2 arg2, float arg3, float arg4) {
+PeelResponse ConstructPeelResponse(float3 arg0, float arg1, float2 arg2, float arg3, float arg4, float arg5) {
     PeelResponse ret = (PeelResponse)0;
     ret.pigment = arg0;
     ret.fresh = arg1;
     ret.slope = arg2;
     ret.shadow = arg3;
     ret.amount = arg4;
+    ret.replaced = arg5;
     return ret;
 }
 
@@ -1974,9 +1979,12 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float shown = lerp(smoothstep(0.0, 0.05, early_1.w), early_1.w, paper);
     const float _e20 = peel_amount(radius_13, mature_2, shown, zones_1);
     if ((_e20 <= 0.0)) {
-        const PeelResponse peelresponse = ConstructPeelResponse(old_1, 0.0, (0.0).xx, 0.0, 0.0);
+        const PeelResponse peelresponse = ConstructPeelResponse(old_1, 0.0, (0.0).xx, 0.0, 0.0, 0.0);
         return peelresponse;
     }
+    float covered = lerp(shown, min(1.0, (early_1.w / max(inner.w, 0.0001))), paper);
+    float replaced = ((_e20 * covered) / shown);
+    float aged = (shown / covered);
     float ratio_1 = (radius_13 / zones_1.w);
     float branch = lerp(0.5, 1.0, smoothstep(0.006, 0.036, radius_13));
     float size = (zones_1.x * (0.3 + (0.7 * smoothstep(2.5, 20.0, ratio_1))));
@@ -1985,105 +1993,106 @@ PeelResponse peel_response(float2 arc_2, float along_5, float radius_13, float m
     float2 reference = (size * float2(((1.0 + (3.0 * inner.w)) * (1.0 - (0.53 * axial))), (1.0 + zones_1.y)));
     float2 span_6 = float2((reference.x * branch), reference.y);
     float pixel_5 = (max(foot.x, foot.y) / min(span_6.x, span_6.y));
-    const float _e83 = bark_pass(pixel_5);
+    const float _e95 = bark_pass(pixel_5);
     float3 mean_2 = lerp(lerp(old_1, (((inner.xyz + (3.0 * early_1.xyz)) + (5.0 * late_1.xyz)) / (9.0).xxx), early_1.w), (((inner.xyz + (2.0 * (early_1.xyz + late_1.xyz))) + old_1) / (6.0).xxx), paper);
-    if ((_e83 <= 0.0)) {
-        const PeelResponse peelresponse_1 = ConstructPeelResponse(mean_2, (0.5 * _e20), (0.0).xx, 0.0, _e20);
+    float rest_age = lerp((1.0 - (0.5185185 * early_1.w)), 0.5, paper);
+    if ((_e95 <= 0.0)) {
+        const PeelResponse peelresponse_1 = ConstructPeelResponse(lerp(old_1, mean_2, aged), ((1.0 - rest_age) * _e20), (0.0).xx, 0.0, _e20, replaced);
         return peelresponse_1;
     }
     float3 origin = frac((late_1.w * float3(1.0, 7.0, 13.0)));
     float3 rest = (float3(arc_2, along_5) + origin);
-    const float _e133 = peel_strands(rest, float2(9.0, (5.5 - (2.5 * axial))), foot);
-    const float _e137 = peel_strands(rest, float2(17.0, 12.0), foot);
+    const float _e154 = peel_strands(rest, float2(9.0, (5.5 - (2.5 * axial))), foot);
+    const float _e158 = peel_strands(rest, float2(17.0, 12.0), foot);
     float3 p_16 = (float3(((arc_2 / (branch).xx) + origin.xy), rest.z) / reference.xxy);
     float unit = min(span_6.x, span_6.y);
     float2 tangent = (float2(-(arc_2.y), arc_2.x) / (radius_13).xx);
-    const float _e159 = peel_strands(p_16, float2(1.6, 1.2), (foot / span_6));
-    const float _e164 = peel_strands(p_16, float2(4.3, 3.1), (foot / span_6));
+    const float _e180 = peel_strands(p_16, float2(1.6, 1.2), (foot / span_6));
+    const float _e185 = peel_strands(p_16, float2(4.3, 3.1), (foot / span_6));
     float2 along_grain = lerp(float2(1.0, 0.21), float2(0.22, 1.0), transverse);
     float squat = (span_6.x / span_6.y);
-    const float _e183 = peel_strands(p_16, lerp(float2(2.6, (2.6 / squat)), (10.0 * along_grain), paper), (foot / span_6));
-    float bundles = (paper * _e183);
-    const float _e187 = peel_strands(rest, (285.0 * along_grain), foot);
-    float splits = (paper * _e187);
-    const float _e192 = peel_strands(rest, float2(560.0, 29.0), foot);
-    float fibres = (paper * _e192);
-    const float _e202 = peel_strands(rest, lerp(((3.7 / span_6.x)).xx, float2(174.0, 144.0), paper), foot);
-    float chips = (paper * _e202);
-    float2 lobes_1 = ((0.62 * (1.0 - paper)) * float2(_e183, (squat * _e202)));
+    const float _e204 = peel_strands(p_16, lerp(float2(2.6, (2.6 / squat)), (10.0 * along_grain), paper), (foot / span_6));
+    float bundles = (paper * _e204);
+    const float _e208 = peel_strands(rest, (285.0 * along_grain), foot);
+    float splits = (paper * _e208);
+    const float _e213 = peel_strands(rest, float2(560.0, 29.0), foot);
+    float fibres = (paper * _e213);
+    const float _e223 = peel_strands(rest, lerp(((3.7 / span_6.x)).xx, float2(174.0, 144.0), paper), foot);
+    float chips = (paper * _e223);
+    float2 lobes_1 = ((0.62 * (1.0 - paper)) * float2(_e204, (squat * _e223)));
     float split = (smoothstep(-0.19, 0.19, (splits + (0.45 * fibres))) - 0.5);
     float tear = (((0.22 * bundles) + (0.065 * split)) + (0.09 * splits));
     float fray = (((0.075 * chips) + (0.085 * fibres)) * (1.0 - (0.6 * axial)));
-    float across_warp = ((((0.55 * _e159) + (0.24 * _e164)) + (lerp(0.35, 1.0, transverse) * tear)) + fray);
-    float end_warp = ((((0.39 * _e164) - (0.36 * _e159)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
-    float spacing_2 = (transverse * ((0.83 * _e137) + (0.44 * _e164)));
+    float across_warp = ((((0.55 * _e180) + (0.24 * _e185)) + (lerp(0.35, 1.0, transverse) * tear)) + fray);
+    float end_warp = ((((0.39 * _e185) - (0.36 * _e180)) + (lerp(1.0, 0.29, transverse) * tear)) - fray);
+    float spacing_2 = (transverse * ((0.83 * _e158) + (0.44 * _e185)));
     float3 q_6 = (p_16 + float3((tangent * (across_warp + lobes_1.x)), ((end_warp + spacing_2) + lobes_1.y)));
-    const BarkCell _e276 = bark_network(q_6, (1.0).xxx, true);
-    float oxidation = ((((0.33 * _e159) + (0.2 * _e164)) + (0.095 * bundles)) + (0.06 * fibres));
-    float climate = ((_e133 + (0.42 * _e137)) + (0.16 * _e164));
+    const BarkCell _e297 = bark_network(q_6, (1.0).xxx, true);
+    float oxidation = ((((0.33 * _e180) + (0.2 * _e185)) + (0.095 * bundles)) + (0.06 * fibres));
+    float climate = ((_e154 + (0.42 * _e158)) + (0.16 * _e185));
     uint2 loop_bound_5 = uint2(4294967295u, 4294967295u);
     bool loop_init_5 = true;
     while(true) {
         if (all(loop_bound_5 == uint2(0u, 0u))) { break; }
         loop_bound_5 -= uint2(loop_bound_5.y == 0u, 1u);
         if (!loop_init_5) {
-            int _e342 = k;
-            k = asint(asuint(_e342) + asuint(int(1)));
+            int _e363 = k;
+            k = asint(asuint(_e363) + asuint(int(1)));
         }
         loop_init_5 = false;
-        int _e300 = k;
-        if ((_e300 < int(2))) {
+        int _e321 = k;
+        if ((_e321 < int(2))) {
         } else {
             break;
         }
         {
-            int _e305 = k;
-            float3 plate = floor(((q_6 + _e276.next) + (float(asint(asuint(int(1)) - asuint(_e305))) * _e276.inward)));
-            const float2 _e313 = peel_key(plate);
-            const float _e314 = peel_age(_e313);
-            float released = smoothstep(-0.14, 0.04, (climate + (0.22 * (0.5 - _e314))));
-            int _e323 = k;
-            const float _e326 = peel_season(plate, early_1.w);
-            ages[min(uint(_e323), 1u)] = lerp(_e326, lerp(1.0, saturate((_e314 + oxidation)), released), paper);
-            int _e332 = k;
-            int _e334 = k;
-            float _e336 = ages[min(uint(_e334), 1u)];
-            const float3 _e340 = peel_pigment(_e336, inner.xyz, early_1.xyz, late_1.xyz, old_1);
-            faces[min(uint(_e332), 1u)] = _e340;
+            int _e326 = k;
+            float3 plate = floor(((q_6 + _e297.next) + (float(asint(asuint(int(1)) - asuint(_e326))) * _e297.inward)));
+            const float2 _e334 = peel_key(plate);
+            const float _e335 = peel_age(_e334);
+            float released = smoothstep(-0.14, 0.04, (climate + (0.22 * (0.5 - _e335))));
+            int _e344 = k;
+            const float _e347 = peel_season(plate, early_1.w);
+            ages[min(uint(_e344), 1u)] = lerp(_e347, lerp(1.0, saturate((_e335 + oxidation)), released), paper);
+            int _e353 = k;
+            int _e355 = k;
+            float _e357 = ages[min(uint(_e355), 1u)];
+            const float3 _e361 = peel_pigment(_e357, inner.xyz, early_1.xyz, late_1.xyz, old_1);
+            faces[min(uint(_e353), 1u)] = _e361;
         }
     }
-    float across_2 = (length(_e276.inward) / max(length((_e276.inward / span_6.xxy)), 1e-5));
-    float distance_m = (_e276.edge * across_2);
+    float across_2 = (length(_e297.inward) / max(length((_e297.inward / span_6.xxy)), 1e-5));
+    float distance_m = (_e297.edge * across_2);
     float px = max(foot.x, foot.y);
     float width_9 = max((0.014 * unit), (px * 1.08));
     float side_3 = (0.5 + (0.5 * smoothstep(0.0, width_9, distance_m)));
-    float _e370 = ages.y;
-    float _e372 = ages.x;
-    float age_5 = lerp(0.5, lerp(_e370, _e372, side_3), _e83);
-    float _e377 = ages.x;
-    float _e379 = ages.y;
-    float gap = (_e377 - _e379);
+    float _e391 = ages.y;
+    float _e393 = ages.x;
+    float age_5 = lerp(rest_age, lerp(_e391, _e393, side_3), _e95);
+    float _e397 = ages.x;
+    float _e399 = ages.y;
+    float gap = (_e397 - _e399);
     float contrast = smoothstep(0.0, 0.29, abs(gap));
-    float detached = smoothstep(-0.27, 0.25, ((_e164 + (0.58 * bundles)) + (0.36 * chips)));
+    float detached = smoothstep(-0.27, 0.25, ((_e185 + (0.58 * bundles)) + (0.36 * chips)));
     float radius_m = (clamp((0.21 * unit), 0.0033, 0.011) * lerp(0.32, 1.15, detached));
     float d_3 = (distance_m / max(radius_m, px));
-    const float _e408 = bark_pass(((0.58 * px) / radius_m));
-    float resolved_2 = (_e83 * _e408);
+    const float _e428 = bark_pass(((0.58 * px) / radius_m));
+    float resolved_2 = (_e95 * _e428);
     float edge_3 = ((((zones_1.z * resolved_2) * contrast) * lerp(0.12, 1.0, detached)) * ((2.0 * side_3) - 1.0));
     float crest_1 = ((1.0 - smoothstep(0.16, 1.0, d_3)) * ((gap > 0.0) ? edge_3 : 0.0));
     float shade_3 = ((1.0 - smoothstep(0.1, 1.28, d_3)) * ((gap < 0.0) ? edge_3 : 0.0));
-    float2 direction_1 = (float2(dot(_e276.inward.xy, tangent), _e276.inward.z) / span_6);
+    float2 direction_1 = (float2(dot(_e297.inward.xy, tangent), _e297.inward.z) / span_6);
     float2 inward = (direction_1 / (max(length(direction_1), 1e-5)).xx);
     float roll = lerp(1.42, -0.94, smoothstep(0.18, 0.56, d_3));
     float crack = smoothstep(0.2, 0.55, (-(fibres) - (0.28 * bundles)));
-    float grain_3 = (((((1.0 + (0.4 * fibres)) + (0.12 * bundles)) + (0.15 * _e164)) + (0.18 * chips)) - (0.47 * crack));
-    float3 _e484 = faces[1];
-    float3 _e486 = faces[0];
-    float3 face_3 = (lerp(_e484, _e486, side_3) * grain_3);
+    float grain_3 = (((((1.0 + (0.4 * fibres)) + (0.12 * bundles)) + (0.15 * _e185)) + (0.18 * chips)) - (0.47 * crack));
+    float3 _e504 = faces[1];
+    float3 _e506 = faces[0];
+    float3 face_3 = (lerp(_e504, _e506, side_3) * grain_3);
     float3 dry = lerp(face_3, (float3(0.86, 0.75, 0.58) * grain_3), (0.28 * crest_1));
-    float3 colour_2 = lerp(mean_2, dry, _e83);
+    float3 colour_2 = lerp(mean_2, dry, _e95);
     float fresh_2 = ((_e20 * (1.0 - age_5)) * (1.0 - (0.85 * crest_1)));
-    const PeelResponse peelresponse_2 = ConstructPeelResponse(saturate(colour_2), fresh_2, (((inward * roll) * _e20) * crest_1), ((0.86 * _e20) * shade_3), _e20);
+    const PeelResponse peelresponse_2 = ConstructPeelResponse(lerp(old_1, saturate(colour_2), aged), fresh_2, (((inward * roll) * _e20) * crest_1), ((0.86 * _e20) * shade_3), _e20, replaced);
     return peelresponse_2;
 }
 

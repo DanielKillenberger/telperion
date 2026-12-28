@@ -59,7 +59,7 @@ namespace
     const TCHAR* CanonicalMaterialMathUsh = TEXT("/Plugin/Telperion/Private/TelperionMaterialMath.ush");
     const TCHAR* StalkUsh = TEXT("/Plugin/Telperion/Private/TelperionStalk.ush");
     const TCHAR* MaterialGraphVersionParamName = TEXT("TelperionPathBGraphVersion");
-    constexpr float CurrentPathBBarkMaterialGraphVersion = 5.9f;
+    constexpr float CurrentPathBBarkMaterialGraphVersion = 6.0f;
     constexpr float CurrentPathBFoliageMaterialGraphVersion = 6.0f;
 
 #if WITH_EDITOR
@@ -1040,11 +1040,11 @@ void FTelperionDefaultMaterials::PopulateDefaultBarkMaterial(
         "float lipShadow = 0.0;\n"
         "[branch] if (PeelEarly.w > 0.0) {\n"
         "    PeelResponse tissue = peel_response(circle * UV2.x, alongM, UV2.x, BarkMaturityParams.x, footprint, exposed, PeelFresh, PeelEarly, PeelLate, PeelZones);\n"
-        "    exposed = lerp(exposed, tissue.pigment, tissue.amount);\n"
+        "    exposed = lerp(exposed, tissue.pigment, tissue.replaced);\n"
         "    float outer = peel_outer(tissue.fresh);\n"
         "    tsNormal = normalize(lerp(float3(0, 0, 1), tsNormal, outer));\n"
         "    tsNormal = normalize(tsNormal - smoothstep(0.0, 0.6, viewFacing) * float3(tissue.slope.yx, 0.0));\n"
-        "    detailZ = peel_grain(detailZ, outer, tissue.amount * PeelFresh.w);\n"
+        "    detailZ = peel_grain(detailZ, outer, tissue.amount);\n"
         "    slope *= outer;\n"
         "    horizonShade = lerp(1.0, horizonShade, outer);\n"
         "    freshShare = tissue.fresh;\n"

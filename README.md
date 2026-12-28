@@ -581,10 +581,12 @@ cuts into the relief, and `lenticelTint` (-1-1) its value against the bark,
 -1 black. `peelCurl` (0-1) turns the plate network into strips peeling across
 the wood: they stretch up to four plates wide, lift at their lower edge, and
 that share of them has peeled away to `peelRed/Green/Blue` (linear
-reflectance, 0-1), the inner bark. The share rides on the relief's own
-maturity, so the old wood at the base peels and the young stem does not. All
-fourteen default to zero and are footprint-faded to their means, and at zero
-a document renders exactly as it did before they existed.
+reflectance, 0-1), the inner bark. Where `barkShedding` is above zero, what
+it sheds takes the strips' place: as paper on bark that curls, and in flakes at
+a `peelCurl` of 0. The share rides on the relief's own maturity, so the old wood
+at the base peels and the young stem does not. All fourteen default to zero and
+are footprint-faded to their means, and at zero a document renders exactly as it
+did before they existed.
 
 `barkMoss` (0-1) is how readily moss grows on this bark where the plant lives: 0
 is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a

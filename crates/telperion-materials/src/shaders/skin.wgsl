@@ -203,7 +203,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let patches = vec4f(u.plate.x, bark_patch_stretch(u.plate.y, u.peel.w, sheds), u.plate.zw);
     // A fully replaced plate contributes only its optional identity tint. // PEEL
     var legacy = vec3f(0.5, 0.0, 0.0); // PEEL
-    if (peel.amount < 1.0 || u.bark_structure.x != 0.0) { // PEEL
+    if (peel.replaced < 1.0 || u.bark_structure.x != 0.0) { // PEEL
     let identity = bark_plate_identity(seen, surface.x, radius, u.bark_detail.x,
         plate_foot, patches, vec3(u.bark_structure.xw, u.peel.w));
         legacy = identity; // PEEL
@@ -231,7 +231,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     var bark = smooth_colour(base, vec3f(cover, dash.x, identity.y));
     if (peel.amount > 0.0) { // PEEL
         let exposed = smooth_colour(peel.pigment, vec3f(cover, dash.x, 0.0)); // PEEL
-        bark = mix(bark, exposed, peel.amount); // PEEL
+        bark = mix(bark, exposed, peel.replaced); // PEEL
     } // PEEL
     let crest = max(sample.height, 0.0);
     let recess = max(-sample.height, 0.0);
@@ -250,7 +250,7 @@ fn hero_skin(in: Varying, frame: BarkFrame, footprint: vec2f, socket: f32) -> Wo
     let ridge_mask = smoothstep(-0.18, 0.14, sample.height);
     let near_plate = smoothstep(0.015, 0.003, max(footprint.x, footprint.y));
     var plate_lip = identity.z;
-    plate_lip *= 1.0 - peel.amount; // PEEL
+    plate_lip *= 1.0 - peel.replaced; // PEEL
     let plate = vec3f(1.0 + 0.10 * scale * plate_lip)
         + own * mix(0.28, 0.62, ridge_mask) * mix(1.0, 0.45, near_plate) * vec3f(0.32, 0.27, 0.19);
     let foot = 1.0 - smoothstep(0.0, 0.22 + radius, above);

@@ -59,6 +59,9 @@ export function barkColours(draw: Draw, peel: number) {
   const white = 1 - 0.8 * chalk;
   colour(draw, "bark", through(0.78, more(bark, white)));
   colour(draw, "mature", through(0.72, [...more(bark, white), [CORK, lin(0, 0.7) * (1 - peel)]]));
+  // What is shed bares young bark, darker the longer it stands bare.
+  if (peel) [["peel", 0.15], ["peelEarly", 0.4], ["peelLate", 0.7]].forEach(([name, age]) =>
+    colour(draw, name as string, through(0.8, more(bark, white * (age as number)))));
   colour(draw, "shoot", through(0.5, [[CHLOROPHYLL, log(0.1, 1.2)], [CAROTENE, 0.3], [TANNIN, next()], [anthocyanin(0.2), asleep(0.6, () => log(0.3, 1.6))]]));
 }
 

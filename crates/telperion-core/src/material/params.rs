@@ -1016,8 +1016,9 @@ crate::catalogue::rows! {
         },
         /// How far the plate network's strips curl away: they stretch across the
         /// wood into bands, lift at their lower edge, and this share of them has
-        /// peeled off to show the inner bark. At zero the skin is not papery:
-        /// what `bark_shedding` sheds then comes off in flakes.
+        /// peeled off to show the inner bark. What `bark_shedding` sheds takes the
+        /// strips' place, as paper that lifts by this much; at zero the skin is
+        /// not papery and it comes off in flakes.
         pub peel_curl: f64 = "peelCurl" "-" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 159,
             check: input(Site::Material, 51, "bark peel curl"),
@@ -1033,7 +1034,7 @@ crate::catalogue::rows! {
         pub peel_red: f64 = "peelRed" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 160,
             check: input(Site::Material, 52, "bark peel red"),
-            applies: "`peelCurl` and `barkShedding` zero, or `ridgeScale` zero",
+            applies: "`peelCurl` and `barkShedding` zero, or `peelCurl` and `plateCellScale` zero, or `ridgeScale` zero",
             dial: bounded("material_peel_red", "the red in the inner bark a peeled strip shows",
                 [0.15, 0.3]),
         },
@@ -1041,7 +1042,7 @@ crate::catalogue::rows! {
         pub peel_green: f64 = "peelGreen" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 161,
             check: input(Site::Material, 53, "bark peel green"),
-            applies: "`peelCurl` and `barkShedding` zero, or `ridgeScale` zero",
+            applies: "`peelCurl` and `barkShedding` zero, or `peelCurl` and `plateCellScale` zero, or `ridgeScale` zero",
             dial: bounded("material_peel_green", "the green in the inner bark a peeled strip \
                 shows", [0.15, 0.3]),
         },
@@ -1049,7 +1050,7 @@ crate::catalogue::rows! {
         pub peel_blue: f64 = "peelBlue" "reflectance" Bounds::closed(0.0, 1.0) => [Draw] {
             wire: 162,
             check: input(Site::Material, 54, "bark peel blue"),
-            applies: "`peelCurl` and `barkShedding` zero, or `ridgeScale` zero",
+            applies: "`peelCurl` and `barkShedding` zero, or `peelCurl` and `plateCellScale` zero, or `ridgeScale` zero",
             dial: bounded("material_peel_blue", "the blue in the inner bark a peeled strip shows",
                 [0.15, 0.3]),
         },
