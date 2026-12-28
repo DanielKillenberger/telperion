@@ -118,8 +118,8 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 |---|---|---|---|---|---|
 | Date palm | 0 | 32.2 / 32.0 | .70 / .69 | 7.5 / 9.1 | .59 / .59 |
 | Ordinary | 0.3 | 20.9 / 16.0 | .11 / .28 | 8.9 / 7.0 | .60 / .68 |
-| Oregon white oak | 0.8 | 15.6 / 14.6 | .36 / .42 | 7.4 / 6.5 | .83 / .79 |
-| European beech | 0.32 | 16.4 / 13.9 | .20 / .27 | 4.8 / 5.2 | .53 / .56 |
+| Oregon white oak | 0.4 | 15.6 / 14.8 | .36 / .34 | 7.4 / 6.5 | .83 / .83 |
+| European beech | 0.32 | 16.4 / 15.4 | .20 / .26 | 4.8 / 5.7 | .53 / .57 |
 | Silver birch | 0.38 | 29.9 / 22.5 | .24 / .20 | 7.2 / 6.2 | .74 / .79 |
 | Norway spruce | 0.25 | 31.7 / 32.5 | .04 / .01 | 4.7 / 4.8 | 1.04 / 1.02 |
 | Scots pine | 1 | 13.6 / 16.3 | .55 / .46 | 5.2 / 7.2 | .45 / .62 |
@@ -130,6 +130,8 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 | Laurelin | 0.35 | 28.5 / 30.4 | .48 / .40 | 13.6 / 13.2 | 1.61 / 1.68 |
 
 `shootOrthotropy` turned the shoots of old limbs upright and with them the limb, so the hanging limb of the load law never showed: with it the old spruce stood in flat tiers, and beech and birch were about two thirds as wide.
+
+**The oak and the beech, last (28 Dec 2026).** Beside today's trees the oak of 40 years was thin and narrow and the beech squat. A looser wood (0.4, not 0.8) and longer limb shoots (1.7 m, twigs as short as before) fill and widen the oak; longer shoots and a later rounding (`crownArrest` 0.6, not 0.8) raise the beech. The oak stays about a tenth narrower than before.
 
 **Saved trees.** An old pair becomes the closeness `bare² × (0.6 + 0.07 × strength)`, fitted on the joined code over eleven species to bare trunk, crown width and trunk thickness alike. Fitted to bare trunk alone, crowns shrank to about two thirds of their width. Over the eleven library trees that state the pair, on the final law, bare trunk moves by .09 of the height in the median and by .26 at most: the oak from .44 to .18, the maple from .43 to .22, the pine from .57 to .44. Height goes to 1.06, width to .88 and trunk to 1.00 of what it was, in the median. Pictures of these three: `saved-trees.jpg` beside this spec's evidence.
 
@@ -155,6 +157,7 @@ So a species' closeness is not set to repeat its old bare trunk. It is set where
 | Acacia crowns flatten step by step | one tree | mean of eight | two steps of one tree tied |
 | Buttress ribs of an old oak | read at 5 mm | at 5 mm or a hundredth of the trunk's radius | the thicker trunk needed a finer ring than the mesh has |
 | Pine twigs without shoots turn 3° under a stroke | 12 of 12 trees; no twig of 205 | 7 of 12; 8 twigs of 283 turn 1.8 to 2.9° | open. All eight are about 30 cm long, the shortest the check looks at, and the pine has twice as many of these now, in the open as in a wood |
+| Fronds at every step from oak to palm | all 13 steps of seed 7 | all but one | a tree whose leading tip died bears none: 1 of 312 over 24 seeds, 0 before. That fronds lie on wood is as strict as before |
 | Two limbs sawn at a fork end on one plane | the oak at 3.2 m | at each tree's lowest fork | the fork moved |
 | A clean cut has few points | under a third of a saw's, one oak | under 6 % of a face torn all over; 4.2 to 5 % over 16 oaks and heights | how many tufts a saw leaves is chance, 2.4 to 4.6 times as many |
 | Willow strands, length over span, nine in ten | 1.60 | 1.65; 1.51 to 1.62 over 16 trees | longer strands arch out and hang |

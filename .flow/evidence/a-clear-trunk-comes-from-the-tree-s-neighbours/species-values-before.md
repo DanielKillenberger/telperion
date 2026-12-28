@@ -23,12 +23,11 @@ Before: `crownClearFrac` 0.295, `crownClearStrength` 11.0.
 | `/traits/form/apicalControl` | 0.12 | 0.05 |
 | `/traits/form/apicalRelax` | 0.88 | 1.0 |
 | `/traits/form/apicalRelaxHeightM` | 10.3 | 10.5 |
-| `/traits/form/crownArrest` | 0.2 | 0.8 |
+| `/traits/form/crownArrest` | 0.2 | 0.6 |
 | `/traits/form/heightScale` | 40.0 | 120.0 |
 | `/traits/form/lateralAngleTarget` | 1.0 | 0.2 |
 | `/traits/form/neighbourCloseness` | 0.12 | 0.32 |
 | `/traits/form/paAgingRate` | 0.0278 | 0.024 |
-| `/traits/form/shootMaxM` | 0.67 | 0.55 |
 | `/traits/form/shootOrthotropy` | 0.04 | not set |
 | `/traits/form/sympodialAbort` | 0.265 | 0.4 |
 | `/traits/form/sympodialOrderDecay` | not set | 0.5 |
@@ -117,10 +116,10 @@ Before: `crownClearFrac` 0.44, `crownClearStrength` 12.0.
 | `/traits/form/branchReadiness` | 1.98 | 1.7 |
 | `/traits/form/budStockPerM` | 85.0 | 5.0 |
 | `/traits/form/crownArrest` | not set | 0.25 |
-| `/traits/form/neighbourCloseness` | 0.28 | 0.8 |
-| `/traits/form/shootMaxM` | 1.2 | 1.4 |
+| `/traits/form/neighbourCloseness` | 0.28 | 0.4 |
+| `/traits/form/shootMaxM` | 1.2 | 1.7 |
 | `/traits/form/sympodialOrderDecay` | 0.95 | 0.65 |
-| `/traits/form/twigReachM` | not set | 0.73 |
+| `/traits/form/twigReachM` | not set | 0.55 |
 
 ## scots-pine
 

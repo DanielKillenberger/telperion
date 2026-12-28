@@ -233,7 +233,7 @@
 /traits/wood/lightHalf = 0.095
 /traits/wood/extinctionK = 0.52
 /traits/form/heightScale = 120.0
-/traits/form/shootMaxM = 0.55
+/traits/form/shootMaxM = 0.67
 /traits/form/apicalControl = 0.05
 /traits/form/branchReadiness = 4.45
 /traits/form/paStepBranch = 0.28
@@ -248,7 +248,7 @@
 /traits/form/wanderHi = 0.95
 /traits/form/sympodialAbort = 0.4
 /traits/form/phyllotaxisRad = 2.65
-/traits/form/crownArrest = 0.8
+/traits/form/crownArrest = 0.6
 /traits/form/apicalRelax = 1.0
 /traits/form/apicalRelaxHeightM = 10.5
 /traits/form/lateralPlanarity = 0.38

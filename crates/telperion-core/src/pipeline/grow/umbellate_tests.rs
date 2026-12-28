@@ -276,7 +276,7 @@ fn structs_unchanged_and_shipped_crown_arrest_conserves() {
             Preset::OregonWhiteOak => 0.25,
             Preset::JapaneseMaple => 0.5,
             Preset::YoshinoCherry => 0.28,
-            Preset::EuropeanBeech => 0.8,
+            Preset::EuropeanBeech => 0.6,
             _ => 0.,
         };
         assert_eq!(fam.traits.form.crown_arrest, expected, "{preset:?}");

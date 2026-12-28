@@ -134,8 +134,8 @@ fn broadleaf_and_synthetic_crowns() {
     // each species fitted anew by its photographs.
     for (preset, base, crown) in [
         (Preset::SilverBirch, 19.673, 18.262),
-        (Preset::OregonWhiteOak, 12.457, 10.907),
-        (Preset::EuropeanBeech, 13.447, 12.056),
+        (Preset::OregonWhiteOak, 12.783, 9.810),
+        (Preset::EuropeanBeech, 15.076, 13.188),
         (Preset::Ordinary, 13.445, 11.527),
         (Preset::Telperion, 10.456, 5.848),
         (Preset::Laurelin, 10.211, 6.539),
