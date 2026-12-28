@@ -544,8 +544,10 @@ function LandscapeViewer() {
             const wantedMs = performance.now() - tWanted0;
 
             const hadPending = active.hasPendingHeroes();
+            // A prewarmed mesh can wait indefinitely for a free detail slot.
+            // Only actual work and camera motion interrupt the timing window.
             const still = !tourPlayingRef.current && lastCamera === cameraRef.current &&
-              !loadingRef.current && !hadPending && !uploadedThisFrame && !inFlightRef.current.size;
+              !loadingRef.current && !uploadedThisFrame && !inFlightRef.current.size;
             lastCamera = cameraRef.current;
             if (queue && resolution.prepare(still)) resizeCanvas();
             const tDraw0 = performance.now();
