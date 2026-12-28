@@ -68,7 +68,18 @@ The shipped spruce "before" is the old rule switched on inside the new code, not
 
 `a_topped_spruce_is_led_by_a_side_branch` allowed one woken bud. It now asks the tests' spruce for two things instead: where a side branch takes the lead, that branch, followed from the tip that was promoted, stands above every woken shoot (1.16 times as high at the least on the 36, 1.13 on the named seed 1001), and woken shoots carry at most a tenth of the needles (9.7 % at the most). "Yes, check the growth instead of the number" (owner, 28 Dec 2026, with pictures and counts of the shipped spruce from the build before the last mend, which made 12 at most). The shipped spruce keeps neither on every tree: on 6 of 36 a woken shoot is the tallest, and one tree reaches 11.5 %.
 
-`a_stump_grows_on_from_below_its_face` moved from seed 7 to seed 1. A stump can shed its dead top down to the highest living shoot, and seed 7's oak now does. That is no commoner than it was. Stumps of seeds 1 to 16 that still have their sawn face three years after the cut:
+`a_stump_grows_on_from_below_its_face` asks its oak of seed 1. The oak of seed 7, 20 years old and cut at 3 m, now loses the face of its thicker stem, and `a_stem_that_does_not_pay_falls_back_to_a_closed_end` holds what becomes of it. Its growth was followed year by year on both builds (28 Dec 2026):
+
+| | master (39765fc80) | built |
+|---|---|---|
+| the piece under the saw on the thinner stem | 0.21 m long with 0.81 of a bud, so it never wakes | the same piece wakes a shoot in the first year (R2) |
+| the tree's highest shoot after a year | 3.33 m, on the thicker stem | 3.54 m, on the thinner stem |
+| the thicker stem's top, from its joint at 2.48 m to the saw at 3.0 m | one shoot at 2.74 m, 1.09 m² of leaf, in debt for a year | the same shoot, 0.88 m² of leaf, in debt for a year |
+| the year after | part of the main stem, which is spared; out of debt | no longer the main stem, so after its second year in debt it falls with its shoot |
+
+So the top was not dead: it bore one living shoot, 0.26 m under the saw. It went by the rule that sheds any limb which does not pay for its wood for two years, and that rule is unchanged. What this spec changed is that the short piece on the other stem wakes, which R2 asks for, and that shoot took the lead. The stem now ends at 2.48 m in a closed blunt stub, over a living shoot at 2.25 m. Seen from 0.6 m the stub's cap shows fine rings. This spec changes nothing in how an end is drawn.
+
+Losing a face is no commoner than it was; only seed 7's cause was followed. Stumps of seeds 1 to 16 that still have their sawn face three years after the cut:
 
 | | master (39765fc80) | built |
 |---|---|---|
