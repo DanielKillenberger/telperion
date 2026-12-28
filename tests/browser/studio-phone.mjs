@@ -201,6 +201,9 @@ try {
           await height.fill('1');
           await height.press('Enter');
           await look('edit-cut');
+          const scroll = await page.locator('#drawer .scroll:not([hidden])').boundingBox();
+          const hint = await page.locator('.env-inspector .env-hint').boundingBox();
+          assert(hint.y >= scroll.y, `${size}: cut instructions are clipped`);
           const row = await page.locator('.env-inspector .env-actions').boundingBox();
           const footer = await page.locator('#drawer .stuck').boundingBox();
           assert(row.y + row.height <= footer.y, `${size}: cut actions run under Tell us`);

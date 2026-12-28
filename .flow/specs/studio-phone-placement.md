@@ -22,5 +22,4 @@ Leave the desktop and the cutting and growth rules alone.
 
 On the live site at 390×844, Mix and Similar received taps on Edit and Done. After setting a height, the feedback link took the centres of all three buttons. Scrolling farther already revealed them, so bring the cut controls into view when Shape opens.
 
-[Browser results](../evidence/studio-phone-placement/INSPECTION.md)
-
+[Browser results](../evidence/studio-phone-placement/RESULT.md)
