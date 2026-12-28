@@ -396,6 +396,7 @@ struct Walk {
     aerial: bool,
     root: bool,          // the cluster is a surface root run's
     run: u32,
+    dead: u32,           // DEAD where the cluster's wood is
     face: u32,           // the run's first point, which its cut face is known by
 };
 
@@ -415,9 +416,10 @@ const GROUNDED: u32 = 512u;
 const RELIEF_ELIGIBLE: u32 = 1024u;
 // The cap at a cut run's end is the face the saw left.
 const FACE: u32 = 2048u;
-const DEAD: u32 = 4096u;
 // Above the flags, one more than the saw's place among pairs of section rows.
-const SAW_SHIFT: u32 = 13u; // CUT
+const SAW_SHIFT: u32 = 12u; // CUT
+// Beside a ring's number of sides, whose word has room: its wood is dead.
+const DEAD: u32 = 0x80000000u;
 
 // Points round the edge of the mesh a sawn limb ends in this frame, above the // CUT
 // number of its sway: six doubled that often, or its middle alone. // CUT
@@ -425,11 +427,11 @@ fn face_ring(run: u32) -> u32 { // CUT
     return select(6u << (run >> 24u), 1u, (run >> 24u) == 0u); // CUT
 } // CUT
 
-fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32) {
+fn put_record(at: u32, ring: Ring, flags: u32, starts: vec3<u32>, previous: vec3<u32>, run: u32, dead: u32) {
     let p = ring.p;
     set_record(at, RingRecord(
         vec4f(p.centre, p.radius), vec4f(p.along, p.normal), vec4f(p.binormal, ring.slope),
-        vec4u(ring.sides, flags, ring.section, ring.index | (ring.samples << 16u)),
+        vec4u(ring.sides | dead, flags, ring.section, ring.index | (ring.samples << 16u)),
         vec4u(starts, previous.x), vec4u(previous.yz, run, bitcast<u32>(p.sky_vis))));
 }
 
@@ -484,7 +486,7 @@ fn settle(w: ptr<function, Walk>, after: bool, has_next: bool, write: bool, base
     }
     if (write && base.x + (*w).counts.x < cfg.ring_budget) {
         let previous = vec3((*w).tube_start, (*w).sides, (*w).ribbon_start);
-        put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run);
+        put_record(base.x + (*w).counts.x, ring, flags, vec3(v, t, r), previous, (*w).run, (*w).dead);
     }
     (*w).counts.x += 1u;
     (*w).tube_start = tube_start;
@@ -581,8 +583,8 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
     w.aerial = w.root && (c.flags & 64u) != 0u;
     w.run_flags = select(0u, TRUNK, w.trunk) | select(0u, ROOT, w.root)
                 | select(0u, 256u, w.aerial) | select(0u, GROUNDED, c.grounded)
-                | select(0u, RELIEF_ELIGIBLE, c.relief)
-                | select(0u, DEAD, c.dead);
+                | select(0u, RELIEF_ELIGIBLE, c.relief);
+    w.dead = select(0u, DEAD, c.dead);
     w.run = c.run;
     w.run_flags |= c.saw << SAW_SHIFT; // CUT
     if (CAMBIAL_SITES && (c.flags & 160u) != 0u) {
@@ -667,7 +669,7 @@ fn walk(i: u32, error: f32, write: bool, base: vec4<u32>) -> vec4<u32> {
                         var bearer:Ring;
                         bearer.p=socket.parent;
                         bearer.slope=socket.weight;
-                        put_record(base.x,bearer,0u,vec3u(0u),vec3u(0u),0u);
+                        put_record(base.x,bearer,0u,vec3u(0u),vec3u(0u),0u,0u);
                     }
                     w.counts.x=1u;
                 }

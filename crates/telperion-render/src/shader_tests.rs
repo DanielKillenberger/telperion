@@ -340,7 +340,8 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
 }
 
 /// The flags of a ring's record share a word with the number of its saw, so
-/// each has a bit of its own below it.
+/// each has a bit of its own below it, and every saw a buffer of section rows
+/// holds has its number above them.
 #[test]
 fn a_rings_flags_have_a_bit_each_below_its_saw() {
     let walk = include_str!("shaders/curve_walk.wgsl");
@@ -353,6 +354,9 @@ fn a_rings_flags_have_a_bit_each_below_its_saw() {
     // An aerial root's, 256, is written where it is set.
     let all = flags.iter().sum::<u32>() + 256;
     assert_eq!(all, (1 << shift) - 1, "{flags:?}");
+    // The rows of the 128 MiB every adapter binds, two to a saw.
+    let rows = (128 << 20) / (4 * telperion_core::surface::SECTION_FLOATS as u32);
+    assert!((rows / 2).leading_zeros() >= shift, "{rows} rows");
 }
 
 /// Dead wood is never read as a young shoot, whatever its girth and its

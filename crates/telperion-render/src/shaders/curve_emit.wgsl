@@ -353,12 +353,12 @@ fn emit_ring(r: u32,lane:u32) {
     let is_trunk = (flags & TRUNK) != 0u;
     let is_root = (flags & ROOT) != 0u;
     clear = (flags & (TRUNK | ROOT | GROUNDED)) == 0u;
-    dead = (flags & DEAD) != 0u;
+    dead = (d.shape.x & DEAD) != 0u;
     var p = read_point(d);
     let sky_u8 = u32(round(clamp(p.sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
     ring_run = (d.tail.z & 0x00FFFFFFu) | (sky_u8 << 24u);
     let slope = d.binormal_slope.w;
-    let sides = d.shape.x;
+    let sides = d.shape.x & ~DEAD;
     let tag = d.shape.z;
     let section = select(tag, 0xFFFFFFFFu, (tag & 0x80000000u) != 0u);
     let index = d.shape.w & 0xFFFFu;
