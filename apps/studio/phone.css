@@ -70,7 +70,15 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
 .phone-chips > * { pointer-events:auto }
 .gd.phone .add-pill { border-radius:22px;padding:0 18px 0 14px;gap:7px;box-shadow:0 6px 20px #0c191533 }
 .gd.phone .env-chip { background:#14211eed;border-radius:22px;padding-inline:16px }
+/* Keep the title's space in the camera frame while the tool takes its place. */
 .phone .env-bar { position:static;transform:none;margin-inline:auto;max-width:100% }
+.phone .workspace-title:has(+ .env-bar[data-placing]),.phone.clear .env-bar { visibility:hidden }
+.phone .env-bar[data-placing] {
+  position:absolute;
+  inset:var(--above) var(--after) auto var(--before);
+  width:fit-content;
+}
+.phone .env-bar[data-placing] button { flex:none }
 
 /* Bottom */
 .phone-foot {
@@ -178,10 +186,12 @@ main.gd.phone .gd-canvas { position:absolute;inset:0;width:100%;height:100%;marg
   --covers:bottom;
   inset:auto var(--after) max(var(--under),calc(var(--keyboard) + 6px)) var(--before);
   width:auto;max-width:620px;margin-inline:auto;
-  height:min(58dvh,var(--page) - var(--keyboard) - var(--above) - 70px);
+  height:min(var(--panel-height,58dvh),var(--page) - var(--keyboard) - var(--above) - 70px);
   outline:none;z-index:1;
   animation:sheet-in .22s ease-out;
 }
+/* Room for the instructions, the three cut fields and the buttons together. */
+.phone #drawer:has(.env-inspector .env-actions) { --panel-height:65dvh }
 .phone .tabs { padding:0 8px 6px;gap:2px;overflow-x:auto;scrollbar-width:none }
 .phone .tabs button { padding:0 6px;font-size:13.5px;flex:1 0 auto }
 .phone .tab-cue { display:none }
