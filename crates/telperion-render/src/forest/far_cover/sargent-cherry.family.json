@@ -161,7 +161,7 @@
   "depthStrength": 0.4,
   "diffuseTransmission": 0.0,
   "directionalOcclusion": 0.6,
-  "exfoliation": 0.0,
+  "barkShedding": 0.0,
   "fissureBlue": -0.04,
   "fissureGreen": -0.045,
   "fissureRed": -0.05,

@@ -22,7 +22,7 @@ describe("a saved tree through the package", () => {
 
   it.each([["yoshino-cherry", 12], ["rosemary", 7]] as const)("keeps the flowers of an old %s", (species, age) => {
     const saved = { ...stored[species], age };
-    const { divergence: _, ...canopy } = saved.canopy, { plateElongation: _old, ...material } = saved.material;
+    const { divergence: _, ...canopy } = saved.canopy, { plateElongation: _plates, exfoliation: _sheds, ...material } = saved.material;
     const read = { ...saved, canopy, material } as unknown as Family;
     expect(florets(read), "read as parameters it stands bare").toBe(0);
     expect(florets(engine.open(saved))).toBeGreaterThan(100);

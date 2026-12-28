@@ -193,14 +193,9 @@ pub fn bark_marks(m: &MaterialParams) -> bool {
 /// Draw-only pigment and fracture vectors shared by both renderers and the C ABI.
 /// The atlas remains independent of these overrides.
 pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
-    if [
-        m.exfoliation,
-        m.peel_curl,
-        m.plate_cell_scale,
-        m.ridge_scale,
-    ]
-    .into_iter()
-    .any(|v| (v as f32) < f32::MIN_POSITIVE)
+    if [m.bark_shedding, m.plate_cell_scale, m.ridge_scale]
+        .into_iter()
+        .any(|v| (v as f32) < f32::MIN_POSITIVE)
     {
         // Only the plates' own length is read on bark that sheds nothing.
         return [
@@ -219,7 +214,7 @@ pub fn peel_inputs(m: &MaterialParams, seed: u32) -> [[f32; 4]; 4] {
             m.peel_early_red,
             m.peel_early_green,
             m.peel_early_blue,
-            m.exfoliation,
+            m.bark_shedding,
         ],
         [m.peel_late_red, m.peel_late_green, m.peel_late_blue, phase],
         [

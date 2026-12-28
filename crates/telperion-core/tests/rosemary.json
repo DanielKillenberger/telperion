@@ -112,7 +112,7 @@
     "bloomBackGreen": 0.18,
     "bloomBackBlue": 0.76,
     "matureRadius": 0.0045,
-    "exfoliation": 0.75,
+    "barkShedding": 0.75,
     "ridgeScale": 0.004,
     "plateCellScale": 0.005,
     "plateScale": 0.008,

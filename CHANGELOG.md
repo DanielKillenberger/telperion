@@ -4,7 +4,19 @@
 
 The npm package.
 
-**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old name of one bark parameter. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+**A saved tree opens as it was, no two trunks carry the same bark marks, and spruces are as full as in the open.** If you keep trees as JSON, pass them through `engine.open` before `build`, which now refuses the old names of two bark parameters. The rest of your code stays as it is. The same seed grows a slightly different tree. [Coming from 0.6.x](docs/migration-0.7.0.md) has the steps, for C and Unreal too.
+
+### Bark breaks into plates and flakes, never into level bands
+
+- **Cross cracks no longer run round a trunk at one height.** Each column of plates breaks at heights of its own, so a hemlock, a pine or an oak shows no rows, near or from across a path. Every furrowed bark changes; its colours and parameters stay.
+- **Bark that does not curl can shed.** `barkShedding` lets go of whole flakes, each in a year of its own: rounded patches with sharp edges, the oldest the darkest, as on a London plane. It replaces `exfoliation`, which showed nothing where `peelCurl` was 0. `peelCurl` now only says how far an edge lifts and whether the skin comes off as paper.
+- **`engine.open` reads a tree with the old name and keeps its look**, but for one that curls less than 0.08, which no longer sheds. `build` refuses it and says what to state instead.
+
+### A fruit ripens in its species' own time
+
+New, and no tree changes until you use it. Every fruit took about half a year to ripen, so an apple that flowers in late April hung ripe in the middle of November.
+
+- **`bloom.fruitRipening`** says how long a fruit takes from its flower until it is ripe, and **`bloom.fruitHang`** how long it then hangs. Both are shares of the time to the next year's flower, 0.5 and 0.3 as before. A cherry can be ripe in June and a haw hang in the bare crown.
 
 ### A tree in Three.js can be cut
 

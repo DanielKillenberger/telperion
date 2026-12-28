@@ -153,7 +153,7 @@ At major forks, the branch flares along the trunk and picks up its surface norma
 
 Zoom in on the tips in Tree Studio or the Forest. Fine shoots follow the bend between their nodes and narrow into buds. Look for streaks along the wood, flecks of cork and broken scar rings even on smooth shoots. Some barks also have prominent lenticels. The fixed mesh export keeps its original leaf seats and ring layout.
 
-To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `exfoliation` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateStretch` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and normally fade into shoot skin as the radius drops from 22 to 6 mm.
+To show several ages of peeling bark in Tree Studio, start with Silver Birch. In Bark, set the fresh colour with `peelRed`, `peelGreen` and `peelBlue`, then choose the early and late peel colours. Raise `barkShedding` from zero to reveal the transition to mature bark. With `peelCurl` at 1, try `plateStretch` at 0 for horizontal strips, 3 for patches or 16 for upright ribbons. `plateEdgeLift` controls the lip and its shadow. Use nonzero ridge and plate cell scales. Sheets narrow on medium branches and normally fade into shoot skin as the radius drops from 22 to 6 mm.
 
 For fibrous shrub bark, try `matureRadius` at 0.004 m, `plateCellScale` at 0.005 m and `plateStretch` at 16. Peeling reaches full strength on a 4 mm radius cane and disappears at 1.5 mm. A zero `matureRadius` or a value of at least 0.022 m keeps the usual 6–22 mm fade.
 
@@ -583,10 +583,12 @@ cuts into the relief, and `lenticelTint` (-1-1) its value against the bark,
 -1 black. `peelCurl` (0-1) turns the plate network into strips peeling across
 the wood: they stretch up to four plates wide, lift at their lower edge, and
 that share of them has peeled away to `peelRed/Green/Blue` (linear
-reflectance, 0-1), the inner bark. The share rides on the relief's own
-maturity, so the old wood at the base peels and the young stem does not. All
-fourteen default to zero and are footprint-faded to their means, and at zero
-a document renders exactly as it did before they existed.
+reflectance, 0-1), the inner bark. Where `barkShedding` is above zero, what
+it sheds takes the strips' place: as paper on bark that curls, and in flakes at
+a `peelCurl` of 0. The share rides on the relief's own maturity, so the old wood
+at the base peels and the young stem does not. All fourteen default to zero and
+are footprint-faded to their means, and at zero a document renders exactly as it
+did before they existed.
 
 `barkMoss` (0-1) is how readily moss grows on this bark where the plant lives: 0
 is none (a dry, sunny site, or bark that sheds), 0.5 a light green foot, 1 a

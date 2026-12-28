@@ -136,8 +136,10 @@ const cases = {
           }
           await tool.click();
           const panel = page.locator('#phone-sheet');
-          const sheet = await panel.boundingBox();
-          const visible = await weights.boundingBox();
+          await panel.waitFor();
+          // Both in one frame: the bar grows once while the page loads.
+          const [sheet, visible] = await page.evaluate(() => ['#phone-sheet', '.phone-bar .ingredients']
+            .map(at => document.querySelector(at).getBoundingClientRect().toJSON()));
           assert(sheet.y + sheet.height <= visible.y, `${width}: ${name} sheet covers the shares`);
           if (phone && width > height) {
             const left = await page.evaluate(async () => {
