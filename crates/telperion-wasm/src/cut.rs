@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use telperion_core::{
     mesh::{Severed, StandingTree},
     params,
-    surface::{FaceMesh, FaceVertex},
+    surface::{FaceMesh, FaceVertex, SurfaceChunk},
     tree::CutTool,
     Error, Result, Solid,
 };
@@ -77,8 +77,12 @@ impl Held {
         let tree = StandingTree::grow(family)?;
         let mesh = &tree.mesh;
         let wood = mesh.wood.iter().flat_map(|wood| &wood.chunks);
+        let told = |c: &SurfaceChunk| {
+            let sum = c.positions.iter().fold(0.0, |sum, &p| sum + f64::from(p));
+            (c.positions.len() / 3, c.indices.len(), sum)
+        };
         let made = json!({
-            "chunks": wood.map(|c| [c.positions.len() / 3, c.indices.len()]).collect::<Vec<_>>(),
+            "chunks": wood.map(told).collect::<Vec<_>>(),
             "leaves": mesh.foliage.instances.len(),
             "flowers": mesh.organ.as_ref().map_or(0, |organ| organ.instances.len()),
         });

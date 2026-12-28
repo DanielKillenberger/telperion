@@ -170,7 +170,7 @@ it("refuses by name what it cannot cut", async () => {
   await expect(clone.cut(above(1))).rejects.toThrow("clone");
   await expect(tree.cut(above(1))).rejects.toThrow("clone");
   const other = buildThreeTree(outputs.get(birch)!, { ...birch, age: 6 }, { maps: false });
-  await expect(other.cut(above(1))).rejects.toThrow("not the whole tree");
+  await expect(other.cut(above(1))).rejects.toThrow("no longer grows this tree");
   const own = grown(birch);
   await expect(own.cut(above(1), "spoon" as "axe")).rejects.toThrow("a tool is");
   await expect(own.cut([])).rejects.toThrow("Cutting a tree failed");
@@ -178,9 +178,11 @@ it("refuses by name what it cannot cut", async () => {
   for (const one of [clone, tree, other, own]) one.dispose();
 });
 
-it("cuts the tree it was built from, whatever became of its family since", async () => {
+it("refuses a tree whose family grows another by now, even one of as many vertices", async () => {
   const mine = structuredClone(birch), tree = buildThreeTree(outputs.get(birch)!, mine, { maps: false });
-  mine.age = 6;
+  mine.surface.flareRadius += 0.2;
+  await expect(tree.cut(above(1))).rejects.toThrow("no longer grows this tree");
+  mine.surface.flareRadius = birch.surface.flareRadius;
   expect(await tree.cut(above(1))).not.toBeNull();
   tree.dispose();
 });

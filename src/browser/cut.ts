@@ -35,8 +35,9 @@ export interface CutMade {
   runs: number[];
   bared: number[];
 }
-/** What the held tree is made of: the vertices of each chunk, and its placements. */
-export interface CutHeld { chunks: [vertices: number, indices: number][]; leaves: number; flowers: number }
+/** What tells the held tree from another: how much each chunk holds and the
+ * sum of its positions, and the placements. */
+export interface CutHeld { chunks: [vertices: number, indices: number, sum: number][]; leaves: number; flowers: number }
 export type CutRequest = { hold: Family } | { region: CutRegion; tool: CutTool };
 export type CutAnswer = { held: CutHeld } | { made: CutMade | null; more: boolean } | { faces: CutFaces } | { error: string };
 

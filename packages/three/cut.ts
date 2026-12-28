@@ -81,7 +81,12 @@ export class Cutter {
       .map(mesh => ({ mesh, held: numbered(mesh.count) })));
     // Some of a placement's rows are the tree output's own, which stays as it is.
     for (const { mesh } of this.crowns.flat()) for (const { from } of rows(mesh)) from.array = from.array.slice();
-    this.whole = String([...this.wood.map(mesh => [mesh!.geometry.getAttribute("position").count, mesh!.geometry.index!.count]), ...this.crowns.map(([crown]) => crown?.mesh.count)]);
+    this.whole = String([...this.wood.map(mesh => {
+      const { index, attributes: { position: { array } } } = mesh!.geometry;
+      let sum = 0;
+      for (let k = 0; k < array.length; k++) sum += array[k];
+      return [array.length / 3, index!.count, sum];
+    }), ...this.crowns.map(([crown]) => crown?.mesh.count)]);
   }
 
   private ask(request?: CutRequest): Promise<CutAnswer> {
@@ -124,7 +129,7 @@ export class Cutter {
     worker.onerror = ({ message }) => this.refuse(message || "its worker did not start");
     const { held } = await this.ask({ hold: this.of.skin.family }) as { held: CutHeld };
     const placed = [held.leaves, held.flowers].map((count, k) => this.crowns[k].length ? count : undefined);
-    if (String([...held.chunks, ...placed]) !== this.whole) throw Error("Cutting a tree failed: it is not the whole tree its family grows");
+    if (String([...held.chunks, ...placed]) !== this.whole) throw Error("Cutting a tree failed: its family no longer grows this tree. Leave it as it was, or cut a copy of the tree built from what it is now");
     for (const cut of this.made) await (await this.told(cut)).fine;
   }
   /** What the worker says to a cut; the finer faces, where it makes them, come after. */
