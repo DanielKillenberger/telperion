@@ -11,10 +11,11 @@
 //! out and `FOREST=1` draws the tree as a forest does, as its only tree.
 //! `PLAIN=1` paints furrows and plates one colour, so only light and shade show
 //! the relief, `DEPTH` overrides the preset's `depthStrength` and `MOSS` its
-//! `barkMoss`. `FAMILY` lays a file's family over the preset.
+//! `barkMoss`. `FAMILY` lays a file's family over the preset and `SUN` is how
+//! many degrees the sun stands above the level.
 //! Prints one line a still, with the error scale the wood's budget let the
 //! Studio draw it at (1 the finest). `TIME=1` draws no still: it times each view at
-//! 1920x1080, the median of five runs of 40 frames to a fence, the camera
+//! 2560x1440, the median of five runs of 40 frames to a fence, the camera
 //! moving a tenth of a millimetre a frame so that none is reused.
 use std::{path::PathBuf, time::Instant};
 
@@ -27,7 +28,7 @@ use telperion_render::{
 #[path = "../tests/common/trunk.rs"]
 mod trunk;
 
-const TIMED: (u32, u32) = (1920, 1080);
+const TIMED: (u32, u32) = (2560, 1440);
 
 /// The tree in the Studio's renderer or the forest's.
 enum Drawer {
@@ -124,12 +125,16 @@ fn main() {
         bark.bark_moss = moss.parse().expect("MOSS from 0 to 1");
     }
     let age = family.age;
+    let mut scene = SceneRow::default();
+    if let Ok(height) = std::env::var("SUN") {
+        scene.sun_elevation = height.parse().expect("SUN in degrees");
+    }
     let tree = mesh::drawn(&family).unwrap();
     let gpu = pollster::block_on(Gpu::request(None)).expect("a device");
     let forest = std::env::var("FOREST").is_ok();
     let mut drawer = if forest {
         let mut forest = ForestRenderer::new(gpu, STILL_FORMAT);
-        forest.set_scene(SceneRow::default());
+        forest.set_scene(scene);
         let stand = TreePlacement::new(Vec3::new(0.0, 0.0, 0.0), 0.0);
         forest.add_tree_with_recipe(&tree, family, stand).unwrap();
         Drawer::Forest(Box::new(forest))
@@ -137,13 +142,14 @@ fn main() {
         let mut renderer = Renderer::new(gpu, STILL_FORMAT);
         renderer.submit(&tree).unwrap();
         renderer.set_family(&family);
+        renderer.set_scene(scene);
         renderer.set_figure(false);
         if std::env::var("BARE").is_ok() {
             renderer.set_view(View::Bare);
         }
         Drawer::Studio(Box::new(renderer))
     };
-    let sun = SceneRow::default().sun_azimuth;
+    let sun = scene.sun_azimuth;
     let fork = trunk::fork(&tree.curve);
     println!(
         "{name} seed {seed} age {age}: trunk radius {:.3} m at 1.3 m",
