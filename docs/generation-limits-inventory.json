@@ -2796,6 +2796,12 @@
     "reason": "The sine of an arm's lean kept above zero before it divides; it caps nothing."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/grow/sag.rs",
+    "site": ". min ( d_unbent [ 2 ] / s . length )",
+    "classification": "algorithm",
+    "reason": "In a cut the ground keeps wood from sinking below the pitch it had, and lifts it no further; it caps no growth."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/grow/shoot.rs",
     "site": ". clamp ( 0 . , 1 . )",
     "classification": "algorithm",
@@ -8872,12 +8878,6 @@
     "site": ". max ( 0 . )",
     "classification": "algorithm",
     "reason": "A stem's middle is taken from its own top at the highest: a cut's stem ends below where its crown was; it limits no strands."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/branching/fibre.rs",
-    "site": ". min ( RISES * girth )",
-    "classification": "algorithm",
-    "reason": "How near a cut a strand goes with the wood above, since it rises that far inside the wood; none on a tree never cut. It limits no count."
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",

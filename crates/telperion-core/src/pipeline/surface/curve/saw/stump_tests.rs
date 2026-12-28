@@ -171,3 +171,35 @@ fn a_sawn_palm_keeps_its_leaf_bases_and_its_fibre() {
         }
     }
 }
+
+#[test]
+fn no_fibre_stands_past_the_face_of_a_leaning_palm() {
+    let height = 3.0;
+    for seed in 1..=24 {
+        let mut family = Preset::DatePalm.parameters();
+        let canopy = &mut family.canopy;
+        (canopy.stem_fibre, canopy.stem_fibre_length) = (0.5, 0.3);
+        family.skeleton.seed = seed;
+        let mut session = session(family, 30.0);
+        session.cut(&level(height)).unwrap();
+        let (stump, curve) = drawn(&session);
+        let stem = stump.nodes.iter().filter(|n| n.stem);
+        let tip = stem.max_by(|a, b| a.position.y.total_cmp(&b.position.y));
+        let tip = tip.unwrap();
+        for run in &curve.runs {
+            let points = curve.run_points(run);
+            if points.iter().any(|p| p.radius > 0.02) {
+                continue;
+            }
+            for pair in points.windows(2) {
+                for k in 0..=20 {
+                    let p = Curve::hermite_point(&pair[0], &pair[1], f64::from(k) / 20.);
+                    let off = p.centre - tip.position;
+                    let past = p.centre.y + p.radius - height;
+                    let over = off.x.hypot(off.z) < tip.radius;
+                    assert!(!over || past < 0., "seed {seed}: {past} m past the saw");
+                }
+            }
+        }
+    }
+}

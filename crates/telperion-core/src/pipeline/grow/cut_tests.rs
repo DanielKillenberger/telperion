@@ -424,3 +424,24 @@ fn cut_and_occluder_types_cross_the_wire() {
     let text = serde_json::to_string(&out).unwrap();
     assert_eq!(serde_json::from_str::<CutOutcome>(&text).unwrap(), out);
 }
+
+/// Wood springs back by what a cut took off it and no further. A maple may lean
+/// on the ground, which turns its foot up a little every year; each pass of a
+/// cut once did a year of that, and its stems moved 0.38 m on 8 trees' median.
+#[test]
+fn a_cut_leaves_a_leaning_foot_where_it_leans() {
+    let canopy = canopy_of(Preset::JapaneseMaple);
+    for seed in 1..=4 {
+        let mut maple = session(traits_of(Preset::JapaneseMaple), seed);
+        maple.grow_to(30);
+        let stood: HashMap<u64, _> = (maple.arena().segs.iter())
+            .map(|s| (s.key, (s.length, s.tip_v3())))
+            .collect();
+        maple.cut(&above(3.0), &canopy).unwrap();
+        let stems = maple.arena().segs.iter().filter(|s| s.section > 1.2e-3);
+        for s in stems.filter(|s| stood[&s.key].0 == s.length) {
+            let moved = norm(sub(s.tip_v3(), stood[&s.key].1));
+            assert!(moved < 0.1, "seed {seed}: a stem moved {moved:.2} m");
+        }
+    }
+}
