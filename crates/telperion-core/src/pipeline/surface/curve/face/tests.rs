@@ -221,3 +221,51 @@ fn one_surface_goes_through_limbs_that_lean() {
         }
     }
 }
+
+/// A bent twig is cut to a crescent, and its middle lies in the crook. The way
+/// from there to the open side meets neither its edge nor its bark.
+#[test]
+fn a_crescent_whose_middle_lies_outside_it_is_drawn_in_where_it_has_bark() {
+    let (_, shape) = faces(Preset::SilverBirch, 5.0).swap_remove(0);
+    let axes = super::axes(shape.normal);
+    let at =
+        |x: f64, y: f64, share: f64| shape.centre + (axes[0] * x + axes[1] * y) * (0.001 * share);
+    // There along the outer bend and back along the inner one.
+    let crescent = |share: f64| -> Vec<Vec3> {
+        let out = (0..6).map(|k| f64::from(k) * 0.6 - 1.5);
+        let bend = |x: f64, low: f64| at(x, 0.3 * x * x - low, share);
+        let outer = out.clone().map(|x| bend(x, 0.35));
+        outer.chain(out.rev().map(|x| bend(x, 0.2))).collect()
+    };
+    let vertex = |at: &Vec3, share: f32| super::FaceVertex {
+        position: [at.x, at.y, at.z].map(|c| c as f32),
+        share,
+        ..Default::default()
+    };
+    let edge = crescent(1.0).iter().map(|at| vertex(at, 1.0)).collect();
+    let mut mesh = FaceMesh {
+        ring: 12,
+        vertices: edge,
+        indices: Vec::new(),
+    };
+    let half = crescent(0.8);
+    mesh.vertices.extend(half.iter().map(|at| vertex(at, 0.8)));
+    let before = mesh.vertices.clone();
+    shape.tuck(&mut mesh, &crescent(0.7));
+    let out = |v: &super::FaceVertex| super::strip::place(v).distance(shape.centre);
+    for (k, (old, new)) in before.iter().zip(&mesh.vertices).enumerate() {
+        assert!(
+            new.position.iter().all(|c| c.is_finite()),
+            "point {k}: {new:?}"
+        );
+        if k < mesh.ring {
+            assert!(out(new) < 0.7 * out(old), "point {k} stands over its bark");
+            continue;
+        }
+        // The crook opens upward: wood that lies above its middle has no edge
+        // on one side of it, and stays.
+        let open = (super::strip::place(old) - shape.centre).dot(axes[1]) > 0.0;
+        assert_eq!(old == new, open, "point {k}: {old:?}, {new:?}");
+        assert!(out(new) <= out(old), "point {k} moved out");
+    }
+}
