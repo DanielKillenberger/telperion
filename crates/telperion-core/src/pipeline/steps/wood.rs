@@ -41,6 +41,7 @@ pub(super) struct Stretch {
     ends: [Vec3; 2],
     pub(super) radii: [f64; 2],
     run: usize,
+    dead: bool,
     sky: f64,
 }
 
@@ -74,6 +75,7 @@ impl Sticks {
                         ends,
                         radii: [pair[0].radius, pair[1].radius],
                         run,
+                        dead: r.dead,
                         sky: f64::from(pair[1].sky_visibility),
                     });
                 }
@@ -317,6 +319,7 @@ fn stick(all: &[Stretch], group: &[u32], top: u32, size: f64, gather: Gather) ->
             radius: area / length,
             sky: sky / length,
             run: at(of).run as u32,
+            dead: at(of).dead,
         },
         leader: group.contains(&top),
     }
@@ -395,7 +398,12 @@ fn ribbon(
             super::push(&mut out.positions, end + edge * half + face * out_by);
             super::push_normal(&mut out.normals, face, 1.0);
         }
-        shade(out, ages.codes(stick.radius, end.y, false), stick.sky, 2);
+        shade(
+            out,
+            ages.codes(stick.radius, end.y, stick.dead),
+            stick.sky,
+            2,
+        );
     }
     let corners = [0, 2, 1, 1, 2, 3].map(|corner| (first + corner) as u32);
     out.indices.extend(corners);

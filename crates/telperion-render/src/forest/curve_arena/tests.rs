@@ -2010,6 +2010,25 @@ fn shoot_links_preserve_bearer_only_on_private_detail_pages() {
     assert!(sites::valid_tail(&[], &spans));
 }
 
+/// Strands are drawn with four sides. The shoots' emitter draws eight or more,
+/// past the room counted for a strand, so none goes there: also where the bark
+/// colours no shoots and nothing is marked dead.
+#[test]
+fn fibre_never_takes_the_shoots_way() {
+    let mut f = telperion_core::presets::Preset::DatePalm.parameters();
+    (f.canopy.stem_fibre, f.canopy.stem_fibre_length) = (1.0, 0.2);
+    assert_eq!(f.material.shoot_radius, 0.0);
+    let curve = telperion_core::mesh::drawn(&f).unwrap().curve;
+    assert!(curve.runs.iter().all(|r| !r.dead));
+    let links = curve.shoot_links();
+    let strands = || curve.runs.iter().zip(&links).filter(|(r, _)| r.fibre);
+    assert!(strands().count() > 100 && strands().all(|(_, &link)| link == 0));
+    let (_, segments) = pack_detail_tree_curve(&curve, &[]);
+    let fibre = || segments.iter().filter(|s| s.flags & pack::FLAG_FIBRE != 0);
+    assert!(fibre().count() > 100);
+    assert!(fibre().all(|s| !sites::is_shoot(s.flags)));
+}
+
 #[test]
 #[ignore = "mature detail upload census"]
 fn shoot_links_upload_bytes() {

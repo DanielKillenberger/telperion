@@ -26,10 +26,8 @@ var<private> ring_valley: f32;
 var<private> ring_hold: f32; // the relief left to the ray
 var<private> ring_run: u32;
 
-// The least girth a ring's bark is drawn at: none on living wood, whose bark
-// is as old as it is thick, and an old limb's on dead wood (`Tree::dead`).
-var<private> bark_least: f32;
-const DEAD_BARK: f32 = 0.06;
+// Whether the wood in hand is dead (`Tree::dead`).
+var<private> dead: bool;
 
 fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, radius: f32) {
     let b = at * (VERTEX_FLOATS / 2u);
@@ -42,7 +40,7 @@ fn put(at: u32, position: vec3<f32>, normal: vec3<f32>, along: f32, angle: f32, 
     put_pair(b + 1u, vec2f(position.z, nx));
     put_pair(b + 2u, vec2f(ny, nz));
     put_pair(b + 3u, vec2f(along, angle));
-    put_pair(b + 4u, vec2f(max(radius, bark_least), bitcast<f32>(ring_run)));
+    put_pair(b + 4u, vec2f(select(radius, dead_wood(radius), dead), bitcast<f32>(ring_run)));
 }
 
 fn section_ring(s: u32, k: u32, samples: u32) -> vec3<f32> {
@@ -270,7 +268,7 @@ fn emit_ring(r: u32,lane:u32) {
     let is_trunk = (flags & TRUNK) != 0u;
     let is_root = (flags & ROOT) != 0u;
     clear = (flags & (TRUNK | ROOT | GROUNDED)) == 0u;
-    bark_least = select(0.0, DEAD_BARK, (flags & DEAD) != 0u);
+    dead = (flags & DEAD) != 0u;
     var p = read_point(d);
     let sky_u8 = u32(round(clamp(p.sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
     ring_run = (d.tail.z & 0x00FFFFFFu) | (sky_u8 << 24u);

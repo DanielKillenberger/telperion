@@ -24,6 +24,7 @@ impl Curve {
                 || r.trunk
                 || r.section.is_some()
                 || r.dead
+                || r.fibre
             {
                 continue;
             }
@@ -64,6 +65,7 @@ impl Curve {
                 && !run.root
                 && run.section.is_none()
                 && !run.dead
+                && !run.fibre
                 && run.count >= 2
                 && (run.trunk || run.parent != u32::MAX || run.independent_stem())
                 && self.run_points(run).last().unwrap().radius <= 0.025

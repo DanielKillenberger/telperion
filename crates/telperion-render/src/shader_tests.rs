@@ -328,6 +328,44 @@ fn probe(@builtin(global_invocation_id) id: vec3u) {
     assert!(rows.iter().any(|v| v[2] > 0.7));
 }
 
+/// Dead wood is never read as a young shoot, whatever its girth and its
+/// family's, and keeps its own radius for its shadow. Living wood is read as
+/// it was.
+#[test]
+fn dead_wood_is_never_young() {
+    let gpu = match pollster::block_on(crate::Gpu::request(None)) {
+        Ok(gpu) => gpu,
+        Err(error) => return println!("skipped: {error}"),
+    };
+    let collar = include_str!("shaders/collar.wgsl");
+    let dead = &collar[collar.find("fn dead_wood(").unwrap()..];
+    let probe = r#"
+        @group(0) @binding(0) var<storage, read_write> out: array<vec4f>;
+        @compute @workgroup_size(64) fn probe(@builtin(global_invocation_id) id: vec3u) {
+            let radius = 0.0002 * exp2(f32(id.x % 32u) * 0.5);
+            let shoot = array(0.0, 0.005, 0.03, 0.06, 0.2, 0.7, 1.3, 2.0)[(id.x / 32u) % 8u];
+            let word = dead_wood(radius);
+            let alive = bark_charts(vec2f(0.0), radius, shoot).child.z;
+            out[id.x] = vec4f(
+                bark_youth(bark_charts(vec2f(0.0), word, shoot).child.z, shoot),
+                wood_radius(word) - radius,
+                alive - radius,
+                bark_youth(alive, shoot));
+        }
+    "#;
+    let source = [
+        telperion_materials::wgsl::MATERIAL_MATH,
+        include_str!("shaders/chart.wgsl"),
+        dead,
+        probe,
+    ]
+    .join("\n");
+    let raw = compute_probe(&gpu, source, 4, 256);
+    let rows: &[[f32; 4]] = bytemuck::cast_slice(&raw);
+    assert!(rows.iter().all(|r| r[..3] == [0.0; 3]), "{rows:?}");
+    assert!(rows.iter().any(|r| r[3] == 1.0));
+}
+
 /// Value noise reads each lattice corner from the cells on both sides of it. A
 /// device's compiler may round the neighbour's place otherwise than the cell's
 /// own, and the hash turns the last bit into another value: a level line across

@@ -36,7 +36,7 @@ const FLAG_AERIAL: u32 = 128;
 pub(in crate::forest) const FLAG_TRUNK_COLLARS: u32 = 16;
 const FLAG_DEAD: u32 = 0x4000_0000;
 const FLAG_RELIEF_RUN: u32 = 0x8000_0000;
-const FLAG_FIBRE: u32 = 0x2000_0000;
+pub(super) const FLAG_FIBRE: u32 = 0x2000_0000;
 /// The bits between a segment's limb and its flags, which no packer sets.
 pub(in crate::forest) const FLAGS_UNUSED: u32 = 0x1F00_0000;
 /// The largest limb below the flags; the shader reads its low 16 bits.
@@ -481,6 +481,7 @@ fn pack_full_curve(
             && !run.root
             && run.section.is_none()
             && !run.dead
+            && !run.fibre
             && (run.trunk || run.parent != u32::MAX || run.independent_stem());
         let mut kept = simplify_run(src, tol, lock_y, sites, fillet, shoot);
         if !pins[run_idx].is_empty() {

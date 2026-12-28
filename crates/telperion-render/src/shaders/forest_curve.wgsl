@@ -128,10 +128,8 @@ const FLAG_DEAD: u32 = 0x40000000u;
 // A strand of loose fibre, which no view asks to be round.
 const FLAG_FIBRE: u32 = 0x20000000u;
 const FIBRE_SIDES: u32 = 4u;
-// The least girth a ring's bark is drawn at: none on living wood, whose bark
-// is as old as it is thick, and an old limb's on dead wood (`Tree::dead`).
-var<private> bark_least: f32;
-const DEAD_BARK: f32 = 0.06;
+// Whether the wood in hand is dead (`Tree::dead`).
+var<private> dead: bool;
 fn portrait_sides(p: Point, pixels: f32, band: vec4f) -> u32 {
     if (p.centre.y < band.y-p.radius || p.centre.y > band.z+p.radius) { return tube_sides(pixels); }
     return max(tube_sides(pixels),u32(min(192.0,ceil(3.0*pixels))));
@@ -765,8 +763,7 @@ fn write_vertex(
     out_vertices[b + 6u] = along;
     out_vertices[b + 7u] = angle;
     // A cut's face carries its radius negated (`forest_wood.wgsl`).
-    let bark = max(radius, bark_least);
-    out_vertices[b + 8u] = select(bark, -bark, face);
+    out_vertices[b + 8u] = select(select(radius, dead_wood(radius), dead), -radius, face);
     out_vertices[b + 9u] = bitcast<f32>(tree_id);
     let sky_u8 = u32(round(clamp(sky_vis, 0.0, 1.0) * 255.0)) & 0xFFu;
     out_vertices[b + 10u] = bitcast<f32>((local_limb & 0xFFFFu) | (sky_u8 << 16u) | fell_hinged
@@ -1141,7 +1138,7 @@ fn emit_segment(tid: u32) {
     let is_surface_root = (seg.flags & FLAG_SURFACE_ROOT) != 0u;
     let local_limb = (seg.flags >> 8u) & 0xFFFFu;
     let relief_run = (seg.flags & FLAG_RELIEF_RUN) != 0u;
-    bark_least = select(0.0, DEAD_BARK, (seg.flags & FLAG_DEAD) != 0u);
+    dead = (seg.flags & FLAG_DEAD) != 0u;
     let detail_scale = select(1.0, clamp(tree.wind_meta.w, 0.0, 1.0), is_fine);
     let r0 = p0.radius * detail_scale;
     let r1 = p1.radius * detail_scale;
