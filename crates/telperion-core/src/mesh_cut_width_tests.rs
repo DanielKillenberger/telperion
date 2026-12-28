@@ -1,8 +1,11 @@
 //! A cut leaves a limb as wide as it was.
 use super::*;
 use crate::math::Vec3;
+use crate::pipeline::grow::arena::Segment;
+use crate::pipeline::grow::rings::Sawn;
 use crate::presets::{self, Family};
 use crate::surface::{Curve, Saw};
+use crate::tree::node_key;
 use std::collections::BTreeMap;
 
 const TREES: [(&str, f64); 3] = [
@@ -57,22 +60,37 @@ fn a_cut_where_one_was_changes_nothing() {
     }
 }
 
-/// A cut end widens by the ring its own wood lays, however much that is: a stub
-/// whose buds wake grows by a sixth in a year. Half a millimetre is left for a
-/// thin shoot cut near its fork, whose foot narrows when the fork's lead goes
-/// to another.
+/// How wide the rings of each sawn limb and of the wood below it make its end,
+/// by the wood. A piece comes down from the width of the wood it carries on to
+/// its own, and a short one is cut before it is there: a year widens its end by
+/// the two rings, each by its share.
+fn made(session: &GrowthSession) -> BTreeMap<u32, f64> {
+    let arena = session.inner.arena();
+    let radius = |i: u32| (arena.segs[i as usize].section / std::f64::consts::PI).sqrt();
+    let of = |face: &Sawn| {
+        let (own, piece) = (radius(face.seg), &arena.segs[face.seg as usize]);
+        let beside = |s: &Segment| s.alive() && s.parent == piece.parent;
+        let leads = !arena
+            .segs
+            .iter()
+            .any(|s| beside(s) && s.section > piece.section);
+        let below = if leads && piece.parent != u32::MAX {
+            radius(piece.parent).max(own)
+        } else {
+            own
+        };
+        let share = (1.0 - piece.length / face.taper.reach.max(piece.length)).max(0.0);
+        let wide = share * below + (1.0 - share - face.taper.lost) * own;
+        (node_key(piece.key, 0), wide * face.drawn.girth)
+    };
+    arena.sawn.iter().map(of).collect()
+}
+
+/// A cut end widens by what its wood lays, no more and no less, however much
+/// that is: a stub whose buds wake grows by a sixth in a year.
 #[test]
 fn a_cut_limb_grows_on_from_the_width_it_had() {
-    const HAIR: f64 = 0.0005;
-    // The width of each sawn limb, and what of it its rings make up.
-    let ends = |curve: &Curve| -> BTreeMap<u32, (f64, f64)> {
-        let of = |(wood, saw): (u32, Saw)| {
-            let face = curve.faces.iter().find(|face| face.at == saw.run).unwrap();
-            let rings = f64::from(*face.rings.last().unwrap());
-            (wood, (saw.radius, rings * face.drawn.girth))
-        };
-        ends(curve).into_iter().map(of).collect()
-    };
+    const HAIR: f64 = 0.00005;
     let mut asked = 0;
     for (id, age) in TREES {
         let mut family = presets::by_identity(id).unwrap();
@@ -80,20 +98,20 @@ fn a_cut_limb_grows_on_from_the_width_it_had() {
         let mut session = GrowthSession::begin(family).unwrap();
         session.grow_to(age).unwrap();
         session.cut_with(&above(4.0), &CutTool::CHAINSAW).unwrap();
-        let mut before = ends(&drawn(&session, age));
+        let mut before = (widths(&drawn(&session, age)), made(&session));
         for year in 1..=3 {
             let age = age + f64::from(year);
             session.grow_to(age).unwrap();
-            let after = ends(&drawn(&session, age));
-            for (wood, (was, had)) in &before {
+            let after = (widths(&drawn(&session, age)), made(&session));
+            for (wood, was) in &before.0 {
                 // A stub without a leaf dies in a few years, face and all.
-                let Some((is, has)) = after.get(wood) else {
+                let Some(is) = after.0.get(wood) else {
                     continue;
                 };
-                let (wider, laid) = (is - was, has - had);
+                let (wider, laid) = (is - was, after.1[wood] - before.1[wood]);
                 assert!(
-                    -HAIR < wider && wider < laid + HAIR,
-                    "{id}, year {year}: {was} m, {is} m, {laid} m of it laid"
+                    (wider - laid).abs() < HAIR,
+                    "{id}, year {year}: {was} m, {wider} m wider for {laid} m laid"
                 );
                 asked += 1;
             }

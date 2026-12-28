@@ -319,11 +319,15 @@ fn a_topped_spruce_is_led_by_a_side_branch() {
             "spruce {seed}: cut {cut:.2} m, leader {leader:.2} m, {woken} woken to {sprout:.2} m \
              with {share:.3} of the leafy shoots"
         );
-        assert!(share <= 0.1, "seed {seed}: {share:.3} of the leafy shoots");
         if heir.is_none() && seed <= 36 {
             headless += 1;
             continue;
         }
+        // Asked where a branch leads, and at most 0.064 there: "Yes, only where
+        // a side branch leads" (owner, 28 Dec 2026). Seed 30 has no leader, and
+        // its share moves with small changes of the cut: 0.097 before a cut limb
+        // kept its width, 0.115 since.
+        assert!(share <= 0.1, "seed {seed}: {share:.3} of the leafy shoots");
         assert!(leader >= 1.4 * cut, "seed {seed}");
         assert!(
             leader > sprout,
