@@ -12,6 +12,7 @@
 #include "RenderUtils.h"
 #include "TelperionDefaultMaterials.h"
 #include "TelperionRuntimeModule.h"
+#include "TelperionTimed.h"
 #include "TelperionTreeDraft.h"
 
 namespace
@@ -82,7 +83,8 @@ void UTelperionTreeComponent::RedrawMesh()
 void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFastGrowthStep, bool bAnimated)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(TelperionCommitDraft);
-    EnsureRenderSubcomponents();
+    const FTelperionTimed Whole(TEXT("draft, all of it"));
+    { const FTelperionTimed Timed(TEXT("components")); EnsureRenderSubcomponents(); }
     bGrowthTransitionActive = bAnimated;
     GrowthFold = bAnimated ? 1.0f : 0.0f;
     bSeasonUniformsBound = false;
@@ -90,12 +92,12 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
     {
         return;
     }
-    CommitWood(Draft);
-    CommitCutWood(Draft);
-    CommitElements(Draft);
-    CommitFoliage(Draft);
-    CommitShadowPieces(Draft);
-    Drawn = MakeShared<FTelperionTreeDraft>(MoveTemp(Draft));
+    { const FTelperionTimed Timed(TEXT("wood")); CommitWood(Draft); }
+    { const FTelperionTimed Timed(TEXT("cut wood")); CommitCutWood(Draft); }
+    { const FTelperionTimed Timed(TEXT("elements")); CommitElements(Draft); }
+    { const FTelperionTimed Timed(TEXT("foliage")); CommitFoliage(Draft); }
+    { const FTelperionTimed Timed(TEXT("shadow pieces")); CommitShadowPieces(Draft); }
+    { const FTelperionTimed Timed(TEXT("freeing the old draft")); Drawn = MakeShared<FTelperionTreeDraft>(MoveTemp(Draft)); }
 
     bCpuFallbackActive = bUseCpuPoseFallback;
     ScratchLeafTransforms.Reset();
@@ -106,10 +108,12 @@ void UTelperionTreeComponent::CommitDraft(FTelperionTreeDraft&& Draft, bool bFas
     bMaterialParamsDirty = true;
     if (!bFastGrowthStep)
     {
+        const FTelperionTimed Timed(TEXT("limb capsules"));
         RebuildLimbCapsules();
     }
 
     // These are other limbs than last frame's, so they have not moved from anywhere.
+    const FTelperionTimed Last(TEXT("poses and materials"));
     ForgetPoses();
     const TelperionLimbPose* Poses = nullptr;
     uint32 PoseCount = 0u;

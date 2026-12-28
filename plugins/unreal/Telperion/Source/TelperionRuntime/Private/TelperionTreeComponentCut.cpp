@@ -7,6 +7,7 @@
 #include "TelperionCoords.h"
 #include "TelperionCuts.h"
 #include "TelperionRuntimeModule.h"
+#include "TelperionTimed.h"
 #include "TelperionTreeActor.h"
 #include "TelperionTreeDraft.h"
 #include "TelperionYearBuild.h"
@@ -278,6 +279,7 @@ void UTelperionTreeComponent::CommitCuts(FTelperionYear& Year)
 
 void UTelperionTreeComponent::DropPiece(FTelperionPiece&& Piece)
 {
+    const FTelperionTimed Whole(TEXT("piece, all of it"));
     UWorld* World = GetWorld();
     if (!World || !DetachedPieceClass)
     {
@@ -354,6 +356,7 @@ void UTelperionTreeComponent::TakePiece(FTelperionPiece&& Piece)
         float AnchorRadiusCm = 12.0f;
         GetActiveWoodLocalBounds(BoundsCentre, AnchorRadiusCm);
         const double MassKg = Piece.Mass.mass_kg * FMath::Abs(ToWorld.GetScale3D().X * ToWorld.GetScale3D().Y * ToWorld.GetScale3D().Z);
+        const FTelperionTimed Timed(TEXT("rigid body"));
         Actor->EnableDynamicRigidBody(
             ToWorld.TransformVectorNoScale(Piece.ThrowCmPerS) * MassKg,
             static_cast<float>(MassKg),

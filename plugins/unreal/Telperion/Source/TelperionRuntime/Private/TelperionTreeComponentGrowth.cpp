@@ -5,6 +5,7 @@
 #include "TelperionCuts.h"
 #include "TelperionFamily.h"
 #include "TelperionRuntimeModule.h"
+#include "TelperionTimed.h"
 #include "TelperionYearBuild.h"
 
 namespace
@@ -122,12 +123,15 @@ bool UTelperionTreeComponent::RebuildMeshAndSolver(int32 Years, bool bFastGrowth
 
 void UTelperionTreeComponent::CommitYear(FTelperionYear&& Year, bool bPreserveDamage, bool bFastGrowthStep)
 {
-    const TArray<FSavedLimbDamage> Damage = bPreserveDamage ? SnapshotIntactDamage() : TArray<FSavedLimbDamage>();
-    Mesh = MoveTemp(Year.Mesh);
-    Solver = MoveTemp(Year.Solver);
-    MeshAge = Year.Age;
-    RestoreSavedDamage(Damage);
-    bHasCachedSeasonState = ReadSeasonState();
+    {
+        const FTelperionTimed Timed(TEXT("damage, season and the old mesh"));
+        const TArray<FSavedLimbDamage> Damage = bPreserveDamage ? SnapshotIntactDamage() : TArray<FSavedLimbDamage>();
+        Mesh = MoveTemp(Year.Mesh);
+        Solver = MoveTemp(Year.Solver);
+        MeshAge = Year.Age;
+        RestoreSavedDamage(Damage);
+        bHasCachedSeasonState = ReadSeasonState();
+    }
     CommitDraft(MoveTemp(Year.Draft), bFastGrowthStep, Year.bAnimated);
 }
 
@@ -231,7 +235,8 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
     {
         return false;
     }
-    const TSharedPtr<FTelperionYearBuild> Build = YearBuilds[Count - 1];
+    const FTelperionTimed Whole(TEXT("whole"));
+    TSharedPtr<FTelperionYearBuild> Build = YearBuilds[Count - 1];
     for (int32 i = 0; i < Count; ++i)
     {
         YearBuilds[i]->Take();
@@ -266,8 +271,14 @@ bool UTelperionTreeComponent::CommitGrowthBuilds(int32 Count, bool bWait)
         HealSolver();
     }
     CommitCuts(Fallen);
+    const bool bBuilt = Build->bBuilt;
+    {
+        const FTelperionTimed Timed(TEXT("freeing the build"));
+        Build.Reset();
+        Fallen = FTelperionYear();
+    }
     StartCuts();
-    return Build->bBuilt;
+    return bBuilt;
 }
 
 void UTelperionTreeComponent::AbandonGrowthBuild()
