@@ -112,7 +112,7 @@ impl WebLook {
     async fn still(&mut self, camera: &crate::Camera, size: (u32, u32)) -> Result<Vec<u8>> {
         let gpu = self.renderer.gpu().clone();
         if let Some(curve) = self.renderer.wood.curve() {
-            compile_programs(&gpu, curve.sites, curve.burls).await?;
+            compile_programs(&gpu, curve.variant()).await?;
         }
         while !crate::later::ready(&self.renderer.needs(Place::Solo))? {
             crate::programs::ready(&gpu).await?;
