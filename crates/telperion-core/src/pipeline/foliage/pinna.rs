@@ -236,13 +236,39 @@ fn check_indices(
     Ok(())
 }
 
+/// The leaf of `count` leaflets whose blades divide again, `e` the blade
+/// before it does. What a divided blade counts for is taken on one mesh,
+/// whatever `leaf` is drawn with.
+pub(crate) fn divide(
+    e: Element,
+    leaf: &ElementParams,
+    p: &CanopyParams,
+    count: usize,
+) -> Result<Element> {
+    drawn(e, leaf, p, count, true)
+}
+
+/// One side of a leaflet of `leaf` that divides again, in square metres.
+fn area(leaf: &ElementParams, p: &CanopyParams) -> Result<f64> {
+    let one = ElementParams {
+        // As many as the most lobes a leaf may have need.
+        axial_segments: 17,
+        cross_segments: 4,
+        ..*leaf
+    };
+    let one = drawn(super::build_element(one)?, &one, p, 1, false)?;
+    Ok(one.leaf_area())
+}
+
 /// Divide only the blade. Keep connector indices and level addresses
 /// consistent while its vertex range grows, then assemble the whole leaf.
-pub(crate) fn divide(
+/// A leaf not `counted` is the one mesh the others' area is taken on.
+fn drawn(
     mut e: Element,
     leaf: &ElementParams,
     p: &CanopyParams,
     count: usize,
+    counted: bool,
 ) -> Result<Element> {
     let d = divided(p);
     // Blades that divide in turn are slimmer, so more of them find room.
@@ -257,6 +283,10 @@ pub(crate) fn divide(
     let corners = if peg.is_some() { 4 } else { 0 };
     let mut rows = pinnule::Rows::new(leaf, p, (q, peg.unwrap_or(0.)));
     check_indices(&e, face, (pairs, &rows), count, corners)?;
+    let area = match counted {
+        true => Some(area(leaf, p)?),
+        false => None,
+    };
     // The leaf's own ladder says how many steps there are to share out.
     let slots = e.levels.len();
     let mut strip = e.clone();
@@ -301,7 +331,7 @@ pub(crate) fn divide(
         }
     }
     // Drawn once to see how far out the coarser steps' own corners stand.
-    if rows.lobes.is_some() {
+    if counted && rows.lobes.is_some() {
         let (mut trial, mut tried) = (e.clone(), steps.clone());
         pinnule::draw(&mut trial, leaf, p, &line, (q, &rows), &mut tried);
         let lists = [&tried.lobed, &tried.plain, &tried.coarse];
@@ -331,6 +361,8 @@ pub(crate) fn divide(
         *depth *= (1. - d) as f32;
     }
     full.share.cut_in_mesh(d);
+    // The small blades have a mesh of their own and are as much leaf as it.
+    full.share.side += d * (1. - full.share.side);
     let borne = 2. * (q - 1.) * count as f64;
     full.blades = (1. + d * (borne - 1.).max(0.)) as f32;
     full.vertices.end = e.positions.len();
@@ -379,6 +411,11 @@ pub(crate) fn divide(
     });
     e.level_indices = buffer;
     e.levels = levels;
+    if let Some(area) = area {
+        let as_drawn = e.leaf_area();
+        let share = &mut e.anatomy.as_mut().unwrap().share;
+        share.side *= area / as_drawn;
+    }
     let assemble = |e| -> Result<Element> {
         #[cfg(feature = "geometry")]
         if count > 1 {

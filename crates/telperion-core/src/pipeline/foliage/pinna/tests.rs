@@ -691,3 +691,31 @@ fn a_divided_compound_leaf_counts_what_its_leaflets_became() {
     areas[1] /= areas[0];
     assert!(areas[1] > 1.02, "the web is leaf: {}", areas[1]);
 }
+
+/// A leaflet that divides again is as much leaf whatever mesh draws it, flat,
+/// deeply folded or round, alone or two to a leaf.
+#[test]
+fn a_divided_leaflet_keeps_its_area_whatever_its_leafs_mesh() {
+    let (own, mut p) = sample();
+    for (cup, section_roundness) in [(own.cup, 0.), (2., 0.), (0., 1.)] {
+        for (d, count) in [(0.5, 1), (1., 1), (1., 2)] {
+            p.pinna_continuation = d;
+            let area = |(axial_segments, cross_segments)| {
+                let leaf = ElementParams {
+                    cup,
+                    section_roundness,
+                    axial_segments,
+                    cross_segments,
+                    ..own
+                };
+                let raw = executor::element(leaf).unwrap();
+                divide(raw, &leaf, &p, count).unwrap().leaf_area()
+            };
+            let fine = area((64, 16));
+            for mesh in [(2, 2), (10, 2), (10, 4), (64, 2)] {
+                let off = area(mesh) / fine - 1.;
+                assert!(off.abs() < 1e-9, "{cup}, {d}, {mesh:?}: {off:+e}");
+            }
+        }
+    }
+}
