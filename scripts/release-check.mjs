@@ -37,10 +37,14 @@ export const CHECKS = [
 ];
 
 /** @typedef {(command: string[], env?: Record<string, string>) => { status: number | null, stdout?: string }} Runner */
-// Neither names another checkout's server nor counts Wasm built before.
-const { BROWSER_URL: _url, BROWSER_LOWEST: _lowest, WASM_BUILT: _built, ...own } = process.env;
+/** What a check gets of the caller's settings: none that names another checkout's
+ * server, counts Wasm built before, or asks for some of the trees.
+ * @param {NodeJS.ProcessEnv} env */
+export function whole({ BROWSER_URL: _url, BROWSER_LOWEST: _lowest, WASM_BUILT: _built, STEPS_TREES: _trees, STEPS_SEEDS: _seeds, STEPS_ARGS: _args, ...own }) {
+  return own;
+}
 /** @type {Runner} */
-const run = ([command, ...args], env) => spawnSync(command, args, { env: { ...own, ...env }, encoding: 'utf8', stdio: ['ignore', args[0] === 'status' ? 'pipe' : 'inherit', 'inherit'] });
+const run = ([command, ...args], env) => spawnSync(command, args, { env: { ...whole(process.env), ...env }, encoding: 'utf8', stdio: ['ignore', args[0] === 'status' ? 'pipe' : 'inherit', 'inherit'] });
 
 /** What failed, by name, of the checks named, or of all.
  * @param {string[]} names @param {Runner} runner @param {(line: string) => void} say @param {string} [lock] */

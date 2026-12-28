@@ -1,5 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { alone } from '../../scripts/steps-kept.mjs';
 
 /* ONE TREE, BOTH RENDERERS, TWO VERSIONS OF THREE.JS
  *
@@ -48,7 +49,7 @@ try {
     page.on('pageerror', error => said.push(String(error)));
     await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body style="margin:0;display:flex;flex-wrap:wrap"></body></html>' }));
     await page.goto(url + '/');
-    const result = await page.evaluate(async gpu => (await import('/tests/browser/three-versions.page.mjs')).run(gpu), gpu);
+    const result = await alone(gpu ? process.env.CARD_LOCK : undefined, () => page.evaluate(async gpu => (await import('/tests/browser/three-versions.page.mjs')).run(gpu), gpu));
     if (!result) throw Error('inconclusive: this browser gave no WebGPU adapter, so nothing was drawn or measured');
     await page.screenshot({ path: `${out}/three-${result.revision}.png` });
     await page.close();

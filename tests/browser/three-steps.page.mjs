@@ -56,7 +56,7 @@ async function shoot(renderer, scene, camera, size) {
 }
 
 /** The same picture drawn `fine` times as sharp, in even tiles of at most `most`
- * pixels a side, none of which reaches past it, and averaged back. */
+ * pixels a side, which hardly reach past it, and averaged back. */
 async function sharp(renderer, scene, camera, size, fine, most) {
   const whole = size * fine, tile = Math.ceil(size / Math.ceil(size / Math.floor(most / fine))) * fine, out = new Float32Array(4 * size * size);
   for (let top = 0; top < whole; top += tile) for (let left = 0; left < whole; left += tile) {

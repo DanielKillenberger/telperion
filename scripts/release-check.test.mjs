@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHECKS, check } from './release-check.mjs';
+import { CHECKS, check, whole } from './release-check.mjs';
 
 /** A machine on which the named checks fail and git lists `after` once the pictures are drawn. */
 function machine({ red = [], before = '', after = '' } = {}) {
@@ -31,6 +31,11 @@ describe('the release check', () => {
     expect(built).toMatch(/^cargo test .*--no-run$/);
     expect(bake).toMatch(/^flock \/a\/lock cargo test .*the_bake/);
     expect(webgl).toBe('npm run test:three -- three-steps');
+  });
+
+  it('hands on no setting that would leave some of a check out', () => {
+    expect(whole({ PATH: '/bin', CARD_LOCK: '/a/lock', STEPS_SEEDS: '0-3', STEPS_TREES: 'silver-birch', STEPS_ARGS: '', WASM_BUILT: '1', BROWSER_URL: 'x' }))
+      .toEqual({ PATH: '/bin', CARD_LOCK: '/a/lock' });
   });
 
   it('refuses pictures older than the engine', () => {

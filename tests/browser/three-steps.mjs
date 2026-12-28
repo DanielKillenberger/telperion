@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { alone, keeper, seedsOf, unsound } from '../../scripts/steps-kept.mjs';
+import { alone, complains, keeper, seedsOf, unsound } from '../../scripts/steps-kept.mjs';
 
 /* A TREE'S STEPS OF DETAIL, IN PICTURES
  *
@@ -135,9 +135,6 @@ function faults(tree, { bare, suns }, s) {
 
 /* WHAT IS READ */
 const PAGE = '/tests/browser/three-steps.page.mjs';
-/** What Three.js and the browser say of a picture that is not to be trusted.
- * WebGPU's errors, memory that ran out among them, are only said to the console. */
-const WRONG = /THREE\.|shader|GLSL|out of memory|(context|device) (was )?lost|\[Invalid |GL ERROR/i;
 const nameOf = tree => `${tree.presetId} at ${tree.age}${tree.bare ? ', bare' : ''}${tree.api === 'webgpu' ? ', webgpu' : ''}`;
 const heard = [];
 let browser, page;
@@ -148,7 +145,7 @@ async function measure(tree) {
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true, args: ['--no-sandbox', ...args] });
     page = await browser.newPage();
     page.setDefaultTimeout(600000);
-    page.on('console', m => { if (WRONG.test(m.text())) heard.push(m.text()); });
+    page.on('console', m => { if (complains(m.text())) heard.push(m.text()); });
     page.on('pageerror', error => heard.push(String(error)));
     await page.route(url + '/', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' }));
     await page.goto(url + '/');
@@ -179,7 +176,9 @@ async function readGrown(tree, k, settings) {
   });
   const why = unsound(reading, heard);
   if (why) throw Error(`inconclusive: ${nameOf(tree)}, tree ${k}, is not kept: ${why}. Run this again: it goes on from there.`);
-  console.log(`${nameOf(tree)}, tree ${k}, ${((performance.now() - start) / 1000).toFixed(0)} s${kept.keep(under, reading) ? ', kept' : ''}`);
+  const held = kept.keep(under, reading);
+  if (!held && process.env.STEPS_COMMIT) throw Error(`inconclusive: ${nameOf(tree)}, tree ${k}, is not kept: the checkout changed since the run started. Commit first and leave its files alone.`);
+  console.log(`${nameOf(tree)}, tree ${k}, ${((performance.now() - start) / 1000).toFixed(0)} s${held ? ', kept' : ''}`);
   return reading;
 }
 

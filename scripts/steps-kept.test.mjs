@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { alone, commitOf, keeper, seedsOf, unsound } from './steps-kept.mjs';
+import { alone, commitOf, complains, keeper, seedsOf, unsound } from './steps-kept.mjs';
 
 let folder;
 beforeEach(() => { folder = mkdtempSync(join(tmpdir(), 'steps-kept-')); });
@@ -26,6 +26,16 @@ describe('a reading', () => {
     expect(unsound({ report: [{ cover: Infinity }] }, [])).toContain('cover is Infinity');
     expect(unsound(sound, ['THREE.WebGPURenderer: out of memory'])).toContain('out of memory');
   });
+});
+
+describe('the console', () => {
+  it.each([
+    'THREE.WebGPURenderer: Not enough memory left', 'WebGL: INVALID_FRAMEBUFFER_OPERATION: readPixels: framebuffer incomplete',
+    'GL_OUT_OF_MEMORY: glTexStorage2D: allocation failed', '[Invalid Texture] is invalid.', 'WebGL: CONTEXT_LOST_WEBGL: context lost', 'A valid external Instance reference no longer exists. The device was lost',
+  ])('complains with %s', text => expect(complains(text)).toBe(true));
+  it.each([
+    '[vite] failed to connect to websocket.', '[.WebGL-0x2f6c001ea800]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels',
+  ])('does not with %s', text => expect(complains(text)).toBe(false));
 });
 
 describe('a kept reading', () => {

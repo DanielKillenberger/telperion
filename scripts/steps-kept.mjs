@@ -22,6 +22,11 @@ export function seedsOf(asked, count) {
   return [...new Set(named)].sort((a, b) => a - b);
 }
 
+/** Whether a line on the browser's console says that a picture is not to be
+ * trusted. Three.js and WebGPU only say so there, memory that ran out included.
+ * @param {string} text */
+export const complains = text => /THREE\.|shader|GLSL|out.of.memory|(context|device) (was )?lost|\[Invalid |INVALID_[A-Z]|GL ERROR|framebuffer/i.test(text);
+
 /** Why a reading does not count: what the browser said meanwhile, or a value
  * that is no number, by its place. Empty for a sound one.
  * @param {unknown} reading @param {string[]} said @returns {string} */
