@@ -310,6 +310,10 @@ pub struct CutFace {
     /// it, where and when.
     pub wood: u32,
     pub grain: Grain,
+    /// Metres of limb from it back to the last ring the whole limb was drawn
+    /// with, and on to the next: between them the outline was straight. `None`
+    /// where the cut stands on a ring.
+    pub line: Option<[f64; 2]>,
 }
 
 /// How a tree's wood holds together, which a break follows: its family's own

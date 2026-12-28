@@ -442,7 +442,30 @@ impl LimbWood {
         Taper {
             reach: share * span.end * s.length,
             lost: (1.0 - tip.radius / drawn_radius(s)).max(0.0) / span.end,
+            between: [0.0; 2],
         }
+    }
+
+    /// Metres from the foot of segment `i`, `s` as it is drawn here, to the
+    /// rings below and above the one `at` metres.
+    pub fn between(&self, i: usize, s: &Segment, at: f64) -> [f64; 2] {
+        let Some(span) = &self.spans[i] else {
+            return [0.0; 2];
+        };
+        let [foot, end] = [span.p0, span.p1].map(to_yup);
+        let drawn = span.end * s.length / end.distance(foot).max(SLIVER_M);
+        let rings = &self.tree.nodes[self.first[i] as usize..=self.tip[i] as usize];
+        let rings = rings.iter().map(|ring| ring.position.distance(foot) * drawn);
+        let [mut below, mut above] = [0.0, f64::INFINITY];
+        for ring in rings {
+            if ring < at {
+                below = f64::max(below, ring);
+            } else {
+                above = f64::min(above, ring);
+            }
+        }
+        // Shed to its last bud, a limb is drawn no further than that.
+        [below, if above.is_finite() { above } else { 0.0 }]
     }
 }
 
