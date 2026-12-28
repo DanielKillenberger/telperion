@@ -83,7 +83,7 @@ fn read_tool(r: &mut Reader<'_>) -> Result<CutTool> {
 }
 
 /// The faces and saws of a curve of `runs` along `points`: each in run order,
-/// and to every face the saw that ended it. No saw is broader than the wood.
+/// and to every face the saw that ended it. No sawn end is broader than the wood.
 pub(super) fn read(
     r: &mut Reader<'_>,
     runs: &[CurveRun],
@@ -129,7 +129,10 @@ pub(super) fn read(
         }
         finite(&[radius, breadth, twist])?;
         let ordered = saws.last().is_none_or(|last| last.run < run);
-        let sized = [radius, breadth].iter().all(|r| (0.0..=widest).contains(r));
+        // A limb held under a face carries how far that reaches over it, and a
+        // flute or a root's buttress stands out past the wood's radius.
+        let broadest = if years > 0 { widest } else { f64::MAX };
+        let sized = (0.0..=broadest).contains(&radius) && (0.0..=widest).contains(&breadth);
         if !ordered || !sized || lead as usize >= faces.len() || sawable(runs, run).is_none() {
             return Err(invalid());
         }
@@ -161,7 +164,11 @@ fn sawable(runs: &[CurveRun], run: u32) -> Option<&CurveRun> {
 #[cfg(test)]
 mod tests {
     use super::super::{decode_tree_mesh, encode_tree_mesh};
-    use telperion_core::{mesh::GrowthSession, presets::Preset, Solid};
+    use telperion_core::{
+        mesh::GrowthSession,
+        presets::{Preset, CATALOGUE},
+        Solid,
+    };
 
     /// Studio grows and cuts a tree in its worker: the page draws the faces
     /// only where the packet brings them.
@@ -201,6 +208,28 @@ mod tests {
             let mut astray = sent;
             astray.curve.faces[0].at = astray.curve.runs.len() as u32;
             assert!(decode_tree_mesh(&encode_tree_mesh(&astray).unwrap()).is_err());
+        }
+    }
+
+    /// Every tree we ship, sawn as Studio saws it: down from the top, so that
+    /// one growth serves three cuts.
+    #[test]
+    fn every_species_arrives_cut() {
+        for (_, id, ..) in CATALOGUE {
+            let family = Preset::from_id(id).unwrap().parameters();
+            let age = family.age;
+            let mut session = GrowthSession::begin(family).unwrap();
+            session.grow_to(age).unwrap();
+            for height in [1.5, 1.0, 0.3] {
+                let above = [([0.0, height, 0.0], [0.0, -1.0, 0.0])];
+                let above = Solid::from_world([0.0; 3], 0.0, &above);
+                session.cut(&above).unwrap();
+                let sent = session.drawn(age).unwrap();
+                let read = decode_tree_mesh(&encode_tree_mesh(&sent).unwrap());
+                let (read, _) = read.unwrap_or_else(|e| panic!("{id} at {height} m: {e}"));
+                assert!(!read.curve.faces.is_empty(), "{id} at {height} m");
+                assert_eq!(read.curve.saws, sent.curve.saws, "{id} at {height} m");
+            }
         }
     }
 }

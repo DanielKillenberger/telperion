@@ -3,8 +3,10 @@
 
 @group(3) @binding(0) var<storage, read> cuts: array<u32>;
 
-// `Look` in words, the count, then a row a face, then their years.
+// `Look` in words, the count, for how many a year counts, then a row a face,
+// then their years.
 const CUT_COUNT: u32 = 20u;
+const CUT_YEAR: u32 = 21u;
 const CUT_ROWS: u32 = 24u;
 const CUT_ROW_WORDS: u32 = 36u;
 
