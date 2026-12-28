@@ -48,11 +48,11 @@ About 11,000 limbs: each foot stands inside its bearer as before, none further f
 
 Drawn before and after from one camera, without leaves, and looked at: the bends of the English oak, London plane, Laurelin, western hemlock, black walnut and Scots pine, whole trees of the five that move most and of the oak's seed 2, and three trees that store water.
 
-- English oak: the level rings round its foot are gone and the bark runs through. From 1.1 m a few short torn marks are left in the bark's pattern.
+- English oak: the level rings round its foot are gone and the bark runs through. [Before and after](oak-before-after.jpg). From 1.1 m a few short torn marks are left in the bark's pattern.
 - London plane, hemlock, walnut, pine: no edge, the same bark.
 - Whole trees: every trunk keeps its lean and its larger bends; the kinks in Laurelin's, Telperion's and the Oregon oak's are softer.
 - Trees that store water: no difference seen.
-- Not mended, another cause: the collar of the oak's big limb is stretched down the trunk and ends in a flat open edge, before and after.
+- Host, 28 Dec 2026: accepted.
 
 The pictures were drawn before the first review's fixes, which move trunks by under 2 mm and single limbs by up to 110 mm (the oak's seed 1, not in the pictures).
 
@@ -67,3 +67,11 @@ Growing and surfacing the twelve presets, seed 1, least processor time of five t
 ## Known limit: a cut
 
 The sideways step between the whole tree's middle line and the stump's end, cuts at seven heights, two seeds a preset, against #487 at aebe9714b. 24 of 30 trees are within 3 mm of before. The rest: Laurelin 0.5 to 23 mm, Oregon white oak 1 to 24, Scots pine 1 to 15, made oak 8 to 39 and 67 to 121 (radius 389), Telperion seed 7 185 to 443 at 12.1 m (radius 765). `a-cut-limb-keeps-its-width` mends it.
+
+## Open: the collar of the oak's big limb
+
+![The collar, brightened](collar.jpg)
+
+On the made oak, seed 4, a big mossy limb leaves the trunk about 1.4 m up and rises steeply. The collar that should ease it into the trunk is drawn down along the trunk as a narrow, stretched wedge, its bark smeared lengthwise, and beside the limb it ends at the top in a flat, open edge, like a cut board. It looks the same before and after this change and no ring there lies behind another, so its cause is in how a limb's foot is joined to the trunk; which step does it was not looked for.
+
+From 1.1 m a few short torn marks also stand in the oak's bark about 1 m up, where the pattern above and below the old bend meets. Their cause was not looked for either.
