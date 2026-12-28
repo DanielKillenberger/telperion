@@ -116,7 +116,7 @@ pub struct Sawn {
     /// The heartwood's radius when it was cut, in metres.
     pub heartwood: f64,
     /// The unit normal of the saw's plane, into the wood it took, and the
-    /// plane's distance along it, in growth coordinates.
+    /// plane's distance along it, where the tree is drawn.
     pub plane: (V3, f64),
     pub tool: CutTool,
     pub seed: u32,

@@ -38,8 +38,8 @@ impl WebGrowth {
         .to_string())
     }
 
-    /// The living summer wood the ray meets first, or `null`: where it is
-    /// drawn, and where the grower holds it, which is where a cut goes.
+    /// The living summer wood the ray meets first, or `null`, at the place it
+    /// is drawn. A cut goes by the same places.
     /// `tolerance` widens the ray by that many metres a metre.
     #[wasm_bindgen(js_name = pickWood)]
     #[allow(clippy::too_many_arguments)]

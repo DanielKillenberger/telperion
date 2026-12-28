@@ -9,7 +9,7 @@ use super::light::LightField;
 pub(crate) use super::propose::continuation_key;
 use super::rng::V3;
 use super::sag::SaggedPose;
-use super::setting::{writhe, Setting};
+use super::setting::{writhe, writhes, Setting};
 use super::traits::{ModelConstants, Traits};
 use super::twigs::{append_carried_twigs, SegSpan};
 use super::{ExternalCanopy, Occluder};
@@ -75,9 +75,11 @@ fn flowering_share(input: &GrowInput<'_>) -> f64 {
 
 /// Apply smooth `/skeleton/bias/supernatural` writhe and spiral displacement (dormant when off).
 fn apply_writhe_bias(tree: &mut Tree, bias: SupernaturalParams, seed: u32) {
-    let Some(bend) = writhe(bias, seed, top(tree).max(tree.stood.height)) else {
+    if !writhes(bias) {
         return;
-    };
+    }
+    let height = top(tree).max(tree.stood.height);
+    let bend = writhe(bias, seed, height).expect("it writhes");
     for n in tree.nodes.iter_mut().skip(1) {
         n.position = bend(n.position);
     }
@@ -1583,7 +1585,11 @@ pub(super) fn stood(
     }
     apply_scale(&mut tree, scale);
     let height = top(&tree);
-    tree.stood.height = arena.stood.height;
+    tree.stood = Stood {
+        height: arena.stood.height,
+        ..Stood::default()
+    }
+    .into();
     apply_writhe_bias(&mut tree, setting.writhe, setting.seed);
     let now = Stood {
         height,

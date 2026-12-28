@@ -52,6 +52,34 @@ fn every_species_is_sawn_where_it_is_drawn() {
 }
 
 #[test]
+fn a_twig_on_an_establishing_stem_is_cut_where_it_is_drawn() {
+    let mut family = Preset::SilverBirch.parameters();
+    let canopy = &mut family.canopy;
+    (canopy.rosette_fronds, canopy.frond_establishment) = (12.0, 4.0);
+    let mut session = session(family, 8.0);
+    let (whole, _) = drawn(&session);
+    // A twig stands on the wood of a stem and is none itself.
+    let on_stem = |tree: &Tree, n: usize| {
+        let node = &tree.nodes[n];
+        !node.stem && node.parent.is_some_and(|p| tree.nodes[p as usize].stem)
+    };
+    let twigs = (0..whole.nodes.len()).filter(|&n| on_stem(&whole, n));
+    let high = twigs.map(|n| whole.nodes[n].position.y).fold(0.0, f64::max);
+    let height = 0.8 * high;
+    session.cut(&level(height)).unwrap();
+    let (stump, _) = drawn(&session);
+    let twigs = &stump.nodes[stump.crossover..];
+    let ends: Vec<_> = twigs.iter().filter(|n| n.cut).collect();
+    assert!(!ends.is_empty(), "the cut met no twig");
+    for end in ends {
+        let off = (end.position.y - height).abs();
+        assert!(off < 2e-3, "a twig ends {off} m from the cut");
+    }
+    let top = stump.nodes.iter().map(|n| n.position.y).fold(0.0, f64::max);
+    assert!(top < height + 2e-3, "wood stands to {top} m of {height}");
+}
+
+#[test]
 fn a_stump_keeps_the_foot_of_its_tree() {
     for (preset, age, height) in [
         (Preset::SilverBirch, 30.0, 1.5),

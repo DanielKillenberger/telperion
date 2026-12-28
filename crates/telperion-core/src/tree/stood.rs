@@ -2,7 +2,42 @@
 //! out by it. A flare, a root plate and a trunk's coat are shares of the tree
 //! that made them; a stump keeps those of the tree that stood there.
 
-/// The tree that stood before the cuts, all zero on a tree never cut.
+use std::ops::Deref;
+use std::sync::Arc;
+
+/// What a tree holds of the tree that stood before its cuts: nothing where
+/// none was made, which reads as all zero.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Before(Option<Arc<Stood>>);
+
+impl Before {
+    pub(crate) fn a_cut(&self) -> Option<&Stood> {
+        self.0.as_deref()
+    }
+}
+
+impl From<Stood> for Before {
+    fn from(stood: Stood) -> Self {
+        Self(Some(Arc::new(stood)))
+    }
+}
+
+impl Deref for Before {
+    type Target = Stood;
+
+    fn deref(&self) -> &Stood {
+        const NEVER: &Stood = &Stood {
+            height: 0.0,
+            stem: 0.0,
+            volume: 0.0,
+            coats: Vec::new(),
+            year: 0,
+        };
+        self.a_cut().unwrap_or(NEVER)
+    }
+}
+
+/// The tree that stood before the cuts.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Stood {
     /// Its highest wood as it was drawn, in metres.

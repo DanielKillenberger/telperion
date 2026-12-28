@@ -1,5 +1,6 @@
-//! Convex solids in a tree's growth coordinates: what stands between it and
-//! the sky (`Occluder`), and the region a cut removes (fn-16).
+//! Convex solids about a tree: what stands between it and the sky
+//! (`Occluder`), where it grows, and the region a cut removes (fn-16), where
+//! it is drawn (`setting`).
 use super::{
     light::CELL,
     rng::{dot, norm, V3},
@@ -26,8 +27,8 @@ struct Face {
 }
 
 /// A convex region: the points behind every one of its faces. One face is a
-/// half-space, six a box. It is held in the receiving tree's local,
-/// pre-render growth coordinates (metres, Z up), as `CrownSummary` is.
+/// half-space, six a box. It is held in the receiving tree's local axes
+/// (metres, Z up), as `CrownSummary` is.
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "json", derive(serde::Serialize, serde::Deserialize))]
 pub struct Solid {

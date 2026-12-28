@@ -399,7 +399,7 @@ impl GrowthSession {
             let pose = self.try_sag()?;
             if before.is_none() {
                 let (arena, light) = (&self.arena, &self.last_light);
-                before = Some(stood(arena, light, &pose, self.age, &self.traits, setting)?);
+                before = Some(stood(arena, light, &pose, self.age, &self.traits, setting)?.into());
             }
             let before = before.as_ref().expect("read above");
             let limbs = summer_limbs(&self.arena, &pose, self.age, &self.traits, canopy)?;
@@ -497,7 +497,10 @@ impl GrowthSession {
         let a = &self.arena;
         let wood = size_of_val(&*a.segs) + size_of_val(&*a.cohorts) + size_of_val(&*self.strain);
         let organs = size_of_val(&*a.storage) + size_of_val(&*a.scars) + size_of_val(&*a.reiter);
-        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + size_of_val(&*a.sawn);
+        let stood = a.stood.a_cut();
+        let stood = stood.map_or(0, |s| size_of_val(s) + size_of_val(&*s.coats));
+        let sawn = size_of_val(&*a.sawn) + stood;
+        let cuts = size_of_val(&*a.trims) + size_of_val(&*a.twig_ends) + sawn;
         let light = size_of_val(&*self.last_light.light) + size_of_val(&*self.last_light.density);
         wood + organs + cuts + light + a.rings.bytes() + size_of_val(&*a.root_frames)
     }

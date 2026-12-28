@@ -92,11 +92,11 @@ pub(super) struct Shears<'a> {
 }
 
 impl Shears<'_> {
-    /// The share of the way from `a` to `b`, on a twig of limb `seg`, at which
-    /// it goes into the region as it is drawn; `spare` in the grower's metres.
-    fn enters(&self, seg: u32, ends: (V3, V3), spare: f64) -> Option<f64> {
+    /// The share of the way from `a` to `b`, on a twig standing on node `foot`,
+    /// at which it goes into the region as it is drawn; `spare` in the grower's metres.
+    fn enters(&self, foot: u32, ends: (V3, V3), spare: f64) -> Option<f64> {
         let region = self.region?;
-        let [a, b] = [ends.0, ends.1].map(|p| self.placed.place(seg as usize, p));
+        let [a, b] = [ends.0, ends.1].map(|p| self.placed.place_twig(foot, p));
         region.first_entered(a, b, spare * self.placed.scale())
     }
 }
@@ -112,6 +112,8 @@ pub(super) fn chord_of(run: u64) -> u64 {
 pub(super) struct Stops<'a, 's> {
     pub traits: &'a Traits,
     pub seg: u32,
+    /// The limb's node the twig being laid stands on.
+    pub foot: u32,
     pub held: &'a [TwigEnd],
     pub shears: Option<&'a mut Shears<'s>>,
 }
@@ -139,11 +141,11 @@ impl Stops<'_, '_> {
             b = std::array::from_fn(|k| a[k] + (b[k] - a[k]) * stop / length);
             length = stop;
         }
-        let seg = self.seg;
+        let (seg, foot) = (self.seg, self.foot);
         let Some(shears) = self.shears.as_mut() else {
             return;
         };
-        let met = shears.enters(seg, (a, b), SLIVER_M);
+        let met = shears.enters(foot, (a, b), SLIVER_M);
         if let Some(share) = met {
             shears.chords.push(TwigEnd {
                 seg,
@@ -166,7 +168,7 @@ impl Stops<'_, '_> {
     ) -> Option<f64> {
         let shears = self.shears.as_mut()?;
         let spare = if last { SLIVER_M } else { 0.0 };
-        let share = shears.enters(self.seg, (a, b), spare)?;
+        let share = shears.enters(self.foot, (a, b), spare)?;
         let length = walked + share * step;
         shears.found.push(TwigEnd {
             seg: self.seg,

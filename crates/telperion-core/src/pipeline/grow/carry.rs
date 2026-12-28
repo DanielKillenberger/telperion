@@ -9,7 +9,7 @@ use super::rest::{take, Small};
 use super::rings::{Rings, Sawn};
 use super::storage::Scar;
 use super::trim::{Trim, TwigEnd};
-use crate::tree::{Coat, CutTool, Grain, Stood};
+use crate::tree::{Before, Coat, CutTool, Grain, Stood};
 use crate::{Error, Result};
 
 /// A value written as its own bits.
@@ -177,15 +177,29 @@ fn get_rings(from: &mut &[u8]) -> Result<Rings> {
     Ok(Rings::from_years(years))
 }
 
-fn get_stood(from: &mut &[u8]) -> Result<Stood> {
-    let [height, stem, volume, year]: [f64; 4] = Plain::get(from);
-    Ok(Stood {
+/// Only a tree that was cut writes more than that it was not.
+fn put_stood(out: &mut Vec<u8>, stood: &Before) -> Result<()> {
+    let Some(stood) = stood.a_cut() else {
+        return put_all::<[f64; 4]>(out, &[]);
+    };
+    let year = f64::from(stood.year);
+    put_all(out, &[[stood.height, stood.stem, stood.volume, year]])?;
+    put_all(out, &stood.coats)
+}
+
+fn get_stood(from: &mut &[u8]) -> Result<Before> {
+    let known: Vec<[f64; 4]> = get_all(from)?;
+    let Some(&[height, stem, volume, year]) = known.first() else {
+        return Ok(Before::default());
+    };
+    let stood = Stood {
         height,
         stem,
         volume,
         coats: get_all(from)?,
         year: year as u32,
-    })
+    };
+    Ok(stood.into())
 }
 
 /// `session` and its `small` part as bytes. A tree among occluders is refused,
@@ -277,16 +291,7 @@ pub(crate) fn write(session: &GrowthSession, small: &Small) -> Result<Vec<u8>> {
         put_all(&mut out, year)?;
     }
     put_all(&mut out, sawn)?;
-    put_one(
-        &mut out,
-        &[
-            stood.height,
-            stood.stem,
-            stood.volume,
-            f64::from(stood.year),
-        ],
-    )?;
-    put_all(&mut out, &stood.coats)?;
+    put_stood(&mut out, stood)?;
     put_all(&mut out, strain)?;
     put_all(&mut out, external)?;
     put_all(&mut out, committed_external)?;
