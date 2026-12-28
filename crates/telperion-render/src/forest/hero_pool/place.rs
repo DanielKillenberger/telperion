@@ -180,6 +180,7 @@ impl HeroPool {
             resident_count: leaves,
             total_count: crown.total_count,
             max_leaf_scale: crown.max_leaf_scale,
+            worth: crown.worth,
             clusters: crown.clusters,
         };
         slot.detail_foliage = (leaves > 0).then_some((span, crown.reference));
