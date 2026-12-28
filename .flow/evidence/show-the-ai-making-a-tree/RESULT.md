@@ -4,7 +4,9 @@ On 28 December 2026, a headless Chromium session with a hardware WebGPU
 adapter opened Studio, selected AI Fit and started a session. A local socket
 and recorded paper birch worker replies drove the real Studio canvas and
 controls. This checks presentation and interaction. It does not test a
-remote client or repeat the parameter search.
+remote client or repeat the parameter search. For the library check,
+the replay filled 19 fields missing from the older recording with the
+current silver birch preset values. It kept all recorded values.
 
 - At 1280 × 900, growing and thinking led with the current sentence. The
   activity mark had no animation under reduced motion.
@@ -29,10 +31,17 @@ remote client or repeat the parameter search.
   look 1 immediately when look 2 arrived used to leave a pending edit
   error. The same action now opens the restored tree in Sculpt. The
   handback button was disabled during restoration and worked afterward.
+  After integration the first look restored the paper birch name too.
+  Both the retained and restored looks drew their own library previews.
+- During a separate live check with a local judge response, Use was
+  disabled while `check_tree` drew the specimens, then enabled again.
+- At all three sizes the Explore link opened About at the AI instructions
+  without horizontal overflow. On desktop the Studio link opened Shape,
+  where choosing AI Fit reached Start live session.
 - A null lower bound previously turned into zero and an object in place
   of a source crashed the panel. Focused tests reproduced both failures
   before the changes and check the missing values stay unknown.
-- All 13 focused tests and the TypeScript check passed.
+- All 26 focused tests and the TypeScript check passed.
 
 ```sh
 node_modules/.bin/vitest run --maxWorkers=2 apps/studio/fit/{progress,maker-tools}.test.ts

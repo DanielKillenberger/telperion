@@ -293,12 +293,12 @@ export function Live({ fit, studio }: { fit: FitSession; studio: Studio }) {
     const finished = making.doing === "finished" || making.doing === "taken" ? making.finish : undefined;
     const connection = !joined && status.kind !== "working" ? pill(status) : undefined;
     return <>{handBack}<Progress state={making} connection={connection}
-      restoring={restoring} restore={restore} actions={<>
+      restoreDisabled={restoring || fit.away} restore={restore} actions={<>
       {offline ? <button className="accent" onClick={() => void open(created)}>Reconnect</button>
         : <button className={finished ? "" : "accent"} disabled={restoring} onClick={edit}>
           {restoring ? "Restoring…" : taken ? "Shape" : "Take over"}
         </button>}
-      {finished && <button className="accent" disabled={restoring} onClick={studio.openPublish}>
+      {finished && <button className="accent" disabled={restoring || fit.away} onClick={studio.openPublish}>
         {fit.tools.params() === finished.tree ? "Review for library" : "Review current tree"}
       </button>}
       {(error || fit.error) && <p role="alert">{error || fit.error}</p>}

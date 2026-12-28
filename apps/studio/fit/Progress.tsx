@@ -52,11 +52,11 @@ interface Props {
   restore(look: Look): void;
   actions: ReactNode;
   connection?: string;
-  restoring?: boolean;
+  restoreDisabled?: boolean;
   children: ReactNode;
 }
 
-export function Progress({ state, restore, actions, connection, restoring, children }: Props) {
+export function Progress({ state, restore, actions, connection, restoreDisabled, children }: Props) {
   const history = useRef<HTMLHeadingElement>(null);
   const { species, scientific, doing, said, facts, looks } = state;
   const finish = doing === "finished" || doing === "taken" ? state.finish : undefined;
@@ -98,7 +98,7 @@ export function Progress({ state, restore, actions, connection, restoring, child
           <div>
             <div className="making-top">
               <strong>Look {item.n}{finish?.look === item.n && " · Kept by eye"}</strong>
-              <button disabled={restoring} onClick={() => restore(item)} aria-label={`Use look ${item.n}`}>Use</button>
+              <button disabled={restoreDisabled} onClick={() => restore(item)} aria-label={`Use look ${item.n}`}>Use</button>
             </div>
             {item.asked > 0 && <p>{item.met} of {item.asked} measures met</p>}
             {item.said && <p>{item.said}</p>}

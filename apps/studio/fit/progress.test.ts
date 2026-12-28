@@ -22,8 +22,8 @@ const state: State = {
   looks: [look(1, 14.1), look(2, 12.6)],
   facts: [{ name: "height_m", low: 15, high: 20, source: "Field notes" }],
 };
-const html = (patch: Partial<State>, connection?: string, restoring = false) => renderToStaticMarkup(createElement(Progress, {
-  state: { ...state, ...patch }, connection, restoring, restore: () => {}, actions: "Take over", children: null,
+const html = (patch: Partial<State>, connection?: string, restoreDisabled = false) => renderToStaticMarkup(createElement(Progress, {
+  state: { ...state, ...patch }, connection, restoreDisabled, restore: () => {}, actions: "Take over", children: null,
 }));
 
 it("compares published facts with the retained look, even if the last look was different", () => {
@@ -68,11 +68,11 @@ it("leaves out malformed sources from the client", () => {
   expect(html({ facts })).not.toContain("Sources");
 });
 
-it("keeps history while waiting for the AI and prevents overlapping restorations", () => {
+it("keeps history while waiting for the AI and can pause restoration while the canvas is in use", () => {
   const waiting = html({}, "Waiting for AI…");
   expect(waiting).toContain("Waiting for AI…");
   expect(waiting).toContain("Use look 1");
   expect(waiting).toContain('data-active="false"');
-  const restoring = html({ doing: "taken" }, undefined, true);
-  expect(restoring.match(/<button[^>]+disabled[^>]+aria-label="Use look/g)).toHaveLength(2);
+  const restoreDisabled = html({ doing: "taken" }, undefined, true);
+  expect(restoreDisabled.match(/<button[^>]+disabled[^>]+aria-label="Use look/g)).toHaveLength(2);
 });

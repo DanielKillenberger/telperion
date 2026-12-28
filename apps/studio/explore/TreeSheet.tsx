@@ -136,7 +136,11 @@ export function Sheet({ pairing, picking, view, sheet, gallery, filter, filterBy
       </filter>
     </svg>
     <div className="finds-head">
-      <div><h2>{still ? "Tree gallery" : title}</h2>{!still && <p>{says}</p>}</div>
+      <div>
+        <h2>{still ? "Tree gallery" : title}</h2>
+        {!still && <p>{says}{view.kind === "all" && !view.mood && !picking &&
+          <> Or <a href="/about#ai">ask your own AI for a tree by name</a>.</>}</p>}
+      </div>
       <div className="finds-ways">
         {pairing}
         {view.kind === "beside" && <button className="back" onClick={back}><Icon name="back"/>Original tree</button>}
