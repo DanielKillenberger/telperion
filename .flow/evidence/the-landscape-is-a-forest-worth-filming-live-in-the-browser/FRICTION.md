@@ -99,3 +99,5 @@
 29 Dec 2026. The new skyline and atlas checks passed. The existing wind restoration test failed in the same four-second run, 867 against 1025. Its control had the ordinary group scale and its wind restored the woodland one. Compare all three wind states with the same grouping, and check the return to the ordinary count separately.
 
 29 Dec 2026. The queued browser streaming check exited 143 after a minute waiting behind the drawing gates, without taking the card. Keep a separate wait log so a cancelled wait is distinct from a browser failure.
+
+29 Dec 2026. The combined reed test found no fully open 1.5 m stretch. The distance fade kept short stems even at the centre of a gap and the two beds filled one another in. The focused build took 38 seconds. Check the two sowings together.

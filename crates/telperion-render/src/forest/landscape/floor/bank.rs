@@ -6,18 +6,26 @@ use super::{
 };
 
 fn break_reeds(data: &mut UndergrowthData, [cx, cz]: [f64; 2]) {
+    let side = (cx - creek_x(cz)).signum();
     data.reeds.retain_mut(|reed| {
         let [x, _, z, _] = reed.pos_scale.map(f64::from);
-        let near = 1. - smoothstep(23., 38., (x - cx).hypot(z - cz));
+        let across = x - creek_x(z);
+        let facing = across * side < 0.;
+        let start = if facing { 29. } else { 23. };
+        let near = 1. - smoothstep(start, 38., (x - cx).hypot(z - cz));
         if near == 0. {
             return true;
         }
         // Cut through the entire bed in places, with shallower notches
         // across its width. Short, leaning stems fringe the remaining islands.
-        let across = x - creek_x(z);
-        let run = fbm(z / 3.7, across.signum() * 19., 2, 1551);
         let edge = fbm(x / 1.2, z / 0.85, 2, 1555);
-        let heart = smoothstep(0.34, 0.62, 0.65 * run + 0.35 * edge);
+        let heart = if facing {
+            let bed = fbm(z / 2.2, across.signum() * 9., 2, 1583);
+            smoothstep(0.45, 0.68, 0.86 * bed + 0.14 * edge)
+        } else {
+            let run = fbm(z / 3.7, across.signum() * 19., 2, 1551);
+            smoothstep(0.34, 0.62, 0.65 * run + 0.35 * edge)
+        };
         let fringe = (near * (1. - heart)) as f32;
         reed.pos_scale[3] *= 1. - 0.76 * fringe;
         reed.rot_tint[1] += fringe * (edge as f32 - 0.5);
@@ -68,13 +76,15 @@ pub(in super::super) fn dress_bank(
     density: f64,
     trees: &[LandscapeTree],
 ) {
-    break_reeds(data, centre);
     let [cx, cz] = centre;
     let floor = Floor {
         trees,
         shade: Shade::new(trees),
     };
     facing_reeds(data, centre, &floor, density);
+    // Both sowings share one waterline. Cut channels after planting so
+    // the second set of clumps cannot fill the openings in the first.
+    break_reeds(data, centre);
     // Herbs and shade grasses share the first sowing. Two lighter
     // sowings follow the sky above the water and breaks in the canopy.
     const SOWING: u64 = 7200;
@@ -88,7 +98,11 @@ pub(in super::super) fn dress_bank(
             let z = cz + 44. * (b - 0.5);
             let x = creek_x(z) + side * (SHORE_M + 0.78 + 4.8 * a);
             let d = (x - cx).hypot(z - cz);
-            (x, z, smoothstep(3.5, 7., d) * (1. - smoothstep(16., 22., d)))
+            (
+                x,
+                z,
+                smoothstep(3.5, 7., d) * (1. - smoothstep(16., 22., d)),
+            )
         } else {
             let x = cx + 24. * (a - 0.5);
             let z = cz + 24. * (b - 0.5);
@@ -183,6 +197,28 @@ fn woodland_reeds_leave_gaps_and_short_fringes() {
     assert!(data.reeds.len() < 400);
     assert!(data.reeds.iter().any(|r| r.pos_scale[3] > 0.9));
     assert!(data.reeds.iter().any(|r| r.pos_scale[3] < 0.65));
+}
+
+#[test]
+fn both_reed_layers_leave_open_water_between_beds() {
+    let mut data = UndergrowthData::default();
+    for i in 0..160 {
+        let z = 29. + i as f64 * 0.1;
+        data.reeds.push(instance(
+            [creek_x(z) - SHORE_M, 0., z, 1.],
+            [0., 0., 0., 0.5],
+        ));
+    }
+    dress_bank(&mut data, [29.12, 54.], 1., &[]);
+    let mut occupied = [false; 32];
+    for reed in data.reeds {
+        let z = reed.pos_scale[2];
+        if (29. ..45.).contains(&z) {
+            occupied[((z - 29.) * 2.) as usize] = true;
+        }
+    }
+    assert!(occupied.windows(4).any(|w| w == [true; 4]));
+    assert!(occupied.windows(3).any(|w| w == [false; 3]));
 }
 
 #[test]

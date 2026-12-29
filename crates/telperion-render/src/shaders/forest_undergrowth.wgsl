@@ -229,7 +229,11 @@ fn growth_shade(in: GrowthVarying, front: bool) -> vec3<f32> {
     let behind = clamp(dot(-to_eye, towards), 0.0, 1.0);
     let back = max(dot(-facing, towards), 0.0);
     let scatter = (0.12 + 0.82 * behind * behind * behind) * (0.28 + 0.72 * back);
-    let through = u.sun.rgb * (scatter * sun_seen * rise * kind.fade.z);
+    // The thin end of a backlit reed transmits more than its stem.
+    // Both the canopy shadow and local screen shadow still apply.
+    let reed = kind.fade.w == 2.0 && u.ground_colour.w != 0.0;
+    let rim = select(0.0, 0.37 * behind * behind * smoothstep(0.67, 1.0, rise), reed);
+    let through = u.sun.rgb * ((scatter + rim) * sun_seen * rise * kind.fade.z);
     let mirrored = max(dot(reflect(-towards, n), to_eye), 0.0);
     let glint = pow(mirrored, 16.0) * 0.04 * sun_seen;
     let transmitted = mix(kind.tip.rgb, gold, tipped) * (1.24 + 0.52 * tipped);
