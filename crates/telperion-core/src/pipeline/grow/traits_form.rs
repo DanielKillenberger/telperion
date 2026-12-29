@@ -131,7 +131,7 @@ crate::catalogue::rows! {
         /// How tall the neighbours stand that `neighbourCloseness` sets round the tree, as a share of its own height, every year of its life. It describes the place and not the species: at 1 they reach the tree's own top, and a tree alone has none. The taller they are, the higher the light begins, so the higher the crown and the shorter the limbs under it.
         #[cfg_attr(feature = "json", serde(default = "crate::ranges::default_neighbour_height"))]
         pub neighbour_height: f64 = "neighbourHeight" "share" Bounds::closed(0.0, 1.0) => [Grow] {
-            wire: 534, check: value(Site::Traits, 52, "neighbourHeight"), growth: Growth::Same,
+            wire: 534, check: value(Site::Traits, 56, "neighbourHeight"), growth: Growth::Same,
             applies: "`neighbourCloseness` zero",
             blend: Blend::Linear,
             dial: Dial::Excluded("The place a tree grew up in, set by eye and not a species' trait."),
