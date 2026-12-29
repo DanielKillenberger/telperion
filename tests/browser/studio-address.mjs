@@ -104,6 +104,29 @@ async function onAlder() {
 }
 
 const cases = {
+  async 'Drawing wind and sending a gust leave only the slider in the address'() {
+    const { page, rests, close } = await studio('/tree/silver-birch', true);
+    await page.locator('.gd-canvas[data-built=true]').waitFor();
+    await page.locator('[data-opens=motion]').tap();
+    const slider = page.locator('#phone-sheet input[type=range]');
+    await slider.fill('25');
+    const steady = await rests();
+    assert.equal(new URL(steady, site).searchParams.get('wind'), '0.25');
+    await page.getByRole('button', { name: 'Send gust' }).tap();
+    assert.deepEqual(await page.evaluate(() => window.__gusts), [[0, 0, 16, 2]]);
+    const chart = page.locator('.wind-chart svg');
+    const { width } = await chart.boundingBox();
+    await chart.tap({ position: { x: width / 2, y: 5 } });
+    await page.waitForFunction(() => window.__wind > 0.6);
+    assert.equal(await rests(), steady);
+    await page.getByRole('button', { name: 'Replay wind' }).tap();
+    await page.getByRole('button', { name: 'Close Wind and push' }).tap();
+    await chart.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => window.__wind === 0.25);
+    assert.equal(await rests(), steady);
+    await close();
+  },
+
   async 'Year and comparison controls are reachable above a phone tree'() {
     const { page, close, stands } = await studio('/tree/silver-birch', true);
     await page.emulateMedia({ reducedMotion: 'reduce' });
