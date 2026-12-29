@@ -135,7 +135,7 @@ export interface StageControls {
   wind(value: number): void;
   track: WindTrack;
   gust(): void;
-  blow(points: Point[]): void;
+  blow(points: Point[] | "replay"): void;
   busy: boolean;
   continuing: boolean;
   canContinue: boolean;

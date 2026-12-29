@@ -35,9 +35,23 @@ export class WindTrack {
     return this.playing?.steady ?? stage.scene();
   }
 
-  stop() {
+  // A change to the light must reach both the next wind frame and the
+  // scene restored at the end, without replacing the current strength.
+  apply(stage: Target, patch: SceneRow) {
+    const steady = { ...this.scene(stage), ...patch };
+    if (this.playing && patch.windStrength === undefined) {
+      stage.setScene({ ...steady, windStrength: stage.scene().windStrength });
+      this.playing.steady = steady;
+    } else {
+      stage.setScene(steady);
+      if (patch.windStrength !== undefined) this.stop(false);
+    }
+    return steady;
+  }
+
+  stop(restore = true) {
     cancelAnimationFrame(this.frame);
-    if (this.playing) this.playing.stage.setScene(this.playing.steady);
+    if (restore && this.playing) this.playing.stage.setScene(this.playing.steady);
     this.playing = null;
     this.line = [];
     this.gustAt = -Infinity;
@@ -58,28 +72,35 @@ export class WindTrack {
     this.changed?.();
   }
 
-  play(stage: Target, steady: SceneRow, stroke?: Point[]) {
+  play(stage: Target, steady: SceneRow, stroke?: Point[] | "replay") {
     cancelAnimationFrame(this.frame);
     const start = performance.now();
     const current = stage.scene().windStrength ?? 0;
     const base = steady.windStrength ?? 0;
+    if (Array.isArray(stroke)) {
+      this.stroke = [{ time: 0, strength: current }, ...stroke, { time: AHEAD, strength: base }];
+    }
+    // Join the saved curve at either end, leaving its six seconds intact.
+    const curve = stroke ? this.stroke : [];
+    const lead = curve.length && curve[0].strength !== current ? FADE : 0;
     const history = this.line.filter(p => p.time < start);
     const first = history.findLastIndex(p => p.time <= start - PAST);
     this.line = [
       ...history.slice(Math.max(first, 0)),
-      { time: start, strength: current },
-      ...(stroke ?? []).map(p => ({ ...p, time: start + p.time })),
-      { time: start + (stroke ? AHEAD : FADE), strength: base },
+      ...(!curve.length || lead ? [{ time: start, strength: current }] : []),
+      ...curve.map(p => ({ ...p, time: start + lead + p.time })),
     ];
-    if (stroke) this.stroke = stroke;
-    this.playing = { stage, steady };
+    if (!curve.length || curve.at(-1)?.strength !== base) {
+      this.line.push({ time: this.line[this.line.length - 1].time + FADE, strength: base });
+    }
+    const playing = this.playing = { stage, steady };
     const tick = () => {
       const now = performance.now();
       if (now >= this.line[this.line.length - 1].time) {
-        stage.setScene(steady);
+        stage.setScene(playing.steady);
         this.playing = null;
       } else {
-        stage.setScene({ ...steady, windStrength: sample(this.line, now) });
+        stage.setScene({ ...playing.steady, windStrength: sample(this.line, now) });
         this.frame = requestAnimationFrame(tick);
       }
     };

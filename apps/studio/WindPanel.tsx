@@ -84,7 +84,7 @@ export function WindPanel(props: StageControls) {
     <div className="line wind-actions">
       <button className="accent" disabled={!scene} onClick={gust}><Icon name="wind"/>
         {now < track.gustAt + 3000 ? "Gusting…" : "Send gust"}</button>
-      <button disabled={!scene || !track.stroke.length} onClick={() => blow(track.stroke)}>
+      <button disabled={!scene || !track.stroke.length} onClick={() => blow("replay")}>
         <Icon name="replay"/>Replay wind</button>
     </div>
   </>;

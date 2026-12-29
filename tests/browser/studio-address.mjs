@@ -515,7 +515,7 @@ const cases = {
   },
   async 'Studio resumes the edited tree after Explore and a visit to another page'() {
     const at = await studio('/'), { page } = at;
-    const link = name => page.getByRole('link', { name, exact: true });
+    const link = name => page.getByRole('banner').getByRole('link', { name, exact: true });
     const height = page.getByLabel('Height potential slider');
     await link('Studio').click();
     await at.stands('Japanese maple');
@@ -537,7 +537,11 @@ const cases = {
     await link('Explore').click();
     await page.getByRole('button', { name: 'Your tree' }).waitFor();
     for (const via of ['Explore', 'About']) {
-      if (via === 'About') await link('About').click();
+      if (via === 'About') {
+        await link('About').click();
+        await page.waitForURL('**/about');
+        await page.evaluate(() => document.activeViewTransition?.finished);
+      }
       await link('Studio').click();
       await height.waitFor();
       await page.waitForSelector('.gd-canvas[data-built=true]');
@@ -768,7 +772,8 @@ const cases = {
     assert.equal(await at.entries(), entries + 1);
     // Choosing the tree that stands already adds none, and neither does the wind after it.
     await did(at.call('select_preset', { id: 'birch' }));
-    await did(at.call('set_scene', { wind: 0.5 }));
+    const { scene } = await did(at.call('set_scene', { wind: 0.5 }));
+    assert.equal(scene.windStrength, 0.5);
     assert.equal(await at.rests(), B + '&wind=0.5');
     assert.equal(await at.entries(), entries + 1);
     await at.close();

@@ -24,9 +24,12 @@ settled R3 on 29 Dec 2026. Repeat the strength, leaving the clock alone.
 
 - R1 and R3. The wind-track tests drive a stage from zero to full strength,
   reverse the slider halfway through its 200 ms ramp, redraw part of a
-  stroke backwards and play the same stroke twice. The stage sees the
-  same strengths at the same offsets. Cancelling restores the stored
-  scene and cancels its pending draw. Vitest passed all 42 tests in
+  stroke backwards and play the same stroke twice. Replay at the peak or
+  after a slider change keeps the original six seconds. A 200 ms glide
+  joins a different strength before or after playback. Changing the
+  light keeps the curve playing and the new light stays on afterwards. The stage sees
+  the same strengths at the same offsets. Cancelling restores the stored
+  scene and cancels its pending draw. Vitest passed all 44 tests in
   wind-track.test.ts, router.test.ts and free-frame.test.ts. TypeScript passed.
 - R2. From zero, Send gust changed the canvas at 700 ms. At four seconds
   and again 380 ms later the sampled picture matched the still tree at
@@ -40,7 +43,7 @@ settled R3 on 29 Dec 2026. Repeat the strength, leaving the clock alone.
   replay and close. The address kept wind=0.2. No console errors, page
   errors or failed requests. Checked the rendered pictures at all sizes.
   The phone viewports emulate touch in Chromium on a desktop GPU.
-- Address regression. All 34 cases in tests/browser/studio-address.mjs
+- Address regression. Before the review fixes all 34 cases in tests/browser/studio-address.mjs
   passed with the mock stage and Chromium hardware acceleration disabled.
   An earlier card turn ended at 116 s after 28 passes. The new case
   observed one emitter, a rising wind and a return to 25% after the
@@ -54,3 +57,12 @@ crown and trunk together occupied about 340 px vertically, up from 220 px.
 The phone views kept the compact bar. The gust picture targeted the
 emitter's crest near 167 ms (wind/grid.rs), with browser timing subject
 to frame delivery. Stills are in the run's ignored raw directory.
+
+After adding the software launch flags directly, one run reported an
+aborted browser transition. Waiting for About to load exposed two links
+named Studio. That run also missed an agent wind update in the address
+under heavy host load (32 of 34 passed). The test now uses the header
+link and checks the scene returned by the agent call as well as the
+address and history. All three affected cases passed in isolation,
+including the new wind case. The cause of the missed update in the
+full run remains uncertain. The complete suite is left to CI.

@@ -494,12 +494,8 @@ export function GrowerDev() {
   const applyScene = useCallback((patch: SceneRow, glide = false) => {
     const stage = stageRef.current;
     if (!stage) throw Error("no-renderer · The renderer has not started");
-    const next = { ...windTrack.scene(stage), ...patch };
+    const next = glide ? { ...windTrack.scene(stage), ...patch } : windTrack.apply(stage, patch);
     if (glide) windTrack.play(stage, next);
-    else {
-      windTrack.stop();
-      stage.setScene(next);
-    }
     setScene(next);
   }, [windTrack]);
   const changeScene = useCallback((patch: SceneRow, glide = false) => {

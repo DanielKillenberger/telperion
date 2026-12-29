@@ -56,8 +56,42 @@ it("replays the drawn inputs on elapsed time and keeps the shared scene steady",
     expect(stage.scene().windStrength).toBe(0.5);
     advance(AHEAD - 4000);
     expect(stage.scene()).toBe(still);
-    if (!take) track.play(stage, still, track.stroke);
+    if (!take) track.play(stage, still, "replay");
   }
+});
+
+it("keeps the full curve on replay at its peak and after moving the slider", () => {
+  const { advance, stage, track } = setup();
+  track.play(stage, stage.scene(), [{ time: 2000, strength: 1 }]);
+  advance(2000);
+  track.play(stage, track.scene(stage), "replay");
+  advance(200); // Glide from the peak back to the original starting strength.
+  expect(stage.scene().windStrength).toBe(0);
+  advance(1000);
+  expect(stage.scene().windStrength).toBe(0.5);
+  const next = { windStrength: 0.75 };
+  track.play(stage, next);
+  advance(200);
+  track.play(stage, next, "replay");
+  advance(200 + 4000);
+  expect(stage.scene().windStrength).toBe(0.5);
+  expect(track.scene(stage)).toBe(next);
+  advance(2000);
+  expect(stage.scene().windStrength).toBe(0);
+  advance(200);
+  expect(stage.scene()).toBe(next);
+});
+
+it("keeps the wind running through a lighting change and retains the new light", () => {
+  const { advance, stage, track } = setup();
+  track.play(stage, stage.scene(), [{ time: 2000, strength: 1 }]);
+  advance(2000);
+  track.apply(stage, { sunElevation: 35 });
+  expect(stage.scene()).toMatchObject({ windStrength: 1, sunElevation: 35 });
+  advance(2000);
+  expect(stage.scene()).toMatchObject({ windStrength: 0.5, sunElevation: 35 });
+  advance(2000);
+  expect(stage.scene()).toMatchObject({ windStrength: 0, sunElevation: 35 });
 });
 
 it("cancels the scheduled draw and restores the scene before leaving a stage", () => {
