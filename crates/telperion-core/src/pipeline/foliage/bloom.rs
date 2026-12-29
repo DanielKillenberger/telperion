@@ -15,14 +15,14 @@ use super::{cover, packed::Reference, BloomParams, Element, ElementParams, Insta
 use crate::support::contract::{child, draw};
 use crate::{
     math::{Transcendental, Vec3},
-    tree::{Bloom, Tree, WoodBloom},
+    tree::{Bloom, Stay, Tree, WoodBloom},
     Error, Result,
 };
 use std::f64::consts::{PI, TAU};
 
 // The draws a bloom keys under its node's lineage, and a floret under
 // `FLORET` and its index, are the lineage-key registry's.
-use super::bloom_params::{bud_presence, presence};
+use super::bloom_params::{bud_presence, limb_share, presence, twig_share};
 use crate::support::lineage_keys::{
     BLOOM as PRESENCE, BLOOM_ROLL as ROLL, FLORET, FLORET_OPENING as OPENING, FLORET_SIZE as SIZE,
     FLORET_STALK, FLORET_VIGOUR,
@@ -68,16 +68,19 @@ fn smooth(x: f64) -> f64 {
 }
 
 /// The size the season gives a floret whose opening was drawn `u`, at time
-/// `now` (a share of the year): none outside its own stretch of the window,
+/// `now` (a share of the year), or that of one whose fruit is to `stay`: none outside its own stretch of the window,
 /// grown in over its first `GROW` and shrunk out over its last.
-fn season(p: &BloomParams, now: f64, u: f64) -> f64 {
+fn season(p: &BloomParams, now: f64, u: f64, stay: Option<Stay>) -> f64 {
     let life = p.lasts * (1.0 - 0.5 * p.stagger);
     if life <= 0.0 {
         return 0.0;
     }
     let offset = u * (p.lasts - life);
-    let x = (now - p.opens - offset).rem_euclid(1.0) / life;
-    if x >= 1.0 {
+    let x = match stay {
+        Some(stay) => stay.age - offset,
+        None => (now - p.opens - offset).rem_euclid(1.0),
+    } / life;
+    if !(0.0..1.0).contains(&x) {
         return 0.0;
     }
     smooth(x / GROW).min(smooth((1.0 - x) / GROW))
@@ -343,6 +346,7 @@ pub(crate) fn axil(
                 radius: end.radius,
                 heading: outward,
                 opening: None,
+                stay: None,
             },
         });
     }
@@ -681,10 +685,17 @@ fn inflorescence_opts(
     let node = &tree.nodes[bloom.node as usize];
     let bud = site.map(|(b, _)| b);
     let key = bud.map_or_else(|| node.identity.birth_order(), |b| b.key);
+    let stay = bud.and_then(|b| b.stay);
     let grown = match site {
-        Some((_, Some(_))) => bloom.share * p.axillary_share,
+        Some((_, Some(_))) => bloom.share * p.axillary_share * twig_share(p.stay(), key),
+        Some(_) if stay.is_some() => {
+            presence(bloom.share, unit(key, PRESENCE)) * limb_share(p.stay(), key)
+        }
         Some((_, None)) => bud_presence(bloom.share, unit(key, PRESENCE)),
-        None => presence(bloom.share, unit(key, PRESENCE)) * (1. - p.axillary_share),
+        None => {
+            let open = presence(bloom.share, unit(key, PRESENCE)) * (1. - p.axillary_share);
+            open * twig_share(p.stay(), key)
+        }
     };
     if grown <= 0.0 {
         return Ok(());
@@ -721,7 +732,7 @@ fn inflorescence_opts(
         let scatter = 1.0 + p.scatter * (2.0 * unit(key, SIZE) - 1.0);
         let vigour = grown * fraction * (1.0 - p.taper * along) * scatter * (1. - 0.6 * pressure);
         let fruit = if fruit::active(p) {
-            fruit::develop(p, (key, opening(key)), now, vigour)
+            fruit::develop(p, (key, opening(key)), (now, stay), vigour)
         } else {
             fruit::Ovary::default()
         };
@@ -853,8 +864,8 @@ fn inflorescence_opts(
     });
     let full_phenology = opening_draws.is_some();
     let petals_at = |floret: u64, vigour: f64| match full_phenology {
-        true => vigour,
-        false => vigour * season(p, now, opening(floret)),
+        true if stay.is_none_or(|s| s.age < p.lasts) => vigour,
+        _ => vigour * season(p, now, opening(floret), stay),
     };
     let straight = |i: usize| {
         let (t, _, _, fruit) = floret_at(i);
@@ -983,7 +994,9 @@ fn inflorescence_opts(
         };
         out.push((matrix(point, stalk, face, size)?, false));
         if let Some(draws) = opening_draws.as_deref_mut() {
-            draws.push(opening_u as f32);
+            // A fruit of an earlier year has no flower to open.
+            let old = stay.is_some_and(|s| s.age >= p.lasts);
+            draws.push(if old { -1. } else { opening_u as f32 });
         }
         if let (Some(span), Some(g)) = (span.as_mut(), low) {
             let m = &out[out.len() - 1].0;
@@ -1148,9 +1161,11 @@ mod scales;
 mod stalk;
 mod umbel;
 mod wing;
+mod years;
 pub use line::{pedicel_line, rachis_line, Section};
 #[cfg(test)]
 use stalk::{PEDICEL, RACHIS as RACHIS_VERTEX, RACHIS_LEVEL, RACHIS_LEVELS, RIBBON, RINGS, SIDES};
+pub(crate) use years::place as place_stays;
 #[cfg(test)]
 mod axil_tests;
 #[cfg(test)]
@@ -1167,3 +1182,5 @@ mod tests;
 mod umbel_tests;
 #[cfg(test)]
 mod wing_tests;
+#[cfg(test)]
+mod years_tests;

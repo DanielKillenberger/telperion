@@ -1,5 +1,5 @@
 //! The ovary and corolla share a floret's lineage, pedicel and placement.
-use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Vec3};
+use super::{cover, presence, smooth, unit, wing, BloomParams, Element, Stay, Vec3};
 use crate::{math::Transcendental, support::lineage_keys::FRUIT_SET};
 use std::f64::consts::{PI, TAU};
 
@@ -20,23 +20,45 @@ pub(super) fn active(p: &BloomParams) -> bool {
     p.fruit_set > 0. && p.ovary_expansion > 0. && p.lasts > 0.
 }
 
-/// The ovary of the floret keyed `key` that opens at `opening` of the spread.
-pub(super) fn develop(p: &BloomParams, (key, opening): (u64, f64), now: f64, vigour: f64) -> Ovary {
+/// The ovary of the floret keyed `key` that opens at `opening` of the spread,
+/// at the time `now` of the year or as old as its fruit that is to `stay`.
+pub(super) fn develop(
+    p: &BloomParams,
+    (key, opening): (u64, f64),
+    (now, stay): (f64, Option<Stay>),
+    vigour: f64,
+) -> Ovary {
     let life = p.life();
     let offset = opening * (p.lasts - life);
-    let elapsed = (now - p.opens - offset).rem_euclid(1.);
-    let u = (elapsed - FADES * life) / (1. - FADES * life);
-    let (ripe, half) = (p.fruit_ripening, 0.5 * p.hangs());
+    let elapsed = match stay {
+        Some(stay) => stay.age - offset,
+        None => (now - p.opens - offset).rem_euclid(1.),
+    };
+    let year = 1. - FADES * life;
+    let u = (elapsed - FADES * life) / year;
+    // It opens and it goes as fast as one that is gone within the year.
+    let half = 0.5 * p.hangs();
+    let (ripe, falls) = match stay {
+        Some(stay) => (
+            p.fruit_ripening * (p.persistence - FADES * life) / year,
+            (stay.falls - FADES * life) / year,
+        ),
+        None => (p.fruit_ripening, p.fruit_ripening + 2. * half),
+    };
     let set = vigour * presence(p.fruit_set, unit(key, FRUIT_SET));
     let grown = smooth(u / (0.9 * ripe));
-    let scale = set * (grown * (1. - smooth((u - (ripe + half)) / half)));
+    let goes = match stay {
+        Some(_) => falls - half,
+        None => ripe + half,
+    };
+    let scale = set * (grown * (1. - smooth((u - goes) / half)));
     let weighs = |scale: f64| load(p.petal_length * p.ovary_expansion * scale, p.solid());
     Ovary {
         scale,
         ripe: smooth((u - 0.5 * ripe) / (0.5 * ripe)),
         load: weighs(scale),
         borne: weighs(set * grown),
-        held: 1. - smooth((u - p.persistence * (ripe + 2. * half)) / half),
+        held: 1. - smooth((u - p.persistence * falls) / half),
         open: smooth((u - ripe) / half),
     }
 }

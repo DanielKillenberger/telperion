@@ -51,6 +51,8 @@ mod steps;
 use crate::envelope::{distance_to_profile, Envelope};
 use crate::{math::Vec3, Error, Result};
 #[cfg(feature = "geometry")]
+pub(crate) use bloom::place_stays;
+#[cfg(feature = "geometry")]
 pub(super) use bloom::RACHIS;
 #[cfg(feature = "geometry")]
 pub(crate) use bloom::{
@@ -62,8 +64,8 @@ pub(crate) use bloom::{
 pub use bloom::{
     packing_box as bloom_box, pedicel_line, rachis_line, rachis_low, rachis_triangles, Section,
 };
-pub(crate) use bloom_params::recruited;
 pub use bloom_params::BloomParams;
+pub(crate) use bloom_params::{limb_share, recruited};
 /// Every canopy rail `place` judges, with no tree to place against.
 pub(crate) use canopy::rows as canopy_rows;
 pub use canopy::{CanopyParams, TwigPlacement};

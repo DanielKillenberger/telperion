@@ -3197,12 +3197,12 @@ Share of its fruit's length a flower's inner petals stand along, in one spiral u
 
 ### `/bloom/persistence`
 
-How long a flower's inner petals stay: up to one, for that share of the fruit's time, growing with it as a cone's scales do. They are then as large as `stamenLength` and `stamenWidth` say.
+How long a flower's inner petals stay: up to one, for that share of the fruit's time, growing with it as a cone's scales do. They are then as large as `stamenLength` and `stamenWidth` say. Past one, the fruit itself stays that many years: it stands on the limbs' ends, for twigs are shed, on all of them from two years on.
 
 - real, years, [0, 30], default 0
-- read by plan, expand; removed growth path: as the direct build
+- read by plan, grow, expand; removed growth path: as the direct build
 - checked: Bloom site, rank 55, as invalid input `bloom persistence`
-- dormant: no fruit set, or `stamens` or `petalody` zero
+- dormant: no fruit set
 - blend: linear; tuning: none: Live on Telperion and Laurelin; excluded from tuning until a species' spec opens its flowers (fn-216).
 
 ### `/bloom/scatter`

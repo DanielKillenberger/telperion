@@ -446,12 +446,14 @@ crate::catalogue::rows! {
         },
         /// How long a flower's inner petals stay: up to one, for that share of the
         /// fruit's time, growing with it as a cone's scales do. They are then as
-        /// large as `stamenLength` and `stamenWidth` say.
+        /// large as `stamenLength` and `stamenWidth` say. Past one, the fruit
+        /// itself stays that many years: it stands on the limbs' ends, for twigs
+        /// are shed, on all of them from two years on.
         #[cfg_attr(feature = "json", serde(default))]
-        pub persistence: f64 = "persistence" "years" Bounds::closed(0.0, 30.0) => [Plan, Expand] {
+        pub persistence: f64 = "persistence" "years" Bounds::closed(0.0, 30.0) => [Plan, Grow, Expand] {
             wire: 523,
             check: input(Site::Bloom, 55, "bloom persistence"),
-            applies: "no fruit set, or `stamens` or `petalody` zero",
+            applies: "no fruit set",
             dial: FLOWERS,
         },
         /// How far a floret's size varies from one to the next, as a share.
@@ -530,6 +532,12 @@ fn default_anthocyanin() -> f64 {
 impl BloomParams {
     pub fn phase(&self, at: f64) -> f64 {
         (at.fract() + self.display_phase + self.season_advance).rem_euclid(1.)
+    }
+
+    /// For how many years a fruit stays: none where the tree sets none.
+    pub(crate) fn stay(&self) -> f64 {
+        let fruits = self.fruit_set > 0. && self.ovary_expansion > 0. && self.lasts > 0.;
+        self.persistence * f64::from(u8::from(fruits))
     }
 
     /// Whether any stalk of a cluster may bear another.
@@ -649,6 +657,23 @@ pub(super) fn bud_presence(share: f64, u: f64) -> f64 {
 
 fn within(window: f64, share: f64, u: f64) -> f64 {
     ((share - u * (1.0 - window)) / window).clamp(0.0, 1.0)
+}
+
+/// How grown the cluster keyed `key` is on a limb's end, where fruit stays for
+/// `stay` years: none do up to a year, and all from two on.
+pub(crate) fn limb_share(stay: f64, key: u64) -> f64 {
+    bud_presence((stay - 1.).clamp(0., 1.), stays(key))
+}
+
+/// The same for one on a twig, which is shed before its second year.
+#[cfg(feature = "geometry")]
+pub(super) fn twig_share(stay: f64, key: u64) -> f64 {
+    bud_presence((2. - stay).clamp(0., 1.), stays(key))
+}
+
+fn stays(key: u64) -> f64 {
+    use crate::support::{contract, lineage_keys::STAYS};
+    contract::draw(contract::child(key, STAYS)) as f64 / (1u64 << 53) as f64
 }
 
 /// Reject unrecruited side buds before reserving their floret stores.

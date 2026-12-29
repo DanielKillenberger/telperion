@@ -1,7 +1,7 @@
 use super::{element, fruit, scales, BloomParams, Vec3};
 
 /// A cone of 64 scales, 5 cm long.
-fn cone() -> BloomParams {
+pub(super) fn cone() -> BloomParams {
     BloomParams {
         petals: 1.,
         petal_length: 0.002,
@@ -110,8 +110,8 @@ fn a_cone_lives_by_degree() {
             persistence,
             ..cone()
         };
-        let fruit = fruit::develop(&p, (7, 0.), p.opens + now, 1.);
-        let petals = super::season(&p, p.opens + now, 0.);
+        let fruit = fruit::develop(&p, (7, 0.), (p.opens + now, None), 1.);
+        let petals = super::season(&p, p.opens + now, 0., None);
         (scales::state(&p, petals, &fruit), fruit)
     };
     let (step, hair) = (1. / 4000., 1e-6);

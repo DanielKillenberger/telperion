@@ -558,6 +558,7 @@ impl GrowthSession {
         let bloom = applied.bloom;
         let has_bloom = (!tree.blooms.is_empty()
             || !tree.wood_blooms.is_empty()
+            || !tree.limb_ends.is_empty()
             || pipeline::fronds_flower(&applied))
             && bloom.lasts > 0.0;
         let bloom_season = if has_bloom {

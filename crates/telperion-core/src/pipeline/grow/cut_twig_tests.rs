@@ -268,6 +268,7 @@ fn left_on(limb: [(f64, f64); 4], normal: (f64, f64), buds: &[(u32, f64, f64)]) 
         radius: 0.01,
         heading: Vec3::X,
         opening: None,
+        stay: None,
     };
     let mut tree = Tree {
         nodes: limb.into_iter().enumerate().map(node).collect(),

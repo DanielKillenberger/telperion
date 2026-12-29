@@ -90,6 +90,7 @@ impl<'f> GrowInput<'f> {
             buds: super::grow::Buds {
                 lateral: family.bloom.lateral_flowering,
                 old: family.bloom.old_wood_flowering,
+                stay: family.bloom.stay(),
             },
             supernatural: family.supernatural,
             bias_supernatural: family.skeleton.bias.supernatural,

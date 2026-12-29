@@ -529,12 +529,6 @@
   },
   {
     "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
-    "site": "if x > = 1 . 0 {",
-    "classification": "algorithm",
-    "reason": "A floret past its own stretch of the window is gone: the season, not a limit."
-  },
-  {
-    "path": "crates/telperion-core/src/pipeline/foliage/bloom.rs",
     "site": "if p . corolla_fusion > 0 . 0 | | p . bilateral_symmetry > 0 . 0 {",
     "classification": "algorithm",
     "reason": "Sample a curved grid where petals join or develop bilateral posture."
@@ -9366,6 +9360,30 @@
     "reason": "A closed scale lies no wider than an open one, so opening never folds it inward; it limits no generated population."
   },
   {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",
+    "site": ". max ( 1 )",
+    "classification": "algorithm",
+    "reason": "A tip that grew no further flowers again a whole number of years later, so at least one; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom/years.rs",
+    "site": ". max ( 2 )",
+    "classification": "algorithm",
+    "reason": "The first fruit keeps its tip for two years, because in its first none can tell whether the limb will go on; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of the limb ends that bear is a share of one: none up to a year's stay, all from two on; it limits no generated population."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/foliage/bloom_params.rs",
+    "site": ". clamp ( 0 . , 1 . )",
+    "classification": "algorithm",
+    "reason": "The share of the twigs that still flower is a share of one, what the limb ends leave them; it limits no generated population."
+  },
+  {
     "path": "crates/telperion-core/src/pipeline/foliage/rosette.rs",
     "site": ". max ( 0 . )",
     "classification": "algorithm",
@@ -9574,6 +9592,12 @@
     "site": ". max ( 8 * self . p . lobe_count )",
     "classification": "numeric",
     "reason": "Stations at which a leaf's area is taken, eight for each lobe; it limits no leaf."
+  },
+  {
+    "path": "crates/telperion-core/src/pipeline/grow/limb_ends.rs",
+    "site": ". min ( u32 : : from ( s . birth_year ) - 1 )",
+    "classification": "algorithm",
+    "reason": "The earliest year in which wood grew on from an end is the last that end may flower before; it limits no generated population."
   },
   {
     "path": "crates/telperion-wasm/src/cut.rs",
